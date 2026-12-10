@@ -1,0 +1,77 @@
+=== CalmLens Comments ===
+Contributors: calmlens
+Tags: comments, moderation, spam, community, comment system
+Requires at least: 6.5
+Tested up to: 7.2
+Requires PHP: 8.2
+Stable tag: 0.1.0
+License: MIT
+License URI: https://opensource.org/licenses/MIT
+
+Moderated comment threads from CalmLens in place of WordPress's comments, with your users signed in and your existing comments imported.
+
+== Description ==
+
+CalmLens Comments replaces your theme's comment area with a comment thread hosted and moderated by CalmLens. Every comment is checked against your project's moderation policy before it appears.
+
+* **Comment area:** posts with comments open show the CalmLens comment thread instead of the theme's comments, in classic and block themes alike.
+* **Single sign-on:** readers who are signed in to WordPress comment as themselves, without a second account. Readers who aren't signed in can sign in with a code sent to their email address.
+* **Comment counts:** your theme's comment counts come from CalmLens, cached for a few minutes.
+* **Import:** send your existing approved comments to CalmLens with a button on the settings page or with WP-CLI, 1,000 at a time. An import that stops carries on from where it stopped.
+
+Comments posted to WordPress's own comment form are refused while CalmLens shows a post's comments, since that form is no longer on the page.
+
+== Installation ==
+
+1. In the CalmLens portal, create a site for your blog, with your blog's address among its origins, and copy its ID.
+2. Create an API key that can read the site and import comments.
+3. Install and activate the plugin, then open **Settings → CalmLens Comments**.
+4. Enter the site ID and API key, save, and press **Test connection**.
+5. To bring your existing comments across, press **Import comments**, or run `wp calmlens-comments import`.
+
+== Frequently Asked Questions ==
+
+= Where is my API key kept? =
+
+In your WordPress database, as an option that isn't loaded with every page. It is never written into pages. Your server uses it to sign readers in and to import comments.
+
+= How do I change the name or avatar a signed-in user comments with? =
+
+Use the `calmlens_comments_commenter` filter. It receives the commenter (`id`, `name`, `avatarUrl`, `email`) and the `WP_User`. Return null to have that user comment as a visitor, or leave out `email` so they get no reply emails. Keep `id` as it is: their imported comments use it.
+
+`add_filter( 'calmlens_comments_commenter', function ( $commenter, $user ) {
+	$commenter['name'] = $user->first_name ?: $commenter['name'];
+	return $commenter;
+}, 10, 2 );`
+
+= Can I keep WordPress's comments on some posts? =
+
+Use the `calmlens_comments_active` filter, which receives whether CalmLens Comments replaces a post's comments and the post.
+
+= Do pages for signed-in users get cached? =
+
+The page carries a sign-in token for that user, so the plugin defines `DONOTCACHEPAGE` on it, which page caching plugins follow. Visitors who aren't signed in never get a token, so their pages can be cached as usual.
+
+= Can I load the comments script from somewhere else? =
+
+Define `CALMLENS_COMMENTS_SCRIPT_URL` in `wp-config.php`. `CALMLENS_COMMENTS_API_URL` changes the API's address in the same way.
+
+= What does the import send? =
+
+Each approved comment (not pingbacks or trackbacks) whose parents are approved too: its text, when it was posted, the post's ID, address and title, and its author's name, email address and avatar address. Registered users' comments are linked to the same commenter they sign in as.
+
+== External services ==
+
+This plugin connects to CalmLens (https://calmlens.com), which hosts and moderates the comments.
+
+* Pages with comments load the comments script from CalmLens's CDN (`cdn.calmlens.com`), which then loads the post's comments. The site ID, the post's ID, address and title are in the page.
+* For a reader signed in to WordPress, the page carries a token your server signed with their commenter ID, display name, avatar address and email address, which the comments script sends to CalmLens when they comment.
+* Comment counts are fetched from `api.calmlens.com` by your server with the post IDs.
+* The connection test and the import send requests to `api.calmlens.com` with your API key; the import sends your comments as described above.
+
+CalmLens [Terms of Service](https://calmlens.com/terms) and [Privacy Policy](https://calmlens.com/privacy-policy).
+
+== Changelog ==
+
+= 0.1.0 =
+* Comment area, single sign-on for WordPress users, comment counts and comment import.

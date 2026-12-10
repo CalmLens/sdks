@@ -1,0 +1,194 @@
+<?php
+
+namespace CalmLens\WordPress;
+
+/** The Settings → CalmLens Comments page: site ID, API key, connection test and comment import. */
+final class Admin
+{
+    private const PAGE = 'calmlens-comments';
+    private const GROUP = 'calmlens_comments';
+    private const NONCE = 'calmlens_comments_admin';
+
+    public static function register(): void
+    {
+        add_action('admin_menu', [self::class, 'menu']);
+        add_action('admin_init', [self::class, 'settings']);
+        add_action('admin_enqueue_scripts', [self::class, 'enqueue']);
+        add_action('wp_ajax_calmlens_comments_test', [self::class, 'testConnection']);
+        add_action('wp_ajax_calmlens_comments_import', [self::class, 'importBatch']);
+        add_filter('plugin_action_links_' . plugin_basename(CALMLENS_COMMENTS_FILE), [self::class, 'actionLinks']);
+    }
+
+    public static function menu(): void
+    {
+        add_options_page(
+            __('CalmLens Comments', 'calmlens-comments'),
+            __('CalmLens Comments', 'calmlens-comments'),
+            'manage_options',
+            self::PAGE,
+            [self::class, 'page'],
+        );
+    }
+
+    public static function actionLinks(array $links): array
+    {
+        array_unshift($links, sprintf(
+            '<a href="%s">%s</a>',
+            esc_url(admin_url('options-general.php?page=' . self::PAGE)),
+            esc_html__('Settings', 'calmlens-comments'),
+        ));
+        return $links;
+    }
+
+    public static function settings(): void
+    {
+        register_setting(self::GROUP, Settings::SITE_ID, [
+            'type' => 'string',
+            'default' => '',
+            'show_in_rest' => false,
+            'sanitize_callback' => [self::class, 'sanitizeSiteId'],
+        ]);
+        register_setting(self::GROUP, Settings::API_KEY, [
+            'type' => 'string',
+            'default' => '',
+            'show_in_rest' => false,
+            'sanitize_callback' => [self::class, 'sanitizeApiKey'],
+        ]);
+    }
+
+    public static function sanitizeSiteId(mixed $value): string
+    {
+        $value = trim((string) $value);
+        if ($value !== '' && !Settings::isValidSiteId($value)) {
+            add_settings_error(Settings::SITE_ID, 'invalid', __('A site ID starts with site_, such as site_01JDXC4Q8V.', 'calmlens-comments'));
+            return Settings::siteId();
+        }
+        return $value;
+    }
+
+    /** The key field is left empty on the page, so an empty value keeps the saved key. */
+    public static function sanitizeApiKey(mixed $value): string
+    {
+        $value = trim((string) $value);
+        if (!empty($_POST['calmlens_comments_remove_key'])) {
+            return '';
+        }
+        return $value === '' ? Settings::apiKey() : $value;
+    }
+
+    public static function enqueue(string $hook): void
+    {
+        if ($hook !== 'settings_page_' . self::PAGE) {
+            return;
+        }
+        wp_enqueue_script('calmlens-comments-admin', plugins_url('assets/admin.js', CALMLENS_COMMENTS_FILE), [], CALMLENS_COMMENTS_VERSION, true);
+        wp_localize_script('calmlens-comments-admin', 'calmlensComments', [
+            'ajaxUrl' => admin_url('admin-ajax.php'),
+            'nonce' => wp_create_nonce(self::NONCE),
+            'i18n' => [
+                'testing' => __('Checking…', 'calmlens-comments'),
+                /* translators: %s: the site's name in CalmLens */
+                'connected' => __('Connected to %s.', 'calmlens-comments'),
+                /* translators: %s: the error */
+                'failed' => __('Failed: %s', 'calmlens-comments'),
+                /* translators: 1: comments sent, 2: comments to send */
+                'progress' => __('Sent %1$d of %2$d comments…', 'calmlens-comments'),
+                /* translators: 1: imported, 2: skipped, 3: failed */
+                'done' => __('Done: imported %1$d, skipped %2$d imported before, %3$d failed.', 'calmlens-comments'),
+                'stopped' => __('The import stopped. Press Import comments to carry on from where it stopped.', 'calmlens-comments'),
+            ],
+        ]);
+    }
+
+    public static function page(): void
+    {
+        if (!current_user_can('manage_options')) {
+            return;
+        }
+        $hasKey = Settings::apiKey() !== '';
+        $state = Importer::summary(Plugin::importer()->state());
+        ?>
+        <div class="wrap">
+            <h1><?php esc_html_e('CalmLens Comments', 'calmlens-comments'); ?></h1>
+            <p><?php esc_html_e('Comments on your posts are shown and moderated by CalmLens. Create a site in the CalmLens portal, with this site\'s address among its origins, and an API key that can read it.', 'calmlens-comments'); ?></p>
+            <form method="post" action="options.php">
+                <?php settings_fields(self::GROUP); ?>
+                <table class="form-table" role="presentation">
+                    <tr>
+                        <th scope="row"><label for="calmlens-site-id"><?php esc_html_e('Site ID', 'calmlens-comments'); ?></label></th>
+                        <td><input id="calmlens-site-id" class="regular-text code" name="<?php echo esc_attr(Settings::SITE_ID); ?>" value="<?php echo esc_attr(Settings::siteId()); ?>" placeholder="site_…" autocomplete="off" /></td>
+                    </tr>
+                    <tr>
+                        <th scope="row"><label for="calmlens-api-key"><?php esc_html_e('API key', 'calmlens-comments'); ?></label></th>
+                        <td>
+                            <input id="calmlens-api-key" type="password" class="regular-text code" name="<?php echo esc_attr(Settings::API_KEY); ?>" value="" autocomplete="new-password" placeholder="<?php echo $hasKey ? esc_attr__('Saved: leave empty to keep it', 'calmlens-comments') : 'clsk_…'; ?>" />
+                            <p class="description"><?php esc_html_e('Signs your signed-in users in to the comments and imports comments. It stays on your server.', 'calmlens-comments'); ?></p>
+                            <?php if ($hasKey) : ?>
+                                <label><input type="checkbox" name="calmlens_comments_remove_key" value="1" /> <?php esc_html_e('Remove the saved key', 'calmlens-comments'); ?></label>
+                            <?php endif; ?>
+                        </td>
+                    </tr>
+                </table>
+                <?php submit_button(); ?>
+            </form>
+
+            <h2><?php esc_html_e('Connection', 'calmlens-comments'); ?></h2>
+            <p>
+                <button type="button" class="button" id="calmlens-test" <?php disabled(!$hasKey || !Settings::hasSite()); ?>><?php esc_html_e('Test connection', 'calmlens-comments'); ?></button>
+                <span id="calmlens-test-result" role="status"></span>
+            </p>
+
+            <h2><?php esc_html_e('Import comments', 'calmlens-comments'); ?></h2>
+            <p><?php esc_html_e('Sends this site\'s approved comments to CalmLens, 1,000 at a time. If it stops, press the button again to carry on. Comments imported before are skipped. You can also run wp calmlens-comments import.', 'calmlens-comments'); ?></p>
+            <p><label><input type="checkbox" id="calmlens-import-classify" /> <?php esc_html_e('Moderate each imported comment (billed as an upload)', 'calmlens-comments'); ?></label></p>
+            <p><label><input type="checkbox" id="calmlens-import-restart" /> <?php esc_html_e('Start from the first comment', 'calmlens-comments'); ?></label></p>
+            <p>
+                <button type="button" class="button button-primary" id="calmlens-import" <?php disabled(!$hasKey || !Settings::hasSite()); ?>><?php esc_html_e('Import comments', 'calmlens-comments'); ?></button>
+                <span id="calmlens-import-result" role="status"><?php
+                if ($state !== null) {
+                    echo esc_html($state['status'] === 'done'
+                        /* translators: 1: imported, 2: skipped, 3: failed */
+                        ? sprintf(__('Last import: imported %1$d, skipped %2$d imported before, %3$d failed.', 'calmlens-comments'), $state['imported'], $state['skipped'], $state['failed'])
+                        /* translators: 1: comments sent, 2: comments to send */
+                        : sprintf(__('Stopped after %1$d of %2$d comments.', 'calmlens-comments'), $state['offset'], $state['total']));
+                }
+                ?></span>
+            </p>
+        </div>
+        <?php
+    }
+
+    private static function authorize(): void
+    {
+        check_ajax_referer(self::NONCE);
+        if (!current_user_can('manage_options')) {
+            wp_send_json_error(['code' => 'forbidden', 'message' => __('You can\'t change these settings.', 'calmlens-comments')], 403);
+        }
+    }
+
+    public static function testConnection(): void
+    {
+        self::authorize();
+        try {
+            $site = Settings::api()->getSite(Settings::siteId());
+            wp_send_json_success(['name' => (string) ($site['name'] ?? Settings::siteId())]);
+        } catch (ApiException $error) {
+            wp_send_json_error(['code' => $error->errorCode, 'message' => $error->getMessage()]);
+        }
+    }
+
+    /** Runs one batch of the import; the page calls it until the import is done. */
+    public static function importBatch(): void
+    {
+        self::authorize();
+        $importer = Plugin::importer();
+        if (!empty($_POST['restart'])) {
+            $importer->restart();
+        }
+        try {
+            wp_send_json_success(Importer::summary($importer->runBatch(!empty($_POST['classify']))));
+        } catch (ApiException $error) {
+            wp_send_json_error(['code' => $error->errorCode, 'message' => $error->getMessage()]);
+        }
+    }
+}

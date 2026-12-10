@@ -1,0 +1,48 @@
+[
+  {
+    "name": "secret key with every claim and characters JSON escapes differently",
+    "input": {
+      "apiKey": "clsk_live_4f7a9c2e1b8d4f60a3e5c7b9d1f2a4c6",
+      "siteId": "site_01JDXC4Q8VZ3M7K2N5P9R6T1WY",
+      "user": {
+        "id": "wp-user-42",
+        "name": "Zoë \"Z\" O'Brien / 日本 😀     \t\n\u0001 <b>&amp;</b> \\",
+        "avatarUrl": "https://secure.gravatar.com/avatar/abc?s=96&d=mm",
+        "email": "zoe@example.com"
+      },
+      "expiresInSeconds": 3600,
+      "now": 1765000000000
+    },
+    "token": "clct_eyJ2IjoxLCJzIjoic2l0ZV8wMUpEWEM0UThWWjNNN0syTjVQOVI2VDFXWSIsImsiOiJjbHNrX2xpdmVfNGY3IiwiZSI6MTc2NTAwMzYwMDAwMCwidSI6IndwLXVzZXItNDIiLCJuIjoiWm_DqyBcIlpcIiBPJ0JyaWVuIC8g5pel5pysIPCfmIAg4oCoIOKAqSBcdFxuXHUwMDAxIDxiPiZhbXA7PC9iPiBcXCIsImEiOiJodHRwczovL3NlY3VyZS5ncmF2YXRhci5jb20vYXZhdGFyL2FiYz9zPTk2JmQ9bW0iLCJtIjoiem9lQGV4YW1wbGUuY29tIn0.4fd23b68feb5952f4da03d13d76628b9dafd202dc9e28317a3c4d7b8a9c50db4"
+  },
+  {
+    "name": "older key prefix, default lifetime, no avatar or email",
+    "input": {
+      "apiKey": "cl_abcdef1234567890",
+      "siteId": "site_01JDXC4Q8VZ3M7K2N5P9R6T1WY",
+      "user": {
+        "id": "7",
+        "name": "Sam",
+        "avatarUrl": "",
+        "email": ""
+      },
+      "now": 1765000000000
+    },
+    "token": "clct_eyJ2IjoxLCJzIjoic2l0ZV8wMUpEWEM0UThWWjNNN0syTjVQOVI2VDFXWSIsImsiOiJjbF9hYmNkZSIsImUiOjE3NjUwMDA2MDAwMDAsInUiOiI3IiwibiI6IlNhbSJ9.da3b076177b476d1b548b1e58c7a98c5477c0c76d43ee2bfa3ebd7ddc374add3"
+  },
+  {
+    "name": "lifetime above the maximum is capped",
+    "input": {
+      "apiKey": "clsk_test_0000000000000000000000000000",
+      "siteId": "site_x",
+      "user": {
+        "id": "wp-user-1",
+        "name": "admin",
+        "avatarUrl": "https://example.com/a.png"
+      },
+      "expiresInSeconds": 86400,
+      "now": 1765000000000
+    },
+    "token": "clct_eyJ2IjoxLCJzIjoic2l0ZV94IiwiayI6ImNsc2tfdGVzdF8wMDAiLCJlIjoxNzY1MDAzNjAwMDAwLCJ1Ijoid3AtdXNlci0xIiwibiI6ImFkbWluIiwiYSI6Imh0dHBzOi8vZXhhbXBsZS5jb20vYS5wbmcifQ.e88ef57c7db45af745703ff2c256cae6de26250137b25110ff5f646b28120a74"
+  }
+]

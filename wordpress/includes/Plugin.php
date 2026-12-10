@@ -1,0 +1,204 @@
+<?php
+
+namespace CalmLens\WordPress;
+
+/** Puts CalmLens Comments in place of WordPress's comment area, counts and comment posting. */
+final class Plugin
+{
+    /** How long a commenter token lasts: the widget swaps it for a session when the page loads. */
+    public const TOKEN_TTL_SECONDS = 3600;
+
+    private static ?CommentCounts $counts = null;
+
+    public static function register(): void
+    {
+        add_action('wp_enqueue_scripts', [self::class, 'enqueue']);
+        add_filter('comments_template', [self::class, 'commentsTemplate'], 100);
+        add_filter('render_block_core/comments', [self::class, 'renderCommentsBlock'], 10, 2);
+        add_filter('get_comments_number', [self::class, 'commentsNumber'], 10, 2);
+        add_filter('the_posts', [self::class, 'primeCounts'], 10, 2);
+        add_action('pre_comment_on_post', [self::class, 'refuseNativeComment']);
+    }
+
+    /** The commenter ID of a WordPress user, in sign-in tokens and imported comments alike. */
+    public static function userCommenterId(int $userId): string
+    {
+        return 'wp-user-' . $userId;
+    }
+
+    /** Whether CalmLens Comments replaces the post's comment area. */
+    public static function isActiveFor(?\WP_Post $post): bool
+    {
+        $active = $post !== null && Settings::hasSite() && post_type_supports($post->post_type, 'comments')
+            && comments_open($post);
+        /**
+         * Filters whether CalmLens Comments replaces a post's comment area.
+         *
+         * @param bool     $active Whether it does: the site is set and the post's comments are open.
+         * @param ?WP_Post $post   The post.
+         */
+        return (bool) apply_filters('calmlens_comments_active', $active, $post);
+    }
+
+    public static function enqueue(): void
+    {
+        if (is_singular() && self::isActiveFor(get_post())) {
+            wp_enqueue_script_module('calmlens-comments', Settings::scriptUrl(), [], null);
+        }
+    }
+
+    public static function commentsTemplate(string $template): string
+    {
+        return self::isActiveFor(get_post()) ? CALMLENS_COMMENTS_DIR . 'templates/comments.php' : $template;
+    }
+
+    /** Block themes show comments with the Comments block, which this replaces like the template. */
+    public static function renderCommentsBlock(string $content, array $block): string
+    {
+        $post = get_post();
+        return self::isActiveFor($post) ? self::element($post) : $content;
+    }
+
+    /** The `<calmlens-comments>` element for a post, with a sign-in token for a signed-in user. */
+    public static function element(\WP_Post $post): string
+    {
+        $attributes = [
+            'site' => Settings::siteId(),
+            'thread' => (string) $post->ID,
+            'url' => (string) get_permalink($post),
+            'page-title' => wp_strip_all_tags(get_the_title($post)),
+        ];
+        if (Settings::apiUrl() !== Api::DEFAULT_BASE_URL) {
+            $attributes['base-url'] = Settings::apiUrl();
+        }
+        $token = self::commenterToken();
+        if ($token !== null) {
+            $attributes['token'] = $token;
+        }
+        /**
+         * Filters the attributes of the `<calmlens-comments>` element.
+         *
+         * @param array<string, string> $attributes The attributes.
+         * @param WP_Post               $post       The post.
+         */
+        $attributes = (array) apply_filters('calmlens_comments_element_attributes', $attributes, $post);
+        $html = '';
+        foreach ($attributes as $name => $value) {
+            $html .= ' ' . esc_attr((string) $name) . '="' . esc_attr((string) $value) . '"';
+        }
+        return '<div id="comments" class="comments-area calmlens-comments-area"><calmlens-comments' . $html . '></calmlens-comments></div>';
+    }
+
+    /**
+     * A token that signs the current WordPress user in to the comments, or null for a visitor who
+     * isn't signed in (or when the `calmlens_comments_commenter` filter returns null). A page that
+     * carries one is marked not to be cached, so no other visitor gets it.
+     */
+    public static function commenterToken(): ?string
+    {
+        if (!is_user_logged_in() || Settings::apiKey() === '') {
+            return null;
+        }
+        $user = wp_get_current_user();
+        $avatar = get_avatar_url($user->ID);
+        $commenter = [
+            'id' => self::userCommenterId($user->ID),
+            'name' => $user->display_name !== '' ? $user->display_name : $user->user_login,
+            'avatarUrl' => is_string($avatar) ? $avatar : null,
+            'email' => $user->user_email,
+        ];
+        /**
+         * Filters who a signed-in WordPress user is in the comments. Change the name or avatar
+         * shown with their comments, leave out `email` so they get no reply emails, or return null
+         * so they comment as a visitor. Keep `id` as it is: their imported comments use it.
+         *
+         * @param ?array{id: string, name: string, avatarUrl: ?string, email: ?string} $commenter
+         * @param WP_User $user The signed-in user.
+         */
+        $commenter = apply_filters('calmlens_comments_commenter', $commenter, $user);
+        if (!is_array($commenter) || !is_string($commenter['id'] ?? null) || $commenter['id'] === '') {
+            return null;
+        }
+        if (!defined('DONOTCACHEPAGE')) {
+            define('DONOTCACHEPAGE', true);
+        }
+        return CommenterToken::sign(Settings::apiKey(), Settings::siteId(), [
+            'id' => $commenter['id'],
+            'name' => ImportLine::truncate(trim((string) ($commenter['name'] ?? '')), ImportLine::NAME_MAX_LENGTH),
+            'avatarUrl' => isset($commenter['avatarUrl']) ? (string) $commenter['avatarUrl'] : null,
+            'email' => isset($commenter['email']) ? (string) $commenter['email'] : null,
+        ], self::TOKEN_TTL_SECONDS);
+    }
+
+    public static function counts(): CommentCounts
+    {
+        return self::$counts ??= new CommentCounts(
+            static fn (array $keys) => Settings::api()->commentCounts(Settings::siteId(), $keys, self::origin()),
+            static fn (string $key) => get_transient($key),
+            static function (string $key, $value, int $ttl): void {
+                set_transient($key, $value, $ttl);
+            },
+        );
+    }
+
+    /** The site's origin, which the counts endpoint checks against the site's origins. */
+    private static function origin(): string
+    {
+        $parts = wp_parse_url(home_url());
+        return $parts['scheme'] . '://' . $parts['host'] . (isset($parts['port']) ? ':' . $parts['port'] : '');
+    }
+
+    public static function commentsNumber(int|string $count, int $postId): int|string
+    {
+        if (is_admin() || !Settings::hasSite()) {
+            return $count;
+        }
+        return self::counts()->get($postId, (int) $count);
+    }
+
+    /** Fetches the counts of a page of posts together, before the theme asks for each one. */
+    public static function primeCounts(array $posts, \WP_Query $query): array
+    {
+        if (!is_admin() && $query->is_main_query() && count($posts) > 1 && Settings::hasSite()) {
+            self::counts()->prime(array_values(array_map(static fn ($post) => (int) ($post->ID ?? $post), $posts)));
+        }
+        return $posts;
+    }
+
+    /** WordPress's own comment form is gone, so a comment posted to it directly comes from a bot. */
+    public static function refuseNativeComment(int $postId): void
+    {
+        /**
+         * Filters whether comments posted to WordPress itself are refused while CalmLens Comments
+         * shows the post's comments.
+         *
+         * @param bool $refuse  Whether they are.
+         * @param int  $postId  The post.
+         */
+        if (apply_filters('calmlens_comments_refuse_native', self::isActiveFor(get_post($postId)), $postId)) {
+            wp_die(
+                esc_html__('Comments on this site are posted with CalmLens Comments.', 'calmlens-comments'),
+                esc_html__('Comment not posted', 'calmlens-comments'),
+                ['response' => 403, 'back_link' => true],
+            );
+        }
+    }
+
+    /** The comment import, with its place kept in an option. */
+    public static function importer(): Importer
+    {
+        return new Importer(
+            [WordPressComments::class, 'all'],
+            [WordPressComments::class, 'importLines'],
+            static fn (array $lines, bool $classify) => Settings::api()->importComments(Settings::siteId(), $lines, $classify),
+            static fn () => get_option(Settings::IMPORT_STATE, null),
+            static function (?array $state): void {
+                if ($state === null) {
+                    delete_option(Settings::IMPORT_STATE);
+                } else {
+                    update_option(Settings::IMPORT_STATE, $state, false);
+                }
+            },
+        );
+    }
+}

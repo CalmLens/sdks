@@ -1,0 +1,9 @@
+<?php
+
+// The constants the plugin's main file defines, for PHPStan.
+define('ABSPATH', __DIR__ . '/');
+define('CALMLENS_COMMENTS_VERSION', '0.0.0');
+define('CALMLENS_COMMENTS_FILE', __FILE__);
+define('CALMLENS_COMMENTS_DIR', __DIR__ . '/');
+define('CALMLENS_COMMENTS_DEFAULT_SCRIPT_URL', 'https://example.com/comments.js');
+define('ARRAY_N', 'ARRAY_N');

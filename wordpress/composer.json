@@ -1,0 +1,43 @@
+{
+  "name": "calmlens/wordpress-comments",
+  "description": "CalmLens Comments for WordPress: moderated comment threads in place of WordPress's comments",
+  "type": "wordpress-plugin",
+  "license": "MIT",
+  "require": {
+    "php": "^8.2",
+    "ext-hash": "*",
+    "ext-json": "*",
+    "ext-mbstring": "*"
+  },
+  "require-dev": {
+    "php-stubs/wordpress-stubs": "^7.2",
+    "php-stubs/wp-cli-stubs": "^3.0",
+    "phpstan/phpstan": "^2.1",
+    "phpunit/phpunit": "^11.5"
+  },
+  "autoload": {
+    "classmap": [
+      "includes/"
+    ]
+  },
+  "scripts": {
+    "test": "phpunit",
+    "check": [
+      "find . -name '*.php' -not -path './vendor/*' -print0 | xargs -0 -n1 php -l > /dev/null",
+      "phpstan analyse --configuration=phpstan.neon --no-progress --memory-limit=1G"
+    ]
+  },
+  "config": {
+    "sort-packages": true
+  },
+  "archive": {
+    "exclude": [
+      "/tests",
+      "/phpunit.xml",
+      "/phpstan.neon",
+      "/.phpunit.cache",
+      "/vendor",
+      "/composer.lock"
+    ]
+  }
+}

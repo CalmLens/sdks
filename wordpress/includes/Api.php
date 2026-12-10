@@ -1,0 +1,129 @@
+<?php
+
+namespace CalmLens\WordPress;
+
+/** An API request that failed, with the API's error code (or `network/failed`) and HTTP status. */
+final class ApiException extends \RuntimeException
+{
+    public function __construct(public readonly string $errorCode, string $message, public readonly int $status = 0)
+    {
+        parent::__construct($message !== '' ? $message : $errorCode);
+    }
+}
+
+/**
+ * The CalmLens API requests the plugin makes. The transport sends one request and returns its
+ * status and body; WordPress's is `Api::wordPressTransport()`, and tests pass their own.
+ */
+final class Api
+{
+    public const DEFAULT_BASE_URL = 'https://api.calmlens.com/v1';
+    /** The most thread keys one comment-counts request may ask for. */
+    public const COUNTS_MAX_THREADS = 50;
+
+    /** @var callable(string, string, array<string, string>, ?string): array{status: int, body: string} */
+    private $transport;
+
+    /**
+     * @param callable(string $method, string $url, array<string, string> $headers, ?string $body): array{status: int, body: string} $transport
+     */
+    public function __construct(
+        private readonly string $baseUrl,
+        #[\SensitiveParameter] private readonly string $apiKey,
+        callable $transport,
+    ) {
+        $this->transport = $transport;
+    }
+
+    /** `GET /sites/:siteId`: the site, which also checks the API key can read it. */
+    public function getSite(string $siteId): array
+    {
+        return $this->request('GET', '/sites/' . rawurlencode($siteId));
+    }
+
+    /**
+     * `POST /sites/:siteId/comment-imports`: imports up to 1,000 comments, parents first.
+     *
+     * @param list<array<string, mixed>> $comments
+     * @return array{imported: int, skipped: int, failed: list<array{id: string, code: string}>}
+     */
+    public function importComments(string $siteId, array $comments, bool $classify = false): array
+    {
+        $body = ['comments' => $comments];
+        if ($classify) {
+            $body['classify'] = true;
+        }
+        return $this->request('POST', '/sites/' . rawurlencode($siteId) . '/comment-imports', $body);
+    }
+
+    /**
+     * The widget's counts endpoint, which needs no API key but must be asked from one of the
+     * site's origins.
+     *
+     * @param list<string> $threadKeys at most `COUNTS_MAX_THREADS`.
+     * @return array<array-key, int> comment counts by thread key (PHP turns numeric keys into integers); threads nobody commented on may be missing.
+     */
+    public function commentCounts(string $siteId, array $threadKeys, string $origin): array
+    {
+        $query = implode('&', array_map(static fn (string $key) => 'thread=' . rawurlencode($key), $threadKeys));
+        $response = $this->request(
+            'GET',
+            '/comment-sites/' . rawurlencode($siteId) . '/comment-counts?' . $query,
+            null,
+            ['Origin' => $origin],
+            false,
+        );
+        $counts = [];
+        foreach (is_array($response['counts'] ?? null) ? $response['counts'] : [] as $key => $count) {
+            $counts[(string) $key] = (int) $count;
+        }
+        return $counts;
+    }
+
+    private function request(string $method, string $path, ?array $body = null, array $headers = [], bool $apiKey = true): array
+    {
+        $headers['Accept'] = 'application/json';
+        if ($apiKey) {
+            $headers['X-Api-Key'] = $this->apiKey;
+        }
+        if ($body !== null) {
+            $headers['Content-Type'] = 'application/json';
+        }
+        $response = ($this->transport)(
+            $method,
+            rtrim($this->baseUrl, '/') . $path,
+            $headers,
+            $body === null ? null : json_encode($body, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR),
+        );
+        $data = json_decode($response['body'], true);
+        if ($response['status'] < 200 || $response['status'] >= 300) {
+            throw new ApiException(
+                is_string($data['code'] ?? null) ? $data['code'] : 'http/' . $response['status'],
+                is_string($data['message'] ?? null) ? $data['message'] : '',
+                $response['status'],
+            );
+        }
+        if (!is_array($data)) {
+            throw new ApiException('response/invalid', 'The API answered with something other than JSON.', $response['status']);
+        }
+        return $data;
+    }
+
+    /** Sends requests with `wp_remote_request`. */
+    public static function wordPressTransport(): callable
+    {
+        return static function (string $method, string $url, array $headers, ?string $body): array {
+            $response = wp_remote_request($url, [
+                'method' => $method,
+                'headers' => $headers,
+                'body' => $body,
+                'timeout' => 30,
+                'user-agent' => 'calmlens-wordpress/' . CALMLENS_COMMENTS_VERSION . '; ' . home_url('/'),
+            ]);
+            if (is_wp_error($response)) {
+                throw new ApiException('network/failed', $response->get_error_message());
+            }
+            return ['status' => (int) wp_remote_retrieve_response_code($response), 'body' => (string) wp_remote_retrieve_body($response)];
+        };
+    }
+}

@@ -1,0 +1,75 @@
+<?php
+
+namespace CalmLens\WordPress;
+
+/**
+ * Posts' comment counts from CalmLens, cached so a page of posts costs at most one request per 50
+ * posts every few minutes. The cache is WordPress's transients in the plugin; tests pass their own.
+ */
+final class CommentCounts
+{
+    public const CACHE_PREFIX = 'calmlens_cc_';
+    /** How long a count is kept. */
+    public const TTL_SECONDS = 300;
+    /** How long a failed request keeps a post on its WordPress count before asking again. */
+    public const FAILURE_TTL_SECONDS = 60;
+
+    /** @var callable(string): mixed */
+    private $cacheGet;
+    /** @var callable(string, mixed, int): void */
+    private $cacheSet;
+    /** @var callable(list<string>): array<array-key, int> */
+    private $fetch;
+
+    /**
+     * @param callable(list<string> $threadKeys): array<array-key, int> $fetch counts by thread key; throws when it fails.
+     * @param callable(string $key): mixed $cacheGet the stored value, or false when there is none.
+     * @param callable(string $key, mixed $value, int $ttlSeconds): void $cacheSet
+     */
+    public function __construct(callable $fetch, callable $cacheGet, callable $cacheSet)
+    {
+        $this->fetch = $fetch;
+        $this->cacheGet = $cacheGet;
+        $this->cacheSet = $cacheSet;
+    }
+
+    /** A post's comment count, or `$fallback` (its WordPress count) when CalmLens can't be asked. */
+    public function get(int $postId, int $fallback): int
+    {
+        $cached = ($this->cacheGet)(self::CACHE_PREFIX . $postId);
+        if (!is_array($cached)) {
+            $this->prime([$postId]);
+            $cached = ($this->cacheGet)(self::CACHE_PREFIX . $postId);
+        }
+        return is_array($cached) && is_int($cached['count'] ?? null) ? $cached['count'] : $fallback;
+    }
+
+    /**
+     * Fetches the counts of the posts that aren't cached yet, 50 to a request, such as for every
+     * post on an archive page before the theme asks for each one.
+     *
+     * @param list<int> $postIds
+     */
+    public function prime(array $postIds): void
+    {
+        $missing = [];
+        foreach (array_unique($postIds) as $postId) {
+            if (!is_array(($this->cacheGet)(self::CACHE_PREFIX . $postId))) {
+                $missing[] = (string) $postId;
+            }
+        }
+        foreach (array_chunk($missing, Api::COUNTS_MAX_THREADS) as $keys) {
+            try {
+                $counts = ($this->fetch)($keys);
+            } catch (\Throwable) {
+                foreach ($keys as $key) {
+                    ($this->cacheSet)(self::CACHE_PREFIX . $key, ['count' => null], self::FAILURE_TTL_SECONDS);
+                }
+                continue;
+            }
+            foreach ($keys as $key) {
+                ($this->cacheSet)(self::CACHE_PREFIX . $key, ['count' => $counts[$key] ?? 0], self::TTL_SECONDS);
+            }
+        }
+    }
+}
