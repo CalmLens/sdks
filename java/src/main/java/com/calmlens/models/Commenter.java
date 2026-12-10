@@ -14,7 +14,7 @@ public final class Commenter extends CalmLensObject {
   @Required private String siteId;
   private String externalId;
   @Required private String name;
-  private String avatarUrl;
+  private CommenterAvatar avatar;
   private String email;
   @Required private Boolean replyEmails;
   @Required private Integer publishedComments;
@@ -35,8 +35,8 @@ public final class Commenter extends CalmLensObject {
   /** @return the name readers see */
   public String getName() { return required(name, "name"); }
 
-  /** @return their avatar image URL; empty without one */
-  public Optional<String> getAvatarUrl() { return Optional.ofNullable(avatarUrl); }
+  /** @return their profile picture; empty when they have none */
+  public Optional<CommenterAvatar> getAvatar() { return Optional.ofNullable(avatar); }
 
   /** @return their email address; empty without one */
   public Optional<String> getEmail() { return Optional.ofNullable(email); }

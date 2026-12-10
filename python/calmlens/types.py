@@ -57,7 +57,7 @@ __all__ = [
     "WebhookEventPayload", "TextRegion", "DetectedQrCode", "DetectedLink", "EvaluatedLinkDetectionResult", "LinkDetectionResult",
     "ProvenanceSignal", "EvaluatedAiGeneratedDetectionResult", "AiGeneratedDetectionResult", "LinkDetectionFeatureOptions", "AiGeneratedDetectionFeatureOptions", "HashMatch", "HashListAction", "HashList", "HashListEntry",
     "HashListPage", "HashListEntryPage", "AuthorStatus", "AuthorSiteActivity", "Author", "AuthorPage",
-    "CommentPremoderation", "CommentSort", "CommentThreadStatus", "CommentStatus", "CommentImportStatus", "CommentColorScheme", "CommentTheme", "CommentSignIn", "CommentSettings", "Site", "SitePage", "CustomDomainStatus", "CustomDomainDnsRecord", "CustomDomain", "CustomDomainPage", "CommentSignInParams", "CommentThemeParams", "CommentSettingsParams", "CommentImportThreadParams", "CommentImportAuthorParams", "CommentImportLineParams", "CommentImportFailure", "CommentImportResult", "CommentThread", "CommentThreadPage", "CommentAuthor", "Comment", "CommentPage", "Commenter", "CommenterPage", "CommenterExportComment", "CommenterExportLike", "CommenterExport", "CommenterTokenUser", "SignedCommenterToken", "PolicyPresetId", "CategoryPolicySettings", "CategorySettings", "PolicySettings",
+    "CommentPremoderation", "CommentSort", "CommentThreadStatus", "CommentStatus", "CommentImportStatus", "CommentColorScheme", "CommentTheme", "CommentSignIn", "CommentSettings", "Site", "SitePage", "CustomDomainStatus", "CustomDomainDnsRecord", "CustomDomain", "CustomDomainPage", "CommentSignInParams", "CommentThemeParams", "CommentSettingsParams", "CommentImportThreadParams", "CommentImportAuthorParams", "CommentImportLineParams", "CommentImportFailure", "CommentImportResult", "CommentThread", "CommentThreadPage", "CommentAuthor", "Comment", "CommentPage", "CommenterAvatar", "Commenter", "CommenterPage", "CommenterExportComment", "CommenterExportLike", "CommenterExport", "CommenterTokenUser", "SignedCommenterToken", "PolicyPresetId", "CategoryPolicySettings", "CategorySettings", "PolicySettings",
     "PolicyPresetMode", "PolicyPreset", "Policy", "PolicyPage", "LensPage", "EvaluatedOcrResult",
     "CategoryPolicySettingsPatch", "CategorySettingsPatch", "PolicySettingsPatch", "HumanReviewSettingsPatch",
     "PublicProjectSettingsPatch",
@@ -1723,6 +1723,8 @@ class CommentSettings(CalmLensObject):
     sort: Union[CommentSort, str]
     reactions: bool
     reply_emails: bool
+    #: Whether commenters can upload their own profile picture.
+    avatar_uploads: bool
     #: Threads close to new comments this many days after their first; ``None`` never.
     close_after_days: Optional[int]
     theme: CommentTheme
@@ -1739,6 +1741,8 @@ class Site(CalmLensObject):
     #: ``None`` puts them in the project's root.
     default_folder_id: Optional[str]
     comments: CommentSettings
+    #: The uploader commenters' profile pictures go through; ``None`` until the site has one.
+    avatar_uploader_id: Optional[str]
     created_at: int
     updated_at: Optional[int]
     #: Changes with every update: pass it as ``revision`` to refuse an update if the site changed.
@@ -1822,6 +1826,7 @@ class CommentSettingsParams(TypedDict, total=False):
     sort: CommentSort
     reactions: bool
     reply_emails: bool
+    avatar_uploads: bool
     close_after_days: Optional[int]
     theme: CommentThemeParams
 
@@ -1844,7 +1849,6 @@ class _CommentImportAuthorRequired(TypedDict):
 
 class CommentImportAuthorParams(_CommentImportAuthorRequired, total=False):
     email: Optional[str]
-    avatar_url: Optional[str]
 
 
 class _CommentImportLineRequired(TypedDict):
@@ -1939,6 +1943,19 @@ class CommentPage(ListObject[Comment]):
     next_cursor: Optional[str]
 
 
+class CommenterAvatar(CalmLensObject):
+    """A commenter's profile picture."""
+    #: The picture's upload, through the site's avatar uploader.
+    asset_id: str
+    #: ``upload`` when the commenter uploaded it, ``sso`` when it was imported from your sign-in
+    #: token's ``avatar_url``.
+    source: Union[Literal["upload", "sso"], str]
+    #: ``pending`` while it is checked, ``allowed`` once readers see it, ``blocked`` when they don't.
+    status: Union[Literal["pending", "allowed", "blocked"], str]
+    #: Its CDN URL, when its status is ``allowed``.
+    url: Optional[str]
+
+
 class Commenter(CalmLensObject):
     """A person who comments on a site. Their ID is also their ``authorId`` in Authors."""
     id: str
@@ -1946,7 +1963,8 @@ class Commenter(CalmLensObject):
     #: Your user's ID when they signed in with a commenter token.
     external_id: Optional[str]
     name: str
-    avatar_url: Optional[str]
+    #: Their profile picture, or ``None`` when they have none.
+    avatar: Optional[CommenterAvatar]
     email: Optional[str]
     reply_emails: bool
     published_comments: int

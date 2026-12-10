@@ -27,7 +27,10 @@ public final class CommenterTokenUser extends ApiParams {
   /** @return the name readers see; empty when unset */
   public java.util.Optional<String> getName() { return java.util.Optional.ofNullable(name); }
 
-  /** @return an avatar image URL; empty when unset */
+  /**
+   * @return the user's picture's URL; empty when unset. CalmLens imports it once per URL, moderates
+   *     it and serves it from its CDN; a picture the commenter uploaded themselves takes precedence.
+   */
   public java.util.Optional<String> getAvatarUrl() { return java.util.Optional.ofNullable(avatarUrl); }
 
   /** @return an email address for reply emails; empty when unset */
@@ -55,7 +58,9 @@ public final class CommenterTokenUser extends ApiParams {
     public Builder setName(@Nullable String value) { this.name = value; return this; }
 
     /**
-     * @param value an avatar image URL; null unsets it
+     * @param value the user's picture's URL, which CalmLens imports once per URL, moderates and
+     *     serves from its CDN (a picture the commenter uploaded themselves takes precedence); null
+     *     unsets it
      * @return this builder
      */
     public Builder setAvatarUrl(@Nullable String value) { this.avatarUrl = value; return this; }

@@ -216,6 +216,10 @@ public final class ErrorCodes {
   public static final String COMMENTER_RESTRICTED = "commenter/restricted";
   /** {@code commenter/not-found} (HTTP 404). */
   public static final String COMMENTER_NOT_FOUND = "commenter/not-found";
+  /** {@code commenter-avatar/uploads-disabled} (HTTP 403). */
+  public static final String COMMENTER_AVATAR_UPLOADS_DISABLED = "commenter-avatar/uploads-disabled";
+  /** {@code commenter-avatar/changed} (HTTP 409). */
+  public static final String COMMENTER_AVATAR_CHANGED = "commenter-avatar/changed";
   /** {@code hash-list/not-found} (HTTP 404). */
   public static final String HASH_LIST_NOT_FOUND = "hash-list/not-found";
   /** {@code hash-list-entry/not-found} (HTTP 404). */
@@ -436,6 +440,8 @@ public final class ErrorCodes {
       Map.entry(COMMENTER_EMAIL_CODE_INVALID, 400),
       Map.entry(COMMENTER_RESTRICTED, 403),
       Map.entry(COMMENTER_NOT_FOUND, 404),
+      Map.entry(COMMENTER_AVATAR_UPLOADS_DISABLED, 403),
+      Map.entry(COMMENTER_AVATAR_CHANGED, 409),
       Map.entry(HASH_LIST_NOT_FOUND, 404),
       Map.entry(HASH_LIST_ENTRY_NOT_FOUND, 404),
       Map.entry(HASH_LIST_LIMIT_REACHED, 409),

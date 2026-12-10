@@ -1987,6 +1987,7 @@ fn references() -> BTreeSet<&'static str> {
         "commenters().retrieve" => ServerClient::commenters, CommentersClient::retrieve;
         "commenters().export" => ServerClient::commenters, CommentersClient::export;
         "commenters().delete" => ServerClient::commenters, CommentersClient::delete;
+        "commenters().delete_avatar" => ServerClient::commenters, CommentersClient::delete_avatar;
         "commenter_tokens().sign" => ServerClient::commenter_tokens, CommenterTokensClient::sign;
         "testing::sign_commenter_token" => testing::sign_commenter_token;
         "hash_lists().list" => ServerClient::hash_lists, HashListsClient::list;

@@ -2988,6 +2988,12 @@ class Commenters:
         merged = _merge("commenters.delete", commenter_id=commenter_id)
         self._c._request("DELETE", self._path(merged.get("commenterId")))
 
+    def delete_avatar(self, *, commenter_id: str, options: RequestOptions | None = None) -> Commenter:
+        """Remove a commenter's profile picture, so readers see their initial. A picture from your
+        sign-in token comes back only when the token brings a new ``avatar_url``."""
+        merged = _merge("commenters.deleteAvatar", commenter_id=commenter_id)
+        return _load(Commenter, self._c._request("DELETE", self._path(merged.get("commenterId")) + "/avatar"))
+
 
 @_resource("hashLists")
 class HashLists:

@@ -93,7 +93,7 @@ module CalmLens
                    domains: %i[list create retrieve update delete],
                    comment_threads: %i[list retrieve update],
                    comments: %i[list retrieve update],
-                   commenters: %i[list retrieve export delete],
+                   commenters: %i[list retrieve export delete delete_avatar],
                    hash_lists: %i[list retrieve create update delete list_entries add_entry remove_entry],
                    policies: %i[list retrieve retrieve_assigned create update reset upgrade set_automatic_updates delete
                                 assign],

@@ -17,6 +17,7 @@ use CalmLens\CalmLensObject;
  * @property-read self::SORT_* $sort
  * @property-read bool $reactions
  * @property-read bool $replyEmails
+ * @property-read bool $avatarUploads whether commenters can upload their own profile picture
  * @property-read null|int $closeAfterDays
  * @property-read CommentTheme $theme
  */

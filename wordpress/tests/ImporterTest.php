@@ -148,13 +148,12 @@ final class ImporterTest extends TestCase
             'userId' => 42,
             'authorName' => '  Ada  ',
             'authorEmail' => 'Ada@Example.com',
-            'avatarUrl' => 'https://secure.gravatar.com/avatar/x',
             'content' => '<p>Hi <a href="https://example.com/x">there</a> &amp; welcome</p><p>' . str_repeat('😀', 2600) . '</p>',
             'createdAt' => 1_700_000_000_000,
         ], ['url' => 'https://blog.example/hello', 'title' => 'Hello &amp; <em>welcome</em>']);
 
         self::assertSame(Plugin::userCommenterId(42), $line['author']['id']);
-        self::assertSame(['id' => 'wp-user-42', 'name' => 'Ada', 'email' => 'ada@example.com', 'avatarUrl' => 'https://secure.gravatar.com/avatar/x'], $line['author']);
+        self::assertSame(['id' => 'wp-user-42', 'name' => 'Ada', 'email' => 'ada@example.com'], $line['author']);
         self::assertSame(['key' => '7', 'url' => 'https://blog.example/hello', 'title' => 'Hello & welcome'], $line['thread']);
         self::assertSame(['12', '3', 1_700_000_000_000], [$line['id'], $line['parentId'], $line['createdAt']]);
         self::assertStringStartsWith("Hi there (https://example.com/x) & welcome\n\n😀", $line['body']);
@@ -173,7 +172,6 @@ final class ImporterTest extends TestCase
                 'userId' => $case['userId'],
                 'authorName' => 'Reader',
                 'authorEmail' => $case['email'],
-                'avatarUrl' => null,
                 'content' => 'Hi',
                 'createdAt' => 1_700_000_000_000,
             ], ['url' => null, 'title' => '']);

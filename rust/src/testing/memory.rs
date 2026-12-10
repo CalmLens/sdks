@@ -164,7 +164,7 @@ pub(super) struct QueuedFailure {
 /// reports them (`assets.create`, `assets.uploadPart`, `ensureLenses`), and as every SDK's mock
 /// names them, plus the helpers that send their requests (`assets.waitForDecision`,
 /// `assets.iterate`).
-pub(super) const OPERATIONS: [&str; 107] = [
+pub(super) const OPERATIONS: [&str; 108] = [
     "assets.create",
     "assets.classify",
     "text.classify",
@@ -228,6 +228,7 @@ pub(super) const OPERATIONS: [&str; 107] = [
     "commenters.retrieve",
     "commenters.export",
     "commenters.delete",
+    "commenters.deleteAvatar",
     "hashLists.list",
     "hashLists.iterate",
     "hashLists.retrieve",
@@ -5258,6 +5259,7 @@ impl Backend {
             ("GET", ["commenters", _]) => "commenters.retrieve",
             ("GET", ["commenters", _, "export"]) => "commenters.export",
             ("DELETE", ["commenters", _]) => "commenters.delete",
+            ("DELETE", ["commenters", _, "avatar"]) => "commenters.deleteAvatar",
             ("GET", ["projects", _, "hash-lists"]) => "hashLists.list",
             ("POST", ["projects", _, "hash-lists"]) => "hashLists.create",
             ("GET", ["hash-lists", _]) => "hashLists.retrieve",

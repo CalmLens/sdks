@@ -479,6 +479,10 @@ class AsyncCommenters:
         """Like :meth:`calmlens.client.Commenters.delete`, awaitable."""
         return await _run(lambda: self._sync.delete(commenter_id=commenter_id, options=options))
 
+    async def delete_avatar(self, *, commenter_id: str, options: RequestOptions | None = None) -> Commenter:
+        """Like :meth:`calmlens.client.Commenters.delete_avatar`, awaitable."""
+        return await _run(lambda: self._sync.delete_avatar(commenter_id=commenter_id, options=options))
+
 
 class AsyncPolicies:
     """``client.policies`` of :class:`AsyncCalmLensServerClient`: :class:`calmlens.client.Policies`, awaitable."""

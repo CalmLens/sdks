@@ -1728,6 +1728,8 @@ func operationsOf(method string, parts []string, q url.Values, body calmlens.JSO
 		return []string{"comments.update"}
 	case parts[0] == "commenters" && suffix == "export":
 		return []string{"commenters.export"}
+	case parts[0] == "commenters" && suffix == "avatar":
+		return []string{"commenters.deleteAvatar"}
 	case parts[0] == "commenters" && method == "GET":
 		return []string{"commenters.retrieve"}
 	case parts[0] == "commenters":
@@ -1791,7 +1793,7 @@ var mockOperations = []string{
 	"domains.list", "domains.iterate", "domains.create", "domains.retrieve", "domains.update", "domains.delete",
 	"commentThreads.list", "commentThreads.iterate", "commentThreads.retrieve", "commentThreads.update",
 	"comments.list", "comments.iterate", "comments.retrieve", "comments.update", "commenters.list",
-	"commenters.iterate", "commenters.retrieve", "commenters.export", "commenters.delete", "hashLists.list",
+	"commenters.iterate", "commenters.retrieve", "commenters.export", "commenters.delete", "commenters.deleteAvatar", "hashLists.list",
 	"hashLists.iterate", "hashLists.retrieve", "hashLists.create", "hashLists.update",
 	"hashLists.delete", "hashLists.listEntries", "hashLists.iterateEntries", "hashLists.addEntry",
 	"hashLists.removeEntry", "policies.list", "policies.iterate", "policies.retrieve",

@@ -905,12 +905,12 @@ _DOMAIN_CNAME_TARGET = "domains.cdn.calmlens.com"
 _COMMENT_PREMODERATIONS = ("off", "new-commenters", "all")
 _COMMENT_SORTS = ("newest", "oldest", "top")
 _COMMENT_STATUSES = ("published", "limited", "pending", "removed", "deleted")
-_COMMENT_SETTING_BOOLEANS = ("enabled", "reactions", "replyEmails")
+_COMMENT_SETTING_BOOLEANS = ("enabled", "reactions", "replyEmails", "avatarUploads")
 _COMMENT_THEME_COLORS = ("primary", "background", "surface")
 #: A new site's comments settings (Comments.ts, DEFAULT_COMMENT_SETTINGS).
 _DEFAULT_COMMENT_SETTINGS: dict[str, Any] = {
     "enabled": True, "signIn": {"sso": True, "email": True}, "premoderation": "off", "newCommenterComments": 3,
-    "sort": "newest", "reactions": True, "replyEmails": True, "closeAfterDays": None,
+    "sort": "newest", "reactions": True, "replyEmails": True, "avatarUploads": True, "closeAfterDays": None,
     "theme": {"colorScheme": "auto", "primary": None, "background": None, "surface": None,
               "radius": None, "fontFamily": None}}
 #: The longest site origin, page URL, thread title and key, source ID, commenter name and comment
@@ -956,6 +956,7 @@ _OPERATIONS = frozenset({
     "commentThreads.list", "commentThreads.iterate", "commentThreads.retrieve",
     "commentThreads.update", "comments.list", "comments.iterate", "comments.retrieve", "comments.update",
     "commenters.list", "commenters.iterate", "commenters.retrieve", "commenters.export", "commenters.delete",
+    "commenters.deleteAvatar",
     "policies.list", "policies.iterate", "policies.retrieve", "policies.create",
     "policies.update", "policies.reset", "policies.upgrade", "policies.setAutomaticUpdates", "policies.delete",
     "policies.retrieveAssigned", "policies.assign", "lenses.list", "lenses.iterate", "lenses.create",
@@ -1783,7 +1784,7 @@ def _check_import_lines(lines: Any) -> list[dict[str, Any]]:
         url = _check_http_url(thread["url"], f"{path}.thread.url") if "url" in thread else None
         title = _check_thread_title(thread["title"], f"{path}.thread.title") if "title" in thread else None
         author = _check_object(line.get("author", _ABSENT), f"{path}.author")
-        _reject_unknown_keys(author, f"{path}.author", ("id", "name", "email", "avatarUrl"))
+        _reject_unknown_keys(author, f"{path}.author", ("id", "name", "email"))
         author_id = _check_source_id(author.get("id", _ABSENT), f"{path}.author.id")
         name = _check_string(author.get("name", _ABSENT), f"{path}.author.name", 0, _COMMENTER_NAME_MAX_LENGTH)
         email = None
@@ -1791,7 +1792,6 @@ def _check_import_lines(lines: Any) -> list[dict[str, Any]]:
             email = _check_string(author["email"], f"{path}.author.email", 0, 320).lower()
             if not _EMAIL.fullmatch(email):
                 raise _invalid_field("validation/invalid-format", f"{path}.author.email", email)
-        avatar_url = _check_http_url(author["avatarUrl"], f"{path}.author.avatarUrl") if "avatarUrl" in author else None
         body = line.get("body", _ABSENT)
         if not isinstance(body, str):
             raise _invalid_field("validation/invalid-type", f"{path}.body", body)
@@ -1804,7 +1804,7 @@ def _check_import_lines(lines: Any) -> list[dict[str, Any]]:
         status = "published" if status is None else status
         _check_enum(status, f"{path}.status", ("published", "removed", "deleted"))
         checked.append({"id": line_id, "parentId": parent_id, "thread": {"key": key, "url": url, "title": title},
-                        "author": {"id": author_id, "name": name, "email": email, "avatarUrl": avatar_url},
+                        "author": {"id": author_id, "name": name, "email": email},
                         "body": body, "createdAt": int(created_at), "status": status})
     return checked
 
@@ -2568,7 +2568,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
             return [] if suffix else [f"{kind}." + by_method.get(method, "")]
         if resource == "commenters":
             if suffix:
-                return ["commenters.export"] if suffix == "export" else []
+                return {"export": ["commenters.export"], "avatar": ["commenters.deleteAvatar"]}.get(suffix, [])
             return ["commenters." + by_method.get(method, "")]
         if resource != "assets":
             return []
@@ -3790,6 +3790,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
             return self._export_commenter(identifier)
         if route == "DELETE commenters/":
             return self._delete_commenter(identifier)
+        if route == "DELETE commenters/avatar":
+            return self._delete_commenter_avatar(identifier)
         raise _Failure(error_codes.REQUEST_ROUTE_NOT_FOUND, f"No route for {method} /{'/'.join(parts)}")
 
     def _list_sites(self, query: dict[str, Any]) -> dict[str, Any]:
@@ -3809,7 +3811,9 @@ class MockCalmLensServerClient(CalmLensServerClient):
         now = self.now()
         site: dict[str, Any] = {"id": self.create_id("site"), "projectId": self.project_id, "name": name, "origins": origins,
                                 "defaultFolderId": default_folder_id,
-                                "comments": _resolve_comment_settings(comments), "createdAt": now, "updatedAt": now,
+                                "comments": _resolve_comment_settings(comments),
+                                # The mock makes no avatar uploader: its commenters never have pictures.
+                                "avatarUploaderId": None, "createdAt": now, "updatedAt": now,
                                 "revision": 1}
         self._sites[site["id"]] = site
         return site
@@ -3988,19 +3992,19 @@ class MockCalmLensServerClient(CalmLensServerClient):
 
     def _import_commenter(self, site_id: str, author: Mapping[str, Any], seen_at: int) -> dict[str, Any]:
         """The site's commenter for an imported author, by ``sso:<author ID>``: created on first
-        use, else their name and avatar are replaced, their email when the line has one, and
+        use, else their name is replaced, their email when the line has one, and
         ``lastSeenAt`` rises."""
         subject = f"sso:{author['id']}"
         name = author["name"] or "Reader"
         existing = next((candidate for candidate in self._commenters.values()
                          if candidate["siteId"] == site_id and candidate["subject"] == subject), None)
         if existing is not None:
-            existing.update(name=name, avatarUrl=author["avatarUrl"], lastSeenAt=max(existing["lastSeenAt"], seen_at))
+            existing.update(name=name, lastSeenAt=max(existing["lastSeenAt"], seen_at))
             if author["email"]:
                 existing["email"] = author["email"]
             return existing
         commenter = {"id": self.create_id("cmtr"), "siteId": site_id, "subject": subject, "name": name,
-                     "avatarUrl": author["avatarUrl"], "email": author["email"], "replyEmails": True,
+                     "avatar": None, "email": author["email"], "replyEmails": True,
                      "createdAt": seen_at, "lastSeenAt": seen_at}
         self._commenters[commenter["id"]] = commenter
         return commenter
@@ -4049,7 +4053,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
         return {"id": comment["id"], "siteId": comment["siteId"], "threadId": comment["threadId"],
                 "parentId": comment["parentId"], "depth": comment["depth"],
                 "author": {"id": comment["commenterId"], "name": commenter["name"] if commenter else "",
-                           "avatarUrl": commenter["avatarUrl"] if commenter else None},
+                           "avatarUrl": None},
                 "body": comment["body"], "status": comment["status"], "removedBy": comment["removedBy"],
                 "assetId": None, "featured": comment["featured"], "likes": comment["likes"], "replyCount": replies,
                 "source": comment["source"], "createdAt": comment["createdAt"], "editedAt": comment["editedAt"]}
@@ -4099,7 +4103,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
         subject = commenter["subject"]
         return {"id": commenter["id"], "siteId": commenter["siteId"],
                 "externalId": subject[4:] if subject.startswith("sso:") else None, "name": commenter["name"],
-                "avatarUrl": commenter["avatarUrl"], "email": commenter["email"],
+                "avatar": commenter["avatar"], "email": commenter["email"],
                 "replyEmails": commenter["replyEmails"], "publishedComments": published,
                 "createdAt": commenter["createdAt"], "lastSeenAt": commenter["lastSeenAt"]}
 
@@ -4127,6 +4131,12 @@ class MockCalmLensServerClient(CalmLensServerClient):
                              "body": comment["body"], "status": comment["status"],
                              "createdAt": comment["createdAt"], "editedAt": comment["editedAt"]})
         return {"commenter": self._commenter_view(commenter), "comments": exported, "likes": []}
+
+    def _delete_commenter_avatar(self, commenter_id: str) -> dict[str, Any]:
+        """``DELETE /commenters/:commenterId/avatar``: the commenter's picture goes."""
+        commenter = self._commenter(commenter_id)
+        commenter["avatar"] = None
+        return self._commenter_view(commenter)
 
     def _delete_commenter(self, commenter_id: str) -> None:
         """``DELETE /commenters/:commenterId``: the commenter and their author record go, and their

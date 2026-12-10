@@ -57,6 +57,10 @@ const messages = {
   signOut: "msg:sign-out",
   signedInAs: "msg:signed-in {name}",
   deletedPlaceholder: "msg:deleted-placeholder",
+  avatar: "msg:avatar",
+  avatarPending: "msg:avatar-pending",
+  avatarBlocked: "msg:avatar-blocked",
+  avatarRemove: "msg:avatar-remove",
   "comment/rate-limited": "msg:rate-limited",
 };
 
@@ -99,6 +103,7 @@ const thread = (
       fontFamily: null,
     },
     font: null,
+    avatarUploaderId: null,
     ...settings,
   },
   ...overrides,
@@ -112,7 +117,7 @@ const session = (name = "Grace", externalId: string | null = "user-1"): Commente
     siteId: SITE,
     externalId,
     name,
-    avatarUrl: null,
+    avatar: null,
     email: null,
     replyEmails: true,
     publishedComments: 3,
@@ -695,6 +700,92 @@ describe("<calmlens-comments>", () => {
       await within(element).findByRole("button", { name: "msg:sign-in" });
       expect(api.find("DELETE /me")).toHaveLength(1);
       expect(localStorage.getItem(`calmlens-comments:${SITE}`)).toBeNull();
+    });
+  });
+
+  describe("the commenter's picture", () => {
+    const UPLOADER = "upl_4Kd8Rw2Np6Tq9Xb3Mc7V";
+    const PICTURE = "https://cdn.calmlens.com/v1/assets/proj_1/ast_pic/rendered/@avatar";
+    const withAvatar = (status: "pending" | "allowed" | "blocked" | null) => ({
+      ...session().commenter,
+      avatar: status && {
+        assetId: "ast_pic",
+        source: "upload" as const,
+        status,
+        url: status === "allowed" ? PICTURE : null,
+      },
+    });
+    /** The signed-in account bar: its picture is an image, or the commenter's initial. */
+    const account = (element: HTMLElement) =>
+      within(element).getByText("msg:signed-in Grace").parentElement!;
+
+    it("uploads through the site's avatar uploader, shows the initial while it's checked and the picture once allowed", async () => {
+      localStorage.setItem(`calmlens-comments:${SITE}`, JSON.stringify(session()));
+      const api = serve({
+        "GET /comments": () => page([], null, [{}, { avatarUploaderId: UPLOADER }]),
+        "POST /me/avatar/upload-token": () => ({
+          token: "clut_avatar",
+          uploaderId: UPLOADER,
+          expiresAt: EXPIRES,
+        }),
+        "PUT /me/avatar": () => withAvatar("pending"),
+        "GET /me": () => withAvatar("allowed"),
+      });
+      const element = mountElement(api);
+      fireEvent.click(await within(element).findByText("msg:account"));
+      const settings = within(element).getByRole("group", { name: "msg:avatar" });
+      const uploader = await waitFor(() => {
+        const found = settings.querySelector("calmlens-uploader");
+        if (!found) throw new Error("no uploader yet");
+        return found;
+      });
+      expect(uploader.getAttribute("uploader-id")).toBe(UPLOADER);
+      expect(await uploader.token?.(new File(["x"], "me.png"))).toBe("clut_avatar");
+
+      uploader.dispatchEvent(
+        new CustomEvent("calmlens-uploaded", {
+          detail: { assetId: "ast_pic", status: "pending", file: new File(["x"], "me.png") },
+          bubbles: true,
+        }),
+      );
+      await within(element).findByText("msg:avatar-pending");
+      expect(api.find("PUT /me/avatar")[0]?.body).toEqual({ assetId: "ast_pic" });
+      expect(account(element).querySelector("img")).toBeNull();
+      expect(within(account(element)).getByText("G")).not.toBeNull();
+
+      await waitFor(
+        () => expect(account(element).querySelector("img")?.getAttribute("src")).toBe(PICTURE),
+        { timeout: 5000 },
+      );
+      expect(within(element).queryByText("msg:avatar-pending")).toBeNull();
+    }, 10_000);
+
+    it("keeps the initial for a blocked picture and removes the picture on request", async () => {
+      localStorage.setItem(
+        `calmlens-comments:${SITE}`,
+        JSON.stringify({ ...session(), commenter: withAvatar("blocked") }),
+      );
+      const api = serve({
+        "GET /comments": () => page([], null, [{}, { avatarUploaderId: UPLOADER }]),
+        "DELETE /me/avatar": () => withAvatar(null),
+      });
+      const element = mountElement(api);
+      fireEvent.click(await within(element).findByText("msg:account"));
+      await within(element).findByText("msg:avatar-blocked");
+      expect(account(element).querySelector("img")).toBeNull();
+
+      fireEvent.click(within(element).getByRole("button", { name: "msg:avatar-remove" }));
+      await waitFor(() => expect(within(element).queryByText("msg:avatar-blocked")).toBeNull());
+      expect(api.find("DELETE /me/avatar")).toHaveLength(1);
+      expect(within(element).queryByRole("button", { name: "msg:avatar-remove" })).toBeNull();
+    });
+
+    it("offers no picture upload when the site doesn't allow it", async () => {
+      localStorage.setItem(`calmlens-comments:${SITE}`, JSON.stringify(session()));
+      const api = serve({ "GET /comments": () => page([]) });
+      const element = mountElement(api);
+      fireEvent.click(await within(element).findByText("msg:account"));
+      expect(within(element).queryByRole("group", { name: "msg:avatar" })).toBeNull();
     });
   });
 

@@ -72,6 +72,14 @@ export interface CommentsMessages {
   verify: string;
   account: string;
   downloadData: string;
+  /** The heading of the commenter's own picture in their account. */
+  avatar: string;
+  /** Shown to the commenter while their picture is checked. */
+  avatarPending: string;
+  /** Shown to the commenter when moderation refused their picture. */
+  avatarBlocked: string;
+  avatarRemove: string;
+  avatarUpdated: string;
   deleteAccount: string;
   deleteAccountConfirm: string;
   accountDeleted: string;
@@ -137,6 +145,11 @@ export const DEFAULT_COMMENTS_MESSAGES: CommentsMessages = {
   verify: "Sign in",
   account: "Your account",
   downloadData: "Download my data",
+  avatar: "Profile picture",
+  avatarPending: "Your picture is being checked. Others see your initial until then.",
+  avatarBlocked: "This picture can't be used. Choose another one.",
+  avatarRemove: "Remove picture",
+  avatarUpdated: "Your picture was updated.",
   deleteAccount: "Delete my account",
   deleteAccountConfirm:
     "Delete your account? Your comments will be removed and this can't be undone.",
@@ -149,6 +162,7 @@ export const DEFAULT_COMMENTS_MESSAGES: CommentsMessages = {
   "commenter/token-expired": "Your sign-in expired. Please sign in again.",
   "commenter/session-invalid": "Your sign-in expired. Please sign in again.",
   "commenter/session-required": "Sign in to comment.",
+  "commenter-avatar/uploads-disabled": "This site doesn't let you upload a picture.",
   "turnstile/failed": "We couldn't check you're human. Please try again.",
 };
 

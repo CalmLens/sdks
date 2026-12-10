@@ -17,6 +17,7 @@ public final class Site extends CalmLensObject {
   @Required private List<String> origins;
   private String defaultFolderId;
   @Required private CommentSettings comments;
+  private String avatarUploaderId;
   @Required @JsonAdapter(EpochMillis.class) private Instant createdAt;
   @JsonAdapter(EpochMillis.class) private Instant updatedAt;
   @Required private Integer revision;
@@ -40,6 +41,9 @@ public final class Site extends CalmLensObject {
 
   /** @return how CalmLens Comments works on the site */
   public CommentSettings getComments() { return required(comments, "comments"); }
+
+  /** @return the uploader commenters' profile pictures go through; empty until the site has one */
+  public Optional<String> getAvatarUploaderId() { return Optional.ofNullable(avatarUploaderId); }
 
   /** @return when the site was created */
   public Instant getCreatedAt() { return required(createdAt, "createdAt"); }

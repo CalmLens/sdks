@@ -104,8 +104,9 @@ client.authors.update('user-42', status: 'active', reason: nil)
 client.authors.delete('user-42')
 
 site = client.sites.create(name: 'Daily Bugle', origins: ['https://dailybugle.example'],
-                           comments: { premoderation: 'new-commenters', sign_in: { sso: true, email: false } })
+                           comments: { premoderation: 'new-commenters', sign_in: { sso: true, email: false }, avatar_uploads: false })
 site.comments.sign_in.email
+[site.comments.avatar_uploads, site.avatar_uploader_id]
 client.sites.update(site.id, comments: { close_after_days: nil }, revision: site.revision)
 client.sites.list(page_size: 20).auto_paging_each.map(&:origins)
 imported = client.sites.import_comments(site.id, comments: [
@@ -125,6 +126,7 @@ client.comments.retrieve('cmt_1').author.name
 commenter = client.commenters.retrieve('cmtr_1')
 client.commenters.export(commenter.id).comments.map(&:thread_key)
 client.commenters.list(site.id).map(&:published_comments)
+client.commenters.delete_avatar(commenter.id).avatar&.then { |avatar| [avatar.asset_id, avatar.source, avatar.status, avatar.url] }
 client.commenters.delete(commenter.id)
 domain = client.domains.create(hostname: 'images.dailybugle.example', site_id: site.id, cloudinary_paths: true)
 domain.dns_record.value

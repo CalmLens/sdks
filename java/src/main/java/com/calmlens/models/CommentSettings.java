@@ -14,6 +14,7 @@ public final class CommentSettings extends CalmLensObject {
   @Required private CommentSort sort;
   @Required private Boolean reactions;
   @Required private Boolean replyEmails;
+  @Required private Boolean avatarUploads;
   private Integer closeAfterDays;
   @Required private CommentTheme theme;
 
@@ -39,6 +40,9 @@ public final class CommentSettings extends CalmLensObject {
 
   /** @return whether commenters who gave an email address are told about replies */
   public boolean getReplyEmails() { return required(replyEmails, "replyEmails"); }
+
+  /** @return whether commenters can upload their own profile picture */
+  public boolean getAvatarUploads() { return required(avatarUploads, "avatarUploads"); }
 
   /** @return threads close to new comments this many days after their first; empty when they never close */
   public Optional<Integer> getCloseAfterDays() { return Optional.ofNullable(closeAfterDays); }

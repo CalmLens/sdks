@@ -101,7 +101,6 @@ const line = (fields: {
   authorId: string;
   authorName: string;
   authorEmail?: string;
-  avatarUrl?: string;
   body: string;
   createdAt: number;
   status: CommentImportLine["status"];
@@ -119,7 +118,6 @@ const line = (fields: {
       id: clip(fields.authorId, 256),
       name: clip(fields.authorName.trim(), COMMENTER_NAME_MAX_LENGTH),
       email: email(fields.authorEmail),
-      avatarUrl: httpUrl(fields.avatarUrl),
     },
     body: clip(fields.body, COMMENT_BODY_MAX_LENGTH),
     createdAt: fields.createdAt,
@@ -229,7 +227,6 @@ const OPENWEB_COLUMNS = {
   authorId: ["userid", "authorid", "ssoprimarykey", "primarykey"],
   authorName: ["displayname", "username", "authorname", "nickname", "name"],
   email: ["email", "useremail", "authoremail"],
-  avatar: ["avatar", "avatarurl", "imageurl", "userimage", "userimageurl"],
   body: ["content", "text", "message", "body", "commenttext", "messagetext"],
   createdAt: ["writtenat", "createdat", "created", "timestamp", "time", "date", "postedat"],
   status: ["status", "state", "moderationstatus"],
@@ -317,7 +314,6 @@ export const convertOpenWeb = (text: string): CommentConversion => {
         authorId: cell("authorId") || guestAuthorId(name, cell("email")),
         authorName: name,
         authorEmail: cell("email"),
-        avatarUrl: cell("avatar"),
         body: openWebBody(cell("body")),
         createdAt,
         status:

@@ -172,7 +172,7 @@ final class MockServerClient
         'sites.update', 'sites.delete', 'sites.listAssets', 'sites.listAuthors', 'sites.listUploaders', 'sites.importComments', 'domains.list', 'domains.each', 'domains.create', 'domains.retrieve',
         'domains.update', 'domains.delete', 'commentThreads.list', 'commentThreads.each', 'commentThreads.retrieve',
         'commentThreads.update', 'comments.list', 'comments.each', 'comments.retrieve', 'comments.update', 'commenters.list',
-        'commenters.each', 'commenters.retrieve', 'commenters.export', 'commenters.delete', 'hashLists.list', 'hashLists.each',
+        'commenters.each', 'commenters.retrieve', 'commenters.export', 'commenters.delete', 'commenters.deleteAvatar', 'hashLists.list', 'hashLists.each',
         'hashLists.retrieve', 'hashLists.create', 'hashLists.update', 'hashLists.delete', 'hashLists.listEntries', 'hashLists.eachEntry',
         'hashLists.addEntry', 'hashLists.removeEntry', 'policies.list', 'policies.each', 'policies.retrieve', 'policies.create',
         'policies.update', 'policies.reset', 'policies.upgrade', 'policies.setAutomaticUpdates', 'policies.delete',
@@ -1006,7 +1006,8 @@ final class MockServerClient
                     'GET comments' => ['comments.list', 'comments.each'], 'GET commenters' => ['commenters.list', 'commenters.each']],
                 'comment-threads' => ['GET ' => ['commentThreads.retrieve'], 'PATCH ' => ['commentThreads.update']],
                 'comments' => ['GET ' => ['comments.retrieve'], 'PATCH ' => ['comments.update']],
-                default => ['GET ' => ['commenters.retrieve'], 'GET export' => ['commenters.export'], 'DELETE ' => ['commenters.delete']],
+                default => ['GET ' => ['commenters.retrieve'], 'GET export' => ['commenters.export'], 'DELETE ' => ['commenters.delete'],
+                    'DELETE avatar' => ['commenters.deleteAvatar']],
             };
             return $name[$method . ' ' . $suffix] ?? [];
         }
@@ -3583,11 +3584,12 @@ final class MockServerClient
     private const COMMENT_STATUSES = ['published', 'limited', 'pending', 'removed', 'deleted'];
     private const COMMENT_PREMODERATIONS = ['off', 'new-commenters', 'all'];
     private const COMMENT_SORTS = ['newest', 'oldest', 'top'];
-    private const COMMENT_SETTING_BOOLEANS = ['enabled', 'reactions', 'replyEmails'];
+    private const COMMENT_SETTING_BOOLEANS = ['enabled', 'reactions', 'replyEmails', 'avatarUploads'];
     private const COMMENT_THEME_COLORS = ['primary', 'background', 'surface'];
     /** A new site's comments settings, like the API's. */
     private const DEFAULT_COMMENT_SETTINGS = ['enabled' => true, 'signIn' => ['sso' => true, 'email' => true], 'premoderation' => 'off',
-        'newCommenterComments' => 3, 'sort' => 'newest', 'reactions' => true, 'replyEmails' => true, 'closeAfterDays' => null,
+        'newCommenterComments' => 3, 'sort' => 'newest', 'reactions' => true, 'replyEmails' => true, 'avatarUploads' => true,
+        'closeAfterDays' => null,
         'theme' => ['colorScheme' => 'auto', 'primary' => null, 'background' => null, 'surface' => null,
             'radius' => null, 'fontFamily' => null]];
 
@@ -3820,7 +3822,7 @@ final class MockServerClient
      * author, its status `published` unless it says otherwise.
      *
      * @return list<array{id: string, parentId: ?string, thread: array{key: string, url: ?string, title: ?string},
-     *     author: array{id: string, name: string, email: ?string, avatarUrl: ?string}, body: string, createdAt: int, status: string}>
+     *     author: array{id: string, name: string, email: ?string}, body: string, createdAt: int, status: string}>
      */
     private static function checkImportLines(mixed $lines): array
     {
@@ -3846,7 +3848,7 @@ final class MockServerClient
             $url = array_key_exists('url', $thread) ? self::checkHttpUrl($thread['url'], "$path.thread.url") : null;
             $title = array_key_exists('title', $thread) ? self::checkThreadTitle($thread['title'], "$path.thread.title") : null;
             $author = self::checkObject(self::member($line, 'author'), "$path.author");
-            self::rejectUnknownKeys($author, "$path.author", ['id', 'name', 'email', 'avatarUrl']);
+            self::rejectUnknownKeys($author, "$path.author", ['id', 'name', 'email']);
             $authorId = self::checkSourceId(self::member($author, 'id'), "$path.author.id");
             $name = self::checkString(self::member($author, 'name'), "$path.author.name", 0, self::COMMENTER_NAME_MAX_LENGTH);
             $email = null;
@@ -3856,7 +3858,6 @@ final class MockServerClient
                     self::invalid(ErrorCodes::VALIDATION_INVALID_FORMAT, "$path.author.email", $email);
                 }
             }
-            $avatarUrl = array_key_exists('avatarUrl', $author) ? self::checkHttpUrl($author['avatarUrl'], "$path.author.avatarUrl") : null;
             $body = self::member($line, 'body');
             if (!is_string($body)) {
                 self::refuse('validation/invalid-type', "$path.body", $body);
@@ -3870,7 +3871,7 @@ final class MockServerClient
             }
             $status = self::checkEnum($line['status'] ?? 'published', "$path.status", ['published', 'removed', 'deleted']);
             $checked[] = ['id' => $id, 'parentId' => $parentId, 'thread' => ['key' => $key, 'url' => $url, 'title' => $title],
-                'author' => ['id' => $authorId, 'name' => $name, 'email' => $email, 'avatarUrl' => $avatarUrl],
+                'author' => ['id' => $authorId, 'name' => $name, 'email' => $email],
                 'body' => $body, 'createdAt' => $createdAt, 'status' => $status];
         }
         return $checked;
@@ -3930,7 +3931,8 @@ final class MockServerClient
         $now = ($this->now)();
         $site = ['id' => ($this->createId)('site'), 'projectId' => $this->projectId, 'name' => $name, 'origins' => $origins,
             'defaultFolderId' => $folderId, 'comments' => self::resolveCommentSettings($comments),
-            'createdAt' => $now, 'updatedAt' => $now, 'revision' => 1];
+            // The mock makes no avatar uploader: its commenters never have pictures.
+            'avatarUploaderId' => null, 'createdAt' => $now, 'updatedAt' => $now, 'revision' => 1];
         // Like the API, a new site is 201 Created.
         $this->status = 201;
         return $this->sites[$site['id']] = $site;
@@ -4230,7 +4232,7 @@ final class MockServerClient
 
     /**
      * The ID of the site's commenter for an imported author, by `sso:<author ID>`: created on first
-     * use (named "Reader" without a name), else their name and avatar are replaced, their email
+     * use (named "Reader" without a name), else their name is replaced, their email
      * when the line has one, and `lastSeenAt` rises.
      */
     private function importCommenter(string $siteId, array $author, int $seenAt): string
@@ -4239,7 +4241,7 @@ final class MockServerClient
         $name = $author['name'] === '' ? 'Reader' : $author['name'];
         foreach ($this->commenters as $id => $candidate) {
             if ($candidate['siteId'] === $siteId && $candidate['subject'] === $subject) {
-                $this->commenters[$id] = ['name' => $name, 'avatarUrl' => $author['avatarUrl'],
+                $this->commenters[$id] = ['name' => $name,
                     'email' => ($author['email'] ?? '') !== '' ? $author['email'] : $candidate['email'],
                     'lastSeenAt' => max($candidate['lastSeenAt'], $seenAt)] + $candidate;
                 return $id;
@@ -4247,7 +4249,7 @@ final class MockServerClient
         }
         $id = ($this->createId)('cmtr');
         $this->commenters[$id] = ['id' => $id, 'siteId' => $siteId, 'subject' => $subject, 'name' => $name,
-            'avatarUrl' => $author['avatarUrl'], 'email' => $author['email'], 'replyEmails' => true, 'createdAt' => $seenAt,
+            'avatar' => null, 'email' => $author['email'], 'replyEmails' => true, 'createdAt' => $seenAt,
             'lastSeenAt' => $seenAt];
         return $id;
     }
@@ -4333,7 +4335,7 @@ final class MockServerClient
         }
         return ['id' => $comment['id'], 'siteId' => $comment['siteId'], 'threadId' => $comment['threadId'], 'parentId' => $comment['parentId'],
             'depth' => $comment['depth'], 'author' => ['id' => $comment['commenterId'], 'name' => $commenter['name'] ?? '',
-                'avatarUrl' => $commenter['avatarUrl'] ?? null],
+                'avatarUrl' => null],
             'body' => $comment['body'], 'status' => $comment['status'], 'removedBy' => $comment['removedBy'], 'assetId' => null,
             'featured' => $comment['featured'], 'likes' => $comment['likes'], 'replyCount' => $replies, 'source' => $comment['source'],
             'createdAt' => $comment['createdAt'], 'editedAt' => $comment['editedAt']];
@@ -4406,13 +4408,13 @@ final class MockServerClient
         }
         return ['id' => $commenter['id'], 'siteId' => $commenter['siteId'],
             'externalId' => str_starts_with($commenter['subject'], 'sso:') ? substr($commenter['subject'], 4) : null,
-            'name' => $commenter['name'], 'avatarUrl' => $commenter['avatarUrl'], 'email' => $commenter['email'],
+            'name' => $commenter['name'], 'avatar' => $commenter['avatar'], 'email' => $commenter['email'],
             'replyEmails' => $commenter['replyEmails'], 'publishedComments' => $published, 'createdAt' => $commenter['createdAt'],
             'lastSeenAt' => $commenter['lastSeenAt']];
     }
 
     /**
-     * GET and DELETE /commenters/:commenterId and its export (without deleted comments), like the API. Deleting a commenter
+     * GET and DELETE /commenters/:commenterId, its export (without deleted comments) and DELETE its avatar, like the API. Deleting a commenter
      * deletes their author record, and their comments become deleted placeholders with no text.
      */
     private function commenterRoute(string $method, string $commenterId, string $suffix): ?array
@@ -4440,6 +4442,10 @@ final class MockServerClient
                     }
                 }
                 return null;
+            case 'DELETE avatar':
+                $this->commenter($commenterId);
+                $this->commenters[$commenterId]['avatar'] = null;
+                return $this->toCommenter($this->commenters[$commenterId]);
         }
         throw new \LogicException("MockServerClient does not emulate $method $suffix for a commenter; enqueue a response for it");
     }

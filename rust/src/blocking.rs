@@ -503,6 +503,8 @@ blocking_methods!(CommentersClient => commenters {
     fn export(options: CommenterId) -> Result<CommenterExport>;
     /// See [`crate::CommentersClient::delete`].
     fn delete(options: CommenterId) -> Result<()>;
+    /// See [`crate::CommentersClient::delete_avatar`].
+    fn delete_avatar(options: CommenterId) -> Result<Commenter>;
 });
 impl CommentersClient<'_> {
     /// Every commenter of a site from `options.cursor` on, fetching pages as the iterator is

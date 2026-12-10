@@ -2876,6 +2876,17 @@ impl CommentersClient<'_> {
             )
             .await
     }
+    /// Removes a commenter's profile picture, so readers see their initial. A picture from
+    /// your commenter token comes back only when the token brings a new `avatar_url`.
+    pub async fn delete_avatar(&self, options: CommenterId) -> Result<Commenter> {
+        let path = format!("{}/avatar", Self::path(&options.commenter_id)?);
+        self.0
+            .call(
+                self.0
+                    .prepare_for("commenters.deleteAvatar", Method::DELETE, &path, &[])?,
+            )
+            .await
+    }
 }
 
 /// Hash list operations. Get it from [`ServerClient::hash_lists`].

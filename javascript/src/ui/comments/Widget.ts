@@ -7,8 +7,10 @@ import {
   COMMENT_BODY_MAX_LENGTH,
   COMMENT_MAX_DEPTH,
   COMMENT_REPORT_REASON_MAX_LENGTH,
+  COMMENTER_AVATAR_MAX_BYTES,
   COMMENTER_NAME_MAX_LENGTH,
 } from "../../contract/Comments";
+import type { CalmLensUploaderElement } from "../../elements";
 import {
   type Commenter,
   type CommenterSession,
@@ -237,6 +239,7 @@ class CommentsWidgetView implements CommentsWidget {
 
   destroy(): void {
     this.#destroyed = true;
+    clearTimeout(this.#avatarPoll);
     this.#load?.abort();
     this.#disconnect();
     this.#humanCheck?.remove();
@@ -492,6 +495,7 @@ class CommentsWidgetView implements CommentsWidget {
   #setSession(session: CommenterSession | undefined) {
     this.#session = session;
     this.#api.session = session?.session;
+    clearTimeout(this.#avatarPoll);
     writeCommenterSession(this.#options.site, session);
     this.#signIn = { step: "idle" };
     this.#errors.delete("sign-in");
@@ -765,6 +769,114 @@ class CommentsWidgetView implements CommentsWidget {
     this.#render();
   }
 
+  // ------ The commenter's picture
+
+  /** The picture uploader, kept across renders so an upload in progress isn't lost. */
+  #avatarUploader?: CalmLensUploaderElement;
+  #avatarUploaderLoading = false;
+  #avatarPoll?: ReturnType<typeof setTimeout>;
+
+  /** The signed-in commenter's profile changed. */
+  #updateCommenter(commenter: Commenter) {
+    if (!this.#session) return;
+    this.#session = { ...this.#session, commenter };
+    writeCommenterSession(this.#options.site, this.#session);
+    this.#options.onSessionChange?.(commenter);
+  }
+
+  async #changeAvatar(change: () => Promise<Commenter>, announcement?: string) {
+    this.#busy.add("avatar");
+    this.#errors.delete("avatar");
+    this.#render();
+    try {
+      this.#updateCommenter(await change());
+      if (announcement) this.#announce(announcement);
+      this.#watchAvatar();
+    } catch (error) {
+      this.#handleSessionError(error);
+      this.#errors.set("avatar", commentsErrorMessage(this.#messages, codeOf(error)));
+    }
+    this.#busy.delete("avatar");
+    this.#render();
+  }
+
+  /** Checks a picture that's being moderated again, until it's allowed or blocked. */
+  #watchAvatar(attempt = 0) {
+    clearTimeout(this.#avatarPoll);
+    if (this.#destroyed || attempt >= 40) return;
+    if (this.#session?.commenter.avatar?.status !== "pending") return;
+    this.#avatarPoll = setTimeout(async () => {
+      try {
+        this.#updateCommenter(await this.#api.getMe());
+      } catch (error) {
+        this.#handleSessionError(error);
+        return;
+      }
+      this.#render();
+      this.#watchAvatar(attempt + 1);
+    }, 2000);
+  }
+
+  /** The uploader element, once `<calmlens-uploader>` is defined; it's loaded on first use. */
+  #avatarUploaderElement(uploaderId: string) {
+    const registry = this.#root.ownerDocument.defaultView?.customElements;
+    if (!registry?.get("calmlens-uploader")) {
+      if (registry && !this.#avatarUploaderLoading) {
+        this.#avatarUploaderLoading = true;
+        void import("../../elements").then(
+          ({ defineCalmLensElements }) => {
+            defineCalmLensElements();
+            this.#render();
+          },
+          () => {
+            this.#avatarUploaderLoading = false;
+          },
+        );
+      }
+      return null;
+    }
+    let uploader = this.#avatarUploader;
+    if (uploader?.getAttribute("uploader-id") !== uploaderId) {
+      uploader = this.#root.ownerDocument.createElement("calmlens-uploader");
+      uploader.setAttribute("uploader-id", uploaderId);
+      uploader.setAttribute("accept", "image/*");
+      uploader.setAttribute("max-file-size", String(COMMENTER_AVATAR_MAX_BYTES));
+      if (this.#options.baseUrl) uploader.setAttribute("base-url", this.#options.baseUrl);
+      uploader.token = async () => (await this.#api.avatarUploadToken()).token;
+      uploader.addEventListener("calmlens-uploaded", (event) => {
+        const { assetId } = event.detail;
+        void this.#changeAvatar(() => this.#api.setAvatar(assetId), this.#messages.avatarUpdated);
+      });
+      this.#avatarUploader = uploader;
+    }
+    uploader.theme = this.#thread?.settings.theme ?? null;
+    uploader.toggleAttribute("disabled", this.#busy.has("avatar"));
+    return uploader;
+  }
+
+  #renderAvatarSettings(commenter: Commenter) {
+    const uploaderId = this.#thread?.settings.avatarUploaderId;
+    if (!uploaderId) return null;
+    const m = this.#messages;
+    const status = commenter.avatar?.status;
+    return el(
+      "div",
+      { class: "calmlens-comments__avatar-settings", role: "group", "aria-label": m.avatar },
+      [
+        el("p", {}, [m.avatar]),
+        status === "pending" && el("p", {}, [m.avatarPending]),
+        status === "blocked" && el("p", {}, [m.avatarBlocked]),
+        this.#avatarUploaderElement(uploaderId),
+        commenter.avatar &&
+          button(m.avatarRemove, () => void this.#changeAvatar(() => this.#api.deleteAvatar()), {
+            disabled: this.#busy.has("avatar"),
+            "data-focus": "avatar-remove",
+          }),
+        this.#renderError("avatar"),
+      ],
+    );
+  }
+
   // ------ Rendering
 
   #announce(text: string) {
@@ -923,6 +1035,7 @@ class CommentsWidgetView implements CommentsWidget {
       const details = el("details", { class: "calmlens-comments__account-menu" }, [
         el("summary", { "data-focus": "account" }, [m.account]),
         el("div", { class: "calmlens-comments__account-actions" }, [
+          this.#renderAvatarSettings(commenter),
           button(m.downloadData, () => void this.#downloadData(), {
             disabled: busy,
             "data-focus": "download",
@@ -968,7 +1081,7 @@ class CommentsWidgetView implements CommentsWidget {
         this.#accountOpen = details.open;
       });
       return el("div", { class: "calmlens-comments__account" }, [
-        this.#renderAvatar(commenter),
+        this.#renderAvatar({ name: commenter.name, avatarUrl: commenter.avatar?.url ?? null }),
         el("span", { class: "calmlens-comments__signed-in" }, [
           formatCommentsMessage(m.signedInAs, { name: commenter.name }),
         ]),
@@ -1074,20 +1187,24 @@ class CommentsWidgetView implements CommentsWidget {
     this.#render();
   }
 
+  /** The author's picture, or their initial when they have none or it doesn't load. */
   #renderAvatar(author: { name: string; avatarUrl: string | null }) {
-    return author.avatarUrl
-      ? el("img", {
-          class: "calmlens-comments__avatar",
-          src: author.avatarUrl,
-          alt: "",
-          width: 32,
-          height: 32,
-          loading: "lazy",
-          referrerpolicy: "no-referrer",
-        })
-      : el("span", { class: "calmlens-comments__avatar", "aria-hidden": "true" }, [
-          [...author.name.trim()][0]?.toUpperCase() ?? "?",
-        ]);
+    const initial = () =>
+      el("span", { class: "calmlens-comments__avatar", "aria-hidden": "true" }, [
+        [...author.name.trim()][0]?.toUpperCase() ?? "?",
+      ]);
+    if (!author.avatarUrl) return initial();
+    const image = el("img", {
+      class: "calmlens-comments__avatar",
+      src: author.avatarUrl,
+      alt: "",
+      width: 32,
+      height: 32,
+      loading: "lazy",
+      referrerpolicy: "no-referrer",
+    });
+    image.addEventListener("error", () => image.replaceWith(initial()), { once: true });
+    return image;
   }
 
   #renderError(key: string) {

@@ -242,6 +242,11 @@ func (m *CommentThreadPage) UnmarshalJSON(data []byte) error {
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
 }
 
+func (m *CommenterAvatar) UnmarshalJSON(data []byte) error {
+	type plain CommenterAvatar
+	return decodeModel(data, (*plain)(m), &m.responseJSON)
+}
+
 func (m *Commenter) UnmarshalJSON(data []byte) error {
 	type plain Commenter
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
@@ -694,6 +699,8 @@ func (m CommentTheme) String() string { return showModel(m) }
 func (m CommentThread) String() string { return showModel(m) }
 
 func (m CommentThreadPage) String() string { return showModel(m) }
+
+func (m CommenterAvatar) String() string { return showModel(m) }
 
 func (m Commenter) String() string { return showModel(m) }
 

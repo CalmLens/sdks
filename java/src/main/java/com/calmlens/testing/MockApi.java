@@ -308,6 +308,7 @@ final class MockApi {
       "commentThreads.list", "commentThreads.iterate", "commentThreads.retrieve", "commentThreads.update",
       "comments.list", "comments.iterate", "comments.retrieve", "comments.update",
       "commenters.list", "commenters.iterate", "commenters.retrieve", "commenters.export", "commenters.delete",
+      "commenters.deleteAvatar",
       "hashLists.list", "hashLists.iterate", "hashLists.retrieve", "hashLists.create", "hashLists.update", "hashLists.delete",
       "hashLists.listEntries", "hashLists.iterateEntries", "hashLists.addEntry", "hashLists.removeEntry",
       "policies.list", "policies.iterate", "policies.retrieve", "policies.create", "policies.update", "policies.reset",
@@ -466,6 +467,7 @@ final class MockApi {
       case "commenters GET " -> Set.of("commenters.retrieve");
       case "commenters GET export" -> Set.of("commenters.export");
       case "commenters DELETE " -> Set.of("commenters.delete");
+      case "commenters DELETE avatar" -> Set.of("commenters.deleteAvatar");
       default -> Set.of();
     };
   }
@@ -3446,10 +3448,10 @@ final class MockApi {
   private static final List<String> COMMENT_PREMODERATIONS = List.of("off", "new-commenters", "all");
   private static final List<String> COMMENT_SORTS = List.of("newest", "oldest", "top");
   private static final List<String> COMMENT_STATUSES = List.of("published", "limited", "pending", "removed", "deleted");
-  private static final List<String> COMMENT_SETTING_BOOLEANS = List.of("enabled", "reactions", "replyEmails");
+  private static final List<String> COMMENT_SETTING_BOOLEANS = List.of("enabled", "reactions", "replyEmails", "avatarUploads");
   private static final List<String> COMMENT_THEME_COLORS = List.of("primary", "background", "surface");
   private static final List<String> COMMENT_SETTINGS_KEYS = List.of("enabled", "signIn", "premoderation", "newCommenterComments",
-      "sort", "reactions", "replyEmails", "closeAfterDays", "theme");
+      "sort", "reactions", "replyEmails", "avatarUploads", "closeAfterDays", "theme");
   private static final List<String> COMMENT_THEME_KEYS = List.of("colorScheme", "primary", "background", "surface", "radius",
       "fontFamily");
 
@@ -3466,6 +3468,7 @@ final class MockApi {
     settings.addProperty("sort", "newest");
     settings.addProperty("reactions", true);
     settings.addProperty("replyEmails", true);
+    settings.addProperty("avatarUploads", true);
     settings.add("closeAfterDays", JsonNull.INSTANCE);
     JsonObject theme = new JsonObject();
     theme.addProperty("colorScheme", "auto");
@@ -3627,7 +3630,7 @@ final class MockApi {
 
   /** An import line as COMMENT_IMPORT_LINE_SCHEMA reads it. */
   private record ImportLine(String id, String parentId, String threadKey, JsonElement threadUrl, JsonElement threadTitle,
-      String authorId, String authorName, JsonElement authorEmail, JsonElement authorAvatarUrl, String body, long createdAt, String status) {}
+      String authorId, String authorName, JsonElement authorEmail, String body, long createdAt, String status) {}
 
   private static String checkSourceId(JsonElement value, String path) throws Failure {
     if (!isString(value)) throw Failure.validation("validation/invalid-type", path, value);
@@ -3657,7 +3660,7 @@ final class MockApi {
       JsonElement url = thread.has("url") ? checkHttpUrl(thread.get("url"), path + ".thread.url") : JsonNull.INSTANCE;
       JsonElement title = thread.has("title") ? checkThreadTitle(thread.get("title"), path + ".thread.title") : JsonNull.INSTANCE;
       JsonObject author = checkObject(line.get("author"), path + ".author");
-      rejectUnknownKeys(author, path + ".author", List.of("id", "name", "email", "avatarUrl"));
+      rejectUnknownKeys(author, path + ".author", List.of("id", "name", "email"));
       String authorId = checkSourceId(author.get("id"), path + ".author.id");
       String name = checkString(author.get("name"), path + ".author.name", 0, COMMENTER_NAME_MAX_LENGTH);
       JsonElement email = JsonNull.INSTANCE;
@@ -3666,7 +3669,6 @@ final class MockApi {
         if (!EMAIL.matcher(address).matches()) throw Failure.validation(ErrorCodes.VALIDATION_INVALID_FORMAT, path + ".author.email", new JsonPrimitive(address));
         email = new JsonPrimitive(address);
       }
-      JsonElement avatarUrl = author.has("avatarUrl") ? checkHttpUrl(author.get("avatarUrl"), path + ".author.avatarUrl") : JsonNull.INSTANCE;
       JsonElement body = line.get("body");
       if (!isString(body)) throw Failure.validation("validation/invalid-type", path + ".body", body);
       if (body.getAsString().length() > COMMENT_BODY_MAX_LENGTH) throw Failure.validation("validation/too-big", path + ".body", body);
@@ -3674,7 +3676,7 @@ final class MockApi {
       if (!(createdAt instanceof JsonPrimitive number && isWhole(number))) throw Failure.validation("validation/invalid-type", path + ".createdAt", createdAt);
       JsonElement status = line.has("status") ? line.get("status") : new JsonPrimitive("published");
       checkEnum(status, path + ".status", List.of("published", "removed", "deleted"));
-      checked.add(new ImportLine(id, parentId, key, url, title, authorId, name, email, avatarUrl, body.getAsString(),
+      checked.add(new ImportLine(id, parentId, key, url, title, authorId, name, email, body.getAsString(),
           createdAt.getAsLong(), status.getAsString()));
     }
     return checked;
@@ -3745,6 +3747,8 @@ final class MockApi {
     site.add("origins", origins);
     site.add("defaultFolderId", defaultFolderId);
     site.add("comments", resolveCommentSettings(comments, defaultCommentSettings()));
+    // The mock makes no avatar uploader: its commenters never have pictures.
+    site.add("avatarUploaderId", JsonNull.INSTANCE);
     site.addProperty("createdAt", now);
     site.addProperty("updatedAt", now);
     site.addProperty("revision", 1);
@@ -3879,7 +3883,7 @@ final class MockApi {
 
   /**
    * The site's commenter for an imported author, by {@code sso:<author ID>}: created on first use,
-   * else their name and avatar are replaced, their email when the line has one, and {@code
+   * else their name is replaced, their email when the line has one, and {@code
    * lastSeenAt} rises.
    */
   private JsonObject importCommenter(String siteId, ImportLine line) {
@@ -3889,7 +3893,6 @@ final class MockApi {
         .filter(candidate -> siteId.equals(str(candidate, "siteId")) && subject.equals(str(candidate, "subject"))).findFirst().orElse(null);
     if (existing != null) {
       existing.addProperty("name", name);
-      existing.add("avatarUrl", line.authorAvatarUrl());
       if (!line.authorEmail().isJsonNull()) existing.add("email", line.authorEmail());
       existing.addProperty("lastSeenAt", Math.max(existing.get("lastSeenAt").getAsLong(), line.createdAt()));
       return existing;
@@ -3899,7 +3902,7 @@ final class MockApi {
     commenter.addProperty("siteId", siteId);
     commenter.addProperty("subject", subject);
     commenter.addProperty("name", name);
-    commenter.add("avatarUrl", line.authorAvatarUrl());
+    commenter.add("avatar", JsonNull.INSTANCE);
     commenter.add("email", line.authorEmail());
     commenter.addProperty("replyEmails", true);
     commenter.addProperty("createdAt", line.createdAt());
@@ -3964,7 +3967,7 @@ final class MockApi {
     JsonObject author = new JsonObject();
     author.add("id", comment.get("commenterId"));
     author.addProperty("name", commenter == null ? "" : str(commenter, "name"));
-    author.add("avatarUrl", commenter == null ? JsonNull.INSTANCE : commenter.get("avatarUrl"));
+    author.add("avatarUrl", JsonNull.INSTANCE);
     view.add("author", author);
     for (String key : List.of("body", "status", "removedBy")) view.add(key, comment.get(key));
     view.add("assetId", JsonNull.INSTANCE);
@@ -4025,7 +4028,7 @@ final class MockApi {
     view.add("id", commenter.get("id"));
     view.add("siteId", commenter.get("siteId"));
     view.add("externalId", subject.startsWith("sso:") ? new JsonPrimitive(subject.substring(4)) : JsonNull.INSTANCE);
-    for (String key : List.of("name", "avatarUrl", "email", "replyEmails")) view.add(key, commenter.get(key));
+    for (String key : List.of("name", "avatar", "email", "replyEmails")) view.add(key, commenter.get(key));
     view.addProperty("publishedComments", published);
     view.add("createdAt", commenter.get("createdAt"));
     view.add("lastSeenAt", commenter.get("lastSeenAt"));
@@ -4099,6 +4102,11 @@ final class MockApi {
       case "commenters GET ": return toCommenter(commenter(id));
       case "commenters GET export": return exportCommenter(id);
       case "commenters DELETE ": deleteCommenter(id, now); return null;
+      case "commenters DELETE avatar": {
+        JsonObject commenter = commenter(id);
+        commenter.add("avatar", JsonNull.INSTANCE);
+        return toCommenter(commenter);
+      }
       default: throw unsupported(method, "/" + root + "/" + id + "/" + suffix);
     }
   }

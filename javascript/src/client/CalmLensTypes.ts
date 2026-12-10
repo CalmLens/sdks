@@ -925,7 +925,10 @@ export interface CommenterTokenUser {
   id: string;
   /** The name readers see. */
   name: string;
-  /** An avatar image URL. */
+  /**
+   * The user's picture's URL. CalmLens imports it once per URL after sign-in, moderates it and
+   * serves it from its CDN; a picture the commenter uploaded themselves is kept instead.
+   */
   avatarUrl?: string;
   /** An email address for reply emails. */
   email?: string;

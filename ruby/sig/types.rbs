@@ -302,6 +302,7 @@ module CalmLens
     ?sort: comment_sort,
     ?reactions: bool,
     ?reply_emails: bool,
+    ?avatar_uploads: bool,
     # Days after a thread's first comment that it closes, 1 to 3650; nil never closes it.
     ?close_after_days: Integer?,
     ?theme: comment_theme_input
@@ -320,7 +321,7 @@ module CalmLens
     id: String,
     ?parent_id: String?,
     thread: { key: String, ?url: String?, ?title: String? },
-    author: { id: String, name: String, ?email: String?, ?avatar_url: String? },
+    author: { id: String, name: String, ?email: String? },
     body: String,
     # When it was posted, in milliseconds since the Unix epoch.
     created_at: Integer,

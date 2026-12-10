@@ -14,7 +14,7 @@ use CalmLens\CalmLensObject;
  * @property-read string $siteId
  * @property-read null|string $externalId
  * @property-read string $name
- * @property-read null|string $avatarUrl
+ * @property-read null|CommenterAvatar $avatar their profile picture; null when they have none
  * @property-read null|string $email
  * @property-read bool $replyEmails
  * @property-read int $publishedComments
@@ -23,4 +23,7 @@ use CalmLens\CalmLensObject;
  */
 final class Commenter extends CalmLensObject
 {
+    protected const FIELDS = [
+        'avatar' => CommenterAvatar::class,
+    ];
 }

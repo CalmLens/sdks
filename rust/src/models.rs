@@ -7998,6 +7998,8 @@ pub struct CommentSettings {
     pub reactions: bool,
     /// Whether commenters can get an email when someone replies.
     pub reply_emails: bool,
+    /// Whether commenters can upload their own profile picture.
+    pub avatar_uploads: bool,
     /// Days after a thread's creation when it closes to new comments, or None to keep it open.
     #[serde(default)]
     pub close_after_days: Option<u32>,
@@ -8036,6 +8038,9 @@ pub struct CommentSettingsUpdate {
     /// Whether commenters can get an email when someone replies.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reply_emails: Option<bool>,
+    /// Whether commenters can upload their own profile picture.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub avatar_uploads: Option<bool>,
     /// Days after a thread's creation when it closes, 1 to 3650; `Patch::Null` keeps threads
     /// open.
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
@@ -8084,6 +8089,11 @@ impl CommentSettingsUpdate {
         self.reply_emails = Some(value);
         self
     }
+    /// Whether commenters can upload their own profile picture.
+    pub fn avatar_uploads(mut self, value: bool) -> Self {
+        self.avatar_uploads = Some(value);
+        self
+    }
     /// Days after a thread's creation when it closes, 1 to 3650.
     pub fn close_after_days(mut self, value: u32) -> Self {
         self.close_after_days = Patch::Value(value);
@@ -8121,6 +8131,9 @@ pub struct Site {
     pub default_folder_id: Option<String>,
     /// The CalmLens Comments settings.
     pub comments: CommentSettings,
+    /// The uploader commenters' profile pictures go through; `None` until the site has one.
+    #[serde(default)]
+    pub avatar_uploader_id: Option<String>,
     /// Milliseconds since the Unix epoch.
     pub created_at: u64,
     /// Milliseconds since the Unix epoch.
@@ -8734,9 +8747,6 @@ pub struct CommentImportAuthor {
     /// An email address.
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
     pub email: Patch<String>,
-    /// An avatar image URL.
-    #[serde(default, skip_serializing_if = "Patch::is_missing")]
-    pub avatar_url: Patch<String>,
 }
 impl CommentImportAuthor {
     /// The author `id` named `name`; set the rest with the methods below.
@@ -8745,17 +8755,11 @@ impl CommentImportAuthor {
             id: id.into(),
             name: name.into(),
             email: Patch::Missing,
-            avatar_url: Patch::Missing,
         }
     }
     /// An email address.
     pub fn email(mut self, value: impl Into<String>) -> Self {
         self.email = Patch::Value(value.into());
-        self
-    }
-    /// An avatar image URL.
-    pub fn avatar_url(mut self, value: impl Into<String>) -> Self {
-        self.avatar_url = Patch::Value(value.into());
         self
     }
 }
@@ -9409,6 +9413,48 @@ impl UpdateComment {
     }
 }
 
+string_enum! {
+    /// Where a commenter's profile picture came from.
+    CommenterAvatarSource {
+        /// The commenter uploaded it.
+        Upload = "upload",
+        /// Imported from your commenter token's `avatar_url`.
+        Sso = "sso",
+    }
+}
+
+string_enum! {
+    /// Whether readers see a commenter's profile picture.
+    CommenterAvatarStatus {
+        /// Still being checked.
+        Pending = "pending",
+        /// Readers see it.
+        Allowed = "allowed",
+        /// Readers don't see it.
+        Blocked = "blocked",
+    }
+}
+
+/// A commenter's profile picture.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct CommenterAvatar {
+    /// The picture's upload, through the site's avatar uploader.
+    pub asset_id: String,
+    /// Where it came from.
+    pub source: CommenterAvatarSource,
+    /// Whether readers see it.
+    pub status: CommenterAvatarStatus,
+    /// Its CDN URL, when its status is `Allowed`.
+    #[serde(default)]
+    pub url: Option<String>,
+}
+
 /// Someone who comments on a site. Their ID is also their `author_id` in
 /// [`AuthorsClient`](crate::AuthorsClient), which holds their strikes and status.
 #[cfg_attr(
@@ -9428,9 +9474,9 @@ pub struct Commenter {
     pub external_id: Option<String>,
     /// The name readers see.
     pub name: String,
-    /// The avatar image URL, or None.
+    /// Their profile picture, or None when they have none.
     #[serde(default)]
-    pub avatar_url: Option<String>,
+    pub avatar: Option<CommenterAvatar>,
     /// The email address, or None.
     #[serde(default)]
     pub email: Option<String>,
@@ -9647,7 +9693,9 @@ pub struct CommenterTokenUser {
     pub id: String,
     /// The name readers see.
     pub name: String,
-    /// An avatar image URL. Left out of the token when empty.
+    /// The user's picture's URL. Left out of the token when empty. CalmLens imports it once per
+    /// URL, moderates it and serves it from its CDN; a picture the commenter uploaded themselves
+    /// takes precedence.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub avatar_url: Option<String>,
     /// An email address for reply emails. Left out of the token when empty.

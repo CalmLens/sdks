@@ -114,12 +114,13 @@ module CalmLens
       COMMENT_STATUSES = %w[published limited pending removed deleted].freeze
       COMMENT_PREMODERATIONS = %w[off new-commenters all].freeze
       COMMENT_SORTS = %w[newest oldest top].freeze
-      COMMENT_SETTING_BOOLEANS = %w[enabled reactions replyEmails].freeze
+      COMMENT_SETTING_BOOLEANS = %w[enabled reactions replyEmails avatarUploads].freeze
       COMMENT_THEME_COLORS = %w[primary background surface].freeze
       # A new site's comments settings (DEFAULT_COMMENT_SETTINGS).
       DEFAULT_COMMENT_SETTINGS = {
         'enabled' => true, 'signIn' => { 'sso' => true, 'email' => true }.freeze, 'premoderation' => 'off',
-        'newCommenterComments' => 3, 'sort' => 'newest', 'reactions' => true, 'replyEmails' => true, 'closeAfterDays' => nil,
+        'newCommenterComments' => 3, 'sort' => 'newest', 'reactions' => true, 'replyEmails' => true, 'avatarUploads' => true,
+        'closeAfterDays' => nil,
         'theme' => { 'colorScheme' => 'auto', 'primary' => nil, 'background' => nil, 'surface' => nil, 'radius' => nil,
                      'fontFamily' => nil }.freeze
       }.freeze
@@ -2755,7 +2756,10 @@ module CalmLens
         default_folder = site_folder_id(json['defaultFolderId'])
         now = @now.call
         site = { 'id' => @create_id.call('site'), 'projectId' => @project_id, 'name' => name, 'origins' => origins,
-                 'defaultFolderId' => default_folder, 'comments' => resolve_comment_settings(comments),
+                 'defaultFolderId' => default_folder,
+                 'comments' => resolve_comment_settings(comments),
+                 # The mock makes no avatar uploader: its commenters never have pictures.
+                 'avatarUploaderId' => nil,
                  'createdAt' => now, 'updatedAt' => now, 'revision' => 1 }
         @state.sites[site['id']] = site
         respond(201, deep_copy(site))
@@ -2953,7 +2957,7 @@ module CalmLens
 
       def check_import_author(value, path)
         author = check_object(value, path)
-        reject_unknown_keys(author, path, %w[id name email avatarUrl])
+        reject_unknown_keys(author, path, %w[id name email])
         id = check_source_id(MockValidation.at(author, 'id'), "#{path}.id")
         name = check_text(MockValidation.at(author, 'name'), "#{path}.name", 0, COMMENTER_NAME_MAX_LENGTH)
         email = nil
@@ -2961,7 +2965,7 @@ module CalmLens
           email = check_text(author['email'], "#{path}.email", 0, 320).downcase
           invalid!('validation/invalid-format', "#{path}.email", email) unless email.match?(/\A[^\s@]+@[^\s@]+\.[^\s@]+\z/)
         end
-        { 'id' => id, 'name' => name, 'email' => email, 'avatarUrl' => check_http_url(author['avatarUrl'], "#{path}.avatarUrl") }
+        { 'id' => id, 'name' => name, 'email' => email }
       end
 
       # `POST /sites/:siteId/comment-imports`, line by line in order, like CommentServerApi.ts: a line
@@ -3023,19 +3027,19 @@ module CalmLens
       end
 
       # The site's commenter for an imported author, by `sso:<author ID>`: created on first use, else
-      # their name and avatar are replaced, their email when the line has one, and `lastSeenAt` rises.
+      # their name is replaced, their email when the line has one, and `lastSeenAt` rises.
       def import_commenter(site_id, author, seen_at)
         subject = "sso:#{author['id']}"
         name = author['name'].empty? ? 'Reader' : author['name']
         existing = @state.commenters.each_value.find { |item| item['siteId'] == site_id && item['subject'] == subject }
         if existing
-          existing.merge!('name' => name, 'avatarUrl' => author['avatarUrl'], 'lastSeenAt' => [existing['lastSeenAt'], seen_at].max)
+          existing.merge!('name' => name, 'lastSeenAt' => [existing['lastSeenAt'], seen_at].max)
           existing['email'] = author['email'] if author['email']
           return existing
         end
 
         commenter = { 'id' => @create_id.call('cmtr'), 'siteId' => site_id, 'subject' => subject, 'name' => name,
-                      'avatarUrl' => author['avatarUrl'], 'email' => author['email'], 'replyEmails' => true,
+                      'avatar' => nil, 'email' => author['email'], 'replyEmails' => true,
                       'createdAt' => seen_at, 'lastSeenAt' => seen_at }
         @state.commenters[commenter['id']] = commenter
       end
@@ -3092,7 +3096,7 @@ module CalmLens
         { 'id' => comment['id'], 'siteId' => comment['siteId'], 'threadId' => comment['threadId'],
           'parentId' => comment['parentId'], 'depth' => comment['depth'],
           'author' => { 'id' => comment['commenterId'], 'name' => commenter ? commenter['name'] : '',
-                        'avatarUrl' => commenter&.fetch('avatarUrl') },
+                        'avatarUrl' => nil },
           'body' => comment['body'], 'status' => comment['status'], 'removedBy' => comment['removedBy'], 'assetId' => nil,
           'featured' => comment['featured'], 'likes' => comment['likes'], 'replyCount' => replies,
           'source' => comment['source'], 'createdAt' => comment['createdAt'], 'editedAt' => comment['editedAt'] }
@@ -3149,7 +3153,7 @@ module CalmLens
         subject = commenter['subject']
         { 'id' => commenter['id'], 'siteId' => commenter['siteId'],
           'externalId' => subject.start_with?('sso:') ? subject.delete_prefix('sso:') : nil, 'name' => commenter['name'],
-          'avatarUrl' => commenter['avatarUrl'], 'email' => commenter['email'], 'replyEmails' => commenter['replyEmails'],
+          'avatar' => commenter['avatar'], 'email' => commenter['email'], 'replyEmails' => commenter['replyEmails'],
           'publishedComments' => published, 'createdAt' => commenter['createdAt'], 'lastSeenAt' => commenter['lastSeenAt'] }
       end
 
@@ -3166,8 +3170,16 @@ module CalmLens
         in ['GET', []] then show_commenter(find_commenter(parts[1]))
         in ['GET', ['export']] then export_commenter(parts[1])
         in ['DELETE', []] then delete_commenter(parts[1])
+        in ['DELETE', ['avatar']] then delete_commenter_avatar(parts[1])
         else route_not_found!(method, parts)
         end
+      end
+
+      # `DELETE /commenters/:commenterId/avatar`: the commenter's picture goes.
+      def delete_commenter_avatar(commenter_id)
+        commenter = find_commenter(commenter_id)
+        commenter['avatar'] = nil
+        show_commenter(commenter)
       end
 
       # `GET /commenters/:commenterId/export`: their profile and comments other than deleted ones,

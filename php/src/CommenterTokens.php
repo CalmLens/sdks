@@ -27,7 +27,9 @@ final class CommenterTokens
      * Signs a token for `user` (your user's `id`, the `name` readers see, and an optional
      * `avatarUrl` and `email` for reply emails) on the site `siteId`, lasting `expiresInSeconds`
      * (at least 1, 600 by default; over 3600 signs for 3600). Give `token` to the comments widget
-     * on your page; `expiresAt` is Unix milliseconds.
+     * on your page; `expiresAt` is Unix milliseconds. CalmLens imports the `avatarUrl` picture
+     * once per URL, moderates it and serves it from its CDN; a picture the commenter uploaded
+     * themselves takes precedence.
      *
      * @param array{
      *     siteId: string, user: array{id: string, name: string, avatarUrl?: ?string, email?: ?string},

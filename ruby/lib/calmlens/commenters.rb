@@ -47,6 +47,16 @@ module CalmLens
       end
     end
 
+    # Removes a commenter's profile picture, so readers see their initial. A picture from your
+    # sign-in token comes back only when the token brings a new `avatar_url`.
+    # @param commenter_id [String]
+    # @return [Commenter]
+    def delete_avatar(commenter_id, **options)
+      call(with_ids(options, commenter_id: commenter_id), __method__) do |api, request|
+        build(Commenter, request('DELETE', "#{commenter_path(api)}/avatar", request_options: request))
+      end
+    end
+
     private
 
     def commenter_path(api) = "/commenters/#{Internal.segment(api['commenterId'])}"

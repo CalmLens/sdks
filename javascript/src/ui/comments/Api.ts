@@ -213,6 +213,21 @@ export class CommentsApi {
   deleteMe(): Promise<void> {
     return this.#request("DELETE", this.paths.me, { session: true });
   }
+
+  /** An upload token for one picture through the site's avatar uploader. */
+  avatarUploadToken(): Promise<{ token: string; uploaderId: string; expiresAt: number }> {
+    return this.#request("POST", this.paths.avatarUploadToken, { session: true });
+  }
+
+  /** Makes a picture uploaded with `avatarUploadToken` the commenter's picture. */
+  setAvatar(assetId: string): Promise<Commenter> {
+    return this.#request("PUT", this.paths.avatar, { body: { assetId }, session: true });
+  }
+
+  /** Removes the commenter's picture. */
+  deleteAvatar(): Promise<Commenter> {
+    return this.#request("DELETE", this.paths.avatar, { session: true });
+  }
 }
 
 /**

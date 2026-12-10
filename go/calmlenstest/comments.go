@@ -49,7 +49,7 @@ var (
 	commentSorts          = []string{"newest", "oldest", "top"}
 	commentStatuses       = []string{"published", "limited", "pending", "removed", "deleted"}
 	commentThemeColors    = []string{"primary", "background", "surface"}
-	commentSettingKeys    = []string{"enabled", "signIn", "premoderation", "newCommenterComments", "sort", "reactions", "replyEmails", "closeAfterDays", "theme"}
+	commentSettingKeys    = []string{"enabled", "signIn", "premoderation", "newCommenterComments", "sort", "reactions", "replyEmails", "avatarUploads", "closeAfterDays", "theme"}
 	commentThemeKeys      = []string{"colorScheme", "primary", "background", "surface", "radius", "fontFamily"}
 	// newestFirstOrdering is every comments list's order: createdAt, then ID, newest first.
 	newestFirstOrdering = []sortRule{{Field: "createdAt", Direction: sortDescending}, {Field: "id", Direction: sortDescending}}
@@ -59,7 +59,7 @@ var (
 func defaultCommentSettings() calmlens.JSON {
 	return calmlens.JSON{
 		"enabled": true, "signIn": calmlens.JSON{"sso": true, "email": true}, "premoderation": "off",
-		"newCommenterComments": 3, "sort": "newest", "reactions": true, "replyEmails": true, "closeAfterDays": nil,
+		"newCommenterComments": 3, "sort": "newest", "reactions": true, "replyEmails": true, "avatarUploads": true, "closeAfterDays": nil,
 		"theme": calmlens.JSON{"colorScheme": "auto", "primary": nil, "background": nil, "surface": nil, "radius": nil, "fontFamily": nil},
 	}
 }
@@ -212,7 +212,7 @@ func checkCommentSettings(value any, path string) (calmlens.JSON, error) {
 		return nil, err
 	}
 	checked := maps.Clone(settings)
-	for _, key := range []string{"enabled", "reactions", "replyEmails"} {
+	for _, key := range []string{"enabled", "reactions", "replyEmails", "avatarUploads"} {
 		if setting, ok := settings[key]; ok {
 			if _, isBool := setting.(bool); !isBool {
 				return nil, validation("validation/invalid-type", path+"."+key, setting)
@@ -311,7 +311,7 @@ type importLine struct {
 	id, parentID, key, body, status string
 	url, title                      any
 	authorID, name                  string
-	email, avatarURL                any
+	email                           any
 	createdAt                       int64
 }
 
@@ -379,7 +379,7 @@ func checkImportLines(value any) ([]importLine, error) {
 		if err != nil {
 			return nil, err
 		}
-		if err = rejectUnknownKeys(author, path+".author", []string{"id", "name", "email", "avatarUrl"}); err != nil {
+		if err = rejectUnknownKeys(author, path+".author", []string{"id", "name", "email"}); err != nil {
 			return nil, err
 		}
 		if result.authorID, err = checkSourceID(field(author, "id"), path+".author.id"); err != nil {
@@ -398,9 +398,6 @@ func checkImportLines(value any) ([]importLine, error) {
 				return nil, validation("validation/invalid-format", path+".author.email", lowered)
 			}
 			result.email = lowered
-		}
-		if result.avatarURL, err = checkHTTPURL(author["avatarUrl"], path+".author.avatarUrl"); err != nil {
-			return nil, err
 		}
 		body, isText := line["body"].(string)
 		if !isText {
@@ -517,7 +514,9 @@ func (m *MockServerClient) createSite(body calmlens.JSON, now int64) (any, error
 	}
 	site := calmlens.JSON{
 		"id": m.options.CreateID("site"), "projectId": m.options.ProjectID, "name": name, "origins": origins,
-		"defaultFolderId": defaultFolderID, "comments": resolveCommentSettings(comments, defaultCommentSettings()), "createdAt": now, "updatedAt": now, "revision": int64(1),
+		"defaultFolderId": defaultFolderID, "comments": resolveCommentSettings(comments, defaultCommentSettings()),
+		// The mock makes no avatar uploader: its commenters never have pictures.
+		"avatarUploaderId": nil, "createdAt": now, "updatedAt": now, "revision": int64(1),
 	}
 	m.DatabaseStorage.Sites[text(site["id"])] = site
 	return site, nil
@@ -721,14 +720,14 @@ func (m *MockServerClient) importThread(siteID string, line importLine) calmlens
 }
 
 // importCommenter is the site's commenter for the line's author, by "sso:<author ID>": created on
-// first use, else their name and avatar are replaced, their email when the line has one, and
+// first use, else their name is replaced, their email when the line has one, and
 // lastSeenAt rises.
 func (m *MockServerClient) importCommenter(siteID string, line importLine) calmlens.JSON {
 	subject := "sso:" + line.authorID
 	name := cmp.Or(line.name, "Reader")
 	for _, commenter := range m.DatabaseStorage.Commenters {
 		if commenter["siteId"] == siteID && commenter["subject"] == subject {
-			commenter["name"], commenter["avatarUrl"] = name, line.avatarURL
+			commenter["name"] = name
 			if line.email != nil {
 				commenter["email"] = line.email
 			}
@@ -737,7 +736,7 @@ func (m *MockServerClient) importCommenter(siteID string, line importLine) calml
 		}
 	}
 	commenter := calmlens.JSON{
-		"id": m.options.CreateID("cmtr"), "siteId": siteID, "subject": subject, "name": name, "avatarUrl": line.avatarURL,
+		"id": m.options.CreateID("cmtr"), "siteId": siteID, "subject": subject, "name": name, "avatar": nil,
 		"email": line.email, "replyEmails": true, "createdAt": line.createdAt, "lastSeenAt": line.createdAt,
 	}
 	m.DatabaseStorage.Commenters[text(commenter["id"])] = commenter
@@ -860,7 +859,7 @@ func (m *MockServerClient) updateCommentThread(id string, body calmlens.JSON) (a
 func (m *MockServerClient) toComment(comment calmlens.JSON) calmlens.JSON {
 	author := calmlens.JSON{"id": comment["commenterId"], "name": "", "avatarUrl": nil}
 	if commenter := m.DatabaseStorage.Commenters[text(comment["commenterId"])]; commenter != nil {
-		author["name"], author["avatarUrl"] = commenter["name"], commenter["avatarUrl"]
+		author["name"] = commenter["name"]
 	}
 	replies := 0
 	for _, reply := range m.DatabaseStorage.Comments {
@@ -970,7 +969,7 @@ func (m *MockServerClient) toCommenter(commenter calmlens.JSON) calmlens.JSON {
 		externalID = subject
 	}
 	view := calmlens.JSON{"externalId": externalID, "publishedComments": published}
-	for _, key := range []string{"id", "siteId", "name", "avatarUrl", "email", "replyEmails", "createdAt", "lastSeenAt"} {
+	for _, key := range []string{"id", "siteId", "name", "avatar", "email", "replyEmails", "createdAt", "lastSeenAt"} {
 		view[key] = commenter[key]
 	}
 	return view
@@ -1011,6 +1010,13 @@ func (m *MockServerClient) commenterRoute(method, id, suffix string, now int64) 
 		return m.exportCommenter(id)
 	case method == "DELETE" && suffix == "":
 		return m.deleteCommenter(id, now)
+	case method == "DELETE" && suffix == "avatar":
+		commenter, err := m.findCommenter(id)
+		if err != nil {
+			return nil, err
+		}
+		commenter["avatar"] = nil
+		return m.toCommenter(commenter), nil
 	}
 	return nil, errUnknownRoute
 }

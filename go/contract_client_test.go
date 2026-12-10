@@ -524,6 +524,8 @@ func invoke(t *testing.T, ctx context.Context, c *ServerClient, operation string
 		return one(c.Commenters.Export(ctx, into[CommenterIDOptions](t, args)))
 	case "commenters.delete":
 		return fixtureCall{}, c.Commenters.Delete(ctx, into[CommenterIDOptions](t, args))
+	case "commenters.deleteAvatar":
+		return one(c.Commenters.DeleteAvatar(ctx, into[CommenterIDOptions](t, args)))
 	case "hashLists.list":
 		return one(c.HashLists.List(ctx, into[ListHashListsOptions](t, args)))
 	case "hashLists.retrieve":

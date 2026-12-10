@@ -9,14 +9,12 @@ public final class CommentImportAuthorParams extends ApiParams {
   @Required private final @Nullable String id;
   @Required private final @Nullable String name;
   private final @Nullable Patch<String> email;
-  private final @Nullable Patch<String> avatarUrl;
 
   private CommentImportAuthorParams(Builder builder) {
     super(builder);
     this.id = builder.id;
     this.name = builder.name;
     this.email = builder.email;
-    this.avatarUrl = builder.avatarUrl;
   }
 
   /** @return a builder with nothing set */
@@ -31,16 +29,12 @@ public final class CommentImportAuthorParams extends ApiParams {
   /** @return their email address: empty when unset or cleared; a cleared option is sent as null (see {@link #isCleared(String)}) */
   public java.util.Optional<String> getEmail() { return java.util.Optional.ofNullable(email == null ? null : email.get()); }
 
-  /** @return their avatar image URL: empty when unset or cleared; a cleared option is sent as null (see {@link #isCleared(String)}) */
-  public java.util.Optional<String> getAvatarUrl() { return java.util.Optional.ofNullable(avatarUrl == null ? null : avatarUrl.get()); }
-
   /**
    * @param name an option's API name
    * @return whether the option is cleared: sent as null
    */
   public boolean isCleared(String name) {
-    return (name.equals("email") && email != null && email.isClear())
-        || (name.equals("avatarUrl") && avatarUrl != null && avatarUrl.isClear());
+    return name.equals("email") && email != null && email.isClear();
   }
 
   /** Builds {@link CommentImportAuthorParams}. */
@@ -48,7 +42,6 @@ public final class CommentImportAuthorParams extends ApiParams {
     private @Nullable String id;
     private @Nullable String name;
     private @Nullable Patch<String> email;
-    private @Nullable Patch<String> avatarUrl;
 
     private Builder() {}
 
@@ -76,19 +69,6 @@ public final class CommentImportAuthorParams extends ApiParams {
      * @return this builder
      */
     public Builder clearEmail() { this.email = Patch.clear(); return this; }
-
-    /**
-     * @param value their avatar image URL; null unsets it
-     * @return this builder
-     */
-    public Builder setAvatarUrl(@Nullable String value) { this.avatarUrl = value == null ? null : Patch.value(value); return this; }
-
-    /**
-     * Sends null for avatarUrl: no avatar.
-     *
-     * @return this builder
-     */
-    public Builder clearAvatarUrl() { this.avatarUrl = Patch.clear(); return this; }
 
     /**
      * @return the params

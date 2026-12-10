@@ -50,7 +50,6 @@ final class WordPressComments
             if (!$comment || !$post) {
                 continue;
             }
-            $avatar = get_avatar_url($comment);
             $name = trim((string) $comment->comment_author);
             $lines[] = ImportLine::build([
                 'id' => $id,
@@ -59,7 +58,6 @@ final class WordPressComments
                 'userId' => (int) $comment->user_id,
                 'authorName' => $name !== '' ? $name : __('Anonymous', 'calmlens-comments'),
                 'authorEmail' => (string) $comment->comment_author_email,
-                'avatarUrl' => is_string($avatar) ? $avatar : null,
                 'content' => (string) $comment->comment_content,
                 'createdAt' => self::createdAt($comment),
             ], [

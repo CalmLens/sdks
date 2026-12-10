@@ -14,6 +14,7 @@ public final class CommentSettingsParams extends ApiParams {
   private final @Nullable CommentSort sort;
   private final @Nullable Boolean reactions;
   private final @Nullable Boolean replyEmails;
+  private final @Nullable Boolean avatarUploads;
   private final @Nullable Patch<Integer> closeAfterDays;
   private final @Nullable CommentThemeParams theme;
 
@@ -26,6 +27,7 @@ public final class CommentSettingsParams extends ApiParams {
     this.sort = builder.sort;
     this.reactions = builder.reactions;
     this.replyEmails = builder.replyEmails;
+    this.avatarUploads = builder.avatarUploads;
     this.closeAfterDays = builder.closeAfterDays;
     this.theme = builder.theme;
   }
@@ -54,6 +56,9 @@ public final class CommentSettingsParams extends ApiParams {
   /** @return whether commenters who gave an email address are told about replies; empty when unset */
   public java.util.Optional<Boolean> getReplyEmails() { return java.util.Optional.ofNullable(replyEmails); }
 
+  /** @return whether commenters can upload their own profile picture; empty when unset */
+  public java.util.Optional<Boolean> getAvatarUploads() { return java.util.Optional.ofNullable(avatarUploads); }
+
   /** @return threads close to new comments this many days after their first, 1 to 3650: empty when unset or cleared; a cleared option is sent as null (see {@link #isCleared(String)}) */
   public java.util.Optional<Integer> getCloseAfterDays() { return java.util.Optional.ofNullable(closeAfterDays == null ? null : closeAfterDays.get()); }
 
@@ -77,6 +82,7 @@ public final class CommentSettingsParams extends ApiParams {
     private @Nullable CommentSort sort;
     private @Nullable Boolean reactions;
     private @Nullable Boolean replyEmails;
+    private @Nullable Boolean avatarUploads;
     private @Nullable Patch<Integer> closeAfterDays;
     private @Nullable CommentThemeParams theme;
 
@@ -123,6 +129,12 @@ public final class CommentSettingsParams extends ApiParams {
      * @return this builder
      */
     public Builder setReplyEmails(@Nullable Boolean value) { this.replyEmails = value; return this; }
+
+    /**
+     * @param value whether commenters can upload their own profile picture; null unsets it
+     * @return this builder
+     */
+    public Builder setAvatarUploads(@Nullable Boolean value) { this.avatarUploads = value; return this; }
 
     /**
      * @param value threads close to new comments this many days after their first, 1 to 3650; null unsets it

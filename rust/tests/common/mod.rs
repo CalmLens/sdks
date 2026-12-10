@@ -125,6 +125,9 @@ async fn invoke_comments(
         "commenters.retrieve" => output(client.commenters().retrieve(input(options)?).await),
         "commenters.export" => output(client.commenters().export(input(options)?).await),
         "commenters.delete" => output(client.commenters().delete(input(options)?).await),
+        "commenters.deleteAvatar" => {
+            output(client.commenters().delete_avatar(input(options)?).await)
+        }
         _ => Err(calmlens::Error::new(
             "sdk/unsupported-operation",
             format!("Unsupported adapter operation: {operation}"),

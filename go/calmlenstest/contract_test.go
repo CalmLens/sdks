@@ -1023,6 +1023,8 @@ func runStep(t *testing.T, ctx context.Context, m *MockServerClient, operation s
 		result, err = m.Commenters.Export(ctx, decode[calmlens.CommenterIDOptions](t, args))
 	case "commenters.delete":
 		err = m.Commenters.Delete(ctx, decode[calmlens.CommenterIDOptions](t, args))
+	case "commenters.deleteAvatar":
+		result, err = m.Commenters.DeleteAvatar(ctx, decode[calmlens.CommenterIDOptions](t, args))
 	case "hashLists.list":
 		result, err = m.HashLists.List(ctx, decode[calmlens.ListHashListsOptions](t, args))
 	case "hashLists.retrieve":

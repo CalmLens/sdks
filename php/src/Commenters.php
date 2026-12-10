@@ -83,4 +83,19 @@ final class Commenters extends Resource
         [$api, $request] = $this->split($params, __FUNCTION__, $requestOptions);
         $this->session->request('DELETE', $this->path($api, 'commenters', 'commenterId'), options: $request);
     }
+
+    /**
+     * Removes a commenter's profile picture, so readers see their initial. A picture from your
+     * commenter token comes back only when the token brings a new `avatarUrl`.
+     *
+     * @param array{commenterId: string} $params
+     * @param RequestOptions $requestOptions
+     * @return Commenter
+     */
+    public function deleteAvatar(array $params, array $requestOptions = []): Commenter
+    {
+        [$api, $request] = $this->split($params, __FUNCTION__, $requestOptions);
+        $path = $this->path($api, 'commenters', 'commenterId') . '/avatar';
+        return $this->model(Commenter::class, $this->session->request('DELETE', $path, options: $request));
+    }
 }

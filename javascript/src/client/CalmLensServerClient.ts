@@ -1433,6 +1433,23 @@ export default class CalmLensServerClient {
         const { commenterId } = checked("commenters.delete", options);
         await this.#send("commenters.delete", requestOptions, "DELETE", commenterPath(commenterId));
       },
+
+      /**
+       * Removes a commenter's profile picture, so readers see their initial. A picture from your
+       * sign-in token comes back only when the token brings a new `avatarUrl`.
+       */
+      deleteAvatar: async (
+        options: CommenterIdOptions,
+        requestOptions?: RequestOptions,
+      ): Promise<CalmLensResponse<Commenter>> => {
+        const { commenterId } = checked("commenters.deleteAvatar", options);
+        return this.#send(
+          "commenters.deleteAvatar",
+          requestOptions,
+          "DELETE",
+          `${commenterPath(commenterId)}/avatar`,
+        );
+      },
     };
   }
 

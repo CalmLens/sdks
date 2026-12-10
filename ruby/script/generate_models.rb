@@ -35,6 +35,7 @@ module CalmLens
       'commentThreads.list' => 'CommentThreadPage', 'commentThreads.retrieve' => 'CommentThread',
       'comments.list' => 'CommentPage', 'comments.retrieve' => 'Comment',
       'commenters.list' => 'CommenterPage', 'commenters.retrieve' => 'Commenter', 'commenters.export' => 'CommenterExport',
+      'commenters.deleteAvatar' => 'Commenter',
       'hashLists.list' => 'HashListPage', 'hashLists.retrieve' => 'HashList',
       'hashLists.listEntries' => 'HashListEntryPage', 'hashLists.addEntry' => 'HashListEntry',
       'policies.list' => 'PolicyPage', 'policies.retrieve' => 'Policy',

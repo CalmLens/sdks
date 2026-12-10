@@ -163,6 +163,7 @@ module CalmLens
     def sort: () -> comment_sort
     def reactions: () -> bool
     def reply_emails: () -> bool
+    def avatar_uploads: () -> bool
     def close_after_days: () -> Integer?
     def theme: () -> CommentSettings::Theme
   end
@@ -190,7 +191,7 @@ module CalmLens
     def site_id: () -> String
     def external_id: () -> String?
     def name: () -> String
-    def avatar_url: () -> String?
+    def avatar: () -> Commenter::Avatar?
     def email: () -> String?
     def reply_emails: () -> bool
     def published_comments: () -> Integer
@@ -385,6 +386,7 @@ module CalmLens
     def project_id: () -> String
     def name: () -> String
     def origins: () -> Array[String]
+    def avatar_uploader_id: () -> String?
     def comments: () -> CommentSettings
     def created_at: () -> Integer
     def updated_at: () -> Integer?
@@ -509,6 +511,12 @@ module CalmLens
     def surface: () -> String?
     def radius: () -> Integer?
     def font_family: () -> String?
+  end
+  class Commenter::Avatar < Model
+    def asset_id: () -> String
+    def source: () -> ("upload" | "sso")
+    def status: () -> ("pending" | "allowed" | "blocked")
+    def url: () -> String?
   end
   class CommenterExport::Comment < Model
     def id: () -> String

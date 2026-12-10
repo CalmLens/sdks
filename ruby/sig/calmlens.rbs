@@ -342,6 +342,7 @@ module CalmLens
     def retrieve: (String commenter_id, ?request_options: request_options) -> Commenter
     def export: (String commenter_id, ?request_options: request_options) -> CommenterExport
     def delete: (String commenter_id, ?request_options: request_options) -> nil
+    def delete_avatar: (String commenter_id, ?request_options: request_options) -> Commenter
   end
 
   class HashLists < Resource

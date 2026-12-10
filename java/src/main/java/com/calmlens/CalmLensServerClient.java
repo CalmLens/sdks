@@ -3595,6 +3595,28 @@ public final class CalmLensServerClient implements AutoCloseable {
       CalmLensServerClient c = with(requestOptions, "commenters.delete");
       success(c.json("DELETE", "/commenters/" + id(commenterId), null, null));
     }
+
+    /**
+     * Removes a commenter's profile picture, so readers see their initial. A picture from your
+     * commenter token comes back only when the token brings a new {@code avatarUrl}.
+     *
+     * @param commenterId the commenter
+     * @return the commenter, without their picture
+     */
+    public Commenter deleteAvatar(String commenterId) { return deleteAvatar(commenterId, null); }
+
+    /**
+     * Removes a commenter's profile picture, so readers see their initial. A picture from your
+     * commenter token comes back only when the token brings a new {@code avatarUrl}.
+     *
+     * @param commenterId the commenter
+     * @param requestOptions deadlines, retries, headers and an idempotency key for this call
+     * @return the commenter, without their picture
+     */
+    public Commenter deleteAvatar(String commenterId, @Nullable RequestOptions requestOptions) {
+      CalmLensServerClient c = with(requestOptions, "commenters.deleteAvatar");
+      return c.decode(c.json("DELETE", "/commenters/" + id(commenterId) + "/avatar", null, null), Commenter.class);
+    }
   }
 
   /**

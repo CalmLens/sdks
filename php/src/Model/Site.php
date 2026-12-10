@@ -17,6 +17,8 @@ use CalmLens\CalmLensObject;
  * @property-read null|string $defaultFolderId the folder uploads from the site go into when neither the
  *   uploader nor the upload names one
  * @property-read CommentSettings $comments
+ * @property-read null|string $avatarUploaderId the uploader commenters' profile pictures go through;
+ *   null until the site has one
  * @property-read int $createdAt
  * @property-read null|int $updatedAt
  * @property-read int $revision

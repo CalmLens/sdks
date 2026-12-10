@@ -1089,6 +1089,20 @@ public final class CalmLensServerClientAsync {
      * @return the result, or the exception the call throws
      */
     public CompletableFuture<Void> delete(String commenterId, @Nullable RequestOptions requestOptions) { return run(() -> { sync.commenters().delete(commenterId, requestOptions); return null; }); }
+
+    /**
+     * {@link CalmLensServerClient.CommenterService#deleteAvatar(String)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<Commenter> deleteAvatar(String commenterId) { return run(() -> sync.commenters().deleteAvatar(commenterId)); }
+
+    /**
+     * {@link CalmLensServerClient.CommenterService#deleteAvatar(String, RequestOptions)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<Commenter> deleteAvatar(String commenterId, @Nullable RequestOptions requestOptions) { return run(() -> sync.commenters().deleteAvatar(commenterId, requestOptions)); }
   }
 
   /** {@link CalmLensServerClient.HashListService}, asynchronous. */

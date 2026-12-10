@@ -25,8 +25,10 @@ module CalmLens
     # Signs a token for `user` on `site_id`. Give `token` to the comments widget on your page.
     # @option options [String] :site_id the site the user comments on
     # @option options [Hash] :user `{id:, name:, avatar_url:, email:}`: your user's ID (the same ID
-    #   signs in as the same commenter, 1 to 256 characters), the name readers see, and optionally an
-    #   avatar image URL and an email address for reply emails
+    #   signs in as the same commenter, 1 to 256 characters), the name readers see, and optionally a
+    #   picture's URL and an email address for reply emails. CalmLens imports the picture once per
+    #   URL, moderates it and serves it from its CDN; a picture the commenter uploaded themselves
+    #   takes precedence
     # @option options [Integer] :expires_in_seconds how long the token can sign in, 1 or more
     #   (default 600); a lifetime over an hour signs for an hour
     # @return [SignedCommenterToken] `token` and `expires_at` (milliseconds since the Unix epoch)

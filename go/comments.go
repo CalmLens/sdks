@@ -82,6 +82,8 @@ type CommentSettings struct {
 	Sort                 CommentSort `json:"sort"`
 	Reactions            bool        `json:"reactions"`
 	ReplyEmails          bool        `json:"replyEmails"`
+	// AvatarUploads is whether commenters can upload their own profile picture.
+	AvatarUploads bool `json:"avatarUploads"`
 	// CloseAfterDays closes threads this many days after they start, nil to keep them open.
 	CloseAfterDays *int         `json:"closeAfterDays"`
 	Theme          CommentTheme `json:"theme"`
@@ -98,6 +100,7 @@ type CommentSettingsUpdate struct {
 	Sort                 CommentSort          `json:"sort"`
 	Reactions            *bool                `json:"reactions"`
 	ReplyEmails          *bool                `json:"replyEmails"`
+	AvatarUploads        *bool                `json:"avatarUploads"`
 	CloseAfterDays       Patch[int]           `json:"closeAfterDays"`
 	Theme                *CommentTheme        `json:"theme"`
 }
@@ -126,6 +129,9 @@ func (o CommentSettingsUpdate) MarshalJSON() ([]byte, error) {
 	if o.ReplyEmails != nil {
 		body["replyEmails"] = *o.ReplyEmails
 	}
+	if o.AvatarUploads != nil {
+		body["avatarUploads"] = *o.AvatarUploads
+	}
 	o.CloseAfterDays.put(body, "closeAfterDays")
 	if o.Theme != nil {
 		body["theme"] = o.Theme
@@ -147,8 +153,11 @@ type Site struct {
 	// project's root.
 	DefaultFolderID *string         `json:"defaultFolderId"`
 	Comments        CommentSettings `json:"comments"`
-	CreatedAt       int64           `json:"createdAt"`
-	UpdatedAt       *int64          `json:"updatedAt"`
+	// AvatarUploaderID is the uploader commenters' profile pictures go through; nil until the
+	// site has one.
+	AvatarUploaderID *string `json:"avatarUploaderId"`
+	CreatedAt        int64   `json:"createdAt"`
+	UpdatedAt        *int64  `json:"updatedAt"`
 	// Revision increases with every update; send it in UpdateSiteOptions.Revision to refuse an
 	// update when the site changed since you read it.
 	Revision int `json:"revision"`
@@ -281,17 +290,15 @@ func (o CommentImportThread) MarshalJSON() ([]byte, error) {
 // CommentImportAuthor is an imported comment's author, by their ID in the other comment system:
 // each ID becomes one commenter of the site.
 type CommentImportAuthor struct {
-	ID        string        `json:"id"`
-	Name      string        `json:"name"`
-	Email     Patch[string] `json:"email"`
-	AvatarURL Patch[string] `json:"avatarUrl"`
+	ID    string        `json:"id"`
+	Name  string        `json:"name"`
+	Email Patch[string] `json:"email"`
 }
 
 // MarshalJSON encodes ID, Name and the fields that are set.
 func (o CommentImportAuthor) MarshalJSON() ([]byte, error) {
 	body := map[string]any{"id": o.ID, "name": o.Name}
 	o.Email.put(body, "email")
-	o.AvatarURL.put(body, "avatarUrl")
 	return json.Marshal(body)
 }
 
@@ -554,6 +561,41 @@ func (o UpdateCommentOptions) MarshalJSON() ([]byte, error) {
 
 // ---- Commenters -----------------------------------------------------------------------------
 
+// CommenterAvatarSource is where a commenter's profile picture came from.
+type CommenterAvatarSource string
+
+// Commenter avatar sources.
+const (
+	// CommenterAvatarSourceUpload is a picture the commenter uploaded.
+	CommenterAvatarSourceUpload CommenterAvatarSource = "upload"
+	// CommenterAvatarSourceSSO is a picture imported from your commenter token's AvatarURL.
+	CommenterAvatarSourceSSO CommenterAvatarSource = "sso"
+)
+
+// CommenterAvatarStatus is whether readers see a commenter's profile picture.
+type CommenterAvatarStatus string
+
+// Commenter avatar statuses.
+const (
+	// CommenterAvatarStatusPending is a picture still being checked.
+	CommenterAvatarStatusPending CommenterAvatarStatus = "pending"
+	// CommenterAvatarStatusAllowed is a picture readers see.
+	CommenterAvatarStatusAllowed CommenterAvatarStatus = "allowed"
+	// CommenterAvatarStatusBlocked is a picture readers don't see.
+	CommenterAvatarStatusBlocked CommenterAvatarStatus = "blocked"
+)
+
+// CommenterAvatar is a commenter's profile picture.
+type CommenterAvatar struct {
+	responseJSON
+	// AssetID is the picture's upload, through the site's avatar uploader.
+	AssetID string                `json:"assetId"`
+	Source  CommenterAvatarSource `json:"source"`
+	Status  CommenterAvatarStatus `json:"status"`
+	// URL is its CDN URL, when its status is allowed.
+	URL *string `json:"url"`
+}
+
 // Commenter is a person who comments on a site. Their ID is also their authorId in Authors.
 type Commenter struct {
 	responseJSON
@@ -561,11 +603,12 @@ type Commenter struct {
 	SiteID string `json:"siteId"`
 	// ExternalID is your user's ID for a commenter signed in with a commenter token, nil
 	// otherwise.
-	ExternalID  *string `json:"externalId"`
-	Name        string  `json:"name"`
-	AvatarURL   *string `json:"avatarUrl"`
-	Email       *string `json:"email"`
-	ReplyEmails bool    `json:"replyEmails"`
+	ExternalID *string `json:"externalId"`
+	Name       string  `json:"name"`
+	// Avatar is their profile picture, nil when they have none.
+	Avatar      *CommenterAvatar `json:"avatar"`
+	Email       *string          `json:"email"`
+	ReplyEmails bool             `json:"replyEmails"`
 	// PublishedComments counts their comments readers can see.
 	PublishedComments int   `json:"publishedComments"`
 	CreatedAt         int64 `json:"createdAt"`
@@ -949,6 +992,24 @@ func (s *CommentersService) Export(ctx context.Context, options CommenterIDOptio
 	}
 	var result CommenterExport
 	if err = s.c.request(ctx, "GET", path, nil, nil, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
+// DeleteAvatar removes a commenter's profile picture, so readers see their initial. A picture
+// from your commenter token comes back only when the token brings a new AvatarURL.
+func (s *CommentersService) DeleteAvatar(ctx context.Context, options CommenterIDOptions) (*Commenter, error) {
+	ctx, paramsErr := withCall(ctx, "commenters.deleteAvatar", options.Params)
+	if paramsErr != nil {
+		return nil, paramsErr
+	}
+	path, err := resourcePath("commenters", options.CommenterID, "/avatar")
+	if err != nil {
+		return nil, err
+	}
+	var result Commenter
+	if err = s.c.request(ctx, "DELETE", path, nil, nil, &result); err != nil {
 		return nil, err
 	}
 	return &result, nil

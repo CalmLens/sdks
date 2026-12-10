@@ -189,6 +189,7 @@ const MOCK_OPERATIONS = [
   "commenters.retrieve",
   "commenters.export",
   "commenters.delete",
+  "commenters.deleteAvatar",
   "authors.retrieve",
   "authors.update",
   "authors.delete",
@@ -1053,7 +1054,6 @@ type MockCommenter = {
   siteId: string;
   subject: string;
   name: string;
-  avatarUrl: string | null;
   email: string | null;
   replyEmails: boolean;
   createdAt: number;
@@ -1065,7 +1065,7 @@ type MockImportLine = {
   id: string;
   parentId: string | null;
   thread: { key: string; url: string | null; title: string | null };
-  author: { id: string; name: string; email: string | null; avatarUrl: string | null };
+  author: { id: string; name: string; email: string | null };
   body: string;
   createdAt: number;
   status: "published" | "removed" | "deleted";
@@ -1087,7 +1087,7 @@ const SITE_UPDATE_KEYS: readonly string[] = [
   "revision",
 ];
 const COMMENT_PREMODERATIONS = ["off", "new-commenters", "all"] as const;
-const COMMENT_SETTING_BOOLEANS = ["enabled", "reactions", "replyEmails"] as const;
+const COMMENT_SETTING_BOOLEANS = ["enabled", "reactions", "replyEmails", "avatarUploads"] as const;
 const COMMENT_THEME_COLORS = ["primary", "background", "surface"] as const;
 /** The longest site origin, page URL and thread title the API takes (Site.ts, Comments.ts). */
 const SITE_ORIGIN_MAX_LENGTH = 253;
@@ -1292,7 +1292,7 @@ const checkImportLines = (lines: unknown): MockImportLine[] => {
     const title =
       thread.title === undefined ? null : checkThreadTitle(thread.title, `${path}.thread.title`);
     const author = checkObject(line.author, `${path}.author`);
-    rejectUnknownKeys(author, `${path}.author`, ["id", "name", "email", "avatarUrl"]);
+    rejectUnknownKeys(author, `${path}.author`, ["id", "name", "email"]);
     const authorId = checkSourceId(author.id, `${path}.author.id`);
     const name = checkString(author.name, `${path}.author.name`, 0, COMMENTER_NAME_MAX_LENGTH);
     let email: string | null = null;
@@ -1301,10 +1301,6 @@ const checkImportLines = (lines: unknown): MockImportLine[] => {
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
         throw invalidField("validation/invalid-format", `${path}.author.email`, email);
     }
-    const avatarUrl =
-      author.avatarUrl === undefined
-        ? null
-        : checkHttpUrl(author.avatarUrl, `${path}.author.avatarUrl`);
     if (typeof line.body !== "string")
       throw invalidField("validation/invalid-type", `${path}.body`, line.body);
     if (line.body.length > COMMENT_BODY_MAX_LENGTH)
@@ -1317,7 +1313,7 @@ const checkImportLines = (lines: unknown): MockImportLine[] => {
       id,
       parentId,
       thread: { key, url, title },
-      author: { id: authorId, name, email, avatarUrl },
+      author: { id: authorId, name, email },
       body: line.body,
       createdAt: line.createdAt as number,
       status: status as MockImportLine["status"],
@@ -1481,6 +1477,7 @@ const operationsOf = (request: MockRequest): MockCalmLensOperation[] => {
     return method === "GET" ? ["comments.retrieve"] : ["comments.update"];
   if (root === "commenters" && id !== undefined) {
     if (action === "export") return ["commenters.export"];
+    if (action === "avatar") return ["commenters.deleteAvatar"];
     return method === "GET" ? ["commenters.retrieve"] : ["commenters.delete"];
   }
   if (root !== "assets" || id === undefined) return [];
@@ -2669,6 +2666,8 @@ export class MockCalmLensApi {
           return [200, this.exportCommenter(id)];
         case "DELETE ":
           return [200, this.deleteCommenter(id)];
+        case "DELETE avatar":
+          return [200, this.toCommenter(this.findCommenter(id))];
       }
     }
     if (root === "hash-list-entries" && id !== undefined && method === "DELETE" && !action) {
@@ -3173,6 +3172,8 @@ export class MockCalmLensApi {
       name,
       origins,
       defaultFolderId,
+      // The mock makes no avatar uploader: its commenters never have pictures.
+      avatarUploaderId: null,
       comments: resolveCommentSettings(comments),
       createdAt: now,
       updatedAt: now,
@@ -3428,7 +3429,6 @@ export class MockCalmLensApi {
     );
     if (existing) {
       existing.name = name;
-      existing.avatarUrl = author.avatarUrl;
       if (author.email) existing.email = author.email;
       existing.lastSeenAt = Math.max(existing.lastSeenAt, seenAt);
       return existing;
@@ -3438,7 +3438,6 @@ export class MockCalmLensApi {
       siteId,
       subject,
       name,
-      avatarUrl: author.avatarUrl,
       email: author.email,
       replyEmails: true,
       createdAt: seenAt,
@@ -3512,7 +3511,8 @@ export class MockCalmLensApi {
       author: {
         id: comment.commenterId,
         name: commenter?.name ?? "",
-        avatarUrl: commenter?.avatarUrl ?? null,
+        // The mock imports and moderates no pictures, so readers always see the initial.
+        avatarUrl: null,
       },
       body: comment.body,
       status: comment.status,
@@ -3586,7 +3586,7 @@ export class MockCalmLensApi {
       siteId: commenter.siteId,
       externalId: commenter.subject.startsWith("sso:") ? commenter.subject.slice(4) : null,
       name: commenter.name,
-      avatarUrl: commenter.avatarUrl,
+      avatar: null,
       email: commenter.email,
       replyEmails: commenter.replyEmails,
       publishedComments,

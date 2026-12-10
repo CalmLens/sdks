@@ -31,7 +31,9 @@ type CommenterTokenUser struct {
 	ID string
 	// Name is the name readers see.
 	Name string
-	// AvatarURL is an avatar image URL; empty leaves it out.
+	// AvatarURL is the user's picture's URL; empty leaves it out. CalmLens imports it once per
+	// URL, moderates it and serves it from its CDN; a picture the commenter uploaded themselves
+	// takes precedence.
 	AvatarURL string
 	// Email is an email address for reply emails; empty leaves it out.
 	Email string

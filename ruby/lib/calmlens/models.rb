@@ -69,6 +69,7 @@ module CalmLens
   class CommentImportResult::Failed < Model; end
   class CommentSettings::SignIn < Model; end
   class CommentSettings::Theme < Model; end
+  class Commenter::Avatar < Model; end
   class CommenterExport::Comment < Model; end
   class CommenterExport::Like < Model; end
   class CustomDomain::DnsRecord < Model; end
@@ -290,6 +291,7 @@ module CalmLens
     sort: ["sort", nil],
     reactions: ["reactions", nil],
     reply_emails: ["replyEmails", nil],
+    avatar_uploads: ["avatarUploads", nil],
     close_after_days: ["closeAfterDays", nil],
     theme: ["theme", [:model, "CalmLens::CommentSettings::Theme"]]
   )
@@ -320,7 +322,7 @@ module CalmLens
     site_id: ["siteId", nil],
     external_id: ["externalId", nil],
     name: ["name", nil],
-    avatar_url: ["avatarUrl", nil],
+    avatar: ["avatar", [:model, "CalmLens::Commenter::Avatar"]],
     email: ["email", nil],
     reply_emails: ["replyEmails", nil],
     published_comments: ["publishedComments", nil],
@@ -544,6 +546,7 @@ module CalmLens
     project_id: ["projectId", nil],
     name: ["name", nil],
     origins: ["origins", [:array, nil]],
+    avatar_uploader_id: ["avatarUploaderId", nil],
     comments: ["comments", [:model, "CalmLens::CommentSettings"]],
     created_at: ["createdAt", nil],
     updated_at: ["updatedAt", nil],
@@ -686,6 +689,13 @@ module CalmLens
     surface: ["surface", nil],
     radius: ["radius", nil],
     font_family: ["fontFamily", nil]
+  )
+
+  Commenter::Avatar.declare(
+    asset_id: ["assetId", nil],
+    source: ["source", nil],
+    status: ["status", nil],
+    url: ["url", nil]
   )
 
   CommenterExport::Comment.declare(

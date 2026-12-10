@@ -102,7 +102,7 @@ module CalmLens
     # Comments imported before are skipped, so a failed import can be sent again.
     # @param site_id [String]
     # @option options [Array<Hash>] :comments `[{id:, parent_id:, thread: {key:, url:, title:},
-    #   author: {id:, name:, email:, avatar_url:}, body:, created_at:, status:}]`
+    #   author: {id:, name:, email:}, body:, created_at:, status:}]`
     # @option options [Boolean] :classify
     # @return [CommentImportResult]
     def import_comments(site_id, **options)

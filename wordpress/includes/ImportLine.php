@@ -10,7 +10,7 @@ final class ImportLine
     public const TITLE_MAX_LENGTH = 300;
 
     /**
-     * @param array{id: int, parent: int, postId: int, userId: int, authorName: string, authorEmail: string, avatarUrl: ?string, content: string, createdAt: int} $comment
+     * @param array{id: int, parent: int, postId: int, userId: int, authorName: string, authorEmail: string, content: string, createdAt: int} $comment
      *        `content` is the comment's HTML as WordPress stores it; `createdAt` is in milliseconds.
      * @param array{url: ?string, title: string} $post
      */
@@ -23,9 +23,6 @@ final class ImportLine
         ];
         if ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL)) {
             $author['email'] = $email;
-        }
-        if (self::isHttpUrl($comment['avatarUrl'])) {
-            $author['avatarUrl'] = $comment['avatarUrl'];
         }
         $thread = ['key' => (string) $comment['postId']];
         if (self::isHttpUrl($post['url'])) {

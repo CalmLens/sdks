@@ -34,7 +34,7 @@ const DEFAULT_COMMENTER_NAME: &str = "Reader";
 
 const SITE_CREATE_KEYS: [&str; 4] = ["name", "origins", "defaultFolderId", "comments"];
 const SITE_UPDATE_KEYS: [&str; 5] = ["name", "origins", "defaultFolderId", "comments", "revision"];
-const COMMENT_SETTING_KEYS: [&str; 9] = [
+const COMMENT_SETTING_KEYS: [&str; 10] = [
     "enabled",
     "signIn",
     "premoderation",
@@ -42,6 +42,7 @@ const COMMENT_SETTING_KEYS: [&str; 9] = [
     "sort",
     "reactions",
     "replyEmails",
+    "avatarUploads",
     "closeAfterDays",
     "theme",
 ];
@@ -54,7 +55,8 @@ const COMMENT_THEME_KEYS: [&str; 6] = [
     "fontFamily",
 ];
 const COMMENT_THEME_COLORS: [&str; 3] = ["primary", "background", "surface"];
-const COMMENT_SETTING_BOOLEANS: [&str; 3] = ["enabled", "reactions", "replyEmails"];
+const COMMENT_SETTING_BOOLEANS: [&str; 4] =
+    ["enabled", "reactions", "replyEmails", "avatarUploads"];
 const COMMENT_PREMODERATIONS: [&str; 3] = ["off", "new-commenters", "all"];
 const COMMENT_SORTS: [&str; 3] = ["newest", "oldest", "top"];
 const COMMENT_STATUSES: [&str; 5] = ["published", "limited", "pending", "removed", "deleted"];
@@ -81,6 +83,7 @@ fn default_comment_settings() -> Value {
         "sort": "newest",
         "reactions": true,
         "replyEmails": true,
+        "avatarUploads": true,
         "closeAfterDays": null,
         "theme": {
             "colorScheme": "auto", "primary": null, "background": null, "surface": null,
@@ -364,7 +367,6 @@ struct ImportLine {
     author_id: String,
     name: String,
     email: Value,
-    avatar_url: Value,
     body: String,
     created_at: i64,
     status: String,
@@ -424,7 +426,7 @@ fn check_import_lines(value: Option<&Value>) -> Outcome<Vec<ImportLine>> {
         };
         let author_path = at("author");
         let author = check_object(line.get("author"), &author_path)?;
-        reject_unknown_keys(author, &author_path, &["id", "name", "email", "avatarUrl"])?;
+        reject_unknown_keys(author, &author_path, &["id", "name", "email"])?;
         let author_id = check_source_id(author.get("id"), &format!("{author_path}.id"))?;
         let name = check_string(
             author.get("name"),
@@ -448,10 +450,6 @@ fn check_import_lines(value: Option<&Value>) -> Outcome<Vec<ImportLine>> {
                 }
                 email.into()
             }
-        };
-        let avatar_url = match author.get("avatarUrl") {
-            None => Value::Null,
-            Some(url) => check_http_url(url, &format!("{author_path}.avatarUrl"))?,
         };
         let Some(body) = line.get("body").and_then(Value::as_str) else {
             return Err(validation(
@@ -486,7 +484,6 @@ fn check_import_lines(value: Option<&Value>) -> Outcome<Vec<ImportLine>> {
             author_id,
             name,
             email,
-            avatar_url,
             body: body.to_owned(),
             created_at,
             status: status.as_str().unwrap_or_default().to_owned(),
@@ -629,6 +626,8 @@ impl Backend {
             "origins": origins,
             "defaultFolderId": default_folder_id,
             "comments": resolve_comment_settings(settings.as_ref(), &default_comment_settings()),
+            // The mock makes no avatar uploader: its commenters never have pictures.
+            "avatarUploaderId": null,
             "createdAt": now,
             "updatedAt": now,
             "revision": 1,
@@ -833,7 +832,7 @@ impl Backend {
     }
 
     /// The ID of the site's commenter for an imported author, by `sso:<author ID>`: created on
-    /// first use, else their name and avatar are replaced, their email when the line has one,
+    /// first use, else their name is replaced, their email when the line has one,
     /// and `lastSeenAt` rises.
     fn import_commenter(&mut self, site_id: &str, line: &ImportLine) -> Value {
         let subject = format!("sso:{}", line.author_id);
@@ -846,7 +845,6 @@ impl Backend {
             commenter["siteId"] == site_id && commenter["subject"] == subject.as_str()
         }) {
             existing["name"] = name.into();
-            existing["avatarUrl"] = line.avatar_url.clone();
             if line.email.as_str().is_some_and(|email| !email.is_empty()) {
                 existing["email"] = line.email.clone();
             }
@@ -860,7 +858,7 @@ impl Backend {
             "siteId": site_id,
             "subject": subject,
             "name": name,
-            "avatarUrl": line.avatar_url,
+            "avatar": null,
             "email": line.email,
             "replyEmails": true,
             "createdAt": line.created_at,
@@ -995,7 +993,7 @@ impl Backend {
             "author": {
                 "id": comment["commenterId"],
                 "name": commenter.map_or(Value::from(""), |commenter| commenter["name"].clone()),
-                "avatarUrl": commenter.map_or(Value::Null, |commenter| commenter["avatarUrl"].clone()),
+                "avatarUrl": null,
             },
             "body": comment["body"],
             "status": comment["status"],
@@ -1136,7 +1134,7 @@ impl Backend {
             "siteId": commenter["siteId"],
             "externalId": external_id,
             "name": commenter["name"],
-            "avatarUrl": commenter["avatarUrl"],
+            "avatar": commenter["avatar"],
             "email": commenter["email"],
             "replyEmails": commenter["replyEmails"],
             "publishedComments": published,
@@ -1159,7 +1157,7 @@ impl Backend {
         self.newest_first_page(commenters, q, &scope, size, Self::commenter_json)
     }
 
-    /// `/commenters/:commenterId` and its export.
+    /// `/commenters/:commenterId`, its export and its avatar.
     pub(super) fn commenter_route(
         &mut self,
         method: &str,
@@ -1173,6 +1171,11 @@ impl Backend {
                 Ok(self.commenter_json(&self.comments.commenters[index]))
             }
             ("GET", "export") => self.export_commenter(commenter_id),
+            ("DELETE", "avatar") => {
+                let index = self.commenter_index(commenter_id)?;
+                self.comments.commenters[index]["avatar"] = Value::Null;
+                Ok(self.commenter_json(&self.comments.commenters[index]))
+            }
             ("DELETE", "") => {
                 let index = self.commenter_index(commenter_id)?;
                 self.comments.commenters.remove(index);
