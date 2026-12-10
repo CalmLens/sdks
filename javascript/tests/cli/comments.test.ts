@@ -1,0 +1,350 @@
+import { describe, expect, test } from "bun:test";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import {
+  type CommentImportLine,
+  type CommentImportResult,
+  convertComments,
+  convertDisqus,
+  convertOpenWeb,
+  convertWordPress,
+  parseCsv,
+  sendCommentImport,
+} from "../../src/cli/comments";
+
+const ids = (lines: CommentImportLine[]) => lines.map((line) => line.id);
+
+describe("OpenWeb", () => {
+  // A reply listed before its parent, a quoted body with a comma, a line break and quotes, epoch
+  // seconds, and a rejected and a deleted comment.
+  const csv = [
+    "MessageID,ParentID,RootCommentID,Type,PostID,PostURL,PostTitle,UserID,DisplayName,Email,Content,WrittenAt,Status",
+    'm3,m1,m1,reply,article-1,https://news.example/a/1,"Budget, explained",u2,Bo,bo@example.com,"Agreed, ""fully""\nand more",1700000300,approved',
+    'm1,,,comment,article-1,https://news.example/a/1,"Budget, explained",u1,Ada,,<p>First &amp; best</p>,1700000000,approved',
+    "m2,,,comment,article-2,not-a-url,Other,u3,Cy,not-an-email,Spam link,1700000100,rejected",
+    "m4,,,comment,article-2,,Other,u4,Di,,Gone,1700000200,deleted",
+    ",,,comment,article-2,,Other,u4,Di,,No ID,1700000200,approved",
+  ].join("\r\n");
+
+  test("converts rows to import lines, parents before replies", () => {
+    const { lines, skipped, orphans } = convertOpenWeb(csv);
+    expect(ids(lines)).toEqual(["m1", "m3", "m2", "m4"]);
+    expect(skipped).toBe(1);
+    expect(orphans).toBe(0);
+    expect(lines[0]).toEqual({
+      id: "m1",
+      parentId: null,
+      thread: { key: "article-1", url: "https://news.example/a/1", title: "Budget, explained" },
+      author: { id: "u1", name: "Ada", email: null, avatarUrl: null },
+      body: "First & best",
+      createdAt: 1_700_000_000_000,
+      status: "published",
+    });
+    expect(lines[1]).toMatchObject({
+      parentId: "m1",
+      author: { email: "bo@example.com" },
+      body: 'Agreed, "fully"\nand more',
+    });
+    expect(lines[2]).toMatchObject({
+      status: "removed",
+      thread: { url: null },
+      author: { email: null },
+    });
+    expect(lines[3]?.status).toBe("deleted");
+  });
+
+  test("matches column names whatever their case or punctuation", () => {
+    const { lines } = convertOpenWeb(
+      "message_id,parent_id,post_id,user_id,display_name,text,created_at\nx1,,p1,u1,Ada,Hi,2024-01-02T03:04:05Z\n",
+    );
+    expect(lines).toEqual([
+      expect.objectContaining({
+        id: "x1",
+        thread: expect.objectContaining({ key: "p1" }),
+        createdAt: Date.UTC(2024, 0, 2, 3, 4, 5),
+      }),
+    ]);
+  });
+
+  test("reads content given as a list of text parts", () => {
+    const { lines } = convertOpenWeb(
+      `MessageID,PostID,Content,WrittenAt\nx1,p1,"[{""type"":""text"",""text"":""Hello""},{""type"":""text"",""text"":""again""}]",1700000000\n`,
+    );
+    expect(lines[0]?.body).toBe("Hello\n\nagain");
+  });
+
+  test("names the missing column when the file isn't an OpenWeb export", () => {
+    expect(() => convertOpenWeb("foo,bar\n1,2\n")).toThrow(/no id column/);
+  });
+
+  test("merges export windows, keeping one copy of a comment in two windows", () => {
+    const header = "MessageID,ParentID,PostID,Content,WrittenAt\n";
+    const { lines } = convertComments("openweb", [
+      `${header}a,,p,first,1700000000\nb,a,p,reply,1700000100\n`,
+      `${header}b,a,p,reply edited,1700000100\nc,,p,later,1700000200\n`,
+    ]);
+    expect(ids(lines)).toEqual(["a", "b", "c"]);
+    expect(lines[1]?.body).toBe("reply edited");
+  });
+});
+
+describe("Disqus", () => {
+  const xml = `<?xml version="1.0" encoding="utf-8"?>
+<disqus xmlns="http://disqus.com" xmlns:dsq="http://disqus.com/disqus-internals">
+  <category dsq:id="1"><forum>news</forum><title>General</title></category>
+  <thread dsq:id="t1">
+    <id>article-1842</id><forum>news</forum><category dsq:id="1"/>
+    <link>https://news.example/a/1842</link><title>A &amp; B</title>
+    <createdAt>2020-01-01T00:00:00Z</createdAt>
+  </thread>
+  <thread dsq:id="t2"><id/><link>https://news.example/a/7</link><title>Seven</title></thread>
+  <post dsq:id="p2">
+    <message><![CDATA[<p>Reply with <b>bold</b></p><p>Second</p>]]></message>
+    <createdAt>2020-01-02T00:00:00Z</createdAt>
+    <isDeleted>false</isDeleted><isSpam>false</isSpam>
+    <author><email>Bo@Example.com</email><name>Bo</name><isAnonymous>false</isAnonymous><username>bo</username></author>
+    <thread dsq:id="t1"/><parent dsq:id="p1"/>
+  </post>
+  <post dsq:id="p1">
+    <message><![CDATA[Top]]></message>
+    <createdAt>2020-01-01T12:00:00Z</createdAt>
+    <isDeleted>false</isDeleted><isSpam>false</isSpam>
+    <author><name>Guest</name><isAnonymous>true</isAnonymous></author>
+    <thread dsq:id="t1"/>
+  </post>
+  <post dsq:id="p3">
+    <message><![CDATA[Spam]]></message><createdAt>2020-01-03T00:00:00Z</createdAt>
+    <isDeleted>false</isDeleted><isSpam>true</isSpam>
+    <author><name>S</name><isAnonymous>true</isAnonymous></author><thread dsq:id="t2"/>
+  </post>
+  <post dsq:id="p4">
+    <message><![CDATA[Bye]]></message><createdAt>2020-01-04T00:00:00Z</createdAt>
+    <isDeleted>true</isDeleted><isSpam>false</isSpam>
+    <author><name>D</name><isAnonymous>true</isAnonymous></author><thread dsq:id="t2"/><parent dsq:id="gone"/>
+  </post>
+</disqus>`;
+
+  test("converts posts with their threads, parents before replies", () => {
+    const { lines, orphans } = convertDisqus(xml);
+    expect(ids(lines)).toEqual(["p1", "p2", "p3", "p4"]);
+    expect(lines[0]).toEqual({
+      id: "p1",
+      parentId: null,
+      thread: { key: "article-1842", url: "https://news.example/a/1842", title: "A & B" },
+      author: { id: "name:Guest", name: "Guest", email: null, avatarUrl: null },
+      body: "Top",
+      createdAt: Date.UTC(2020, 0, 1, 12),
+      status: "published",
+    });
+    expect(lines[1]).toMatchObject({
+      parentId: "p1",
+      author: { id: "disqus:bo", email: "bo@example.com" },
+      body: "Reply with bold\n\nSecond",
+    });
+    // A thread without an identifier is keyed by its link.
+    expect(lines[2]).toMatchObject({
+      status: "removed",
+      thread: { key: "https://news.example/a/7" },
+    });
+    // A reply to a post missing from the export becomes top-level.
+    expect(lines[3]).toMatchObject({ status: "deleted", parentId: null });
+    expect(orphans).toBe(1);
+  });
+});
+
+describe("WordPress", () => {
+  const wxr = `<?xml version="1.0" encoding="UTF-8" ?>
+<rss version="2.0" xmlns:wp="http://wordpress.org/export/1.2/" xmlns:dc="http://purl.org/dc/elements/1.1/">
+<channel>
+  <title>Blog</title>
+  <item>
+    <title><![CDATA[Hello &amp; welcome]]></title>
+    <link>https://blog.example/hello/</link>
+    <wp:post_id>42</wp:post_id>
+    <wp:post_type><![CDATA[post]]></wp:post_type>
+    <wp:comment>
+      <wp:comment_id>8</wp:comment_id>
+      <wp:comment_author><![CDATA[Ann]]></wp:comment_author>
+      <wp:comment_author_email><![CDATA[ann@example.com]]></wp:comment_author_email>
+      <wp:comment_date><![CDATA[2024-03-01 10:30:00]]></wp:comment_date>
+      <wp:comment_date_gmt><![CDATA[2024-03-01 09:30:00]]></wp:comment_date_gmt>
+      <wp:comment_content><![CDATA[Thanks!<br />Line two]]></wp:comment_content>
+      <wp:comment_approved><![CDATA[1]]></wp:comment_approved>
+      <wp:comment_type><![CDATA[comment]]></wp:comment_type>
+      <wp:comment_parent>7</wp:comment_parent>
+      <wp:comment_user_id>0</wp:comment_user_id>
+    </wp:comment>
+    <wp:comment>
+      <wp:comment_id>7</wp:comment_id>
+      <wp:comment_author><![CDATA[Admin]]></wp:comment_author>
+      <wp:comment_author_email><![CDATA[]]></wp:comment_author_email>
+      <wp:comment_date_gmt><![CDATA[2024-03-01 09:00:00]]></wp:comment_date_gmt>
+      <wp:comment_content><![CDATA[First]]></wp:comment_content>
+      <wp:comment_approved><![CDATA[1]]></wp:comment_approved>
+      <wp:comment_type><![CDATA[]]></wp:comment_type>
+      <wp:comment_parent>0</wp:comment_parent>
+      <wp:comment_user_id>1</wp:comment_user_id>
+    </wp:comment>
+    <wp:comment>
+      <wp:comment_id>9</wp:comment_id>
+      <wp:comment_author><![CDATA[Other blog]]></wp:comment_author>
+      <wp:comment_date_gmt><![CDATA[2024-03-02 09:00:00]]></wp:comment_date_gmt>
+      <wp:comment_content><![CDATA[Linked]]></wp:comment_content>
+      <wp:comment_approved><![CDATA[1]]></wp:comment_approved>
+      <wp:comment_type><![CDATA[pingback]]></wp:comment_type>
+      <wp:comment_parent>0</wp:comment_parent>
+    </wp:comment>
+    <wp:comment>
+      <wp:comment_id>10</wp:comment_id>
+      <wp:comment_author><![CDATA[Spammer]]></wp:comment_author>
+      <wp:comment_date_gmt><![CDATA[2024-03-03 09:00:00]]></wp:comment_date_gmt>
+      <wp:comment_content><![CDATA[Buy]]></wp:comment_content>
+      <wp:comment_approved><![CDATA[spam]]></wp:comment_approved>
+      <wp:comment_parent>0</wp:comment_parent>
+    </wp:comment>
+    <wp:comment>
+      <wp:comment_id>11</wp:comment_id>
+      <wp:comment_author><![CDATA[Gone]]></wp:comment_author>
+      <wp:comment_date_gmt><![CDATA[2024-03-04 09:00:00]]></wp:comment_date_gmt>
+      <wp:comment_content><![CDATA[Bin]]></wp:comment_content>
+      <wp:comment_approved><![CDATA[trash]]></wp:comment_approved>
+      <wp:comment_parent>0</wp:comment_parent>
+    </wp:comment>
+  </item>
+</channel>
+</rss>`;
+
+  test("converts each post's comments, parents before replies, without pingbacks", () => {
+    const { lines, skipped } = convertWordPress(wxr);
+    expect(ids(lines)).toEqual(["7", "8", "10", "11"]);
+    expect(skipped).toBe(1);
+    expect(lines[1]).toEqual({
+      id: "8",
+      parentId: "7",
+      thread: { key: "42", url: "https://blog.example/hello/", title: "Hello & welcome" },
+      author: {
+        id: "email:ann@example.com",
+        name: "Ann",
+        email: "ann@example.com",
+        avatarUrl: null,
+      },
+      body: "Thanks!\nLine two",
+      createdAt: Date.UTC(2024, 2, 1, 9, 30),
+      status: "published",
+    });
+    expect(lines[0]?.author.id).toBe("wordpress:1");
+    expect(lines[2]?.status).toBe("removed");
+    expect(lines[3]?.status).toBe("deleted");
+  });
+});
+
+test("parseCsv keeps quoted commas, quotes and line breaks", () => {
+  expect(parseCsv('a,"b,c","d ""e""\nf"\r\n1,2,3')).toEqual([
+    ["a", "b,c", 'd "e"\nf'],
+    ["1", "2", "3"],
+  ]);
+});
+
+describe("sendCommentImport", () => {
+  const lines = Array.from(
+    { length: 2_500 },
+    (_, i): CommentImportLine => ({
+      id: `c${i}`,
+      parentId: null,
+      thread: { key: "t" },
+      author: { id: "a", name: "A" },
+      body: "x",
+      createdAt: i,
+      status: "published",
+    }),
+  );
+
+  test("sends batches of 1,000 and resumes after the last batch sent", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "calmlens-import-"));
+    const statePath = join(directory, "export.csv.calmlens-import.json");
+    const sent: { first: string | undefined; size: number; classify?: boolean }[] = [];
+    const ok = (count: number): CommentImportResult => ({
+      imported: count,
+      skipped: 0,
+      failed: [],
+    });
+    try {
+      // The second batch fails, as a dropped connection would.
+      await expect(
+        sendCommentImport({
+          site: "site_1",
+          from: "openweb",
+          lines,
+          classify: true,
+          statePath,
+          send: async ({ comments, classify }) => {
+            if (sent.length === 1) throw new Error("connection reset");
+            sent.push({ first: comments[0]?.id, size: comments.length, classify });
+            return ok(comments.length);
+          },
+        }),
+      ).rejects.toThrow("connection reset");
+      expect(JSON.parse(await readFile(statePath, "utf8")).done).toBe(1_000);
+
+      sent.length = 0;
+      const result = await sendCommentImport({
+        site: "site_1",
+        from: "openweb",
+        lines,
+        statePath,
+        send: async ({ comments }) => {
+          sent.push({ first: comments[0]?.id, size: comments.length });
+          return comments[0]?.id === "c2000"
+            ? { imported: 499, skipped: 0, failed: [{ id: "c2499", code: "comment/invalid" }] }
+            : ok(comments.length);
+        },
+      });
+      expect(sent).toEqual([
+        { first: "c1000", size: 1_000 },
+        { first: "c2000", size: 500 },
+      ]);
+      expect(result).toEqual({
+        imported: 1_499,
+        skipped: 0,
+        failed: [{ id: "c2499", code: "comment/invalid" }],
+        resumedAt: 1_000,
+      });
+      // Finished: the progress is gone, so the next run starts over.
+      expect(await Bun.file(statePath).exists()).toBe(false);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+
+  test("starts over when the saved progress is for another site", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "calmlens-import-"));
+    const statePath = join(directory, "state.json");
+    try {
+      await Bun.write(
+        statePath,
+        JSON.stringify({
+          site: "site_other",
+          from: "openweb",
+          lines: 2_500,
+          first: "c0",
+          done: 2_000,
+        }),
+      );
+      const firsts: (string | undefined)[] = [];
+      await sendCommentImport({
+        site: "site_1",
+        from: "openweb",
+        lines,
+        statePath,
+        send: async ({ comments }) => {
+          firsts.push(comments[0]?.id);
+          return { imported: comments.length, skipped: 0, failed: [] };
+        },
+      });
+      expect(firsts).toEqual(["c0", "c1000", "c2000"]);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+});

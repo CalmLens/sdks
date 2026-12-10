@@ -32,6 +32,11 @@ declare const ID_PREFIXES: {
   readonly creditPurchase: "cp";
   readonly oauthClient: "oac";
   readonly waitlistEntry: "wl";
+  readonly site: "site";
+  readonly commentThread: "cthr";
+  readonly comment: "cmt";
+  readonly commenter: "cmtr";
+  readonly commentImport: "cimp";
 };
 type IdKind = keyof typeof ID_PREFIXES;
 type IdPrefix = (typeof ID_PREFIXES)[IdKind];

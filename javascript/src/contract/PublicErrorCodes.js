@@ -685,6 +685,101 @@ const PUBLIC_ERROR_CODES = {
 		defaultMessage: "Give `statusUntil` as a future time for a suspended author, optionally for a watched one, and not for an active or banned one.",
 		status: 422
 	}),
+	SITE_NOT_FOUND: new ErrorCode({
+		id: "site/not-found",
+		defaultMessage: "Site not found. Check the site ID in the portal.",
+		status: 404
+	}),
+	SITE_CHANGED: new ErrorCode({
+		id: "site/changed",
+		defaultMessage: "The site changed after you read it. Read it again and retry with its new `revision`.",
+		status: 409
+	}),
+	SITE_LIMIT_REACHED: new ErrorCode({
+		id: "site/limit-reached",
+		defaultMessage: "This project has the most sites it can have. Delete one you no longer use.",
+		status: 409
+	}),
+	SITE_ORIGIN_NOT_ALLOWED: new ErrorCode({
+		id: "site/origin-not-allowed",
+		defaultMessage: "This page's origin isn't one of the site's origins. Add it to the site in the portal.",
+		status: 403
+	}),
+	COMMENTS_DISABLED: new ErrorCode({
+		id: "comments/disabled",
+		defaultMessage: "Comments are switched off for this site.",
+		status: 403
+	}),
+	COMMENT_THREAD_NOT_FOUND: new ErrorCode({
+		id: "comment-thread/not-found",
+		defaultMessage: "Comment thread not found.",
+		status: 404
+	}),
+	COMMENT_THREAD_CLOSED: new ErrorCode({
+		id: "comment-thread/closed",
+		defaultMessage: "This thread is closed to new comments.",
+		status: 409
+	}),
+	COMMENT_NOT_FOUND: new ErrorCode({
+		id: "comment/not-found",
+		defaultMessage: "Comment not found.",
+		status: 404
+	}),
+	COMMENT_NOT_OWN: new ErrorCode({
+		id: "comment/not-own",
+		defaultMessage: "Only a comment's author can edit or delete it.",
+		status: 403
+	}),
+	COMMENT_PARENT_NOT_FOUND: new ErrorCode({
+		id: "comment/parent-not-found",
+		defaultMessage: "The comment you're replying to isn't in this thread, or can't be replied to.",
+		status: 422
+	}),
+	COMMENT_RATE_LIMITED: new ErrorCode({
+		id: "comment/rate-limited",
+		defaultMessage: "You're commenting too quickly. Wait a minute and try again.",
+		status: 429
+	}),
+	COMMENTER_SESSION_REQUIRED: new ErrorCode({
+		id: "commenter/session-required",
+		defaultMessage: "Sign in to comment.",
+		status: 401
+	}),
+	COMMENTER_SESSION_INVALID: new ErrorCode({
+		id: "commenter/session-invalid",
+		defaultMessage: "Your session has ended. Sign in again.",
+		status: 401
+	}),
+	COMMENTER_TOKEN_INVALID: new ErrorCode({
+		id: "commenter/token-invalid",
+		defaultMessage: "The commenter token isn't valid for this site. Sign it with an active API key of the site's project.",
+		status: 401
+	}),
+	COMMENTER_TOKEN_EXPIRED: new ErrorCode({
+		id: "commenter/token-expired",
+		defaultMessage: "The commenter token has expired. Sign a new one.",
+		status: 401
+	}),
+	COMMENTER_SIGN_IN_DISABLED: new ErrorCode({
+		id: "commenter/sign-in-disabled",
+		defaultMessage: "This site doesn't let readers sign in this way.",
+		status: 403
+	}),
+	COMMENTER_EMAIL_CODE_INVALID: new ErrorCode({
+		id: "commenter/email-code-invalid",
+		defaultMessage: "That code isn't right or has expired. Ask for a new one.",
+		status: 400
+	}),
+	COMMENTER_RESTRICTED: new ErrorCode({
+		id: "commenter/restricted",
+		defaultMessage: "You can't comment on this site right now.",
+		status: 403
+	}),
+	COMMENTER_NOT_FOUND: new ErrorCode({
+		id: "commenter/not-found",
+		defaultMessage: "Commenter not found.",
+		status: 404
+	}),
 	HASH_LIST_NOT_FOUND: new ErrorCode({
 		id: "hash-list/not-found",
 		defaultMessage: "Hash list not found. Check the list ID in the portal.",

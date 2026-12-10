@@ -1,15 +1,16 @@
-import { c as createMetaType, l as metaStore, n as idField, o as primaryIdField, s as updatedAt, t as EXAMPLE_IDS } from "./Ids-3rHV9qlC.js";
+import { l as metaStore, n as idField, o as primaryIdField, t as EXAMPLE_IDS } from "./Ids-C0jz1Sd1.js";
+import { t as docPropertyInfo } from "./DocMetaTypes-B-h4mZpp.js";
+import { t as lazySchema } from "./LazySchema-BKMpWIaF.js";
+import { t as msg } from "./Messages-CAx0COI8.js";
 import { t as CLASSIFICATION_CATEGORIES } from "./ModerationCategories-CRBcFHLU.js";
 import { t as hmacSha256Hex } from "./CryptoUtils-BLCa-oZe.js";
 import "./SharedConstants-XkllT7V-.js";
-import { t as lazySchema } from "./LazySchema-BKMpWIaF.js";
-import { o as msg, r as MODERATION_QUALIFIERS } from "./TestRegionalActions-BH8ZRwvY.js";
+import { r as MODERATION_QUALIFIERS } from "./TestRegionalActions-CVAuq1Iz.js";
 import { t as JURISDICTION_SCHEMA } from "./Jurisdiction-CNOTHhYA.js";
-import { t as ACCESS_ROLE_SCHEMA } from "./Permissions-DauBiiiN.js";
+import { n as saneStringField, r as updatedAtField, t as createdAtField } from "./ZodUtils-CEnJyeyy.js";
+import { t as ACCESS_ROLE_SCHEMA } from "./Permissions-BQD2Ealj.js";
 import "./ModerationContextLimits-Dk5YDtLQ.js";
 import * as zod from "zod";
-// packages/shared/src/DocMetaTypes.ts
-const docPropertyInfo = createMetaType({ id: "docPropertyInfo" });
 // packages/shared/src/Actor.ts
 /**
 * Who did something: a `user` (a person in the portal, or an assistant's key acting for the person
@@ -44,29 +45,6 @@ const ASSET_MODERATION_DECISION_SCHEMA = /* @__PURE__ */ lazySchema(() => zod.en
 	"blocked",
 	"purged"
 ]));
-// packages/shared/src/ZodUtils.ts
-const createdAtField = () => zod.number().int().meta({ examples: [17672256e5] });
-const updatedAtField = () => zod.number().int().optional().meta({
-	...metaStore([updatedAt()]),
-	examples: [17672259e5]
-});
-const SIZE_LIMITS = {
-	small: 64,
-	medium: 200,
-	large: 1500,
-	xlarge: 1e4,
-	token: 1e4
-};
-const saneStringField = (options) => {
-	const string = zod.string();
-	return (options?.nonBlank ? string.regex(/\S/, "Must contain text other than whitespace") : string).transform((value) => value.trim()).refine((value) => {
-		if (options?.minWidth && value.length < options.minWidth) return false;
-		return true;
-	}, "Not long enough").refine((value) => {
-		const sizeLimit = options?.maxLength ?? SIZE_LIMITS[options?.type ?? "medium"];
-		return typeof value === "string" && value.length < sizeLimit;
-	}, "Too long");
-};
 // packages/shared/src/ApiKey.ts
 /**
 * The roles a key holds. Keys take their access by what they're for (`API_KEY_PRESETS`), never

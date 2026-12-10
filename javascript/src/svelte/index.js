@@ -3,6 +3,7 @@
 
 export * from "../ui.js";
 export { default as CalmLensAsset } from "./CalmLensAsset.svelte";
+export { default as CalmLensComments } from "./CalmLensComments.svelte";
 export { default as CalmLensDocumentViewer } from "./CalmLensDocumentViewer.svelte";
 export { default as CalmLensSpreadsheetViewer } from "./CalmLensSpreadsheetViewer.svelte";
 export { default as CalmLensTextViewer } from "./CalmLensTextViewer.svelte";

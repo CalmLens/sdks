@@ -1,6 +1,7 @@
-// Web components for uploads and assets, for plain HTML, Angular, Solid, Lit and any other UI
-// library: `<calmlens-uploader>` and `<calmlens-asset>`. Importing this module defines both
-// elements. They render into the page (no shadow DOM), so the stylesheet and your own CSS apply.
+// Web components for uploads, assets and comments, for plain HTML, Angular, Solid, Lit and any
+// other UI library: `<calmlens-uploader>`, `<calmlens-asset>`, the asset viewers and
+// `<calmlens-comments>`. Importing this module defines them all. They render into the page (no
+// shadow DOM), so the stylesheet and your own CSS apply.
 
 import type { AssetAvailability, ViewerClaims } from "./client/CalmLensTypes";
 import {
@@ -40,6 +41,7 @@ import { ASSET_FILE_ICON_SIZE } from "./ui/Props";
 import { createUploadController, type UploadController } from "./ui/UploadController";
 import type { PdfAssetOptions, ViewerAsset } from "./ui/viewers";
 
+export * from "./comments/Elements";
 export * from "./ui";
 export type {
   CalmLensUpload,

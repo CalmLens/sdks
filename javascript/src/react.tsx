@@ -53,6 +53,7 @@ import {
 import { CALMLENS_STYLES, CALMLENS_STYLES_ID } from "./ui/Styles";
 import type { UploadFile } from "./ui/UploadController";
 
+export * from "./comments/React";
 export * from "./ui";
 export type {
   CalmLensUpload,

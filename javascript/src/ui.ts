@@ -9,5 +9,6 @@ export {
   isMountedViewerKind,
 } from "./ui/AssetViewerMount";
 export * from "./ui/Core";
+export * from "./ui/comments";
 export { MediaStreamPlayer } from "./ui/MediaStream";
 export * from "./ui/viewers";

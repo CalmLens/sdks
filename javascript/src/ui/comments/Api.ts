@@ -1,0 +1,227 @@
+// The comments widget's browser API client: every request under `/v1/comment-sites/:siteId`, sent
+// without an API key (the site's origins are checked instead) and with the commenter's session
+// where one is needed.
+
+import type {
+  Commenter,
+  CommenterExport,
+  CommenterSession,
+  CommentSort,
+  WidgetComment,
+  WidgetCommentPage,
+} from "../../contract/Comments";
+import {
+  COMMENT_WIDGET_TURNSTILE_HEADER,
+  type CommentLiveMessage,
+  commentWidgetPaths,
+} from "../../contract/CommentWidgetApi";
+
+export type {
+  Commenter,
+  CommenterExport,
+  CommenterSession,
+  CommentLiveMessage,
+  CommentSort,
+  WidgetComment,
+  WidgetCommentPage,
+};
+
+/** The API's default base URL; the widget paths start with its `/v1`. */
+export const DEFAULT_COMMENTS_BASE_URL = "https://api.calmlens.com/v1";
+
+/** Counts asked for in one request, as the API allows. */
+export const COMMENT_COUNTS_MAX_THREADS = 50;
+
+/** An API refusal, with its error code (such as `comment-thread/closed`) and HTTP status. */
+export class CommentsApiError extends Error {
+  readonly code: string;
+  readonly status: number | undefined;
+  constructor(code: string, message: string, status?: number) {
+    super(message);
+    this.name = "CommentsApiError";
+    this.code = code;
+    this.status = status;
+  }
+}
+
+/** The part of `fetch` the widget calls. */
+export type CommentsFetch = (url: string, init: RequestInit) => Promise<Response>;
+
+export interface CommentsApiOptions {
+  siteId: string;
+  /** The API's base URL, `https://api.calmlens.com/v1` by default. */
+  baseUrl?: string;
+  /** The `fetch` to call, such as a test's. Defaults to the global one. */
+  fetch?: CommentsFetch;
+}
+
+/** The API's origin: the base URL without its `/v1`, which the widget paths include. */
+const apiOrigin = (baseUrl: string) => baseUrl.replace(/\/+$/, "").replace(/\/v1$/, "");
+
+export class CommentsApi {
+  readonly siteId: string;
+  readonly origin: string;
+  readonly paths: ReturnType<typeof commentWidgetPaths>;
+  /** The commenter's session token, sent as `Authorization: Bearer`. */
+  session: string | undefined;
+  readonly #fetch: CommentsFetch;
+
+  constructor(options: CommentsApiOptions) {
+    this.siteId = options.siteId;
+    this.origin = apiOrigin(options.baseUrl ?? DEFAULT_COMMENTS_BASE_URL);
+    this.paths = commentWidgetPaths(options.siteId);
+    this.#fetch = options.fetch ?? ((url, init) => globalThis.fetch(url, init));
+  }
+
+  async #request<T>(
+    method: string,
+    path: string,
+    options: {
+      query?: [string, string][];
+      body?: unknown;
+      headers?: Record<string, string>;
+      session?: boolean;
+    } = {},
+  ): Promise<T> {
+    const url = new URL(`${this.origin}${path}`);
+    for (const [name, value] of options.query ?? []) url.searchParams.append(name, value);
+    const headers: Record<string, string> = { ...options.headers };
+    if (options.body !== undefined) headers["content-type"] = "application/json";
+    if (options.session && this.session) headers.authorization = `Bearer ${this.session}`;
+    let response: Response;
+    try {
+      response = await this.#fetch(url.href, {
+        method,
+        headers,
+        body: options.body === undefined ? undefined : JSON.stringify(options.body),
+      });
+    } catch (error) {
+      throw new CommentsApiError(
+        "sdk/network-error",
+        error instanceof Error ? error.message : String(error),
+      );
+    }
+    const text = await response.text();
+    let data: unknown;
+    try {
+      data = text ? JSON.parse(text) : {};
+    } catch {
+      data = undefined;
+    }
+    if (!response.ok) {
+      const payload = data as { code?: unknown; message?: unknown } | undefined;
+      throw new CommentsApiError(
+        typeof payload?.code === "string" ? payload.code : "sdk/http-error",
+        typeof payload?.message === "string" ? payload.message : `HTTP ${response.status}`,
+        response.status,
+      );
+    }
+    return data as T;
+  }
+
+  /** A page of a thread's comments, or of one comment's replies with `parentId`. */
+  listComments(options: {
+    thread: string;
+    sort?: CommentSort;
+    cursor?: string | null;
+    parentId?: string;
+  }): Promise<WidgetCommentPage> {
+    const query: [string, string][] = [["thread", options.thread]];
+    if (options.sort) query.push(["sort", options.sort]);
+    if (options.cursor) query.push(["cursor", options.cursor]);
+    if (options.parentId) query.push(["parentId", options.parentId]);
+    return this.#request("GET", this.paths.comments, { query, session: true });
+  }
+
+  postComment(body: {
+    thread: { key: string; url?: string; title?: string };
+    parentId?: string;
+    body: string;
+  }): Promise<WidgetComment> {
+    return this.#request("POST", this.paths.comments, { body, session: true });
+  }
+
+  editComment(commentId: string, body: string): Promise<WidgetComment> {
+    return this.#request("PATCH", this.paths.comment(commentId), {
+      body: { body },
+      session: true,
+    });
+  }
+
+  deleteComment(commentId: string): Promise<void> {
+    return this.#request("DELETE", this.paths.comment(commentId), { session: true });
+  }
+
+  setLike(commentId: string, liked: boolean): Promise<{ likes: number; liked: boolean }> {
+    return this.#request(liked ? "PUT" : "DELETE", this.paths.like(commentId), { session: true });
+  }
+
+  reportComment(commentId: string, reason?: string): Promise<void> {
+    return this.#request("POST", this.paths.report(commentId), {
+      body: reason ? { reason } : {},
+      session: true,
+    });
+  }
+
+  /** Comment counts by thread key, asking for up to 50 threads a request. */
+  async countComments(threads: readonly string[]): Promise<Record<string, number>> {
+    const keys = [...new Set(threads)];
+    const counts: Record<string, number> = {};
+    for (let start = 0; start < keys.length; start += COMMENT_COUNTS_MAX_THREADS) {
+      const batch = keys.slice(start, start + COMMENT_COUNTS_MAX_THREADS);
+      const result = await this.#request<{ counts: Record<string, number> }>(
+        "GET",
+        this.paths.counts,
+        { query: batch.map((key) => ["thread", key]) },
+      );
+      Object.assign(counts, result.counts);
+    }
+    return counts;
+  }
+
+  /** The live connection's URL for a thread, as a WebSocket URL. */
+  liveUrl(thread: string): string {
+    const url = new URL(`${this.origin}${this.paths.live}`);
+    url.searchParams.set("thread", thread);
+    url.protocol = url.protocol === "http:" ? "ws:" : "wss:";
+    return url.href;
+  }
+
+  signInWithToken(token: string): Promise<CommenterSession> {
+    return this.#request("POST", this.paths.ssoSession, { body: { token } });
+  }
+
+  sendEmailCode(email: string, turnstileToken?: string): Promise<void> {
+    return this.#request("POST", this.paths.emailCode, {
+      body: { email },
+      headers: turnstileToken ? { [COMMENT_WIDGET_TURNSTILE_HEADER]: turnstileToken } : {},
+    });
+  }
+
+  signInWithEmail(body: { email: string; code: string; name?: string }): Promise<CommenterSession> {
+    return this.#request("POST", this.paths.emailSession, { body });
+  }
+
+  getMe(): Promise<Commenter> {
+    return this.#request("GET", this.paths.me, { session: true });
+  }
+
+  exportMe(): Promise<CommenterExport> {
+    return this.#request("GET", this.paths.meExport, { session: true });
+  }
+
+  deleteMe(): Promise<void> {
+    return this.#request("DELETE", this.paths.me, { session: true });
+  }
+}
+
+/**
+ * Comment counts for an article list, by thread key: `{ "article-1842": 12 }`. Threads nobody
+ * has commented on count 0. Each call counts as thread loads for the site's project.
+ */
+export const getCommentCounts = async (
+  options: CommentsApiOptions & { threads: readonly string[] },
+): Promise<Record<string, number>> => {
+  const counts = await new CommentsApi(options).countComments(options.threads);
+  return Object.fromEntries(options.threads.map((key) => [key, counts[key] ?? 0]));
+};

@@ -1,0 +1,169 @@
+/**
+ * The text the comments widget shows, keyed by name. `{name}` placeholders are filled in when
+ * shown. Pass some or all of them as `messages` to change or translate them. Keys other than the
+ * named ones are error codes, such as `comment-thread/closed`, so any refusal can have its own.
+ */
+export interface CommentsMessages {
+  /** The widget's accessible name; `{count}` is the number of comments. */
+  title: string;
+  commentCount: string;
+  commentCountOne: string;
+  loading: string;
+  loadFailed: string;
+  retry: string;
+  empty: string;
+  closed: string;
+  disabled: string;
+  sort: string;
+  sortNewest: string;
+  sortOldest: string;
+  sortTop: string;
+  loadMore: string;
+  /** `{count}` is the number of replies not shown yet. */
+  moreReplies: string;
+  composerLabel: string;
+  composerPlaceholder: string;
+  replyPlaceholder: string;
+  post: string;
+  posting: string;
+  cancel: string;
+  save: string;
+  reply: string;
+  /** `{name}` is the author of the comment replied to. */
+  replyTo: string;
+  edit: string;
+  delete: string;
+  deleteConfirm: string;
+  report: string;
+  reportReason: string;
+  reportSend: string;
+  reported: string;
+  like: string;
+  /** `{count}` is the number of likes. */
+  likes: string;
+  edited: string;
+  featured: string;
+  /** Shown to its author under a comment waiting for moderation. */
+  pendingNote: string;
+  /** Shown to its author under a comment shown with reduced reach. */
+  limitedNote: string;
+  /** Shown when moderation refused a comment just posted. */
+  refused: string;
+  removedPlaceholder: string;
+  deletedPlaceholder: string;
+  posted: string;
+  updated: string;
+  deleted: string;
+  /** Announced when comments arrive live; `{count}` is how many. */
+  newComments: string;
+  signInPrompt: string;
+  signIn: string;
+  signOut: string;
+  /** `{name}` is the signed-in commenter's name. */
+  signedInAs: string;
+  emailLabel: string;
+  sendCode: string;
+  /** `{email}` is the address the code went to. */
+  codeSent: string;
+  codeLabel: string;
+  nameLabel: string;
+  verify: string;
+  account: string;
+  downloadData: string;
+  deleteAccount: string;
+  deleteAccountConfirm: string;
+  accountDeleted: string;
+  failed: string;
+  [errorCode: string]: string;
+}
+
+export const DEFAULT_COMMENTS_MESSAGES: CommentsMessages = {
+  title: "Comments",
+  commentCount: "{count} comments",
+  commentCountOne: "1 comment",
+  loading: "Loading comments…",
+  loadFailed: "Comments couldn't be loaded.",
+  retry: "Try again",
+  empty: "No comments yet. Start the conversation.",
+  closed: "Comments are closed.",
+  disabled: "Comments are turned off.",
+  sort: "Sort by",
+  sortNewest: "Newest",
+  sortOldest: "Oldest",
+  sortTop: "Top",
+  loadMore: "Show more comments",
+  moreReplies: "Show {count} more replies",
+  composerLabel: "Write a comment",
+  composerPlaceholder: "Join the conversation…",
+  replyPlaceholder: "Write a reply…",
+  post: "Post",
+  posting: "Posting…",
+  cancel: "Cancel",
+  save: "Save",
+  reply: "Reply",
+  replyTo: "Reply to {name}",
+  edit: "Edit",
+  delete: "Delete",
+  deleteConfirm: "Delete this comment?",
+  report: "Report",
+  reportReason: "Why should a moderator look at this? (optional)",
+  reportSend: "Send report",
+  reported: "Thanks. A moderator will take a look.",
+  like: "Like",
+  likes: "{count}",
+  edited: "edited",
+  featured: "Featured",
+  pendingNote: "Only you can see this until it has been checked.",
+  limitedNote: "Your comment is shown, but lower down.",
+  refused: "Your comment wasn't posted because it may break the community guidelines.",
+  removedPlaceholder: "This comment was removed.",
+  deletedPlaceholder: "This comment was deleted.",
+  posted: "Your comment was posted.",
+  updated: "Your comment was updated.",
+  deleted: "Your comment was deleted.",
+  newComments: "{count} new comments",
+  signInPrompt: "Sign in to join the conversation.",
+  signIn: "Sign in",
+  signOut: "Sign out",
+  signedInAs: "Signed in as {name}",
+  emailLabel: "Email address",
+  sendCode: "Email me a code",
+  codeSent: "We sent a six-digit code to {email}.",
+  codeLabel: "Code",
+  nameLabel: "Display name",
+  verify: "Sign in",
+  account: "Your account",
+  downloadData: "Download my data",
+  deleteAccount: "Delete my account",
+  deleteAccountConfirm:
+    "Delete your account? Your comments will be removed and this can't be undone.",
+  accountDeleted: "Your account was deleted.",
+  failed: "Something went wrong. Please try again.",
+  "comment-thread/closed": "This thread is closed to new comments.",
+  "comment/rate-limited": "You're commenting too quickly. Wait a minute and try again.",
+  "commenter/restricted": "You can't comment on this site right now.",
+  "commenter/email-code-invalid": "That code isn't right, or it has expired.",
+  "commenter/token-expired": "Your sign-in expired. Please sign in again.",
+  "commenter/session-invalid": "Your sign-in expired. Please sign in again.",
+  "commenter/session-required": "Sign in to comment.",
+  "turnstile/failed": "We couldn't check you're human. Please try again.",
+};
+
+/** The default messages with your replacements. */
+export const resolveCommentsMessages = (overrides?: Partial<CommentsMessages>): CommentsMessages =>
+  overrides
+    ? ({ ...DEFAULT_COMMENTS_MESSAGES, ...overrides } as CommentsMessages)
+    : DEFAULT_COMMENTS_MESSAGES;
+
+/** Fills a message's `{name}` placeholders. */
+export const formatCommentsMessage = (
+  message: string,
+  values: Record<string, string | number>,
+): string =>
+  message.replace(/\{(\w+)\}/g, (match, name: string) =>
+    Object.hasOwn(values, name) ? String(values[name]) : match,
+  );
+
+/** The message for an API error code, or the general failure message. */
+export const commentsErrorMessage = (messages: CommentsMessages, code: string | undefined) =>
+  (code && Object.hasOwn(messages, code) ? messages[code] : undefined) ?? messages.failed;

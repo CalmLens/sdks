@@ -7965,7 +7965,12 @@ const ID_PREFIXES = {
 	safetyHold: "hold",
 	creditPurchase: "cp",
 	oauthClient: "oac",
-	waitlistEntry: "wl"
+	waitlistEntry: "wl",
+	site: "site",
+	commentThread: "cthr",
+	comment: "cmt",
+	commenter: "cmtr",
+	commentImport: "cimp"
 };
 const ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
 const ID_BODY = `[0-9A-Za-z]{20}`;
@@ -8034,7 +8039,12 @@ const EXAMPLE_IDS = {
 	hold: "hold_3Rk8Xm2Lq7Vt4Wb9Np5C",
 	cp: "cp_9Qk4Xm7Rt3Lv8Wb2Np6C",
 	oac: "oac_5Xm9Rk3Lq2Vt7Wb4Np8C",
-	wl: "wl_2Qk7Xm4Rt9Lv3Wb8Np5C"
+	wl: "wl_2Qk7Xm4Rt9Lv3Wb8Np5C",
+	site: "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+	cthr: "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+	cmt: "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+	cmtr: "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C",
+	cimp: "cimp_6Rk2Xm9Lq4Vt7Wb3Np8C"
 };
 /**
 * A string field holding an ID with `prefix`: a string schema with a pattern, so OpenAPI and the

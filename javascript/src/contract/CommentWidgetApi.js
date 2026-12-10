@@ -1,0 +1,44 @@
+// packages/shared/src/CommentWidgetApi.ts
+const COMMENT_WIDGET_API_BASE = "/v1/comment-sites";
+/** The header the email sign-in's Turnstile token travels in. */
+const COMMENT_WIDGET_TURNSTILE_HEADER = "x-turnstile-token";
+const commentWidgetPaths = (siteId) => {
+	const base = `${COMMENT_WIDGET_API_BASE}/${encodeURIComponent(siteId)}`;
+	return {
+		/**
+		* GET `?thread=<key>&sort=<newest|oldest|top>&cursor=` → `WidgetCommentPage`: the thread's
+		* top-level comments with their first replies; `&parentId=<cmt>` lists one comment's replies
+		* instead. A thread nobody has commented on yet answers with no comments and `threadId: null`.
+		* Counts as a thread load. With a session, the reader's own pending comments are included.
+		*
+		* POST `PostWidgetCommentBody` (session) → `WidgetComment` (201): creates the thread on its first
+		* comment. The comment comes back with its status: `published`, `limited`, `pending`, or
+		* `removed` when moderation refused it.
+		*/
+		comments: `${base}/comments`,
+		/** PATCH `{ body }` (own, session) → `WidgetComment`; DELETE (own, session) → `{}`. */
+		comment: (commentId) => `${base}/comments/${encodeURIComponent(commentId)}`,
+		/** PUT (session) → `{ likes, liked }`; DELETE (session) → `{ likes, liked }`. */
+		like: (commentId) => `${base}/comments/${encodeURIComponent(commentId)}/like`,
+		/** POST `{ reason? }` (session) → `{}`: asks a moderator to look at the comment. */
+		report: (commentId) => `${base}/comments/${encodeURIComponent(commentId)}/reports`,
+		/** GET `?thread=<key>&thread=<key>…` (up to 50) → `{ counts: Record<key, number> }`. */
+		counts: `${base}/comment-counts`,
+		/** GET `?thread=<key>`, upgraded to a WebSocket: sends `CommentLiveMessage`s. */
+		live: `${base}/live`,
+		/** POST `{ token }` → `CommenterSession`: signs in with a token the site's server signed. */
+		ssoSession: `${base}/sessions/sso`,
+		/** POST `{ email }` with a Turnstile token header → `{}`: emails a six-digit code. */
+		emailCode: `${base}/sessions/email-code`,
+		/** POST `{ email, code, name? }` → `CommenterSession`. */
+		emailSession: `${base}/sessions/email`,
+		/**
+		* GET (session) → `Commenter`; PATCH `{ name?, replyEmails? }` → `Commenter`; DELETE → `{}`:
+		* erases the commenter (their comments become deleted placeholders) and ends their sessions.
+		*/
+		me: `${base}/me`,
+		/** GET (session) → `CommenterExport`. */
+		meExport: `${base}/me/export`
+	};
+};
+export { COMMENT_WIDGET_TURNSTILE_HEADER, commentWidgetPaths };

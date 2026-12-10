@@ -1,0 +1,768 @@
+import { afterEach, beforeEach, describe, expect, it, mock } from "bun:test";
+import { fireEvent, waitFor, within } from "@testing-library/dom";
+import { createElement } from "react";
+import { flushSync } from "react-dom";
+import { createRoot } from "react-dom/client";
+import { flushSync as flushSvelte, mount as mountSvelte, unmount as unmountSvelte } from "svelte";
+import { createApp, h } from "vue";
+import "../src/elements";
+import * as react from "../src/react";
+import * as svelte from "../src/svelte/index.js";
+import {
+  type CommenterSession,
+  type CommentsWidgetOptions,
+  fillCommentCounts,
+  type WidgetComment,
+  type WidgetCommentPage,
+} from "../src/ui";
+import * as vue from "../src/vue";
+
+const SITE = "site_7Hq2Lm9Xp4Rt6Vb3Nc8K";
+const THREAD = "article-1842";
+
+// Messages named after their keys, so the tests find controls without pinning copy.
+const messages = {
+  commentCount: "msg:count {count}",
+  commentCountOne: "msg:count 1",
+  post: "msg:post",
+  reply: "msg:reply",
+  edit: "msg:edit",
+  save: "msg:save",
+  delete: "msg:delete",
+  report: "msg:report",
+  reportSend: "msg:report-send",
+  like: "msg:like",
+  likes: "{count}",
+  signIn: "msg:sign-in",
+  sendCode: "msg:send-code",
+  verify: "msg:verify",
+  emailLabel: "msg:email",
+  codeLabel: "msg:code",
+  nameLabel: "msg:name",
+  composerLabel: "msg:composer",
+  replyTo: "msg:reply-to {name}",
+  moreReplies: "msg:more-replies {count}",
+  loadMore: "msg:load-more",
+  sort: "msg:sort",
+  pendingNote: "msg:pending-note",
+  limitedNote: "msg:limited-note",
+  refused: "msg:refused",
+  posted: "msg:posted",
+  closed: "msg:closed",
+  account: "msg:account",
+  downloadData: "msg:download",
+  deleteAccount: "msg:delete-account",
+  signOut: "msg:sign-out",
+  signedInAs: "msg:signed-in {name}",
+  deletedPlaceholder: "msg:deleted-placeholder",
+  "comment/rate-limited": "msg:rate-limited",
+};
+
+const author = (id: string, name: string) => ({ id, name, avatarUrl: null });
+
+const comment = (id: string, overrides: Partial<WidgetComment> = {}): WidgetComment => ({
+  id,
+  parentId: null,
+  depth: 0,
+  author: author("cmtr_other", "Ada"),
+  body: `body of ${id}`,
+  status: "published",
+  featured: false,
+  likes: 0,
+  liked: false,
+  own: false,
+  replyCount: 0,
+  createdAt: Date.UTC(2026, 11, 1),
+  editedAt: null,
+  ...overrides,
+});
+
+const thread = (
+  overrides: Partial<WidgetCommentPage["thread"]> = {},
+  settings: Partial<WidgetCommentPage["thread"]["settings"]> = {},
+): WidgetCommentPage["thread"] => ({
+  threadId: "cthr_1",
+  status: "open",
+  commentCount: 2,
+  settings: {
+    signIn: { sso: true, email: true },
+    reactions: true,
+    sort: "newest",
+    theme: {
+      colorScheme: "auto",
+      primary: null,
+      background: null,
+      surface: null,
+      text: null,
+      border: null,
+      radius: null,
+      fontFamily: null,
+    },
+    ...settings,
+  },
+  ...overrides,
+});
+
+const session = (name = "Grace", externalId: string | null = "user-1"): CommenterSession => ({
+  session: `sess_${name}`,
+  expiresAt: Date.now() + 60_000,
+  commenter: {
+    id: "cmtr_me",
+    siteId: SITE,
+    externalId,
+    name,
+    avatarUrl: null,
+    email: null,
+    replyEmails: true,
+    publishedComments: 3,
+    createdAt: 0,
+    lastSeenAt: 0,
+  },
+});
+
+/** A commenter token for `user`: the widget reads its user ID to tell users apart. */
+const EXPIRES = Date.now() + 3_600_000;
+const token = (user: string) =>
+  `clct_${btoa(JSON.stringify({ v: 1, s: SITE, k: "clsk_x", e: EXPIRES, u: user, n: user })).replaceAll("=", "")}.${"a".repeat(64)}`;
+
+interface Sent {
+  method: string;
+  path: string;
+  query: URLSearchParams;
+  headers: Record<string, string>;
+  body: unknown;
+}
+
+/** Serves the widget API from `routes`, keyed `METHOD /path` (below the site), recording each request. */
+const serve = (routes: Record<string, (sent: Sent) => unknown>) => {
+  const sent: Sent[] = [];
+  const fetch = mock(async (url: string, init: RequestInit) => {
+    const parsed = new URL(url);
+    const request: Sent = {
+      method: init.method ?? "GET",
+      path: parsed.pathname.replace(`/v1/comment-sites/${SITE}`, ""),
+      query: parsed.searchParams,
+      headers: { ...(init.headers as Record<string, string>) },
+      body: init.body ? JSON.parse(String(init.body)) : undefined,
+    };
+    sent.push(request);
+    const route = routes[`${request.method} ${request.path}`];
+    if (!route) return new Response(JSON.stringify({ code: "test/no-route" }), { status: 404 });
+    const result = route(request);
+    if (result instanceof Response) return result;
+    return new Response(JSON.stringify(result ?? {}), { status: 200 });
+  });
+  return {
+    fetch,
+    sent,
+    find: (key: string) => sent.filter((s) => `${s.method} ${s.path}` === key),
+  };
+};
+
+const refuse = (code: string, status = 400) =>
+  new Response(JSON.stringify({ code, message: code }), { status });
+
+/** A WebSocket the tests drive: `latest` is the last one opened. */
+class FakeSocket extends EventTarget {
+  static latest: FakeSocket | undefined;
+  readonly url: string;
+  closed = false;
+  constructor(url: string) {
+    super();
+    this.url = url;
+    FakeSocket.latest = this;
+  }
+  close() {
+    this.closed = true;
+  }
+  send(data: unknown) {
+    this.dispatchEvent(new MessageEvent("message", { data: JSON.stringify(data) }));
+  }
+}
+
+let cleanup: (() => void) | undefined;
+beforeEach(() => {
+  localStorage.clear();
+  FakeSocket.latest = undefined;
+});
+afterEach(() => {
+  cleanup?.();
+  cleanup = undefined;
+  delete (globalThis as { turnstile?: unknown }).turnstile;
+});
+
+/** Mounts `<calmlens-comments>` with `props` set as properties and the API served by `api`. */
+const mountElement = (
+  api: ReturnType<typeof serve>,
+  attributes: Record<string, string> = {},
+  properties: Partial<CommentsWidgetOptions> = {},
+) => {
+  const element = document.createElement("calmlens-comments");
+  element.setAttribute("site", SITE);
+  element.setAttribute("thread", THREAD);
+  for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, value);
+  Object.assign(element, {
+    fetch: api.fetch,
+    WebSocket: FakeSocket,
+    messages,
+    ...properties,
+  });
+  document.body.append(element);
+  cleanup = () => element.remove();
+  return element;
+};
+
+const page = (
+  comments: WidgetComment[],
+  nextCursor: string | null = null,
+  threadOverrides: Parameters<typeof thread> = [],
+): WidgetCommentPage => ({ thread: thread(...threadOverrides), comments, nextCursor });
+
+const articles = (container: HTMLElement) =>
+  within(container)
+    .queryAllByRole("article")
+    .map((article) => article.getAttribute("data-comment-id"));
+
+describe("<calmlens-comments>", () => {
+  it("loads the thread with its first replies, then more replies and more comments", async () => {
+    const api = serve({
+      "GET /comments": ({ query }) =>
+        query.get("parentId") === "cmt_1"
+          ? page([comment("cmt_r2", { parentId: "cmt_1", depth: 1 })])
+          : query.get("cursor") === "c2"
+            ? page([comment("cmt_2")])
+            : page(
+                [
+                  comment("cmt_1", {
+                    replyCount: 2,
+                    replies: [comment("cmt_r1", { parentId: "cmt_1", depth: 1 })],
+                  }),
+                ],
+                "c2",
+              ),
+    });
+    const element = mountElement(api);
+    await waitFor(() => expect(articles(element)).toEqual(["cmt_1", "cmt_r1"]));
+    expect(api.sent[0]?.query.get("thread")).toBe(THREAD);
+    expect(within(element.parentElement!).getByRole("region", { name: "msg:count 2" })).toBe(
+      element,
+    );
+
+    fireEvent.click(within(element).getByRole("button", { name: "msg:more-replies 1" }));
+    await waitFor(() => expect(articles(element)).toEqual(["cmt_1", "cmt_r1", "cmt_r2"]));
+    expect(api.find("GET /comments")[1]?.query.get("parentId")).toBe("cmt_1");
+    expect(within(element).queryByRole("button", { name: /msg:more-replies/ })).toBeNull();
+
+    fireEvent.click(within(element).getByRole("button", { name: "msg:load-more" }));
+    await waitFor(() => expect(articles(element)).toEqual(["cmt_1", "cmt_r1", "cmt_r2", "cmt_2"]));
+    expect(api.find("GET /comments")[2]?.query.get("cursor")).toBe("c2");
+    expect(document.activeElement?.getAttribute("data-comment-id")).toBe("cmt_2");
+  });
+
+  it("loads the thread again in the order the reader picks", async () => {
+    const api = serve({ "GET /comments": () => page([comment("cmt_1")]) });
+    const element = mountElement(api);
+    const select = await within(element).findByRole("combobox", { name: "msg:sort" });
+    fireEvent.change(select, { target: { value: "oldest" } });
+    await waitFor(() => expect(api.find("GET /comments")[1]?.query.get("sort")).toBe("oldest"));
+  });
+
+  it("exchanges the page's commenter token for a session it keeps per site", async () => {
+    const api = serve({
+      "POST /sessions/sso": () => session(),
+      "GET /comments": () => page([]),
+    });
+    const sessions: unknown[] = [];
+    const element = mountElement(api, { token: token("user-1") });
+    element.addEventListener("calmlens-session-change", (event) =>
+      sessions.push(event.detail?.name ?? null),
+    );
+    await within(element).findByRole("textbox", { name: "msg:composer" });
+    expect(api.find("POST /sessions/sso")[0]?.body).toEqual({ token: token("user-1") });
+    // The thread is read as the signed-in commenter, so their own pending comments show.
+    expect(api.find("GET /comments")[0]?.headers.authorization).toBe("Bearer sess_Grace");
+    expect(sessions).toEqual(["Grace"]);
+    element.remove();
+
+    // Another page of the site: the saved session is used, and the same user's token isn't sent again.
+    const again = serve({ "GET /comments": () => page([]) });
+    const next = mountElement(again, { token: token("user-1") });
+    await within(next).findByRole("textbox", { name: "msg:composer" });
+    expect(again.find("POST /sessions/sso")).toHaveLength(0);
+    expect(again.sent[0]?.headers.authorization).toBe("Bearer sess_Grace");
+  });
+
+  it("replaces the saved session when the page signs in another user", async () => {
+    localStorage.setItem(`calmlens-comments:${SITE}`, JSON.stringify(session("Grace", "user-1")));
+    const api = serve({
+      "POST /sessions/sso": () => session("Linus", "user-2"),
+      "GET /comments": () => page([]),
+    });
+    const element = mountElement(api, { token: token("user-2") });
+    await within(element).findByText("msg:signed-in Linus");
+    expect(api.find("POST /sessions/sso")).toHaveLength(1);
+  });
+
+  it("asks getToken for a token when the reader presses Sign in", async () => {
+    const getToken = mock(async () => (getToken.mock.calls.length > 1 ? token("user-1") : null));
+    const api = serve({
+      "POST /sessions/sso": () => session(),
+      "GET /comments": () => page([], null, [{}, { signIn: { sso: true, email: false } }]),
+    });
+    const element = mountElement(api, {}, { getToken });
+    fireEvent.click(await within(element).findByRole("button", { name: "msg:sign-in" }));
+    await within(element).findByRole("textbox", { name: "msg:composer" });
+    expect(api.find("POST /sessions/sso")).toHaveLength(1);
+  });
+
+  it("asks the page to sign the reader in when the site has only its own sign-in", async () => {
+    const api = serve({
+      "GET /comments": () => page([], null, [{}, { signIn: { sso: true, email: false } }]),
+    });
+    const element = mountElement(api);
+    const requested = mock();
+    element.addEventListener("calmlens-sign-in-request", requested);
+    fireEvent.click(await within(element).findByRole("button", { name: "msg:sign-in" }));
+    expect(requested).toHaveBeenCalledTimes(1);
+  });
+
+  it("signs in by email code with a Turnstile token", async () => {
+    (globalThis as { turnstile?: unknown }).turnstile = {
+      render: (_container: HTMLElement, options: { callback: (token: string) => void }) => {
+        options.callback("turnstile-ok");
+        return "w1";
+      },
+      reset: () => {},
+      remove: () => {},
+    };
+    const api = serve({
+      "GET /comments": () => page([]),
+      "POST /sessions/email-code": () => ({}),
+      "POST /sessions/email": () => session("Ada", null),
+    });
+    const element = mountElement(api, { "turnstile-site-key": "1x00000000000000000000AA" });
+    fireEvent.click(await within(element).findByRole("button", { name: "msg:sign-in" }));
+    const email = await within(element).findByRole("textbox", { name: "msg:email" });
+    expect(document.activeElement).toBe(email);
+    fireEvent.input(email, { target: { value: "ada@example.com" } });
+    // Turnstile renders once the email form is in the page.
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    fireEvent.click(within(element).getByRole("button", { name: "msg:send-code" }));
+    const code = await within(element).findByRole("textbox", { name: "msg:code" });
+    const sent = api.find("POST /sessions/email-code")[0];
+    expect(sent?.body).toEqual({ email: "ada@example.com" });
+    expect(sent?.headers["x-turnstile-token"]).toBe("turnstile-ok");
+
+    fireEvent.input(code, { target: { value: "123456" } });
+    fireEvent.input(within(element).getByRole("textbox", { name: "msg:name" }), {
+      target: { value: "Ada" },
+    });
+    fireEvent.click(within(element).getByRole("button", { name: "msg:verify" }));
+    await within(element).findByRole("textbox", { name: "msg:composer" });
+    expect(api.find("POST /sessions/email")[0]?.body).toEqual({
+      email: "ada@example.com",
+      code: "123456",
+      name: "Ada",
+    });
+    expect(JSON.parse(localStorage.getItem(`calmlens-comments:${SITE}`) ?? "{}").session).toBe(
+      "sess_Ada",
+    );
+  });
+
+  describe("signed in", () => {
+    beforeEach(() => {
+      localStorage.setItem(`calmlens-comments:${SITE}`, JSON.stringify(session()));
+    });
+
+    const post = async (element: HTMLElement, text: string, box = "msg:composer") => {
+      const field = await within(element).findByRole("textbox", { name: box });
+      fireEvent.input(field, { target: { value: text } });
+      fireEvent.click(within(field.closest("form")!).getByRole("button", { name: "msg:post" }));
+    };
+
+    it("posts a comment, focuses it and announces it", async () => {
+      const api = serve({
+        "GET /comments": () => page([comment("cmt_1")]),
+        "POST /comments": ({ body }) =>
+          comment("cmt_new", { body: (body as { body: string }).body, own: true }),
+      });
+      const posted = mock((_event: CustomEvent<WidgetComment>) => {});
+      const element = mountElement(api, {
+        url: "https://news.example/a/1842",
+        "page-title": "An article",
+      });
+      element.addEventListener("calmlens-comment-posted", posted);
+      await post(element, "  Hello there  ");
+      await waitFor(() => expect(articles(element)).toEqual(["cmt_new", "cmt_1"]));
+      expect(api.find("POST /comments")[0]?.body).toEqual({
+        thread: { key: THREAD, url: "https://news.example/a/1842", title: "An article" },
+        body: "Hello there",
+      });
+      expect(document.activeElement?.getAttribute("data-comment-id")).toBe("cmt_new");
+      expect(within(element.parentElement!).getByRole("region", { name: "msg:count 3" })).toBe(
+        element,
+      );
+      expect(within(element).getByRole("textbox", { name: "msg:composer" })).toHaveProperty(
+        "value",
+        "",
+      );
+      await waitFor(() =>
+        expect(within(element).getByRole("status").textContent).toBe("msg:posted"),
+      );
+      expect(posted.mock.calls[0]?.[0].detail).toMatchObject({ id: "cmt_new" });
+    });
+
+    it("shows its author a pending or limited comment with a note", async () => {
+      let status: WidgetComment["status"] = "pending";
+      const api = serve({
+        "GET /comments": () => page([]),
+        "POST /comments": () => comment(`cmt_${status}`, { status, own: true }),
+      });
+      const element = mountElement(api);
+      await post(element, "First");
+      const pending = await within(element).findByText("msg:pending-note");
+      expect(pending.closest("article")?.getAttribute("data-comment-id")).toBe("cmt_pending");
+      // Waiting comments aren't counted until they appear.
+      expect(within(element.parentElement!).getByRole("region", { name: "msg:count 2" })).toBe(
+        element,
+      );
+      status = "limited";
+      await post(element, "Second");
+      await within(element).findByText("msg:limited-note");
+    });
+
+    it("keeps a refused comment's text and says why", async () => {
+      const api = serve({
+        "GET /comments": () => page([]),
+        "POST /comments": () => comment("cmt_x", { status: "removed", own: true, body: null }),
+      });
+      const element = mountElement(api);
+      await post(element, "Something unkind");
+      const alert = await within(element).findByRole("alert");
+      expect(alert.textContent).toBe("msg:refused");
+      expect(articles(element)).toEqual([]);
+      expect(within(element).getByRole("textbox", { name: "msg:composer" })).toHaveProperty(
+        "value",
+        "Something unkind",
+      );
+    });
+
+    it("shows an API refusal's own message", async () => {
+      const api = serve({
+        "GET /comments": () => page([]),
+        "POST /comments": () => refuse("comment/rate-limited", 429),
+      });
+      const element = mountElement(api);
+      await post(element, "Again");
+      expect((await within(element).findByRole("alert")).textContent).toBe("msg:rate-limited");
+    });
+
+    it("replies under a comment", async () => {
+      const api = serve({
+        "GET /comments": () => page([comment("cmt_1")]),
+        "POST /comments": () => comment("cmt_reply", { parentId: "cmt_1", depth: 1, own: true }),
+      });
+      const element = mountElement(api);
+      fireEvent.click(await within(element).findByRole("button", { name: "msg:reply" }));
+      await post(element, "Agreed", "msg:reply-to Ada");
+      await waitFor(() => expect(articles(element)).toEqual(["cmt_1", "cmt_reply"]));
+      expect(api.find("POST /comments")[0]?.body).toMatchObject({ parentId: "cmt_1" });
+      expect(within(element).queryByRole("textbox", { name: "msg:reply-to Ada" })).toBeNull();
+    });
+
+    it("closes a reply box with Escape and returns focus to its button", async () => {
+      const api = serve({ "GET /comments": () => page([comment("cmt_1")]) });
+      const element = mountElement(api);
+      const reply = await within(element).findByRole("button", { name: "msg:reply" });
+      fireEvent.click(reply);
+      const box = await within(element).findByRole("textbox", { name: "msg:reply-to Ada" });
+      expect(document.activeElement).toBe(box);
+      fireEvent.keyDown(box, { key: "Escape" });
+      expect(within(element).queryByRole("textbox", { name: "msg:reply-to Ada" })).toBeNull();
+      expect(document.activeElement).toBe(
+        within(element).getByRole("button", { name: "msg:reply" }),
+      );
+    });
+
+    it("edits and deletes the reader's own comment", async () => {
+      const api = serve({
+        "GET /comments": () => page([comment("cmt_mine", { own: true, body: "Frist" })]),
+        "PATCH /comments/cmt_mine": ({ body }) =>
+          comment("cmt_mine", {
+            own: true,
+            body: (body as { body: string }).body,
+            editedAt: Date.now(),
+          }),
+        "DELETE /comments/cmt_mine": () => ({}),
+      });
+      const element = mountElement(api);
+      fireEvent.click(await within(element).findByRole("button", { name: "msg:edit" }));
+      const field = await within(element).findByRole("textbox", { name: "msg:edit" });
+      fireEvent.input(field, { target: { value: "First" } });
+      fireEvent.click(within(element).getByRole("button", { name: "msg:save" }));
+      await within(element).findByText("First");
+      expect(api.find("PATCH /comments/cmt_mine")[0]?.body).toEqual({ body: "First" });
+
+      fireEvent.click(within(element).getByRole("button", { name: "msg:delete" }));
+      // Deleting asks first.
+      expect(api.find("DELETE /comments/cmt_mine")).toHaveLength(0);
+      const confirm = within(element).getByRole("group", { name: "msg:delete" });
+      fireEvent.click(within(confirm).getByRole("button", { name: "msg:delete" }));
+      await waitFor(() => expect(articles(element)).toEqual([]));
+      expect(api.find("DELETE /comments/cmt_mine")).toHaveLength(1);
+    });
+
+    it("likes and unlikes a comment", async () => {
+      const api = serve({
+        "GET /comments": () => page([comment("cmt_1", { likes: 2 })]),
+        "PUT /comments/cmt_1/like": () => ({ likes: 3, liked: true }),
+        "DELETE /comments/cmt_1/like": () => ({ likes: 2, liked: false }),
+      });
+      const element = mountElement(api);
+      const like = await within(element).findByRole("button", { name: /msg:like/ });
+      expect(like.getAttribute("aria-pressed")).toBe("false");
+      fireEvent.click(like);
+      await waitFor(() =>
+        expect(
+          within(element)
+            .getByRole("button", { name: /msg:like/ })
+            .getAttribute("aria-pressed"),
+        ).toBe("true"),
+      );
+      expect(within(element).getByRole("button", { name: /msg:like/ }).textContent).toContain("3");
+      fireEvent.click(within(element).getByRole("button", { name: /msg:like/ }));
+      await waitFor(() => expect(api.find("DELETE /comments/cmt_1/like")).toHaveLength(1));
+    });
+
+    it("has no like button when the site turned reactions off", async () => {
+      const api = serve({
+        "GET /comments": () => page([comment("cmt_1")], null, [{}, { reactions: false }]),
+      });
+      const element = mountElement(api);
+      await within(element).findByRole("button", { name: "msg:reply" });
+      expect(within(element).queryByRole("button", { name: /msg:like/ })).toBeNull();
+    });
+
+    it("reports a comment with a reason", async () => {
+      const api = serve({
+        "GET /comments": () => page([comment("cmt_1")]),
+        "POST /comments/cmt_1/reports": () => ({}),
+      });
+      const element = mountElement(api);
+      fireEvent.click(await within(element).findByRole("button", { name: "msg:report" }));
+      const reason = await within(element).findByRole("textbox", {
+        name: "Why should a moderator look at this? (optional)",
+      });
+      fireEvent.input(reason, { target: { value: "Spam" } });
+      fireEvent.click(within(element).getByRole("button", { name: "msg:report-send" }));
+      await waitFor(() =>
+        expect(api.find("POST /comments/cmt_1/reports")[0]?.body).toEqual({ reason: "Spam" }),
+      );
+    });
+
+    it("shows no comment box on a closed thread", async () => {
+      const api = serve({
+        "GET /comments": () => page([comment("cmt_1")], null, [{ status: "closed" }]),
+      });
+      const element = mountElement(api);
+      await within(element).findByText("msg:closed");
+      expect(within(element).queryByRole("textbox", { name: "msg:composer" })).toBeNull();
+      expect(within(element).queryByRole("button", { name: "msg:reply" })).toBeNull();
+    });
+
+    it("signs out when the session has ended", async () => {
+      const api = serve({
+        "GET /comments": () => page([]),
+        "POST /comments": () => refuse("commenter/session-invalid", 401),
+      });
+      const element = mountElement(api);
+      await post(element, "Hi");
+      await within(element).findByRole("button", { name: "msg:sign-in" });
+      expect(localStorage.getItem(`calmlens-comments:${SITE}`)).toBeNull();
+    });
+
+    it("downloads the commenter's data and deletes their account", async () => {
+      const exported = { commenter: session().commenter, comments: [], likes: [] };
+      const api = serve({
+        "GET /comments": () => page([]),
+        "GET /me/export": () => exported,
+        "DELETE /me": () => ({}),
+      });
+      const created: Blob[] = [];
+      const createObjectURL = URL.createObjectURL;
+      URL.createObjectURL = (blob: Blob) => {
+        created.push(blob);
+        return "blob:export";
+      };
+      const element = mountElement(api);
+      fireEvent.click(await within(element).findByText("msg:account"));
+      fireEvent.click(within(element).getByRole("button", { name: "msg:download" }));
+      await waitFor(() => expect(created).toHaveLength(1));
+      URL.createObjectURL = createObjectURL;
+      expect(JSON.parse(await created[0]!.text())).toEqual(exported);
+
+      fireEvent.click(within(element).getByRole("button", { name: "msg:delete-account" }));
+      expect(api.find("DELETE /me")).toHaveLength(0);
+      const confirm = within(element).getByRole("group", { name: "msg:delete-account" });
+      fireEvent.click(within(confirm).getByRole("button", { name: "msg:delete-account" }));
+      await within(element).findByRole("button", { name: "msg:sign-in" });
+      expect(api.find("DELETE /me")).toHaveLength(1);
+      expect(localStorage.getItem(`calmlens-comments:${SITE}`)).toBeNull();
+    });
+  });
+
+  it("shows comments, removals and counts as they arrive live", async () => {
+    const api = serve({
+      "GET /comments": () => page([comment("cmt_1"), comment("cmt_2", { replyCount: 1 })]),
+    });
+    const element = mountElement(api);
+    await waitFor(() => expect(articles(element)).toEqual(["cmt_1", "cmt_2"]));
+    const socket = FakeSocket.latest!;
+    expect(socket.url).toBe(
+      `wss://api.calmlens.com/v1/comment-sites/${SITE}/live?thread=${THREAD}`,
+    );
+
+    socket.send({ type: "comment", comment: comment("cmt_3") });
+    socket.send({ type: "comment", comment: comment("cmt_r", { parentId: "cmt_1", depth: 1 }) });
+    socket.send({ type: "count", commentCount: 7 });
+    await waitFor(() => expect(articles(element)).toEqual(["cmt_3", "cmt_1", "cmt_r", "cmt_2"]));
+    expect(within(element.parentElement!).getByRole("region", { name: "msg:count 7" })).toBe(
+      element,
+    );
+
+    // A removed comment goes; one with replies stays as a placeholder so its replies keep their place.
+    socket.send({ type: "removed", commentId: "cmt_3" });
+    socket.send({ type: "removed", commentId: "cmt_2" });
+    await waitFor(() => expect(articles(element)).toEqual(["cmt_1", "cmt_r", "cmt_2"]));
+    expect(within(element).queryByText("body of cmt_2")).toBeNull();
+
+    element.remove();
+    cleanup = undefined;
+    expect(socket.closed).toBe(true);
+  });
+
+  it("doesn't connect live with no-live", async () => {
+    const api = serve({ "GET /comments": () => page([comment("cmt_1")]) });
+    const element = mountElement(api, { "no-live": "" });
+    await waitFor(() => expect(articles(element)).toEqual(["cmt_1"]));
+    expect(FakeSocket.latest).toBeUndefined();
+  });
+});
+
+describe("fillCommentCounts", () => {
+  it("fills each article's count, asking for 50 threads a request", async () => {
+    const keys = Array.from({ length: 60 }, (_, i) => `article-${i}`);
+    const list = document.body.appendChild(document.createElement("ul"));
+    cleanup = () => list.remove();
+    for (const key of keys) {
+      const item = list.appendChild(document.createElement("li"));
+      item.setAttribute("data-calmlens-comment-count", key);
+    }
+    const api = serve({
+      "GET /comment-counts": ({ query }) => ({
+        counts: Object.fromEntries(
+          query
+            .getAll("thread")
+            .filter((key) => key !== "article-5")
+            .map((key) => [key, Number(key.slice(8))]),
+        ),
+      }),
+    });
+    const counts = await fillCommentCounts({
+      siteId: SITE,
+      fetch: api.fetch,
+      root: list,
+      messages,
+    });
+    expect(api.sent.map((request) => request.query.getAll("thread").length)).toEqual([50, 10]);
+    expect(counts["article-12"]).toBe(12);
+    expect(counts["article-5"]).toBe(0);
+    expect(list.children[1]?.textContent).toBe("msg:count 1");
+    expect(list.children[12]?.textContent).toBe("msg:count 12");
+  });
+});
+
+describe("framework components", () => {
+  const props = (api: ReturnType<typeof serve>, onCommentPosted = mock()) => ({
+    site: SITE,
+    thread: THREAD,
+    fetch: api.fetch,
+    WebSocket: FakeSocket as unknown as typeof WebSocket,
+    messages,
+    onCommentPosted,
+  });
+
+  const BINDINGS = [
+    {
+      name: "React",
+      mount: (options: CommentsWidgetOptions) => {
+        const container = document.body.appendChild(document.createElement("div"));
+        const root = createRoot(container);
+        flushSync(() => root.render(createElement(react.CalmLensComments, options)));
+        return {
+          container,
+          unmount: () => {
+            root.unmount();
+            container.remove();
+          },
+        };
+      },
+    },
+    {
+      name: "Vue",
+      mount: (options: CommentsWidgetOptions) => {
+        const container = document.body.appendChild(document.createElement("div"));
+        const { onCommentPosted, ...rest } = options;
+        const app = createApp({
+          render: () => h(vue.CalmLensComments, { ...rest, onCommentPosted }),
+        });
+        app.mount(container);
+        return {
+          container,
+          unmount: () => {
+            app.unmount();
+            container.remove();
+          },
+        };
+      },
+    },
+    {
+      name: "Svelte",
+      mount: (options: CommentsWidgetOptions) => {
+        const container = document.body.appendChild(document.createElement("div"));
+        const component = mountSvelte(svelte.CalmLensComments, {
+          target: container,
+          props: options,
+        });
+        flushSvelte();
+        return {
+          container,
+          unmount: () => {
+            void unmountSvelte(component);
+            container.remove();
+          },
+        };
+      },
+    },
+  ];
+
+  for (const binding of BINDINGS) {
+    it(`${binding.name} loads the thread and posts as the signed-in commenter`, async () => {
+      localStorage.setItem(`calmlens-comments:${SITE}`, JSON.stringify(session()));
+      const api = serve({
+        "GET /comments": () => page([comment("cmt_1")]),
+        "POST /comments": () => comment("cmt_new", { own: true }),
+      });
+      const posted = mock();
+      const mounted = binding.mount(props(api, posted));
+      cleanup = mounted.unmount;
+      await waitFor(() => expect(articles(mounted.container)).toEqual(["cmt_1"]));
+      const field = within(mounted.container).getByRole("textbox", { name: "msg:composer" });
+      fireEvent.input(field, { target: { value: "Hi" } });
+      fireEvent.click(within(mounted.container).getByRole("button", { name: "msg:post" }));
+      await waitFor(() => expect(articles(mounted.container)).toEqual(["cmt_new", "cmt_1"]));
+      expect(api.find("POST /comments")[0]?.headers.authorization).toBe("Bearer sess_Grace");
+      expect(posted).toHaveBeenCalledTimes(1);
+    });
+  }
+});

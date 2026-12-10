@@ -1,3 +1,4 @@
+import { COMMENTS_STYLES } from "./comments/Styles";
 import { CALMLENS_THEME } from "./Theme";
 import { VIEWER_STYLES } from "./viewers/ViewerStyles";
 
@@ -212,7 +213,7 @@ export const CALMLENS_STYLES = `
 .calmlens-asset[data-state="error"] .calmlens-asset__notice, .calmlens-asset[data-kind="unavailable"] .calmlens-asset__notice {
   color: inherit; background: var(--calmlens-surface);
 }
-${VIEWER_STYLES}`;
+${VIEWER_STYLES}${COMMENTS_STYLES}`;
 
 /** Identifies the stylesheet, so React adds it once however many components render. */
 export const CALMLENS_STYLES_ID = "calmlens-styles";

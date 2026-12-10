@@ -1,14 +1,7 @@
 import { t as lazySchema } from "./LazySchema-BKMpWIaF.js";
+import { t as msg } from "./Messages-CAx0COI8.js";
 import { n as LEGAL_JURISDICTIONS, t as JURISDICTION_SCHEMA } from "./Jurisdiction-CNOTHhYA.js";
 import * as z from "zod";
-// packages/shared/src/Messages.ts
-/**
-* Marks English text in shared, backend and data modules that the portal shows, so the app's
-* message catalog (packages/app/vite/messageCatalog.ts) extracts it and the portal can translate it
-* where it renders (`useTranslateText()` from `#i18n`). Returns the text unchanged: the API, events,
-* emails and logs keep English. Only a string literal argument is extracted.
-*/
-const msg = (text) => text;
 // packages/shared/src/ModerationPolicyDimensions.ts
 const MODERATION_QUALIFIER_INFO = {
 	"sexual-pornographic-media": {
@@ -1079,4 +1072,4 @@ const TEST_REGIONAL_ACTIONS_SCHEMA = /* @__PURE__ */ lazySchema(() => z.array(z.
 		"block"
 	])
 }).strict()).max(LEGAL_JURISDICTIONS.length - 1).refine((entries) => new Set(entries.map((entry) => entry.region)).size === entries.length, "Choose each region once"));
-export { isInputQualifier as a, getModerationQualifiers as i, TEST_INPUT_REVIEW_SCHEMA as n, msg as o, MODERATION_QUALIFIERS as r, TEST_REGIONAL_ACTIONS_SCHEMA as t };
+export { isInputQualifier as a, getModerationQualifiers as i, TEST_INPUT_REVIEW_SCHEMA as n, MODERATION_QUALIFIERS as r, TEST_REGIONAL_ACTIONS_SCHEMA as t };

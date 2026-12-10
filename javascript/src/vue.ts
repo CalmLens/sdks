@@ -71,6 +71,7 @@ import {
 } from "./ui/UploadController";
 import type { ViewerAsset } from "./ui/viewers";
 
+export * from "./comments/Vue";
 export * from "./ui";
 export type {
   CalmLensUpload,

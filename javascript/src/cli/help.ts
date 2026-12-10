@@ -9,13 +9,14 @@ export const CLI_COMMANDS = [
   "plan",
   "apply",
   "ping",
+  "comments",
 ] as const;
 export type CliCommand = (typeof CLI_COMMANDS)[number];
 
 /** Commands that call the API with a project's key. */
-const PROJECT_COMMANDS = ["listen", "trigger", "plan", "apply"] as const;
+const PROJECT_COMMANDS = ["listen", "trigger", "plan", "apply", "comments"] as const;
 /** Commands whose output `--json` turns into JSON. */
-const JSON_COMMANDS = ["listen", "trigger", "plan", "apply", "ping"] as const;
+const JSON_COMMANDS = ["listen", "trigger", "plan", "apply", "ping", "comments"] as const;
 
 const COMMANDS: Record<CliCommand, { usage: string; description: string }> = {
   login: {
@@ -62,6 +63,15 @@ See https://calmlens.com/docs/guides/configuration-as-code.`,
     description: `Time round trips to the API's health check, which needs no API key, and
 print each one's time, the server's own time (from Server-Timing) and the
 rest, spent outside CalmLens: a baseline for your network.`,
+  },
+  comments: {
+    usage:
+      "calmlens comments import --site <siteId> --from openweb|disqus|wordpress <file>... [--classify]",
+    description: `Import comments into a CalmLens Comments site from an OpenWeb export (CSV; give
+each export window's file), a Disqus export (XML) or a WordPress export (WXR),
+parents before replies, in batches of up to 1,000. Comments the site already
+has are skipped. Progress is saved beside the first file, so running the same
+command again after an interruption carries on where it stopped.`,
   },
 };
 
@@ -114,6 +124,22 @@ const OPTIONS: CliOption[] = [
     flag: "--test-key <key>",
     description: "Project's test input key (default: $CALMLENS_TEST_INPUT_KEY)",
     commands: ["trigger"],
+  },
+  {
+    flag: "--site <siteId>",
+    description: "The CalmLens Comments site to import into",
+    commands: ["comments"],
+  },
+  {
+    flag: "--from <source>",
+    description: "The export's format: openweb, disqus or wordpress",
+    commands: ["comments"],
+  },
+  {
+    flag: "--classify",
+    description:
+      "Moderate each imported comment as an upload, billed as one (default: keep each comment's status)",
+    commands: ["comments"],
   },
   {
     flag: "--env-file <path>",

@@ -2,6 +2,7 @@ import type { Component, Snippet } from "svelte";
 import type {
   AssetProps,
   CalmLensProvidedOptions,
+  CommentsWidgetOptions,
   CalmLensUpload as CoreCalmLensUpload,
   UploadControllerOptions as CoreUploadControllerOptions,
   UploaderProps as CoreUploaderProps,
@@ -55,6 +56,13 @@ export declare const CalmLensAsset: Component<
     renderAgeGate?: Snippet<[{ placeholderUrl?: string; confirm?: () => void }]>;
   }
 >;
+
+/**
+ * A page's comment thread: comments with their replies, the comment box, sign-in (with your
+ * server's commenter `token` or `getToken`, or by email), likes, reports, live updates and the
+ * commenter's own account.
+ */
+export declare const CalmLensComments: Component<CommentsWidgetOptions>;
 
 /** Shows a text asset's text, escaped, in a scrolling region (preview). */
 export declare const CalmLensTextViewer: Component<TextViewerOptions>;

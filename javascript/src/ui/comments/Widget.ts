@@ -1,0 +1,1429 @@
+// The comments widget's core: a thread's comments, the comment box, sign-in, likes, reports,
+// edits, live updates and the commenter's own account, rendered into an element it owns the
+// children of. `<calmlens-comments>` and the React, Vue and Svelte components mount it.
+
+import { decodeCommenterToken } from "../../contract/CommenterToken";
+import {
+  COMMENT_BODY_MAX_LENGTH,
+  COMMENT_MAX_DEPTH,
+  COMMENT_REPORT_REASON_MAX_LENGTH,
+  COMMENTER_NAME_MAX_LENGTH,
+} from "../../contract/Comments";
+import {
+  type Commenter,
+  type CommenterSession,
+  type CommentLiveMessage,
+  type CommentSort,
+  CommentsApi,
+  CommentsApiError,
+  type CommentsFetch,
+  type WidgetComment,
+  type WidgetCommentPage,
+} from "./Api";
+import {
+  type CommentsMessages,
+  commentsErrorMessage,
+  formatCommentsMessage,
+  resolveCommentsMessages,
+} from "./Messages";
+import { readCommenterSession, writeCommenterSession } from "./Session";
+import { applyCommentTheme } from "./Theme";
+import { renderTurnstile } from "./Turnstile";
+
+export type CommentsThread = WidgetCommentPage["thread"];
+
+/** A commenter token, or `null`/`undefined` when your page's user isn't signed in. */
+export type CommenterTokenSource = () =>
+  | string
+  | null
+  | undefined
+  | Promise<string | null | undefined>;
+
+export interface CommentsWidgetOptions {
+  /** The site's ID, `site_…`. */
+  site: string;
+  /** Your identifier for the page, such as an article ID or its canonical URL. */
+  thread: string;
+  /** The page's URL, used in reply emails. */
+  url?: string;
+  /** The page's title. */
+  title?: string;
+  /** A commenter token your server signed for its signed-in user, for single sign-on. */
+  token?: string;
+  /** Returns a commenter token for your page's signed-in user, or nothing when signed out. */
+  getToken?: CommenterTokenSource;
+  /** The order the thread opens in, instead of the site's. */
+  sort?: CommentSort;
+  /** The API's base URL, `https://api.calmlens.com/v1` by default. */
+  baseUrl?: string;
+  /** The Turnstile site key for the email sign-in. */
+  turnstileSiteKey?: string;
+  /** Replaces some or all of the text the widget shows. */
+  messages?: Partial<CommentsMessages>;
+  /** Shows new comments as they arrive. Defaults to `true`. */
+  live?: boolean;
+  /** The reader pressed Sign in on a site whose readers sign in through your page. */
+  onSignInRequest?: () => void;
+  /** A comment was posted, whatever its status. */
+  onCommentPosted?: (comment: WidgetComment) => void;
+  /** The signed-in commenter changed: their profile, or `null` once signed out. */
+  onSessionChange?: (commenter: Commenter | null) => void;
+  /** The thread's comment count changed. */
+  onCountChange?: (count: number) => void;
+  /** The `fetch` the widget calls, such as a test's. */
+  fetch?: CommentsFetch;
+  /** The `WebSocket` the live updates use, such as a test's. */
+  WebSocket?: typeof WebSocket;
+}
+
+/** The widget mounted into an element. */
+export interface CommentsWidget {
+  /** Shows new options: the thread loads again only when the site, thread or sort changed. */
+  update(options: CommentsWidgetOptions): void;
+  /** Closes the live connection and empties the element. */
+  destroy(): void;
+}
+
+type Child = Node | string | false | null | undefined;
+
+const el = <K extends keyof HTMLElementTagNameMap>(
+  tag: K,
+  attributes: Record<string, string | number | boolean | undefined> = {},
+  children: Child[] = [],
+): HTMLElementTagNameMap[K] => {
+  const node = document.createElement(tag);
+  for (const [name, value] of Object.entries(attributes)) {
+    if (value === undefined || value === false) continue;
+    node.setAttribute(name, value === true ? "" : String(value));
+  }
+  for (const child of children) if (child) node.append(child);
+  return node;
+};
+
+const button = (
+  label: string,
+  onClick: () => void,
+  attributes: Record<string, string | number | boolean | undefined> = {},
+) => {
+  const node = el("button", { type: "button", class: "calmlens-comments__action", ...attributes }, [
+    label,
+  ]);
+  node.addEventListener("click", onClick);
+  return node;
+};
+
+let ids = 0;
+const nextId = (name: string) => `calmlens-comments-${name}-${++ids}`;
+
+/** A reply composer, edit or report form's key in the drafts. */
+type DraftKey = "root" | `reply:${string}` | `edit:${string}` | `report:${string}`;
+
+type SignInStep = { step: "idle" } | { step: "email" } | { step: "code"; email: string };
+
+/** Ends a WebSocket reconnect's back-off at this many milliseconds. */
+const LIVE_MAX_DELAY_MS = 30_000;
+
+const isVisible = (comment: WidgetComment) =>
+  comment.status === "published" || comment.status === "limited";
+
+class CommentsWidgetView implements CommentsWidget {
+  readonly #root: HTMLElement;
+  #options!: CommentsWidgetOptions;
+  #messages = resolveCommentsMessages();
+  #api!: CommentsApi;
+  #key?: string;
+  #session?: CommenterSession;
+  #thread?: CommentsThread;
+  #comments: WidgetComment[] = [];
+  #nextCursor: string | null = null;
+  /** Each comment's replies cursor once its first page of more replies has loaded. */
+  #replyCursors = new Map<string, string | null>();
+  #sort: CommentSort = "newest";
+  #state: "loading" | "loaded" | "error" | "disabled" = "loading";
+  #busy = new Set<string>();
+  #drafts = new Map<DraftKey, string>();
+  #replyingTo?: string;
+  #editing?: string;
+  #reporting?: string;
+  #confirmingDelete?: string;
+  #confirmingAccountDelete = false;
+  #signIn: SignInStep = { step: "idle" };
+  /** A form's error, by the form's key. */
+  #errors = new Map<string, string>();
+  #turnstile?: Awaited<ReturnType<typeof renderTurnstile>>;
+  #socket?: WebSocket;
+  #socketDelay = 1000;
+  #socketTimer?: ReturnType<typeof setTimeout>;
+  #load?: AbortController;
+  #destroyed = false;
+  #tokenTried?: string;
+  readonly #ids = {
+    heading: nextId("heading"),
+    live: nextId("live"),
+  };
+  #announcer!: HTMLElement;
+  #content!: HTMLElement;
+  /** An element to focus after the next render, by its `data-focus` key. */
+  #focusAfterRender?: string;
+
+  constructor(root: HTMLElement, options: CommentsWidgetOptions) {
+    this.#root = root;
+    root.classList.add("calmlens-comments");
+    root.setAttribute("role", "region");
+    root.setAttribute("aria-labelledby", this.#ids.heading);
+    this.#content = el("div", { class: "calmlens-comments__content" });
+    // The live region stays in the page across renders, so announcements are read.
+    this.#announcer = el("div", {
+      class: "calmlens-comments__sr",
+      id: this.#ids.live,
+      role: "status",
+      "aria-live": "polite",
+    });
+    root.replaceChildren(this.#content, this.#announcer);
+    this.update(options);
+  }
+
+  update(options: CommentsWidgetOptions): void {
+    const previous = this.#options;
+    this.#options = options;
+    this.#messages = resolveCommentsMessages(options.messages);
+    const key = JSON.stringify([options.site, options.thread, options.baseUrl, options.sort]);
+    if (key !== this.#key) {
+      this.#key = key;
+      const siteChanged = previous?.site !== options.site || previous?.baseUrl !== options.baseUrl;
+      if (siteChanged) {
+        this.#api = new CommentsApi({
+          siteId: options.site,
+          baseUrl: options.baseUrl,
+          fetch: options.fetch,
+        });
+        this.#session = readCommenterSession(options.site);
+        this.#api.session = this.#session?.session;
+        this.#tokenTried = undefined;
+      }
+      void this.#reload();
+      return;
+    }
+    if (options.token !== previous?.token) void this.#trySingleSignOn();
+    if (Boolean(options.live ?? true) !== Boolean(previous?.live ?? true)) this.#connect();
+    this.#render();
+  }
+
+  destroy(): void {
+    this.#destroyed = true;
+    this.#load?.abort();
+    this.#disconnect();
+    this.#turnstile?.remove();
+    this.#root.replaceChildren();
+    this.#root.classList.remove("calmlens-comments");
+    this.#root.removeAttribute("role");
+    this.#root.removeAttribute("aria-labelledby");
+    applyCommentTheme(this.#root, undefined);
+  }
+
+  // ------ Loading
+
+  async #reload() {
+    this.#load?.abort();
+    const abort = new AbortController();
+    this.#load = abort;
+    this.#state = "loading";
+    this.#comments = [];
+    this.#nextCursor = null;
+    this.#replyCursors.clear();
+    this.#disconnect();
+    this.#render();
+    await this.#trySingleSignOn();
+    try {
+      const page = await this.#api.listComments({
+        thread: this.#options.thread,
+        sort: this.#options.sort ?? this.#thread?.settings.sort,
+      });
+      if (abort.signal.aborted) return;
+      this.#thread = page.thread;
+      this.#sort = this.#options.sort ?? page.thread.settings.sort;
+      this.#comments = page.comments;
+      this.#nextCursor = page.nextCursor;
+      this.#state = "loaded";
+      applyCommentTheme(this.#root, page.thread.settings.theme);
+      this.#options.onCountChange?.(page.thread.commentCount);
+      this.#connect();
+    } catch (error) {
+      if (abort.signal.aborted) return;
+      if (error instanceof CommentsApiError && error.code === "comments/disabled") {
+        this.#state = "disabled";
+      } else {
+        this.#handleSessionError(error);
+        this.#state = "error";
+      }
+    }
+    this.#render();
+  }
+
+  async #changeSort(sort: CommentSort) {
+    if (sort === this.#sort) return;
+    this.#sort = sort;
+    this.#state = "loading";
+    this.#render();
+    try {
+      const page = await this.#api.listComments({ thread: this.#options.thread, sort });
+      this.#thread = page.thread;
+      this.#comments = page.comments;
+      this.#nextCursor = page.nextCursor;
+      this.#replyCursors.clear();
+      this.#state = "loaded";
+    } catch {
+      this.#state = "error";
+    }
+    this.#focusAfterRender = "sort";
+    this.#render();
+  }
+
+  async #loadMore() {
+    if (!this.#nextCursor || this.#busy.has("more")) return;
+    this.#busy.add("more");
+    this.#render();
+    try {
+      const page = await this.#api.listComments({
+        thread: this.#options.thread,
+        sort: this.#sort,
+        cursor: this.#nextCursor,
+      });
+      const known = new Set(this.#comments.map((comment) => comment.id));
+      const added = page.comments.filter((comment) => !known.has(comment.id));
+      this.#comments.push(...added);
+      this.#nextCursor = page.nextCursor;
+      // Focus moves to the first new comment, so keyboard readers continue where they were.
+      if (added[0]) this.#focusAfterRender = `comment:${added[0].id}`;
+    } catch (error) {
+      this.#errors.set("more", commentsErrorMessage(this.#messages, codeOf(error)));
+    }
+    this.#busy.delete("more");
+    this.#render();
+  }
+
+  async #loadReplies(comment: WidgetComment) {
+    const key = `replies:${comment.id}`;
+    if (this.#busy.has(key)) return;
+    this.#busy.add(key);
+    this.#render();
+    try {
+      const page = await this.#api.listComments({
+        thread: this.#options.thread,
+        sort: "oldest",
+        parentId: comment.id,
+        cursor: this.#replyCursors.get(comment.id) ?? undefined,
+      });
+      const replies = (comment.replies ??= []);
+      const known = new Set(replies.map((reply) => reply.id));
+      const added = page.comments.filter((reply) => !known.has(reply.id));
+      replies.push(...added);
+      this.#replyCursors.set(comment.id, page.nextCursor);
+      if (added[0]) this.#focusAfterRender = `comment:${added[0].id}`;
+    } catch (error) {
+      this.#errors.set(key, commentsErrorMessage(this.#messages, codeOf(error)));
+    }
+    this.#busy.delete(key);
+    this.#render();
+  }
+
+  // ------ Live updates
+
+  #connect() {
+    this.#disconnect();
+    const Socket = this.#options.WebSocket ?? globalThis.WebSocket;
+    if (this.#destroyed || !(this.#options.live ?? true) || !Socket || this.#state !== "loaded") {
+      return;
+    }
+    let socket: WebSocket;
+    try {
+      socket = new Socket(this.#api.liveUrl(this.#options.thread));
+    } catch {
+      return;
+    }
+    this.#socket = socket;
+    socket.addEventListener("open", () => {
+      this.#socketDelay = 1000;
+    });
+    socket.addEventListener("message", (event: MessageEvent) => {
+      try {
+        this.#receive(JSON.parse(String(event.data)) as CommentLiveMessage);
+      } catch {
+        // A message this version doesn't understand.
+      }
+    });
+    socket.addEventListener("close", () => {
+      if (this.#socket !== socket || this.#destroyed) return;
+      this.#socket = undefined;
+      this.#socketTimer = setTimeout(() => this.#connect(), this.#socketDelay);
+      this.#socketDelay = Math.min(this.#socketDelay * 2, LIVE_MAX_DELAY_MS);
+    });
+  }
+
+  #disconnect() {
+    clearTimeout(this.#socketTimer);
+    const socket = this.#socket;
+    this.#socket = undefined;
+    socket?.close();
+  }
+
+  #receive(message: CommentLiveMessage) {
+    if (message.type === "count") {
+      if (this.#thread) this.#thread = { ...this.#thread, commentCount: message.commentCount };
+      this.#options.onCountChange?.(message.commentCount);
+    } else if (message.type === "removed") {
+      this.#removeComment(message.commentId, "removed");
+    } else if (message.type === "comment") {
+      const existing = this.#find(message.comment.id);
+      if (existing) {
+        // Keep what this reader knows: their own like, and the replies already loaded.
+        Object.assign(existing, {
+          ...message.comment,
+          liked: existing.liked,
+          own: existing.own,
+          replies: existing.replies,
+        });
+      } else if (isVisible(message.comment) && this.#insert(message.comment)) {
+        this.#announce(formatCommentsMessage(this.#messages.newComments, { count: 1 }));
+      }
+    }
+    this.#render();
+  }
+
+  // ------ The comment tree
+
+  *#all(comments: WidgetComment[] = this.#comments): Generator<WidgetComment> {
+    for (const comment of comments) {
+      yield comment;
+      if (comment.replies) yield* this.#all(comment.replies);
+    }
+  }
+
+  #find(id: string): WidgetComment | undefined {
+    for (const comment of this.#all()) if (comment.id === id) return comment;
+    return undefined;
+  }
+
+  #parentList(comment: WidgetComment): WidgetComment[] | undefined {
+    if (!comment.parentId) return this.#comments;
+    const parent = this.#find(comment.parentId);
+    if (!parent) return undefined;
+    return (parent.replies ??= []);
+  }
+
+  /** Adds a comment where it belongs; false when its parent isn't shown. */
+  #insert(comment: WidgetComment): boolean {
+    const list = this.#parentList(comment);
+    if (!list) return false;
+    if (comment.parentId) {
+      list.push(comment);
+      const parent = this.#find(comment.parentId);
+      if (parent && isVisible(comment)) parent.replyCount += 1;
+    } else if (this.#sort === "oldest") {
+      // Oldest first: new comments go last, once every earlier page has loaded.
+      if (this.#nextCursor) return false;
+      list.push(comment);
+    } else {
+      list.unshift(comment);
+    }
+    return true;
+  }
+
+  /** Takes a comment out, or leaves a placeholder when it has replies. */
+  #removeComment(id: string, status: "removed" | "deleted") {
+    const comment = this.#find(id);
+    if (!comment) return;
+    const list = this.#parentList(comment);
+    if (comment.replies?.length || comment.replyCount > 0) {
+      Object.assign(comment, { status, body: null });
+      return;
+    }
+    if (list) list.splice(list.indexOf(comment), 1);
+    if (comment.parentId) {
+      const parent = this.#find(comment.parentId);
+      if (parent && isVisible(comment)) parent.replyCount = Math.max(0, parent.replyCount - 1);
+    }
+  }
+
+  // ------ Signing in
+
+  async #trySingleSignOn() {
+    const { token, getToken } = this.#options;
+    try {
+      const source = token ?? (getToken && !this.#session ? await getToken() : undefined);
+      if (!source || source === this.#tokenTried) return;
+      // A saved session for the same user stays; another user's token replaces it.
+      const claims = decodeCommenterToken(source)?.claims;
+      if (this.#session && claims && this.#session.commenter.externalId === claims.u) return;
+      this.#tokenTried = source;
+      this.#setSession(await this.#api.signInWithToken(source));
+    } catch (error) {
+      this.#errors.set("sign-in", commentsErrorMessage(this.#messages, codeOf(error)));
+    }
+    this.#render();
+  }
+
+  #setSession(session: CommenterSession | undefined) {
+    this.#session = session;
+    this.#api.session = session?.session;
+    writeCommenterSession(this.#options.site, session);
+    this.#signIn = { step: "idle" };
+    this.#errors.delete("sign-in");
+    this.#options.onSessionChange?.(session?.commenter ?? null);
+  }
+
+  /** An expired or ended session signs the reader out. */
+  #handleSessionError(error: unknown) {
+    const code = codeOf(error);
+    if (code === "commenter/session-invalid" || code === "commenter/session-required") {
+      if (this.#session) this.#setSession(undefined);
+    }
+  }
+
+  async #requestSignIn() {
+    const { signIn } = this.#thread?.settings ?? { signIn: { sso: true, email: true } };
+    if (signIn.sso && this.#options.getToken) {
+      this.#tokenTried = undefined;
+      const token = await this.#options.getToken();
+      if (token) {
+        this.#tokenTried = token;
+        try {
+          this.#setSession(await this.#api.signInWithToken(token));
+        } catch (error) {
+          this.#errors.set("sign-in", commentsErrorMessage(this.#messages, codeOf(error)));
+        }
+        this.#render();
+        return;
+      }
+    }
+    if (signIn.sso && this.#options.onSignInRequest && !signIn.email) {
+      this.#options.onSignInRequest();
+      return;
+    }
+    if (signIn.email) {
+      this.#signIn = { step: "email" };
+      this.#focusAfterRender = "email";
+      this.#render();
+    } else {
+      this.#options.onSignInRequest?.();
+    }
+  }
+
+  async #sendCode(email: string) {
+    this.#busy.add("sign-in");
+    this.#render();
+    try {
+      let turnstileToken: string | undefined;
+      if (this.#turnstile) {
+        turnstileToken = await this.#turnstile.token();
+        this.#turnstile.reset();
+      }
+      await this.#api.sendEmailCode(email, turnstileToken);
+      this.#signIn = { step: "code", email };
+      this.#errors.delete("sign-in");
+      this.#focusAfterRender = "code";
+      this.#announce(formatCommentsMessage(this.#messages.codeSent, { email }));
+    } catch (error) {
+      this.#errors.set("sign-in", commentsErrorMessage(this.#messages, codeOf(error)));
+    }
+    this.#busy.delete("sign-in");
+    this.#render();
+  }
+
+  async #verifyCode(email: string, code: string, name: string) {
+    this.#busy.add("sign-in");
+    this.#render();
+    try {
+      this.#setSession(await this.#api.signInWithEmail({ email, code, ...(name ? { name } : {}) }));
+      this.#focusAfterRender = "composer";
+      this.#announce(
+        formatCommentsMessage(this.#messages.signedInAs, {
+          name: this.#session?.commenter.name ?? "",
+        }),
+      );
+    } catch (error) {
+      this.#errors.set("sign-in", commentsErrorMessage(this.#messages, codeOf(error)));
+    }
+    this.#busy.delete("sign-in");
+    this.#render();
+  }
+
+  #signOut() {
+    this.#setSession(undefined);
+    // Their own pending comments are no longer theirs to see.
+    void this.#reload();
+  }
+
+  // ------ Acting on comments
+
+  async #post(key: DraftKey, parent?: WidgetComment) {
+    const body = (this.#drafts.get(key) ?? "").trim();
+    if (!body || this.#busy.has(key)) return;
+    this.#busy.add(key);
+    this.#errors.delete(key);
+    this.#render();
+    try {
+      const comment = await this.#api.postComment({
+        thread: {
+          key: this.#options.thread,
+          ...(this.#options.url ? { url: this.#options.url } : {}),
+          ...(this.#options.title ? { title: this.#options.title } : {}),
+        },
+        ...(parent ? { parentId: parent.id } : {}),
+        body,
+      });
+      this.#options.onCommentPosted?.(comment);
+      if (comment.status === "removed") {
+        // Refused: the text stays in the box so the reader can change it.
+        this.#errors.set(key, this.#messages.refused);
+        this.#focusAfterRender = `error:${key}`;
+      } else {
+        this.#drafts.delete(key);
+        if (parent) this.#replyingTo = undefined;
+        if (!this.#find(comment.id)) this.#insert(comment);
+        if (isVisible(comment) && this.#thread) {
+          this.#thread = { ...this.#thread, commentCount: this.#thread.commentCount + 1 };
+          this.#options.onCountChange?.(this.#thread.commentCount);
+        }
+        this.#focusAfterRender = `comment:${comment.id}`;
+        this.#announce(
+          comment.status === "pending"
+            ? this.#messages.pendingNote
+            : comment.status === "limited"
+              ? this.#messages.limitedNote
+              : this.#messages.posted,
+        );
+      }
+    } catch (error) {
+      this.#handleSessionError(error);
+      this.#errors.set(key, commentsErrorMessage(this.#messages, codeOf(error)));
+      this.#focusAfterRender = `error:${key}`;
+    }
+    this.#busy.delete(key);
+    this.#render();
+  }
+
+  async #saveEdit(comment: WidgetComment) {
+    const key: DraftKey = `edit:${comment.id}`;
+    const body = (this.#drafts.get(key) ?? "").trim();
+    if (!body || this.#busy.has(key)) return;
+    this.#busy.add(key);
+    this.#errors.delete(key);
+    this.#render();
+    try {
+      const updated = await this.#api.editComment(comment.id, body);
+      if (updated.status === "removed") {
+        this.#errors.set(key, this.#messages.refused);
+        this.#focusAfterRender = `error:${key}`;
+      } else {
+        Object.assign(comment, { ...updated, replies: comment.replies });
+        this.#drafts.delete(key);
+        this.#editing = undefined;
+        this.#focusAfterRender = `comment:${comment.id}`;
+        this.#announce(this.#messages.updated);
+      }
+    } catch (error) {
+      this.#handleSessionError(error);
+      this.#errors.set(key, commentsErrorMessage(this.#messages, codeOf(error)));
+    }
+    this.#busy.delete(key);
+    this.#render();
+  }
+
+  async #delete(comment: WidgetComment) {
+    const key = `delete:${comment.id}`;
+    this.#busy.add(key);
+    this.#render();
+    try {
+      await this.#api.deleteComment(comment.id);
+      const wasVisible = isVisible(comment);
+      this.#removeComment(comment.id, "deleted");
+      this.#confirmingDelete = undefined;
+      if (wasVisible && this.#thread) {
+        this.#thread = {
+          ...this.#thread,
+          commentCount: Math.max(0, this.#thread.commentCount - 1),
+        };
+        this.#options.onCountChange?.(this.#thread.commentCount);
+      }
+      this.#focusAfterRender = "heading";
+      this.#announce(this.#messages.deleted);
+    } catch (error) {
+      this.#handleSessionError(error);
+      this.#errors.set(
+        `comment:${comment.id}`,
+        commentsErrorMessage(this.#messages, codeOf(error)),
+      );
+    }
+    this.#busy.delete(key);
+    this.#render();
+  }
+
+  async #toggleLike(comment: WidgetComment) {
+    if (!this.#session) return void this.#requestSignIn();
+    const key = `like:${comment.id}`;
+    if (this.#busy.has(key)) return;
+    this.#busy.add(key);
+    try {
+      const result = await this.#api.setLike(comment.id, !comment.liked);
+      comment.likes = result.likes;
+      comment.liked = result.liked;
+    } catch (error) {
+      this.#handleSessionError(error);
+      this.#errors.set(
+        `comment:${comment.id}`,
+        commentsErrorMessage(this.#messages, codeOf(error)),
+      );
+    }
+    this.#busy.delete(key);
+    this.#focusAfterRender = `like:${comment.id}`;
+    this.#render();
+  }
+
+  async #report(comment: WidgetComment) {
+    const key: DraftKey = `report:${comment.id}`;
+    if (this.#busy.has(key)) return;
+    this.#busy.add(key);
+    this.#render();
+    try {
+      await this.#api.reportComment(comment.id, this.#drafts.get(key)?.trim() || undefined);
+      this.#drafts.delete(key);
+      this.#reporting = undefined;
+      this.#focusAfterRender = `comment:${comment.id}`;
+      this.#announce(this.#messages.reported);
+    } catch (error) {
+      this.#handleSessionError(error);
+      this.#errors.set(key, commentsErrorMessage(this.#messages, codeOf(error)));
+    }
+    this.#busy.delete(key);
+    this.#render();
+  }
+
+  // ------ The commenter's account
+
+  async #downloadData() {
+    this.#busy.add("account");
+    this.#render();
+    try {
+      const data = await this.#api.exportMe();
+      const url = URL.createObjectURL(
+        new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }),
+      );
+      const link = el("a", { href: url, download: "calmlens-comments-data.json", hidden: true });
+      this.#root.append(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (error) {
+      this.#handleSessionError(error);
+      this.#errors.set("account", commentsErrorMessage(this.#messages, codeOf(error)));
+    }
+    this.#busy.delete("account");
+    this.#render();
+  }
+
+  async #deleteAccount() {
+    this.#busy.add("account");
+    this.#render();
+    try {
+      await this.#api.deleteMe();
+      this.#confirmingAccountDelete = false;
+      this.#setSession(undefined);
+      this.#announce(this.#messages.accountDeleted);
+      await this.#reload();
+    } catch (error) {
+      this.#handleSessionError(error);
+      this.#errors.set("account", commentsErrorMessage(this.#messages, codeOf(error)));
+    }
+    this.#busy.delete("account");
+    this.#render();
+  }
+
+  // ------ Rendering
+
+  #announce(text: string) {
+    // Emptied first, so the same message is announced again.
+    this.#announcer.textContent = "";
+    setTimeout(() => {
+      this.#announcer.textContent = text;
+    }, 50);
+  }
+
+  #render() {
+    if (this.#destroyed) return;
+    const active = this.#root.ownerDocument.activeElement as HTMLElement | null;
+    const focusKey =
+      this.#focusAfterRender ??
+      (active && this.#content.contains(active) ? active.dataset.focus : undefined);
+    const selection =
+      active instanceof HTMLTextAreaElement || active instanceof HTMLInputElement
+        ? [active.selectionStart, active.selectionEnd]
+        : undefined;
+    this.#focusAfterRender = undefined;
+
+    const m = this.#messages;
+    this.#root.dataset.state = this.#state;
+    this.#root.setAttribute("aria-busy", String(this.#state === "loading"));
+    const count = this.#thread?.commentCount ?? 0;
+    const heading = el(
+      "h2",
+      {
+        class: "calmlens-comments__title",
+        id: this.#ids.heading,
+        tabindex: -1,
+        "data-focus": "heading",
+      },
+      [
+        this.#thread
+          ? count === 1
+            ? m.commentCountOne
+            : formatCommentsMessage(m.commentCount, { count })
+          : m.title,
+      ],
+    );
+    const header = el("div", { class: "calmlens-comments__header" }, [
+      heading,
+      this.#state === "loaded" && this.#comments.length > 0 && this.#renderSort(),
+    ]);
+
+    const children: Child[] = [header];
+    if (this.#state === "disabled") {
+      children.push(el("p", { class: "calmlens-comments__notice" }, [m.disabled]));
+    } else if (this.#state === "error") {
+      children.push(
+        el("div", { class: "calmlens-comments__notice", role: "alert" }, [
+          el("p", {}, [m.loadFailed]),
+          button(m.retry, () => void this.#reload(), {
+            class: "calmlens-button",
+            "data-variant": "outline",
+            "data-focus": "retry",
+          }),
+        ]),
+      );
+    } else if (this.#state === "loading" && !this.#comments.length) {
+      children.push(el("p", { class: "calmlens-comments__notice" }, [m.loading]));
+    } else {
+      children.push(this.#renderAccount());
+      if (this.#thread?.status === "closed") {
+        children.push(el("p", { class: "calmlens-comments__notice" }, [m.closed]));
+      } else if (this.#session) {
+        children.push(this.#renderComposer("root"));
+      }
+      if (this.#comments.length) {
+        children.push(this.#renderList(this.#comments, 0));
+      } else {
+        children.push(el("p", { class: "calmlens-comments__empty" }, [m.empty]));
+      }
+      if (this.#nextCursor) {
+        children.push(
+          el("div", { class: "calmlens-comments__more" }, [
+            button(m.loadMore, () => void this.#loadMore(), {
+              class: "calmlens-button",
+              "data-variant": "outline",
+              "data-focus": "more",
+              disabled: this.#busy.has("more"),
+            }),
+            this.#renderError("more"),
+          ]),
+        );
+      }
+    }
+    this.#content.replaceChildren(
+      ...children.filter((child): child is Node | string => Boolean(child)),
+    );
+
+    if (focusKey) {
+      const target = this.#content.querySelector<HTMLElement>(
+        `[data-focus="${CSS.escape(focusKey)}"]`,
+      );
+      if (target && target !== this.#root.ownerDocument.activeElement) {
+        target.focus({ preventScroll: !this.#isFocusMove(focusKey) });
+        if (
+          selection &&
+          (target instanceof HTMLTextAreaElement || target instanceof HTMLInputElement) &&
+          selection[0] !== null
+        ) {
+          try {
+            target.setSelectionRange(selection[0], selection[1] ?? selection[0]);
+          } catch {
+            // Inputs such as email don't have a selection.
+          }
+        }
+      }
+    }
+    if (this.#signIn.step === "email" && this.#options.turnstileSiteKey && !this.#turnstile) {
+      const container = this.#content.querySelector<HTMLElement>(".calmlens-comments__turnstile");
+      if (container) {
+        void renderTurnstile(container, this.#options.turnstileSiteKey)
+          .then((turnstile) => {
+            this.#turnstile = turnstile;
+          })
+          .catch(() => {
+            this.#errors.set(
+              "sign-in",
+              this.#messages["turnstile/failed"] ?? this.#messages.failed,
+            );
+            this.#render();
+          });
+      }
+    }
+  }
+
+  /** Whether focusing `key` moves the reader somewhere new (scrolling it into view). */
+  #isFocusMove(key: string) {
+    return key.startsWith("comment:") || key.startsWith("error:") || key === "heading";
+  }
+
+  #renderSort() {
+    const m = this.#messages;
+    const select = el("select", { class: "calmlens-comments__select", "data-focus": "sort" }, [
+      ...(
+        [
+          ["newest", m.sortNewest],
+          ["oldest", m.sortOldest],
+          ["top", m.sortTop],
+        ] as const
+      ).map(([value, label]) => el("option", { value, selected: value === this.#sort }, [label])),
+    ]);
+    select.addEventListener("change", () => void this.#changeSort(select.value as CommentSort));
+    return el("label", { class: "calmlens-comments__sort" }, [el("span", {}, [m.sort]), select]);
+  }
+
+  #renderAccount() {
+    const m = this.#messages;
+    const signIn = this.#thread?.settings.signIn ?? { sso: true, email: true };
+    if (this.#session) {
+      const commenter = this.#session.commenter;
+      const confirming = this.#confirmingAccountDelete;
+      const busy = this.#busy.has("account");
+      const details = el("details", { class: "calmlens-comments__account-menu" }, [
+        el("summary", { "data-focus": "account" }, [m.account]),
+        el("div", { class: "calmlens-comments__account-actions" }, [
+          button(m.downloadData, () => void this.#downloadData(), {
+            disabled: busy,
+            "data-focus": "download",
+          }),
+          confirming
+            ? el(
+                "div",
+                {
+                  class: "calmlens-comments__confirm",
+                  role: "group",
+                  "aria-label": m.deleteAccount,
+                },
+                [
+                  el("p", {}, [m.deleteAccountConfirm]),
+                  button(m.deleteAccount, () => void this.#deleteAccount(), {
+                    "data-tone": "danger",
+                    "data-focus": "delete-account-confirm",
+                    disabled: busy,
+                  }),
+                  button(m.cancel, () => {
+                    this.#confirmingAccountDelete = false;
+                    this.#focusAfterRender = "delete-account";
+                    this.#render();
+                  }),
+                ],
+              )
+            : button(
+                m.deleteAccount,
+                () => {
+                  this.#confirmingAccountDelete = true;
+                  this.#focusAfterRender = "delete-account-confirm";
+                  this.#render();
+                },
+                { "data-tone": "danger", "data-focus": "delete-account" },
+              ),
+          button(m.signOut, () => this.#signOut(), { "data-focus": "sign-out" }),
+          this.#renderError("account"),
+        ]),
+      ]);
+      // A render keeps the menu open while the reader uses it.
+      details.open = this.#accountOpen;
+      details.addEventListener("toggle", () => {
+        this.#accountOpen = details.open;
+      });
+      return el("div", { class: "calmlens-comments__account" }, [
+        this.#renderAvatar(commenter),
+        el("span", { class: "calmlens-comments__signed-in" }, [
+          formatCommentsMessage(m.signedInAs, { name: commenter.name }),
+        ]),
+        details,
+      ]);
+    }
+    const busy = this.#busy.has("sign-in");
+    if (this.#signIn.step === "email") {
+      const form = el("form", { class: "calmlens-comments__sign-in", novalidate: true }, [
+        el("label", { class: "calmlens-comments__field" }, [
+          el("span", {}, [m.emailLabel]),
+          el("input", {
+            type: "email",
+            name: "email",
+            autocomplete: "email",
+            required: true,
+            maxlength: 320,
+            "data-focus": "email",
+          }),
+        ]),
+        el("div", { class: "calmlens-comments__turnstile" }),
+        el("div", { class: "calmlens-comments__buttons" }, [
+          el("button", { type: "submit", class: "calmlens-button", disabled: busy }, [m.sendCode]),
+          button(m.cancel, () => this.#cancelSignIn(), {
+            class: "calmlens-button",
+            "data-variant": "outline",
+          }),
+        ]),
+        this.#renderError("sign-in"),
+      ]);
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        const email = (form.elements.namedItem("email") as HTMLInputElement).value.trim();
+        if (email) void this.#sendCode(email);
+      });
+      return form;
+    }
+    if (this.#signIn.step === "code") {
+      const { email } = this.#signIn;
+      const form = el("form", { class: "calmlens-comments__sign-in", novalidate: true }, [
+        el("p", {}, [formatCommentsMessage(m.codeSent, { email })]),
+        el("label", { class: "calmlens-comments__field" }, [
+          el("span", {}, [m.codeLabel]),
+          el("input", {
+            type: "text",
+            name: "code",
+            inputmode: "numeric",
+            autocomplete: "one-time-code",
+            pattern: "\\d{6}",
+            maxlength: 6,
+            required: true,
+            "data-focus": "code",
+          }),
+        ]),
+        el("label", { class: "calmlens-comments__field" }, [
+          el("span", {}, [m.nameLabel]),
+          el("input", {
+            type: "text",
+            name: "name",
+            autocomplete: "nickname",
+            maxlength: COMMENTER_NAME_MAX_LENGTH,
+          }),
+        ]),
+        el("div", { class: "calmlens-comments__buttons" }, [
+          el("button", { type: "submit", class: "calmlens-button", disabled: busy }, [m.verify]),
+          button(m.cancel, () => this.#cancelSignIn(), {
+            class: "calmlens-button",
+            "data-variant": "outline",
+          }),
+        ]),
+        this.#renderError("sign-in"),
+      ]);
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        const field = (name: string) =>
+          (form.elements.namedItem(name) as HTMLInputElement).value.trim();
+        if (field("code")) void this.#verifyCode(email, field("code"), field("name"));
+      });
+      return form;
+    }
+    const canSignIn =
+      this.#thread?.status !== "closed" &&
+      (signIn.email || (signIn.sso && (this.#options.getToken || this.#options.onSignInRequest)));
+    return el("div", { class: "calmlens-comments__account" }, [
+      el("span", {}, [m.signInPrompt]),
+      canSignIn &&
+        button(m.signIn, () => void this.#requestSignIn(), {
+          class: "calmlens-button",
+          "data-focus": "sign-in",
+        }),
+      this.#renderError("sign-in"),
+    ]);
+  }
+
+  #accountOpen = false;
+
+  #cancelSignIn() {
+    this.#signIn = { step: "idle" };
+    this.#turnstile?.remove();
+    this.#turnstile = undefined;
+    this.#errors.delete("sign-in");
+    this.#focusAfterRender = "sign-in";
+    this.#render();
+  }
+
+  #renderAvatar(author: { name: string; avatarUrl: string | null }) {
+    return author.avatarUrl
+      ? el("img", {
+          class: "calmlens-comments__avatar",
+          src: author.avatarUrl,
+          alt: "",
+          width: 32,
+          height: 32,
+          loading: "lazy",
+          referrerpolicy: "no-referrer",
+        })
+      : el("span", { class: "calmlens-comments__avatar", "aria-hidden": "true" }, [
+          [...author.name.trim()][0]?.toUpperCase() ?? "?",
+        ]);
+  }
+
+  #renderError(key: string) {
+    const message = this.#errors.get(key);
+    return message
+      ? el(
+          "p",
+          {
+            class: "calmlens-comments__error",
+            role: "alert",
+            tabindex: -1,
+            "data-focus": `error:${key}`,
+          },
+          [message],
+        )
+      : null;
+  }
+
+  #renderComposer(key: DraftKey, parent?: WidgetComment) {
+    const m = this.#messages;
+    const busy = this.#busy.has(key);
+    const label = parent
+      ? formatCommentsMessage(m.replyTo, { name: parent.author.name })
+      : m.composerLabel;
+    const textarea = el("textarea", {
+      class: "calmlens-comments__input",
+      rows: parent ? 2 : 3,
+      maxlength: COMMENT_BODY_MAX_LENGTH,
+      placeholder: parent ? m.replyPlaceholder : m.composerPlaceholder,
+      "aria-label": label,
+      required: true,
+      "data-focus": key === "root" ? "composer" : key,
+    });
+    textarea.value = this.#drafts.get(key) ?? "";
+    textarea.addEventListener("input", () => this.#drafts.set(key, textarea.value));
+    const form = el("form", { class: "calmlens-comments__composer", "aria-label": label }, [
+      textarea,
+      el("div", { class: "calmlens-comments__buttons" }, [
+        el(
+          "button",
+          {
+            type: "submit",
+            class: "calmlens-button",
+            disabled: busy,
+            "aria-busy": busy ? "true" : undefined,
+          },
+          [busy ? m.posting : m.post],
+        ),
+        parent &&
+          button(m.cancel, () => this.#closeForms(parent), {
+            class: "calmlens-button",
+            "data-variant": "outline",
+          }),
+      ]),
+      this.#renderError(key),
+    ]);
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      void this.#post(key, parent);
+    });
+    this.#formKeys(form, textarea, parent);
+    return form;
+  }
+
+  /** Ctrl or ⌘ + Enter sends a form; Escape closes a reply, edit or report form. */
+  #formKeys(form: HTMLFormElement, field: HTMLElement, comment?: WidgetComment) {
+    field.addEventListener("keydown", (event) => {
+      if (event.key === "Enter" && (event.ctrlKey || event.metaKey)) {
+        event.preventDefault();
+        form.requestSubmit();
+      } else if (event.key === "Escape" && comment) {
+        event.preventDefault();
+        this.#closeForms(comment);
+      }
+    });
+  }
+
+  #closeForms(comment: WidgetComment) {
+    const action =
+      this.#replyingTo === comment.id ? "reply" : this.#editing === comment.id ? "edit" : "report";
+    this.#replyingTo = this.#editing = this.#reporting = undefined;
+    this.#focusAfterRender = `${action}-button:${comment.id}`;
+    this.#render();
+  }
+
+  #renderList(comments: WidgetComment[], depth: number) {
+    return el(
+      "ol",
+      { class: "calmlens-comments__list", "data-depth": depth },
+      comments.map((comment) => this.#renderComment(comment)),
+    );
+  }
+
+  #renderComment(comment: WidgetComment): HTMLLIElement {
+    const m = this.#messages;
+    const authorId = nextId("author");
+    const placeholder = comment.body === null;
+    const signedIn = Boolean(this.#session);
+    const open = this.#thread?.status !== "closed";
+    const editing = this.#editing === comment.id && comment.own;
+    const time = new Date(comment.createdAt);
+    const article = el(
+      "article",
+      {
+        class: "calmlens-comment",
+        "aria-labelledby": authorId,
+        "data-status": comment.status,
+        "data-own": comment.own,
+        "data-featured": comment.featured,
+        tabindex: -1,
+        "data-focus": `comment:${comment.id}`,
+        "data-comment-id": comment.id,
+      },
+      [
+        el("header", { class: "calmlens-comment__header" }, [
+          !placeholder && this.#renderAvatar(comment.author),
+          el("span", { class: "calmlens-comment__author", id: authorId }, [
+            placeholder
+              ? comment.status === "deleted"
+                ? m.deletedPlaceholder
+                : m.removedPlaceholder
+              : comment.author.name,
+          ]),
+          !placeholder &&
+            el("time", { class: "calmlens-comment__time", datetime: time.toISOString() }, [
+              formatTime(time, this.#root),
+            ]),
+          comment.editedAt !== null &&
+            !placeholder &&
+            el("span", { class: "calmlens-comment__edited" }, [m.edited]),
+          comment.featured && el("span", { class: "calmlens-comment__badge" }, [m.featured]),
+        ]),
+      ],
+    );
+    if (editing) {
+      article.append(this.#renderEdit(comment));
+    } else if (!placeholder) {
+      article.append(el("p", { class: "calmlens-comment__body" }, [comment.body]));
+    }
+    if (comment.own && comment.status === "pending") {
+      article.append(el("p", { class: "calmlens-comment__note" }, [m.pendingNote]));
+    } else if (comment.own && comment.status === "limited") {
+      article.append(el("p", { class: "calmlens-comment__note" }, [m.limitedNote]));
+    }
+
+    if (!placeholder && !editing) {
+      const actions = el("div", { class: "calmlens-comment__actions" });
+      if (this.#thread?.settings.reactions) {
+        actions.append(
+          button(
+            comment.likes > 0
+              ? `${m.like} · ${formatCommentsMessage(m.likes, { count: comment.likes })}`
+              : m.like,
+            () => void this.#toggleLike(comment),
+            {
+              "aria-pressed": String(comment.liked),
+              "data-focus": `like:${comment.id}`,
+              disabled: comment.own,
+            },
+          ),
+        );
+      }
+      if (open && comment.depth < COMMENT_MAX_DEPTH && isVisible(comment)) {
+        actions.append(
+          button(
+            m.reply,
+            () => {
+              if (!signedIn) return void this.#requestSignIn();
+              this.#replyingTo = comment.id;
+              this.#editing = this.#reporting = undefined;
+              this.#focusAfterRender = `reply:${comment.id}`;
+              this.#render();
+            },
+            {
+              "aria-expanded": String(this.#replyingTo === comment.id),
+              "data-focus": `reply-button:${comment.id}`,
+            },
+          ),
+        );
+      }
+      if (comment.own) {
+        actions.append(
+          button(
+            m.edit,
+            () => {
+              this.#editing = comment.id;
+              this.#replyingTo = this.#reporting = undefined;
+              this.#drafts.set(`edit:${comment.id}`, comment.body ?? "");
+              this.#focusAfterRender = `edit:${comment.id}`;
+              this.#render();
+            },
+            { "data-focus": `edit-button:${comment.id}` },
+          ),
+        );
+        if (this.#confirmingDelete === comment.id) {
+          actions.append(
+            el(
+              "span",
+              { class: "calmlens-comments__confirm", role: "group", "aria-label": m.delete },
+              [
+                el("span", {}, [m.deleteConfirm]),
+                button(m.delete, () => void this.#delete(comment), {
+                  "data-tone": "danger",
+                  "data-focus": `delete-confirm:${comment.id}`,
+                  disabled: this.#busy.has(`delete:${comment.id}`),
+                }),
+                button(m.cancel, () => {
+                  this.#confirmingDelete = undefined;
+                  this.#focusAfterRender = `delete:${comment.id}`;
+                  this.#render();
+                }),
+              ],
+            ),
+          );
+        } else {
+          actions.append(
+            button(
+              m.delete,
+              () => {
+                this.#confirmingDelete = comment.id;
+                this.#focusAfterRender = `delete-confirm:${comment.id}`;
+                this.#render();
+              },
+              { "data-focus": `delete:${comment.id}` },
+            ),
+          );
+        }
+      } else if (isVisible(comment)) {
+        actions.append(
+          button(
+            m.report,
+            () => {
+              if (!signedIn) return void this.#requestSignIn();
+              this.#reporting = comment.id;
+              this.#replyingTo = this.#editing = undefined;
+              this.#focusAfterRender = `report:${comment.id}`;
+              this.#render();
+            },
+            {
+              "aria-expanded": String(this.#reporting === comment.id),
+              "data-focus": `report-button:${comment.id}`,
+            },
+          ),
+        );
+      }
+      article.append(actions, this.#renderError(`comment:${comment.id}`) ?? "");
+    }
+    if (this.#reporting === comment.id) article.append(this.#renderReport(comment));
+    if (this.#replyingTo === comment.id && signedIn) {
+      article.append(this.#renderComposer(`reply:${comment.id}`, comment));
+    }
+
+    const item = el("li", { class: "calmlens-comments__item" }, [article]);
+    const replies = comment.replies ?? [];
+    if (replies.length) item.append(this.#renderList(replies, comment.depth + 1));
+    const cursor = this.#replyCursors.get(comment.id);
+    const shown = replies.filter(isVisible).length;
+    const remaining = comment.replyCount - shown;
+    if ((cursor === undefined && remaining > 0) || cursor) {
+      const key = `replies:${comment.id}`;
+      item.append(
+        el("div", { class: "calmlens-comments__more-replies" }, [
+          button(
+            formatCommentsMessage(m.moreReplies, { count: Math.max(remaining, 1) }),
+            () => void this.#loadReplies(comment),
+            { "data-focus": key, disabled: this.#busy.has(key) },
+          ),
+          this.#renderError(key),
+        ]),
+      );
+    }
+    return item;
+  }
+
+  #renderEdit(comment: WidgetComment) {
+    const m = this.#messages;
+    const key: DraftKey = `edit:${comment.id}`;
+    const busy = this.#busy.has(key);
+    const textarea = el("textarea", {
+      class: "calmlens-comments__input",
+      rows: 3,
+      maxlength: COMMENT_BODY_MAX_LENGTH,
+      "aria-label": m.edit,
+      required: true,
+      "data-focus": key,
+    });
+    textarea.value = this.#drafts.get(key) ?? comment.body ?? "";
+    textarea.addEventListener("input", () => this.#drafts.set(key, textarea.value));
+    const form = el("form", { class: "calmlens-comments__composer", "aria-label": m.edit }, [
+      textarea,
+      el("div", { class: "calmlens-comments__buttons" }, [
+        el("button", { type: "submit", class: "calmlens-button", disabled: busy }, [m.save]),
+        button(m.cancel, () => this.#closeForms(comment), {
+          class: "calmlens-button",
+          "data-variant": "outline",
+        }),
+      ]),
+      this.#renderError(key),
+    ]);
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      void this.#saveEdit(comment);
+    });
+    this.#formKeys(form, textarea, comment);
+    return form;
+  }
+
+  #renderReport(comment: WidgetComment) {
+    const m = this.#messages;
+    const key: DraftKey = `report:${comment.id}`;
+    const textarea = el("textarea", {
+      class: "calmlens-comments__input",
+      rows: 2,
+      maxlength: COMMENT_REPORT_REASON_MAX_LENGTH,
+      "aria-label": m.reportReason,
+      placeholder: m.reportReason,
+      "data-focus": key,
+    });
+    textarea.value = this.#drafts.get(key) ?? "";
+    textarea.addEventListener("input", () => this.#drafts.set(key, textarea.value));
+    const form = el("form", { class: "calmlens-comments__composer", "aria-label": m.report }, [
+      textarea,
+      el("div", { class: "calmlens-comments__buttons" }, [
+        el("button", { type: "submit", class: "calmlens-button", disabled: this.#busy.has(key) }, [
+          m.reportSend,
+        ]),
+        button(m.cancel, () => this.#closeForms(comment), {
+          class: "calmlens-button",
+          "data-variant": "outline",
+        }),
+      ]),
+      this.#renderError(key),
+    ]);
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      void this.#report(comment);
+    });
+    this.#formKeys(form, textarea, comment);
+    return form;
+  }
+}
+
+const codeOf = (error: unknown) => (error instanceof CommentsApiError ? error.code : undefined);
+
+/** A comment's time in the page's language. */
+const formatTime = (time: Date, root: HTMLElement) => {
+  const lang = root.closest("[lang]")?.getAttribute("lang") || undefined;
+  try {
+    return new Intl.DateTimeFormat(lang, { dateStyle: "medium", timeStyle: "short" }).format(time);
+  } catch {
+    return time.toISOString();
+  }
+};
+
+/**
+ * Mounts the comments widget into `root`, which it owns the children of: the thread's comments
+ * with their replies, the comment box, sign-in, likes, reports, live updates and the signed-in
+ * commenter's own account. Call `update` with new options and `destroy` when it is removed.
+ */
+export const createCommentsWidget = (
+  root: HTMLElement,
+  options: CommentsWidgetOptions,
+): CommentsWidget => new CommentsWidgetView(root, options);

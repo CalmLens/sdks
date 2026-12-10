@@ -5,6 +5,14 @@ import { CLASSIFICATION_CATEGORIES } from "../contract/ModerationCategories.js";
 import { CalmLensError, CalmLensServerClient } from "../server";
 import { generateTestTextCode, TEST_INPUT_KEY_PATTERN } from "../test-inputs";
 import {
+  COMMENT_IMPORT_SOURCES,
+  type CommentImportResult,
+  type CommentImportSource,
+  convertComments,
+  importStatePath,
+  sendCommentImport,
+} from "./comments";
+import {
   applyConfiguration,
   ConfigurationError,
   formatPlan,
@@ -77,6 +85,9 @@ const main = async () => {
       "detailed-exitcode": { type: "boolean" },
       "log-level": { type: "string" },
       count: { type: "string" },
+      site: { type: "string" },
+      from: { type: "string" },
+      classify: { type: "boolean" },
       help: { type: "boolean", short: "h" },
       version: { type: "boolean", short: "v" },
     },
@@ -326,6 +337,65 @@ const main = async () => {
         error instanceof ConfigurationError
           ? error.message
           : `${command === "apply" ? "Apply" : "Plan"} failed: ${describeError(error)}`,
+      );
+    }
+    return;
+  }
+
+  if (command === "comments") {
+    if (argument !== "import")
+      fail(`Unknown comments command "${argument ?? ""}". Use \`calmlens comments import\`.`);
+    const site = values.site?.trim();
+    if (!site) fail("comments import needs --site <siteId>, from the site's page in the portal.");
+    const from = values.from as CommentImportSource;
+    if (!COMMENT_IMPORT_SOURCES.includes(from))
+      fail(`comments import needs --from ${COMMENT_IMPORT_SOURCES.join("|")}.`);
+    const files = positionals.slice(2);
+    if (!files.length) fail("comments import needs the export file to read.");
+    const texts: string[] = [];
+    for (const file of files) {
+      try {
+        texts.push(await readFile(file, "utf8"));
+      } catch {
+        fail(`Couldn't read ${file}.`);
+      }
+    }
+    let conversion: ReturnType<typeof convertComments>;
+    try {
+      conversion = convertComments(from, texts);
+    } catch (error) {
+      return fail(`Couldn't convert the export: ${describeError(error)}`);
+    }
+    say(
+      `Read ${conversion.lines.length} comments${conversion.skipped ? ` (left out ${conversion.skipped} that aren't comments or lack an ID, page or time)` : ""}${conversion.orphans ? `; ${conversion.orphans} replies to comments missing from the export become top-level comments` : ""}.\n`,
+    );
+    const statePath = importStatePath(files[0] as string);
+    try {
+      const result = await sendCommentImport({
+        site: site as string,
+        from,
+        lines: conversion.lines,
+        classify: Boolean(values.classify),
+        statePath,
+        send: async (body) =>
+          (await client.request<CommentImportResult>(
+            "POST",
+            `/sites/${encodeURIComponent(site as string)}/comment-imports`,
+            { body },
+          )) as CommentImportResult,
+        onBatch: ({ done, total }) => say(`Sent ${done} of ${total}\n`),
+      });
+      if (result.resumedAt) say(`Resumed after the first ${result.resumedAt} comments.\n`);
+      for (const failure of result.failed) say(`Couldn't import ${failure.id}: ${failure.code}\n`);
+      say(
+        `Imported ${result.imported}, skipped ${result.skipped} already there, ${result.failed.length} failed.\n`,
+      );
+      if (json)
+        printJson({ ...result, read: conversion.lines.length, leftOut: conversion.skipped });
+      if (result.failed.length) process.exitCode = 1;
+    } catch (error) {
+      fail(
+        `Import stopped: ${describeError(error)}\nRun the same command again to carry on from ${statePath}.`,
       );
     }
     return;
