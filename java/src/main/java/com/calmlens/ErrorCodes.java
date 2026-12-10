@@ -62,6 +62,10 @@ public final class ErrorCodes {
   public static final String TRANSFORM_INVALID = "transform/invalid";
   /** {@code transform-options/invalid} (HTTP 400). */
   public static final String TRANSFORM_OPTIONS_INVALID = "transform-options/invalid";
+  /** {@code transform/signature-required} (HTTP 403). */
+  public static final String TRANSFORM_SIGNATURE_REQUIRED = "transform/signature-required";
+  /** {@code transform/signature-invalid} (HTTP 403). */
+  public static final String TRANSFORM_SIGNATURE_INVALID = "transform/signature-invalid";
   /** {@code remote-url/too-many-redirects} (HTTP 400). */
   public static final String REMOTE_URL_TOO_MANY_REDIRECTS = "remote-url/too-many-redirects";
   /** {@code cursor/invalid} (HTTP 400). */
@@ -363,6 +367,8 @@ public final class ErrorCodes {
       Map.entry(SEARCH_UNAVAILABLE, 503),
       Map.entry(TRANSFORM_INVALID, 400),
       Map.entry(TRANSFORM_OPTIONS_INVALID, 400),
+      Map.entry(TRANSFORM_SIGNATURE_REQUIRED, 403),
+      Map.entry(TRANSFORM_SIGNATURE_INVALID, 403),
       Map.entry(REMOTE_URL_TOO_MANY_REDIRECTS, 400),
       Map.entry(CURSOR_INVALID, 400),
       Map.entry(API_KEY_MISSING, 401),
