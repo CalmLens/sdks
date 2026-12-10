@@ -2407,6 +2407,19 @@ impl AuthorsClient<'_> {
             .json(&options)?;
         self.0.call(request).await
     }
+    /// Lists the bot and spam signals CalmLens recorded on the author, newest first: posting
+    /// faster than a person could, or the same content again and again, with what each did.
+    /// Signals never change an upload's decision. Fails with `author/not-found` when no upload
+    /// has named them.
+    pub async fn list_signals(&self, options: AuthorId) -> Result<AuthorSignalList> {
+        let path = format!("{}/signals", self.path(&options.author_id)?);
+        self.0
+            .call(
+                self.0
+                    .prepare_for("authors.listSignals", Method::GET, &path, &[])?,
+            )
+            .await
+    }
     /// Deletes the author's record and strikes. Their assets stay; a later upload naming the
     /// author starts a new record.
     pub async fn delete(&self, options: AuthorId) -> Result<()> {

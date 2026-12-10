@@ -18,7 +18,7 @@ module CalmLens
     ROOT = File.expand_path('..', __dir__)
 
     # Results that hold a list of `items` without being pages of a list.
-    ITEM_LISTS = %w[AssetSearchResult SimilarAssets].freeze
+    ITEM_LISTS = %w[AssetSearchResult SimilarAssets AuthorSignalList].freeze
 
     # The class of each operation's result. Operations returning the same schema share its class.
     RESULTS = {
@@ -29,7 +29,7 @@ module CalmLens
       'cdn.signAssetUrl' => 'SignedAssetUrl',
       'lenses.list' => 'LensPage', 'lenses.create' => 'Lens',
       'events.list' => 'EventPage',
-      'authors.list' => 'AuthorPage', 'authors.retrieve' => 'Author',
+      'authors.list' => 'AuthorPage', 'authors.retrieve' => 'Author', 'authors.listSignals' => 'AuthorSignalList',
       'sites.list' => 'SitePage', 'sites.retrieve' => 'Site', 'sites.importComments' => 'CommentImportResult',
       'domains.list' => 'CustomDomainPage', 'domains.retrieve' => 'CustomDomain',
       'commentThreads.list' => 'CommentThreadPage', 'commentThreads.retrieve' => 'CommentThread',
@@ -48,6 +48,7 @@ module CalmLens
     NAMES = {
       'AssetTimelinePage.items' => 'MediaSegment',
       'SimilarAssets.items' => 'SimilarAsset',
+      'AuthorSignalList.items' => 'AuthorSignal',
       'Asset.classification' => 'Classification',
       'Classification.moderation' => 'Moderation',
       'Moderation::Automated.categories' => 'CategoryPolicyScore',

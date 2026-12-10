@@ -591,6 +591,8 @@ string_enum! {
         UploaderDailyLimitReached = "uploader.daily-limit-reached",
         /// `author.status-changed`.
         AuthorStatusChanged = "author.status-changed",
+        /// `author.signal-detected`.
+        AuthorSignalDetected = "author.signal-detected",
         /// `project.member-joined`.
         ProjectMemberJoined = "project.member-joined",
         /// `project.member-removed`.
@@ -7596,6 +7598,85 @@ impl Responded for AuthorPage {
     }
 }
 
+string_enum! {
+    /// What an author signal saw.
+    AuthorSignalKind {
+        /// Posting faster than a person could.
+        Velocity = "velocity",
+        /// The same content again and again.
+        Repetition = "repetition",
+    }
+}
+
+string_enum! {
+    /// What an author signal did.
+    AuthorSignalOutcome {
+        /// Added a strike.
+        Strike = "strike",
+        /// Watched the author.
+        Watch = "watch",
+        /// Nothing.
+        None = "none",
+    }
+}
+
+/// A bot or spam signal CalmLens recorded on an author. Signals never change an upload's
+/// decision.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct AuthorSignal {
+    /// What the signal saw.
+    pub kind: AuthorSignalKind,
+    /// The upload that raised the signal.
+    pub asset_id: String,
+    /// Why the signal was raised, such as how many copies of the same text it saw.
+    pub reason: String,
+    /// What the signal did.
+    pub outcome: AuthorSignalOutcome,
+    /// When the signal was recorded, in milliseconds since the Unix epoch.
+    pub created_at: u64,
+    /// Fields this SDK version does not know.
+    #[serde(flatten, deserialize_with = "extra_fields::<AuthorSignal, _>")]
+    pub extra: HashMap<String, Value>,
+}
+
+/// The bot and spam signals CalmLens recorded on an author, newest first.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct AuthorSignalList {
+    /// The signals, newest first.
+    #[serde(default)]
+    pub items: Vec<AuthorSignal>,
+    /// Fields this SDK version does not know.
+    #[serde(flatten, deserialize_with = "extra_fields::<AuthorSignalList, _>")]
+    pub extra: HashMap<String, Value>,
+    /// The HTTP response this came from, read with `last_response()`.
+    #[serde(skip)]
+    pub(crate) last_response: ResponseSlot,
+}
+impl AuthorSignalList {
+    /// The HTTP response this result came from (status, request ID and headers), or `None`
+    /// for one decoded or built by hand.
+    pub fn last_response(&self) -> Option<&LastResponse> {
+        self.last_response.0.as_deref()
+    }
+}
+impl Responded for AuthorSignalList {
+    fn set_last_response(&mut self, response: LastResponse) {
+        self.last_response = ResponseSlot(Some(std::sync::Arc::new(response)));
+    }
+}
+
 /// Options for one page of a project's authors.
 #[cfg_attr(
     feature = "strict-contract",
@@ -8106,6 +8187,19 @@ impl CommentSettingsUpdate {
     }
 }
 
+string_enum! {
+    /// How a site checks visitors are people before they post a comment or start an upload
+    /// through one of its uploaders. Server uploads with an API key are never checked.
+    SiteHumanCheck {
+        /// Never checks.
+        Off = "off",
+        /// Runs in the background and asks for a click only when needed.
+        Invisible = "invisible",
+        /// Always asks visitors to confirm they are people.
+        Always = "always",
+    }
+}
+
 /// A website or app the project serves to its visitors: the origins its pages load from and
 /// its CalmLens Comments settings.
 #[cfg_attr(
@@ -8129,6 +8223,9 @@ pub struct Site {
     /// comments, unless an uploader names its own folder; `None` puts them in the project's root.
     #[serde(default)]
     pub default_folder_id: Option<String>,
+    /// How the site checks visitors are people before they post a comment or start an upload
+    /// through one of its uploaders. Server uploads with an API key are never checked.
+    pub human_check: SiteHumanCheck,
     /// The CalmLens Comments settings.
     pub comments: CommentSettings,
     /// The uploader commenters' profile pictures go through; `None` until the site has one.
@@ -8236,6 +8333,10 @@ pub struct CreateSite {
     /// own folder. Left out or `null` puts them in the project's root.
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
     pub default_folder_id: Patch<String>,
+    /// How the site checks visitors are people before they post a comment or start an upload
+    /// through one of its uploaders. Server uploads with an API key are never checked. The API's default is `Invisible`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub human_check: Option<SiteHumanCheck>,
     /// Comments settings that differ from the defaults.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub comments: Option<CommentSettingsUpdate>,
@@ -8251,8 +8352,15 @@ impl CreateSite {
             name: name.into(),
             origins: origins.into_iter().map(Into::into).collect(),
             default_folder_id: Patch::Missing,
+            human_check: None,
             comments: None,
         }
+    }
+    /// How the site checks visitors are people before they post a comment or start an upload
+    /// through one of its uploaders; `Invisible` unless set.
+    pub fn human_check(mut self, value: impl Into<SiteHumanCheck>) -> Self {
+        self.human_check = Some(value.into());
+        self
     }
     /// The folder new uploads from the site's visitors go into, unless an uploader names its
     /// own folder.
@@ -8325,6 +8433,10 @@ pub struct UpdateSite {
     /// project's root.
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
     pub default_folder_id: Patch<String>,
+    /// How the site checks visitors are people before they post a comment or start an upload
+    /// through one of its uploaders. Server uploads with an API key are never checked.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub human_check: Option<SiteHumanCheck>,
     /// Comments settings to change.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub comments: Option<CommentSettingsUpdate>,
@@ -8341,9 +8453,16 @@ impl UpdateSite {
             name: None,
             origins: None,
             default_folder_id: Patch::Missing,
+            human_check: None,
             comments: None,
             revision: None,
         }
+    }
+    /// How the site checks visitors are people before they post a comment or start an upload
+    /// through one of its uploaders.
+    pub fn human_check(mut self, value: impl Into<SiteHumanCheck>) -> Self {
+        self.human_check = Some(value.into());
+        self
     }
     /// The folder new uploads from the site's visitors go into.
     pub fn default_folder_id(mut self, value: impl Into<String>) -> Self {

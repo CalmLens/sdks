@@ -164,7 +164,7 @@ pub(super) struct QueuedFailure {
 /// reports them (`assets.create`, `assets.uploadPart`, `ensureLenses`), and as every SDK's mock
 /// names them, plus the helpers that send their requests (`assets.waitForDecision`,
 /// `assets.iterate`).
-pub(super) const OPERATIONS: [&str; 108] = [
+pub(super) const OPERATIONS: [&str; 109] = [
     "assets.create",
     "assets.classify",
     "text.classify",
@@ -198,6 +198,7 @@ pub(super) const OPERATIONS: [&str; 108] = [
     "authors.list",
     "authors.retrieve",
     "authors.update",
+    "authors.listSignals",
     "authors.delete",
     "sites.list",
     "sites.iterate",
@@ -2502,6 +2503,9 @@ impl Backend {
                     ("POST", "sites") => self.create_site(body, now),
                     ("GET", "domains") => self.list_domains(q),
                     ("POST", "domains") => self.create_domain(body, now),
+                    ("GET", _) if matches!(route, [authors, _, signals] if authors == "authors" && signals == "signals") => {
+                        self.list_author_signals(&route[1])
+                    }
                     (_, _) if matches!(route, [authors, _] if authors == "authors") => {
                         self.author_route(method, &route[1], body, now)
                     }
@@ -3764,6 +3768,12 @@ impl Backend {
             }
             _ => Err(unknown_route()),
         }
+    }
+    /// `GET /projects/:projectId/authors/:authorId/signals`: the mock records no bot or spam
+    /// signals, so a known author's list is empty.
+    fn list_author_signals(&self, author_id: &str) -> Outcome<Value> {
+        self.author_index(author_id)?;
+        Ok(json!({ "items": [] }))
     }
     /// `PATCH /projects/:projectId/authors/:authorId`, like AuthorApi.ts: the body is checked
     /// first, then a `revision` other than the author's is `author/changed`, then `statusUntil`
@@ -5234,6 +5244,7 @@ impl Backend {
             ("GET", ["projects", _, "authors"]) => "authors.list",
             ("GET", ["projects", _, "authors", _]) => "authors.retrieve",
             ("PATCH", ["projects", _, "authors", _]) => "authors.update",
+            ("GET", ["projects", _, "authors", _, "signals"]) => "authors.listSignals",
             ("DELETE", ["projects", _, "authors", _]) => "authors.delete",
             ("GET", ["projects", _, "sites"]) => "sites.list",
             ("POST", ["projects", _, "sites"]) => "sites.create",

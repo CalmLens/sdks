@@ -616,6 +616,25 @@ func (s *AuthorsService) Delete(ctx context.Context, options AuthorIDOptions) er
 	return s.c.request(ctx, "DELETE", s.c.project("authors/"+authorID), nil, nil, nil)
 }
 
+// ListSignals lists the bot and spam signals CalmLens recorded on the author, newest first:
+// posting faster than a person could, or the same content again and again, with what each did.
+// Signals never change an upload's decision.
+func (s *AuthorsService) ListSignals(ctx context.Context, options AuthorIDOptions) (*AuthorSignalList, error) {
+	ctx, paramsErr := withCall(ctx, "authors.listSignals", options.Params)
+	if paramsErr != nil {
+		return nil, paramsErr
+	}
+	authorID, err := segment(options.AuthorID)
+	if err != nil {
+		return nil, err
+	}
+	var result AuthorSignalList
+	if err = s.c.request(ctx, "GET", s.c.project("authors/"+authorID+"/signals"), nil, nil, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
 func (s *AuthorsService) authorRequest(ctx context.Context, method, id string, body any) (*Author, error) {
 	authorID, err := segment(id)
 	if err != nil {

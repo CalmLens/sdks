@@ -88,7 +88,7 @@ module CalmLens
     OPERATIONS = { assets: %i[search list retrieve retrieve_by_external_id list_children find_similar list_timeline update create classify
                               upload_part move retry decide request_review wait_for_decision remove_content delete batch],
                    folders: %i[list retrieve create update delete move],
-                   authors: %i[list retrieve update delete],
+                   authors: %i[list retrieve update delete list_signals],
                    sites: %i[list create retrieve update delete list_assets list_authors list_uploaders import_comments],
                    domains: %i[list create retrieve update delete],
                    comment_threads: %i[list retrieve update],

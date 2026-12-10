@@ -1,9 +1,12 @@
-// The email sign-in's human check: a Cloudflare Turnstile challenge that runs in a CalmLens CDN page
+// The human check: a Cloudflare Turnstile challenge for the email sign-in (`comment-sign-in`) or, when
+// the site checks visitors, before posting (`comment-post`). It runs in a CalmLens CDN page
 // (`<cdnBaseUrl>/embed/human-check`) shown in an iframe, so CalmLens's own Turnstile key works on any
 // site. The page sends each token to this page's origin by `postMessage`; the widget accepts only
 // messages from the CDN's origin and its own frame. The frame takes no space unless Cloudflare
 // needs the reader to interact (`interactive`). Where the CDN has no site key (local development),
 // the page answers `not-required` and `token()` gives an empty token, which the widget doesn't send.
+
+import type { HumanCheckAction, HumanCheckAppearance } from "../../contract/HumanCheck";
 
 /** The CDN's base URL when the widget isn't given one. */
 export const DEFAULT_COMMENTS_CDN_BASE_URL = "https://cdn.calmlens.com/v1";
@@ -38,11 +41,19 @@ export const renderHumanCheck = (options: {
   cdnBaseUrl?: string;
   theme: "light" | "dark";
   title: string;
+  /** The Turnstile action the token is for; the CDN page's default is the email sign-in's. */
+  action?: HumanCheckAction;
+  /** `always` shows the check even when Cloudflare needs no click. */
+  appearance?: HumanCheckAppearance;
+  /** Called when the reader needs to see the check: Cloudflare wants a click, or it always shows. */
+  onInteractive?: () => void;
 }) => {
   const base = (options.cdnBaseUrl ?? DEFAULT_COMMENTS_CDN_BASE_URL).replace(/\/+$/, "");
   const url = new URL(`${base}/embed/human-check`, location.href);
   url.searchParams.set("origin", location.origin);
   url.searchParams.set("theme", options.theme);
+  if (options.action) url.searchParams.set("action", options.action);
+  if (options.appearance) url.searchParams.set("appearance", options.appearance);
   const cdnOrigin = url.origin;
   const frame = document.createElement("iframe");
   frame.className = "calmlens-comments__human-check";
@@ -50,6 +61,11 @@ export const renderHumanCheck = (options: {
   frame.title = options.title;
   // The same scheme as the page inside, so the frame stays transparent.
   frame.style.colorScheme = options.theme;
+  const showFrame = () => {
+    frame.dataset.interactive = "";
+    options.onInteractive?.();
+  };
+  if (options.appearance === "always") showFrame();
 
   let current: string | undefined;
   let notRequired = false;
@@ -72,7 +88,7 @@ export const renderHumanCheck = (options: {
       notRequired = true;
       settle({ token: "" });
     } else if (event.data.type === "interactive") {
-      frame.dataset.interactive = "";
+      showFrame();
     } else if (event.data.type === "expired") {
       current = undefined;
     } else {

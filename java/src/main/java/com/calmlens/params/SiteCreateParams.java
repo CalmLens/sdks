@@ -1,6 +1,7 @@
 package com.calmlens.params;
 
 import com.calmlens.internal.Patch;
+import com.calmlens.models.SiteHumanCheck;
 import com.calmlens.internal.Required;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
@@ -10,6 +11,7 @@ public final class SiteCreateParams extends ApiParams {
   @Required private final @Nullable String name;
   @Required private final @Nullable List<String> origins;
   private final @Nullable CommentSettingsParams comments;
+  private final @Nullable SiteHumanCheck humanCheck;
   private final @Nullable Patch<String> defaultFolderId;
 
   private SiteCreateParams(Builder builder) {
@@ -17,6 +19,7 @@ public final class SiteCreateParams extends ApiParams {
     this.name = builder.name;
     this.origins = builder.origins;
     this.comments = builder.comments;
+    this.humanCheck = builder.humanCheck;
     this.defaultFolderId = builder.defaultFolderId;
   }
 
@@ -32,6 +35,9 @@ public final class SiteCreateParams extends ApiParams {
   /** @return comments settings; anything left out takes its default; empty when unset */
   public java.util.Optional<CommentSettingsParams> getComments() { return java.util.Optional.ofNullable(comments); }
 
+  /** @return how the site checks visitors are people before they post a comment or start an upload through one of its uploaders: {@code off}, {@code invisible} (runs in the background and asks for a click only when needed) or {@code always}; server uploads with an API key are never checked; defaults to {@code invisible}; empty when unset */
+  public java.util.Optional<SiteHumanCheck> getHumanCheck() { return java.util.Optional.ofNullable(humanCheck); }
+
   /** @return the folder new uploads from the site's visitors go into, through its uploaders and comments, unless an uploader names its own; cleared, the project's root: empty when unset; a cleared option is sent as null (see {@link #isCleared(String)}) */
   public java.util.Optional<String> getDefaultFolderId() { return java.util.Optional.ofNullable(defaultFolderId == null ? null : defaultFolderId.get()); }
 
@@ -46,6 +52,7 @@ public final class SiteCreateParams extends ApiParams {
     private @Nullable String name;
     private @Nullable List<String> origins;
     private @Nullable CommentSettingsParams comments;
+    private @Nullable SiteHumanCheck humanCheck;
     private @Nullable Patch<String> defaultFolderId;
 
     private Builder() {}
@@ -67,6 +74,12 @@ public final class SiteCreateParams extends ApiParams {
      * @return this builder
      */
     public Builder setComments(@Nullable CommentSettingsParams value) { this.comments = value; return this; }
+
+    /**
+     * @param value how the site checks visitors are people before they post a comment or start an upload through one of its uploaders: {@code off}, {@code invisible} (runs in the background and asks for a click only when needed) or {@code always}; server uploads with an API key are never checked; defaults to {@code invisible}; null unsets it
+     * @return this builder
+     */
+    public Builder setHumanCheck(@Nullable SiteHumanCheck value) { this.humanCheck = value; return this; }
 
     /**
      * @param value the folder new uploads from the site's visitors go into, through its uploaders and comments, unless an uploader names its own; cleared, the project's root; null unsets it

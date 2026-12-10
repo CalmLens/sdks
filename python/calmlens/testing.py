@@ -889,8 +889,10 @@ _SITES_MAX_PER_PROJECT = 50
 _SITE_ORIGINS_MAX = 20
 #: An origin as the API accepts it once trimmed and lowercased: a scheme and host, with no path.
 _SITE_ORIGIN = re.compile(r"https?://[a-z0-9.-]+(:[0-9]{1,5})?")
-_SITE_CREATE_KEYS = ("name", "origins", "defaultFolderId", "comments")
-_SITE_UPDATE_KEYS = ("name", "origins", "defaultFolderId", "comments", "revision")
+_SITE_CREATE_KEYS = ("name", "origins", "defaultFolderId", "humanCheck", "comments")
+_SITE_UPDATE_KEYS = ("name", "origins", "defaultFolderId", "humanCheck", "comments", "revision")
+#: How a site checks visitors are people (HumanCheck.ts); ``invisible`` when a new site leaves it out.
+_HUMAN_CHECK_MODES = ("off", "invisible", "always")
 _SITE_ID = re.compile(r"site_[0-9A-Za-z]{20}")
 #: The most custom domains a project can have (CustomDomain.ts, CUSTOM_DOMAINS_MAX_PER_PROJECT).
 _CUSTOM_DOMAINS_MAX_PER_PROJECT = 10
@@ -947,7 +949,8 @@ _OPERATIONS = frozenset({
     "assets.move", "assets.retry", "assets.decide", "assets.requestReview",
     "assets.removeContent", "assets.delete", "assets.batch", "text.classify", "cdn.serve", "cdn.getAssetInfo", "events.list",
     "events.pages", "events.retrieveAsset", "folders.list", "folders.iterate", "folders.retrieve", "folders.create", "folders.update",
-    "folders.delete", "folders.move", "authors.list", "authors.retrieve", "authors.update", "authors.delete",
+    "folders.delete", "folders.move", "authors.list", "authors.retrieve", "authors.update", "authors.listSignals",
+    "authors.delete",
     "hashLists.list", "hashLists.iterate", "hashLists.retrieve", "hashLists.create",
     "hashLists.update", "hashLists.delete", "hashLists.listEntries", "hashLists.iterateEntries", "hashLists.addEntry",
     "hashLists.removeEntry", "sites.list", "sites.iterate", "sites.create", "sites.retrieve", "sites.update",
@@ -2503,6 +2506,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 return ["sites.list" + parts[4].capitalize()]
             if route == "domains":
                 return ["domains.list", "domains.iterate"] if method == "GET" else ["domains.create"]
+            if len(parts) == 5 and parts[2] == "authors" and parts[4] == "signals":
+                return ["authors.listSignals"]
             if len(parts) == 4 and parts[2] == "authors":
                 return ["authors." + {"GET": "retrieve", "PATCH": "update", "DELETE": "delete"}.get(method, "")]
             if route == "policy":
@@ -3805,12 +3810,14 @@ class MockCalmLensServerClient(CalmLensServerClient):
         name = _sane_name(body.get("name", _ABSENT), "name")
         origins = _check_site_origins(body.get("origins", _ABSENT))
         comments = _check_comment_settings(body.get("comments", _ABSENT), "comments")
+        human_check = body.get("humanCheck", "invisible")
+        _check_enum(human_check, "humanCheck", _HUMAN_CHECK_MODES)
         if len(self._sites) >= _SITES_MAX_PER_PROJECT:
             raise _Failure(error_codes.SITE_LIMIT_REACHED)
         default_folder_id = self._site_folder_id(body.get("defaultFolderId"))
         now = self.now()
         site: dict[str, Any] = {"id": self.create_id("site"), "projectId": self.project_id, "name": name, "origins": origins,
-                                "defaultFolderId": default_folder_id,
+                                "defaultFolderId": default_folder_id, "humanCheck": human_check,
                                 "comments": _resolve_comment_settings(comments),
                                 # The mock makes no avatar uploader: its commenters never have pictures.
                                 "avatarUploaderId": None, "createdAt": now, "updatedAt": now,
@@ -3825,6 +3832,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
         name = _sane_name(body["name"], "name") if "name" in body else None
         origins = _check_site_origins(body["origins"]) if "origins" in body else None
         comments = _check_comment_settings(body.get("comments", _ABSENT), "comments")
+        if "humanCheck" in body:
+            _check_enum(body["humanCheck"], "humanCheck", _HUMAN_CHECK_MODES)
         revision = body.get("revision", _ABSENT)
         if revision is not _ABSENT and not _is_whole_number(revision):
             raise _invalid_field("validation/invalid-type", "revision", revision)
@@ -3833,6 +3842,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
             raise _Failure(error_codes.SITE_CHANGED)
         if "defaultFolderId" in body:
             site["defaultFolderId"] = self._site_folder_id(body["defaultFolderId"])
+        if "humanCheck" in body:
+            site["humanCheck"] = body["humanCheck"]
         if name is not None:
             site["name"] = name
         if origins is not None:

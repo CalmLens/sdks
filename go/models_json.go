@@ -142,6 +142,16 @@ func (m *AuthorPage) UnmarshalJSON(data []byte) error {
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
 }
 
+func (m *AuthorSignal) UnmarshalJSON(data []byte) error {
+	type plain AuthorSignal
+	return decodeModel(data, (*plain)(m), &m.responseJSON)
+}
+
+func (m *AuthorSignalList) UnmarshalJSON(data []byte) error {
+	type plain AuthorSignalList
+	return decodeModel(data, (*plain)(m), &m.responseJSON)
+}
+
 func (m *AuthorSiteActivity) UnmarshalJSON(data []byte) error {
 	type plain AuthorSiteActivity
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
@@ -659,6 +669,10 @@ func (m AutoTaggingFeatureOptions) String() string { return showModel(m) }
 func (m Author) String() string { return showModel(m) }
 
 func (m AuthorPage) String() string { return showModel(m) }
+
+func (m AuthorSignal) String() string { return showModel(m) }
+
+func (m AuthorSignalList) String() string { return showModel(m) }
 
 func (m AuthorSiteActivity) String() string { return showModel(m) }
 

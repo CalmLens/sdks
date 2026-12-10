@@ -303,13 +303,14 @@ module CalmLens
     def retrieve: (String author_id, ?request_options: request_options) -> Author
     def update: (String author_id, status: author_status, ?status_until: Integer?, ?reason: String?, ?revision: Integer, ?request_options: request_options) -> Author
     def delete: (String author_id, ?request_options: request_options) -> nil
+    def list_signals: (String author_id, ?request_options: request_options) -> AuthorSignalList
   end
 
   class Sites < Resource
     def list: (?cursor: String, ?page_size: Integer, ?request_options: request_options) -> SitePage
-    def create: (name: String, origins: Array[String], ?default_folder_id: String?, ?comments: comment_settings_input, ?request_options: request_options) -> Site
+    def create: (name: String, origins: Array[String], ?default_folder_id: String?, ?human_check: human_check_mode, ?comments: comment_settings_input, ?request_options: request_options) -> Site
     def retrieve: (String site_id, ?request_options: request_options) -> Site
-    def update: (String site_id, ?name: String, ?origins: Array[String], ?default_folder_id: String?, ?comments: comment_settings_input, ?revision: Integer, ?request_options: request_options) -> Site
+    def update: (String site_id, ?name: String, ?origins: Array[String], ?default_folder_id: String?, ?human_check: human_check_mode, ?comments: comment_settings_input, ?revision: Integer, ?request_options: request_options) -> Site
     def delete: (String site_id, ?request_options: request_options) -> nil
     def list_assets: (String site_id, ?cursor: String, ?page_size: Integer, ?sort: sort, ?filter: String?, ?uploader_id: String, ?request_options: request_options) -> AssetPage
     def list_authors: (String site_id, ?cursor: String, ?page_size: Integer, ?status: author_status, ?sort: sort, ?request_options: request_options) -> AuthorPage

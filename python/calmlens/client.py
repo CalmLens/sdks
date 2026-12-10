@@ -49,7 +49,7 @@ from .types import (IMAGE_TRANSFORM_COLOUR_KEYS, Asset, AssetBatchOperation, Ass
                     BatchAssetsResponse, KnownEventType, KnownPolicyPresetId, MetadataItem, ModerationContext,
                     PartContent, ProcessingOptions, SearchMode, ServeInit, SignedAssetUrl, SignedUploadToken,
                     HashList, HashListAction, HashListEntry, HashListEntryPage, HashListPage, Policy, PolicyPage,
-                    Author, AuthorPage, AuthorStatus,
+                    Author, AuthorPage, AuthorSignalList, AuthorStatus, HumanCheckMode,
                     Comment, Commenter, CommenterExport, CommenterPage, CommenterTokenUser, CommentImportLineParams,
                     CommentImportResult, CommentPage, CommentPremoderation, CommentSettingsParams, CommentStatus,
                     CommentThread, CommentThreadPage, CommentThreadStatus, SignedCommenterToken, Site, SitePage,
@@ -2686,6 +2686,13 @@ class Authors:
         return _load(Author, self._c._request("PATCH", self._path(merged.get("authorId")),
                                              body={k: v for k, v in merged.items() if k != "authorId"}))
 
+    def list_signals(self, *, author_id: str, options: RequestOptions | None = None) -> AuthorSignalList:
+        """Lists the bot and spam signals CalmLens recorded on the author, newest first: posting
+        faster than a person could, or the same content again and again, with what each did.
+        Signals never change an upload's decision."""
+        merged = _merge("authors.listSignals", author_id=author_id)
+        return _load(AuthorSignalList, self._c._request("GET", self._path(merged.get("authorId")) + "/signals"))
+
     def delete(self, *, author_id: str, options: RequestOptions | None = None) -> None:
         """Delete the author's record and strikes. Their assets stay; a later upload naming the
         author starts a new record."""
@@ -2723,14 +2730,17 @@ class Sites:
         return _lazy(lambda: self.list(page_size=page_size).auto_paging_iter())
 
     def create(self, *, name: str, origins: List[str], default_folder_id: str | None = _UNSET,
-               comments: CommentSettingsParams = _UNSET,
+               human_check: HumanCheckMode = _UNSET, comments: CommentSettingsParams = _UNSET,
                options: RequestOptions | None = None) -> Site:
         """Add a site with the ``origins`` its pages load from, such as ``https://example.com``.
         ``default_folder_id`` is the folder new uploads from its visitors go into unless an
-        uploader names its own (``None``, the default, is the project's root). Comments settings
-        left out take their defaults."""
+        uploader names its own (``None``, the default, is the project's root). ``human_check`` is
+        how the site checks visitors are people before they post a comment or start an upload
+        through one of its uploaders: ``off``, ``invisible`` (the default: runs in the background
+        and asks for a click only when needed) or ``always``; server uploads with an API key are
+        never checked. Comments settings left out take their defaults."""
         merged = _merge("sites.create", name=name, origins=origins, default_folder_id=default_folder_id,
-                        comments=comments)
+                        human_check=human_check, comments=comments)
         return _load(Site, self._c._request("POST", self._c._project("sites"), body=merged))
 
     def retrieve(self, *, site_id: str, options: RequestOptions | None = None) -> Site:
@@ -2739,14 +2749,15 @@ class Sites:
         return _load(Site, self._c._request("GET", self._path(merged.get("siteId"))))
 
     def update(self, *, site_id: str, name: str = _UNSET, origins: List[str] = _UNSET,
-               default_folder_id: str | None = _UNSET,
+               default_folder_id: str | None = _UNSET, human_check: HumanCheckMode = _UNSET,
                comments: CommentSettingsParams = _UNSET, revision: int = _UNSET,
                options: RequestOptions | None = None) -> Site:
-        """Change a site's name, origins, default folder (``None`` for the project's root) or
-        comments settings; comments settings left out stay. Pass the ``revision`` you last read to
-        refuse the update if the site changed since."""
+        """Change a site's name, origins, default folder (``None`` for the project's root), how it
+        checks visitors are people (``human_check``) or comments settings; comments settings left
+        out stay. Pass the ``revision`` you last read to refuse the update if the site changed
+        since."""
         merged = _merge("sites.update", site_id=site_id, name=name, origins=origins,
-                        default_folder_id=default_folder_id, comments=comments,
+                        default_folder_id=default_folder_id, human_check=human_check, comments=comments,
                         revision=revision)
         return _load(Site, self._c._request("PATCH", self._path(merged.get("siteId")), body=_without(merged, "siteId")))
 

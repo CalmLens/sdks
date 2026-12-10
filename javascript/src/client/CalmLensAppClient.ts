@@ -1,3 +1,4 @@
+import { HUMAN_CHECK_REQUIRED_ERROR_CODE, HUMAN_PASS_HEADER } from "../contract/HumanCheck";
 import { buildAssetUrl } from "./CalmLensCdn";
 import {
   CalmLensConnection,
@@ -6,7 +7,7 @@ import {
   resolveConnectionOptions,
   splitsIntoParts,
 } from "./CalmLensConnection";
-import { invalidArgument, invalidConfig } from "./CalmLensError";
+import { CalmLensError, invalidArgument, invalidConfig } from "./CalmLensError";
 import { APP_OPTION_KEYS } from "./CalmLensOptionKeys";
 import type {
   CalmLensAppClientOptions,
@@ -25,6 +26,15 @@ import {
 } from "./CalmLensUtils";
 
 const inspectSymbol = Symbol.for("nodejs.util.inspect.custom");
+
+/**
+ * Passes from sites' human checks, by API base URL and uploader, sent with new uploads until they
+ * expire. Shared by every client in the page, since apps often make one client per upload and a
+ * pass covers the visitor, not the client.
+ */
+const humanPasses = new Map<string, { pass: string; expiresAt: number }>();
+/** Human checks running, by the same key, so uploads refused together share one check. */
+const humanChecks = new Map<string, Promise<void>>();
 
 /** `options`, once `checkOptionKeys` finds only keys `operation` takes. */
 const checked = <T>(operation: string, options: T): T => {
@@ -46,10 +56,12 @@ export default class CalmLensAppClient {
   readonly #connection: CalmLensConnection;
   readonly #projectId: string | undefined;
   readonly #cdnBaseUrl: string;
+  readonly #humanCheck: CalmLensAppClientOptions["humanCheck"];
 
   constructor(options: CalmLensAppClientOptions) {
     validateAppClientOptions(options);
-    const { token, uploaderId, projectId, cdnBaseUrl, ...rest } = options;
+    const { token, uploaderId, projectId, cdnBaseUrl, humanCheck, ...rest } = options;
+    this.#humanCheck = humanCheck;
     this.#uploaderId = uploaderId;
     this.#token = token;
     this.#projectId = projectId;
@@ -85,6 +97,57 @@ export default class CalmLensAppClient {
     return token ? { Authorization: `Bearer ${token}` } : {};
   }
 
+  private get passKey(): string {
+    return `${this.#connection.options.baseUrl} ${this.#uploaderId}`;
+  }
+
+  /** The header carrying the human pass, while it lasts. */
+  private passHeaders(): Record<string, string> {
+    const pass = humanPasses.get(this.passKey);
+    return pass && pass.expiresAt > Date.now() ? { [HUMAN_PASS_HEADER]: pass.pass } : {};
+  }
+
+  /**
+   * Starts an upload with `start`; when the site asks for its human check first, runs it through
+   * `humanCheck`, exchanges the token for a pass and starts again with the pass.
+   */
+  private async withHumanPass<T>(
+    connection: CalmLensConnection,
+    start: (passHeaders: Record<string, string>) => Promise<T>,
+  ): Promise<T> {
+    try {
+      return await start(this.passHeaders());
+    } catch (error) {
+      if (
+        !this.#humanCheck ||
+        !(error instanceof CalmLensError) ||
+        error.code !== HUMAN_CHECK_REQUIRED_ERROR_CODE
+      ) {
+        throw error;
+      }
+      const key = this.passKey;
+      const humanCheck = this.#humanCheck;
+      let running = humanChecks.get(key);
+      if (!running) {
+        running = (async () => {
+          const required = error.details as { mode: "invisible" | "always"; action: string };
+          const token = await humanCheck(required);
+          humanPasses.set(
+            key,
+            await connection.json<{ pass: string; expiresAt: number }>(
+              "POST",
+              `/uploaders/${encodeURIComponent(this.#uploaderId)}/human-check`,
+              { headers: token ? { "x-turnstile-token": token } : {} },
+            ),
+          );
+        })().finally(() => humanChecks.delete(key));
+        humanChecks.set(key, running);
+      }
+      await running;
+      return start(this.passHeaders());
+    }
+  }
+
   /** Uploads with a new token, kept for the upload's parts and status checks. */
   private async submit(
     operation: string,
@@ -106,28 +169,32 @@ export default class CalmLensAppClient {
     const token = await this.newUploadToken();
     if ("content" in prepared && splitsIntoParts(prepared.content, connection.partSizeBytes)) {
       // The token that started the upload authorizes its later parts.
-      const data = await connection.submitInParts(this.uploadsPath, prepared, wait, {
-        authHeaders: token ? { Authorization: `Bearer ${token}` } : {},
-        partPath: (assetId) => `${this.uploadsPath}/${encodeURIComponent(assetId)}/part`,
-        onStarted: (assetId) => {
-          if (token) this.#uploadTokens.set(assetId, token);
-        },
-        retrieve: async (assetId, read) =>
-          expectUploadedAsset(
-            await read.json<unknown>(
-              "GET",
-              `${this.uploadsPath}/${encodePathSegment(assetId, "Asset ID")}`,
-              { headers: this.authHeaders(assetId) },
+      const data = await this.withHumanPass(connection, (passHeaders) =>
+        connection.submitInParts(this.uploadsPath, prepared, wait, {
+          authHeaders: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...passHeaders },
+          partPath: (assetId) => `${this.uploadsPath}/${encodeURIComponent(assetId)}/part`,
+          onStarted: (assetId) => {
+            if (token) this.#uploadTokens.set(assetId, token);
+          },
+          retrieve: async (assetId, read) =>
+            expectUploadedAsset(
+              await read.json<unknown>(
+                "GET",
+                `${this.uploadsPath}/${encodePathSegment(assetId, "Asset ID")}`,
+                { headers: this.authHeaders(assetId) },
+              ),
             ),
-          ),
-      });
+        }),
+      );
       return expectUploadedAsset(data);
     }
-    const data = await connection.submitUpload(
-      this.uploadsPath,
-      prepared as Exclude<typeof prepared, { url: string }>,
-      wait,
-      token ? { Authorization: `Bearer ${token}` } : {},
+    const data = await this.withHumanPass(connection, (passHeaders) =>
+      connection.submitUpload(
+        this.uploadsPath,
+        prepared as Exclude<typeof prepared, { url: string }>,
+        wait,
+        { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...passHeaders },
+      ),
     );
     const uploaded = expectUploadedAsset(data);
     if (token) this.#uploadTokens.set(uploaded.id, token);

@@ -646,6 +646,20 @@ public final class CalmLensServerClientAsync {
     public CompletableFuture<Author> retrieve(String authorId, @Nullable RequestOptions requestOptions) { return run(() -> sync.authors().retrieve(authorId, requestOptions)); }
 
     /**
+     * {@link CalmLensServerClient.AuthorService#listSignals(String)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<AuthorSignalList> listSignals(String authorId) { return run(() -> sync.authors().listSignals(authorId)); }
+
+    /**
+     * {@link CalmLensServerClient.AuthorService#listSignals(String, RequestOptions)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<AuthorSignalList> listSignals(String authorId, @Nullable RequestOptions requestOptions) { return run(() -> sync.authors().listSignals(authorId, requestOptions)); }
+
+    /**
      * {@link CalmLensServerClient.AuthorService#update(String, AuthorUpdateParams)}, run on the async executor.
      *
      * @return the result, or the exception the call throws

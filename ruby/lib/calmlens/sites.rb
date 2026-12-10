@@ -22,6 +22,10 @@ module CalmLens
     # @option options [Array<String>] :origins up to 20, such as `https://example.com`, without a path
     # @option options [String, nil] :default_folder_id the folder new uploads from the site's visitors
     #   go into unless an uploader names its own; `nil`, the default, is the project's root
+    # @option options [String] :human_check how the site checks visitors are people before they post
+    #   a comment or start an upload through one of its uploaders: `off`, `invisible` (runs in the
+    #   background and asks for a click only when needed) or `always`, by default `invisible`. Server uploads with an API
+    #   key are never checked.
     # @option options [Hash] :comments CalmLens Comments settings; those left out take their defaults
     # @return [Site]
     def create(**options)
@@ -44,6 +48,10 @@ module CalmLens
     # @option options [String] :name
     # @option options [Array<String>] :origins
     # @option options [String, nil] :default_folder_id a folder, or `nil` for the project's root
+    # @option options [String] :human_check how the site checks visitors are people before they post
+    #   a comment or start an upload through one of its uploaders: `off`, `invisible` (runs in the
+    #   background and asks for a click only when needed) or `always`. Server uploads with an API
+    #   key are never checked.
     # @option options [Hash] :comments the comments settings to change
     # @option options [Integer] :revision the `revision` you last read, to refuse the update if the
     #   site changed since

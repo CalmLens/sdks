@@ -1586,6 +1586,8 @@ func operationsOf(method string, parts []string, q url.Values, body calmlens.JSO
 			return []string{"folders.create"}
 		case route == "authors":
 			return []string{"authors.list"}
+		case len(parts) == 5 && parts[2] == "authors" && parts[4] == "signals":
+			return []string{"authors.listSignals"}
 		case len(parts) == 4 && parts[2] == "authors" && method == "GET":
 			return []string{"authors.retrieve"}
 		case len(parts) == 4 && parts[2] == "authors" && method == "PATCH":
@@ -1788,7 +1790,7 @@ var mockOperations = []string{
 	"assets.batch", "text.classify", "cdn.serve", "cdn.getAssetInfo",
 	"events.list", "events.pages", "events.retrieveAsset", "folders.list", "folders.iterate", "folders.retrieve",
 	"folders.create", "folders.update", "folders.delete", "folders.move", "authors.list",
-	"authors.retrieve", "authors.update", "authors.delete", "sites.list", "sites.iterate",
+	"authors.retrieve", "authors.update", "authors.delete", "authors.listSignals", "sites.list", "sites.iterate",
 	"sites.create", "sites.retrieve", "sites.update", "sites.delete", "sites.importComments",
 	"domains.list", "domains.iterate", "domains.create", "domains.retrieve", "domains.update", "domains.delete",
 	"commentThreads.list", "commentThreads.iterate", "commentThreads.retrieve", "commentThreads.update",
@@ -2079,6 +2081,8 @@ func (m *MockServerClient) dispatch(method string, parts []string, q url.Values,
 			return m.listAuthors(q)
 		case len(parts) == 4 && parts[2] == "authors":
 			return m.authorRoute(method, parts[3], body)
+		case len(parts) == 5 && parts[2] == "authors" && parts[4] == "signals" && method == "GET":
+			return m.listAuthorSignals(parts[3])
 		case route == "hash-lists" && method == "GET":
 			return m.listHashLists(q)
 		case route == "hash-lists" && method == "POST":
@@ -4792,6 +4796,15 @@ func (m *MockServerClient) authorRoute(method, authorID string, body calmlens.JS
 		return calmlens.JSON{}, nil
 	}
 	return nil, errUnknownRoute
+}
+
+// listAuthorSignals answers GET /authors/:authorId/signals. The mock detects no bots or spam, so a
+// known author has no signals.
+func (m *MockServerClient) listAuthorSignals(authorID string) (any, error) {
+	if _, err := m.findAuthor(authorID); err != nil {
+		return nil, err
+	}
+	return calmlens.JSON{"items": []any{}}, nil
 }
 
 // isInteger is whether a decoded JSON value is a whole number.

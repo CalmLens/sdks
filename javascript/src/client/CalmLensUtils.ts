@@ -140,6 +140,9 @@ export const validateAppClientOptions = (options: CalmLensAppClientOptions) => {
   ) {
     throw invalidConfig("token must be a string or a function that returns one");
   }
+  if (options.humanCheck !== undefined && typeof options.humanCheck !== "function") {
+    throw invalidConfig("humanCheck must be a function that returns a token");
+  }
   validateConnectionOptions(options);
 };
 

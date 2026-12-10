@@ -27,6 +27,7 @@ const (
 	EventAssetReported             EventType = "asset.reported"
 	EventAssetReviewCompleted      EventType = "asset.review-completed"
 	EventAuthorStatusChanged       EventType = "author.status-changed"
+	EventAuthorSignalDetected      EventType = "author.signal-detected"
 	EventUsageFreeUploadsExhausted EventType = "usage.free-uploads-exhausted"
 	EventUsageUploadsPaused        EventType = "usage.uploads-paused"
 	EventUploaderDailyLimitReached EventType = "uploader.daily-limit-reached"
@@ -352,6 +353,18 @@ type AuthorStatusChangedFacts struct {
 	StatusUntil    *int64       `json:"status-until"`
 	Reason         *string      `json:"reason"`
 	Strikes        int64        `json:"strikes"`
+}
+
+// AuthorSignalDetectedFacts are the facts of EventAuthorSignalDetected, sent when CalmLens
+// recorded a bot or spam signal on an author (see Authors.ListSignals). Signal is an
+// AuthorSignalKind constant and Outcome an AuthorSignalOutcome constant; AssetID is the upload
+// that gave the signal.
+type AuthorSignalDetectedFacts struct {
+	AuthorID string              `json:"author-id"`
+	Signal   AuthorSignalKind    `json:"signal"`
+	Reason   string              `json:"reason"`
+	Outcome  AuthorSignalOutcome `json:"outcome"`
+	AssetID  string              `json:"asset-id"`
 }
 
 // AssetRemovedFacts are the facts of EventAssetDeleted, EventAssetContentRemoved and

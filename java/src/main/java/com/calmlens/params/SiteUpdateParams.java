@@ -1,6 +1,7 @@
 package com.calmlens.params;
 
 import com.calmlens.internal.Patch;
+import com.calmlens.models.SiteHumanCheck;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 
@@ -9,6 +10,7 @@ public final class SiteUpdateParams extends ApiParams {
   private final @Nullable String name;
   private final @Nullable List<String> origins;
   private final @Nullable CommentSettingsParams comments;
+  private final @Nullable SiteHumanCheck humanCheck;
   private final @Nullable Integer revision;
   private final @Nullable Patch<String> defaultFolderId;
 
@@ -17,6 +19,7 @@ public final class SiteUpdateParams extends ApiParams {
     this.name = builder.name;
     this.origins = builder.origins;
     this.comments = builder.comments;
+    this.humanCheck = builder.humanCheck;
     this.revision = builder.revision;
     this.defaultFolderId = builder.defaultFolderId;
   }
@@ -32,6 +35,9 @@ public final class SiteUpdateParams extends ApiParams {
 
   /** @return comments settings to change; anything left out stays as it is; empty when unset */
   public java.util.Optional<CommentSettingsParams> getComments() { return java.util.Optional.ofNullable(comments); }
+
+  /** @return how the site checks visitors are people before they post a comment or start an upload through one of its uploaders: {@code off}, {@code invisible} (runs in the background and asks for a click only when needed) or {@code always}; server uploads with an API key are never checked; empty when unset */
+  public java.util.Optional<SiteHumanCheck> getHumanCheck() { return java.util.Optional.ofNullable(humanCheck); }
 
   /** @return the site's {@code revision} you last read, so the update is refused with {@code site/changed} if the site changed since; empty when unset */
   public java.util.Optional<Integer> getRevision() { return java.util.Optional.ofNullable(revision); }
@@ -50,6 +56,7 @@ public final class SiteUpdateParams extends ApiParams {
     private @Nullable String name;
     private @Nullable List<String> origins;
     private @Nullable CommentSettingsParams comments;
+    private @Nullable SiteHumanCheck humanCheck;
     private @Nullable Integer revision;
     private @Nullable Patch<String> defaultFolderId;
 
@@ -72,6 +79,12 @@ public final class SiteUpdateParams extends ApiParams {
      * @return this builder
      */
     public Builder setComments(@Nullable CommentSettingsParams value) { this.comments = value; return this; }
+
+    /**
+     * @param value how the site checks visitors are people before they post a comment or start an upload through one of its uploaders: {@code off}, {@code invisible} (runs in the background and asks for a click only when needed) or {@code always}; server uploads with an API key are never checked; null unsets it
+     * @return this builder
+     */
+    public Builder setHumanCheck(@Nullable SiteHumanCheck value) { this.humanCheck = value; return this; }
 
     /**
      * @param value the site's {@code revision} you last read, so the update is refused with {@code site/changed} if the site changed since; null unsets it

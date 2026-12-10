@@ -3073,6 +3073,28 @@ public final class CalmLensServerClient implements AutoCloseable {
     }
 
     /**
+     * Lists the bot and spam signals CalmLens recorded on the author, newest first: posting faster
+     * than a person could, or the same content again and again, with what each did. Signals never
+     * change an upload's decision.
+     *
+     * @param authorId the {@code authorId} your uploads name
+     * @return the author's signals
+     */
+    public AuthorSignalList listSignals(String authorId) { return listSignals(authorId, null); }
+
+    /**
+     * Lists the bot and spam signals CalmLens recorded on the author, newest first.
+     *
+     * @param authorId the {@code authorId} your uploads name
+     * @param requestOptions deadlines, retries and headers for this call
+     * @return the author's signals
+     */
+    public AuthorSignalList listSignals(String authorId, @Nullable RequestOptions requestOptions) {
+      CalmLensServerClient c = with(requestOptions, "authors.listSignals");
+      return c.decode(c.json("GET", path(authorId) + "/signals", null, null), AuthorSignalList.class);
+    }
+
+    /**
      * Watches, suspends, bans or reinstates an author. Their later uploads follow the new status;
      * uploads already decided don't change.
      *

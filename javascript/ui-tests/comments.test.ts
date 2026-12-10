@@ -460,6 +460,53 @@ describe("<calmlens-comments>", () => {
       expect(posted.mock.calls[0]?.[0].detail).toMatchObject({ id: "cmt_new" });
     });
 
+    it("passes the site's human check before posting, then reuses the pass", async () => {
+      const PASS = { pass: "clhp_ok", expiresAt: Date.now() + 600_000 };
+      const api = serve({
+        "GET /comments": () => page([]),
+        "POST /comments": ({ headers, body }) =>
+          headers["x-calmlens-human-pass"] === PASS.pass
+            ? comment(`cmt_${(body as { body: string }).body}`, { own: true })
+            : new Response(
+                JSON.stringify({
+                  code: "human-check/required",
+                  message: "check",
+                  details: { mode: "always", action: "comment-post" },
+                }),
+                { status: 403 },
+              ),
+        "POST /human-check": ({ headers }) =>
+          headers["x-turnstile-token"] === "human-ok" ? PASS : refuse("turnstile/failed", 403),
+      });
+      const element = mountElement(api, { "cdn-base-url": "https://cdn.test/v1" });
+      await post(element, "first");
+
+      // The check for posting, shown because the site always shows it.
+      const frame = (await within(element).findByTitle("msg:human-check")) as HTMLIFrameElement;
+      const src = new URL(frame.src);
+      expect(`${src.origin}${src.pathname}`).toBe("https://cdn.test/v1/embed/human-check");
+      expect(src.searchParams.get("action")).toBe("comment-post");
+      expect(src.searchParams.get("appearance")).toBe("always");
+      dispatchEvent(
+        new MessageEvent("message", {
+          data: { calmlensHumanCheck: 1, type: "token", token: "human-ok" },
+          origin: "https://cdn.test",
+          source: frame.contentWindow,
+        }),
+      );
+      await waitFor(() => expect(articles(element)).toEqual(["cmt_first"]));
+      expect(api.find("POST /human-check")[0]?.headers.authorization).toBe("Bearer sess_Grace");
+      expect(within(element).queryByTitle("msg:human-check")).toBeNull();
+
+      // The pass covers the next comment without another check.
+      await post(element, "second");
+      await waitFor(() => expect(articles(element)).toEqual(["cmt_second", "cmt_first"]));
+      expect(api.find("POST /human-check")).toHaveLength(1);
+      expect(
+        api.find("POST /comments").map((s) => s.headers["x-calmlens-human-pass"] ?? "none"),
+      ).toEqual(["none", PASS.pass, PASS.pass]);
+    });
+
     it("counts a posted comment once when its live messages arrive before the reply", async () => {
       const api = serve({
         "GET /comments": () => page([comment("cmt_1")]),

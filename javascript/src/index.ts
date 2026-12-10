@@ -79,6 +79,8 @@ export type {
   Author,
   AuthorIdOptions,
   AuthorPage,
+  AuthorSignal,
+  AuthorSignalList,
   BatchAssetsOptions,
   BatchAssetsResponse,
   CalmLensAppClientOptions,

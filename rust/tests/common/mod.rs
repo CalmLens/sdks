@@ -184,6 +184,7 @@ async fn invoke_operation(
         "authors.list" => output(client.authors().list(input(options)?).await),
         "authors.retrieve" => output(client.authors().retrieve(input(options)?).await),
         "authors.update" => output(client.authors().update(input(options)?).await),
+        "authors.listSignals" => output(client.authors().list_signals(input(options)?).await),
         "authors.delete" => output(client.authors().delete(input(options)?).await),
         "hashLists.list" => output(client.hash_lists().list(input(options)?).await),
         "hashLists.retrieve" => output(client.hash_lists().retrieve(input(options)?).await),

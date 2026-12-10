@@ -139,6 +139,20 @@ func (o CommentSettingsUpdate) MarshalJSON() ([]byte, error) {
 	return json.Marshal(body)
 }
 
+// SiteHumanCheck is how a site checks visitors are people before they post a comment or start
+// an upload through one of its uploaders. Server uploads with an API key are never checked.
+type SiteHumanCheck string
+
+// Human check modes.
+const (
+	// SiteHumanCheckOff never checks visitors.
+	SiteHumanCheckOff SiteHumanCheck = "off"
+	// SiteHumanCheckInvisible runs in the background and asks for a click only when needed.
+	SiteHumanCheckInvisible SiteHumanCheck = "invisible"
+	// SiteHumanCheckAlways always asks visitors to confirm they are people.
+	SiteHumanCheckAlways SiteHumanCheck = "always"
+)
+
 // Site is a website or app the project serves to its visitors.
 type Site struct {
 	responseJSON
@@ -153,6 +167,9 @@ type Site struct {
 	// project's root.
 	DefaultFolderID *string         `json:"defaultFolderId"`
 	Comments        CommentSettings `json:"comments"`
+	// HumanCheck is how the site checks visitors are people before they post a comment or start
+	// an upload through one of its uploaders.
+	HumanCheck SiteHumanCheck `json:"humanCheck"`
 	// AvatarUploaderID is the uploader commenters' profile pictures go through; nil until the
 	// site has one.
 	AvatarUploaderID *string `json:"avatarUploaderId"`
@@ -191,7 +208,10 @@ type CreateSiteOptions struct {
 	// in the project's root.
 	DefaultFolderID *string                `json:"defaultFolderId,omitempty"`
 	Comments        *CommentSettingsUpdate `json:"comments,omitempty"`
-	Params          `json:"-"`
+	// HumanCheck is how the site checks visitors are people; empty takes the default,
+	// SiteHumanCheckInvisible.
+	HumanCheck SiteHumanCheck `json:"humanCheck,omitempty"`
+	Params     `json:"-"`
 }
 
 // SiteIDOptions identifies a site.
@@ -211,8 +231,10 @@ type UpdateSiteOptions struct {
 	// Set(folderID), or Null to put them in the project's root.
 	DefaultFolderID Patch[string]          `json:"defaultFolderId"`
 	Comments        *CommentSettingsUpdate `json:"comments"`
-	Revision        *int                   `json:"revision"`
-	Params          `json:"-"`
+	// HumanCheck changes how the site checks visitors are people; empty leaves it unchanged.
+	HumanCheck SiteHumanCheck `json:"humanCheck"`
+	Revision   *int           `json:"revision"`
+	Params     `json:"-"`
 }
 
 // MarshalJSON encodes the request body: only the fields that are set, without SiteID. A non-nil
@@ -228,6 +250,9 @@ func (o UpdateSiteOptions) MarshalJSON() ([]byte, error) {
 	o.DefaultFolderID.put(body, "defaultFolderId")
 	if o.Comments != nil {
 		body["comments"] = o.Comments
+	}
+	if o.HumanCheck != "" {
+		body["humanCheck"] = o.HumanCheck
 	}
 	if o.Revision != nil {
 		body["revision"] = *o.Revision

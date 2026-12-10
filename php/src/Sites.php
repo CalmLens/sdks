@@ -53,10 +53,14 @@ final class Sites extends Resource
      * Adds a site from its `name` and the `origins` its pages load from (such as
      * `https://example.com`, without a path), with optional `comments` settings; settings left out
      * take their defaults. `defaultFolderId` is the folder uploads from the site go into when neither
-     * the uploader nor the upload names one.
+     * the uploader nor the upload names one. `humanCheck` is how the site checks visitors are people
+     * before they post a comment or start an upload through one of its uploaders: `off`, `invisible`
+     * (the default; runs in the background and asks for a click only when needed) or `always`.
+     * Server uploads with an API key are never checked.
      *
      * @param array{
      *     name: string, origins: list<string>, defaultFolderId?: ?string, comments?: CommentSettingsParams,
+     *     humanCheck?: 'off'|'invisible'|'always',
      * } $params
      * @param RequestOptions $requestOptions
      * @return Site
@@ -84,7 +88,7 @@ final class Sites extends Resource
      *
      * @param array{
      *     siteId: string, name?: string, origins?: list<string>, defaultFolderId?: ?string,
-     *     comments?: CommentSettingsParams, revision?: int,
+     *     comments?: CommentSettingsParams, humanCheck?: 'off'|'invisible'|'always', revision?: int,
      * } $params
      * @param RequestOptions $requestOptions
      * @return Site

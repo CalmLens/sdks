@@ -192,6 +192,7 @@ const MOCK_OPERATIONS = [
   "commenters.deleteAvatar",
   "authors.retrieve",
   "authors.update",
+  "authors.listSignals",
   "authors.delete",
   "hashLists.list",
   "hashLists.retrieve",
@@ -1071,7 +1072,13 @@ type MockImportLine = {
   status: "published" | "removed" | "deleted";
 };
 
-const SITE_CREATE_KEYS: readonly string[] = ["name", "origins", "defaultFolderId", "comments"];
+const SITE_CREATE_KEYS: readonly string[] = [
+  "name",
+  "origins",
+  "defaultFolderId",
+  "humanCheck",
+  "comments",
+];
 const DOMAIN_CREATE_KEYS: readonly string[] = ["hostname", "siteId", "cloudinaryPaths"];
 const DOMAIN_UPDATE_KEYS: readonly string[] = ["siteId", "cloudinaryPaths"];
 /** A custom domain's hostname: a subdomain, ending in an alphabetic top-level domain (CustomDomain.ts). */
@@ -1083,10 +1090,13 @@ const SITE_UPDATE_KEYS: readonly string[] = [
   "name",
   "origins",
   "defaultFolderId",
+  "humanCheck",
   "comments",
   "revision",
 ];
 const COMMENT_PREMODERATIONS = ["off", "new-commenters", "all"] as const;
+/** How a site checks visitors are people (HumanCheck.ts); `invisible` when a new site leaves it out. */
+const HUMAN_CHECK_MODES = ["off", "invisible", "always"] as const;
 const COMMENT_SETTING_BOOLEANS = ["enabled", "reactions", "replyEmails", "avatarUploads"] as const;
 const COMMENT_THEME_COLORS = ["primary", "background", "surface"] as const;
 /** The longest site origin, page URL and thread title the API takes (Site.ts, Comments.ts). */
@@ -1387,6 +1397,9 @@ const operationsOf = (request: MockRequest): MockCalmLensOperation[] => {
         case "uploaders":
           return ["sites.listUploaders"];
       }
+    }
+    if (segments[2] === "authors" && segments[4] === "signals" && segments.length === 5) {
+      return ["authors.listSignals"];
     }
     if (segments[2] === "authors" && segments.length === 4) {
       return method === "GET"
@@ -3163,6 +3176,7 @@ export class MockCalmLensApi {
     const name = checkSiteName(body.name);
     const origins = checkSiteOrigins(body.origins);
     const comments = checkCommentSettings(body.comments, "comments");
+    if (body.humanCheck !== undefined) checkEnum(body.humanCheck, "humanCheck", HUMAN_CHECK_MODES);
     if (this.sites.size >= SITES_MAX_PER_PROJECT) throw fail(API_ERROR_CODES.SITE_LIMIT_REACHED);
     const defaultFolderId = (await this.checkSiteFolderId(body.defaultFolderId)) ?? null;
     const now = this.now();
@@ -3172,6 +3186,7 @@ export class MockCalmLensApi {
       name,
       origins,
       defaultFolderId,
+      humanCheck: (body.humanCheck as Site["humanCheck"] | undefined) ?? "invisible",
       // The mock makes no avatar uploader: its commenters never have pictures.
       avatarUploaderId: null,
       comments: resolveCommentSettings(comments),
@@ -3192,6 +3207,8 @@ export class MockCalmLensApi {
     const name = body.name === undefined ? undefined : checkSiteName(body.name);
     const origins = body.origins === undefined ? undefined : checkSiteOrigins(body.origins);
     const comments = checkCommentSettings(body.comments, "comments");
+    const humanCheck = body.humanCheck as Site["humanCheck"] | undefined;
+    if (humanCheck !== undefined) checkEnum(humanCheck, "humanCheck", HUMAN_CHECK_MODES);
     const { revision } = body;
     if (revision !== undefined && !Number.isInteger(revision))
       throw invalidField("validation/invalid-type", "revision", revision);
@@ -3204,6 +3221,7 @@ export class MockCalmLensApi {
       ...(name !== undefined && { name }),
       ...(origins !== undefined && { origins }),
       ...(defaultFolderId !== undefined && { defaultFolderId }),
+      ...(humanCheck !== undefined && { humanCheck }),
       comments: resolveCommentSettings(comments, site.comments),
       updatedAt: this.now(),
       revision: site.revision + 1,

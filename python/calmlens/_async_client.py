@@ -255,6 +255,10 @@ class AsyncAuthors:
         """Like :meth:`calmlens.client.Authors.update`, awaitable."""
         return await _run(lambda: self._sync.update(author_id=author_id, status=status, status_until=status_until, reason=reason, revision=revision, options=options))
 
+    async def list_signals(self, *, author_id: str, options: RequestOptions | None = None) -> AuthorSignalList:
+        """Like :meth:`calmlens.client.Authors.list_signals`, awaitable."""
+        return await _run(lambda: self._sync.list_signals(author_id=author_id, options=options))
+
     async def delete(self, *, author_id: str, options: RequestOptions | None = None) -> None:
         """Like :meth:`calmlens.client.Authors.delete`, awaitable."""
         return await _run(lambda: self._sync.delete(author_id=author_id, options=options))
@@ -343,17 +347,17 @@ class AsyncSites:
         """Like :meth:`calmlens.client.Sites.iter`, for ``async for``."""
         return _aiter(lambda: self._sync.iter(page_size=page_size, options=options))
 
-    async def create(self, *, name: str, origins: List[str], default_folder_id: str | None = _UNSET, comments: CommentSettingsParams = _UNSET, options: RequestOptions | None = None) -> Site:
+    async def create(self, *, name: str, origins: List[str], default_folder_id: str | None = _UNSET, human_check: HumanCheckMode = _UNSET, comments: CommentSettingsParams = _UNSET, options: RequestOptions | None = None) -> Site:
         """Like :meth:`calmlens.client.Sites.create`, awaitable."""
-        return await _run(lambda: self._sync.create(name=name, origins=origins, default_folder_id=default_folder_id, comments=comments, options=options))
+        return await _run(lambda: self._sync.create(name=name, origins=origins, default_folder_id=default_folder_id, human_check=human_check, comments=comments, options=options))
 
     async def retrieve(self, *, site_id: str, options: RequestOptions | None = None) -> Site:
         """Like :meth:`calmlens.client.Sites.retrieve`, awaitable."""
         return await _run(lambda: self._sync.retrieve(site_id=site_id, options=options))
 
-    async def update(self, *, site_id: str, name: str = _UNSET, origins: List[str] = _UNSET, default_folder_id: str | None = _UNSET, comments: CommentSettingsParams = _UNSET, revision: int = _UNSET, options: RequestOptions | None = None) -> Site:
+    async def update(self, *, site_id: str, name: str = _UNSET, origins: List[str] = _UNSET, default_folder_id: str | None = _UNSET, human_check: HumanCheckMode = _UNSET, comments: CommentSettingsParams = _UNSET, revision: int = _UNSET, options: RequestOptions | None = None) -> Site:
         """Like :meth:`calmlens.client.Sites.update`, awaitable."""
-        return await _run(lambda: self._sync.update(site_id=site_id, name=name, origins=origins, default_folder_id=default_folder_id, comments=comments, revision=revision, options=options))
+        return await _run(lambda: self._sync.update(site_id=site_id, name=name, origins=origins, default_folder_id=default_folder_id, human_check=human_check, comments=comments, revision=revision, options=options))
 
     async def delete(self, *, site_id: str, options: RequestOptions | None = None) -> None:
         """Like :meth:`calmlens.client.Sites.delete`, awaitable."""

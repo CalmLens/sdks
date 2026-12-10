@@ -1957,6 +1957,7 @@ fn references() -> BTreeSet<&'static str> {
         "authors().list" => ServerClient::authors, AuthorsClient::list;
         "authors().retrieve" => ServerClient::authors, AuthorsClient::retrieve;
         "authors().update" => ServerClient::authors, AuthorsClient::update;
+        "authors().list_signals" => ServerClient::authors, AuthorsClient::list_signals;
         "authors().delete" => ServerClient::authors, AuthorsClient::delete;
         "sites().list" => ServerClient::sites, SitesClient::list;
         "sites().iterate" => ServerClient::sites, SitesClient::iterate;

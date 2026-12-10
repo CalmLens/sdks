@@ -971,6 +971,8 @@ func runStep(t *testing.T, ctx context.Context, m *MockServerClient, operation s
 		result, err = m.Authors.Update(ctx, decode[calmlens.UpdateAuthorOptions](t, args))
 	case "authors.delete":
 		err = m.Authors.Delete(ctx, decode[calmlens.AuthorIDOptions](t, args))
+	case "authors.listSignals":
+		result, err = m.Authors.ListSignals(ctx, decode[calmlens.AuthorIDOptions](t, args))
 	case "sites.list":
 		result, err = m.Sites.List(ctx, decode[calmlens.ListSitesOptions](t, args))
 	case "sites.iterate":

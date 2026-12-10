@@ -1632,6 +1632,53 @@ type AuthorPage struct {
 	APIResource
 }
 
+// AuthorSignalKind is what made CalmLens record a bot or spam signal on an author.
+type AuthorSignalKind string
+
+// Author signal kinds.
+const (
+	// AuthorSignalKindVelocity is posting faster than a person could.
+	AuthorSignalKindVelocity AuthorSignalKind = "velocity"
+	// AuthorSignalKindRepetition is posting the same content again and again.
+	AuthorSignalKindRepetition AuthorSignalKind = "repetition"
+)
+
+// AuthorSignalOutcome is what a signal did to the author.
+type AuthorSignalOutcome string
+
+// Author signal outcomes.
+const (
+	// AuthorSignalOutcomeStrike gave the author a strike.
+	AuthorSignalOutcomeStrike AuthorSignalOutcome = "strike"
+	// AuthorSignalOutcomeWatch started watching the author.
+	AuthorSignalOutcomeWatch AuthorSignalOutcome = "watch"
+	// AuthorSignalOutcomeNone did nothing more: the author was already watched, suspended or
+	// banned.
+	AuthorSignalOutcomeNone AuthorSignalOutcome = "none"
+)
+
+// AuthorSignal is a bot or spam signal CalmLens recorded on an author. Signals never change an
+// upload's decision.
+type AuthorSignal struct {
+	responseJSON
+	Kind AuthorSignalKind `json:"kind"`
+	// AssetID is the upload that gave the signal.
+	AssetID string `json:"assetId"`
+	// Reason is what CalmLens saw.
+	Reason string `json:"reason"`
+	// Outcome is what the signal did to the author.
+	Outcome AuthorSignalOutcome `json:"outcome"`
+	// CreatedAt is when the signal was given (Unix milliseconds).
+	CreatedAt int64 `json:"createdAt"`
+}
+
+// AuthorSignalList is an author's signals, newest first.
+type AuthorSignalList struct {
+	responseJSON
+	Items []AuthorSignal `json:"items"`
+	APIResource
+}
+
 // ListAuthorsOptions selects a page of a project's authors. Cursor is the previous page's
 // NextCursor; PageSize is 1 to 100 (0 for the API's default of 50). Status keeps the authors
 // whose stored status it is, so check each author's Status. Sort takes up to two of lastSeenAt,

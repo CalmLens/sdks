@@ -113,6 +113,8 @@ module CalmLens
       COMMENT_IMPORT_MAX_LINES = 1_000
       COMMENT_STATUSES = %w[published limited pending removed deleted].freeze
       COMMENT_PREMODERATIONS = %w[off new-commenters all].freeze
+      # How a site checks visitors are people (HumanCheck.ts); `invisible` when a new site leaves it out.
+      HUMAN_CHECK_MODES = %w[off invisible always].freeze
       COMMENT_SORTS = %w[newest oldest top].freeze
       COMMENT_SETTING_BOOLEANS = %w[enabled reactions replyEmails avatarUploads].freeze
       COMMENT_THEME_COLORS = %w[primary background surface].freeze
@@ -958,6 +960,7 @@ module CalmLens
         case [method, parts[2..]]
         in ['GET', ['authors']] then list_authors(query)
         in [_, ['authors', String => author_id]] then author(method, author_id, json)
+        in ['GET', ['authors', String => author_id, 'signals']] then author_signals(author_id)
         in ['GET', ['sites']] then list_sites(query)
         in ['POST', ['sites']] then create_site(json)
         in ['GET', ['domains']] then list_domains(query)
@@ -2535,6 +2538,13 @@ module CalmLens
         end
       end
 
+      # `GET /projects/:projectId/authors/:authorId/signals`: the mock gives no bot or spam signals,
+      # so an author it knows has none.
+      def author_signals(author_id)
+        find_author(author_id)
+        { 'items' => [] }
+      end
+
       # Like AuthorApi.ts's schema: a strict body with a known `status`, whole-number `statusUntil`
       # and `revision`, and a `reason` of at most AUTHOR_REASON_MAX_LENGTH characters once trimmed.
       def check_author_update(json)
@@ -2746,17 +2756,18 @@ module CalmLens
       # `POST /projects/:projectId/sites`: the 51st site is `site/limit-reached`.
       def create_site(json)
         invalid!('validation/invalid-type', '', json) unless json.is_a?(Hash)
-        reject_unknown_keys(json, '', %w[name origins defaultFolderId comments])
+        reject_unknown_keys(json, '', %w[name origins defaultFolderId humanCheck comments])
         name = check_site_name(MockValidation.at(json, 'name'))
         origins = check_site_origins(MockValidation.at(json, 'origins'))
         comments = check_comment_settings(json, 'comments')
+        check_enum(json['humanCheck'], 'humanCheck', HUMAN_CHECK_MODES) if json.key?('humanCheck')
         fail!(ErrorCodes::SITE_LIMIT_REACHED) if @state.sites.values.count do |site|
           site['projectId'] == @project_id
         end >= SITES_MAX_PER_PROJECT
         default_folder = site_folder_id(json['defaultFolderId'])
         now = @now.call
         site = { 'id' => @create_id.call('site'), 'projectId' => @project_id, 'name' => name, 'origins' => origins,
-                 'defaultFolderId' => default_folder,
+                 'defaultFolderId' => default_folder, 'humanCheck' => json.fetch('humanCheck', 'invisible'),
                  'comments' => resolve_comment_settings(comments),
                  # The mock makes no avatar uploader: its commenters never have pictures.
                  'avatarUploaderId' => nil,
@@ -2783,10 +2794,11 @@ module CalmLens
       # changes only the settings it holds, `signIn` and `theme` included.
       def update_site(site_id, json)
         invalid!('validation/invalid-type', '', json) unless json.is_a?(Hash)
-        reject_unknown_keys(json, '', %w[name origins defaultFolderId comments revision])
+        reject_unknown_keys(json, '', %w[name origins defaultFolderId humanCheck comments revision])
         name = json.key?('name') ? check_site_name(json['name']) : nil
         origins = json.key?('origins') ? check_site_origins(json['origins']) : nil
         comments = check_comment_settings(json, 'comments')
+        check_enum(json['humanCheck'], 'humanCheck', HUMAN_CHECK_MODES) if json.key?('humanCheck')
         revision = json['revision']
         invalid!('validation/invalid-type', 'revision', revision) if json.key?('revision') && !whole_number?(revision)
         site = find_site(site_id)
@@ -2794,6 +2806,7 @@ module CalmLens
         site['defaultFolderId'] = site_folder_id(json['defaultFolderId']) if json.key?('defaultFolderId')
         site['name'] = name if name
         site['origins'] = origins if origins
+        site['humanCheck'] = json['humanCheck'] if json.key?('humanCheck')
         site.merge!('comments' => resolve_comment_settings(comments, site['comments']), 'updatedAt' => @now.call,
                     'revision' => site['revision'] + 1)
       end

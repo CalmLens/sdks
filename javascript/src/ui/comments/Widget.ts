@@ -10,6 +10,7 @@ import {
   COMMENTER_AVATAR_MAX_BYTES,
   COMMENTER_NAME_MAX_LENGTH,
 } from "../../contract/Comments";
+import { type HumanCheckRequiredDetails, humanCheckAppearance } from "../../contract/HumanCheck";
 import type { CalmLensUploaderElement } from "../../elements";
 import {
   type Commenter,
@@ -19,6 +20,7 @@ import {
   CommentsApi,
   CommentsApiError,
   type CommentsFetch,
+  humanCheckRequired,
   type WidgetComment,
   type WidgetCommentPage,
 } from "./Api";
@@ -179,6 +181,9 @@ class CommentsWidgetView implements CommentsWidget {
   /** A form's error, by the form's key. */
   #errors = new Map<string, string>();
   #humanCheck?: HumanCheck;
+  /** The human check running before a comment is posted, shared by posts waiting on it. */
+  #passing?: Promise<void>;
+  #postCheck?: HumanCheck;
   #socket?: WebSocket;
   #socketDelay = 1000;
   #socketTimer?: ReturnType<typeof setTimeout>;
@@ -243,6 +248,7 @@ class CommentsWidgetView implements CommentsWidget {
     this.#load?.abort();
     this.#disconnect();
     this.#humanCheck?.remove();
+    this.#postCheck?.remove();
     this.#root.replaceChildren();
     this.#root.classList.remove("calmlens-comments");
     this.#root.removeAttribute("role");
@@ -495,6 +501,8 @@ class CommentsWidgetView implements CommentsWidget {
   #setSession(session: CommenterSession | undefined) {
     this.#session = session;
     this.#api.session = session?.session;
+    // A pass belongs to the commenter it was issued to.
+    this.#api.humanPass = undefined;
     clearTimeout(this.#avatarPoll);
     writeCommenterSession(this.#options.site, session);
     this.#signIn = { step: "idle" };
@@ -595,11 +603,22 @@ class CommentsWidgetView implements CommentsWidget {
     this.#errors.delete(key);
     this.#render();
     try {
-      const comment = await this.#api.postComment({
-        thread: threadDetails(this.#options),
-        ...(parent ? { parentId: parent.id } : {}),
-        body,
-      });
+      const send = () =>
+        this.#api.postComment({
+          thread: threadDetails(this.#options),
+          ...(parent ? { parentId: parent.id } : {}),
+          body,
+        });
+      let comment: WidgetComment;
+      try {
+        comment = await send();
+      } catch (error) {
+        // The site checks visitors: pass the check once, then the pass covers the next comments.
+        const required = humanCheckRequired(error);
+        if (!required) throw error;
+        await this.#passHumanCheck(required);
+        comment = await send();
+      }
       this.#options.onCommentPosted?.(comment);
       if (comment.status === "removed") {
         // Refused: the text stays in the box so the reader can change it.
@@ -631,6 +650,33 @@ class CommentsWidgetView implements CommentsWidget {
     }
     this.#busy.delete(key);
     this.#render();
+  }
+
+  /**
+   * Runs the human check the API asked for and exchanges its token for a pass. The frame sits
+   * outside the rendered content so renders don't reload it, and shows only when the reader needs
+   * to click (or always, when the site asks for that).
+   */
+  #passHumanCheck(required: HumanCheckRequiredDetails): Promise<void> {
+    this.#passing ??= (async () => {
+      const check = renderHumanCheck({
+        cdnBaseUrl: this.#options.cdnBaseUrl,
+        theme: this.#root.dataset.colorScheme === "dark" ? "dark" : "light",
+        title: this.#messages.humanCheck,
+        action: required.action,
+        appearance: humanCheckAppearance(required.mode),
+      });
+      this.#postCheck = check;
+      this.#root.insertBefore(check.frame, this.#announcer);
+      try {
+        await this.#api.createHumanPass(await check.token());
+      } finally {
+        check.remove();
+        this.#postCheck = undefined;
+        this.#passing = undefined;
+      }
+    })();
+    return this.#passing;
   }
 
   async #saveEdit(comment: WidgetComment) {

@@ -20,7 +20,7 @@ import type {
   AssetSearchQuery,
   AssetSearchResult as SharedAssetSearchResult,
 } from "../contract/AssetSearch.js";
-import type { Author, AuthorUpdateBody } from "../contract/Author.js";
+import type { Author, AuthorSignal, AuthorUpdateBody } from "../contract/Author.js";
 import type { ASSET_RESOURCE_PATHS } from "../contract/CdnUtils.js";
 import type {
   Comment,
@@ -80,6 +80,7 @@ import type {
   GetAssetChildrenQuery,
   GetAssetsPageQuery,
   GetAssetTimelineQuery,
+  GetAuthorSignalsResponse,
   GetAuthorsQuery,
   GetAuthorsResponse,
   GetCommentersResponse,
@@ -573,6 +574,14 @@ export interface CalmLensAppClientOptions extends ConnectionOptions {
   projectId?: string;
   /** Defaults to `https://cdn.calmlens.com/v1`. */
   cdnBaseUrl?: string;
+  /**
+   * Runs the human check when the uploader's site asks visitors for one (`human-check/required`,
+   * whose details say the check's `mode` and `action`) and resolves with its token.
+   * `<calmlens-uploader>` passes one that shows CalmLens's check. The client exchanges the token
+   * for a pass that covers its uploads for the next few minutes, and retries. Without it, those
+   * uploads throw `human-check/required`.
+   */
+  humanCheck?: (required: { mode: "invisible" | "always"; action: string }) => Promise<string>;
 }
 
 export interface SignUploadTokenOptions {
@@ -857,6 +866,9 @@ export interface AuthorIdOptions {
 }
 /** Send the author's `revision` you last read to refuse the update if it changed since. */
 export type UpdateAuthorOptions = AuthorUpdateBody & AuthorIdOptions;
+export type { AuthorSignal };
+/** The bot and spam signals recorded on an author, newest first. */
+export type AuthorSignalList = GetAuthorSignalsResponse;
 export type { Site };
 /** A page of options for a cursor list: `cursor` from the previous page and `pageSize` (1 to 100). */
 export type CursorListOptions = {

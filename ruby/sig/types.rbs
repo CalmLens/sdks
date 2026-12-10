@@ -284,10 +284,13 @@ module CalmLens
   # ---- Authors (Author.ts) --------------------------------------------------------------------
 
   type author_status = "active" | "watched" | "suspended" | "banned"
+  type author_signal_kind = "velocity" | "repetition"
+  type author_signal_outcome = "strike" | "watch" | "none"
 
   # ---- Sites and comments (Site.ts, Comments.ts) ------------------------------------------------
 
   type comment_premoderation = "off" | "new-commenters" | "all"
+  type human_check_mode = "off" | "invisible" | "always"
   type comment_sort = "newest" | "oldest" | "top"
   type comment_status = "published" | "limited" | "pending" | "removed" | "deleted"
   type comment_thread_status = "open" | "closed"

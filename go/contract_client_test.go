@@ -466,6 +466,8 @@ func invoke(t *testing.T, ctx context.Context, c *ServerClient, operation string
 		return one(c.Authors.Update(ctx, into[UpdateAuthorOptions](t, args)))
 	case "authors.delete":
 		return fixtureCall{}, c.Authors.Delete(ctx, into[AuthorIDOptions](t, args))
+	case "authors.listSignals":
+		return one(c.Authors.ListSignals(ctx, into[AuthorIDOptions](t, args)))
 	case "sites.list":
 		return one(c.Sites.List(ctx, into[ListSitesOptions](t, args)))
 	case "sites.iterate":

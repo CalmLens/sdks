@@ -396,6 +396,8 @@ blocking_methods!(AuthorsClient => authors {
     fn retrieve(options: AuthorId) -> Result<Author>;
     /// See [`crate::AuthorsClient::update`].
     fn update(options: UpdateAuthor) -> Result<Author>;
+    /// See [`crate::AuthorsClient::list_signals`].
+    fn list_signals(options: AuthorId) -> Result<AuthorSignalList>;
     /// See [`crate::AuthorsClient::delete`].
     fn delete(options: AuthorId) -> Result<()>;
 });

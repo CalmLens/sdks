@@ -162,6 +162,8 @@ error_codes! {
     AuthorStatusUntilInvalid = "author/status-until-invalid", 422;
     /// `site/not-found` (HTTP 404): Site not found. Check the site ID in the portal.
     SiteNotFound = "site/not-found", 404;
+    /// `human-check/required` (HTTP 403): This site checks visitors are people before they comment or upload. Run the human check for `details.action`, exchange its token for a pass and retry with the pass.
+    HumanCheckRequired = "human-check/required", 403;
     /// `site/changed` (HTTP 409): The site changed after you read it. Read it again and retry with its new `revision`.
     SiteChanged = "site/changed", 409;
     /// `custom-domain/not-found` (HTTP 404): Custom domain not found. Check the domain ID in the portal.

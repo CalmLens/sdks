@@ -6,6 +6,7 @@ namespace CalmLens;
 
 use CalmLens\Internal\Values;
 use CalmLens\Model\Author;
+use CalmLens\Model\AuthorSignalList;
 
 /**
  * Authors are the project's record of each `authorId` its uploads name: when CalmLens first and
@@ -84,6 +85,22 @@ final class Authors extends Resource
     {
         [$api, $request] = $this->split($params, __FUNCTION__, $requestOptions);
         $this->session->request('DELETE', $this->authorPath($api), options: $request);
+    }
+
+    /**
+     * Lists the bot and spam signals CalmLens recorded on the author, newest first: posting faster
+     * than a person could, or the same content again and again, with what each did. Signals never
+     * change an upload's decision.
+     *
+     * @param array{authorId: string} $params
+     * @param RequestOptions $requestOptions
+     * @return AuthorSignalList
+     */
+    public function listSignals(array $params, array $requestOptions = []): AuthorSignalList
+    {
+        [$api, $request] = $this->split($params, __FUNCTION__, $requestOptions);
+        $path = $this->authorPath($api) . '/signals';
+        return $this->model(AuthorSignalList::class, $this->session->request('GET', $path, options: $request));
     }
 
     /** `/projects/:projectId/authors/:authorId`, taking `authorId` out of the params to send. */

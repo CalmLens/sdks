@@ -43,6 +43,7 @@ import type {
   Author,
   AuthorIdOptions,
   AuthorPage,
+  AuthorSignalList,
   BatchAssetsOptions,
   BatchAssetsResponse,
   CalmLensServerClientOptions,
@@ -1496,6 +1497,22 @@ export default class CalmLensServerClient {
         });
       },
 
+      /**
+       * Lists the bot and spam signals CalmLens recorded on the author, newest first: posting
+       * faster than a person could, or the same content again and again, with what each did.
+       */
+      listSignals: async (
+        options: AuthorIdOptions,
+        requestOptions?: RequestOptions,
+      ): Promise<CalmLensResponse<AuthorSignalList>> => {
+        const { authorId } = checked("authors.listSignals", options);
+        return this.#send(
+          "authors.listSignals",
+          requestOptions,
+          "GET",
+          `${authorPath(authorId)}/signals`,
+        );
+      },
       /** Deletes the author's record and strikes. Their assets stay. */
       delete: async (options: AuthorIdOptions, requestOptions?: RequestOptions): Promise<void> => {
         const { authorId } = checked("authors.delete", options);

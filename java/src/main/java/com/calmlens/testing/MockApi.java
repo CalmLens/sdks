@@ -301,7 +301,7 @@ final class MockApi {
       "assets.retrieveByExternalId", "assets.removeContent",
       "assets.delete", "assets.batch", "text.classify", "cdn.serve", "cdn.getAssetInfo", "events.list", "events.pages", "events.retrieveAsset",
       "folders.list", "folders.iterate", "folders.retrieve", "folders.create", "folders.update", "folders.delete", "folders.move",
-      "authors.list", "authors.retrieve", "authors.update", "authors.delete",
+      "authors.list", "authors.retrieve", "authors.listSignals", "authors.update", "authors.delete",
       "sites.list", "sites.iterate", "sites.retrieve", "sites.create", "sites.update", "sites.delete", "sites.importComments",
       "sites.listAssets", "sites.listAuthors", "sites.listUploaders",
       "domains.list", "domains.iterate", "domains.create", "domains.retrieve", "domains.update", "domains.delete",
@@ -361,6 +361,8 @@ final class MockApi {
         return Set.of("assets.listTimeline", "assets.iterateTimeline");
       if (parts.size() == 4 && parts.get(2).equals("metadata-fields") && method.equals("DELETE"))
         return Set.of("metadataFields.delete");
+      if (parts.size() == 5 && parts.get(2).equals("authors") && parts.get(4).equals("signals") && method.equals("GET"))
+        return Set.of("authors.listSignals");
       if (parts.size() == 4 && parts.get(2).equals("authors")) {
         return switch (method) {
           case "GET" -> Set.of("authors.retrieve");
@@ -3443,8 +3445,10 @@ final class MockApi {
   private static final Pattern HTTP_URL = Pattern.compile("^https?://.*", Pattern.DOTALL);
   private static final Pattern HEX_COLOR = Pattern.compile("#[0-9a-fA-F]{6}");
   private static final Pattern EMAIL = Pattern.compile("[^\\s@]+@[^\\s@]+\\.[^\\s@]+");
-  private static final List<String> SITE_CREATE_KEYS = List.of("name", "origins", "defaultFolderId", "comments");
-  private static final List<String> SITE_UPDATE_KEYS = List.of("name", "origins", "defaultFolderId", "comments", "revision");
+  private static final List<String> SITE_CREATE_KEYS = List.of("name", "origins", "defaultFolderId", "humanCheck", "comments");
+  private static final List<String> SITE_UPDATE_KEYS = List.of("name", "origins", "defaultFolderId", "humanCheck", "comments", "revision");
+  /** How a site checks visitors are people (Site.ts, HUMAN_CHECK_MODES). */
+  private static final List<String> HUMAN_CHECK_MODES = List.of("off", "invisible", "always");
   private static final List<String> COMMENT_PREMODERATIONS = List.of("off", "new-commenters", "all");
   private static final List<String> COMMENT_SORTS = List.of("newest", "oldest", "top");
   private static final List<String> COMMENT_STATUSES = List.of("published", "limited", "pending", "removed", "deleted");
@@ -3738,6 +3742,7 @@ final class MockApi {
     JsonArray origins = checkSiteOrigins(body.get("origins"));
     JsonElement defaultFolderId = checkSiteFolder(body.get("defaultFolderId"));
     JsonObject comments = checkCommentSettings(body.get("comments"), "comments");
+    if (body.has("humanCheck")) checkEnum(body.get("humanCheck"), "humanCheck", HUMAN_CHECK_MODES);
     if (storage.sites.values().stream().filter(s -> projectId.equals(str(s, "projectId"))).count() >= SITES_MAX_PER_PROJECT)
       throw new Failure(ErrorCodes.SITE_LIMIT_REACHED);
     JsonObject site = new JsonObject();
@@ -3746,6 +3751,7 @@ final class MockApi {
     site.addProperty("name", name);
     site.add("origins", origins);
     site.add("defaultFolderId", defaultFolderId);
+    site.addProperty("humanCheck", body.has("humanCheck") ? body.get("humanCheck").getAsString() : "invisible");
     site.add("comments", resolveCommentSettings(comments, defaultCommentSettings()));
     // The mock makes no avatar uploader: its commenters never have pictures.
     site.add("avatarUploaderId", JsonNull.INSTANCE);
@@ -3768,6 +3774,7 @@ final class MockApi {
     if (body.has("defaultFolderId") && !body.get("defaultFolderId").isJsonNull() && !isString(body.get("defaultFolderId")))
       throw Failure.validation("validation/invalid-type", "defaultFolderId", body.get("defaultFolderId"));
     JsonObject comments = checkCommentSettings(body.get("comments"), "comments");
+    if (body.has("humanCheck")) checkEnum(body.get("humanCheck"), "humanCheck", HUMAN_CHECK_MODES);
     JsonElement revision = body.get("revision");
     if (revision != null && !(revision instanceof JsonPrimitive number && isWhole(number)))
       throw Failure.validation("validation/invalid-type", "revision", revision);
@@ -3776,6 +3783,7 @@ final class MockApi {
     if (name != null) site.addProperty("name", name);
     if (origins != null) site.add("origins", origins);
     if (body.has("defaultFolderId")) site.add("defaultFolderId", checkSiteFolder(body.get("defaultFolderId")));
+    if (body.has("humanCheck")) site.add("humanCheck", body.get("humanCheck"));
     site.add("comments", resolveCommentSettings(comments, site.getAsJsonObject("comments")));
     site.addProperty("updatedAt", now);
     site.addProperty("revision", site.get("revision").getAsLong() + 1);

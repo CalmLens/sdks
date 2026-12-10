@@ -15,6 +15,11 @@ import {
   type CommentLiveMessage,
   commentWidgetPaths,
 } from "../../contract/CommentWidgetApi";
+import {
+  HUMAN_PASS_HEADER,
+  type HumanCheckRequiredDetails,
+  type HumanPass,
+} from "../../contract/HumanCheck";
 
 export type {
   Commenter,
@@ -36,13 +41,23 @@ export const COMMENT_COUNTS_MAX_THREADS = 50;
 export class CommentsApiError extends Error {
   readonly code: string;
   readonly status: number | undefined;
-  constructor(code: string, message: string, status?: number) {
+  /** The refusal's details, such as `{ mode, action }` for `human-check/required`. */
+  readonly details: unknown;
+  constructor(code: string, message: string, status?: number, details?: unknown) {
     super(message);
     this.name = "CommentsApiError";
     this.code = code;
     this.status = status;
+    this.details = details;
   }
 }
+
+/** The human check a `human-check/required` refusal asks for, if it is one. */
+export const humanCheckRequired = (error: unknown): HumanCheckRequiredDetails | undefined => {
+  if (!(error instanceof CommentsApiError) || error.code !== "human-check/required") return;
+  const details = error.details as Partial<HumanCheckRequiredDetails> | undefined;
+  return details?.mode && details.action ? (details as HumanCheckRequiredDetails) : undefined;
+};
 
 /** The part of `fetch` the widget calls. */
 export type CommentsFetch = (url: string, init: RequestInit) => Promise<Response>;
@@ -64,6 +79,8 @@ export class CommentsApi {
   readonly paths: ReturnType<typeof commentWidgetPaths>;
   /** The commenter's session token, sent as `Authorization: Bearer`. */
   session: string | undefined;
+  /** The commenter's human pass, sent with each new comment until it expires. */
+  humanPass: HumanPass | undefined;
   readonly #fetch: CommentsFetch;
 
   constructor(options: CommentsApiOptions) {
@@ -109,11 +126,12 @@ export class CommentsApi {
       data = undefined;
     }
     if (!response.ok) {
-      const payload = data as { code?: unknown; message?: unknown } | undefined;
+      const payload = data as { code?: unknown; message?: unknown; details?: unknown } | undefined;
       throw new CommentsApiError(
         typeof payload?.code === "string" ? payload.code : "sdk/http-error",
         typeof payload?.message === "string" ? payload.message : `HTTP ${response.status}`,
         response.status,
+        payload?.details,
       );
     }
     return data as T;
@@ -138,7 +156,22 @@ export class CommentsApi {
     parentId?: string;
     body: string;
   }): Promise<WidgetComment> {
-    return this.#request("POST", this.paths.comments, { body, session: true });
+    const pass =
+      this.humanPass && this.humanPass.expiresAt > Date.now() ? this.humanPass : undefined;
+    return this.#request("POST", this.paths.comments, {
+      body,
+      session: true,
+      headers: pass ? { [HUMAN_PASS_HEADER]: pass.pass } : {},
+    });
+  }
+
+  /** Exchanges a human check's token for a pass that covers the commenter's next comments. */
+  async createHumanPass(turnstileToken: string): Promise<HumanPass> {
+    this.humanPass = await this.#request<HumanPass>("POST", this.paths.humanCheck, {
+      session: true,
+      headers: turnstileToken ? { [COMMENT_WIDGET_TURNSTILE_HEADER]: turnstileToken } : {},
+    });
+    return this.humanPass;
   }
 
   editComment(commentId: string, body: string): Promise<WidgetComment> {

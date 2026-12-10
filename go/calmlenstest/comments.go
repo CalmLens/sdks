@@ -46,6 +46,7 @@ var (
 	commenterIDValue = regexp.MustCompile(`^cmtr_[0-9A-Za-z]{20}$`)
 
 	commentPremoderations = []string{"off", "new-commenters", "all"}
+	siteHumanChecks       = []string{"off", "invisible", "always"}
 	commentSorts          = []string{"newest", "oldest", "top"}
 	commentStatuses       = []string{"published", "limited", "pending", "removed", "deleted"}
 	commentThemeColors    = []string{"primary", "background", "surface"}
@@ -484,7 +485,7 @@ func (m *MockServerClient) listSites(q url.Values) (any, error) {
 
 // createSite creates a site like the API: the 51st site is site/limit-reached.
 func (m *MockServerClient) createSite(body calmlens.JSON, now int64) (any, error) {
-	if err := rejectUnknownKeys(body, "", []string{"name", "origins", "defaultFolderId", "comments"}); err != nil {
+	if err := rejectUnknownKeys(body, "", []string{"name", "origins", "defaultFolderId", "comments", "humanCheck"}); err != nil {
 		return nil, err
 	}
 	name, err := saneName("name", field(body, "name"))
@@ -503,6 +504,14 @@ func (m *MockServerClient) createSite(body calmlens.JSON, now int64) (any, error
 	if err != nil {
 		return nil, err
 	}
+	humanCheck, hasHumanCheck := body["humanCheck"]
+	if hasHumanCheck {
+		if err := checkEnum(humanCheck, "humanCheck", siteHumanChecks); err != nil {
+			return nil, err
+		}
+	} else {
+		humanCheck = "invisible"
+	}
 	count := 0
 	for _, site := range m.DatabaseStorage.Sites {
 		if site["projectId"] == m.options.ProjectID {
@@ -514,7 +523,7 @@ func (m *MockServerClient) createSite(body calmlens.JSON, now int64) (any, error
 	}
 	site := calmlens.JSON{
 		"id": m.options.CreateID("site"), "projectId": m.options.ProjectID, "name": name, "origins": origins,
-		"defaultFolderId": defaultFolderID, "comments": resolveCommentSettings(comments, defaultCommentSettings()),
+		"defaultFolderId": defaultFolderID, "humanCheck": humanCheck, "comments": resolveCommentSettings(comments, defaultCommentSettings()),
 		// The mock makes no avatar uploader: its commenters never have pictures.
 		"avatarUploaderId": nil, "createdAt": now, "updatedAt": now, "revision": int64(1),
 	}
@@ -561,7 +570,7 @@ func (m *MockServerClient) siteRoute(method, id, suffix string, body calmlens.JS
 // updateSite changes a site like the API: a revision other than the site's is site/changed, and
 // comments changes only the settings it holds, signIn and theme included.
 func (m *MockServerClient) updateSite(id string, body calmlens.JSON, now int64) (any, error) {
-	if err := rejectUnknownKeys(body, "", []string{"name", "origins", "defaultFolderId", "comments", "revision"}); err != nil {
+	if err := rejectUnknownKeys(body, "", []string{"name", "origins", "defaultFolderId", "comments", "humanCheck", "revision"}); err != nil {
 		return nil, err
 	}
 	var name string
@@ -585,6 +594,12 @@ func (m *MockServerClient) updateSite(id string, body calmlens.JSON, now int64) 
 	if err != nil {
 		return nil, err
 	}
+	humanCheck, hasHumanCheck := body["humanCheck"]
+	if hasHumanCheck {
+		if err := checkEnum(humanCheck, "humanCheck", siteHumanChecks); err != nil {
+			return nil, err
+		}
+	}
 	revision, hasRevision := body["revision"]
 	if hasRevision && !isInteger(revision) {
 		return nil, validation("validation/invalid-type", "revision", revision)
@@ -604,6 +619,9 @@ func (m *MockServerClient) updateSite(id string, body calmlens.JSON, now int64) 
 	}
 	if _, ok := body["defaultFolderId"]; ok {
 		site["defaultFolderId"] = defaultFolderID
+	}
+	if hasHumanCheck {
+		site["humanCheck"] = humanCheck
 	}
 	site["comments"] = resolveCommentSettings(comments, asJSON(site["comments"]))
 	site["updatedAt"] = now

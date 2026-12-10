@@ -168,7 +168,7 @@ final class MockServerClient
         'assets.uploadPart', 'assets.move', 'assets.retry', 'assets.decide', 'assets.requestReview', 'assets.removeContent', 'assets.delete',
         'assets.batch', 'text.classify', 'cdn.serve', 'cdn.getAssetInfo', 'events.list', 'events.retrieveAsset', 'folders.list', 'folders.each',
         'folders.retrieve', 'folders.create', 'folders.update', 'folders.delete', 'folders.move', 'authors.list',
-        'authors.retrieve', 'authors.update', 'authors.delete', 'sites.list', 'sites.each', 'sites.create', 'sites.retrieve',
+        'authors.retrieve', 'authors.listSignals', 'authors.update', 'authors.delete', 'sites.list', 'sites.each', 'sites.create', 'sites.retrieve',
         'sites.update', 'sites.delete', 'sites.listAssets', 'sites.listAuthors', 'sites.listUploaders', 'sites.importComments', 'domains.list', 'domains.each', 'domains.create', 'domains.retrieve',
         'domains.update', 'domains.delete', 'commentThreads.list', 'commentThreads.each', 'commentThreads.retrieve',
         'commentThreads.update', 'comments.list', 'comments.each', 'comments.retrieve', 'comments.update', 'commenters.list',
@@ -934,6 +934,9 @@ final class MockServerClient
                 $name = ['GET' => 'retrieve', 'PATCH' => 'update', 'DELETE' => 'delete'][$method] ?? null;
                 return $name === null ? [] : ["authors.$name"];
             }
+            if (self::isAuthorSignalsRoute($method, $parts)) {
+                return ['authors.listSignals'];
+            }
             if (self::isExternalIdRoute($method, $parts)) {
                 return ['assets.retrieveByExternalId'];
             }
@@ -1336,6 +1339,11 @@ final class MockServerClient
             }
             if (($parts[2] ?? null) === 'authors' && count($parts) === 4) {
                 return $this->authorRoute($method, $parts[3], $json);
+            }
+            if (self::isAuthorSignalsRoute($method, $parts)) {
+                // Like the API; the mock records no signals, so a known author has none.
+                $this->author($parts[3]);
+                return ['items' => []];
             }
             if (self::isExternalIdRoute($method, $parts)) {
                 return $this->assetByExternalId($parts[4]);
@@ -3485,6 +3493,11 @@ final class MockServerClient
         return $activity;
     }
 
+    /** `GET /projects/:projectId/authors/:authorId/signals`. */
+    private static function isAuthorSignalsRoute(string $method, array $parts): bool
+    {
+        return $method === 'GET' && count($parts) === 5 && $parts[2] === 'authors' && $parts[4] === 'signals';
+    }
 
     /** GET, PATCH and DELETE /projects/:projectId/authors/:authorId, like the API. */
     private function authorRoute(string $method, string $authorId, array $json): ?array
@@ -3584,6 +3597,8 @@ final class MockServerClient
     private const COMMENT_STATUSES = ['published', 'limited', 'pending', 'removed', 'deleted'];
     private const COMMENT_PREMODERATIONS = ['off', 'new-commenters', 'all'];
     private const COMMENT_SORTS = ['newest', 'oldest', 'top'];
+    /** How a site checks its visitors are people, like the API's. */
+    private const HUMAN_CHECK_MODES = ['off', 'invisible', 'always'];
     private const COMMENT_SETTING_BOOLEANS = ['enabled', 'reactions', 'replyEmails', 'avatarUploads'];
     private const COMMENT_THEME_COLORS = ['primary', 'background', 'surface'];
     /** A new site's comments settings, like the API's. */
@@ -3920,22 +3935,33 @@ final class MockServerClient
     /** `POST /projects/:projectId/sites`: the 51st site is `site/limit-reached`. */
     private function createSite(array $json): array
     {
-        self::rejectUnknownKeys($json, '', ['name', 'origins', 'defaultFolderId', 'comments']);
+        self::rejectUnknownKeys($json, '', ['name', 'origins', 'defaultFolderId', 'comments', 'humanCheck']);
         $name = self::saneName($json['name'] ?? null, '', $json);
         $origins = self::checkSiteOrigins(self::member($json, 'origins'));
         $folderId = $this->siteFolderId($json) ?? null;
         $comments = self::checkCommentSettings($json);
+        $humanCheck = self::siteHumanCheck($json) ?? 'invisible';
         if (count($this->sites) >= self::SITES_MAX_PER_PROJECT) {
             self::fail(ErrorCodes::SITE_LIMIT_REACHED, null, 'The project has the most sites it can have.');
         }
         $now = ($this->now)();
         $site = ['id' => ($this->createId)('site'), 'projectId' => $this->projectId, 'name' => $name, 'origins' => $origins,
-            'defaultFolderId' => $folderId, 'comments' => self::resolveCommentSettings($comments),
+            'defaultFolderId' => $folderId, 'humanCheck' => $humanCheck, 'comments' => self::resolveCommentSettings($comments),
             // The mock makes no avatar uploader: its commenters never have pictures.
             'avatarUploaderId' => null, 'createdAt' => $now, 'updatedAt' => $now, 'revision' => 1];
         // Like the API, a new site is 201 Created.
         $this->status = 201;
         return $this->sites[$site['id']] = $site;
+    }
+
+    /** A site body's `humanCheck`: one of the modes, or null when the body leaves it out. */
+    private static function siteHumanCheck(array $json): ?string
+    {
+        if (!array_key_exists('humanCheck', $json)) {
+            return null;
+        }
+        self::checkEnum($json['humanCheck'], 'humanCheck', self::HUMAN_CHECK_MODES);
+        return $json['humanCheck'];
     }
 
     /** A site body's `defaultFolderId`: one of the project's folders, or null for none. */
@@ -3991,11 +4017,12 @@ final class MockServerClient
      */
     private function updateSite(string $siteId, array $json): array
     {
-        self::rejectUnknownKeys($json, '', ['name', 'origins', 'defaultFolderId', 'comments', 'revision']);
+        self::rejectUnknownKeys($json, '', ['name', 'origins', 'defaultFolderId', 'comments', 'humanCheck', 'revision']);
         $name = array_key_exists('name', $json) ? self::saneName($json['name'], '', $json) : null;
         $origins = array_key_exists('origins', $json) ? self::checkSiteOrigins($json['origins']) : null;
         $folderId = $this->siteFolderId($json);
         $comments = self::checkCommentSettings($json);
+        $humanCheck = self::siteHumanCheck($json);
         if (array_key_exists('revision', $json) && !is_int($json['revision'])) {
             self::invalid('validation/invalid-type', 'revision', $json['revision']);
         }
@@ -4005,6 +4032,7 @@ final class MockServerClient
         }
         $site = ['name' => $name ?? $site['name'], 'origins' => $origins ?? $site['origins'],
             'defaultFolderId' => array_key_exists('defaultFolderId', $json) ? $folderId : ($site['defaultFolderId'] ?? null),
+            'humanCheck' => $humanCheck ?? $site['humanCheck'],
             'comments' => self::resolveCommentSettings($comments, $site['comments']), 'updatedAt' => ($this->now)(),
             'revision' => $site['revision'] + 1] + $site;
         return $this->sites[$siteId] = $site;

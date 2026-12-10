@@ -16,6 +16,10 @@ use CalmLens\CalmLensObject;
  * @property-read list<string> $origins
  * @property-read null|string $defaultFolderId the folder uploads from the site go into when neither the
  *   uploader nor the upload names one
+ * @property-read self::HUMAN_CHECK_* $humanCheck how the site checks visitors are people before they
+ *   post a comment or start an upload through one of its uploaders: `off`, `invisible` (runs in the
+ *   background and asks for a click only when needed) or `always`. Server uploads with an API key are
+ *   never checked.
  * @property-read CommentSettings $comments
  * @property-read null|string $avatarUploaderId the uploader commenters' profile pictures go through;
  *   null until the site has one
@@ -25,6 +29,10 @@ use CalmLens\CalmLensObject;
  */
 final class Site extends CalmLensObject
 {
+    public const HUMAN_CHECK_OFF = 'off';
+    public const HUMAN_CHECK_INVISIBLE = 'invisible';
+    public const HUMAN_CHECK_ALWAYS = 'always';
+
     protected const FIELDS = [
         'comments' => CommentSettings::class,
     ];

@@ -60,6 +60,17 @@ module CalmLens
       end
     end
 
+    # Lists the bot and spam signals CalmLens recorded on the author, newest first: posting faster
+    # than a person could, or the same content again and again, with what each did. Signals never
+    # change an upload's decision.
+    # @param author_id [String]
+    # @return [AuthorSignalList] enumerable over its `items`
+    def list_signals(author_id, **options)
+      call(with_ids(options, author_id: author_id), __method__) do |api, request|
+        build(AuthorSignalList, request('GET', "#{author_path(api)}/signals", request_options: request))
+      end
+    end
+
     private
 
     def author_path(api) = project("authors/#{Internal.segment(api['authorId'])}")

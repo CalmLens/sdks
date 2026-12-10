@@ -57,6 +57,7 @@ __all__ = [
     "WebhookEventPayload", "TextRegion", "DetectedQrCode", "DetectedLink", "EvaluatedLinkDetectionResult", "LinkDetectionResult",
     "ProvenanceSignal", "EvaluatedAiGeneratedDetectionResult", "AiGeneratedDetectionResult", "LinkDetectionFeatureOptions", "AiGeneratedDetectionFeatureOptions", "HashMatch", "HashListAction", "HashList", "HashListEntry",
     "HashListPage", "HashListEntryPage", "AuthorStatus", "AuthorSiteActivity", "Author", "AuthorPage",
+    "AuthorSignalKind", "AuthorSignalOutcome", "AuthorSignal", "AuthorSignalList", "HumanCheckMode",
     "CommentPremoderation", "CommentSort", "CommentThreadStatus", "CommentStatus", "CommentImportStatus", "CommentColorScheme", "CommentTheme", "CommentSignIn", "CommentSettings", "Site", "SitePage", "CustomDomainStatus", "CustomDomainDnsRecord", "CustomDomain", "CustomDomainPage", "CommentSignInParams", "CommentThemeParams", "CommentSettingsParams", "CommentImportThreadParams", "CommentImportAuthorParams", "CommentImportLineParams", "CommentImportFailure", "CommentImportResult", "CommentThread", "CommentThreadPage", "CommentAuthor", "Comment", "CommentPage", "CommenterAvatar", "Commenter", "CommenterPage", "CommenterExportComment", "CommenterExportLike", "CommenterExport", "CommenterTokenUser", "SignedCommenterToken", "PolicyPresetId", "CategoryPolicySettings", "CategorySettings", "PolicySettings",
     "PolicyPresetMode", "PolicyPreset", "Policy", "PolicyPage", "LensPage", "EvaluatedOcrResult",
     "CategoryPolicySettingsPatch", "CategorySettingsPatch", "PolicySettingsPatch", "HumanReviewSettingsPatch",
@@ -167,7 +168,7 @@ KnownEventType = Literal["asset.uploaded", "asset.classified", "asset.region-res
                          "asset.progress-updated", "asset.media-ready", "asset.tagged", "asset.deleted", "asset.content-removed", "asset.retried",
                          "asset.review-requested", "asset.reported", "asset.review-completed", "asset.hash-matched",
                          "usage.free-uploads-exhausted", "usage.uploads-paused", "uploader.daily-limit-reached",
-                         "author.status-changed", "project.member-joined", "project.member-removed", "project.member-left",
+                         "author.status-changed", "author.signal-detected", "project.member-joined", "project.member-removed", "project.member-left",
                          "project.member-role-changed", "project.invitation-sent", "project.transferred",
                          "api-key.created", "api-key.revoked", "api-key.deleted", "connector.disabled"]
 #: Event types. New types may be added; ignore ones you don't handle.
@@ -202,6 +203,20 @@ HashListAction = Literal["flag", "block"]
 #: An author's status (request values): ``active``, ``watched`` (their uploads are held for review),
 #: ``suspended`` (until ``statusUntil``) or ``banned``. Responses may add others.
 AuthorStatus = Literal["active", "watched", "suspended", "banned"]
+
+#: What an author signal saw: ``velocity`` (posting faster than a person could) or ``repetition``
+#: (the same content again and again). New kinds may be added.
+AuthorSignalKind = Union[Literal["velocity", "repetition"], str]
+
+#: What an author signal did: ``strike`` (counted a strike), ``watch`` (watched the author) or
+#: ``none``. New outcomes may be added.
+AuthorSignalOutcome = Union[Literal["strike", "watch", "none"], str]
+
+#: How a site checks visitors are people before they post a comment or start an upload through one
+#: of its uploaders (request values): ``off``, ``invisible`` (runs in the background and asks for a
+#: click only when needed) or ``always``. Server uploads with an API key are never checked.
+#: Responses may add others.
+HumanCheckMode = Literal["off", "invisible", "always"]
 
 #: Which comments wait for a moderator before they appear (request values): ``off``,
 #: ``new-commenters`` or ``all``. Responses may add others.
@@ -1688,6 +1703,24 @@ class AuthorPage(ListObject[Author]):
     next_cursor: Optional[str]
 
 
+class AuthorSignal(CalmLensObject):
+    """A bot or spam signal CalmLens recorded on an author. Signals never change an upload's
+    decision."""
+    kind: AuthorSignalKind
+    #: The upload that raised the signal.
+    asset_id: str
+    #: Why CalmLens recorded the signal.
+    reason: str
+    #: What the signal did to the author.
+    outcome: AuthorSignalOutcome
+    created_at: int
+
+
+class AuthorSignalList(CalmLensObject):
+    """The bot and spam signals CalmLens recorded on an author, newest first."""
+    items: List[AuthorSignal]
+
+
 # ---- Sites and comments -----------------------------------------------------------------------
 
 
@@ -1740,6 +1773,9 @@ class Site(CalmLensObject):
     #: Folder that new uploads from the site's visitors go into, unless an uploader names its own;
     #: ``None`` puts them in the project's root.
     default_folder_id: Optional[str]
+    #: How the site checks visitors are people before they post a comment or start an upload
+    #: through one of its uploaders.
+    human_check: Union[HumanCheckMode, str]
     comments: CommentSettings
     #: The uploader commenters' profile pictures go through; ``None`` until the site has one.
     avatar_uploader_id: Optional[str]

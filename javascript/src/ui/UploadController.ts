@@ -5,6 +5,7 @@ import type {
   CalmLensAppClientOptions,
   UploadedAsset,
 } from "../client/CalmLensTypes";
+import { browserHumanCheck, canShowHumanCheck } from "./BrowserHumanCheck";
 import { createProgressFetch } from "./ProgressFetch";
 
 /**
@@ -132,6 +133,14 @@ export interface UploadControllerOptions<F extends UploadFile = UploadFile> {
   decisionTimeoutMs?: number;
   /** The CalmLens API base URL, for local development. */
   baseUrl?: string;
+  /**
+   * Runs the human check when the uploader's site asks visitors for one, resolving with its token
+   * (see `CalmLensAppClientOptions.humanCheck`). `<calmlens-uploader>` sets one that shows
+   * CalmLens's check.
+   */
+  humanCheck?: CalmLensAppClientOptions["humanCheck"];
+  /** The CalmLens CDN base URL the default human check runs on, for local development. */
+  cdnBaseUrl?: string;
   /**
    * Creates the client for each upload. Defaults to `CalmLensAppClient`; tests can return a
    * `MockCalmLensAppClient` from `calmlens/testing` instead.
@@ -472,7 +481,8 @@ export class UploadController<F extends UploadFile = UploadFile> {
     create: () => Promise<CheckedAsset>;
     retrieve?: (assetId: string) => Promise<CheckedAsset>;
   }> {
-    const { upload, checkStatus, uploaderId, createClient, baseUrl } = this.#options;
+    const { upload, checkStatus, uploaderId, createClient, baseUrl, humanCheck, cdnBaseUrl } =
+      this.#options;
     if (upload) {
       return {
         create: async () => {
@@ -493,6 +503,8 @@ export class UploadController<F extends UploadFile = UploadFile> {
       uploaderId,
       token: await this.#tokenFor(file, signal),
       baseUrl,
+      humanCheck:
+        humanCheck ?? (canShowHumanCheck() ? browserHumanCheck({ cdnBaseUrl }) : undefined),
       signal,
       uploadFetch: createProgressFetch(onProgress, { totalBytes: file.size }) as typeof fetch,
     };
@@ -545,7 +557,14 @@ export const createUploadController = <F extends UploadFile = UploadFile>(
  */
 export type CalmLensProvidedOptions<F extends UploadFile = UploadFile> = Pick<
   UploadControllerOptions<F>,
-  "uploaderId" | "token" | "tokenUrl" | "baseUrl" | "createClient" | "upload" | "checkStatus"
+  | "uploaderId"
+  | "token"
+  | "tokenUrl"
+  | "baseUrl"
+  | "cdnBaseUrl"
+  | "createClient"
+  | "upload"
+  | "checkStatus"
 >;
 
 /** `options` over what a provider gives: an option an uploader sets (not `undefined`) wins. */

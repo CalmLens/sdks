@@ -10,6 +10,8 @@ module CalmLens
   class AssetTimelinePage < Page; end
   class Author < Model; end
   class AuthorPage < Page; end
+  class AuthorSignal < Model; end
+  class AuthorSignalList < ItemList; end
   class CategoryPolicyScore < Model; end
   class CategoryPolicySettings < Model; end
   class CategoryReport < Model; end
@@ -191,6 +193,18 @@ module CalmLens
     items: ["items", [:array, [:model, "CalmLens::Author"]]],
     next_cursor: ["nextCursor", nil],
     has_more: ["hasMore", nil]
+  )
+
+  AuthorSignal.declare(
+    kind: ["kind", nil],
+    asset_id: ["assetId", nil],
+    reason: ["reason", nil],
+    outcome: ["outcome", nil],
+    created_at: ["createdAt", nil]
+  )
+
+  AuthorSignalList.declare(
+    items: ["items", [:array, [:model, "CalmLens::AuthorSignal"]]]
   )
 
   CategoryPolicyScore.declare(
@@ -546,6 +560,8 @@ module CalmLens
     project_id: ["projectId", nil],
     name: ["name", nil],
     origins: ["origins", [:array, nil]],
+    default_folder_id: ["defaultFolderId", nil],
+    human_check: ["humanCheck", nil],
     avatar_uploader_id: ["avatarUploaderId", nil],
     comments: ["comments", [:model, "CalmLens::CommentSettings"]],
     created_at: ["createdAt", nil],

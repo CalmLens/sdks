@@ -32,8 +32,23 @@ const COMMENT_IMPORT_MAX_LINES: usize = 1_000;
 /// The name an imported author without one gets, as the API gives it.
 const DEFAULT_COMMENTER_NAME: &str = "Reader";
 
-const SITE_CREATE_KEYS: [&str; 4] = ["name", "origins", "defaultFolderId", "comments"];
-const SITE_UPDATE_KEYS: [&str; 5] = ["name", "origins", "defaultFolderId", "comments", "revision"];
+const SITE_CREATE_KEYS: [&str; 5] = [
+    "name",
+    "origins",
+    "defaultFolderId",
+    "humanCheck",
+    "comments",
+];
+const SITE_UPDATE_KEYS: [&str; 6] = [
+    "name",
+    "origins",
+    "defaultFolderId",
+    "humanCheck",
+    "comments",
+    "revision",
+];
+/// How a site can check visitors are people (`humanCheck`).
+const HUMAN_CHECK_MODES: [&str; 3] = ["off", "invisible", "always"];
 const COMMENT_SETTING_KEYS: [&str; 10] = [
     "enabled",
     "signIn",
@@ -157,6 +172,17 @@ fn check_enum(value: Option<&Value>, path: &str, values: &[&str]) -> Outcome<()>
     match value.and_then(Value::as_str) {
         Some(text) if values.contains(&text) => Ok(()),
         _ => Err(validation(IssueCode::InvalidValue, path, value)),
+    }
+}
+
+/// A body's `humanCheck`: one of [`HUMAN_CHECK_MODES`]; `None` when left out.
+fn check_human_check(sent: Option<&Value>) -> Outcome<Option<Value>> {
+    match sent {
+        None => Ok(None),
+        Some(value) => {
+            check_enum(sent, "humanCheck", &HUMAN_CHECK_MODES)?;
+            Ok(Some(value.clone()))
+        }
     }
 }
 
@@ -605,6 +631,8 @@ impl Backend {
         let default_folder_id = self
             .check_site_folder_id(body.get("defaultFolderId"))?
             .unwrap_or(Value::Null);
+        let human_check =
+            check_human_check(body.get("humanCheck"))?.unwrap_or_else(|| "invisible".into());
         let settings = check_comment_settings(body.get("comments"), "comments")?;
         let project = self.options.project_id.clone();
         let count = self
@@ -625,6 +653,7 @@ impl Backend {
             "name": name,
             "origins": origins,
             "defaultFolderId": default_folder_id,
+            "humanCheck": human_check,
             "comments": resolve_comment_settings(settings.as_ref(), &default_comment_settings()),
             // The mock makes no avatar uploader: its commenters never have pictures.
             "avatarUploaderId": null,
@@ -685,6 +714,7 @@ impl Backend {
             sent => Some(check_site_origins(sent)?),
         };
         let default_folder_id = self.check_site_folder_id(body.get("defaultFolderId"))?;
+        let human_check = check_human_check(body.get("humanCheck"))?;
         let settings = check_comment_settings(body.get("comments"), "comments")?;
         let revision = body.get("revision");
         if revision.is_some() && !is_integer(revision) {
@@ -706,6 +736,9 @@ impl Backend {
         }
         if let Some(default_folder_id) = default_folder_id {
             site["defaultFolderId"] = default_folder_id;
+        }
+        if let Some(human_check) = human_check {
+            site["humanCheck"] = human_check;
         }
         site["comments"] = resolve_comment_settings(settings.as_ref(), &site["comments"]);
         site["updatedAt"] = now.into();

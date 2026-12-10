@@ -21,6 +21,7 @@ import {
   getMountedViewerOptions,
   isMountedViewerKind,
 } from "./ui/AssetViewerMount";
+import { browserHumanCheck, canShowHumanCheck } from "./ui/BrowserHumanCheck";
 import type {
   CalmLensUpload,
   UploadControllerOptions,
@@ -159,6 +160,7 @@ export class CalmLensUploaderElement extends BaseElement {
     "disabled",
     "capture",
     "base-url",
+    "cdn-base-url",
   ];
 
   #token?: UploadControllerOptions["token"];
@@ -267,6 +269,14 @@ export class CalmLensUploaderElement extends BaseElement {
       multiple: this.hasAttribute("multiple"),
       maxFiles: numberAttribute(this, "max-files"),
       baseUrl: this.getAttribute("base-url") ?? undefined,
+      cdnBaseUrl: this.getAttribute("cdn-base-url") ?? undefined,
+      // The check takes the uploader's theme, which `theme` applies as its colour scheme.
+      humanCheck: canShowHumanCheck()
+        ? browserHumanCheck({
+            cdnBaseUrl: this.getAttribute("cdn-base-url") ?? undefined,
+            theme: () => (this.dataset.colorScheme === "dark" ? "dark" : "light"),
+          })
+        : undefined,
       onUploaded: (upload) => emit("calmlens-uploaded", upload),
       onRejected: (item) => emit("calmlens-rejected", item),
       onFailed: (item) => emit("calmlens-failed", item),

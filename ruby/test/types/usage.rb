@@ -101,13 +101,15 @@ record = client.authors.retrieve('user-42')
 client.authors.update(record.author_id, status: 'suspended', status_until: 1_767_225_600_000, reason: 'Spam',
                                         revision: record.revision)
 client.authors.update('user-42', status: 'active', reason: nil)
+client.authors.list_signals('user-42').map { |signal| [signal.kind, signal.outcome, signal.asset_id, signal.created_at] }
 client.authors.delete('user-42')
 
-site = client.sites.create(name: 'Daily Bugle', origins: ['https://dailybugle.example'],
+site = client.sites.create(name: 'Daily Bugle', origins: ['https://dailybugle.example'], human_check: 'off',
                            comments: { premoderation: 'new-commenters', sign_in: { sso: true, email: false }, avatar_uploads: false })
 site.comments.sign_in.email
 [site.comments.avatar_uploads, site.avatar_uploader_id]
 client.sites.update(site.id, comments: { close_after_days: nil }, revision: site.revision)
+client.sites.update(site.id, human_check: 'always').human_check
 client.sites.list(page_size: 20).auto_paging_each.map(&:origins)
 imported = client.sites.import_comments(site.id, comments: [
                                           { id: 'c-1', thread: { key: 'article-1', url: 'https://dailybugle.example/1' },

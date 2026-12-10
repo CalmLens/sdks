@@ -44,7 +44,7 @@ namespace CalmLens;
  *     |'asset.tagged'|'asset.deleted'|'asset.content-removed'|'asset.retried'
  *     |'asset.review-requested'|'asset.reported'|'asset.review-completed'|'asset.hash-matched'
  *     |'usage.free-uploads-exhausted'|'usage.uploads-paused'|'uploader.daily-limit-reached'|'author.status-changed'
- *     |'project.member-joined'|'project.member-removed'|'project.member-left'
+ *     |'author.signal-detected'|'project.member-joined'|'project.member-removed'|'project.member-left'
  *     |'project.member-role-changed'|'project.invitation-sent'|'project.transferred'|'api-key.created'
  *     |'api-key.revoked'|'api-key.deleted'|'connector.disabled'
  * @phpstan-type PresetId 'general-community'|'children-platform'|'education-support'|'wholesome-community'

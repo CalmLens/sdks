@@ -342,3 +342,71 @@ for (const binding of BINDINGS) {
     });
   });
 }
+
+describe("the site's human check", () => {
+  it("runs CalmLens's check once for files refused together, then uploads them with its pass", async () => {
+    const uploads: { pass: string | null }[] = [];
+    const exchanges: { token: string | null }[] = [];
+    const api = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = input instanceof Request ? input.url : String(input);
+      const request = { headers: new Headers(init?.headers) };
+      const path = new URL(url).pathname;
+      if (path === `/v1/uploaders/${PRESET_ID}/human-check`) {
+        exchanges.push({ token: request.headers.get("x-turnstile-token") });
+        return Response.json({ pass: "clhp_ok", expiresAt: Date.now() + 600_000 });
+      }
+      const pass = request.headers.get("x-calmlens-human-pass");
+      uploads.push({ pass });
+      if (pass !== "clhp_ok") {
+        return Response.json(
+          {
+            code: "human-check/required",
+            message: "check",
+            details: { mode: "always", action: "upload" },
+          },
+          { status: 403 },
+        );
+      }
+      return Response.json({
+        id: `ast_${uploads.length}`,
+        upload: { status: "completed" },
+        classification: { status: "completed", moderation: { decision: "allowed" } },
+      });
+    }) as typeof fetch;
+    const controller = createUploadController({
+      uploaderId: PRESET_ID,
+      baseUrl: "https://api.test/v1",
+      multiple: true,
+      createClient: (options) =>
+        new CalmLensAppClient({ ...options, fetch: api, uploadFetch: api, maxRetries: 0 }),
+    });
+    controller.addFiles([photo("a.png"), photo("b.png")]);
+
+    // One check for both files, shown because the site always shows it.
+    const dialog = await waitFor(() => within(document.body).getByRole("dialog"));
+    const frame = within(dialog).getByTitle("Human check") as HTMLIFrameElement;
+    const src = new URL(frame.src);
+    expect(`${src.origin}${src.pathname}`).toBe("https://cdn.calmlens.com/v1/embed/human-check");
+    expect(src.searchParams.get("action")).toBe("upload");
+    expect(src.searchParams.get("appearance")).toBe("always");
+    await waitFor(() => expect(uploads.filter((u) => u.pass === null)).toHaveLength(2));
+    dispatchEvent(
+      new MessageEvent("message", {
+        data: { calmlensHumanCheck: 1, type: "token", token: "human-ok" },
+        origin: "https://cdn.calmlens.com",
+        source: frame.contentWindow,
+      }),
+    );
+
+    await waitFor(() =>
+      expect(controller.getSnapshot().items.map((item) => item.status)).toEqual([
+        "allowed",
+        "allowed",
+      ]),
+    );
+    expect(exchanges).toEqual([{ token: "human-ok" }]);
+    expect(uploads.filter((u) => u.pass === "clhp_ok")).toHaveLength(2);
+    expect(within(document.body).queryByRole("dialog")).toBeNull();
+    controller.clear();
+  });
+});

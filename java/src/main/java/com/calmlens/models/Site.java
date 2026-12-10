@@ -17,6 +17,7 @@ public final class Site extends CalmLensObject {
   @Required private List<String> origins;
   private String defaultFolderId;
   @Required private CommentSettings comments;
+  @Required private SiteHumanCheck humanCheck;
   private String avatarUploaderId;
   @Required @JsonAdapter(EpochMillis.class) private Instant createdAt;
   @JsonAdapter(EpochMillis.class) private Instant updatedAt;
@@ -41,6 +42,14 @@ public final class Site extends CalmLensObject {
 
   /** @return how CalmLens Comments works on the site */
   public CommentSettings getComments() { return required(comments, "comments"); }
+
+  /**
+   * @return how the site checks visitors are people before they post a comment or start an upload
+   *     through one of its uploaders: {@code off}, {@code invisible} (runs in the background and asks
+   *     for a click only when needed) or {@code always}; server uploads with an API key are never
+   *     checked
+   */
+  public SiteHumanCheck getHumanCheck() { return required(humanCheck, "humanCheck"); }
 
   /** @return the uploader commenters' profile pictures go through; empty until the site has one */
   public Optional<String> getAvatarUploaderId() { return Optional.ofNullable(avatarUploaderId); }
