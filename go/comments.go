@@ -63,7 +63,8 @@ type CommentTheme struct {
 	Surface    *string `json:"surface"`
 	// Radius is the corner radius in pixels, 0 to 24.
 	Radius *int `json:"radius"`
-	// FontFamily is a CSS font list, such as "Georgia, serif".
+	// FontFamily is a Google Fonts family name, such as "Lora", which readers' browsers load
+	// from Google Fonts. Nil uses the page's font and loads nothing.
 	FontFamily *string `json:"fontFamily"`
 }
 

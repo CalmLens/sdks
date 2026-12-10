@@ -34,14 +34,13 @@ const (
 	commentBodyMaxLength    = 5000
 	commentImportMaxLines   = 1000
 	commenterEmailMaxLength = 320
-	themeFontMaxLength      = 200
+	themeFontMaxLength      = 100
 )
 
 var (
 	siteOrigin       = regexp.MustCompile(`^https?://[a-z0-9.-]+(:\d{1,5})?$`)
 	httpURLStart     = regexp.MustCompile(`^https?://`)
 	hexColor         = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
-	fontList         = regexp.MustCompile(`^[\w\s,"'-]+$`)
 	emailAddress     = regexp.MustCompile(`^[^\s@]+@[^\s@]+\.[^\s@]+$`)
 	commentThreadID  = regexp.MustCompile(`^cthr_[0-9A-Za-z]{20}$`)
 	commenterIDValue = regexp.MustCompile(`^cmtr_[0-9A-Za-z]{20}$`)
@@ -297,12 +296,10 @@ func checkTheme(value any, path string) (calmlens.JSON, error) {
 		}
 	}
 	if font := field(theme, "fontFamily"); font != nil {
-		trimmed, err := checkString(font, path+".fontFamily", 0, themeFontMaxLength)
+		// The API also refuses a family missing from Google Fonts; the mock takes any name.
+		trimmed, err := checkString(font, path+".fontFamily", 1, themeFontMaxLength)
 		if err != nil {
 			return nil, err
-		}
-		if !fontList.MatchString(trimmed) {
-			return nil, validation("validation/invalid-format", path+".fontFamily", trimmed)
 		}
 		checked["fontFamily"] = trimmed
 	}

@@ -7264,7 +7264,8 @@ pub struct CommentTheme {
     /// The corner radius in pixels, 0 to 24.
     #[serde(default)]
     pub radius: Option<u32>,
-    /// The font family, as CSS names it.
+    /// A Google Fonts family name, such as `Lora`, which readers' browsers load from Google
+    /// Fonts; `None` uses the page's font.
     #[serde(default)]
     pub font_family: Option<String>,
 }
@@ -7296,7 +7297,8 @@ impl CommentTheme {
         self.radius = Some(value);
         self
     }
-    /// The font family, as CSS names it.
+    /// A Google Fonts family name, such as `Lora`, which readers' browsers load from Google
+    /// Fonts. Left unset, the widget uses the page's font.
     pub fn font_family(mut self, value: impl Into<String>) -> Self {
         self.font_family = Some(value.into());
         self

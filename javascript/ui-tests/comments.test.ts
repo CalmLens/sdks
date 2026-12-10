@@ -97,6 +97,7 @@ const thread = (
       radius: null,
       fontFamily: null,
     },
+    font: null,
     ...settings,
   },
   ...overrides,
@@ -737,6 +738,38 @@ describe("<calmlens-comments>", () => {
     } finally {
       globalThis.matchMedia = original;
     }
+  });
+
+  it("loads the theme's Google font for readers, and nothing without one", async () => {
+    const fontLinks = () =>
+      Array.from(
+        document.head.querySelectorAll<HTMLLinkElement>("link[rel=stylesheet][data-calmlens-font]"),
+        (link) => link.getAttribute("href"),
+      );
+    for (const link of document.head.querySelectorAll("link[data-calmlens-font]")) link.remove();
+
+    const plain = mountElement(serve({ "GET /comments": () => page([comment("cmt_1")]) }));
+    await waitFor(() => expect(articles(plain)).toEqual(["cmt_1"]));
+    expect(fontLinks()).toEqual([]);
+    expect(plain.style.getPropertyValue("--calmlens-site-font")).toBe("");
+    plain.remove();
+
+    const font = {
+      family: "Lora",
+      stack: '"Lora", ui-serif, Georgia, serif',
+      stylesheet:
+        "https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,700;1,400&display=swap",
+    };
+    const themed = () => serve({ "GET /comments": () => page([comment("cmt_1")], null, [{}, { font }]) });
+    const first = mountElement(themed());
+    await waitFor(() => expect(articles(first)).toEqual(["cmt_1"]));
+    expect(fontLinks()).toEqual([font.stylesheet]);
+    expect(first.style.getPropertyValue("--calmlens-site-font")).toBe(font.stack);
+    // A second widget on the page reuses the stylesheet.
+    const second = mountElement(themed());
+    await waitFor(() => expect(articles(second)).toEqual(["cmt_1"]));
+    expect(fontLinks()).toEqual([font.stylesheet]);
+    first.remove();
   });
 
   it("doesn't connect live with no-live", async () => {

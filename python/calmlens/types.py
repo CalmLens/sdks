@@ -1588,7 +1588,8 @@ class CommentTheme(CalmLensObject):
     surface: Optional[str]
     #: Corner radius, in pixels.
     radius: Optional[int]
-    #: A CSS font list, such as ``Georgia, serif``; ``None`` uses the page's font.
+    #: A Google Fonts family name, such as ``Lora``, which readers' browsers load from Google
+    #: Fonts; ``None`` uses the page's font.
     font_family: Optional[str]
 
 

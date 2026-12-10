@@ -2605,9 +2605,8 @@ module CalmLens
         end
         check_integer(theme['radius'], "#{path}.radius", 0, 24) unless theme['radius'].nil?
         unless theme['fontFamily'].nil?
-          font = check_text(theme['fontFamily'], "#{path}.fontFamily", 0, 200)
-          invalid!('validation/invalid-format', "#{path}.fontFamily", font) unless font.match?(/\A[\w\s,"'-]+\z/)
-          theme['fontFamily'] = font
+          # The API also refuses a family missing from Google Fonts; the mock takes any name.
+          theme['fontFamily'] = check_text(theme['fontFamily'], "#{path}.fontFamily", 1, 100)
         end
         theme
       end

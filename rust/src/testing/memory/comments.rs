@@ -246,7 +246,6 @@ fn check_comment_settings(
     path: &str,
 ) -> Outcome<Option<Map<String, Value>>> {
     static COLOR: OnceLock<Regex> = OnceLock::new();
-    static FONT: OnceLock<Regex> = OnceLock::new();
     let Some(value) = value else {
         return Ok(None);
     };
@@ -329,15 +328,8 @@ fn check_comment_settings(
         }
         if !theme.get("fontFamily").is_some_and(Value::is_null) {
             let font_path = format!("{theme_path}.fontFamily");
-            let font = check_string(theme.get("fontFamily"), &font_path, 0, 200)?;
-            if !regex(&FONT, r#"^[\w\s,"'-]+$"#).is_match(&font) {
-                let sent = Value::from(font);
-                return Err(validation(
-                    IssueCode::InvalidFormat,
-                    &font_path,
-                    Some(&sent),
-                ));
-            }
+            // The API also refuses a family missing from Google Fonts; the mock takes any name.
+            let font = check_string(theme.get("fontFamily"), &font_path, 1, 100)?;
             theme.insert("fontFamily".into(), font.into());
         }
     }

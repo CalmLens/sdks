@@ -268,7 +268,7 @@ class CommentsWidgetView implements CommentsWidget {
       this.#comments = page.comments;
       this.#nextCursor = page.nextCursor;
       this.#state = "loaded";
-      applyCommentTheme(this.#root, page.thread.settings.theme);
+      applyCommentTheme(this.#root, page.thread.settings.theme, page.thread.settings.font);
       this.#options.onCountChange?.(page.thread.commentCount);
       this.#connect();
     } catch (error) {

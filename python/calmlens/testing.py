@@ -912,7 +912,6 @@ _COMMENTER_NAME_MAX_LENGTH = 64
 _COMMENT_BODY_MAX_LENGTH = 5_000
 _COMMENT_IMPORT_MAX_LINES = 1_000
 _HEX_COLOR = re.compile(r"#[0-9a-fA-F]{6}")
-_FONT_FAMILY = re.compile(r"[A-Za-z0-9_\s,\"'-]+")
 _EMAIL = re.compile(r"[^\s@]+@[^\s@]+\.[^\s@]+")
 _THREAD_ID = re.compile(r"cthr_[0-9A-Za-z]{20}")
 _COMMENTER_ID = re.compile(r"cmtr_[0-9A-Za-z]{20}")
@@ -1684,10 +1683,10 @@ def _check_comment_settings(value: Any, path: str) -> dict[str, Any] | None:
         if theme.get("radius", _ABSENT) is not None:
             _check_integer(theme.get("radius", _ABSENT), f"{theme_path}.radius", 0, 24)
         if theme.get("fontFamily", _ABSENT) is not None:
-            font = _check_string(theme.get("fontFamily", _ABSENT), f"{theme_path}.fontFamily", 0, 200)
-            if not _FONT_FAMILY.fullmatch(font):
-                raise _invalid_field("validation/invalid-format", f"{theme_path}.fontFamily", font)
-            theme["fontFamily"] = font
+            # The API also refuses a family missing from Google Fonts; the mock takes any name.
+            theme["fontFamily"] = _check_string(
+                theme.get("fontFamily", _ABSENT), f"{theme_path}.fontFamily", 1, 100
+            )
         settings["theme"] = theme
     return settings
 

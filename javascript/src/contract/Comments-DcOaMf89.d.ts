@@ -200,6 +200,11 @@ declare const WIDGET_THREAD_SCHEMA: zod.ZodObject<{
       radius: zod.ZodNullable<zod.ZodNumber>;
       fontFamily: zod.ZodNullable<zod.ZodString>;
     }, zod.core.$strict>;
+    font: zod.ZodNullable<zod.ZodObject<{
+      family: zod.ZodString;
+      stack: zod.ZodString;
+      stylesheet: zod.ZodString;
+    }, zod.core.$strip>>;
   }, zod.core.$strip>;
 }, zod.core.$strip>;
 type WidgetThread = zod.infer<typeof WIDGET_THREAD_SCHEMA>;

@@ -42,7 +42,7 @@ public final class CommentThemeParams extends ApiParams {
   /** @return the corner radius in pixels, 0 to 24: empty when unset or cleared; a cleared option is sent as null (see {@link #isCleared(String)}) */
   public java.util.Optional<Integer> getRadius() { return java.util.Optional.ofNullable(radius == null ? null : radius.get()); }
 
-  /** @return a CSS font list, such as {@code Georgia, serif}: empty when unset or cleared; a cleared option is sent as null (see {@link #isCleared(String)}) */
+  /** @return a Google Fonts family name, such as {@code Lora}: empty when unset or cleared; a cleared option is sent as null (see {@link #isCleared(String)}) */
   public java.util.Optional<String> getFontFamily() { return java.util.Optional.ofNullable(fontFamily == null ? null : fontFamily.get()); }
 
   /**
@@ -127,7 +127,7 @@ public final class CommentThemeParams extends ApiParams {
     public Builder clearRadius() { this.radius = Patch.clear(); return this; }
 
     /**
-     * @param value a CSS font list, such as {@code Georgia, serif}; null sends null, as {@link #clearFontFamily()} does
+     * @param value a Google Fonts family name, such as {@code Lora}; null sends null, as {@link #clearFontFamily()} does
      * @return this builder
      */
     public Builder setFontFamily(@Nullable String value) { this.fontFamily = value == null ? Patch.clear() : Patch.value(value); return this; }

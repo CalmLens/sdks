@@ -1197,10 +1197,8 @@ const checkCommentSettings = (
     }
     if (theme.radius !== null) checkInteger(theme.radius, `${themePath}.radius`, 0, 24);
     if (theme.fontFamily !== null) {
-      const font = checkString(theme.fontFamily, `${themePath}.fontFamily`, 0, 200);
-      if (!/^[\w\s,"'-]+$/.test(font))
-        throw invalidField("validation/invalid-format", `${themePath}.fontFamily`, font);
-      theme.fontFamily = font;
+      // The API also refuses a family missing from Google Fonts; the mock takes any name.
+      theme.fontFamily = checkString(theme.fontFamily, `${themePath}.fontFamily`, 1, 100);
     }
   }
   return settings as Partial<CommentSettings>;

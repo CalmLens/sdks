@@ -19,7 +19,6 @@ const theme = (overrides: Partial<CommentThemeInput> = {}): CommentThemeInput =>
   background: null,
   surface: null,
   radius: null,
-  fontFamily: null,
   ...overrides,
 });
 
@@ -160,9 +159,9 @@ describe("commentThemeProperties", () => {
       background: "#0b1d3a",
       primary: "#ffee58",
       radius: 4,
-      fontFamily: "Georgia, serif",
     });
-    const properties = commentThemeProperties(input, "light");
+    const stack = '"Lora", ui-serif, Georgia, serif';
+    const properties = commentThemeProperties(input, "light", { stack });
     const background = properties["--calmlens-site-background"]!;
     expect(background).toBe("#0b1d3a");
     expect(ratio(properties["--calmlens-site-text"]!, background)).toBeGreaterThanOrEqual(
@@ -175,7 +174,7 @@ describe("commentThemeProperties", () => {
       ratio(properties["--calmlens-site-primary-text"]!, properties["--calmlens-site-primary"]!),
     ).toBeGreaterThanOrEqual(WCAG_TEXT_CONTRAST);
     expect(properties["--calmlens-site-radius"]).toBe("4px");
-    expect(properties["--calmlens-site-font"]).toBe("Georgia, serif");
+    expect(properties["--calmlens-site-font"]).toBe(stack);
     expect(commentThemeProperties(theme(), "light")).not.toHaveProperty("--calmlens-site-font");
   });
 });

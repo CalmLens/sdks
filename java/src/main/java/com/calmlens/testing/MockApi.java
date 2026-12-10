@@ -3178,7 +3178,6 @@ final class MockApi {
   private static final Pattern SITE_ORIGIN = Pattern.compile("https?://[a-z0-9.-]+(:\\d{1,5})?");
   private static final Pattern HTTP_URL = Pattern.compile("^https?://.*", Pattern.DOTALL);
   private static final Pattern HEX_COLOR = Pattern.compile("#[0-9a-fA-F]{6}");
-  private static final Pattern FONT_FAMILY = Pattern.compile("[\\w\\s,\"'-]+", Pattern.UNICODE_CHARACTER_CLASS);
   private static final Pattern EMAIL = Pattern.compile("[^\\s@]+@[^\\s@]+\\.[^\\s@]+");
   private static final List<String> SITE_CREATE_KEYS = List.of("name", "origins", "comments");
   private static final List<String> SITE_UPDATE_KEYS = List.of("name", "origins", "comments", "revision");
@@ -3333,8 +3332,8 @@ final class MockApi {
       if (radius == null || !radius.isJsonNull()) checkInteger(radius, themePath + ".radius", 0, 24);
       JsonElement font = theme.get("fontFamily");
       if (font == null || !font.isJsonNull()) {
-        String trimmed = checkString(font, themePath + ".fontFamily", 0, 200);
-        if (!FONT_FAMILY.matcher(trimmed).matches()) throw Failure.validation(ErrorCodes.VALIDATION_INVALID_FORMAT, themePath + ".fontFamily", new JsonPrimitive(trimmed));
+        // The API also refuses a family missing from Google Fonts; the mock takes any name.
+        String trimmed = checkString(font, themePath + ".fontFamily", 1, 100);
         theme.addProperty("fontFamily", trimmed);
       }
     }

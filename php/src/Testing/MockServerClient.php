@@ -3645,11 +3645,8 @@ final class MockServerClient
                 self::checkInteger(self::member($theme, 'radius'), "$themePath.radius", 0, 24);
             }
             if (self::member($theme, 'fontFamily') !== null) {
-                $font = self::checkString(self::member($theme, 'fontFamily'), "$themePath.fontFamily", 0, 200);
-                if (!preg_match('/^[\w\s,"\'-]+$/D', $font)) {
-                    self::invalid(ErrorCodes::VALIDATION_INVALID_FORMAT, "$themePath.fontFamily", $font);
-                }
-                $theme['fontFamily'] = $font;
+                // The API also refuses a family missing from Google Fonts; the mock takes any name.
+                $theme['fontFamily'] = self::checkString(self::member($theme, 'fontFamily'), "$themePath.fontFamily", 1, 100);
             }
             $settings['theme'] = $theme;
         }

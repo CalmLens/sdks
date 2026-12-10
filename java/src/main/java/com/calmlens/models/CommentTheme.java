@@ -32,6 +32,6 @@ public final class CommentTheme extends CalmLensObject {
   /** @return the corner radius, in pixels; empty for the default */
   public Optional<Integer> getRadius() { return Optional.ofNullable(radius); }
 
-  /** @return a CSS font list, such as {@code Georgia, serif}; empty for the page's font */
+  /** @return a Google Fonts family name, such as {@code Lora}, which readers' browsers load from Google Fonts; empty for the page's font */
   public Optional<String> getFontFamily() { return Optional.ofNullable(fontFamily); }
 }

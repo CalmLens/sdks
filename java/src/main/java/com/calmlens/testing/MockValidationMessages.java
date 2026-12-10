@@ -120,7 +120,6 @@ final class MockValidationMessages {
       "Too small: expected number to be >=1",
       "Too small: expected string to have >=1 characters",
       "Unrecognized key: \"{key}\"",
-      "Use a CSS font list such as Georgia, serif",
       "Use a MIME type such as image/png or image/*",
       "Use a PDQ hash of 64 hexadecimal characters",
       "Use a bare lowercase domain such as example.com",

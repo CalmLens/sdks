@@ -13,7 +13,11 @@ export interface CommentThemeInput {
   background: string | null;
   surface: string | null;
   radius: number | null;
-  fontFamily: string | null;
+}
+
+/** A theme's font as the widget draws it: its CSS `font-family`, with fallbacks of its kind. */
+export interface CommentThemeFont {
+  stack: string;
 }
 
 /** A colour scheme the widget is drawn in; `auto` themes take the reader's. */
@@ -189,6 +193,8 @@ export const resolveCommentThemeColors = (
 export const commentThemeProperties = (
   theme: CommentThemeInput,
   scheme: CommentColorScheme,
+  /** The theme's font; `null` keeps the page's. */
+  font: CommentThemeFont | null = null,
 ): Record<string, string> => {
   const colors = resolveCommentThemeColors(theme, scheme);
   return {
@@ -203,7 +209,7 @@ export const commentThemeProperties = (
     "--calmlens-site-focus": colors.focusRing,
     "--calmlens-site-danger": colors.danger,
     "--calmlens-site-radius": `${theme.radius ?? COMMENT_DEFAULT_RADIUS}px`,
-    ...(theme.fontFamily ? { "--calmlens-site-font": theme.fontFamily } : {}),
+    ...(font ? { "--calmlens-site-font": font.stack } : {}),
   };
 };
 
