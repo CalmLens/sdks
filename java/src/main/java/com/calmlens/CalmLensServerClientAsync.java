@@ -27,6 +27,7 @@ public final class CalmLensServerClientAsync {
   private final AssetServiceAsync assets = new AssetServiceAsync();
   private final TextServiceAsync text = new TextServiceAsync();
   private final FolderServiceAsync folders = new FolderServiceAsync();
+  private final AuthorServiceAsync authors = new AuthorServiceAsync();
   private final HashListServiceAsync hashLists = new HashListServiceAsync();
   private final PolicyServiceAsync policies = new PolicyServiceAsync();
   private final LensServiceAsync lenses = new LensServiceAsync();
@@ -52,6 +53,9 @@ public final class CalmLensServerClientAsync {
 
   /** @return {@link CalmLensServerClient#folders()}, asynchronous */
   public FolderServiceAsync folders() { return folders; }
+
+  /** @return {@link CalmLensServerClient#authors()}, asynchronous */
+  public AuthorServiceAsync authors() { return authors; }
 
   /** @return {@link CalmLensServerClient#hashLists()}, asynchronous */
   public HashListServiceAsync hashLists() { return hashLists; }
@@ -559,6 +563,74 @@ public final class CalmLensServerClientAsync {
      * @return the result, or the exception the call throws
      */
     public CompletableFuture<Void> delete(String folderId, @Nullable RequestOptions requestOptions) { return run(() -> { sync.folders().delete(folderId, requestOptions); return null; }); }
+  }
+
+  /** {@link CalmLensServerClient.AuthorService}, asynchronous. */
+  public final class AuthorServiceAsync {
+    private AuthorServiceAsync() {}
+
+    /**
+     * {@link CalmLensServerClient.AuthorService#list()}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<AuthorPage> list() { return run(() -> sync.authors().list()); }
+
+    /**
+     * {@link CalmLensServerClient.AuthorService#list(AuthorListParams)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<AuthorPage> list(@Nullable AuthorListParams params) { return run(() -> sync.authors().list(params)); }
+
+    /**
+     * {@link CalmLensServerClient.AuthorService#list(AuthorListParams, RequestOptions)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<AuthorPage> list(@Nullable AuthorListParams params, @Nullable RequestOptions requestOptions) { return run(() -> sync.authors().list(params, requestOptions)); }
+
+    /**
+     * {@link CalmLensServerClient.AuthorService#retrieve(String)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<Author> retrieve(String authorId) { return run(() -> sync.authors().retrieve(authorId)); }
+
+    /**
+     * {@link CalmLensServerClient.AuthorService#retrieve(String, RequestOptions)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<Author> retrieve(String authorId, @Nullable RequestOptions requestOptions) { return run(() -> sync.authors().retrieve(authorId, requestOptions)); }
+
+    /**
+     * {@link CalmLensServerClient.AuthorService#update(String, AuthorUpdateParams)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<Author> update(String authorId, AuthorUpdateParams params) { return run(() -> sync.authors().update(authorId, params)); }
+
+    /**
+     * {@link CalmLensServerClient.AuthorService#update(String, AuthorUpdateParams, RequestOptions)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<Author> update(String authorId, AuthorUpdateParams params, @Nullable RequestOptions requestOptions) { return run(() -> sync.authors().update(authorId, params, requestOptions)); }
+
+    /**
+     * {@link CalmLensServerClient.AuthorService#delete(String)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<Void> delete(String authorId) { return run(() -> { sync.authors().delete(authorId); return null; }); }
+
+    /**
+     * {@link CalmLensServerClient.AuthorService#delete(String, RequestOptions)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<Void> delete(String authorId, @Nullable RequestOptions requestOptions) { return run(() -> { sync.authors().delete(authorId, requestOptions); return null; }); }
   }
 
   /** {@link CalmLensServerClient.HashListService}, asynchronous. */

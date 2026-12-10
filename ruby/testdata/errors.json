@@ -2542,6 +2542,105 @@
     }
   },
   {
+    "code": "author/not-found",
+    "status": 404,
+    "kind": "not-found",
+    "operation": "assets.retrieve",
+    "args": {
+      "assetId": "asset-1"
+    },
+    "response": {
+      "status": 404,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "req-author-not-found"
+      },
+      "body": {
+        "code": "author/not-found",
+        "message": "Author not found. CalmLens keeps a record of an author once an upload names them in `authorId`.",
+        "requestId": "req-author-not-found",
+        "details": {
+          "reason": "author_not_found"
+        }
+      }
+    },
+    "expected": {
+      "code": "author/not-found",
+      "status": 404,
+      "requestId": "req-author-not-found",
+      "retryAfter": null,
+      "details": {
+        "reason": "author_not_found"
+      }
+    }
+  },
+  {
+    "code": "author/changed",
+    "status": 409,
+    "kind": "conflict",
+    "operation": "assets.retrieve",
+    "args": {
+      "assetId": "asset-1"
+    },
+    "response": {
+      "status": 409,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "req-author-changed"
+      },
+      "body": {
+        "code": "author/changed",
+        "message": "The author changed after you read it. Read the author again and retry with its new `revision`.",
+        "requestId": "req-author-changed",
+        "details": {
+          "reason": "author_changed"
+        }
+      }
+    },
+    "expected": {
+      "code": "author/changed",
+      "status": 409,
+      "requestId": "req-author-changed",
+      "retryAfter": null,
+      "details": {
+        "reason": "author_changed"
+      }
+    }
+  },
+  {
+    "code": "author/status-until-invalid",
+    "status": 422,
+    "kind": "unprocessable-entity",
+    "operation": "assets.retrieve",
+    "args": {
+      "assetId": "asset-1"
+    },
+    "response": {
+      "status": 422,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "req-author-status-until-invalid"
+      },
+      "body": {
+        "code": "author/status-until-invalid",
+        "message": "Give `statusUntil` as a future time for a suspended author, optionally for a watched one, and not for an active or banned one.",
+        "requestId": "req-author-status-until-invalid",
+        "details": {
+          "reason": "author_status_until_invalid"
+        }
+      }
+    },
+    "expected": {
+      "code": "author/status-until-invalid",
+      "status": 422,
+      "requestId": "req-author-status-until-invalid",
+      "retryAfter": null,
+      "details": {
+        "reason": "author_status_until_invalid"
+      }
+    }
+  },
+  {
     "code": "hash-list/not-found",
     "status": 404,
     "kind": "not-found",

@@ -3235,6 +3235,158 @@
     }
   },
   {
+    "operation": "authors.list",
+    "options": {},
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/authors",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "authorId": "user-42",
+          "status": "suspended",
+          "statusUntil": 1767225600000,
+          "statusReason": "Spam",
+          "statusActor": {
+            "type": "api-key",
+            "id": "key-1"
+          },
+          "statusChangedAt": 1760000000000,
+          "strikes": 3,
+          "lastStrikeAt": 1759990000000,
+          "firstSeenAt": 1750000000000,
+          "lastSeenAt": 1760000000000,
+          "revision": 4
+        }
+      ],
+      "hasMore": false,
+      "nextCursor": null
+    }
+  },
+  {
+    "operation": "authors.list",
+    "options": {
+      "cursor": "opaque+/cursor=",
+      "pageSize": 20,
+      "status": "watched",
+      "sort": "-strikes"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/authors",
+      "query": {
+        "cursor": "opaque+/cursor=",
+        "pageSize": "20",
+        "status": "watched",
+        "sort": "-strikes"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "authorId": "user-42",
+          "status": "suspended",
+          "statusUntil": 1767225600000,
+          "statusReason": "Spam",
+          "statusActor": {
+            "type": "api-key",
+            "id": "key-1"
+          },
+          "statusChangedAt": 1760000000000,
+          "strikes": 3,
+          "lastStrikeAt": 1759990000000,
+          "firstSeenAt": 1750000000000,
+          "lastSeenAt": 1760000000000,
+          "revision": 4
+        }
+      ],
+      "hasMore": false,
+      "nextCursor": null
+    }
+  },
+  {
+    "operation": "authors.retrieve",
+    "options": {
+      "authorId": "user/42 é"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/authors/user%2F42%20%C3%A9",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "authorId": "user-42",
+      "status": "suspended",
+      "statusUntil": 1767225600000,
+      "statusReason": "Spam",
+      "statusActor": {
+        "type": "api-key",
+        "id": "key-1"
+      },
+      "statusChangedAt": 1760000000000,
+      "strikes": 3,
+      "lastStrikeAt": 1759990000000,
+      "firstSeenAt": 1750000000000,
+      "lastSeenAt": 1760000000000,
+      "revision": 4
+    }
+  },
+  {
+    "operation": "authors.update",
+    "options": {
+      "authorId": "user-42",
+      "status": "suspended",
+      "statusUntil": 1767225600000,
+      "reason": "Spam",
+      "revision": 3
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/projects/project-1/authors/user-42",
+      "query": {},
+      "body": {
+        "status": "suspended",
+        "statusUntil": 1767225600000,
+        "reason": "Spam",
+        "revision": 3
+      }
+    },
+    "response": {
+      "authorId": "user-42",
+      "status": "suspended",
+      "statusUntil": 1767225600000,
+      "statusReason": "Spam",
+      "statusActor": {
+        "type": "api-key",
+        "id": "key-1"
+      },
+      "statusChangedAt": 1760000000000,
+      "strikes": 3,
+      "lastStrikeAt": 1759990000000,
+      "firstSeenAt": 1750000000000,
+      "lastSeenAt": 1760000000000,
+      "revision": 4
+    }
+  },
+  {
+    "operation": "authors.delete",
+    "options": {
+      "authorId": "user-42"
+    },
+    "request": {
+      "method": "DELETE",
+      "path": "/v1/projects/project-1/authors/user-42",
+      "query": {},
+      "body": null
+    },
+    "response": {}
+  },
+  {
     "operation": "hashLists.list",
     "options": {},
     "request": {
@@ -7604,7 +7756,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "sampled",
+            "reason": "held",
             "uncertainCategories": [
               "harassment"
             ]
@@ -8055,7 +8207,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "uncertain",
+            "reason": "sampled",
             "uncertainCategories": [
               "hate"
             ]
@@ -8506,7 +8658,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "reported",
+            "reason": "uncertain",
             "uncertainCategories": [
               "criminal-activity"
             ]
@@ -8957,7 +9109,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "sampled",
+            "reason": "reported",
             "uncertainCategories": [
               "personal-information"
             ]
@@ -9408,7 +9560,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "uncertain",
+            "reason": "held",
             "uncertainCategories": [
               "profanity"
             ]
@@ -9859,7 +10011,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "reported",
+            "reason": "sampled",
             "uncertainCategories": [
               "spam"
             ]
@@ -10310,7 +10462,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "sampled",
+            "reason": "uncertain",
             "uncertainCategories": [
               "sexual"
             ]
@@ -10761,7 +10913,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "uncertain",
+            "reason": "reported",
             "uncertainCategories": [
               "violence"
             ]
@@ -11212,7 +11364,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "reported",
+            "reason": "held",
             "uncertainCategories": [
               "self-harm"
             ]
@@ -13547,7 +13699,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "sampled",
+            "reason": "held",
             "uncertainCategories": [
               "harassment"
             ]
@@ -14018,7 +14170,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "uncertain",
+            "reason": "sampled",
             "uncertainCategories": [
               "hate"
             ]
@@ -14489,7 +14641,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "reported",
+            "reason": "uncertain",
             "uncertainCategories": [
               "criminal-activity"
             ]
@@ -14960,7 +15112,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "sampled",
+            "reason": "reported",
             "uncertainCategories": [
               "personal-information"
             ]
@@ -15431,7 +15583,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "uncertain",
+            "reason": "held",
             "uncertainCategories": [
               "profanity"
             ]
@@ -15902,7 +16054,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "reported",
+            "reason": "sampled",
             "uncertainCategories": [
               "spam"
             ]
@@ -16373,7 +16525,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "sampled",
+            "reason": "uncertain",
             "uncertainCategories": [
               "sexual"
             ]
@@ -16844,7 +16996,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "uncertain",
+            "reason": "reported",
             "uncertainCategories": [
               "violence"
             ]
@@ -17315,7 +17467,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "reported",
+            "reason": "held",
             "uncertainCategories": [
               "self-harm"
             ]
@@ -19702,7 +19854,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "sampled",
+            "reason": "held",
             "uncertainCategories": [
               "harassment"
             ]
@@ -20181,7 +20333,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "uncertain",
+            "reason": "sampled",
             "uncertainCategories": [
               "hate"
             ]
@@ -20660,7 +20812,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "reported",
+            "reason": "uncertain",
             "uncertainCategories": [
               "criminal-activity"
             ]
@@ -21139,7 +21291,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "sampled",
+            "reason": "reported",
             "uncertainCategories": [
               "personal-information"
             ]
@@ -21618,7 +21770,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "uncertain",
+            "reason": "held",
             "uncertainCategories": [
               "profanity"
             ]
@@ -22097,7 +22249,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "reported",
+            "reason": "sampled",
             "uncertainCategories": [
               "spam"
             ]
@@ -22576,7 +22728,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "sampled",
+            "reason": "uncertain",
             "uncertainCategories": [
               "sexual"
             ]
@@ -23055,7 +23207,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "uncertain",
+            "reason": "reported",
             "uncertainCategories": [
               "violence"
             ]
@@ -23534,7 +23686,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "reported",
+            "reason": "held",
             "uncertainCategories": [
               "self-harm"
             ]
@@ -26049,7 +26201,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "sampled",
+            "reason": "held",
             "uncertainCategories": [
               "harassment"
             ]
@@ -26558,7 +26710,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "uncertain",
+            "reason": "sampled",
             "uncertainCategories": [
               "hate"
             ]
@@ -27067,7 +27219,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "reported",
+            "reason": "uncertain",
             "uncertainCategories": [
               "criminal-activity"
             ]
@@ -27576,7 +27728,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "sampled",
+            "reason": "reported",
             "uncertainCategories": [
               "personal-information"
             ]
@@ -28085,7 +28237,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "uncertain",
+            "reason": "held",
             "uncertainCategories": [
               "profanity"
             ]
@@ -28594,7 +28746,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "reported",
+            "reason": "sampled",
             "uncertainCategories": [
               "spam"
             ]
@@ -29103,7 +29255,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "sampled",
+            "reason": "uncertain",
             "uncertainCategories": [
               "sexual"
             ]
@@ -29612,7 +29764,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "uncertain",
+            "reason": "reported",
             "uncertainCategories": [
               "violence"
             ]
@@ -30121,7 +30273,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "reported",
+            "reason": "held",
             "uncertainCategories": [
               "self-harm"
             ]
@@ -32498,7 +32650,7 @@
                 },
                 "pendingReview": {
                   "requestedAt": 1,
-                  "reason": "sampled",
+                  "reason": "held",
                   "uncertainCategories": [
                     "harassment"
                   ]
@@ -32967,7 +33119,7 @@
                 },
                 "pendingReview": {
                   "requestedAt": 1,
-                  "reason": "uncertain",
+                  "reason": "sampled",
                   "uncertainCategories": [
                     "hate"
                   ]
@@ -33436,7 +33588,7 @@
                 },
                 "pendingReview": {
                   "requestedAt": 1,
-                  "reason": "reported",
+                  "reason": "uncertain",
                   "uncertainCategories": [
                     "criminal-activity"
                   ]
@@ -33905,7 +34057,7 @@
                 },
                 "pendingReview": {
                   "requestedAt": 1,
-                  "reason": "sampled",
+                  "reason": "reported",
                   "uncertainCategories": [
                     "personal-information"
                   ]
@@ -34374,7 +34526,7 @@
                 },
                 "pendingReview": {
                   "requestedAt": 1,
-                  "reason": "uncertain",
+                  "reason": "held",
                   "uncertainCategories": [
                     "profanity"
                   ]
@@ -34843,7 +34995,7 @@
                 },
                 "pendingReview": {
                   "requestedAt": 1,
-                  "reason": "reported",
+                  "reason": "sampled",
                   "uncertainCategories": [
                     "spam"
                   ]
@@ -35312,7 +35464,7 @@
                 },
                 "pendingReview": {
                   "requestedAt": 1,
-                  "reason": "sampled",
+                  "reason": "uncertain",
                   "uncertainCategories": [
                     "sexual"
                   ]
@@ -35781,7 +35933,7 @@
                 },
                 "pendingReview": {
                   "requestedAt": 1,
-                  "reason": "uncertain",
+                  "reason": "reported",
                   "uncertainCategories": [
                     "violence"
                   ]
@@ -36250,7 +36402,7 @@
                 },
                 "pendingReview": {
                   "requestedAt": 1,
-                  "reason": "reported",
+                  "reason": "held",
                   "uncertainCategories": [
                     "self-harm"
                   ]
@@ -38567,7 +38719,7 @@
               },
               "pendingReview": {
                 "requestedAt": 1,
-                "reason": "sampled",
+                "reason": "held",
                 "uncertainCategories": [
                   "harassment"
                 ]
@@ -39028,7 +39180,7 @@
               },
               "pendingReview": {
                 "requestedAt": 1,
-                "reason": "uncertain",
+                "reason": "sampled",
                 "uncertainCategories": [
                   "hate"
                 ]
@@ -39489,7 +39641,7 @@
               },
               "pendingReview": {
                 "requestedAt": 1,
-                "reason": "reported",
+                "reason": "uncertain",
                 "uncertainCategories": [
                   "criminal-activity"
                 ]
@@ -39950,7 +40102,7 @@
               },
               "pendingReview": {
                 "requestedAt": 1,
-                "reason": "sampled",
+                "reason": "reported",
                 "uncertainCategories": [
                   "personal-information"
                 ]
@@ -40411,7 +40563,7 @@
               },
               "pendingReview": {
                 "requestedAt": 1,
-                "reason": "uncertain",
+                "reason": "held",
                 "uncertainCategories": [
                   "profanity"
                 ]
@@ -40872,7 +41024,7 @@
               },
               "pendingReview": {
                 "requestedAt": 1,
-                "reason": "reported",
+                "reason": "sampled",
                 "uncertainCategories": [
                   "spam"
                 ]
@@ -41333,7 +41485,7 @@
               },
               "pendingReview": {
                 "requestedAt": 1,
-                "reason": "sampled",
+                "reason": "uncertain",
                 "uncertainCategories": [
                   "sexual"
                 ]
@@ -41794,7 +41946,7 @@
               },
               "pendingReview": {
                 "requestedAt": 1,
-                "reason": "uncertain",
+                "reason": "reported",
                 "uncertainCategories": [
                   "violence"
                 ]
@@ -42255,7 +42407,7 @@
               },
               "pendingReview": {
                 "requestedAt": 1,
-                "reason": "reported",
+                "reason": "held",
                 "uncertainCategories": [
                   "self-harm"
                 ]
@@ -44556,7 +44708,7 @@
               },
               "pendingReview": {
                 "requestedAt": 1,
-                "reason": "sampled",
+                "reason": "held",
                 "uncertainCategories": [
                   "harassment"
                 ]
@@ -45016,7 +45168,7 @@
               },
               "pendingReview": {
                 "requestedAt": 1,
-                "reason": "uncertain",
+                "reason": "sampled",
                 "uncertainCategories": [
                   "hate"
                 ]
@@ -45476,7 +45628,7 @@
               },
               "pendingReview": {
                 "requestedAt": 1,
-                "reason": "reported",
+                "reason": "uncertain",
                 "uncertainCategories": [
                   "criminal-activity"
                 ]
@@ -45936,7 +46088,7 @@
               },
               "pendingReview": {
                 "requestedAt": 1,
-                "reason": "sampled",
+                "reason": "reported",
                 "uncertainCategories": [
                   "personal-information"
                 ]
@@ -46396,7 +46548,7 @@
               },
               "pendingReview": {
                 "requestedAt": 1,
-                "reason": "uncertain",
+                "reason": "held",
                 "uncertainCategories": [
                   "profanity"
                 ]
@@ -46856,7 +47008,7 @@
               },
               "pendingReview": {
                 "requestedAt": 1,
-                "reason": "reported",
+                "reason": "sampled",
                 "uncertainCategories": [
                   "spam"
                 ]
@@ -47316,7 +47468,7 @@
               },
               "pendingReview": {
                 "requestedAt": 1,
-                "reason": "sampled",
+                "reason": "uncertain",
                 "uncertainCategories": [
                   "sexual"
                 ]
@@ -47776,7 +47928,7 @@
               },
               "pendingReview": {
                 "requestedAt": 1,
-                "reason": "uncertain",
+                "reason": "reported",
                 "uncertainCategories": [
                   "violence"
                 ]
@@ -48236,7 +48388,7 @@
               },
               "pendingReview": {
                 "requestedAt": 1,
-                "reason": "reported",
+                "reason": "held",
                 "uncertainCategories": [
                   "self-harm"
                 ]
@@ -50504,7 +50656,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "sampled",
+            "reason": "held",
             "uncertainCategories": [
               "harassment"
             ]
@@ -50955,7 +51107,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "uncertain",
+            "reason": "sampled",
             "uncertainCategories": [
               "hate"
             ]
@@ -51406,7 +51558,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "reported",
+            "reason": "uncertain",
             "uncertainCategories": [
               "criminal-activity"
             ]
@@ -51857,7 +52009,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "sampled",
+            "reason": "reported",
             "uncertainCategories": [
               "personal-information"
             ]
@@ -52308,7 +52460,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "uncertain",
+            "reason": "held",
             "uncertainCategories": [
               "profanity"
             ]
@@ -52759,7 +52911,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "reported",
+            "reason": "sampled",
             "uncertainCategories": [
               "spam"
             ]
@@ -53210,7 +53362,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "sampled",
+            "reason": "uncertain",
             "uncertainCategories": [
               "sexual"
             ]
@@ -53661,7 +53813,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "uncertain",
+            "reason": "reported",
             "uncertainCategories": [
               "violence"
             ]
@@ -54112,7 +54264,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "reported",
+            "reason": "held",
             "uncertainCategories": [
               "self-harm"
             ]
@@ -56387,7 +56539,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "sampled",
+            "reason": "held",
             "uncertainCategories": [
               "harassment"
             ]
@@ -56843,7 +56995,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "uncertain",
+            "reason": "sampled",
             "uncertainCategories": [
               "hate"
             ]
@@ -57299,7 +57451,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "reported",
+            "reason": "uncertain",
             "uncertainCategories": [
               "criminal-activity"
             ]
@@ -57755,7 +57907,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "sampled",
+            "reason": "reported",
             "uncertainCategories": [
               "personal-information"
             ]
@@ -58211,7 +58363,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "uncertain",
+            "reason": "held",
             "uncertainCategories": [
               "profanity"
             ]
@@ -58667,7 +58819,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "reported",
+            "reason": "sampled",
             "uncertainCategories": [
               "spam"
             ]
@@ -59123,7 +59275,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "sampled",
+            "reason": "uncertain",
             "uncertainCategories": [
               "sexual"
             ]
@@ -59579,7 +59731,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "uncertain",
+            "reason": "reported",
             "uncertainCategories": [
               "violence"
             ]
@@ -60035,7 +60187,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "reported",
+            "reason": "held",
             "uncertainCategories": [
               "self-harm"
             ]
@@ -63010,7 +63162,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "sampled",
+            "reason": "held",
             "uncertainCategories": [
               "harassment"
             ]
@@ -63461,7 +63613,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "uncertain",
+            "reason": "sampled",
             "uncertainCategories": [
               "hate"
             ]
@@ -63912,7 +64064,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "reported",
+            "reason": "uncertain",
             "uncertainCategories": [
               "criminal-activity"
             ]
@@ -64363,7 +64515,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "sampled",
+            "reason": "reported",
             "uncertainCategories": [
               "personal-information"
             ]
@@ -64814,7 +64966,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "uncertain",
+            "reason": "held",
             "uncertainCategories": [
               "profanity"
             ]
@@ -65265,7 +65417,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "reported",
+            "reason": "sampled",
             "uncertainCategories": [
               "spam"
             ]
@@ -65716,7 +65868,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "sampled",
+            "reason": "uncertain",
             "uncertainCategories": [
               "sexual"
             ]
@@ -66167,7 +66319,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "uncertain",
+            "reason": "reported",
             "uncertainCategories": [
               "violence"
             ]
@@ -66618,7 +66770,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "reported",
+            "reason": "held",
             "uncertainCategories": [
               "self-harm"
             ]
@@ -68893,7 +69045,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "sampled",
+            "reason": "held",
             "uncertainCategories": [
               "harassment"
             ]
@@ -69349,7 +69501,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "uncertain",
+            "reason": "sampled",
             "uncertainCategories": [
               "hate"
             ]
@@ -69805,7 +69957,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "reported",
+            "reason": "uncertain",
             "uncertainCategories": [
               "criminal-activity"
             ]
@@ -70261,7 +70413,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "sampled",
+            "reason": "reported",
             "uncertainCategories": [
               "personal-information"
             ]
@@ -70717,7 +70869,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "uncertain",
+            "reason": "held",
             "uncertainCategories": [
               "profanity"
             ]
@@ -71173,7 +71325,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "reported",
+            "reason": "sampled",
             "uncertainCategories": [
               "spam"
             ]
@@ -71629,7 +71781,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "sampled",
+            "reason": "uncertain",
             "uncertainCategories": [
               "sexual"
             ]
@@ -72085,7 +72237,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "uncertain",
+            "reason": "reported",
             "uncertainCategories": [
               "violence"
             ]
@@ -72541,7 +72693,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "reported",
+            "reason": "held",
             "uncertainCategories": [
               "self-harm"
             ]
@@ -73361,6 +73513,30 @@
     "fullModel": true
   },
   {
+    "operation": "assets.requestReview",
+    "options": {
+      "assetId": "asset-1",
+      "note": "Reported by a member"
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/assets/asset-1/review-requests",
+      "query": {},
+      "body": {
+        "note": "Reported by a member"
+      }
+    },
+    "response": {
+      "id": "rev_8Xm3Rk2Lq7Vt9Wb4Np6C",
+      "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+      "reason": "held",
+      "status": "completed",
+      "note": "example",
+      "createdAt": 1
+    },
+    "fullModel": true
+  },
+  {
     "operation": "assets.removeContent",
     "options": {
       "assetId": "asset-1"
@@ -74873,7 +75049,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "sampled",
+            "reason": "held",
             "uncertainCategories": [
               "harassment"
             ]
@@ -75324,7 +75500,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "uncertain",
+            "reason": "sampled",
             "uncertainCategories": [
               "hate"
             ]
@@ -75775,7 +75951,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "reported",
+            "reason": "uncertain",
             "uncertainCategories": [
               "criminal-activity"
             ]
@@ -76226,7 +76402,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "sampled",
+            "reason": "reported",
             "uncertainCategories": [
               "personal-information"
             ]
@@ -76677,7 +76853,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "uncertain",
+            "reason": "held",
             "uncertainCategories": [
               "profanity"
             ]
@@ -77128,7 +77304,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "reported",
+            "reason": "sampled",
             "uncertainCategories": [
               "spam"
             ]
@@ -77579,7 +77755,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "sampled",
+            "reason": "uncertain",
             "uncertainCategories": [
               "sexual"
             ]
@@ -78030,7 +78206,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "uncertain",
+            "reason": "reported",
             "uncertainCategories": [
               "violence"
             ]
@@ -78481,7 +78657,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "reported",
+            "reason": "held",
             "uncertainCategories": [
               "self-harm"
             ]
@@ -80748,7 +80924,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "sampled",
+            "reason": "held",
             "uncertainCategories": [
               "harassment"
             ]
@@ -81202,7 +81378,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "uncertain",
+            "reason": "sampled",
             "uncertainCategories": [
               "hate"
             ]
@@ -81656,7 +81832,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "reported",
+            "reason": "uncertain",
             "uncertainCategories": [
               "criminal-activity"
             ]
@@ -82110,7 +82286,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "sampled",
+            "reason": "reported",
             "uncertainCategories": [
               "personal-information"
             ]
@@ -82564,7 +82740,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "uncertain",
+            "reason": "held",
             "uncertainCategories": [
               "profanity"
             ]
@@ -83018,7 +83194,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "reported",
+            "reason": "sampled",
             "uncertainCategories": [
               "spam"
             ]
@@ -83472,7 +83648,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "sampled",
+            "reason": "uncertain",
             "uncertainCategories": [
               "sexual"
             ]
@@ -83926,7 +84102,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "uncertain",
+            "reason": "reported",
             "uncertainCategories": [
               "violence"
             ]
@@ -84380,7 +84556,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "reported",
+            "reason": "held",
             "uncertainCategories": [
               "self-harm"
             ]
@@ -86702,7 +86878,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "sampled",
+            "reason": "held",
             "uncertainCategories": [
               "harassment"
             ]
@@ -87162,7 +87338,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "uncertain",
+            "reason": "sampled",
             "uncertainCategories": [
               "hate"
             ]
@@ -87622,7 +87798,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "reported",
+            "reason": "uncertain",
             "uncertainCategories": [
               "criminal-activity"
             ]
@@ -88082,7 +88258,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "sampled",
+            "reason": "reported",
             "uncertainCategories": [
               "personal-information"
             ]
@@ -88542,7 +88718,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "uncertain",
+            "reason": "held",
             "uncertainCategories": [
               "profanity"
             ]
@@ -89002,7 +89178,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "reported",
+            "reason": "sampled",
             "uncertainCategories": [
               "spam"
             ]
@@ -89462,7 +89638,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "sampled",
+            "reason": "uncertain",
             "uncertainCategories": [
               "sexual"
             ]
@@ -89922,7 +90098,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "uncertain",
+            "reason": "reported",
             "uncertainCategories": [
               "violence"
             ]
@@ -90382,7 +90558,7 @@
           },
           "pendingReview": {
             "requestedAt": 1,
-            "reason": "reported",
+            "reason": "held",
             "uncertainCategories": [
               "self-harm"
             ]
@@ -91267,6 +91443,406 @@
       "name": "example",
       "createdAt": 1767225600000,
       "updatedAt": 1767225900000
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "authors.list",
+    "options": {},
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/authors",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "authorId": "example",
+          "status": "active",
+          "statusUntil": 1,
+          "statusReason": "example",
+          "statusActor": {
+            "type": "user",
+            "id": "example"
+          },
+          "statusChangedAt": 1,
+          "strikes": 1,
+          "lastStrikeAt": 1,
+          "firstSeenAt": 1,
+          "lastSeenAt": 1,
+          "revision": 1
+        }
+      ],
+      "nextCursor": "example",
+      "hasMore": true
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "authors.list",
+    "options": {},
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/authors",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "authorId": "example",
+          "status": "watched",
+          "statusUntil": 1,
+          "statusReason": "example",
+          "statusActor": {
+            "type": "api-key",
+            "id": "example"
+          },
+          "statusChangedAt": 1,
+          "strikes": 1,
+          "lastStrikeAt": 1,
+          "firstSeenAt": 1,
+          "lastSeenAt": 1,
+          "revision": 1
+        }
+      ],
+      "nextCursor": "example",
+      "hasMore": true
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "authors.list",
+    "options": {},
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/authors",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "authorId": "example",
+          "status": "suspended",
+          "statusUntil": 1,
+          "statusReason": "example",
+          "statusActor": {
+            "type": "automated",
+            "id": "example"
+          },
+          "statusChangedAt": 1,
+          "strikes": 1,
+          "lastStrikeAt": 1,
+          "firstSeenAt": 1,
+          "lastSeenAt": 1,
+          "revision": 1
+        }
+      ],
+      "nextCursor": "example",
+      "hasMore": true
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "authors.list",
+    "options": {},
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/authors",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "authorId": "example",
+          "status": "banned",
+          "statusUntil": 1,
+          "statusReason": "example",
+          "statusActor": {
+            "type": "system",
+            "id": "example"
+          },
+          "statusChangedAt": 1,
+          "strikes": 1,
+          "lastStrikeAt": 1,
+          "firstSeenAt": 1,
+          "lastSeenAt": 1,
+          "revision": 1
+        }
+      ],
+      "nextCursor": "example",
+      "hasMore": true
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "authors.retrieve",
+    "options": {
+      "authorId": "user/42 é"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/authors/user%2F42%20%C3%A9",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "authorId": "example",
+      "status": "active",
+      "statusUntil": 1,
+      "statusReason": "example",
+      "statusActor": {
+        "type": "user",
+        "id": "example"
+      },
+      "statusChangedAt": 1,
+      "strikes": 1,
+      "lastStrikeAt": 1,
+      "firstSeenAt": 1,
+      "lastSeenAt": 1,
+      "revision": 1
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "authors.retrieve",
+    "options": {
+      "authorId": "user/42 é"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/authors/user%2F42%20%C3%A9",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "authorId": "example",
+      "status": "watched",
+      "statusUntil": 1,
+      "statusReason": "example",
+      "statusActor": {
+        "type": "api-key",
+        "id": "example"
+      },
+      "statusChangedAt": 1,
+      "strikes": 1,
+      "lastStrikeAt": 1,
+      "firstSeenAt": 1,
+      "lastSeenAt": 1,
+      "revision": 1
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "authors.retrieve",
+    "options": {
+      "authorId": "user/42 é"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/authors/user%2F42%20%C3%A9",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "authorId": "example",
+      "status": "suspended",
+      "statusUntil": 1,
+      "statusReason": "example",
+      "statusActor": {
+        "type": "automated",
+        "id": "example"
+      },
+      "statusChangedAt": 1,
+      "strikes": 1,
+      "lastStrikeAt": 1,
+      "firstSeenAt": 1,
+      "lastSeenAt": 1,
+      "revision": 1
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "authors.retrieve",
+    "options": {
+      "authorId": "user/42 é"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/authors/user%2F42%20%C3%A9",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "authorId": "example",
+      "status": "banned",
+      "statusUntil": 1,
+      "statusReason": "example",
+      "statusActor": {
+        "type": "system",
+        "id": "example"
+      },
+      "statusChangedAt": 1,
+      "strikes": 1,
+      "lastStrikeAt": 1,
+      "firstSeenAt": 1,
+      "lastSeenAt": 1,
+      "revision": 1
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "authors.update",
+    "options": {
+      "authorId": "user-42",
+      "status": "suspended",
+      "statusUntil": 1767225600000,
+      "reason": "Spam",
+      "revision": 3
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/projects/project-1/authors/user-42",
+      "query": {},
+      "body": {
+        "status": "suspended",
+        "statusUntil": 1767225600000,
+        "reason": "Spam",
+        "revision": 3
+      }
+    },
+    "response": {
+      "authorId": "example",
+      "status": "active",
+      "statusUntil": 1,
+      "statusReason": "example",
+      "statusActor": {
+        "type": "user",
+        "id": "example"
+      },
+      "statusChangedAt": 1,
+      "strikes": 1,
+      "lastStrikeAt": 1,
+      "firstSeenAt": 1,
+      "lastSeenAt": 1,
+      "revision": 1
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "authors.update",
+    "options": {
+      "authorId": "user-42",
+      "status": "suspended",
+      "statusUntil": 1767225600000,
+      "reason": "Spam",
+      "revision": 3
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/projects/project-1/authors/user-42",
+      "query": {},
+      "body": {
+        "status": "suspended",
+        "statusUntil": 1767225600000,
+        "reason": "Spam",
+        "revision": 3
+      }
+    },
+    "response": {
+      "authorId": "example",
+      "status": "watched",
+      "statusUntil": 1,
+      "statusReason": "example",
+      "statusActor": {
+        "type": "api-key",
+        "id": "example"
+      },
+      "statusChangedAt": 1,
+      "strikes": 1,
+      "lastStrikeAt": 1,
+      "firstSeenAt": 1,
+      "lastSeenAt": 1,
+      "revision": 1
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "authors.update",
+    "options": {
+      "authorId": "user-42",
+      "status": "suspended",
+      "statusUntil": 1767225600000,
+      "reason": "Spam",
+      "revision": 3
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/projects/project-1/authors/user-42",
+      "query": {},
+      "body": {
+        "status": "suspended",
+        "statusUntil": 1767225600000,
+        "reason": "Spam",
+        "revision": 3
+      }
+    },
+    "response": {
+      "authorId": "example",
+      "status": "suspended",
+      "statusUntil": 1,
+      "statusReason": "example",
+      "statusActor": {
+        "type": "automated",
+        "id": "example"
+      },
+      "statusChangedAt": 1,
+      "strikes": 1,
+      "lastStrikeAt": 1,
+      "firstSeenAt": 1,
+      "lastSeenAt": 1,
+      "revision": 1
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "authors.update",
+    "options": {
+      "authorId": "user-42",
+      "status": "suspended",
+      "statusUntil": 1767225600000,
+      "reason": "Spam",
+      "revision": 3
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/projects/project-1/authors/user-42",
+      "query": {},
+      "body": {
+        "status": "suspended",
+        "statusUntil": 1767225600000,
+        "reason": "Spam",
+        "revision": 3
+      }
+    },
+    "response": {
+      "authorId": "example",
+      "status": "banned",
+      "statusUntil": 1,
+      "statusReason": "example",
+      "statusActor": {
+        "type": "system",
+        "id": "example"
+      },
+      "statusChangedAt": 1,
+      "strikes": 1,
+      "lastStrikeAt": 1,
+      "firstSeenAt": 1,
+      "lastSeenAt": 1,
+      "revision": 1
     },
     "fullModel": true
   },
@@ -105633,7 +106209,7 @@
       "nextCursor": "example",
       "hasMore": true,
       "excludedTypes": [
-        "project.member-joined"
+        "author.status-changed"
       ]
     },
     "fullModel": true
@@ -105668,6 +106244,57 @@
           "description": "example",
           "resource": {
             "kind": "member",
+            "id": "example",
+            "externalId": "example",
+            "sequence": 1
+          },
+          "facts": [
+            {
+              "key": "asset-name",
+              "value": "example"
+            }
+          ],
+          "createdAt": 1767225600000
+        }
+      ],
+      "nextCursor": "example",
+      "hasMore": true,
+      "excludedTypes": [
+        "project.member-joined"
+      ]
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "events.list",
+    "options": {
+      "cursor": "123_abc",
+      "pageSize": 100
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/events",
+      "query": {
+        "cursor": "123_abc",
+        "pageSize": "100"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "evt_7Lm3Xq8Rk2Vt9Wb4Np5C",
+          "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+          "actor": {
+            "type": "system",
+            "id": "example"
+          },
+          "type": "asset.uploaded",
+          "severity": "high",
+          "title": "example",
+          "description": "example",
+          "resource": {
+            "kind": "api-key",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -105710,15 +106337,15 @@
           "id": "evt_7Lm3Xq8Rk2Vt9Wb4Np5C",
           "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
           "actor": {
-            "type": "system",
+            "type": "user",
             "id": "example"
           },
           "type": "asset.uploaded",
-          "severity": "high",
+          "severity": "low",
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "api-key",
+            "kind": "asset",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -105761,57 +106388,6 @@
           "id": "evt_7Lm3Xq8Rk2Vt9Wb4Np5C",
           "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
           "actor": {
-            "type": "user",
-            "id": "example"
-          },
-          "type": "asset.uploaded",
-          "severity": "low",
-          "title": "example",
-          "description": "example",
-          "resource": {
-            "kind": "asset",
-            "id": "example",
-            "externalId": "example",
-            "sequence": 1
-          },
-          "facts": [
-            {
-              "key": "asset-name",
-              "value": "example"
-            }
-          ],
-          "createdAt": 1767225600000
-        }
-      ],
-      "nextCursor": "example",
-      "hasMore": true,
-      "excludedTypes": [
-        "project.member-role-changed"
-      ]
-    },
-    "fullModel": true
-  },
-  {
-    "operation": "events.list",
-    "options": {
-      "cursor": "123_abc",
-      "pageSize": 100
-    },
-    "request": {
-      "method": "GET",
-      "path": "/v1/projects/project-1/events",
-      "query": {
-        "cursor": "123_abc",
-        "pageSize": "100"
-      },
-      "body": null
-    },
-    "response": {
-      "items": [
-        {
-          "id": "evt_7Lm3Xq8Rk2Vt9Wb4Np5C",
-          "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
-          "actor": {
             "type": "api-key",
             "id": "example"
           },
@@ -105837,7 +106413,7 @@
       "nextCursor": "example",
       "hasMore": true,
       "excludedTypes": [
-        "project.invitation-sent"
+        "project.member-role-changed"
       ]
     },
     "fullModel": true
@@ -105888,7 +106464,7 @@
       "nextCursor": "example",
       "hasMore": true,
       "excludedTypes": [
-        "project.transferred"
+        "project.invitation-sent"
       ]
     },
     "fullModel": true
@@ -105939,7 +106515,7 @@
       "nextCursor": "example",
       "hasMore": true,
       "excludedTypes": [
-        "api-key.created"
+        "project.transferred"
       ]
     },
     "fullModel": true
@@ -105990,7 +106566,7 @@
       "nextCursor": "example",
       "hasMore": true,
       "excludedTypes": [
-        "api-key.revoked"
+        "api-key.created"
       ]
     },
     "fullModel": true
@@ -106041,7 +106617,7 @@
       "nextCursor": "example",
       "hasMore": true,
       "excludedTypes": [
-        "api-key.deleted"
+        "api-key.revoked"
       ]
     },
     "fullModel": true
@@ -106076,6 +106652,57 @@
           "description": "example",
           "resource": {
             "kind": "asset",
+            "id": "example",
+            "externalId": "example",
+            "sequence": 1
+          },
+          "facts": [
+            {
+              "key": "asset-name",
+              "value": "example"
+            }
+          ],
+          "createdAt": 1767225600000
+        }
+      ],
+      "nextCursor": "example",
+      "hasMore": true,
+      "excludedTypes": [
+        "api-key.deleted"
+      ]
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "events.list",
+    "options": {
+      "cursor": "123_abc",
+      "pageSize": 100
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/events",
+      "query": {
+        "cursor": "123_abc",
+        "pageSize": "100"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "evt_7Lm3Xq8Rk2Vt9Wb4Np5C",
+          "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+          "actor": {
+            "type": "system",
+            "id": "example"
+          },
+          "type": "asset.uploaded",
+          "severity": "high",
+          "title": "example",
+          "description": "example",
+          "resource": {
+            "kind": "member",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -117003,6 +117630,790 @@
     }
   },
   {
+    "operation": "authors.list",
+    "options": {},
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/authors",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "authorId": "user-42",
+          "status": "suspended",
+          "statusUntil": 1767225600000,
+          "statusReason": "Spam",
+          "statusActor": {
+            "type": "api-key",
+            "id": "key-1"
+          },
+          "statusChangedAt": 1760000000000,
+          "strikes": 3,
+          "lastStrikeAt": 1759990000000,
+          "firstSeenAt": 1750000000000,
+          "lastSeenAt": 1760000000000,
+          "revision": 4
+        }
+      ],
+      "hasMore": false,
+      "nextCursor": null
+    },
+    "inputContract": {
+      "minimal": true,
+      "requiredKeys": []
+    }
+  },
+  {
+    "operation": "authors.list",
+    "options": {
+      "cursor": "example"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/authors",
+      "query": {
+        "cursor": "example"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "authorId": "user-42",
+          "status": "suspended",
+          "statusUntil": 1767225600000,
+          "statusReason": "Spam",
+          "statusActor": {
+            "type": "api-key",
+            "id": "key-1"
+          },
+          "statusChangedAt": 1760000000000,
+          "strikes": 3,
+          "lastStrikeAt": 1759990000000,
+          "firstSeenAt": 1750000000000,
+          "lastSeenAt": 1760000000000,
+          "revision": 4
+        }
+      ],
+      "hasMore": false,
+      "nextCursor": null
+    },
+    "inputContract": {
+      "field": "cursor",
+      "location": "query"
+    }
+  },
+  {
+    "operation": "authors.list",
+    "options": {
+      "pageSize": 1
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/authors",
+      "query": {
+        "pageSize": "1"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "authorId": "user-42",
+          "status": "suspended",
+          "statusUntil": 1767225600000,
+          "statusReason": "Spam",
+          "statusActor": {
+            "type": "api-key",
+            "id": "key-1"
+          },
+          "statusChangedAt": 1760000000000,
+          "strikes": 3,
+          "lastStrikeAt": 1759990000000,
+          "firstSeenAt": 1750000000000,
+          "lastSeenAt": 1760000000000,
+          "revision": 4
+        }
+      ],
+      "hasMore": false,
+      "nextCursor": null
+    },
+    "inputContract": {
+      "field": "pageSize",
+      "location": "query"
+    }
+  },
+  {
+    "operation": "authors.list",
+    "options": {
+      "status": "active"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/authors",
+      "query": {
+        "status": "active"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "authorId": "user-42",
+          "status": "suspended",
+          "statusUntil": 1767225600000,
+          "statusReason": "Spam",
+          "statusActor": {
+            "type": "api-key",
+            "id": "key-1"
+          },
+          "statusChangedAt": 1760000000000,
+          "strikes": 3,
+          "lastStrikeAt": 1759990000000,
+          "firstSeenAt": 1750000000000,
+          "lastSeenAt": 1760000000000,
+          "revision": 4
+        }
+      ],
+      "hasMore": false,
+      "nextCursor": null
+    },
+    "inputContract": {
+      "field": "status",
+      "location": "query"
+    }
+  },
+  {
+    "operation": "authors.list",
+    "options": {
+      "status": "watched"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/authors",
+      "query": {
+        "status": "watched"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "authorId": "user-42",
+          "status": "suspended",
+          "statusUntil": 1767225600000,
+          "statusReason": "Spam",
+          "statusActor": {
+            "type": "api-key",
+            "id": "key-1"
+          },
+          "statusChangedAt": 1760000000000,
+          "strikes": 3,
+          "lastStrikeAt": 1759990000000,
+          "firstSeenAt": 1750000000000,
+          "lastSeenAt": 1760000000000,
+          "revision": 4
+        }
+      ],
+      "hasMore": false,
+      "nextCursor": null
+    },
+    "inputContract": {
+      "field": "status",
+      "location": "query"
+    }
+  },
+  {
+    "operation": "authors.list",
+    "options": {
+      "status": "suspended"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/authors",
+      "query": {
+        "status": "suspended"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "authorId": "user-42",
+          "status": "suspended",
+          "statusUntil": 1767225600000,
+          "statusReason": "Spam",
+          "statusActor": {
+            "type": "api-key",
+            "id": "key-1"
+          },
+          "statusChangedAt": 1760000000000,
+          "strikes": 3,
+          "lastStrikeAt": 1759990000000,
+          "firstSeenAt": 1750000000000,
+          "lastSeenAt": 1760000000000,
+          "revision": 4
+        }
+      ],
+      "hasMore": false,
+      "nextCursor": null
+    },
+    "inputContract": {
+      "field": "status",
+      "location": "query"
+    }
+  },
+  {
+    "operation": "authors.list",
+    "options": {
+      "status": "banned"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/authors",
+      "query": {
+        "status": "banned"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "authorId": "user-42",
+          "status": "suspended",
+          "statusUntil": 1767225600000,
+          "statusReason": "Spam",
+          "statusActor": {
+            "type": "api-key",
+            "id": "key-1"
+          },
+          "statusChangedAt": 1760000000000,
+          "strikes": 3,
+          "lastStrikeAt": 1759990000000,
+          "firstSeenAt": 1750000000000,
+          "lastSeenAt": 1760000000000,
+          "revision": 4
+        }
+      ],
+      "hasMore": false,
+      "nextCursor": null
+    },
+    "inputContract": {
+      "field": "status",
+      "location": "query"
+    }
+  },
+  {
+    "operation": "authors.list",
+    "options": {
+      "sort": "createdAt"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/authors",
+      "query": {
+        "sort": "createdAt"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "authorId": "user-42",
+          "status": "suspended",
+          "statusUntil": 1767225600000,
+          "statusReason": "Spam",
+          "statusActor": {
+            "type": "api-key",
+            "id": "key-1"
+          },
+          "statusChangedAt": 1760000000000,
+          "strikes": 3,
+          "lastStrikeAt": 1759990000000,
+          "firstSeenAt": 1750000000000,
+          "lastSeenAt": 1760000000000,
+          "revision": 4
+        }
+      ],
+      "hasMore": false,
+      "nextCursor": null
+    },
+    "inputContract": {
+      "field": "sort",
+      "location": "query"
+    }
+  },
+  {
+    "operation": "authors.retrieve",
+    "options": {
+      "authorId": "example"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/authors/example",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "authorId": "user-42",
+      "status": "suspended",
+      "statusUntil": 1767225600000,
+      "statusReason": "Spam",
+      "statusActor": {
+        "type": "api-key",
+        "id": "key-1"
+      },
+      "statusChangedAt": 1760000000000,
+      "strikes": 3,
+      "lastStrikeAt": 1759990000000,
+      "firstSeenAt": 1750000000000,
+      "lastSeenAt": 1760000000000,
+      "revision": 4
+    },
+    "inputContract": {
+      "minimal": true,
+      "requiredKeys": [
+        "authorId"
+      ]
+    }
+  },
+  {
+    "operation": "authors.retrieve",
+    "options": {
+      "authorId": "example"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/authors/example",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "authorId": "user-42",
+      "status": "suspended",
+      "statusUntil": 1767225600000,
+      "statusReason": "Spam",
+      "statusActor": {
+        "type": "api-key",
+        "id": "key-1"
+      },
+      "statusChangedAt": 1760000000000,
+      "strikes": 3,
+      "lastStrikeAt": 1759990000000,
+      "firstSeenAt": 1750000000000,
+      "lastSeenAt": 1760000000000,
+      "revision": 4
+    },
+    "inputContract": {
+      "field": "authorId",
+      "location": "params"
+    }
+  },
+  {
+    "operation": "authors.update",
+    "options": {
+      "authorId": "example",
+      "status": "suspended"
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/projects/project-1/authors/example",
+      "query": {},
+      "body": {
+        "status": "suspended"
+      }
+    },
+    "response": {
+      "authorId": "user-42",
+      "status": "suspended",
+      "statusUntil": 1767225600000,
+      "statusReason": "Spam",
+      "statusActor": {
+        "type": "api-key",
+        "id": "key-1"
+      },
+      "statusChangedAt": 1760000000000,
+      "strikes": 3,
+      "lastStrikeAt": 1759990000000,
+      "firstSeenAt": 1750000000000,
+      "lastSeenAt": 1760000000000,
+      "revision": 4
+    },
+    "inputContract": {
+      "minimal": true,
+      "requiredKeys": [
+        "authorId",
+        "status"
+      ]
+    }
+  },
+  {
+    "operation": "authors.update",
+    "options": {
+      "authorId": "example",
+      "status": "suspended",
+      "statusUntil": 1767225600000,
+      "reason": "Spam",
+      "revision": 3
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/projects/project-1/authors/example",
+      "query": {},
+      "body": {
+        "status": "suspended",
+        "statusUntil": 1767225600000,
+        "reason": "Spam",
+        "revision": 3
+      }
+    },
+    "response": {
+      "authorId": "user-42",
+      "status": "suspended",
+      "statusUntil": 1767225600000,
+      "statusReason": "Spam",
+      "statusActor": {
+        "type": "api-key",
+        "id": "key-1"
+      },
+      "statusChangedAt": 1760000000000,
+      "strikes": 3,
+      "lastStrikeAt": 1759990000000,
+      "firstSeenAt": 1750000000000,
+      "lastSeenAt": 1760000000000,
+      "revision": 4
+    },
+    "inputContract": {
+      "field": "authorId",
+      "location": "params"
+    }
+  },
+  {
+    "operation": "authors.update",
+    "options": {
+      "authorId": "example",
+      "status": "active",
+      "statusUntil": 1767225600000,
+      "reason": "Spam",
+      "revision": 3
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/projects/project-1/authors/example",
+      "query": {},
+      "body": {
+        "status": "active",
+        "statusUntil": 1767225600000,
+        "reason": "Spam",
+        "revision": 3
+      }
+    },
+    "response": {
+      "authorId": "user-42",
+      "status": "suspended",
+      "statusUntil": 1767225600000,
+      "statusReason": "Spam",
+      "statusActor": {
+        "type": "api-key",
+        "id": "key-1"
+      },
+      "statusChangedAt": 1760000000000,
+      "strikes": 3,
+      "lastStrikeAt": 1759990000000,
+      "firstSeenAt": 1750000000000,
+      "lastSeenAt": 1760000000000,
+      "revision": 4
+    },
+    "inputContract": {
+      "field": "status",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "authors.update",
+    "options": {
+      "authorId": "example",
+      "status": "watched",
+      "statusUntil": 1767225600000,
+      "reason": "Spam",
+      "revision": 3
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/projects/project-1/authors/example",
+      "query": {},
+      "body": {
+        "status": "watched",
+        "statusUntil": 1767225600000,
+        "reason": "Spam",
+        "revision": 3
+      }
+    },
+    "response": {
+      "authorId": "user-42",
+      "status": "suspended",
+      "statusUntil": 1767225600000,
+      "statusReason": "Spam",
+      "statusActor": {
+        "type": "api-key",
+        "id": "key-1"
+      },
+      "statusChangedAt": 1760000000000,
+      "strikes": 3,
+      "lastStrikeAt": 1759990000000,
+      "firstSeenAt": 1750000000000,
+      "lastSeenAt": 1760000000000,
+      "revision": 4
+    },
+    "inputContract": {
+      "field": "status",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "authors.update",
+    "options": {
+      "authorId": "example",
+      "status": "suspended",
+      "statusUntil": 1767225600000,
+      "reason": "Spam",
+      "revision": 3
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/projects/project-1/authors/example",
+      "query": {},
+      "body": {
+        "status": "suspended",
+        "statusUntil": 1767225600000,
+        "reason": "Spam",
+        "revision": 3
+      }
+    },
+    "response": {
+      "authorId": "user-42",
+      "status": "suspended",
+      "statusUntil": 1767225600000,
+      "statusReason": "Spam",
+      "statusActor": {
+        "type": "api-key",
+        "id": "key-1"
+      },
+      "statusChangedAt": 1760000000000,
+      "strikes": 3,
+      "lastStrikeAt": 1759990000000,
+      "firstSeenAt": 1750000000000,
+      "lastSeenAt": 1760000000000,
+      "revision": 4
+    },
+    "inputContract": {
+      "field": "status",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "authors.update",
+    "options": {
+      "authorId": "example",
+      "status": "banned",
+      "statusUntil": 1767225600000,
+      "reason": "Spam",
+      "revision": 3
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/projects/project-1/authors/example",
+      "query": {},
+      "body": {
+        "status": "banned",
+        "statusUntil": 1767225600000,
+        "reason": "Spam",
+        "revision": 3
+      }
+    },
+    "response": {
+      "authorId": "user-42",
+      "status": "suspended",
+      "statusUntil": 1767225600000,
+      "statusReason": "Spam",
+      "statusActor": {
+        "type": "api-key",
+        "id": "key-1"
+      },
+      "statusChangedAt": 1760000000000,
+      "strikes": 3,
+      "lastStrikeAt": 1759990000000,
+      "firstSeenAt": 1750000000000,
+      "lastSeenAt": 1760000000000,
+      "revision": 4
+    },
+    "inputContract": {
+      "field": "status",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "authors.update",
+    "options": {
+      "authorId": "example",
+      "status": "suspended",
+      "statusUntil": 1,
+      "reason": "Spam",
+      "revision": 3
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/projects/project-1/authors/example",
+      "query": {},
+      "body": {
+        "status": "suspended",
+        "statusUntil": 1,
+        "reason": "Spam",
+        "revision": 3
+      }
+    },
+    "response": {
+      "authorId": "user-42",
+      "status": "suspended",
+      "statusUntil": 1767225600000,
+      "statusReason": "Spam",
+      "statusActor": {
+        "type": "api-key",
+        "id": "key-1"
+      },
+      "statusChangedAt": 1760000000000,
+      "strikes": 3,
+      "lastStrikeAt": 1759990000000,
+      "firstSeenAt": 1750000000000,
+      "lastSeenAt": 1760000000000,
+      "revision": 4
+    },
+    "inputContract": {
+      "field": "statusUntil",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "authors.update",
+    "options": {
+      "authorId": "example",
+      "status": "suspended",
+      "statusUntil": 1767225600000,
+      "reason": "example",
+      "revision": 3
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/projects/project-1/authors/example",
+      "query": {},
+      "body": {
+        "status": "suspended",
+        "statusUntil": 1767225600000,
+        "reason": "example",
+        "revision": 3
+      }
+    },
+    "response": {
+      "authorId": "user-42",
+      "status": "suspended",
+      "statusUntil": 1767225600000,
+      "statusReason": "Spam",
+      "statusActor": {
+        "type": "api-key",
+        "id": "key-1"
+      },
+      "statusChangedAt": 1760000000000,
+      "strikes": 3,
+      "lastStrikeAt": 1759990000000,
+      "firstSeenAt": 1750000000000,
+      "lastSeenAt": 1760000000000,
+      "revision": 4
+    },
+    "inputContract": {
+      "field": "reason",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "authors.update",
+    "options": {
+      "authorId": "example",
+      "status": "suspended",
+      "statusUntil": 1767225600000,
+      "reason": "Spam",
+      "revision": 1
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/projects/project-1/authors/example",
+      "query": {},
+      "body": {
+        "status": "suspended",
+        "statusUntil": 1767225600000,
+        "reason": "Spam",
+        "revision": 1
+      }
+    },
+    "response": {
+      "authorId": "user-42",
+      "status": "suspended",
+      "statusUntil": 1767225600000,
+      "statusReason": "Spam",
+      "statusActor": {
+        "type": "api-key",
+        "id": "key-1"
+      },
+      "statusChangedAt": 1760000000000,
+      "strikes": 3,
+      "lastStrikeAt": 1759990000000,
+      "firstSeenAt": 1750000000000,
+      "lastSeenAt": 1760000000000,
+      "revision": 4
+    },
+    "inputContract": {
+      "field": "revision",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "authors.delete",
+    "options": {
+      "authorId": "example"
+    },
+    "request": {
+      "method": "DELETE",
+      "path": "/v1/projects/project-1/authors/example",
+      "query": {},
+      "body": null
+    },
+    "response": {},
+    "inputContract": {
+      "minimal": true,
+      "requiredKeys": [
+        "authorId"
+      ]
+    }
+  },
+  {
+    "operation": "authors.delete",
+    "options": {
+      "authorId": "example"
+    },
+    "request": {
+      "method": "DELETE",
+      "path": "/v1/projects/project-1/authors/example",
+      "query": {},
+      "body": null
+    },
+    "response": {},
+    "inputContract": {
+      "field": "authorId",
+      "location": "params"
+    }
+  },
+  {
     "operation": "hashLists.list",
     "options": {},
     "request": {
@@ -124944,6 +126355,36 @@
         "cursor": "123_abc",
         "pageSize": "100",
         "types": "upload-preset.daily-limit-reached"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [],
+      "nextCursor": "123_abc",
+      "hasMore": false,
+      "excludedTypes": []
+    },
+    "inputContract": {
+      "field": "types",
+      "location": "query"
+    }
+  },
+  {
+    "operation": "events.list",
+    "options": {
+      "cursor": "123_abc",
+      "pageSize": 100,
+      "types": [
+        "author.status-changed"
+      ]
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/events",
+      "query": {
+        "cursor": "123_abc",
+        "pageSize": "100",
+        "types": "author.status-changed"
       },
       "body": null
     },

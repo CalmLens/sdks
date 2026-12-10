@@ -1,7 +1,7 @@
 package com.calmlens.models;
 
 /**
- * Why a {@code review-requested} entry joined the human review queue ({@code sampled}, {@code uncertain} or {@code reported}), or why a {@code content-removed} entry's content was deleted ({@code policy} or {@code requested}). A value this SDK version doesn't know decodes as {@link #UNKNOWN}; the model's {@link
+ * Why a {@code review-requested} entry joined the human review queue ({@code sampled}, {@code uncertain}, {@code reported} or {@code held}), or why a {@code content-removed} entry's content was deleted ({@code policy} or {@code requested}). A value this SDK version doesn't know decodes as {@link #UNKNOWN}; the model's {@link
  * CalmLensObject#getRawJsonObject()} still has it.
  */
 public enum AssetHistoryReason implements ApiEnum {
@@ -11,6 +11,8 @@ public enum AssetHistoryReason implements ApiEnum {
   UNCERTAIN("uncertain"),
   /** Reported by the project's app. */
   REPORTED("reported"),
+  /** Uploaded by an author whose status is {@code watched}. */
+  HELD("held"),
   /** Purged. */
   POLICY("policy"),
   /** Deleted on request. */

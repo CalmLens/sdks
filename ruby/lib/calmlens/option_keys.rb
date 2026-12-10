@@ -32,6 +32,10 @@ module CalmLens
       'assets.search' => %w[mode pageSize query].freeze,
       'assets.update' => %w[assetId externalId externalUrl metadata name tags visibility].freeze,
       'assets.uploadPart' => %w[assetId part wait].freeze,
+      'authors.delete' => %w[authorId].freeze,
+      'authors.list' => %w[cursor pageSize sort status].freeze,
+      'authors.retrieve' => %w[authorId].freeze,
+      'authors.update' => %w[authorId reason revision status statusUntil].freeze,
       'cdn.signAssetUrl' => %w[
         assetId expiresIn externalId lens projectId resource resource transform viewerClaims
       ].freeze,
@@ -103,6 +107,7 @@ module CalmLens
       'assets.list' => %w[filter].freeze,
       'assets.move' => %w[folderId].freeze,
       'assets.update' => %w[externalId externalUrl metadata tags visibility].freeze,
+      'authors.update' => %w[reason statusUntil].freeze,
       'folders.create' => %w[parentId].freeze,
       'folders.move' => %w[parentId].freeze,
       'hashLists.addEntry' => %w[label quality].freeze,

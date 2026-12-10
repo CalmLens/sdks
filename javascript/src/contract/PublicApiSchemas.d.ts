@@ -1,13 +1,14 @@
-import "./Asset-CPVR_Qdf.js";
+import "./Asset-BD0EOTjE.js";
 import { n as HashListEntry, t as HashList } from "./HashList-B-tYWgXP.js";
 import "./AssetPayload-BpPkhqVM.js";
-import { r as TypedEvent } from "./Event-C5pTVaeG.js";
+import { t as Author } from "./Author-ZDz7na28.js";
+import { r as TypedEvent } from "./Event-DBM2dfl-.js";
 import { t as Folder } from "./Folder-D1CVstEY.js";
-import { s as EventType } from "./EventCatalog-DKnO6olg.js";
+import { s as EventType } from "./EventCatalog-NwER_VxV.js";
 import "./Lens-CLZcyVve.js";
 import { t as CursorPage } from "./Page-Bwn9Pb4k.js";
-import { i as PUBLIC_UPLOAD_PRESET_SCHEMA } from "./ProjectConfiguration-BxiUYRte.js";
-import "./RequestInfo-CxeNqYP8.js";
+import { i as PUBLIC_UPLOAD_PRESET_SCHEMA } from "./ProjectConfiguration-BT9wK_FE.js";
+import "./RequestInfo-BxH6YIIS.js";
 import * as zod from "zod";
 declare const GET_FOLDERS_QUERY_SCHEMA: zod.ZodObject<{
   parentId: zod.ZodOptional<zod.ZodString>;
@@ -4770,6 +4771,7 @@ declare const ASSET_REVIEW_REQUEST_SCHEMA: zod.ZodObject<{
   id: zod.ZodString;
   assetId: zod.ZodString;
   reason: zod.ZodEnum<{
+    held: "held";
     reported: "reported";
     sampled: "sampled";
     uncertain: "uncertain";
@@ -4819,6 +4821,7 @@ declare const GET_EVENTS_QUERY_SCHEMA: zod.ZodObject<{
     "asset.review-completed": "asset.review-completed";
     "asset.review-requested": "asset.review-requested";
     "asset.uploaded": "asset.uploaded";
+    "author.status-changed": "author.status-changed";
     "connector.disabled": "connector.disabled";
     "project.invitation-sent": "project.invitation-sent";
     "project.member-joined": "project.member-joined";
@@ -4839,6 +4842,22 @@ type GetEventsResponse = {
   hasMore: boolean;
   excludedTypes: EventType[];
 };
+declare const GET_AUTHORS_QUERY_SCHEMA: zod.ZodObject<{
+  cursor: zod.ZodOptional<zod.ZodString>;
+  pageSize: zod.ZodOptional<zod.ZodNumber>;
+  status: zod.ZodOptional<zod.ZodEnum<{
+    active: "active";
+    banned: "banned";
+    suspended: "suspended";
+    watched: "watched";
+  }>>;
+  sort: zod.ZodOptional<zod.ZodOptional<zod.ZodPipe<zod.ZodString, zod.ZodTransform<{
+    field: string;
+    direction: "asc" | "desc";
+  }[], string>>>>;
+}, zod.core.$strict>;
+type GetAuthorsQuery = zod.input<typeof GET_AUTHORS_QUERY_SCHEMA>;
+type GetAuthorsResponse = CursorPage<Author>;
 declare const GET_HASH_LISTS_QUERY_SCHEMA: zod.ZodObject<{
   cursor: zod.ZodOptional<zod.ZodString>;
   pageSize: zod.ZodOptional<zod.ZodNumber>;
@@ -4894,4 +4913,4 @@ declare const GET_UPLOAD_PRESETS_QUERY_SCHEMA: zod.ZodObject<{
 }, zod.core.$strict>;
 type GetUploadPresetsQuery = zod.input<typeof GET_UPLOAD_PRESETS_QUERY_SCHEMA>;
 type GetUploadPresetsResponse = CursorPage<zod.infer<typeof PUBLIC_UPLOAD_PRESET_SCHEMA>>;
-export type { AssetBatchOperation, AssetReviewRequest, AssetTimelineSegment, GetAssetChildrenQuery, GetAssetTimelineQuery, GetAssetsPageQuery, GetEventsQuery, GetEventsResponse, GetFoldersQuery, GetFoldersResponse, GetHashListEntriesQuery, GetHashListEntriesResponse, GetHashListsQuery, GetHashListsResponse, GetLensesQuery, GetUploadPresetsQuery, GetUploadPresetsResponse, PatchAssetBody, PatchFolderBody, PatchHashListBody, PatchLensBody, PostAssetBatchOperationResponse, PostAssetDecisionBody, PostAssetReviewRequestBody, PostFolderBody, PostHashListBody, PostHashListEntryBody };
+export type { AssetBatchOperation, AssetReviewRequest, AssetTimelineSegment, GetAssetChildrenQuery, GetAssetTimelineQuery, GetAssetsPageQuery, GetAuthorsQuery, GetAuthorsResponse, GetEventsQuery, GetEventsResponse, GetFoldersQuery, GetFoldersResponse, GetHashListEntriesQuery, GetHashListEntriesResponse, GetHashListsQuery, GetHashListsResponse, GetLensesQuery, GetUploadPresetsQuery, GetUploadPresetsResponse, PatchAssetBody, PatchFolderBody, PatchHashListBody, PatchLensBody, PostAssetBatchOperationResponse, PostAssetDecisionBody, PostAssetReviewRequestBody, PostFolderBody, PostHashListBody, PostHashListEntryBody };

@@ -187,6 +187,7 @@ public final class CalmLensServerClient implements AutoCloseable {
   private final AssetService assets = new AssetService();
   private final TextService text = new TextService();
   private final FolderService folders = new FolderService();
+  private final AuthorService authors = new AuthorService();
   private final HashListService hashLists = new HashListService();
   private final PolicyService policies = new PolicyService();
   private final LensService lenses = new LensService();
@@ -203,6 +204,8 @@ public final class CalmLensServerClient implements AutoCloseable {
   public TextService text() { return text; }
   /** @return folders */
   public FolderService folders() { return folders; }
+  /** @return the project's authors: each {@code authorId} its uploads name, with strikes and a status */
+  public AuthorService authors() { return authors; }
   /** @return hash lists that image uploads are compared with */
   public HashListService hashLists() { return hashLists; }
   /** @return moderation policies, shared by the project's organisation */
@@ -2844,6 +2847,84 @@ public final class CalmLensServerClient implements AutoCloseable {
     public void delete(String folderId, @Nullable RequestOptions requestOptions) {
       CalmLensServerClient c = with(requestOptions, "folders.delete");
       success(c.json("DELETE", "/folders/" + id(folderId), null, null));
+    }
+  }
+
+  /**
+   * Authors: the project's record of each {@code authorId} its uploads name, with when CalmLens
+   * first and last saw them, their strikes (uploads whose current decision blocks or purges them)
+   * and a status. Refuse new content from {@code suspended} and {@code banned} authors in your app;
+   * a {@code watched} author's uploads are held for review. An author ID is any text, sent as one
+   * encoded path segment. Reached through {@link CalmLensServerClient#authors()}.
+   */
+  public final class AuthorService {
+    private AuthorService() {}
+
+    private String path(String authorId) { return project("authors/" + id(authorId)); }
+
+    /** @return the first page of the project's authors, most recently seen first */
+    public AuthorPage list() { return list(null, null); }
+
+    /** @param params cursor, page size, status and sort, or null @return one page of the project's authors, most recently seen first unless {@code sort} says otherwise */
+    public AuthorPage list(@Nullable AuthorListParams params) { return list(params, null); }
+
+    /**
+     * @param params cursor, page size, status and sort, or null
+     * @param requestOptions deadlines, retries and headers for this call
+     * @return one page of authors
+     */
+    public AuthorPage list(@Nullable AuthorListParams params, @Nullable RequestOptions requestOptions) {
+      CalmLensServerClient c = with(requestOptions, "authors.list");
+      return c.decode(c.json("GET", project("authors"), encode(params), null), AuthorPage.class);
+    }
+
+    /** @param authorId the {@code authorId} your uploads name @return the author */
+    public Author retrieve(String authorId) { return retrieve(authorId, null); }
+
+    /**
+     * @param authorId the {@code authorId} your uploads name
+     * @param requestOptions deadlines, retries and headers for this call
+     * @return the author
+     */
+    public Author retrieve(String authorId, @Nullable RequestOptions requestOptions) {
+      CalmLensServerClient c = with(requestOptions, "authors.retrieve");
+      return c.decode(c.json("GET", path(authorId), null, null), Author.class);
+    }
+
+    /**
+     * Watches, suspends, bans or reinstates an author. Their later uploads follow the new status;
+     * uploads already decided don't change.
+     *
+     * @param authorId the {@code authorId} your uploads name
+     * @param params the new status, when it ends, a reason and the revision you read
+     * @return the author
+     */
+    public Author update(String authorId, AuthorUpdateParams params) { return update(authorId, params, null); }
+
+    /**
+     * @param authorId the {@code authorId} your uploads name
+     * @param params the new status, when it ends, a reason and the revision you read
+     * @param requestOptions deadlines, retries, headers and an idempotency key for this call
+     * @return the author
+     */
+    public Author update(String authorId, AuthorUpdateParams params, @Nullable RequestOptions requestOptions) {
+      CalmLensServerClient c = with(requestOptions, "authors.update");
+      return c.decode(c.json("PATCH", path(authorId), null, encode(required(params))), Author.class);
+    }
+
+    /** Deletes the author's record and strikes; their assets stay. @param authorId the {@code authorId} your uploads name */
+    public void delete(String authorId) { delete(authorId, null); }
+
+    /**
+     * Deletes the author's record and strikes; their assets stay. A later upload naming the author
+     * starts a new record.
+     *
+     * @param authorId the {@code authorId} your uploads name
+     * @param requestOptions deadlines, retries, headers and an idempotency key for this call
+     */
+    public void delete(String authorId, @Nullable RequestOptions requestOptions) {
+      CalmLensServerClient c = with(requestOptions, "authors.delete");
+      success(c.json("DELETE", path(authorId), null, null));
     }
   }
 

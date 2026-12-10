@@ -9,6 +9,8 @@ public enum PendingReviewReason implements ApiEnum {
   SAMPLED("sampled"),
   /** Sent by {@code assets().requestReview}, such as when one of your users reported it. */
   REPORTED("reported"),
+  /** The author's status is {@code watched}, so their uploads wait for review. */
+  HELD("held"),
   /** A value this SDK version doesn't know. It can't be sent. */
   UNKNOWN(null);
 

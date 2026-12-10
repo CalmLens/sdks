@@ -190,6 +190,10 @@ impl ServerClient {
     pub fn folders(&self) -> FoldersClient<'_> {
         FoldersClient(self)
     }
+    /// Author operations: the project's record of each `author_id` its uploads name.
+    pub fn authors(&self) -> AuthorsClient<'_> {
+        AuthorsClient(self)
+    }
     /// Hash list operations.
     pub fn hash_lists(&self) -> HashListsClient<'_> {
         HashListsClient(self)
@@ -355,6 +359,20 @@ impl FoldersClient<'_> {
         self.0.iter(self.0.client.folders().iterate(options))
     }
 }
+
+/// Author operations. See [`crate::AuthorsClient`].
+#[derive(Debug, Clone, Copy)]
+pub struct AuthorsClient<'a>(&'a ServerClient);
+blocking_methods!(AuthorsClient => authors {
+    /// See [`crate::AuthorsClient::list`].
+    fn list(options: ListAuthors) -> Result<AuthorPage>;
+    /// See [`crate::AuthorsClient::retrieve`].
+    fn retrieve(options: AuthorId) -> Result<Author>;
+    /// See [`crate::AuthorsClient::update`].
+    fn update(options: UpdateAuthor) -> Result<Author>;
+    /// See [`crate::AuthorsClient::delete`].
+    fn delete(options: AuthorId) -> Result<()>;
+});
 
 /// Hash list operations. See [`crate::HashListsClient`].
 #[derive(Debug, Clone, Copy)]

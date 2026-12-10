@@ -14,6 +14,7 @@ NULLABLE_OPTION_KEYS: Dict[str, FrozenSet[str]] = {
     "assets.list": frozenset({"filter"}),
     "assets.move": frozenset({"folderId"}),
     "assets.update": frozenset({"externalId", "externalUrl", "metadata", "tags", "visibility"}),
+    "authors.update": frozenset({"reason", "statusUntil"}),
     "folders.create": frozenset({"parentId"}),
     "folders.move": frozenset({"parentId"}),
     "hashLists.addEntry": frozenset({"label", "quality"}),

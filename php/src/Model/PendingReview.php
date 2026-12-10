@@ -16,4 +16,5 @@ final class PendingReview extends CalmLensObject
     public const REASON_SAMPLED = 'sampled';
     public const REASON_UNCERTAIN = 'uncertain';
     public const REASON_REPORTED = 'reported';
+    public const REASON_HELD = 'held';
 }

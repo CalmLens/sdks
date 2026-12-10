@@ -233,6 +233,29 @@ class AsyncFolders:
         return await _run(lambda: self._sync.delete(folder_id=folder_id, options=options))
 
 
+class AsyncAuthors:
+    """``client.authors`` of :class:`AsyncCalmLensServerClient`: :class:`calmlens.client.Authors`, awaitable."""
+
+    def __init__(self, sync: _client.Authors):
+        self._sync = sync
+
+    async def list(self, *, cursor: str = _UNSET, page_size: int = _UNSET, status: AuthorStatus = _UNSET, sort: str = _UNSET, options: RequestOptions | None = None) -> AuthorPage:
+        """Like :meth:`calmlens.client.Authors.list`, awaitable."""
+        return await _run(lambda: self._sync.list(cursor=cursor, page_size=page_size, status=status, sort=sort, options=options))
+
+    async def retrieve(self, *, author_id: str, options: RequestOptions | None = None) -> Author:
+        """Like :meth:`calmlens.client.Authors.retrieve`, awaitable."""
+        return await _run(lambda: self._sync.retrieve(author_id=author_id, options=options))
+
+    async def update(self, *, author_id: str, status: AuthorStatus, status_until: int | None = _UNSET, reason: str | None = _UNSET, revision: int = _UNSET, options: RequestOptions | None = None) -> Author:
+        """Like :meth:`calmlens.client.Authors.update`, awaitable."""
+        return await _run(lambda: self._sync.update(author_id=author_id, status=status, status_until=status_until, reason=reason, revision=revision, options=options))
+
+    async def delete(self, *, author_id: str, options: RequestOptions | None = None) -> None:
+        """Like :meth:`calmlens.client.Authors.delete`, awaitable."""
+        return await _run(lambda: self._sync.delete(author_id=author_id, options=options))
+
+
 class AsyncHashLists:
     """``client.hash_lists`` of :class:`AsyncCalmLensServerClient`: :class:`calmlens.client.HashLists`, awaitable."""
 
@@ -534,6 +557,7 @@ class AsyncCalmLensServerClient:
         self._sync = sync
         self.assets, self.folders = AsyncAssets(sync.assets), AsyncFolders(sync.folders)
         self.hash_lists, self.upload_tokens = AsyncHashLists(sync.hash_lists), AsyncUploadTokens(sync.upload_tokens)
+        self.authors = AsyncAuthors(sync.authors)
         self.policies, self.lenses = AsyncPolicies(sync.policies), AsyncLenses(sync.lenses)
         self.upload_presets = AsyncUploadPresets(sync.upload_presets)
         self.project_settings = AsyncProjectSettings(sync.project_settings)

@@ -37,6 +37,8 @@ module CalmLens
     attr_reader :assets
     # @return [Folders]
     attr_reader :folders
+    # @return [Authors]
+    attr_reader :authors
     # @return [HashLists]
     attr_reader :hash_lists
     # @return [Policies]
@@ -126,6 +128,7 @@ module CalmLens
                              user_agent: ServerClient.user_agent(app_info), **observability)
       @assets = Assets.new(@session)
       @folders = Folders.new(@session)
+      @authors = Authors.new(@session)
       @hash_lists = HashLists.new(@session)
       @policies = Policies.new(@session)
       @text = Text.new(@session, @assets)

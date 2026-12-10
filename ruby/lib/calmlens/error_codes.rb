@@ -82,6 +82,9 @@ module CalmLens
     LENS_NOT_FOUND = 'lens/not-found'
     LENS_IDENTIFIER_TAKEN = 'lens/identifier-taken'
     LENS_IDENTIFIER_RESERVED = 'lens/identifier-reserved'
+    AUTHOR_NOT_FOUND = 'author/not-found'
+    AUTHOR_CHANGED = 'author/changed'
+    AUTHOR_STATUS_UNTIL_INVALID = 'author/status-until-invalid'
     HASH_LIST_NOT_FOUND = 'hash-list/not-found'
     HASH_LIST_ENTRY_NOT_FOUND = 'hash-list-entry/not-found'
     HASH_LIST_LIMIT_REACHED = 'hash-list/limit-reached'
@@ -207,6 +210,9 @@ module CalmLens
       'lens/not-found' => 404,
       'lens/identifier-taken' => 409,
       'lens/identifier-reserved' => 409,
+      'author/not-found' => 404,
+      'author/changed' => 409,
+      'author/status-until-invalid' => 422,
       'hash-list/not-found' => 404,
       'hash-list-entry/not-found' => 404,
       'hash-list/limit-reached' => 409,

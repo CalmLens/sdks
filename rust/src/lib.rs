@@ -75,14 +75,15 @@ pub use webhooks::*;
 #[cfg(feature = "async")]
 #[cfg_attr(docsrs, doc(cfg(feature = "async")))]
 pub use client::{
-    AssetsClient, CdnClient, CdnResponse, EventsClient, FoldersClient, HashListsClient,
-    LensesClient, MetadataFieldsClient, PoliciesClient, ProjectSettingsClient, RequestOptions,
-    ServerClient, ServerClientBuilder, TextClient, UploadPresetsClient, UploadTokensClient,
-    ASSET_BATCH_MAX_ASSETS, DECISION_POLL_FIRST_INTERVAL, DECISION_POLL_INTERVAL_FACTOR,
-    DECISION_POLL_MAX_INTERVAL, DEFAULT_BASE_URL, DEFAULT_CDN_BASE_URL, DEFAULT_DECISION_TIMEOUT,
-    DEFAULT_MAX_RETRIES, DEFAULT_PART_SIZE_BYTES, DEFAULT_SIGNED_URL_EXPIRES_IN, DEFAULT_TIMEOUT,
-    DEFAULT_UPLOAD_TIMEOUT, DEFAULT_UPLOAD_TOKEN_SECONDS, ENSURE_LENSES_MAX_PER_REQUEST,
-    MAX_PART_SIZE_BYTES, MAX_RETRIEVE_WAIT_SECONDS, MAX_SIGNED_URL_EXPIRES_IN, MIN_PART_SIZE_BYTES,
+    AssetsClient, AuthorsClient, CdnClient, CdnResponse, EventsClient, FoldersClient,
+    HashListsClient, LensesClient, MetadataFieldsClient, PoliciesClient, ProjectSettingsClient,
+    RequestOptions, ServerClient, ServerClientBuilder, TextClient, UploadPresetsClient,
+    UploadTokensClient, ASSET_BATCH_MAX_ASSETS, DECISION_POLL_FIRST_INTERVAL,
+    DECISION_POLL_INTERVAL_FACTOR, DECISION_POLL_MAX_INTERVAL, DEFAULT_BASE_URL,
+    DEFAULT_CDN_BASE_URL, DEFAULT_DECISION_TIMEOUT, DEFAULT_MAX_RETRIES, DEFAULT_PART_SIZE_BYTES,
+    DEFAULT_SIGNED_URL_EXPIRES_IN, DEFAULT_TIMEOUT, DEFAULT_UPLOAD_TIMEOUT,
+    DEFAULT_UPLOAD_TOKEN_SECONDS, ENSURE_LENSES_MAX_PER_REQUEST, MAX_PART_SIZE_BYTES,
+    MAX_RETRIEVE_WAIT_SECONDS, MAX_SIGNED_URL_EXPIRES_IN, MIN_PART_SIZE_BYTES,
     RETRIEVE_WAIT_TIMEOUT_MARGIN,
 };
 #[cfg(feature = "async")]

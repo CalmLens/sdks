@@ -456,6 +456,14 @@ func invoke(t *testing.T, ctx context.Context, c *ServerClient, operation string
 		return one(c.Folders.Move(ctx, into[MoveFolderOptions](t, args)))
 	case "folders.delete":
 		return fixtureCall{}, c.Folders.Delete(ctx, into[FolderIDOptions](t, args))
+	case "authors.list":
+		return one(c.Authors.List(ctx, into[ListAuthorsOptions](t, args)))
+	case "authors.retrieve":
+		return one(c.Authors.Retrieve(ctx, into[AuthorIDOptions](t, args)))
+	case "authors.update":
+		return one(c.Authors.Update(ctx, into[UpdateAuthorOptions](t, args)))
+	case "authors.delete":
+		return fixtureCall{}, c.Authors.Delete(ctx, into[AuthorIDOptions](t, args))
 	case "hashLists.list":
 		return one(c.HashLists.List(ctx, into[ListHashListsOptions](t, args)))
 	case "hashLists.retrieve":

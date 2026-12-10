@@ -159,6 +159,12 @@ const (
 	CodeLensIdentifierTaken ErrorCode = "lens/identifier-taken"
 	// CodeLensIdentifierReserved is returned with HTTP 409.
 	CodeLensIdentifierReserved ErrorCode = "lens/identifier-reserved"
+	// CodeAuthorNotFound is returned with HTTP 404.
+	CodeAuthorNotFound ErrorCode = "author/not-found"
+	// CodeAuthorChanged is returned with HTTP 409.
+	CodeAuthorChanged ErrorCode = "author/changed"
+	// CodeAuthorStatusUntilInvalid is returned with HTTP 422.
+	CodeAuthorStatusUntilInvalid ErrorCode = "author/status-until-invalid"
 	// CodeHashListNotFound is returned with HTTP 404.
 	CodeHashListNotFound ErrorCode = "hash-list/not-found"
 	// CodeHashListEntryNotFound is returned with HTTP 404.
@@ -329,6 +335,9 @@ var publicErrorStatuses = map[ErrorCode]int{
 	CodeLensNotFound:                      404,
 	CodeLensIdentifierTaken:               409,
 	CodeLensIdentifierReserved:            409,
+	CodeAuthorNotFound:                    404,
+	CodeAuthorChanged:                     409,
+	CodeAuthorStatusUntilInvalid:          422,
 	CodeHashListNotFound:                  404,
 	CodeHashListEntryNotFound:             404,
 	CodeHashListLimitReached:              409,

@@ -670,6 +670,21 @@ const PUBLIC_ERROR_CODES = {
 		defaultMessage: "The identifier belongs to a built-in lens (thumbnail, sm, md, lg, xl or 2xl). Give the lens another identifier.",
 		status: 409
 	}),
+	AUTHOR_NOT_FOUND: new ErrorCode({
+		id: "author/not-found",
+		defaultMessage: "Author not found. CalmLens keeps a record of an author once an upload names them in `authorId`.",
+		status: 404
+	}),
+	AUTHOR_CHANGED: new ErrorCode({
+		id: "author/changed",
+		defaultMessage: "The author changed after you read it. Read the author again and retry with its new `revision`.",
+		status: 409
+	}),
+	AUTHOR_STATUS_UNTIL_INVALID: new ErrorCode({
+		id: "author/status-until-invalid",
+		defaultMessage: "Give `statusUntil` as a future time for a suspended author, optionally for a watched one, and not for an active or banned one.",
+		status: 422
+	}),
 	HASH_LIST_NOT_FOUND: new ErrorCode({
 		id: "hash-list/not-found",
 		defaultMessage: "Hash list not found. Check the list ID in the portal.",

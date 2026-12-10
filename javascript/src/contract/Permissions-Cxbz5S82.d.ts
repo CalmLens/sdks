@@ -9,6 +9,10 @@ declare const ACTION_SCHEMA: zod.ZodEnum<{
   "assets:read": "assets:read";
   "assets:share": "assets:share";
   "assets:update": "assets:update";
+  "authors:read": "authors:read";
+  "authors:write": "authors:write";
+  "comments:read": "comments:read";
+  "comments:write": "comments:write";
   "connectors:read": "connectors:read";
   "connectors:write": "connectors:write";
   "folders:create": "folders:create";
@@ -30,6 +34,8 @@ declare const ACTION_SCHEMA: zod.ZodEnum<{
   "reviews:write": "reviews:write";
   "settings:read": "settings:read";
   "settings:write": "settings:write";
+  "sites:read": "sites:read";
+  "sites:write": "sites:write";
   "upload-presets:read": "upload-presets:read";
   "upload-presets:write": "upload-presets:write";
 }>;
@@ -44,6 +50,10 @@ declare const GRANT_SCHEMA: zod.ZodObject<{
     "assets:read": "assets:read";
     "assets:share": "assets:share";
     "assets:update": "assets:update";
+    "authors:read": "authors:read";
+    "authors:write": "authors:write";
+    "comments:read": "comments:read";
+    "comments:write": "comments:write";
     "connectors:read": "connectors:read";
     "connectors:write": "connectors:write";
     "folders:create": "folders:create";
@@ -65,6 +75,8 @@ declare const GRANT_SCHEMA: zod.ZodObject<{
     "reviews:write": "reviews:write";
     "settings:read": "settings:read";
     "settings:write": "settings:write";
+    "sites:read": "sites:read";
+    "sites:write": "sites:write";
     "upload-presets:read": "upload-presets:read";
     "upload-presets:write": "upload-presets:write";
   }>>;
@@ -81,6 +93,10 @@ declare const GRANTS_SCHEMA: zod.ZodArray<zod.ZodObject<{
     "assets:read": "assets:read";
     "assets:share": "assets:share";
     "assets:update": "assets:update";
+    "authors:read": "authors:read";
+    "authors:write": "authors:write";
+    "comments:read": "comments:read";
+    "comments:write": "comments:write";
     "connectors:read": "connectors:read";
     "connectors:write": "connectors:write";
     "folders:create": "folders:create";
@@ -102,6 +118,8 @@ declare const GRANTS_SCHEMA: zod.ZodArray<zod.ZodObject<{
     "reviews:write": "reviews:write";
     "settings:read": "settings:read";
     "settings:write": "settings:write";
+    "sites:read": "sites:read";
+    "sites:write": "sites:write";
     "upload-presets:read": "upload-presets:read";
     "upload-presets:write": "upload-presets:write";
   }>>;

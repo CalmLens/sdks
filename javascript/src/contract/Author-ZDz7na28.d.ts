@@ -1,0 +1,41 @@
+import * as zod from "zod";
+declare const AUTHOR_SCHEMA: zod.ZodObject<{
+  authorId: zod.ZodString;
+  status: zod.ZodEnum<{
+    active: "active";
+    banned: "banned";
+    suspended: "suspended";
+    watched: "watched";
+  }>;
+  statusUntil: zod.ZodNullable<zod.ZodNumber>;
+  statusReason: zod.ZodNullable<zod.ZodString>;
+  statusActor: zod.ZodNullable<zod.ZodObject<{
+    type: zod.ZodEnum<{
+      "api-key": "api-key";
+      automated: "automated";
+      system: "system";
+      user: "user";
+    }>;
+    id: zod.ZodNullable<zod.ZodString>;
+  }, zod.core.$strict>>;
+  statusChangedAt: zod.ZodNullable<zod.ZodNumber>;
+  strikes: zod.ZodNumber;
+  lastStrikeAt: zod.ZodNullable<zod.ZodNumber>;
+  firstSeenAt: zod.ZodNumber;
+  lastSeenAt: zod.ZodNumber;
+  revision: zod.ZodNumber;
+}, zod.core.$strip>;
+type Author = zod.infer<typeof AUTHOR_SCHEMA>;
+declare const AUTHOR_UPDATE_BODY_SCHEMA: zod.ZodObject<{
+  status: zod.ZodEnum<{
+    active: "active";
+    banned: "banned";
+    suspended: "suspended";
+    watched: "watched";
+  }>;
+  statusUntil: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
+  reason: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+  revision: zod.ZodOptional<zod.ZodNumber>;
+}, zod.core.$strict>;
+type AuthorUpdateBody = zod.infer<typeof AUTHOR_UPDATE_BODY_SCHEMA>;
+export { AuthorUpdateBody as n, Author as t };

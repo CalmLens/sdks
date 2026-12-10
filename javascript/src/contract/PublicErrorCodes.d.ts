@@ -1,4 +1,4 @@
-import { t as RequestErrorCode } from "./RequestInfo-CxeNqYP8.js";
+import { t as RequestErrorCode } from "./RequestInfo-BxH6YIIS.js";
 export declare const PUBLIC_ERROR_CODES: {
   readonly VIEWER_CLAIMS_INVALID: RequestErrorCode;
   readonly VIEWER_AGE_CONFIRMATION_REQUIRED: RequestErrorCode;
@@ -77,6 +77,9 @@ export declare const PUBLIC_ERROR_CODES: {
   readonly LENS_NOT_FOUND: RequestErrorCode;
   readonly LENS_IDENTIFIER_TAKEN: RequestErrorCode;
   readonly LENS_IDENTIFIER_RESERVED: RequestErrorCode;
+  readonly AUTHOR_NOT_FOUND: RequestErrorCode;
+  readonly AUTHOR_CHANGED: RequestErrorCode;
+  readonly AUTHOR_STATUS_UNTIL_INVALID: RequestErrorCode;
   readonly HASH_LIST_NOT_FOUND: RequestErrorCode;
   readonly HASH_LIST_ENTRY_NOT_FOUND: RequestErrorCode;
   readonly HASH_LIST_LIMIT_REACHED: RequestErrorCode;

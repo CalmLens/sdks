@@ -92,6 +92,15 @@ client.folders.list(parent_id: folder.id, sort: 'name').auto_paging_each.map(&:n
 client.folders.retrieve(folder.id)
 client.folders.delete(folder.id)
 
+authors = client.authors.list(status: 'watched', sort: '-strikes', page_size: 20)
+authors.map(&:strikes)
+client.authors.list.auto_paging_each.map(&:author_id)
+record = client.authors.retrieve('user-42')
+client.authors.update(record.author_id, status: 'suspended', status_until: 1_767_225_600_000, reason: 'Spam',
+                                        revision: record.revision)
+client.authors.update('user-42', status: 'active', reason: nil)
+client.authors.delete('user-42')
+
 hash_list = client.hash_lists.create(name: 'Removed images', action: 'block', description: nil)
 client.hash_lists.update(hash_list.id, action: 'flag', description: nil)
 hash_lists = client.hash_lists.list(page_size: 20)

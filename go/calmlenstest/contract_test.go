@@ -958,6 +958,14 @@ func runStep(t *testing.T, ctx context.Context, m *MockServerClient, operation s
 		result, err = m.Folders.Move(ctx, decode[calmlens.MoveFolderOptions](t, args))
 	case "folders.delete":
 		err = m.Folders.Delete(ctx, decode[calmlens.FolderIDOptions](t, args))
+	case "authors.list":
+		result, err = m.Authors.List(ctx, decode[calmlens.ListAuthorsOptions](t, args))
+	case "authors.retrieve":
+		result, err = m.Authors.Retrieve(ctx, decode[calmlens.AuthorIDOptions](t, args))
+	case "authors.update":
+		result, err = m.Authors.Update(ctx, decode[calmlens.UpdateAuthorOptions](t, args))
+	case "authors.delete":
+		err = m.Authors.Delete(ctx, decode[calmlens.AuthorIDOptions](t, args))
 	case "hashLists.list":
 		result, err = m.HashLists.List(ctx, decode[calmlens.ListHashListsOptions](t, args))
 	case "hashLists.retrieve":

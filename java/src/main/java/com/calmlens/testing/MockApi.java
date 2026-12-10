@@ -301,6 +301,7 @@ final class MockApi {
       "assets.retrieveByExternalId", "assets.removeContent",
       "assets.delete", "assets.batch", "text.classify", "cdn.serve", "cdn.getAssetInfo", "events.list", "events.pages", "events.retrieveAsset",
       "folders.list", "folders.iterate", "folders.retrieve", "folders.create", "folders.update", "folders.delete", "folders.move",
+      "authors.list", "authors.retrieve", "authors.update", "authors.delete",
       "hashLists.list", "hashLists.iterate", "hashLists.retrieve", "hashLists.create", "hashLists.update", "hashLists.delete",
       "hashLists.listEntries", "hashLists.iterateEntries", "hashLists.addEntry", "hashLists.removeEntry",
       "policies.list", "policies.iterate", "policies.retrieve", "policies.create", "policies.update", "policies.reset",
@@ -353,6 +354,14 @@ final class MockApi {
         return Set.of("assets.listTimeline", "assets.iterateTimeline");
       if (parts.size() == 4 && parts.get(2).equals("metadata-fields") && method.equals("DELETE"))
         return Set.of("metadataFields.delete");
+      if (parts.size() == 4 && parts.get(2).equals("authors")) {
+        return switch (method) {
+          case "GET" -> Set.of("authors.retrieve");
+          case "PATCH" -> Set.of("authors.update");
+          case "DELETE" -> Set.of("authors.delete");
+          default -> Set.of();
+        };
+      }
       if (parts.size() == 5 && parts.get(2).equals("assets") && parts.get(3).equals("by-external-id") && method.equals("GET"))
         return Set.of("assets.retrieveByExternalId");
       return switch (route) {
@@ -369,6 +378,7 @@ final class MockApi {
         case "PUT metadata-fields" -> Set.of("metadataFields.ensure");
         case "GET folders" -> Set.of("folders.list", "folders.iterate");
         case "POST folders" -> Set.of("folders.create");
+        case "GET authors" -> Set.of("authors.list");
         case "GET hash-lists" -> Set.of("hashLists.list", "hashLists.iterate");
         case "POST hash-lists" -> Set.of("hashLists.create");
         case "GET policy" -> Set.of("policies.retrieveAssigned");
@@ -697,6 +707,7 @@ final class MockApi {
         case "PUT metadata-fields": return ensureMetadataFields(body);
         case "GET folders": return listFolders(q);
         case "POST folders": return createFolder(body, now);
+        case "GET authors": return listAuthors(q);
         case "GET hash-lists": return page(projectHashLists(), q, Json.write(new JsonPrimitive(projectId + "/hash-lists")), null);
         case "POST hash-lists": return createHashList(body, now);
         case "GET policy": return toPolicy(policy(ensurePolicies()));
@@ -722,6 +733,18 @@ final class MockApi {
         return timeline(asset(parts.get(3)), q);
       if (parts.size() == 4 && parts.get(2).equals("metadata-fields") && method.equals("DELETE"))
         return deleteMetadataField(parts.get(3), q);
+      if (parts.size() == 4 && parts.get(2).equals("authors")) {
+        switch (method) {
+          case "GET": return toAuthor(author(parts.get(3)), true);
+          case "PATCH": return updateAuthor(parts.get(3), body, now);
+          case "DELETE": {
+            author(parts.get(3));
+            projectAuthors().remove(parts.get(3));
+            return null;
+          }
+          default: break;
+        }
+      }
       if (parts.size() == 5 && parts.get(2).equals("assets") && parts.get(3).equals("by-external-id") && method.equals("GET")) {
         String externalId = parts.get(4);
         return projectAssets().stream().filter(asset -> externalId.equals(str(asset, "externalId"))).findFirst()
@@ -1131,6 +1154,7 @@ final class MockApi {
     classification.add("faceDetection", JsonNull.INSTANCE);
     asset.add("classification", classification);
 
+    if (str(asset, "authorId") != null) touchAuthor(str(asset, "authorId"), now);
     if (hasContent && raw != null) {
       TreeMap<Integer, byte[]> parts = new TreeMap<>();
       parts.put(1, raw.clone());
@@ -2647,8 +2671,13 @@ final class MockApi {
    * scope} (the filter, list or parent) and the sort, so it only continues the query it came from.
    */
   private JsonObject page(List<JsonObject> items, JsonObject q, String scope, JsonObject defaultSort) throws Failure {
+    return page(items, q, scope, defaultSort, List.of("createdAt", "id"));
+  }
+
+  /** Like {@link #page(List, JsonObject, String, JsonObject)}, sorting by {@code sortFields}. */
+  private JsonObject page(List<JsonObject> items, JsonObject q, String scope, JsonObject defaultSort, List<String> sortFields) throws Failure {
     long size = bounded(q, "pageSize", DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE);
-    JsonArray requested = sort(q, List.of("createdAt", "id"), 2);
+    JsonArray requested = sort(q, sortFields, 2);
     JsonArray ordering = requested != null ? requested : new JsonArray();
     if (ordering.isEmpty()) ordering.add(defaultSort != null ? defaultSort.deepCopy() : clause("createdAt", "desc"));
     boolean byId = false;
@@ -2955,6 +2984,157 @@ final class MockApi {
     }
     folder.addProperty("updatedAt", now);
     return folder;
+  }
+
+  // ------------------------------------------------------------------ Authors
+  // Like AuthorModel.ts: an upload naming an authorId creates or touches its author, and the
+  // author's strikes are their uploads whose current decision blocks or purges them. The mock counts
+  // strikes when it reads an author, from the uploads since the author's record began, so a deleted
+  // author's earlier uploads don't count again; lastStrikeAt is the latest such upload's updatedAt.
+  // The mock has no author rule, and a watched author's uploads aren't held.
+
+  /** The statuses an author can have (Author.ts, AUTHOR_STATUSES). */
+  private static final List<String> AUTHOR_STATUSES = List.of("active", "watched", "suspended", "banned");
+  /** The fields an author update takes (AUTHOR_UPDATE_BODY_SCHEMA, a strict schema). */
+  private static final List<String> AUTHOR_UPDATE_KEYS = List.of("status", "statusUntil", "reason", "revision");
+  /** The longest reason an author update takes (AUTHOR_STATUS_REASON_MAX_LENGTH). */
+  private static final int AUTHOR_REASON_MAX_LENGTH = 500;
+
+  /** This project's authors by author ID; each record's {@code id} is its author ID, its pages' tie-breaker. */
+  private Map<String, JsonObject> projectAuthors() {
+    return storage.authors.computeIfAbsent(projectId, project -> new LinkedHashMap<>());
+  }
+
+  private void touchAuthor(String authorId, long seenAt) {
+    JsonObject author = projectAuthors().get(authorId);
+    if (author != null) {
+      author.addProperty("lastSeenAt", Math.max(author.get("lastSeenAt").getAsLong(), seenAt));
+      return;
+    }
+    author = new JsonObject();
+    author.addProperty("id", authorId);
+    author.addProperty("authorId", authorId);
+    author.addProperty("status", "active");
+    for (String unset : List.of("statusUntil", "statusReason", "statusActor", "statusChangedAt", "lastStrikeAt"))
+      author.add(unset, JsonNull.INSTANCE);
+    author.addProperty("strikes", 0);
+    author.addProperty("createdAt", seenAt);
+    author.addProperty("lastSeenAt", seenAt);
+    author.addProperty("revision", 1);
+    projectAuthors().put(authorId, author);
+  }
+
+  private JsonObject author(String authorId) throws Failure {
+    JsonObject author = projectAuthors().get(authorId);
+    if (author == null) throw new Failure(ErrorCodes.AUTHOR_NOT_FOUND, "Author not found");
+    return author;
+  }
+
+  /** Counts every author's strikes from the project's uploads, as the API keeps them. */
+  private void countStrikes() {
+    Map<String, JsonObject> authors = projectAuthors();
+    for (JsonObject author : authors.values()) {
+      author.addProperty("strikes", 0);
+      author.add("lastStrikeAt", JsonNull.INSTANCE);
+    }
+    for (JsonObject asset : projectAssets()) {
+      String authorId = str(asset, "authorId");
+      JsonObject author = authorId == null ? null : authors.get(authorId);
+      if (author == null || str(asset, "parentId") != null || asset.get("createdAt").getAsLong() < author.get("createdAt").getAsLong()) continue;
+      String decision = str(asset.getAsJsonObject("classification").getAsJsonObject("moderation"), "decision");
+      if (!"blocked".equals(decision) && !"purged".equals(decision)) continue;
+      author.addProperty("strikes", author.get("strikes").getAsInt() + 1);
+      JsonElement updated = asset.get("updatedAt");
+      long at = updated != null && !updated.isJsonNull() ? updated.getAsLong() : asset.get("createdAt").getAsLong();
+      JsonElement last = author.get("lastStrikeAt");
+      author.addProperty("lastStrikeAt", last.isJsonNull() ? at : Math.max(last.getAsLong(), at));
+    }
+  }
+
+  /** The author as the API returns it: a status whose {@code statusUntil} has passed has ended. */
+  private JsonObject toAuthor(JsonObject author, boolean count) {
+    if (count) countStrikes();
+    JsonElement until = author.get("statusUntil");
+    boolean ended = !until.isJsonNull() && until.getAsLong() <= now();
+    JsonObject view = new JsonObject();
+    view.add("authorId", author.get("authorId"));
+    view.add("status", ended ? new JsonPrimitive("active") : author.get("status"));
+    view.add("statusUntil", ended ? JsonNull.INSTANCE : until);
+    view.add("statusReason", ended ? JsonNull.INSTANCE : author.get("statusReason"));
+    view.add("statusActor", ended ? JsonNull.INSTANCE : author.get("statusActor").deepCopy());
+    view.add("statusChangedAt", ended ? until : author.get("statusChangedAt"));
+    view.add("strikes", author.get("strikes"));
+    view.add("lastStrikeAt", author.get("lastStrikeAt"));
+    view.add("firstSeenAt", author.get("createdAt"));
+    view.add("lastSeenAt", author.get("lastSeenAt"));
+    view.add("revision", author.get("revision"));
+    return view;
+  }
+
+  /** GET /projects/:projectId/authors: most recently seen first unless {@code sort} says otherwise, filtered by stored {@code status}. */
+  private JsonObject listAuthors(JsonObject q) throws Failure {
+    String status = str(q, "status");
+    if (status != null && !AUTHOR_STATUSES.contains(status)) throw Failure.validation(ErrorCodes.VALIDATION_INVALID_VALUE, "status", q.get("status"));
+    countStrikes();
+    List<JsonObject> items = projectAuthors().values().stream().filter(a -> status == null || status.equals(str(a, "status"))).collect(Collectors.toList());
+    JsonObject page = page(items, q, Json.write(new JsonPrimitive("authors:" + projectId + ":" + Objects.requireNonNullElse(status, ""))),
+        clause("lastSeenAt", "desc"), List.of("lastSeenAt", "createdAt", "strikes", "id"));
+    JsonArray views = new JsonArray();
+    page.getAsJsonArray("items").forEach(item -> views.add(toAuthor(item.getAsJsonObject(), false)));
+    page.add("items", views);
+    return page;
+  }
+
+  /**
+   * PATCH /projects/:projectId/authors/:authorId, like AuthorApi.ts: the body is checked first, then
+   * a {@code revision} other than the author's is {@code author/changed}, then {@code statusUntil}
+   * must be a future time for {@code suspended}, may be one for {@code watched} and is refused for
+   * {@code active} and {@code banned}. A change of status or {@code statusUntil} records {@code
+   * author.status-changed}.
+   */
+  private JsonObject updateAuthor(String authorId, JsonObject body, long now) throws Failure {
+    for (String key : body.keySet()) if (!AUTHOR_UPDATE_KEYS.contains(key)) throw Failure.unknownField("", key);
+    String status = body.get("status") instanceof JsonPrimitive value && value.isString() ? value.getAsString() : null;
+    if (status == null || !AUTHOR_STATUSES.contains(status)) throw Failure.validation(ErrorCodes.VALIDATION_INVALID_VALUE, "status", body.get("status"));
+    JsonElement untilElement = body.get("statusUntil");
+    boolean hasUntil = untilElement != null && !untilElement.isJsonNull();
+    if (hasUntil && !(untilElement instanceof JsonPrimitive number && isWhole(number)))
+      throw Failure.validation("validation/invalid-type", "statusUntil", untilElement);
+    JsonElement reasonElement = body.get("reason");
+    String reason = null;
+    if (reasonElement != null && !reasonElement.isJsonNull()) {
+      if (!(reasonElement instanceof JsonPrimitive text && text.isString())) throw Failure.validation("validation/invalid-type", "reason", reasonElement);
+      reason = reasonElement.getAsString().strip();
+      if (reason.length() > AUTHOR_REASON_MAX_LENGTH) throw Failure.validation("validation/too-big", "reason", reasonElement);
+    }
+    JsonElement revision = body.get("revision");
+    if (revision != null && !(revision instanceof JsonPrimitive number && isWhole(number)))
+      throw Failure.validation("validation/invalid-type", "revision", revision);
+    JsonObject author = author(authorId);
+    if (revision != null && revision.getAsLong() != author.get("revision").getAsLong()) throw new Failure(ErrorCodes.AUTHOR_CHANGED);
+    Long until = hasUntil ? untilElement.getAsLong() : null;
+    boolean invalidUntil = switch (status) {
+      case "suspended" -> until == null || until <= now;
+      case "watched" -> until != null && until <= now;
+      default -> until != null;
+    };
+    if (invalidUntil) throw new Failure(ErrorCodes.AUTHOR_STATUS_UNTIL_INVALID);
+    String previous = str(toAuthor(author, true), "status");
+    JsonElement storedUntil = author.get("statusUntil");
+    boolean changed = !previous.equals(status) || !Objects.equals(storedUntil.isJsonNull() ? null : storedUntil.getAsLong(), until);
+    author.addProperty("status", status);
+    author.add("statusUntil", until == null ? JsonNull.INSTANCE : new JsonPrimitive(until));
+    author.add("statusReason", reason == null || reason.isEmpty() ? JsonNull.INSTANCE : new JsonPrimitive(reason));
+    author.add("statusActor", API_KEY_ACTOR.deepCopy());
+    author.addProperty("statusChangedAt", now);
+    author.addProperty("revision", author.get("revision").getAsLong() + 1);
+    if (changed) {
+      recordEvent("author.status-changed", "high", API_KEY_ACTOR, null, java.util.Arrays.asList(
+          EventFact.of("author-id", authorId, null), EventFact.of("status", status, null),
+          EventFact.of("previous-status", previous, null), EventFact.of("status-until", until, null),
+          EventFact.of("reason", str(author, "statusReason"), null), EventFact.of("strikes", author.get("strikes").getAsInt(), null)));
+    }
+    return toAuthor(author, false);
   }
 
   // ------------------------------------------------------------------ Hash lists

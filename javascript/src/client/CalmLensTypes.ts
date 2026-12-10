@@ -20,6 +20,7 @@ import type {
   AssetSearchQuery,
   AssetSearchResult as SharedAssetSearchResult,
 } from "../contract/AssetSearch.js";
+import type { Author, AuthorUpdateBody } from "../contract/Author.js";
 import type { ASSET_RESOURCE_PATHS } from "../contract/CdnUtils.js";
 import type { TypedEvent as SharedTypedEvent } from "../contract/Event.js";
 import type {
@@ -60,6 +61,8 @@ import type {
   GetAssetChildrenQuery,
   GetAssetsPageQuery,
   GetAssetTimelineQuery,
+  GetAuthorsQuery,
+  GetAuthorsResponse,
   GetEventsQuery,
   GetEventsResponse,
   GetFoldersQuery,
@@ -773,6 +776,19 @@ export interface FolderIdOptions {
 export interface MoveFolderOptions extends FolderIdOptions {
   parentId: string | null;
 }
+export type { Author };
+/**
+ * `authors.list` options: a page of the project's authors, most recently seen first unless `sort`
+ * says otherwise. `status` matches the stored status, so check each author's `status`.
+ */
+export type ListAuthorsOptions = Partial<GetAuthorsQuery>;
+export type AuthorPage = GetAuthorsResponse;
+/** The `authorId` your uploads name; any text, sent as one encoded path segment. */
+export interface AuthorIdOptions {
+  authorId: string;
+}
+/** Send the author's `revision` you last read to refuse the update if it changed since. */
+export type UpdateAuthorOptions = AuthorUpdateBody & AuthorIdOptions;
 export type { HashList, HashListEntry };
 /** `hashLists.list` options: a page of the project's hash lists, newest first unless `sort` says otherwise. */
 export type ListHashListsOptions = Partial<GetHashListsQuery>;

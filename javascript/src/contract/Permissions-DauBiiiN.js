@@ -30,6 +30,12 @@ const PERMISSION_ACTIONS = [
 	"upload-presets:write",
 	"hash-lists:read",
 	"hash-lists:write",
+	"authors:read",
+	"authors:write",
+	"sites:read",
+	"sites:write",
+	"comments:read",
+	"comments:write",
 	"policies:read",
 	"policies:write",
 	"reviews:read",
@@ -46,6 +52,9 @@ const PROJECT_ACTIONS = [...[
 	"lenses",
 	"upload-presets",
 	"hash-lists",
+	"authors",
+	"sites",
+	"comments",
 	"policies",
 	"reviews"
 ].flatMap((feature) => [`${feature}:read`, `${feature}:write`]), "project:manage"];

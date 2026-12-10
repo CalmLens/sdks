@@ -89,6 +89,9 @@ final class ErrorCodes
     public const LENS_NOT_FOUND = 'lens/not-found';
     public const LENS_IDENTIFIER_TAKEN = 'lens/identifier-taken';
     public const LENS_IDENTIFIER_RESERVED = 'lens/identifier-reserved';
+    public const AUTHOR_NOT_FOUND = 'author/not-found';
+    public const AUTHOR_CHANGED = 'author/changed';
+    public const AUTHOR_STATUS_UNTIL_INVALID = 'author/status-until-invalid';
     public const HASH_LIST_NOT_FOUND = 'hash-list/not-found';
     public const HASH_LIST_ENTRY_NOT_FOUND = 'hash-list-entry/not-found';
     public const HASH_LIST_LIMIT_REACHED = 'hash-list/limit-reached';
@@ -214,6 +217,9 @@ final class ErrorCodes
         'lens/not-found' => 404,
         'lens/identifier-taken' => 409,
         'lens/identifier-reserved' => 409,
+        'author/not-found' => 404,
+        'author/changed' => 409,
+        'author/status-until-invalid' => 422,
         'hash-list/not-found' => 404,
         'hash-list-entry/not-found' => 404,
         'hash-list/limit-reached' => 409,

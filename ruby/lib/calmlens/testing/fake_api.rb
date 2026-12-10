@@ -38,9 +38,11 @@ module CalmLens
     # @!attribute content [Hash{String => Hash}] stored bytes by asset ID: `{'type', 'parts' => {n => bytes}}`.
     # @!attribute events [Array<Hash>] the events feed, oldest first.
     # @!attribute lenses [Hash{String => Hash}] lenses by identifier.
+    # @!attribute authors [Hash{String => Hash}] authors by author ID, with their `createdAt` (the
+    #   API's `firstSeenAt`) and the ID as `id`; strikes are counted when an author is read.
     # @!attribute hash_lists [Hash{String => Hash}] hash lists by ID.
     # @!attribute hash_list_entries [Hash{String => Hash}] hash list entries by ID.
-    State = Struct.new(:assets, :folders, :content, :events, :lenses, :uploads, :idempotency, :hash_lists,
+    State = Struct.new(:assets, :folders, :content, :events, :lenses, :uploads, :idempotency, :authors, :hash_lists,
                        :hash_list_entries, keyword_init: true)
 
     # A stateful stand-in for the CalmLens API and CDN. It stores assets and folders, applies
@@ -69,6 +71,12 @@ module CalmLens
       DEFAULT_PAGE_SIZE = 50
       MAX_PAGE_SIZE = 100
       REVIEW_DECISIONS = %w[allowed limited age-restricted blocked purged].freeze
+      # The statuses an author can have (Author.ts, AUTHOR_STATUSES).
+      AUTHOR_STATUSES = %w[active watched suspended banned].freeze
+      # The fields an author update takes (AUTHOR_UPDATE_BODY_SCHEMA, a strict schema).
+      AUTHOR_UPDATE_KEYS = %w[status statusUntil reason revision].freeze
+      # The longest reason an author update takes (AUTHOR_STATUS_REASON_MAX_LENGTH).
+      AUTHOR_REASON_MAX_LENGTH = 500
       # The actions a policy category takes.
       POLICY_ACTIONS = %w[allow limit age-restrict block purge].freeze
       # How strict each moderation status is, for regional outcomes (Jurisdiction.ts).
@@ -196,7 +204,7 @@ module CalmLens
         @moderate = moderate
         @grants = grants
         @state = State.new(assets: {}, folders: {}, content: {}, events: [], lenses: {}, uploads: {}, idempotency: {},
-                           hash_lists: {}, hash_list_entries: {})
+                           authors: {}, hash_lists: {}, hash_list_entries: {})
         # Stored policies (the API's shape without `projectIds` and `preset.latestVersion`, plus their
         # reset `baseline`) and the one the project moderates with.
         @policies = {}
@@ -873,6 +881,8 @@ module CalmLens
         in ['POST', ['lenses']] then create_lens(json)
         in ['GET', ['folders']] then folder_page(query)
         in ['POST', ['folders']] then create_folder(json)
+        in ['GET', ['authors']] then list_authors(query)
+        in [_, ['authors', String => author_id]] then author(method, author_id, json)
         in ['GET', ['hash-lists']] then page(project_hash_lists, query, JSON.generate([@project_id]))
         in ['POST', ['hash-lists']] then create_hash_list(json)
         in ['GET', ['policy']] then show_policy(find_policy(ensure_policies))
@@ -1345,6 +1355,7 @@ module CalmLens
                   'sequence' => 0,
                   **sections(now: now, open: open, keep: keep, format: mime, size: data&.bytesize) }
         @state.assets[asset['id']] = asset
+        touch_author(asset)
         @processing_options[asset['id']] = processing
         if data
           @state.content[asset['id']] = { 'type' => mime, 'parts' => { 1 => data } }
@@ -2289,6 +2300,133 @@ module CalmLens
         values = { 'followsPreset' => enabled }
         values.merge!('name' => PRESET_NAMES[preset['id']], 'description' => '', 'settings' => deep_copy(item['baseline'])) if enabled
         save_policy(item, json['revision'], values)
+      end
+
+      # Authors, like AuthorModel.ts: an upload naming an `authorId` creates or touches its author,
+      # and the author's strikes are their uploads whose current decision blocks or purges them. The
+      # mock counts strikes when it reads an author, from the uploads since the author's record
+      # began, so a deleted author's earlier uploads don't count again; `lastStrikeAt` is the latest
+      # such upload's `updatedAt`. The mock has no author rule, and a watched author's uploads aren't held.
+
+      # Records the author an upload names, or that it was seen again.
+      def touch_author(asset)
+        author_id, seen_at = asset.values_at('authorId', 'createdAt')
+        return unless author_id
+
+        stored = @state.authors[author_id]
+        return stored['lastSeenAt'] = [stored['lastSeenAt'], seen_at].max if stored
+
+        @state.authors[author_id] = { 'id' => author_id, 'authorId' => author_id, 'status' => 'active', 'statusUntil' => nil,
+                                      'statusReason' => nil, 'statusActor' => nil, 'statusChangedAt' => nil, 'strikes' => 0,
+                                      'lastStrikeAt' => nil, 'createdAt' => seen_at, 'lastSeenAt' => seen_at, 'revision' => 1 }
+      end
+
+      def find_author(author_id) = @state.authors[author_id] || fail!(ErrorCodes::AUTHOR_NOT_FOUND)
+
+      # Counts every author's strikes from the project's uploads, as the API keeps them.
+      def count_strikes
+        @state.authors.each_value { |stored| stored.merge!('strikes' => 0, 'lastStrikeAt' => nil) }
+        project_assets.each do |item|
+          stored = item['authorId'] && @state.authors[item['authorId']]
+          next unless stored && item['parentId'].nil? && item['createdAt'] >= stored['createdAt']
+          next unless %w[blocked purged].include?(item.dig('classification', 'moderation', 'decision'))
+
+          stored['strikes'] += 1
+          stored['lastStrikeAt'] = [stored['lastStrikeAt'] || 0, item['updatedAt'] || item['createdAt']].max
+        end
+      end
+
+      # The author as the API returns it: a status whose `statusUntil` has passed has ended.
+      def show_author(stored, counted: false)
+        count_strikes unless counted
+        until_time = stored['statusUntil']
+        ended = !until_time.nil? && until_time <= @now.call
+        { 'authorId' => stored['authorId'], 'status' => ended ? 'active' : stored['status'],
+          'statusUntil' => ended ? nil : until_time, 'statusReason' => ended ? nil : stored['statusReason'],
+          'statusActor' => ended ? nil : stored['statusActor'],
+          'statusChangedAt' => ended ? until_time : stored['statusChangedAt'],
+          'strikes' => stored['strikes'], 'lastStrikeAt' => stored['lastStrikeAt'], 'firstSeenAt' => stored['createdAt'],
+          'lastSeenAt' => stored['lastSeenAt'], 'revision' => stored['revision'] }
+      end
+
+      # `GET /projects/:projectId/authors`: most recently seen first unless `sort` says otherwise,
+      # filtered by stored `status`.
+      def list_authors(query)
+        status = query['status']
+        invalid!('validation/invalid-value', 'status', status) unless status.nil? || AUTHOR_STATUSES.include?(status)
+        count_strikes
+        items = @state.authors.values.select { |stored| status.nil? || stored['status'] == status }
+        result = page(items, query, "authors:#{@project_id}:#{status}",
+                      fields: %w[lastSeenAt createdAt strikes id], default: { 'field' => 'lastSeenAt', 'direction' => 'desc' })
+        result.merge('items' => result['items'].map { |stored| show_author(stored, counted: true) })
+      end
+
+      def author(method, author_id, json)
+        case method
+        when 'GET' then show_author(find_author(author_id))
+        when 'PATCH' then update_author(author_id, json)
+        when 'DELETE'
+          find_author(author_id)
+          @state.authors.delete(author_id)
+          {}
+        else route_not_found!(method, ['projects', @project_id, 'authors', author_id])
+        end
+      end
+
+      # Like AuthorApi.ts's schema: a strict body with a known `status`, whole-number `statusUntil`
+      # and `revision`, and a `reason` of at most AUTHOR_REASON_MAX_LENGTH characters once trimmed.
+      def check_author_update(json)
+        unknown = json.keys.find { |key| !AUTHOR_UPDATE_KEYS.include?(key) }
+        invalid!('validation/unknown-field', '', json, key: unknown) if unknown
+        status = MockValidation.at(json, 'status')
+        invalid!('validation/invalid-value', 'status', status) unless AUTHOR_STATUSES.include?(status)
+        until_time, reason = json.values_at('statusUntil', 'reason')
+        invalid!('validation/invalid-type', 'statusUntil', until_time) unless until_time.nil? || whole_number?(until_time)
+        invalid!('validation/invalid-type', 'reason', reason) unless reason.nil? || reason.is_a?(String)
+        invalid!('validation/too-big', 'reason', reason) if reason.is_a?(String) && reason.strip.length > AUTHOR_REASON_MAX_LENGTH
+        invalid!('validation/invalid-type', 'revision', json['revision']) if json.key?('revision') && !whole_number?(json['revision'])
+      end
+
+      # Whether `until_time` suits `status`: a future time for `suspended`, none or a future time for
+      # `watched`, and none for `active` and `banned`.
+      def status_until_valid?(status, until_time, now)
+        case status
+        when 'suspended' then !until_time.nil? && until_time > now
+        when 'watched' then until_time.nil? || until_time > now
+        else until_time.nil?
+        end
+      end
+
+      # `PATCH /projects/:projectId/authors/:authorId`, like AuthorApi.ts: the body is checked first,
+      # then a `revision` other than the author's is `author/changed`, then `statusUntil` must suit
+      # the status. A change of status or `statusUntil` records `author.status-changed`.
+      def update_author(author_id, json)
+        json = {} unless json.is_a?(Hash)
+        check_author_update(json)
+        stored = find_author(author_id)
+        fail!(ErrorCodes::AUTHOR_CHANGED) if json.key?('revision') && json['revision'] != stored['revision']
+        now = @now.call
+        status = json['status']
+        until_time = json['statusUntil']&.to_i
+        fail!(ErrorCodes::AUTHOR_STATUS_UNTIL_INVALID) unless status_until_valid?(status, until_time, now)
+
+        previous = show_author(stored)['status']
+        changed = previous != status || stored['statusUntil'] != until_time
+        reason = json['reason'].is_a?(String) ? json['reason'].strip : ''
+        stored.merge!('status' => status, 'statusUntil' => until_time, 'statusReason' => reason.empty? ? nil : reason,
+                      'statusActor' => deep_copy(API_KEY_ACTOR), 'statusChangedAt' => now, 'revision' => stored['revision'] + 1)
+        author_status_changed(stored, previous) if changed
+        show_author(stored, counted: true)
+      end
+
+      def author_status_changed(stored, previous)
+        add_event('type' => 'author.status-changed', 'severity' => 'high',
+                  'facts' => [{ 'key' => 'author-id', 'value' => stored['authorId'] },
+                              { 'key' => 'status', 'value' => stored['status'] },
+                              { 'key' => 'previous-status', 'value' => previous },
+                              { 'key' => 'status-until', 'value' => stored['statusUntil'] },
+                              { 'key' => 'reason', 'value' => stored['statusReason'] },
+                              { 'key' => 'strikes', 'value' => stored['strikes'] }])
       end
 
       # Hash lists and their entries. Uploads are not compared with them.

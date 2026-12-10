@@ -37,6 +37,7 @@ final class ServerClient
 
     public readonly Assets $assets;
     public readonly Folders $folders;
+    public readonly Authors $authors;
     public readonly HashLists $hashLists;
     public readonly Policies $policies;
     public readonly Lenses $lenses;
@@ -118,6 +119,7 @@ final class ServerClient
         $this->session->partSizeBytes = $partSizeBytes;
         $this->assets = new Assets($this->session);
         $this->folders = new Folders($this->session);
+        $this->authors = new Authors($this->session);
         $this->hashLists = new HashLists($this->session);
         $this->policies = new Policies($this->session);
         $this->lenses = new Lenses($this->session);

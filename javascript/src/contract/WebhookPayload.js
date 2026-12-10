@@ -5,7 +5,7 @@ import "./SharedConstants-XkllT7V-.js";
 import { t as lazySchema } from "./LazySchema-BKMpWIaF.js";
 import { o as msg, r as MODERATION_QUALIFIERS } from "./TestRegionalActions-BH8ZRwvY.js";
 import { t as JURISDICTION_SCHEMA } from "./Jurisdiction-CNOTHhYA.js";
-import { t as ACCESS_ROLE_SCHEMA } from "./Permissions-Bcxi7Rag.js";
+import { t as ACCESS_ROLE_SCHEMA } from "./Permissions-DauBiiiN.js";
 import "./ModerationContextLimits-Dk5YDtLQ.js";
 import * as zod from "zod";
 // packages/shared/src/DocMetaTypes.ts
@@ -339,14 +339,16 @@ const HUMAN_REVIEW_SAMPLED_OUTCOME_SCHEMA = /* @__PURE__ */ lazySchema(() => ASS
 const HUMAN_REVIEW_REASON_SCHEMA = /* @__PURE__ */ lazySchema(() => zod.enum([
 	"sampled",
 	"uncertain",
-	"reported"
+	"reported",
+	"held"
 ]));
 const HUMAN_REVIEW_UNCERTAIN_CATEGORIES_SCHEMA = /* @__PURE__ */ lazySchema(() => zod.array(zod.enum(CLASSIFICATION_CATEGORIES)));
+// packages/shared/src/ModerationContext.ts
+const MODERATION_AUTHOR_ID_SCHEMA = /* @__PURE__ */ lazySchema(() => zod.string().min(1).max(256).meta(metaStore([docPropertyInfo({
+	description: `Your identifier for who wrote the content, up to 256 characters. CalmLens only compares it with the author IDs in \`context\`, to tell which posts share a speaker, so any stable opaque value works. See [Threaded moderation](/docs/guides/threaded-moderation).`,
+	placeholder: "user-123"
+})])));
 // packages/shared/src/Asset.ts
-/**
-* Where the asset is in the pipeline: waiting for its content or its turn (`queued`), being
-* processed, or settled (`completed` or `failed`).
-*/
 const ASSET_CLASSIFICATION_STATUS_SCHEMA = /* @__PURE__ */ lazySchema(() => zod.enum([
 	"queued",
 	"processing",
@@ -398,6 +400,27 @@ const PRESENTATION_MIME_TYPES = [
 	"application/vnd.oasis.opendocument.presentation"
 ];
 [...SPREADSHEET_MIME_TYPES, ...PRESENTATION_MIME_TYPES];
+// packages/shared/src/Author.ts
+/**
+* Authors: a project's record of each `authorId` it sends with uploads. CalmLens keeps when the
+* author was first and last seen, their strikes (their uploads whose current decision blocks or
+* purges them) and a status that changes how their new uploads are handled, never how they are
+* decided: categories and policy actions still come from the content alone.
+*
+* - `active`: nothing changes.
+* - `watched`: their new uploads are held for human review, like a sampled upload.
+* - `suspended`: until `statusUntil`; the project's app should refuse their new content.
+* - `banned`: until a member reinstates them; the project's app should refuse their new content.
+*
+* Author IDs stay opaque: an author record holds no name or contact details.
+*/
+const AUTHOR_STATUSES = [
+	"active",
+	"watched",
+	"suspended",
+	"banned"
+];
+const AUTHOR_STATUS_SCHEMA = /* @__PURE__ */ lazySchema(() => zod.enum(AUTHOR_STATUSES));
 // packages/shared/src/ConnectorType.ts
 /** Where a connector delivers events. Kept apart from `Connector.ts`, which the event catalog can't import. */
 const CONNECTOR_TYPE_SCHEMA = /* @__PURE__ */ lazySchema(() => zod.enum([
@@ -1255,6 +1278,64 @@ const UPLOAD_PRESET_DAILY_LIMIT_REACHED = defineEventType({
 		dailyLimit: 500
 	}
 });
+const AUTHOR_STATUS_LABELS = {
+	active: msg("Active"),
+	watched: msg("Watched"),
+	suspended: msg("Suspended"),
+	banned: msg("Banned")
+};
+const AUTHOR_STATUS_CHANGED = defineEventType({
+	id: "author.status-changed",
+	name: msg("Author status changed"),
+	description: msg("An author was watched, suspended, banned or reinstated, by a member, an API key or the project's author rule."),
+	category: "moderation",
+	severity: "high",
+	notify: true,
+	permission: "authors:read",
+	enabled: true,
+	fields: {
+		authorId: field(() => MODERATION_AUTHOR_ID_SCHEMA, {
+			label: msg("Author"),
+			description: "The author ID your uploads name.",
+			display: "code"
+		}),
+		status: field(() => AUTHOR_STATUS_SCHEMA, {
+			label: msg("Status"),
+			description: "The author's new status.",
+			display: "enum",
+			valueLabels: AUTHOR_STATUS_LABELS
+		}),
+		previousStatus: field(() => AUTHOR_STATUS_SCHEMA, {
+			label: msg("Previous status"),
+			description: "The author's status before.",
+			display: "enum",
+			valueLabels: AUTHOR_STATUS_LABELS
+		}),
+		statusUntil: field(() => zod.number().int().nullable(), {
+			label: msg("Until"),
+			description: "When the status ends, in milliseconds since the Unix epoch, or null when it doesn't end by itself.",
+			display: "date"
+		}),
+		reason: field(() => zod.string().nullable(), {
+			label: msg("Reason"),
+			description: "Why the status was given.",
+			display: "text"
+		}),
+		strikes: field(() => zod.number().int(), {
+			label: msg("Strikes"),
+			description: "The author's strikes when the status changed.",
+			display: "number"
+		})
+	},
+	example: {
+		authorId: "user-123",
+		status: "watched",
+		previousStatus: "active",
+		statusUntil: 17672256e5,
+		reason: "3 strikes in 30 days",
+		strikes: 3
+	}
+});
 const PROJECT_MEMBER_REMOVED = defineEventType({
 	id: "project.member-removed",
 	name: msg("Member removed"),
@@ -1589,6 +1670,7 @@ const EVENT_TYPE_INFO = {
 	"usage.free-uploads-exhausted": USAGE_FREE_UPLOADS_EXHAUSTED,
 	"usage.uploads-paused": USAGE_UPLOADS_PAUSED,
 	"upload-preset.daily-limit-reached": UPLOAD_PRESET_DAILY_LIMIT_REACHED,
+	"author.status-changed": AUTHOR_STATUS_CHANGED,
 	"project.member-joined": PROJECT_MEMBER_JOINED,
 	"project.member-removed": PROJECT_MEMBER_REMOVED,
 	"project.member-left": PROJECT_MEMBER_LEFT,

@@ -164,6 +164,12 @@ public final class ErrorCodes {
   public static final String LENS_IDENTIFIER_TAKEN = "lens/identifier-taken";
   /** {@code lens/identifier-reserved} (HTTP 409). */
   public static final String LENS_IDENTIFIER_RESERVED = "lens/identifier-reserved";
+  /** {@code author/not-found} (HTTP 404). */
+  public static final String AUTHOR_NOT_FOUND = "author/not-found";
+  /** {@code author/changed} (HTTP 409). */
+  public static final String AUTHOR_CHANGED = "author/changed";
+  /** {@code author/status-until-invalid} (HTTP 422). */
+  public static final String AUTHOR_STATUS_UNTIL_INVALID = "author/status-until-invalid";
   /** {@code hash-list/not-found} (HTTP 404). */
   public static final String HASH_LIST_NOT_FOUND = "hash-list/not-found";
   /** {@code hash-list-entry/not-found} (HTTP 404). */
@@ -356,6 +362,9 @@ public final class ErrorCodes {
       Map.entry(LENS_NOT_FOUND, 404),
       Map.entry(LENS_IDENTIFIER_TAKEN, 409),
       Map.entry(LENS_IDENTIFIER_RESERVED, 409),
+      Map.entry(AUTHOR_NOT_FOUND, 404),
+      Map.entry(AUTHOR_CHANGED, 409),
+      Map.entry(AUTHOR_STATUS_UNTIL_INVALID, 422),
       Map.entry(HASH_LIST_NOT_FOUND, 404),
       Map.entry(HASH_LIST_ENTRY_NOT_FOUND, 404),
       Map.entry(HASH_LIST_LIMIT_REACHED, 409),

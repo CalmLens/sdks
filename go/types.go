@@ -321,14 +321,15 @@ type AssetHistoryEntry struct {
 	ReporterID *string `json:"reporterId,omitempty"`
 }
 
-// AssetHistoryReason is why an asset joined the review queue (sampled, uncertain or reported) or
-// why its content was removed (policy or requested).
+// AssetHistoryReason is why an asset joined the review queue (sampled, uncertain, reported or
+// held when it arrived) or why its content was removed (policy or requested).
 type AssetHistoryReason string
 
 const (
 	AssetHistoryReasonSampled   AssetHistoryReason = "sampled"
 	AssetHistoryReasonUncertain AssetHistoryReason = "uncertain"
 	AssetHistoryReasonReported  AssetHistoryReason = "reported"
+	AssetHistoryReasonHeld      AssetHistoryReason = "held"
 	AssetHistoryReasonPolicy    AssetHistoryReason = "policy"
 	AssetHistoryReasonRequested AssetHistoryReason = "requested"
 )
@@ -1449,6 +1450,104 @@ type MoveFolderOptions struct {
 	Params   `json:"-"`
 }
 
+// AuthorStatus is how CalmLens treats an author's later uploads.
+type AuthorStatus string
+
+// Author statuses.
+const (
+	// AuthorStatusActive is an author in good standing.
+	AuthorStatusActive AuthorStatus = "active"
+	// AuthorStatusWatched holds the author's uploads for review.
+	AuthorStatusWatched AuthorStatus = "watched"
+	// AuthorStatusSuspended is an author your app refuses content from until StatusUntil.
+	AuthorStatusSuspended AuthorStatus = "suspended"
+	// AuthorStatusBanned is an author your app refuses content from.
+	AuthorStatusBanned AuthorStatus = "banned"
+)
+
+// Author is the project's record of an authorId its uploads name.
+type Author struct {
+	responseJSON
+	// AuthorID is the authorId the uploads name.
+	AuthorID string `json:"authorId"`
+	// Status is the author's current status; a status whose StatusUntil has passed reads as
+	// AuthorStatusActive.
+	Status AuthorStatus `json:"status"`
+	// StatusUntil is when a suspension or watch ends (Unix milliseconds), nil when it doesn't.
+	StatusUntil *int64 `json:"statusUntil"`
+	// StatusReason is the reason given with the status, if any.
+	StatusReason *string `json:"statusReason"`
+	// StatusActor is who set the status, nil when nobody has.
+	StatusActor *Actor `json:"statusActor"`
+	// StatusChangedAt is when the status last changed, nil when it never has.
+	StatusChangedAt *int64 `json:"statusChangedAt"`
+	// Strikes counts the author's uploads whose current decision blocks or purges them.
+	Strikes int `json:"strikes"`
+	// LastStrikeAt is when the latest strike was recorded, nil without strikes.
+	LastStrikeAt *int64 `json:"lastStrikeAt"`
+	FirstSeenAt  int64  `json:"firstSeenAt"`
+	LastSeenAt   int64  `json:"lastSeenAt"`
+	// Revision increases with every update; send it in UpdateAuthorOptions.Revision to refuse an
+	// update when the author changed since you read it.
+	Revision int `json:"revision"`
+	APIResource
+}
+
+// AuthorPage is one page of a project's authors.
+type AuthorPage struct {
+	responseJSON
+	Items      []Author `json:"items"`
+	HasMore    bool     `json:"hasMore"`
+	NextCursor *string  `json:"nextCursor"`
+	APIResource
+}
+
+// ListAuthorsOptions selects a page of a project's authors. Cursor is the previous page's
+// NextCursor; PageSize is 1 to 100 (0 for the API's default of 50). Status keeps the authors
+// whose stored status it is, so check each author's Status. Sort takes up to two of lastSeenAt,
+// createdAt, strikes and id, each with an optional "-" for descending; the default is
+// "-lastSeenAt".
+type ListAuthorsOptions struct {
+	Cursor   string       `json:"cursor,omitempty"`
+	PageSize int          `json:"pageSize,omitempty"`
+	Status   AuthorStatus `json:"status,omitempty"`
+	Sort     string       `json:"sort,omitempty"`
+	Params   `json:"-"`
+}
+
+// AuthorIDOptions identifies an author by the authorId the project's uploads name: any text,
+// sent as one encoded path segment.
+type AuthorIDOptions struct {
+	AuthorID string
+	Params   `json:"-"`
+}
+
+// UpdateAuthorOptions sets an author's status. StatusUntil (Unix milliseconds) must be a future
+// time for AuthorStatusSuspended, may be one for AuthorStatusWatched and is refused for
+// AuthorStatusActive and AuthorStatusBanned; unset or calmlens.Null[int64]() sends none. Reason
+// is up to 500 characters; unset or null leaves the status without one. Send the Revision you
+// last read to refuse the update with author/changed if the author changed since.
+type UpdateAuthorOptions struct {
+	AuthorID    string        `json:"authorId"`
+	Status      AuthorStatus  `json:"status"`
+	StatusUntil Patch[int64]  `json:"statusUntil"`
+	Reason      Patch[string] `json:"reason"`
+	Revision    *int          `json:"revision"`
+	Params      `json:"-"`
+}
+
+// MarshalJSON encodes the request body: Status and the other fields that are set, without
+// AuthorID.
+func (o UpdateAuthorOptions) MarshalJSON() ([]byte, error) {
+	body := map[string]any{"status": o.Status}
+	o.StatusUntil.put(body, "statusUntil")
+	o.Reason.put(body, "reason")
+	if o.Revision != nil {
+		body["revision"] = *o.Revision
+	}
+	return json.Marshal(body)
+}
+
 // HashListAction is what a match against a hash list does.
 type HashListAction string
 
@@ -2004,6 +2103,9 @@ const (
 	// PendingReviewReasonReported is a review requested with AssetsService.RequestReview, such as
 	// for an asset one of your app's users reported.
 	PendingReviewReasonReported PendingReviewReason = "reported"
+	// PendingReviewReasonHeld is an upload held for review when it arrived, such as one from a
+	// watched author.
+	PendingReviewReasonHeld PendingReviewReason = "held"
 )
 
 // CategoryPolicySourceKind is what set a category's policy action.

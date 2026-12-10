@@ -202,6 +202,7 @@ module CalmLens
     ENSURE_LENSES_MAX_PER_REQUEST: Integer
     attr_reader assets: Assets
     attr_reader folders: Folders
+    attr_reader authors: Authors
     attr_reader hash_lists: HashLists
     attr_reader policies: Policies
     attr_reader text: Text
@@ -288,6 +289,13 @@ module CalmLens
     def update: (String folder_id, ?name: String, ?request_options: request_options) -> Folder
     def move: (String folder_id, parent_id: String?, ?request_options: request_options) -> Folder
     def delete: (String folder_id, ?request_options: request_options) -> nil
+  end
+
+  class Authors < Resource
+    def list: (?cursor: String, ?page_size: Integer, ?status: author_status, ?sort: sort, ?request_options: request_options) -> AuthorPage
+    def retrieve: (String author_id, ?request_options: request_options) -> Author
+    def update: (String author_id, status: author_status, ?status_until: Integer?, ?reason: String?, ?revision: Integer, ?request_options: request_options) -> Author
+    def delete: (String author_id, ?request_options: request_options) -> nil
   end
 
   class HashLists < Resource
@@ -474,6 +482,7 @@ module CalmLens
       attr_accessor content: Hash[String, { "type" => String, "parts" => Hash[Integer, String] }]
       attr_accessor events: Array[Hash[String, untyped]]
       attr_accessor lenses: Hash[String, Hash[String, untyped]]
+      attr_accessor authors: Hash[String, Hash[String, untyped]]
       attr_accessor hash_lists: Hash[String, Hash[String, untyped]]
       attr_accessor hash_list_entries: Hash[String, Hash[String, untyped]]
     end

@@ -587,6 +587,8 @@ string_enum! {
         UsageUploadsPaused = "usage.uploads-paused",
         /// `upload-preset.daily-limit-reached`.
         UploadPresetDailyLimitReached = "upload-preset.daily-limit-reached",
+        /// `author.status-changed`.
+        AuthorStatusChanged = "author.status-changed",
         /// `project.member-joined`.
         ProjectMemberJoined = "project.member-joined",
         /// `project.member-removed`.
@@ -3469,8 +3471,8 @@ string_enum! {
 
 string_enum! {
     /// Why an [`AssetHistoryEntry`] happened: for `review-requested`, why the asset joined the
-    /// queue (`sampled`, `uncertain` or `reported`); for `content-removed`, why the content was
-    /// deleted (`policy` for a purge, `requested` on request).
+    /// queue (`sampled`, `uncertain`, `reported` or `held`); for `content-removed`, why the
+    /// content was deleted (`policy` for a purge, `requested` on request).
     AssetHistoryReason {
         /// Sampled by the project's sample rate.
         Sampled = "sampled",
@@ -3478,6 +3480,8 @@ string_enum! {
         Uncertain = "uncertain",
         /// Reported by the project's app.
         Reported = "reported",
+        /// Held because the asset's author is watched.
+        Held = "held",
         /// Purged by a reviewer.
         Policy = "policy",
         /// Removed on request.
@@ -3753,6 +3757,8 @@ string_enum! {
         Uncertain = "uncertain",
         /// The asset was reported with [`AssetsClient::request_review`](crate::AssetsClient::request_review).
         Reported = "reported",
+        /// The asset's author is watched, so their uploads are held for review.
+        Held = "held",
     }
 }
 
@@ -4864,6 +4870,12 @@ string_enum! {
         ConsecutiveFailures = "consecutive-failures",
         /// The `last-error` fact.
         LastError = "last-error",
+        /// The `author-id` fact.
+        AuthorId = "author-id",
+        /// The `status-until` fact.
+        StatusUntil = "status-until",
+        /// The `strikes` fact.
+        Strikes = "strikes",
     }
 }
 
@@ -6861,6 +6873,292 @@ impl ListFolders {
     /// Literal folder-name substring.
     pub fn search(mut self, value: impl Into<String>) -> Self {
         self.search = Some(value.into());
+        self
+    }
+}
+
+string_enum! {
+    /// An author's status. Refuse new content from `Suspended` and `Banned` authors in your app.
+    AuthorStatus {
+        /// No restriction.
+        Active = "active",
+        /// Watched, optionally until `status_until`.
+        Watched = "watched",
+        /// Suspended until `status_until`.
+        Suspended = "suspended",
+        /// Banned.
+        Banned = "banned",
+    }
+}
+
+/// The project's record of an `author_id` its uploads name: when CalmLens first and last saw
+/// them, their strikes (uploads whose current decision blocks or purges them) and a status.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct Author {
+    /// The `author_id` the uploads name.
+    pub author_id: String,
+    /// The status. A status whose `status_until` has passed reads as `Active`.
+    pub status: AuthorStatus,
+    /// When the status ends, in milliseconds since the Unix epoch, or None.
+    #[serde(default)]
+    pub status_until: Option<u64>,
+    /// Why the status was set, or None.
+    #[serde(default)]
+    pub status_reason: Option<String>,
+    /// Who set the status, or None.
+    #[serde(default)]
+    pub status_actor: Option<Actor>,
+    /// When the status last changed, in milliseconds since the Unix epoch, or None.
+    #[serde(default)]
+    pub status_changed_at: Option<u64>,
+    /// The author's uploads whose current decision blocks or purges them.
+    pub strikes: u64,
+    /// When the latest strike happened, in milliseconds since the Unix epoch, or None.
+    #[serde(default)]
+    pub last_strike_at: Option<u64>,
+    /// When an upload first named the author, in milliseconds since the Unix epoch.
+    pub first_seen_at: u64,
+    /// When an upload last named the author, in milliseconds since the Unix epoch.
+    pub last_seen_at: u64,
+    /// The author's revision; send it with an update to refuse it if the author changed since.
+    pub revision: u64,
+    /// Fields this SDK version does not know.
+    #[serde(flatten, deserialize_with = "extra_fields::<Author, _>")]
+    pub extra: HashMap<String, Value>,
+    /// The HTTP response this came from, read with `last_response()`.
+    #[serde(skip)]
+    pub(crate) last_response: ResponseSlot,
+}
+impl Author {
+    /// The HTTP response this result came from (status, request ID and headers), or `None`
+    /// for one decoded or built by hand.
+    pub fn last_response(&self) -> Option<&LastResponse> {
+        self.last_response.0.as_deref()
+    }
+}
+impl Responded for Author {
+    fn set_last_response(&mut self, response: LastResponse) {
+        self.last_response = ResponseSlot(Some(std::sync::Arc::new(response)));
+    }
+}
+impl Author {
+    /// An active author with `author_id`, e.g. for a mock response.
+    pub fn new(author_id: impl Into<String>) -> Self {
+        Self {
+            author_id: author_id.into(),
+            revision: 1,
+            ..Self::default()
+        }
+    }
+}
+
+/// A page of a project's authors, most recently seen first.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct AuthorPage {
+    /// The authors on this page.
+    #[serde(default)]
+    pub items: Vec<Author>,
+    /// The cursor for the next page, or None.
+    #[serde(default)]
+    pub next_cursor: Option<String>,
+    /// Whether another page follows.
+    pub has_more: bool,
+    /// Fields this SDK version does not know.
+    #[serde(flatten, deserialize_with = "extra_fields::<AuthorPage, _>")]
+    pub extra: HashMap<String, Value>,
+    /// The HTTP response this came from, read with `last_response()`.
+    #[serde(skip)]
+    pub(crate) last_response: ResponseSlot,
+}
+impl AuthorPage {
+    /// The HTTP response this result came from (status, request ID and headers), or `None`
+    /// for one decoded or built by hand.
+    pub fn last_response(&self) -> Option<&LastResponse> {
+        self.last_response.0.as_deref()
+    }
+}
+impl Responded for AuthorPage {
+    fn set_last_response(&mut self, response: LastResponse) {
+        self.last_response = ResponseSlot(Some(std::sync::Arc::new(response)));
+    }
+}
+
+/// Options for one page of a project's authors.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct ListAuthors {
+    /// The previous page's `next_cursor`; omit for the first page.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cursor: Option<String>,
+    /// Authors per page, 1 to 100 (the API's default is 50).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub page_size: Option<u32>,
+    /// Only authors with this stored status. A status whose `status_until` has passed still
+    /// matches, so check each author's `status`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub status: Option<AuthorStatus>,
+    /// The sort: up to two of `lastSeenAt`, `createdAt`, `strikes` and `id`, comma-separated,
+    /// each descending when prefixed with `-`, such as `-strikes,id`. Most recently seen first
+    /// by default.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sort: Option<String>,
+}
+impl ListAuthors {
+    /// Options with nothing set; set them with the methods below.
+    pub fn new() -> Self {
+        Self::default()
+    }
+    /// The previous page's `next_cursor`; omit for the first page.
+    pub fn cursor(mut self, value: impl Into<String>) -> Self {
+        self.cursor = Some(value.into());
+        self
+    }
+    /// Authors per page, 1 to 100 (the API's default is 50).
+    pub fn page_size(mut self, value: u32) -> Self {
+        self.page_size = Some(value);
+        self
+    }
+    /// Only authors with this stored status.
+    pub fn status(mut self, value: impl Into<AuthorStatus>) -> Self {
+        self.status = Some(value.into());
+        self
+    }
+    /// The sort: up to two of `lastSeenAt`, `createdAt`, `strikes` and `id`, comma-separated,
+    /// each descending when prefixed with `-`, such as `-strikes,id`.
+    pub fn sort(mut self, value: impl Into<String>) -> Self {
+        self.sort = Some(value.into());
+        self
+    }
+}
+
+/// Identifies an author by the `author_id` your uploads name: any text, sent as one encoded
+/// path segment.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct AuthorId {
+    /// The author ID.
+    pub author_id: String,
+}
+impl AuthorId {
+    /// Every field empty, for the constructors to fill in.
+    #[allow(dead_code)]
+    pub(crate) fn blank() -> Self {
+        Self {
+            author_id: Default::default(),
+        }
+    }
+}
+impl AuthorId {}
+impl From<&str> for AuthorId {
+    fn from(value: &str) -> Self {
+        Self::new(value)
+    }
+}
+impl From<String> for AuthorId {
+    fn from(value: String) -> Self {
+        Self::new(value)
+    }
+}
+impl From<&String> for AuthorId {
+    fn from(value: &String) -> Self {
+        Self::new(value)
+    }
+}
+impl AuthorId {
+    /// Identifies author `author_id`.
+    pub fn new(author_id: impl Into<String>) -> Self {
+        Self {
+            author_id: author_id.into(),
+        }
+    }
+}
+
+/// A new status for an author. Their later uploads follow it; uploads already decided don't
+/// change.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct UpdateAuthor {
+    /// The author ID.
+    #[serde(skip_serializing)]
+    pub author_id: String,
+    /// The new status.
+    pub status: AuthorStatus,
+    /// When the status ends, in milliseconds since the Unix epoch: a future time for
+    /// `Suspended`, optionally for `Watched`, and none for `Active` and `Banned`.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub status_until: Patch<u64>,
+    /// Why, up to 500 characters.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub reason: Patch<String>,
+    /// The author's `revision` you last read; the update is refused with `author/changed` if
+    /// the author changed since.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub revision: Option<u64>,
+}
+impl UpdateAuthor {
+    /// Every field empty, for the constructors to fill in.
+    #[allow(dead_code)]
+    pub(crate) fn blank() -> Self {
+        Self {
+            author_id: Default::default(),
+            status: Default::default(),
+            status_until: Default::default(),
+            reason: Default::default(),
+            revision: Default::default(),
+        }
+    }
+}
+impl UpdateAuthor {
+    /// Options with `author_id`, `status`; set the rest with the methods below.
+    pub fn new(author_id: impl Into<String>, status: impl Into<AuthorStatus>) -> Self {
+        Self {
+            author_id: author_id.into(),
+            status: status.into(),
+            status_until: Default::default(),
+            reason: Default::default(),
+            revision: Default::default(),
+        }
+    }
+    /// When the status ends, in milliseconds since the Unix epoch.
+    pub fn status_until(mut self, value: u64) -> Self {
+        self.status_until = Patch::Value(value);
+        self
+    }
+    /// Why, up to 500 characters.
+    pub fn reason(mut self, value: impl Into<String>) -> Self {
+        self.reason = Patch::Value(value.into());
+        self
+    }
+    /// The author's `revision` you last read.
+    pub fn revision(mut self, value: u64) -> Self {
+        self.revision = Some(value);
         self
     }
 }

@@ -79,6 +79,9 @@ export const API_ERROR_CODES = {
   LENS_NOT_FOUND: "lens/not-found",
   LENS_IDENTIFIER_TAKEN: "lens/identifier-taken",
   LENS_IDENTIFIER_RESERVED: "lens/identifier-reserved",
+  AUTHOR_NOT_FOUND: "author/not-found",
+  AUTHOR_CHANGED: "author/changed",
+  AUTHOR_STATUS_UNTIL_INVALID: "author/status-until-invalid",
   HASH_LIST_NOT_FOUND: "hash-list/not-found",
   HASH_LIST_ENTRY_NOT_FOUND: "hash-list-entry/not-found",
   HASH_LIST_LIMIT_REACHED: "hash-list/limit-reached",
@@ -442,6 +445,18 @@ export const API_ERROR_DEFINITIONS: Record<ApiErrorCode, ApiErrorDefinition> = {
   "lens/identifier-reserved": {
     status: 409,
     message: "The identifier belongs to a built-in lens (thumbnail, sm, md, lg, xl or 2xl). Give the lens another identifier.",
+  },
+  "author/not-found": {
+    status: 404,
+    message: "Author not found. CalmLens keeps a record of an author once an upload names them in `authorId`.",
+  },
+  "author/changed": {
+    status: 409,
+    message: "The author changed after you read it. Read the author again and retry with its new `revision`.",
+  },
+  "author/status-until-invalid": {
+    status: 422,
+    message: "Give `statusUntil` as a future time for a suspended author, optionally for a watched one, and not for an active or banned one.",
   },
   "hash-list/not-found": {
     status: 404,

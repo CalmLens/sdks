@@ -140,6 +140,8 @@ type ServerClient struct {
 	Text *TextService
 	// Folders manages folders.
 	Folders *FoldersService
+	// Authors manages the project's authors: the authorId values its uploads name.
+	Authors *AuthorsService
 	// HashLists manages hash lists of images the project blocks or flags.
 	HashLists *HashListsService
 	// Policies manages the moderation policies of the API key's organisation.
@@ -285,7 +287,7 @@ func (c *ServerClient) services() {
 	c.Assets, c.Text = &AssetsService{c}, &TextService{c}
 	c.Folders, c.Events, c.CDN = &FoldersService{c}, &EventsService{c}, &CDNService{c}
 	c.UploadTokens, c.HashLists, c.Policies = &UploadTokensService{c}, &HashListsService{c}, &PoliciesService{c}
-	c.Lenses = &LensesService{c}
+	c.Lenses, c.Authors = &LensesService{c}, &AuthorsService{c}
 	c.UploadPresets, c.ProjectSettings, c.MetadataFields = &UploadPresetsService{c}, &ProjectSettingsService{c}, &MetadataFieldsService{c}
 }
 

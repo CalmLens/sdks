@@ -3396,7 +3396,8 @@
             "enum": [
               "sampled",
               "uncertain",
-              "reported"
+              "reported",
+              "held"
             ]
           },
           "status": {
@@ -3912,6 +3913,7 @@
                   "usage.free-uploads-exhausted",
                   "usage.uploads-paused",
                   "upload-preset.daily-limit-reached",
+                  "author.status-changed",
                   "project.member-joined",
                   "project.member-removed",
                   "project.member-left",
@@ -6829,7 +6831,8 @@
                                 "enum": [
                                   "sampled",
                                   "uncertain",
-                                  "reported"
+                                  "reported",
+                                  "held"
                                 ]
                               },
                               "url": {
@@ -8067,6 +8070,256 @@
                               "key": {
                                 "type": "string",
                                 "const": "daily-limit"
+                              },
+                              "value": {
+                                "type": "integer"
+                              },
+                              "url": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "value"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string",
+                                "const": "test"
+                              },
+                              "value": {
+                                "type": "boolean"
+                              },
+                              "url": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "value"
+                            ],
+                            "additionalProperties": false
+                          }
+                        ]
+                      }
+                    },
+                    "createdAt": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "projectId",
+                    "actor",
+                    "type",
+                    "severity",
+                    "title",
+                    "resource",
+                    "facts",
+                    "createdAt"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "projectId": {
+                      "type": "string"
+                    },
+                    "actor": {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "enum": [
+                            "user",
+                            "api-key",
+                            "automated",
+                            "system"
+                          ]
+                        },
+                        "id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "id"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "type": {
+                      "type": "string",
+                      "const": "author.status-changed"
+                    },
+                    "severity": {
+                      "type": "string",
+                      "enum": [
+                        "low",
+                        "high"
+                      ]
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "description": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "resource": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/definitions/shared.52"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "facts": {
+                      "type": "array",
+                      "items": {
+                        "oneOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string",
+                                "const": "author-id"
+                              },
+                              "value": {
+                                "type": "string"
+                              },
+                              "url": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "value"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string",
+                                "const": "status"
+                              },
+                              "value": {
+                                "type": "string",
+                                "enum": [
+                                  "active",
+                                  "watched",
+                                  "suspended",
+                                  "banned"
+                                ]
+                              },
+                              "url": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "value"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string",
+                                "const": "previous-status"
+                              },
+                              "value": {
+                                "type": "string",
+                                "enum": [
+                                  "active",
+                                  "watched",
+                                  "suspended",
+                                  "banned"
+                                ]
+                              },
+                              "url": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "value"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string",
+                                "const": "status-until"
+                              },
+                              "value": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "url": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "value"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string",
+                                "const": "reason"
+                              },
+                              "value": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "url": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "value"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string",
+                                "const": "strikes"
                               },
                               "value": {
                                 "type": "integer"
@@ -9948,6 +10201,7 @@
                 "usage.free-uploads-exhausted",
                 "usage.uploads-paused",
                 "upload-preset.daily-limit-reached",
+                "author.status-changed",
                 "project.member-joined",
                 "project.member-removed",
                 "project.member-left",
@@ -9970,6 +10224,214 @@
         ],
         "additionalProperties": false
       }
+    },
+    {
+      "id": "authors.list",
+      "method": "GET",
+      "names": {
+        "javascript": "authors.list",
+        "python": "authors.list",
+        "go": "Authors.List",
+        "rust": "authors().list",
+        "java": "authors().list",
+        "ruby": "authors.list",
+        "php": "authors->list"
+      },
+      "options": {
+        "properties": {
+          "cursor": {
+            "location": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "pageSize": {
+            "location": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          "status": {
+            "location": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "active",
+                "watched",
+                "suspended",
+                "banned"
+              ]
+            }
+          },
+          "sort": {
+            "location": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [],
+        "clientOptions": []
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/definitions/shared.58"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hasMore": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor",
+          "hasMore"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "authors.retrieve",
+      "method": "GET",
+      "names": {
+        "javascript": "authors.retrieve",
+        "python": "authors.retrieve",
+        "go": "Authors.Retrieve",
+        "rust": "authors().retrieve",
+        "java": "authors().retrieve",
+        "ruby": "authors.retrieve",
+        "php": "authors->retrieve"
+      },
+      "options": {
+        "properties": {
+          "authorId": {
+            "location": "params",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "authorId"
+        ],
+        "clientOptions": []
+      },
+      "result": {
+        "$ref": "#/definitions/shared.58"
+      }
+    },
+    {
+      "id": "authors.update",
+      "method": "PATCH",
+      "names": {
+        "javascript": "authors.update",
+        "python": "authors.update",
+        "go": "Authors.Update",
+        "rust": "authors().update",
+        "java": "authors().update",
+        "ruby": "authors.update",
+        "php": "authors->update"
+      },
+      "options": {
+        "properties": {
+          "authorId": {
+            "location": "params",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "status": {
+            "location": "body",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "active",
+                "watched",
+                "suspended",
+                "banned"
+              ]
+            }
+          },
+          "statusUntil": {
+            "location": "body",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "reason": {
+            "location": "body",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "revision": {
+            "location": "body",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        },
+        "required": [
+          "authorId",
+          "status"
+        ],
+        "clientOptions": []
+      },
+      "result": {
+        "$ref": "#/definitions/shared.58"
+      }
+    },
+    {
+      "id": "authors.delete",
+      "method": "DELETE",
+      "names": {
+        "javascript": "authors.delete",
+        "python": "authors.delete",
+        "go": "Authors.Delete",
+        "rust": "authors().delete",
+        "java": "authors().delete",
+        "ruby": "authors.delete",
+        "php": "authors->delete"
+      },
+      "options": {
+        "properties": {
+          "authorId": {
+            "location": "params",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "authorId"
+        ],
+        "clientOptions": []
+      },
+      "result": null
     },
     {
       "id": "hashLists.list",
@@ -10013,7 +10475,7 @@
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/definitions/shared.58"
+              "$ref": "#/definitions/shared.59"
             }
           },
           "nextCursor": {
@@ -10061,7 +10523,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.58"
+        "$ref": "#/definitions/shared.59"
       }
     },
     {
@@ -10111,7 +10573,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.58"
+        "$ref": "#/definitions/shared.59"
       }
     },
     {
@@ -10166,7 +10628,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.58"
+        "$ref": "#/definitions/shared.59"
       }
     },
     {
@@ -10247,7 +10709,7 @@
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/definitions/shared.59"
+              "$ref": "#/definitions/shared.60"
             }
           },
           "nextCursor": {
@@ -10329,7 +10791,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.59"
+        "$ref": "#/definitions/shared.60"
       }
     },
     {
@@ -10402,7 +10864,7 @@
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/definitions/shared.60"
+              "$ref": "#/definitions/shared.61"
             }
           },
           "nextCursor": {
@@ -10450,7 +10912,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.60"
+        "$ref": "#/definitions/shared.61"
       }
     },
     {
@@ -10482,7 +10944,7 @@
           "settings": {
             "location": "body",
             "schema": {
-              "$ref": "#/definitions/shared.61"
+              "$ref": "#/definitions/shared.62"
             }
           },
           "presetId": {
@@ -10502,7 +10964,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.60"
+        "$ref": "#/definitions/shared.61"
       }
     },
     {
@@ -10556,7 +11018,7 @@
                         "sexual": {
                           "anyOf": [
                             {
-                              "$ref": "#/definitions/shared.65"
+                              "$ref": "#/definitions/shared.66"
                             },
                             {
                               "type": "null"
@@ -10566,7 +11028,7 @@
                         "violence": {
                           "anyOf": [
                             {
-                              "$ref": "#/definitions/shared.65"
+                              "$ref": "#/definitions/shared.66"
                             },
                             {
                               "type": "null"
@@ -10576,7 +11038,7 @@
                         "self-harm": {
                           "anyOf": [
                             {
-                              "$ref": "#/definitions/shared.65"
+                              "$ref": "#/definitions/shared.66"
                             },
                             {
                               "type": "null"
@@ -10586,7 +11048,7 @@
                         "harassment": {
                           "anyOf": [
                             {
-                              "$ref": "#/definitions/shared.65"
+                              "$ref": "#/definitions/shared.66"
                             },
                             {
                               "type": "null"
@@ -10596,7 +11058,7 @@
                         "hate": {
                           "anyOf": [
                             {
-                              "$ref": "#/definitions/shared.65"
+                              "$ref": "#/definitions/shared.66"
                             },
                             {
                               "type": "null"
@@ -10606,7 +11068,7 @@
                         "criminal-activity": {
                           "anyOf": [
                             {
-                              "$ref": "#/definitions/shared.65"
+                              "$ref": "#/definitions/shared.66"
                             },
                             {
                               "type": "null"
@@ -10616,7 +11078,7 @@
                         "personal-information": {
                           "anyOf": [
                             {
-                              "$ref": "#/definitions/shared.65"
+                              "$ref": "#/definitions/shared.66"
                             },
                             {
                               "type": "null"
@@ -10626,7 +11088,7 @@
                         "profanity": {
                           "anyOf": [
                             {
-                              "$ref": "#/definitions/shared.65"
+                              "$ref": "#/definitions/shared.66"
                             },
                             {
                               "type": "null"
@@ -10636,7 +11098,7 @@
                         "spam": {
                           "anyOf": [
                             {
-                              "$ref": "#/definitions/shared.65"
+                              "$ref": "#/definitions/shared.66"
                             },
                             {
                               "type": "null"
@@ -10663,7 +11125,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.60"
+        "$ref": "#/definitions/shared.61"
       }
     },
     {
@@ -10707,7 +11169,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.60"
+        "$ref": "#/definitions/shared.61"
       }
     },
     {
@@ -10751,7 +11213,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.60"
+        "$ref": "#/definitions/shared.61"
       }
     },
     {
@@ -10802,7 +11264,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.60"
+        "$ref": "#/definitions/shared.61"
       }
     },
     {
@@ -10851,7 +11313,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.60"
+        "$ref": "#/definitions/shared.61"
       }
     },
     {
@@ -10881,7 +11343,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.60"
+        "$ref": "#/definitions/shared.61"
       }
     },
     {
@@ -10926,7 +11388,7 @@
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/definitions/shared.66"
+              "$ref": "#/definitions/shared.67"
             }
           },
           "nextCursor": {
@@ -11040,7 +11502,7 @@
                   "processingOptions": {
                     "anyOf": [
                       {
-                        "$ref": "#/definitions/shared.67"
+                        "$ref": "#/definitions/shared.68"
                       },
                       {
                         "type": "null"
@@ -11094,7 +11556,7 @@
           "uploadPresets": {
             "type": "array",
             "items": {
-              "$ref": "#/definitions/shared.66"
+              "$ref": "#/definitions/shared.67"
             }
           }
         },
@@ -11150,7 +11612,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.69"
+        "$ref": "#/definitions/shared.70"
       }
     },
     {
@@ -11257,7 +11719,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.69"
+        "$ref": "#/definitions/shared.70"
       }
     },
     {
@@ -11420,7 +11882,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.69"
+        "$ref": "#/definitions/shared.70"
       }
     },
     {
@@ -11441,7 +11903,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.72"
+        "$ref": "#/definitions/shared.73"
       }
     },
     {
@@ -11523,7 +11985,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.72"
+        "$ref": "#/definitions/shared.73"
       }
     },
     {
@@ -12302,7 +12764,8 @@
           "enum": [
             "sampled",
             "uncertain",
-            "reported"
+            "reported",
+            "held"
           ]
         },
         "uncertainCategories": {
@@ -13222,7 +13685,8 @@
           "enum": [
             "sampled",
             "uncertain",
-            "reported"
+            "reported",
+            "held"
           ]
         },
         "uncertainCategories": {
@@ -15219,6 +15683,117 @@
     "shared.58": {
       "type": "object",
       "properties": {
+        "authorId": {
+          "type": "string"
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "active",
+            "watched",
+            "suspended",
+            "banned"
+          ]
+        },
+        "statusUntil": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "statusReason": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "statusActor": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "user",
+                    "api-key",
+                    "automated",
+                    "system"
+                  ]
+                },
+                "id": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "type",
+                "id"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "statusChangedAt": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "strikes": {
+          "type": "integer"
+        },
+        "lastStrikeAt": {
+          "anyOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "firstSeenAt": {
+          "type": "integer"
+        },
+        "lastSeenAt": {
+          "type": "integer"
+        },
+        "revision": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "authorId",
+        "status",
+        "statusUntil",
+        "statusReason",
+        "statusActor",
+        "statusChangedAt",
+        "strikes",
+        "lastStrikeAt",
+        "firstSeenAt",
+        "lastSeenAt",
+        "revision"
+      ],
+      "additionalProperties": false
+    },
+    "shared.59": {
+      "type": "object",
+      "properties": {
         "id": {
           "type": "string"
         },
@@ -15257,7 +15832,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.59": {
+    "shared.60": {
       "type": "object",
       "properties": {
         "id": {
@@ -15312,7 +15887,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.63": {
+    "shared.64": {
       "type": "object",
       "properties": {
         "allowances": {
@@ -15345,35 +15920,35 @@
       ],
       "additionalProperties": false
     },
-    "shared.62": {
+    "shared.63": {
       "type": "object",
       "properties": {
         "sexual": {
-          "$ref": "#/definitions/shared.63"
+          "$ref": "#/definitions/shared.64"
         },
         "violence": {
-          "$ref": "#/definitions/shared.63"
+          "$ref": "#/definitions/shared.64"
         },
         "self-harm": {
-          "$ref": "#/definitions/shared.63"
+          "$ref": "#/definitions/shared.64"
         },
         "harassment": {
-          "$ref": "#/definitions/shared.63"
+          "$ref": "#/definitions/shared.64"
         },
         "hate": {
-          "$ref": "#/definitions/shared.63"
+          "$ref": "#/definitions/shared.64"
         },
         "criminal-activity": {
-          "$ref": "#/definitions/shared.63"
+          "$ref": "#/definitions/shared.64"
         },
         "personal-information": {
-          "$ref": "#/definitions/shared.63"
+          "$ref": "#/definitions/shared.64"
         },
         "profanity": {
-          "$ref": "#/definitions/shared.63"
+          "$ref": "#/definitions/shared.64"
         },
         "spam": {
-          "$ref": "#/definitions/shared.63"
+          "$ref": "#/definitions/shared.64"
         }
       },
       "required": [
@@ -15389,11 +15964,11 @@
       ],
       "additionalProperties": false
     },
-    "shared.61": {
+    "shared.62": {
       "type": "object",
       "properties": {
         "categorySettings": {
-          "$ref": "#/definitions/shared.62"
+          "$ref": "#/definitions/shared.63"
         }
       },
       "required": [
@@ -15401,7 +15976,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.64": {
+    "shared.65": {
       "type": "object",
       "properties": {
         "id": {
@@ -15436,7 +16011,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.60": {
+    "shared.61": {
       "type": "object",
       "properties": {
         "id": {
@@ -15449,7 +16024,7 @@
           "type": "string"
         },
         "settings": {
-          "$ref": "#/definitions/shared.61"
+          "$ref": "#/definitions/shared.62"
         },
         "revision": {
           "type": "integer"
@@ -15457,7 +16032,7 @@
         "preset": {
           "anyOf": [
             {
-              "$ref": "#/definitions/shared.64"
+              "$ref": "#/definitions/shared.65"
             },
             {
               "type": "null"
@@ -15489,7 +16064,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.65": {
+    "shared.66": {
       "type": "object",
       "properties": {
         "allowances": {
@@ -15538,7 +16113,7 @@
       },
       "additionalProperties": false
     },
-    "shared.68": {
+    "shared.69": {
       "type": "object",
       "properties": {
         "ocr": {
@@ -15642,7 +16217,7 @@
       },
       "additionalProperties": false
     },
-    "shared.67": {
+    "shared.68": {
       "type": "object",
       "properties": {
         "retainContent": {
@@ -15660,7 +16235,7 @@
         "features": {
           "anyOf": [
             {
-              "$ref": "#/definitions/shared.68"
+              "$ref": "#/definitions/shared.69"
             },
             {
               "type": "null"
@@ -15670,7 +16245,7 @@
       },
       "additionalProperties": false
     },
-    "shared.66": {
+    "shared.67": {
       "type": "object",
       "properties": {
         "id": {
@@ -15761,7 +16336,7 @@
         "processingOptions": {
           "anyOf": [
             {
-              "$ref": "#/definitions/shared.67"
+              "$ref": "#/definitions/shared.68"
             },
             {
               "type": "null"
@@ -15815,7 +16390,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.71": {
+    "shared.72": {
       "type": "object",
       "properties": {
         "allowedSamplePercent": {
@@ -15839,7 +16414,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.70": {
+    "shared.71": {
       "type": "object",
       "properties": {
         "retainContent": {
@@ -15888,7 +16463,7 @@
           ]
         },
         "humanReview": {
-          "$ref": "#/definitions/shared.71"
+          "$ref": "#/definitions/shared.72"
         }
       },
       "required": [
@@ -15902,7 +16477,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.69": {
+    "shared.70": {
       "type": "object",
       "properties": {
         "projectId": {
@@ -15912,7 +16487,7 @@
           "type": "integer"
         },
         "settings": {
-          "$ref": "#/definitions/shared.70"
+          "$ref": "#/definitions/shared.71"
         }
       },
       "required": [
@@ -15922,7 +16497,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.73": {
+    "shared.74": {
       "type": "object",
       "properties": {
         "id": {
@@ -15969,7 +16544,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.72": {
+    "shared.73": {
       "type": "object",
       "properties": {
         "projectId": {
@@ -15981,7 +16556,7 @@
         "fields": {
           "type": "array",
           "items": {
-            "$ref": "#/definitions/shared.73"
+            "$ref": "#/definitions/shared.74"
           }
         }
       },

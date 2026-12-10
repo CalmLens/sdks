@@ -162,7 +162,7 @@ pub(super) struct QueuedFailure {
 /// reports them (`assets.create`, `assets.uploadPart`, `ensureLenses`), and as every SDK's mock
 /// names them, plus the helpers that send their requests (`assets.waitForDecision`,
 /// `assets.iterate`).
-pub(super) const OPERATIONS: [&str; 73] = [
+pub(super) const OPERATIONS: [&str; 77] = [
     "assets.create",
     "assets.classify",
     "text.classify",
@@ -192,6 +192,10 @@ pub(super) const OPERATIONS: [&str; 73] = [
     "folders.update",
     "folders.delete",
     "folders.move",
+    "authors.list",
+    "authors.retrieve",
+    "authors.update",
+    "authors.delete",
     "hashLists.list",
     "hashLists.iterate",
     "hashLists.retrieve",
@@ -443,6 +447,10 @@ pub struct MockStorage {
     pub assets: HashMap<String, Value>,
     /// Folders by ID.
     pub folders: HashMap<String, Value>,
+    /// Authors, in the order uploads first named them: the API's author with the author ID as
+    /// `id`, its `projectId`, `createdAt` in place of `firstSeenAt` and no strikes, which the
+    /// mock counts from the assets when it reads an author.
+    pub authors: Vec<Value>,
     /// Hash lists, oldest first.
     pub hash_lists: Vec<Value>,
     /// Hash list entries, oldest first.
@@ -452,6 +460,13 @@ pub struct MockStorage {
     /// The events feed, oldest first.
     pub events: Vec<Value>,
 }
+
+/// The statuses an author can have (Author.ts, `AUTHOR_STATUSES`).
+const AUTHOR_STATUSES: [&str; 4] = ["active", "watched", "suspended", "banned"];
+/// The fields an author update takes (`AUTHOR_UPDATE_BODY_SCHEMA`, a strict schema).
+const AUTHOR_UPDATE_KEYS: [&str; 4] = ["status", "statusUntil", "reason", "revision"];
+/// The longest reason an author update takes (`AUTHOR_STATUS_REASON_MAX_LENGTH`).
+const AUTHOR_REASON_MAX_LENGTH: usize = 500;
 
 /// The most recent earlier posts CalmLens uses, as the API.
 const CONTEXT_USED_ITEMS: usize = 10;
@@ -2421,6 +2436,10 @@ impl Backend {
                         keyset_page(lists, &ordering, q.get("cursor"), &scope, size)
                     }
                     ("POST", "hash-lists") => self.create_hash_list(body, now),
+                    ("GET", "authors") => self.list_authors(q),
+                    (_, _) if matches!(route, [authors, _] if authors == "authors") => {
+                        self.author_route(method, &route[1], body, now)
+                    }
                     ("GET", "assets") => {
                         let scope = json!([self.options.project_id, q.get("filter")]).to_string();
                         self.page(q, &scope, |_| true)
@@ -3419,6 +3438,266 @@ impl Backend {
         Ok(folder.clone())
     }
 
+    // ---- Authors ----
+    // Like AuthorModel.ts: an upload naming an `authorId` creates or touches its author, and the
+    // author's strikes are their uploads whose current decision blocks or purges them. The mock
+    // counts strikes when it reads an author, from the uploads since the author's record began, so
+    // a deleted author's earlier uploads don't count again; `lastStrikeAt` is the latest such
+    // upload's `updatedAt`. The mock has no author rule, and a watched author's uploads aren't held.
+
+    /// Records that an upload named `author_id` at `seen_at`: a new author, or a later
+    /// `lastSeenAt`.
+    fn touch_author(&mut self, author_id: &str, seen_at: u64) {
+        let project = self.options.project_id.clone();
+        if let Some(author) = self
+            .storage
+            .authors
+            .iter_mut()
+            .find(|author| author["projectId"] == project.as_str() && author["id"] == author_id)
+        {
+            let last = author["lastSeenAt"].as_u64().unwrap_or_default();
+            author["lastSeenAt"] = last.max(seen_at).into();
+            return;
+        }
+        self.storage.authors.push(json!({
+            "id": author_id, "projectId": project, "authorId": author_id, "status": "active",
+            "statusUntil": null, "statusReason": null, "statusActor": null,
+            "statusChangedAt": null, "createdAt": seen_at, "lastSeenAt": seen_at, "revision": 1,
+        }));
+    }
+    /// The position of this project's author `author_id` in storage, else `author/not-found`.
+    fn author_index(&self, author_id: &str) -> Outcome<usize> {
+        let project = self.options.project_id.as_str();
+        self.storage
+            .authors
+            .iter()
+            .position(|author| author["projectId"] == project && author["id"] == author_id)
+            .ok_or_else(|| fail(ErrorCode::AuthorNotFound, "Author not found"))
+    }
+    /// The author's strikes and `lastStrikeAt`: the project's uploads naming them since their
+    /// record began whose decision blocks or purges them.
+    fn author_strikes(&self, author: &Value) -> (u64, Value) {
+        let since = author["createdAt"].as_u64().unwrap_or_default();
+        let mut strikes = 0;
+        let mut last: Option<u64> = None;
+        for asset in self.storage.assets.values() {
+            let decision = &asset["classification"]["moderation"]["decision"];
+            if asset["projectId"] != self.options.project_id.as_str()
+                || asset["authorId"] != author["authorId"]
+                || !asset["parentId"].is_null()
+                || asset["createdAt"].as_u64().unwrap_or_default() < since
+                || !(decision == "blocked" || decision == "purged")
+            {
+                continue;
+            }
+            strikes += 1;
+            let at = asset["updatedAt"]
+                .as_u64()
+                .or_else(|| asset["createdAt"].as_u64())
+                .unwrap_or_default();
+            last = Some(last.map_or(at, |last| last.max(at)));
+        }
+        (strikes, last.map_or(Value::Null, Value::from))
+    }
+    /// The author as the API returns it: a status whose `statusUntil` has passed has ended.
+    fn author_json(&self, author: &Value) -> Value {
+        let (strikes, last_strike_at) = self.author_strikes(author);
+        let ended = author["statusUntil"]
+            .as_u64()
+            .is_some_and(|until| until <= self.now());
+        let current = |key: &str| {
+            if ended {
+                Value::Null
+            } else {
+                author[key].clone()
+            }
+        };
+        json!({
+            "authorId": author["authorId"],
+            "status": if ended { "active".into() } else { author["status"].clone() },
+            "statusUntil": current("statusUntil"),
+            "statusReason": current("statusReason"),
+            "statusActor": current("statusActor"),
+            "statusChangedAt": if ended {
+                author["statusUntil"].clone()
+            } else {
+                author["statusChangedAt"].clone()
+            },
+            "strikes": strikes,
+            "lastStrikeAt": last_strike_at,
+            "firstSeenAt": author["createdAt"],
+            "lastSeenAt": author["lastSeenAt"],
+            "revision": author["revision"],
+        })
+    }
+    /// `GET /projects/:projectId/authors`: most recently seen first unless `sort` says
+    /// otherwise, filtered by stored `status`, 50 to a page.
+    fn list_authors(&self, q: &HashMap<String, String>) -> Outcome<Value> {
+        let status = q.get("status");
+        if status.is_some_and(|status| !AUTHOR_STATUSES.contains(&status.as_str())) {
+            return Err(query_validation(IssueCode::InvalidValue, "status", status));
+        }
+        let size = bounded(q.get("pageSize"), 50, 1, 100, "pageSize")?;
+        let mut ordering = parse_sort(q, &["lastSeenAt", "createdAt", "strikes", "id"], 2)?
+            .filter(|sort| !sort.is_empty())
+            .unwrap_or_else(|| vec![("lastSeenAt".to_owned(), false)]);
+        if !ordering.iter().any(|(field, _)| field == "id") {
+            ordering.push(("id".into(), ordering[0].1));
+        }
+        let project = self.options.project_id.as_str();
+        // The stored record with its strikes, which the page sorts by, and its public view.
+        let authors: Vec<Value> = self
+            .storage
+            .authors
+            .iter()
+            .filter(|author| {
+                author["projectId"] == project
+                    && status.is_none_or(|status| author["status"] == status.as_str())
+            })
+            .map(|author| {
+                let mut sortable = author.clone();
+                sortable["strikes"] = self.author_strikes(author).0.into();
+                sortable["public"] = self.author_json(author);
+                sortable
+            })
+            .collect();
+        let scope = format!(
+            "authors:{project}:{}",
+            status.map(String::as_str).unwrap_or_default()
+        );
+        let mut page = keyset_page(
+            authors.iter().collect(),
+            &ordering,
+            q.get("cursor"),
+            &scope,
+            size,
+        )?;
+        for item in page["items"].as_array_mut().into_iter().flatten() {
+            *item = item["public"].take();
+        }
+        Ok(page)
+    }
+    /// `/projects/:projectId/authors/:authorId`.
+    fn author_route(
+        &mut self,
+        method: &str,
+        author_id: &str,
+        body: Map<String, Value>,
+        now: u64,
+    ) -> Outcome<Value> {
+        match method {
+            "GET" => {
+                let index = self.author_index(author_id)?;
+                Ok(self.author_json(&self.storage.authors[index]))
+            }
+            "PATCH" => self.update_author(author_id, body, now),
+            "DELETE" => {
+                let index = self.author_index(author_id)?;
+                self.storage.authors.remove(index);
+                Ok(json!({}))
+            }
+            _ => Err(unknown_route()),
+        }
+    }
+    /// `PATCH /projects/:projectId/authors/:authorId`, like AuthorApi.ts: the body is checked
+    /// first, then a `revision` other than the author's is `author/changed`, then `statusUntil`
+    /// must be a future time for `suspended`, may be one for `watched` and is refused for `active`
+    /// and `banned`. A change of status or `statusUntil` records `author.status-changed`.
+    fn update_author(
+        &mut self,
+        author_id: &str,
+        body: Map<String, Value>,
+        now: u64,
+    ) -> Outcome<Value> {
+        if let Some(unknown) = body
+            .keys()
+            .find(|key| !AUTHOR_UPDATE_KEYS.contains(&key.as_str()))
+        {
+            return Err(unknown_field("", unknown));
+        }
+        let status = match body.get("status").and_then(Value::as_str) {
+            Some(status) if AUTHOR_STATUSES.contains(&status) => status,
+            _ => {
+                return Err(validation(
+                    IssueCode::InvalidValue,
+                    "status",
+                    body.get("status"),
+                ))
+            }
+        };
+        let is_integer = |value: &Value| value.as_f64().is_some_and(|number| number.fract() == 0.0);
+        let until = body.get("statusUntil").filter(|value| !value.is_null());
+        if until.is_some_and(|value| !is_integer(value)) {
+            return Err(validation(IssueCode::InvalidType, "statusUntil", until));
+        }
+        let reason = body.get("reason").filter(|value| !value.is_null());
+        let trimmed = match reason {
+            None => None,
+            Some(Value::String(reason)) => Some(reason.trim()),
+            Some(_) => return Err(validation(IssueCode::InvalidType, "reason", reason)),
+        };
+        if trimmed.is_some_and(|reason| reason.encode_utf16().count() > AUTHOR_REASON_MAX_LENGTH) {
+            return Err(validation(IssueCode::TooBig, "reason", reason));
+        }
+        let revision = body.get("revision");
+        if revision.is_some_and(|value| !is_integer(value)) {
+            return Err(validation(IssueCode::InvalidType, "revision", revision));
+        }
+        let index = self.author_index(author_id)?;
+        let stored = self.storage.authors[index].clone();
+        if revision.is_some_and(|revision| revision.as_f64() != stored["revision"].as_f64()) {
+            return Err(fail(
+                ErrorCode::AuthorChanged,
+                "The author changed after you read it",
+            ));
+        }
+        let until_at = until.and_then(Value::as_f64);
+        let invalid_until = match status {
+            "suspended" => until_at.is_none_or(|until| until <= now as f64),
+            "watched" => until_at.is_some_and(|until| until <= now as f64),
+            _ => until_at.is_some(),
+        };
+        if invalid_until {
+            return Err(fail(
+                ErrorCode::AuthorStatusUntilInvalid,
+                "The status can't end then",
+            ));
+        }
+        let until = until.cloned().unwrap_or(Value::Null);
+        let previous = self.author_json(&stored)["status"].clone();
+        let changed = previous != status || stored["statusUntil"] != until;
+        let reason = trimmed
+            .filter(|reason| !reason.is_empty())
+            .map_or(Value::Null, Value::from);
+        let author = &mut self.storage.authors[index];
+        author["status"] = status.into();
+        author["statusUntil"] = until.clone();
+        author["statusReason"] = reason.clone();
+        author["statusActor"] = api_key_actor();
+        author["statusChangedAt"] = now.into();
+        author["revision"] = (stored["revision"].as_u64().unwrap_or_default() + 1).into();
+        let author = author.clone();
+        let public = self.author_json(&author);
+        if changed {
+            let facts = json!([
+                {"key": "author-id", "value": author["authorId"]},
+                {"key": "status", "value": status},
+                {"key": "previous-status", "value": previous},
+                {"key": "status-until", "value": until},
+                {"key": "reason", "value": reason},
+                {"key": "strikes", "value": public["strikes"]},
+            ]);
+            let event = json!({
+                "id": self.create_id("evt"), "projectId": self.options.project_id,
+                "type": "author.status-changed", "severity": "high",
+                "title": "author.status-changed", "description": null, "resource": null,
+                "actor": api_key_actor(), "facts": facts, "createdAt": now,
+            });
+            self.storage.events.push(event);
+        }
+        Ok(public)
+    }
+
     /// This project's hash lists, in the order they were created.
     fn own_hash_lists(&self) -> impl DoubleEndedIterator<Item = &Value> {
         let project = self.options.project_id.as_str();
@@ -3888,6 +4167,9 @@ impl Backend {
             }
         }
         always_set(&mut asset);
+        if let Some(author_id) = asset["authorId"].as_str().filter(|id| !id.is_empty()) {
+            self.touch_author(author_id, now);
+        }
         if let Some(context) = context {
             asset["context"] = context;
         }
@@ -4773,6 +5055,10 @@ impl Backend {
             ("PATCH", ["folders", _]) => "folders.update",
             ("DELETE", ["folders", _]) => "folders.delete",
             ("POST", ["folders", _, "move"]) => "folders.move",
+            ("GET", ["projects", _, "authors"]) => "authors.list",
+            ("GET", ["projects", _, "authors", _]) => "authors.retrieve",
+            ("PATCH", ["projects", _, "authors", _]) => "authors.update",
+            ("DELETE", ["projects", _, "authors", _]) => "authors.delete",
             ("GET", ["projects", _, "hash-lists"]) => "hashLists.list",
             ("POST", ["projects", _, "hash-lists"]) => "hashLists.create",
             ("GET", ["hash-lists", _]) => "hashLists.retrieve",

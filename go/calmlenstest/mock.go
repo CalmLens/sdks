@@ -63,14 +63,18 @@ type StoredContent struct {
 	Parts map[int][]byte
 }
 
-// InMemoryDatabaseStorage holds assets, folders, hash lists and hash list entries as
+// InMemoryDatabaseStorage holds assets, folders, authors, hash lists and hash list entries as
 // API-shaped JSON maps. An asset's
 // processing, moderation and content objects are nested calmlens.JSON maps, so a test can change
 // them in place, such as
 // db.Assets[id]["classification"].(calmlens.JSON)["moderation"].(calmlens.JSON)["decision"] = "blocked".
 type InMemoryDatabaseStorage struct {
-	Assets          map[string]calmlens.JSON
-	Folders         map[string]calmlens.JSON
+	Assets  map[string]calmlens.JSON
+	Folders map[string]calmlens.JSON
+	// Authors are keyed by "<projectId>/<authorId>". Each record holds the API's author fields
+	// less strikes, lastStrikeAt and firstSeenAt, which the mock derives when it reads one, plus
+	// projectId, id (the author ID) and createdAt (when the record began).
+	Authors         map[string]calmlens.JSON
 	HashLists       map[string]calmlens.JSON
 	HashListEntries map[string]calmlens.JSON
 }
@@ -1228,6 +1232,9 @@ func NewServerClient(options Options) (*MockServerClient, error) {
 	if db.Folders == nil {
 		db.Folders = map[string]calmlens.JSON{}
 	}
+	if db.Authors == nil {
+		db.Authors = map[string]calmlens.JSON{}
+	}
 	if db.HashLists == nil {
 		db.HashLists = map[string]calmlens.JSON{}
 	}
@@ -1553,6 +1560,14 @@ func operationsOf(method string, parts []string, q url.Values, body calmlens.JSO
 			return []string{"folders.list", "folders.iterate"}
 		case route == "folders":
 			return []string{"folders.create"}
+		case route == "authors":
+			return []string{"authors.list"}
+		case len(parts) == 4 && parts[2] == "authors" && method == "GET":
+			return []string{"authors.retrieve"}
+		case len(parts) == 4 && parts[2] == "authors" && method == "PATCH":
+			return []string{"authors.update"}
+		case len(parts) == 4 && parts[2] == "authors":
+			return []string{"authors.delete"}
 		case route == "hash-lists" && method == "GET":
 			return []string{"hashLists.list", "hashLists.iterate"}
 		case route == "hash-lists":
@@ -1692,7 +1707,8 @@ var mockOperations = []string{
 	"assets.retry", "assets.decide", "assets.requestReview", "assets.removeContent", "assets.delete",
 	"assets.batch", "text.classify", "cdn.serve", "cdn.getAssetInfo",
 	"events.list", "events.pages", "events.retrieveAsset", "folders.list", "folders.iterate", "folders.retrieve",
-	"folders.create", "folders.update", "folders.delete", "folders.move", "hashLists.list",
+	"folders.create", "folders.update", "folders.delete", "folders.move", "authors.list",
+	"authors.retrieve", "authors.update", "authors.delete", "hashLists.list",
 	"hashLists.iterate", "hashLists.retrieve", "hashLists.create", "hashLists.update",
 	"hashLists.delete", "hashLists.listEntries", "hashLists.iterateEntries", "hashLists.addEntry",
 	"hashLists.removeEntry", "policies.list", "policies.iterate", "policies.retrieve",
@@ -1972,6 +1988,10 @@ func (m *MockServerClient) dispatch(method string, parts []string, q url.Values,
 			return m.listFolders(q)
 		case route == "folders" && method == "POST":
 			return m.createFolder(body, now)
+		case route == "authors" && method == "GET":
+			return m.listAuthors(q)
+		case len(parts) == 4 && parts[2] == "authors":
+			return m.authorRoute(method, parts[3], body)
 		case route == "hash-lists" && method == "GET":
 			return m.listHashLists(q)
 		case route == "hash-lists" && method == "POST":
@@ -2528,6 +2548,9 @@ func (m *MockServerClient) createAsset(headers http.Header, body calmlens.JSON, 
 		}
 		content["sizeInBytes"] = len(raw)
 		m.ImageStorage.Content[id] = &StoredContent{Type: mime, Parts: map[int][]byte{1: raw}}
+	}
+	if authorID := text(a["authorId"]); authorID != "" {
+		m.touchAuthor(authorID, now)
 	}
 	if open {
 		m.uploads[id] = &upload{queue: queue, totalSize: total, mime: mime}
@@ -4405,6 +4428,252 @@ func (m *MockServerClient) keyAllows(folder, apiKey, action string) bool {
 		}
 	}
 	return false
+}
+
+// ---- Authors --------------------------------------------------------------------------------
+// Like the API (AuthorModel.ts): an upload naming an authorId creates or touches its author, and
+// the author's strikes are their uploads whose current decision blocks or purges them. The mock
+// counts strikes when it reads an author, from the uploads since the author's record began, so a
+// deleted author's earlier uploads don't count again; lastStrikeAt is the latest such upload's
+// updatedAt. The mock has no author rule, and a watched author's uploads aren't held.
+
+// authorStatuses are the statuses an author can have (Author.ts, AUTHOR_STATUSES).
+var authorStatuses = []string{
+	string(calmlens.AuthorStatusActive), string(calmlens.AuthorStatusWatched),
+	string(calmlens.AuthorStatusSuspended), string(calmlens.AuthorStatusBanned),
+}
+
+// authorUpdateKeys are the fields an author update takes (AUTHOR_UPDATE_BODY_SCHEMA, a strict
+// schema).
+var authorUpdateKeys = []string{"status", "statusUntil", "reason", "revision"}
+
+// authorReasonMaxLength is the longest reason an author update takes
+// (AUTHOR_STATUS_REASON_MAX_LENGTH), in UTF-16 code units as the API counts them.
+const authorReasonMaxLength = 500
+
+// authorKey is an author's DatabaseStorage.Authors key in the mock's project.
+func (m *MockServerClient) authorKey(authorID string) string {
+	return m.options.ProjectID + "/" + authorID
+}
+
+// touchAuthor records that an upload named authorID at seenAt: a new author record, or a later
+// lastSeenAt.
+func (m *MockServerClient) touchAuthor(authorID string, seenAt int64) {
+	if author := m.DatabaseStorage.Authors[m.authorKey(authorID)]; author != nil {
+		author["lastSeenAt"] = max(int64(number(author["lastSeenAt"])), seenAt)
+		return
+	}
+	m.DatabaseStorage.Authors[m.authorKey(authorID)] = calmlens.JSON{
+		"id": authorID, "projectId": m.options.ProjectID, "authorId": authorID,
+		"status": string(calmlens.AuthorStatusActive), "statusUntil": nil, "statusReason": nil,
+		"statusActor": nil, "statusChangedAt": nil, "createdAt": seenAt, "lastSeenAt": seenAt,
+		"revision": int64(1),
+	}
+}
+
+func (m *MockServerClient) findAuthor(authorID string) (calmlens.JSON, error) {
+	author := m.DatabaseStorage.Authors[m.authorKey(authorID)]
+	if author == nil {
+		return nil, fail(calmlens.CodeAuthorNotFound)
+	}
+	return author, nil
+}
+
+// authorStrikes counts the strikes of every author of the project from its uploads, as the API
+// keeps them: by author key, the count and the latest strike's time.
+func (m *MockServerClient) authorStrikes() map[string][2]int64 {
+	strikes := map[string][2]int64{}
+	for _, a := range m.DatabaseStorage.Assets {
+		authorID := text(a["authorId"])
+		if authorID == "" || a["projectId"] != m.options.ProjectID || a["parentId"] != nil {
+			continue
+		}
+		author := m.DatabaseStorage.Authors[m.authorKey(authorID)]
+		decision := text(asJSON(section(a, "classification")["moderation"])["decision"])
+		if author == nil || number(a["createdAt"]) < number(author["createdAt"]) || (decision != string(calmlens.ModerationDecisionBlocked) && decision != string(calmlens.ModerationDecisionPurged)) {
+			continue
+		}
+		at := int64(number(a["createdAt"]))
+		if updated, ok := asNumber(a["updatedAt"]); ok {
+			at = int64(updated)
+		}
+		count := strikes[m.authorKey(authorID)]
+		strikes[m.authorKey(authorID)] = [2]int64{count[0] + 1, max(count[1], at)}
+	}
+	return strikes
+}
+
+// toAuthor is the author as the API returns it, with strikes from authorStrikes: a status whose
+// statusUntil has passed has ended.
+func (m *MockServerClient) toAuthor(author calmlens.JSON, strikes map[string][2]int64) calmlens.JSON {
+	counted := strikes[m.authorKey(text(author["authorId"]))]
+	var lastStrikeAt any
+	if counted[0] > 0 {
+		lastStrikeAt = counted[1]
+	}
+	view := calmlens.JSON{
+		"authorId": author["authorId"], "status": author["status"], "statusUntil": author["statusUntil"],
+		"statusReason": author["statusReason"], "statusActor": author["statusActor"],
+		"statusChangedAt": author["statusChangedAt"], "strikes": counted[0], "lastStrikeAt": lastStrikeAt,
+		"firstSeenAt": author["createdAt"], "lastSeenAt": author["lastSeenAt"], "revision": author["revision"],
+	}
+	if until, ok := asNumber(author["statusUntil"]); ok && until <= float64(m.options.Now()) {
+		view["status"] = string(calmlens.AuthorStatusActive)
+		view["statusUntil"], view["statusReason"], view["statusActor"] = nil, nil, nil
+		view["statusChangedAt"] = author["statusUntil"]
+	}
+	return view
+}
+
+// listAuthors pages the project's authors, most recently seen first unless sort says otherwise,
+// filtered by stored status.
+func (m *MockServerClient) listAuthors(q url.Values) (any, error) {
+	status := q.Get("status")
+	if q.Has("status") && !contains(authorStatuses, status) {
+		return nil, validation("validation/invalid-value", "status", status)
+	}
+	size, err := intRange(q, "pageSize", defaultPageSize, 1, maxPageSize)
+	if err != nil {
+		return nil, err
+	}
+	ordering, err := sortOrder(q, []string{"lastSeenAt", "createdAt", "strikes", "id"}, 2, sortRule{Field: "lastSeenAt", Direction: sortDescending})
+	if err != nil {
+		return nil, err
+	}
+	strikes := m.authorStrikes()
+	items := []calmlens.JSON{}
+	for _, author := range m.DatabaseStorage.Authors {
+		if author["projectId"] == m.options.ProjectID && (!q.Has("status") || author["status"] == status) {
+			// The page orders authors by their stored fields and counted strikes.
+			item := maps.Clone(author)
+			item["strikes"] = strikes[m.authorKey(text(author["authorId"]))][0]
+			items = append(items, item)
+		}
+	}
+	page, err := keysetPage(items, ordering, q.Get("cursor"), "authors:"+m.options.ProjectID+":"+status, size)
+	if err != nil {
+		return nil, err
+	}
+	listed := page["items"].([]calmlens.JSON)
+	views := make([]calmlens.JSON, len(listed))
+	for i, author := range listed {
+		views[i] = m.toAuthor(author, strikes)
+	}
+	page["items"] = views
+	return page, nil
+}
+
+func (m *MockServerClient) authorRoute(method, authorID string, body calmlens.JSON) (any, error) {
+	switch method {
+	case "GET":
+		author, err := m.findAuthor(authorID)
+		if err != nil {
+			return nil, err
+		}
+		return m.toAuthor(author, m.authorStrikes()), nil
+	case "PATCH":
+		return m.updateAuthor(authorID, body)
+	case "DELETE":
+		if _, err := m.findAuthor(authorID); err != nil {
+			return nil, err
+		}
+		delete(m.DatabaseStorage.Authors, m.authorKey(authorID))
+		return calmlens.JSON{}, nil
+	}
+	return nil, errUnknownRoute
+}
+
+// isInteger is whether a decoded JSON value is a whole number.
+func isInteger(value any) bool {
+	n, ok := value.(float64)
+	return ok && n == math.Trunc(n) && !math.IsInf(n, 0)
+}
+
+// updateAuthor sets an author's status like the API (AuthorApi.ts): the body is checked first,
+// then a revision other than the author's is author/changed, then statusUntil must be a future
+// time for suspended, may be one for watched and is refused for active and banned. A change of
+// status or statusUntil records author.status-changed.
+func (m *MockServerClient) updateAuthor(authorID string, body calmlens.JSON) (any, error) {
+	for _, key := range slices.Sorted(maps.Keys(body)) {
+		if !contains(authorUpdateKeys, key) {
+			return nil, unknownField("", key)
+		}
+	}
+	status, _ := body["status"].(string)
+	if !contains(authorStatuses, status) {
+		return nil, validation("validation/invalid-value", "status", field(body, "status"))
+	}
+	if until := body["statusUntil"]; until != nil && !isInteger(until) {
+		return nil, validation("validation/invalid-type", "statusUntil", until)
+	}
+	var reason any
+	switch value := body["reason"].(type) {
+	case nil:
+	case string:
+		trimmed := strings.TrimSpace(value)
+		if len(utf16.Encode([]rune(trimmed))) > authorReasonMaxLength {
+			return nil, validation("validation/too-big", "reason", value)
+		}
+		if trimmed != "" {
+			reason = trimmed
+		}
+	default:
+		return nil, validation("validation/invalid-type", "reason", value)
+	}
+	revision, hasRevision := body["revision"]
+	if hasRevision && !isInteger(revision) {
+		return nil, validation("validation/invalid-type", "revision", revision)
+	}
+	author, err := m.findAuthor(authorID)
+	if err != nil {
+		return nil, err
+	}
+	if hasRevision && number(revision) != number(author["revision"]) {
+		return nil, fail(calmlens.CodeAuthorChanged)
+	}
+	now := m.options.Now()
+	var until any
+	if value, ok := body["statusUntil"].(float64); ok {
+		until = int64(value)
+	}
+	var invalidUntil bool
+	switch status {
+	case string(calmlens.AuthorStatusSuspended):
+		invalidUntil = until == nil || until.(int64) <= now
+	case string(calmlens.AuthorStatusWatched):
+		invalidUntil = until != nil && until.(int64) <= now
+	default:
+		invalidUntil = until != nil
+	}
+	if invalidUntil {
+		return nil, fail(calmlens.CodeAuthorStatusUntilInvalid)
+	}
+	strikes := m.authorStrikes()
+	previous := m.toAuthor(author, strikes)["status"]
+	storedUntil, hadUntil := asNumber(author["statusUntil"])
+	changed := previous != status || hadUntil != (until != nil) || (until != nil && storedUntil != float64(until.(int64)))
+	actor := mockAPIKeyActor()
+	author["status"], author["statusUntil"], author["statusReason"] = status, until, reason
+	author["statusActor"] = calmlens.JSON{"type": actor.Type, "id": actor.ID}
+	author["statusChangedAt"] = now
+	author["revision"] = int64(number(author["revision"])) + 1
+	view := m.toAuthor(author, strikes)
+	if changed {
+		m.events = append(m.events, calmlens.JSON{
+			"id": m.options.CreateID("evt"), "projectId": m.options.ProjectID, "actor": calmlens.JSON{"type": actor.Type, "id": actor.ID},
+			"type": string(calmlens.EventAuthorStatusChanged), "severity": string(calmlens.SeverityHigh), "title": string(calmlens.EventAuthorStatusChanged),
+			"description": nil, "resource": nil, "createdAt": now,
+			"facts": []any{
+				calmlens.JSON{"key": string(calmlens.FactAuthorID), "value": author["authorId"]},
+				calmlens.JSON{"key": string(calmlens.FactStatus), "value": status},
+				calmlens.JSON{"key": string(calmlens.FactPreviousStatus), "value": previous},
+				calmlens.JSON{"key": string(calmlens.FactStatusUntil), "value": until},
+				calmlens.JSON{"key": string(calmlens.FactReason), "value": reason},
+				calmlens.JSON{"key": string(calmlens.FactStrikes), "value": view["strikes"]},
+			},
+		})
+	}
+	return view, nil
 }
 
 // ---- Hash lists -----------------------------------------------------------------------------

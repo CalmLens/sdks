@@ -122,6 +122,16 @@ func (m *AssetUpload) UnmarshalJSON(data []byte) error {
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
 }
 
+func (m *Author) UnmarshalJSON(data []byte) error {
+	type plain Author
+	return decodeModel(data, (*plain)(m), &m.responseJSON)
+}
+
+func (m *AuthorPage) UnmarshalJSON(data []byte) error {
+	type plain AuthorPage
+	return decodeModel(data, (*plain)(m), &m.responseJSON)
+}
+
 func (m *BatchAssetsResponse) UnmarshalJSON(data []byte) error {
 	type plain BatchAssetsResponse
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
@@ -511,6 +521,10 @@ func (m AssetSearchResponse) String() string { return showModel(m) }
 func (m AssetTimelinePage) String() string { return showModel(m) }
 
 func (m AssetUpload) String() string { return showModel(m) }
+
+func (m Author) String() string { return showModel(m) }
+
+func (m AuthorPage) String() string { return showModel(m) }
 
 func (m BatchAssetsResponse) String() string { return showModel(m) }
 

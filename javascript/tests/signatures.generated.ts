@@ -181,6 +181,35 @@ export function checkSignatures(client: CalmLensServerClient): void {
   void client.folders.move({"folderId":"fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P"});
   void client.folders.move({"folderId":"fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P","parentId":null});
   void client.folders.move({"folderId":"fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P","parentId":"fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P"});
+  void client.authors.list({});
+  void client.authors.list({"cursor":"example"});
+  void client.authors.list({"pageSize":1});
+  void client.authors.list({"status":"active"});
+  void client.authors.list({"status":"watched"});
+  void client.authors.list({"status":"suspended"});
+  void client.authors.list({"status":"banned"});
+  void client.authors.list({"sort":"createdAt"});
+  void client.authors.retrieve({"authorId":"example"});
+  // @ts-expect-error authors.retrieve requires authorId
+  void client.authors.retrieve({});
+  void client.authors.retrieve({"authorId":"example"});
+  void client.authors.update({"authorId":"example","status":"suspended"});
+  // @ts-expect-error authors.update requires authorId
+  void client.authors.update({"status":"suspended"});
+  // @ts-expect-error authors.update requires status
+  void client.authors.update({"authorId":"example"});
+  void client.authors.update({"authorId":"example","status":"suspended","statusUntil":1767225600000,"reason":"Spam","revision":3});
+  void client.authors.update({"authorId":"example","status":"active","statusUntil":1767225600000,"reason":"Spam","revision":3});
+  void client.authors.update({"authorId":"example","status":"watched","statusUntil":1767225600000,"reason":"Spam","revision":3});
+  void client.authors.update({"authorId":"example","status":"suspended","statusUntil":1767225600000,"reason":"Spam","revision":3});
+  void client.authors.update({"authorId":"example","status":"banned","statusUntil":1767225600000,"reason":"Spam","revision":3});
+  void client.authors.update({"authorId":"example","status":"suspended","statusUntil":1,"reason":"Spam","revision":3});
+  void client.authors.update({"authorId":"example","status":"suspended","statusUntil":1767225600000,"reason":"example","revision":3});
+  void client.authors.update({"authorId":"example","status":"suspended","statusUntil":1767225600000,"reason":"Spam","revision":1});
+  void client.authors.delete({"authorId":"example"});
+  // @ts-expect-error authors.delete requires authorId
+  void client.authors.delete({});
+  void client.authors.delete({"authorId":"example"});
   void client.hashLists.list({});
   void client.hashLists.list({"cursor":"example"});
   void client.hashLists.list({"pageSize":1});
@@ -367,6 +396,7 @@ export function checkSignatures(client: CalmLensServerClient): void {
   void client.events.list({"cursor":"123_abc","pageSize":100,"types":["usage.free-uploads-exhausted"]});
   void client.events.list({"cursor":"123_abc","pageSize":100,"types":["usage.uploads-paused"]});
   void client.events.list({"cursor":"123_abc","pageSize":100,"types":["upload-preset.daily-limit-reached"]});
+  void client.events.list({"cursor":"123_abc","pageSize":100,"types":["author.status-changed"]});
   void client.events.list({"cursor":"123_abc","pageSize":100,"types":["project.member-joined"]});
   void client.events.list({"cursor":"123_abc","pageSize":100,"types":["project.member-removed"]});
   void client.events.list({"cursor":"123_abc","pageSize":100,"types":["project.member-left"]});

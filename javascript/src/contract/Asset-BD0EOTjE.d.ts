@@ -1,9 +1,5 @@
 import "./Classification-D_gFVKXB.js";
 import * as zod from "zod";
-/**
- * Where the asset is in the pipeline: waiting for its content or its turn (`queued`), being
- * processed, or settled (`completed` or `failed`).
- */
 declare const ASSET_CLASSIFICATION_STATUS_SCHEMA: zod.ZodEnum<{
   completed: "completed";
   failed: "failed";
@@ -266,6 +262,7 @@ declare const ASSET_MODERATION_SCHEMA: zod.ZodObject<{
     type: zod.ZodLiteral<"review-requested">;
     reviewId: zod.ZodString;
     reason: zod.ZodEnum<{
+      held: "held";
       reported: "reported";
       sampled: "sampled";
       uncertain: "uncertain";
@@ -1093,6 +1090,7 @@ declare const ASSET_MODERATION_SCHEMA: zod.ZodObject<{
   pendingReview: zod.ZodNullable<zod.ZodObject<{
     requestedAt: zod.ZodNumber;
     reason: zod.ZodEnum<{
+      held: "held";
       reported: "reported";
       sampled: "sampled";
       uncertain: "uncertain";
@@ -5923,6 +5921,7 @@ declare const ASSET_CLASSIFICATION_SCHEMA: zod.ZodObject<{
       type: zod.ZodLiteral<"review-requested">;
       reviewId: zod.ZodString;
       reason: zod.ZodEnum<{
+        held: "held";
         reported: "reported";
         sampled: "sampled";
         uncertain: "uncertain";
@@ -6750,6 +6749,7 @@ declare const ASSET_CLASSIFICATION_SCHEMA: zod.ZodObject<{
     pendingReview: zod.ZodNullable<zod.ZodObject<{
       requestedAt: zod.ZodNumber;
       reason: zod.ZodEnum<{
+        held: "held";
         reported: "reported";
         sampled: "sampled";
         uncertain: "uncertain";
@@ -11879,6 +11879,7 @@ declare const ASSET_SCHEMA: zod.ZodObject<{
         type: zod.ZodLiteral<"review-requested">;
         reviewId: zod.ZodString;
         reason: zod.ZodEnum<{
+          held: "held";
           reported: "reported";
           sampled: "sampled";
           uncertain: "uncertain";
@@ -12706,6 +12707,7 @@ declare const ASSET_SCHEMA: zod.ZodObject<{
       pendingReview: zod.ZodNullable<zod.ZodObject<{
         requestedAt: zod.ZodNumber;
         reason: zod.ZodEnum<{
+          held: "held";
           reported: "reported";
           sampled: "sampled";
           uncertain: "uncertain";

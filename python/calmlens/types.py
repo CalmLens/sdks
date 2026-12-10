@@ -55,7 +55,7 @@ __all__ = [
     "SemanticStatus", "ServeInit", "SignedAssetUrl", "StoredExtractedText", "SignedUploadToken", "Visibility",
     "WebhookEventPayload", "TextRegion", "DetectedQrCode", "DetectedLink", "EvaluatedLinkDetectionResult", "LinkDetectionResult",
     "ProvenanceSignal", "EvaluatedAiGeneratedDetectionResult", "AiGeneratedDetectionResult", "LinkDetectionFeatureOptions", "AiGeneratedDetectionFeatureOptions", "HashMatch", "HashListAction", "HashList", "HashListEntry",
-    "HashListPage", "HashListEntryPage", "PolicyPresetId", "CategoryPolicySettings", "CategorySettings", "PolicySettings",
+    "HashListPage", "HashListEntryPage", "AuthorStatus", "Author", "AuthorPage", "PolicyPresetId", "CategoryPolicySettings", "CategorySettings", "PolicySettings",
     "PolicyPresetMode", "PolicyPreset", "Policy", "PolicyPage", "LensPage", "EvaluatedOcrResult",
     "CategoryPolicySettingsPatch", "CategorySettingsPatch", "PolicySettingsPatch", "HumanReviewSettingsPatch",
     "PublicProjectSettingsPatch",
@@ -155,7 +155,7 @@ KnownEventType = Literal["asset.uploaded", "asset.classified", "asset.region-res
                          "asset.progress-updated", "asset.media-ready", "asset.deleted", "asset.content-removed", "asset.retried",
                          "asset.review-requested", "asset.reported", "asset.review-completed", "asset.hash-matched",
                          "usage.free-uploads-exhausted", "usage.uploads-paused", "upload-preset.daily-limit-reached",
-                         "project.member-joined", "project.member-removed", "project.member-left",
+                         "author.status-changed", "project.member-joined", "project.member-removed", "project.member-left",
                          "project.member-role-changed", "project.invitation-sent", "project.transferred",
                          "api-key.created", "api-key.revoked", "api-key.deleted", "connector.disabled"]
 #: Event types. New types may be added; ignore ones you don't handle.
@@ -176,7 +176,8 @@ EventFactKey = Union[Literal[
     "member-user-id", "member-name", "role", "previous-role", "invitee-email", "previous-organisation-id",
     "previous-organisation-name", "organisation-name", "method", "api-keys-revoked", "connectors-paused",
     "key-id", "key-name", "created-by-name", "revoked-by-name", "deleted-by-name", "connector-id",
-    "connector-name", "connector-type", "consecutive-failures", "last-error", "test",
+    "connector-name", "connector-type", "consecutive-failures", "last-error", "author-id", "status-until",
+    "strikes", "test",
 ], str]
 #: A registered fact value: text, an integer count, a time in epoch milliseconds (such as
 #: ``resumes-at``), a boolean, a list of values (such as ``flagged-categories``) or ``None``.
@@ -185,6 +186,10 @@ EventFactValue = Any
 #: What a hash list's matches do (request values): ``flag`` reports matches, ``block`` also blocks
 #: close matches. Responses may add others.
 HashListAction = Literal["flag", "block"]
+
+#: An author's status (request values): ``active``, ``watched`` (their uploads are held for review),
+#: ``suspended`` (until ``statusUntil``) or ``banned``. Responses may add others.
+AuthorStatus = Literal["active", "watched", "suspended", "banned"]
 
 #: Raw bytes accepted by ``Content.data``: bytes-like objects or a binary file object.
 BinaryData = Union[bytes, bytearray, memoryview, BinaryIO]
@@ -752,9 +757,9 @@ ActorType = Union[Literal["user", "api-key", "automated", "system"], str]
 
 
 #: Why an asset joined the human review queue: ``sampled`` (a share of decisions picked for
-#: review), ``uncertain`` (a decision the policy wasn't sure of) or ``reported``
-#: (:meth:`~calmlens.client.Assets.request_review`).
-HumanReviewReason = Literal["sampled", "uncertain", "reported"]
+#: review), ``uncertain`` (a decision the policy wasn't sure of), ``reported``
+#: (:meth:`~calmlens.client.Assets.request_review`) or ``held`` (an upload from a watched author).
+HumanReviewReason = Literal["sampled", "uncertain", "reported", "held"]
 
 
 class AssetHistoryActor(CalmLensObject):
@@ -1514,6 +1519,40 @@ class EventsPage(ListObject[Event]):
     #: Event types this feed never includes, because the API key lacks the permission to see them.
     #: Give the key that permission to receive them.
     excluded_types: list[EventType]
+
+
+# ---- Authors ----------------------------------------------------------------------------------
+
+
+class Author(CalmLensObject):
+    """The project's record of an ``authorId`` its uploads name: when CalmLens first and last saw
+    them, their strikes and their status."""
+    #: The ``authorId`` your uploads name.
+    author_id: str
+    status: Union[AuthorStatus, str]
+    #: When a ``suspended`` (or ``watched``) status ends, in epoch milliseconds; ``None`` when it
+    #: doesn't.
+    status_until: Optional[int]
+    #: The reason given with the status, or ``None``.
+    status_reason: Optional[str]
+    #: Who set the status; ``None`` before anyone has.
+    status_actor: Optional[Actor]
+    status_changed_at: Optional[int]
+    #: Uploads whose current decision blocks or purges them.
+    strikes: int
+    #: When the latest strike was recorded, or ``None``.
+    last_strike_at: Optional[int]
+    first_seen_at: int
+    last_seen_at: int
+    #: Changes with each update: pass it as ``revision`` to refuse an update if the author changed.
+    revision: int
+
+
+class AuthorPage(ListObject[Author]):
+    """One page of the project's authors, most recently seen first unless ``sort`` says otherwise."""
+    items: List[Author]
+    has_more: bool
+    next_cursor: Optional[str]
 
 
 # ---- Request options --------------------------------------------------------------------------

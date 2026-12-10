@@ -709,6 +709,10 @@ impl ServerClient {
     pub fn folders(&self) -> FoldersClient<'_> {
         FoldersClient(self)
     }
+    /// Author operations: the project's record of each `author_id` its uploads name.
+    pub fn authors(&self) -> AuthorsClient<'_> {
+        AuthorsClient(self)
+    }
     /// Hash list operations.
     pub fn hash_lists(&self) -> HashListsClient<'_> {
         HashListsClient(self)
@@ -2285,6 +2289,68 @@ impl FoldersClient<'_> {
             .call_empty(
                 self.0
                     .prepare_for("folders.delete", Method::DELETE, &path, &[])?,
+            )
+            .await
+    }
+}
+
+/// Author operations. Get it from [`ServerClient::authors`].
+///
+/// Authors are the project's record of each `author_id` its uploads name: when CalmLens first and
+/// last saw them, their strikes (uploads whose current decision blocks or purges them) and a
+/// status. Refuse new content from `suspended` and `banned` authors in your app.
+#[derive(Debug, Clone, Copy)]
+pub struct AuthorsClient<'a>(&'a ServerClient);
+impl AuthorsClient<'_> {
+    fn path(&self, author_id: &str) -> Result<String> {
+        self.0.project_path(&format!("authors/{}", id(author_id)?))
+    }
+    /// One page of the project's authors, most recently seen first unless `sort` says
+    /// otherwise. `status` matches the stored status, so check each author's `status`. Pass the
+    /// page's `next_cursor` as `cursor` for the next page.
+    pub async fn list(&self, options: ListAuthors) -> Result<AuthorPage> {
+        let mut query = Query::default();
+        query.opt("cursor", options.cursor.as_ref());
+        query.opt("pageSize", options.page_size);
+        query.opt("status", options.status.as_ref().map(AuthorStatus::as_str));
+        query.opt("sort", options.sort.as_ref());
+        let request = self.0.prepare_for(
+            "authors.list",
+            Method::GET,
+            &self.0.project_path("authors")?,
+            &query.0,
+        )?;
+        self.0.call(request).await
+    }
+    /// Retrieves an author by the `author_id` your uploads name. Fails with `author/not-found`
+    /// when no upload has named them.
+    pub async fn retrieve(&self, options: AuthorId) -> Result<Author> {
+        let path = self.path(&options.author_id)?;
+        self.0
+            .call(
+                self.0
+                    .prepare_for("authors.retrieve", Method::GET, &path, &[])?,
+            )
+            .await
+    }
+    /// Watches, suspends, bans or reinstates an author. Their later uploads follow the new
+    /// status; uploads already decided don't change. Records an `author.status-changed` event.
+    pub async fn update(&self, options: UpdateAuthor) -> Result<Author> {
+        let path = self.path(&options.author_id)?;
+        let request = self
+            .0
+            .prepare_for("authors.update", Method::PATCH, &path, &[])?
+            .json(&options)?;
+        self.0.call(request).await
+    }
+    /// Deletes the author's record and strikes. Their assets stay; a later upload naming the
+    /// author starts a new record.
+    pub async fn delete(&self, options: AuthorId) -> Result<()> {
+        let path = self.path(&options.author_id)?;
+        self.0
+            .call_empty(
+                self.0
+                    .prepare_for("authors.delete", Method::DELETE, &path, &[])?,
             )
             .await
     }

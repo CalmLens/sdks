@@ -34,6 +34,9 @@ import type {
   AssetSearchResponse,
   AssetTimelinePage,
   AssignPolicyOptions,
+  Author,
+  AuthorIdOptions,
+  AuthorPage,
   BatchAssetsOptions,
   BatchAssetsResponse,
   CalmLensServerClientOptions,
@@ -68,6 +71,7 @@ import type {
   ListAssetChildrenOptions,
   ListAssetsOptions,
   ListAssetTimelineOptions,
+  ListAuthorsOptions,
   ListEventsOptions,
   ListFoldersOptions,
   ListHashListEntriesOptions,
@@ -97,6 +101,7 @@ import type {
   SignUploadTokenOptions,
   SubmitAssetOptions,
   UpdateAssetOptions,
+  UpdateAuthorOptions,
   UpdateFolderOptions,
   UpdateHashListOptions,
   UpdateLensOptions,
@@ -1016,6 +1021,57 @@ export default class CalmLensServerClient {
             body: { parentId },
           },
         );
+      },
+    };
+  }
+
+  /**
+   * Authors are the project's record of each `authorId` its uploads name: when CalmLens first and
+   * last saw them, their strikes (uploads whose current decision blocks or purges them) and a
+   * status. Refuse new content from `suspended` and `banned` authors in your app; a `watched`
+   * author's uploads are held for review.
+   */
+  get authors() {
+    const authorPath = (authorId: unknown) =>
+      `${this.#projectPath}/authors/${requireId(authorId, "Author ID")}`;
+    return {
+      /** Lists the project's authors, most recently seen first unless `sort` says otherwise. */
+      list: (
+        options: ListAuthorsOptions = {},
+        requestOptions?: RequestOptions,
+      ): ListPromise<AuthorPage> =>
+        this.#paginate("authors.list", options, requestOptions, (query) =>
+          this.#send("authors.list", requestOptions, "GET", `${this.#projectPath}/authors`, {
+            query,
+          }),
+        ),
+
+      retrieve: async (
+        options: AuthorIdOptions,
+        requestOptions?: RequestOptions,
+      ): Promise<CalmLensResponse<Author>> => {
+        const { authorId } = checked("authors.retrieve", options);
+        return this.#send("authors.retrieve", requestOptions, "GET", authorPath(authorId));
+      },
+
+      /**
+       * Watches, suspends, bans or reinstates an author. Their later uploads follow the new status;
+       * uploads already decided don't change.
+       */
+      update: async (
+        options: UpdateAuthorOptions,
+        requestOptions?: RequestOptions,
+      ): Promise<CalmLensResponse<Author>> => {
+        const { authorId, ...body } = checked("authors.update", options);
+        return this.#send("authors.update", requestOptions, "PATCH", authorPath(authorId), {
+          body,
+        });
+      },
+
+      /** Deletes the author's record and strikes. Their assets stay. */
+      delete: async (options: AuthorIdOptions, requestOptions?: RequestOptions): Promise<void> => {
+        const { authorId } = checked("authors.delete", options);
+        await this.#send("authors.delete", requestOptions, "DELETE", authorPath(authorId));
       },
     };
   }

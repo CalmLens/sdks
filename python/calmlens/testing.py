@@ -428,8 +428,8 @@ def _wire_grants(grants: list[MockApiKeyGrant]) -> list[dict[str, Any]]:
 
 
 class InMemoryMockDatabaseStorage:
-    """Assets, folders, hash lists, hash list entries and events by ID; inspect or seed them
-    between calls."""
+    """Assets, folders, hash lists, hash list entries and events by ID, and authors by project and
+    author ID; inspect or seed them between calls."""
 
     def __init__(self) -> None:
         #: Each record is the API's JSON (camelCase keys), as ``to_dict()`` returns it.
@@ -437,6 +437,9 @@ class InMemoryMockDatabaseStorage:
         self.folders: dict[str, dict[str, Any]] = {}
         self.hash_lists: dict[str, dict[str, Any]] = {}
         self.hash_list_entries: dict[str, dict[str, Any]] = {}
+        #: Author records by project ID, then author ID. A record's ``createdAt`` is when it began
+        #: (its ``firstSeenAt``); its strikes are counted from the uploads when it is read.
+        self.authors: dict[str, dict[str, dict[str, Any]]] = {}
         self.events: list[dict[str, Any]] = []
 
 
@@ -864,6 +867,12 @@ _IDEMPOTENCY_KEY = re.compile(r"[\x21-\x7e](?:[\x20-\x7e]{0,253}[\x21-\x7e])?")
 #: A PDQ hash, as the API accepts it once trimmed and lowercased.
 _PDQ_HASH = re.compile(r"[0-9a-f]{64}")
 _HASH_LIST_ACTIONS = ("flag", "block")
+#: The statuses an author can have (Author.ts, AUTHOR_STATUSES).
+_AUTHOR_STATUSES = ("active", "watched", "suspended", "banned")
+#: The fields an author update takes (AUTHOR_UPDATE_BODY_SCHEMA, a strict schema).
+_AUTHOR_UPDATE_KEYS = ("status", "statusUntil", "reason", "revision")
+#: The longest reason an author update takes, once trimmed (AUTHOR_STATUS_REASON_MAX_LENGTH).
+_AUTHOR_REASON_MAX_LENGTH = 500
 #: Content a browser could run as a document, which the CDN serves as a download.
 _ACTIVE_CONTENT_TYPES = {"image/svg+xml", "application/xhtml+xml", "text/html", "application/xml", "text/xml"}
 
@@ -884,7 +893,8 @@ _OPERATIONS = frozenset({
     "assets.move", "assets.retry", "assets.decide", "assets.requestReview",
     "assets.removeContent", "assets.delete", "assets.batch", "text.classify", "cdn.serve", "cdn.getAssetInfo", "events.list",
     "events.pages", "events.retrieveAsset", "folders.list", "folders.iterate", "folders.retrieve", "folders.create", "folders.update",
-    "folders.delete", "folders.move", "hashLists.list", "hashLists.iterate", "hashLists.retrieve", "hashLists.create",
+    "folders.delete", "folders.move", "authors.list", "authors.retrieve", "authors.update", "authors.delete",
+    "hashLists.list", "hashLists.iterate", "hashLists.retrieve", "hashLists.create",
     "hashLists.update", "hashLists.delete", "hashLists.listEntries", "hashLists.iterateEntries", "hashLists.addEntry",
     "hashLists.removeEntry", "policies.list", "policies.iterate", "policies.retrieve", "policies.create",
     "policies.update", "policies.reset", "policies.upgrade", "policies.setAutomaticUpdates", "policies.delete",
@@ -1180,6 +1190,12 @@ def _validation_message(operation: str, path: str, code: str, value: Any = _ABSE
                 and not float(value).is_integer())
     return (MOCK_VALIDATION_MESSAGES[index].replace("{received}", _received_type(value))
             .replace("{number}", "int" if fraction else "number").replace("{key}", key or ""))
+
+
+def _is_whole_number(value: Any) -> bool:
+    """Whether a JSON value is a whole number, as JavaScript's ``Number.isInteger`` reads it."""
+    return not isinstance(value, bool) and (isinstance(value, int) or (
+        isinstance(value, float) and math.isfinite(value) and value.is_integer()))
 
 
 def _invalid_field(code: str, path: str, value: Any = _ABSENT, key: str | None = None,
@@ -2167,6 +2183,10 @@ class MockCalmLensServerClient(CalmLensServerClient):
             if route in ("folders", "hash-lists"):
                 kind = {"folders": "folders", "hash-lists": "hashLists"}[route]
                 return [f"{kind}.list", f"{kind}.iterate"] if method == "GET" else [f"{kind}.create"]
+            if route == "authors":
+                return ["authors.list"]
+            if len(parts) == 4 and parts[2] == "authors":
+                return ["authors." + {"GET": "retrieve", "PATCH": "update", "DELETE": "delete"}.get(method, "")]
             if route == "policy":
                 return ["policies.retrieveAssigned"] if method == "GET" else ["policies.assign"]
             if route == "upload-presets":
@@ -2464,6 +2484,20 @@ class MockCalmLensServerClient(CalmLensServerClient):
             policy = self._find_policy(str(body.get("policyId")))
             self._project_policy_id = policy["id"]
             return self._policy_view(policy)
+        if resource == "authors":
+            if len(parts) == 1:
+                if method != "GET":
+                    raise _Failure(error_codes.REQUEST_ROUTE_NOT_FOUND, f"No route for {method} /authors")
+                return self._list_authors(query)
+            if len(parts) > 2 or method not in ("GET", "PATCH", "DELETE"):
+                raise _Failure(error_codes.REQUEST_ROUTE_NOT_FOUND, f"No route for {method} /{'/'.join(parts)}")
+            if method == "GET":
+                return self._author_view(self._author(parts[1]))
+            if method == "PATCH":
+                return self._update_author(parts[1], body)
+            self._author(parts[1])
+            del self._project_authors()[parts[1]]
+            return None
         if resource == "hash-lists":
             if method == "GET":
                 lists = [h for h in self.database_storage.hash_lists.values()
@@ -2662,6 +2696,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
                                "linkDetection": None},
         }
         self._processing_options[asset["id"]] = processing_options
+        if asset["authorId"]:
+            self._touch_author(asset["authorId"], now)
         if not final:
             self._uploads[asset["id"]] = {"queue": queue, "total": total}
             self.database_storage.assets[asset["id"]] = asset
@@ -3276,6 +3312,117 @@ class MockCalmLensServerClient(CalmLensServerClient):
         return folder
 
     # Hash lists: kept in memory for the mock's lifetime. Uploads aren't matched against them.
+
+    # Authors: like AuthorModel.ts, an upload naming an ``authorId`` creates or touches its author,
+    # and the author's strikes are their uploads whose current decision blocks or purges them. The
+    # mock counts strikes when it reads an author, from the uploads since the author's record began,
+    # so a deleted author's earlier uploads don't count again; ``lastStrikeAt`` is the latest such
+    # upload's ``updatedAt``. The mock has no author rule, and a watched author's uploads aren't held.
+
+    def _project_authors(self) -> dict[str, dict[str, Any]]:
+        return self.database_storage.authors.setdefault(self.project_id, {})
+
+    def _touch_author(self, author_id: str, seen_at: int) -> None:
+        authors = self._project_authors()
+        author = authors.get(author_id)
+        if author is not None:
+            author["lastSeenAt"] = max(author["lastSeenAt"], seen_at)
+            return
+        authors[author_id] = {"id": author_id, "authorId": author_id, "status": "active", "statusUntil": None,
+                              "statusReason": None, "statusActor": None, "statusChangedAt": None, "strikes": 0,
+                              "lastStrikeAt": None, "createdAt": seen_at, "lastSeenAt": seen_at, "revision": 1}
+
+    def _author(self, author_id: str) -> dict[str, Any]:
+        author = self._project_authors().get(author_id)
+        if author is None:
+            raise _Failure(error_codes.AUTHOR_NOT_FOUND)
+        return author
+
+    def _count_strikes(self) -> None:
+        """Count every author's strikes from the project's uploads, as the API keeps them."""
+        authors = self._project_authors()
+        for author in authors.values():
+            author["strikes"], author["lastStrikeAt"] = 0, None
+        for asset in self._project_assets():
+            owner = authors.get(asset.get("authorId") or "")
+            decision = asset["classification"]["moderation"]["decision"]
+            if owner is None or asset.get("parentId") or asset["createdAt"] < owner["createdAt"] \
+                    or decision not in ("blocked", "purged"):
+                continue
+            owner["strikes"] += 1
+            owner["lastStrikeAt"] = max(owner["lastStrikeAt"] or 0, asset.get("updatedAt") or asset["createdAt"])
+
+    def _author_view(self, author: dict[str, Any], counted: bool = False) -> dict[str, Any]:
+        """The author as the API returns it: a status whose ``statusUntil`` has passed has ended."""
+        if not counted:
+            self._count_strikes()
+        ended = author["statusUntil"] is not None and author["statusUntil"] <= self.now()
+        return {"authorId": author["authorId"], "status": "active" if ended else author["status"],
+                "statusUntil": None if ended else author["statusUntil"],
+                "statusReason": None if ended else author["statusReason"],
+                "statusActor": None if ended else copy.deepcopy(author["statusActor"]),
+                "statusChangedAt": author["statusUntil"] if ended else author["statusChangedAt"],
+                "strikes": author["strikes"], "lastStrikeAt": author["lastStrikeAt"],
+                "firstSeenAt": author["createdAt"], "lastSeenAt": author["lastSeenAt"], "revision": author["revision"]}
+
+    def _list_authors(self, query: dict[str, Any]) -> dict[str, Any]:
+        """``GET /projects/:projectId/authors``: most recently seen first unless ``sort`` says
+        otherwise, filtered by stored ``status``."""
+        status = query.get("status")
+        if status is not None and status not in _AUTHOR_STATUSES:
+            raise _invalid_field(error_codes.VALIDATION_INVALID_VALUE, "status", status)
+        self._count_strikes()
+        authors = [a for a in self._project_authors().values() if status is None or a["status"] == status]
+        page = self._page(authors, query, f"authors:{self.project_id}:{status or ''}",
+                          fields=("lastSeenAt", "createdAt", "strikes", "id"),
+                          default=[{"field": "lastSeenAt", "direction": "desc"}])
+        page["items"] = [self._author_view(author, counted=True) for author in page["items"]]
+        return page
+
+    def _update_author(self, author_id: str, body: dict[str, Any]) -> dict[str, Any]:
+        """``PATCH /projects/:projectId/authors/:authorId``, like AuthorApi.ts: the body is checked
+        first, then a ``revision`` other than the author's is ``author/changed``, then
+        ``statusUntil`` must be a future time for ``suspended``, may be one for ``watched`` and is
+        refused for ``active`` and ``banned``. A change of status or ``statusUntil`` records
+        ``author.status-changed``."""
+        unknown = next((key for key in body if key not in _AUTHOR_UPDATE_KEYS), None)
+        if unknown is not None:
+            raise _invalid_field(error_codes.VALIDATION_UNKNOWN_FIELD, "", body, unknown)
+        status = body.get("status", _ABSENT)
+        if not isinstance(status, str) or status not in _AUTHOR_STATUSES:
+            raise _invalid_field(error_codes.VALIDATION_INVALID_VALUE, "status", status)
+        until = body.get("statusUntil")
+        if until is not None and not _is_whole_number(until):
+            raise _invalid_field(error_codes.VALIDATION_INVALID_TYPE, "statusUntil", until)
+        reason = body.get("reason")
+        if reason is not None and not isinstance(reason, str):
+            raise _invalid_field(error_codes.VALIDATION_INVALID_TYPE, "reason", reason)
+        trimmed = reason.strip() if isinstance(reason, str) else None
+        if trimmed is not None and len(trimmed) > _AUTHOR_REASON_MAX_LENGTH:
+            raise _invalid_field(error_codes.VALIDATION_TOO_BIG, "reason", reason)
+        revision = body.get("revision", _ABSENT)
+        if revision is not _ABSENT and not _is_whole_number(revision):
+            raise _invalid_field(error_codes.VALIDATION_INVALID_TYPE, "revision", revision)
+        author = self._author(author_id)
+        if revision is not _ABSENT and revision != author["revision"]:
+            raise _Failure(error_codes.AUTHOR_CHANGED)
+        now = self.now()
+        until = None if until is None else int(until)
+        invalid_until = (until is None or until <= now if status == "suspended"
+                         else until is not None and until <= now if status == "watched"
+                         else until is not None)
+        if invalid_until:
+            raise _Failure(error_codes.AUTHOR_STATUS_UNTIL_INVALID)
+        previous = self._author_view(author)["status"]
+        changed = previous != status or author["statusUntil"] != until
+        author.update(status=status, statusUntil=until, statusReason=trimmed or None,
+                      statusActor=dict(_MOCK_API_KEY_ACTOR), statusChangedAt=now, revision=author["revision"] + 1)
+        if changed:
+            self.enqueue_event("author.status-changed", severity="high", facts=[
+                {"key": "author-id", "value": author["authorId"]}, {"key": "status", "value": status},
+                {"key": "previous-status", "value": previous}, {"key": "status-until", "value": until},
+                {"key": "reason", "value": author["statusReason"]}, {"key": "strikes", "value": author["strikes"]}])
+        return self._author_view(author, counted=True)
 
     def _hash_list(self, hash_list_id: str) -> dict[str, Any]:
         hash_list = self.database_storage.hash_lists.get(hash_list_id)

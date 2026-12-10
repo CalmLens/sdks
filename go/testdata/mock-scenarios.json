@@ -4318,6 +4318,444 @@
       ]
     },
     {
+      "name": "authors are recorded from uploads, collect strikes and take statuses",
+      "mock": {},
+      "steps": [
+        {
+          "operation": "text.classify",
+          "args": {
+            "text": "First post",
+            "authorId": "user/42 é"
+          },
+          "save": "first",
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "text.classify",
+          "args": {
+            "text": "Second post",
+            "authorId": "user/42 é"
+          },
+          "save": "second",
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "text.classify",
+          "args": {
+            "text": "Other post",
+            "authorId": "user-7"
+          },
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "authors.retrieve",
+          "args": {
+            "authorId": "user/42 é"
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "authorId": "user/42 é",
+              "status": "active",
+              "statusUntil": null,
+              "statusReason": null,
+              "statusActor": null,
+              "statusChangedAt": null,
+              "strikes": 0,
+              "lastStrikeAt": null,
+              "firstSeenAt": {
+                "$ref": "first.createdAt"
+              },
+              "lastSeenAt": {
+                "$ref": "second.createdAt"
+              },
+              "revision": 1
+            }
+          }
+        },
+        {
+          "operation": "mock.decide",
+          "args": {
+            "assetId": {
+              "$ref": "second.id"
+            },
+            "outcome": "blocked"
+          }
+        },
+        {
+          "operation": "authors.retrieve",
+          "args": {
+            "authorId": "user/42 é"
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "strikes": 1
+            }
+          }
+        },
+        {
+          "operation": "authors.list",
+          "args": {
+            "sort": "-strikes"
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 2,
+              "items.0.authorId": "user/42 é",
+              "items.0.strikes": 1,
+              "items.1.authorId": "user-7",
+              "items.1.strikes": 0,
+              "hasMore": false,
+              "nextCursor": null
+            }
+          }
+        },
+        {
+          "operation": "authors.list",
+          "args": {
+            "status": "suspended"
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 0
+            }
+          }
+        },
+        {
+          "operation": "events.list",
+          "args": {},
+          "save": "feed",
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "authors.update",
+          "args": {
+            "authorId": "user/42 é",
+            "status": "suspended",
+            "statusUntil": 4102444800000,
+            "reason": "  Spam  ",
+            "revision": 1
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "authorId": "user/42 é",
+              "status": "suspended",
+              "statusUntil": 4102444800000,
+              "statusReason": "Spam",
+              "statusActor.type": "api-key",
+              "strikes": 1,
+              "revision": 2
+            }
+          }
+        },
+        {
+          "operation": "events.list",
+          "args": {
+            "cursor": {
+              "$ref": "feed.nextCursor"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 1,
+              "items.0.type": "author.status-changed",
+              "items.0.facts": [
+                {
+                  "key": "author-id",
+                  "value": "user/42 é"
+                },
+                {
+                  "key": "status",
+                  "value": "suspended"
+                },
+                {
+                  "key": "previous-status",
+                  "value": "active"
+                },
+                {
+                  "key": "status-until",
+                  "value": 4102444800000
+                },
+                {
+                  "key": "reason",
+                  "value": "Spam"
+                },
+                {
+                  "key": "strikes",
+                  "value": 1
+                }
+              ]
+            }
+          }
+        },
+        {
+          "operation": "authors.list",
+          "args": {
+            "status": "suspended"
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 1,
+              "items.0.authorId": "user/42 é"
+            }
+          }
+        },
+        {
+          "operation": "authors.update",
+          "args": {
+            "authorId": "user/42 é",
+            "status": "active",
+            "revision": 1
+          },
+          "expect": {
+            "error": {
+              "code": "author/changed",
+              "status": 409,
+              "kind": "conflict"
+            }
+          }
+        },
+        {
+          "operation": "authors.update",
+          "args": {
+            "authorId": "user/42 é",
+            "status": "suspended"
+          },
+          "expect": {
+            "error": {
+              "code": "author/status-until-invalid",
+              "status": 422,
+              "kind": "unprocessable-entity"
+            }
+          }
+        },
+        {
+          "operation": "authors.update",
+          "args": {
+            "authorId": "user/42 é",
+            "status": "banned",
+            "statusUntil": 4102444800000
+          },
+          "expect": {
+            "error": {
+              "code": "author/status-until-invalid",
+              "status": 422,
+              "kind": "unprocessable-entity"
+            }
+          }
+        },
+        {
+          "operation": "authors.update",
+          "args": {
+            "authorId": "user/42 é",
+            "status": "watched",
+            "statusUntil": 1000
+          },
+          "expect": {
+            "error": {
+              "code": "author/status-until-invalid",
+              "status": 422,
+              "kind": "unprocessable-entity"
+            }
+          }
+        },
+        {
+          "operation": "authors.update",
+          "args": {
+            "authorId": "user/42 é",
+            "status": "banned"
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "status": "banned",
+              "statusUntil": null,
+              "statusReason": null,
+              "revision": 3
+            }
+          }
+        },
+        {
+          "operation": "authors.delete",
+          "args": {
+            "authorId": "user/42 é"
+          },
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "authors.retrieve",
+          "args": {
+            "authorId": "user/42 é"
+          },
+          "expect": {
+            "error": {
+              "code": "author/not-found",
+              "status": 404,
+              "kind": "not-found"
+            }
+          }
+        },
+        {
+          "operation": "authors.update",
+          "args": {
+            "authorId": "user/42 é",
+            "status": "watched"
+          },
+          "expect": {
+            "error": {
+              "code": "author/not-found",
+              "status": 404,
+              "kind": "not-found"
+            }
+          }
+        },
+        {
+          "operation": "authors.delete",
+          "args": {
+            "authorId": "user/42 é"
+          },
+          "expect": {
+            "error": {
+              "code": "author/not-found",
+              "status": 404,
+              "kind": "not-found"
+            }
+          }
+        },
+        {
+          "operation": "text.classify",
+          "args": {
+            "text": "Third post",
+            "authorId": "user/42 é"
+          },
+          "save": "third",
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "authors.retrieve",
+          "args": {
+            "authorId": "user/42 é"
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "status": "active",
+              "strikes": 0,
+              "firstSeenAt": {
+                "$ref": "third.createdAt"
+              },
+              "revision": 1
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "author updates and lists are checked like the API's schema",
+      "untypedArgs": "A status the API doesn't define can't be held by the SDK's option types.",
+      "mock": {},
+      "steps": [
+        {
+          "operation": "text.classify",
+          "args": {
+            "text": "Post",
+            "authorId": "user-7"
+          },
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "authors.update",
+          "args": {
+            "authorId": "user-7",
+            "status": "paused"
+          },
+          "expect": {
+            "error": {
+              "code": "validation/invalid-request",
+              "status": 400,
+              "message": "status: Invalid option: expected one of \"active\"|\"watched\"|\"suspended\"|\"banned\"",
+              "details": {
+                "issues": [
+                  {
+                    "path": "status",
+                    "message": "Invalid option: expected one of \"active\"|\"watched\"|\"suspended\"|\"banned\"",
+                    "code": "validation/invalid-value"
+                  }
+                ]
+              },
+              "kind": "bad-request"
+            }
+          }
+        },
+        {
+          "operation": "authors.list",
+          "args": {
+            "status": "paused"
+          },
+          "expect": {
+            "error": {
+              "code": "validation/invalid-request",
+              "status": 400,
+              "message": "status: Invalid option: expected one of \"active\"|\"watched\"|\"suspended\"|\"banned\"",
+              "details": {
+                "issues": [
+                  {
+                    "path": "status",
+                    "message": "Invalid option: expected one of \"active\"|\"watched\"|\"suspended\"|\"banned\"",
+                    "code": "validation/invalid-value"
+                  }
+                ]
+              },
+              "kind": "bad-request"
+            }
+          }
+        },
+        {
+          "operation": "authors.list",
+          "args": {
+            "sort": "-name"
+          },
+          "expect": {
+            "error": {
+              "code": "validation/invalid-request",
+              "status": 400,
+              "message": "sort: Sort by `lastSeenAt` or `createdAt` or `strikes` or `id`",
+              "details": {
+                "issues": [
+                  {
+                    "path": "sort",
+                    "message": "Sort by `lastSeenAt` or `createdAt` or `strikes` or `id`",
+                    "code": "validation/invalid-value"
+                  }
+                ]
+              },
+              "kind": "bad-request"
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "upload presets, settings and metadata fields are ensured by key with revisions",
       "mock": {},
       "steps": [
@@ -15276,6 +15714,34 @@
           "args": {
             "failure": "transport-error",
             "operation": "events.list"
+          }
+        },
+        {
+          "operation": "mock.failNext",
+          "args": {
+            "failure": "transport-error",
+            "operation": "authors.list"
+          }
+        },
+        {
+          "operation": "mock.failNext",
+          "args": {
+            "failure": "transport-error",
+            "operation": "authors.retrieve"
+          }
+        },
+        {
+          "operation": "mock.failNext",
+          "args": {
+            "failure": "transport-error",
+            "operation": "authors.update"
+          }
+        },
+        {
+          "operation": "mock.failNext",
+          "args": {
+            "failure": "transport-error",
+            "operation": "authors.delete"
           }
         },
         {

@@ -1,0 +1,65 @@
+# frozen_string_literal: true
+
+module CalmLens
+  # Authors are the project's record of each `author_id` its uploads name: when CalmLens first and
+  # last saw them, their strikes (uploads whose current decision blocks or purges them) and a
+  # status. Refuse new content from `suspended` and `banned` authors in your app; a `watched`
+  # author's uploads are held for review. Reach it through {ServerClient#authors}.
+  class Authors < Resource
+    # The prefix of this resource's operations in Internal::OPTION_KEYS.
+    OPERATIONS = 'authors'
+
+    # Lists one page of the project's authors, most recently seen first unless `sort` says otherwise.
+    # @option options [String] :cursor the previous page's `next_cursor`
+    # @option options [Integer] :page_size 1 to 100, default 50
+    # @option options [String] :status `active`, `watched`, `suspended` or `banned`: matches the
+    #   stored status, so check each author's `status`
+    # @option options [String] :sort `lastSeenAt`, `createdAt`, `strikes` and `id`, at most two,
+    #   comma-separated, descending when prefixed with `-`; `-lastSeenAt` by default
+    # @return [AuthorPage] {Page#auto_paging_each} fetches the rest.
+    def list(**options)
+      call(options, __method__) do |api, request|
+        page(AuthorPage, request('GET', project('authors'), query: api, request_options: request), options) { list(**_1) }
+      end
+    end
+
+    # @param author_id [String] the `author_id` your uploads name; any text
+    # @return [Author]
+    def retrieve(author_id, **options)
+      call(with_ids(options, author_id: author_id), __method__) do |api, request|
+        build(Author, request('GET', author_path(api), request_options: request))
+      end
+    end
+
+    # Watches, suspends, bans or reinstates an author. Their later uploads follow the new status;
+    # uploads already decided don't change. Records an `author.status-changed` event.
+    # @param author_id [String]
+    # @option options [String] :status `active`, `watched`, `suspended` or `banned`
+    # @option options [Integer, nil] :status_until when the status ends, in milliseconds since the
+    #   epoch: required for `suspended`, optional for `watched`
+    # @option options [String, nil] :reason
+    # @option options [Integer] :revision the `revision` you last read, to refuse the update if the
+    #   author changed since
+    # @return [Author]
+    def update(author_id, **options)
+      call(with_ids(options, author_id: author_id), __method__) do |api, request|
+        build(Author, request('PATCH', author_path(api), body: without(api, 'authorId'), request_options: request))
+      end
+    end
+
+    # Deletes the author's record and strikes. Their assets stay, and a later upload naming the
+    # author starts a new record.
+    # @param author_id [String]
+    # @return [nil]
+    def delete(author_id, **options)
+      call(with_ids(options, author_id: author_id), __method__) do |api, request|
+        request('DELETE', author_path(api), request_options: request)
+        nil
+      end
+    end
+
+    private
+
+    def author_path(api) = project("authors/#{Internal.segment(api['authorId'])}")
+  end
+end

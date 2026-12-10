@@ -532,6 +532,75 @@ func (s *TextService) Classify(ctx context.Context, options ClassifyTextOptions)
 	return s.c.Assets.submit(ctx, SubmitAssetOptions{Name: options.Name, Content: &Content{Type: "text/plain", PlainText: &options.Text}, Visibility: options.Visibility, ProcessingOptions: options.ProcessingOptions, Metadata: options.Metadata, Tags: options.Tags, AuthorID: options.AuthorID, Context: options.Context, ExternalID: options.ExternalID, ExternalURL: options.ExternalURL, FolderID: options.FolderID, UploadPresetID: options.UploadPresetID, Params: options.Params}, true)
 }
 
+// AuthorsService manages the project's authors: its record of each authorId its uploads name,
+// with when CalmLens first and last saw them, their strikes (uploads whose current decision
+// blocks or purges them) and a status. Refuse new content from suspended and banned authors in
+// your app; a watched author's uploads are held for review.
+type AuthorsService struct{ c *ServerClient }
+
+// List returns one page of the project's authors, most recently seen first unless options.Sort
+// says otherwise.
+func (s *AuthorsService) List(ctx context.Context, options ListAuthorsOptions) (*AuthorPage, error) {
+	ctx, paramsErr := withCall(ctx, "authors.list", options.Params)
+	if paramsErr != nil {
+		return nil, paramsErr
+	}
+	params, err := query(options)
+	if err != nil {
+		return nil, err
+	}
+	var result AuthorPage
+	if err := s.c.request(ctx, "GET", s.c.project("authors"), params, nil, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
+// Retrieve returns an author by the authorId the project's uploads name.
+func (s *AuthorsService) Retrieve(ctx context.Context, options AuthorIDOptions) (*Author, error) {
+	ctx, paramsErr := withCall(ctx, "authors.retrieve", options.Params)
+	if paramsErr != nil {
+		return nil, paramsErr
+	}
+	return s.authorRequest(ctx, "GET", options.AuthorID, nil)
+}
+
+// Update watches, suspends, bans or reinstates an author. Their later uploads follow the new
+// status; uploads already decided don't change. It records an author.status-changed event.
+func (s *AuthorsService) Update(ctx context.Context, options UpdateAuthorOptions) (*Author, error) {
+	ctx, paramsErr := withCall(ctx, "authors.update", options.Params)
+	if paramsErr != nil {
+		return nil, paramsErr
+	}
+	return s.authorRequest(ctx, "PATCH", options.AuthorID, options)
+}
+
+// Delete deletes an author's record and strikes. Their assets stay; a later upload naming the
+// author starts a new record.
+func (s *AuthorsService) Delete(ctx context.Context, options AuthorIDOptions) error {
+	ctx, paramsErr := withCall(ctx, "authors.delete", options.Params)
+	if paramsErr != nil {
+		return paramsErr
+	}
+	authorID, err := segment(options.AuthorID)
+	if err != nil {
+		return err
+	}
+	return s.c.request(ctx, "DELETE", s.c.project("authors/"+authorID), nil, nil, nil)
+}
+
+func (s *AuthorsService) authorRequest(ctx context.Context, method, id string, body any) (*Author, error) {
+	authorID, err := segment(id)
+	if err != nil {
+		return nil, err
+	}
+	var result Author
+	if err = s.c.request(ctx, method, s.c.project("authors/"+authorID), nil, body, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
 // HashListsService manages hash lists: perceptual hashes of images the project never wants
 // again. Image uploads are compared with every list: flag lists record matches, block lists
 // also block close ones.

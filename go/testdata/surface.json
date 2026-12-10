@@ -416,6 +416,62 @@
       }
     },
     {
+      "id": "authors.list",
+      "kind": "method",
+      "description": "Get a page of the project's authors: every `authorId` its uploads have named, with their strikes and status",
+      "names": {
+        "javascript": "authors.list",
+        "python": "authors.list",
+        "go": "Authors.List",
+        "rust": "authors().list",
+        "java": "authors().list",
+        "ruby": "authors.list",
+        "php": "authors->list"
+      }
+    },
+    {
+      "id": "authors.retrieve",
+      "kind": "method",
+      "description": "Get an author by the `authorId` your uploads name",
+      "names": {
+        "javascript": "authors.retrieve",
+        "python": "authors.retrieve",
+        "go": "Authors.Retrieve",
+        "rust": "authors().retrieve",
+        "java": "authors().retrieve",
+        "ruby": "authors.retrieve",
+        "php": "authors->retrieve"
+      }
+    },
+    {
+      "id": "authors.update",
+      "kind": "method",
+      "description": "Watch, suspend, ban or reinstate an author. Their later uploads are handled by the new status; uploads already decided don't change. Records an `author.status-changed` event.",
+      "names": {
+        "javascript": "authors.update",
+        "python": "authors.update",
+        "go": "Authors.Update",
+        "rust": "authors().update",
+        "java": "authors().update",
+        "ruby": "authors.update",
+        "php": "authors->update"
+      }
+    },
+    {
+      "id": "authors.delete",
+      "kind": "method",
+      "description": "Delete an author's record and strikes, such as when the person asks to be forgotten. Their assets stay: list them with the `authorId` filter and delete them with a batch operation. A later upload naming the author starts a new record.",
+      "names": {
+        "javascript": "authors.delete",
+        "python": "authors.delete",
+        "go": "Authors.Delete",
+        "rust": "authors().delete",
+        "java": "authors().delete",
+        "ruby": "authors.delete",
+        "php": "authors->delete"
+      }
+    },
+    {
       "id": "hashLists.list",
       "kind": "method",
       "description": "Get a page of a project's hash lists, newest first",
@@ -2556,6 +2612,27 @@
       "retryable": false,
       "local": false,
       "kind": "conflict"
+    },
+    {
+      "code": "author/not-found",
+      "status": 404,
+      "retryable": false,
+      "local": false,
+      "kind": "not-found"
+    },
+    {
+      "code": "author/changed",
+      "status": 409,
+      "retryable": false,
+      "local": false,
+      "kind": "conflict"
+    },
+    {
+      "code": "author/status-until-invalid",
+      "status": 422,
+      "retryable": false,
+      "local": false,
+      "kind": "unprocessable-entity"
     },
     {
       "code": "hash-list/not-found",

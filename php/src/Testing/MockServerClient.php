@@ -34,7 +34,7 @@ use Psr\Log\LoggerInterface;
  * error handling, then reach an in-memory stand-in for the API and CDN instead of the network.
  *
  * The stand-in is stateful: uploads (including multipart uploads) create assets you can
- * retrieve, list, search, update, move and delete; folders, hash lists, policies, lenses, upload presets,
+ * retrieve, list, search, update, move and delete; folders, authors, hash lists, policies, lenses, upload presets,
  * project settings, metadata fields, idempotency keys
  * the human review queue and the events feed behave like the API's (a decided image matches hash list entries
  * taken from the same bytes: see `matchHashLists`); URL uploads fetch only what `serveUrl` registered; the
@@ -165,7 +165,8 @@ final class MockServerClient
         'assets.listChildren', 'assets.eachChild', 'assets.listTimeline', 'assets.eachTimelineSegment', 'assets.create', 'assets.classify',
         'assets.uploadPart', 'assets.move', 'assets.retry', 'assets.decide', 'assets.requestReview', 'assets.removeContent', 'assets.delete',
         'assets.batch', 'text.classify', 'cdn.serve', 'cdn.getAssetInfo', 'events.list', 'events.retrieveAsset', 'folders.list', 'folders.each',
-        'folders.retrieve', 'folders.create', 'folders.update', 'folders.delete', 'folders.move', 'hashLists.list', 'hashLists.each',
+        'folders.retrieve', 'folders.create', 'folders.update', 'folders.delete', 'folders.move', 'authors.list',
+        'authors.retrieve', 'authors.update', 'authors.delete', 'hashLists.list', 'hashLists.each',
         'hashLists.retrieve', 'hashLists.create', 'hashLists.update', 'hashLists.delete', 'hashLists.listEntries', 'hashLists.eachEntry',
         'hashLists.addEntry', 'hashLists.removeEntry', 'policies.list', 'policies.each', 'policies.retrieve', 'policies.create',
         'policies.update', 'policies.reset', 'policies.upgrade', 'policies.setAutomaticUpdates', 'policies.delete',
@@ -184,6 +185,12 @@ final class MockServerClient
     private const HASH_BLOCK_MAX_DISTANCE = 16;
     /** The most hash list matches an asset records, like the API. */
     private const MAX_RECORDED_HASH_MATCHES = 10;
+    /** The statuses an author can have, like the API's. */
+    private const AUTHOR_STATUSES = ['active', 'watched', 'suspended', 'banned'];
+    /** The fields an author update takes, like the API's strict schema. */
+    private const AUTHOR_UPDATE_KEYS = ['status', 'statusUntil', 'reason', 'revision'];
+    /** The longest reason an author update takes, trimmed, like the API's schema. */
+    private const AUTHOR_REASON_MAX_LENGTH = 500;
     /** The longest review request note, like the API's schema. */
     private const MAX_NOTE_LENGTH = 1499;
 
@@ -193,6 +200,12 @@ final class MockServerClient
     public array $content = [];
     /** @var array<string, array> Folders by ID. */
     public array $folders = [];
+    /**
+     * @var array<string, array> Authors by author ID, as uploads naming an `authorId` record them:
+     *   the API's fields but `strikes`, `lastStrikeAt` and `firstSeenAt`, with the author ID as `id`
+     *   and the record's start as `createdAt`. Strikes are counted from `assets` when read.
+     */
+    public array $authors = [];
     /** @var array<string, array> Hash lists by ID, oldest first. */
     public array $hashLists = [];
     /** @var array<string, array> Hash list entries by ID, oldest first. */
@@ -889,6 +902,10 @@ final class MockServerClient
             if ($method === 'DELETE' && ($parts[2] ?? null) === 'metadata-fields' && count($parts) === 4) {
                 return ['metadataFields.delete'];
             }
+            if (($parts[2] ?? null) === 'authors' && count($parts) === 4) {
+                $name = ['GET' => 'retrieve', 'PATCH' => 'update', 'DELETE' => 'delete'][$method] ?? null;
+                return $name === null ? [] : ["authors.$name"];
+            }
             if (self::isExternalIdRoute($method, $parts)) {
                 return ['assets.retrieveByExternalId'];
             }
@@ -900,6 +917,7 @@ final class MockServerClient
                 'POST lenses' => ['lenses.create'],
                 'GET folders' => ['folders.list', 'folders.each'],
                 'POST folders' => ['folders.create'],
+                'GET authors' => ['authors.list'],
                 'GET hash-lists' => ['hashLists.list', 'hashLists.each'],
                 'POST hash-lists' => ['hashLists.create'],
                 'GET policy' => ['policies.retrieveAssigned'],
@@ -1265,6 +1283,9 @@ final class MockServerClient
             if ($method === 'DELETE' && ($parts[2] ?? null) === 'metadata-fields' && count($parts) === 4) {
                 return $this->deleteMetadataField($parts[3], $query);
             }
+            if (($parts[2] ?? null) === 'authors' && count($parts) === 4) {
+                return $this->authorRoute($method, $parts[3], $json);
+            }
             if (self::isExternalIdRoute($method, $parts)) {
                 return $this->assetByExternalId($parts[4]);
             }
@@ -1284,6 +1305,7 @@ final class MockServerClient
                 $route === 'POST lenses' => $this->createLens($json),
                 $route === 'GET folders' => $this->listFolders($query),
                 $route === 'POST folders' => $this->createFolder($json),
+                $route === 'GET authors' => $this->listAuthors($query),
                 $route === 'GET hash-lists' => $this->page($this->hashLists, $query, $this->projectId . '/hash-lists'),
                 $route === 'POST hash-lists' => $this->createHashList($json),
                 $route === 'GET policy' => $this->toPolicy($this->policy($this->ensurePolicies())),
@@ -1831,6 +1853,9 @@ final class MockServerClient
             $asset['content'] = array_replace($asset['content'], self::rendering($asset, false));
         }
         $this->assets[$asset['id']] = $asset;
+        if (is_string($asset['authorId']) && $asset['authorId'] !== '') {
+            $this->touchAuthor($asset['authorId'], $now);
+        }
         $this->processingOptions[$asset['id']] = $processing;
         if ($bytes !== null) {
             $this->content[$asset['id']] = ['type' => $mime, 'bytes' => $bytes];
@@ -2698,14 +2723,15 @@ final class MockServerClient
 
     /**
      * One keyset page like the API's: the query's `sort` is checked first, like its schema
-     * (`createdAt` or `id`, at most two), then the filter, then the cursor. Ordered by `sort`
+     * (`$sortFields`, by default `createdAt` or `id`, at most two), then the filter, then the cursor. Ordered by `sort`
      * (`$defaultSort` without one) with an `id` tie-breaker, resuming after the cursor's values. A
      * cursor only continues the query (`$scope` and sort) it came from.
      */
-    private function page(array $items, array $query, string $scope, array $defaultSort = [['field' => 'createdAt', 'direction' => 'desc']]): array
+    private function page(array $items, array $query, string $scope, array $defaultSort = [['field' => 'createdAt', 'direction' => 'desc']],
+        array $sortFields = ['createdAt', 'id']): array
     {
         $size = self::size($query, 'pageSize', self::DEFAULT_PAGE_SIZE, self::MAX_PAGE_SIZE);
-        $sort = self::sort($query, ['createdAt', 'id'], 2) ?: $defaultSort;
+        $sort = self::sort($query, $sortFields, 2) ?: $defaultSort;
         $items = array_values($items);
         if (($query['filter'] ?? '') !== '') {
             $items = array_values(array_filter($items, self::filter((string) $query['filter'])));
@@ -3181,6 +3207,157 @@ final class MockServerClient
         // Like the API, a new hash list is 201 Created.
         $this->status = 201;
         return $this->hashLists[$list['id']] = $list;
+    }
+
+    // Authors, like the API: an upload naming an `authorId` creates or touches its author, and the
+    // author's strikes are their uploads whose current decision blocks or purges them, counted when
+    // the author is read from the uploads since the author's record began (so a deleted author's
+    // earlier uploads don't count again). The mock has no author rule, and a watched author's
+    // uploads aren't held.
+
+    private function touchAuthor(string $authorId, int $seenAt): void
+    {
+        if (isset($this->authors[$authorId])) {
+            $this->authors[$authorId]['lastSeenAt'] = max($this->authors[$authorId]['lastSeenAt'], $seenAt);
+            return;
+        }
+        $this->authors[$authorId] = ['id' => $authorId, 'authorId' => $authorId, 'status' => 'active', 'statusUntil' => null,
+            'statusReason' => null, 'statusActor' => null, 'statusChangedAt' => null, 'createdAt' => $seenAt,
+            'lastSeenAt' => $seenAt, 'revision' => 1];
+    }
+
+    private function author(string $authorId): array
+    {
+        return $this->authors[$authorId] ?? self::fail(ErrorCodes::AUTHOR_NOT_FOUND, null, 'Author not found.');
+    }
+
+    /**
+     * The author's `strikes` and `lastStrikeAt`: the project's top-level assets naming them, created
+     * since their record began, whose decision is `blocked` or `purged`; the latest one's
+     * `updatedAt` (or `createdAt`).
+     *
+     * @return array{strikes: int, lastStrikeAt: ?int}
+     */
+    private function strikes(array $author): array
+    {
+        $strikes = 0;
+        $last = null;
+        foreach ($this->assets as $asset) {
+            if (($asset['authorId'] ?? null) !== $author['authorId'] || ($asset['parentId'] ?? null) !== null
+                || $asset['createdAt'] < $author['createdAt']
+                || !in_array($asset['classification']['moderation']['decision'] ?? null, ['blocked', 'purged'], true)) {
+                continue;
+            }
+            $strikes++;
+            $last = max($last ?? 0, $asset['updatedAt'] ?? $asset['createdAt']);
+        }
+        return ['strikes' => $strikes, 'lastStrikeAt' => $last];
+    }
+
+    /** The author as the API returns it: a status whose `statusUntil` has passed has ended. */
+    private function toAuthor(array $author): array
+    {
+        $ended = $author['statusUntil'] !== null && $author['statusUntil'] <= ($this->now)();
+        return ['authorId' => $author['authorId'], 'status' => $ended ? 'active' : $author['status'],
+            'statusUntil' => $ended ? null : $author['statusUntil'], 'statusReason' => $ended ? null : $author['statusReason'],
+            'statusActor' => $ended ? null : $author['statusActor'],
+            'statusChangedAt' => $ended ? $author['statusUntil'] : $author['statusChangedAt'],
+            ...$this->strikes($author), 'firstSeenAt' => $author['createdAt'], 'lastSeenAt' => $author['lastSeenAt'],
+            'revision' => $author['revision']];
+    }
+
+    /**
+     * `GET /projects/:projectId/authors`: most recently seen first unless `sort` (`lastSeenAt`,
+     * `createdAt`, `strikes` and `id`) says otherwise, filtered by stored `status`.
+     */
+    private function listAuthors(array $query): array
+    {
+        $status = $query['status'] ?? null;
+        if ($status !== null && !in_array($status, self::AUTHOR_STATUSES, true)) {
+            self::invalid(ErrorCodes::VALIDATION_INVALID_VALUE, 'status', $status);
+        }
+        $authors = array_filter($this->authors, fn (array $author) => $status === null || $author['status'] === $status);
+        $authors = array_map(fn (array $author) => $this->strikes($author) + $author, $authors);
+        $page = $this->page($authors, $query, Values::json(['authors', $this->projectId, $status ?? '']),
+            [['field' => 'lastSeenAt', 'direction' => 'desc']], ['lastSeenAt', 'createdAt', 'strikes', 'id']);
+        $page['items'] = array_map(fn (array $author) => $this->toAuthor($author), $page['items']);
+        return $page;
+    }
+
+    /** GET, PATCH and DELETE /projects/:projectId/authors/:authorId, like the API. */
+    private function authorRoute(string $method, string $authorId, array $json): ?array
+    {
+        switch ($method) {
+            case 'GET':
+                return $this->toAuthor($this->author($authorId));
+            case 'PATCH':
+                return $this->updateAuthor($authorId, $json);
+            case 'DELETE':
+                $this->author($authorId);
+                unset($this->authors[$authorId]);
+                return null;
+        }
+        throw new \LogicException("MockServerClient does not emulate $method on an author; enqueue a response for it");
+    }
+
+    /**
+     * Like the API: the body is checked first, then the author is looked up, then a `revision`
+     * other than the author's is `author/changed`, then `statusUntil` must be a future time for
+     * `suspended`, may be one for `watched` and is refused for `active` and `banned`. A change of
+     * status or `statusUntil` records `author.status-changed`.
+     */
+    private function updateAuthor(string $authorId, array $json): array
+    {
+        foreach (array_keys($json) as $key) {
+            if (!in_array($key, self::AUTHOR_UPDATE_KEYS, true)) {
+                self::unknownField('', (string) $key);
+            }
+        }
+        if (!in_array($json['status'] ?? null, self::AUTHOR_STATUSES, true)) {
+            self::invalidMember(ErrorCodes::VALIDATION_INVALID_VALUE, '', $json, 'status');
+        }
+        $until = $json['statusUntil'] ?? null;
+        if ($until !== null && !is_int($until)) {
+            self::invalid('validation/invalid-type', 'statusUntil', $until);
+        }
+        $reason = $json['reason'] ?? null;
+        if ($reason !== null && !is_string($reason)) {
+            self::invalid('validation/invalid-type', 'reason', $reason);
+        }
+        $reason = $reason === null ? null : trim($reason);
+        if ($reason !== null && mb_strlen($reason) > self::AUTHOR_REASON_MAX_LENGTH) {
+            self::invalid('validation/too-big', 'reason', $json['reason']);
+        }
+        if (array_key_exists('revision', $json) && !is_int($json['revision'])) {
+            self::invalid('validation/invalid-type', 'revision', $json['revision']);
+        }
+        $author = $this->author($authorId);
+        if (array_key_exists('revision', $json) && $json['revision'] !== $author['revision']) {
+            self::fail(ErrorCodes::AUTHOR_CHANGED, null, 'The author changed after you read it.');
+        }
+        $status = $json['status'];
+        $now = ($this->now)();
+        $invalidUntil = match ($status) {
+            'suspended' => $until === null || $until <= $now,
+            'watched' => $until !== null && $until <= $now,
+            default => $until !== null,
+        };
+        if ($invalidUntil) {
+            self::fail(ErrorCodes::AUTHOR_STATUS_UNTIL_INVALID, null, 'Invalid statusUntil for this status.');
+        }
+        $previous = $this->toAuthor($author)['status'];
+        $changed = $previous !== $status || $author['statusUntil'] !== $until;
+        $author = $this->authors[$authorId] = ['status' => $status, 'statusUntil' => $until,
+            'statusReason' => $reason === '' ? null : $reason, 'statusActor' => self::API_KEY_ACTOR, 'statusChangedAt' => $now,
+            'revision' => $author['revision'] + 1] + $author;
+        $result = $this->toAuthor($author);
+        if ($changed) {
+            $this->enqueueEvent(['type' => 'author.status-changed', 'severity' => 'high', 'facts' => [
+                ['key' => 'author-id', 'value' => $author['authorId']], ['key' => 'status', 'value' => $status],
+                ['key' => 'previous-status', 'value' => $previous], ['key' => 'status-until', 'value' => $until],
+                ['key' => 'reason', 'value' => $result['statusReason']], ['key' => 'strikes', 'value' => $result['strikes']]]]);
+        }
+        return $result;
     }
 
     /** GET, PATCH and DELETE /hash-lists/:id and its entries, like the API. Deleting a list deletes its entries. */

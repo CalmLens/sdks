@@ -49,6 +49,7 @@ from .types import (IMAGE_TRANSFORM_COLOUR_KEYS, Asset, AssetBatchOperation, Ass
                     BatchAssetsResponse, KnownEventType, KnownPolicyPresetId, MetadataItem, ModerationContext,
                     PartContent, ProcessingOptions, SearchMode, ServeInit, SignedAssetUrl, SignedUploadToken,
                     HashList, HashListAction, HashListEntry, HashListEntryPage, HashListPage, Policy, PolicyPage,
+                    Author, AuthorPage, AuthorStatus,
                     PolicySettings, LensPage, AssetTimelineSegment, EnsureUploadPresetsResponse,
                     MetadataFieldDefinition, MetadataFieldsResource, ProjectSettingsResource,
                     PublicProjectSettingsInput, UploadPreset, UploadPresetDefinition, UploadPresetPage,
@@ -1452,7 +1453,7 @@ class CalmLensServerClient:
 
     def _bind(self) -> None:
         self.assets, self.folders, self.hash_lists = Assets(self), Folders(self), HashLists(self)
-        self.upload_tokens = UploadTokens(self)
+        self.upload_tokens, self.authors = UploadTokens(self), Authors(self)
         self.policies, self.lenses = Policies(self), Lenses(self)
         self.upload_presets, self.project_settings = UploadPresets(self), ProjectSettings(self)
         self.metadata_fields = MetadataFields(self)
@@ -2471,6 +2472,54 @@ class Folders:
         """Delete an empty folder."""
         merged = _merge("folders.delete", folder_id=folder_id)
         self._c._request("DELETE", "/folders/" + _id(merged.get("folderId"), "folderId"))
+
+
+@_resource("authors")
+class Authors:
+    """``client.authors``: the project's record of each ``authorId`` its uploads name, with when
+    CalmLens first and last saw them, their strikes (uploads whose current decision blocks or purges
+    them) and a status. Refuse new content from ``suspended`` and ``banned`` authors in your app; a
+    ``watched`` author's uploads are held for review."""
+
+    def __init__(self, client: CalmLensServerClient):
+        self._c = client
+
+    def _path(self, author_id: object) -> str:
+        # Any text, sent as one encoded path segment.
+        return self._c._project("authors/" + _id(author_id, "authorId"))
+
+    def list(self, *, cursor: str = _UNSET, page_size: int = _UNSET, status: AuthorStatus = _UNSET,
+             sort: str = _UNSET, options: RequestOptions | None = None) -> AuthorPage:
+        """One page of the project's authors, most recently seen first unless ``sort``
+        (comma-separated ``lastSeenAt``, ``createdAt``, ``strikes`` and ``id``, descending when
+        prefixed with ``-``) says otherwise. ``status`` matches the stored status, so check each
+        author's ``status``. Pass the previous page's ``nextCursor`` as ``cursor`` for the next."""
+        merged = _merge("authors.list", cursor=cursor, page_size=page_size, status=status, sort=sort)
+        query = merged
+        return _page(AuthorPage, lambda cursor: self._c._request("GET", self._c._project("authors"), query=_at_cursor(query, cursor)),
+                     query.get("cursor"))
+
+    def retrieve(self, *, author_id: str, options: RequestOptions | None = None) -> Author:
+        """Fetch an author by the ``authorId`` your uploads name."""
+        merged = _merge("authors.retrieve", author_id=author_id)
+        return _load(Author, self._c._request("GET", self._path(merged.get("authorId"))))
+
+    def update(self, *, author_id: str, status: AuthorStatus, status_until: int | None = _UNSET,
+               reason: str | None = _UNSET, revision: int = _UNSET, options: RequestOptions | None = None) -> Author:
+        """Watch, suspend, ban or reinstate an author. Their later uploads follow the new status;
+        uploads already decided don't change. ``status_until`` (epoch milliseconds) is required for
+        ``suspended``, optional for ``watched`` and refused otherwise. Pass the ``revision`` you
+        last read to refuse the update if the author changed since."""
+        merged = _merge("authors.update", author_id=author_id, status=status, status_until=status_until,
+                        reason=reason, revision=revision)
+        return _load(Author, self._c._request("PATCH", self._path(merged.get("authorId")),
+                                             body={k: v for k, v in merged.items() if k != "authorId"}))
+
+    def delete(self, *, author_id: str, options: RequestOptions | None = None) -> None:
+        """Delete the author's record and strikes. Their assets stay; a later upload naming the
+        author starts a new record."""
+        merged = _merge("authors.delete", author_id=author_id)
+        self._c._request("DELETE", self._path(merged.get("authorId")))
 
 
 @_resource("hashLists")

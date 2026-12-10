@@ -1,0 +1,94 @@
+<?php
+
+declare(strict_types=1);
+
+namespace CalmLens;
+
+use CalmLens\Internal\Values;
+use CalmLens\Model\Author;
+
+/**
+ * Authors are the project's record of each `authorId` its uploads name: when CalmLens first and
+ * last saw them, their strikes (uploads whose current decision blocks or purges them) and a
+ * status. Refuse new content from `suspended` and `banned` authors in your app; a `watched`
+ * author's uploads are held for review.
+ *
+ * @phpstan-import-type RequestOptions from Types
+ */
+final class Authors extends Resource
+{
+    protected const OPERATIONS = 'authors';
+
+    /**
+     * One page of the project's authors, most recently seen first unless `sort` (`lastSeenAt`,
+     * `createdAt`, `strikes` and `id`, descending when prefixed with `-`) says otherwise. `status`
+     * matches the stored status, so check each author's `status`. Pass the page's `nextCursor` as
+     * `cursor` and a `pageSize` (1 to 100, 50 by default).
+     *
+     * @param array{
+     *     cursor?: string, pageSize?: int, status?: 'active'|'watched'|'suspended'|'banned', sort?: string,
+     * } $params
+     * @param RequestOptions $requestOptions
+     * @return Collection<Author>
+     */
+    public function list(array $params = [], array $requestOptions = []): Collection
+    {
+        [$api, $request] = $this->split($params, __FUNCTION__, $requestOptions);
+        $page = $this->session->request('GET', $this->session->project('authors'), query: $api, options: $request);
+        return $this->collection(Collection::class, Author::class, $page, fn (array $next) => $this->list($next, $requestOptions), $params);
+    }
+
+    /**
+     * The author an `authorId` your uploads name; any text, sent as one encoded path segment.
+     *
+     * @param array{authorId: string} $params
+     * @param RequestOptions $requestOptions
+     * @return Author
+     */
+    public function retrieve(array $params, array $requestOptions = []): Author
+    {
+        [$api, $request] = $this->split($params, __FUNCTION__, $requestOptions);
+        return $this->model(Author::class, $this->session->request('GET', $this->authorPath($api), options: $request));
+    }
+
+    /**
+     * Watches, suspends, bans or reinstates an author. Their later uploads follow the new status;
+     * uploads already decided don't change. `statusUntil` ends the status at that time (required
+     * for `suspended`, optional for `watched`); send the `revision` you last read to refuse the
+     * update if the author changed since.
+     *
+     * @param array{
+     *     authorId: string, status: 'active'|'watched'|'suspended'|'banned', statusUntil?: ?int,
+     *     reason?: ?string, revision?: int,
+     * } $params
+     * @param RequestOptions $requestOptions
+     * @return Author
+     */
+    public function update(array $params, array $requestOptions = []): Author
+    {
+        [$api, $request] = $this->split($params, __FUNCTION__, $requestOptions);
+        $path = $this->authorPath($api);
+        return $this->model(Author::class, $this->session->request('PATCH', $path, body: (object) $api, options: $request));
+    }
+
+    /**
+     * Deletes the author's record and strikes. Their assets stay; a later upload naming the author
+     * starts a new record.
+     *
+     * @param array{authorId: string} $params
+     * @param RequestOptions $requestOptions
+     */
+    public function delete(array $params, array $requestOptions = []): void
+    {
+        [$api, $request] = $this->split($params, __FUNCTION__, $requestOptions);
+        $this->session->request('DELETE', $this->authorPath($api), options: $request);
+    }
+
+    /** `/projects/:projectId/authors/:authorId`, taking `authorId` out of the params to send. */
+    private function authorPath(array &$api): string
+    {
+        $path = $this->session->project('authors/' . Values::segment($api['authorId'] ?? null));
+        unset($api['authorId']);
+        return $path;
+    }
+}

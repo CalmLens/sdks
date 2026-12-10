@@ -8,6 +8,8 @@ module CalmLens
   class AssetReviewRequest < Model; end
   class AssetSearchResult < ItemList; end
   class AssetTimelinePage < Page; end
+  class Author < Model; end
+  class AuthorPage < Page; end
   class CategoryPolicyScore < Model; end
   class CategoryPolicySettings < Model; end
   class CategoryReport < Model; end
@@ -142,6 +144,26 @@ module CalmLens
 
   AssetTimelinePage.declare(
     items: ["items", [:array, [:model, "CalmLens::MediaSegment"]]],
+    next_cursor: ["nextCursor", nil],
+    has_more: ["hasMore", nil]
+  )
+
+  Author.declare(
+    author_id: ["authorId", nil],
+    status: ["status", nil],
+    status_until: ["statusUntil", nil],
+    status_reason: ["statusReason", nil],
+    status_actor: ["statusActor", [:model, "CalmLens::Event::Actor"]],
+    status_changed_at: ["statusChangedAt", nil],
+    strikes: ["strikes", nil],
+    last_strike_at: ["lastStrikeAt", nil],
+    first_seen_at: ["firstSeenAt", nil],
+    last_seen_at: ["lastSeenAt", nil],
+    revision: ["revision", nil]
+  )
+
+  AuthorPage.declare(
+    items: ["items", [:array, [:model, "CalmLens::Author"]]],
     next_cursor: ["nextCursor", nil],
     has_more: ["hasMore", nil]
   )

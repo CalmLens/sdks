@@ -48,6 +48,7 @@ final class Event extends CalmLensObject
     public const TYPE_USAGE_FREE_UPLOADS_EXHAUSTED = 'usage.free-uploads-exhausted';
     public const TYPE_USAGE_UPLOADS_PAUSED = 'usage.uploads-paused';
     public const TYPE_UPLOAD_PRESET_DAILY_LIMIT_REACHED = 'upload-preset.daily-limit-reached';
+    public const TYPE_AUTHOR_STATUS_CHANGED = 'author.status-changed';
     public const TYPE_PROJECT_MEMBER_JOINED = 'project.member-joined';
     public const TYPE_PROJECT_MEMBER_REMOVED = 'project.member-removed';
     public const TYPE_PROJECT_MEMBER_LEFT = 'project.member-left';

@@ -13,9 +13,9 @@ use calmlens::testing::{
     MockResponse, MockServerClient,
 };
 use calmlens::{
-    AssetsClient, CdnClient, ErrorCode, EventsClient, FoldersClient, HashListsClient, LensesClient,
-    MetadataFieldsClient, PoliciesClient, ProjectSettingsClient, ServerClient, TextClient,
-    UploadPresetsClient, UploadTokensClient,
+    AssetsClient, AuthorsClient, CdnClient, ErrorCode, EventsClient, FoldersClient,
+    HashListsClient, LensesClient, MetadataFieldsClient, PoliciesClient, ProjectSettingsClient,
+    ServerClient, TextClient, UploadPresetsClient, UploadTokensClient,
 };
 use common::{compare_typed, fixture, input, invoke, iterator, typed, whole_numbers};
 use futures_util::FutureExt;
@@ -1814,6 +1814,10 @@ fn references() -> BTreeSet<&'static str> {
         "folders().update" => ServerClient::folders, FoldersClient::update;
         "folders().delete" => ServerClient::folders, FoldersClient::delete;
         "folders().move_folder" => ServerClient::folders, FoldersClient::move_folder;
+        "authors().list" => ServerClient::authors, AuthorsClient::list;
+        "authors().retrieve" => ServerClient::authors, AuthorsClient::retrieve;
+        "authors().update" => ServerClient::authors, AuthorsClient::update;
+        "authors().delete" => ServerClient::authors, AuthorsClient::delete;
         "hash_lists().list" => ServerClient::hash_lists, HashListsClient::list;
         "hash_lists().retrieve" => ServerClient::hash_lists, HashListsClient::retrieve;
         "hash_lists().create" => ServerClient::hash_lists, HashListsClient::create;

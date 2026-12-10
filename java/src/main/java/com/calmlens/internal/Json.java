@@ -282,6 +282,31 @@ public final class Json {
     }
   }
 
+  /**
+   * A {@code Patch<Instant>} as epoch milliseconds, like {@link EpochMillis}: unset is left out and
+   * {@link Patch#clear()} is written as null even when nulls are omitted. Use with {@code nullSafe = false}.
+   */
+  public static final class PatchEpochMillis extends TypeAdapter<Patch<Instant>> {
+    private static final EpochMillis MILLIS = new EpochMillis();
+
+    @Override public void write(JsonWriter out, Patch<Instant> patch) throws IOException {
+      if (patch == null) { out.nullValue(); return; }
+      if (patch.isClear()) {
+        boolean serializeNulls = out.getSerializeNulls();
+        out.setSerializeNulls(true);
+        out.nullValue();
+        out.setSerializeNulls(serializeNulls);
+        return;
+      }
+      MILLIS.write(out, patch.get());
+    }
+
+    @Override public Patch<Instant> read(JsonReader in) throws IOException {
+      if (in.peek() == JsonToken.NULL) { in.nextNull(); return Patch.clear(); }
+      return Patch.value(MILLIS.read(in));
+    }
+  }
+
   /** Reads JSON null as {@link Patch#clear()} and writes it as null even when nulls are omitted. */
   static final class PatchAdapterFactory implements TypeAdapterFactory {
     @Override

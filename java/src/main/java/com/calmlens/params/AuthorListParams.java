@@ -1,0 +1,78 @@
+package com.calmlens.params;
+
+import com.calmlens.models.AuthorStatus;
+import org.jspecify.annotations.Nullable;
+
+/** Options for {@code authors().list}. */
+public final class AuthorListParams extends ApiParams {
+  private final @Nullable String cursor;
+  private final @Nullable Integer pageSize;
+  private final @Nullable AuthorStatus status;
+  private final @Nullable String sort;
+
+  private AuthorListParams(Builder builder) {
+    super(builder);
+    this.cursor = builder.cursor;
+    this.pageSize = builder.pageSize;
+    this.status = builder.status;
+    this.sort = builder.sort;
+  }
+
+  /** @return a builder with nothing set */
+  public static Builder builder() { return new Builder(); }
+
+  /** @return the previous page's {@code nextCursor}; empty when unset */
+  public java.util.Optional<String> getCursor() { return java.util.Optional.ofNullable(cursor); }
+
+  /** @return items per page, 1 to 100 (default 50); empty when unset */
+  public java.util.Optional<Integer> getPageSize() { return java.util.Optional.ofNullable(pageSize); }
+
+  /** @return only authors with this stored status; empty when unset */
+  public java.util.Optional<AuthorStatus> getStatus() { return java.util.Optional.ofNullable(status); }
+
+  /** @return comma-separated fields from {@code lastSeenAt}, {@code createdAt}, {@code strikes} and {@code id}, each ascending unless prefixed with {@code -}; empty when unset */
+  public java.util.Optional<String> getSort() { return java.util.Optional.ofNullable(sort); }
+
+  /** Builds {@link AuthorListParams}. */
+  public static final class Builder extends ApiParams.Builder<Builder> {
+    private @Nullable String cursor;
+    private @Nullable Integer pageSize;
+    private @Nullable AuthorStatus status;
+    private @Nullable String sort;
+
+    private Builder() {}
+
+    /**
+     * @param value the previous page's {@code nextCursor}; null unsets it
+     * @return this builder
+     */
+    public Builder setCursor(@Nullable String value) { this.cursor = value; return this; }
+
+    /**
+     * @param value items per page, 1 to 100 (default 50); null unsets it
+     * @return this builder
+     */
+    public Builder setPageSize(@Nullable Integer value) { this.pageSize = value; return this; }
+
+    /**
+     * Lists only authors with this stored status. A status whose {@code statusUntil} has passed
+     * still matches until the author is updated, so check each author's {@code status}.
+     *
+     * @param value the status; null unsets it
+     * @return this builder
+     */
+    public Builder setStatus(@Nullable AuthorStatus value) { this.status = value; return this; }
+
+    /**
+     * @param value comma-separated fields from {@code lastSeenAt}, {@code createdAt}, {@code strikes} and {@code id}, each ascending unless prefixed with {@code -}, such as {@code -strikes} (default {@code -lastSeenAt}); null unsets it
+     * @return this builder
+     */
+    public Builder setSort(@Nullable String value) { this.sort = value; return this; }
+
+    /**
+     * @return the params
+     * @throws com.calmlens.exception.InvalidArgumentException when a required option is unset
+     */
+    public AuthorListParams build() { return checkRequired(new AuthorListParams(this)); }
+  }
+}

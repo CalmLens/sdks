@@ -23,6 +23,8 @@ module CalmLens
         'POST projects/*/lenses' => 'lenses.create',
         'GET projects/*/folders' => 'folders.list',
         'POST projects/*/folders' => 'folders.create',
+        'GET projects/*/authors' => 'authors.list',
+        'PATCH projects/*/authors/*' => 'authors.update',
         'GET projects/*/hash-lists' => 'hashLists.list',
         'POST projects/*/hash-lists' => 'hashLists.create',
         'PUT projects/*/policy' => 'policies.assign',

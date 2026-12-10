@@ -26,6 +26,7 @@ public enum EventType implements ApiEnum {
   USAGE_FREE_UPLOADS_EXHAUSTED("usage.free-uploads-exhausted"),
   USAGE_UPLOADS_PAUSED("usage.uploads-paused"),
   UPLOAD_PRESET_DAILY_LIMIT_REACHED("upload-preset.daily-limit-reached"),
+  AUTHOR_STATUS_CHANGED("author.status-changed"),
   API_KEY_CREATED("api-key.created"),
   API_KEY_DELETED("api-key.deleted"),
   API_KEY_REVOKED("api-key.revoked"),

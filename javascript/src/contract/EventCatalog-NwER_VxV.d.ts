@@ -1,4 +1,4 @@
-import { n as PermissionAction } from "./Permissions-DhtiFwEc.js";
+import { n as PermissionAction } from "./Permissions-Cxbz5S82.js";
 import * as zod from "zod";
 declare const EVENT_SEVERITY_SCHEMA: zod.ZodEnum<{
   high: "high";
@@ -1611,6 +1611,7 @@ declare const EVENT_TYPE_INFO: {
         limited: "limited";
       }>>;
       reviewReason: EventFieldDefinition<zod.ZodEnum<{
+        held: "held";
         reported: "reported";
         sampled: "sampled";
         uncertain: "uncertain";
@@ -1634,7 +1635,7 @@ declare const EVENT_TYPE_INFO: {
       parentAsset?: string | undefined;
       reviewId: string;
       automatedStatus: "age-restricted" | "allowed" | "blocked" | "limited";
-      reviewReason: "reported" | "sampled" | "uncertain";
+      reviewReason: "held" | "reported" | "sampled" | "uncertain";
       uncertainCategories: ("criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "spam" | "violence")[];
     }>;
     factInfo: {
@@ -1678,6 +1679,7 @@ declare const EVENT_TYPE_INFO: {
         limited: "limited";
       }>;
       reviewReason: zod.ZodEnum<{
+        held: "held";
         reported: "reported";
         sampled: "sampled";
         uncertain: "uncertain";
@@ -2278,6 +2280,93 @@ declare const EVENT_TYPE_INFO: {
       presetId: zod.ZodString;
       presetName: zod.ZodString;
       dailyLimit: zod.ZodNumber;
+    }, zod.core.$strip>;
+  };
+  readonly "author.status-changed": {
+    id: "author.status-changed";
+    name: string;
+    description: string;
+    category: EventCategory;
+    severity: EventSeverity;
+    /** Whether the in-app connector (notification bell) subscribes to the type by default. */
+    notify: boolean;
+    /**
+     * The project-wide permission needed to see events of this type (portal feed, public events
+     * feed) and to subscribe a connector to it.
+     */
+    permission: PermissionAction;
+    /** Types of unreleased features are left out of the published contract until enabled. */
+    enabled?: boolean;
+    /**
+     * The kind of resource other than an asset that events of this type are about: each is numbered
+     * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
+     */
+    resource?: undefined;
+    fields: {
+      authorId: EventFieldDefinition<zod.ZodString>;
+      status: EventFieldDefinition<zod.ZodEnum<{
+        active: "active";
+        banned: "banned";
+        suspended: "suspended";
+        watched: "watched";
+      }>>;
+      previousStatus: EventFieldDefinition<zod.ZodEnum<{
+        active: "active";
+        banned: "banned";
+        suspended: "suspended";
+        watched: "watched";
+      }>>;
+      statusUntil: EventFieldDefinition<zod.ZodNullable<zod.ZodNumber>>;
+      reason: EventFieldDefinition<zod.ZodNullable<zod.ZodString>>;
+      strikes: EventFieldDefinition<zod.ZodNumber>;
+    };
+    /** Example data, used for synthetic test sends (`createSampleEvent`). */
+    example: NoInfer<{
+      authorId: string;
+      status: "active" | "banned" | "suspended" | "watched";
+      previousStatus: "active" | "banned" | "suspended" | "watched";
+      statusUntil: number | null;
+      reason: string | null;
+      strikes: number;
+    }>;
+    factInfo: {
+      label: string;
+      description: string;
+      display: EventFieldDisplay;
+      /** Kept in the data but left out of rendered messages (usually an ID shown by another field). */
+      hidden?: boolean;
+      /**
+       * Personal or account-level data that stays in the portal. Webhook, Slack and email deliveries,
+       * and the public events feed, leave the fact out and word the title and description without it.
+       */
+      inAppOnly?: boolean;
+      /**
+       * A person's name: `actor` names the event's `actor`, `member` the member in the `member-user-id`
+       * fact. Deleting their account removes it from the events that name them.
+       */
+      names?: "actor" | "member";
+      /** Display names for `enum` and `list` values that don't read well humanized. */
+      valueLabels?: Readonly<Record<string, string>>;
+      schema: zod.ZodType<unknown, unknown, zod.core.$ZodTypeInternals<unknown, unknown>>;
+      key: string;
+    }[];
+    values: zod.ZodObject<{
+      authorId: zod.ZodString;
+      status: zod.ZodEnum<{
+        active: "active";
+        banned: "banned";
+        suspended: "suspended";
+        watched: "watched";
+      }>;
+      previousStatus: zod.ZodEnum<{
+        active: "active";
+        banned: "banned";
+        suspended: "suspended";
+        watched: "watched";
+      }>;
+      statusUntil: zod.ZodNullable<zod.ZodNumber>;
+      reason: zod.ZodNullable<zod.ZodString>;
+      strikes: zod.ZodNumber;
     }, zod.core.$strip>;
   };
   readonly "project.member-joined": {

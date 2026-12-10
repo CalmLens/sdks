@@ -245,6 +245,10 @@ module CalmLens
 
   # ---- Folders (Folder.ts) --------------------------------------------------------------------
 
+  # ---- Authors (Author.ts) --------------------------------------------------------------------
+
+  type author_status = "active" | "watched" | "suspended" | "banned"
+
   # ---- Hash lists (HashList.ts) ----------------------------------------------------------------
 
   type hash_list_action = "flag" | "block"

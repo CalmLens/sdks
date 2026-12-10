@@ -159,6 +159,7 @@ declare const ASSET_SEARCH_RESULT_SCHEMA: zod.ZodObject<{
           type: zod.ZodLiteral<"review-requested">;
           reviewId: zod.ZodString;
           reason: zod.ZodEnum<{
+            held: "held";
             reported: "reported";
             sampled: "sampled";
             uncertain: "uncertain";
@@ -986,6 +987,7 @@ declare const ASSET_SEARCH_RESULT_SCHEMA: zod.ZodObject<{
         pendingReview: zod.ZodNullable<zod.ZodObject<{
           requestedAt: zod.ZodNumber;
           reason: zod.ZodEnum<{
+            held: "held";
             reported: "reported";
             sampled: "sampled";
             uncertain: "uncertain";

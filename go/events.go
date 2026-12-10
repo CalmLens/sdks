@@ -25,6 +25,7 @@ const (
 	EventAssetReviewRequested          EventType = "asset.review-requested"
 	EventAssetReported                 EventType = "asset.reported"
 	EventAssetReviewCompleted          EventType = "asset.review-completed"
+	EventAuthorStatusChanged           EventType = "author.status-changed"
 	EventUsageFreeUploadsExhausted     EventType = "usage.free-uploads-exhausted"
 	EventUsageUploadsPaused            EventType = "usage.uploads-paused"
 	EventUploadPresetDailyLimitReached EventType = "upload-preset.daily-limit-reached"
@@ -116,6 +117,9 @@ const (
 	FactRule                     EventFactKey = "rule"
 	FactStatus                   EventFactKey = "status"
 	FactUncertainCategories      EventFactKey = "uncertain-categories"
+	FactAuthorID                 EventFactKey = "author-id"
+	FactStatusUntil              EventFactKey = "status-until"
+	FactStrikes                  EventFactKey = "strikes"
 	FactTest                     EventFactKey = "test"
 )
 
@@ -333,6 +337,19 @@ type ConnectorDisabledFacts struct {
 	ConnectorType       ConnectorType `json:"connector-type"`
 	ConsecutiveFailures int64         `json:"consecutive-failures"`
 	LastError           *string       `json:"last-error"`
+}
+
+// AuthorStatusChangedFacts are the facts of EventAuthorStatusChanged, sent when an author's
+// status or its end changed. Status and PreviousStatus are AuthorStatus constants; StatusUntil
+// is when the new status ends (unix milliseconds), nil when it doesn't; Strikes is the author's
+// strike count at the change.
+type AuthorStatusChangedFacts struct {
+	AuthorID       string       `json:"author-id"`
+	Status         AuthorStatus `json:"status"`
+	PreviousStatus AuthorStatus `json:"previous-status"`
+	StatusUntil    *int64       `json:"status-until"`
+	Reason         *string      `json:"reason"`
+	Strikes        int64        `json:"strikes"`
 }
 
 // AssetRemovedFacts are the facts of EventAssetDeleted, EventAssetContentRemoved and

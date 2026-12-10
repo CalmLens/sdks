@@ -8,6 +8,8 @@ import type {
   Asset,
   AssetReviewRequest,
   AssetType,
+  Author,
+  AuthorPage,
   HashList,
   HashListEntry,
   HashListEntryPage,
@@ -131,6 +133,10 @@ const MOCK_OPERATIONS = [
   "folders.update",
   "folders.delete",
   "folders.move",
+  "authors.list",
+  "authors.retrieve",
+  "authors.update",
+  "authors.delete",
   "hashLists.list",
   "hashLists.retrieve",
   "hashLists.create",
@@ -908,6 +914,16 @@ const checkPolicySettings = (settings: unknown) => {
     );
 };
 
+/** An author as the mock keeps it: its `id` is the author ID, the tie-breaker of its pages. */
+type MockAuthor = Omit<Author, "firstSeenAt"> & { id: string; createdAt: number };
+
+/** The statuses an author can have (Author.ts, AUTHOR_STATUSES). */
+const AUTHOR_STATUSES = ["active", "watched", "suspended", "banned"] as const;
+/** The fields an author update takes (AUTHOR_UPDATE_BODY_SCHEMA, a strict schema). */
+const AUTHOR_UPDATE_KEYS: readonly string[] = ["status", "statusUntil", "reason", "revision"];
+/** The longest reason an author update takes (AUTHOR_STATUS_REASON_MAX_LENGTH). */
+const AUTHOR_REASON_MAX_LENGTH = 500;
+
 /** The fields a category's policy settings hold (MODERATION_POLICY_SETTINGS_SCHEMA). */
 const CATEGORY_SETTING_KEYS: readonly string[] = ["action", "allowances", "restrictions"];
 
@@ -970,6 +986,8 @@ const operationsOf = (request: MockRequest): MockCalmLensOperation[] => {
             : ["ensureLenses", "ensureLens"];
       case "folders":
         return method === "GET" ? ["folders.list"] : ["folders.create"];
+      case "authors":
+        return ["authors.list"];
       case "hash-lists":
         return method === "GET" ? ["hashLists.list"] : ["hashLists.create"];
       case "policy":
@@ -1003,6 +1021,13 @@ const operationsOf = (request: MockRequest): MockCalmLensOperation[] => {
     }
     if (segments[2] === "metadata-fields" && segments.length === 4)
       return ["metadataFields.delete"];
+    if (segments[2] === "authors" && segments.length === 4) {
+      return method === "GET"
+        ? ["authors.retrieve"]
+        : method === "PATCH"
+          ? ["authors.update"]
+          : ["authors.delete"];
+    }
     return [];
   }
   if (root === "policies") {
@@ -2012,6 +2037,8 @@ export class MockCalmLensApi {
           return [200, await this.listFolders(request.query)];
         case "POST folders":
           return [201, await this.createFolder(this.json(request))];
+        case "GET authors":
+          return [200, await this.listAuthors(request.query)];
         case "GET hash-lists":
           return [200, this.listHashLists(request.query)];
         case "POST hash-lists":
@@ -2053,6 +2080,18 @@ export class MockCalmLensApi {
       }
       if (collection === "metadata-fields" && itemId !== undefined && itemAction === undefined) {
         if (method === "DELETE") return [200, this.deleteMetadataField(itemId, request.query)];
+      }
+      if (collection === "authors" && itemId !== undefined && itemAction === undefined) {
+        switch (method) {
+          case "GET":
+            return [200, await this.toAuthor(this.findAuthor(itemId))];
+          case "PATCH":
+            return [200, await this.updateAuthor(itemId, this.json(request))];
+          case "DELETE":
+            this.findAuthor(itemId);
+            this.authors.delete(itemId);
+            return [200, {}];
+        }
       }
       if (
         collection === "assets" &&
@@ -2351,6 +2390,165 @@ export class MockCalmLensApi {
     return this.toPolicy(policy);
   }
 
+  // ---- Authors -----------------------------------------------------------------------------
+  // Like AuthorModel.ts: an upload naming an `authorId` creates or touches its author, and the
+  // author's strikes are their uploads whose current decision blocks or purges them. The mock
+  // counts strikes when it reads an author, from the uploads since the author's record began, so a
+  // deleted author's earlier uploads don't count again; `lastStrikeAt` is the latest such upload's
+  // `updatedAt`. The mock has no author rule, and a watched author's uploads aren't held.
+
+  private readonly authors = new Map<string, MockAuthor>();
+
+  private touchAuthor(authorId: string, seenAt: number) {
+    const author = this.authors.get(authorId);
+    if (author) {
+      author.lastSeenAt = Math.max(author.lastSeenAt, seenAt);
+      return;
+    }
+    this.authors.set(authorId, {
+      id: authorId,
+      authorId,
+      status: "active",
+      statusUntil: null,
+      statusReason: null,
+      statusActor: null,
+      statusChangedAt: null,
+      strikes: 0,
+      lastStrikeAt: null,
+      createdAt: seenAt,
+      lastSeenAt: seenAt,
+      revision: 1,
+    });
+  }
+
+  private findAuthor(authorId: string): MockAuthor {
+    const author = this.authors.get(authorId);
+    if (!author) throw fail(API_ERROR_CODES.AUTHOR_NOT_FOUND);
+    return author;
+  }
+
+  /** Counts every author's strikes from the project's uploads, as the API keeps them. */
+  private async countStrikes() {
+    for (const author of this.authors.values()) {
+      author.strikes = 0;
+      author.lastStrikeAt = null;
+    }
+    for (const asset of await this.databaseStorage.listAssets(this.projectId)) {
+      const author = asset.authorId ? this.authors.get(asset.authorId) : undefined;
+      const decision = asset.classification.moderation.decision;
+      if (!author || asset.parentId || asset.createdAt < author.createdAt) continue;
+      if (decision !== "blocked" && decision !== "purged") continue;
+      author.strikes += 1;
+      author.lastStrikeAt = Math.max(author.lastStrikeAt ?? 0, asset.updatedAt ?? asset.createdAt);
+    }
+  }
+
+  /** The author as the API returns it: a status whose `statusUntil` has passed has ended. */
+  private async toAuthor(author: MockAuthor, counted = false): Promise<Author> {
+    if (!counted) await this.countStrikes();
+    const ended = author.statusUntil !== null && author.statusUntil <= this.now();
+    return {
+      authorId: author.authorId,
+      status: ended ? "active" : author.status,
+      statusUntil: ended ? null : author.statusUntil,
+      statusReason: ended ? null : author.statusReason,
+      statusActor: ended ? null : author.statusActor,
+      statusChangedAt: ended ? author.statusUntil : author.statusChangedAt,
+      strikes: author.strikes,
+      lastStrikeAt: author.lastStrikeAt,
+      firstSeenAt: author.createdAt,
+      lastSeenAt: author.lastSeenAt,
+      revision: author.revision,
+    };
+  }
+
+  /**
+   * `GET /projects/:projectId/authors`: most recently seen first unless `sort` says otherwise,
+   * filtered by stored `status`.
+   */
+  private async listAuthors(query: URLSearchParams): Promise<AuthorPage> {
+    const status = query.get("status");
+    if (status !== null && !(AUTHOR_STATUSES as readonly string[]).includes(status))
+      throw invalidField("validation/invalid-value", "status", status);
+    const pageQuery = {
+      ...this.pageQuery(query, ["lastSeenAt", "createdAt", "strikes", "id"]),
+    };
+    await this.countStrikes();
+    const page = createPage(
+      [...this.authors.values()].filter((author) => status === null || author.status === status),
+      pageQuery,
+      {
+        scope: `authors:${this.projectId}:${status ?? ""}`,
+        fail: this.pageFailure,
+        defaultSort: [{ field: "lastSeenAt", direction: "desc" }],
+      },
+    );
+    return {
+      ...page,
+      items: await Promise.all(page.items.map((author) => this.toAuthor(author, true))),
+    };
+  }
+
+  /**
+   * `PATCH /projects/:projectId/authors/:authorId`, like AuthorApi.ts: the body is checked first,
+   * then a `revision` other than the author's is `author/changed`, then `statusUntil` must be a
+   * future time for `suspended`, may be one for `watched` and is refused for `active` and
+   * `banned`. A change of status or `statusUntil` records `author.status-changed`.
+   */
+  private async updateAuthor(authorId: string, body: Record<string, unknown>): Promise<Author> {
+    const unknown = Object.keys(body).find((key) => !AUTHOR_UPDATE_KEYS.includes(key));
+    if (unknown !== undefined) throw invalidField("validation/unknown-field", "", body, unknown);
+    const { status, statusUntil, reason, revision } = body;
+    if (!(AUTHOR_STATUSES as readonly unknown[]).includes(status))
+      throw invalidField("validation/invalid-value", "status", status);
+    if (statusUntil != null && !Number.isInteger(statusUntil))
+      throw invalidField("validation/invalid-type", "statusUntil", statusUntil);
+    if (reason != null && typeof reason !== "string")
+      throw invalidField("validation/invalid-type", "reason", reason);
+    const trimmed = typeof reason === "string" ? reason.trim() : null;
+    if (trimmed !== null && trimmed.length > AUTHOR_REASON_MAX_LENGTH)
+      throw invalidField("validation/too-big", "reason", reason);
+    if (revision !== undefined && !Number.isInteger(revision))
+      throw invalidField("validation/invalid-type", "revision", revision);
+    const author = this.findAuthor(authorId);
+    if (revision !== undefined && revision !== author.revision)
+      throw fail(API_ERROR_CODES.AUTHOR_CHANGED);
+    const now = this.now();
+    const until = (statusUntil as number | null | undefined) ?? null;
+    const invalidUntil =
+      status === "suspended"
+        ? until === null || until <= now
+        : status === "watched"
+          ? until !== null && until <= now
+          : until !== null;
+    if (invalidUntil) throw fail(API_ERROR_CODES.AUTHOR_STATUS_UNTIL_INVALID);
+    const previous = (await this.toAuthor(author)).status;
+    const changed = previous !== status || author.statusUntil !== until;
+    Object.assign(author, {
+      status,
+      statusUntil: until,
+      statusReason: trimmed || null,
+      statusActor: MOCK_API_KEY_ACTOR,
+      statusChangedAt: now,
+      revision: author.revision + 1,
+    });
+    if (changed) {
+      this.pushEvent({
+        type: "author.status-changed",
+        severity: "high",
+        facts: [
+          { key: "author-id", value: author.authorId },
+          { key: "status", value: author.status },
+          { key: "previous-status", value: previous },
+          { key: "status-until", value: until },
+          { key: "reason", value: author.statusReason },
+          { key: "strikes", value: author.strikes },
+        ],
+      } as MockEventInput);
+    }
+    return this.toAuthor(author, true);
+  }
+
   // ---- Hash lists --------------------------------------------------------------------------
   // Lists and entries live in memory for the mock's lifetime. Uploads aren't matched against them.
 
@@ -2542,14 +2740,14 @@ export class MockCalmLensApi {
    * A cursor list's query, checked like CURSOR_PAGE_QUERY_SCHEMA before anything else: `pageSize`
    * from 1 to 100, and a `sort` of at most two fields from `createdAt` and `id`.
    */
-  private pageQuery(query: URLSearchParams) {
+  private pageQuery(query: URLSearchParams, sortFields: readonly string[] = ["createdAt", "id"]) {
     const pageSize = this.integer(query, "pageSize", DEFAULT_PAGE_SIZE);
     if (pageSize < 1) throw invalidField("validation/too-small", "pageSize", pageSize);
     if (pageSize > 100) throw invalidField("validation/too-big", "pageSize", pageSize);
     return {
       pageSize,
       cursor: query.get("cursor") ?? undefined,
-      sort: this.sort(query, ["createdAt", "id"], 2),
+      sort: this.sort(query, sortFields, 2),
     };
   }
 
@@ -3316,6 +3514,7 @@ export class MockCalmLensApi {
       await this.imageStorage.putContent(id, { uint8Array: bytes, type: contentType ?? "" });
     }
 
+    if (asset.authorId) this.touchAuthor(asset.authorId, now);
     if (isOpenUpload) return this.databaseStorage.createAsset(asset);
     if (hasContent) asset.content = { ...asset.content, ...mockRendering(asset, false) };
     const decision = await this.decisionFor(asset, "upload", queue, hasContent ? bytes : null);

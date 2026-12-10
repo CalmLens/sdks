@@ -2252,6 +2252,59 @@
       "isTest": true
     },
     {
+      "name": "every event type: author.status-changed",
+      "body": "{\"id\":\"evt_authorstatuschangedx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"author.status-changed\",\"severity\":\"high\",\"title\":\"Author status changed\",\"description\":null,\"resource\":null,\"facts\":[{\"key\":\"author-id\",\"value\":\"user-123\"},{\"key\":\"status\",\"value\":\"watched\"},{\"key\":\"previous-status\",\"value\":\"active\"},{\"key\":\"status-until\",\"value\":1767225600000},{\"key\":\"reason\",\"value\":\"3 strikes in 30 days\"},{\"key\":\"strikes\",\"value\":3},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "secret": "key",
+      "timestamp": "1700000000",
+      "signature": "v1=de23f8368ba5a36e54b9622a8db2420eea85e67c0dc2ac6a5a2a0405a60fe4bf",
+      "now": 1700000000,
+      "expected": {
+        "id": "evt_authorstatuschangedx",
+        "projectId": "project-1",
+        "actor": {
+          "type": "automated",
+          "id": null
+        },
+        "type": "author.status-changed",
+        "severity": "high",
+        "title": "Author status changed",
+        "description": null,
+        "resource": null,
+        "facts": [
+          {
+            "key": "author-id",
+            "value": "user-123"
+          },
+          {
+            "key": "status",
+            "value": "watched"
+          },
+          {
+            "key": "previous-status",
+            "value": "active"
+          },
+          {
+            "key": "status-until",
+            "value": 1767225600000
+          },
+          {
+            "key": "reason",
+            "value": "3 strikes in 30 days"
+          },
+          {
+            "key": "strikes",
+            "value": 3
+          },
+          {
+            "key": "test",
+            "value": true
+          }
+        ],
+        "createdAt": 1700000000000
+      },
+      "isTest": true
+    },
+    {
       "name": "every event type: project.member-joined",
       "body": "{\"id\":\"evt_projectmemberjoinedx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"user\",\"id\":\"user_4Rk9Xm2Lq7Vt3Wb8Np6C\"},\"type\":\"project.member-joined\",\"severity\":\"low\",\"title\":\"alex@example.com joined the project\",\"description\":\"Joined with the editor role.\",\"resource\":null,\"facts\":[{\"key\":\"member-user-id\",\"value\":\"user_7Tq2Wm9Lk4Xr8Vb3Np6C\"},{\"key\":\"member-name\",\"value\":\"alex@example.com\"},{\"key\":\"role\",\"value\":\"editor\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
