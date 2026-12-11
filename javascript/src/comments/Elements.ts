@@ -15,7 +15,7 @@ const BaseElement = (
   typeof HTMLElement === "undefined" ? class {} : HTMLElement
 ) as typeof HTMLElement;
 
-const PROPERTIES = ["getToken", "messages", "fetch", "WebSocket"] as const;
+const PROPERTIES = ["getToken", "messages", "fetch", "WebSocket", "createUploadClient"] as const;
 
 /** The `detail` of each event `<calmlens-comments>` dispatches. */
 export interface CalmLensCommentsEvents {
@@ -55,6 +55,7 @@ export class CalmLensCommentsElement extends BaseElement {
   #messages?: Partial<CommentsMessages>;
   #fetch?: CommentsFetch;
   #WebSocket?: typeof WebSocket;
+  #createUploadClient?: CommentsWidgetOptions["createUploadClient"];
 
   /** Returns a commenter token for your page's signed-in user, or nothing when signed out. */
   get getToken(): CommenterTokenSource | undefined {
@@ -89,6 +90,18 @@ export class CalmLensCommentsElement extends BaseElement {
   }
   set WebSocket(value: typeof WebSocket | undefined) {
     this.#WebSocket = value;
+    this.#render();
+  }
+
+  /**
+   * Creates the client the commenter's picture uploads through, such as a test's
+   * `MockCalmLensAppClient`.
+   */
+  get createUploadClient(): CommentsWidgetOptions["createUploadClient"] {
+    return this.#createUploadClient;
+  }
+  set createUploadClient(value: CommentsWidgetOptions["createUploadClient"]) {
+    this.#createUploadClient = value;
     this.#render();
   }
 
@@ -136,6 +149,7 @@ export class CalmLensCommentsElement extends BaseElement {
       live: !this.hasAttribute("no-live"),
       fetch: this.#fetch,
       WebSocket: this.#WebSocket,
+      createUploadClient: this.#createUploadClient,
       onCommentPosted: (comment) => this.#emit("calmlens-comment-posted", comment),
       onSessionChange: (commenter) => this.#emit("calmlens-session-change", commenter),
       onCountChange: (count) => this.#emit("calmlens-count-change", count),

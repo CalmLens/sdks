@@ -37,6 +37,9 @@ export const CalmLensComments = defineComponent({
     live: { type: Boolean, default: true },
     fetch: optional(Function as PropType<CommentsFetch>),
     WebSocket: optional(Function as PropType<typeof WebSocket>),
+    createUploadClient: optional(
+      Function as PropType<NonNullable<CommentsWidgetOptions["createUploadClient"]>>,
+    ),
   },
   emits: {
     "comment-posted": (_comment: WidgetComment) => true,

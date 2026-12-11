@@ -55,4 +55,5 @@ export const COMMENTS_OPTION_NAMES = [
   "onCountChange",
   "fetch",
   "WebSocket",
+  "createUploadClient",
 ] as const;

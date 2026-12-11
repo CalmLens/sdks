@@ -11,8 +11,8 @@ import {
   COMMENTER_NAME_MAX_LENGTH,
 } from "../../contract/Comments";
 import { type HumanCheckRequiredDetails, humanCheckAppearance } from "../../contract/HumanCheck";
-import type { CalmLensUploaderElement } from "../../elements";
 import { applySiteTheme } from "../SiteTheme";
+import type { UploadController, UploadControllerOptions } from "../UploadController";
 import {
   type Commenter,
   type CommenterSession,
@@ -81,6 +81,11 @@ export interface CommentsWidgetOptions {
   fetch?: CommentsFetch;
   /** The `WebSocket` the live updates use, such as a test's. */
   WebSocket?: typeof WebSocket;
+  /**
+   * Creates the client the commenter's picture uploads through. Defaults to `CalmLensAppClient`;
+   * tests can return a `MockCalmLensAppClient` from `calmlens/testing` instead.
+   */
+  createUploadClient?: UploadControllerOptions<File>["createClient"];
 }
 
 /** The widget mounted into an element. */
@@ -848,9 +853,9 @@ class CommentsWidgetView implements CommentsWidget {
 
   // ------ The commenter's picture
 
-  /** The picture uploader, kept across renders so an upload in progress isn't lost. */
-  #avatarUploader?: CalmLensUploaderElement;
-  #avatarUploaderLoading = false;
+  /** The picture's upload queue, kept across renders so an upload in progress isn't lost. */
+  #avatarUploads?: { uploaderId: string; controller: UploadController<File> };
+  #avatarUploading = false;
   #avatarPoll?: ReturnType<typeof setTimeout>;
 
   /** The signed-in commenter's profile changed. */
@@ -894,63 +899,103 @@ class CommentsWidgetView implements CommentsWidget {
     }, 2000);
   }
 
-  /** The uploader element, once `<calmlens-uploader>` is defined; it's loaded on first use. */
-  #avatarUploaderElement(uploaderId: string) {
-    const registry = this.#root.ownerDocument.defaultView?.customElements;
-    if (!registry?.get("calmlens-uploader")) {
-      if (registry && !this.#avatarUploaderLoading) {
-        this.#avatarUploaderLoading = true;
-        void import("../../elements").then(
-          ({ defineCalmLensElements }) => {
-            defineCalmLensElements();
-            this.#render();
-          },
-          () => {
-            this.#avatarUploaderLoading = false;
-          },
-        );
-      }
-      return null;
-    }
-    let uploader = this.#avatarUploader;
-    if (uploader?.getAttribute("uploader-id") !== uploaderId) {
-      uploader = this.#root.ownerDocument.createElement("calmlens-uploader");
-      uploader.setAttribute("uploader-id", uploaderId);
-      uploader.setAttribute("accept", "image/*");
-      uploader.setAttribute("max-file-size", String(COMMENTER_AVATAR_MAX_BYTES));
-      if (this.#options.baseUrl) uploader.setAttribute("base-url", this.#options.baseUrl);
-      uploader.token = async () => (await this.#api.avatarUploadToken()).token;
-      uploader.addEventListener("calmlens-uploaded", (event) => {
-        const { assetId } = event.detail;
+  /** The picture's upload queue for this uploader; the upload code loads on the first picture. */
+  async #avatarController(uploaderId: string) {
+    if (this.#avatarUploads?.uploaderId === uploaderId) return this.#avatarUploads.controller;
+    const { createUploadController } = await import("../UploadController");
+    const settled = () => {
+      this.#avatarUploading = false;
+      this.#busy.delete("avatar");
+    };
+    const controller = createUploadController<File>({
+      uploaderId,
+      accept: "image/*",
+      maxFileSize: COMMENTER_AVATAR_MAX_BYTES,
+      baseUrl: this.#options.baseUrl,
+      cdnBaseUrl: this.#options.cdnBaseUrl,
+      createClient: this.#options.createUploadClient,
+      token: async () => (await this.#api.avatarUploadToken()).token,
+      onUploaded: ({ assetId }) => {
+        settled();
         void this.#changeAvatar(() => this.#api.setAvatar(assetId), this.#messages.avatarUpdated);
-      });
-      this.#avatarUploader = uploader;
-    }
-    uploader.theme = this.#thread?.settings.theme ?? null;
-    uploader.font = this.#thread?.settings.font ?? null;
-    uploader.toggleAttribute("disabled", this.#busy.has("avatar"));
-    return uploader;
+      },
+      onRejected: () => {
+        settled();
+        this.#errors.set("avatar", this.#messages.avatarBlocked);
+        this.#render();
+      },
+      onFailed: (item) => {
+        settled();
+        this.#errors.set("avatar", commentsErrorMessage(this.#messages, item.errorCode));
+        this.#render();
+      },
+    });
+    this.#avatarUploads = { uploaderId, controller };
+    return controller;
   }
 
+  async #uploadAvatar(uploaderId: string, file: File) {
+    this.#avatarUploading = true;
+    this.#busy.add("avatar");
+    this.#errors.delete("avatar");
+    this.#focusAfterRender = "avatar-change";
+    this.#render();
+    try {
+      const controller = await this.#avatarController(uploaderId);
+      controller.clear();
+      controller.addFiles([file]);
+    } catch (error) {
+      this.#avatarUploading = false;
+      this.#busy.delete("avatar");
+      this.#errors.set("avatar", commentsErrorMessage(this.#messages, codeOf(error)));
+      this.#render();
+    }
+  }
+
+  /** The picture row at the top of the account menu: the picture, Change picture and Remove. */
   #renderAvatarSettings(commenter: Commenter) {
     const uploaderId = this.#thread?.settings.avatarUploaderId;
     if (!uploaderId) return null;
     const m = this.#messages;
     const status = commenter.avatar?.status;
+    const busy = this.#busy.has("avatar");
+    const input = el("input", { type: "file", accept: "image/*", hidden: true, tabindex: -1 });
+    input.addEventListener("change", () => {
+      const file = input.files?.[0];
+      if (file) void this.#uploadAvatar(uploaderId, file);
+    });
+    const note = this.#avatarUploading
+      ? m.avatarUploading
+      : status === "pending"
+        ? m.avatarPending
+        : status === "blocked" && !this.#errors.has("avatar")
+          ? m.avatarBlocked
+          : null;
     return el(
       "div",
       { class: "calmlens-comments__avatar-settings", role: "group", "aria-label": m.avatar },
       [
-        el("p", {}, [m.avatar]),
-        status === "pending" && el("p", {}, [m.avatarPending]),
-        status === "blocked" && el("p", {}, [m.avatarBlocked]),
-        this.#avatarUploaderElement(uploaderId),
-        commenter.avatar &&
-          button(m.avatarRemove, () => void this.#changeAvatar(() => this.#api.deleteAvatar()), {
-            disabled: this.#busy.has("avatar"),
-            "data-focus": "avatar-remove",
-          }),
-        this.#renderError("avatar"),
+        this.#renderAvatar({ name: commenter.name, avatarUrl: commenter.avatar?.url ?? null }),
+        el("div", { class: "calmlens-comments__avatar-controls" }, [
+          el("div", { class: "calmlens-comments__buttons" }, [
+            button(m.avatarChange, () => input.click(), {
+              disabled: busy,
+              "data-focus": "avatar-change",
+            }),
+            commenter.avatar &&
+              button(
+                m.avatarRemove,
+                () => void this.#changeAvatar(() => this.#api.deleteAvatar()),
+                {
+                  disabled: busy,
+                  "data-focus": "avatar-remove",
+                },
+              ),
+          ]),
+          note && el("p", { class: "calmlens-comments__avatar-note" }, [note]),
+          this.#renderError("avatar"),
+        ]),
+        input,
       ],
     );
   }
@@ -1112,7 +1157,7 @@ class CommentsWidgetView implements CommentsWidget {
       const busy = this.#busy.has("account");
       const open = this.#accountOpen;
       // A disclosure button and a panel that drops down over the thread, rather than a menu:
-      // the panel holds the avatar uploader and a confirmation as well as actions.
+      // the panel holds the picture row and a confirmation as well as actions.
       const toggle = el(
         "button",
         {
@@ -1139,6 +1184,8 @@ class CommentsWidgetView implements CommentsWidget {
           { class: "calmlens-comments__account-actions", id: this.#ids.accountMenu, hidden: !open },
           [
             this.#renderAvatarSettings(commenter),
+            this.#thread?.settings.avatarUploaderId &&
+              el("hr", { class: "calmlens-comments__separator" }),
             button(m.downloadData, () => void this.#downloadData(), {
               disabled: busy,
               "data-focus": "download",

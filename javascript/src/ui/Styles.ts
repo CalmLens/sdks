@@ -24,7 +24,7 @@ export const CALMLENS_STYLES = `
   --calmlens-success: ${CALMLENS_THEME.success};
   --calmlens-warning: ${CALMLENS_THEME.warning};
   --calmlens-danger: var(--calmlens-site-danger, ${CALMLENS_THEME.danger});
-  --calmlens-focus-ring: var(--calmlens-site-focus, var(--calmlens-accent));
+  --calmlens-focus-ring: var(--calmlens-accent);
   --calmlens-focus-width: 2px;
   --calmlens-focus-offset: 2px;
   box-sizing: border-box;
@@ -32,10 +32,10 @@ export const CALMLENS_STYLES = `
 }
 .calmlens-uploader *, .calmlens-asset * { box-sizing: border-box; }
 .calmlens-uploader { display: grid; gap: 12px; }
-/* With a site's theme, the uploader draws its own background and text, as the comments widget does. */
+/* With a site's theme, the uploader takes its text and font, as the comments widget does, and sits
+   on the page's background. */
 .calmlens-uploader[data-color-scheme], .calmlens-picker[data-color-scheme] {
-  padding: 12px; border-radius: var(--calmlens-radius); color: var(--calmlens-site-text);
-  background: var(--calmlens-site-background); font-family: var(--calmlens-site-font, inherit);
+  color: var(--calmlens-site-text); font-family: var(--calmlens-site-font, inherit);
 }
 .calmlens-uploader > [hidden],
 .calmlens-uploader .calmlens-upload [hidden] { display: none; }

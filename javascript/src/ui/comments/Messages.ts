@@ -78,6 +78,10 @@ export interface CommentsMessages {
   avatarPending: string;
   /** Shown to the commenter when moderation refused their picture. */
   avatarBlocked: string;
+  /** The button that picks a new picture. */
+  avatarChange: string;
+  /** Shown while a new picture uploads. */
+  avatarUploading: string;
   avatarRemove: string;
   avatarUpdated: string;
   deleteAccount: string;
@@ -148,7 +152,9 @@ export const DEFAULT_COMMENTS_MESSAGES: CommentsMessages = {
   avatar: "Profile picture",
   avatarPending: "Your picture is being checked. Others see your initial until then.",
   avatarBlocked: "This picture can't be used. Choose another one.",
-  avatarRemove: "Remove picture",
+  avatarChange: "Change picture",
+  avatarUploading: "Uploading your picture…",
+  avatarRemove: "Remove",
   avatarUpdated: "Your picture was updated.",
   deleteAccount: "Delete my account",
   deleteAccountConfirm:

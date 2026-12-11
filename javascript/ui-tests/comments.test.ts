@@ -8,6 +8,7 @@ import { createApp, h } from "vue";
 import "../src/elements";
 import * as react from "../src/react";
 import * as svelte from "../src/svelte/index.js";
+import { MockCalmLensAppClient } from "../src/testing";
 import {
   type CommenterSession,
   type CommentsWidgetOptions,
@@ -61,6 +62,8 @@ const messages = {
   avatarPending: "msg:avatar-pending",
   avatarBlocked: "msg:avatar-blocked",
   avatarRemove: "msg:avatar-remove",
+  avatarChange: "msg:avatar-change",
+  avatarUploading: "msg:avatar-uploading",
   "comment/rate-limited": "msg:rate-limited",
 };
 
@@ -795,7 +798,15 @@ describe("<calmlens-comments>", () => {
     const account = (element: HTMLElement) =>
       within(element).getByText("msg:signed-in Grace").parentElement!;
 
-    it("uploads through the site's avatar uploader, shows the initial while it's checked and the picture once allowed", async () => {
+    /** Picks `file` with the picture row's hidden file input, as the file chooser would. */
+    const pickPicture = (element: HTMLElement, file: File) => {
+      const settings = within(element).getByRole("group", { name: "msg:avatar" });
+      const input = settings.querySelector<HTMLInputElement>('input[type="file"]')!;
+      Object.defineProperty(input, "files", { value: [file], configurable: true });
+      fireEvent.change(input);
+    };
+
+    it("uploads a picked picture through the site's avatar uploader, shows the initial while it's checked and the picture once allowed", async () => {
       localStorage.setItem(`calmlens-comments:${SITE}`, JSON.stringify(session()));
       const api = serve({
         "GET /comments": () => page([], null, [{}, { avatarUploaderId: UPLOADER }]),
@@ -807,30 +818,33 @@ describe("<calmlens-comments>", () => {
         "PUT /me/avatar": () => withAvatar("pending"),
         "GET /me": () => withAvatar("allowed"),
       });
-      const element = mountElement(api);
-      fireEvent.click(await within(element).findByText("msg:account"));
-      const settings = within(element).getByRole("group", { name: "msg:avatar" });
-      const uploader = await waitFor(() => {
-        const found = settings.querySelector("calmlens-uploader");
-        if (!found) throw new Error("no uploader yet");
-        return found;
-      });
-      expect(uploader.getAttribute("uploader-id")).toBe(UPLOADER);
-      // The widget signs each picture's upload with a function, not a fixed token.
-      const token = uploader.token;
-      if (typeof token !== "function") throw new Error(`token is ${typeof token}`);
-      expect(await token(new File(["x"], "me.png"))).toBe("clut_avatar");
-
-      uploader.dispatchEvent(
-        new CustomEvent("calmlens-uploaded", {
-          detail: { assetId: "ast_pic", status: "pending", file: new File(["x"], "me.png") },
-          bubbles: true,
-        }),
+      const clients: MockCalmLensAppClient[] = [];
+      const element = mountElement(
+        api,
+        {},
+        {
+          createUploadClient: (options) => {
+            const client = new MockCalmLensAppClient({
+              ...options,
+              mockOptions: { moderate: () => "allowed", uploader: { access: "token" } },
+            });
+            clients.push(client);
+            return client;
+          },
+        },
       );
+      fireEvent.click(await within(element).findByText("msg:account"));
+      // The picture row offers a button, not a dropzone, and picking a file starts the upload.
+      expect(within(element).getByRole("button", { name: "msg:avatar-change" })).not.toBeNull();
+      pickPicture(element, new File(["picture"], "me.png", { type: "image/png" }));
+
       await within(element).findByText("msg:avatar-pending");
-      expect(api.find("PUT /me/avatar")[0]?.body).toEqual({ assetId: "ast_pic" });
+      expect(api.find("POST /me/avatar/upload-token")).toHaveLength(1);
+      const uploaded = await clients[0]!.server.assets.list();
+      expect(uploaded.items).toHaveLength(1);
+      expect(api.find("PUT /me/avatar")[0]?.body).toEqual({ assetId: uploaded.items[0]!.id });
       expect(account(element).querySelector("img")).toBeNull();
-      expect(within(account(element)).getByText("G")).not.toBeNull();
+      expect(within(account(element)).getAllByText("G").length).toBeGreaterThan(0);
 
       await waitFor(
         () => expect(account(element).querySelector("img")?.getAttribute("src")).toBe(PICTURE),
@@ -838,6 +852,38 @@ describe("<calmlens-comments>", () => {
       );
       expect(within(element).queryByText("msg:avatar-pending")).toBeNull();
     }, 10_000);
+
+    it("says a picked picture moderation refused can't be used, without saving it", async () => {
+      localStorage.setItem(`calmlens-comments:${SITE}`, JSON.stringify(session()));
+      const api = serve({
+        "GET /comments": () => page([], null, [{}, { avatarUploaderId: UPLOADER }]),
+        "POST /me/avatar/upload-token": () => ({
+          token: "clut_avatar",
+          uploaderId: UPLOADER,
+          expiresAt: EXPIRES,
+        }),
+      });
+      const element = mountElement(
+        api,
+        {},
+        {
+          createUploadClient: (options) =>
+            new MockCalmLensAppClient({
+              ...options,
+              mockOptions: { moderate: () => "blocked", uploader: { access: "token" } },
+            }),
+        },
+      );
+      fireEvent.click(await within(element).findByText("msg:account"));
+      pickPicture(element, new File(["picture"], "me.png", { type: "image/png" }));
+
+      await within(element).findByText("msg:avatar-blocked");
+      expect(api.find("PUT /me/avatar")).toHaveLength(0);
+      expect(within(element).getByRole("button", { name: "msg:avatar-change" })).toHaveProperty(
+        "disabled",
+        false,
+      );
+    });
 
     it("keeps the initial for a blocked picture and removes the picture on request", async () => {
       localStorage.setItem(

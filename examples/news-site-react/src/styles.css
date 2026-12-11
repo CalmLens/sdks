@@ -178,9 +178,7 @@ main {
 .calmlens-comments {
   --calmlens-accent: var(--accent);
   --calmlens-accent-text: var(--accent-ink);
-  --calmlens-focus-ring: var(--accent);
   --calmlens-comments-text: var(--ink);
-  --calmlens-comments-background: transparent;
   --calmlens-surface: var(--card);
   --calmlens-border: var(--rule);
   --calmlens-muted: var(--ink-soft);

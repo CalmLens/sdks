@@ -12,7 +12,7 @@ export const COMMENTS_STYLES = `
   --calmlens-accent: var(--calmlens-site-primary, ${CALMLENS_THEME.accent});
   --calmlens-accent-text: var(--calmlens-site-primary-text, ${CALMLENS_THEME.accentText});
   --calmlens-radius: var(--calmlens-site-radius, ${CALMLENS_THEME.radius}px);
-  --calmlens-comments-background: var(--calmlens-site-background, transparent);
+  --calmlens-comments-background: transparent;
   --calmlens-comments-text: var(--calmlens-site-text, inherit);
   --calmlens-comments-font: var(--calmlens-site-font, inherit);
   --calmlens-border: var(--calmlens-site-border, color-mix(in srgb, currentColor 18%, transparent));
@@ -20,22 +20,21 @@ export const COMMENTS_STYLES = `
   --calmlens-muted: var(--calmlens-site-muted, color-mix(in srgb, currentColor 72%, transparent));
   --calmlens-link: var(--calmlens-site-link, var(--calmlens-accent));
   --calmlens-danger: var(--calmlens-site-danger, ${CALMLENS_THEME.danger});
-  --calmlens-focus-ring: var(--calmlens-site-focus, var(--calmlens-accent));
+  --calmlens-focus-ring: var(--calmlens-accent);
   --calmlens-focus-width: 2px;
   --calmlens-focus-offset: 2px;
   display: block; box-sizing: border-box;
   font-family: var(--calmlens-comments-font); color: var(--calmlens-comments-text);
   background: var(--calmlens-comments-background);
 }
-/* A fixed scheme gives the widget its own colours when the site's theme leaves them unset. */
+/* A fixed scheme gives the widget its own text colour when the site's theme leaves it unset; the
+   widget never paints a background of its own, so it sits on the page's. */
 :where(.calmlens-comments[data-color-scheme="light"]) {
   color-scheme: light;
-  --calmlens-comments-background: var(--calmlens-site-background, ${SCHEME_COLORS.light.background});
   --calmlens-comments-text: var(--calmlens-site-text, ${SCHEME_COLORS.light.text});
 }
 :where(.calmlens-comments[data-color-scheme="dark"]) {
   color-scheme: dark;
-  --calmlens-comments-background: var(--calmlens-site-background, ${SCHEME_COLORS.dark.background});
   --calmlens-comments-text: var(--calmlens-site-text, ${SCHEME_COLORS.dark.text});
 }
 .calmlens-comments *, .calmlens-comments *::before, .calmlens-comments *::after { box-sizing: border-box; }
@@ -80,14 +79,14 @@ export const COMMENTS_STYLES = `
   color: inherit;
   box-shadow: 0 8px 24px color-mix(in srgb, CanvasText 16%, transparent);
 }
-/* The picture uploader in the account menu takes the widget's colours, a page's own overrides
-   included, rather than drawing the site theme's ground inside the panel. */
-.calmlens-comments .calmlens-uploader, .calmlens-comments .calmlens-uploader[data-color-scheme] {
-  --calmlens-accent: inherit; --calmlens-accent-text: inherit; --calmlens-radius: inherit;
-  --calmlens-border: inherit; --calmlens-surface: inherit; --calmlens-muted: inherit;
-  --calmlens-danger: inherit; --calmlens-focus-ring: inherit; --calmlens-background: transparent;
-  padding: 0; color: inherit; background: none; font-family: inherit;
-}
+/* The picture row: the picture beside Change picture and Remove, with any note under them. */
+.calmlens-comments__avatar-settings { display: flex; align-items: center; gap: 12px; padding: 4px; }
+.calmlens-comments__avatar-settings > .calmlens-comments__avatar { inline-size: 44px; block-size: 44px; font-size: 1.125rem; }
+.calmlens-comments__avatar-controls { display: grid; gap: 4px; min-inline-size: 0; }
+.calmlens-comments__avatar-controls .calmlens-comments__buttons { gap: 4px; }
+.calmlens-comments__avatar-controls .calmlens-comments__buttons > :first-child { border-color: var(--calmlens-border); }
+.calmlens-comments__avatar-note { margin: 0; font-size: 0.8125em; color: var(--calmlens-muted); }
+.calmlens-comments__separator { margin: 4px -8px; border: 0; border-block-start: 1px solid var(--calmlens-border); }
 .calmlens-comments__account-actions > .calmlens-comments__action { justify-content: flex-start; text-align: start; }
 .calmlens-comments__sign-in, .calmlens-comments__composer { display: grid; gap: 8px; }
 .calmlens-comments__sign-in p { margin: 0; }
