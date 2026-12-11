@@ -48,6 +48,9 @@ android {
 kotlin {
   jvmToolchain(17)
   explicitApi()
+  // The standard library apps already have: React Native and Expo apps compile with Kotlin 2.2,
+  // which can't read a newer standard library's metadata.
+  coreLibrariesVersion = "2.2.0"
   // Metadata that apps on Kotlin 2.1 and later can read (a compiler reads the next version's).
   compilerOptions {
     languageVersion.set(org.jetbrains.kotlin.gradle.dsl.KotlinVersion.KOTLIN_2_2)

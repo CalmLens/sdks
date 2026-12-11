@@ -205,27 +205,41 @@ struct CalmLensAssetView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
   @ObservedObject var props: CalmLensAssetProps
 
   var body: some View {
+    asset
+      .id([props.src, props.display, props.region ?? "", String(props.ageConfirmed), props.lens ?? "", props.transform ?? "", props.playerId ?? ""])
+      .calmLensStyle(style(props.theme))
+  }
+
+  @ViewBuilder private var asset: some View {
+    if let playerId = props.playerId {
+      let dispatch = props.onMediaSource
+      CalmLensAsset(src: props.src, alt: props.alt, options: options, messages: messages, onExpired: refresh, onOpen: open) { source in
+        JSPlayerHost(playerId: playerId, source: source, dispatch: { payload in dispatch(payload) })
+      }
+    } else {
+      CalmLensAsset(src: props.src, alt: props.alt, options: options, messages: messages, onExpired: refresh, onOpen: open)
+    }
+  }
+
+  private var options: AssetView.Options {
     let transform = props.transform.flatMap { JSONValue.parse(Data($0.utf8)) }.flatMap(CdnTransform.init(json:))
     let claims = props.region != nil || props.ageConfirmed ? ViewerClaims(region: props.region, ageConfirmed: props.ageConfirmed) : nil
-    let options = AssetView.Options(display: props.display, viewerClaims: claims, lens: props.lens, transform: transform, widths: props.widths,
+    return AssetView.Options(display: props.display, viewerClaims: claims, lens: props.lens, transform: transform, widths: props.widths,
       stream: props.stream)
-    let onOpen = props.onOpen
+  }
+
+  private var messages: CalmLensMessages { CalmLensMessages.uploader.with(props.messages) }
+
+  private var refresh: (@Sendable () async throws -> String)? {
+    guard props.refreshesUrl else { return nil }
     let expired = props.onExpiredRequest
-    let refresh: (@Sendable () async throws -> String)? = props.refreshesUrl ? { try await TextRequests.shared.ask { expired($0) } } : nil
-    let messages = CalmLensMessages.uploader.with(props.messages)
-    let open: ((URL) -> Void)? = props.handlesOpen ? { onOpen(["url": $0.absoluteString]) } : nil
-    Group {
-      if let playerId = props.playerId {
-        let dispatch = props.onMediaSource
-        CalmLensAsset(src: props.src, alt: props.alt, options: options, messages: messages, onExpired: refresh, onOpen: open) { source in
-          JSPlayerHost(playerId: playerId, source: source, dispatch: { dispatch($0) })
-        }
-      } else {
-        CalmLensAsset(src: props.src, alt: props.alt, options: options, messages: messages, onExpired: refresh, onOpen: open)
-      }
-    }
-    .id([props.src, props.display, props.region ?? "", String(props.ageConfirmed), props.lens ?? "", props.transform ?? "", props.playerId ?? ""])
-    .calmLensStyle(style(props.theme))
+    return { try await TextRequests.shared.ask { payload in expired(payload) } }
+  }
+
+  private var open: ((URL) -> Void)? {
+    guard props.handlesOpen else { return nil }
+    let onOpen = props.onOpen
+    return { url in onOpen(["url": url.absoluteString]) }
   }
 }
 
