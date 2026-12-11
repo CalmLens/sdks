@@ -292,8 +292,10 @@ final class MockServerClientTest extends TestCase
         self::assertSame(ErrorCodes::ASSET_NOT_TRASHED, self::code(fn () => $client->assets->restore(['assetId' => $parent->id])));
 
         $client->assets->delete(['assetId' => $parent->id]);
-        self::assertSame([$time, $time], [$client->assets->retrieve(['assetId' => $parent->id])->trashedAt,
-            $client->assets->retrieve(['assetId' => $childId])->trashedAt]);
+        // A trashed asset acts as deleted unless it's asked for with `includeTrashed`.
+        self::assertSame(ErrorCodes::ASSET_NOT_FOUND, self::code(fn () => $client->assets->retrieve(['assetId' => $childId])));
+        self::assertSame([$time, $time], [$client->assets->retrieve(['assetId' => $parent->id, 'includeTrashed' => true])->trashedAt,
+            $client->assets->retrieve(['assetId' => $childId, 'includeTrashed' => true])->trashedAt]);
         self::assertSame([], $client->assets->list()->items);
         self::assertEqualsCanonicalizing([$parent->id, $childId],
             array_map(fn (Asset $asset) => $asset->id, $client->assets->list(['trashed' => true])->items));

@@ -251,16 +251,18 @@ final class Assets extends Resource
      * The asset. With `waitFor: 'decision'` the API holds the answer until the asset is decided or
      * `waitTimeout` seconds (1–30, 30 unless set) pass, then answers either way; the request waits
      * for it at least that long plus `Internal\Session::HELD_RESPONSE_TIMEOUT_MARGIN`, whatever the
-     * client's timeout.
+     * client's timeout. A trashed asset is `asset/not-found`, as if deleted, unless
+     * `includeTrashed` is true: then it is returned with its `trashedAt`, which needs the
+     * `assets:trash` permission.
      *
-     * @param array{assetId: string, waitFor?: 'decision', waitTimeout?: int} $params
+     * @param array{assetId: string, includeTrashed?: bool, waitFor?: 'decision', waitTimeout?: int} $params
      * @param RequestOptions $requestOptions
      * @return Asset
      */
     public function retrieve(array $params, array $requestOptions = []): Asset
     {
         [$api, $request] = $this->split($params, __FUNCTION__, $requestOptions);
-        $query = array_intersect_key($api, ['waitFor' => true, 'waitTimeout' => true]);
+        $query = array_intersect_key($api, ['includeTrashed' => true, 'waitFor' => true, 'waitTimeout' => true]);
         if (isset($query['waitTimeout']) && (!is_int($query['waitTimeout']) || $query['waitTimeout'] < 1)) {
             Values::invalid('waitTimeout must be a whole number of seconds, at least 1');
         }

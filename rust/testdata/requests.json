@@ -155264,6 +155264,91 @@
     }
   },
   {
+    "operation": "assets.retrieve",
+    "options": {
+      "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+      "includeTrashed": true
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/assets/asset_e5Gm2Rk8XqT3wLp9VbN4",
+      "query": {
+        "includeTrashed": "true"
+      },
+      "body": null
+    },
+    "response": {
+      "id": "asset-1",
+      "content": {
+        "status": "removed",
+        "removalReason": "retention",
+        "updatedAt": null,
+        "safetyHold": null,
+        "format": null,
+        "extension": null,
+        "sizeInBytes": null,
+        "checksums": null,
+        "width": null,
+        "height": null,
+        "durationSeconds": null,
+        "pageCount": null,
+        "perceptualHash": null,
+        "perceptualHashQuality": null,
+        "metadata": null,
+        "extractedText": null,
+        "rendered": null,
+        "hls": null,
+        "captions": null,
+        "preview": null
+      },
+      "upload": {
+        "status": "completed",
+        "updatedAt": null,
+        "partsReceived": null
+      },
+      "classification": {
+        "status": "completed",
+        "moderation": {
+          "decision": "allowed",
+          "flaggedCategories": [],
+          "regions": [],
+          "history": [],
+          "decidedBy": null,
+          "automated": null,
+          "review": null,
+          "pendingReview": null,
+          "raw": null,
+          "timeline": null
+        },
+        "failureReason": null,
+        "updatedAt": null,
+        "completedAt": null,
+        "progress": null,
+        "testInput": false,
+        "ocr": null,
+        "personDetection": null,
+        "faceDetection": null,
+        "linkDetection": null
+      },
+      "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "createdAt": 0,
+      "type": "image",
+      "name": "example",
+      "parentPages": [],
+      "metadata": [],
+      "tags": [],
+      "autoTags": [],
+      "altText": null,
+      "autoTaggingStatus": null,
+      "visibility": "public",
+      "sequence": 0
+    },
+    "inputContract": {
+      "field": "includeTrashed",
+      "location": "query"
+    }
+  },
+  {
     "operation": "text.classify",
     "options": {
       "text": "héllo 🌍"

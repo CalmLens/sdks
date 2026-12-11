@@ -1904,6 +1904,12 @@
             "schema": {
               "type": "integer"
             }
+          },
+          "includeTrashed": {
+            "location": "query",
+            "schema": {
+              "type": "boolean"
+            }
           }
         },
         "required": [

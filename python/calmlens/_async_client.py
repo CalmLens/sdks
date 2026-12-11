@@ -125,9 +125,9 @@ class AsyncAssets:
         """Like :meth:`calmlens.client.Assets.iter`, for ``async for``."""
         return _aiter(lambda: self._sync.iter(page_size=page_size, sort=sort, filter=filter, site_id=site_id, uploader_id=uploader_id, options=options))
 
-    async def retrieve(self, *, asset_id: str, wait_for: Literal["decision"] = _UNSET, wait_timeout: int = _UNSET, options: RequestOptions | None = None) -> Asset:
+    async def retrieve(self, *, asset_id: str, wait_for: Literal["decision"] = _UNSET, wait_timeout: int = _UNSET, include_trashed: bool = _UNSET, options: RequestOptions | None = None) -> Asset:
         """Like :meth:`calmlens.client.Assets.retrieve`, awaitable."""
-        return await _run(lambda: self._sync.retrieve(asset_id=asset_id, wait_for=wait_for, wait_timeout=wait_timeout, options=options))
+        return await _run(lambda: self._sync.retrieve(asset_id=asset_id, wait_for=wait_for, wait_timeout=wait_timeout, include_trashed=include_trashed, options=options))
 
     async def retrieve_by_external_id(self, *, external_id: str, options: RequestOptions | None = None) -> Asset:
         """Like :meth:`calmlens.client.Assets.retrieve_by_external_id`, awaitable."""

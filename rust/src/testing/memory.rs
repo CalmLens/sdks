@@ -2002,9 +2002,7 @@ impl Backend {
         } else {
             categories
         };
-        let asset = self
-            .owned(&self.storage.assets, id)
-            .ok_or_else(|| fail(ErrorCode::AssetNotFound, "Asset not found"))?;
+        let asset = self.own_asset(id, false)?;
         let status = text(&asset["classification"]["moderation"]["decision"]).to_owned();
         let undecided = !matches!(decision, "blocked" | "purged");
         if asset["upload"]["status"] == "uploading"
@@ -2162,10 +2160,7 @@ impl Backend {
         {
             return Err(validation(IssueCode::TooBig, "note", body.get("note")));
         }
-        let asset = self
-            .owned(&self.storage.assets, id)
-            .ok_or_else(|| fail(ErrorCode::AssetNotFound, "Asset not found"))?
-            .clone();
+        let asset = self.own_asset(id, false)?.clone();
         if !asset["content"]["safetyHold"].is_null() {
             let mut failure = fail(ErrorCode::AssetHeld, "The asset is held");
             failure.details = json!({"hold": "safety"});
@@ -2527,9 +2522,6 @@ impl Backend {
         if asset["replacedByAssetId"].is_null() || external_id.is_empty() {
             return Err(not_restorable("not-a-version"));
         }
-        if !asset["trashedAt"].is_null() {
-            return Err(not_restorable("trashed"));
-        }
         if asset["content"]["status"] == "removed" {
             return Err(not_restorable("content-removed"));
         }
@@ -2739,10 +2731,13 @@ impl Backend {
             self.folder(folder)?;
         }
         let mut assets = Vec::with_capacity(unique.len());
+        // Like the API, only restoring and deleting see assets in the trash, with `assets:trash`.
+        let include_trashed = matches!(operation.as_str(), "delete" | "restore");
         for id in &unique {
-            let asset = self
-                .owned(&self.storage.assets, id)
-                .ok_or_else(|| fail(ErrorCode::AssetNotFound, "Asset not found"))?;
+            let asset = self.own_asset(id, include_trashed)?;
+            if operation == "restore" || !asset["trashedAt"].is_null() {
+                self.require_grant("assets:trash", text(&asset["folderId"]))?;
+            }
             // A child is part of its parent's one decision: deleted and restored only with it.
             if matches!(operation.as_str(), "delete" | "restore") && !asset["parentId"].is_null() {
                 return Err(fail(
@@ -3059,12 +3054,8 @@ impl Backend {
                     ("GET", _) if matches!(route, [assets, by, _] if assets == "assets" && by == "by-external-id") => {
                         self.find_by_external_id(&route[2])
                     }
-                    ("GET", _) if matches!(route, [assets, _, timeline] if assets == "assets" && timeline == "timeline") =>
-                    {
-                        let asset = self
-                            .owned(&self.storage.assets, &route[1])
-                            .ok_or_else(|| fail(ErrorCode::AssetNotFound, "Asset not found"))?;
-                        timeline_page(asset, q)
+                    ("GET", _) if matches!(route, [assets, _, timeline] if assets == "assets" && timeline == "timeline") => {
+                        timeline_page(self.own_asset(&route[1], false)?, q)
                     }
                     ("POST", "assets/batch") => self.batch(body, now),
                     (_, "policy") => self.project_policy_route(method, body),
@@ -3140,6 +3131,29 @@ impl Backend {
     fn owned<'a>(&self, map: &'a HashMap<String, Value>, id: &str) -> Option<&'a Value> {
         map.get(id)
             .filter(|value| value["projectId"] == self.options.project_id.as_str())
+    }
+    /// The project's asset with this ID. Like the API (uzeAssetWithAccessOrThrow), an asset in the
+    /// trash acts as deleted unless `include_trashed` asks for it: only the trash's own operations
+    /// (retrieving with `includeTrashed`, restoring, deleting for good) see it, and they check
+    /// `assets:trash` with [`Self::require_grant`].
+    fn own_asset(&self, id: &str, include_trashed: bool) -> Outcome<&Value> {
+        self.owned(&self.storage.assets, id)
+            .filter(|asset| include_trashed || asset["trashedAt"].is_null())
+            .ok_or_else(|| fail(ErrorCode::AssetNotFound, "Asset not found"))
+    }
+    /// `auth/permission-denied` unless the mock API key holds `permission` in `folder`, as the
+    /// API's permission check refuses it. The default key has no grants and holds every
+    /// permission, as a full-access key does; give it grants to check what a narrower key may do.
+    fn require_grant(&self, permission: &str, folder: &str) -> Outcome<()> {
+        if self.grants.is_empty() || self.can(folder, &self.options.api_key, permission) {
+            return Ok(());
+        }
+        let mut failure = fail(
+            ErrorCode::AuthPermissionDenied,
+            &format!("This API key needs {permission} permission for this asset's folder."),
+        );
+        failure.details = json!({ "permission": permission });
+        Err(failure)
     }
     fn folder(&self, id: &str) -> Outcome<&Value> {
         self.owned(&self.storage.folders, id)
@@ -4261,6 +4275,18 @@ impl Backend {
                 ))
             }
         };
+        // Like the API (trashListCondition): the trash lists only the folders where the key holds
+        // `assets:trash`, and is refused when it holds it nowhere.
+        let holds_trash =
+            |grant: &MockApiKeyGrant| grant.actions.iter().any(|a| a == "assets:trash");
+        if trashed && !self.grants.is_empty() && !self.grants.iter().any(holds_trash) {
+            let mut failure = fail(
+                ErrorCode::AuthPermissionDenied,
+                "This API key needs assets:trash permission.",
+            );
+            failure.details = json!({ "permission": "assets:trash" });
+            return Err(failure);
+        }
         let scope = json!([
             self.options.project_id,
             site_id,
@@ -4271,6 +4297,10 @@ impl Backend {
         .to_string();
         self.page(q, &scope, |asset| {
             asset["trashedAt"].is_null() != trashed
+                && (!trashed
+                    || self
+                        .require_grant("assets:trash", text(&asset["folderId"]))
+                        .is_ok())
                 && asset["replacedByAssetId"].is_null()
                 && site_id.is_none_or(|site| asset["siteId"] == site.as_str())
                 && uploader_id.is_none_or(|uploader| asset["uploaderId"] == uploader.as_str())
@@ -4601,9 +4631,7 @@ impl Backend {
             ));
         }
         if let Some(asset_id) = asset_id {
-            let asset = self
-                .owned(&self.storage.assets, asset_id)
-                .ok_or_else(|| fail(ErrorCode::AssetNotFound, "Asset not found"))?;
+            let asset = self.own_asset(asset_id, false)?;
             let content = &asset["content"];
             let Some(perceptual) = content["perceptualHash"].as_str() else {
                 return Err(fail(
@@ -5029,6 +5057,15 @@ impl Backend {
                 crate::MAX_RETRIEVE_WAIT_SECONDS as usize,
                 "waitTimeout",
             )?;
+            if q.get("includeTrashed")
+                .is_some_and(|value| value != "true" && value != "false")
+            {
+                return Err(query_validation(
+                    IssueCode::InvalidType,
+                    "includeTrashed",
+                    q.get("includeTrashed"),
+                ));
+            }
         }
         // Like the API, the body's schema is checked before the asset is looked up.
         if (method, suffix) == ("PATCH", "") {
@@ -5037,17 +5074,34 @@ impl Backend {
                 return Err(validation(IssueCode::InvalidType, "name", body.get("name")));
             }
         }
-        let mut asset = self
-            .owned(&self.storage.assets, id)
-            .ok_or_else(|| fail(ErrorCode::AssetNotFound, "Asset not found"))?
-            .clone();
+        // Like the API, a trashed asset acts as deleted except to the trash's own operations:
+        // retrieving with `includeTrashed=true`, deleting it for good and restoring it.
+        let include_trashed = match (method, suffix) {
+            ("GET", "") => q.get("includeTrashed").is_some_and(|value| value == "true"),
+            ("DELETE", "") | ("POST", "restore") => true,
+            _ => false,
+        };
+        let mut asset = self.own_asset(id, include_trashed)?.clone();
+        let folder = text(&asset["folderId"]).to_owned();
         let storage = &mut self.storage;
         match (method, suffix) {
-            ("GET", "") => return Ok(asset),
+            ("GET", "") => {
+                // `includeTrashed` needs `assets:trash` whether or not the asset is in the trash.
+                if include_trashed {
+                    self.require_grant("assets:trash", &folder)?;
+                }
+                return Ok(asset);
+            }
             ("DELETE", "") => {
+                // Deleting an asset already in the trash, for good, is one of the trash's
+                // operations.
+                if !asset["trashedAt"].is_null() {
+                    self.require_grant("assets:trash", &folder)?;
+                }
                 return Ok(json!({ "asset": self.delete_or_trash(asset, now, None) }));
             }
             ("POST", "restore") => {
+                self.require_grant("assets:trash", &folder)?;
                 if asset["trashedAt"].is_null() {
                     return Err(fail(
                         ErrorCode::AssetNotTrashed,

@@ -148,7 +148,7 @@ error_codes! {
     AssetDuplicateExternalId = "asset/duplicate-external-id", 409;
     /// `asset/not-trashed` (HTTP 409): The asset isn't in the trash, so there is nothing to restore.
     AssetNotTrashed = "asset/not-trashed", 409;
-    /// `asset/version-not-restorable` (HTTP 409): This asset can't be made the current version: details.reason is `not-a-version` (it never replaced or was replaced by another), `trashed` (restore it first), `not-approved` (its decision doesn't deliver it to everyone) or `content-removed`.
+    /// `asset/version-not-restorable` (HTTP 409): This asset can't be made the current version: details.reason is `not-a-version` (it never replaced or was replaced by another), `not-approved` (its decision doesn't deliver it to everyone) or `content-removed`.
     AssetVersionNotRestorable = "asset/version-not-restorable", 409;
     /// `asset/external-id-taken` (HTTP 409): Another asset now has this asset's externalId, so it can't be restored. Delete that asset or change its externalId, then restore this one.
     AssetExternalIdTaken = "asset/external-id-taken", 409;

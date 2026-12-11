@@ -29,7 +29,9 @@ class MockVersionsTest < Minitest::Test
     mock = CalmLens::MockServerClient.new(now: -> { 1_000 })
     first = upload(mock, 'v1.txt')
     mock.assets.delete(first.id)
-    trashed = mock.assets.retrieve(first.id)
+    # A trashed asset acts as deleted unless it's asked for with `include_trashed`.
+    assert_equal 'asset/not-found', assert_raises(CalmLens::NotFoundError) { mock.assets.retrieve(first.id) }.code
+    trashed = mock.assets.retrieve(first.id, include_trashed: true)
     assert_equal ['post-1', 1_000], [trashed.external_id, trashed.trashed_at]
     assert_equal [first.id], mock.assets.list(trashed: true).map(&:id)
     assert_empty mock.assets.list.to_a
@@ -42,6 +44,6 @@ class MockVersionsTest < Minitest::Test
     second = upload(mock, 'v2.txt')
     error = assert_raises(CalmLens::ConflictError) { mock.assets.restore(first.id) }
     assert_equal ['asset/external-id-taken', second.id], [error.code, error.details['assetId']]
-    refute_nil mock.assets.retrieve(first.id).trashed_at
+    refute_nil mock.assets.retrieve(first.id, include_trashed: true).trashed_at
   end
 end

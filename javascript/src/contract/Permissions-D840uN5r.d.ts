@@ -8,6 +8,7 @@ declare const ACTION_SCHEMA: zod.ZodEnum<{
   "assets:download": "assets:download";
   "assets:read": "assets:read";
   "assets:share": "assets:share";
+  "assets:trash": "assets:trash";
   "assets:update": "assets:update";
   "authors:read": "authors:read";
   "authors:write": "authors:write";
@@ -49,6 +50,7 @@ declare const GRANT_SCHEMA: zod.ZodObject<{
     "assets:download": "assets:download";
     "assets:read": "assets:read";
     "assets:share": "assets:share";
+    "assets:trash": "assets:trash";
     "assets:update": "assets:update";
     "authors:read": "authors:read";
     "authors:write": "authors:write";
@@ -92,6 +94,7 @@ declare const GRANTS_SCHEMA: zod.ZodArray<zod.ZodObject<{
     "assets:download": "assets:download";
     "assets:read": "assets:read";
     "assets:share": "assets:share";
+    "assets:trash": "assets:trash";
     "assets:update": "assets:update";
     "authors:read": "authors:read";
     "authors:write": "authors:write";

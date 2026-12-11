@@ -1972,12 +1972,14 @@ impl AssetsClient<'_> {
     /// `wait_timeout` seconds (the API takes 1 to [`MAX_RETRIEVE_WAIT_SECONDS`], 30 by default)
     /// have passed, when it returns the asset as it then is, still pending. Each attempt's
     /// timeout is then at least the wait plus [`RETRIEVE_WAIT_TIMEOUT_MARGIN`], so the client doesn't give up
-    /// before the API answers.
+    /// before the API answers. An asset in the project's trash is `asset/not-found`, as if
+    /// deleted, unless `include_trashed` is `true`, which needs the `assets:trash` permission.
     pub async fn retrieve(&self, options: RetrieveAsset) -> Result<Asset> {
         let path = format!("/assets/{}", id(&options.asset_id)?);
         let mut query = Query::default();
         query.opt("waitFor", options.wait_for.as_ref());
         query.opt("waitTimeout", options.wait_timeout);
+        query.opt("includeTrashed", options.include_trashed);
         let mut client = self.0.clone();
         if options.wait_for.is_some() {
             let wait = Duration::from_secs(
@@ -2196,7 +2198,8 @@ impl AssetsClient<'_> {
     /// project's trash for `trash_retention_days` (30 by default), where it is neither delivered
     /// nor listed but can be brought back with [`restore`](Self::restore), and is then deleted for
     /// good. Deleting an asset already in the trash, or in a project whose `trash_retention_days`
-    /// is 0, deletes it for good at once. An asset extracted from another (one with a
+    /// is 0, deletes it for good at once; deleting one from the trash needs the `assets:trash`
+    /// permission too. An asset extracted from another (one with a
     /// `parent_id`) fails with `asset/child-not-deletable`: delete its parent instead. Returns the
     /// trashed asset, or `None` once it is deleted for good.
     pub async fn delete(&self, options: AssetId) -> Result<DeleteAssetResult> {
@@ -2209,8 +2212,8 @@ impl AssetsClient<'_> {
             .await
     }
     /// Restores an asset from the project's trash with its child assets
-    /// (`POST /assets/:assetId/restore`): it is delivered and listed again. Fails with
-    /// `asset/not-trashed` for an asset that isn't in the trash.
+    /// (`POST /assets/:assetId/restore`): it is delivered and listed again. Needs the
+    /// `assets:trash` permission. Fails with `asset/not-trashed` for an asset that isn't in the trash.
     pub async fn restore(&self, options: AssetId) -> Result<Asset> {
         let path = format!("/assets/{}/restore", id(&options.asset_id)?);
         self.0
@@ -2222,9 +2225,10 @@ impl AssetsClient<'_> {
     }
     /// Makes an earlier version of an asset current again (`POST /assets/:assetId/rollback`): it
     /// takes back the `external_id`, and the versions uploaded after it leave the chain as
-    /// standalone assets. The current version is returned as it is. Fails with
-    /// `asset/version-not-restorable` (its details' `reason` says why) for an asset that was never
-    /// a version, is in the trash, had its content removed or isn't approved for everyone.
+    /// standalone assets. The current version is returned as it is. A version in the trash is
+    /// `asset/not-found`: restore it first. Fails with `asset/version-not-restorable` (its
+    /// details' `reason` says why) for an asset that was never a version, had its content removed
+    /// or isn't approved for everyone.
     pub async fn rollback(&self, options: AssetId) -> Result<Asset> {
         let path = format!("/assets/{}/rollback", id(&options.asset_id)?);
         self.0
@@ -2237,8 +2241,10 @@ impl AssetsClient<'_> {
     /// Runs one [`AssetBatchOperation`] on up to 500 assets in one request
     /// (`POST /projects/:projectId/assets/batch`): delete (into the trash, or for good), restore,
     /// remove content, add or remove `tags`, move to `folder_id`, or set `metadata`. Every asset
-    /// must exist in the project and the key needs `assets:delete` (or `assets:update` to tag,
-    /// move or edit metadata) for its folder, and a deletion or restore can't name an asset
+    /// must exist in the project (only delete and restore take assets in the trash, which the
+    /// others treat as not found) and the key needs `assets:delete` (`assets:trash` to restore or
+    /// to delete an asset already in the trash, or `assets:update` to tag, move or edit metadata)
+    /// for its folder, and a deletion or restore can't name an asset
     /// extracted from another (`asset/child-not-deletable`), or nothing is queued. Returns the
     /// operation's `batch_id` once queued; the work runs in the background and records
     /// `asset.trashed`, `asset.deleted`, `asset.restored` or `asset.content-removed` for each

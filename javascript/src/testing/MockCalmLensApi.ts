@@ -72,7 +72,7 @@ import {
   type ModerationContextItem,
   selectModerationContextItems,
 } from "../contract/ModerationContextLimits.js";
-import { type PermissionGrant, permits } from "../contract/Permissions.js";
+import { type PermissionAction, type PermissionGrant, permits } from "../contract/Permissions.js";
 import {
   PICKER_ACCEPT_MAX_LENGTH,
   PICKER_TOKEN_DEFAULT_TTL_SECONDS,
@@ -2049,7 +2049,8 @@ export class MockCalmLensApi {
     }
     let asset: Asset;
     try {
-      asset = await this.findOwnAsset(assetId);
+      // A test's own control, like the review queue, still reaches an asset in the trash.
+      asset = await this.findOwnAsset(assetId, { includeTrashed: true });
     } catch (failure) {
       throw this.toError(failure);
     }
@@ -2108,7 +2109,8 @@ export class MockCalmLensApi {
   ): Promise<Asset> {
     let asset: Asset;
     try {
-      asset = await this.findOwnAsset(assetId);
+      // A test's own control, like the review queue, still reaches an asset in the trash.
+      asset = await this.findOwnAsset(assetId, { includeTrashed: true });
     } catch (failure) {
       throw this.toError(failure);
     }
@@ -2822,7 +2824,7 @@ export class MockCalmLensApi {
         case "GET ":
           this.checkDecisionWait(request.query);
           // The mock decides at once or when a test says so, so a wait has nothing to wait for.
-          return [200, await this.findOwnAsset(id)];
+          return [200, await this.retrieveAsset(id, request.query)];
         case "PATCH ":
           return [200, await this.updateAsset(id, this.json(request))];
         case "DELETE ":
@@ -4070,6 +4072,20 @@ export class MockCalmLensApi {
     return body as Record<string, unknown>;
   }
 
+  /**
+   * `GET /assets/:assetId`: a trashed asset is `asset/not-found` unless `includeTrashed=true`, which
+   * needs `assets:trash` in the asset's folder whether or not it is in the trash.
+   */
+  private async retrieveAsset(assetId: string, query: URLSearchParams): Promise<Asset> {
+    const raw = query.get("includeTrashed");
+    if (raw !== null && raw !== "true" && raw !== "false")
+      throw invalidField("validation/invalid-type", "includeTrashed", raw);
+    const includeTrashed = raw === "true";
+    const asset = await this.findOwnAsset(assetId, { includeTrashed });
+    if (includeTrashed) await this.requireGrant("assets:trash", asset.folderId ?? null);
+    return asset;
+  }
+
   // ---- Query values ------------------------------------------------------------------------
 
   /** A whole number from the query, or `fallback` when absent; other values fail like zod. */
@@ -4148,12 +4164,37 @@ export class MockCalmLensApi {
 
   // ---- Assets ------------------------------------------------------------------------------
 
-  private async findOwnAsset(assetId: string): Promise<Asset> {
+  /**
+   * The project's asset with this ID. Like the API (uzeAssetWithAccessOrThrow), an asset in the
+   * trash acts as deleted unless `includeTrashed` asks for it: only the trash's own operations
+   * (retrieving with `includeTrashed`, restoring, deleting for good) see it, and they check
+   * `assets:trash` with `requireGrant`.
+   */
+  private async findOwnAsset(
+    assetId: string,
+    options: { includeTrashed?: boolean } = {},
+  ): Promise<Asset> {
     const asset = await this.databaseStorage.getAsset(assetId);
-    if (!asset || asset.projectId !== this.projectId) {
+    if (
+      !asset ||
+      asset.projectId !== this.projectId ||
+      (asset.trashedAt && !options.includeTrashed)
+    ) {
       throw fail(API_ERROR_CODES.ASSET_NOT_FOUND);
     }
     return asset;
+  }
+
+  /**
+   * `auth/permission-denied` unless the API key holds `action` in the folder, as the API's
+   * permission check refuses it. The mock's default key has no grants and holds every permission,
+   * as a full-access key does; give it grants (`grants`) to check what a narrower key may do.
+   */
+  private async requireGrant(action: PermissionAction, folderId: string | null): Promise<void> {
+    if (this.grants.length === 0) return;
+    const folders = await this.databaseStorage.listFolders(this.projectId);
+    if (!permits(this.grants, action, folderId, folders))
+      throw fail(API_ERROR_CODES.AUTH_PERMISSION_DENIED, { details: { permission: action } });
   }
 
   /**
@@ -4379,9 +4420,23 @@ export class MockCalmLensApi {
       throw invalidField("validation/invalid-type", "trashed", rawTrashed);
     const trashed = rawTrashed === "true";
     const { siteId, uploaderId } = this.assetSourceFilters(query, siteParam);
+    // Like the API (trashListCondition): the trash lists only the folders where the key holds
+    // `assets:trash`, and is refused when it holds it nowhere.
+    const folders = await this.databaseStorage.listFolders(this.projectId);
+    const canTrash = (folderId: string | null) =>
+      this.grants.length === 0 || permits(this.grants, "assets:trash", folderId, folders);
+    if (
+      trashed &&
+      this.grants.length > 0 &&
+      !this.grants.some((grant) => permits([grant], "assets:trash", grant.folderId, folders))
+    )
+      throw fail(API_ERROR_CODES.AUTH_PERMISSION_DENIED, {
+        details: { permission: "assets:trash" },
+      });
     let assets = (await this.databaseStorage.listAssets(this.projectId)).filter(
       (asset) =>
         Boolean(asset.trashedAt) === trashed &&
+        (!trashed || canTrash(asset.folderId ?? null)) &&
         !asset.replacedByAssetId &&
         (siteId === null || asset.siteId === siteId) &&
         (uploaderId === null || asset.uploaderId === uploaderId),
@@ -4496,7 +4551,10 @@ export class MockCalmLensApi {
    * (`trashRetentionDays` 0) or the asset is already in it.
    */
   private async deleteAsset(assetId: string): Promise<{ asset: Asset | null }> {
-    return { asset: await this.deleteOrTrash(await this.findOwnAsset(assetId)) };
+    const asset = await this.findOwnAsset(assetId, { includeTrashed: true });
+    // Deleting an asset already in the trash, for good, is one of the trash's operations.
+    if (asset.trashedAt) await this.requireGrant("assets:trash", asset.folderId ?? null);
+    return { asset: await this.deleteOrTrash(asset) };
   }
 
   /** Trashes the asset and returns it, or deletes it for good and returns `null`. */
@@ -4517,7 +4575,8 @@ export class MockCalmLensApi {
    * `asset.restored`; `asset/not-trashed` for one that isn't in the trash.
    */
   private async restoreAsset(assetId: string): Promise<Asset> {
-    const asset = await this.findOwnAsset(assetId);
+    const asset = await this.findOwnAsset(assetId, { includeTrashed: true });
+    await this.requireGrant("assets:trash", asset.folderId ?? null);
     if (!asset.trashedAt) throw fail(API_ERROR_CODES.ASSET_NOT_TRASHED);
     // Like the API: an asset whose externalId a live asset took while it was in the trash stays
     // there until that externalId is free again.
@@ -4537,7 +4596,6 @@ export class MockCalmLensApi {
     if (asset.externalId && !asset.replacedByAssetId) return asset;
     const externalId = asset.versionExternalId;
     if (!asset.replacedByAssetId || !externalId) throw notRestorable("not-a-version");
-    if (asset.trashedAt) throw notRestorable("trashed");
     if (asset.content.status === "removed") throw notRestorable("content-removed");
     const { moderation } = asset.classification;
     const approved =
@@ -4843,8 +4901,12 @@ export class MockCalmLensApi {
     }
     if (operation === "move" && typeof folderId === "string") await this.findOwnFolder(folderId);
     const assets: Asset[] = [];
+    // Like the API, only restoring and deleting see assets in the trash, with `assets:trash`.
+    const includeTrashed = operation === "delete" || operation === "restore";
     for (const assetId of new Set(assetIds as string[])) {
-      const asset = await this.findOwnAsset(assetId);
+      const asset = await this.findOwnAsset(assetId, { includeTrashed });
+      if (operation === "restore" || asset.trashedAt)
+        await this.requireGrant("assets:trash", asset.folderId ?? null);
       // A child is part of its parent's one decision: deleted and restored only with it.
       if ((operation === "delete" || operation === "restore") && asset.parentId)
         throw fail(API_ERROR_CODES.ASSET_CHILD_NOT_DELETABLE);

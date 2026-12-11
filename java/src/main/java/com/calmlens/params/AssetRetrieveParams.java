@@ -5,15 +5,20 @@ import com.calmlens.internal.Required;
 import com.calmlens.models.AssetWaitFor;
 import org.jspecify.annotations.Nullable;
 
-/** Options for {@code assets().retrieve}: to wait for the asset's decision before answering. */
+/**
+ * Options for {@code assets().retrieve}: to wait for the asset's decision before answering, or to
+ * retrieve it from the project's trash.
+ */
 public final class AssetRetrieveParams extends ApiParams {
   private final @Nullable AssetWaitFor waitFor;
   private final @Nullable Integer waitTimeout;
+  private final @Nullable Boolean includeTrashed;
 
   private AssetRetrieveParams(Builder builder) {
     super(builder);
     this.waitFor = builder.waitFor;
     this.waitTimeout = builder.waitTimeout;
+    this.includeTrashed = builder.includeTrashed;
   }
 
   /** @return a builder with nothing set */
@@ -25,10 +30,14 @@ public final class AssetRetrieveParams extends ApiParams {
   /** @return how long to hold the response, 1 to 30 seconds (default 30); at the timeout the asset comes back as it then is; empty when unset */
   public java.util.Optional<Integer> getWaitTimeout() { return java.util.Optional.ofNullable(waitTimeout); }
 
+  /** @return true also returns the asset while it is in the project's trash, with its {@code trashedAt}; needs the {@code assets:trash} permission. Otherwise a trashed asset is {@code asset/not-found}, as if deleted; empty when unset */
+  public java.util.Optional<Boolean> getIncludeTrashed() { return java.util.Optional.ofNullable(includeTrashed); }
+
   /** Builds {@link AssetRetrieveParams}. */
   public static final class Builder extends ApiParams.Builder<Builder> {
     private @Nullable AssetWaitFor waitFor;
     private @Nullable Integer waitTimeout;
+    private @Nullable Boolean includeTrashed;
 
     private Builder() {}
 
@@ -43,6 +52,12 @@ public final class AssetRetrieveParams extends ApiParams {
      * @return this builder
      */
     public Builder setWaitTimeout(@Nullable Integer value) { this.waitTimeout = value; return this; }
+
+    /**
+     * @param value true also returns the asset while it is in the project's trash, with its {@code trashedAt}; needs the {@code assets:trash} permission. Otherwise a trashed asset is {@code asset/not-found}, as if deleted; null unsets it
+     * @return this builder
+     */
+    public Builder setIncludeTrashed(@Nullable Boolean value) { this.includeTrashed = value; return this; }
 
     /**
      * @return the params

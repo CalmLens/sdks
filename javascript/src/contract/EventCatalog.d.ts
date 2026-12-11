@@ -1,2 +1,2 @@
-import { a as EventResourceKind, n as EventFact, o as EventSeverity, r as EventFactValues, s as EventType, t as EventCategory } from "./EventCatalog-BFcK5x_Y.js";
+import { a as EventResourceKind, n as EventFact, o as EventSeverity, r as EventFactValues, s as EventType, t as EventCategory } from "./EventCatalog-B-mpVdwD.js";
 export type { EventCategory, EventFact, EventFactValues, EventResourceKind, EventSeverity, EventType };

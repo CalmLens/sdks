@@ -9,6 +9,7 @@ const PERMISSION_ACTIONS = [
 	"assets:create",
 	"assets:update",
 	"assets:delete",
+	"assets:trash",
 	"assets:share",
 	"folders:read",
 	"folders:create",

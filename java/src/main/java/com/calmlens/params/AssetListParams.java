@@ -40,7 +40,7 @@ public final class AssetListParams extends ApiParams {
   /** @return an RSQL filter such as {@code classification.status==completed}, or {@code folderId==fldr_...} ({@code folderId==null} for the project root); empty when unset */
   public java.util.Optional<String> getFilter() { return java.util.Optional.ofNullable(filter); }
 
-  /** @return true to list only the assets in the trash, false or unset for the others; empty when unset */
+  /** @return true to list only the assets in the trash (in the folders where the key holds {@code assets:trash}), false or unset for the others; empty when unset */
   public java.util.Optional<Boolean> getTrashed() { return java.util.Optional.ofNullable(trashed); }
 
   /** @return only assets that came from this site; empty when unset */
@@ -89,7 +89,7 @@ public final class AssetListParams extends ApiParams {
      * Lists the project's trash instead of its other assets. Assets replaced by a newer version
      * ({@code overwrite}) are never listed; read them with {@code assets().listVersions}.
      *
-     * @param value true to list only the assets in the trash; null unsets it
+     * @param value true to list only the assets in the trash (in the folders where the key holds {@code assets:trash}); null unsets it
      * @return this builder
      */
     public Builder setTrashed(@Nullable Boolean value) { this.trashed = value; return this; }

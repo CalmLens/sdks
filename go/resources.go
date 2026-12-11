@@ -76,6 +76,9 @@ func (s *AssetsService) Retrieve(ctx context.Context, options RetrieveAssetOptio
 	if options.WaitTimeout > 0 {
 		params.Set("waitTimeout", strconv.Itoa(options.WaitTimeout))
 	}
+	if options.IncludeTrashed {
+		params.Set("includeTrashed", "true")
+	}
 
 	var result Asset
 	if err = s.c.request(ctx, "GET", path, params, nil, &result); err != nil {
@@ -330,8 +333,8 @@ func (s *AssetsService) Restore(ctx context.Context, options AssetIDOptions) (*A
 // Rollback makes an earlier version of an asset current again: it takes back the ExternalID, and
 // the versions uploaded after it leave the chain as standalone assets. The current version is
 // returned as it is. It fails with CodeAssetVersionNotRestorable (its details' reason says why)
-// for an asset that was never a version, is in the trash, had its content removed or isn't
-// approved for everyone.
+// for an asset that was never a version, had its content removed or isn't approved for everyone,
+// and with CodeAssetNotFound for one in the trash.
 func (s *AssetsService) Rollback(ctx context.Context, options AssetIDOptions) (*Asset, error) {
 	ctx, paramsErr := withCall(ctx, "assets.rollback", options.Params)
 	if paramsErr != nil {

@@ -30,7 +30,7 @@ module CalmLens
       'assets.removeContent' => %w[assetId].freeze,
       'assets.requestReview' => %w[assetId note reporterId].freeze,
       'assets.restore' => %w[assetId].freeze,
-      'assets.retrieve' => %w[assetId waitFor waitTimeout].freeze,
+      'assets.retrieve' => %w[assetId includeTrashed waitFor waitTimeout].freeze,
       'assets.retrieveByExternalId' => %w[externalId].freeze,
       'assets.retry' => %w[assetId].freeze,
       'assets.rollback' => %w[assetId].freeze,

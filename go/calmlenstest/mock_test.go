@@ -2170,3 +2170,52 @@ func TestMockCreatesPickerTokens(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// A narrower key sees the trash only in the folders where it holds assets:trash, and a refusal
+// names the permission it lacks; the test's own controls still reach a trashed asset.
+func TestMockTrashFollowsAssetsTrashGrants(t *testing.T) {
+	c, err := NewServerClient(Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	trash, err := c.Folders.Create(ctx, calmlens.CreateFolderOptions{Name: "Trash allowed"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := c.Folders.Create(ctx, calmlens.CreateFolderOptions{Name: "Other"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	upload := func(folder *calmlens.Folder) *calmlens.Asset {
+		a, err := c.Assets.Create(ctx, calmlens.SubmitAssetOptions{Name: "note", FolderID: &folder.ID, Content: &calmlens.Content{Type: "text/plain", PlainText: calmlens.Ptr("hi")}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err = c.Assets.Delete(ctx, calmlens.AssetIDOptions{AssetID: a.ID}); err != nil {
+			t.Fatal(err)
+		}
+		return a
+	}
+	allowed, refused := upload(trash), upload(other)
+	c.SetAPIKeyGrants([]Grant{
+		{Actions: []string{"assets:read", "assets:delete"}, IncludeSubfolders: true},
+		{Actions: []string{"assets:trash"}, FolderID: &trash.ID, IncludeSubfolders: true},
+	})
+
+	page, err := c.Assets.List(ctx, calmlens.ListAssetsOptions{Trashed: true})
+	if err != nil || len(page.Items) != 1 || page.Items[0].ID != allowed.ID {
+		t.Fatal(page, err)
+	}
+	if a, err := c.Assets.Retrieve(ctx, calmlens.RetrieveAssetOptions{AssetID: allowed.ID, IncludeTrashed: true}); err != nil || a.TrashedAt == nil {
+		t.Fatal(a, err)
+	}
+	var denied *calmlens.Error
+	_, err = c.Assets.Retrieve(ctx, calmlens.RetrieveAssetOptions{AssetID: refused.ID, IncludeTrashed: true})
+	if !errors.As(err, &denied) || denied.Code != calmlens.CodeAuthPermissionDenied || denied.Details["permission"] != "assets:trash" {
+		t.Fatal(err)
+	}
+	if _, err = c.CompleteProcessing(refused.ID, nil); err != nil {
+		t.Fatal("a test's own control reaches a trashed asset:", err)
+	}
+}

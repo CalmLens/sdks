@@ -648,7 +648,11 @@ class MockTests(unittest.TestCase):
                 c.assets.batch(asset_ids=[child.id], operation=operation)
             self.assertEqual(raised.exception.code, error_codes.ASSET_CHILD_NOT_DELETABLE)
         c.assets.delete(asset_id=parent.id)
-        self.assertEqual(c.assets.retrieve(asset_id=child.id).trashed_at, 123)
+        # The child is in the trash with its parent, so it acts as deleted unless asked for with include_trashed.
+        with self.assertRaises(CalmLensAPIError) as raised:
+            c.assets.retrieve(asset_id=child.id)
+        self.assertEqual(raised.exception.code, error_codes.ASSET_NOT_FOUND)
+        self.assertEqual(c.assets.retrieve(asset_id=child.id, include_trashed=True).trashed_at, 123)
         self.assertEqual({a.id for a in c.assets.list(trashed=True).items}, {parent.id, child.id})
         restored = c.assets.restore(asset_id=parent.id)
         self.assertIsNone(restored.trashed_at)

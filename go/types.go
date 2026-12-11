@@ -1188,7 +1188,11 @@ type RetrieveAssetOptions struct {
 	AssetID     string
 	WaitFor     AssetWaitFor `json:"waitFor,omitempty"`
 	WaitTimeout int          `json:"waitTimeout,omitempty"`
-	Params      `json:"-"`
+	// IncludeTrashed also returns the asset while it is in the project's trash, with its
+	// TrashedAt. It needs the assets:trash permission. Otherwise a trashed asset is
+	// CodeAssetNotFound, as if deleted.
+	IncludeTrashed bool `json:"includeTrashed,omitempty"`
+	Params         `json:"-"`
 }
 
 // AssetWaitFor is what AssetsService.Retrieve waits for.

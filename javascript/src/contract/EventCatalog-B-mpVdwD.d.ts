@@ -1,4 +1,4 @@
-import { n as PermissionAction } from "./Permissions-B4QVCW_2.js";
+import { n as PermissionAction } from "./Permissions-D840uN5r.js";
 import * as zod from "zod";
 declare const EVENT_SEVERITY_SCHEMA: zod.ZodEnum<{
   high: "high";

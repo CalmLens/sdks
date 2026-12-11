@@ -827,7 +827,8 @@ public final class MockCalmLensServerClient implements AutoCloseable {
 
   private JsonObject stored(String assetId) {
     try {
-      return api.asset(assetId);
+      // A test's own control, like the review queue, still reaches an asset in the trash.
+      return api.asset(assetId, true);
     } catch (MockApi.Failure missing) {
       Transport.Response response = MockApi.error(missing);
       throw CalmLensException.of(missing.code, missing.getMessage(), missing.details, missing.status, response.headers(), null, null, null);

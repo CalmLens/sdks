@@ -1720,7 +1720,7 @@ export function checkTypes(): void {
   noMismatches<
     InputDifferences<
       Options<CalmLensServerClient["assets"]["retrieve"]>,
-      { assetId: string; waitFor?: "decision"; waitTimeout?: number },
+      { assetId: string; waitFor?: "decision"; waitTimeout?: number; includeTrashed?: boolean },
       "assets.retrieve options $"
     >
   >();

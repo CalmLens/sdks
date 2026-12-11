@@ -2259,10 +2259,12 @@ public final class CalmLensServerClient implements AutoCloseable {
      * AssetWaitFor#DECISION}, the API holds the response until the asset's {@code
      * classification.status} is {@code completed} or {@code failed}, or until {@code waitTimeout}
      * seconds (1 to 30, default 30) pass, when it returns the asset as it then is. The request's
-     * timeout is lengthened to outlast the wait.
+     * timeout is lengthened to outlast the wait. An asset in the project's trash is {@link
+     * ErrorCodes#ASSET_NOT_FOUND}, as if deleted, unless {@code includeTrashed} is true, which
+     * returns it with its {@code trashedAt} and needs the {@code assets:trash} permission.
      *
      * @param assetId the asset
-     * @param params what to wait for, or null to answer at once
+     * @param params what to wait for and whether to include the trash, or null to answer at once
      * @return the asset
      */
     public Asset retrieve(String assetId, @Nullable AssetRetrieveParams params) { return retrieve(assetId, params, null); }
@@ -2474,7 +2476,8 @@ public final class CalmLensServerClient implements AutoCloseable {
      * brought back with {@link #restore(String)}, and is then deleted for good with its report and
      * stored content; this records {@code asset.trashed}. Deleting an asset already in the trash,
      * or in a project whose {@code trashRetentionDays} is 0, deletes it for good at once and
-     * records {@code asset.deleted}. An asset extracted from another (one with a {@code parentId})
+     * records {@code asset.deleted}; deleting one from the trash needs the {@code assets:trash}
+     * permission too. An asset extracted from another (one with a {@code parentId})
      * fails with {@code asset/child-not-deletable}: delete its parent instead.
      *
      * @param assetId the asset
@@ -2495,9 +2498,11 @@ public final class CalmLensServerClient implements AutoCloseable {
     /**
      * Deletes, restores, tags, moves or edits the metadata of up to 500 assets, or removes their
      * stored content, in one request ({@link AssetBatchOperation}). Every asset must exist in the
-     * project; the key needs {@code assets:delete} for each asset's folder to delete, restore or
-     * remove content, or {@code assets:update} to tag, move or edit metadata (for a move, in the
-     * target folder too); a deletion or restore can't name an asset extracted from another ({@code
+     * project, and only {@code delete} and {@code restore} take assets in the trash, which the
+     * other operations treat as not found; the key needs {@code assets:delete} for each asset's
+     * folder to delete or remove content, {@code assets:trash} to restore or to delete an asset
+     * already in the trash, or {@code assets:update} to tag, move or edit metadata (for a move, in
+     * the target folder too); a deletion or restore can't name an asset extracted from another ({@code
      * asset/child-not-deletable}); and a move needs a folder of the project ({@code
      * folder/not-found}), or nothing is queued. The work runs in the background: {@code delete}
      * trashes or deletes each asset as {@link #delete(String)} does and {@code restore} brings back
@@ -2525,7 +2530,8 @@ public final class CalmLensServerClient implements AutoCloseable {
 
     /**
      * Brings an asset in the project's trash back, with its child assets, and records {@code
-     * asset.restored}. An asset that isn't in the trash fails with {@code asset/not-trashed}.
+     * asset.restored}. Needs the {@code assets:trash} permission. An asset that isn't in the trash
+     * fails with {@code asset/not-trashed}.
      *
      * @param assetId the trashed asset
      * @return the restored asset
@@ -2547,7 +2553,8 @@ public final class CalmLensServerClient implements AutoCloseable {
      * the versions uploaded after it leave the chain as standalone assets. The current version, or
      * an asset never replaced that holds its external ID, is returned as it is. Fails with {@code
      * asset/version-not-restorable} ({@code details.reason} says why) for an asset that was never a
-     * version, is in the trash, had its content removed or isn't approved for everyone.
+     * version, had its content removed or isn't approved for everyone. A version in the trash is
+     * {@code asset/not-found}: restore it first.
      *
      * @param assetId the version to make current
      * @return the asset, now the current version

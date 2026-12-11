@@ -366,7 +366,7 @@ _CONTEXT_USED_ITEMS = 10
 _CONTEXT_USED_CHARACTERS = 8_000
 _CONTEXT_MAX_ITEM_CHARACTERS = 2_000
 _INT_QUERY = {"pageSize", "partNumber", "sizeInBytes", "totalSizeInBytes", "revision", "since", "waitTimeout"}
-_BOOL_QUERY = {"wait", "isFinal", "trashed"}
+_BOOL_QUERY = {"wait", "isFinal", "trashed", "includeTrashed"}
 #: The asset fields an upload carries in its body: the API refuses them in the query string.
 _UPLOAD_OPTION_KEYS = ("name", "processingOptions", "visibility", "metadata", "tags", "authorId",
                        "context", "externalId", "overwrite", "externalUrl", "folderId", "uploaderId", "siteId")
@@ -2903,11 +2903,22 @@ class MockCalmLensServerClient(CalmLensServerClient):
             raise _Failure(error_codes.FOLDER_NOT_FOUND)
         return folder
 
-    def _asset(self, asset_id: str) -> dict[str, Any]:
+    def _asset(self, asset_id: str, include_trashed: bool = False) -> dict[str, Any]:
+        """The project's asset with this ID. Like the API (uzeAssetWithAccessOrThrow), an asset in
+        the trash acts as deleted unless ``include_trashed`` asks for it: only the trash's own
+        operations (retrieving with ``includeTrashed``, restoring, deleting for good) see it, and
+        they check ``assets:trash`` with ``_require_grant``."""
         asset = self.database_storage.assets.get(asset_id)
-        if not asset or asset["projectId"] != self.project_id:
+        if not asset or asset["projectId"] != self.project_id or (asset.get("trashedAt") and not include_trashed):
             raise _Failure(error_codes.ASSET_NOT_FOUND)
         return asset
+
+    def _require_grant(self, action: str, folder_id: str | None) -> None:
+        """``auth/permission-denied`` unless the API key holds ``action`` in the folder, as the API's
+        permission check refuses it. The mock's default key has no grants and holds every
+        permission, as a full-access key does; give it grants to check what a narrower key may do."""
+        if self._grants and not self._permits(action, folder_id):
+            raise _Failure(error_codes.AUTH_PERMISSION_DENIED, details={"permission": action})
 
     def _unique(self, name: str, parent_id: str | None, exclude: str | None = None) -> None:
         for folder in self.database_storage.folders.values():
@@ -3071,8 +3082,13 @@ class MockCalmLensServerClient(CalmLensServerClient):
         trashed = query.get("trashed", False)
         if not isinstance(trashed, bool):
             raise _invalid_field("validation/invalid-type", "trashed", trashed)
+        # Like the API (trashListCondition): the trash lists only the folders where the key holds
+        # ``assets:trash``, and is refused when it holds it nowhere.
+        if trashed and self._grants and not any("assets:trash" in g["actions"] for g in self._grants):
+            raise _Failure(error_codes.AUTH_PERMISSION_DENIED, details={"permission": "assets:trash"})
         assets = [a for a in self._project_assets()
                   if bool(a.get("trashedAt")) == trashed and not a.get("replacedByAssetId")
+                  and (not trashed or not self._grants or self._permits("assets:trash", a.get("folderId")))
                   and (not site_id or a.get("siteId") == site_id) and (not uploader_id or a.get("uploaderId") == uploader_id)]
         page_query = {k: v for k, v in query.items() if k not in ("siteId", "uploaderId", "trashed")}
         return self._page(assets, page_query, [self.project_id, query.get("filter"), site_id, uploader_id, trashed])
@@ -3795,12 +3811,23 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 raise _invalid_field("validation/invalid-type", "name", None)
         note = self._review_note(body) if suffix == "review-requests" else None
         reporter_id = self._reporter_id(body) if suffix == "review-requests" else None
-        asset = self._asset(identifier)
+        retrieving = method == "GET" and not suffix
+        include_trashed = query.get("includeTrashed", False) if retrieving else False
+        if not isinstance(include_trashed, bool):
+            raise _invalid_field("validation/invalid-type", "includeTrashed", include_trashed)
+        # Like the API, only the trash's own operations see an asset in the trash: retrieving with
+        # ``includeTrashed``, restoring and deleting it for good.
+        deleting = method == "DELETE" and not suffix
+        restoring = method == "POST" and suffix == "restore"
+        asset = self._asset(identifier, include_trashed or deleting or restoring)
+        if include_trashed or restoring or (deleting and asset.get("trashedAt")):
+            # ``includeTrashed`` needs ``assets:trash`` whether or not the asset is in the trash.
+            self._require_grant("assets:trash", asset.get("folderId"))
         if method == "DELETE":
             if suffix == "content":
                 return self._remove_content(asset, now)
             return {"asset": self._delete_or_trash(asset)}
-        if method == "POST" and suffix == "restore":
+        if restoring:
             if not asset.get("trashedAt"):
                 raise _Failure(error_codes.ASSET_NOT_TRASHED)
             # Like the API: an asset whose externalId a live asset took while it was in the trash
@@ -3905,8 +3932,12 @@ class MockCalmLensServerClient(CalmLensServerClient):
         if operation == "move" and isinstance(body["folderId"], str):
             self._folder(body["folderId"])
         assets = []
+        # Like the API, only restoring and deleting see assets in the trash, with ``assets:trash``.
+        include_trashed = operation in ("delete", "restore")
         for asset_id in dict.fromkeys(asset_ids):
-            asset = self._asset(asset_id)
+            asset = self._asset(asset_id, include_trashed)
+            if operation == "restore" or asset.get("trashedAt"):
+                self._require_grant("assets:trash", asset.get("folderId"))
             # A child is part of its parent's one decision: deleted and restored only with it.
             if operation in ("delete", "restore") and asset.get("parentId"):
                 raise _Failure(error_codes.ASSET_CHILD_NOT_DELETABLE)
@@ -4030,8 +4061,6 @@ class MockCalmLensServerClient(CalmLensServerClient):
         external_id = asset.get("versionExternalId")
         if not asset.get("replacedByAssetId") or not external_id:
             raise _not_restorable("not-a-version")
-        if asset.get("trashedAt"):
-            raise _not_restorable("trashed")
         if asset["content"]["status"] == "removed":
             raise _not_restorable("content-removed")
         moderation = asset["classification"]["moderation"]

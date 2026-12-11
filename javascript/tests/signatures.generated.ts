@@ -7,6 +7,7 @@ export function checkSignatures(client: CalmLensServerClient): void {
   void client.assets.retrieve({"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4"});
   void client.assets.retrieve({"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4","waitFor":"decision"});
   void client.assets.retrieve({"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4","waitTimeout":1});
+  void client.assets.retrieve({"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4","includeTrashed":true});
   void client.text.classify({"text":"héllo 🌍"});
   // @ts-expect-error text.classify requires text
   void client.text.classify({});

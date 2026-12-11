@@ -32,7 +32,7 @@ final class OptionKeys
         'assets.removeContent' => ['assetId'],
         'assets.requestReview' => ['assetId', 'note', 'reporterId'],
         'assets.restore' => ['assetId'],
-        'assets.retrieve' => ['assetId', 'waitFor', 'waitTimeout'],
+        'assets.retrieve' => ['assetId', 'includeTrashed', 'waitFor', 'waitTimeout'],
         'assets.retrieveByExternalId' => ['externalId'],
         'assets.retry' => ['assetId'],
         'assets.rollback' => ['assetId'],

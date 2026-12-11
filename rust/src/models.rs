@@ -1720,6 +1720,11 @@ pub struct RetrieveAsset {
     /// [`MAX_RETRIEVE_WAIT_SECONDS`](crate::MAX_RETRIEVE_WAIT_SECONDS) (the API's default, 30).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub wait_timeout: Option<u32>,
+    /// `true` also returns the asset while it is in the project's trash, with its `trashed_at`.
+    /// Needs the `assets:trash` permission. Otherwise a trashed asset is `asset/not-found`, as if
+    /// deleted.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub include_trashed: Option<bool>,
 }
 impl RetrieveAsset {
     /// Every field empty, for the constructors to fill in.
@@ -1729,6 +1734,7 @@ impl RetrieveAsset {
             asset_id: Default::default(),
             wait_for: Default::default(),
             wait_timeout: Default::default(),
+            include_trashed: Default::default(),
         }
     }
 }
@@ -1739,6 +1745,7 @@ impl RetrieveAsset {
             asset_id: asset_id.into(),
             wait_for: None,
             wait_timeout: None,
+            include_trashed: None,
         }
     }
     /// What to wait for before the API answers, such as [`AssetWaitFor::Decision`].
@@ -1749,6 +1756,12 @@ impl RetrieveAsset {
     /// How long `wait_for` waits, in seconds (1 to 30).
     pub fn wait_timeout(mut self, value: u32) -> Self {
         self.wait_timeout = Some(value);
+        self
+    }
+    /// `true` also returns the asset while it is in the project's trash. Needs the
+    /// `assets:trash` permission.
+    pub fn include_trashed(mut self, value: bool) -> Self {
+        self.include_trashed = Some(value);
         self
     }
 }

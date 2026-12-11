@@ -152,7 +152,7 @@
     {
       "id": "assets.retrieve",
       "kind": "method",
-      "description": "Get a single asset by ID, optionally waiting for its decision with `waitFor=decision`",
+      "description": "Get a single asset by ID, optionally waiting for its decision with `waitFor=decision`. An asset in the project's trash is not found unless you pass `includeTrashed`, which needs the `assets:trash` permission.",
       "names": {
         "javascript": "assets.retrieve",
         "python": "assets.retrieve",
@@ -250,7 +250,7 @@
     {
       "id": "assets.delete",
       "kind": "method",
-      "description": "Delete an uploaded asset with its child assets. It goes into the project's trash for `trashRetentionDays` (30 by default), where it is no longer delivered or listed but can be restored, and is then deleted for good with its stored content. Deleting an asset already in the trash, or in a project whose `trashRetentionDays` is 0, deletes it for good at once. Child assets (those with a `parentId`) are deleted only with the asset they were extracted from. Returns the trashed asset, or `null` once it is deleted for good.",
+      "description": "Delete an uploaded asset with its child assets. It goes into the project's trash for `trashRetentionDays` (30 by default), where it is no longer delivered or listed but can be restored, and is then deleted for good with its stored content. Deleting an asset already in the trash, or in a project whose `trashRetentionDays` is 0, deletes it for good at once; deleting one from the trash needs the `assets:trash` permission too. Child assets (those with a `parentId`) are deleted only with the asset they were extracted from. Returns the trashed asset, or `null` once it is deleted for good.",
       "names": {
         "javascript": "assets.delete",
         "python": "assets.delete",
@@ -264,7 +264,7 @@
     {
       "id": "assets.restore",
       "kind": "method",
-      "description": "Restore an asset from the project's trash, with its child assets: it is delivered and listed again, as it was before it was deleted. Refused with `asset/not-trashed` for an asset that isn't in the trash.",
+      "description": "Restore an asset from the project's trash, with its child assets: it is delivered and listed again, as it was before it was deleted. Needs the `assets:trash` permission. Refused with `asset/not-trashed` for an asset that isn't in the trash.",
       "names": {
         "javascript": "assets.restore",
         "python": "assets.restore",
@@ -292,7 +292,7 @@
     {
       "id": "assets.rollback",
       "kind": "method",
-      "description": "Make an earlier version of an asset current again: it takes back the `externalId` from the version holding it, so URLs and lookups by external ID serve it at once. The versions newer than it leave the version list: each keeps its own ID, URLs and decision, holds no external ID and is billed as storage until you delete it. Name the version to make current; the current version, or an asset never replaced, is returned as it is. Refused with `asset/version-not-restorable` for a version in the trash, one whose decision doesn't deliver it to everyone, or one whose content was removed.",
+      "description": "Make an earlier version of an asset current again: it takes back the `externalId` from the version holding it, so URLs and lookups by external ID serve it at once. The versions newer than it leave the version list: each keeps its own ID, URLs and decision, holds no external ID and is billed as storage until you delete it. Name the version to make current; the current version, or an asset never replaced, is returned as it is. A version in the trash is not found: restore it first. Refused with `asset/version-not-restorable` for a version whose decision doesn't deliver it to everyone, or one whose content was removed.",
       "names": {
         "javascript": "assets.rollback",
         "python": "assets.rollback",
@@ -362,7 +362,7 @@
     {
       "id": "assets.batch",
       "kind": "method",
-      "description": "Delete, restore, tag, move or edit the metadata of up to 500 assets, or remove their stored content, in one request. Every asset must exist in the project, and the API key needs `assets:delete` for each asset's folder to delete, restore or remove content, or `assets:update` to tag, move or edit metadata (for `move`, in the target folder too). `delete` and `restore` take only uploaded assets, not child assets (those with a `parentId`). Otherwise nothing is queued. The response gives the operation's `batchId` and confirms that it is queued. It then runs in the background, after the project's operations requested before it: `delete` moves each asset into the trash and records `asset.trashed`, or deletes it for good and records `asset.deleted`; `restore` records `asset.restored` for each asset it brings back; `remove-content` removes the content as a removal would (reason `requested`) and records `asset.content-removed`. Each of those events carries the `batch-id` fact. Assets under a safety hold, or in a folder the key can no longer change when the operation runs, are skipped and record no event. To follow the operation, read the events feed filtered by those types or by asset.",
+      "description": "Delete, restore, tag, move or edit the metadata of up to 500 assets, or remove their stored content, in one request. Every asset must exist in the project, and only `delete` and `restore` take assets in the trash, which the other operations treat as not found. The API key needs `assets:delete` for each asset's folder to delete or remove content, `assets:trash` to restore or to delete an asset already in the trash, or `assets:update` to tag, move or edit metadata (for `move`, in the target folder too). `delete` and `restore` take only uploaded assets, not child assets (those with a `parentId`). Otherwise nothing is queued. The response gives the operation's `batchId` and confirms that it is queued. It then runs in the background, after the project's operations requested before it: `delete` moves each asset into the trash and records `asset.trashed`, or deletes it for good and records `asset.deleted`; `restore` records `asset.restored` for each asset it brings back; `remove-content` removes the content as a removal would (reason `requested`) and records `asset.content-removed`. Each of those events carries the `batch-id` fact. Assets under a safety hold, or in a folder the key can no longer change when the operation runs, are skipped and record no event. To follow the operation, read the events feed filtered by those types or by asset.",
       "names": {
         "javascript": "assets.batch",
         "python": "assets.batch",

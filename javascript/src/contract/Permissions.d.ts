@@ -1,2 +1,2 @@
-import { i as permits, r as PermissionGrant, t as GRANTS_SCHEMA } from "./Permissions-B4QVCW_2.js";
-export { GRANTS_SCHEMA, type PermissionGrant, permits };
+import { i as permits, n as PermissionAction, r as PermissionGrant, t as GRANTS_SCHEMA } from "./Permissions-D840uN5r.js";
+export { GRANTS_SCHEMA, type PermissionAction, type PermissionGrant, permits };

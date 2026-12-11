@@ -9928,7 +9928,8 @@
           "args": {
             "assetId": {
               "$ref": "a.id"
-            }
+            },
+            "includeTrashed": true
           },
           "expect": {
             "httpStatus": 200,
@@ -10152,7 +10153,8 @@
         "apiKeyGrants": [
           {
             "actions": [
-              "assets:download"
+              "assets:download",
+              "assets:trash"
             ],
             "folderId": null,
             "includeSubfolders": true
@@ -10225,6 +10227,22 @@
             "assetId": {
               "$ref": "binned.id"
             }
+          },
+          "expect": {
+            "error": {
+              "code": "asset/not-found",
+              "status": 404,
+              "kind": "not-found"
+            }
+          }
+        },
+        {
+          "operation": "assets.retrieve",
+          "args": {
+            "assetId": {
+              "$ref": "binned.id"
+            },
+            "includeTrashed": true
           },
           "expect": {
             "httpStatus": 200,
@@ -10454,6 +10472,233 @@
       ]
     },
     {
+      "name": "a key without assets:trash can delete into the trash but not see, restore or purge it",
+      "mock": {
+        "apiKeyGrants": [
+          {
+            "actions": [
+              "assets:read",
+              "assets:create",
+              "assets:update",
+              "assets:delete"
+            ],
+            "folderId": null,
+            "includeSubfolders": true
+          }
+        ]
+      },
+      "steps": [
+        {
+          "operation": "assets.classify",
+          "args": {
+            "name": "binned.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "processingOptions": {
+              "retainContent": true
+            }
+          },
+          "save": "binned",
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "assets.classify",
+          "args": {
+            "name": "live.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "processingOptions": {
+              "retainContent": true
+            }
+          },
+          "save": "live",
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "assets.delete",
+          "args": {
+            "assetId": {
+              "$ref": "binned.id"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "asset.id": {
+                "$ref": "binned.id"
+              }
+            }
+          }
+        },
+        {
+          "operation": "assets.retrieve",
+          "args": {
+            "assetId": {
+              "$ref": "binned.id"
+            }
+          },
+          "expect": {
+            "error": {
+              "code": "asset/not-found",
+              "status": 404,
+              "kind": "not-found"
+            }
+          }
+        },
+        {
+          "operation": "assets.retrieve",
+          "args": {
+            "assetId": {
+              "$ref": "binned.id"
+            },
+            "includeTrashed": true
+          },
+          "expect": {
+            "error": {
+              "code": "auth/permission-denied",
+              "status": 403,
+              "kind": "permission-denied"
+            }
+          }
+        },
+        {
+          "operation": "assets.retrieve",
+          "args": {
+            "assetId": {
+              "$ref": "live.id"
+            },
+            "includeTrashed": true
+          },
+          "expect": {
+            "error": {
+              "code": "auth/permission-denied",
+              "status": 403,
+              "kind": "permission-denied"
+            }
+          }
+        },
+        {
+          "operation": "assets.list",
+          "args": {
+            "trashed": true
+          },
+          "expect": {
+            "error": {
+              "code": "auth/permission-denied",
+              "status": 403,
+              "kind": "permission-denied"
+            }
+          }
+        },
+        {
+          "operation": "assets.restore",
+          "args": {
+            "assetId": {
+              "$ref": "binned.id"
+            }
+          },
+          "expect": {
+            "error": {
+              "code": "auth/permission-denied",
+              "status": 403,
+              "kind": "permission-denied"
+            }
+          }
+        },
+        {
+          "operation": "assets.delete",
+          "args": {
+            "assetId": {
+              "$ref": "binned.id"
+            }
+          },
+          "expect": {
+            "error": {
+              "code": "auth/permission-denied",
+              "status": 403,
+              "kind": "permission-denied"
+            }
+          }
+        },
+        {
+          "operation": "assets.batch",
+          "args": {
+            "assetIds": [
+              {
+                "$ref": "binned.id"
+              }
+            ],
+            "operation": "restore"
+          },
+          "expect": {
+            "error": {
+              "code": "auth/permission-denied",
+              "status": 403,
+              "kind": "permission-denied"
+            }
+          }
+        },
+        {
+          "operation": "assets.update",
+          "args": {
+            "assetId": {
+              "$ref": "binned.id"
+            },
+            "name": "renamed.png"
+          },
+          "expect": {
+            "error": {
+              "code": "asset/not-found",
+              "status": 404,
+              "kind": "not-found"
+            }
+          }
+        },
+        {
+          "operation": "assets.batch",
+          "args": {
+            "assetIds": [
+              {
+                "$ref": "binned.id"
+              }
+            ],
+            "operation": "add-tags",
+            "tags": [
+              "sale"
+            ]
+          },
+          "expect": {
+            "error": {
+              "code": "asset/not-found",
+              "status": 404,
+              "kind": "not-found"
+            }
+          }
+        },
+        {
+          "operation": "assets.list",
+          "args": {},
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 1,
+              "items.0.id": {
+                "$ref": "live.id"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "a trashed asset frees its externalId, and restoring it waits until the externalId is free",
       "mock": {},
       "steps": [
@@ -10520,7 +10765,8 @@
           "args": {
             "assetId": {
               "$ref": "old.id"
-            }
+            },
+            "includeTrashed": true
           },
           "expect": {
             "httpStatus": 200,

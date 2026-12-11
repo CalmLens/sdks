@@ -10,7 +10,7 @@ import "./SharedConstants-CH8DiJ5i.js";
 import { r as MODERATION_QUALIFIERS } from "./TestRegionalActions-CVAuq1Iz.js";
 import { t as JURISDICTION_SCHEMA } from "./Jurisdiction-CNOTHhYA.js";
 import { n as saneStringField, r as updatedAtField, t as createdAtField } from "./ZodUtils-DdEMz_Cc.js";
-import { t as ACCESS_ROLE_SCHEMA } from "./Permissions-D2z7BcDQ.js";
+import { t as ACCESS_ROLE_SCHEMA } from "./Permissions-CoUIQqRO.js";
 import "./ModerationContextLimits-Dk5YDtLQ.js";
 import * as zod from "zod";
 // packages/shared/src/Actor.ts

@@ -418,6 +418,19 @@ async fn failed_processing_can_be_retried_and_deleted_content_cannot() {
     let trashed = trashed.asset.unwrap();
     assert_eq!(trashed.id, asset.id);
     assert!(trashed.trashed_at.is_some());
+    // A trashed asset acts as deleted unless it's asked for with `include_trashed`.
+    let error = mock
+        .assets()
+        .retrieve(RetrieveAsset::new(&asset.id))
+        .await
+        .unwrap_err();
+    assert_eq!(error.code(), &ErrorCode::AssetNotFound);
+    let retrieved = mock
+        .assets()
+        .retrieve(RetrieveAsset::new(&asset.id).include_trashed(true))
+        .await
+        .unwrap();
+    assert_eq!(retrieved.trashed_at, trashed.trashed_at);
     let deleted = mock.assets().delete(AssetId::new(&asset.id)).await.unwrap();
     assert_eq!(deleted.asset, None);
     let error = mock

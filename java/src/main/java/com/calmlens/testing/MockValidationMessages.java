@@ -356,6 +356,7 @@ final class MockValidationMessages {
       index.put("assets.requestReview reporterId validation/invalid-type", 18);
       index.put("assets.requestReview reporterId validation/too-big", 95);
       index.put("assets.requestReview reporterId validation/too-small", 111);
+      index.put("assets.retrieve includeTrashed validation/invalid-type", 14);
       index.put("assets.retrieve waitFor validation/invalid-value", 12);
       index.put("assets.retrieve waitTimeout validation/invalid-type", 20);
       index.put("assets.retrieve waitTimeout validation/too-big", 83);
@@ -570,12 +571,12 @@ final class MockValidationMessages {
       index.put("hashLists.addEntry quality validation/too-big", 74);
       index.put("hashLists.addEntry quality validation/too-small", 107);
       index.put("hashLists.create  validation/invalid-type", 16);
-      index.put("hashLists.create action validation/invalid-value", 27);
     }
   }
 
   private static final class Keys1 {
     static void add(Map<String, Integer> index) {
+      index.put("hashLists.create action validation/invalid-value", 27);
       index.put("hashLists.create description validation/invalid-type", 18);
       index.put("hashLists.create description validation/invalid-value", 104);
       index.put("hashLists.create name validation/invalid-type", 18);
@@ -975,12 +976,12 @@ final class MockValidationMessages {
       index.put("policies.create settings.categorySettings.violence.allowances.* validation/invalid-type", 16);
       index.put("policies.create settings.categorySettings.violence.allowances.* validation/unknown-field", 112);
       index.put("policies.create settings.categorySettings.violence.allowances.*.action validation/invalid-value", 23);
-      index.put("policies.create settings.categorySettings.violence.allowances.*.name validation/invalid-type", 18);
     }
   }
 
   private static final class Keys2 {
     static void add(Map<String, Integer> index) {
+      index.put("policies.create settings.categorySettings.violence.allowances.*.name validation/invalid-type", 18);
       index.put("policies.create settings.categorySettings.violence.allowances.*.name validation/too-big", 102);
       index.put("policies.create settings.categorySettings.violence.allowances.*.name validation/too-small", 111);
       index.put("policies.create settings.categorySettings.violence.allowances.*.unless validation/invalid-type", 13);
@@ -1380,12 +1381,12 @@ final class MockValidationMessages {
       index.put("sites.create origins.* validation/invalid-format", 119);
       index.put("sites.create origins.* validation/invalid-type", 18);
       index.put("sites.create origins.* validation/too-big", 94);
-      index.put("sites.create theme validation/invalid-type", 16);
     }
   }
 
   private static final class Keys3 {
     static void add(Map<String, Integer> index) {
+      index.put("sites.create theme validation/invalid-type", 16);
       index.put("sites.create theme validation/unknown-field", 112);
       index.put("sites.create theme.background validation/invalid-format", 116);
       index.put("sites.create theme.background validation/invalid-type", 18);

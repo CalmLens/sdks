@@ -501,6 +501,33 @@ module CalmLens
         item if item && item['projectId'] == @project_id
       end
 
+      # The project's asset with this ID, or `asset/not-found`. Like the API (uzeAssetWithAccessOrThrow),
+      # an asset in the trash acts as deleted unless `include_trashed` asks for it: only the trash's own
+      # operations (retrieving with `includeTrashed`, restoring, deleting for good) see it, and they
+      # check `assets:trash` with {#require_grant!}. A test's own controls use {#own_asset}, which
+      # still reaches an asset in the trash.
+      def find_own_asset!(asset_id, include_trashed: false)
+        item = own_asset(asset_id)
+        fail!(ErrorCodes::ASSET_NOT_FOUND) unless item && (include_trashed || !item['trashedAt'])
+        item
+      end
+
+      # `auth/permission-denied` unless the mock API key holds `action` in the folder, as the API's
+      # permission check refuses it. The mock's default key has no grants and holds every permission,
+      # as a full-access key does; give it grants to check what a narrower key may do.
+      def require_grant!(action, folder_id)
+        return if @grants.empty? || permits?(action, folder_id)
+
+        fail!(ErrorCodes::AUTH_PERMISSION_DENIED, details: { 'permission' => action })
+      end
+
+      # `GET /assets/:assetId`'s `includeTrashed`: `true` or `false`, else `validation/invalid-type`.
+      def include_trashed?(query)
+        raw = query['includeTrashed']
+        invalid!('validation/invalid-type', 'includeTrashed', raw) unless [nil, 'true', 'false'].include?(raw)
+        raw == 'true'
+      end
+
       # Applies a reviewer's decision like `decideAssetManually` in the API: the status, a `decided`
       # history entry and the `review` that repeats it, then (for `purged`) the content removal, its entry and its event, then
       # `asset.<decision>`. A decision through the API (`by_api_key`) is the API key's and settles a
@@ -1102,9 +1129,11 @@ module CalmLens
           invalid!('validation/invalid-value', field, json[field]) if json.key?(field)
         end
         check_folder(json['folderId']) if operation == 'move' && json['folderId']
+        # Like the API, only restoring and deleting see assets in the trash, with `assets:trash`.
+        include_trashed = %w[delete restore].include?(operation)
         items = ids.uniq.map do |id|
-          item = @state.assets[id]
-          fail!(ErrorCodes::ASSET_NOT_FOUND) unless item && item['projectId'] == @project_id
+          item = find_own_asset!(id, include_trashed: include_trashed)
+          require_grant!('assets:trash', item['folderId']) if operation == 'restore' || item['trashedAt']
           # A child is part of its parent's one decision: deleted and restored only with it.
           fail!(ErrorCodes::ASSET_CHILD_NOT_DELETABLE) if %w[delete restore].include?(operation) && item['parentId']
           item
@@ -1301,7 +1330,6 @@ module CalmLens
 
         external_id = item['versionExternalId']
         not_restorable!('not-a-version') unless item['replacedByAssetId'] && external_id
-        not_restorable!('trashed') if item['trashedAt']
         not_restorable!('content-removed') if item['content']['status'] == 'removed'
         moderation = item['classification']['moderation']
         approved = %w[allowed limited].include?(moderation['decision']) &&
@@ -1374,12 +1402,18 @@ module CalmLens
         raw = query['trashed']
         invalid!('validation/invalid-type', 'trashed', raw) unless [nil, 'true', 'false'].include?(raw)
         trashed = raw == 'true'
+        # Like the API (trashListCondition): the trash lists only the folders where the key holds
+        # `assets:trash`, and is refused when it holds it nowhere.
+        if trashed && !@grants.empty? && @grants.none? { |grant| Array(grant['actions']).include?('assets:trash') }
+          fail!(ErrorCodes::AUTH_PERMISSION_DENIED, details: { 'permission' => 'assets:trash' })
+        end
         # Like the API: the query schema is checked before the filter.
         page_query(query)
         site_id, uploader_id = query.values_at('siteId', 'uploaderId')
         find_site(site_id) if site_id
         listed = project_assets.select do |item|
-          !item['trashedAt'] == !trashed && !item['replacedByAssetId'] && from_site_and_uploader?(item, query)
+          !item['trashedAt'] == !trashed && !item['replacedByAssetId'] && from_site_and_uploader?(item, query) &&
+            (!trashed || @grants.empty? || permits?('assets:trash', item['folderId']))
         end
         scope = JSON.generate([@project_id, query['filter'], trashed, site_id, uploader_id])
         page(RSQL.filter(listed, query['filter']), query, scope)
@@ -2446,8 +2480,7 @@ module CalmLens
       def asset(method, parts, query, json, body)
         id = parts[1]
         check_asset_body(method, parts[2], json)
-        item = @state.assets[id]
-        fail!(ErrorCodes::ASSET_NOT_FOUND) unless item && item['projectId'] == @project_id
+        item = route_asset(method, parts[2], id, query)
         case [method, parts[2]]
         in ['GET', nil] then wait_for_decision(item, query)
         in ['PATCH', nil] then update(item, json)
@@ -2473,6 +2506,19 @@ module CalmLens
       # made or `waitTimeout` (1 to 30 seconds, default 30) passes. The mock decides nothing while it
       # waits, so an unsettled asset moves the client's clock on by the wait, takes no real time, and
       # is returned as it is.
+      # The asset an `/assets/:assetId` route works on. Only the trash's own operations see an asset
+      # in the trash, each with `assets:trash` in its folder: retrieving with `includeTrashed`
+      # (whether or not the asset is in the trash), restoring, and deleting one already in the trash
+      # for good. Deleting a live asset needs no more than before.
+      def route_asset(method, action, id, query)
+        retrieve_trashed = method == 'GET' && action.nil? && include_trashed?(query)
+        restore = method == 'POST' && action == 'restore'
+        delete = method == 'DELETE' && action.nil?
+        item = find_own_asset!(id, include_trashed: retrieve_trashed || restore || delete)
+        require_grant!('assets:trash', item['folderId']) if retrieve_trashed || restore || (delete && item['trashedAt'])
+        item
+      end
+
       def wait_for_decision(item, query)
         invalid!('validation/invalid-value', 'waitFor', query['waitFor']) if query.key?('waitFor') && query['waitFor'] != 'decision'
         wait = query.key?('waitTimeout') ? check_range(query['waitTimeout'], 'waitTimeout', 30) : 30
@@ -3703,8 +3749,7 @@ module CalmLens
         asset_id = json['assetId'].is_a?(String) ? json['assetId'] : nil
         check_hash_list_entry(json, hash, asset_id)
         if asset_id
-          asset = @state.assets[asset_id]
-          fail!(ErrorCodes::ASSET_NOT_FOUND) unless asset && asset['projectId'] == @project_id
+          asset = find_own_asset!(asset_id)
           content = asset['content']
           fail!(ErrorCodes::HASH_LIST_ASSET_NOT_HASHED) unless content['perceptualHash']
           hash = content['perceptualHash']
@@ -3734,8 +3779,7 @@ module CalmLens
       # safety hold is on. The mock analyses no audio or video, so it keeps no segments: every
       # timeline is empty, and no cursor continues one.
       def timeline(id, query)
-        item = own_asset(id)
-        fail!(ErrorCodes::ASSET_NOT_FOUND) unless item
+        item = find_own_asset!(id)
         check_range(query.fetch('pageSize', DEFAULT_PAGE_SIZE), 'pageSize', MAX_PAGE_SIZE)
         fail!(ErrorCodes::ASSET_HELD, details: { 'hold' => 'safety' }) if item['content']['safetyHold']
         fail!(ErrorCodes::CURSOR_INVALID) if query.key?('cursor')

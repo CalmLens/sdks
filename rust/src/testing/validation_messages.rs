@@ -323,6 +323,7 @@ pub(crate) const MOCK_VALIDATION_MESSAGE_INDEX: &[(&str, usize)] = &[
     ("assets.requestReview reporterId validation/invalid-type", 18),
     ("assets.requestReview reporterId validation/too-big", 95),
     ("assets.requestReview reporterId validation/too-small", 111),
+    ("assets.retrieve includeTrashed validation/invalid-type", 14),
     ("assets.retrieve waitFor validation/invalid-value", 12),
     ("assets.retrieve waitTimeout validation/invalid-type", 20),
     ("assets.retrieve waitTimeout validation/too-big", 83),

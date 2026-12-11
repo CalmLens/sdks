@@ -131,7 +131,11 @@ module CalmLens
     # completes or fails, for up to `wait_timeout` seconds, then returns the asset as it is, settled
     # or still pending. The request then waits for its response at least `wait_timeout` plus 10
     # seconds, whatever the client's `timeout`.
+    #
+    # An asset in the project's trash is `asset/not-found`, as if deleted, unless `include_trashed: true`
+    # asks for it, with its `trashedAt`; that needs the `assets:trash` permission.
     # @param asset_id [String]
+    # @option options [Boolean] :include_trashed `true` also returns the asset while it is in the trash
     # @option options [String] :wait_for `decision`
     # @option options [Integer] :wait_timeout whole seconds from 1 to 30; 30 by default
     # @return [Asset]
@@ -428,8 +432,11 @@ module CalmLens
       path = "/assets/#{Internal.segment(asset_id)}"
       return build(Asset, request('GET', path, request_options: request_options)) if query.empty?
 
-      held = Internal.held(request_options, query.fetch('waitTimeout', MAX_DECISION_WAIT), @session.timeout)
-      build(Asset, request('GET', path, query: query, request_options: held))
+      # Only a wait for the decision holds the response.
+      if query.key?('waitFor') || query.key?('waitTimeout')
+        request_options = Internal.held(request_options, query.fetch('waitTimeout', MAX_DECISION_WAIT), @session.timeout)
+      end
+      build(Asset, request('GET', path, query: query, request_options: request_options))
     end
 
     def poll_for_decision(asset_id, request_options, timeout)

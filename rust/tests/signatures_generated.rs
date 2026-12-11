@@ -14,6 +14,7 @@ fn public_signatures(client: &ServerClient) {
     check(|options| async move { client.assets().retrieve(options).await }, r###"{"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4"}"###, |options| { let _ = &options.asset_id; });
     check(|options| async move { client.assets().retrieve(options).await }, r###"{"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4","waitFor":"decision"}"###, |options| { let _ = &options.wait_for; });
     check(|options| async move { client.assets().retrieve(options).await }, r###"{"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4","waitTimeout":1}"###, |options| { let _ = &options.wait_timeout; });
+    check(|options| async move { client.assets().retrieve(options).await }, r###"{"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4","includeTrashed":true}"###, |options| { let _ = &options.include_trashed; });
     check(|options| async move { client.text().classify(options).await }, r###"{"text":"héllo 🌍","metadata":[{"id":"source","value":"comment"}],"externalUrl":"https://example.com/resource"}"###, |options| { let _ = &options.external_url; });
     check(|options| async move { client.text().classify(options).await }, r###"{"text":"héllo 🌍","metadata":[{"id":"source","value":"comment"}],"name":"example"}"###, |options| { let _ = &options.name; });
     check(|options| async move { client.text().classify(options).await }, r###"{"text":"héllo 🌍","metadata":[{"id":"source","value":"comment"}],"visibility":"public"}"###, |options| { let _ = &options.visibility; });

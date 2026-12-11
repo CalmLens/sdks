@@ -18,8 +18,9 @@ import {
 } from "../src/testing";
 
 const projectId = "proj_8fK2mQx7Lp4NvB3tRz9Y";
+// A key that downloads and works with the trash, as the trash tests need.
 const apiKey = createMockApiKey([
-  { actions: ["assets:download"], folderId: null, includeSubfolders: true },
+  { actions: ["assets:download", "assets:trash"], folderId: null, includeSubfolders: true },
 ]);
 const pngBase64 =
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
@@ -1039,7 +1040,13 @@ describe("MockCalmLensServerClient", () => {
 
     // The first deletion moves the asset into the trash; deleting it there deletes it for good.
     await client.assets.delete({ assetId: asset.id });
-    expect((await client.assets.retrieve({ assetId: asset.id })).trashedAt).toBe(1_700_000_000_000);
+    // A trashed asset acts as deleted unless it's asked for with `includeTrashed`.
+    await expect(client.assets.retrieve({ assetId: asset.id })).rejects.toMatchObject({
+      code: PUBLIC_ERROR_CODES.ASSET_NOT_FOUND.getId(),
+    });
+    expect(
+      (await client.assets.retrieve({ assetId: asset.id, includeTrashed: true })).trashedAt,
+    ).toBe(1_700_000_000_000);
     await client.assets.delete({ assetId: asset.id });
     await expect(client.assets.retrieve({ assetId: asset.id })).rejects.toMatchObject({
       code: PUBLIC_ERROR_CODES.ASSET_NOT_FOUND.getId(),
@@ -1723,7 +1730,13 @@ describe("MockCalmLensServerClient trash, versions and batch edits", () => {
     const asset = await upload(client, { name: "binned.png" });
 
     await client.assets.delete({ assetId: asset.id });
-    expect((await client.assets.retrieve({ assetId: asset.id })).trashedAt).toBe(1_700_000_000_000);
+    // A trashed asset acts as deleted unless it's asked for with `includeTrashed`.
+    await expect(client.assets.retrieve({ assetId: asset.id })).rejects.toMatchObject({
+      code: PUBLIC_ERROR_CODES.ASSET_NOT_FOUND.getId(),
+    });
+    expect(
+      (await client.assets.retrieve({ assetId: asset.id, includeTrashed: true })).trashedAt,
+    ).toBe(1_700_000_000_000);
     expect(await listedIds(client)).toEqual([kept.id]);
     expect(await listedIds(client, true)).toEqual([asset.id]);
     expect((await client.cdn.serve({ assetId: asset.id })).status).toBe(404);

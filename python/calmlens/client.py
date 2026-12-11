@@ -2153,12 +2153,16 @@ class Assets:
                                        uploader_id=uploader_id).auto_paging_iter())
 
     def retrieve(self, *, asset_id: str, wait_for: Literal["decision"] = _UNSET, wait_timeout: int = _UNSET,
-                 options: RequestOptions | None = None) -> Asset:
+                 include_trashed: bool = _UNSET, options: RequestOptions | None = None) -> Asset:
         """Fetch an asset by ID. ``wait_for="decision"`` holds the response until its
         classification completes or fails, up to ``wait_timeout`` seconds (1 to 30, default 30),
         then returns the asset as it is, settled or still pending. The request waits for its
-        response at least ``wait_timeout`` plus 10 seconds, whatever the client's ``timeout``."""
-        merged = _merge("assets.retrieve", asset_id=asset_id, wait_for=wait_for, wait_timeout=wait_timeout)
+        response at least ``wait_timeout`` plus 10 seconds, whatever the client's ``timeout``.
+        ``include_trashed=True`` also returns the asset while it is in the project's trash, with its
+        ``trashedAt``, and needs the ``assets:trash`` permission; otherwise a trashed asset is
+        ``asset/not-found``, as if deleted."""
+        merged = _merge("assets.retrieve", asset_id=asset_id, wait_for=wait_for, wait_timeout=wait_timeout,
+                        include_trashed=include_trashed)
         path = "/assets/" + _id(merged.pop("assetId", None), "assetId")
         return _load(Asset, self._retrieve(path, merged))
 
@@ -2628,8 +2632,8 @@ class Assets:
         """Make an earlier version of an asset current again: it takes back the ``externalId``, and
         the versions uploaded after it leave the chain as standalone assets. The current version is
         returned as it is. Raises ``asset/version-not-restorable`` (its ``details["reason"]`` says
-        why) for an asset that was never a version, is in the trash, had its content removed or
-        isn't approved for everyone."""
+        why) for an asset that was never a version, had its content removed or isn't approved for
+        everyone. An asset in the trash is ``asset/not-found``."""
         merged = _merge("assets.rollback", asset_id=asset_id)
         return _load(Asset, self._c._request("POST", "/assets/" + _id(merged.get("assetId"), "assetId") + "/rollback"))
 

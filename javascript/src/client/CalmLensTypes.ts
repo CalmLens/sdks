@@ -808,6 +808,11 @@ export interface RetrieveAssetOptions {
   waitFor?: "decision";
   /** How long `waitFor` waits, in seconds, from 1 to 30. Defaults to 30. */
   waitTimeout?: number;
+  /**
+   * `true` also returns the asset while it is in the project's trash, with its `trashedAt`. Needs
+   * the `assets:trash` permission. Otherwise a trashed asset is `asset/not-found`, as if deleted.
+   */
+  includeTrashed?: boolean;
 }
 
 export interface RetrieveAssetByExternalIdOptions {

@@ -857,8 +857,14 @@ final class MockApi {
       throw Failure.validation("validation/invalid-type", "trashed", rawTrashed);
     boolean trashed = "true".equals(trashedText);
     if (siteId != null) site(siteId);
+    // Like the API (trashListCondition): the trash lists only the folders where the key holds
+    // assets:trash, and is refused when it holds it nowhere.
+    boolean everyFolder = !hasGrants();
+    if (trashed && !everyFolder && !holdsAnywhere("assets:trash"))
+      throw Failure.of(ErrorCodes.AUTH_PERMISSION_DENIED, Map.of("permission", "assets:trash"));
     List<JsonObject> items = projectAssets().stream()
         .filter(asset -> isTrashed(asset) == trashed && str(asset, "replacedByAssetId") == null)
+        .filter(asset -> !trashed || everyFolder || hasGrant(str(asset, "folderId"), clientApiKey, "assets:trash"))
         .filter(asset -> (siteId == null || siteId.equals(str(asset, "siteId"))) && (uploaderId == null || uploaderId.equals(str(asset, "uploaderId"))))
         .collect(Collectors.toList());
     if (filter != null && !filter.isBlank()) items = items.stream().filter(rsql(filter)).collect(Collectors.toList());
@@ -877,9 +883,20 @@ final class MockApi {
     return trashedAt != null && !trashedAt.isJsonNull();
   }
 
-  JsonObject asset(String id) throws Failure {
+  /** The project's asset outside the trash; see {@link #asset(String, boolean)}. */
+  JsonObject asset(String id) throws Failure { return asset(id, false); }
+
+  /**
+   * The project's asset with this ID. Like the API (uzeAssetWithAccessOrThrow), an asset in the
+   * trash acts as deleted unless {@code includeTrashed} asks for it: only the trash's own operations
+   * (retrieving with {@code includeTrashed}, restoring, deleting for good) and a test's own
+   * controls see it, and the trash's operations check {@code assets:trash} with {@link
+   * #requireGrant}.
+   */
+  JsonObject asset(String id, boolean includeTrashed) throws Failure {
     JsonObject asset = storage.assets.get(id);
-    if (asset == null || !projectId.equals(str(asset, "projectId"))) throw new Failure(ErrorCodes.ASSET_NOT_FOUND, "Asset not found");
+    if (asset == null || !projectId.equals(str(asset, "projectId")) || isTrashed(asset) && !includeTrashed)
+      throw new Failure(ErrorCodes.ASSET_NOT_FOUND, "Asset not found");
     return asset;
   }
 
@@ -2288,8 +2305,11 @@ final class MockApi {
     String target = operation.equals("move") && folderId != null && !folderId.isJsonNull() ? folderId.getAsString() : null;
     if (target != null) folder(target);
     List<JsonObject> assets = new ArrayList<>();
+    // Like the API, only restoring and deleting see assets in the trash, with assets:trash.
+    boolean includeTrashed = operation.equals("delete") || operation.equals("restore");
     for (String id : unique) {
-      JsonObject asset = asset(id);
+      JsonObject asset = asset(id, includeTrashed);
+      if (operation.equals("restore") || isTrashed(asset)) requireGrant("assets:trash", str(asset, "folderId"));
       // A child is part of its parent's one decision: deleted and restored only with it.
       if ((operation.equals("delete") || operation.equals("restore")) && str(asset, "parentId") != null)
         throw new Failure(ErrorCodes.ASSET_CHILD_NOT_DELETABLE);
@@ -2486,7 +2506,6 @@ final class MockApi {
     if (str(asset, "externalId") != null && !str(asset, "externalId").isEmpty() && str(asset, "replacedByAssetId") == null) return asset;
     String externalId = str(asset, "versionExternalId");
     if (str(asset, "replacedByAssetId") == null || externalId == null || externalId.isEmpty()) throw notRestorable("not-a-version");
-    if (isTrashed(asset)) throw notRestorable("trashed");
     if ("removed".equals(str(asset.getAsJsonObject("content"), "status"))) throw notRestorable("content-removed");
     JsonObject moderation = asset.getAsJsonObject("classification").getAsJsonObject("moderation");
     String decision = str(moderation, "decision");
@@ -2951,8 +2970,21 @@ final class MockApi {
       checkMetadata(body.get("metadata"));
       if (body.has("name") && body.get("name").isJsonNull()) throw Failure.validation("validation/invalid-type", "name", JsonNull.INSTANCE);
     }
-    if (method.equals("GET") && suffix.isEmpty()) checkDecisionWait(q);
-    JsonObject asset = asset(id);
+    boolean includeTrashed = false;
+    if (method.equals("GET") && suffix.isEmpty()) {
+      checkDecisionWait(q);
+      String rawIncludeTrashed = str(q, "includeTrashed");
+      if (rawIncludeTrashed != null && !rawIncludeTrashed.equals("true") && !rawIncludeTrashed.equals("false"))
+        throw Failure.validation("validation/invalid-type", "includeTrashed", q.get("includeTrashed"));
+      includeTrashed = "true".equals(rawIncludeTrashed);
+    }
+    // Only the trash's own operations see an asset in it: retrieving with includeTrashed,
+    // restoring, and deleting it for good.
+    boolean trashOperation = includeTrashed || method.equals("DELETE") && suffix.isEmpty() || method.equals("POST") && suffix.equals("restore");
+    JsonObject asset = asset(id, trashOperation);
+    // includeTrashed and restoring need assets:trash whether or not the asset is in the trash.
+    if (includeTrashed || method.equals("POST") && suffix.equals("restore") || method.equals("DELETE") && suffix.isEmpty() && isTrashed(asset))
+      requireGrant("assets:trash", str(asset, "folderId"));
     switch (method + " " + suffix) {
       case "GET ": return asset;
       case "GET children": return page(projectAssets().stream().filter(child -> id.equals(str(child, "parentId"))).collect(Collectors.toList()), q, Json.write(new JsonPrimitive(id)), null);
@@ -5768,6 +5800,37 @@ final class MockApi {
     JsonArray granted = grantsOf(clientApiKey);
     if (granted == null || granted.isEmpty()) return true;
     return hasGrant(folderId, clientApiKey, "assets:share");
+  }
+
+  /** Whether the mock client's key has grants; a key without them holds every permission. */
+  private boolean hasGrants() {
+    JsonArray granted = grantsOf(clientApiKey);
+    return granted != null && !granted.isEmpty();
+  }
+
+  /**
+   * {@code auth/permission-denied}, with the permission in its details, unless the mock client's
+   * key holds {@code action} in the folder, as the API's permission check refuses it. A key
+   * without grants holds every permission, as a full-access key does; give it grants ({@link
+   * MockCalmLensServerClient#setApiKeyGrants}) to check what a narrower key may do.
+   */
+  private void requireGrant(String action, String folderId) throws Failure {
+    if (hasGrants() && !hasGrant(folderId, clientApiKey, action))
+      throw Failure.of(ErrorCodes.AUTH_PERMISSION_DENIED, Map.of("permission", action));
+  }
+
+  /** Whether any of the mock client's grants holds {@code action}, in whatever folder. */
+  private boolean holdsAnywhere(String action) {
+    JsonArray granted = grantsOf(clientApiKey);
+    if (granted == null) return false;
+    try {
+      for (JsonElement grant : granted)
+        for (JsonElement each : grant.getAsJsonObject().getAsJsonArray("actions"))
+          if (each.getAsString().equals(action)) return true;
+    } catch (RuntimeException invalid) {
+      return false;
+    }
+    return false;
   }
 
   private boolean canDownload(String folderId, String apiKey) { return hasGrant(folderId, apiKey, "assets:download"); }

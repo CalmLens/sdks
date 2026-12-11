@@ -2458,7 +2458,7 @@
       },
       "body": {
         "code": "asset/version-not-restorable",
-        "message": "This asset can't be made the current version: details.reason is `not-a-version` (it never replaced or was replaced by another), `trashed` (restore it first), `not-approved` (its decision doesn't deliver it to everyone) or `content-removed`.",
+        "message": "This asset can't be made the current version: details.reason is `not-a-version` (it never replaced or was replaced by another), `not-approved` (its decision doesn't deliver it to everyone) or `content-removed`.",
         "requestId": "req-asset-version-not-restorable",
         "details": {
           "reason": "asset_version_not_restorable"

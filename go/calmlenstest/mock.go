@@ -600,7 +600,8 @@ func (m *MockServerClient) Decide(assetID, decision string) (*calmlens.Asset, er
 	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	a, err := m.asset(assetID)
+	// A test's own control, like the review queue, still reaches an asset in the trash.
+	a, err := m.storedAsset(assetID)
 	if err != nil {
 		return nil, &calmlens.Error{Code: calmlens.CodeAssetNotFound, Message: "Asset not found", Status: http.StatusNotFound}
 	}
@@ -632,7 +633,8 @@ func (m *MockServerClient) Decide(assetID, decision string) (*calmlens.Asset, er
 func (m *MockServerClient) CompleteProcessing(assetID string, decision *Decision) (*calmlens.Asset, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	a, err := m.asset(assetID)
+	// A test's own control, like the review queue, still reaches an asset in the trash.
+	a, err := m.storedAsset(assetID)
 	if err != nil {
 		return nil, &calmlens.Error{Code: calmlens.CodeAssetNotFound, Message: "Asset not found", Status: http.StatusNotFound}
 	}
@@ -1552,7 +1554,7 @@ func (m *MockServerClient) answer(req *http.Request, raw []byte) (*http.Response
 			if req.Header.Get("X-Calmlens-Upload") == "part" && isUploadForm(req.Header) {
 				var original calmlens.JSON
 				if json.Unmarshal(saved.data, &original) == nil {
-					if asset, err := m.asset(text(original["id"])); err == nil {
+					if asset, err := m.storedAsset(text(original["id"])); err == nil {
 						data, _ := json.Marshal(m.published(asset))
 						return response(req, saved.status, header, "application/json", data), nil
 					}
@@ -1931,12 +1933,38 @@ func duplicateExternalID(holder calmlens.JSON) error {
 	return failure
 }
 
+// asset is the project's asset with this ID. Like the API (uzeAssetWithAccessOrThrow), an asset in
+// the trash acts as deleted: only the trash's own operations (retrieving with includeTrashed,
+// restoring, deleting for good) see it, through storedAsset, and they check assets:trash with
+// requireGrant.
 func (m *MockServerClient) asset(id string) (calmlens.JSON, error) {
+	a, err := m.storedAsset(id)
+	if err == nil && a["trashedAt"] != nil {
+		return nil, fail(calmlens.CodeAssetNotFound)
+	}
+	return a, err
+}
+
+// storedAsset is the project's asset with this ID, in the trash or not.
+func (m *MockServerClient) storedAsset(id string) (calmlens.JSON, error) {
 	a := m.DatabaseStorage.Assets[id]
 	if a == nil || a["projectId"] != m.options.ProjectID {
 		return nil, fail(calmlens.CodeAssetNotFound)
 	}
 	return a, nil
+}
+
+// requireGrant is auth/permission-denied, naming action in its details, unless the API key holds
+// action in folder, as the API's permission check refuses it. The mock's default key has no grants
+// and holds every permission, as a full-access key does; give it grants (SetAPIKeyGrants or
+// CreateMockAPIKey) to check what a narrower key may do.
+func (m *MockServerClient) requireGrant(action, folder string) error {
+	if len(m.grants) == 0 || m.keyAllows(folder, m.options.APIKey, action) {
+		return nil
+	}
+	failure := fail(calmlens.CodeAuthPermissionDenied).(*apiError)
+	failure.details = calmlens.JSON{"permission": action}
+	return failure
 }
 
 func (m *MockServerClient) folder(id string) (calmlens.JSON, error) {
@@ -3657,9 +3685,19 @@ func (m *MockServerClient) batchAssets(body calmlens.JSON, now int64) (any, erro
 			continue
 		}
 		seen[id.(string)] = true
-		a, err := m.asset(id.(string))
+		// Like the API, only restoring and deleting see assets in the trash, with assets:trash.
+		lookup := m.asset
+		if operation == calmlens.AssetBatchOperationDelete || operation == calmlens.AssetBatchOperationRestore {
+			lookup = m.storedAsset
+		}
+		a, err := lookup(id.(string))
 		if err != nil {
 			return nil, err
+		}
+		if operation == calmlens.AssetBatchOperationRestore || a["trashedAt"] != nil {
+			if err := m.requireGrant("assets:trash", text(a["folderId"])); err != nil {
+				return nil, err
+			}
 		}
 		// A child is part of its parent's one decision: deleted and restored only with it.
 		if (operation == calmlens.AssetBatchOperationDelete || operation == calmlens.AssetBatchOperationRestore) && a["parentId"] != nil {
@@ -3877,9 +3915,6 @@ func (m *MockServerClient) rollbackVersion(a calmlens.JSON, now int64) (calmlens
 	if a["replacedByAssetId"] == nil || external == "" {
 		return nil, notRestorable("not-a-version")
 	}
-	if a["trashedAt"] != nil {
-		return nil, notRestorable("trashed")
-	}
 	if text(section(a, "content")["status"]) == string(calmlens.ContentStatusRemoved) {
 		return nil, notRestorable("content-removed")
 	}
@@ -3927,8 +3962,16 @@ func (m *MockServerClient) listAssets(q url.Values) (any, error) {
 			return nil, err
 		}
 	}
+	// Like the API (trashListCondition): the trash lists only the folders where the key holds
+	// assets:trash, and is refused when it holds it nowhere.
+	if trashed && len(m.grants) > 0 && !slices.ContainsFunc(m.grants, func(g Grant) bool { return contains(g.Actions, "assets:trash") }) {
+		failure := fail(calmlens.CodeAuthPermissionDenied).(*apiError)
+		failure.details = calmlens.JSON{"permission": "assets:trash"}
+		return nil, failure
+	}
 	return m.page(func(a calmlens.JSON) bool {
 		return (a["trashedAt"] != nil) == trashed && a["replacedByAssetId"] == nil &&
+			(!trashed || m.requireGrant("assets:trash", text(a["folderId"])) == nil) &&
 			(siteID == "" || a["siteId"] == siteID) && (uploaderID == "" || a["uploaderId"] == uploaderID)
 	}, q, fmt.Sprintf("assets:%s:%t:%s:%s", q.Get("filter"), trashed, siteID, uploaderID))
 }
@@ -4025,13 +4068,42 @@ func (m *MockServerClient) assetRoute(method, id, suffix string, body calmlens.J
 			return nil, validation("validation/invalid-type", "name", value)
 		}
 	}
-	a, err := m.asset(id)
+	// GET /assets/:id: a trashed asset is asset/not-found unless includeTrashed=true, which needs
+	// assets:trash in the asset's folder whether or not it is in the trash.
+	includeTrashed := false
+	if method == "GET" && suffix == "" && q.Has("includeTrashed") {
+		switch q.Get("includeTrashed") {
+		case "true":
+			includeTrashed = true
+		case "false":
+		default:
+			return nil, validation("validation/invalid-type", "includeTrashed", q.Get("includeTrashed"))
+		}
+	}
+	// Only the trash's own operations see an asset in it: restoring, deleting it for good and
+	// retrieving with includeTrashed.
+	lookup := m.asset
+	if includeTrashed || (method == "DELETE" && suffix == "") || (method == "POST" && suffix == "restore") {
+		lookup = m.storedAsset
+	}
+	a, err := lookup(id)
 	if err != nil {
 		return nil, err
 	}
 	switch {
 	case method == "GET" && suffix == "":
+		if includeTrashed {
+			if err := m.requireGrant("assets:trash", text(a["folderId"])); err != nil {
+				return nil, err
+			}
+		}
 	case method == "DELETE" && suffix == "":
+		// Deleting an asset already in the trash, for good, is one of the trash's operations.
+		if a["trashedAt"] != nil {
+			if err := m.requireGrant("assets:trash", text(a["folderId"])); err != nil {
+				return nil, err
+			}
+		}
 		// Like the API: the asset in the trash, or null once it is deleted for good.
 		trashed := m.deleteOrTrash(a, now, "")
 		if trashed == nil {
@@ -4039,6 +4111,9 @@ func (m *MockServerClient) assetRoute(method, id, suffix string, body calmlens.J
 		}
 		return calmlens.JSON{"asset": trashed}, nil
 	case method == "POST" && suffix == "restore":
+		if err := m.requireGrant("assets:trash", text(a["folderId"])); err != nil {
+			return nil, err
+		}
 		if a["trashedAt"] == nil {
 			return nil, fail(calmlens.CodeAssetNotTrashed)
 		}

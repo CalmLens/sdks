@@ -1,4 +1,4 @@
-import { t as RequestErrorCode } from "./RequestInfo-DUjYMpXU.js";
+import { t as RequestErrorCode } from "./RequestInfo-2DpGtKgM.js";
 export declare const PUBLIC_ERROR_CODES: {
   readonly VIEWER_CLAIMS_INVALID: RequestErrorCode;
   readonly VIEWER_AGE_CONFIRMATION_REQUIRED: RequestErrorCode;

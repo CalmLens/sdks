@@ -54,7 +54,10 @@ use Psr\Log\LoggerInterface;
  * `asset.uploaded`, then `asset.classified` and the automated `asset.<status>` once decided, or
  * `asset.failed`; deleting an asset adds `asset.trashed` (it goes into the trash, unless the project's
  * `trashRetentionDays` is 0) or `asset.deleted` (for good, from the trash), restoring it `asset.restored`, and
- * removing its content and retrying it `asset.content-removed` and `asset.retried`. An `overwrite` upload
+ * removing its content and retrying it `asset.content-removed` and `asset.retried`. Like the API, a
+ * trashed asset acts as deleted (`asset/not-found`) except to retrieving it with `includeTrashed`,
+ * listing the trash, restoring it and deleting it for good, which need `assets:trash` when the
+ * mock's key has grants; the test controls here, such as `decide`, still reach it. An `overwrite` upload
  * approved takes over its external ID from the asset holding it, which records `asset.replaced`. Every event names its `actor`: the mock API key
  * (`['type' => 'api-key', 'id' => MockServerClient::API_KEY_ID]`) for what the client does,
  * `automated` moderation for the pipeline's decisions, and a `user` for `decide`. The project starts on the organisation's own
@@ -377,8 +380,10 @@ final class MockServerClient
     public function client(): ServerClient { return $this->client; }
 
     /**
-     * A fake API key carrying CDN download grants, such as
-     * `[['actions' => ['assets:download'], 'folderId' => null, 'includeSubfolders' => true]]`.
+     * A fake API key carrying grants, such as
+     * `[['actions' => ['assets:download', 'assets:trash'], 'folderId' => null, 'includeSubfolders' => true]]`.
+     * The mock checks `assets:download` and `assets:share` for the CDN and `assets:trash` for the
+     * trash; a key without grants holds every permission.
      * A `folderId` limits a grant to that folder (and, with `includeSubfolders`, its subfolders).
      */
     public static function createApiKey(array $grants = []): string
@@ -901,9 +906,38 @@ final class MockServerClient
         return $asset;
     }
 
+    /** The asset for a test's own control, like the review queue, which still reaches one in the trash. */
     private function ownAsset(string $assetId): array
     {
         return $this->assets[$assetId] ?? throw CalmLensException::create(ErrorCodes::ASSET_NOT_FOUND, 'Asset not found', 404);
+    }
+
+    /**
+     * The asset an API route names, or `asset/not-found`. Like the API (uzeAssetWithAccessOrThrow),
+     * an asset in the trash acts as deleted unless `$includeTrashed`: only the trash's own
+     * operations (retrieving with `includeTrashed`, restoring, deleting for good) see it, and they
+     * check `assets:trash` with `requireGrant`.
+     */
+    private function liveAsset(string $assetId, bool $includeTrashed = false): array
+    {
+        $asset = $this->assets[$assetId] ?? null;
+        if ($asset === null || (!$includeTrashed && ($asset['trashedAt'] ?? null) !== null)) {
+            self::fail(ErrorCodes::ASSET_NOT_FOUND, null, 'Asset not found');
+        }
+        return $asset;
+    }
+
+    /**
+     * `auth/permission-denied` unless the API key holds `$action` in the folder, as the API's
+     * permission check refuses it. The default mock key has no grants and holds every permission,
+     * as a full-access key does; give it grants (`createApiKey`, `setApiKeyGrants`) to check what a
+     * narrower key may do.
+     */
+    private function requireGrant(string $action, ?string $folderId): void
+    {
+        if (($this->grants ?? []) !== [] && !$this->hasGrant($folderId, $action)) {
+            self::fail(ErrorCodes::AUTH_PERMISSION_DENIED, details: ['permission' => $action]);
+        }
     }
 
     private static function invalidArgument(string $message): CalmLensException
@@ -1521,7 +1555,20 @@ final class MockServerClient
             self::checkReviewNote($json);
             self::checkReporterId($json);
         }
-        $asset = $this->assets[$id] ?? self::fail(ErrorCodes::ASSET_NOT_FOUND, null, 'Asset not found');
+        // Like the API, a trashed asset acts as deleted: only the trash's own operations (retrieving
+        // with `includeTrashed`, restoring, deleting for good) see it, with `assets:trash`.
+        $includeTrashed = false;
+        if ($route === 'GET ') {
+            $raw = $query['includeTrashed'] ?? null;
+            if ($raw !== null && $raw !== 'true' && $raw !== 'false') {
+                self::invalid('validation/invalid-type', 'includeTrashed', $raw);
+            }
+            $includeTrashed = $raw === 'true';
+        }
+        $asset = $this->liveAsset($id, $includeTrashed || $route === 'DELETE ' || $route === 'POST restore');
+        if ($includeTrashed || $route === 'POST restore' || ($route === 'DELETE ' && ($asset['trashedAt'] ?? null) !== null)) {
+            $this->requireGrant('assets:trash', $asset['folderId'] ?? null);
+        }
         switch ($route) {
             case 'GET ':
                 return $asset;
@@ -2850,8 +2897,13 @@ final class MockServerClient
             $this->folder($json['folderId']);
         }
         $assets = [];
+        // Like the API, only restoring and deleting see assets in the trash, with `assets:trash`.
+        $includeTrashed = in_array($operation, [Assets::BATCH_DELETE, Assets::BATCH_RESTORE], true);
         foreach (array_unique($ids) as $id) {
-            $asset = $this->assets[$id] ?? self::fail(ErrorCodes::ASSET_NOT_FOUND, null, 'Asset not found');
+            $asset = $this->liveAsset($id, $includeTrashed);
+            if ($operation === Assets::BATCH_RESTORE || ($asset['trashedAt'] ?? null) !== null) {
+                $this->requireGrant('assets:trash', $asset['folderId'] ?? null);
+            }
             // A child is part of its parent's one decision: deleted and restored only with it.
             if (in_array($operation, [Assets::BATCH_DELETE, Assets::BATCH_RESTORE], true) && ($asset['parentId'] ?? null) !== null) {
                 self::fail(ErrorCodes::ASSET_CHILD_NOT_DELETABLE);
@@ -3100,9 +3152,6 @@ final class MockServerClient
         if (($asset['replacedByAssetId'] ?? null) === null || $externalId === null || $externalId === '') {
             $notRestorable('not-a-version');
         }
-        if (($asset['trashedAt'] ?? null) !== null) {
-            $notRestorable('trashed');
-        }
         if ($asset['content']['status'] === 'removed') {
             $notRestorable('content-removed');
         }
@@ -3254,7 +3303,14 @@ final class MockServerClient
         if ($siteId !== null) {
             $this->site((string) $siteId);
         }
+        // Like the API (trashListCondition): the trash lists only the folders where the key holds
+        // `assets:trash`, and is refused when it holds it nowhere.
+        $grants = $this->grants ?? [];
+        if ($trashed === 'true' && $grants !== [] && !array_filter($grants, fn ($grant) => is_array($grant) && in_array('assets:trash', (array) ($grant['actions'] ?? []), true))) {
+            self::fail(ErrorCodes::AUTH_PERMISSION_DENIED, details: ['permission' => 'assets:trash']);
+        }
         $listed = array_filter($this->assets, fn (array $asset): bool => (($asset['trashedAt'] ?? null) !== null) === ($trashed === 'true')
+            && ($trashed !== 'true' || $grants === [] || $this->hasGrant($asset['folderId'] ?? null, 'assets:trash'))
             && ($asset['replacedByAssetId'] ?? null) === null && self::fromSiteAndUploader($asset, $query));
         return $this->page($listed, $query, Values::json([$this->projectId, $query['filter'] ?? null, $trashed === 'true', $siteId, $uploaderId]));
     }
@@ -3326,7 +3382,7 @@ final class MockServerClient
      */
     private function timeline(string $assetId, array $query): array
     {
-        $asset = $this->assets[$assetId] ?? self::fail(ErrorCodes::ASSET_NOT_FOUND, null, 'Asset not found');
+        $asset = $this->liveAsset($assetId);
         self::size($query, 'pageSize', self::DEFAULT_PAGE_SIZE, self::MAX_PAGE_SIZE);
         if (($asset['content']['safetyHold'] ?? null) !== null) {
             self::fail(ErrorCodes::ASSET_HELD, null, 'This asset is held', ['hold' => 'safety']);
@@ -5118,7 +5174,7 @@ final class MockServerClient
             self::invalid(ErrorCodes::VALIDATION_INVALID_FORMAT, 'hash', $json['hash']);
         }
         if ($assetId !== null) {
-            $content = ($this->assets[$assetId] ?? self::fail(ErrorCodes::ASSET_NOT_FOUND, null, 'Asset not found'))['content'];
+            $content = $this->liveAsset($assetId)['content'];
             if (!is_string($content['perceptualHash'] ?? null) || $content['perceptualHash'] === '') {
                 self::fail(ErrorCodes::HASH_LIST_ASSET_NOT_HASHED, null, 'This asset has no perceptual hash.');
             }

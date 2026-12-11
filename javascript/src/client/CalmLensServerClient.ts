@@ -991,7 +991,8 @@ export default class CalmLensServerClient {
 
       /**
        * Restores an asset from the project's trash, with its child assets: it is delivered and
-       * listed again. Rejects with `asset/not-trashed` for an asset that isn't in the trash.
+       * listed again. Needs the `assets:trash` permission. Rejects with `asset/not-trashed` for an
+       * asset that isn't in the trash.
        */
       restore: async (
         options: RestoreAssetOptions,
@@ -1010,8 +1011,8 @@ export default class CalmLensServerClient {
        * Makes an earlier version of an asset current again: it takes back the `externalId`, and
        * the versions uploaded after it leave the chain as standalone assets. The current version
        * resolves as it is. Rejects with `asset/version-not-restorable` (its `details.reason` says
-       * why) for an asset that was never a version, is in the trash, had its content removed or
-       * isn't approved for everyone.
+       * why) for an asset that was never a version, had its content removed or isn't approved for
+       * everyone. A version in the trash is `asset/not-found`: restore it first.
        */
       rollback: async (
         options: RollbackAssetOptions,
