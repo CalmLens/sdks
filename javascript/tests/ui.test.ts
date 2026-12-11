@@ -327,7 +327,9 @@ describe("AssetSession", () => {
     other.update({ src: SRC, info: IMAGE });
     other.failed();
     await settled();
-    expect(other.state.unavailable).toBe(true);
+    // Available, yet what was shown failed: a load error, shown with the unavailable notice.
+    expect([other.state.unavailable, other.state.failed]).toEqual([false, true]);
+    expect(getAssetView({}, other.state)).toEqual({ kind: "unavailable" });
   });
 
   it("retries a failed resource beneath a fresh URL once, then asks the CDN", async () => {

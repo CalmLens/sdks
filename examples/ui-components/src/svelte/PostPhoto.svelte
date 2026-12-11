@@ -28,5 +28,5 @@
   onAgeConfirmRequest={onReveal}
   {alt}
   {aspectRatio}
-  image={{ widths: [400, 800], sizes: "(min-width: 768px) 50vw, 100vw" }}
+  image={{ widths: [640, 1280], sizes: "(min-width: 768px) 50vw, 100vw" }}
 />

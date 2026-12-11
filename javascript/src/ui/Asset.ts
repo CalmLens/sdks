@@ -252,10 +252,10 @@ const effectiveClaims = (src: string | undefined, claims: ViewerClaims | undefin
  */
 export const getAssetView = (
   options: Pick<AssetOptions, "display" | "viewerClaims" | "image" | "video">,
-  state: { src?: string; info?: ViewerAsset; unavailable?: boolean },
+  state: { src?: string; info?: ViewerAsset; unavailable?: boolean; failed?: boolean },
 ): AssetView => {
   const { src, info } = state;
-  if (state.unavailable) return { kind: "unavailable" };
+  if (state.unavailable || state.failed) return { kind: "unavailable" };
   if (!src) return { kind: "pending" };
   const base = baseOf(src);
   const claims = effectiveClaims(src, options.viewerClaims);
@@ -448,6 +448,12 @@ export interface AssetSessionState {
   info?: ViewerAsset;
   /** The CDN refused the asset, or its URL expired with no fresh one. */
   unavailable: boolean;
+  /**
+   * The asset is available, but what was shown of it failed to load, such as an image size the
+   * project doesn't allow without a signature: a load error, which the component reports through
+   * its error callback. It shows the unavailable notice too.
+   */
+  failed: boolean;
 }
 
 const codeOf = (error: unknown) => (CalmLensError.isCalmLensError(error) ? error.code : undefined);
@@ -472,6 +478,7 @@ export class AssetSession {
   #loading?: string;
   #override?: AssetAvailability;
   #unavailable = false;
+  #failed = false;
   #refreshing = false;
   #resume?: MediaPlayback;
   #generation = 0;
@@ -492,6 +499,7 @@ export class AssetSession {
       this.#loading = undefined;
       this.#override = undefined;
       this.#unavailable = false;
+      this.#failed = false;
       this.#refreshing = false;
       this.#resume = undefined;
     }
@@ -512,6 +520,7 @@ export class AssetSession {
       src: this.#src,
       info: info && this.#override ? { ...info, availability: this.#override } : info,
       unavailable: this.#unavailable,
+      failed: this.#failed,
     };
   }
 
@@ -542,7 +551,7 @@ export class AssetSession {
    * asset URL, or asks the CDN whether the viewer may still see the asset.
    */
   failed(): void {
-    if (this.#unavailable) return;
+    if (this.#unavailable || this.#failed) return;
     if (this.#options.onExpired && !this.#refreshing) {
       // A fresh URL can be the same one (locally signed URLs are stable within a second), which
       // won't load again: then check availability as if there were nothing to refresh.
@@ -558,7 +567,7 @@ export class AssetSession {
     void this.#readInfo().then(
       (info) => {
         if (generation !== this.#generation) return;
-        if (info.availability === "available") this.#unavailable = true;
+        if (info.availability === "available") this.#failed = true;
         else this.#override = info.availability;
         this.#onChange();
       },

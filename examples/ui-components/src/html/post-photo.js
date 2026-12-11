@@ -10,7 +10,7 @@ export function renderPostPhoto(
   photo.setAttribute("src", src);
   photo.setAttribute("alt", alt);
   photo.setAttribute("aspect-ratio", String(aspectRatio));
-  photo.setAttribute("widths", "400,800");
+  photo.setAttribute("widths", "640,1280");
   photo.setAttribute("sizes", "(min-width: 768px) 50vw, 100vw");
   photo.setAttribute("viewer-claims", JSON.stringify({ ageConfirmed }));
   // Your server signs a private asset's URL again with cdn.signAssetUrl once it expires.

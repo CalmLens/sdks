@@ -190,6 +190,23 @@ for (const binding of BINDINGS) {
       expect(infoRequests()).toEqual([`${SRC}/info`]);
     });
 
+    it("reports a load error when the image fails though the CDN says the asset is available", async () => {
+      const onError = mock(() => {});
+      mounted = binding.mountAsset({
+        src: SRC,
+        info: IMAGE,
+        alt: ALT,
+        messages,
+        onError,
+      });
+      await binding.settleImage(await view().findByRole("img", { name: ALT }), "error");
+
+      await waitFor(() => expect(onError).toHaveBeenCalledTimes(1));
+      expect(infoRequests()).toEqual([`${SRC}/info`]);
+      await settled();
+      expect(onError).toHaveBeenCalledTimes(1);
+    });
+
     it("loads beneath a fresh asset URL from onExpired when the image fails", async () => {
       const onExpired = mock(async () => FRESH);
       mounted = binding.mountAsset({ src: SRC, info: IMAGE, alt: ALT, messages, onExpired });

@@ -181,6 +181,7 @@ export const CalmLensUploader = defineComponent({
     uploaderId: optional(String),
     upload: optional(Function as PropType<UploadControllerOptions["upload"]>),
     checkStatus: optional(Function as PropType<UploadControllerOptions["checkStatus"]>),
+    checkUpload: optional(Function as PropType<UploadControllerOptions<File>["checkUpload"]>),
     createClient: optional(Function as PropType<UploadControllerOptions["createClient"]>),
     token: optional([String, Function] as PropType<UploadControllerOptions["token"]>),
     tokenUrl: optional(String),
@@ -213,6 +214,7 @@ export const CalmLensUploader = defineComponent({
       uploaderId: props.uploaderId,
       upload: props.upload,
       checkStatus: props.checkStatus,
+      checkUpload: props.checkUpload,
       createClient: props.createClient,
       token: props.token,
       tokenUrl: props.tokenUrl,
@@ -622,6 +624,13 @@ export const CalmLensAsset = defineComponent({
       if (value === "loaded") emit("load");
       if (value === "error") emit("error");
     });
+    // What was shown of an available asset failed to load: a load error.
+    watch(
+      () => state.value.failed,
+      (failed) => {
+        if (failed) emit("error");
+      },
+    );
     const availability = computed(() =>
       view.value.kind === "unavailable"
         ? "unavailable"

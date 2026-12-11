@@ -574,6 +574,10 @@ export function CalmLensAsset(props: CalmLensAssetProps) {
     if (current === "loaded") callbacks.current.onLoad?.();
     if (current === "error") callbacks.current.onError?.();
   }, [current]);
+  // What was shown of an available asset failed to load: a load error.
+  useEffect(() => {
+    if (state.failed) callbacks.current.onError?.();
+  }, [state.failed]);
   const availability =
     view.kind === "unavailable"
       ? "unavailable"

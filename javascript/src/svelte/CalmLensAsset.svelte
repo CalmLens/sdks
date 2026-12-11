@@ -140,6 +140,10 @@
     if (load === "loaded") onLoad?.();
     if (load === "error") onError?.();
   });
+  // What was shown of an available asset failed to load: a load error.
+  $effect(() => {
+    if (sessionState.failed) onError?.();
+  });
   const availability = $derived(
     view.kind === "unavailable"
       ? "unavailable"
