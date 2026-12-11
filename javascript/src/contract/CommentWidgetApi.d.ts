@@ -66,7 +66,10 @@ export declare const commentWidgetPaths: (siteId: string) => {
    */
   avatarUploadToken: string;
 };
-/** What the live connection sends: a comment that appeared or changed, or the thread's count. */
+/**
+ * What the live connection sends: a comment that appeared or changed, the thread's count, or the
+ * thread's status when it's closed or reopened.
+ */
 type CommentLiveMessage = {
   type: "comment";
   comment: WidgetComment;
@@ -76,5 +79,8 @@ type CommentLiveMessage = {
 } | {
   type: "count";
   commentCount: number;
+} | {
+  type: "thread";
+  status: "open" | "closed";
 };
 export type { CommentLiveMessage };

@@ -764,6 +764,18 @@ describe("<calmlens-comments>", () => {
       );
     });
 
+    it("closes and reopens the comment box as the thread is closed and reopened live", async () => {
+      const api = serve({ "GET /comments": () => page([comment("cmt_1")]) });
+      const element = mountElement(api);
+      await within(element).findByRole("textbox", { name: "msg:composer" });
+      await waitFor(() => expect(FakeSocket.latest).toBeInstanceOf(FakeSocket));
+      FakeSocket.latest!.send({ type: "thread", status: "closed" });
+      await within(element).findByText("msg:closed");
+      expect(within(element).queryByRole("textbox", { name: "msg:composer" })).toBeNull();
+      FakeSocket.latest!.send({ type: "thread", status: "open" });
+      await within(element).findByRole("textbox", { name: "msg:composer" });
+    });
+
     it("shows no comment box on a closed thread", async () => {
       const api = serve({
         "GET /comments": () => page([comment("cmt_1")], null, [{ status: "closed" }]),

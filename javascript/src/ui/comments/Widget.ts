@@ -453,6 +453,8 @@ class CommentsWidgetView implements CommentsWidget {
     if (message.type === "count") {
       if (this.#thread) this.#thread = { ...this.#thread, commentCount: message.commentCount };
       this.#options.onCountChange?.(message.commentCount);
+    } else if (message.type === "thread") {
+      if (this.#thread) this.#thread = { ...this.#thread, status: message.status };
     } else if (message.type === "removed") {
       this.#removeComment(message.commentId, "removed");
     } else if (message.type === "comment") {
