@@ -142,12 +142,30 @@ public struct CommentPage: Sendable, Equatable {
   public let thread: CommentThread
   public let comments: [Comment]
   public let nextCursor: String?
+  /// The signed-in reader's suspension or ban, when they can't comment; nil otherwise.
+  public let restriction: CommenterRestriction?
 
   init(_ o: [String: JSONValue]) throws {
     guard let thread = o.object("thread") else { throw CalmLensError.invalidResponse("The page has no thread") }
     self.thread = try CommentThread(thread)
     comments = try o.array("comments").compactMap(\.object).map(Comment.init)
     nextCursor = o.string("nextCursor")
+    restriction = o.object("restriction").flatMap(CommenterRestriction.init)
+  }
+}
+
+/// Why a signed-in reader can't comment for now: the site suspended or banned them.
+public struct CommenterRestriction: Sendable, Equatable {
+  /// `suspended` or `banned`.
+  public let status: String
+  /// When a suspension ends; nil for a ban.
+  public let until: Date?
+
+  /// From a thread page's `restriction`, or a `commenter/restricted` error's details.
+  public init?(_ o: [String: JSONValue]) {
+    guard let status = o.string("status") else { return nil }
+    self.status = status
+    until = o.number("until").map { Date(timeIntervalSince1970: $0 / 1000) }
   }
 }
 

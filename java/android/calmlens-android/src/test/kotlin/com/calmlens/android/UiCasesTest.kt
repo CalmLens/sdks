@@ -3,6 +3,8 @@ package com.calmlens.android
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
@@ -22,6 +24,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /**
  * Replays the SDK contract's ui-cases.json (packages/sdk-contract/uiCases.ts) through the Compose
@@ -30,6 +33,7 @@ import org.robolectric.annotation.Config
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @Config(sdk = [35])
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class UiCasesTest(private val name: String) {
   @get:Rule val compose = createComposeRule()
 
@@ -48,6 +52,7 @@ class UiCasesTest(private val name: String) {
     }
     val picks = ArrayDeque<List<PickedFile>>()
     val picker = CalmLensFilePicker { _, _ -> picks.removeFirstOrNull() ?: emptyList() }
+    var player: CalmLensMediaSource? = null
 
     compose.setContent {
       when (case.get("view").asString) {
@@ -71,8 +76,10 @@ class UiCasesTest(private val name: String) {
           src = props.get("src").asString,
           alt = props.get("alt")?.asString,
           transport = script,
-          imageLoader = { null },
+          imageLoader = { ImageBitmap(1, 1) },
+          onExpired = props.get("freshSrc")?.asString?.let { fresh -> { fresh } },
           onOpen = {},
+          player = if (props.get("player")?.asBoolean == true) { source -> FakePlayer(source) { player = it } } else null,
         )
       }
     }
@@ -99,6 +106,12 @@ class UiCasesTest(private val name: String) {
             bytes.inputStream()
           }
         })
+        step.has("playerFails") -> {
+          waitFor("the player", script) { node("asset.player") != null }
+          val failure = step.getAsJsonObject("playerFails")
+          val source = player ?: error("No player was shown")
+          compose.runOnIdle { source.failed(MediaPlayback(failure.get("position").asDouble, failure.get("playing").asBoolean)) }
+        }
         else -> fail("Unknown step $step")
       }
     }
@@ -107,6 +120,18 @@ class UiCasesTest(private val name: String) {
     assertEquals("requests sent", script.expected, script.index)
     val wantChecks = case.getAsJsonArray("humanChecks")?.map { it.asJsonObject } ?: emptyList()
     assertEquals("human checks", wantChecks, humanChecks)
+  }
+
+  /** The app's player: shows what it plays and where it resumes, and hands over the source to fail it. */
+  @androidx.compose.runtime.Composable
+  private fun FakePlayer(source: CalmLensMediaSource, shown: (CalmLensMediaSource) -> Unit) {
+    androidx.compose.runtime.SideEffect { shown(source) }
+    androidx.compose.foundation.layout.Column {
+      androidx.compose.material3.Text(source.url, androidx.compose.ui.Modifier.testTag("asset.player"))
+      source.resumeFrom?.let {
+        androidx.compose.material3.Text("${it.positionSeconds.toInt()}", androidx.compose.ui.Modifier.testTag("asset.player.resume"))
+      }
+    }
   }
 
   private fun node(id: String): SemanticsNode? =

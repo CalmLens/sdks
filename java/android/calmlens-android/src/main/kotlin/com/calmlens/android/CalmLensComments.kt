@@ -1,5 +1,6 @@
 package com.calmlens.android
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -20,15 +21,18 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import com.calmlens.ErrorCodes
 import com.calmlens.Transport
 import com.calmlens.app.CalmLensCommentsClient
 import com.calmlens.app.Comment
 import com.calmlens.app.CommentThread
+import com.calmlens.app.CommenterRestriction
 import com.calmlens.app.HumanCheck
 import com.calmlens.exception.CalmLensException
 import kotlinx.coroutines.CoroutineScope
@@ -77,7 +81,11 @@ public fun CalmLensComments(
 
   LaunchedEffect(state, commenterToken) { state.load(commenterToken) }
 
-  Column(modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+  val style = LocalCalmLensStyle.current
+  Column(
+    modifier.fillMaxWidth().background(style.background ?: Color.Transparent).padding(16.dp),
+    verticalArrangement = Arrangement.spacedBy(12.dp),
+  ) {
     if (humanCheck == null) HumanCheckHost(webCheck)
     when {
       state.loadFailed -> {
@@ -95,18 +103,23 @@ public fun CalmLensComments(
 @Composable
 private fun Loaded(state: CommentsState, messages: CalmLensMessages, scope: CoroutineScope, onCommentPosted: (Comment) -> Unit) {
   val thread = state.thread ?: return
+  val style = LocalCalmLensStyle.current
   val count = thread.commentCount()
   Text(
     if (count == 1L) messages["commentCountOne"] else messages.format("commentCount", "count" to count),
     Modifier.testTag("comments.count"),
+    color = style.textColor(),
     style = MaterialTheme.typography.titleMedium,
   )
   when {
     !thread.isOpen() -> Text(messages["closed"], Modifier.testTag("comments.closed"))
+    // A suspended or banned reader can't post or reply.
+    state.signedIn && state.restriction != null ->
+      Text(messages["commenter/restricted"], Modifier.testTag("comments.restricted"), color = style.mutedColor())
     state.signedIn -> Composer(state, messages, scope, onCommentPosted)
     else -> Text(messages["signInPrompt"], Modifier.testTag("comments.sign-in-prompt"))
   }
-  state.error?.let { Text(messages.error(it), Modifier.testTag("comments.error"), color = MaterialTheme.colorScheme.error) }
+  state.error?.let { Text(messages.error(it), Modifier.testTag("comments.error"), color = style.dangerColor()) }
   if (state.comments.isEmpty()) Text(messages["empty"], Modifier.testTag("comments.empty"))
   for (comment in state.comments) CommentItem(comment, state, thread, messages, scope)
   if (state.nextCursor != null) {
@@ -128,6 +141,7 @@ private fun Composer(state: CommentsState, messages: CalmLensMessages, scope: Co
     onClick = { scope.launch { state.post()?.let(onCommentPosted) } },
     enabled = state.draft.isNotBlank() && !state.busy,
     modifier = Modifier.testTag("comments.post"),
+    colors = LocalCalmLensStyle.current.buttonColors(),
   ) { Text(if (state.busy) messages["posting"] else messages["post"]) }
 }
 
@@ -135,11 +149,12 @@ private fun Composer(state: CommentsState, messages: CalmLensMessages, scope: Co
 private fun CommentItem(comment: Comment, state: CommentsState, thread: CommentThread, messages: CalmLensMessages, scope: CoroutineScope) {
   val id = comment.id()
   val removed = comment.status() == "removed" || comment.status() == "deleted"
+  val style = LocalCalmLensStyle.current
   Column(Modifier.fillMaxWidth().padding(start = (comment.depth() * 16).dp).testTag("comment.$id")) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-      Text(comment.authorName(), Modifier.testTag("comment.$id.author"), style = MaterialTheme.typography.labelLarge)
-      if (comment.editedAt() != null) Text(messages["edited"], style = MaterialTheme.typography.labelSmall)
-      if (comment.featured()) Text(messages["featured"], style = MaterialTheme.typography.labelSmall)
+      Text(comment.authorName(), Modifier.testTag("comment.$id.author"), color = style.textColor(), style = MaterialTheme.typography.labelLarge)
+      if (comment.editedAt() != null) Text(messages["edited"], color = style.mutedColor(), style = MaterialTheme.typography.labelSmall)
+      if (comment.featured()) Text(messages["featured"], color = style.accentColor(), style = MaterialTheme.typography.labelSmall)
     }
     val body = when (comment.status()) {
       "removed" -> messages["removedPlaceholder"]
@@ -155,7 +170,7 @@ private fun CommentItem(comment: Comment, state: CommentsState, thread: CommentT
         TextButton(onClick = { state.editing = null }, Modifier.testTag("comment.$id.cancel")) { Text(messages["cancel"]) }
       }
     } else {
-      Text(body, Modifier.testTag("comment.$id.body"))
+      Text(body, Modifier.testTag("comment.$id.body"), color = if (removed) style.mutedColor() else style.textColor())
     }
     when (comment.status()) {
       "pending" -> Text(messages["pendingNote"], Modifier.testTag("comment.$id.note"), style = MaterialTheme.typography.bodySmall)
@@ -174,7 +189,7 @@ private fun CommentItem(comment: Comment, state: CommentsState, thread: CommentT
             },
           ) { Text(messages.format("likes", "count" to comment.likes())) }
         }
-        if (state.signedIn && thread.isOpen() && comment.depth() == 0) {
+        if (state.signedIn && state.restriction == null && thread.isOpen() && comment.depth() == 0) {
           TextButton(onClick = { state.replyingTo = id }, Modifier.testTag("comment.$id.reply")) { Text(messages["reply"]) }
         }
         if (comment.own()) {
@@ -230,6 +245,9 @@ internal class CommentsState(private val client: CalmLensCommentsClient, private
   var busy by mutableStateOf(false)
   var error by mutableStateOf<String?>(null)
 
+  /** The signed-in reader's suspension or ban: the composer gives way to a notice. */
+  var restriction by mutableStateOf<CommenterRestriction?>(null)
+
   private suspend fun <T> io(block: () -> T): T = withContext(Dispatchers.IO) { block() }
 
   /** Runs [block], showing its failure's message; returns null when it failed. */
@@ -238,7 +256,9 @@ internal class CommentsState(private val client: CalmLensCommentsClient, private
     return try {
       io(block)
     } catch (failure: CalmLensException) {
-      error = failure.code
+      // Suspended or banned since the thread loaded.
+      if (failure.code == ErrorCodes.COMMENTER_RESTRICTED) restriction = CommenterRestriction.fromDetails(failure.details)
+      else error = failure.code
       null
     }
   }
@@ -253,6 +273,7 @@ internal class CommentsState(private val client: CalmLensCommentsClient, private
       comments.clear()
       comments.addAll(page.comments())
       nextCursor = page.nextCursor()
+      restriction = page.restriction()
     } catch (failure: CalmLensException) {
       loadFailed = true
     }

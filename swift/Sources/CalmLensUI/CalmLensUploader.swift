@@ -22,9 +22,9 @@ public struct PickedFile: Sendable {
     source = .data(data)
   }
 
-  /// A file on disk or from the document picker, read a part at a time.
-  public init(url: URL, contentType: String? = nil) {
-    name = url.lastPathComponent
+  /// A file on disk or from a picker, read a part at a time: its name from the URL unless you give one.
+  public init(url: URL, name: String? = nil, contentType: String? = nil) {
+    self.name = name ?? url.lastPathComponent
     self.contentType = contentType ?? UTType(filenameExtension: url.pathExtension)?.preferredMIMEType ?? "application/octet-stream"
     source = .url(url)
   }
@@ -118,14 +118,37 @@ struct UploaderContent: View {
   let multiple: Bool
   let choose: () -> Void
 
+  @Environment(\.calmLensStyle) private var style
+
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
       Button(multiple ? messages["chooseFiles"] : messages["chooseFile"], action: choose)
         .buttonStyle(.borderedProminent)
+        .tint(style.accent)
+        .foregroundStyle(style.accentText)
         .accessibilityIdentifier("uploader.choose")
+        .frame(maxWidth: .infinity)
+        .padding()
+        .background(style.surface, in: RoundedRectangle(cornerRadius: style.radius))
+        .overlay(RoundedRectangle(cornerRadius: style.radius).strokeBorder(style.border, style: StrokeStyle(lineWidth: 1, dash: [6, 4])))
       ForEach(model.items) { item in row(item) }
     }
     .padding()
+  }
+
+  /// The status dot's colour for a finished, refused or failed file.
+  private func statusColor(_ item: UploadItem) -> Color? {
+    switch item.stage {
+    case .failed: style.danger
+    case .complete where item.revealed:
+      switch item.decision {
+      case "blocked", "purged": style.danger
+      case "age-restricted", "limited": style.warning
+      case nil: nil
+      default: style.success
+      }
+    default: nil
+    }
   }
 
   private func row(_ item: UploadItem) -> some View {
@@ -133,21 +156,26 @@ struct UploaderContent: View {
     let busy = item.stage == .uploading || item.stage == .checking
     return VStack(alignment: .leading) {
       HStack(spacing: 8) {
+        if let color = statusColor(item) { Circle().fill(color).frame(width: 8, height: 8).accessibilityHidden(true) }
         VStack(alignment: .leading) {
-          Text(item.file.name).accessibilityIdentifier("\(tag).name")
-          Text(item.message(messages)).font(.footnote).accessibilityIdentifier("\(tag).status")
+          Text(item.file.name).fontWeight(.medium).foregroundStyle(style.text).accessibilityIdentifier("\(tag).name")
+          Text(item.message(messages)).font(.footnote).foregroundStyle(style.muted).accessibilityIdentifier("\(tag).status")
         }
         Spacer()
         if item.stage == .failed {
-          Button(messages["retry"]) { model.retry(item.id) }.accessibilityIdentifier("\(tag).retry")
+          Button(messages["retry"]) { model.retry(item.id) }.tint(style.accent).accessibilityIdentifier("\(tag).retry")
         }
         Button { model.remove(item.id) } label: { Image(systemName: "xmark") }
           .buttonStyle(.borderless)
+          .tint(style.text)
           .accessibilityLabel(messages.format(busy ? "cancel" : "remove", ["name": item.file.name]))
           .accessibilityIdentifier(busy ? "\(tag).cancel" : "\(tag).remove")
       }
-      if item.stage == .uploading { ProgressView().progressViewStyle(.linear) }
+      if item.stage == .uploading { ProgressView().progressViewStyle(.linear).tint(style.accent) }
     }
+    .padding(10)
+    .background(style.background, in: RoundedRectangle(cornerRadius: style.radius))
+    .overlay(RoundedRectangle(cornerRadius: style.radius).strokeBorder(style.border))
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier(tag)
   }

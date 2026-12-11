@@ -1077,6 +1077,285 @@
       ]
     },
     {
+      "name": "a banned reader sees the notice in place of the composer and can't reply",
+      "view": "comments",
+      "props": {
+        "siteId": "site_ui",
+        "thread": "article-ui",
+        "commenterToken": "clct_ui"
+      },
+      "exchanges": [
+        {
+          "request": {
+            "method": "POST",
+            "path": "/v1/comment-sites/site_ui/sessions/sso",
+            "json": {
+              "token": "clct_ui"
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "session": "clcs_ui",
+              "expiresAt": 4102444800000,
+              "commenter": {
+                "id": "cmtr_reader",
+                "siteId": "site_ui",
+                "externalId": "user-1",
+                "name": "Reader",
+                "avatar": null,
+                "email": null,
+                "replyEmails": false,
+                "publishedComments": 0,
+                "createdAt": 1765000000000,
+                "lastSeenAt": 1765000000000
+              }
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/v1/comment-sites/site_ui/comments",
+            "query": [
+              [
+                "thread",
+                "article-ui"
+              ]
+            ],
+            "headers": {
+              "authorization": "Bearer clcs_ui"
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "thread": {
+                "threadId": "cthr_ui",
+                "status": "open",
+                "commentCount": 2,
+                "settings": {
+                  "signIn": {
+                    "sso": true,
+                    "email": false
+                  },
+                  "reactions": true,
+                  "avatarUploaderId": null,
+                  "sort": "newest",
+                  "theme": {
+                    "colorScheme": "light",
+                    "primary": "#5b4cf5",
+                    "background": null,
+                    "surface": null,
+                    "radius": 8,
+                    "fontFamily": null
+                  },
+                  "font": null,
+                  "humanCheck": "off"
+                }
+              },
+              "comments": [
+                {
+                  "id": "cmt_1",
+                  "parentId": null,
+                  "depth": 0,
+                  "author": {
+                    "id": "cmtr_ada",
+                    "name": "Ada",
+                    "avatarUrl": null
+                  },
+                  "body": "Body of cmt_1",
+                  "status": "published",
+                  "featured": false,
+                  "likes": 0,
+                  "liked": false,
+                  "own": false,
+                  "replyCount": 0,
+                  "createdAt": 1765000000000,
+                  "editedAt": null
+                }
+              ],
+              "nextCursor": null,
+              "restriction": {
+                "status": "banned",
+                "until": null
+              }
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "expect": {
+            "id": "comments.restricted",
+            "text": {
+              "message": "comments.commenter/restricted"
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "comments.composer",
+            "exists": false
+          }
+        },
+        {
+          "expect": {
+            "id": "comment.cmt_1.reply",
+            "exists": false
+          }
+        },
+        {
+          "expect": {
+            "id": "comment.cmt_1.body",
+            "text": {
+              "literal": "Body of cmt_1"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "a reader suspended since the thread loaded sees the notice when they post",
+      "view": "comments",
+      "props": {
+        "siteId": "site_ui",
+        "thread": "article-ui",
+        "commenterToken": "clct_ui"
+      },
+      "exchanges": [
+        {
+          "request": {
+            "method": "POST",
+            "path": "/v1/comment-sites/site_ui/sessions/sso",
+            "json": {
+              "token": "clct_ui"
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "session": "clcs_ui",
+              "expiresAt": 4102444800000,
+              "commenter": {
+                "id": "cmtr_reader",
+                "siteId": "site_ui",
+                "externalId": "user-1",
+                "name": "Reader",
+                "avatar": null,
+                "email": null,
+                "replyEmails": false,
+                "publishedComments": 0,
+                "createdAt": 1765000000000,
+                "lastSeenAt": 1765000000000
+              }
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/v1/comment-sites/site_ui/comments",
+            "query": [
+              [
+                "thread",
+                "article-ui"
+              ]
+            ],
+            "headers": {
+              "authorization": "Bearer clcs_ui"
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "thread": {
+                "threadId": "cthr_ui",
+                "status": "open",
+                "commentCount": 2,
+                "settings": {
+                  "signIn": {
+                    "sso": true,
+                    "email": false
+                  },
+                  "reactions": true,
+                  "avatarUploaderId": null,
+                  "sort": "newest",
+                  "theme": {
+                    "colorScheme": "light",
+                    "primary": "#5b4cf5",
+                    "background": null,
+                    "surface": null,
+                    "radius": 8,
+                    "fontFamily": null
+                  },
+                  "font": null,
+                  "humanCheck": "off"
+                }
+              },
+              "comments": [],
+              "nextCursor": null,
+              "restriction": null
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/v1/comment-sites/site_ui/comments",
+            "json": {
+              "thread": {
+                "key": "article-ui"
+              },
+              "body": "Still here"
+            }
+          },
+          "response": {
+            "status": 403,
+            "body": {
+              "code": "commenter/restricted",
+              "message": "You can't comment on this site right now.",
+              "details": {
+                "status": "suspended",
+                "until": 4102444800000
+              }
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "expect": {
+            "id": "comments.restricted",
+            "exists": false
+          }
+        },
+        {
+          "type": {
+            "id": "comments.composer",
+            "text": "Still here"
+          }
+        },
+        {
+          "tap": "comments.post"
+        },
+        {
+          "expect": {
+            "id": "comments.restricted",
+            "text": {
+              "message": "comments.commenter/restricted"
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "comments.composer",
+            "exists": false
+          }
+        }
+      ]
+    },
+    {
       "name": "a thread that couldn't load offers to try again",
       "view": "comments",
       "props": {
@@ -2425,6 +2704,285 @@
             "label": {
               "literal": "A red kite over a hill"
             }
+          }
+        }
+      ]
+    },
+    {
+      "name": "an expired asset URL loads beneath a fresh one from the app",
+      "view": "asset",
+      "props": {
+        "src": "https://cdn.calmlens.test/v1/assets/proj_1/grant_old",
+        "freshSrc": "https://cdn.calmlens.test/v1/assets/proj_1/grant_new"
+      },
+      "exchanges": [
+        {
+          "request": {
+            "method": "GET",
+            "path": "/v1/assets/proj_1/grant_old/info"
+          },
+          "response": {
+            "status": 403,
+            "body": {
+              "code": "signed-url/expired",
+              "message": "This URL has expired"
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/v1/assets/proj_1/grant_new/info",
+            "query": []
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "id": "asset_1",
+              "projectId": "proj_1",
+              "type": "image",
+              "name": "photo.png",
+              "availability": "available",
+              "altText": "A red kite over a hill",
+              "content": {
+                "format": "image/png",
+                "width": 1600,
+                "height": 1200,
+                "rendered": {
+                  "kind": "image",
+                  "format": "image/webp",
+                  "width": 1600,
+                  "height": 1200
+                },
+                "preview": {
+                  "width": 640,
+                  "height": 480
+                }
+              }
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "expect": {
+            "id": "asset.image",
+            "label": {
+              "literal": "A red kite over a hill"
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "asset.unavailable",
+            "exists": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "a video's stream plays in the app's player and gives way to the file where it failed",
+      "view": "asset",
+      "props": {
+        "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1",
+        "player": true
+      },
+      "exchanges": [
+        {
+          "request": {
+            "method": "GET",
+            "path": "/v1/assets/proj_1/asset_1/info",
+            "query": []
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "id": "asset_1",
+              "projectId": "proj_1",
+              "type": "video",
+              "name": "clip.mp4",
+              "availability": "available",
+              "altText": null,
+              "content": {
+                "format": "video/mp4",
+                "width": 1920,
+                "height": 1080,
+                "durationSeconds": 12,
+                "rendered": {
+                  "kind": "video",
+                  "format": "video/mp4",
+                  "width": 1920,
+                  "height": 1080
+                },
+                "preview": {
+                  "width": 1920,
+                  "height": 1080
+                },
+                "hls": {
+                  "status": "ready"
+                },
+                "captions": null
+              }
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "expect": {
+            "id": "asset.player",
+            "text": {
+              "literal": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/hls/index.m3u8"
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "asset.player.resume",
+            "exists": false
+          }
+        },
+        {
+          "playerFails": {
+            "position": 4,
+            "playing": true
+          }
+        },
+        {
+          "expect": {
+            "id": "asset.player",
+            "text": {
+              "literal": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered"
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "asset.player.resume",
+            "text": {
+              "literal": "4"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "a video file that fails plays again beneath a fresh asset URL from the app",
+      "view": "asset",
+      "props": {
+        "src": "https://cdn.calmlens.test/v1/assets/proj_1/grant_old",
+        "freshSrc": "https://cdn.calmlens.test/v1/assets/proj_1/grant_new",
+        "player": true
+      },
+      "exchanges": [
+        {
+          "request": {
+            "method": "GET",
+            "path": "/v1/assets/proj_1/grant_old/info",
+            "query": []
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "id": "asset_1",
+              "projectId": "proj_1",
+              "type": "video",
+              "name": "clip.mp4",
+              "availability": "available",
+              "altText": null,
+              "content": {
+                "format": "video/mp4",
+                "width": 1920,
+                "height": 1080,
+                "durationSeconds": 12,
+                "rendered": {
+                  "kind": "video",
+                  "format": "video/mp4",
+                  "width": 1920,
+                  "height": 1080
+                },
+                "preview": {
+                  "width": 1920,
+                  "height": 1080
+                },
+                "hls": null,
+                "captions": null
+              }
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/v1/assets/proj_1/grant_new/info",
+            "query": []
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "id": "asset_1",
+              "projectId": "proj_1",
+              "type": "video",
+              "name": "clip.mp4",
+              "availability": "available",
+              "altText": null,
+              "content": {
+                "format": "video/mp4",
+                "width": 1920,
+                "height": 1080,
+                "durationSeconds": 12,
+                "rendered": {
+                  "kind": "video",
+                  "format": "video/mp4",
+                  "width": 1920,
+                  "height": 1080
+                },
+                "preview": {
+                  "width": 1920,
+                  "height": 1080
+                },
+                "hls": null,
+                "captions": null
+              }
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "expect": {
+            "id": "asset.player",
+            "text": {
+              "literal": "https://cdn.calmlens.test/v1/assets/proj_1/grant_old/rendered"
+            }
+          }
+        },
+        {
+          "playerFails": {
+            "position": 7,
+            "playing": false
+          }
+        },
+        {
+          "expect": {
+            "id": "asset.player",
+            "text": {
+              "literal": "https://cdn.calmlens.test/v1/assets/proj_1/grant_new/rendered"
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "asset.player.resume",
+            "text": {
+              "literal": "7"
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "asset.unavailable",
+            "exists": false
           }
         }
       ]

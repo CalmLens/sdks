@@ -34,6 +34,9 @@ public struct CalmLensError: Error, Sendable, Equatable, CustomStringConvertible
   public static let httpError = "sdk/http-error"
   public static let humanCheckRequired = "human-check/required"
   public static let humanCheckFailed = "turnstile/failed"
+  public static let commenterRestricted = "commenter/restricted"
+  public static let signedURLExpired = "signed-url/expired"
+  public static let ageConfirmationRequired = "viewer/age-confirmation-required"
 
   static func argument(_ message: String) -> CalmLensError { CalmLensError(code: invalidArgument, message: message) }
   static func config(_ message: String) -> CalmLensError { CalmLensError(code: invalidConfig, message: message) }

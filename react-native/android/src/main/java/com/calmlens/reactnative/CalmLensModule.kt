@@ -1,12 +1,29 @@
 package com.calmlens.reactnative
 
+import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.key
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import com.calmlens.android.CalmLensAsset
 import com.calmlens.android.CalmLensComments
+import com.calmlens.android.CalmLensFilePicker
+import com.calmlens.android.CalmLensMediaSource
 import com.calmlens.android.CalmLensMessages
+import com.calmlens.android.CalmLensStyle
 import com.calmlens.android.CalmLensUploader
+import com.calmlens.android.LocalCalmLensStyle
+import com.calmlens.android.MediaPlayback
+import com.calmlens.android.PickedFile
 import com.calmlens.android.UploadResult
 import com.calmlens.android.WebViewHumanCheck
 import com.calmlens.app.AssetView
@@ -23,6 +40,9 @@ import java.util.UUID
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.future.await
+import kotlinx.coroutines.withTimeout
 
 data class CalmLensCommentsProps(
   val siteId: String = "",
@@ -31,6 +51,8 @@ data class CalmLensCommentsProps(
   val baseUrl: String? = null,
   val cdnBaseUrl: String? = null,
   val messages: Map<String, String> = emptyMap(),
+  /** The theme, as JSON. */
+  val theme: String? = null,
 ) : ComposeProps
 
 data class CalmLensUploaderProps(
@@ -38,11 +60,14 @@ data class CalmLensUploaderProps(
   val uploadToken: String? = null,
   /** Whether JavaScript supplies a new token for each upload, through onUploadTokenRequest. */
   val requestsUploadTokens: Boolean = false,
+  /** Whether JavaScript runs the app's picker, through onPickRequest. */
+  val picksFiles: Boolean = false,
   val multiple: Boolean = false,
   val accept: List<String> = emptyList(),
   val baseUrl: String? = null,
   val cdnBaseUrl: String? = null,
   val messages: Map<String, String> = emptyMap(),
+  val theme: String? = null,
 ) : ComposeProps
 
 data class CalmLensAssetProps(
@@ -57,20 +82,42 @@ data class CalmLensAssetProps(
   val widths: List<Int>? = null,
   val stream: Boolean = true,
   val messages: Map<String, String> = emptyMap(),
+  val theme: String? = null,
   /** Whether JavaScript opens media itself, through onOpen. */
   val handlesOpen: Boolean = false,
+  /** Whether JavaScript fetches a fresh asset URL once a signed one expires, through onExpiredRequest. */
+  val refreshesUrl: Boolean = false,
+  /** JavaScript's player for this view, which gets its sources through onMediaSource; none without one. */
+  val playerId: String? = null,
 ) : ComposeProps
 
 /**
  * The CalmLens views for React Native: the Compose comments, uploader and asset views, with their
- * props and events. `resolveUploadToken` answers an uploader's request for a new upload token.
+ * props and events. The module's functions answer what the views ask JavaScript for: an upload
+ * token, the files the app's picker returned, a fresh asset URL, and what the app's player did.
  */
 class CalmLensModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("CalmLens")
 
-    AsyncFunction("resolveUploadToken") { requestId: String, token: String?, message: String? ->
-      UploadTokenRequests.resolve(requestId, token, message)
+    AsyncFunction("resolveText") { requestId: String, text: String?, message: String? ->
+      TextRequests.resolve(requestId, text, message)
+    }
+
+    AsyncFunction("resolvePick") { requestId: String, files: List<Map<String, String>>? ->
+      val context = appContext.reactContext ?: return@AsyncFunction
+      val picked = files.orEmpty().mapNotNull { file ->
+        file["uri"]?.let { PickedFile.fromUri(context, Uri.parse(it), file["name"], file["type"]) }
+      }
+      PickRequests.resolve(requestId, picked)
+    }
+
+    AsyncFunction("mediaFailed") { playerId: String, position: Double, playing: Boolean ->
+      main.post { MediaPlayers.sources[playerId]?.failed?.invoke(MediaPlayback(position, playing)) }
+    }
+
+    AsyncFunction("mediaLoaded") { playerId: String ->
+      main.post { MediaPlayers.sources[playerId]?.loaded?.invoke() }
     }
 
     View<CalmLensCommentsProps>("CalmLensCommentsView") {
@@ -78,6 +125,7 @@ class CalmLensModule : Module() {
       Content { props ->
         AutoSizingComposable(view.shadowNodeProxy, EnumSet.of(Direction.VERTICAL)) {
           key(props.siteId, props.thread, props.baseUrl, props.cdnBaseUrl) {
+            Styled(props.theme) {
             CalmLensComments(
               siteId = props.siteId,
               thread = props.thread,
@@ -89,6 +137,7 @@ class CalmLensModule : Module() {
                 onCommentPosted(mapOf("id" to comment.id(), "status" to comment.status(), "parentId" to comment.parentId()))
               },
             )
+            }
           }
         }
       }
@@ -98,14 +147,23 @@ class CalmLensModule : Module() {
       val onUploaded by Event<Map<String, Any?>>()
       val onRejected by Event<Map<String, Any?>>()
       val onUploadTokenRequest by Event<Map<String, Any?>>()
+      val onPickRequest by Event<Map<String, Any?>>()
       Content { props ->
         val tokens = if (props.requestsUploadTokens) {
-          CalmLensAppClient.UploadTokenProvider { UploadTokenRequests.request { onUploadTokenRequest(it) } }
+          CalmLensAppClient.UploadTokenProvider { TextRequests.request { onUploadTokenRequest(it) } }
+        } else {
+          null
+        }
+        val picker = if (props.picksFiles) {
+          CalmLensFilePicker { multiple, accept ->
+            PickRequests.request { onPickRequest(it + mapOf("multiple" to multiple, "accept" to props.accept.joinToString(","))) }
+          }
         } else {
           null
         }
         AutoSizingComposable(view.shadowNodeProxy, EnumSet.of(Direction.VERTICAL)) {
           key(props.uploaderId, props.uploadToken, props.requestsUploadTokens, props.baseUrl, props.cdnBaseUrl) {
+            Styled(props.theme) {
             CalmLensUploader(
               uploaderId = props.uploaderId,
               uploadToken = if (props.requestsUploadTokens) null else props.uploadToken,
@@ -115,9 +173,11 @@ class CalmLensModule : Module() {
               baseUrl = props.baseUrl,
               cdnBaseUrl = props.cdnBaseUrl ?: WebViewHumanCheck.DEFAULT_CDN_BASE_URL,
               messages = CalmLensMessages.uploader.with(props.messages),
+              filePicker = picker,
               onUploaded = { onUploaded(payload(it)) },
               onRejected = { onRejected(payload(it)) },
             )
+            }
           }
         }
       }
@@ -125,17 +185,24 @@ class CalmLensModule : Module() {
 
     View<CalmLensAssetProps>("CalmLensAssetView") {
       val onOpen by Event<Map<String, Any?>>()
+      val onExpiredRequest by Event<Map<String, Any?>>()
+      val onMediaSource by Event<Map<String, Any?>>()
       Content { props ->
         val claims = if (props.region != null || props.ageConfirmed) AssetView.ViewerClaims(props.region, props.ageConfirmed) else null
         val options = AssetView.Options(props.display, claims, props.lens, transform(props.transform), props.widths, props.stream)
-        key(props.src, options) {
-          CalmLensAsset(
-            src = props.src,
-            alt = props.alt,
-            options = options,
-            messages = CalmLensMessages.uploader.with(props.messages),
-            onOpen = if (props.handlesOpen) { url: String -> onOpen(mapOf("url" to url)) } else null,
-          )
+        val playerId = props.playerId
+        key(props.src, options, playerId) {
+          Styled(props.theme) {
+            CalmLensAsset(
+              src = props.src,
+              alt = props.alt,
+              options = options,
+              messages = CalmLensMessages.uploader.with(props.messages),
+              onExpired = if (props.refreshesUrl) { -> TextRequests.ask { onExpiredRequest(it) } } else null,
+              onOpen = if (props.handlesOpen) { url: String -> onOpen(mapOf("url" to url)) } else null,
+              player = if (playerId != null) { source -> JsPlayerHost(playerId, source) { onMediaSource(it) } } else null,
+            )
+          }
         }
       }
     }
@@ -148,13 +215,126 @@ class CalmLensModule : Module() {
   private fun transform(json: String?): Any? = json?.let { Gson().fromJson<Any>(it, object : TypeToken<Any>() {}.type) }
 }
 
-/** Upload tokens the uploaders asked JavaScript for, by request. */
-internal object UploadTokenRequests {
+private val main = Handler(Looper.getMainLooper())
+
+/** The views' style inside [content], from the JavaScript theme. */
+@Composable
+private fun Styled(theme: String?, content: @Composable () -> Unit) {
+  CompositionLocalProvider(LocalCalmLensStyle provides style(theme), content = content)
+}
+
+/** The JavaScript theme: colours as `#rgb`, `#rrggbb`, `#rrggbbaa`, `rgb()` or `rgba()`, and the radius. */
+internal fun style(json: String?): CalmLensStyle {
+  val theme = json?.let { runCatching { Gson().fromJson(it, Map::class.java) }.getOrNull() } ?: return CalmLensStyle()
+  fun color(key: String) = (theme[key] as? String)?.let(::parseColor)
+  return CalmLensStyle(
+    accent = color("accent"),
+    accentText = color("accentText"),
+    text = color("text"),
+    muted = color("muted"),
+    border = color("border"),
+    surface = color("surface"),
+    background = color("background"),
+    success = color("success"),
+    warning = color("warning"),
+    danger = color("danger"),
+    radius = ((theme["radius"] as? Number)?.toFloat() ?: 12f).dp,
+  )
+}
+
+private fun parseColor(value: String): Color? {
+  val text = value.trim().lowercase()
+  if (text == "transparent") return Color.Transparent
+  if (text.startsWith("#")) {
+    var hex = text.drop(1)
+    if (hex.length == 3 || hex.length == 4) hex = hex.map { "$it$it" }.joinToString("")
+    val number = hex.toLongOrNull(16) ?: return null
+    return when (hex.length) {
+      6 -> Color(0xFF000000 or number)
+      8 -> Color(((number and 0xFF) shl 24) or (number shr 8))
+      else -> null
+    }
+  }
+  if (!text.startsWith("rgb")) return null
+  val parts = text.substringAfter("(").substringBeforeLast(")").split(',', ' ', '/').mapNotNull { it.toFloatOrNull() }
+  if (parts.size < 3) return null
+  return Color(parts[0] / 255f, parts[1] / 255f, parts[2] / 255f, parts.getOrElse(3) { 1f })
+}
+
+/** The sources the asset views handed JavaScript's players, by player. */
+internal object MediaPlayers {
+  val sources = ConcurrentHashMap<String, CalmLensMediaSource>()
+}
+
+/** Where JavaScript's player sits: hands it each source, and takes it away when the view shows something else. */
+@Composable
+private fun JsPlayerHost(playerId: String, source: CalmLensMediaSource, dispatch: (Map<String, Any?>) -> Unit) {
+  LaunchedEffect(source.url, source.resumeFrom) {
+    MediaPlayers.sources[playerId] = source
+    dispatch(
+      mapOf(
+        "source" to mapOf(
+          "kind" to source.kind,
+          "src" to source.url,
+          "streaming" to source.streaming,
+          "poster" to source.poster,
+          "peaks" to source.peaks,
+          "alt" to source.alt,
+          "resumeFrom" to source.resumeFrom?.let { mapOf("position" to it.positionSeconds, "playing" to it.playing) },
+        ),
+      ),
+    )
+  }
+  DisposableEffect(playerId) {
+    onDispose {
+      MediaPlayers.sources.remove(playerId)
+      dispatch(mapOf("source" to null))
+    }
+  }
+  Box(Modifier.fillMaxSize())
+}
+
+/** The files JavaScript's picker returned, by request. */
+internal object PickRequests {
+  private val waiting = ConcurrentHashMap<String, CompletableDeferred<List<PickedFile>>>()
+
+  /** Asks JavaScript to run the app's picker and waits for its files; none when it fails. */
+  suspend fun request(dispatch: (Map<String, Any?>) -> Unit): List<PickedFile> {
+    val requestId = UUID.randomUUID().toString()
+    val files = CompletableDeferred<List<PickedFile>>()
+    waiting[requestId] = files
+    main.post { dispatch(mapOf("requestId" to requestId)) }
+    return try {
+      files.await()
+    } finally {
+      waiting.remove(requestId)
+    }
+  }
+
+  fun resolve(requestId: String, files: List<PickedFile>) {
+    waiting.remove(requestId)?.complete(files)
+  }
+}
+
+/** Text the views asked JavaScript for, such as an upload token or a fresh asset URL, by request. */
+internal object TextRequests {
   private const val TIMEOUT_SECONDS = 60L
   private val waiting = ConcurrentHashMap<String, CompletableFuture<String>>()
-  private val main = Handler(Looper.getMainLooper())
 
-  /** Asks JavaScript for a token and waits for it, off the main thread. */
+  /** Asks JavaScript and waits for its answer without blocking. */
+  suspend fun ask(dispatch: (Map<String, Any?>) -> Unit): String {
+    val requestId = UUID.randomUUID().toString()
+    val text = CompletableFuture<String>()
+    waiting[requestId] = text
+    main.post { dispatch(mapOf("requestId" to requestId)) }
+    try {
+      return withTimeout(TIMEOUT_SECONDS * 1000) { text.await() }
+    } finally {
+      waiting.remove(requestId)
+    }
+  }
+
+  /** Asks JavaScript and waits for its answer, off the main thread. */
   fun request(dispatch: (Map<String, Any?>) -> Unit): String {
     val requestId = UUID.randomUUID().toString()
     val token = CompletableFuture<String>()
@@ -167,8 +347,8 @@ internal object UploadTokenRequests {
     }
   }
 
-  fun resolve(requestId: String, token: String?, message: String?) {
+  fun resolve(requestId: String, text: String?, message: String?) {
     val future = waiting.remove(requestId) ?: return
-    if (!token.isNullOrBlank()) future.complete(token) else future.completeExceptionally(IllegalStateException(message ?: "The upload token provider returned no token"))
+    if (!text.isNullOrBlank()) future.complete(text) else future.completeExceptionally(IllegalStateException(message ?: "JavaScript returned nothing"))
   }
 }

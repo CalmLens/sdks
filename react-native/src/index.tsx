@@ -1,13 +1,50 @@
 // CalmLens views for React Native: the native iOS (SwiftUI) and Android (Jetpack Compose) comments,
-// uploader and asset views, with the same behaviour, text and accessibility as the native SDKs.
+// uploader and asset views, with the same behaviour, text and accessibility as the native SDKs, your
+// app's picker, player and theme.
 // They are Expo native views, so an app needs a development build (not Expo Go).
 
 import { requireNativeModule, requireNativeView } from "expo";
-import { type ReactNode, useEffect, useState } from "react";
-import type { NativeSyntheticEvent, StyleProp, ViewStyle } from "react-native";
+import { type ReactNode, useEffect, useId, useState } from "react";
+import {
+  type NativeSyntheticEvent,
+  type StyleProp,
+  StyleSheet,
+  View,
+  type ViewStyle,
+} from "react-native";
 
 /** Text to replace in a view, by message key or error code, such as `{ post: "Send" }`. */
 export type CalmLensMessageOverrides = Record<string, string>;
+
+/**
+ * The views' colours and corner radius, the same settings as the JavaScript components' theme.
+ * Colours are `#rgb`, `#rrggbb`, `#rrggbbaa`, `rgb()` or `rgba()`; anything left out keeps the
+ * platform's own colour, so the views follow light and dark mode.
+ */
+export interface CalmLensTheme {
+  /** Buttons, links and the progress bar. */
+  accent?: string;
+  /** Text on the accent colour. */
+  accentText?: string;
+  /** Body text. */
+  text?: string;
+  /** Secondary text, such as notes and a file's size. */
+  muted?: string;
+  /** Borders and the progress track. */
+  border?: string;
+  /** The pick area's and notices' fill. */
+  surface?: string;
+  /** Behind the comments and the file rows; none by default. */
+  background?: string;
+  success?: string;
+  warning?: string;
+  danger?: string;
+  /** The pick area's, file rows' and media's corner radius. */
+  radius?: number;
+}
+
+const themeProp = (theme: CalmLensTheme | undefined) =>
+  theme === undefined ? undefined : JSON.stringify(theme);
 
 /** A comment the reader posted. */
 export interface PostedComment {
@@ -32,8 +69,25 @@ export interface CalmLensCommentsProps {
   /** The CDN, which serves the human check; `https://cdn.calmlens.com/v1` by default. */
   cdnBaseUrl?: string;
   messages?: CalmLensMessageOverrides;
+  theme?: CalmLensTheme;
   onCommentPosted?: (comment: PostedComment) => void;
   style?: StyleProp<ViewStyle>;
+}
+
+/** What the uploader asks your picker for. */
+export interface PickRequest {
+  /** Whether the uploader takes more than one file. */
+  multiple: boolean;
+  /** The uploader's `accept` list, such as `image/*`, to limit the picker to those types. */
+  accept: string;
+}
+
+/** A file your picker returned: where it is, and its name and MIME type when the picker knows them. */
+export interface PickedFile {
+  /** A `file://` URI, or on Android a `content://` URI. */
+  uri: string;
+  name?: string;
+  type?: string;
 }
 
 /** An upload the uploader finished. */
@@ -58,11 +112,52 @@ export interface CalmLensUploaderProps {
   baseUrl?: string;
   cdnBaseUrl?: string;
   messages?: CalmLensMessageOverrides;
+  theme?: CalmLensTheme;
+  /**
+   * Opens your app's picker, such as `expo-image-picker` or `expo-document-picker`, in place of the
+   * system's document picker, and resolves with the picked files; none when the person cancels.
+   */
+  pick?: (request: PickRequest) => Promise<readonly PickedFile[] | null | undefined>;
   /** Called with each upload that wasn't rejected. */
   onUploaded?: (file: UploadedFile) => void;
   /** Called with each upload that was blocked or purged. */
   onRejected?: (file: UploadedFile) => void;
   style?: StyleProp<ViewStyle>;
+}
+
+/** Where a player was when it failed. */
+export interface MediaPlayback {
+  /** Seconds from the start. */
+  position: number;
+  playing: boolean;
+}
+
+/** A video or audio file or stream for your app's player to play. */
+export interface MediaPlayerSource {
+  kind: "video" | "audio";
+  /**
+   * What to play: the adaptive stream (an HLS playlist, which AVPlayer and ExoPlayer play) when it
+   * is ready, or the rendered file. If the stream fails, the view hands your player the file.
+   */
+  src: string;
+  /** Whether `src` is the HLS stream, for players that are told the source's type. */
+  streaming: boolean;
+  /** The preview still, if the asset has one: a video's poster or an audio waveform. */
+  poster?: string;
+  /** Audio's waveform peaks from 0 to 1. */
+  peaks?: readonly number[];
+  /** Describes the media. */
+  alt: string;
+  /** Where to resume once `src` has loaded, after a failure. */
+  resumeFrom?: MediaPlayback;
+  /**
+   * Call when the player fails, with where it was: a stream gives way to the file; a file plays
+   * again once beneath a fresh asset URL from `onExpired`, and otherwise the CDN decides between
+   * the unavailable and age notices.
+   */
+  onError: (playback?: MediaPlayback) => void;
+  /** Call once the player has loaded `src`, so a later expiry can fetch a fresh URL again. */
+  onLoad: () => void;
 }
 
 export interface CalmLensAssetProps {
@@ -83,6 +178,17 @@ export interface CalmLensAssetProps {
   /** Whether video and audio play their adaptive stream once it is ready; true by default. */
   stream?: boolean;
   messages?: CalmLensMessageOverrides;
+  theme?: CalmLensTheme;
+  /**
+   * Returns a fresh asset URL once a signed one expires; your server signs it. Without it, an
+   * expired URL shows the unavailable notice.
+   */
+  onExpired?: () => Promise<string>;
+  /**
+   * Plays video and audio in your app's player, such as `expo-video`, over the view. Without it,
+   * video and audio show their preview still with a button that opens them.
+   */
+  renderPlayer?: (source: MediaPlayerSource) => ReactNode;
   /** Opens video, audio, documents and websites; the system opens them by default. */
   onOpen?: (url: string) => void;
   /** The view's size: give it a width and an aspect ratio or height. */
@@ -92,12 +198,21 @@ export interface CalmLensAssetProps {
 type Event<T> = NativeSyntheticEvent<T>;
 
 const CalmLens = requireNativeModule<{
-  resolveUploadToken(
-    requestId: string,
-    token: string | null,
-    message: string | null,
-  ): Promise<void>;
+  resolveText(requestId: string, text: string | null, message: string | null): Promise<void>;
+  resolvePick(requestId: string, files: PickedFile[] | null): Promise<void>;
+  mediaFailed(playerId: string, position: number, playing: boolean): Promise<void>;
+  mediaLoaded(playerId: string): Promise<void>;
 }>("CalmLens");
+
+/** Answers a view's request for text, such as an upload token, with what `get` resolves to. */
+const answerText = (requestId: string, get: (() => Promise<string>) | undefined) => {
+  if (!get) return;
+  get().then(
+    (text) => CalmLens.resolveText(requestId, text, null),
+    (error: unknown) =>
+      CalmLens.resolveText(requestId, null, error instanceof Error ? error.message : String(error)),
+  );
+};
 const NativeComments = requireNativeView<Record<string, unknown>>(
   "CalmLens",
   "CalmLensCommentsView",
@@ -116,6 +231,7 @@ const NativeAsset = requireNativeView<Record<string, unknown>>("CalmLens", "Calm
 export function CalmLensComments({
   commenterToken,
   onCommentPosted,
+  theme,
   style,
   ...props
 }: CalmLensCommentsProps): ReactNode {
@@ -123,6 +239,7 @@ export function CalmLensComments({
   return (
     <NativeComments
       {...props}
+      theme={themeProp(theme)}
       commenterToken={token}
       onCommentPosted={(event: Event<PostedComment>) => onCommentPosted?.(event.nativeEvent)}
       style={style}
@@ -157,25 +274,27 @@ function useCommenterToken(token: CalmLensCommentsProps["commenterToken"]): stri
  */
 export function CalmLensUploader({
   uploadTokens,
+  pick,
   onUploaded,
   onRejected,
+  theme,
   style,
   ...props
 }: CalmLensUploaderProps): ReactNode {
   return (
     <NativeUploader
       {...props}
+      theme={themeProp(theme)}
       requestsUploadTokens={uploadTokens !== undefined}
-      onUploadTokenRequest={(event: Event<{ requestId: string }>) => {
-        const { requestId } = event.nativeEvent;
-        uploadTokens?.().then(
-          (token) => CalmLens.resolveUploadToken(requestId, token, null),
-          (error: unknown) =>
-            CalmLens.resolveUploadToken(
-              requestId,
-              null,
-              error instanceof Error ? error.message : String(error),
-            ),
+      onUploadTokenRequest={(event: Event<{ requestId: string }>) =>
+        answerText(event.nativeEvent.requestId, uploadTokens)
+      }
+      picksFiles={pick !== undefined}
+      onPickRequest={(event: Event<{ requestId: string } & PickRequest>) => {
+        const { requestId, multiple, accept } = event.nativeEvent;
+        Promise.resolve(pick?.({ multiple, accept })).then(
+          (files) => CalmLens.resolvePick(requestId, files ? [...files] : null),
+          () => CalmLens.resolvePick(requestId, null),
         );
       }}
       onUploaded={(event: Event<UploadedFile>) => onUploaded?.(event.nativeEvent)}
@@ -185,27 +304,65 @@ export function CalmLensUploader({
   );
 }
 
+type NativeMediaSource = Omit<MediaPlayerSource, "onError" | "onLoad">;
+
 /**
- * Shows an asset from its asset URL: images at the width that covers the view, video, audio,
- * documents and other files with a button that opens them. Age-restricted content stays behind its
- * notice until the viewer reveals it; content the CDN refuses shows the unavailable notice.
+ * Shows an asset from its asset URL: images at the width that covers the view; video and audio in
+ * `renderPlayer`'s player, or with a button that opens them; documents and other files with a
+ * button that opens them. A signed URL that expires is replaced by a fresh one from `onExpired`.
+ * Age-restricted content stays behind its notice until the viewer reveals it; content the CDN
+ * refuses shows the unavailable notice.
  */
 export function CalmLensAsset({
   viewerClaims,
   transform,
   onOpen,
+  onExpired,
+  renderPlayer,
+  theme,
   style,
   ...props
 }: CalmLensAssetProps): ReactNode {
-  return (
+  const playerId = useId();
+  const [source, setSource] = useState<NativeMediaSource | null>(null);
+  const native = (
     <NativeAsset
       {...props}
+      theme={themeProp(theme)}
       region={viewerClaims?.region}
       ageConfirmed={viewerClaims?.ageConfirmed ?? false}
       transform={transform === undefined ? undefined : JSON.stringify(transform)}
       handlesOpen={onOpen !== undefined}
       onOpen={(event: Event<{ url: string }>) => onOpen?.(event.nativeEvent.url)}
-      style={style}
+      refreshesUrl={onExpired !== undefined}
+      onExpiredRequest={(event: Event<{ requestId: string }>) =>
+        answerText(event.nativeEvent.requestId, onExpired)
+      }
+      playerId={renderPlayer ? playerId : undefined}
+      onMediaSource={(event: Event<{ source: NativeMediaSource | null }>) =>
+        setSource(event.nativeEvent.source)
+      }
+      style={renderPlayer ? StyleSheet.absoluteFill : style}
     />
+  );
+  if (!renderPlayer) return native;
+  return (
+    <View style={style}>
+      {native}
+      {source && (
+        <View style={StyleSheet.absoluteFill}>
+          {renderPlayer({
+            ...source,
+            onError: (playback) =>
+              void CalmLens.mediaFailed(
+                playerId,
+                playback?.position ?? 0,
+                playback?.playing ?? false,
+              ),
+            onLoad: () => void CalmLens.mediaLoaded(playerId),
+          })}
+        </View>
+      )}
+    </View>
   );
 }

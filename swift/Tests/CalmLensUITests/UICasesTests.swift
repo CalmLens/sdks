@@ -36,6 +36,7 @@ import ViewInspector
       return token
     }
     let picker = Picker()
+    let player = FakePlayer()
     await HumanPasses.shared.reset()
 
     let view: AnyView
@@ -53,10 +54,12 @@ import ViewInspector
         Task { model.add(await picker.pick(multiple: false, accept: [.item])) }
       })
     case "asset":
-      let model = AssetModel(src: props.string("src")!, claims: nil, transport: script)
+      let fresh = props.string("freshSrc")
+      let model = AssetModel(src: props.string("src")!, claims: nil, transport: script,
+        onExpired: fresh.map { address in { @Sendable in address } })
       Task { await model.load() }
       view = AnyView(AssetContent(model: model, alt: props.string("alt"), options: AssetView.Options(), messages: .uploader,
-        imageLoader: NoImages(), onOpen: { _ in }))
+        imageLoader: NoImages(), onOpen: { _ in }, player: props["player"]?.bool == true ? { player.play($0) } : nil))
     default:
       Issue.record("Unknown view in \(name)")
       return
@@ -73,6 +76,11 @@ import ViewInspector
         let id = typed["id"]!.string!
         let found = try await waitFor(view, "\(id) to exist", script) { $0 != nil }(id)
         try found.textField().setInput(typed["text"]!.string!)
+      } else if let failure = step["playerFails"] {
+        let found = try await waitFor(view, "the player", script) { $0 != nil }("asset.player")
+        _ = found
+        let source = try #require(player.source, "no player was shown")
+        source.failed(MediaPlayback(position: failure["position"]!.double!, playing: failure["playing"]!.bool!))
       } else if let files = step["pick"]?.array {
         picker.queue(files.map {
           PickedFile(name: $0["name"]!.string!, contentType: $0["contentType"]!.string!, data: Data(base64Encoded: $0["bytesBase64"]!.string!)!)
@@ -181,6 +189,19 @@ import ViewInspector
     private var picks: [[PickedFile]] = []
     func queue(_ files: [PickedFile]) { lock.withLock { picks.append(files) } }
     func pick(multiple: Bool, accept: [UTType]) async -> [PickedFile] { lock.withLock { picks.isEmpty ? [] : picks.removeFirst() } }
+  }
+
+  /// The app's player: shows what it plays and where it resumes, and keeps the source to fail it.
+  @MainActor final class FakePlayer {
+    var source: CalmLensMediaSource?
+
+    func play(_ source: CalmLensMediaSource) -> AnyView {
+      self.source = source
+      return AnyView(VStack {
+        Text(source.url.absoluteString).accessibilityIdentifier("asset.player")
+        if let resume = source.resumeFrom { Text("\(Int(resume.position))").accessibilityIdentifier("asset.player.resume") }
+      })
+    }
   }
 
   struct NoImages: CalmLensImageLoader {

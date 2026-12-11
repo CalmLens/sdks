@@ -55,6 +55,7 @@ struct CommentsContent: View {
   @ObservedObject var model: CommentsModel
   let messages: CalmLensMessages
   var onCommentPosted: (Comment) -> Void = { _ in }
+  @Environment(\.calmLensStyle) private var style
 
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
@@ -68,20 +69,25 @@ struct CommentsContent: View {
       }
     }
     .padding()
+    .background(style.background)
   }
 
   @ViewBuilder private func loaded(_ thread: CommentThread) -> some View {
     Text(thread.commentCount == 1 ? messages["commentCountOne"] : messages.format("commentCount", ["count": thread.commentCount]))
       .font(.headline)
+      .foregroundStyle(style.text)
       .accessibilityIdentifier("comments.count")
     if !thread.isOpen {
       Text(messages["closed"]).accessibilityIdentifier("comments.closed")
+    } else if model.signedIn && model.restriction != nil {
+      // A suspended or banned reader can't post or reply.
+      Text(messages["commenter/restricted"]).foregroundStyle(style.muted).accessibilityIdentifier("comments.restricted")
     } else if model.signedIn {
       composer
     } else {
       Text(messages["signInPrompt"]).accessibilityIdentifier("comments.sign-in-prompt")
     }
-    if let error = model.error { Text(messages.error(error)).foregroundStyle(.red).accessibilityIdentifier("comments.error") }
+    if let error = model.error { Text(messages.error(error)).foregroundStyle(style.danger).accessibilityIdentifier("comments.error") }
     if model.comments.isEmpty { Text(messages["empty"]).accessibilityIdentifier("comments.empty") }
     ForEach(model.comments) { comment in CommentRow(comment: comment, model: model, thread: thread, messages: messages) }
     if model.nextCursor != nil {
@@ -98,6 +104,8 @@ struct CommentsContent: View {
       Task { if let posted = await model.post() { onCommentPosted(posted) } }
     }
     .buttonStyle(.borderedProminent)
+    .tint(style.accent)
+    .foregroundStyle(style.accentText)
     .disabled(model.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || model.busy)
     .accessibilityIdentifier("comments.post")
   }
@@ -108,15 +116,16 @@ struct CommentRow: View {
   @ObservedObject var model: CommentsModel
   let thread: CommentThread
   let messages: CalmLensMessages
+  @Environment(\.calmLensStyle) private var style
 
   private var id: String { comment.id }
 
   var body: some View {
     VStack(alignment: .leading, spacing: 6) {
       HStack(spacing: 8) {
-        Text(comment.authorName).font(.subheadline.weight(.semibold)).accessibilityIdentifier("comment.\(id).author")
-        if comment.editedAt != nil { Text(messages["edited"]).font(.caption) }
-        if comment.featured { Text(messages["featured"]).font(.caption) }
+        Text(comment.authorName).font(.subheadline.weight(.semibold)).foregroundStyle(style.text).accessibilityIdentifier("comment.\(id).author")
+        if comment.editedAt != nil { Text(messages["edited"]).font(.caption).foregroundStyle(style.muted) }
+        if comment.featured { Text(messages["featured"]).font(.caption).foregroundStyle(style.accent) }
       }
       if model.editing == id {
         TextField("", text: $model.editDraft, axis: .vertical).textFieldStyle(.roundedBorder).accessibilityIdentifier("comment.\(id).edit-input")
@@ -127,10 +136,11 @@ struct CommentRow: View {
           Button(messages["cancel"]) { model.editing = nil }.accessibilityIdentifier("comment.\(id).cancel")
         }
       } else {
-        Text(bodyText).accessibilityIdentifier("comment.\(id).body")
+        Text(bodyText).foregroundStyle(comment.status == "removed" || comment.status == "deleted" ? style.muted : style.text)
+          .accessibilityIdentifier("comment.\(id).body")
       }
       if comment.status == "pending" || (comment.status == "limited" && comment.own) {
-        Text(messages[comment.status == "pending" ? "pendingNote" : "limitedNote"]).font(.footnote).accessibilityIdentifier("comment.\(id).note")
+        Text(messages[comment.status == "pending" ? "pendingNote" : "limitedNote"]).font(.footnote).foregroundStyle(style.muted).accessibilityIdentifier("comment.\(id).note")
       }
       if comment.status != "removed" && comment.status != "deleted" { actions }
       if model.confirmingDelete == id {
@@ -167,7 +177,7 @@ struct CommentRow: View {
           .accessibilityAddTraits(comment.liked ? .isSelected : [])
           .accessibilityIdentifier("comment.\(id).like")
       }
-      if model.signedIn && thread.isOpen && comment.depth == 0 {
+      if model.signedIn && model.restriction == nil && thread.isOpen && comment.depth == 0 {
         Button(messages["reply"]) { model.replyingTo = id }.accessibilityIdentifier("comment.\(id).reply")
       }
       if comment.own {
@@ -178,6 +188,7 @@ struct CommentRow: View {
       }
     }
     .buttonStyle(.borderless)
+    .tint(style.accent)
   }
 
   @ViewBuilder private var replyComposer: some View {
@@ -212,6 +223,8 @@ final class CommentsModel: ObservableObject {
   @Published var reported: Set<String> = []
   @Published var busy = false
   @Published var error: String?
+  /// The signed-in reader's suspension or ban: the composer gives way to a notice.
+  @Published var restriction: CommenterRestriction?
   private(set) var commenterToken: String?
 
   init(siteId: String, thread: String, baseURL: String?, humanCheck: any HumanCheck, transport: (any CalmLensTransport)?) {
@@ -228,6 +241,9 @@ final class CommentsModel: ObservableObject {
     }
     do {
       return try await body(client)
+    } catch let failure as CalmLensError where failure.code == CalmLensError.commenterRestricted {
+      // Suspended or banned since the thread loaded.
+      restriction = CommenterRestriction(failure.details) ?? CommenterRestriction(["status": .string("suspended")])
     } catch let failure as CalmLensError {
       error = failure.code
     } catch {
@@ -250,6 +266,7 @@ final class CommentsModel: ObservableObject {
       thread = page.thread
       comments = page.comments
       nextCursor = page.nextCursor
+      restriction = page.restriction
     } catch {
       loadFailed = true
     }

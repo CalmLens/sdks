@@ -5,11 +5,17 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -24,6 +30,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
@@ -50,7 +57,31 @@ public class PickedFile(
   public val contentType: String,
   public val size: Long,
   public val open: () -> InputStream,
-)
+) {
+  public companion object {
+    /**
+     * A file from a `content://` or `file://` URI, such as one your app's picker returned: its name,
+     * type and size from the content resolver unless you give them.
+     */
+    @JvmStatic
+    @JvmOverloads
+    public fun fromUri(context: Context, uri: Uri, name: String? = null, contentType: String? = null): PickedFile {
+      val resolver = context.contentResolver
+      var shown = name ?: uri.lastPathSegment ?: "file"
+      var size = -1L
+      resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { cursor ->
+        if (cursor.moveToFirst()) {
+          if (name == null) cursor.getString(0)?.let { shown = it }
+          if (!cursor.isNull(1)) size = cursor.getLong(1)
+        }
+      }
+      if (size < 0) size = resolver.openAssetFileDescriptor(uri, "r")?.use { it.length } ?: 0L
+      return PickedFile(shown, contentType ?: resolver.getType(uri) ?: "application/octet-stream", size) {
+        resolver.openInputStream(uri) ?: throw java.io.FileNotFoundException(uri.toString())
+      }
+    }
+  }
+}
 
 /** Asks the reader for files; the uploader uses the system's document picker by default. */
 public fun interface CalmLensFilePicker {
@@ -104,16 +135,26 @@ public fun CalmLensUploader(
   val state = remember(client) { UploaderState(client) }
   val scope = rememberCoroutineScope()
 
+  val style = LocalCalmLensStyle.current
   Column(modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
     if (humanCheck == null) HumanCheckHost(webCheck)
-    Button(
-      onClick = {
-        scope.launch {
-          for (file in picker.pick(multiple, accept)) state.add(file, scope, onUploaded, onRejected)
-        }
-      },
-      modifier = Modifier.testTag("uploader.choose"),
-    ) { Text(if (multiple) messages["chooseFiles"] else messages["chooseFile"]) }
+    Box(
+      Modifier.fillMaxWidth()
+        .background(style.surfaceColor(), RoundedCornerShape(style.radius))
+        .border(1.dp, style.borderColor(), RoundedCornerShape(style.radius))
+        .padding(16.dp),
+      contentAlignment = Alignment.Center,
+    ) {
+      Button(
+        onClick = {
+          scope.launch {
+            for (file in picker.pick(multiple, accept)) state.add(file, scope, onUploaded, onRejected)
+          }
+        },
+        modifier = Modifier.testTag("uploader.choose"),
+        colors = style.buttonColors(),
+      ) { Text(if (multiple) messages["chooseFiles"] else messages["chooseFile"]) }
+    }
     for (item in state.items) UploadRow(item, state, messages, scope, onUploaded, onRejected)
   }
 }
@@ -128,11 +169,26 @@ private fun UploadRow(
   onRejected: (UploadResult) -> Unit,
 ) {
   val tag = "uploader.file.${item.key}"
-  Column(Modifier.fillMaxWidth().testTag(tag)) {
+  val style = LocalCalmLensStyle.current
+  val dot = when {
+    item.stage == Stage.FAILED -> style.dangerColor()
+    item.stage != Stage.COMPLETE || !item.revealed || item.decision == null -> null
+    item.decision == "blocked" || item.decision == "purged" -> style.dangerColor()
+    item.decision == "age-restricted" || item.decision == "limited" -> style.warningColor()
+    else -> style.successColor()
+  }
+  Column(
+    Modifier.fillMaxWidth()
+      .background(style.background ?: Color.Transparent, RoundedCornerShape(style.radius))
+      .border(1.dp, style.borderColor(), RoundedCornerShape(style.radius))
+      .padding(10.dp)
+      .testTag(tag),
+  ) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      if (dot != null) Box(Modifier.size(8.dp).background(dot, CircleShape))
       Column(Modifier.weight(1f)) {
-        Text(item.file.name, Modifier.testTag("$tag.name"), style = MaterialTheme.typography.bodyMedium)
-        Text(item.message(messages), Modifier.testTag("$tag.status"), style = MaterialTheme.typography.bodySmall)
+        Text(item.file.name, Modifier.testTag("$tag.name"), color = style.textColor(), style = MaterialTheme.typography.bodyMedium)
+        Text(item.message(messages), Modifier.testTag("$tag.status"), color = style.mutedColor(), style = MaterialTheme.typography.bodySmall)
       }
       if (item.stage == Stage.FAILED) {
         TextButton(onClick = { state.retry(item, scope, onUploaded, onRejected) }, Modifier.testTag("$tag.retry")) {
@@ -146,7 +202,9 @@ private fun UploadRow(
         modifier = Modifier.testTag(if (busy) "$tag.cancel" else "$tag.remove").semantics { contentDescription = label },
       ) { Text("✕") }
     }
-    if (item.stage == Stage.UPLOADING) LinearProgressIndicator(Modifier.fillMaxWidth())
+    if (item.stage == Stage.UPLOADING) {
+      LinearProgressIndicator(Modifier.fillMaxWidth(), color = style.accentColor(), trackColor = style.borderColor())
+    }
   }
 }
 
@@ -247,23 +305,7 @@ private fun rememberSystemFilePicker(): CalmLensFilePicker {
       val result = CompletableDeferred<List<Uri>>()
       waiting = result
       if (multiple) several.launch(accept.toTypedArray()) else single.launch(accept.toTypedArray())
-      result.await().map { pickedFile(context, it) }
+      result.await().map { PickedFile.fromUri(context, it) }
     }
-  }
-}
-
-private fun pickedFile(context: Context, uri: Uri): PickedFile {
-  val resolver = context.contentResolver
-  var name = uri.lastPathSegment ?: "file"
-  var size = -1L
-  resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { cursor ->
-    if (cursor.moveToFirst()) {
-      cursor.getString(0)?.let { name = it }
-      if (!cursor.isNull(1)) size = cursor.getLong(1)
-    }
-  }
-  if (size < 0) size = resolver.openAssetFileDescriptor(uri, "r")?.use { it.length } ?: 0L
-  return PickedFile(name, resolver.getType(uri) ?: "application/octet-stream", size) {
-    resolver.openInputStream(uri) ?: throw java.io.FileNotFoundException(uri.toString())
   }
 }
