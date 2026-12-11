@@ -300,6 +300,7 @@ func (m *MockServerClient) projectSettings() calmlens.JSON {
 		"retainContent": true, "blockUnmoderatedAssets": true, "storeSensitiveMetadata": false,
 		"streamingEnabled": false, "autoTaggingEnabled": false, "aiMediaSearchEnabled": false, "remoteUrlRule": nil,
 		"trashRetentionDays": 30,
+		"unsignedTransforms": calmlens.JSON{"widths": []any{320, 640, 960, 1280, 1920, 2560}, "heights": []any{}},
 	}
 	for key, value := range m.config.settings {
 		settings[key] = value

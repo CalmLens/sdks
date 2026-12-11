@@ -485,6 +485,9 @@ module CalmLens
     ?auto_tagging_enabled: bool,
     ?ai_media_search_enabled: bool,
     ?remote_url_rule: { mode: "allow" | "deny", domains: Array[String] }?,
+    # The widths and heights unsigned delivery URLs may ask for: up to 50 unique sizes each, 1 to
+    # 10000 pixels. The widths 320, 640, 960, 1280, 1920 and 2560 and no heights by default.
+    ?unsigned_transforms: { widths: Array[Integer], heights: Array[Integer] },
     ?human_review: {
       ?allowed_sample_percent: number,
       ?restricted_sample_percent: number,
@@ -503,6 +506,7 @@ module CalmLens
     ?auto_tagging_enabled: bool?,
     ?ai_media_search_enabled: bool?,
     ?remote_url_rule: { ?mode: ("allow" | "deny")?, ?domains: Array[String]? }?,
+    ?unsigned_transforms: { ?widths: Array[Integer]?, ?heights: Array[Integer]? }?,
     ?human_review: {
       ?allowed_sample_percent: number?,
       ?restricted_sample_percent: number?,

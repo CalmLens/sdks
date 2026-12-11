@@ -170,7 +170,7 @@ final class MockServerClient
         'assets.waitForDecision', 'assets.update',
         'assets.listChildren', 'assets.eachChild', 'assets.findSimilar', 'assets.listTimeline', 'assets.eachTimelineSegment', 'assets.create', 'assets.classify',
         'assets.uploadPart', 'assets.move', 'assets.retry', 'assets.decide', 'assets.requestReview', 'assets.removeContent', 'assets.delete',
-        'assets.restore', 'assets.listVersions', 'assets.eachVersion', 'assets.batch', 'text.classify', 'cdn.serve', 'cdn.getAssetInfo', 'events.list', 'events.retrieveAsset', 'folders.list', 'folders.each',
+        'assets.restore', 'assets.rollback', 'assets.listVersions', 'assets.eachVersion', 'assets.batch', 'text.classify', 'cdn.serve', 'cdn.getAssetInfo', 'events.list', 'events.retrieveAsset', 'folders.list', 'folders.each',
         'folders.retrieve', 'folders.create', 'folders.update', 'folders.delete', 'folders.move', 'authors.list',
         'authors.retrieve', 'authors.listSignals', 'authors.update', 'authors.delete', 'authors.export', 'authors.deleteAvatar', 'authors.endSessions', 'sites.list', 'sites.each', 'sites.create', 'sites.retrieve',
         'sites.update', 'sites.delete', 'sites.listAssets', 'sites.listAuthors', 'sites.listUploaders', 'sites.importComments', 'domains.list', 'domains.each', 'domains.create', 'domains.retrieve',
@@ -1033,7 +1033,7 @@ final class MockServerClient
             return $name[$method . ' ' . $suffix] ?? [];
         }
         $names = ['GET ' => 'retrieve', 'PATCH ' => 'update', 'DELETE ' => 'delete', 'POST move' => 'move',
-            'GET children' => 'listChildren', 'GET versions' => 'listVersions', 'POST restore' => 'restore', 'GET similar' => 'findSimilar', 'DELETE content' => 'removeContent', 'POST retry' => 'retry',
+            'GET children' => 'listChildren', 'GET versions' => 'listVersions', 'POST restore' => 'restore', 'POST rollback' => 'rollback', 'GET similar' => 'findSimilar', 'DELETE content' => 'removeContent', 'POST retry' => 'retry',
             'POST decision' => 'decide', 'POST review-requests' => 'requestReview', 'POST part' => 'uploadPart'];
         $name = $names[$method . ' ' . $suffix] ?? null;
         if ($name === null || !in_array($resource, ['assets', 'folders'], true)) {
@@ -1511,6 +1511,8 @@ final class MockServerClient
                     self::fail(ErrorCodes::ASSET_EXTERNAL_ID_TAKEN, details: ['assetId' => $holder['id']]);
                 }
                 return $this->restoreTrashed($asset);
+            case 'POST rollback':
+                return $this->rollbackVersion($asset);
             case 'GET versions':
                 return $this->listVersions($asset, $query);
             case 'DELETE content':
@@ -2661,10 +2663,11 @@ final class MockServerClient
 
     /**
      * The grant a signed URL's asset segment (`sig_…`) carries, when the client's API key signed it
-     * for the mock's project: its asset (an ID, or `ext:` and an external ID), whether it grants the
-     * original and its expiry in Unix milliseconds. Null for any other segment.
+     * for the mock's project: its asset (an ID, or `ext:` and an external ID), its scope (empty for
+     * every resource but the original, `o` for the original too, or `@` and a lens for only that
+     * lens's images) and its expiry in Unix milliseconds. Null for any other segment.
      *
-     * @return ?array{asset: string, original: bool, expiresAt: int}
+     * @return ?array{asset: string, scope: string, expiresAt: int}
      */
     private function verifiedGrant(string $segment): ?array
     {
@@ -2674,13 +2677,37 @@ final class MockServerClient
             return null;
         }
         $parts = explode('.', substr($bytes, 0, -AssetGrantSigner::MAC_BYTES), 5);
-        if (count($parts) !== 5 || $parts[0] !== 'k1' || !in_array($parts[3], ['', 'o'], true) || !preg_match('/^[0-9a-z]{1,10}$/D', $parts[2])) {
+        if (count($parts) !== 5 || $parts[0] !== 'k1' || !preg_match('/^(|o|@[a-z0-9-]{1,50})$/D', $parts[3]) || !preg_match('/^[0-9a-z]{1,10}$/D', $parts[2])) {
             return null;
         }
         $expiry = (int) base_convert($parts[2], 36, 10);
         // Like the CDN, only a grant the key signed, byte for byte, counts.
-        $expected = AssetGrantSigner::sign($this->apiKey, $this->projectId, $parts[4], $parts[3] === 'o', $expiry);
-        return hash_equals($expected, $segment) ? ['asset' => $parts[4], 'original' => $parts[3] === 'o', 'expiresAt' => $expiry * 1000] : null;
+        $expected = AssetGrantSigner::sign($this->apiKey, $this->projectId, $parts[4], $parts[3], $expiry);
+        return hash_equals($expected, $segment) ? ['asset' => $parts[4], 'scope' => $parts[3], 'expiresAt' => $expiry * 1000] : null;
+    }
+
+    /**
+     * Whether a grant's scope serves `$resource` with `$transform` (its lens and options), as the
+     * CDN decides (isGrantScopeCovering): `o` serves everything, an empty scope everything but the
+     * original, and a lens's scope only that lens's `rendered` and `preview` images, with no
+     * overlays of the URL's own; info stays readable.
+     *
+     * @param array{lens: ?string, options: ?array<string, mixed>} $transform
+     */
+    private static function grantCovers(string $scope, string $resource, array $transform): bool
+    {
+        if ($scope === 'o') {
+            return true;
+        }
+        if ($scope === '') {
+            return $resource !== 'original';
+        }
+        if ($resource === 'info') {
+            return true;
+        }
+        return in_array($resource, ['rendered', 'preview'], true)
+            && $transform['lens'] === substr($scope, 1)
+            && !isset($transform['options']['overlays']);
     }
 
     /**
@@ -2977,6 +3004,49 @@ final class MockServerClient
                 'replacedByAssetId' => $asset['id']] + $previous);
         }
         return $this->assets[$asset['id']] = $this->touch(['externalId' => $externalId, 'previousAssetId' => $previous['id'] ?? null] + $asset);
+    }
+
+    /**
+     * POST /assets/:assetId/rollback, as the API makes an earlier version current again
+     * (rollbackAssetVersion): the versions after it leave the chain as standalone assets without
+     * an external ID, and it takes the external ID back. The current version is returned as it is;
+     * anything else that can't be made current fails with `asset/version-not-restorable` and why.
+     */
+    private function rollbackVersion(array $asset): array
+    {
+        if (($asset['externalId'] ?? null) !== null && $asset['externalId'] !== '' && ($asset['replacedByAssetId'] ?? null) === null) {
+            return $asset;
+        }
+        $externalId = $asset['versionExternalId'] ?? null;
+        $notRestorable = fn (string $reason) => self::fail(ErrorCodes::ASSET_VERSION_NOT_RESTORABLE, details: ['reason' => $reason]);
+        if (($asset['replacedByAssetId'] ?? null) === null || $externalId === null || $externalId === '') {
+            $notRestorable('not-a-version');
+        }
+        if (($asset['trashedAt'] ?? null) !== null) {
+            $notRestorable('trashed');
+        }
+        if ($asset['content']['status'] === 'removed') {
+            $notRestorable('content-removed');
+        }
+        $moderation = $asset['classification']['moderation'];
+        if (!in_array($moderation['decision'], ['allowed', 'limited'], true)
+            || in_array($moderation['pendingReview']['reason'] ?? null, ['held', 'uncertain'], true)) {
+            $notRestorable('not-approved');
+        }
+        $seen = [$asset['id'] => true];
+        for ($newer = $this->assets[$asset['replacedByAssetId']] ?? null; $newer !== null && !isset($seen[$newer['id']]);) {
+            $seen[$newer['id']] = true;
+            $next = $newer['replacedByAssetId'] ?? null;
+            // Recorded while the holder still has the external ID, as the event names it.
+            if (($newer['externalId'] ?? null) === $externalId && ($newer['trashedAt'] ?? null) === null) {
+                $this->lifecycleEvent('asset.replaced', $newer, replacedByAssetId: $asset['id']);
+            }
+            $this->assets[$newer['id']] = $this->touch(['externalId' => null, 'versionExternalId' => null,
+                'previousAssetId' => null, 'replacedByAssetId' => null] + $newer);
+            $newer = $next === null ? null : ($this->assets[$next] ?? null);
+        }
+        return $this->assets[$asset['id']] = $this->touch(['externalId' => $externalId, 'versionExternalId' => null,
+            'replacedByAssetId' => null] + $asset);
     }
 
     /**
@@ -5279,6 +5349,8 @@ final class MockServerClient
     /** The API's defaults for the project settings. */
     private const DEFAULT_PROJECT_SETTINGS = ['retainContent' => true, 'blockUnmoderatedAssets' => true, 'storeSensitiveMetadata' => false,
         'streamingEnabled' => false, 'autoTaggingEnabled' => false, 'aiMediaSearchEnabled' => false, 'remoteUrlRule' => null, 'trashRetentionDays' => 30];
+    /** The widths and heights unsigned URLs may ask for when a project lists none (getUnsignedTransforms). */
+    private const DEFAULT_UNSIGNED_TRANSFORMS = ['widths' => [320, 640, 960, 1280, 1920, 2560], 'heights' => []];
     private const DEFAULT_HUMAN_REVIEW = ['allowedSamplePercent' => 0, 'restrictedSamplePercent' => 0, 'uncertaintyMarginPercent' => 0,
         'reviewMissingEvidence' => false];
 
@@ -5376,8 +5448,13 @@ final class MockServerClient
     {
         $values = $this->projectSettingsValues;
         $humanReview = is_array($values['humanReview'] ?? null) ? $values['humanReview'] : [];
+        // Each list replaces its default whole.
+        $unsigned = is_array($values['unsignedTransforms'] ?? null) ? $values['unsignedTransforms'] : [];
         return ['projectId' => $this->projectId, 'revision' => $this->settingsRevision,
-            'settings' => array_replace(self::DEFAULT_PROJECT_SETTINGS, $values, ['humanReview' => array_replace(self::DEFAULT_HUMAN_REVIEW, $humanReview)])];
+            'settings' => array_replace(self::DEFAULT_PROJECT_SETTINGS, $values, [
+                'unsignedTransforms' => array_replace(self::DEFAULT_UNSIGNED_TRANSFORMS, $unsigned),
+                'humanReview' => array_replace(self::DEFAULT_HUMAN_REVIEW, $humanReview),
+            ])];
     }
 
     /** Refuses a stale `revision` with `project-settings/revision-conflict`; none skips the check. */
@@ -5599,8 +5676,10 @@ final class MockServerClient
         if ($grant !== null && !$this->canShare($asset['folderId'] ?? null)) {
             return $invalidGrant();
         }
-        if ($resource === 'original' && $grant !== null && !$grant['original']) {
-            return $this->json(403, ['code' => ErrorCodes::SIGNED_URL_ORIGINAL_NOT_GRANTED, 'message' => "This signed asset URL doesn't grant the original file"]);
+        // Like the CDN: the original only with an original grant, and under a lens's grant only that
+        // lens's rendered and preview images, without overlays of the URL's own.
+        if ($grant !== null && !self::grantCovers($grant['scope'], $resource, $transform)) {
+            return $this->json(403, ['code' => ErrorCodes::SIGNED_URL_NOT_GRANTED, 'message' => "This signed asset URL doesn't grant this resource"]);
         }
         // Like the CDN (isAssetContentNotKept), removed content answers everyone as an unknown asset
         // does, before any access check and on every resource but info, which reports it unavailable.

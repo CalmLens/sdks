@@ -36,7 +36,7 @@ module CalmLens
     EXTERNAL_ID_PREFIX = 'ext:'
 
     # Asset URL grants signed with an API key, as the CDN checks them: `sig_` and, base64url-encoded,
-    # the payload `k1.{key ID}.{expiry}.{flags}.{asset}` followed by the first 16 bytes of its
+    # the payload `k1.{key ID}.{expiry}.{scope}.{asset}` followed by the first 16 bytes of its
     # HMAC-SHA256 under the key's signing secret, keyed to the project.
     # @api private
     module AssetGrant
@@ -45,13 +45,23 @@ module CalmLens
 
       module_function
 
+      # A grant's scope as its payload carries it: `@{lens}` for only that lens's `rendered` and
+      # `preview` images, `o` for every resource including the original, else nothing for every
+      # resource but the original.
+      def scope(resource, lens)
+        return "@#{lens}" if lens
+
+        resource == 'original' ? 'o' : ''
+      end
+
       # The grant for `asset` (`{'assetId' => …}` or `{'externalId' => …}`) until `expires_at`
-      # (milliseconds, rounded up to the second), for the original only when `original`.
-      def sign(api_key, project_id, asset, original, expires_at)
+      # (milliseconds, rounded up to the second), for the resources `scope` (as {.scope} writes it)
+      # covers.
+      def sign(api_key, project_id, asset, scope, expires_at)
         secret = Digest::SHA256.hexdigest(api_key)
         key_id = base64url(Digest::SHA256.digest(KEY_ID_CONTEXT + secret)[0, 9])
         reference = asset.key?('assetId') ? asset['assetId'] : "#{EXTERNAL_ID_PREFIX}#{asset['externalId']}"
-        payload = ['k1', key_id, (-(-expires_at / 1000)).to_s(36), original ? 'o' : '', reference].join('.')
+        payload = ['k1', key_id, (-(-expires_at / 1000)).to_s(36), scope, reference].join('.')
         mac = OpenSSL::HMAC.digest('SHA256', secret, "#{MAC_CONTEXT}\n#{project_id}\n#{payload}")[0, 16]
         "sig_#{base64url(payload.b + mac)}"
       end
@@ -148,15 +158,18 @@ module CalmLens
     # may share the asset (`assets:share` on its folder); revoking the key stops every URL it signed.
     # It is signed for `resource` (`rendered` unless one is given) and ends in it;
     # only a URL signed for `original` serves the exact upload, and any other serves every other resource beneath
-    # its grant. Lenses, transforms and viewer claims are appended as {#get_asset_url} appends them and
-    # aren't part of the grant; a transform is signed apart, as {#sign_transform_url} signs it.
+    # its grant. With a `lens`, the grant serves only that lens's `rendered` and `preview` images, with
+    # its overlays drawn: not the clean image, another lens or the original. Transforms and viewer
+    # claims are appended as {#get_asset_url} appends them and aren't part of the grant; a transform
+    # is signed apart, as {#sign_transform_url} signs it.
     # @option options [String] :asset_id give it or `external_id`, not both
     # @option options [String] :external_id
     # @option options [String] :project_id the client's by default
     # @option options [Integer] :expires_in whole seconds from 1 to 86400; 900 by default
     # @option options [String] :resource the resource the URL is signed for and ends in, `rendered` by
     #   default; see {#get_asset_url}
-    # @option options [String] :lens
+    # @option options [String] :lens only with `resource` `rendered` or `preview`; anything else
+    #   raises `sdk/invalid-argument`
     # @option options [String, Hash] :transform
     # @option options [Hash] :viewer_claims
     # @return [SignedAssetUrl] `url` and `expires_at`, in milliseconds since the Unix epoch
@@ -167,7 +180,8 @@ module CalmLens
         resource = api.fetch('resource', 'rendered')
         expires_at = AssetGrant.expiry(now_ms + (api.fetch('expiresIn', DEFAULT_SIGNED_URL_EXPIRES_IN) * 1000))
         # The grant signs the project ID itself; the URL carries it encoded.
-        token = AssetGrant.sign(@api_key, project_id, api.slice('assetId', 'externalId'), resource == 'original', expires_at)
+        scope = AssetGrant.scope(resource, api['lens']&.to_s)
+        token = AssetGrant.sign(@api_key, project_id, api.slice('assetId', 'externalId'), scope, expires_at)
         url = "#{@session.cdn_base_url}/assets/#{Internal.segment(project_id)}/#{token}"
         url = append_location(url, api)
         url = AssetGrant.sign_transformed_url(url, Internal.segment(project_id), project_id, @api_key) if api['transform']
@@ -281,6 +295,10 @@ module CalmLens
       raise Internal.invalid('expires_in must be a whole number of seconds, 1 or more') unless expires.is_a?(Integer) && expires >= 1
 
       asset_segment(api)
+      if !api['lens'].nil? && !%w[rendered preview].include?(api.fetch('resource', 'rendered'))
+        raise Internal.invalid('A URL signed for a lens serves only its rendered or preview image')
+      end
+
       append_location('', api)
     end
 

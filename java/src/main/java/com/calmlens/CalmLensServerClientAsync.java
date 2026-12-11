@@ -467,6 +467,20 @@ public final class CalmLensServerClientAsync {
     public CompletableFuture<Asset> restore(String assetId, @Nullable RequestOptions requestOptions) { return run(() -> sync.assets().restore(assetId, requestOptions)); }
 
     /**
+     * {@link CalmLensServerClient.AssetService#rollback(String)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<Asset> rollback(String assetId) { return run(() -> sync.assets().rollback(assetId)); }
+
+    /**
+     * {@link CalmLensServerClient.AssetService#rollback(String, RequestOptions)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<Asset> rollback(String assetId, @Nullable RequestOptions requestOptions) { return run(() -> sync.assets().rollback(assetId, requestOptions)); }
+
+    /**
      * {@link CalmLensServerClient.AssetService#listVersions(String)}, run on the async executor.
      *
      * @return the result, or the exception the call throws

@@ -1182,9 +1182,11 @@ class SignedAssetUrlTests(unittest.TestCase):
                 project = case["options"].get("projectId", case["clientProjectId"])
                 asset = ({"assetId": case["options"]["assetId"]} if "assetId" in case["options"]
                          else {"externalId": case["options"]["externalId"]})
+                scope = client_module._asset_grant_scope(case["options"].get("resource", "rendered"),
+                                                         case["options"].get("lens"))
+                self.assertEqual(expected["payload"].split(".")[3], scope)
                 self.assertEqual(client_module._sign_asset_grant(
-                    case["apiKey"], project, asset, case["options"].get("resource") == "original",
-                    expected["expiresAt"]), expected["token"])
+                    case["apiKey"], project, asset, scope, expected["expiresAt"]), expected["token"])
 
     def test_signs_transforms_exactly(self) -> None:
         self.assertEqual(client_module.TRANSFORM_SIGNATURE_PARAM, self.fixture["transformSignatureParam"])

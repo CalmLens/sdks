@@ -24,12 +24,52 @@ pub(crate) enum GrantAsset {
     ExternalId(String),
 }
 
-/// What a grant grants: one asset of one project, the original file or not, until it expires.
+/// What a grant serves of its asset.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum GrantScope {
+    /// Every resource but the original.
+    All,
+    /// Every resource, the original too.
+    Original,
+    /// Only this lens's `rendered` and `preview` images.
+    Lens(String),
+}
+
+impl GrantScope {
+    /// The scope as a grant's payload carries it: nothing, `o`, or `@` and the lens.
+    fn encode(&self) -> String {
+        match self {
+            GrantScope::All => String::new(),
+            GrantScope::Original => "o".into(),
+            GrantScope::Lens(lens) => format!("@{lens}"),
+        }
+    }
+
+    /// A scope from its payload field, or `None` when it is not one: a lens as the lens API
+    /// allows its identifier.
+    #[cfg(feature = "testing")]
+    fn decode(field: &str) -> Option<GrantScope> {
+        match field {
+            "" => Some(GrantScope::All),
+            "o" => Some(GrantScope::Original),
+            _ => {
+                let lens = field.strip_prefix('@')?;
+                let valid = (1..=50).contains(&lens.len())
+                    && lens.bytes().all(|byte| {
+                        byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-'
+                    });
+                valid.then(|| GrantScope::Lens(lens.to_owned()))
+            }
+        }
+    }
+}
+
+/// What a grant grants: one asset of one project, for its scope's resources, until it expires.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct GrantClaims {
     pub project_id: String,
     pub asset: GrantAsset,
-    pub original: bool,
+    pub scope: GrantScope,
     /// Milliseconds since the Unix epoch; the grant carries it rounded up to the second.
     pub expires_at: u64,
 }
@@ -74,7 +114,8 @@ fn base36(mut value: u64) -> String {
 }
 
 /// Signs `claims` with `api_key` and returns the grant's token: `sig_` and the base64url of the
-/// payload `k1.<key ID>.<expiry in seconds, base 36>.<o or nothing>.<asset>` followed by its MAC.
+/// payload `k1.<key ID>.<expiry in seconds, base 36>.<scope>.<asset>` followed by its MAC, the
+/// scope nothing, `o` or `@` and a lens.
 pub(crate) fn sign(claims: &GrantClaims, api_key: &str) -> String {
     let secret = signing_secret(api_key);
     let asset = match &claims.asset {
@@ -85,7 +126,7 @@ pub(crate) fn sign(claims: &GrantClaims, api_key: &str) -> String {
         VERSION,
         &key_id(&secret),
         &base36(claims.expires_at.div_ceil(1000)),
-        if claims.original { "o" } else { "" },
+        &claims.scope.encode(),
         &asset,
     ]
     .join(".");
@@ -110,7 +151,7 @@ pub(crate) fn verify(token: &str, project_id: &str, api_key: &str) -> Option<Gra
     let (payload, given) = signed.split_at(split);
     let payload = std::str::from_utf8(payload).ok()?;
     let mut parts = payload.splitn(5, '.');
-    let (version, key, expiry, flags, asset) = (
+    let (version, key, expiry, scope, asset) = (
         parts.next()?,
         parts.next()?,
         parts.next()?,
@@ -118,9 +159,10 @@ pub(crate) fn verify(token: &str, project_id: &str, api_key: &str) -> Option<Gra
         parts.next()?,
     );
     let secret = signing_secret(api_key);
-    if version != VERSION || key != key_id(&secret) || !matches!(flags, "" | "o") {
+    if version != VERSION || key != key_id(&secret) {
         return None;
     }
+    let scope = GrantScope::decode(scope)?;
     if expiry.is_empty()
         || !expiry
             .bytes()
@@ -149,7 +191,7 @@ pub(crate) fn verify(token: &str, project_id: &str, api_key: &str) -> Option<Gra
     Some(GrantClaims {
         project_id: project_id.to_owned(),
         asset,
-        original: flags == "o",
+        scope,
         expires_at,
     })
 }
@@ -234,7 +276,7 @@ mod tests {
         let by_id = GrantClaims {
             project_id: PROJECT.into(),
             asset: GrantAsset::Id("asset_e5Gm2Rk8XqT3wLp9VbN4".into()),
-            original: false,
+            scope: GrantScope::All,
             expires_at: 1_767_225_600_123,
         };
         assert_eq!(
@@ -244,7 +286,7 @@ mod tests {
         let by_external_id = GrantClaims {
             project_id: PROJECT.into(),
             asset: GrantAsset::ExternalId("posts/9.v2 ünï".into()),
-            original: true,
+            scope: GrantScope::Original,
             expires_at: 1_767_225_600_000,
         };
         assert_eq!(
@@ -259,7 +301,7 @@ mod tests {
         let claims = GrantClaims {
             project_id: PROJECT.into(),
             asset: GrantAsset::ExternalId("a.b".into()),
-            original: true,
+            scope: GrantScope::Original,
             expires_at: 1_767_225_601_000,
         };
         let token = sign(&claims, API_KEY);

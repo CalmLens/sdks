@@ -14,6 +14,7 @@ public final class ProjectSettingsValuesPatchParams extends ApiParams {
   private final @Nullable Patch<Boolean> autoTaggingEnabled;
   private final @Nullable Patch<Boolean> aiMediaSearchEnabled;
   private final @Nullable Patch<RemoteUrlRuleParams> remoteUrlRule;
+  private final @Nullable Patch<UnsignedTransformsPatchParams> unsignedTransforms;
   private final @Nullable Patch<HumanReviewSettingsPatchParams> humanReview;
 
   private ProjectSettingsValuesPatchParams(Builder builder) {
@@ -26,6 +27,7 @@ public final class ProjectSettingsValuesPatchParams extends ApiParams {
     this.autoTaggingEnabled = builder.autoTaggingEnabled;
     this.aiMediaSearchEnabled = builder.aiMediaSearchEnabled;
     this.remoteUrlRule = builder.remoteUrlRule;
+    this.unsignedTransforms = builder.unsignedTransforms;
     this.humanReview = builder.humanReview;
   }
 
@@ -56,6 +58,9 @@ public final class ProjectSettingsValuesPatchParams extends ApiParams {
   /** @return which remote URLs may be uploaded, replacing the current rule: empty when unset; a cleared option is sent as null (see {@link #isCleared(String)}) */
   public java.util.Optional<RemoteUrlRuleParams> getRemoteUrlRule() { return java.util.Optional.ofNullable(remoteUrlRule == null ? null : remoteUrlRule.get()); }
 
+  /** @return changes to the widths and heights unsigned URLs may ask for: empty when unset; a cleared option is sent as null (see {@link #isCleared(String)}) */
+  public java.util.Optional<UnsignedTransformsPatchParams> getUnsignedTransforms() { return java.util.Optional.ofNullable(unsignedTransforms == null ? null : unsignedTransforms.get()); }
+
   /** @return changes to the human review settings: empty when unset; a cleared option is sent as null (see {@link #isCleared(String)}) */
   public java.util.Optional<HumanReviewSettingsPatchParams> getHumanReview() { return java.util.Optional.ofNullable(humanReview == null ? null : humanReview.get()); }
 
@@ -63,7 +68,7 @@ public final class ProjectSettingsValuesPatchParams extends ApiParams {
    * @param name an option's API name
    * @return whether the option is cleared: sent as null
    */
-  public boolean isCleared(String name) { return name.equals("retainContent") && retainContent != null && retainContent.isClear() || name.equals("blockUnmoderatedAssets") && blockUnmoderatedAssets != null && blockUnmoderatedAssets.isClear() || name.equals("trashRetentionDays") && trashRetentionDays != null && trashRetentionDays.isClear() || name.equals("storeSensitiveMetadata") && storeSensitiveMetadata != null && storeSensitiveMetadata.isClear() || name.equals("streamingEnabled") && streamingEnabled != null && streamingEnabled.isClear() || name.equals("autoTaggingEnabled") && autoTaggingEnabled != null && autoTaggingEnabled.isClear() || name.equals("aiMediaSearchEnabled") && aiMediaSearchEnabled != null && aiMediaSearchEnabled.isClear() || name.equals("remoteUrlRule") && remoteUrlRule != null && remoteUrlRule.isClear() || name.equals("humanReview") && humanReview != null && humanReview.isClear(); }
+  public boolean isCleared(String name) { return name.equals("retainContent") && retainContent != null && retainContent.isClear() || name.equals("blockUnmoderatedAssets") && blockUnmoderatedAssets != null && blockUnmoderatedAssets.isClear() || name.equals("trashRetentionDays") && trashRetentionDays != null && trashRetentionDays.isClear() || name.equals("storeSensitiveMetadata") && storeSensitiveMetadata != null && storeSensitiveMetadata.isClear() || name.equals("streamingEnabled") && streamingEnabled != null && streamingEnabled.isClear() || name.equals("autoTaggingEnabled") && autoTaggingEnabled != null && autoTaggingEnabled.isClear() || name.equals("aiMediaSearchEnabled") && aiMediaSearchEnabled != null && aiMediaSearchEnabled.isClear() || name.equals("remoteUrlRule") && remoteUrlRule != null && remoteUrlRule.isClear() || name.equals("unsignedTransforms") && unsignedTransforms != null && unsignedTransforms.isClear() || name.equals("humanReview") && humanReview != null && humanReview.isClear(); }
 
   /** Builds {@link ProjectSettingsValuesPatchParams}. */
   public static final class Builder extends ApiParams.Builder<Builder> {
@@ -75,6 +80,7 @@ public final class ProjectSettingsValuesPatchParams extends ApiParams {
     private @Nullable Patch<Boolean> autoTaggingEnabled;
     private @Nullable Patch<Boolean> aiMediaSearchEnabled;
     private @Nullable Patch<RemoteUrlRuleParams> remoteUrlRule;
+    private @Nullable Patch<UnsignedTransformsPatchParams> unsignedTransforms;
     private @Nullable Patch<HumanReviewSettingsPatchParams> humanReview;
 
     private Builder() {}
@@ -182,6 +188,19 @@ public final class ProjectSettingsValuesPatchParams extends ApiParams {
      * @return this builder
      */
     public Builder clearRemoteUrlRule() { this.remoteUrlRule = Patch.clear(); return this; }
+
+    /**
+     * @param value changes to the widths and heights unsigned URLs may ask for; null unsets it
+     * @return this builder
+     */
+    public Builder setUnsignedTransforms(@Nullable UnsignedTransformsPatchParams value) { this.unsignedTransforms = value == null ? null : Patch.value(value); return this; }
+
+    /**
+     * Sends null for unsignedTransforms, returning it to its default.
+     *
+     * @return this builder
+     */
+    public Builder clearUnsignedTransforms() { this.unsignedTransforms = Patch.clear(); return this; }
 
     /**
      * @param value changes to the human review settings; null unsets it

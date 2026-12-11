@@ -144,9 +144,11 @@ export const signTransformedUrl = async (
 /**
  * Signs an asset URL with `apiKey`, locally, as `cdn.signAssetUrl` does: a grant to one asset of
  * `projectId`, by ID or external ID, until it expires, for the original only when signed for
- * `original`. The CDN checks it against the key, which must still be active and allowed to share
- * the asset. The lens, transform and viewer claims are appended after the resource and aren't part
- * of the grant; a transform is signed apart, as `signTransformedUrl` signs it. `calmlens/testing` exports it as `signAssetUrl`, whose fixed `now` (milliseconds since
+ * `original`. With a `lens`, the grant serves only that lens's `rendered` and `preview` images,
+ * with its overlays drawn: not the clean image, another lens or the original. The CDN checks it
+ * against the key, which must still be active and allowed to share the asset. The transform and
+ * viewer claims are appended after the resource and aren't part of the grant; a transform is
+ * signed apart, as `signTransformedUrl` signs it. `calmlens/testing` exports it as `signAssetUrl`, whose fixed `now` (milliseconds since
  * the epoch) gives the same URL every time, for comparing with known URLs in tests.
  */
 export const signAssetUrlWithApiKey = async (
@@ -161,6 +163,10 @@ export const signAssetUrlWithApiKey = async (
     throw invalidArgument("expiresIn must be a whole number of seconds, at least 1");
   }
   getAssetSegment({ assetId, externalId });
+  const resource = location.resource ?? "rendered";
+  if (location.lens !== undefined && resource !== "rendered" && resource !== "preview") {
+    throw invalidArgument("A URL signed for a lens serves only its rendered or preview image");
+  }
   const project = encodePathSegment(projectId, "Project ID");
   const resourcePath = appendAssetLocation("", location);
   // The grant lasts to the second, rounded up, as the CDN reads it.
@@ -170,7 +176,12 @@ export const signAssetUrlWithApiKey = async (
       projectId: String(projectId),
       asset:
         assetId !== undefined ? { assetId: String(assetId) } : { externalId: String(externalId) },
-      original: (location.resource ?? "rendered") === "original",
+      scope:
+        location.lens !== undefined
+          ? { lens: String(location.lens) }
+          : resource === "original"
+            ? "original"
+            : "all",
       expiresAt,
     },
     apiKey,

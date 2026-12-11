@@ -126,6 +126,7 @@ import type {
   RetrieveAssetByExternalIdOptions,
   RetrieveAssetOptions,
   RetryAssetOptions,
+  RollbackAssetOptions,
   SetPolicyAutomaticUpdatesOptions,
   SignAssetUrlOptions,
   SignCommenterTokenOptions,
@@ -998,6 +999,26 @@ export default class CalmLensServerClient {
           requestOptions,
           "POST",
           `/assets/${requireId(assetId, "Asset ID")}/restore`,
+        );
+      },
+
+      /**
+       * Makes an earlier version of an asset current again: it takes back the `externalId`, and
+       * the versions uploaded after it leave the chain as standalone assets. The current version
+       * resolves as it is. Rejects with `asset/version-not-restorable` (its `details.reason` says
+       * why) for an asset that was never a version, is in the trash, had its content removed or
+       * isn't approved for everyone.
+       */
+      rollback: async (
+        options: RollbackAssetOptions,
+        requestOptions?: RequestOptions,
+      ): Promise<CalmLensResponse<Asset>> => {
+        const { assetId } = checked("assets.rollback", options);
+        return this.#send(
+          "assets.rollback",
+          requestOptions,
+          "POST",
+          `/assets/${requireId(assetId, "Asset ID")}/rollback`,
         );
       },
 

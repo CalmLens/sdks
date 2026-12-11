@@ -81,11 +81,11 @@ public interface ClientAccess {
    * @param apiKey the signing key
    * @param projectId the project the grant is for
    * @param asset the asset ID, or {@code ext:} and the external ID
-   * @param original whether it grants the original
+   * @param scope the payload's scope: {@code @} and a lens, {@code o} for the original, or empty
    * @param expirySeconds its expiry in seconds since the Unix epoch
    * @return the grant's token, {@code sig_…}
    */
-  String signAssetGrant(String apiKey, String projectId, String asset, boolean original, long expirySeconds);
+  String signAssetGrant(String apiKey, String projectId, String asset, String scope, long expirySeconds);
 
   /**
    * @param mimeType an upload's MIME type

@@ -10,7 +10,7 @@ func TestSignMatchesTheSharedSigner(t *testing.T) {
 		token  string
 	}{
 		{Claims{ProjectID: "proj_abc123", AssetID: "asset_XyZ789", ExpiresAt: 1796330109104}, "sig_azEuWWdWU1J0eDI5RGl1LnRwaGw2bS4uYXNzZXRfWHlaNzg5lPcwWn4sx-omM82rqVmrog"},
-		{Claims{ProjectID: "proj_abc123", ExternalID: "user/42.avatar.png", Original: true, ExpiresAt: 1796330109000}, "sig_azEuWWdWU1J0eDI5RGl1LnRwaGw2bC5vLmV4dDp1c2VyLzQyLmF2YXRhci5wbmewEfpi8AfZkEZK90V0Ksev"},
+		{Claims{ProjectID: "proj_abc123", ExternalID: "user/42.avatar.png", Scope: ScopeOriginal, ExpiresAt: 1796330109000}, "sig_azEuWWdWU1J0eDI5RGl1LnRwaGw2bC5vLmV4dDp1c2VyLzQyLmF2YXRhci5wbmewEfpi8AfZkEZK90V0Ksev"},
 	}
 	for _, c := range cases {
 		if got := Sign(c.claims, key); got != c.token {

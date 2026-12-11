@@ -1952,17 +1952,25 @@ def _grant_expiry(expires_at: int) -> int:
     return -(-expires_at // 1000) * 1000
 
 
-def _sign_asset_grant(api_key: str, project_id: str, asset: Mapping[str, str], original: bool,
+def _asset_grant_scope(resource: str, lens: str | None) -> str:
+    """A grant's scope as its payload carries it: ``@<lens>`` for only that lens's ``rendered`` and
+    ``preview`` images, ``o`` for every resource including the original, else nothing for every
+    resource but the original."""
+    return "@" + lens if lens is not None else "o" if resource == "original" else ""
+
+
+def _sign_asset_grant(api_key: str, project_id: str, asset: Mapping[str, str], scope: str,
                       expires_at: int) -> str:
     """The token of an asset URL signed with ``api_key``, the URL segment in the asset's place:
-    ``sig_`` and, base64url-encoded, the payload ``k1.<key ID>.<expiry>.<flags>.<asset>`` followed
+    ``sig_`` and, base64url-encoded, the payload ``k1.<key ID>.<expiry>.<scope>.<asset>`` followed
     by the first 16 bytes of its HMAC-SHA256 under the key's signing secret, keyed to the project.
-    The CDN checks it against the key, as it checks upload tokens."""
+    ``scope`` is as :func:`_asset_grant_scope` writes it. The CDN checks it against the key, as it
+    checks upload tokens."""
     secret = hashlib.sha256(api_key.encode("utf-8")).hexdigest()
     key_id = _base64url(hashlib.sha256((_ASSET_GRANT_KEY_ID_CONTEXT + secret).encode("utf-8")).digest()[:9])
     reference = asset["assetId"] if "assetId" in asset else "ext:" + asset["externalId"]
     payload = ".".join(["k1", key_id, _base36(expires_at // 1000 + (expires_at % 1000 > 0)),
-                        "o" if original else "", reference])
+                        scope, reference])
     mac = hmac.new(secret.encode("utf-8"), f"{_ASSET_GRANT_MAC_CONTEXT}\n{project_id}\n{payload}".encode("utf-8"),
                    hashlib.sha256).digest()[:16]
     return "sig_" + _base64url(payload.encode("utf-8") + mac)
@@ -2614,6 +2622,15 @@ class Assets:
         listed again. Raises ``asset/not-trashed`` for an asset that isn't in the trash."""
         merged = _merge("assets.restore", asset_id=asset_id)
         return _load(Asset, self._c._request("POST", "/assets/" + _id(merged.get("assetId"), "assetId") + "/restore"))
+
+    def rollback(self, *, asset_id: str, options: RequestOptions | None = None) -> Asset:
+        """Make an earlier version of an asset current again: it takes back the ``externalId``, and
+        the versions uploaded after it leave the chain as standalone assets. The current version is
+        returned as it is. Raises ``asset/version-not-restorable`` (its ``details["reason"]`` says
+        why) for an asset that was never a version, is in the trash, had its content removed or
+        isn't approved for everyone."""
+        merged = _merge("assets.rollback", asset_id=asset_id)
+        return _load(Asset, self._c._request("POST", "/assets/" + _id(merged.get("assetId"), "assetId") + "/rollback"))
 
     def batch(self, *, asset_ids: List[str], operation: AssetBatchOperation,
               tags: List[str] = _UNSET, folder_id: str | None = _UNSET,
@@ -3515,9 +3532,11 @@ class CDN:
 
         The URL is signed for ``resource`` (``rendered`` unless one is given) and ends in it. Only a
         URL signed for ``original`` serves the exact uploaded file; any other serves every other resource beneath
-        its grant. The lens, transform and viewer claims are appended as :meth:`get_asset_url`
-        appends them and are not part of the grant; a transform is signed apart, as
-        :meth:`sign_transform_url` signs it."""
+        its grant. With a ``lens``, the grant serves only that lens's ``rendered`` and ``preview``
+        images, with its overlays drawn: not the clean image, another lens or the original; a
+        ``lens`` with any other ``resource`` raises ``sdk/invalid-argument``. The transform and
+        viewer claims are appended as :meth:`get_asset_url` appends them and are not part of the
+        grant; a transform is signed apart, as :meth:`sign_transform_url` signs it."""
         merged = _merge("cdn.signAssetUrl", project_id=project_id, asset_id=asset_id,
                         external_id=external_id, expires_in=expires_in, resource=resource,
                         lens=lens, transform=transform, viewer_claims=viewer_claims)
@@ -3526,15 +3545,19 @@ class CDN:
                 or not float(expires).is_integer() or expires < 1:
             raise _invalid("expires_in must be a whole number of seconds, 1 or more")
         _asset_segment(merged)
+        resource = merged.get("resource", "rendered")
+        grant_lens = merged.get("lens")
+        if grant_lens is not None and resource not in ("rendered", "preview"):
+            raise _invalid("A URL signed for a lens serves only its rendered or preview image")
         # The location is appended to the signed URL: check it before signing.
         _append_asset_location("", merged)
         project_id = merged.get("projectId", self._c.project_id)
         project = _id(project_id, "projectId")
-        resource = merged.get("resource", "rendered")
         expires_at = _grant_expiry(self._c._wall_clock_ms() + int(expires) * 1000)
         asset = {"assetId": merged["assetId"]} if "assetId" in merged else {"externalId": merged["externalId"]}
         # The grant signs the project ID itself; the URL carries it encoded.
-        token = _sign_asset_grant(self._c.api_key, project_id, asset, resource == "original", expires_at)
+        token = _sign_asset_grant(self._c.api_key, project_id, asset,
+                                  _asset_grant_scope(resource, None if grant_lens is None else str(grant_lens)), expires_at)
         path = _cdn_resource_path(resource)
         url = f"{self._c.cdn_base_url}/assets/{project}/{token}/{path}"
         location = _append_asset_location("", merged)[len(f"/{path}"):]

@@ -277,6 +277,7 @@ module CalmLens
     def remove_content: (String asset_id, ?request_options: request_options) -> Asset
     def delete: (String asset_id, ?request_options: request_options) -> nil
     def restore: (String asset_id, ?request_options: request_options) -> Asset
+    def rollback: (String asset_id, ?request_options: request_options) -> Asset
     def batch: (asset_ids: Array[String], operation: asset_batch_operation, ?tags: Array[String], ?folder_id: String?, ?metadata: Array[metadata_item_input], ?request_options: request_options) -> AssetBatch
     def move: (String asset_id, folder_id: String?, ?request_options: request_options) -> Asset
     def create: (name: String, content: upload_content, ?visibility: asset_visibility?, ?metadata: Array[metadata_item_input]?, ?tags: Array[String]?, ?author_id: String, ?context: moderation_context_input, ?external_id: String?, ?overwrite: bool?, ?external_url: String?, ?folder_id: String?, ?uploader_id: String, ?site_id: String, ?processing_options: processing_options_input?, ?request_options: request_options) -> Asset

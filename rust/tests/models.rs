@@ -635,6 +635,7 @@ fn settings_read_convert_to_a_definition_holding_every_setting() {
             "uncertaintyMarginPercent": 3.5,
             "reviewMissingEvidence": true,
         },
+        "unsignedTransforms": { "widths": [320, 640], "heights": [] },
         "futureSetting": "kept",
     });
     let settings: ProjectSettings = serde_json::from_value(read.clone()).unwrap();

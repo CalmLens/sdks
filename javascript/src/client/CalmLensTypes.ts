@@ -841,6 +841,11 @@ export interface RestoreAssetOptions {
   assetId: string;
 }
 
+/** `assets.rollback` options: the earlier version to make current again. */
+export interface RollbackAssetOptions {
+  assetId: string;
+}
+
 /**
  * What `assets.batch` does to every asset: `delete` deletes it with its child assets, into the
  * project's trash unless its `trashRetentionDays` is 0 or the asset is already there; `restore`

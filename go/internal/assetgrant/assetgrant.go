@@ -25,14 +25,47 @@ const (
 	externalPfx  = "ext:"
 )
 
-// Claims are what a grant grants: one asset of one project, by ID or by external ID, until
-// ExpiresAt (unix milliseconds; the grant carries it rounded up to the second).
+// Claims are what a grant grants: one asset of one project, by ID or by external ID, for Scope's
+// resources, until ExpiresAt (unix milliseconds; the grant carries it rounded up to the second).
 type Claims struct {
 	ProjectID  string
 	AssetID    string
 	ExternalID string
-	Original   bool
+	Scope      Scope
 	ExpiresAt  int64
+}
+
+// Scope is what a grant serves, as its payload carries it: ScopeAll every resource but the
+// original, ScopeOriginal the original too, and LensScope only one lens's rendered and preview
+// images.
+type Scope string
+
+const (
+	ScopeAll      Scope = ""
+	ScopeOriginal Scope = "o"
+)
+
+// LensScope is the scope of a grant for only lens's images.
+func LensScope(lens string) Scope { return Scope("@" + lens) }
+
+// Lens is the lens a lens's scope names, and whether it is one.
+func (s Scope) Lens() (string, bool) {
+	if strings.HasPrefix(string(s), "@") {
+		return string(s[1:]), true
+	}
+	return "", false
+}
+
+// lensIdentifier is a lens identifier, as a lens-bound grant names it: as the lens API allows it.
+var lensIdentifier = regexp.MustCompile(`^[a-z0-9-]{1,50}$`)
+
+// valid reports whether a payload's scope field is one.
+func (s Scope) valid() bool {
+	if s == ScopeAll || s == ScopeOriginal {
+		return true
+	}
+	lens, ok := s.Lens()
+	return ok && lensIdentifier.MatchString(lens)
 }
 
 // secret is the key's signing secret: the lowercase hex SHA-256 of the key.
@@ -64,15 +97,11 @@ func ExpirySeconds(expiresAt int64) int64 {
 
 // Sign returns the grant's token: "sig_" and the base64url payload and MAC.
 func Sign(claims Claims, apiKey string) string {
-	flags := ""
-	if claims.Original {
-		flags = "o"
-	}
 	asset := claims.AssetID
 	if asset == "" {
 		asset = externalPfx + claims.ExternalID
 	}
-	payload := strings.Join([]string{version, KeyID(apiKey), strconv.FormatInt(ExpirySeconds(claims.ExpiresAt), 36), flags, asset}, ".")
+	payload := strings.Join([]string{version, KeyID(apiKey), strconv.FormatInt(ExpirySeconds(claims.ExpiresAt), 36), string(claims.Scope), asset}, ".")
 	signed := append([]byte(payload), mac(apiKey, claims.ProjectID, payload)...)
 	return TokenPrefix + base64.RawURLEncoding.EncodeToString(signed)
 }
@@ -92,7 +121,7 @@ func Verify(token, projectID, apiKey string) (claims Claims, ok bool) {
 	}
 	payload, sum := string(data[:len(data)-macBytes]), data[len(data)-macBytes:]
 	parts := strings.SplitN(payload, ".", 5)
-	if len(parts) != 5 || parts[0] != version || !keyIDText.MatchString(parts[1]) || !expiryText.MatchString(parts[2]) || (parts[3] != "" && parts[3] != "o") {
+	if len(parts) != 5 || parts[0] != version || !keyIDText.MatchString(parts[1]) || !expiryText.MatchString(parts[2]) || !Scope(parts[3]).valid() {
 		return claims, false
 	}
 	if parts[1] != KeyID(apiKey) || !hmac.Equal(sum, mac(apiKey, projectID, payload)) {
@@ -102,7 +131,7 @@ func Verify(token, projectID, apiKey string) (claims Claims, ok bool) {
 	if err != nil {
 		return claims, false
 	}
-	claims = Claims{ProjectID: projectID, Original: parts[3] == "o", ExpiresAt: expiry * 1000}
+	claims = Claims{ProjectID: projectID, Scope: Scope(parts[3]), ExpiresAt: expiry * 1000}
 	switch asset := parts[4]; {
 	case strings.HasPrefix(asset, externalPfx) && len(asset) > len(externalPfx):
 		claims.ExternalID = asset[len(externalPfx):]

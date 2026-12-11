@@ -335,8 +335,8 @@ public final class CalmLensServerClient implements AutoCloseable {
 
       @Override public void setClock(CalmLensServerClient client, LongSupplier currentTimeMillis) { client.currentTimeMillis = currentTimeMillis; }
 
-      @Override public String signAssetGrant(String apiKey, String projectId, String asset, boolean original, long expirySeconds) {
-        return CalmLensServerClient.signAssetGrant(apiKey, projectId, asset, original, expirySeconds);
+      @Override public String signAssetGrant(String apiKey, String projectId, String asset, String scope, long expirySeconds) {
+        return CalmLensServerClient.signAssetGrant(apiKey, projectId, asset, scope, expirySeconds);
       }
 
       @Override public CalmLensException transportError(Throwable failure) { return CalmLensServerClient.transportError(failure); }
@@ -1942,22 +1942,24 @@ public final class CalmLensServerClient implements AutoCloseable {
 
   /**
    * A key-signed asset grant's token, {@code sig_} and base64url of the payload {@code
-   * k1.<key ID>.<expiry, base 36>.<o or nothing>.<asset>} followed by the first 16 bytes of its
+   * k1.<key ID>.<expiry, base 36>.<scope>.<asset>} followed by the first 16 bytes of its
    * HMAC-SHA256, as packages/shared/src/AssetUrlSigning.ts signs it. The secret is the hex SHA-256
    * of the API key, which CalmLens stores as the key's hash, and the key ID the first 9 bytes of a
    * hash of that secret.
    *
    * @param asset the asset ID, or {@code ext:} and the external ID as uploaded
+   * @param scope what it grants: {@code @} and a lens for only that lens's rendered and preview
+   *     images, {@code o} for every resource with the original, or empty for all but the original
    * @param expirySeconds when the grant expires, in seconds since the Unix epoch
    */
-  static String signAssetGrant(String apiKey, String projectId, String asset, boolean original, long expirySeconds) {
+  static String signAssetGrant(String apiKey, String projectId, String asset, String scope, long expirySeconds) {
     try {
       MessageDigest sha256 = MessageDigest.getInstance("SHA-256");
       String secret = HexFormat.of().formatHex(sha256.digest(apiKey.getBytes(StandardCharsets.UTF_8)));
       byte[] keyHash = MessageDigest.getInstance("SHA-256").digest(("calmlens-asset-grant-key-id:v1:" + secret).getBytes(StandardCharsets.UTF_8));
       Base64.Encoder base64 = Base64.getUrlEncoder().withoutPadding();
       String keyId = base64.encodeToString(java.util.Arrays.copyOf(keyHash, 9));
-      String payload = String.join(".", "k1", keyId, Long.toString(expirySeconds, 36), original ? "o" : "", asset);
+      String payload = String.join(".", "k1", keyId, Long.toString(expirySeconds, 36), scope, asset);
       Mac mac = Mac.getInstance("HmacSHA256");
       mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
       byte[] signature = mac.doFinal(("calmlens-asset-grant-key:v1\n" + projectId + "\n" + payload).getBytes(StandardCharsets.UTF_8));
@@ -2536,6 +2538,28 @@ public final class CalmLensServerClient implements AutoCloseable {
     public Asset restore(String assetId, @Nullable RequestOptions requestOptions) {
       CalmLensServerClient c = with(requestOptions, "assets.restore");
       return c.decode(c.json("POST", "/assets/" + id(assetId) + "/restore", null, null), Asset.class);
+    }
+
+    /**
+     * Makes an earlier version of an asset current again: it takes back the {@code externalId}, and
+     * the versions uploaded after it leave the chain as standalone assets. The current version, or
+     * an asset never replaced that holds its external ID, is returned as it is. Fails with {@code
+     * asset/version-not-restorable} ({@code details.reason} says why) for an asset that was never a
+     * version, is in the trash, had its content removed or isn't approved for everyone.
+     *
+     * @param assetId the version to make current
+     * @return the asset, now the current version
+     */
+    public Asset rollback(String assetId) { return rollback(assetId, null); }
+
+    /**
+     * @param assetId the version to make current
+     * @param requestOptions deadlines, retries, headers and an idempotency key for this call
+     * @return the asset, now the current version
+     */
+    public Asset rollback(String assetId, @Nullable RequestOptions requestOptions) {
+      CalmLensServerClient c = with(requestOptions, "assets.rollback");
+      return c.decode(c.json("POST", "/assets/" + id(assetId) + "/rollback", null, null), Asset.class);
     }
 
     /** @param assetId any version of the asset @return the first page of its versions, newest first */
@@ -4233,7 +4257,9 @@ public final class CalmLensServerClient implements AutoCloseable {
      * ({@code rendered} unless one is set) and ends in it, with the lens, transform and viewer
      * claims appended as {@link #getAssetUrl} appends them (a transform is signed apart, as
      * {@link #signTransformUrl} signs it); only a URL signed for {@code original}
-     * serves the exact upload, and any other serves every other resource beneath its grant. The
+     * serves the exact upload, a URL signed with a {@code lens} serves only that lens's {@code
+     * rendered} and {@code preview} images (with its overlays drawn), and any other serves every
+     * other resource beneath its grant. A lens with any other resource is refused. The
      * lifetime defaults to {@link #DEFAULT_SIGNED_URL_EXPIRES_IN_SECONDS} and is at most 24 hours.
      *
      * @param params the asset, lifetime, resource and the location beneath the grant
@@ -4254,12 +4280,17 @@ public final class CalmLensServerClient implements AutoCloseable {
         expiresIn = o.get("expiresIn").getAsLong();
         if (expiresIn < 1) throw argument("expiresIn must be a whole number of seconds, at least 1");
       }
+      String resource = resourceOf(o);
+      String lens = str(o, "lens", null);
+      if (lens != null && !resource.equals("rendered") && !resource.equals("preview")) {
+        throw argument("A URL signed for a lens serves only its rendered or preview image");
+      }
       String location = appendAssetLocation("", o, transform);
       String project = id(str(o, "projectId", projectId));
       String asset = o.has("assetId") && !o.get("assetId").isJsonNull() ? id(o.get("assetId").getAsString()) : "ext:" + o.get("externalId").getAsString();
       // The grant carries its expiry rounded up to the second; the result reports that second.
       long expirySeconds = Math.floorDiv(nowMillis + expiresIn * 1000 + 999, 1000);
-      String token = signAssetGrant(apiKey, project, asset, resourceOf(o).equals("original"), expirySeconds);
+      String token = signAssetGrant(apiKey, project, asset, lens != null ? "@" + lens : resource.equals("original") ? "o" : "", expirySeconds);
       JsonObject signed = new JsonObject();
       String url = cdnBaseUrl + "/assets/" + project + "/" + token + location;
       signed.addProperty("url", transform == null ? url : signTransformedUrl(url, str(o, "projectId", projectId), apiKey));

@@ -457,6 +457,7 @@ impl Backend {
             "retainContent": true,
             "blockUnmoderatedAssets": true,
             "trashRetentionDays": 30,
+            "unsignedTransforms": { "widths": [320, 640, 960, 1280, 1920, 2560], "heights": [] },
             "storeSensitiveMetadata": false,
             "streamingEnabled": false,
             "autoTaggingEnabled": false,

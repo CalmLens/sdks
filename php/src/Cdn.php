@@ -138,16 +138,16 @@ final class Cdn extends Resource
      * while the key exists, belongs to the URL's project and has the Share assets permission
      * (`assets:share`) on the asset's folder, so revoking the key stops every URL it signed. It is
      * signed for `resource` (`rendered` unless one is given) and ends in it; only a URL signed for
-     * `original` serves the exact upload, and any other serves every other resource beneath its
-     * grant.
+     * `original` serves the exact upload, a URL signed with a `lens` serves only that lens's
+     * `rendered` and `preview` images (with its overlays drawn), and any other serves every other
+     * resource beneath its grant. A lens with any other resource is refused.
      *
      * Name the asset by exactly one of `assetId` and `externalId`; `projectId` defaults to the
      * client's project. `expiresIn` is the lifetime in whole seconds, from 1 to 86400
      * (`DEFAULT_SIGNED_URL_EXPIRES_IN`, 15 minutes, when omitted); `expiresAt` is when it ends, in
-     * Unix milliseconds rounded up to the second. `lens`, `transform` and `viewerClaims` aren't part
-     * of the grant: they are appended exactly as `getAssetUrl` appends them. A transform is signed
-     * apart, as `signTransformUrl` signs it; the lens and viewer claims can be changed later without
-     * signing again.
+     * Unix milliseconds rounded up to the second. `transform` and `viewerClaims` aren't part of the
+     * grant: they are appended exactly as `getAssetUrl` appends them. A transform is signed apart,
+     * as `signTransformUrl` signs it; the viewer claims can be changed later without signing again.
      *
      * @param array{
      *     assetId?: string, externalId?: string, expiresIn?: int, projectId?: string,
@@ -165,13 +165,18 @@ final class Cdn extends Resource
             Values::invalid('expiresIn must be a whole number of seconds, at least 1');
         }
         self::assetSegment($api);
+        $resource = $api['resource'] ?? 'rendered';
+        $lens = $api['lens'] ?? null;
+        if ($lens !== null && $resource !== 'rendered' && $resource !== 'preview') {
+            Values::invalid('A URL signed for a lens serves only its rendered or preview image');
+        }
         // The location is appended to the signed URL: check it before signing.
         $location = self::appendLocation('', $api);
         $project = Values::segment($api['projectId'] ?? $this->session->projectId);
         $asset = array_key_exists('assetId', $api) ? $api['assetId'] : 'ext:' . $api['externalId'];
         // The grant carries its expiry rounded up to the second; the result reports that second.
         $expiry = intdiv(($this->session->wallClock)() + $expiresIn * 1000 + 999, 1000);
-        $token = AssetGrantSigner::sign($this->apiKey, $project, $asset, ($api['resource'] ?? 'rendered') === 'original', $expiry);
+        $token = AssetGrantSigner::sign($this->apiKey, $project, $asset, $lens !== null ? '@' . $lens : ($resource === 'original' ? 'o' : ''), $expiry);
         $url = $this->session->cdnBaseUrl . '/assets/' . $project . '/' . $token . $location;
         if (isset($api['transform'])) {
             $url = AssetGrantSigner::signTransformedUrl($url, $project, $api['projectId'] ?? $this->session->projectId, $this->apiKey);

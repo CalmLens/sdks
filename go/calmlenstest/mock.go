@@ -1782,6 +1782,8 @@ func operationsOf(method string, parts []string, q url.Values, body calmlens.JSO
 		return []string{"assets.listVersions", "assets.iterateVersions"}
 	case suffix == "restore":
 		return []string{"assets.restore"}
+	case suffix == "rollback":
+		return []string{"assets.rollback"}
 	case suffix == "similar":
 		return []string{"assets.findSimilar"}
 	case suffix == "part":
@@ -1806,7 +1808,7 @@ func Operations() []string { return slices.Clone(mockOperations) }
 var mockOperations = []string{
 	"assets.list", "assets.iterate", "assets.search", "assets.retrieve", "assets.retrieveByExternalId", "assets.waitForDecision",
 	"assets.update", "assets.listChildren", "assets.iterateChildren", "assets.listVersions",
-	"assets.iterateVersions", "assets.restore", "assets.findSimilar", "assets.listTimeline",
+	"assets.iterateVersions", "assets.restore", "assets.rollback", "assets.findSimilar", "assets.listTimeline",
 	"assets.iterateTimeline", "assets.create", "assets.classify", "assets.uploadPart", "assets.move",
 	"assets.retry", "assets.decide", "assets.requestReview", "assets.removeContent", "assets.delete",
 	"assets.batch", "text.classify", "cdn.serve", "cdn.getAssetInfo",
@@ -3773,6 +3775,52 @@ func (m *MockServerClient) settleVersion(a calmlens.JSON) {
 	a["externalId"], a["updatedAt"] = external, now
 }
 
+// rollbackVersion answers POST /assets/:id/rollback as the API makes an earlier version current
+// again (rollbackAssetVersion): the versions after it leave the chain as standalone assets without
+// an external ID, and it takes the external ID back. The current version is returned as it is.
+func (m *MockServerClient) rollbackVersion(a calmlens.JSON, now int64) (calmlens.JSON, error) {
+	if a["externalId"] != nil && a["replacedByAssetId"] == nil {
+		return a, nil
+	}
+	external := text(a["versionExternalId"])
+	notRestorable := func(reason string) error {
+		failure := fail(calmlens.CodeAssetVersionNotRestorable).(*apiError)
+		failure.details = calmlens.JSON{"reason": reason}
+		return failure
+	}
+	if a["replacedByAssetId"] == nil || external == "" {
+		return nil, notRestorable("not-a-version")
+	}
+	if a["trashedAt"] != nil {
+		return nil, notRestorable("trashed")
+	}
+	if text(section(a, "content")["status"]) == string(calmlens.ContentStatusRemoved) {
+		return nil, notRestorable("content-removed")
+	}
+	moderation := section(section(a, "classification"), "moderation")
+	decision := text(moderation["decision"])
+	held := text(asJSON(moderation["pendingReview"])["reason"])
+	if (decision != OutcomeAllowed && decision != OutcomeLimited) || held == "held" || held == "uncertain" {
+		return nil, notRestorable("not-approved")
+	}
+	seen := map[string]bool{text(a["id"]): true}
+	for newer := m.DatabaseStorage.Assets[text(a["replacedByAssetId"])]; newer != nil && !seen[text(newer["id"])]; {
+		seen[text(newer["id"])] = true
+		next := m.DatabaseStorage.Assets[text(newer["replacedByAssetId"])]
+		if newer["externalId"] == external && newer["trashedAt"] == nil {
+			// Recorded first, so the event names the external ID the holder gave up.
+			facts := append(lifecycleFacts(string(calmlens.EventAssetReplaced), newer, ""), calmlens.JSON{
+				"key": string(calmlens.FactReplacedByAssetID), "value": a["id"], "url": "https://calmlens.com/go/asset/" + text(a["id"]),
+			})
+			m.addEvent(string(calmlens.EventAssetReplaced), string(calmlens.SeverityLow), newer, mockAPIKeyActor(), facts)
+		}
+		newer["externalId"], newer["versionExternalId"], newer["previousAssetId"], newer["replacedByAssetId"], newer["updatedAt"] = nil, nil, nil, nil, now
+		newer = next
+	}
+	a["externalId"], a["versionExternalId"], a["replacedByAssetId"], a["updatedAt"] = external, nil, nil, now
+	return a, nil
+}
+
 // listAssets lists the project's assets like the API (listedAssetCondition): the trash is left out
 // unless trashed=true lists only it, and previous versions, replaced by a newer upload with their
 // external ID, are never listed.
@@ -3912,6 +3960,8 @@ func (m *MockServerClient) assetRoute(method, id, suffix string, body calmlens.J
 			return nil, failure
 		}
 		m.restoreTrashed(a, now, "")
+	case method == "POST" && suffix == "rollback":
+		return m.rollbackVersion(a, now)
 	case method == "GET" && suffix == "versions":
 		return m.listVersions(a, q)
 	case method == "PATCH" && suffix == "":
@@ -4658,8 +4708,10 @@ func (m *MockServerClient) serve(req *http.Request, parts, escaped []string, hea
 	if grant != nil && len(m.grants) > 0 && !m.keyAllows(text(asset["folderId"]), m.options.APIKey, "assets:share") {
 		return errorBody(http.StatusForbidden, calmlens.CodeSignedURLInvalid, "The signed asset URL's grant is invalid")
 	}
-	if resource == string(calmlens.ResourceOriginal) && grant != nil && !grant.Original {
-		return errorBody(http.StatusForbidden, calmlens.CodeSignedURLOriginalNotGranted, "This signed asset URL doesn't grant the original file")
+	// Like the CDN (isGrantScopeCovering): the original only with an original grant, and under a
+	// lens's grant only that lens's rendered and preview images, without overlays of the URL's own.
+	if grant != nil && !grantCovers(grant.Scope, resource, lens, transform) {
+		return errorBody(http.StatusForbidden, calmlens.CodeSignedURLNotGranted, "This signed asset URL doesn't grant this resource")
 	}
 	notAvailable := func() (int, []byte, string) {
 		return errorBody(http.StatusForbidden, "asset/not-available", "Asset is not available")
@@ -5452,4 +5504,23 @@ func grantExpiry(token string) (int64, bool) {
 	}
 	seconds, err := strconv.ParseInt(parts[2], 36, 64)
 	return seconds * 1000, err == nil
+}
+
+// grantCovers reports whether a grant's scope serves the resource and selector asked for, as the
+// CDN decides: ScopeOriginal serves everything, ScopeAll everything but the original, and a lens's
+// scope only that lens's rendered and preview images, with no overlays of the URL's own; info stays
+// readable.
+func grantCovers(scope assetgrant.Scope, resource, lens string, options map[string]any) bool {
+	switch scope {
+	case assetgrant.ScopeOriginal:
+		return true
+	case assetgrant.ScopeAll:
+		return resource != string(calmlens.ResourceOriginal)
+	}
+	if resource == string(calmlens.ResourceInfo) {
+		return true
+	}
+	scoped, _ := scope.Lens()
+	_, overlays := options["overlays"]
+	return (resource == string(calmlens.ResourceRendered) || resource == string(calmlens.ResourcePreview)) && lens == scoped && !overlays
 }

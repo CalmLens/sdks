@@ -105,11 +105,13 @@ type CDNServeOptions struct {
 // seconds, at least 1 (0 for DefaultSignedURLExpiresIn); the CDN accepts up to MaxSignedURLExpiresIn. Resource is the
 // resource the URL is signed for (ResourceRendered when empty), and it ends in it: only a URL
 // signed for ResourceOriginal serves the exact upload, and any other serves every other resource
-// beneath its grant.
+// beneath its grant. With a Lens (only with ResourceRendered or ResourcePreview, else
+// CodeSDKInvalidArgument), the grant serves only that lens's rendered and preview images, with its
+// overlays drawn: not the clean image, another lens or the original.
 //
-// Lens, Transform, TransformOptions and ViewerClaims aren't part of the grant: they are appended
-// to the signed URL exactly as GetAssetURL appends them (see CDNAssetURLOptions), and can be
-// changed later without signing again.
+// Transform, TransformOptions and ViewerClaims aren't part of the grant: they are appended to the
+// signed URL exactly as GetAssetURL appends them (see CDNAssetURLOptions), and can be changed later
+// without signing again.
 type SignAssetURLOptions struct {
 	ProjectID        string
 	AssetID          string
@@ -330,9 +332,20 @@ func signAssetURL(apiKey, cdnBaseURL, clientProjectID string, options SignAssetU
 	if _, err := assetSegment(options.AssetID, options.ExternalID); err != nil {
 		return nil, err
 	}
+	resource := orRendered(options.Resource)
+	if options.Lens != "" && resource != ResourceRendered && resource != ResourcePreview {
+		return nil, invalid(CodeSDKInvalidArgument, "A URL signed for a lens serves only its rendered or preview image")
+	}
 	location := assetLocation{options.Resource, options.Lens, options.Transform, options.TransformOptions, options.ViewerClaims}
 	if _, err := location.append(""); err != nil {
 		return nil, err
+	}
+	scope := assetgrant.ScopeAll
+	switch {
+	case options.Lens != "":
+		scope = assetgrant.LensScope(options.Lens)
+	case resource == ResourceOriginal:
+		scope = assetgrant.ScopeOriginal
 	}
 	projectID := options.ProjectID
 	if projectID == "" {
@@ -349,7 +362,7 @@ func signAssetURL(apiKey, cdnBaseURL, clientProjectID string, options SignAssetU
 	expiresAt := assetgrant.ExpirySeconds(now.UnixMilli()+int64(expiresIn)*1000) * 1000
 	token := assetgrant.Sign(assetgrant.Claims{
 		ProjectID: projectID, AssetID: options.AssetID, ExternalID: options.ExternalID,
-		Original: orRendered(options.Resource) == ResourceOriginal, ExpiresAt: expiresAt,
+		Scope: scope, ExpiresAt: expiresAt,
 	}, apiKey)
 	signed, err := location.append(cdnBaseURL + "/assets/" + project + "/" + token)
 	if err != nil {

@@ -67,6 +67,8 @@ module CalmLens
                         'content.format' => %w[content format], 'content.extension' => %w[content extension],
                         'classification.moderation.decision' => %w[classification moderation decision] }.freeze
       MAX_SEARCH_TOKENS = 8
+      # The widths unsigned delivery URLs may ask for when a project lists none, as the API defaults them.
+      DEFAULT_UNSIGNED_TRANSFORM_WIDTHS = [320, 640, 960, 1280, 1920, 2560].freeze
       # Like the API, a reply's context uses the latest earlier posts within these limits, reading at
       # most CONTEXT_MAX_ITEM_CHARACTERS (Unicode code points) of each.
       CONTEXT_USED_ITEMS = 10
@@ -1254,6 +1256,41 @@ module CalmLens
         item.merge!('externalId' => external_id, 'previousAssetId' => previous&.fetch('id'), 'updatedAt' => now)
       end
 
+      # `POST /assets/:assetId/rollback`, as the API makes an earlier version current again
+      # (rollbackAssetVersion): the versions after it leave the chain as standalone assets without an
+      # external ID, and it takes the external ID back. The current version is returned as it is.
+      def rollback_version(item)
+        return item if item['externalId'] && !item['replacedByAssetId']
+
+        external_id = item['versionExternalId']
+        not_restorable!('not-a-version') unless item['replacedByAssetId'] && external_id
+        not_restorable!('trashed') if item['trashedAt']
+        not_restorable!('content-removed') if item['content']['status'] == 'removed'
+        moderation = item['classification']['moderation']
+        approved = %w[allowed limited].include?(moderation['decision']) &&
+                   !%w[held uncertain].include?(moderation.dig('pendingReview', 'reason'))
+        not_restorable!('not-approved') unless approved
+
+        now = @now.call
+        holder = nil
+        seen = [item['id']]
+        newer = @state.assets[item['replacedByAssetId']]
+        while newer && !seen.include?(newer['id'])
+          seen << newer['id']
+          holder = newer if newer['externalId'] == external_id && !newer['trashedAt']
+          following = newer['replacedByAssetId']
+          newer.merge!('externalId' => nil, 'versionExternalId' => nil, 'previousAssetId' => nil,
+                       'replacedByAssetId' => nil, 'updatedAt' => now)
+          newer = following && @state.assets[following]
+        end
+        item.merge!('externalId' => external_id, 'versionExternalId' => nil, 'replacedByAssetId' => nil, 'updatedAt' => now)
+        lifecycle_event('asset.replaced', holder, replaced_by: item['id']) if holder
+        item
+      end
+
+      # `asset/version-not-restorable`, with why in `details['reason']`, like the API.
+      def not_restorable!(reason) = fail!(ErrorCodes::ASSET_VERSION_NOT_RESTORABLE, details: { 'reason' => reason })
+
       # Keeps a version chain whole when a version is deleted for good, as the API does
       # (unlinkDeletedVersion): its newer version now replaces its older one.
       def unlink_deleted_version(item)
@@ -1532,6 +1569,8 @@ module CalmLens
                      'storeSensitiveMetadata' => false,
                      'streamingEnabled' => false, 'autoTaggingEnabled' => false, 'aiMediaSearchEnabled' => false,
                      'remoteUrlRule' => nil, 'trashRetentionDays' => 30 }.merge(@project_settings)
+        settings['unsignedTransforms'] = { 'widths' => DEFAULT_UNSIGNED_TRANSFORM_WIDTHS.dup, 'heights' => [] }
+                                         .merge(@project_settings['unsignedTransforms'] || {})
         settings['humanReview'] = { 'allowedSamplePercent' => 0, 'restrictedSamplePercent' => 0, 'uncertaintyMarginPercent' => 0,
                                     'reviewMissingEvidence' => false }.merge(@project_settings['humanReview'] || {})
         { 'projectId' => @project_id, 'revision' => @settings_revision, 'settings' => settings }
@@ -2320,6 +2359,7 @@ module CalmLens
         in ['PATCH', nil] then update(item, json)
         in ['DELETE', nil] then delete_or_trash(item)
         in ['POST', 'restore'] then restore_asset(item)
+        in ['POST', 'rollback'] then rollback_version(item)
         in ['GET', 'versions'] then list_versions(item, query)
         in ['DELETE', 'content'] then remove_content(item)
         in ['GET', 'children'] then page(project_assets.select { |child| child['parentId'] == id }, query, id)
@@ -3673,7 +3713,7 @@ module CalmLens
         raw_segments = path.split('/').reject(&:empty?)
         root, project, _, resource = raw_segments.map { |part| URI.decode_www_form_component(part) }
         resource = RESOURCE_SEGMENTS.fetch(resource, resource)
-        selected, options = selector(resource, raw_segments.drop(4))
+        selected, options, lens = selector(resource, raw_segments.drop(4))
         return invalid_transform if selected.nil?
         return asset_not_found unless root == 'assets' && project == @project_id && raw_segments[2]
 
@@ -3686,7 +3726,7 @@ module CalmLens
           return error(ErrorCodes::SIGNED_URL_INVALID, "The signed asset URL's grant is invalid", status: 403)
         end
 
-        refused = refuse_viewer(item, resource, grant, headers)
+        refused = refuse_viewer(item, resource, grant, headers, lens, options)
         return refused if refused
 
         params = URI.decode_www_form(query.to_s).to_h
@@ -3703,9 +3743,11 @@ module CalmLens
       # and a private asset for anyone without a grant or the project's API key: each answers as an
       # unknown asset does, whatever its state, except for its info, which has its own rule. An error
       # response, or nil.
-      def refuse_viewer(item, resource, grant, headers)
-        if resource == 'original' && grant && !grant[:original]
-          return error(ErrorCodes::SIGNED_URL_ORIGINAL_NOT_GRANTED, "This signed asset URL doesn't grant the original file", status: 403)
+      def refuse_viewer(item, resource, grant, headers, lens, options)
+        # Like the CDN (isGrantScopeCovering): the original only with an original grant, and under a
+        # lens's grant only that lens's rendered and preview images, without overlays of the URL's own.
+        if grant && !grant_covers?(grant[:scope], resource, lens, options)
+          return error(ErrorCodes::SIGNED_URL_NOT_GRANTED, "This signed asset URL doesn't grant this resource", status: 403)
         end
         return asset_not_found if resource != 'info' && item['content']['status'] == 'removed'
         return if grant || item['visibility'] == 'public' || header(headers, 'X-Api-Key') == @api_key
@@ -3713,16 +3755,28 @@ module CalmLens
         asset_not_found unless resource == 'info'
       end
 
-      # Whether the path after the resource selects a lens or transform, and its options; nil when the
+      # Whether the path after the resource selects a lens or transform, its options and its lens; nil when the
       # CDN refuses it. Like the CDN, the adaptive stream's files sit beneath `/hls/` (its master
       # playlist is `/hls/index.m3u8`). Otherwise the selector after the resource is read
       # (AssetTransformParser.ts); the original, the captions, the embed page and the info take none.
       def selector(resource, path)
         lens, options = TransformRules.parse_selector(resource == 'hls' ? '' : path.join('/'))
         selected = !(lens || options).nil?
-        %w[original captions embed info].include?(resource) && selected ? nil : [selected, options]
+        %w[original captions embed info].include?(resource) && selected ? nil : [selected, options, lens]
       rescue ArgumentError
         nil
+      end
+
+      # Whether a grant's scope (as its payload carries it) serves the resource and selector asked for,
+      # as the CDN decides: `o` serves everything, nothing everything but the original, and a lens's
+      # scope only that lens's `rendered` and `preview` images, with no overlays of the URL's own; the
+      # info stays readable.
+      def grant_covers?(scope, resource, lens, options)
+        return true if scope == 'o'
+        return resource != 'original' if scope.empty?
+        return true if resource == 'info'
+
+        %w[rendered preview].include?(resource) && lens == scope.delete_prefix('@') && (options || {})['overlays'].nil?
       end
 
       # Like the CDN (CdnUtils.ts), the asset segment is `ext:` and the URL-encoded external ID, a
@@ -3974,13 +4028,14 @@ module CalmLens
     # Reads the grants {CDN#sign_asset_url} signs (`sig_…`), checked as the CDN checks them.
     # @api private
     module MockGrant
-      PAYLOAD = /\Ak1\.([0-9A-Za-z_-]+)\.([0-9a-z]+)\.(o?)\.(.+)\z/m
+      PAYLOAD = /\Ak1\.([0-9A-Za-z_-]+)\.([0-9a-z]+)\.(o?|@[a-z0-9-]{1,50})\.(.+)\z/m
       ASSET_ID = /\Aasset_[0-9A-Za-z]{20}\z/
 
       module_function
 
-      # `{asset:, original:, expires_at:}` for a grant `api_key` signed for `project_id`, or nil for
-      # any other: one naming another key or project, or a changed one.
+      # `{asset:, scope:, expires_at:}` (the scope as {CDN::AssetGrant.scope} writes it) for a grant
+      # `api_key` signed for `project_id`, or nil for any other: one naming another key or project,
+      # or a changed one.
       def read(api_key, project_id, segment)
         encoded = segment.delete_prefix('sig_')
         return unless encoded.match?(/\A[A-Za-z0-9_-]+\z/)
@@ -3999,10 +4054,10 @@ module CalmLens
         return unless asset
 
         expires_at = match[2].to_i(36) * 1000
-        expected = CDN::AssetGrant.sign(api_key, project_id, asset, match[3] == 'o', expires_at)
+        expected = CDN::AssetGrant.sign(api_key, project_id, asset, match[3], expires_at)
         return unless OpenSSL.fixed_length_secure_compare(expected, segment)
 
-        { asset: asset, original: match[3] == 'o', expires_at: expires_at }
+        { asset: asset, scope: match[3], expires_at: expires_at }
       rescue ArgumentError
         nil
       end

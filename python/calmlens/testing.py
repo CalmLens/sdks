@@ -506,6 +506,15 @@ def _duplicate_external_id(holder: Mapping[str, Any]) -> _Failure:
     return _Failure(error_codes.ASSET_DUPLICATE_EXTERNAL_ID, details={"assetId": holder["id"]})
 
 
+#: The widths unsigned delivery URLs may ask for when a project lists none, as the API defaults them.
+_DEFAULT_UNSIGNED_TRANSFORM_WIDTHS = (320, 640, 960, 1280, 1920, 2560)
+
+
+def _not_restorable(reason: str) -> _Failure:
+    """``asset/version-not-restorable``, with why in ``details["reason"]``, like the API."""
+    return _Failure(error_codes.ASSET_VERSION_NOT_RESTORABLE, details={"reason": reason})
+
+
 @dataclass(frozen=True)
 class MockRequest:
     """A request received by ``MockCalmLensServerClient``.
@@ -950,7 +959,7 @@ _OPERATIONS = frozenset({
     "assets.classify", "assets.uploadPart",
     "assets.move", "assets.retry", "assets.decide", "assets.requestReview",
     "assets.removeContent", "assets.delete", "assets.restore", "assets.listVersions", "assets.iterateVersions",
-    "assets.batch", "text.classify", "cdn.serve", "cdn.getAssetInfo", "events.list",
+    "assets.rollback", "assets.batch", "text.classify", "cdn.serve", "cdn.getAssetInfo", "events.list",
     "events.pages", "events.retrieveAsset", "folders.list", "folders.iterate", "folders.retrieve", "folders.create", "folders.update",
     "folders.delete", "folders.move", "authors.list", "authors.retrieve", "authors.update", "authors.listSignals",
     "authors.delete", "authors.export", "authors.deleteAvatar", "authors.endSessions",
@@ -1462,13 +1471,30 @@ _COMPONENT_SAFE = "~!*'()-._"
 _GRANT_CLOCK_SKEW_MS = 60_000
 #: The longest an upload token may last, as the API allows.
 _UPLOAD_TOKEN_MAX_TTL_SECONDS = 3600
-#: A key-signed grant's payload: ``k1.<key ID>.<expiry, base 36>.<flags>.<asset>``.
-_API_KEY_GRANT = re.compile(r"k1\.([0-9A-Za-z_-]+)\.([0-9a-z]+)\.(o?)\.(.+)", re.S)
+#: A key-signed grant's payload: ``k1.<key ID>.<expiry, base 36>.<scope>.<asset>``, the scope
+#: nothing (everything but the original), ``o`` (the original too) or ``@<lens>`` (only that
+#: lens's images).
+_API_KEY_GRANT = re.compile(r"k1\.([0-9A-Za-z_-]+)\.([0-9a-z]+)\.(o?|@[a-z0-9-]{1,50})\.(.+)", re.S)
+
+
+def _grant_covers(scope: str, resource: str, lens: str | None, transform_options: Any) -> bool:
+    """Whether a grant's scope (as its payload carries it) serves the resource and selector asked
+    for, as the CDN decides: ``o`` serves everything, nothing everything but the original, and a
+    lens's scope only that lens's ``rendered`` and ``preview`` images, with no overlays of the URL's
+    own; the info stays readable."""
+    if scope == "o":
+        return True
+    if scope == "":
+        return resource != "original"
+    if resource == "info":
+        return True
+    return (resource in ("rendered", "preview") and lens == scope[1:]
+            and (transform_options or {}).get("overlays") is None)
 
 
 def _read_asset_grant(api_key: str, project_id: str, segment: str
-                      ) -> tuple[dict[str, str], bool, int] | None:
-    """The asset, original access and expiry of a grant ``cdn.sign_asset_url`` signed with
+                      ) -> tuple[dict[str, str], str, int] | None:
+    """The asset, scope and expiry of a grant ``cdn.sign_asset_url`` signed with
     ``api_key`` for ``project_id`` (``sig_…``), checked as the CDN checks it, or None for one this
     key didn't sign: a grant naming another key, a changed one, or one outliving the longest a URL
     may last."""
@@ -1486,10 +1512,10 @@ def _read_asset_grant(api_key: str, project_id: str, segment: str
     if asset is None:
         return None
     expires_at = int(match.group(2), 36) * 1000
-    expected = _sign_asset_grant(api_key, project_id, asset, match.group(3) == "o", expires_at)
+    expected = _sign_asset_grant(api_key, project_id, asset, match.group(3), expires_at)
     if not hmac.compare_digest(expected, segment):
         return None
-    return asset, match.group(3) == "o", expires_at
+    return asset, match.group(3), expires_at
 
 
 #: The ISO 3166-1 alpha-2 countries a viewer's ``region`` can be, as the CDN accepts them.
@@ -2662,7 +2688,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
         if not suffix:
             return ["assets.retrieve", "assets.waitForDecision", "events.retrieveAsset"] if method == "GET" \
                 else ["assets." + by_method.get(method, "")]
-        return {"content": ["assets.removeContent"], "restore": ["assets.restore"],
+        return {"content": ["assets.removeContent"], "restore": ["assets.restore"], "rollback": ["assets.rollback"],
                 "versions": ["assets.listVersions", "assets.iterateVersions"],
                 "children": ["assets.listChildren", "assets.iterateChildren"],
                 "similar": ["assets.findSimilar"], "part": ["assets.uploadPart"], "move": ["assets.move"],
@@ -3682,6 +3708,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
             if holder is not None:
                 raise _Failure(error_codes.ASSET_EXTERNAL_ID_TAKEN, details={"assetId": holder["id"]})
             return self._restore_trashed(asset)
+        if method == "POST" and suffix == "rollback":
+            return self._rollback_version(asset)
         if method == "GET":
             if suffix == "versions":
                 return self._list_versions(asset, query)
@@ -3888,6 +3916,41 @@ class MockCalmLensServerClient(CalmLensServerClient):
             previous.update(externalId=None, versionExternalId=external_id, replacedByAssetId=asset["id"],
                             updatedAt=now)
         asset.update(externalId=external_id, previousAssetId=previous["id"] if previous else None, updatedAt=now)
+
+    def _rollback_version(self, asset: dict[str, Any]) -> dict[str, Any]:
+        """``POST /assets/:assetId/rollback``, as the API makes an earlier version current again
+        (rollbackAssetVersion): the versions after it leave the chain as standalone assets without
+        an external ID, and it takes the external ID back. The current version is returned as it
+        is."""
+        if asset.get("externalId") and not asset.get("replacedByAssetId"):
+            return asset
+        external_id = asset.get("versionExternalId")
+        if not asset.get("replacedByAssetId") or not external_id:
+            raise _not_restorable("not-a-version")
+        if asset.get("trashedAt"):
+            raise _not_restorable("trashed")
+        if asset["content"]["status"] == "removed":
+            raise _not_restorable("content-removed")
+        moderation = asset["classification"]["moderation"]
+        pending = moderation.get("pendingReview") or {}
+        if moderation.get("decision") not in ("allowed", "limited") or pending.get("reason") in ("held", "uncertain"):
+            raise _not_restorable("not-approved")
+        now = self.now()
+        holder: dict[str, Any] | None = None
+        seen = {asset["id"]}
+        newer = self.database_storage.assets.get(asset["replacedByAssetId"])
+        while newer is not None and newer["id"] not in seen:
+            seen.add(newer["id"])
+            if newer.get("externalId") == external_id and not newer.get("trashedAt"):
+                holder = newer
+            following = newer.get("replacedByAssetId")
+            newer.update(externalId=None, versionExternalId=None, previousAssetId=None, replacedByAssetId=None,
+                         updatedAt=now)
+            newer = self.database_storage.assets.get(following) if following else None
+        asset.update(externalId=external_id, versionExternalId=None, replacedByAssetId=None, updatedAt=now)
+        if holder is not None:
+            self._lifecycle_event("asset.replaced", holder, replaced_by_asset_id=asset["id"])
+        return asset
 
     def _unlink_deleted_version(self, asset: Mapping[str, Any]) -> None:
         """Keep a version chain whole when a version is deleted for good, as the API does
@@ -4851,6 +4914,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
             "retainContent": True, "blockUnmoderatedAssets": True, "storeSensitiveMetadata": False,
             "streamingEnabled": False, "autoTaggingEnabled": False, "aiMediaSearchEnabled": False, "remoteUrlRule": None,
             "trashRetentionDays": 30, **stored,
+            "unsignedTransforms": {"widths": list(_DEFAULT_UNSIGNED_TRANSFORM_WIDTHS), "heights": [],
+                                   **(stored.get("unsignedTransforms") or {})},
             "humanReview": {"allowedSamplePercent": 0, "restrictedSamplePercent": 0, "uncertaintyMarginPercent": 0,
                             "reviewMissingEvidence": False, **(stored.get("humanReview") or {})}}}
 
@@ -5164,7 +5229,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 return next((a for a in self._project_assets() if match(a)), None)
             # Like the CDN (CdnUtils.ts), the asset is ``ext:`` and its URL-encoded external ID, a
             # grant (``sig_…``) or its ID.
-            grant: tuple[dict[str, str], bool, int] | None = None
+            grant: tuple[dict[str, str], str, int] | None = None
             if segment.startswith("sig_"):
                 # Like the CDN, a grant lasting longer than a signed URL may is refused for its
                 # lifetime before its signature is checked: the URL carries the expiry.
@@ -5203,9 +5268,12 @@ class MockCalmLensServerClient(CalmLensServerClient):
             if grant is not None and self._grants and not self._permits("assets:share", asset.get("folderId")):
                 return self._failure_response(_Failure(
                     error_codes.SIGNED_URL_INVALID, "The signed asset URL's grant is invalid", 403))
-            if resource == "original" and grant is not None and not grant[1]:
+            # Like the CDN (isGrantScopeCovering): the original only with an original grant, and under
+            # a lens's grant only that lens's rendered and preview images, without overlays of the
+            # URL's own.
+            if grant is not None and not _grant_covers(grant[1], resource, lens, transform_options):
                 return self._failure_response(_Failure(
-                    error_codes.SIGNED_URL_ORIGINAL_NOT_GRANTED, "This signed asset URL doesn't grant the original file", 403))
+                    error_codes.SIGNED_URL_NOT_GRANTED, "This signed asset URL doesn't grant this resource", 403))
             # Like the CDN (isAssetContentNotKept), removed content answers everyone as an unknown
             # asset does, before any access check and on every resource but /info, which reports it
             # unavailable.

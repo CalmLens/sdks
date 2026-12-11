@@ -164,7 +164,7 @@ pub(super) struct QueuedFailure {
 /// reports them (`assets.create`, `assets.uploadPart`, `ensureLenses`), and as every SDK's mock
 /// names them, plus the helpers that send their requests (`assets.waitForDecision`,
 /// `assets.iterate`).
-pub(super) const OPERATIONS: [&str; 109] = [
+pub(super) const OPERATIONS: [&str; 110] = [
     "assets.create",
     "assets.classify",
     "text.classify",
@@ -178,6 +178,7 @@ pub(super) const OPERATIONS: [&str; 109] = [
     "assets.update",
     "assets.delete",
     "assets.restore",
+    "assets.rollback",
     "assets.listChildren",
     "assets.iterateChildren",
     "assets.listVersions",
@@ -2464,6 +2465,71 @@ impl Backend {
             self.record_lifecycle_event("asset.replaced", &previous, automated_actor(), None);
         }
         current
+    }
+
+    /// `POST /assets/:assetId/rollback`, as the API makes an earlier version current again
+    /// (rollbackAssetVersion): the versions after it leave the chain as standalone assets without
+    /// an external ID, and it takes the external ID back. The current version is returned as it is.
+    fn rollback_version(&mut self, asset: Value, now: u64) -> Outcome<Value> {
+        if !asset["externalId"].is_null() && asset["replacedByAssetId"].is_null() {
+            return Ok(asset);
+        }
+        let not_restorable = |reason: &str| {
+            let mut failure = fail(
+                ErrorCode::AssetVersionNotRestorable,
+                "This version can't be made current",
+            );
+            failure.details = json!({ "reason": reason });
+            failure
+        };
+        let external_id = text(&asset["versionExternalId"]).to_owned();
+        if asset["replacedByAssetId"].is_null() || external_id.is_empty() {
+            return Err(not_restorable("not-a-version"));
+        }
+        if !asset["trashedAt"].is_null() {
+            return Err(not_restorable("trashed"));
+        }
+        if asset["content"]["status"] == "removed" {
+            return Err(not_restorable("content-removed"));
+        }
+        let moderation = &asset["classification"]["moderation"];
+        let held = matches!(
+            moderation["pendingReview"]["reason"].as_str(),
+            Some("held" | "uncertain")
+        );
+        if !matches!(moderation["decision"].as_str(), Some("allowed" | "limited")) || held {
+            return Err(not_restorable("not-approved"));
+        }
+        let id = text(&asset["id"]).to_owned();
+        let mut holder = None;
+        let mut seen = HashSet::from([id.clone()]);
+        let mut next = text(&asset["replacedByAssetId"]).to_owned();
+        while let Some(newer) = self.storage.assets.get_mut(&next) {
+            if !seen.insert(next.clone()) {
+                break;
+            }
+            if newer["externalId"] == external_id.as_str() && newer["trashedAt"].is_null() {
+                holder = Some(newer.clone());
+            }
+            next = text(&newer["replacedByAssetId"]).to_owned();
+            newer["externalId"] = Value::Null;
+            newer["versionExternalId"] = Value::Null;
+            newer["previousAssetId"] = Value::Null;
+            newer["replacedByAssetId"] = Value::Null;
+            newer["updatedAt"] = now.into();
+        }
+        let stored = self.storage.assets.get_mut(&id).expect("stored asset");
+        stored["externalId"] = external_id.into();
+        stored["versionExternalId"] = Value::Null;
+        stored["replacedByAssetId"] = Value::Null;
+        stored["updatedAt"] = now.into();
+        let current = stored.clone();
+        if let Some(mut holder) = holder {
+            // Recorded from the holder as it was, so the event's resource keeps its external ID.
+            holder["replacedByAssetId"] = id.as_str().into();
+            self.record_lifecycle_event("asset.replaced", &holder, api_key_actor(), None);
+        }
+        Ok(current)
     }
 
     /// Keeps a version chain whole when a version is deleted for good, as the API does
@@ -4910,6 +4976,7 @@ impl Backend {
                 }
                 return Ok(self.restore_trashed(&asset, now, None));
             }
+            ("POST", "rollback") => return self.rollback_version(asset, now),
             ("GET", "children") => {
                 return self.page(q, id, |child| child["parentId"] == id);
             }
@@ -5316,11 +5383,17 @@ impl Backend {
             )
             .response();
         }
-        if resource == "original" && grant.as_ref().is_some_and(|grant| !grant.original) {
+        // Like the CDN (isGrantScopeCovering): the original only with an original grant, and
+        // under a lens's grant only that lens's rendered and preview images, without overlays of
+        // the URL's own.
+        if grant
+            .as_ref()
+            .is_some_and(|grant| !grant_covers(&grant.scope, resource, &selector))
+        {
             return custom(
-                ErrorCode::SignedUrlOriginalNotGranted.as_str(),
+                ErrorCode::SignedUrlNotGranted.as_str(),
                 403,
-                "This signed asset URL doesn't grant the original file",
+                "This signed asset URL doesn't grant this resource",
             )
             .response();
         }
@@ -5688,6 +5761,7 @@ impl Backend {
             ("PATCH", ["assets", _]) => "assets.update",
             ("DELETE", ["assets", _]) => "assets.delete",
             ("POST", ["assets", _, "restore"]) => "assets.restore",
+            ("POST", ["assets", _, "rollback"]) => "assets.rollback",
             ("GET", ["assets", _, "children"]) => "assets.listChildren",
             ("GET", ["assets", _, "versions"]) => "assets.listVersions",
             ("GET", ["assets", _, "similar"]) => "assets.findSimilar",
@@ -6317,6 +6391,31 @@ fn hash_distance(a: &str, b: &str) -> Option<u32> {
         let y = u64::from_str_radix(&b[start..start + 16], 16).ok()?;
         Some(distance + (x ^ y).count_ones())
     })
+}
+
+/// Whether a grant's scope serves the resource and selector asked for, as the CDN decides: the
+/// original's scope serves everything, `All` everything but the original, and a lens's scope only
+/// that lens's `rendered` and `preview` images, with no overlays of the URL's own; info stays
+/// readable.
+fn grant_covers(
+    scope: &crate::asset_grant::GrantScope,
+    resource: &str,
+    selector: &crate::contract_checks::TransformSelector,
+) -> bool {
+    use crate::asset_grant::GrantScope;
+    match scope {
+        GrantScope::Original => true,
+        GrantScope::All => resource != "original",
+        GrantScope::Lens(_) if resource == "info" => true,
+        GrantScope::Lens(lens) => {
+            matches!(resource, "rendered" | "preview")
+                && selector.lens.as_deref() == Some(lens.as_str())
+                && !selector
+                    .options
+                    .as_ref()
+                    .is_some_and(|options| options.contains_key("overlays"))
+        }
+    }
 }
 
 #[cfg(test)]

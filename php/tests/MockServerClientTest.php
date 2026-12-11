@@ -157,7 +157,7 @@ final class MockServerClientTest extends TestCase
         self::assertSame(200, $mock->fetchCdn($original)->getStatusCode());
         $rendered = $mock->client()->cdn->signAssetUrl(['assetId' => $asset['id'], 'resource' => 'rendered'])['url'];
         $refused = $mock->fetchCdn(substr($rendered, 0, -strlen('/rendered')) . '/original');
-        self::assertSame([403, ErrorCodes::SIGNED_URL_ORIGINAL_NOT_GRANTED], [$refused->getStatusCode(), json_decode((string) $refused->getBody(), true)['code']]);
+        self::assertSame([403, ErrorCodes::SIGNED_URL_NOT_GRANTED], [$refused->getStatusCode(), json_decode((string) $refused->getBody(), true)['code']]);
         self::assertSame($asset['id'], $mock->client()->cdn->getAssetInfo($original)['id']);
     }
 

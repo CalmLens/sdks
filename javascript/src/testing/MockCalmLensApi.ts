@@ -155,6 +155,7 @@ const MOCK_OPERATIONS = [
   "assets.delete",
   "assets.restore",
   "assets.listVersions",
+  "assets.rollback",
   "assets.batch",
   "text.classify",
   "cdn.serve",
@@ -687,7 +688,7 @@ const readApiKeyGrant = async (
   projectId: string,
   now: number,
 ): Promise<
-  | { asset: { assetId: string } | { externalId: string }; original: boolean; expiresAt: number }
+  | { asset: { assetId: string } | { externalId: string }; scope: GrantScope; expiresAt: number }
   | "lifetime"
   | undefined
 > => {
@@ -711,7 +712,34 @@ const readApiKeyGrant = async (
   const actual = bytes.subarray(bytes.length - ASSET_GRANT_MAC_BYTES);
   if (expected.length !== actual.length || expected.some((byte, index) => byte !== actual[index]))
     return undefined;
-  return { asset: decoded.asset, original: decoded.original, expiresAt: decoded.expiresAt };
+  return { asset: decoded.asset, scope: decoded.scope, expiresAt: decoded.expiresAt };
+};
+
+/** `asset/version-not-restorable`, with why. */
+const notRestorable = (reason: string) =>
+  fail(API_ERROR_CODES.ASSET_VERSION_NOT_RESTORABLE, { details: { reason } });
+
+/** What a key-signed grant serves: `all`, `original` or one lens's images. */
+type GrantScope = NonNullable<ReturnType<typeof decodeApiKeyAssetGrantPayload>>["scope"];
+
+/**
+ * Whether a grant serves the resource and selector asked for, as the CDN decides: `original`
+ * serves everything, `all` everything but the original, and a lens's scope only that lens's
+ * `rendered` and `preview` images, with no overlays of the URL's own; info stays readable.
+ */
+const grantCovers = (
+  scope: GrantScope,
+  resource: string,
+  selector: { lens?: string; options?: Record<string, unknown> },
+) => {
+  if (scope === "original") return true;
+  if (scope === "all") return resource !== "original";
+  if (resource === "info") return true;
+  return (
+    (resource === "rendered" || resource === "preview") &&
+    selector.lens === scope.lens &&
+    selector.options?.overlays === undefined
+  );
 };
 
 /**
@@ -1613,6 +1641,8 @@ const operationsOf = (request: MockRequest): MockCalmLensOperation[] => {
       return ["assets.removeContent"];
     case "restore":
       return ["assets.restore"];
+    case "rollback":
+      return ["assets.rollback"];
     case "versions":
       return ["assets.listVersions"];
     case "children":
@@ -2757,6 +2787,8 @@ export class MockCalmLensApi {
           return [200, await this.removeContent(await this.findOwnAsset(id))];
         case "POST restore":
           return [200, await this.restoreAsset(id)];
+        case "POST rollback":
+          return [200, await this.rollbackVersion(id)];
         case "GET versions":
           return [200, await this.listVersions(id, request.query)];
       }
@@ -4388,6 +4420,57 @@ export class MockCalmLensApi {
     if (holder)
       throw fail(API_ERROR_CODES.ASSET_EXTERNAL_ID_TAKEN, { details: { assetId: holder.id } });
     return this.restoreTrashed(asset);
+  }
+
+  /**
+   * `POST /assets/:assetId/rollback`, as the API makes an earlier version current again
+   * (rollbackAssetVersion): the versions after it leave the chain as standalone assets without an
+   * external ID, and it takes the external ID back.
+   */
+  private async rollbackVersion(assetId: string): Promise<Asset> {
+    const asset = await this.findOwnAsset(assetId);
+    if (asset.externalId && !asset.replacedByAssetId) return asset;
+    const externalId = asset.versionExternalId;
+    if (!asset.replacedByAssetId || !externalId) throw notRestorable("not-a-version");
+    if (asset.trashedAt) throw notRestorable("trashed");
+    if (asset.content.status === "removed") throw notRestorable("content-removed");
+    const { moderation } = asset.classification;
+    const approved =
+      (moderation.decision === "allowed" || moderation.decision === "limited") &&
+      moderation.pendingReview?.reason !== "held" &&
+      moderation.pendingReview?.reason !== "uncertain";
+    if (!approved) throw notRestorable("not-approved");
+    const now = this.now();
+    let holder: Asset | undefined;
+    const seen = new Set([asset.id]);
+    for (
+      let newer = await this.databaseStorage.getAsset(asset.replacedByAssetId);
+      newer && !seen.has(newer.id);
+      newer = newer.replacedByAssetId
+        ? await this.databaseStorage.getAsset(newer.replacedByAssetId)
+        : undefined
+    ) {
+      seen.add(newer.id);
+      if (holdsExternalId(newer, externalId)) holder = newer;
+      await this.databaseStorage.updateAsset({
+        ...newer,
+        externalId: null,
+        versionExternalId: null,
+        previousAssetId: null,
+        replacedByAssetId: null,
+        updatedAt: now,
+      });
+    }
+    const current = await this.databaseStorage.updateAsset({
+      ...asset,
+      externalId,
+      versionExternalId: null,
+      replacedByAssetId: null,
+      updatedAt: now,
+    });
+    if (holder)
+      this.recordLifecycleEvent("asset.replaced", holder, { replacedByAssetId: asset.id });
+    return current;
   }
 
   /** The live asset other than `asset` that holds `asset`'s externalId, if any. */
@@ -6620,12 +6703,14 @@ export class MockCalmLensApi {
         url,
       );
     }
-    if (resource === "original" && grant && !grant.original) {
+    // Like the CDN (isGrantScopeCovering): the original only with an original grant, and under a
+    // lens's grant only that lens's rendered and preview images, without overlays of the URL's own.
+    if (grant && !grantCovers(grant.scope, resource, selector)) {
       return this.jsonResponse(
         403,
         {
-          code: "signed-url/original-not-granted",
-          message: "This signed asset URL doesn't grant the original file",
+          code: "signed-url/not-granted",
+          message: "This signed asset URL doesn't grant this resource",
         },
         url,
       );

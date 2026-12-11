@@ -209,6 +209,10 @@ class AsyncAssets:
         """Like :meth:`calmlens.client.Assets.restore`, awaitable."""
         return await _run(lambda: self._sync.restore(asset_id=asset_id, options=options))
 
+    async def rollback(self, *, asset_id: str, options: RequestOptions | None = None) -> Asset:
+        """Like :meth:`calmlens.client.Assets.rollback`, awaitable."""
+        return await _run(lambda: self._sync.rollback(asset_id=asset_id, options=options))
+
     async def batch(self, *, asset_ids: List[str], operation: AssetBatchOperation, tags: List[str] = _UNSET, folder_id: str | None = _UNSET, metadata: List[MetadataItemParams] = _UNSET, options: RequestOptions | None = None) -> BatchAssetsResponse:
         """Like :meth:`calmlens.client.Assets.batch`, awaitable."""
         return await _run(lambda: self._sync.batch(asset_ids=asset_ids, operation=operation, tags=tags, folder_id=folder_id, metadata=metadata, options=options))

@@ -337,6 +337,8 @@ blocking_methods!(AssetsClient => assets {
     fn delete(options: AssetId) -> Result<()>;
     /// See [`crate::AssetsClient::restore`].
     fn restore(options: AssetId) -> Result<Asset>;
+    /// See [`crate::AssetsClient::rollback`].
+    fn rollback(options: AssetId) -> Result<Asset>;
     /// See [`crate::AssetsClient::batch`].
     fn batch(options: BatchAssets) -> Result<BatchAssetsResponse>;
     /// See [`crate::AssetsClient::move_asset`].

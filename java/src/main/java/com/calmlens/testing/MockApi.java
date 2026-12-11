@@ -298,7 +298,7 @@ final class MockApi {
       "assets.list", "assets.iterate", "assets.search", "assets.retrieve", "assets.waitForDecision", "assets.update",
       "assets.listChildren", "assets.iterateChildren", "assets.findSimilar", "assets.listTimeline", "assets.iterateTimeline", "assets.create",
       "assets.classify", "assets.uploadPart", "assets.move", "assets.retry", "assets.decide", "assets.requestReview",
-      "assets.retrieveByExternalId", "assets.removeContent", "assets.restore", "assets.listVersions", "assets.iterateVersions",
+      "assets.retrieveByExternalId", "assets.removeContent", "assets.restore", "assets.rollback", "assets.listVersions", "assets.iterateVersions",
       "assets.delete", "assets.batch", "text.classify", "cdn.serve", "cdn.getAssetInfo", "events.list", "events.pages", "events.retrieveAsset",
       "folders.list", "folders.iterate", "folders.retrieve", "folders.create", "folders.update", "folders.delete", "folders.move",
       "authors.list", "authors.retrieve", "authors.listSignals", "authors.update", "authors.delete", "authors.export",
@@ -439,6 +439,7 @@ final class MockApi {
       case "assets GET similar" -> Set.of("assets.findSimilar");
       case "assets GET versions" -> Set.of("assets.listVersions", "assets.iterateVersions");
       case "assets POST restore" -> Set.of("assets.restore");
+      case "assets POST rollback" -> Set.of("assets.rollback");
       case "assets DELETE content" -> Set.of("assets.removeContent");
       case "assets POST retry" -> Set.of("assets.retry");
       case "assets POST decision" -> Set.of("assets.decide");
@@ -2399,6 +2400,47 @@ final class MockApi {
    * version holding the external ID back through each one it replaced. {@code cursor} is the ID of
    * the next, older version, as {@code nextCursor} gave it; an unknown one gives an empty page.
    */
+  /** {@code asset/version-not-restorable}, with why. */
+  private static Failure notRestorable(String reason) {
+    return Failure.of(ErrorCodes.ASSET_VERSION_NOT_RESTORABLE, Map.of("reason", reason));
+  }
+
+  /**
+   * {@code POST /assets/:assetId/rollback}, as the API makes an earlier version current again
+   * (rollbackAssetVersion): the versions after it leave the chain as standalone assets without an
+   * external ID, and it takes the external ID back.
+   */
+  private JsonObject rollbackVersion(JsonObject asset, long now) throws Failure {
+    if (str(asset, "externalId") != null && !str(asset, "externalId").isEmpty() && str(asset, "replacedByAssetId") == null) return asset;
+    String externalId = str(asset, "versionExternalId");
+    if (str(asset, "replacedByAssetId") == null || externalId == null || externalId.isEmpty()) throw notRestorable("not-a-version");
+    if (isTrashed(asset)) throw notRestorable("trashed");
+    if ("removed".equals(str(asset.getAsJsonObject("content"), "status"))) throw notRestorable("content-removed");
+    JsonObject moderation = asset.getAsJsonObject("classification").getAsJsonObject("moderation");
+    String decision = str(moderation, "decision");
+    String reason = moderation.get("pendingReview") instanceof JsonObject pending ? str(pending, "reason") : null;
+    boolean approved = ("allowed".equals(decision) || "limited".equals(decision)) && !"held".equals(reason) && !"uncertain".equals(reason);
+    if (!approved) throw notRestorable("not-approved");
+    String id = str(asset, "id");
+    Set<String> seen = new HashSet<>(List.of(id));
+    for (JsonObject newer = storage.assets.get(str(asset, "replacedByAssetId")); newer != null && seen.add(str(newer, "id"));) {
+      String next = str(newer, "replacedByAssetId");
+      // Recorded while the holder still has the external ID, as the event names it.
+      if (externalId.equals(str(newer, "externalId")) && !isTrashed(newer)) lifecycle("asset.replaced", newer, API_KEY_ACTOR, null, id);
+      newer.add("externalId", JsonNull.INSTANCE);
+      newer.add("versionExternalId", JsonNull.INSTANCE);
+      newer.add("previousAssetId", JsonNull.INSTANCE);
+      newer.add("replacedByAssetId", JsonNull.INSTANCE);
+      newer.addProperty("updatedAt", now);
+      newer = next == null ? null : storage.assets.get(next);
+    }
+    asset.addProperty("externalId", externalId);
+    asset.add("versionExternalId", JsonNull.INSTANCE);
+    asset.add("replacedByAssetId", JsonNull.INSTANCE);
+    asset.addProperty("updatedAt", now);
+    return asset;
+  }
+
   private JsonObject listVersions(JsonObject asset, JsonObject q) throws Failure {
     long pageSize = bounded(q, "pageSize", DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE);
     java.util.function.Function<String, JsonObject> inProject = versionId -> {
@@ -2737,10 +2779,29 @@ final class MockApi {
         EventFact.of("review-id", reviewId, null), EventFact.of("note", note, null), EventFact.of("reporter-id", reporterId, null)));
   }
 
-  /** A key-signed grant the mock CDN accepted. */
-  record MockGrant(String assetId, String externalId, boolean original, long expiresAt) {}
+  /**
+   * A key-signed grant the mock CDN accepted. Its scope is the payload's: empty for every resource
+   * but the original, {@code o} for the original too, or {@code @} and a lens for only that lens's
+   * images.
+   */
+  record MockGrant(String assetId, String externalId, String scope, long expiresAt) {
+    /**
+     * Whether it serves {@code resource} with {@code selector}, as the CDN decides
+     * (isGrantScopeCovering): {@code o} serves everything, an empty scope everything but the
+     * original, and a lens's scope only that lens's {@code rendered} and {@code preview} images,
+     * with no overlays of the URL's own; info stays readable.
+     */
+    boolean covers(String resource, ClientAccess.TransformSelector selector) {
+      if (scope.equals("o")) return true;
+      if (scope.isEmpty()) return !resource.equals("original");
+      if (resource.equals("info")) return true;
+      return (resource.equals("rendered") || resource.equals("preview"))
+          && scope.substring(1).equals(selector.lens())
+          && (selector.options() == null || !selector.options().has("overlays"));
+    }
+  }
 
-  private static final Pattern GRANT_PAYLOAD = Pattern.compile("k1\\.([0-9A-Za-z_-]+)\\.([0-9a-z]+)\\.(o?)\\.(.+)", Pattern.DOTALL);
+  private static final Pattern GRANT_PAYLOAD = Pattern.compile("k1\\.([0-9A-Za-z_-]+)\\.([0-9a-z]+)\\.(|o|@[a-z0-9-]{1,50})\\.(.+)", Pattern.DOTALL);
 
   /**
    * Reads a grant {@code cdn.signAssetUrl} signed with the mock client's key for this project, as
@@ -2770,12 +2831,12 @@ final class MockApi {
       return null;
     }
     String asset = match.group(4);
-    boolean original = match.group(3).equals("o");
-    String expected = ClientAccess.Holder.get().signAssetGrant(clientApiKey, projectId, asset, original, expiry);
+    String scope = match.group(3);
+    String expected = ClientAccess.Holder.get().signAssetGrant(clientApiKey, projectId, asset, scope, expiry);
     if (!java.security.MessageDigest.isEqual(expected.getBytes(StandardCharsets.UTF_8), segment.getBytes(StandardCharsets.UTF_8))) return null;
     boolean external = asset.startsWith("ext:");
     if (external ? asset.length() == 4 : !asset.matches("[0-9A-Za-z_-]+")) return null;
-    return new MockGrant(external ? null : asset, external ? asset.substring(4) : null, original, expiry * 1000);
+    return new MockGrant(external ? null : asset, external ? asset.substring(4) : null, scope, expiry * 1000);
   }
 
 
@@ -2850,6 +2911,7 @@ final class MockApi {
         JsonObject taker = externalIdHolder(str(asset, "externalId"), str(asset, "id"));
         if (taker != null) throw Failure.of(ErrorCodes.ASSET_EXTERNAL_ID_TAKEN, Map.of("assetId", str(taker, "id")));
         return restoreTrashed(asset, null);
+      case "POST rollback": return rollbackVersion(asset, now);
       case "GET versions": return listVersions(asset, q);
       case "POST review-requests": return requestReview(asset, body, now);
       case "POST move": {
@@ -4731,6 +4793,9 @@ final class MockApi {
     return page(items, q, Json.write(scope), clause("createdAt", "asc"));
   }
 
+  /** The widths unsigned URLs may ask for when a project lists none, as the API's default. */
+  private static final int[] DEFAULT_UNSIGNED_TRANSFORM_WIDTHS = {320, 640, 960, 1280, 1920, 2560};
+
   private JsonObject toProjectSettings() {
     JsonObject settings = new JsonObject();
     settings.addProperty("retainContent", true);
@@ -4750,6 +4815,15 @@ final class MockApi {
     if (projectSettingsValues.get("humanReview") instanceof JsonObject chosen)
       chosen.deepCopy().entrySet().forEach(entry -> humanReview.add(entry.getKey(), entry.getValue()));
     settings.add("humanReview", humanReview);
+    // Like the API (getUnsignedTransforms): the default widths and no heights, each list replaced whole.
+    JsonObject unsigned = new JsonObject();
+    JsonArray widths = new JsonArray();
+    for (int width : DEFAULT_UNSIGNED_TRANSFORM_WIDTHS) widths.add(width);
+    unsigned.add("widths", widths);
+    unsigned.add("heights", new JsonArray());
+    if (projectSettingsValues.get("unsignedTransforms") instanceof JsonObject chosen)
+      chosen.deepCopy().entrySet().forEach(entry -> unsigned.add(entry.getKey(), entry.getValue()));
+    settings.add("unsignedTransforms", unsigned);
     JsonObject resource = new JsonObject();
     resource.addProperty("projectId", projectId);
     resource.addProperty("revision", settingsRevision);
@@ -5294,8 +5368,10 @@ final class MockApi {
     // Like the CDN, a grant counts only while its key may share the asset's folder.
     if (grant != null && !canShare(str(asset, "folderId")))
       return error(new Failure(ErrorCodes.SIGNED_URL_INVALID, 403, "The signed asset URL's grant is invalid"));
-    if (resource.equals("original") && grant != null && !grant.original())
-      return error(new Failure(ErrorCodes.SIGNED_URL_ORIGINAL_NOT_GRANTED, 403, "This signed asset URL doesn't grant the original file"));
+    // Like the CDN: the original only with an original grant, and under a lens's grant only that
+    // lens's rendered and preview images, without overlays of the URL's own.
+    if (grant != null && !grant.covers(resource, selector))
+      return error(new Failure(ErrorCodes.SIGNED_URL_NOT_GRANTED, 403, "This signed asset URL doesn't grant this resource"));
     Failure notAvailable = new Failure("asset/not-available", 403, "Asset is not available");
     String status = str(asset.getAsJsonObject("classification").getAsJsonObject("moderation"), "decision");
     boolean isPublic = "public".equals(str(asset, "visibility"));

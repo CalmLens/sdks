@@ -2219,6 +2219,20 @@ impl AssetsClient<'_> {
             )
             .await
     }
+    /// Makes an earlier version of an asset current again (`POST /assets/:assetId/rollback`): it
+    /// takes back the `external_id`, and the versions uploaded after it leave the chain as
+    /// standalone assets. The current version is returned as it is. Fails with
+    /// `asset/version-not-restorable` (its details' `reason` says why) for an asset that was never
+    /// a version, is in the trash, had its content removed or isn't approved for everyone.
+    pub async fn rollback(&self, options: AssetId) -> Result<Asset> {
+        let path = format!("/assets/{}/rollback", id(&options.asset_id)?);
+        self.0
+            .call(
+                self.0
+                    .prepare_for("assets.rollback", Method::POST, &path, &[])?,
+            )
+            .await
+    }
     /// Runs one [`AssetBatchOperation`] on up to 500 assets in one request
     /// (`POST /projects/:projectId/assets/batch`): delete (into the trash, or for good), restore,
     /// remove content, add or remove `tags`, move to `folder_id`, or set `metadata`. Every asset
@@ -3562,7 +3576,7 @@ pub(crate) fn sign_asset_url(
     options: SignAssetUrlOptions,
     now: u64,
 ) -> Result<SignedAssetUrl> {
-    use crate::asset_grant::{sign, GrantAsset, GrantClaims};
+    use crate::asset_grant::{sign, GrantAsset, GrantClaims, GrantScope};
 
     let expires_in = options.expires_in.unwrap_or(DEFAULT_SIGNED_URL_EXPIRES_IN);
     if expires_in < 1 {
@@ -3581,6 +3595,20 @@ pub(crate) fn sign_asset_url(
         transform: options.transform.as_ref(),
         viewer_claims: options.viewer_claims.as_ref(),
     };
+    let resource = location.resource();
+    let scope = match location.lens {
+        Some(_)
+            if resource != CdnResource::Rendered.as_str()
+                && resource != CdnResource::Preview.as_str() =>
+        {
+            return Err(invalid_argument(
+                "A URL signed for a lens serves only its rendered or preview image",
+            ));
+        }
+        Some(lens) => GrantScope::Lens(lens.to_owned()),
+        None if resource == CdnResource::Original.as_str() => GrantScope::Original,
+        None => GrantScope::All,
+    };
     let project_id = options.project_id.as_deref().unwrap_or(client_project_id);
     let project = id(project_id)?;
     // Like the CDN's grants, the expiry is whole seconds, rounded up.
@@ -3592,7 +3620,7 @@ pub(crate) fn sign_asset_url(
         &GrantClaims {
             project_id: project_id.to_owned(),
             asset,
-            original: location.resource() == CdnResource::Original.as_str(),
+            scope,
             expires_at,
         },
         api_key,

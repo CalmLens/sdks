@@ -87,7 +87,7 @@ module CalmLens
     # The methods {#fail_next_request} can target, by resource. Iterators are their list calls.
     OPERATIONS = { assets: %i[search list retrieve retrieve_by_external_id list_children list_versions find_similar list_timeline update
                               create classify upload_part move retry decide request_review wait_for_decision remove_content delete
-                              restore batch],
+                              restore rollback batch],
                    folders: %i[list retrieve create update delete move],
                    authors: %i[list retrieve update delete list_signals export delete_avatar end_sessions],
                    sites: %i[list create retrieve update delete list_assets list_authors list_uploaders import_comments],

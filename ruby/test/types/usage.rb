@@ -87,6 +87,7 @@ version = client.assets.classify(name: 'v2.txt', content: { data: 'v2', type: 't
                                  overwrite: true)
 versions = client.assets.list_versions(version.id, page_size: 10).auto_paging_each
                  .map { |item| [item.version_external_id, item.previous_asset_id, item.replaced_by_asset_id] }
+rolled_back = client.assets.rollback(version.id).external_id
 
 folder = client.folders.create(name: 'Inbox', parent_id: nil)
 client.folders.update(folder.id, name: 'Archive')
@@ -208,6 +209,7 @@ client.uploaders.delete(avatars&.id || 'upl_1')
 project_settings = client.project_settings.get
 client.project_settings.update(revision: project_settings.revision, settings: { block_unmoderated_assets: false, remote_url_rule: nil })
 client.project_settings.update(settings: { ai_media_search_enabled: true }, search_indexing_budget_units: 120)
+client.project_settings.patch(settings: { unsigned_transforms: { widths: [480, 960] } }).settings.unsigned_transforms.heights.sum
 sampled_percent = project_settings.settings.human_review.allowed_sample_percent
 fields = client.metadata_fields.ensure(fields: [{ id: 'userId', title: 'User', type: 'string', icon: 'user', color: '#2563eb' }])
 client.metadata_fields.list.fields.map(&:id)
@@ -300,4 +302,4 @@ painted = CalmLens::TestInputs.paint_image('violence', test_input_key).png
  children, matched, expires, available, lens_width, url, renditions, embed, hls, bytes, webhook_status, webhook_test, earlier,
  author, completed, answered, fetched, signed_code, scored, phrase, painted, automated, decided_by, reviewer_note, regional, batched,
  webhook_actor, segments, lens_names, mode, token, flagged, webhook_facts, sampled_percent, custom_call, from_env, queued_review,
- mock_key_id, restored, trash, versions]
+ mock_key_id, restored, trash, versions, rolled_back]

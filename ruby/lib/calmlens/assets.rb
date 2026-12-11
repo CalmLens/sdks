@@ -281,6 +281,20 @@ module CalmLens
       end
     end
 
+    # Makes an earlier version of an asset current again: it takes back the `external_id`, and the
+    # versions uploaded after it leave the chain as standalone assets. The current version is
+    # returned as it is.
+    # @param asset_id [String]
+    # @return [Asset]
+    # @raise [ConflictError] `asset/version-not-restorable` (its `details['reason']` says why) for an
+    #   asset that was never a version, is in the trash, had its content removed or isn't approved
+    #   for everyone.
+    def rollback(asset_id, **options)
+      call(with_ids(options, asset_id: asset_id), __method__) do |api, request|
+        build(Asset, request('POST', "#{asset_path(api)}/rollback", request_options: request))
+      end
+    end
+
     # Runs one operation on up to 500 assets in one request. Every asset must exist in the project
     # and the key needs `assets:delete` (or `assets:update` to tag, move or edit metadata) for its
     # folder, and `delete` and `restore` can't name an asset extracted from another

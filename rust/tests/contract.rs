@@ -2057,6 +2057,7 @@ fn references() -> BTreeSet<&'static str> {
         "assets().remove_content" => ServerClient::assets, AssetsClient::remove_content;
         "assets().delete" => ServerClient::assets, AssetsClient::delete;
         "assets().restore" => ServerClient::assets, AssetsClient::restore;
+        "assets().rollback" => ServerClient::assets, AssetsClient::rollback;
         "assets().move_asset" => ServerClient::assets, AssetsClient::move_asset;
         "assets().batch" => ServerClient::assets, AssetsClient::batch;
         "assets().retry" => ServerClient::assets, AssetsClient::retry;

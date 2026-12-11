@@ -15,6 +15,7 @@ public final class ProjectSettings extends CalmLensObject {
   @Required private Boolean autoTaggingEnabled;
   @Required private Boolean aiMediaSearchEnabled;
   private RemoteUrlRule remoteUrlRule;
+  @Required private UnsignedTransforms unsignedTransforms;
   @Required private HumanReviewSettings humanReview;
 
   private ProjectSettings() {}
@@ -42,6 +43,13 @@ public final class ProjectSettings extends CalmLensObject {
 
   /** @return the domains accepted when content is submitted by URL for every public domain; empty when the API sends none */
   public Optional<RemoteUrlRule> getRemoteUrlRule() { return Optional.ofNullable(remoteUrlRule); }
+
+  /**
+   * @return the widths and heights a delivery URL may ask for without a signature (by default the
+   *     widths 320, 640, 960, 1280, 1920 and 2560 and no heights); other transform options need a
+   *     signed URL
+   */
+  public UnsignedTransforms getUnsignedTransforms() { return required(unsignedTransforms, "unsignedTransforms"); }
 
   /** @return which automated decisions are sampled into the human review queue */
   public HumanReviewSettings getHumanReview() { return required(humanReview, "humanReview"); }

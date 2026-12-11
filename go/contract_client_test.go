@@ -437,6 +437,8 @@ func invoke(t *testing.T, ctx context.Context, c *ServerClient, operation string
 		return fixtureCall{}, c.Assets.Delete(ctx, into[AssetIDOptions](t, args))
 	case "assets.restore":
 		return one(c.Assets.Restore(ctx, into[AssetIDOptions](t, args)))
+	case "assets.rollback":
+		return one(c.Assets.Rollback(ctx, into[AssetIDOptions](t, args)))
 	case "assets.batch":
 		return one(c.Assets.Batch(ctx, into[BatchAssetsOptions](t, args)))
 	case "assets.waitForDecision":

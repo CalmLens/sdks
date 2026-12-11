@@ -170,6 +170,7 @@ fn invoke_operation<'a>(
         "assets.removeContent" => call!(client.assets().remove_content(input(options)?)),
         "assets.delete" => call!(client.assets().delete(input(options)?)),
         "assets.restore" => call!(client.assets().restore(input(options)?)),
+        "assets.rollback" => call!(client.assets().rollback(input(options)?)),
         "assets.move" => call!(client.assets().move_asset(input(options)?)),
         "assets.batch" => call!(client.assets().batch(input(options)?)),
         "assets.listChildren" => call!(client.assets().list_children(input(options)?)),

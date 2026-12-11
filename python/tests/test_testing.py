@@ -347,7 +347,7 @@ class MockTests(unittest.TestCase):
         # Only a URL signed for the original serves it.
         rendered = c.cdn.sign_asset_url(asset_id=asset["id"], expires_in=2, resource="rendered")
         with c.fetch_cdn(rendered["url"].removesuffix("/rendered") + "/original") as response:
-            self.assertEqual(json.loads(response.read())["code"], error_codes.SIGNED_URL_ORIGINAL_NOT_GRANTED)
+            self.assertEqual(json.loads(response.read())["code"], error_codes.SIGNED_URL_NOT_GRANTED)
         # Another key's grant, and a changed grant, are refused.
         other = MockCalmLensServerClient(mock_options={"now": lambda: clock[0]}, project_id=c.project_id,
                                          api_key=c.api_key + "x")

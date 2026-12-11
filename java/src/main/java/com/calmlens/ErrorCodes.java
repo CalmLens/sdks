@@ -24,8 +24,11 @@ public final class ErrorCodes {
   public static final String SIGNED_URL_EXPIRED = "signed-url/expired";
   /** {@code signed-url/invalid} (HTTP 403). */
   public static final String SIGNED_URL_INVALID = "signed-url/invalid";
-  /** {@code signed-url/original-not-granted} (HTTP 403). */
-  public static final String SIGNED_URL_ORIGINAL_NOT_GRANTED = "signed-url/original-not-granted";
+  /**
+   * {@code signed-url/not-granted} (HTTP 403): the signed URL doesn't grant the resource asked for,
+   * such as the original under a URL not signed for it, or another lens's image under a lens's URL.
+   */
+  public static final String SIGNED_URL_NOT_GRANTED = "signed-url/not-granted";
   /** {@code validation/invalid-request} (HTTP 400). */
   public static final String VALIDATION_INVALID_REQUEST = "validation/invalid-request";
   /** {@code validation/invalid-type} (HTTP 400). */
@@ -152,6 +155,11 @@ public final class ErrorCodes {
   public static final String ASSET_NOT_REVIEWABLE = "asset/not-reviewable";
   /** {@code asset/not-trashed} (HTTP 409): the asset isn't in the trash, so there is nothing to restore. */
   public static final String ASSET_NOT_TRASHED = "asset/not-trashed";
+  /**
+   * {@code asset/version-not-restorable} (HTTP 409): the asset can't be made the current version
+   * again; {@code details.reason} says why.
+   */
+  public static final String ASSET_VERSION_NOT_RESTORABLE = "asset/version-not-restorable";
   /**
    * {@code asset/external-id-taken} (HTTP 409): another asset now has the trashed asset's external ID,
    * so it can't be restored.
@@ -355,7 +363,7 @@ public final class ErrorCodes {
       Map.entry(ASSET_REGIONAL_EVIDENCE_REQUIRED, 403),
       Map.entry(SIGNED_URL_EXPIRED, 403),
       Map.entry(SIGNED_URL_INVALID, 403),
-      Map.entry(SIGNED_URL_ORIGINAL_NOT_GRANTED, 403),
+      Map.entry(SIGNED_URL_NOT_GRANTED, 403),
       Map.entry(VALIDATION_INVALID_REQUEST, 400),
       Map.entry(VALIDATION_INVALID_TYPE, 400),
       Map.entry(VALIDATION_TOO_SMALL, 400),
@@ -419,6 +427,7 @@ public final class ErrorCodes {
       Map.entry(ASSET_CONTENT_PURGED, 409),
       Map.entry(ASSET_NOT_REVIEWABLE, 409),
       Map.entry(ASSET_NOT_TRASHED, 409),
+      Map.entry(ASSET_VERSION_NOT_RESTORABLE, 409),
       Map.entry(ASSET_EXTERNAL_ID_TAKEN, 409),
       Map.entry(SUPPORT_TICKET_NOT_FOUND, 404),
       Map.entry(ASSET_DUPLICATE_EXTERNAL_ID, 409),

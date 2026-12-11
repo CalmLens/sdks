@@ -14,6 +14,7 @@ public final class ProjectSettingsParams extends ApiParams {
   private final @Nullable Boolean autoTaggingEnabled;
   private final @Nullable Boolean aiMediaSearchEnabled;
   private final @Nullable Patch<RemoteUrlRuleParams> remoteUrlRule;
+  private final @Nullable UnsignedTransformsParams unsignedTransforms;
   private final @Nullable HumanReviewSettingsParams humanReview;
 
   private ProjectSettingsParams(Builder builder) {
@@ -26,6 +27,7 @@ public final class ProjectSettingsParams extends ApiParams {
     this.autoTaggingEnabled = builder.autoTaggingEnabled;
     this.aiMediaSearchEnabled = builder.aiMediaSearchEnabled;
     this.remoteUrlRule = builder.remoteUrlRule;
+    this.unsignedTransforms = builder.unsignedTransforms;
     this.humanReview = builder.humanReview;
   }
 
@@ -56,6 +58,9 @@ public final class ProjectSettingsParams extends ApiParams {
   /** @return which remote URLs may be uploaded: empty when unset; a cleared option is sent as null (see {@link #isCleared(String)}) */
   public java.util.Optional<RemoteUrlRuleParams> getRemoteUrlRule() { return java.util.Optional.ofNullable(remoteUrlRule == null ? null : remoteUrlRule.get()); }
 
+  /** @return the widths and heights unsigned URLs may ask for (by default the widths 320 to 2560 and no heights); empty when unset */
+  public java.util.Optional<UnsignedTransformsParams> getUnsignedTransforms() { return java.util.Optional.ofNullable(unsignedTransforms); }
+
   /** @return human review settings; empty when unset */
   public java.util.Optional<HumanReviewSettingsParams> getHumanReview() { return java.util.Optional.ofNullable(humanReview); }
 
@@ -75,6 +80,7 @@ public final class ProjectSettingsParams extends ApiParams {
     private @Nullable Boolean autoTaggingEnabled;
     private @Nullable Boolean aiMediaSearchEnabled;
     private @Nullable Patch<RemoteUrlRuleParams> remoteUrlRule;
+    private @Nullable UnsignedTransformsParams unsignedTransforms;
     private @Nullable HumanReviewSettingsParams humanReview;
 
     private Builder() {}
@@ -133,6 +139,12 @@ public final class ProjectSettingsParams extends ApiParams {
      * @return this builder
      */
     public Builder clearRemoteUrlRule() { this.remoteUrlRule = Patch.clear(); return this; }
+
+    /**
+     * @param value the widths and heights unsigned URLs may ask for; null unsets it, returning it to its default
+     * @return this builder
+     */
+    public Builder setUnsignedTransforms(@Nullable UnsignedTransformsParams value) { this.unsignedTransforms = value; return this; }
 
     /**
      * @param value human review settings; null unsets it

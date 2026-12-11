@@ -18,7 +18,7 @@ class MockSignedUrlTest < Minitest::Test
     assert_equal [200, 'hello'], [mock.fetch_cdn(original).status, mock.fetch_cdn(original).body]
     rendered = mock.cdn.sign_asset_url(asset_id: asset['id'], resource: 'rendered')['url']
     refused = mock.fetch_cdn("#{rendered.delete_suffix('/rendered')}/original")
-    assert_equal [403, 'signed-url/original-not-granted'], [refused.status, JSON.parse(refused.body)['code']]
+    assert_equal [403, 'signed-url/not-granted'], [refused.status, JSON.parse(refused.body)['code']]
     # A URL ending in a resource reads the same info as its asset URL.
     assert_equal asset['id'], mock.cdn.get_asset_info(original)['id']
     assert_raises(CalmLens::InvalidArgumentError) { mock.cdn.sign_asset_url(asset_id: asset['id'], original: true) }
@@ -45,7 +45,7 @@ class MockSignedUrlTest < Minitest::Test
     url = mock.cdn.sign_asset_url(asset_id: asset['id'])['url']
     token = url[%r{/(sig_[\w-]+)/}, 1]
     tampered = url.sub(token, "#{token[0..-2]}#{token[-1] == 'A' ? 'B' : 'A'}")
-    long = CalmLens::CDN::AssetGrant.sign(key, 'project-1', { 'assetId' => asset['id'] }, false,
+    long = CalmLens::CDN::AssetGrant.sign(key, 'project-1', { 'assetId' => asset['id'] }, '',
                                           now + (CalmLens::CDN::MAX_SIGNED_URL_EXPIRES_IN * 1000) + 61_000)
     [foreign, tampered, url.sub(token, long)].each do |refused|
       response = mock.fetch_cdn(refused)

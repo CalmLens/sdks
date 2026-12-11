@@ -407,6 +407,23 @@ final class Assets extends Resource
     }
 
     /**
+     * Makes an earlier version of an asset current again: it takes back the `externalId`, and the
+     * versions uploaded after it leave the chain as standalone assets. The current version, or an
+     * asset never replaced that holds its external ID, is returned as it is. Fails with
+     * `asset/version-not-restorable` (its `details.reason` says why) for an asset that was never a
+     * version, is in the trash, had its content removed or isn't approved for everyone.
+     *
+     * @param array{assetId: string} $params
+     * @param RequestOptions $requestOptions
+     * @return Asset
+     */
+    public function rollback(array $params, array $requestOptions = []): Asset
+    {
+        [$api, $request] = $this->split($params, __FUNCTION__, $requestOptions);
+        return $this->model(Asset::class, $this->session->request('POST', $this->path($api, 'assets', 'assetId') . '/rollback', options: $request));
+    }
+
+    /**
      * Runs one operation on up to 500 assets: `delete` (into the trash, or for good), `restore`,
      * `remove-content`, `add-tags` or `remove-tags` (with `tags`), `move` (with `folderId`) or
      * `update-metadata` (with `metadata`). Every asset must exist in the project and the key needs

@@ -315,6 +315,19 @@ func (s *AssetsService) Restore(ctx context.Context, options AssetIDOptions) (*A
 	return s.assetRequest(ctx, "POST", options.AssetID, "/restore", nil)
 }
 
+// Rollback makes an earlier version of an asset current again: it takes back the ExternalID, and
+// the versions uploaded after it leave the chain as standalone assets. The current version is
+// returned as it is. It fails with CodeAssetVersionNotRestorable (its details' reason says why)
+// for an asset that was never a version, is in the trash, had its content removed or isn't
+// approved for everyone.
+func (s *AssetsService) Rollback(ctx context.Context, options AssetIDOptions) (*Asset, error) {
+	ctx, paramsErr := withCall(ctx, "assets.rollback", options.Params)
+	if paramsErr != nil {
+		return nil, paramsErr
+	}
+	return s.assetRequest(ctx, "POST", options.AssetID, "/rollback", nil)
+}
+
 // Batch runs one operation on up to 500 assets in one request: delete (into the trash, or for
 // good), restore, remove content, add or remove Tags, move into FolderID or set Metadata. Every
 // asset must exist in the project and the key needs assets:delete (assets:update to tag, move
