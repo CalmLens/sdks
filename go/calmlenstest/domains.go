@@ -138,10 +138,13 @@ func (m *MockServerClient) createDomain(body calmlens.JSON, now int64) (any, err
 	if cloudinaryPaths == absent {
 		cloudinaryPaths = false
 	}
+	id := m.options.CreateID("dom")
+	// The mock has no DNS to look in, so the domain never leaves pending-dns.
 	domain := calmlens.JSON{
-		"id": m.options.CreateID("dom"), "projectId": m.options.ProjectID, "siteId": siteID, "hostname": hostname,
+		"id": id, "projectId": m.options.ProjectID, "siteId": siteID, "hostname": hostname,
 		"status": "pending-dns", "dnsRecord": calmlens.JSON{"type": "CNAME", "name": hostname, "value": domainCNAMETarget},
-		"problems": []any{}, "cloudinaryPaths": cloudinaryPaths, "checkedAt": nil, "createdAt": now, "updatedAt": now,
+		"verificationRecord": calmlens.JSON{"type": "TXT", "name": "_calmlens-verification." + hostname, "value": "calmlens-verification=" + id},
+		"problems":           []any{}, "cloudinaryPaths": cloudinaryPaths, "checkedAt": nil, "createdAt": now, "updatedAt": now,
 	}
 	m.domains[text(domain["id"])] = domain
 	return domain, nil

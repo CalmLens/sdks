@@ -3970,11 +3970,17 @@ final class MockApi {
     if (domains.stream().anyMatch(d -> hostname.equals(str(d, "hostname"))))
       throw Failure.of(ErrorCodes.CUSTOM_DOMAIN_HOSTNAME_TAKEN, Map.of("hostname", hostname));
     JsonObject domain = new JsonObject();
-    domain.addProperty("id", createId("dom"));
+    String domainId = createId("dom");
+    domain.addProperty("id", domainId);
     domain.addProperty("projectId", projectId);
     domain.add("siteId", siteId == null ? JsonNull.INSTANCE : siteId.deepCopy());
     domain.addProperty("hostname", hostname);
     domain.addProperty("status", "pending-dns");
+    JsonObject verificationRecord = new JsonObject();
+    verificationRecord.addProperty("type", "TXT");
+    verificationRecord.addProperty("name", "_calmlens-verification." + hostname);
+    verificationRecord.addProperty("value", "calmlens-verification=" + domainId);
+    domain.add("verificationRecord", verificationRecord);
     JsonObject dnsRecord = new JsonObject();
     dnsRecord.addProperty("type", "CNAME");
     dnsRecord.addProperty("name", hostname);

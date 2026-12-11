@@ -23332,6 +23332,11 @@
                   "name": "example",
                   "value": "example"
                 },
+                "verificationRecord": {
+                  "type": "CNAME",
+                  "name": "example",
+                  "value": "example"
+                },
                 "problems": [],
                 "cloudinaryPaths": false,
                 "checkedAt": null,
@@ -23344,6 +23349,11 @@
                 "hostname": "images.example.com",
                 "status": "pending-dns",
                 "dnsRecord": {
+                  "type": "CNAME",
+                  "name": "example",
+                  "value": "example"
+                },
+                "verificationRecord": {
                   "type": "CNAME",
                   "name": "example",
                   "value": "example"
@@ -23373,6 +23383,11 @@
                 "hostname": "images.example.com",
                 "status": "pending-dns",
                 "dnsRecord": {
+                  "type": "CNAME",
+                  "name": "example",
+                  "value": "example"
+                },
+                "verificationRecord": {
                   "type": "CNAME",
                   "name": "example",
                   "value": "example"
@@ -23411,6 +23426,11 @@
                   "name": "example",
                   "value": "example"
                 },
+                "verificationRecord": {
+                  "type": "CNAME",
+                  "name": "example",
+                  "value": "example"
+                },
                 "problems": [],
                 "cloudinaryPaths": false,
                 "checkedAt": null,
@@ -23427,6 +23447,11 @@
                   "name": "example",
                   "value": "example"
                 },
+                "verificationRecord": {
+                  "type": "CNAME",
+                  "name": "example",
+                  "value": "example"
+                },
                 "problems": [],
                 "cloudinaryPaths": false,
                 "checkedAt": null,
@@ -23439,6 +23464,11 @@
                 "hostname": "images.example.com",
                 "status": "pending-dns",
                 "dnsRecord": {
+                  "type": "CNAME",
+                  "name": "example",
+                  "value": "example"
+                },
+                "verificationRecord": {
                   "type": "CNAME",
                   "name": "example",
                   "value": "example"

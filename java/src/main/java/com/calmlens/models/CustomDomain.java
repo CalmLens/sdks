@@ -8,8 +8,9 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * A hostname of your own that serves the project's assets. Add its {@link #getDnsRecord() DNS record} at your DNS provider; it
- * becomes {@link CustomDomainStatus#ACTIVE active} once it points at CalmLens and its certificate is issued.
+ * A hostname of your own that serves the project's assets. Add its {@link #getVerificationRecord() ownership record} and
+ * {@link #getDnsRecord() DNS record} at your DNS provider; it becomes {@link CustomDomainStatus#ACTIVE active} once both are found
+ * and its certificate is issued.
  */
 public final class CustomDomain extends CalmLensObject {
   @Required private String id;
@@ -17,6 +18,7 @@ public final class CustomDomain extends CalmLensObject {
   private String siteId;
   @Required private String hostname;
   @Required private CustomDomainStatus status;
+  @Required private CustomDomainDnsRecord verificationRecord;
   @Required private CustomDomainDnsRecord dnsRecord;
   @Required private List<String> problems;
   @Required private Boolean cloudinaryPaths;
@@ -41,7 +43,13 @@ public final class CustomDomain extends CalmLensObject {
   /** @return where the domain is in its setup */
   public CustomDomainStatus getStatus() { return required(status, "status"); }
 
-  /** @return the DNS record to add at your DNS provider */
+  /**
+   * @return the TXT record that proves you own the hostname. CalmLens routes nothing to the domain until it finds this record,
+   *     and removes a domain whose record isn't found within three days.
+   */
+  public CustomDomainDnsRecord getVerificationRecord() { return required(verificationRecord, "verificationRecord"); }
+
+  /** @return the CNAME record that points the hostname at CalmLens */
   public CustomDomainDnsRecord getDnsRecord() { return required(dnsRecord, "dnsRecord"); }
 
   /** @return what stops the domain from becoming active; empty when nothing does */

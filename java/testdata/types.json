@@ -24590,7 +24590,34 @@
           "properties": {
             "type": {
               "type": "string",
-              "const": "CNAME"
+              "enum": [
+                "CNAME",
+                "TXT"
+              ]
+            },
+            "name": {
+              "type": "string"
+            },
+            "value": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "type",
+            "name",
+            "value"
+          ],
+          "additionalProperties": false
+        },
+        "verificationRecord": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": [
+                "CNAME",
+                "TXT"
+              ]
             },
             "name": {
               "type": "string"
@@ -24639,6 +24666,7 @@
         "hostname",
         "status",
         "dnsRecord",
+        "verificationRecord",
         "problems",
         "cloudinaryPaths",
         "checkedAt",

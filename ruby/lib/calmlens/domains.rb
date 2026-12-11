@@ -2,8 +2,8 @@
 
 module CalmLens
   # Custom domains are hostnames of your own, such as `images.example.com`, that serve the project's
-  # assets. Add the returned `dns_record` at your DNS provider; a domain becomes `active` once it
-  # points at CalmLens and its certificate is issued. Reach it through {ServerClient#domains}.
+  # assets. Add the returned `verification_record` (TXT) and `dns_record` (CNAME) at your DNS
+  # provider; a domain becomes `active` once both are found and its certificate is issued. Reach it through {ServerClient#domains}.
   class Domains < Resource
     # The prefix of this resource's operations in Internal::OPTION_KEYS.
     OPERATIONS = 'domains'

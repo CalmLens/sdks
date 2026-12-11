@@ -380,6 +380,7 @@ module CalmLens
     hostname: ["hostname", nil],
     status: ["status", nil],
     dns_record: ["dnsRecord", [:model, "CalmLens::CustomDomain::DnsRecord"]],
+    verification_record: ["verificationRecord", [:model, "CalmLens::CustomDomain::DnsRecord"]],
     problems: ["problems", [:array, nil]],
     cloudinary_paths: ["cloudinaryPaths", nil],
     checked_at: ["checkedAt", nil],

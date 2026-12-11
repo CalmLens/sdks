@@ -3424,8 +3424,12 @@ module CalmLens
           fail!(ErrorCodes::CUSTOM_DOMAIN_HOSTNAME_TAKEN, details: { 'hostname' => hostname })
         end
         now = @now.call
-        domain = { 'id' => @create_id.call('dom'), 'projectId' => @project_id, 'siteId' => site_id, 'hostname' => hostname,
-                   'status' => 'pending-dns', 'dnsRecord' => { 'type' => 'CNAME', 'name' => hostname, 'value' => DOMAIN_CNAME_TARGET },
+        domain_id = @create_id.call('dom')
+        domain = { 'id' => domain_id, 'projectId' => @project_id, 'siteId' => site_id, 'hostname' => hostname,
+                   'status' => 'pending-dns',
+                   'verificationRecord' => { 'type' => 'TXT', 'name' => "_calmlens-verification.#{hostname}",
+                                             'value' => "calmlens-verification=#{domain_id}" },
+                   'dnsRecord' => { 'type' => 'CNAME', 'name' => hostname, 'value' => DOMAIN_CNAME_TARGET },
                    'problems' => [], 'cloudinaryPaths' => cloudinary_paths || false, 'checkedAt' => nil, 'createdAt' => now,
                    'updatedAt' => now }
         @state.domains[domain['id']] = domain

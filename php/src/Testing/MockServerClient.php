@@ -4783,8 +4783,11 @@ final class MockServerClient
             }
         }
         $now = ($this->now)();
-        $domain = ['id' => ($this->createId)('dom'), 'projectId' => $this->projectId, 'siteId' => $siteId, 'hostname' => $hostname,
-            'status' => 'pending-dns', 'dnsRecord' => ['type' => 'CNAME', 'name' => $hostname, 'value' => self::DOMAIN_CNAME_TARGET],
+        $domainId = ($this->createId)('dom');
+        $domain = ['id' => $domainId, 'projectId' => $this->projectId, 'siteId' => $siteId, 'hostname' => $hostname,
+            'status' => 'pending-dns',
+            'verificationRecord' => ['type' => 'TXT', 'name' => '_calmlens-verification.' . $hostname, 'value' => 'calmlens-verification=' . $domainId],
+            'dnsRecord' => ['type' => 'CNAME', 'name' => $hostname, 'value' => self::DOMAIN_CNAME_TARGET],
             'problems' => [], 'cloudinaryPaths' => $cloudinaryPaths ?? false, 'checkedAt' => null, 'createdAt' => $now, 'updatedAt' => $now];
         // Like the API, a new domain is 201 Created.
         $this->status = 201;

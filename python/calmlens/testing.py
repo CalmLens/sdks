@@ -4378,9 +4378,11 @@ class MockCalmLensServerClient(CalmLensServerClient):
         if any(domain["hostname"] == hostname for domain in self._domains.values()):
             raise _Failure(error_codes.CUSTOM_DOMAIN_HOSTNAME_TAKEN, details={"hostname": hostname})
         now = self.now()
+        domain_id = self.create_id("dom")
         domain: dict[str, Any] = {
-            "id": self.create_id("dom"), "projectId": self.project_id, "siteId": site_id if isinstance(site_id, str) else None,
+            "id": domain_id, "projectId": self.project_id, "siteId": site_id if isinstance(site_id, str) else None,
             "hostname": hostname, "status": "pending-dns",
+            "verificationRecord": {"type": "TXT", "name": f"_calmlens-verification.{hostname}", "value": f"calmlens-verification={domain_id}"},
             "dnsRecord": {"type": "CNAME", "name": hostname, "value": _DOMAIN_CNAME_TARGET}, "problems": [],
             "cloudinaryPaths": False if cloudinary_paths is _ABSENT else cloudinary_paths, "checkedAt": None,
             "createdAt": now, "updatedAt": now}

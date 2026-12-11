@@ -234,6 +234,7 @@ module CalmLens
     def hostname: () -> String
     def status: () -> ("pending-dns" | "pending-certificate" | "active" | "failed")
     def dns_record: () -> CustomDomain::DnsRecord
+    def verification_record: () -> CustomDomain::DnsRecord
     def problems: () -> Array[String]
     def cloudinary_paths: () -> bool
     def checked_at: () -> Integer?
@@ -561,7 +562,7 @@ module CalmLens
     def email: () -> bool
   end
   class CustomDomain::DnsRecord < Model
-    def type: () -> "CNAME"
+    def type: () -> ("CNAME" | "TXT")
     def name: () -> String
     def value: () -> String
   end

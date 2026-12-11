@@ -5951,6 +5951,11 @@
             "name": "images.dailybugle.example",
             "value": "domains.calmlens.com"
           },
+          "verificationRecord": {
+            "type": "TXT",
+            "name": "_calmlens-verification.images.dailybugle.example",
+            "value": "calmlens-verification=0123456789abcdef0123456789abcdef"
+          },
           "problems": [
             "The hostname's CNAME record doesn't point at CalmLens yet."
           ],
@@ -5994,6 +5999,11 @@
             "name": "images.dailybugle.example",
             "value": "domains.calmlens.com"
           },
+          "verificationRecord": {
+            "type": "TXT",
+            "name": "_calmlens-verification.images.dailybugle.example",
+            "value": "calmlens-verification=0123456789abcdef0123456789abcdef"
+          },
           "problems": [
             "The hostname's CNAME record doesn't point at CalmLens yet."
           ],
@@ -6030,6 +6040,11 @@
         "type": "CNAME",
         "name": "images.dailybugle.example",
         "value": "domains.calmlens.com"
+      },
+      "verificationRecord": {
+        "type": "TXT",
+        "name": "_calmlens-verification.images.dailybugle.example",
+        "value": "calmlens-verification=0123456789abcdef0123456789abcdef"
       },
       "problems": [
         "The hostname's CNAME record doesn't point at CalmLens yet."
@@ -6068,6 +6083,11 @@
         "name": "images.dailybugle.example",
         "value": "domains.calmlens.com"
       },
+      "verificationRecord": {
+        "type": "TXT",
+        "name": "_calmlens-verification.images.dailybugle.example",
+        "value": "calmlens-verification=0123456789abcdef0123456789abcdef"
+      },
       "problems": [
         "The hostname's CNAME record doesn't point at CalmLens yet."
       ],
@@ -6098,6 +6118,11 @@
         "type": "CNAME",
         "name": "images.dailybugle.example",
         "value": "domains.calmlens.com"
+      },
+      "verificationRecord": {
+        "type": "TXT",
+        "name": "_calmlens-verification.images.dailybugle.example",
+        "value": "calmlens-verification=0123456789abcdef0123456789abcdef"
       },
       "problems": [
         "The hostname's CNAME record doesn't point at CalmLens yet."
@@ -6134,6 +6159,11 @@
         "type": "CNAME",
         "name": "images.dailybugle.example",
         "value": "domains.calmlens.com"
+      },
+      "verificationRecord": {
+        "type": "TXT",
+        "name": "_calmlens-verification.images.dailybugle.example",
+        "value": "calmlens-verification=0123456789abcdef0123456789abcdef"
       },
       "problems": [
         "The hostname's CNAME record doesn't point at CalmLens yet."
@@ -137106,6 +137136,11 @@
             "name": "example",
             "value": "example"
           },
+          "verificationRecord": {
+            "type": "CNAME",
+            "name": "example",
+            "value": "example"
+          },
           "problems": [
             "example"
           ],
@@ -137138,7 +137173,12 @@
           "hostname": "images.example.com",
           "status": "pending-certificate",
           "dnsRecord": {
-            "type": "CNAME",
+            "type": "TXT",
+            "name": "example",
+            "value": "example"
+          },
+          "verificationRecord": {
+            "type": "TXT",
             "name": "example",
             "value": "example"
           },
@@ -137178,6 +137218,11 @@
             "name": "example",
             "value": "example"
           },
+          "verificationRecord": {
+            "type": "CNAME",
+            "name": "example",
+            "value": "example"
+          },
           "problems": [
             "example"
           ],
@@ -137210,7 +137255,12 @@
           "hostname": "images.example.com",
           "status": "failed",
           "dnsRecord": {
-            "type": "CNAME",
+            "type": "TXT",
+            "name": "example",
+            "value": "example"
+          },
+          "verificationRecord": {
+            "type": "TXT",
             "name": "example",
             "value": "example"
           },
@@ -137252,6 +137302,11 @@
         "name": "example",
         "value": "example"
       },
+      "verificationRecord": {
+        "type": "CNAME",
+        "name": "example",
+        "value": "example"
+      },
       "problems": [
         "example"
       ],
@@ -137282,7 +137337,12 @@
       "hostname": "images.example.com",
       "status": "pending-certificate",
       "dnsRecord": {
-        "type": "CNAME",
+        "type": "TXT",
+        "name": "example",
+        "value": "example"
+      },
+      "verificationRecord": {
+        "type": "TXT",
         "name": "example",
         "value": "example"
       },
@@ -137320,6 +137380,11 @@
         "name": "example",
         "value": "example"
       },
+      "verificationRecord": {
+        "type": "CNAME",
+        "name": "example",
+        "value": "example"
+      },
       "problems": [
         "example"
       ],
@@ -137350,7 +137415,12 @@
       "hostname": "images.example.com",
       "status": "failed",
       "dnsRecord": {
-        "type": "CNAME",
+        "type": "TXT",
+        "name": "example",
+        "value": "example"
+      },
+      "verificationRecord": {
+        "type": "TXT",
         "name": "example",
         "value": "example"
       },
@@ -137386,6 +137456,11 @@
         "name": "example",
         "value": "example"
       },
+      "verificationRecord": {
+        "type": "CNAME",
+        "name": "example",
+        "value": "example"
+      },
       "problems": [
         "example"
       ],
@@ -137414,7 +137489,12 @@
       "hostname": "images.example.com",
       "status": "pending-certificate",
       "dnsRecord": {
-        "type": "CNAME",
+        "type": "TXT",
+        "name": "example",
+        "value": "example"
+      },
+      "verificationRecord": {
+        "type": "TXT",
         "name": "example",
         "value": "example"
       },
@@ -137450,6 +137530,11 @@
         "name": "example",
         "value": "example"
       },
+      "verificationRecord": {
+        "type": "CNAME",
+        "name": "example",
+        "value": "example"
+      },
       "problems": [
         "example"
       ],
@@ -137478,7 +137563,12 @@
       "hostname": "images.example.com",
       "status": "failed",
       "dnsRecord": {
-        "type": "CNAME",
+        "type": "TXT",
+        "name": "example",
+        "value": "example"
+      },
+      "verificationRecord": {
+        "type": "TXT",
         "name": "example",
         "value": "example"
       },
@@ -137519,6 +137609,11 @@
         "name": "example",
         "value": "example"
       },
+      "verificationRecord": {
+        "type": "CNAME",
+        "name": "example",
+        "value": "example"
+      },
       "problems": [
         "example"
       ],
@@ -137552,7 +137647,12 @@
       "hostname": "images.example.com",
       "status": "pending-certificate",
       "dnsRecord": {
-        "type": "CNAME",
+        "type": "TXT",
+        "name": "example",
+        "value": "example"
+      },
+      "verificationRecord": {
+        "type": "TXT",
         "name": "example",
         "value": "example"
       },
@@ -137593,6 +137693,11 @@
         "name": "example",
         "value": "example"
       },
+      "verificationRecord": {
+        "type": "CNAME",
+        "name": "example",
+        "value": "example"
+      },
       "problems": [
         "example"
       ],
@@ -137626,7 +137731,12 @@
       "hostname": "images.example.com",
       "status": "failed",
       "dnsRecord": {
-        "type": "CNAME",
+        "type": "TXT",
+        "name": "example",
+        "value": "example"
+      },
+      "verificationRecord": {
+        "type": "TXT",
         "name": "example",
         "value": "example"
       },
@@ -174543,6 +174653,11 @@
             "name": "images.dailybugle.example",
             "value": "domains.calmlens.com"
           },
+          "verificationRecord": {
+            "type": "TXT",
+            "name": "_calmlens-verification.images.dailybugle.example",
+            "value": "calmlens-verification=0123456789abcdef0123456789abcdef"
+          },
           "problems": [
             "The hostname's CNAME record doesn't point at CalmLens yet."
           ],
@@ -174585,6 +174700,11 @@
             "type": "CNAME",
             "name": "images.dailybugle.example",
             "value": "domains.calmlens.com"
+          },
+          "verificationRecord": {
+            "type": "TXT",
+            "name": "_calmlens-verification.images.dailybugle.example",
+            "value": "calmlens-verification=0123456789abcdef0123456789abcdef"
           },
           "problems": [
             "The hostname's CNAME record doesn't point at CalmLens yet."
@@ -174629,6 +174749,11 @@
             "name": "images.dailybugle.example",
             "value": "domains.calmlens.com"
           },
+          "verificationRecord": {
+            "type": "TXT",
+            "name": "_calmlens-verification.images.dailybugle.example",
+            "value": "calmlens-verification=0123456789abcdef0123456789abcdef"
+          },
           "problems": [
             "The hostname's CNAME record doesn't point at CalmLens yet."
           ],
@@ -174672,6 +174797,11 @@
             "name": "images.dailybugle.example",
             "value": "domains.calmlens.com"
           },
+          "verificationRecord": {
+            "type": "TXT",
+            "name": "_calmlens-verification.images.dailybugle.example",
+            "value": "calmlens-verification=0123456789abcdef0123456789abcdef"
+          },
           "problems": [
             "The hostname's CNAME record doesn't point at CalmLens yet."
           ],
@@ -174713,6 +174843,11 @@
         "name": "images.dailybugle.example",
         "value": "domains.calmlens.com"
       },
+      "verificationRecord": {
+        "type": "TXT",
+        "name": "_calmlens-verification.images.dailybugle.example",
+        "value": "calmlens-verification=0123456789abcdef0123456789abcdef"
+      },
       "problems": [
         "The hostname's CNAME record doesn't point at CalmLens yet."
       ],
@@ -174751,6 +174886,11 @@
         "type": "CNAME",
         "name": "images.dailybugle.example",
         "value": "domains.calmlens.com"
+      },
+      "verificationRecord": {
+        "type": "TXT",
+        "name": "_calmlens-verification.images.dailybugle.example",
+        "value": "calmlens-verification=0123456789abcdef0123456789abcdef"
       },
       "problems": [
         "The hostname's CNAME record doesn't point at CalmLens yet."
@@ -174791,6 +174931,11 @@
         "name": "images.dailybugle.example",
         "value": "domains.calmlens.com"
       },
+      "verificationRecord": {
+        "type": "TXT",
+        "name": "_calmlens-verification.images.dailybugle.example",
+        "value": "calmlens-verification=0123456789abcdef0123456789abcdef"
+      },
       "problems": [
         "The hostname's CNAME record doesn't point at CalmLens yet."
       ],
@@ -174830,6 +174975,11 @@
         "name": "images.dailybugle.example",
         "value": "domains.calmlens.com"
       },
+      "verificationRecord": {
+        "type": "TXT",
+        "name": "_calmlens-verification.images.dailybugle.example",
+        "value": "calmlens-verification=0123456789abcdef0123456789abcdef"
+      },
       "problems": [
         "The hostname's CNAME record doesn't point at CalmLens yet."
       ],
@@ -174864,6 +175014,11 @@
         "type": "CNAME",
         "name": "images.dailybugle.example",
         "value": "domains.calmlens.com"
+      },
+      "verificationRecord": {
+        "type": "TXT",
+        "name": "_calmlens-verification.images.dailybugle.example",
+        "value": "calmlens-verification=0123456789abcdef0123456789abcdef"
       },
       "problems": [
         "The hostname's CNAME record doesn't point at CalmLens yet."
@@ -174902,6 +175057,11 @@
         "name": "images.dailybugle.example",
         "value": "domains.calmlens.com"
       },
+      "verificationRecord": {
+        "type": "TXT",
+        "name": "_calmlens-verification.images.dailybugle.example",
+        "value": "calmlens-verification=0123456789abcdef0123456789abcdef"
+      },
       "problems": [
         "The hostname's CNAME record doesn't point at CalmLens yet."
       ],
@@ -174936,6 +175096,11 @@
         "type": "CNAME",
         "name": "images.dailybugle.example",
         "value": "domains.calmlens.com"
+      },
+      "verificationRecord": {
+        "type": "TXT",
+        "name": "_calmlens-verification.images.dailybugle.example",
+        "value": "calmlens-verification=0123456789abcdef0123456789abcdef"
       },
       "problems": [
         "The hostname's CNAME record doesn't point at CalmLens yet."
@@ -174978,6 +175143,11 @@
         "type": "CNAME",
         "name": "images.dailybugle.example",
         "value": "domains.calmlens.com"
+      },
+      "verificationRecord": {
+        "type": "TXT",
+        "name": "_calmlens-verification.images.dailybugle.example",
+        "value": "calmlens-verification=0123456789abcdef0123456789abcdef"
       },
       "problems": [
         "The hostname's CNAME record doesn't point at CalmLens yet."
@@ -175019,6 +175189,11 @@
         "name": "images.dailybugle.example",
         "value": "domains.calmlens.com"
       },
+      "verificationRecord": {
+        "type": "TXT",
+        "name": "_calmlens-verification.images.dailybugle.example",
+        "value": "calmlens-verification=0123456789abcdef0123456789abcdef"
+      },
       "problems": [
         "The hostname's CNAME record doesn't point at CalmLens yet."
       ],
@@ -175058,6 +175233,11 @@
         "type": "CNAME",
         "name": "images.dailybugle.example",
         "value": "domains.calmlens.com"
+      },
+      "verificationRecord": {
+        "type": "TXT",
+        "name": "_calmlens-verification.images.dailybugle.example",
+        "value": "calmlens-verification=0123456789abcdef0123456789abcdef"
       },
       "problems": [
         "The hostname's CNAME record doesn't point at CalmLens yet."

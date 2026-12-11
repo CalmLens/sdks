@@ -12,7 +12,8 @@ type CustomDomainStatus string
 
 // Custom domain statuses.
 const (
-	// CustomDomainStatusPendingDNS waits for the DNS record to point the hostname at CalmLens.
+	// CustomDomainStatusPendingDNS waits for the TXT record that proves the hostname is yours,
+	// then for the CNAME record to point it at CalmLens.
 	CustomDomainStatusPendingDNS CustomDomainStatus = "pending-dns"
 	// CustomDomainStatusPendingCertificate waits for the domain's certificate to be issued.
 	CustomDomainStatusPendingCertificate CustomDomainStatus = "pending-certificate"
@@ -29,21 +30,23 @@ type DNSRecordType string
 // DNS record types.
 const (
 	DNSRecordTypeCNAME DNSRecordType = "CNAME"
+	DNSRecordTypeTXT   DNSRecordType = "TXT"
 )
 
-// CustomDomainDNSRecord is the DNS record to add at the domain's DNS provider.
+// CustomDomainDNSRecord is a DNS record to add at the domain's DNS provider.
 type CustomDomainDNSRecord struct {
 	responseJSON
 	Type DNSRecordType `json:"type"`
-	// Name is the record's name: the domain's hostname.
+	// Name is the record's name.
 	Name string `json:"name"`
-	// Value is what the record points to.
+	// Value is the record's value.
 	Value string `json:"value"`
 }
 
 // CustomDomain is a hostname of your own, such as "images.example.com", that serves the
-// project's assets. Add its DNSRecord at your DNS provider; it becomes active once the hostname
-// points at CalmLens and its certificate is issued.
+// project's assets. Add its VerificationRecord and DNSRecord at your DNS provider; nothing is
+// served until the TXT record is found, and it becomes active once the hostname points at
+// CalmLens and its certificate is issued.
 type CustomDomain struct {
 	responseJSON
 	ID        string `json:"id"`
@@ -52,8 +55,11 @@ type CustomDomain struct {
 	SiteID   *string            `json:"siteId"`
 	Hostname string             `json:"hostname"`
 	Status   CustomDomainStatus `json:"status"`
-	// DNSRecord is the record to add at the domain's DNS provider.
+	// DNSRecord is the CNAME record that points the hostname at CalmLens.
 	DNSRecord CustomDomainDNSRecord `json:"dnsRecord"`
+	// VerificationRecord is the TXT record that proves the hostname is yours. A domain whose
+	// record isn't found within 3 days is removed. Keep it in place.
+	VerificationRecord CustomDomainDNSRecord `json:"verificationRecord"`
 	// Problems are what is holding up verification or the certificate; empty when nothing is.
 	Problems []string `json:"problems"`
 	// CloudinaryPaths is whether the domain also serves Cloudinary-style delivery paths

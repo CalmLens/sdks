@@ -3607,13 +3607,20 @@ export class MockCalmLensApi {
     if ([...this.domains.values()].some((domain) => domain.hostname === hostname))
       throw fail(API_ERROR_CODES.CUSTOM_DOMAIN_HOSTNAME_TAKEN, { details: { hostname } });
     const now = this.now();
+    const id = this.createId("dom");
     const domain: CustomDomain = {
-      id: this.createId("dom"),
+      id,
       projectId: this.projectId,
       siteId: siteId ?? null,
       hostname,
       status: "pending-dns",
       dnsRecord: { type: "CNAME", name: hostname, value: DOMAIN_CNAME_TARGET },
+      // The mock has no DNS to look in, so the domain never leaves `pending-dns`.
+      verificationRecord: {
+        type: "TXT",
+        name: `_calmlens-verification.${hostname}`,
+        value: `calmlens-verification=${id}`,
+      },
       problems: [],
       cloudinaryPaths: cloudinaryPaths ?? false,
       checkedAt: null,

@@ -9100,10 +9100,12 @@ string_enum! {
     DnsRecordType {
         /// A CNAME record.
         Cname = "CNAME",
+        /// A TXT record.
+        Txt = "TXT",
     }
 }
 
-/// The DNS record to add at a custom domain's DNS provider.
+/// A DNS record to add at a custom domain's DNS provider.
 #[cfg_attr(
     feature = "strict-contract",
     macro_rules_attribute::macro_rules_derive(described)
@@ -9115,9 +9117,9 @@ pub struct CustomDomainDnsRecord {
     /// The record type (`type` on the wire).
     #[serde(rename = "type")]
     pub record_type: DnsRecordType,
-    /// The record's name: the domain's hostname.
+    /// The record's name.
     pub name: String,
-    /// What the record points to.
+    /// The record's value.
     pub value: String,
 }
 
@@ -9144,7 +9146,11 @@ pub struct CustomDomain {
     /// while its certificate is issued, `Active` once it serves assets, and `Failed` when
     /// verification or the certificate can't complete (see `problems`).
     pub status: CustomDomainStatus,
-    /// The DNS record to add at the domain's DNS provider.
+    /// The TXT record that proves you own the hostname. CalmLens routes nothing to the domain
+    /// until it finds this record, and removes a domain whose record isn't found within three
+    /// days.
+    pub verification_record: CustomDomainDnsRecord,
+    /// The CNAME record that points the hostname at CalmLens.
     pub dns_record: CustomDomainDnsRecord,
     /// What is holding up verification or the certificate; empty when nothing is.
     #[serde(default)]
@@ -9175,6 +9181,11 @@ impl CustomDomain {
         Self {
             id: id.into(),
             status: CustomDomainStatus::PendingDns,
+            verification_record: CustomDomainDnsRecord {
+                record_type: DnsRecordType::Txt,
+                name: format!("_calmlens-verification.{hostname}"),
+                value: String::new(),
+            },
             dns_record: CustomDomainDnsRecord {
                 record_type: DnsRecordType::Cname,
                 name: hostname.clone(),

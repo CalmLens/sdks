@@ -148,12 +148,18 @@ impl Backend {
             failure.details = json!({ "hostname": hostname });
             return Err(failure);
         }
+        let id = self.create_id("dom");
         let domain = json!({
-            "id": self.create_id("dom"),
+            "id": id,
             "projectId": project,
             "siteId": site_id,
             "hostname": hostname,
             "status": "pending-dns",
+            "verificationRecord": {
+                "type": "TXT",
+                "name": format!("_calmlens-verification.{hostname}"),
+                "value": format!("calmlens-verification={id}"),
+            },
             "dnsRecord": { "type": "CNAME", "name": hostname, "value": CNAME_TARGET },
             "problems": [],
             "cloudinaryPaths": cloudinary_paths.unwrap_or(false),

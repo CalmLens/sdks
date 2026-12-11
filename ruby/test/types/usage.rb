@@ -150,6 +150,7 @@ client.authors.end_sessions(reader.author_id)
 client.authors.delete(reader.author_id)
 domain = client.domains.create(hostname: 'images.dailybugle.example', site_id: site.id, cloudinary_paths: true)
 domain.dns_record.value
+domain.verification_record.name
 client.domains.update(domain.id, site_id: nil, cloudinary_paths: false).status
 client.domains.retrieve(domain.id).problems
 client.domains.list(site_id: site.id, page_size: 10).auto_paging_each.map(&:hostname)

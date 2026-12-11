@@ -1880,25 +1880,30 @@ CustomDomainStatus = Literal["pending-dns", "pending-certificate", "active", "fa
 
 
 class CustomDomainDnsRecord(CalmLensObject):
-    """The DNS record to add at the domain's DNS provider."""
-    #: The record type.
-    type: Literal["CNAME"]
-    #: The record's name: the domain's hostname.
+    """A DNS record to add at the domain's DNS provider."""
+    #: The record type: ``TXT`` for the ownership record, ``CNAME`` for the routing record.
+    type: Literal["CNAME", "TXT"]
+    #: The record's name.
     name: str
-    #: What the record points to.
+    #: The record's value.
     value: str
 
 
 class CustomDomain(CalmLensObject):
     """A hostname of your own, such as ``images.example.com``, that serves the project's assets.
-    Add its ``dns_record`` at your DNS provider; it becomes ``active`` once the record points at
-    CalmLens and its certificate is issued."""
+    Add its ``verification_record`` and ``dns_record`` at your DNS provider; it becomes ``active``
+    once the ownership record is found, the routing record points at CalmLens and its certificate
+    is issued."""
     id: str
     project_id: str
     #: The site the domain belongs to; ``None`` for the project as a whole.
     site_id: Optional[str]
     hostname: str
     status: Union[CustomDomainStatus, str]
+    #: The TXT record that proves you own the hostname. CalmLens routes nothing to the domain
+    #: until it finds this record; a domain that isn't proven within three days is removed.
+    verification_record: CustomDomainDnsRecord
+    #: The CNAME record that points the hostname at CalmLens.
     dns_record: CustomDomainDnsRecord
     #: What is holding up verification or the certificate; empty when nothing is.
     problems: List[str]

@@ -3292,8 +3292,8 @@ public final class CalmLensServerClient implements AutoCloseable {
 
   /**
    * Custom domains: hostnames of your own that serve the project's assets. Add a domain's {@link
-   * CustomDomain#getDnsRecord() DNS record} at your DNS provider; it becomes {@link CustomDomainStatus#ACTIVE active} once it
-   * points at CalmLens and its certificate is issued. Reached through {@link CalmLensServerClient#domains()}.
+   * CustomDomain#getVerificationRecord() ownership record} and {@link CustomDomain#getDnsRecord() DNS record} at your DNS
+   * provider; it becomes {@link CustomDomainStatus#ACTIVE active} once both are found and its certificate is issued. Reached through {@link CalmLensServerClient#domains()}.
    */
   public final class CustomDomainService {
     private CustomDomainService() {}
@@ -3347,8 +3347,9 @@ public final class CalmLensServerClient implements AutoCloseable {
 
     /**
      * Adds a domain of your own to serve the project's assets from. Add the returned {@link
-     * CustomDomain#getDnsRecord() DNS record} at your DNS provider; the domain becomes {@link CustomDomainStatus#ACTIVE
-     * active} once it points at CalmLens and its certificate is issued.
+     * CustomDomain#getVerificationRecord() ownership record} and {@link CustomDomain#getDnsRecord() DNS record} at your DNS
+     * provider; the domain becomes {@link CustomDomainStatus#ACTIVE active} once both are found and its certificate is
+     * issued.
      *
      * @param params the hostname, and optionally its site and whether it serves Cloudinary-style paths
      * @param requestOptions deadlines, retries, headers and an idempotency key for this call

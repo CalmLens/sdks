@@ -7,6 +7,8 @@ package com.calmlens.models;
 public enum CustomDomainDnsRecordType implements ApiEnum {
   /** A CNAME record. */
   CNAME("CNAME"),
+  /** A TXT record. */
+  TXT("TXT"),
   /** A value this SDK version doesn't know. It can't be sent. */
   UNKNOWN(null);
 

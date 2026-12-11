@@ -8,8 +8,8 @@ use CalmLens\Model\CustomDomain;
 
 /**
  * Custom domains are hostnames of your own, such as `images.example.com`, that serve the project's
- * assets. Add the returned `dnsRecord` at your DNS provider: a domain becomes `active` once it
- * points at CalmLens and its certificate is issued.
+ * assets. Add the returned `verificationRecord` (TXT) and `dnsRecord` (CNAME) at your DNS provider:
+ * a domain becomes `active` once both are found and its certificate is issued.
  *
  * @phpstan-import-type RequestOptions from Types
  */
@@ -47,8 +47,8 @@ final class Domains extends Resource
     /**
      * Adds a custom domain from its `hostname` (a subdomain such as `images.example.com`), for the
      * project as a whole or for one site with `siteId`. Set `cloudinaryPaths` to also serve
-     * Cloudinary-style delivery paths. The domain starts `pending-dns`: add its `dnsRecord` at your
-     * DNS provider.
+     * Cloudinary-style delivery paths. The domain starts `pending-dns`: add its `verificationRecord`
+     * and `dnsRecord` at your DNS provider.
      *
      * @param array{hostname: string, siteId?: null|string, cloudinaryPaths?: bool} $params
      * @param RequestOptions $requestOptions

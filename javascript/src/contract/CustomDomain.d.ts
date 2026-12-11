@@ -3,15 +3,17 @@ import "./RequestInfo-2DpGtKgM.js";
 import * as zod from "zod";
 /**
  * Custom domains: a hostname of the customer's own, such as `images.example.com`, that serves the
- * project's assets in place of the CalmLens CDN's. The customer points it at CalmLens with a CNAME
- * record; CalmLens then verifies it and issues its certificate. It serves the same paths as the CDN,
+ * project's assets in place of the CalmLens CDN's. The customer proves the hostname is theirs with
+ * a TXT record and points it at CalmLens with a CNAME record; CalmLens routes nothing to it until
+ * the TXT record is found, then verifies the CNAME and issues its certificate. It serves the same paths as the CDN,
  * and optionally Cloudinary-style delivery paths, so links made for another media service keep
  * working once the domain points here.
  */
 export declare const CUSTOM_DOMAINS_MAX_PER_PROJECT = 10;
 /**
- * Where a domain is in its setup: waiting for its DNS record, waiting for its certificate, serving,
- * or failed (its verification or certificate could not complete; `problems` says why).
+ * Where a domain is in its setup: waiting for its DNS records (the TXT record proving ownership,
+ * then the CNAME), waiting for its certificate, serving, or failed (its verification or
+ * certificate could not complete; `problems` says why).
  */
 declare const CUSTOM_DOMAIN_STATUSES: readonly ["pending-dns", "pending-certificate", "active", "failed"];
 type CustomDomainStatus = (typeof CUSTOM_DOMAIN_STATUSES)[number];
@@ -29,7 +31,18 @@ declare const CUSTOM_DOMAIN_SCHEMA: zod.ZodObject<{
     "pending-dns": "pending-dns";
   }>;
   dnsRecord: zod.ZodObject<{
-    type: zod.ZodLiteral<"CNAME">;
+    type: zod.ZodEnum<{
+      CNAME: "CNAME";
+      TXT: "TXT";
+    }>;
+    name: zod.ZodString;
+    value: zod.ZodString;
+  }, zod.core.$strip>;
+  verificationRecord: zod.ZodObject<{
+    type: zod.ZodEnum<{
+      CNAME: "CNAME";
+      TXT: "TXT";
+    }>;
     name: zod.ZodString;
     value: zod.ZodString;
   }, zod.core.$strip>;

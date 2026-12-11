@@ -7,8 +7,8 @@ namespace CalmLens\Model;
 use CalmLens\CalmLensObject;
 
 /**
- * The DNS record that points a custom domain at CalmLens: a `CNAME` named `name` with the
- * target `value`.
+ * A DNS record to add for a custom domain: the `TXT` record that proves you own it, or the
+ * `CNAME` that points it at CalmLens, named `name` with the value `value`.
  *
  * @property-read self::TYPE_* $type
  * @property-read string $name
@@ -17,4 +17,5 @@ use CalmLens\CalmLensObject;
 final class CustomDomainDnsRecord extends CalmLensObject
 {
     public const TYPE_CNAME = 'CNAME';
+    public const TYPE_TXT = 'TXT';
 }

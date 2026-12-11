@@ -5059,6 +5059,8 @@
                 "name": "images.dailybugle.example",
                 "value": "domains.calmlens.com"
               },
+              "verificationRecord.type": "TXT",
+              "verificationRecord.name": "_calmlens-verification.images.dailybugle.example",
               "problems": [],
               "cloudinaryPaths": true,
               "checkedAt": null

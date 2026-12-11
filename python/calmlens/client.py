@@ -2936,8 +2936,8 @@ class Sites:
 @_resource("domains")
 class Domains:
     """``client.domains``: hostnames of your own, such as ``images.example.com``, that serve the
-    project's assets. Add a domain's ``dns_record`` at your DNS provider; it becomes ``active``
-    once the record points at CalmLens and its certificate is issued."""
+    project's assets. Add a domain's ``verification_record`` and ``dns_record`` at your DNS
+    provider; it becomes ``active`` once both are found and its certificate is issued."""
 
     def __init__(self, client: CalmLensServerClient):
         self._c = client

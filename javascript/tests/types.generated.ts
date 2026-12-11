@@ -1192,7 +1192,8 @@ type T_shared_72 = {
   siteId: string | null;
   hostname: string;
   status: "pending-dns" | "pending-certificate" | "active" | "failed";
-  dnsRecord: { type: "CNAME"; name: string; value: string };
+  dnsRecord: { type: "CNAME" | "TXT"; name: string; value: string };
+  verificationRecord: { type: "CNAME" | "TXT"; name: string; value: string };
   problems: string[];
   cloudinaryPaths: boolean;
   checkedAt: number | null;

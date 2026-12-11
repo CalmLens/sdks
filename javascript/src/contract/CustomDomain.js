@@ -10,8 +10,9 @@ import "zod";
 // packages/shared/src/CustomDomain.ts
 /**
 * Custom domains: a hostname of the customer's own, such as `images.example.com`, that serves the
-* project's assets in place of the CalmLens CDN's. The customer points it at CalmLens with a CNAME
-* record; CalmLens then verifies it and issues its certificate. It serves the same paths as the CDN,
+* project's assets in place of the CalmLens CDN's. The customer proves the hostname is theirs with
+* a TXT record and points it at CalmLens with a CNAME record; CalmLens routes nothing to it until
+* the TXT record is found, then verifies the CNAME and issues its certificate. It serves the same paths as the CDN,
 * and optionally Cloudinary-style delivery paths, so links made for another media service keep
 * working once the domain points here.
 */

@@ -2708,8 +2708,9 @@ impl SitesClient<'_> {
 /// Custom domain operations. Get it from [`ServerClient::domains`].
 ///
 /// A custom domain is a hostname of your own, such as `images.example.com`, that serves the
-/// project's assets in place of the CalmLens CDN's. Add the returned `dns_record` at your DNS
-/// provider; the domain becomes `active` once it points at CalmLens and its certificate is issued.
+/// project's assets in place of the CalmLens CDN's. Add the returned `verification_record` (TXT)
+/// and `dns_record` (CNAME) at your DNS provider; the domain becomes `active` once both are found
+/// and its certificate is issued.
 #[derive(Debug, Clone, Copy)]
 pub struct DomainsClient<'a>(&'a ServerClient);
 impl DomainsClient<'_> {
@@ -2755,7 +2756,7 @@ impl DomainsClient<'_> {
         )
     }
     /// Adds a domain of your own to serve the project's assets from. Add the returned
-    /// `dns_record` at your DNS provider. A project has at most 10 custom domains
+    /// `verification_record` and `dns_record` at your DNS provider. A project has at most 10 custom domains
     /// (`custom-domain/limit-reached`), and a hostname can be added once
     /// (`custom-domain/hostname-taken`).
     pub async fn create(&self, options: CreateCustomDomain) -> Result<CustomDomain> {
