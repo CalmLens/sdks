@@ -849,21 +849,30 @@ export const createKitchenSinkApi = (options: KitchenSinkOptions) => {
     return json({ items: signals });
   });
 
-  // ---- Commenters: pictures, export and deletion (data subject requests)
-  route("GET", "/api/commenters", async (_match, _request, calmlens) => {
+  // ---- Readers: the authors who signed in to comment, with their pictures, export and deletion
+  // (data subject requests)
+  route("GET", "/api/readers", async (_match, _request, calmlens) => {
     const { site } = await resolveSetup(calmlens);
-    const page = await calmlens.commenters.list({ siteId: site.id, pageSize: 25 });
-    return json({ items: page.items });
+    const page = await calmlens.authors.list({ siteId: site.id, pageSize: 25 });
+    return json({
+      items: page.items.flatMap((author) =>
+        author.profile
+          ? [
+              {
+                id: author.authorId,
+                name: author.profile.name,
+                hasAvatar: author.profile.avatar !== null,
+              },
+            ]
+          : [],
+      ),
+    });
   });
-  route("GET", "/api/commenters/:commenterId/export", async (match, _request, calmlens) =>
-    json(await calmlens.commenters.export({ commenterId: param(match, "commenterId") })),
+  route("GET", "/api/authors/:authorId/export", async (match, _request, calmlens) =>
+    json(await calmlens.authors.export({ authorId: param(match, "authorId") })),
   );
-  route("DELETE", "/api/commenters/:commenterId/avatar", async (match, _request, calmlens) => {
-    await calmlens.commenters.deleteAvatar({ commenterId: param(match, "commenterId") });
-    return json({ ok: true });
-  });
-  route("DELETE", "/api/commenters/:commenterId", async (match, _request, calmlens) => {
-    await calmlens.commenters.delete({ commenterId: param(match, "commenterId") });
+  route("DELETE", "/api/authors/:authorId/avatar", async (match, _request, calmlens) => {
+    await calmlens.authors.deleteAvatar({ authorId: param(match, "authorId") });
     return json({ ok: true });
   });
   route("DELETE", "/api/authors/:authorId", async (match, _request, calmlens) => {

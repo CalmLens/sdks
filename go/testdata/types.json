@@ -19734,7 +19734,6 @@
         },
         "required": [],
         "clientOptions": [
-          "lens",
           "transform",
           "viewerClaims"
         ]

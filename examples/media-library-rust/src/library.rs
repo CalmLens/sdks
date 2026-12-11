@@ -307,7 +307,11 @@ impl Library {
     /// Deletes the asset record and its content.
     pub async fn delete(&self, id: &str) -> Result<(), Failure> {
         match self {
-            Library::Live(client) => Ok(client.assets().delete(AssetId::new(id)).await?),
+            Library::Live(client) => {
+                // Moves it into the trash; the result is the trashed asset, which the library has no use for.
+                client.assets().delete(AssetId::new(id)).await?;
+                Ok(())
+            }
             Library::Demo(store) => Self::with_store(store, |store| store.delete(id)),
         }
     }

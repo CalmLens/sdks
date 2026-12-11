@@ -1099,7 +1099,7 @@ func (a *app) remove(w http.ResponseWriter, r *http.Request) {
 	}
 	var err error
 	if id != "" {
-		err = a.client.Assets.Delete(r.Context(), calmlens.AssetIDOptions{AssetID: id})
+		_, err = a.client.Assets.Delete(r.Context(), calmlens.AssetIDOptions{AssetID: id})
 	}
 	if err != nil && !calmlens.IsNotFound(err) {
 		log.Printf("Delete failed: %v", err)

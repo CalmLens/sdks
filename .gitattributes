@@ -6,6 +6,8 @@
 /.gitattributes export-ignore
 /.gitignore export-ignore
 /Formula export-ignore
+/Package.resolved export-ignore
+/Package.swift export-ignore
 /assets export-ignore
 /biome.json export-ignore
 /bucket export-ignore
@@ -17,9 +19,11 @@
 /javascript export-ignore
 /package.json export-ignore
 /python export-ignore
+/react-native export-ignore
 /ruby export-ignore
 /rust export-ignore
 /scripts export-ignore
+/swift export-ignore
 /wordpress export-ignore
 /php/.gitignore export-ignore
 /php/composer.json export-ignore

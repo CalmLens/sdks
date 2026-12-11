@@ -361,35 +361,35 @@ export function AvatarsPage() {
   );
 }
 
-interface CommenterView {
+interface ReaderView {
   id: string;
   name: string;
-  avatarUrl?: string | null;
+  hasAvatar: boolean;
 }
 
 export function PrivacyPage() {
-  const commenters = useLoad(() => call<{ items: CommenterView[] }>("/api/commenters"));
+  const readers = useLoad(() => call<{ items: ReaderView[] }>("/api/readers"));
   const [exported, setExported] = useState<{ id: string; data: unknown } | null>(null);
   return (
     <Section
       title="Data subject requests (GDPR)"
       note={
         <>
-          For a reader's access request, <code>commenters.export</code> returns everything stored
-          about a commenter (profile, comments, reactions and reports) as JSON; for erasure,{" "}
-          <code>commenters.delete</code> deletes the commenter and their comments,{" "}
-          <code>commenters.deleteAvatar</code> just their picture, and <code>authors.delete</code>{" "}
-          an author's record. Asset content is removed with <code>assets.removeContent</code> or
-          deleted with <code>assets.delete</code>.
+          Every reader who signs in to comment is an author with a profile. For a reader's access
+          request, <code>authors.export</code> returns everything stored about them (profile,
+          comments, reactions, reports and moderation history) as JSON; for erasure,{" "}
+          <code>authors.delete</code> deletes the reader, their comments and their record, and{" "}
+          <code>authors.deleteAvatar</code> just their picture. Asset content is removed with{" "}
+          <code>assets.removeContent</code> or deleted with <code>assets.delete</code>.
         </>
       }
     >
-      <Failure error={commenters.error} />
-      {commenters.value?.items.length === 0 ? (
+      <Failure error={readers.error} />
+      {readers.value?.items.length === 0 ? (
         <p className="muted">Post a comment on the Comments page first.</p>
       ) : null}
       <ul className="list">
-        {commenters.value?.items.map((commenter) => (
+        {readers.value?.items.map((commenter) => (
           <li key={commenter.id}>
             <span>{commenter.name}</span>
             <code>{commenter.id}</code>
@@ -398,26 +398,30 @@ export function PrivacyPage() {
               onRun={async () =>
                 setExported({
                   id: commenter.id,
-                  data: await call(`/api/commenters/${commenter.id}/export`),
+                  data: await call(`/api/authors/${encodeURIComponent(commenter.id)}/export`),
                 })
               }
             />
-            {commenter.avatarUrl ? (
+            {commenter.hasAvatar ? (
               <Action
                 label="Delete picture"
                 onRun={async () => {
-                  await call(`/api/commenters/${commenter.id}/avatar`, { method: "DELETE" });
-                  commenters.reload();
+                  await call(`/api/authors/${encodeURIComponent(commenter.id)}/avatar`, {
+                    method: "DELETE",
+                  });
+                  readers.reload();
                 }}
               />
             ) : null}
             <Action
-              label="Delete commenter"
+              label="Delete reader"
               kind="danger"
               onRun={async () => {
                 if (!window.confirm(`Delete ${commenter.name} and their comments?`)) return;
-                await call(`/api/commenters/${commenter.id}`, { method: "DELETE" });
-                commenters.reload();
+                await call(`/api/authors/${encodeURIComponent(commenter.id)}`, {
+                  method: "DELETE",
+                });
+                readers.reload();
               }}
             />
           </li>

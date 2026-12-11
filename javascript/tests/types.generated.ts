@@ -4644,7 +4644,7 @@ export function checkTypes(): void {
   >();
   noMismatches<
     InputDifferences<
-      Options<CalmLensServerClient["cdn"]["signAssetUrl"], "lens" | "transform" | "viewerClaims">,
+      Options<CalmLensServerClient["cdn"]["signAssetUrl"], "transform" | "viewerClaims">,
       {
         assetId?: string;
         externalId?: string;
