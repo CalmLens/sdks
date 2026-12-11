@@ -2,7 +2,13 @@
 // into its element once it is in the page.
 
 import { defineComponent, h, onBeforeUnmount, onMounted, type PropType, ref, watch } from "vue";
-import type { Commenter, CommentSort, CommentsFetch, WidgetComment } from "../ui/comments/Api";
+import type {
+  Commenter,
+  CommentSort,
+  CommentsApiError,
+  CommentsFetch,
+  WidgetComment,
+} from "../ui/comments/Api";
 import type { CommentsMessages } from "../ui/comments/Messages";
 import {
   type CommenterTokenSource,
@@ -16,8 +22,8 @@ const optional = <T>(type: PropType<T>) => ({ type, default: undefined });
 /**
  * A page's comment thread: comments with their replies, the comment box, sign-in (with your
  * server's commenter `token` or `getToken`, or by email), likes, reports, live updates and the
- * commenter's own account. Emits `comment-posted`, `session-change`, `count-change` and
- * `sign-in-request`.
+ * commenter's own account. Emits `comment-posted`, `session-change`, `count-change`, `load-error`
+ * and `sign-in-request`.
  */
 export const CalmLensComments = defineComponent({
   name: "CalmLensComments",
@@ -45,6 +51,7 @@ export const CalmLensComments = defineComponent({
     "comment-posted": (_comment: WidgetComment) => true,
     "session-change": (_commenter: Commenter | null) => true,
     "count-change": (_count: number) => true,
+    "load-error": (_error: CommentsApiError) => true,
     "sign-in-request": () => true,
   },
   setup(props, { emit }) {
@@ -55,6 +62,7 @@ export const CalmLensComments = defineComponent({
       onCommentPosted: (comment) => emit("comment-posted", comment),
       onSessionChange: (commenter) => emit("session-change", commenter),
       onCountChange: (count) => emit("count-change", count),
+      onLoadError: (error) => emit("load-error", error),
       onSignInRequest: () => emit("sign-in-request"),
     });
     onMounted(() => {

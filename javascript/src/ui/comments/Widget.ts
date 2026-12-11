@@ -82,6 +82,11 @@ export interface CommentsWidgetOptions {
   onSessionChange?: (commenter: Commenter | null) => void;
   /** The thread's comment count changed. */
   onCountChange?: (count: number) => void;
+  /**
+   * The thread couldn't load, such as `site/origin-not-allowed` when the page's origin isn't one
+   * of the site's. Readers see that comments couldn't load; this tells you why.
+   */
+  onLoadError?: (error: CommentsApiError) => void;
   /** The `fetch` the widget calls, such as a test's. */
   fetch?: CommentsFetch;
   /** The `WebSocket` the live updates use, such as a test's. */
@@ -176,6 +181,8 @@ class CommentsWidgetView implements CommentsWidget {
   #thread?: CommentsThread;
   #comments: WidgetComment[] = [];
   #nextCursor: string | null = null;
+  /** The signed-in reader's suspension or ban: the comment box gives way to a notice. */
+  #restriction: WidgetCommentPage["restriction"] = null;
   /** Each comment's replies cursor once its first page of more replies has loaded. */
   #replyCursors = new Map<string, string | null>();
   #sort: CommentSort = "newest";
@@ -326,6 +333,7 @@ class CommentsWidgetView implements CommentsWidget {
       this.#sort = this.#options.sort ?? page.thread.settings.sort;
       this.#comments = page.comments;
       this.#nextCursor = page.nextCursor;
+      this.#restriction = page.restriction;
       this.#state = "loaded";
       applySiteTheme(this.#root, page.thread.settings.theme, page.thread.settings.font);
       this.#options.onCountChange?.(page.thread.commentCount);
@@ -337,6 +345,13 @@ class CommentsWidgetView implements CommentsWidget {
       } else {
         this.#handleSessionError(error);
         this.#state = "error";
+        const failure =
+          error instanceof CommentsApiError
+            ? error
+            : new CommentsApiError("sdk/network-error", String(error));
+        // Readers see only that comments couldn't load: the console tells the page's developers why.
+        console.warn(`CalmLens comments couldn't load: ${failure.code}. ${failure.message}`);
+        this.#options.onLoadError?.(failure);
       }
     }
     this.#render();
@@ -352,6 +367,7 @@ class CommentsWidgetView implements CommentsWidget {
       this.#thread = page.thread;
       this.#comments = page.comments;
       this.#nextCursor = page.nextCursor;
+      this.#restriction = page.restriction;
       this.#replyCursors.clear();
       this.#state = "loaded";
     } catch {
@@ -468,7 +484,7 @@ class CommentsWidgetView implements CommentsWidget {
           replies: existing.replies,
         });
       } else if (isVisible(message.comment) && this.#insert(message.comment)) {
-        this.#announce(formatCommentsMessage(this.#messages.newComments, { count: 1 }));
+        this.#announce(this.#messages.newCommentsOne);
       }
     }
     this.#render();
@@ -584,6 +600,7 @@ class CommentsWidgetView implements CommentsWidget {
 
   #setSession(session: SavedCommenterSession | undefined) {
     this.#session = session;
+    this.#restriction = null;
     if (session && this.#stayedOut) {
       this.#stayedOut = false;
       writeSignedOut(this.#options.site, false);
@@ -731,8 +748,10 @@ class CommentsWidgetView implements CommentsWidget {
         this.#drafts.delete(key);
         if (parent) this.#replyingTo = undefined;
         // The live messages can beat the reply: then the comment and its count are already in.
-        const arrived = Boolean(this.#find(comment.id));
-        if (!arrived) this.#insert(comment);
+        const arrived = this.#find(comment.id);
+        // The live copy doesn't know it's this reader's: the reply says so.
+        if (arrived) Object.assign(arrived, { ...comment, replies: arrived.replies });
+        else this.#insert(comment);
         if (!arrived && isVisible(comment) && this.#thread) {
           this.#thread = { ...this.#thread, commentCount: this.#thread.commentCount + 1 };
           this.#options.onCountChange?.(this.#thread.commentCount);
@@ -748,6 +767,11 @@ class CommentsWidgetView implements CommentsWidget {
       }
     } catch (error) {
       this.#handleSessionError(error);
+      if (error instanceof CommentsApiError && error.code === "commenter/restricted") {
+        // Suspended or banned since the thread loaded: the comment box gives way to the notice.
+        this.#restriction = error.details as WidgetCommentPage["restriction"];
+        this.#announce(this.#messages["commenter/restricted"]);
+      }
       this.#errors.set(key, commentsErrorMessage(this.#messages, codeOf(error)));
       this.#focusAfterRender = `error:${key}`;
     }
@@ -829,7 +853,9 @@ class CommentsWidgetView implements CommentsWidget {
     this.#render();
     try {
       await this.#api.deleteComment(comment.id);
-      const wasVisible = isVisible(comment);
+      // A live removal can beat the reply, with the thread's new count: then it's counted already.
+      const shown = this.#find(comment.id);
+      const wasVisible = Boolean(shown && isVisible(shown));
       this.#removeComment(comment.id, "deleted");
       this.#confirmingDelete = undefined;
       if (wasVisible && this.#thread) {
@@ -1149,6 +1175,8 @@ class CommentsWidgetView implements CommentsWidget {
       children.push(this.#renderAccount());
       if (this.#thread?.status === "closed") {
         children.push(el("p", { class: "calmlens-comments__notice" }, [m.closed]));
+      } else if (this.#session && this.#restriction) {
+        children.push(el("p", { class: "calmlens-comments__notice" }, [m["commenter/restricted"]]));
       } else if (this.#session) {
         children.push(this.#renderComposer("root"));
       }
@@ -1538,7 +1566,8 @@ class CommentsWidgetView implements CommentsWidget {
     const authorId = nextId("author");
     const placeholder = comment.body === null;
     const signedIn = Boolean(this.#session);
-    const open = this.#thread?.status !== "closed";
+    // A suspended or banned reader can't reply.
+    const open = this.#thread?.status !== "closed" && !(signedIn && this.#restriction);
     const editing = this.#editing === comment.id && comment.own;
     const time = new Date(comment.createdAt);
     const article = el(
@@ -1703,7 +1732,9 @@ class CommentsWidgetView implements CommentsWidget {
       item.append(
         el("div", { class: "calmlens-comments__more-replies" }, [
           button(
-            formatCommentsMessage(m.moreReplies, { count: Math.max(remaining, 1) }),
+            remaining > 1
+              ? formatCommentsMessage(m.moreReplies, { count: remaining })
+              : m.moreRepliesOne,
             () => void this.#loadReplies(comment),
             { "data-focus": key, disabled: this.#busy.has(key) },
           ),

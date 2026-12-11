@@ -68,6 +68,23 @@ export interface CommentsApiOptions {
   baseUrl?: string;
   /** The `fetch` to call, such as a test's. Defaults to the global one. */
   fetch?: CommentsFetch;
+  /**
+   * How long one request may take before it fails with `sdk/timeout`, 15 seconds by default.
+   * Reads that time out, fail on the network or get a 502, 503 or 504 are tried twice more.
+   */
+  timeoutMs?: number;
+}
+
+const DEFAULT_TIMEOUT_MS = 15_000;
+/** The waits before a read's second and third tries. */
+const READ_RETRY_DELAYS_MS = [400, 1_200];
+const RETRIED_STATUSES = new Set([502, 503, 504]);
+
+interface RequestOptions {
+  query?: [string, string][];
+  body?: unknown;
+  headers?: Record<string, string>;
+  session?: boolean;
 }
 
 /** The API's origin: the base URL without its `/v1`, which the widget paths include. */
@@ -82,24 +99,36 @@ export class CommentsApi {
   /** The commenter's human pass, sent with each new comment until it expires. */
   humanPass: HumanPass | undefined;
   readonly #fetch: CommentsFetch;
+  readonly #timeoutMs: number;
 
   constructor(options: CommentsApiOptions) {
     this.siteId = options.siteId;
     this.origin = apiOrigin(options.baseUrl ?? DEFAULT_COMMENTS_BASE_URL);
     this.paths = commentWidgetPaths(options.siteId);
     this.#fetch = options.fetch ?? ((url, init) => globalThis.fetch(url, init));
+    this.#timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   }
 
-  async #request<T>(
-    method: string,
-    path: string,
-    options: {
-      query?: [string, string][];
-      body?: unknown;
-      headers?: Record<string, string>;
-      session?: boolean;
-    } = {},
-  ): Promise<T> {
+  /** Sends a request; a read that fails for a reason that may pass is tried again. */
+  async #request<T>(method: string, path: string, options: RequestOptions = {}): Promise<T> {
+    const delays = method === "GET" ? READ_RETRY_DELAYS_MS : [];
+    for (let attempt = 0; ; attempt++) {
+      try {
+        return await this.#send<T>(method, path, options);
+      } catch (error) {
+        const transient =
+          error instanceof CommentsApiError &&
+          (error.code === "sdk/network-error" ||
+            error.code === "sdk/timeout" ||
+            RETRIED_STATUSES.has(error.status ?? 0));
+        const delay = delays[attempt];
+        if (!transient || delay === undefined) throw error;
+        await new Promise((resolve) => setTimeout(resolve, delay));
+      }
+    }
+  }
+
+  async #send<T>(method: string, path: string, options: RequestOptions): Promise<T> {
     // Built by hand rather than with `URL`, whose query support React Native lacks.
     const query = (options.query ?? [])
       .map(([name, value]) => `${encodeURIComponent(name)}=${encodeURIComponent(value)}`)
@@ -108,20 +137,36 @@ export class CommentsApi {
     const headers: Record<string, string> = { ...options.headers };
     if (options.body !== undefined) headers["content-type"] = "application/json";
     if (options.session && this.session) headers.authorization = `Bearer ${this.session}`;
+    const controller = new AbortController();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timedOut = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        controller.abort();
+        reject(new CommentsApiError("sdk/timeout", "The request took too long"));
+      }, this.#timeoutMs);
+    });
     let response: Response;
+    let text: string;
     try {
-      response = await this.#fetch(url, {
-        method,
-        headers,
-        body: options.body === undefined ? undefined : JSON.stringify(options.body),
-      });
+      response = await Promise.race([
+        this.#fetch(url, {
+          method,
+          headers,
+          body: options.body === undefined ? undefined : JSON.stringify(options.body),
+          signal: controller.signal,
+        }),
+        timedOut,
+      ]);
+      text = await Promise.race([response.text(), timedOut]);
     } catch (error) {
+      if (error instanceof CommentsApiError) throw error;
       throw new CommentsApiError(
         "sdk/network-error",
         error instanceof Error ? error.message : String(error),
       );
+    } finally {
+      clearTimeout(timer);
     }
-    const text = await response.text();
     let data: unknown;
     try {
       data = text ? JSON.parse(text) : {};

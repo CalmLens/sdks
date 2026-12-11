@@ -1,7 +1,7 @@
 // `<calmlens-comments>`: CalmLens Comments as a custom element. Like the other elements, it
 // renders into the page (no shadow DOM), so `calmlens/styles.css` and your own CSS apply.
 
-import type { Commenter, CommentsFetch, WidgetComment } from "../ui/comments/Api";
+import type { Commenter, CommentsApiError, CommentsFetch, WidgetComment } from "../ui/comments/Api";
 import type { CommentsMessages } from "../ui/comments/Messages";
 import {
   type CommenterTokenSource,
@@ -25,6 +25,8 @@ export interface CalmLensCommentsEvents {
   "calmlens-session-change": Commenter | null;
   /** The thread's comment count changed. */
   "calmlens-count-change": number;
+  /** The thread couldn't load; `detail` is the error, with its `code`. */
+  "calmlens-load-error": CommentsApiError;
   /** The reader pressed Sign in on a site whose readers sign in through your page. */
   "calmlens-sign-in-request": undefined;
 }
@@ -34,8 +36,8 @@ export interface CalmLensCommentsEvents {
  * Attributes: `site`, `thread`, `url` and `page-title` (the page's, for reply emails), `token` (a
  * commenter token your server signed), `sort`, `base-url`, `cdn-base-url` and `no-live`.
  * Set the `getToken` and `messages` properties from script. It dispatches
- * `calmlens-comment-posted`, `calmlens-session-change`, `calmlens-count-change` and
- * `calmlens-sign-in-request`.
+ * `calmlens-comment-posted`, `calmlens-session-change`, `calmlens-count-change`,
+ * `calmlens-load-error` and `calmlens-sign-in-request`.
  */
 export class CalmLensCommentsElement extends BaseElement {
   static observedAttributes = [
@@ -153,6 +155,7 @@ export class CalmLensCommentsElement extends BaseElement {
       onCommentPosted: (comment) => this.#emit("calmlens-comment-posted", comment),
       onSessionChange: (commenter) => this.#emit("calmlens-session-change", commenter),
       onCountChange: (count) => this.#emit("calmlens-count-change", count),
+      onLoadError: (error) => this.#emit("calmlens-load-error", error),
       onSignInRequest: () => this.#emit("calmlens-sign-in-request", undefined),
     };
     if (this.#widget) this.#widget.update(options);
@@ -178,6 +181,7 @@ declare global {
     "calmlens-comment-posted": CustomEvent<WidgetComment>;
     "calmlens-session-change": CustomEvent<Commenter | null>;
     "calmlens-count-change": CustomEvent<number>;
+    "calmlens-load-error": CustomEvent<CommentsApiError>;
     "calmlens-sign-in-request": CustomEvent<undefined>;
   }
 }

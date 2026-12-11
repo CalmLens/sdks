@@ -28,10 +28,12 @@ const messages = {
   composerLabel: "msg:composer",
   replyTo: "msg:reply-to {name}",
   moreReplies: "msg:more-replies {count}",
+  moreRepliesOne: "msg:more-replies-one",
   loadMore: "msg:load-more",
   pendingNote: "msg:pending-note",
   humanCheck: "msg:human-check",
   "turnstile/failed": "msg:turnstile-failed",
+  "commenter/restricted": "msg:restricted",
 };
 
 const comment = (id: string, overrides: Partial<WidgetComment> = {}): WidgetComment => ({
@@ -51,7 +53,11 @@ const comment = (id: string, overrides: Partial<WidgetComment> = {}): WidgetComm
   ...overrides,
 });
 
-const page = (comments: WidgetComment[], nextCursor: string | null = null): WidgetCommentPage => ({
+const page = (
+  comments: WidgetComment[],
+  nextCursor: string | null = null,
+  restriction: WidgetCommentPage["restriction"] = null,
+): WidgetCommentPage => ({
   thread: {
     threadId: "cthr_1",
     status: "open",
@@ -75,6 +81,7 @@ const page = (comments: WidgetComment[], nextCursor: string | null = null): Widg
   },
   comments,
   nextCursor,
+  restriction,
 });
 
 const session = (): CommenterSession => ({
@@ -236,6 +243,18 @@ describe("React Native CalmLensComments", () => {
     expect(onCountChange).toHaveBeenLastCalledWith(2);
   });
 
+  it("shows a banned reader a notice in place of the comment box and Reply", async () => {
+    const api = serve({
+      "POST /sessions/sso": () => session(),
+      "GET /comments": () => page([comment("cmt_1")], null, { status: "banned", until: null }),
+    });
+    const view = mountComments(api, { getToken: async () => "clct_token" });
+    await view.findByText("msg:restricted");
+    expect(api.find("GET /comments")[0]?.headers.authorization).toBe("Bearer sess_grace");
+    expect(view.queryByLabelText(messages.composerLabel)).toBeNull();
+    expect(view.queryByRole("button", { name: messages.reply })).toBeNull();
+  });
+
   it("asks the app to sign the reader in when it has no token", async () => {
     const api = serve({ "GET /comments": () => page([comment("cmt_1")]) });
     const onSignInRequest = mock(() => {});
@@ -325,7 +344,7 @@ describe("React Native CalmLensComments", () => {
     const bodies = () => view.queryAllByRole("article").map((article) => article.textContent);
 
     await waitFor(() => expect(view.getAllByRole("article")).toHaveLength(2));
-    fireEvent.click(view.getByRole("button", { name: "msg:more-replies 1" }));
+    fireEvent.click(view.getByRole("button", { name: "msg:more-replies-one" }));
     await waitFor(() => expect(view.getAllByRole("article")).toHaveLength(3));
     expect(api.find("GET /comments")[1]?.query.get("sort")).toBe("oldest");
     fireEvent.click(view.getByRole("button", { name: messages.loadMore }));

@@ -53,6 +53,7 @@ export const COMMENTS_OPTION_NAMES = [
   "onCommentPosted",
   "onSessionChange",
   "onCountChange",
+  "onLoadError",
   "fetch",
   "WebSocket",
   "createUploadClient",

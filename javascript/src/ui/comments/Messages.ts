@@ -21,6 +21,8 @@ export interface CommentsMessages {
   loadMore: string;
   /** `{count}` is the number of replies not shown yet. */
   moreReplies: string;
+  /** `moreReplies` when one reply isn't shown yet. */
+  moreRepliesOne: string;
   composerLabel: string;
   composerPlaceholder: string;
   replyPlaceholder: string;
@@ -58,6 +60,8 @@ export interface CommentsMessages {
   deleted: string;
   /** Announced when comments arrive live; `{count}` is how many. */
   newComments: string;
+  /** `newComments` for one comment. */
+  newCommentsOne: string;
   signInPrompt: string;
   signIn: string;
   signOut: string;
@@ -111,6 +115,7 @@ export const DEFAULT_COMMENTS_MESSAGES: CommentsMessages = {
   sortTop: "Top",
   loadMore: "Show more comments",
   moreReplies: "Show {count} more replies",
+  moreRepliesOne: "Show 1 more reply",
   composerLabel: "Write a comment",
   composerPlaceholder: "Join the conversation…",
   replyPlaceholder: "Write a reply…",
@@ -142,6 +147,7 @@ export const DEFAULT_COMMENTS_MESSAGES: CommentsMessages = {
   updated: "Your comment was updated.",
   deleted: "Your comment was deleted.",
   newComments: "{count} new comments",
+  newCommentsOne: "1 new comment",
   signInPrompt: "Sign in to join the conversation.",
   signIn: "Sign in",
   signOut: "Sign out",

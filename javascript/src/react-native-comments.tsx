@@ -325,6 +325,9 @@ export function CalmLensComments(props: CalmLensCommentsProps): ReactNode {
   const [replyCursors, setReplyCursors] = useState<Record<string, string | null>>({});
   const [sort, setSort] = useState<CommentSort | undefined>(props.sort);
   const [commenter, setCommenter] = useState<Commenter | null>(null);
+  // The signed-in reader's suspension or ban: the comment box gives way to a notice.
+  const [restriction, setRestriction] = useState<WidgetCommentPage["restriction"]>(null);
+  const commenterId = useRef<string | undefined>(undefined);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState<Record<string, boolean>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -366,6 +369,9 @@ export function CalmLensComments(props: CalmLensCommentsProps): ReactNode {
       api.session = session;
       // A pass belongs to the commenter it was issued to.
       api.humanPass = undefined;
+      // Another reader's restriction is unknown until the thread loads again.
+      if (next?.id !== commenterId.current) setRestriction(null);
+      commenterId.current = next?.id;
       setCommenter(next);
       propsRef.current.onSessionChange?.(next);
     },
@@ -387,6 +393,7 @@ export function CalmLensComments(props: CalmLensCommentsProps): ReactNode {
         setInfo(page.thread);
         setComments(page.comments);
         setNextCursor(page.nextCursor);
+        setRestriction(page.restriction);
         setReplyCursors({});
         setState("loaded");
       } catch (error) {
@@ -518,6 +525,10 @@ export function CalmLensComments(props: CalmLensCommentsProps): ReactNode {
       try {
         comment = await send();
       } catch (error) {
+        if (error instanceof CommentsApiError && error.code === "commenter/restricted") {
+          // Suspended or banned since the thread loaded.
+          setRestriction(error.details as WidgetCommentPage["restriction"]);
+        }
         // The site checks visitors: pass the check once, then the pass covers the next comments.
         const required = humanCheckRequired(error);
         if (!required) throw error;
@@ -630,7 +641,8 @@ export function CalmLensComments(props: CalmLensCommentsProps): ReactNode {
   };
 
   const signedIn = commenter !== null;
-  const threadOpen = info?.status === "open";
+  // A suspended or banned reader can't post or reply.
+  const threadOpen = info?.status === "open" && !(signedIn && restriction);
   const activeSort = sort ?? info?.settings.sort ?? "newest";
 
   const draftInput = (key: string, label: string, placeholder: string) => (
@@ -811,7 +823,11 @@ export function CalmLensComments(props: CalmLensCommentsProps): ReactNode {
         {(cursor === undefined && remaining > 0) || cursor ? (
           <View>
             <Button
-              label={formatCommentsMessage(messages.moreReplies, { count: Math.max(remaining, 1) })}
+              label={
+                remaining > 1
+                  ? formatCommentsMessage(messages.moreReplies, { count: remaining })
+                  : messages.moreRepliesOne
+              }
               plain
               disabled={busy[`replies:${comment.id}`]}
               onPress={() => void loadReplies(comment)}
@@ -881,7 +897,9 @@ export function CalmLensComments(props: CalmLensCommentsProps): ReactNode {
               <Button label={messages.signOut} plain onPress={signOut} styles={styles} />
             </View>
           ) : null}
-          {!threadOpen ? (
+          {info?.status === "open" && signedIn && restriction ? (
+            <Text style={styles.note}>{messages["commenter/restricted"]}</Text>
+          ) : !threadOpen ? (
             <Text style={styles.note}>{messages.closed}</Text>
           ) : signedIn ? (
             <View style={styles.composer}>
