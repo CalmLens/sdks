@@ -292,7 +292,7 @@
     {
       "id": "assets.rollback",
       "kind": "method",
-      "description": "Make an earlier version of an asset current again: it takes back the `externalId` from the version holding it, so URLs and lookups by external ID serve it at once. The versions newer than it leave the version list: each keeps its own ID, URLs and decision, holds no external ID and is billed as storage until you delete it. Name the version to make current; the current version, or an asset never replaced, is returned as it is. A version in the trash is not found: restore it first. Refused with `asset/version-not-restorable` for a version whose decision doesn't deliver it to everyone, or one whose content was removed.",
+      "description": "Make an earlier version of an asset current again: it takes back the `externalId` from the version holding it, so URLs and lookups by external ID serve it at once. The versions newer than it leave the version list: each keeps its own ID, URLs and decision, holds no external ID and is billed as storage until you delete it. Name the version to make current; the current version, or an asset never replaced, is returned as it is. A version in the trash is not found: restore it first. Needs `assets:update` in the folder of this version and of every newer one. Refused with `asset/version-not-restorable` for a version whose decision doesn't deliver it to everyone, or one whose content was removed.",
       "names": {
         "javascript": "assets.rollback",
         "python": "assets.rollback",
