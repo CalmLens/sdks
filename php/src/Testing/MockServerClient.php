@@ -5353,6 +5353,11 @@ final class MockServerClient
     private const DEFAULT_UNSIGNED_TRANSFORMS = ['widths' => [320, 640, 960, 1280, 1920, 2560], 'heights' => []];
     private const DEFAULT_HUMAN_REVIEW = ['allowedSamplePercent' => 0, 'restrictedSamplePercent' => 0, 'uncertaintyMarginPercent' => 0,
         'reviewMissingEvidence' => false];
+    private const DEFAULT_AUTHOR_RULES = ['enabled' => false, 'strikes' => 3, 'windowDays' => 30, 'status' => 'watched', 'durationDays' => 7];
+    private const DEFAULT_AUTHOR_SIGNALS = [
+        'velocity' => ['enabled' => false, 'uploads' => 30, 'windowMinutes' => 10, 'effect' => 'watch', 'durationDays' => 1],
+        'repetition' => ['enabled' => true, 'copies' => 5, 'windowHours' => 24, 'acrossAuthors' => false, 'effect' => 'watch', 'durationDays' => 7],
+    ];
 
     private static function sameJson(mixed $a, mixed $b): bool
     {
@@ -5454,6 +5459,10 @@ final class MockServerClient
             'settings' => array_replace(self::DEFAULT_PROJECT_SETTINGS, $values, [
                 'unsignedTransforms' => array_replace(self::DEFAULT_UNSIGNED_TRANSFORMS, $unsigned),
                 'humanReview' => array_replace(self::DEFAULT_HUMAN_REVIEW, $humanReview),
+                // Like the API, which merges a patch with the settings' defaults: what is stored
+                // changes the defaults member by member.
+                'authorRules' => self::mergePatch(self::DEFAULT_AUTHOR_RULES, is_array($values['authorRules'] ?? null) ? $values['authorRules'] : []),
+                'authorSignals' => self::mergePatch(self::DEFAULT_AUTHOR_SIGNALS, is_array($values['authorSignals'] ?? null) ? $values['authorSignals'] : []),
             ])];
     }
 

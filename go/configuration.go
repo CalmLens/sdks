@@ -303,6 +303,10 @@ type ProjectSettings struct {
 	TrashRetentionDays int `json:"trashRetentionDays"`
 	// UnsignedTransforms are the transform options a delivery URL may carry without a signature.
 	UnsignedTransforms UnsignedTransforms `json:"unsignedTransforms"`
+	// AuthorRules (preview) give authors a status automatically when they collect enough strikes.
+	AuthorRules AuthorRules `json:"authorRules"`
+	// AuthorSignals (preview) say what CalmLens does when an author posts like a bot.
+	AuthorSignals AuthorSignalRules `json:"authorSignals"`
 }
 
 // UnsignedTransforms are the transform options a delivery URL may carry without a signature:
@@ -349,6 +353,166 @@ func (p UnsignedTransformsPatch) MarshalJSON() ([]byte, error) {
 	return json.Marshal(body)
 }
 
+// AuthorRules (preview) give authors a status automatically: an author who collects Strikes
+// strikes within WindowDays days becomes Status for DurationDays days. The default is off, with 3
+// strikes in 30 days watching an author for 7 days.
+type AuthorRules struct {
+	responseJSON
+	// Enabled says whether the rule gives statuses.
+	Enabled bool `json:"enabled"`
+	// Strikes is how many strikes within the window give the status, 1 to 100.
+	Strikes int `json:"strikes"`
+	// WindowDays is how many days back strikes count, 1 to 365.
+	WindowDays int `json:"windowDays"`
+	// Status is the status the rule gives.
+	Status AuthorRuleStatus `json:"status"`
+	// DurationDays is how many days the status lasts, 1 to 365.
+	DurationDays int `json:"durationDays"`
+}
+
+// AuthorRuleStatus is the status an AuthorRules rule gives.
+type AuthorRuleStatus string
+
+// Author rule statuses.
+const (
+	// AuthorRuleStatusWatched holds the author's new uploads for human review.
+	AuthorRuleStatusWatched AuthorRuleStatus = "watched"
+	// AuthorRuleStatusSuspended suspends the author for the rule's DurationDays.
+	AuthorRuleStatusSuspended AuthorRuleStatus = "suspended"
+)
+
+// AuthorSignalRules (preview) say what CalmLens does when an author posts faster than a person
+// plausibly could (Velocity) or repeats the same content (Repetition). A signal never changes an
+// upload's decision. The default has repetition on (5 copies in 24 hours watch the author for 7
+// days) and velocity off.
+type AuthorSignalRules struct {
+	responseJSON
+	Velocity   VelocitySignalRule   `json:"velocity"`
+	Repetition RepetitionSignalRule `json:"repetition"`
+}
+
+// VelocitySignalRule is the velocity signal: an author, or the visitor address their comments come
+// from, posting Uploads uploads within WindowMinutes minutes.
+type VelocitySignalRule struct {
+	responseJSON
+	Enabled bool `json:"enabled"`
+	// Uploads is how many uploads within the window give the signal, 5 to 1000.
+	Uploads int `json:"uploads"`
+	// WindowMinutes is how many minutes back uploads count, 1 to 1440.
+	WindowMinutes int `json:"windowMinutes"`
+	// Effect is what the signal does: give the author a strike, or watch them.
+	Effect AuthorSignalEffect `json:"effect"`
+	// DurationDays is how many days a watch lasts, 1 to 365.
+	DurationDays int `json:"durationDays"`
+}
+
+// RepetitionSignalRule is the repetition signal: Copies copies of the same or near-identical text
+// or image within WindowHours hours.
+type RepetitionSignalRule struct {
+	responseJSON
+	Enabled bool `json:"enabled"`
+	// Copies is how many copies within the window give the signal, 2 to 100.
+	Copies int `json:"copies"`
+	// WindowHours is how many hours back copies count, 1 to 168.
+	WindowHours int `json:"windowHours"`
+	// AcrossAuthors counts copies from other authors too; false counts only the author's own.
+	AcrossAuthors bool `json:"acrossAuthors"`
+	// Effect is what the signal does: give the author a strike, or watch them.
+	Effect AuthorSignalEffect `json:"effect"`
+	// DurationDays is how many days a watch lasts, 1 to 365.
+	DurationDays int `json:"durationDays"`
+}
+
+// AuthorSignalEffect is what a bot or spam signal does to the author.
+type AuthorSignalEffect string
+
+// Author signal effects.
+const (
+	// AuthorSignalEffectStrike gives the author a strike, which AuthorRules count.
+	AuthorSignalEffectStrike AuthorSignalEffect = "strike"
+	// AuthorSignalEffectWatch watches the author for the signal's DurationDays.
+	AuthorSignalEffectWatch AuthorSignalEffect = "watch"
+)
+
+// AuthorRulesPatch changes some of the author rule. See AuthorRules for each field.
+type AuthorRulesPatch struct {
+	Enabled      Patch[bool]
+	Strikes      Patch[int]
+	WindowDays   Patch[int]
+	Status       Patch[AuthorRuleStatus]
+	DurationDays Patch[int]
+}
+
+// MarshalJSON encodes only the fields that are set.
+func (p AuthorRulesPatch) MarshalJSON() ([]byte, error) {
+	body := map[string]any{}
+	p.Enabled.put(body, "enabled")
+	p.Strikes.put(body, "strikes")
+	p.WindowDays.put(body, "windowDays")
+	p.Status.put(body, "status")
+	p.DurationDays.put(body, "durationDays")
+	return json.Marshal(body)
+}
+
+// AuthorSignalRulesPatch changes some of the bot and spam signals; each signal changes only the
+// fields it sets. See AuthorSignalRules.
+type AuthorSignalRulesPatch struct {
+	Velocity   Patch[VelocitySignalRulePatch]
+	Repetition Patch[RepetitionSignalRulePatch]
+}
+
+// MarshalJSON encodes only the fields that are set.
+func (p AuthorSignalRulesPatch) MarshalJSON() ([]byte, error) {
+	body := map[string]any{}
+	p.Velocity.put(body, "velocity")
+	p.Repetition.put(body, "repetition")
+	return json.Marshal(body)
+}
+
+// VelocitySignalRulePatch changes some of the velocity signal. See VelocitySignalRule for each
+// field.
+type VelocitySignalRulePatch struct {
+	Enabled       Patch[bool]
+	Uploads       Patch[int]
+	WindowMinutes Patch[int]
+	Effect        Patch[AuthorSignalEffect]
+	DurationDays  Patch[int]
+}
+
+// MarshalJSON encodes only the fields that are set.
+func (p VelocitySignalRulePatch) MarshalJSON() ([]byte, error) {
+	body := map[string]any{}
+	p.Enabled.put(body, "enabled")
+	p.Uploads.put(body, "uploads")
+	p.WindowMinutes.put(body, "windowMinutes")
+	p.Effect.put(body, "effect")
+	p.DurationDays.put(body, "durationDays")
+	return json.Marshal(body)
+}
+
+// RepetitionSignalRulePatch changes some of the repetition signal. See RepetitionSignalRule for
+// each field.
+type RepetitionSignalRulePatch struct {
+	Enabled       Patch[bool]
+	Copies        Patch[int]
+	WindowHours   Patch[int]
+	AcrossAuthors Patch[bool]
+	Effect        Patch[AuthorSignalEffect]
+	DurationDays  Patch[int]
+}
+
+// MarshalJSON encodes only the fields that are set.
+func (p RepetitionSignalRulePatch) MarshalJSON() ([]byte, error) {
+	body := map[string]any{}
+	p.Enabled.put(body, "enabled")
+	p.Copies.put(body, "copies")
+	p.WindowHours.put(body, "windowHours")
+	p.AcrossAuthors.put(body, "acrossAuthors")
+	p.Effect.put(body, "effect")
+	p.DurationDays.put(body, "durationDays")
+	return json.Marshal(body)
+}
+
 // ProjectSettingsResource is a project's settings and the revision to send back with a change.
 type ProjectSettingsResource struct {
 	responseJSON
@@ -383,6 +547,12 @@ type ProjectSettingsInput struct {
 	TrashRetentionDays *int `json:"trashRetentionDays"`
 	// UnsignedTransforms defaults to the widths 320, 640, 960, 1280, 1920 and 2560 and no heights.
 	UnsignedTransforms *UnsignedTransformsInput `json:"unsignedTransforms"`
+	// AuthorRules (preview) defaults to off, with 3 strikes in 30 days watching an author for 7
+	// days.
+	AuthorRules *AuthorRules `json:"authorRules"`
+	// AuthorSignals (preview) defaults to repetition on (5 copies in 24 hours watch the author for
+	// 7 days) and velocity off (30 uploads in 10 minutes watch the author for 1 day).
+	AuthorSignals *AuthorSignalRules `json:"authorSignals"`
 }
 
 // MarshalJSON encodes the settings with only the fields that are set.
@@ -415,6 +585,12 @@ func (s ProjectSettingsInput) MarshalJSON() ([]byte, error) {
 	}
 	if s.UnsignedTransforms != nil {
 		body["unsignedTransforms"] = s.UnsignedTransforms
+	}
+	if s.AuthorRules != nil {
+		body["authorRules"] = s.AuthorRules
+	}
+	if s.AuthorSignals != nil {
+		body["authorSignals"] = s.AuthorSignals
 	}
 	return json.Marshal(body)
 }
@@ -460,6 +636,11 @@ type ProjectSettingsPatch struct {
 	// UnsignedTransforms changes the lists it sets; Null returns it to the default widths and no
 	// heights.
 	UnsignedTransforms Patch[UnsignedTransformsPatch]
+	// AuthorRules (preview) changes the fields it sets; Null returns the rule to its default.
+	AuthorRules Patch[AuthorRulesPatch]
+	// AuthorSignals (preview) changes the fields it sets in each signal; Null returns both signals
+	// to their defaults.
+	AuthorSignals Patch[AuthorSignalRulesPatch]
 }
 
 // MarshalJSON encodes only the fields that are set.
@@ -475,6 +656,8 @@ func (p ProjectSettingsPatch) MarshalJSON() ([]byte, error) {
 	p.HumanReview.put(body, "humanReview")
 	p.TrashRetentionDays.put(body, "trashRetentionDays")
 	p.UnsignedTransforms.put(body, "unsignedTransforms")
+	p.AuthorRules.put(body, "authorRules")
+	p.AuthorSignals.put(body, "authorSignals")
 	return json.Marshal(body)
 }
 

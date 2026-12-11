@@ -312,7 +312,26 @@ func (m *MockServerClient) projectSettings() calmlens.JSON {
 		}
 	}
 	settings["humanReview"] = humanReview
+	// Like the API, which merges a patch with the settings' defaults: what is stored changes the
+	// defaults member by member.
+	for key, defaults := range defaultAuthorSettings() {
+		if stored, ok := m.config.settings[key].(map[string]any); ok {
+			defaults = mergePatch(defaults, stored)
+		}
+		settings[key] = defaults
+	}
 	return calmlens.JSON{"projectId": m.options.ProjectID, "revision": m.config.revision, "settings": settings}
+}
+
+// defaultAuthorSettings are the author rule and bot and spam signal settings a project starts with.
+func defaultAuthorSettings() calmlens.JSON {
+	return calmlens.JSON{
+		"authorRules": map[string]any{"enabled": false, "strikes": 3, "windowDays": 30, "status": "watched", "durationDays": 7},
+		"authorSignals": map[string]any{
+			"velocity":   map[string]any{"enabled": false, "uploads": 30, "windowMinutes": 10, "effect": "watch", "durationDays": 1},
+			"repetition": map[string]any{"enabled": true, "copies": 5, "windowHours": 24, "acrossAuthors": false, "effect": "watch", "durationDays": 7},
+		},
+	}
 }
 
 // checkSettingsRevision refuses a sent revision that isn't the current one; nil isn't checked.

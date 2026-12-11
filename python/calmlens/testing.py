@@ -508,6 +508,28 @@ def _duplicate_external_id(holder: Mapping[str, Any]) -> _Failure:
 
 #: The widths unsigned delivery URLs may ask for when a project lists none, as the API defaults them.
 _DEFAULT_UNSIGNED_TRANSFORM_WIDTHS = (320, 640, 960, 1280, 1920, 2560)
+#: The project settings' author rules and signals by default (Author.ts, DEFAULT_AUTHOR_RULES and
+#: DEFAULT_AUTHOR_SIGNAL_RULES).
+_DEFAULT_AUTHOR_RULES: dict[str, Any] = {"enabled": False, "strikes": 3, "windowDays": 30, "status": "watched",
+                                         "durationDays": 7}
+_DEFAULT_AUTHOR_SIGNALS: dict[str, Any] = {
+    "velocity": {"enabled": False, "uploads": 30, "windowMinutes": 10, "effect": "watch", "durationDays": 1},
+    "repetition": {"enabled": True, "copies": 5, "windowHours": 24, "acrossAuthors": False, "effect": "watch",
+                   "durationDays": 7}}
+
+
+def _merge_patch(target: Any, patch: Any) -> Any:
+    """``patch`` applied to ``target`` as a JSON Merge Patch (RFC 7396): objects merge member by
+    member at every level, ``None`` removes a member and anything else replaces it."""
+    if not isinstance(patch, dict):
+        return copy.deepcopy(patch)
+    merged = copy.deepcopy(target) if isinstance(target, dict) else {}
+    for key, value in patch.items():
+        if value is None:
+            merged.pop(key, None)
+        else:
+            merged[key] = _merge_patch(merged.get(key), value)
+    return merged
 
 
 def _not_restorable(reason: str) -> _Failure:
@@ -2915,6 +2937,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 return self._list_uploaders(query)
             return self._ensure_uploaders(body)
         if resource == "settings":
+            if method == "PATCH":
+                return self._patch_project_settings(body)
             return self._project_settings_view() if method == "GET" else self._update_project_settings(body)
         if resource == "metadata-fields":
             if len(parts) > 1:
@@ -4916,6 +4940,9 @@ class MockCalmLensServerClient(CalmLensServerClient):
             "trashRetentionDays": 30, **stored,
             "unsignedTransforms": {"widths": list(_DEFAULT_UNSIGNED_TRANSFORM_WIDTHS), "heights": [],
                                    **(stored.get("unsignedTransforms") or {})},
+            # Like the API, which merges what is stored with the defaults member by member.
+            "authorRules": _merge_patch(_DEFAULT_AUTHOR_RULES, stored.get("authorRules") or {}),
+            "authorSignals": _merge_patch(_DEFAULT_AUTHOR_SIGNALS, stored.get("authorSignals") or {}),
             "humanReview": {"allowedSamplePercent": 0, "restrictedSamplePercent": 0, "uncertaintyMarginPercent": 0,
                             "reviewMissingEvidence": False, **(stored.get("humanReview") or {})}}}
 
@@ -4936,6 +4963,15 @@ class MockCalmLensServerClient(CalmLensServerClient):
         else:
             self._settings_revision += 1
         return self._project_settings_view()
+
+    def _patch_project_settings(self, body: dict[str, Any]) -> dict[str, Any]:
+        """Like the API: the merge patch applies to the current settings, defaults included, and
+        ``None`` returns a setting to its default."""
+        settings = body.get("settings", _ABSENT)
+        if not isinstance(settings, dict):
+            raise _invalid_field("validation/invalid-type", "settings", settings)
+        current = self._project_settings_view()["settings"]
+        return self._update_project_settings({**body, "settings": _merge_patch(current, settings)})
 
     def _metadata_fields_view(self) -> dict[str, Any]:
         return {"projectId": self.project_id, "revision": self._settings_revision, "fields": self._metadata_field_list}

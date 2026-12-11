@@ -286,6 +286,10 @@ module CalmLens
   type author_status = "active" | "watched" | "suspended" | "banned"
   type author_signal_kind = "velocity" | "repetition"
   type author_signal_outcome = "strike" | "watch" | "none"
+  # What an author rule gives an author who reaches its strikes.
+  type author_rule_status = "watched" | "suspended"
+  # What an author signal does when it fires: count a strike or watch the author.
+  type author_signal_effect = "strike" | "watch"
 
   # ---- Sites and comments (Site.ts, Comments.ts) ------------------------------------------------
 
@@ -488,6 +492,33 @@ module CalmLens
     # The widths and heights unsigned delivery URLs may ask for: up to 50 unique sizes each, 1 to
     # 10000 pixels. The widths 320, 640, 960, 1280, 1920 and 2560 and no heights by default.
     ?unsigned_transforms: { widths: Array[Integer], heights: Array[Integer] },
+    # Preview. What happens to authors who collect strikes: off, 3 strikes in 30 days, watched for
+    # 7 days by default.
+    ?author_rules: {
+      enabled: bool,
+      strikes: Integer,
+      window_days: Integer,
+      status: author_rule_status,
+      duration_days: Integer
+    },
+    # Preview. The signals that strike or watch authors on their own; repetition is on by default.
+    ?author_signals: {
+      velocity: {
+        enabled: bool,
+        uploads: Integer,
+        window_minutes: Integer,
+        effect: author_signal_effect,
+        duration_days: Integer
+      },
+      repetition: {
+        enabled: bool,
+        copies: Integer,
+        window_hours: Integer,
+        across_authors: bool,
+        effect: author_signal_effect,
+        duration_days: Integer
+      }
+    },
     ?human_review: {
       ?allowed_sample_percent: number,
       ?restricted_sample_percent: number,
@@ -507,6 +538,32 @@ module CalmLens
     ?ai_media_search_enabled: bool?,
     ?remote_url_rule: { ?mode: ("allow" | "deny")?, ?domains: Array[String]? }?,
     ?unsigned_transforms: { ?widths: Array[Integer]?, ?heights: Array[Integer]? }?,
+    # Preview. Objects merge member by member; the patched objects are checked whole.
+    ?author_rules: {
+      ?enabled: bool?,
+      ?strikes: Integer?,
+      ?window_days: Integer?,
+      ?status: author_rule_status?,
+      ?duration_days: Integer?
+    }?,
+    # Preview.
+    ?author_signals: {
+      ?velocity: {
+        ?enabled: bool?,
+        ?uploads: Integer?,
+        ?window_minutes: Integer?,
+        ?effect: author_signal_effect?,
+        ?duration_days: Integer?
+      }?,
+      ?repetition: {
+        ?enabled: bool?,
+        ?copies: Integer?,
+        ?window_hours: Integer?,
+        ?across_authors: bool?,
+        ?effect: author_signal_effect?,
+        ?duration_days: Integer?
+      }?
+    }?,
     ?human_review: {
       ?allowed_sample_percent: number?,
       ?restricted_sample_percent: number?,

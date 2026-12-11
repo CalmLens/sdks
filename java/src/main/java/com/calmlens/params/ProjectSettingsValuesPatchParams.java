@@ -4,7 +4,7 @@ import com.calmlens.internal.Patch;
 import com.calmlens.internal.Required;
 import org.jspecify.annotations.Nullable;
 
-/** Changes to a project's settings, as a JSON Merge Patch: only the settings you set change, {@code humanReview} merges option by option, lists replace the current one whole, and a cleared setting returns to its default. */
+/** Changes to a project's settings, as a JSON Merge Patch: only the settings you set change, {@code humanReview}, {@code authorRules} and {@code authorSignals} merge option by option, lists replace the current one whole, and a cleared setting returns to its default. */
 public final class ProjectSettingsValuesPatchParams extends ApiParams {
   private final @Nullable Patch<Boolean> retainContent;
   private final @Nullable Patch<Boolean> blockUnmoderatedAssets;
@@ -16,6 +16,8 @@ public final class ProjectSettingsValuesPatchParams extends ApiParams {
   private final @Nullable Patch<RemoteUrlRuleParams> remoteUrlRule;
   private final @Nullable Patch<UnsignedTransformsPatchParams> unsignedTransforms;
   private final @Nullable Patch<HumanReviewSettingsPatchParams> humanReview;
+  private final @Nullable Patch<AuthorRulesPatchParams> authorRules;
+  private final @Nullable Patch<AuthorSignalRulesPatchParams> authorSignals;
 
   private ProjectSettingsValuesPatchParams(Builder builder) {
     super(builder);
@@ -29,6 +31,8 @@ public final class ProjectSettingsValuesPatchParams extends ApiParams {
     this.remoteUrlRule = builder.remoteUrlRule;
     this.unsignedTransforms = builder.unsignedTransforms;
     this.humanReview = builder.humanReview;
+    this.authorRules = builder.authorRules;
+    this.authorSignals = builder.authorSignals;
   }
 
   /** @return a builder with nothing set */
@@ -64,11 +68,17 @@ public final class ProjectSettingsValuesPatchParams extends ApiParams {
   /** @return changes to the human review settings: empty when unset; a cleared option is sent as null (see {@link #isCleared(String)}) */
   public java.util.Optional<HumanReviewSettingsPatchParams> getHumanReview() { return java.util.Optional.ofNullable(humanReview == null ? null : humanReview.get()); }
 
+  /** @return (preview) changes to the author rule: empty when unset; a cleared option is sent as null (see {@link #isCleared(String)}) */
+  public java.util.Optional<AuthorRulesPatchParams> getAuthorRules() { return java.util.Optional.ofNullable(authorRules == null ? null : authorRules.get()); }
+
+  /** @return (preview) changes to the bot and spam signals: empty when unset; a cleared option is sent as null (see {@link #isCleared(String)}) */
+  public java.util.Optional<AuthorSignalRulesPatchParams> getAuthorSignals() { return java.util.Optional.ofNullable(authorSignals == null ? null : authorSignals.get()); }
+
   /**
    * @param name an option's API name
    * @return whether the option is cleared: sent as null
    */
-  public boolean isCleared(String name) { return name.equals("retainContent") && retainContent != null && retainContent.isClear() || name.equals("blockUnmoderatedAssets") && blockUnmoderatedAssets != null && blockUnmoderatedAssets.isClear() || name.equals("trashRetentionDays") && trashRetentionDays != null && trashRetentionDays.isClear() || name.equals("storeSensitiveMetadata") && storeSensitiveMetadata != null && storeSensitiveMetadata.isClear() || name.equals("streamingEnabled") && streamingEnabled != null && streamingEnabled.isClear() || name.equals("autoTaggingEnabled") && autoTaggingEnabled != null && autoTaggingEnabled.isClear() || name.equals("aiMediaSearchEnabled") && aiMediaSearchEnabled != null && aiMediaSearchEnabled.isClear() || name.equals("remoteUrlRule") && remoteUrlRule != null && remoteUrlRule.isClear() || name.equals("unsignedTransforms") && unsignedTransforms != null && unsignedTransforms.isClear() || name.equals("humanReview") && humanReview != null && humanReview.isClear(); }
+  public boolean isCleared(String name) { return name.equals("retainContent") && retainContent != null && retainContent.isClear() || name.equals("blockUnmoderatedAssets") && blockUnmoderatedAssets != null && blockUnmoderatedAssets.isClear() || name.equals("trashRetentionDays") && trashRetentionDays != null && trashRetentionDays.isClear() || name.equals("storeSensitiveMetadata") && storeSensitiveMetadata != null && storeSensitiveMetadata.isClear() || name.equals("streamingEnabled") && streamingEnabled != null && streamingEnabled.isClear() || name.equals("autoTaggingEnabled") && autoTaggingEnabled != null && autoTaggingEnabled.isClear() || name.equals("aiMediaSearchEnabled") && aiMediaSearchEnabled != null && aiMediaSearchEnabled.isClear() || name.equals("remoteUrlRule") && remoteUrlRule != null && remoteUrlRule.isClear() || name.equals("unsignedTransforms") && unsignedTransforms != null && unsignedTransforms.isClear() || name.equals("humanReview") && humanReview != null && humanReview.isClear() || name.equals("authorRules") && authorRules != null && authorRules.isClear() || name.equals("authorSignals") && authorSignals != null && authorSignals.isClear(); }
 
   /** Builds {@link ProjectSettingsValuesPatchParams}. */
   public static final class Builder extends ApiParams.Builder<Builder> {
@@ -82,6 +92,8 @@ public final class ProjectSettingsValuesPatchParams extends ApiParams {
     private @Nullable Patch<RemoteUrlRuleParams> remoteUrlRule;
     private @Nullable Patch<UnsignedTransformsPatchParams> unsignedTransforms;
     private @Nullable Patch<HumanReviewSettingsPatchParams> humanReview;
+    private @Nullable Patch<AuthorRulesPatchParams> authorRules;
+    private @Nullable Patch<AuthorSignalRulesPatchParams> authorSignals;
 
     private Builder() {}
 
@@ -214,6 +226,32 @@ public final class ProjectSettingsValuesPatchParams extends ApiParams {
      * @return this builder
      */
     public Builder clearHumanReview() { this.humanReview = Patch.clear(); return this; }
+
+    /**
+     * @param value (preview) changes to the author rule, merged option by option; null unsets it
+     * @return this builder
+     */
+    public Builder setAuthorRules(@Nullable AuthorRulesPatchParams value) { this.authorRules = value == null ? null : Patch.value(value); return this; }
+
+    /**
+     * Sends null for authorRules, returning it to its default.
+     *
+     * @return this builder
+     */
+    public Builder clearAuthorRules() { this.authorRules = Patch.clear(); return this; }
+
+    /**
+     * @param value (preview) changes to the bot and spam signals, merged option by option; null unsets it
+     * @return this builder
+     */
+    public Builder setAuthorSignals(@Nullable AuthorSignalRulesPatchParams value) { this.authorSignals = value == null ? null : Patch.value(value); return this; }
+
+    /**
+     * Sends null for authorSignals, returning them to their defaults.
+     *
+     * @return this builder
+     */
+    public Builder clearAuthorSignals() { this.authorSignals = Patch.clear(); return this; }
 
     /**
      * @return the params

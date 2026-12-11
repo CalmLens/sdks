@@ -1916,6 +1916,61 @@ async fn project_settings_patch_keeps_what_it_leaves_out() {
     );
 }
 
+/// The author rule and bot and spam signals read with the API's defaults, and a patch of one
+/// signal's members keeps the rest of it and the other signal.
+#[tokio::test]
+async fn project_settings_author_signals_merge_with_their_defaults() {
+    let mock = MockServerClient::in_memory(options()).unwrap();
+    let initial = mock.project_settings().get().await.unwrap().settings;
+    assert_eq!(
+        (
+            initial.author_rules.enabled,
+            initial.author_rules.strikes,
+            initial.author_signals.velocity.enabled,
+            initial.author_signals.repetition.copies,
+        ),
+        (false, 3, false, 5)
+    );
+    let patched = mock
+        .project_settings()
+        .patch(PatchProjectSettings::new(
+            ProjectSettingsPatch::new()
+                .author_rules(AuthorRulesPatch::new().enabled(true).strikes(2))
+                .author_signals(
+                    AuthorSignalRulesPatch::new()
+                        .velocity(VelocitySignalRulePatch::new().enabled(true).uploads(5)),
+                ),
+        ))
+        .await
+        .unwrap()
+        .settings;
+    assert_eq!(
+        mock.requests().last().unwrap().json(),
+        Some(json!({"settings": {
+            "authorRules": {"enabled": true, "strikes": 2},
+            "authorSignals": {"velocity": {"enabled": true, "uploads": 5}},
+        }}))
+    );
+    let mut expected = initial.clone();
+    expected.author_rules.enabled = true;
+    expected.author_rules.strikes = 2;
+    expected.author_signals.velocity.enabled = true;
+    expected.author_signals.velocity.uploads = 5;
+    assert_eq!(patched, expected);
+    // `null` returns them to their defaults.
+    let cleared = mock
+        .project_settings()
+        .patch(PatchProjectSettings::new(
+            ProjectSettingsPatch::new()
+                .clear_author_rules()
+                .clear_author_signals(),
+        ))
+        .await
+        .unwrap()
+        .settings;
+    assert_eq!(cleared, initial);
+}
+
 /// A long-poll retrieve sends `waitFor` and `waitTimeout`; a wait over 30 seconds is refused
 /// before anything is sent.
 #[tokio::test]

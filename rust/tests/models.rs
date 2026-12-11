@@ -636,6 +636,30 @@ fn settings_read_convert_to_a_definition_holding_every_setting() {
             "reviewMissingEvidence": true,
         },
         "unsignedTransforms": { "widths": [320, 640], "heights": [] },
+        "authorRules": {
+            "enabled": true,
+            "strikes": 2,
+            "windowDays": 14,
+            "status": "suspended",
+            "durationDays": 3,
+        },
+        "authorSignals": {
+            "velocity": {
+                "enabled": true,
+                "uploads": 5,
+                "windowMinutes": 10,
+                "effect": "strike",
+                "durationDays": 1,
+            },
+            "repetition": {
+                "enabled": false,
+                "copies": 5,
+                "windowHours": 24,
+                "acrossAuthors": true,
+                "effect": "watch",
+                "durationDays": 7,
+            },
+        },
         "futureSetting": "kept",
     });
     let settings: ProjectSettings = serde_json::from_value(read.clone()).unwrap();

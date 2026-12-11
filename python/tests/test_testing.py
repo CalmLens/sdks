@@ -1090,6 +1090,27 @@ class MockProjectConfigurationTests(unittest.TestCase):
         self.assertEqual((reset["revision"], reset["settings"]["blockUnmoderatedAssets"]), (3, True))
         self.assertEqual(reset["settings"]["humanReview"]["allowedSamplePercent"], 0)
 
+    def test_author_rules_and_signals_patch_member_by_member_onto_their_defaults(self) -> None:
+        settings = self.client.project_settings
+        initial = to_json(settings.get()["settings"])
+        self.assertEqual(initial["authorRules"], {"enabled": False, "strikes": 3, "windowDays": 30,
+                                                  "status": "watched", "durationDays": 7})
+        self.assertEqual(initial["authorSignals"], {
+            "velocity": {"enabled": False, "uploads": 30, "windowMinutes": 10, "effect": "watch", "durationDays": 1},
+            "repetition": {"enabled": True, "copies": 5, "windowHours": 24, "acrossAuthors": False,
+                           "effect": "watch", "durationDays": 7}})
+        settings.patch(settings={"author_rules": {"enabled": True, "strikes": 2}})
+        patched = settings.patch(settings={"author_signals": {"velocity": {"enabled": True, "uploads": 5}}})
+        self.assertEqual(self.client.requests[-1].body,
+                         {"settings": {"authorSignals": {"velocity": {"enabled": True, "uploads": 5}}}})
+        expected = json.loads(json.dumps(initial))
+        expected["authorRules"].update(enabled=True, strikes=2)
+        expected["authorSignals"]["velocity"].update(enabled=True, uploads=5)
+        self.assertEqual((patched["revision"], to_json(patched["settings"])), (3, expected))
+        # ``None`` returns them to their defaults.
+        cleared = settings.patch(settings={"author_rules": None, "author_signals": None})
+        self.assertEqual((cleared["revision"], to_json(cleared["settings"])), (4, initial))
+
     def test_the_indexing_budget_is_sent_beside_the_settings(self) -> None:
         self.client.project_settings.update(settings={"aiMediaSearchEnabled": True}, search_indexing_budget_units=12)
         self.assertEqual(self.client.requests[-1].body, {"settings": {"aiMediaSearchEnabled": True},

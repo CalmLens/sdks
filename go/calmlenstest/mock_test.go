@@ -1618,6 +1618,67 @@ func TestMockPatchesProjectSettings(t *testing.T) {
 	}
 }
 
+// The author rule and bot and spam signals start at the API's defaults, a patch merges into them
+// member by member at every level, and null returns them to their defaults.
+func TestMockPatchesAuthorSettingsOntoTheirDefaults(t *testing.T) {
+	c, err := NewServerClient(Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	initial, err := c.ProjectSettings.Get(ctx, calmlens.GetProjectSettingsOptions{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	rules, signals := initial.Settings.AuthorRules, initial.Settings.AuthorSignals
+	if rules.Enabled || rules.Strikes != 3 || rules.WindowDays != 30 || rules.Status != calmlens.AuthorRuleStatusWatched || rules.DurationDays != 7 {
+		t.Fatalf("%+v", rules)
+	}
+	velocity, repetition := signals.Velocity, signals.Repetition
+	if velocity.Enabled || velocity.Uploads != 30 || velocity.WindowMinutes != 10 || velocity.Effect != calmlens.AuthorSignalEffectWatch || velocity.DurationDays != 1 {
+		t.Fatalf("%+v", velocity)
+	}
+	if !repetition.Enabled || repetition.Copies != 5 || repetition.WindowHours != 24 || repetition.AcrossAuthors || repetition.Effect != calmlens.AuthorSignalEffectWatch || repetition.DurationDays != 7 {
+		t.Fatalf("%+v", repetition)
+	}
+	patched, err := c.ProjectSettings.Patch(ctx, calmlens.PatchProjectSettingsOptions{Settings: calmlens.ProjectSettingsPatch{
+		AuthorRules: calmlens.Set(calmlens.AuthorRulesPatch{Enabled: calmlens.Set(true), Strikes: calmlens.Set(2)}),
+		AuthorSignals: calmlens.Set(calmlens.AuthorSignalRulesPatch{
+			Velocity: calmlens.Set(calmlens.VelocitySignalRulePatch{Enabled: calmlens.Set(true), Uploads: calmlens.Set(5)}),
+		}),
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sent := c.Requests()[len(c.Requests())-1].Body["settings"]
+	want := map[string]any{
+		"authorRules":   map[string]any{"enabled": true, "strikes": float64(2)},
+		"authorSignals": map[string]any{"velocity": map[string]any{"enabled": true, "uploads": float64(5)}},
+	}
+	if !reflect.DeepEqual(sent, want) {
+		t.Fatalf("sent %v", sent)
+	}
+	rules, signals = patched.Settings.AuthorRules, patched.Settings.AuthorSignals
+	if !rules.Enabled || rules.Strikes != 2 || rules.WindowDays != 30 || rules.Status != calmlens.AuthorRuleStatusWatched || rules.DurationDays != 7 {
+		t.Fatalf("%+v", rules)
+	}
+	if !signals.Velocity.Enabled || signals.Velocity.Uploads != 5 || signals.Velocity.WindowMinutes != 10 || signals.Velocity.DurationDays != 1 {
+		t.Fatalf("%+v", signals.Velocity)
+	}
+	if signals.Repetition.String() != repetition.String() {
+		t.Fatalf("repetition changed: %+v", signals.Repetition)
+	}
+	cleared, err := c.ProjectSettings.Patch(ctx, calmlens.PatchProjectSettingsOptions{Settings: calmlens.ProjectSettingsPatch{
+		AuthorRules: calmlens.Null[calmlens.AuthorRulesPatch](), AuthorSignals: calmlens.Null[calmlens.AuthorSignalRulesPatch](),
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cleared.Settings.String() != initial.Settings.String() {
+		t.Fatalf("%+v", cleared.Settings)
+	}
+}
+
 // A policy update's settings merge into the policy's: one category's action changes and every
 // other category and field stays.
 func TestMockPolicyUpdateMergesSettings(t *testing.T) {

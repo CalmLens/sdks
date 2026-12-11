@@ -17,6 +17,8 @@ public final class ProjectSettings extends CalmLensObject {
   private RemoteUrlRule remoteUrlRule;
   @Required private UnsignedTransforms unsignedTransforms;
   @Required private HumanReviewSettings humanReview;
+  @Required private AuthorRules authorRules;
+  @Required private AuthorSignalRules authorSignals;
 
   private ProjectSettings() {}
 
@@ -53,4 +55,16 @@ public final class ProjectSettings extends CalmLensObject {
 
   /** @return which automated decisions are sampled into the human review queue */
   public HumanReviewSettings getHumanReview() { return required(humanReview, "humanReview"); }
+
+  /**
+   * @return (preview) the author rule, which gives authors a status automatically when they collect
+   *     enough strikes (by default off, with 3 strikes in 30 days watching an author for 7 days)
+   */
+  public AuthorRules getAuthorRules() { return required(authorRules, "authorRules"); }
+
+  /**
+   * @return (preview) the bot and spam signals (by default repetition on, with 5 copies in 24 hours
+   *     watching the author for 7 days, and velocity off)
+   */
+  public AuthorSignalRules getAuthorSignals() { return required(authorSignals, "authorSignals"); }
 }

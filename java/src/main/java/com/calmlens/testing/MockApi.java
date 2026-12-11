@@ -4796,6 +4796,43 @@ final class MockApi {
   /** The widths unsigned URLs may ask for when a project lists none, as the API's default. */
   private static final int[] DEFAULT_UNSIGNED_TRANSFORM_WIDTHS = {320, 640, 960, 1280, 1920, 2560};
 
+  /** The API's default author rule: off, with 3 strikes in 30 days watching an author for 7 days. */
+  private static JsonObject defaultAuthorRules() {
+    JsonObject rules = new JsonObject();
+    rules.addProperty("enabled", false);
+    rules.addProperty("strikes", 3);
+    rules.addProperty("windowDays", 30);
+    rules.addProperty("status", "watched");
+    rules.addProperty("durationDays", 7);
+    return rules;
+  }
+
+  /** The API's default bot and spam signals: velocity off, repetition on. */
+  private static JsonObject defaultAuthorSignals() {
+    JsonObject velocity = new JsonObject();
+    velocity.addProperty("enabled", false);
+    velocity.addProperty("uploads", 30);
+    velocity.addProperty("windowMinutes", 10);
+    velocity.addProperty("effect", "watch");
+    velocity.addProperty("durationDays", 1);
+    JsonObject repetition = new JsonObject();
+    repetition.addProperty("enabled", true);
+    repetition.addProperty("copies", 5);
+    repetition.addProperty("windowHours", 24);
+    repetition.addProperty("acrossAuthors", false);
+    repetition.addProperty("effect", "watch");
+    repetition.addProperty("durationDays", 7);
+    JsonObject signals = new JsonObject();
+    signals.add("velocity", velocity);
+    signals.add("repetition", repetition);
+    return signals;
+  }
+
+  /** {@code defaults} with a stored object setting merged onto them, or the defaults when none is stored. */
+  private static JsonElement withDefaults(JsonObject defaults, JsonElement stored) {
+    return stored instanceof JsonObject chosen ? mergePatch(defaults, chosen) : defaults;
+  }
+
   private JsonObject toProjectSettings() {
     JsonObject settings = new JsonObject();
     settings.addProperty("retainContent", true);
@@ -4824,6 +4861,10 @@ final class MockApi {
     if (projectSettingsValues.get("unsignedTransforms") instanceof JsonObject chosen)
       chosen.deepCopy().entrySet().forEach(entry -> unsigned.add(entry.getKey(), entry.getValue()));
     settings.add("unsignedTransforms", unsigned);
+    // Like the API, which merges a patch onto the settings with their defaults: what is stored
+    // changes the defaults member by member, at every level.
+    settings.add("authorRules", withDefaults(defaultAuthorRules(), projectSettingsValues.get("authorRules")));
+    settings.add("authorSignals", withDefaults(defaultAuthorSignals(), projectSettingsValues.get("authorSignals")));
     JsonObject resource = new JsonObject();
     resource.addProperty("projectId", projectId);
     resource.addProperty("revision", settingsRevision);

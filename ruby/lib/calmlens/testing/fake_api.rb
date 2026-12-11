@@ -69,6 +69,16 @@ module CalmLens
       MAX_SEARCH_TOKENS = 8
       # The widths unsigned delivery URLs may ask for when a project lists none, as the API defaults them.
       DEFAULT_UNSIGNED_TRANSFORM_WIDTHS = [320, 640, 960, 1280, 1920, 2560].freeze
+      # The project settings' author rules and signals by default (Author.ts, DEFAULT_AUTHOR_RULES and
+      # DEFAULT_AUTHOR_SIGNAL_RULES).
+      DEFAULT_AUTHOR_RULES = { 'enabled' => false, 'strikes' => 3, 'windowDays' => 30, 'status' => 'watched',
+                               'durationDays' => 7 }.freeze
+      DEFAULT_AUTHOR_SIGNALS = {
+        'velocity' => { 'enabled' => false, 'uploads' => 30, 'windowMinutes' => 10, 'effect' => 'watch',
+                        'durationDays' => 1 }.freeze,
+        'repetition' => { 'enabled' => true, 'copies' => 5, 'windowHours' => 24, 'acrossAuthors' => false,
+                          'effect' => 'watch', 'durationDays' => 7 }.freeze
+      }.freeze
       # Like the API, a reply's context uses the latest earlier posts within these limits, reading at
       # most CONTEXT_MAX_ITEM_CHARACTERS (Unicode code points) of each.
       CONTEXT_USED_ITEMS = 10
@@ -1023,6 +1033,7 @@ module CalmLens
         in ['PUT', ['uploaders']] then ensure_uploaders(json)
         in ['GET', ['settings']] then show_project_settings
         in ['PUT', ['settings']] then update_project_settings(json)
+        in ['PATCH', ['settings']] then patch_project_settings(json)
         in ['GET', ['metadata-fields']] then show_metadata_fields
         in ['PUT', ['metadata-fields']] then ensure_metadata_fields(json)
         in ['DELETE', ['metadata-fields', String => field_id]] then delete_metadata_field(field_id, query)
@@ -1573,6 +1584,9 @@ module CalmLens
                                          .merge(@project_settings['unsignedTransforms'] || {})
         settings['humanReview'] = { 'allowedSamplePercent' => 0, 'restrictedSamplePercent' => 0, 'uncertaintyMarginPercent' => 0,
                                     'reviewMissingEvidence' => false }.merge(@project_settings['humanReview'] || {})
+        # Like the API, which merges what is stored with the defaults member by member.
+        settings['authorRules'] = merge_patch(DEFAULT_AUTHOR_RULES, @project_settings['authorRules'] || {})
+        settings['authorSignals'] = merge_patch(DEFAULT_AUTHOR_SIGNALS, @project_settings['authorSignals'] || {})
         { 'projectId' => @project_id, 'revision' => @settings_revision, 'settings' => settings }
       end
 
@@ -1608,6 +1622,30 @@ module CalmLens
           @settings_revision += 1
         end
         show_project_settings
+      end
+
+      # Like the API: the merge patch applies to the current settings, defaults included, and `nil`
+      # returns a setting to its default.
+      def patch_project_settings(json)
+        invalid!('validation/invalid-type', 'settings', MockValidation.at(json, 'settings')) unless json['settings'].is_a?(Hash)
+
+        update_project_settings(json.merge('settings' => merge_patch(show_project_settings['settings'], json['settings'])))
+      end
+
+      # `patch` applied to `target` as a JSON Merge Patch (RFC 7396): objects merge member by member
+      # at every level, `nil` removes a member and anything else replaces it.
+      def merge_patch(target, patch)
+        return deep_copy(patch) unless patch.is_a?(Hash)
+
+        merged = target.is_a?(Hash) ? deep_copy(target) : {}
+        patch.each do |key, value|
+          if value.nil?
+            merged.delete(key)
+          else
+            merged[key] = merge_patch(merged[key], value)
+          end
+        end
+        merged
       end
 
       def show_metadata_fields = { 'projectId' => @project_id, 'revision' => @settings_revision, 'fields' => @metadata_fields }

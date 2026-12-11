@@ -1930,3 +1930,50 @@ describe("MockCalmLensServerClient trash, versions and batch edits", () => {
     expect((await client.assets.retrieve({ assetId: asset.id })).folderId).toBeNull();
   });
 });
+
+describe("MockCalmLensServerClient project settings", () => {
+  it("reads the author rule and signals with their defaults and patches them member by member", async () => {
+    const client = createClient();
+    const initial = (await client.projectSettings.get()).settings;
+    expect([initial.authorRules, initial.authorSignals]).toEqual([
+      { enabled: false, strikes: 3, windowDays: 30, status: "watched", durationDays: 7 },
+      {
+        velocity: {
+          enabled: false,
+          uploads: 30,
+          windowMinutes: 10,
+          effect: "watch",
+          durationDays: 1,
+        },
+        repetition: {
+          enabled: true,
+          copies: 5,
+          windowHours: 24,
+          acrossAuthors: false,
+          effect: "watch",
+          durationDays: 7,
+        },
+      },
+    ]);
+
+    const patched = await client.projectSettings.patch({
+      settings: {
+        authorRules: { enabled: true, strikes: 2 },
+        authorSignals: { velocity: { enabled: true, uploads: 5 } },
+      },
+    });
+    expect(patched.settings).toEqual({
+      ...initial,
+      authorRules: { ...initial.authorRules, enabled: true, strikes: 2 },
+      authorSignals: {
+        ...initial.authorSignals,
+        velocity: { ...initial.authorSignals.velocity, enabled: true, uploads: 5 },
+      },
+    });
+
+    const cleared = await client.projectSettings.patch({
+      settings: { authorRules: null, authorSignals: null },
+    });
+    expect(cleared.settings).toEqual(initial);
+  });
+});

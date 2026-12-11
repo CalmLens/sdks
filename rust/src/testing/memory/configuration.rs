@@ -469,12 +469,40 @@ impl Backend {
                 "uncertaintyMarginPercent": 0,
                 "reviewMissingEvidence": false,
             },
+            "authorRules": {
+                "enabled": false,
+                "strikes": 3,
+                "windowDays": 30,
+                "status": "watched",
+                "durationDays": 7,
+            },
+            "authorSignals": {
+                "velocity": {
+                    "enabled": false,
+                    "uploads": 30,
+                    "windowMinutes": 10,
+                    "effect": "watch",
+                    "durationDays": 1,
+                },
+                "repetition": {
+                    "enabled": true,
+                    "copies": 5,
+                    "windowHours": 24,
+                    "acrossAuthors": false,
+                    "effect": "watch",
+                    "durationDays": 7,
+                },
+            },
         });
         for (key, value) in &self.configuration.settings {
             if key == "humanReview" {
                 for (key, value) in value.as_object().into_iter().flatten() {
                     settings["humanReview"][key] = value.clone();
                 }
+            } else if key == "authorRules" || key == "authorSignals" {
+                // Like the API, which merges a patch with the settings' defaults: what is stored
+                // changes the defaults member by member.
+                merge_patch(&mut settings[key], value);
             } else {
                 settings[key] = value.clone();
             }

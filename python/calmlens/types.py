@@ -63,7 +63,7 @@ __all__ = [
     "CategoryPolicySettingsPatch", "CategorySettingsPatch", "PolicySettingsPatch", "HumanReviewSettingsPatch",
     "PublicProjectSettingsPatch",
     "OcrResult", "Uploader", "UploaderAccess", "UploaderPage", "UploaderDefinition", "EnsureUploadersResponse",
-    "RemoteUrlRule", "UnsignedTransforms", "UnsignedTransformsParams", "UnsignedTransformsPatch", "HumanReviewSettings", "HumanReviewSettingsInput", "PublicProjectSettings", "PublicProjectSettingsInput",
+    "RemoteUrlRule", "UnsignedTransforms", "UnsignedTransformsParams", "UnsignedTransformsPatch", "AuthorRuleStatus", "AuthorSignalEffect", "AuthorRules", "AuthorRulesParams", "AuthorRulesPatch", "VelocitySignalRule", "RepetitionSignalRule", "AuthorSignalRules", "VelocitySignalRuleParams", "RepetitionSignalRuleParams", "AuthorSignalRulesParams", "VelocitySignalRulePatch", "RepetitionSignalRulePatch", "AuthorSignalRulesPatch", "HumanReviewSettings", "HumanReviewSettingsInput", "PublicProjectSettings", "PublicProjectSettingsInput",
     "ProjectSettingsResource", "MetadataFieldType", "MetadataFieldIcon", "MetadataField", "MetadataFieldDefinition", "MetadataFieldsResource",
     "AiGeneratedDetectionFeatureParams", "CategoryPolicySettingsParams", "CategorySettingsParams", "FaceDetectionFeatureParams", "LinkDetectionFeatureParams",
     "MetadataItemParams", "ModerationContextItemParams", "ModerationContextParams", "OcrFeatureParams", "PersonDetectionFeatureParams",
@@ -2269,6 +2269,141 @@ class UnsignedTransformsPatch(TypedDict, total=False):
     heights: Optional[List[int]]
 
 
+#: What an author rule does to an author who reaches its strikes: ``watched`` (their uploads are
+#: held for review) or ``suspended``.
+AuthorRuleStatus = Literal["watched", "suspended"]
+
+#: What an author signal does when it fires: ``strike`` (counts a strike) or ``watch`` (watches
+#: the author).
+AuthorSignalEffect = Literal["strike", "watch"]
+
+
+class AuthorRules(CalmLensObject):
+    """Preview. What happens to an author who collects strikes."""
+    #: Defaults to False.
+    enabled: bool
+    #: The strikes, 1 to 100, within ``window_days`` that apply ``status``. Defaults to 3.
+    strikes: int
+    #: The days, 1 to 365, strikes are counted over. Defaults to 30.
+    window_days: int
+    #: Defaults to ``watched``.
+    status: Union[AuthorRuleStatus, str]
+    #: The days, 1 to 365, ``status`` lasts. Defaults to 7.
+    duration_days: int
+
+
+class AuthorRulesParams(TypedDict):
+    """Preview. What happens to an author who collects strikes."""
+    enabled: bool
+    #: 1 to 100.
+    strikes: int
+    #: 1 to 365.
+    window_days: int
+    status: AuthorRuleStatus
+    #: 1 to 365.
+    duration_days: int
+
+
+class AuthorRulesPatch(TypedDict, total=False):
+    """Changes to the author rules: members left out are unchanged. The patched rules are checked
+    whole, so every member needs a value."""
+    enabled: Optional[bool]
+    strikes: Optional[int]
+    window_days: Optional[int]
+    status: Optional[AuthorRuleStatus]
+    duration_days: Optional[int]
+
+
+class VelocitySignalRule(CalmLensObject):
+    """An author posting faster than a person could: ``uploads`` uploads within
+    ``window_minutes``."""
+    #: Defaults to False.
+    enabled: bool
+    #: 5 to 1000. Defaults to 30.
+    uploads: int
+    #: 1 to 1440. Defaults to 10.
+    window_minutes: int
+    #: Defaults to ``watch``.
+    effect: Union[AuthorSignalEffect, str]
+    #: The days, 1 to 365, a watch lasts. Defaults to 1.
+    duration_days: int
+
+
+class RepetitionSignalRule(CalmLensObject):
+    """The same content posted ``copies`` times within ``window_hours``."""
+    #: Defaults to True.
+    enabled: bool
+    #: 2 to 100. Defaults to 5.
+    copies: int
+    #: 1 to 168. Defaults to 24.
+    window_hours: int
+    #: Whether copies by other authors count too. Defaults to False.
+    across_authors: bool
+    #: Defaults to ``watch``.
+    effect: Union[AuthorSignalEffect, str]
+    #: The days, 1 to 365, a watch lasts. Defaults to 7.
+    duration_days: int
+
+
+class AuthorSignalRules(CalmLensObject):
+    """Preview. The signals that strike or watch authors on their own."""
+    velocity: VelocitySignalRule
+    repetition: RepetitionSignalRule
+
+
+class VelocitySignalRuleParams(TypedDict):
+    enabled: bool
+    #: 5 to 1000.
+    uploads: int
+    #: 1 to 1440.
+    window_minutes: int
+    effect: AuthorSignalEffect
+    #: 1 to 365.
+    duration_days: int
+
+
+class RepetitionSignalRuleParams(TypedDict):
+    enabled: bool
+    #: 2 to 100.
+    copies: int
+    #: 1 to 168.
+    window_hours: int
+    across_authors: bool
+    effect: AuthorSignalEffect
+    #: 1 to 365.
+    duration_days: int
+
+
+class AuthorSignalRulesParams(TypedDict):
+    """Preview. The signals that strike or watch authors on their own."""
+    velocity: VelocitySignalRuleParams
+    repetition: RepetitionSignalRuleParams
+
+
+class VelocitySignalRulePatch(TypedDict, total=False):
+    enabled: Optional[bool]
+    uploads: Optional[int]
+    window_minutes: Optional[int]
+    effect: Optional[AuthorSignalEffect]
+    duration_days: Optional[int]
+
+
+class RepetitionSignalRulePatch(TypedDict, total=False):
+    enabled: Optional[bool]
+    copies: Optional[int]
+    window_hours: Optional[int]
+    across_authors: Optional[bool]
+    effect: Optional[AuthorSignalEffect]
+    duration_days: Optional[int]
+
+
+class AuthorSignalRulesPatch(TypedDict, total=False):
+    """Changes to the author signals: members left out are unchanged at every level. The patched
+    signals are checked whole, so every member needs a value."""
+    velocity: Optional[VelocitySignalRulePatch]
+    repetition: Optional[RepetitionSignalRulePatch]
+
+
 class HumanReviewSettings(CalmLensObject):
     """Which automated decisions are sampled into the human review queue."""
     allowed_sample_percent: float
@@ -2314,6 +2449,10 @@ class PublicProjectSettings(CalmLensObject):
     #: What delivery URLs may transform without a signature. Defaults to the widths 320, 640, 960,
     #: 1280, 1920 and 2560 and no heights.
     unsigned_transforms: UnsignedTransforms
+    #: Preview. What happens to authors who collect strikes. Off by default.
+    author_rules: AuthorRules
+    #: Preview. The signals that strike or watch authors on their own. Repetition is on by default.
+    author_signals: AuthorSignalRules
 
 
 class PublicProjectSettingsInput(TypedDict, total=False):
@@ -2330,6 +2469,10 @@ class PublicProjectSettingsInput(TypedDict, total=False):
     human_review: HumanReviewSettingsInput
     trash_retention_days: int
     unsigned_transforms: UnsignedTransformsParams
+    #: Preview.
+    author_rules: AuthorRulesParams
+    #: Preview.
+    author_signals: AuthorSignalRulesParams
 
 
 class HumanReviewSettingsPatch(TypedDict, total=False):
@@ -2354,6 +2497,10 @@ class PublicProjectSettingsPatch(TypedDict, total=False):
     human_review: Optional[HumanReviewSettingsPatch]
     trash_retention_days: Optional[int]
     unsigned_transforms: Optional[UnsignedTransformsPatch]
+    #: Preview.
+    author_rules: Optional[AuthorRulesPatch]
+    #: Preview.
+    author_signals: Optional[AuthorSignalRulesPatch]
 
 
 class ProjectSettingsResource(CalmLensObject):

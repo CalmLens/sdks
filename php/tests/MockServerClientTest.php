@@ -11,6 +11,8 @@ use CalmLens\Model\Event;
 use CalmLens\Model\EventCollection;
 use CalmLens\Model\EventResource;
 use CalmLens\Model\AssetHistoryEntry;
+use CalmLens\Model\AuthorRules;
+use CalmLens\Model\AuthorSignalRules;
 use CalmLens\Model\Moderation;
 use CalmLens\SdkErrorCodes;
 use CalmLens\ServerClient;
@@ -1193,6 +1195,36 @@ final class MockServerClientTest extends TestCase
         // Null returns a setting to its default.
         self::assertSame($before['settings']['streamingEnabled'],
             $client->projectSettings->patch(['settings' => ['streamingEnabled' => null]])->toArray()['settings']['streamingEnabled']);
+    }
+
+    /** The author rule and bot and spam signals start at the API's defaults, a patch merges into them member by member at every level, and null resets them. */
+    public function testAuthorSettingsMergeWithTheirDefaults(): void
+    {
+        $mock = new MockServerClient();
+        $client = $mock->client();
+        $initial = $client->projectSettings->get();
+        self::assertSame([false, 3, 30, AuthorRules::STATUS_WATCHED, 7], [$initial->settings->authorRules->enabled, $initial->settings->authorRules->strikes,
+            $initial->settings->authorRules->windowDays, $initial->settings->authorRules->status, $initial->settings->authorRules->durationDays]);
+        $velocity = $initial->settings->authorSignals->velocity;
+        $repetition = $initial->settings->authorSignals->repetition;
+        self::assertSame([false, 30, 10, AuthorSignalRules::EFFECT_WATCH, 1],
+            [$velocity->enabled, $velocity->uploads, $velocity->windowMinutes, $velocity->effect, $velocity->durationDays]);
+        self::assertSame([true, 5, 24, false, AuthorSignalRules::EFFECT_WATCH, 7],
+            [$repetition->enabled, $repetition->copies, $repetition->windowHours, $repetition->acrossAuthors, $repetition->effect, $repetition->durationDays]);
+        $before = $initial->toArray()['settings'];
+        $patched = $client->projectSettings->patch(['settings' => ['authorRules' => ['enabled' => true, 'strikes' => 2],
+            'authorSignals' => ['velocity' => ['enabled' => true, 'uploads' => 5]]]])->toArray()['settings'];
+        $sent = $mock->requests()[array_key_last($mock->requests())];
+        self::assertSame(['settings' => ['authorRules' => ['enabled' => true, 'strikes' => 2], 'authorSignals' => ['velocity' => ['enabled' => true, 'uploads' => 5]]]],
+            $sent->body());
+        $expected = $before;
+        $expected['authorRules']['enabled'] = true;
+        $expected['authorRules']['strikes'] = 2;
+        $expected['authorSignals']['velocity']['enabled'] = true;
+        $expected['authorSignals']['velocity']['uploads'] = 5;
+        self::assertEquals($expected, $patched);
+        // Null returns them to their defaults.
+        self::assertEquals($before, $client->projectSettings->patch(['settings' => ['authorRules' => null, 'authorSignals' => null]])->toArray()['settings']);
     }
 
     public function testUpdatingAPolicyMergesItsSettings(): void

@@ -47,6 +47,20 @@ final class ProjectSettings extends Resource
      *             allowedSamplePercent?: int|float, restrictedSamplePercent?: int|float,
      *             uncertaintyMarginPercent?: int|float, reviewMissingEvidence?: bool,
      *         },
+     *         authorRules?: array{
+     *             enabled: bool, strikes: int, windowDays: int, status: 'watched'|'suspended',
+     *             durationDays: int,
+     *         },
+     *         authorSignals?: array{
+     *             velocity: array{
+     *                 enabled: bool, uploads: int, windowMinutes: int, effect: 'strike'|'watch',
+     *                 durationDays: int,
+     *             },
+     *             repetition: array{
+     *                 enabled: bool, copies: int, windowHours: int, acrossAuthors: bool,
+     *                 effect: 'strike'|'watch', durationDays: int,
+     *             },
+     *         },
      *     },
      *     searchIndexingBudgetUnits?: int|float,
      * } $params
@@ -64,8 +78,8 @@ final class ProjectSettings extends Resource
 
     /**
      * Changes only the `settings` it names, as a JSON merge patch (RFC 7396), optionally at a
-     * `revision`: a setting left out keeps its value, a nested object such as `humanReview` merges
-     * the same way, and `null` returns a setting to its default (a `remoteUrlRule` needs both its
+     * `revision`: a setting left out keeps its value, a nested object such as `humanReview` or
+     * `authorSignals`' `velocity` merges the same way, and `null` returns a setting to its default (a `remoteUrlRule` needs both its
      * `mode` and `domains`, so send the whole rule, or `null` to remove it). Switching on AI media search takes
      * the `searchIndexingBudgetUnits` you agree to spend indexing existing assets.
      *
@@ -81,6 +95,20 @@ final class ProjectSettings extends Resource
      *             allowedSamplePercent?: int|float|null, restrictedSamplePercent?: int|float|null,
      *             uncertaintyMarginPercent?: int|float|null, reviewMissingEvidence?: ?bool,
      *         }|null,
+     *         authorRules?: array{
+     *             enabled?: ?bool, strikes?: ?int, windowDays?: ?int,
+     *             status?: 'watched'|'suspended'|null, durationDays?: ?int,
+     *         }|null,
+     *         authorSignals?: array{
+     *             velocity?: array{
+     *                 enabled?: ?bool, uploads?: ?int, windowMinutes?: ?int,
+     *                 effect?: 'strike'|'watch'|null, durationDays?: ?int,
+     *             }|null,
+     *             repetition?: array{
+     *                 enabled?: ?bool, copies?: ?int, windowHours?: ?int, acrossAuthors?: ?bool,
+     *                 effect?: 'strike'|'watch'|null, durationDays?: ?int,
+     *             }|null,
+     *         }|null,
      *     },
      *     searchIndexingBudgetUnits?: int|float,
      * } $params
@@ -92,7 +120,14 @@ final class ProjectSettings extends Resource
         [$api, $request] = $this->split($params, __FUNCTION__, $requestOptions);
         if (is_array($api['settings'] ?? null)) {
             $settings = $api['settings'];
-            foreach (['humanReview', 'unsignedTransforms'] as $nested) {
+            if (is_array($settings['authorSignals'] ?? null)) {
+                foreach (['velocity', 'repetition'] as $signal) {
+                    if (is_array($settings['authorSignals'][$signal] ?? null)) {
+                        $settings['authorSignals'][$signal] = (object) $settings['authorSignals'][$signal];
+                    }
+                }
+            }
+            foreach (['humanReview', 'unsignedTransforms', 'authorRules', 'authorSignals'] as $nested) {
                 if (is_array($settings[$nested] ?? null)) {
                     $settings[$nested] = (object) $settings[$nested];
                 }

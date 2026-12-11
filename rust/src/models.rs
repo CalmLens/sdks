@@ -12182,6 +12182,125 @@ impl From<HumanReviewSettings> for HumanReviewDefinition {
     }
 }
 
+string_enum! {
+    /// The status an [`AuthorRules`] rule gives.
+    AuthorRuleStatus {
+        /// Hold the author's new uploads for human review.
+        Watched = "watched",
+        /// Suspend the author for the rule's `duration_days`.
+        Suspended = "suspended",
+    }
+}
+
+/// Preview. Gives authors a status automatically when they collect `strikes` strikes within
+/// `window_days` days: they become `status` for `duration_days` days. Defaults to off, with 3
+/// strikes in 30 days watching an author for 7 days.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct AuthorRules {
+    /// Whether the rule gives statuses automatically.
+    pub enabled: bool,
+    /// How many strikes within the window give the status, 1 to 100.
+    pub strikes: u32,
+    /// How many days back strikes count, 1 to 365.
+    pub window_days: u32,
+    /// The status the rule gives.
+    pub status: AuthorRuleStatus,
+    /// How many days the status lasts, 1 to 365.
+    pub duration_days: u32,
+    /// Fields this SDK version does not know.
+    #[serde(flatten, deserialize_with = "extra_fields::<AuthorRules, _>")]
+    pub extra: HashMap<String, Value>,
+}
+
+string_enum! {
+    /// What a bot or spam signal does to the author.
+    AuthorSignalEffect {
+        /// Give the author a strike, which the author rule counts.
+        Strike = "strike",
+        /// Watch the author for the signal's `duration_days`.
+        Watch = "watch",
+    }
+}
+
+/// The velocity signal: an author, or the visitor address their comments come from, posting
+/// `uploads` uploads within `window_minutes` minutes.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct VelocitySignalRule {
+    /// Whether the velocity signal is on.
+    pub enabled: bool,
+    /// How many uploads within the window give the signal, 5 to 1000.
+    pub uploads: u32,
+    /// How many minutes back uploads count, 1 to 1440.
+    pub window_minutes: u32,
+    /// What the signal does: give the author a strike, or watch them.
+    pub effect: AuthorSignalEffect,
+    /// How many days a watch lasts, 1 to 365.
+    pub duration_days: u32,
+    /// Fields this SDK version does not know.
+    #[serde(flatten, deserialize_with = "extra_fields::<VelocitySignalRule, _>")]
+    pub extra: HashMap<String, Value>,
+}
+
+/// The repetition signal: `copies` copies of the same or near-identical text or image within
+/// `window_hours` hours.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct RepetitionSignalRule {
+    /// Whether the repetition signal is on.
+    pub enabled: bool,
+    /// How many copies of the same text or image within the window give the signal, 2 to 100.
+    pub copies: u32,
+    /// How many hours back copies count, 1 to 168.
+    pub window_hours: u32,
+    /// Whether copies from other authors count too; `false` counts only the author's own repeats.
+    pub across_authors: bool,
+    /// What the signal does: give the author a strike, or watch them.
+    pub effect: AuthorSignalEffect,
+    /// How many days a watch lasts, 1 to 365.
+    pub duration_days: u32,
+    /// Fields this SDK version does not know.
+    #[serde(flatten, deserialize_with = "extra_fields::<RepetitionSignalRule, _>")]
+    pub extra: HashMap<String, Value>,
+}
+
+/// Preview. Bot and spam signals: what CalmLens does when an author posts faster than a person
+/// plausibly could (`velocity`) or repeats the same content (`repetition`). A signal never changes
+/// an upload's decision. Defaults to repetition on (5 copies in 24 hours watches the author for 7
+/// days) and velocity off.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct AuthorSignalRules {
+    /// Posting faster than a person plausibly could.
+    pub velocity: VelocitySignalRule,
+    /// The same or near-identical text or image posted again and again.
+    pub repetition: RepetitionSignalRule,
+    /// Fields this SDK version does not know.
+    #[serde(flatten, deserialize_with = "extra_fields::<AuthorSignalRules, _>")]
+    pub extra: HashMap<String, Value>,
+}
+
 /// A project's settings, with every default filled in.
 #[cfg_attr(
     feature = "strict-contract",
@@ -12215,6 +12334,10 @@ pub struct ProjectSettings {
     pub human_review: HumanReviewSettings,
     /// The transform options a delivery URL may carry without a signature.
     pub unsigned_transforms: UnsignedTransforms,
+    /// Preview. Gives authors a status automatically when they collect enough strikes.
+    pub author_rules: AuthorRules,
+    /// Preview. Bot and spam signals: what CalmLens does when an author posts like a bot.
+    pub author_signals: AuthorSignalRules,
     /// Fields this SDK version does not know.
     #[serde(flatten, deserialize_with = "extra_fields::<ProjectSettings, _>")]
     pub extra: HashMap<String, Value>,
@@ -12309,6 +12432,14 @@ pub struct ProjectSettingsDefinition {
     /// 320, 640, 960, 1280, 1920 and 2560 and no heights.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub unsigned_transforms: Option<UnsignedTransforms>,
+    /// Preview. Gives authors a status automatically when they collect enough strikes within a
+    /// window. Defaults to off, with 3 strikes in 30 days watching an author for 7 days.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub author_rules: Option<AuthorRules>,
+    /// Preview. Bot and spam signals. Defaults to repetition on (5 copies in 24 hours watches the
+    /// author for 7 days) and velocity off.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub author_signals: Option<AuthorSignalRules>,
     /// Settings this SDK version does not know, kept when settings you read are sent back.
     #[serde(flatten)]
     pub extra: HashMap<String, Value>,
@@ -12382,6 +12513,18 @@ impl ProjectSettingsDefinition {
         self.unsigned_transforms = Some(value);
         self
     }
+    /// Preview. Gives authors a status automatically when they collect enough strikes within a
+    /// window. Defaults to off, with 3 strikes in 30 days watching an author for 7 days.
+    pub fn author_rules(mut self, value: AuthorRules) -> Self {
+        self.author_rules = Some(value);
+        self
+    }
+    /// Preview. Bot and spam signals. Defaults to repetition on (5 copies in 24 hours watches the
+    /// author for 7 days) and velocity off.
+    pub fn author_signals(mut self, value: AuthorSignalRules) -> Self {
+        self.author_signals = Some(value);
+        self
+    }
 }
 impl From<ProjectSettings> for ProjectSettingsDefinition {
     fn from(settings: ProjectSettings) -> Self {
@@ -12396,6 +12539,8 @@ impl From<ProjectSettings> for ProjectSettingsDefinition {
             remote_url_rule: settings.remote_url_rule.map_or(Patch::Null, Patch::Value),
             human_review: Some(settings.human_review.into()),
             unsigned_transforms: Some(settings.unsigned_transforms),
+            author_rules: Some(settings.author_rules),
+            author_signals: Some(settings.author_signals),
             extra: settings.extra,
         }
     }
@@ -12448,6 +12593,13 @@ pub struct ProjectSettingsPatch {
     /// returns them to the default widths and no heights.
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
     pub unsigned_transforms: Patch<UnsignedTransformsPatch>,
+    /// Preview. Gives authors a status automatically when they collect enough strikes;
+    /// [`Patch::Null`] returns it to its default.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub author_rules: Patch<AuthorRulesPatch>,
+    /// Preview. Bot and spam signals; [`Patch::Null`] returns them to their defaults.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub author_signals: Patch<AuthorSignalRulesPatch>,
 }
 impl ProjectSettingsPatch {
     /// A patch that changes nothing yet; set its members with the methods below.
@@ -12517,6 +12669,28 @@ impl ProjectSettingsPatch {
         self.unsigned_transforms = Patch::Null;
         self
     }
+    /// Preview. The author rule: a whole [`AuthorRules`], or an [`AuthorRulesPatch`] of its
+    /// members.
+    pub fn author_rules(mut self, value: impl Into<AuthorRulesPatch>) -> Self {
+        self.author_rules = Patch::Value(value.into());
+        self
+    }
+    /// Clears `author_rules` (sends `null`), returning the rule to its default.
+    pub fn clear_author_rules(mut self) -> Self {
+        self.author_rules = Patch::Null;
+        self
+    }
+    /// Preview. Bot and spam signals: a whole [`AuthorSignalRules`], or an
+    /// [`AuthorSignalRulesPatch`] of its signals.
+    pub fn author_signals(mut self, value: impl Into<AuthorSignalRulesPatch>) -> Self {
+        self.author_signals = Patch::Value(value.into());
+        self
+    }
+    /// Clears `author_signals` (sends `null`), returning the signals to their defaults.
+    pub fn clear_author_signals(mut self) -> Self {
+        self.author_signals = Patch::Null;
+        self
+    }
 }
 
 /// Changes to the [`UnsignedTransforms`] in a [`ProjectSettingsPatch`]; [`Patch::Missing`] lists
@@ -12569,6 +12743,268 @@ impl From<RemoteUrlRule> for RemoteUrlRulePatch {
         Self {
             mode: Patch::Value(rule.mode),
             domains: Patch::Value(rule.domains),
+        }
+    }
+}
+
+/// Changes to the [`AuthorRules`] in a [`ProjectSettingsPatch`]; [`Patch::Missing`] members are
+/// unchanged.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct AuthorRulesPatch {
+    /// Whether the rule gives statuses automatically.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub enabled: Patch<bool>,
+    /// How many strikes within the window give the status, 1 to 100.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub strikes: Patch<u32>,
+    /// How many days back strikes count, 1 to 365.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub window_days: Patch<u32>,
+    /// The status the rule gives.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub status: Patch<AuthorRuleStatus>,
+    /// How many days the status lasts, 1 to 365.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub duration_days: Patch<u32>,
+}
+impl AuthorRulesPatch {
+    /// A patch that changes nothing yet; set its members with the methods below.
+    pub fn new() -> Self {
+        Self::default()
+    }
+    /// Whether the rule gives statuses automatically.
+    pub fn enabled(mut self, value: bool) -> Self {
+        self.enabled = Patch::Value(value);
+        self
+    }
+    /// How many strikes within the window give the status, 1 to 100.
+    pub fn strikes(mut self, value: u32) -> Self {
+        self.strikes = Patch::Value(value);
+        self
+    }
+    /// How many days back strikes count, 1 to 365.
+    pub fn window_days(mut self, value: u32) -> Self {
+        self.window_days = Patch::Value(value);
+        self
+    }
+    /// The status the rule gives.
+    pub fn status(mut self, value: AuthorRuleStatus) -> Self {
+        self.status = Patch::Value(value);
+        self
+    }
+    /// How many days the status lasts, 1 to 365.
+    pub fn duration_days(mut self, value: u32) -> Self {
+        self.duration_days = Patch::Value(value);
+        self
+    }
+}
+impl From<AuthorRules> for AuthorRulesPatch {
+    /// A patch that sets every member.
+    fn from(value: AuthorRules) -> Self {
+        Self {
+            enabled: Patch::Value(value.enabled),
+            strikes: Patch::Value(value.strikes),
+            window_days: Patch::Value(value.window_days),
+            status: Patch::Value(value.status),
+            duration_days: Patch::Value(value.duration_days),
+        }
+    }
+}
+
+/// Changes to the [`VelocitySignalRule`] in an [`AuthorSignalRulesPatch`]; [`Patch::Missing`]
+/// members are unchanged.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct VelocitySignalRulePatch {
+    /// Whether the velocity signal is on.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub enabled: Patch<bool>,
+    /// How many uploads within the window give the signal, 5 to 1000.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub uploads: Patch<u32>,
+    /// How many minutes back uploads count, 1 to 1440.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub window_minutes: Patch<u32>,
+    /// What the signal does: give the author a strike, or watch them.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub effect: Patch<AuthorSignalEffect>,
+    /// How many days a watch lasts, 1 to 365.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub duration_days: Patch<u32>,
+}
+impl VelocitySignalRulePatch {
+    /// A patch that changes nothing yet; set its members with the methods below.
+    pub fn new() -> Self {
+        Self::default()
+    }
+    /// Whether the velocity signal is on.
+    pub fn enabled(mut self, value: bool) -> Self {
+        self.enabled = Patch::Value(value);
+        self
+    }
+    /// How many uploads within the window give the signal, 5 to 1000.
+    pub fn uploads(mut self, value: u32) -> Self {
+        self.uploads = Patch::Value(value);
+        self
+    }
+    /// How many minutes back uploads count, 1 to 1440.
+    pub fn window_minutes(mut self, value: u32) -> Self {
+        self.window_minutes = Patch::Value(value);
+        self
+    }
+    /// What the signal does: give the author a strike, or watch them.
+    pub fn effect(mut self, value: AuthorSignalEffect) -> Self {
+        self.effect = Patch::Value(value);
+        self
+    }
+    /// How many days a watch lasts, 1 to 365.
+    pub fn duration_days(mut self, value: u32) -> Self {
+        self.duration_days = Patch::Value(value);
+        self
+    }
+}
+impl From<VelocitySignalRule> for VelocitySignalRulePatch {
+    /// A patch that sets every member.
+    fn from(value: VelocitySignalRule) -> Self {
+        Self {
+            enabled: Patch::Value(value.enabled),
+            uploads: Patch::Value(value.uploads),
+            window_minutes: Patch::Value(value.window_minutes),
+            effect: Patch::Value(value.effect),
+            duration_days: Patch::Value(value.duration_days),
+        }
+    }
+}
+
+/// Changes to the [`RepetitionSignalRule`] in an [`AuthorSignalRulesPatch`]; [`Patch::Missing`]
+/// members are unchanged.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct RepetitionSignalRulePatch {
+    /// Whether the repetition signal is on.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub enabled: Patch<bool>,
+    /// How many copies of the same text or image within the window give the signal, 2 to 100.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub copies: Patch<u32>,
+    /// How many hours back copies count, 1 to 168.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub window_hours: Patch<u32>,
+    /// Whether copies from other authors count too.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub across_authors: Patch<bool>,
+    /// What the signal does: give the author a strike, or watch them.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub effect: Patch<AuthorSignalEffect>,
+    /// How many days a watch lasts, 1 to 365.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub duration_days: Patch<u32>,
+}
+impl RepetitionSignalRulePatch {
+    /// A patch that changes nothing yet; set its members with the methods below.
+    pub fn new() -> Self {
+        Self::default()
+    }
+    /// Whether the repetition signal is on.
+    pub fn enabled(mut self, value: bool) -> Self {
+        self.enabled = Patch::Value(value);
+        self
+    }
+    /// How many copies of the same text or image within the window give the signal, 2 to 100.
+    pub fn copies(mut self, value: u32) -> Self {
+        self.copies = Patch::Value(value);
+        self
+    }
+    /// How many hours back copies count, 1 to 168.
+    pub fn window_hours(mut self, value: u32) -> Self {
+        self.window_hours = Patch::Value(value);
+        self
+    }
+    /// Whether copies from other authors count too.
+    pub fn across_authors(mut self, value: bool) -> Self {
+        self.across_authors = Patch::Value(value);
+        self
+    }
+    /// What the signal does: give the author a strike, or watch them.
+    pub fn effect(mut self, value: AuthorSignalEffect) -> Self {
+        self.effect = Patch::Value(value);
+        self
+    }
+    /// How many days a watch lasts, 1 to 365.
+    pub fn duration_days(mut self, value: u32) -> Self {
+        self.duration_days = Patch::Value(value);
+        self
+    }
+}
+impl From<RepetitionSignalRule> for RepetitionSignalRulePatch {
+    /// A patch that sets every member.
+    fn from(value: RepetitionSignalRule) -> Self {
+        Self {
+            enabled: Patch::Value(value.enabled),
+            copies: Patch::Value(value.copies),
+            window_hours: Patch::Value(value.window_hours),
+            across_authors: Patch::Value(value.across_authors),
+            effect: Patch::Value(value.effect),
+            duration_days: Patch::Value(value.duration_days),
+        }
+    }
+}
+
+/// Changes to the [`AuthorSignalRules`] in a [`ProjectSettingsPatch`]; [`Patch::Missing`] signals
+/// are unchanged and a set signal merges member by member.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct AuthorSignalRulesPatch {
+    /// Changes to the velocity signal.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub velocity: Patch<VelocitySignalRulePatch>,
+    /// Changes to the repetition signal.
+    #[serde(default, skip_serializing_if = "Patch::is_missing")]
+    pub repetition: Patch<RepetitionSignalRulePatch>,
+}
+impl AuthorSignalRulesPatch {
+    /// A patch that changes nothing yet; set its members with the methods below.
+    pub fn new() -> Self {
+        Self::default()
+    }
+    /// Changes to the velocity signal.
+    pub fn velocity(mut self, value: impl Into<VelocitySignalRulePatch>) -> Self {
+        self.velocity = Patch::Value(value.into());
+        self
+    }
+    /// Changes to the repetition signal.
+    pub fn repetition(mut self, value: impl Into<RepetitionSignalRulePatch>) -> Self {
+        self.repetition = Patch::Value(value.into());
+        self
+    }
+}
+impl From<AuthorSignalRules> for AuthorSignalRulesPatch {
+    /// A patch that sets every member.
+    fn from(value: AuthorSignalRules) -> Self {
+        Self {
+            velocity: Patch::Value(value.velocity.into()),
+            repetition: Patch::Value(value.repetition.into()),
         }
     }
 }

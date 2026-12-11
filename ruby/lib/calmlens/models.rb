@@ -107,6 +107,8 @@ module CalmLens
   class Moderation::Automated::Policy < Model; end
   class Moderation::History::Actor < Model; end
   class Moderation::Raw::HashMatch < Model; end
+  class ProjectSettingsResource::Settings::AuthorRules < Model; end
+  class ProjectSettingsResource::Settings::AuthorSignals < Model; end
   class ProjectSettingsResource::Settings::HumanReview < Model; end
   class ProjectSettingsResource::Settings::RemoteUrlRule < Model; end
   class Uploader::ProcessingOptions::Feature < Model; end
@@ -116,6 +118,8 @@ module CalmLens
   class Classification::FaceDetection::Face::AgeRange < Model; end
   class Classification::Ocr::TextRegion::Box < Model; end
   class Moderation::Automated::Policy::Preset < Model; end
+  class ProjectSettingsResource::Settings::AuthorSignals::Repetition < Model; end
+  class ProjectSettingsResource::Settings::AuthorSignals::Velocity < Model; end
   class Uploader::ProcessingOptions::Features::FaceDetection < Model; end
 
   Asset.declare(
@@ -846,7 +850,9 @@ module CalmLens
     auto_tagging_enabled: ["autoTaggingEnabled", nil],
     ai_media_search_enabled: ["aiMediaSearchEnabled", nil],
     remote_url_rule: ["remoteUrlRule", [:model, "CalmLens::ProjectSettingsResource::Settings::RemoteUrlRule"]],
-    human_review: ["humanReview", [:model, "CalmLens::ProjectSettingsResource::Settings::HumanReview"]]
+    human_review: ["humanReview", [:model, "CalmLens::ProjectSettingsResource::Settings::HumanReview"]],
+    author_rules: ["authorRules", [:model, "CalmLens::ProjectSettingsResource::Settings::AuthorRules"]],
+    author_signals: ["authorSignals", [:model, "CalmLens::ProjectSettingsResource::Settings::AuthorSignals"]]
   )
 
   Site::Theme.declare(
@@ -972,6 +978,19 @@ module CalmLens
     action: ["action", nil]
   )
 
+  ProjectSettingsResource::Settings::AuthorRules.declare(
+    enabled: ["enabled", nil],
+    strikes: ["strikes", nil],
+    window_days: ["windowDays", nil],
+    status: ["status", nil],
+    duration_days: ["durationDays", nil]
+  )
+
+  ProjectSettingsResource::Settings::AuthorSignals.declare(
+    velocity: ["velocity", [:model, "CalmLens::ProjectSettingsResource::Settings::AuthorSignals::Velocity"]],
+    repetition: ["repetition", [:model, "CalmLens::ProjectSettingsResource::Settings::AuthorSignals::Repetition"]]
+  )
+
   ProjectSettingsResource::Settings::HumanReview.declare(
     allowed_sample_percent: ["allowedSamplePercent", nil],
     restricted_sample_percent: ["restrictedSamplePercent", nil],
@@ -1025,6 +1044,23 @@ module CalmLens
   Moderation::Automated::Policy::Preset.declare(
     id: ["id", nil],
     version: ["version", nil]
+  )
+
+  ProjectSettingsResource::Settings::AuthorSignals::Repetition.declare(
+    enabled: ["enabled", nil],
+    copies: ["copies", nil],
+    window_hours: ["windowHours", nil],
+    across_authors: ["acrossAuthors", nil],
+    effect: ["effect", nil],
+    duration_days: ["durationDays", nil]
+  )
+
+  ProjectSettingsResource::Settings::AuthorSignals::Velocity.declare(
+    enabled: ["enabled", nil],
+    uploads: ["uploads", nil],
+    window_minutes: ["windowMinutes", nil],
+    effect: ["effect", nil],
+    duration_days: ["durationDays", nil]
   )
 
   Uploader::ProcessingOptions::Features::FaceDetection.declare(

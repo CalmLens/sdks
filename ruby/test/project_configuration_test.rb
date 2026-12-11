@@ -32,6 +32,31 @@ class ProjectConfigurationTest < Minitest::Test
     assert_equal [first['id'], 2, nil, 'token'], replaced.to_h.values_at('id', 'revision', 'allowedContentTypes', 'access')
   end
 
+  # Like the API, a patch merges the author rules and signals member by member onto the current
+  # settings, defaults included, and nil returns them to their defaults.
+  def test_author_rules_and_signals_patch_member_by_member_onto_their_defaults
+    mock = CalmLens::MockServerClient.new
+    initial = mock.project_settings.get.to_h['settings']
+    assert_equal({ 'enabled' => false, 'strikes' => 3, 'windowDays' => 30, 'status' => 'watched', 'durationDays' => 7 },
+                 initial['authorRules'])
+    assert_equal({ 'velocity' => { 'enabled' => false, 'uploads' => 30, 'windowMinutes' => 10, 'effect' => 'watch',
+                                   'durationDays' => 1 },
+                   'repetition' => { 'enabled' => true, 'copies' => 5, 'windowHours' => 24, 'acrossAuthors' => false,
+                                     'effect' => 'watch', 'durationDays' => 7 } }, initial['authorSignals'])
+    mock.project_settings.patch(settings: { author_rules: { enabled: true, strikes: 2 } })
+    patched = mock.project_settings.patch(settings: { author_signals: { velocity: { enabled: true, uploads: 5 } } })
+    assert_equal({ 'settings' => { 'authorSignals' => { 'velocity' => { 'enabled' => true, 'uploads' => 5 } } } },
+                 mock.requests.last.json)
+    expected = JSON.parse(JSON.generate(initial))
+    expected['authorRules'].merge!('enabled' => true, 'strikes' => 2)
+    expected['authorSignals']['velocity'].merge!('enabled' => true, 'uploads' => 5)
+    assert_equal [3, expected], [patched['revision'], patched.to_h['settings']]
+    assert_equal [5, 24], [patched.settings.author_signals.velocity.uploads, patched.settings.author_signals.repetition.window_hours]
+
+    cleared = mock.project_settings.patch(settings: { author_rules: nil, author_signals: nil })
+    assert_equal [4, initial], [cleared['revision'], cleared.to_h['settings']]
+  end
+
   # Settings and metadata fields share one revision, which only a real change moves.
   def test_settings_and_metadata_fields_share_a_revision_moved_only_by_a_change
     mock = CalmLens::MockServerClient.new

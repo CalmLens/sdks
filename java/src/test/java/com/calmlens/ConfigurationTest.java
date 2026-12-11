@@ -13,6 +13,17 @@ import com.calmlens.params.PolicySettingsPatchParams;
 import com.calmlens.params.PolicyCreateParams;
 import com.calmlens.params.PolicyCategorySettingsPatchParams;
 import com.calmlens.params.HumanReviewSettingsPatchParams;
+import com.calmlens.params.AuthorRulesParams;
+import com.calmlens.params.AuthorRulesPatchParams;
+import com.calmlens.params.AuthorSignalRulesPatchParams;
+import com.calmlens.params.RepetitionSignalRulePatchParams;
+import com.calmlens.params.VelocitySignalRulePatchParams;
+import com.calmlens.models.AuthorRuleStatus;
+import com.calmlens.models.AuthorRules;
+import com.calmlens.models.AuthorSignalEffect;
+import com.calmlens.models.ProjectSettings;
+import com.calmlens.models.RepetitionSignalRule;
+import com.calmlens.models.VelocitySignalRule;
 import com.calmlens.models.PolicyPresetId;
 import com.calmlens.models.PolicyCategorySettings;
 import com.calmlens.models.PolicyAction;
@@ -329,6 +340,55 @@ class ConfigurationTest {
     // A stale revision is refused like an update.
     assertEquals(ErrorCodes.PROJECT_SETTINGS_REVISION_CONFLICT, assertThrows(CalmLensException.class, () -> mock.client().projectSettings().patch(
         ProjectSettingsPatchParams.builder().setRevision(2).setSettings(ProjectSettingsValuesPatchParams.builder().setStreamingEnabled(false).build()).build())).getCode());
+  }
+
+  /** The author rule and signals read with the API's defaults; a patch merges onto them member by member, and null resets them. */
+  @Test void patchingAuthorRulesAndSignalsMergesWithTheirDefaults() {
+    MockCalmLensServerClient mock = mock();
+    ProjectSettings initial = mock.client().projectSettings().get().getSettings();
+    AuthorRules rules = initial.getAuthorRules();
+    assertEquals(List.of(false, 3, 30, AuthorRuleStatus.WATCHED, 7),
+        List.of(rules.getEnabled(), rules.getStrikes(), rules.getWindowDays(), rules.getStatus(), rules.getDurationDays()));
+    VelocitySignalRule velocity = initial.getAuthorSignals().getVelocity();
+    assertEquals(List.of(false, 30, 10, AuthorSignalEffect.WATCH, 1),
+        List.of(velocity.getEnabled(), velocity.getUploads(), velocity.getWindowMinutes(), velocity.getEffect(), velocity.getDurationDays()));
+    RepetitionSignalRule repetition = initial.getAuthorSignals().getRepetition();
+    assertEquals(List.of(true, 5, 24, false, AuthorSignalEffect.WATCH, 7),
+        List.of(repetition.getEnabled(), repetition.getCopies(), repetition.getWindowHours(), repetition.getAcrossAuthors(), repetition.getEffect(), repetition.getDurationDays()));
+
+    ProjectSettings patched = mock.client().projectSettings().patch(ProjectSettingsPatchParams.builder()
+        .setSettings(ProjectSettingsValuesPatchParams.builder()
+            .setAuthorRules(AuthorRulesPatchParams.builder().setEnabled(true).setStrikes(2).setStatus(AuthorRuleStatus.SUSPENDED).build())
+            .setAuthorSignals(AuthorSignalRulesPatchParams.builder()
+                .setVelocity(VelocitySignalRulePatchParams.builder().setEnabled(true).setUploads(5).setEffect(AuthorSignalEffect.STRIKE).build()).build())
+            .build()).build()).getSettings();
+    assertEquals(JsonParser.parseString("{\"settings\":{\"authorRules\":{\"enabled\":true,\"strikes\":2,\"status\":\"suspended\"},"
+        + "\"authorSignals\":{\"velocity\":{\"enabled\":true,\"uploads\":5,\"effect\":\"strike\"}}}}"), lastBody(mock));
+    JsonObject expected = initial.getRawJsonObject();
+    JsonObject expectedRules = expected.getAsJsonObject("authorRules");
+    expectedRules.addProperty("enabled", true);
+    expectedRules.addProperty("strikes", 2);
+    expectedRules.addProperty("status", "suspended");
+    JsonObject expectedVelocity = expected.getAsJsonObject("authorSignals").getAsJsonObject("velocity");
+    expectedVelocity.addProperty("enabled", true);
+    expectedVelocity.addProperty("uploads", 5);
+    expectedVelocity.addProperty("effect", "strike");
+    assertEquals(expected, patched.getRawJsonObject());
+
+    // A whole rule in an update replaces it; null in a patch returns both settings to their defaults.
+    ProjectSettings replaced = mock.client().projectSettings().update(ProjectSettingsUpdateParams.builder().setSettings(ProjectSettingsParams.builder()
+        .setAuthorRules(AuthorRulesParams.builder().setEnabled(true).setStrikes(9).setWindowDays(60).setStatus(AuthorRuleStatus.SUSPENDED).setDurationDays(14).build())
+        .build()).build()).getSettings();
+    assertEquals(List.of(true, 9, 60, AuthorRuleStatus.SUSPENDED, 14), List.of(replaced.getAuthorRules().getEnabled(), replaced.getAuthorRules().getStrikes(),
+        replaced.getAuthorRules().getWindowDays(), replaced.getAuthorRules().getStatus(), replaced.getAuthorRules().getDurationDays()));
+    assertEquals(initial.getRawJsonObject().get("authorSignals"), replaced.getRawJsonObject().get("authorSignals"));
+    mock.client().projectSettings().patch(ProjectSettingsPatchParams.builder()
+        .setSettings(ProjectSettingsValuesPatchParams.builder().setAuthorSignals(AuthorSignalRulesPatchParams.builder()
+            .setRepetition(RepetitionSignalRulePatchParams.builder().setAcrossAuthors(true).build()).build()).build()).build());
+    ProjectSettings cleared = mock.client().projectSettings().patch(ProjectSettingsPatchParams.builder()
+        .setSettings(ProjectSettingsValuesPatchParams.builder().clearAuthorRules().clearAuthorSignals().build()).build()).getSettings();
+    assertEquals(JsonParser.parseString("{\"settings\":{\"authorRules\":null,\"authorSignals\":null}}"), lastBody(mock));
+    assertEquals(initial.getRawJsonObject(), cleared.getRawJsonObject());
   }
 
   /** {@code policies().update} merges its settings: a category it names changes only the fields given, and spam is the ninth category. */

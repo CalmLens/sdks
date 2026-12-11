@@ -1744,6 +1744,28 @@ const createMonotonicClock = () => {
 
 export { createMonotonicClock };
 
+/** The author rule's defaults (`DEFAULT_AUTHOR_RULES`). */
+const DEFAULT_AUTHOR_RULES = {
+  enabled: false,
+  strikes: 3,
+  windowDays: 30,
+  status: "watched",
+  durationDays: 7,
+};
+
+/** The bot and spam signals' defaults (`DEFAULT_AUTHOR_SIGNAL_RULES`). */
+const DEFAULT_AUTHOR_SIGNALS = {
+  velocity: { enabled: false, uploads: 30, windowMinutes: 10, effect: "watch", durationDays: 1 },
+  repetition: {
+    enabled: true,
+    copies: 5,
+    windowHours: 24,
+    acrossAuthors: false,
+    effect: "watch",
+    durationDays: 7,
+  },
+};
+
 /**
  * The in-memory CalmLens API and CDN one or more mock clients share: storage, events, lenses,
  * idempotency keys, uploaders, the API key's grants, queued failures and recorded requests.
@@ -6424,6 +6446,16 @@ export class MockCalmLensApi {
           reviewMissingEvidence: false,
           ...(this.projectSettingsValues.humanReview as object | undefined),
         },
+        // Like the API, which merges a patch with the settings' defaults: what is stored changes
+        // the defaults member by member.
+        authorRules: applyMergePatch(
+          DEFAULT_AUTHOR_RULES,
+          this.projectSettingsValues.authorRules ?? {},
+        ),
+        authorSignals: applyMergePatch(
+          DEFAULT_AUTHOR_SIGNALS,
+          this.projectSettingsValues.authorSignals ?? {},
+        ),
       } as ProjectSettingsResource["settings"],
     };
   }

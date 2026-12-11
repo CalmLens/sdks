@@ -16,6 +16,8 @@ public final class ProjectSettingsParams extends ApiParams {
   private final @Nullable Patch<RemoteUrlRuleParams> remoteUrlRule;
   private final @Nullable UnsignedTransformsParams unsignedTransforms;
   private final @Nullable HumanReviewSettingsParams humanReview;
+  private final @Nullable AuthorRulesParams authorRules;
+  private final @Nullable AuthorSignalRulesParams authorSignals;
 
   private ProjectSettingsParams(Builder builder) {
     super(builder);
@@ -29,6 +31,8 @@ public final class ProjectSettingsParams extends ApiParams {
     this.remoteUrlRule = builder.remoteUrlRule;
     this.unsignedTransforms = builder.unsignedTransforms;
     this.humanReview = builder.humanReview;
+    this.authorRules = builder.authorRules;
+    this.authorSignals = builder.authorSignals;
   }
 
   /** @return a builder with nothing set */
@@ -64,6 +68,12 @@ public final class ProjectSettingsParams extends ApiParams {
   /** @return human review settings; empty when unset */
   public java.util.Optional<HumanReviewSettingsParams> getHumanReview() { return java.util.Optional.ofNullable(humanReview); }
 
+  /** @return (preview) the author rule (by default off, with 3 strikes in 30 days watching an author for 7 days); empty when unset */
+  public java.util.Optional<AuthorRulesParams> getAuthorRules() { return java.util.Optional.ofNullable(authorRules); }
+
+  /** @return (preview) the bot and spam signals (by default repetition on and velocity off); empty when unset */
+  public java.util.Optional<AuthorSignalRulesParams> getAuthorSignals() { return java.util.Optional.ofNullable(authorSignals); }
+
   /**
    * @param name an option's API name
    * @return whether the option is cleared: sent as null
@@ -82,6 +92,8 @@ public final class ProjectSettingsParams extends ApiParams {
     private @Nullable Patch<RemoteUrlRuleParams> remoteUrlRule;
     private @Nullable UnsignedTransformsParams unsignedTransforms;
     private @Nullable HumanReviewSettingsParams humanReview;
+    private @Nullable AuthorRulesParams authorRules;
+    private @Nullable AuthorSignalRulesParams authorSignals;
 
     private Builder() {}
 
@@ -151,6 +163,18 @@ public final class ProjectSettingsParams extends ApiParams {
      * @return this builder
      */
     public Builder setHumanReview(@Nullable HumanReviewSettingsParams value) { this.humanReview = value; return this; }
+
+    /**
+     * @param value (preview) the author rule; null unsets it, returning it to its default
+     * @return this builder
+     */
+    public Builder setAuthorRules(@Nullable AuthorRulesParams value) { this.authorRules = value; return this; }
+
+    /**
+     * @param value (preview) the bot and spam signals; null unsets them, returning them to their defaults
+     * @return this builder
+     */
+    public Builder setAuthorSignals(@Nullable AuthorSignalRulesParams value) { this.authorSignals = value; return this; }
 
     /**
      * @return the params

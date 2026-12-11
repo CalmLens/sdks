@@ -19,6 +19,10 @@ use CalmLens\CalmLensObject;
  * @property-read UnsignedTransforms $unsignedTransforms the widths and heights a delivery URL may
  *   ask for without a signature; by default the widths 320, 640, 960, 1280, 1920 and 2560 and no heights
  * @property-read HumanReviewSettings $humanReview
+ * @property-read AuthorRules $authorRules Preview. Gives authors a status automatically when they
+ *   collect enough strikes.
+ * @property-read AuthorSignalRules $authorSignals Preview. What CalmLens does when an author posts
+ *   like a bot.
  */
 final class ProjectSettingsValues extends CalmLensObject
 {
@@ -26,5 +30,7 @@ final class ProjectSettingsValues extends CalmLensObject
         'remoteUrlRule' => RemoteUrlRule::class,
         'unsignedTransforms' => UnsignedTransforms::class,
         'humanReview' => HumanReviewSettings::class,
+        'authorRules' => AuthorRules::class,
+        'authorSignals' => AuthorSignalRules::class,
     ];
 }

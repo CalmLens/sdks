@@ -557,6 +557,26 @@ func (m *RemoteURLRule) UnmarshalJSON(data []byte) error {
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
 }
 
+func (m *AuthorRules) UnmarshalJSON(data []byte) error {
+	type plain AuthorRules
+	return decodeModel(data, (*plain)(m), &m.responseJSON)
+}
+
+func (m *AuthorSignalRules) UnmarshalJSON(data []byte) error {
+	type plain AuthorSignalRules
+	return decodeModel(data, (*plain)(m), &m.responseJSON)
+}
+
+func (m *VelocitySignalRule) UnmarshalJSON(data []byte) error {
+	type plain VelocitySignalRule
+	return decodeModel(data, (*plain)(m), &m.responseJSON)
+}
+
+func (m *RepetitionSignalRule) UnmarshalJSON(data []byte) error {
+	type plain RepetitionSignalRule
+	return decodeModel(data, (*plain)(m), &m.responseJSON)
+}
+
 func (m *UnsignedTransforms) UnmarshalJSON(data []byte) error {
 	type plain UnsignedTransforms
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
@@ -842,6 +862,14 @@ func (m RegionalDecision) String() string { return showModel(m) }
 func (m RemoteURLRule) String() string { return showModel(m) }
 
 func (m UnsignedTransforms) String() string { return showModel(m) }
+
+func (m AuthorRules) String() string { return showModel(m) }
+
+func (m AuthorSignalRules) String() string { return showModel(m) }
+
+func (m VelocitySignalRule) String() string { return showModel(m) }
+
+func (m RepetitionSignalRule) String() string { return showModel(m) }
 
 func (m SafetyHold) String() string { return showModel(m) }
 
