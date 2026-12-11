@@ -2,7 +2,7 @@ package com.calmlens.android
 
 import android.annotation.SuppressLint
 import android.net.Uri
-import android.webkit.JavascriptInterface
+import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.compose.foundation.layout.Box
@@ -18,6 +18,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 import com.calmlens.ErrorCodes
 import com.calmlens.app.HumanCheck
 import com.calmlens.exception.CalmLensException
@@ -67,6 +69,32 @@ public class WebViewHumanCheck(
     }
   }
 
+  private val cdn = Uri.parse(cdnBaseUrl)
+
+  /**
+   * The CDN's origin, as a WebView origin rule: only frames on it can post to the app, and the
+   * page can't navigate off it.
+   */
+  internal val cdnOrigin: String =
+    "${cdn.scheme?.lowercase()}://${cdn.host?.lowercase()}" + if (cdn.port == -1 || cdn.port == defaultPort(cdn)) "" else ":${cdn.port}"
+
+  /** Whether [url] is a page on the CDN's origin. */
+  internal fun isCdnPage(url: Uri): Boolean =
+    url.scheme.equals(cdn.scheme, ignoreCase = true) && url.host.equals(cdn.host, ignoreCase = true) &&
+      (if (url.port == -1) defaultPort(url) else url.port) == (if (cdn.port == -1) defaultPort(cdn) else cdn.port)
+
+  /** A message the CDN's page posted: `{calmlensHumanCheck: 1, type, token?}`. */
+  internal fun receive(pending: Pending, text: String) {
+    val message = runCatching { JsonParser.parseString(text).asJsonObject }.getOrNull() ?: return
+    if (message.get("calmlensHumanCheck")?.asInt != 1) return
+    when (message.get("type")?.asString) {
+      "token" -> pending.result.complete(message.get("token").asString)
+      "not-required" -> pending.result.complete("")
+      "interactive" -> pending.interactive = true
+      "error" -> pending.result.completeExceptionally(CalmLensException.of(TURNSTILE_FAILED, "The human check failed"))
+    }
+  }
+
   internal fun cancel() {
     pending?.result?.completeExceptionally(CalmLensException.of(ErrorCodes.SDK_CANCELLED, "The human check was closed"))
   }
@@ -75,6 +103,13 @@ public class WebViewHumanCheck(
     public const val DEFAULT_CDN_BASE_URL: String = "https://cdn.calmlens.com/v1"
     internal const val TURNSTILE_FAILED = "turnstile/failed"
     private const val TIMEOUT_SECONDS = 120L
+
+    private fun defaultPort(url: Uri): Int =
+      when (url.scheme?.lowercase()) {
+        "https" -> 443
+        "http" -> 80
+        else -> -1
+      }
   }
 }
 
@@ -84,39 +119,38 @@ public fun HumanCheckHost(check: WebViewHumanCheck) {
   val pending = check.pending ?: return
   if (pending.interactive) {
     Dialog(onDismissRequest = { check.cancel() }) {
-      Box(Modifier.fillMaxWidth().height(160.dp).testTag("human-check")) { HumanCheckPage(pending) }
+      Box(Modifier.fillMaxWidth().height(160.dp).testTag("human-check")) { HumanCheckPage(check, pending) }
     }
   } else {
-    Box(Modifier.size(1.dp)) { HumanCheckPage(pending) }
+    Box(Modifier.size(1.dp)) { HumanCheckPage(check, pending) }
   }
+}
+
+/** Keeps the check's page on the CDN: other pages never load in its main frame. */
+internal class HumanCheckClient(private val check: WebViewHumanCheck) : WebViewClient() {
+  override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
+    request.isForMainFrame && !check.isCdnPage(request.url)
 }
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-private fun HumanCheckPage(pending: WebViewHumanCheck.Pending) {
+private fun HumanCheckPage(check: WebViewHumanCheck, pending: WebViewHumanCheck.Pending) {
   AndroidView(
     factory = { context ->
       WebView(context).apply {
         settings.javaScriptEnabled = true
-        webViewClient = WebViewClient()
-        addJavascriptInterface(
-          object {
-            @JavascriptInterface
-            fun postMessage(text: String) {
-              val message = runCatching { JsonParser.parseString(text).asJsonObject }.getOrNull() ?: return
-              if (message.get("calmlensHumanCheck")?.asInt != 1) return
-              when (message.get("type")?.asString) {
-                "token" -> pending.result.complete(message.get("token").asString)
-                "not-required" -> pending.result.complete("")
-                "interactive" -> post { pending.interactive = true }
-                "error" -> pending.result.completeExceptionally(
-                  CalmLensException.of(WebViewHumanCheck.TURNSTILE_FAILED, "The human check failed"),
-                )
-              }
-            }
-          },
-          "CalmLensHumanCheck",
-        )
+        webViewClient = HumanCheckClient(check)
+        if (!WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
+          pending.result.completeExceptionally(
+            CalmLensException.of(WebViewHumanCheck.TURNSTILE_FAILED, "This device's WebView can't run the human check"),
+          )
+          return@apply
+        }
+        // Only the CDN's page in the main frame can post to the app, not frames or pages from elsewhere.
+        WebViewCompat.addWebMessageListener(this, "CalmLensHumanCheck", setOf(check.cdnOrigin)) { _, message, _, isMainFrame, _ ->
+          val text = message.data
+          if (isMainFrame && text != null) check.receive(pending, text)
+        }
         loadUrl(pending.url)
       }
     },

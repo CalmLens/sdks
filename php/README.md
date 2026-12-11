@@ -20,7 +20,9 @@ let Composer change it.
 The client reads `CALMLENS_API_KEY`, `CALMLENS_PROJECT_ID` and `CALMLENS_BASE_URL` when you
 don't pass them. It finds an installed PSR-18 client, or takes one as `httpClient`. With Guzzle, the
 client's `timeout`, `connectTimeout` and `uploadTimeout` apply to each attempt; configure another
-client's timeouts on that client.
+client's timeouts on that client. The SDK never follows redirects, which could send your API key
+elsewhere: it turns them off in Guzzle and Symfony HttpClient, so configure any other client not to
+follow them.
 
 The
 [Laravel comment board](https://github.com/CalmLens/sdks/tree/main/examples/comment-board-laravel)

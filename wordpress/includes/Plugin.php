@@ -26,15 +26,21 @@ final class Plugin
         return 'wp-user-' . $userId;
     }
 
-    /** Whether CalmLens Comments replaces the post's comment area. */
+    /**
+     * Whether CalmLens Comments replaces the post's comment area. Not on a private or draft post,
+     * whose thread anyone with its key could read, or on a password-protected post until the
+     * visitor enters its password, as WordPress's own comment area does.
+     */
     public static function isActiveFor(?\WP_Post $post): bool
     {
         $active = $post !== null && Settings::hasSite() && post_type_supports($post->post_type, 'comments')
-            && comments_open($post);
+            && comments_open($post) && is_post_publicly_viewable($post) && !post_password_required($post);
         /**
          * Filters whether CalmLens Comments replaces a post's comment area.
          *
-         * @param bool     $active Whether it does: the site is set and the post's comments are open.
+         * @param bool     $active Whether it does: the site is set, the post's comments are open and
+         *                         the visitor can read the post because it is public and any
+         *                         password it has was entered.
          * @param ?WP_Post $post   The post.
          */
         return (bool) apply_filters('calmlens_comments_active', $active, $post);

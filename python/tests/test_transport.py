@@ -287,6 +287,32 @@ class StaleConnectionTests(unittest.TestCase):
         server = self.retrieve_twice(lambda index, connection: connection is None or index == 0)
         self.assertEqual((server.connections, server.answered), (2, 2))
 
+    def test_write_without_an_idempotency_key_is_not_resent_when_a_reused_connection_closes(self):
+        # The server may have acted on the write before closing, so sending it again could repeat it.
+        server = _KeepAliveServer(lambda index, connection: connection is None or index == 0)
+        try:
+            with CalmLensServerClient(api_key='key', project_id='project', base_url=server.url, timeout=5,
+                                      max_retries=0) as client:
+                client.request('DELETE', '/things')
+                with self.assertRaises(CalmLensError) as raised:
+                    client.request('DELETE', '/things')
+            self.assertEqual(raised.exception.code, 'sdk/transport-error')
+            self.assertEqual((server.connections, server.answered), (1, 1))
+        finally:
+            server.close()
+
+    def test_write_with_an_idempotency_key_is_resent_when_a_reused_connection_closes(self):
+        server = _KeepAliveServer(lambda index, connection: connection is None or index == 0)
+        try:
+            with CalmLensServerClient(api_key='key', project_id='project', base_url=server.url, timeout=5,
+                                      max_retries=0) as client:
+                client.request('DELETE', '/things', options={'idempotency_key': 'key-1'})
+                result = client.request('DELETE', '/things', options={'idempotency_key': 'key-1'})
+            self.assertEqual(result['id'], 'asset')
+            self.assertEqual((server.connections, server.answered), (2, 2))
+        finally:
+            server.close()
+
     def test_new_connection_failures_are_not_resent(self):
         server = _KeepAliveServer(lambda index, connection: False)
         try:

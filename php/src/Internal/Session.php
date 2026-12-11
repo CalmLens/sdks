@@ -94,7 +94,7 @@ final class Session
             $this->logger = new StderrLogger($level);
         }
         try {
-            $this->http = $http ?? Psr18ClientDiscovery::find();
+            $this->http = self::withoutRedirects($http ?? Psr18ClientDiscovery::find());
         } catch (NotFoundException $error) {
             throw CalmLensException::create('sdk/invalid-config', 'No PSR-18 HTTP client is installed: pass httpClient, or install one such as guzzlehttp/guzzle', previous: $error);
         }
@@ -374,6 +374,21 @@ final class Session
             return $error->timeout;
         }
         return method_exists($error, 'getHandlerContext') && ($error->getHandlerContext()['errno'] ?? null) === 28;
+    }
+
+    /**
+     * The client with redirects off where it follows them by default, as Symfony HttpClient does:
+     * a redirect could send the API key to another origin. Guzzle gets the same per request in
+     * send(); other clients must be configured not to follow redirects.
+     */
+    private static function withoutRedirects(ClientInterface $http): ClientInterface
+    {
+        // Older Symfony releases' Psr18Client has no withOptions().
+        // @phpstan-ignore function.alreadyNarrowedType
+        if ($http instanceof \Symfony\Component\HttpClient\Psr18Client && method_exists($http, 'withOptions')) {
+            return $http->withOptions(['max_redirects' => 0]);
+        }
+        return $http;
     }
 
     /**

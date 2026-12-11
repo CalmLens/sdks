@@ -84,6 +84,12 @@ class TransportRequest:
         """A header's value, whatever the case of its name, or ``None``."""
         return next((value for key, value in self.headers.items() if key.lower() == name.lower()), None)
 
+    def __repr__(self) -> str:
+        """The request with its API key redacted, safe to log."""
+        headers = {key: "[redacted]" if key.lower() == "x-api-key" else value for key, value in self.headers.items()}
+        return (f"TransportRequest(method={self.method!r}, url={self.url!r}, headers={headers!r}, "
+                f"body={self.body!r})")
+
 
 class TransportResponse(Protocol):
     """The context-managed response a custom ``transport`` returns. A ``headers`` attribute (a
@@ -1002,7 +1008,10 @@ class _Transport:
         try:
             return send(reused)
         except _STALE_CONNECTION_ERRORS:
-            # The server closed the idle connection before reading the request: send it once more.
+            # The server may have closed the idle connection before reading the request, or after
+            # acting on it: only a request that is safe to repeat is sent once more.
+            if request.method not in ("GET", "HEAD") and request.get_header("Idempotency-Key") is None:
+                raise
             return send(connect())
 
     def close(self) -> None:
@@ -1888,7 +1897,9 @@ def _sign_commenter_token(api_key: str, options: Mapping[str, Any], now: int) ->
     if not isinstance(user, Mapping):
         raise _invalid("user is required")
     user_id, name = user.get("id"), user.get("name")
-    if not isinstance(user_id, str) or not user_id or len(user_id) > _COMMENTER_TOKEN_MAX_USER_ID_LENGTH:
+    # Counted in UTF-16 code units, as the API counts them.
+    if (not isinstance(user_id, str) or not user_id
+            or len(user_id.encode("utf-16-le", "surrogatepass")) // 2 > _COMMENTER_TOKEN_MAX_USER_ID_LENGTH):
         raise _invalid(f"user['id'] must be a string of 1 to {_COMMENTER_TOKEN_MAX_USER_ID_LENGTH} characters")
     if not isinstance(name, str):
         raise _invalid("user['name'] must be a string")
@@ -3666,12 +3677,14 @@ class CDN:
             raise _invalid("init.method must be GET or HEAD")
         extra = {k: _header_value(k, v) for k, v in (settings.get("headers") or {}).items() if k.lower() != "x-api-key"}
         url = self._asset_url({k: v for k, v in merged.items() if k != "init"})
-        headers = self._c._headers(extra, api=False)
+        operation, call = _CALL.get()
+        headers = self._c._headers({**extra, **call.get("headers", {})}, api=False)
+        timeout = call.get("timeout", self._c.timeout)
+        max_retries = call.get("max_retries", self._c.max_retries)
         deadline = _DEADLINE.get()
-        operation = _CALL.get()[0]
         attempt = 0
         while True:
-            can_retry = attempt < self._c.max_retries
+            can_retry = attempt < max_retries
             # Like the API's requests: nothing starts after the call's deadline or runs past it, and
             # a retry that would wait until it isn't made.
             left = math.inf if deadline is None else deadline.remaining()
@@ -3680,7 +3693,7 @@ class CDN:
             started = time.monotonic()
             try:
                 response = CDNResponse(self._c.transport(TransportRequest(method, url, dict(headers)),
-                                                         min(self._c.timeout, left)), method=method)
+                                                         min(timeout, left)), method=method)
             except _TRANSPORT_ERRORS as error:
                 failure = _transport_error(error)
                 delay = _retry_delay(attempt) if can_retry else None

@@ -59,7 +59,9 @@ final class ServerClient
     /**
      * @param ?ClientInterface $httpClient the PSR-18 client that sends requests; by default the one
      *   installed (found with php-http/discovery), such as Guzzle. The timeouts below apply per
-     *   attempt when it is Guzzle; configure another client's timeouts on that client.
+     *   attempt when it is Guzzle; configure another client's timeouts on that client. The SDK never
+     *   follows redirects, which could send the API key elsewhere: it turns them off in Guzzle and
+     *   Symfony HttpClient, and another client must be configured not to follow them.
      * @param ?string $apiKey the API key; `CALMLENS_API_KEY` when not passed.
      * @param ?string $projectId the project the client works in; `CALMLENS_PROJECT_ID` when not passed.
      * @param ?string $baseUrl the API's base URL; `CALMLENS_BASE_URL`, or the default, when not passed.

@@ -1,0 +1,140 @@
+<?php
+
+// The few WordPress functions and classes that Plugin::isActiveFor and
+// WordPressComments::importLines call, backed by FakeWordPress's state. Loaded only by the tests
+// that need them: the rest of the suite runs without WordPress.
+
+namespace CalmLens\WordPress\Tests {
+    final class FakeWordPress
+    {
+        /** @var array<string, mixed> */
+        public static array $options = [];
+        /** @var array<int, \WP_Post> */
+        public static array $posts = [];
+        /** @var list<\WP_Comment> */
+        public static array $comments = [];
+        /** Whether the visitor entered the password of password-protected posts. */
+        public static bool $passwordEntered = false;
+
+        public static function reset(): void
+        {
+            self::$options = ['calmlens_comments_site_id' => 'site_abc'];
+            self::$posts = [];
+            self::$comments = [];
+            self::$passwordEntered = false;
+        }
+
+        public static function post(int $id, string $status = 'publish', string $password = '', string $commentStatus = 'open'): \WP_Post
+        {
+            $post = new \WP_Post();
+            $post->ID = $id;
+            $post->post_status = $status;
+            $post->post_password = $password;
+            $post->comment_status = $commentStatus;
+            $post->post_title = "Post $id";
+            return self::$posts[$id] = $post;
+        }
+
+        public static function comment(int $id, int $postId): void
+        {
+            $comment = new \WP_Comment();
+            $comment->comment_ID = (string) $id;
+            $comment->comment_post_ID = (string) $postId;
+            $comment->comment_author = 'Ada';
+            $comment->comment_author_email = 'ada@example.com';
+            $comment->comment_content = "Comment $id";
+            $comment->comment_date_gmt = '2026-12-01 10:00:00';
+            self::$comments[] = $comment;
+        }
+    }
+}
+
+namespace {
+    use CalmLens\WordPress\Tests\FakeWordPress;
+
+    if (!class_exists('WP_Post')) {
+        final class WP_Post
+        {
+            public int $ID = 0;
+            public string $post_type = 'post';
+            public string $post_status = 'publish';
+            public string $post_password = '';
+            public string $post_title = '';
+            public string $comment_status = 'open';
+        }
+    }
+
+    if (!class_exists('WP_Comment')) {
+        final class WP_Comment
+        {
+            public string $comment_ID = '0';
+            public string $comment_post_ID = '0';
+            public string $comment_parent = '0';
+            public string $user_id = '0';
+            public string $comment_author = '';
+            public string $comment_author_email = '';
+            public string $comment_content = '';
+            public string $comment_date = '0000-00-00 00:00:00';
+            public string $comment_date_gmt = '0000-00-00 00:00:00';
+        }
+    }
+
+    function get_option(string $name, mixed $default = false): mixed
+    {
+        return FakeWordPress::$options[$name] ?? $default;
+    }
+
+    function apply_filters(string $hook, mixed $value, mixed ...$args): mixed
+    {
+        return $value;
+    }
+
+    function post_type_supports(string $type, string $feature): bool
+    {
+        return true;
+    }
+
+    function comments_open(WP_Post $post): bool
+    {
+        return $post->comment_status === 'open';
+    }
+
+    /** Like WordPress: only published posts of a public type are publicly viewable, password or not. */
+    function is_post_publicly_viewable(WP_Post $post): bool
+    {
+        return $post->post_status === 'publish';
+    }
+
+    function post_password_required(WP_Post $post): bool
+    {
+        return $post->post_password !== '' && !FakeWordPress::$passwordEntered;
+    }
+
+    function get_post(int $id): ?WP_Post
+    {
+        return FakeWordPress::$posts[$id] ?? null;
+    }
+
+    /** @return list<WP_Comment> */
+    function get_comments(array $args): array
+    {
+        return array_values(array_filter(
+            FakeWordPress::$comments,
+            static fn (WP_Comment $comment) => in_array((int) $comment->comment_ID, $args['comment__in'], true),
+        ));
+    }
+
+    function _prime_post_caches(array $ids, bool $terms = true, bool $meta = true): void
+    {
+    }
+
+    function get_permalink(WP_Post $post): string
+    {
+        return "https://blog.example.com/?p={$post->ID}";
+    }
+
+    function __(string $text, string $domain = 'default'): string
+    {
+        return $text;
+    }
+}

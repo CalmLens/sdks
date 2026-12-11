@@ -139,7 +139,7 @@ final class Admin
             </p>
 
             <h2><?php esc_html_e('Import comments', 'calmlens-comments'); ?></h2>
-            <p><?php esc_html_e('Sends this site\'s approved comments to CalmLens, 1,000 at a time. If it stops, press the button again to carry on. Comments imported before are skipped. You can also run wp calmlens-comments import.', 'calmlens-comments'); ?></p>
+            <p><?php esc_html_e('Sends the approved comments on this site\'s public posts to CalmLens, 1,000 at a time. If it stops, press the button again to carry on. Comments imported before are skipped. You can also run wp calmlens-comments import.', 'calmlens-comments'); ?></p>
             <p><label><input type="checkbox" id="calmlens-import-classify" /> <?php esc_html_e('Moderate each imported comment (billed as an upload)', 'calmlens-comments'); ?></label></p>
             <p><label><input type="checkbox" id="calmlens-import-restart" /> <?php esc_html_e('Start from the first comment', 'calmlens-comments'); ?></label></p>
             <p>

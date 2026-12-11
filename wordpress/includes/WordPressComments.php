@@ -47,7 +47,7 @@ final class WordPressComments
         foreach ($ids as $id) {
             $comment = $byId[$id] ?? null;
             $post = $comment ? get_post((int) $comment->comment_post_ID) : null;
-            if (!$comment || !$post) {
+            if (!$comment || !$post || !self::isImportable($post)) {
                 continue;
             }
             $name = trim((string) $comment->comment_author);
@@ -66,6 +66,15 @@ final class WordPressComments
             ]);
         }
         return $lines;
+    }
+
+    /**
+     * Whether a post's comments are imported: only a public post without a password, since the
+     * import sends its title and link and its comments become a thread anyone can read.
+     */
+    public static function isImportable(\WP_Post $post): bool
+    {
+        return $post->post_password === '' && is_post_publicly_viewable($post);
     }
 
     /** When the comment was posted, in milliseconds since the Unix epoch. */

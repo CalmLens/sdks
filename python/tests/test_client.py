@@ -55,6 +55,8 @@ class ClientTestCase(unittest.TestCase):
         self.replay_only = None
         #: The idempotency keys of the resume checks sent, whatever they found.
         self.probes = []
+        #: The timeout each recorded request was sent with.
+        self.timeouts = []
 
         def transport(request, timeout):
             if request.get_header("Idempotency-Replay-Only") == "true":
@@ -62,6 +64,7 @@ class ClientTestCase(unittest.TestCase):
                 if self.replay_only is None:
                     return Response(b"", 204)
             self.calls.append(request)
+            self.timeouts.append(timeout)
             data = request.body
             self.bodies.append(data.read() if hasattr(data, "read") else data)
             if self.script:
@@ -293,6 +296,18 @@ class ClientTests(ClientTestCase):
         client = CalmLensServerClient(api_key="sk_live_secret", project_id="p", transport=lambda r, t: None)
         self.assertNotIn("sk_live_secret", repr(client))
         self.assertIn("'p'", repr(client))
+
+    def test_api_key_is_not_in_the_repr_of_a_request_a_transport_receives(self):
+        requests = []
+
+        def transport(request, timeout):
+            requests.append(request)
+            return Response(ASSET)
+
+        CalmLensServerClient(api_key="sk_live_secret", project_id="p", transport=transport).assets.retrieve(asset_id="a")
+        self.assertNotIn("sk_live_secret", repr(requests[0]))
+        self.assertIn("/v1/assets/a", repr(requests[0]))
+        self.assertEqual(requests[0].get_header("X-Api-Key"), "sk_live_secret")
 
     def test_environment_defaults(self):
         with unittest.mock.patch.dict(os.environ, {"CALMLENS_API_KEY": "env-key", "CALMLENS_PROJECT_ID": "env-p"}):
@@ -543,6 +558,15 @@ class RetryTests(ClientTestCase):
         self.client.assets.create(name="x", content={"plainText": "a", "type": "text/plain"}, options={"idempotency_key": "mine"})
         self.assertEqual(self.calls[-1].get_header("Idempotency-key"), "mine")
         self.assertNotIn(self.calls[-1].get_header("Idempotency-key"), keys)
+
+    def test_cdn_serve_takes_the_calls_retries_timeout_and_headers(self):
+        self.script = [(b"", 503), (b"", 503)]
+        with self.client.cdn.serve(asset_id="a", init={"headers": {"Range": "bytes=0-1"}},
+                                   options={"max_retries": 0, "timeout": 7, "headers": {"X-Trace": "t-1"}}) as response:
+            self.assertEqual(response.status, 503)
+        self.assertEqual(len(self.calls), 1)
+        self.assertEqual(self.timeouts, [7])
+        self.assertEqual((self.calls[0].get_header("X-Trace"), self.calls[0].get_header("Range")), ("t-1", "bytes=0-1"))
 
     def test_an_upload_timeout_names_its_idempotency_key_and_external_id_to_look_it_up(self):
         self.client = self.client.with_options(max_retries=0)

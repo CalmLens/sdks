@@ -70,9 +70,24 @@ final class HttpTest extends TestCase
         }
     }
 
-    public function testRealHttpNeverFollowsCredentialBearingRedirect(): void
+    /** @return array<string, array{?\Closure(): \Psr\Http\Client\ClientInterface}> */
+    public static function httpClients(): array
     {
-        $client = new ServerClient('local-key', 'project', baseUrl: self::$url . '/v1');
+        return [
+            'default (Guzzle)' => [null],
+            'Symfony HttpClient' => [static function () {
+                if (!class_exists(\Symfony\Component\HttpClient\Psr18Client::class)) {
+                    require_once __DIR__ . '/SymfonyPsr18Client.php';
+                }
+                return new \Symfony\Component\HttpClient\Psr18Client();
+            }],
+        ];
+    }
+
+    #[\PHPUnit\Framework\Attributes\DataProvider('httpClients')]
+    public function testRealHttpNeverFollowsCredentialBearingRedirect(?\Closure $httpClient): void
+    {
+        $client = new ServerClient('local-key', 'project', baseUrl: self::$url . '/v1', httpClient: $httpClient?->__invoke());
         try {
             $client->assets->retrieve(['assetId' => 'redirect']);
             self::fail('Redirect was followed');

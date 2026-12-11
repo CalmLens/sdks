@@ -14,10 +14,10 @@ Moderated comment threads from CalmLens in place of WordPress's comments, with y
 
 CalmLens Comments replaces your theme's comment area with a comment thread hosted and moderated by CalmLens. Every comment is checked against your project's moderation policy before it appears.
 
-* **Comment area:** posts with comments open show the CalmLens comment thread instead of the theme's comments, in classic and block themes alike.
+* **Comment area:** public posts with comments open show the CalmLens comment thread instead of the theme's comments, in classic and block themes alike. Private and draft posts keep WordPress's comments, and a password-protected post shows its thread only once the reader enters the password.
 * **Single sign-on:** readers who are signed in to WordPress comment as themselves, without a second account. Readers who aren't signed in can sign in with a code sent to their email address.
 * **Comment counts:** your theme's comment counts come from CalmLens, cached for a few minutes.
-* **Import:** send your existing approved comments to CalmLens with a button on the settings page or with WP-CLI, 1,000 at a time. An import that stops carries on from where it stopped.
+* **Import:** send the existing approved comments on your public posts to CalmLens with a button on the settings page or with WP-CLI, 1,000 at a time. An import that stops carries on from where it stopped.
 
 Comments posted to WordPress's own comment form are refused while CalmLens shows a post's comments, since that form is no longer on the page.
 
@@ -58,7 +58,7 @@ Define `CALMLENS_COMMENTS_SCRIPT_URL` in `wp-config.php`, and `CALMLENS_COMMENTS
 
 = What does the import send? =
 
-Each approved comment (not pingbacks or trackbacks) whose parents are approved too: its text, when it was posted, the post's ID, address and title, and its author's name and email address. Registered users' comments are linked to the same commenter they sign in as.
+Each approved comment (not pingbacks or trackbacks) on a public post without a password, whose parents are approved too: its text, when it was posted, the post's ID, address and title, and its author's name and email address. Registered users' comments are linked to the same commenter they sign in as.
 
 == External services ==
 

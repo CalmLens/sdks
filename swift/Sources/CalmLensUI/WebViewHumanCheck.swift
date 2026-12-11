@@ -63,6 +63,29 @@ public final class WebViewHumanCheck: ObservableObject, HumanCheck {
 
   func cancel() { finish(.failure(CancellationError())) }
 
+  /// Whether a frame on this origin may post to the app: the CDN's own origin only.
+  nonisolated func isCDNOrigin(scheme: String?, host: String?, port: Int?) -> Bool {
+    guard let cdn = URLComponents(string: cdnBaseURL), let scheme, let host else { return false }
+    func effectivePort(_ scheme: String?, _ port: Int?) -> Int? {
+      if let port, port != 0 { return port }
+      switch scheme?.lowercased() {
+      case "https": return 443
+      case "http": return 80
+      default: return nil
+      }
+    }
+    return scheme.lowercased() == cdn.scheme?.lowercased() && host.lowercased() == cdn.host?.lowercased()
+      && effectivePort(scheme, port) == effectivePort(cdn.scheme, cdn.port)
+  }
+
+  /// Whether the check's web view may load `url` into a frame: its main frame stays on the CDN,
+  /// while the page's own frames, such as Turnstile's, load from elsewhere.
+  nonisolated func allowsNavigation(to url: URL?, mainFrame: Bool) -> Bool {
+    guard mainFrame else { return true }
+    guard let url, let components = URLComponents(url: url, resolvingAgainstBaseURL: false) else { return false }
+    return isCDNOrigin(scheme: components.scheme, host: components.host, port: components.port)
+  }
+
   private func finish(_ result: Result<String, any Error>) {
     guard let waiting else { return }
     self.waiting = nil
@@ -90,22 +113,39 @@ public struct CalmLensHumanCheckHost: View {
   }
 }
 
-final class HumanCheckMessages: NSObject, WKScriptMessageHandler {
+/// Takes the page's messages and keeps the web view on the CDN. The web view's content controller
+/// holds it, which keeps it alive as the web view's navigation delegate too.
+final class HumanCheckMessages: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
   weak var check: WebViewHumanCheck?
 
   init(_ check: WebViewHumanCheck) { self.check = check }
 
   func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
-    let body = message.body
-    MainActor.assumeIsolated { check?.receive(body) }
+    MainActor.assumeIsolated {
+      // Only the CDN's page in the main frame can post to the app, not frames or pages from elsewhere.
+      let frame = message.frameInfo, origin = frame.securityOrigin
+      guard let check, frame.isMainFrame,
+        check.isCDNOrigin(scheme: origin.protocol, host: origin.host, port: origin.port)
+      else { return }
+      check.receive(message.body)
+    }
+  }
+
+  @MainActor
+  func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction) async -> WKNavigationActionPolicy {
+    // A navigation without a target frame opens a new window, which counts as leaving the page.
+    let mainFrame = navigationAction.targetFrame?.isMainFrame ?? true
+    return check?.allowsNavigation(to: navigationAction.request.url, mainFrame: mainFrame) == true ? .allow : .cancel
   }
 }
 
 @MainActor
 private func makeWebView(_ page: URL, _ check: WebViewHumanCheck) -> WKWebView {
   let configuration = WKWebViewConfiguration()
-  configuration.userContentController.add(HumanCheckMessages(check), name: "calmlensHumanCheck")
+  let messages = HumanCheckMessages(check)
+  configuration.userContentController.add(messages, name: "calmlensHumanCheck")
   let view = WKWebView(frame: .zero, configuration: configuration)
+  view.navigationDelegate = messages
   view.load(URLRequest(url: page))
   return view
 }

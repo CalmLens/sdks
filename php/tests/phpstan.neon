@@ -4,6 +4,9 @@ parameters:
     level: 5
     paths:
         - ../src
+    # Symfony HttpClient is optional and not installed: the tests' stand-in declares what the SDK calls.
+    scanFiles:
+        - SymfonyPsr18Client.php
     treatPhpDocTypesAsCertain: false
     ignoreErrors:
         # The read can reach the end of the stream, so eof() is checked again after it.
