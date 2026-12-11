@@ -42,10 +42,12 @@ after 1, 2, 4, 8, 15 and 30 seconds (longer if Retry-After asks, up to 60).`,
   trigger: {
     usage:
       "calmlens trigger [sexual|violence|self-harm|harassment|hate|criminal-activity|clean] [options]",
-    description: `Moderate a harmless test comment so CalmLens creates real events. Each trigger
-counts as one upload. Test comments other than clean are signed with the
-project's test input key (Project settings → Test inputs in the portal).
-Without a kind, it triggers harassment.`,
+    description: `Moderate a harmless test comment so CalmLens creates real events. Every kind
+but clean is a test input signed with the project's test input key, which is
+free: it isn't billed and uses none of your free uploads. clean sends ordinary
+text, moderated and billed as one upload. Copy the key from the API keys page
+in the portal; see https://calmlens.com/docs/guides/testing. Without a kind, it
+triggers harassment.`,
   },
   plan: {
     usage: "calmlens plan [--config <path>] [--prune] [--detailed-exitcode]",

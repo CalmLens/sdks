@@ -81,7 +81,17 @@ const importStopped = async (error: unknown, statePath: string): Promise<never> 
 
 const describeError = (error: unknown) => {
   if (error instanceof CalmLensError) {
-    return `${error.message.replace(/^\[calmlens\] /, "")} (${error.code})`;
+    const issues = Array.isArray(error.details?.issues) ? error.details.issues : [];
+    const issueLines = issues.map((issue) => {
+      const { path, code, message } = (issue ?? {}) as {
+        path?: unknown;
+        code?: unknown;
+        message?: unknown;
+      };
+      const at = Array.isArray(path) && path.length ? path.join(".") : "(request)";
+      return `\n  ${at}: ${typeof message === "string" ? message : ""}${typeof code === "string" ? ` (${code})` : ""}`;
+    });
+    return `${error.message.replace(/^\[calmlens\] /, "")} (${error.code})${issueLines.join("")}`;
   }
   return error instanceof Error ? error.message : String(error);
 };
@@ -305,12 +315,12 @@ const main = async () => {
       if (!testInputKey)
         fail(
           `trigger ${kind} needs your project's test input key: pass --test-key <key> or set CALMLENS_TEST_INPUT_KEY.\n` +
-            "Copy it from Project settings → Test inputs in the CalmLens portal.",
+            "Copy it from the API keys page in the CalmLens portal (https://calmlens.com/portal); see https://calmlens.com/docs/guides/testing.",
         );
       if (!TEST_INPUT_KEY_PATTERN.test(testInputKey as string))
         fail(
           `"${testInputKey}" isn't a test input key: it is 32 lowercase hexadecimal characters.\n` +
-            "Copy it from Project settings → Test inputs in the CalmLens portal.",
+            "Copy it from the API keys page in the CalmLens portal (https://calmlens.com/portal); see https://calmlens.com/docs/guides/testing.",
         );
       text = await generateTestTextCode(kind, testInputKey as string);
     }
