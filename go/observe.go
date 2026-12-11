@@ -80,8 +80,8 @@ type Attempt struct {
 	// Duration is how long the attempt took.
 	Duration time.Duration
 	// ServerTiming is the time the API reports spending on the request, from its Server-Timing
-	// header, or nil when no response arrived, the header was missing or malformed, or the
-	// client is a calmlenstest mock.
+	// header, or nil when no response arrived or the header was missing or malformed. A
+	// calmlenstest mock reports a server time as the API does.
 	ServerTiming *ServerTiming
 	// ClientOverhead is Duration minus ServerTiming.Total, never negative: the time spent outside
 	// CalmLens, on the network, TLS, sending the body and this machine. It is nil when
