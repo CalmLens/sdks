@@ -1,11 +1,11 @@
 ---
-"@calmlens/sdk": patch
-"@calmlens/sdk-python": patch
-"@calmlens/sdk-ruby": patch
-"@calmlens/sdk-rust": patch
-"@calmlens/sdk-java": patch
-"@calmlens/sdk-go": patch
-"@calmlens/sdk-php": patch
+"@calmlens/sdk": minor
+"@calmlens/sdk-python": minor
+"@calmlens/sdk-ruby": minor
+"@calmlens/sdk-rust": minor
+"@calmlens/sdk-java": minor
+"@calmlens/sdk-go": minor
+"@calmlens/sdk-php": minor
 ---
 
 - Every server SDK has `sites`, `commentThreads`, `comments` and `commenters` resources for CalmLens Comments: manage a project's sites with their origins and comments settings, import comments from another comment system, close or reopen threads, feature, take down or restore comments, and export or erase a commenter.
