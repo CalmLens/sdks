@@ -246,6 +246,13 @@ export class CommentsApi {
     return this.#request("POST", this.paths.emailSession, { body });
   }
 
+  /** Signs the reader out on the server, ending every session they hold. */
+  endSession(session = this.session): Promise<void> {
+    return this.#request("DELETE", this.paths.currentSession, {
+      headers: session ? { authorization: `Bearer ${session}` } : {},
+    });
+  }
+
   getMe(): Promise<Commenter> {
     return this.#request("GET", this.paths.me, { session: true });
   }

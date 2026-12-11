@@ -785,6 +785,48 @@ describe("<calmlens-comments>", () => {
       expect(localStorage.getItem(`calmlens-comments:${SITE}`)).toBeNull();
     });
 
+    it("signs out on the server, and stays out on later pages until the reader presses Sign in", async () => {
+      const api = serve({
+        "GET /comments": () => page([]),
+        "DELETE /sessions/current": () => new Response(null, { status: 204 }),
+        "POST /sessions/sso": () => session(),
+      });
+      const element = mountElement(api, { token: token("user-1", { n: "Grace" }) });
+      fireEvent.click(await within(element).findByRole("button", { name: "msg:account" }));
+      fireEvent.click(within(element).getByRole("button", { name: "msg:sign-out" }));
+      await within(element).findByRole("button", { name: "msg:sign-in" });
+      await waitFor(() => expect(api.find("DELETE /sessions/current")).toHaveLength(1));
+      expect(api.find("DELETE /sessions/current")[0]?.headers.authorization).toBe(
+        "Bearer sess_Grace",
+      );
+      expect(localStorage.getItem(`calmlens-comments:${SITE}`)).toBeNull();
+      element.remove();
+
+      // The next page still has the site's token, but the reader chose to sign out.
+      const next = mountElement(api, { token: token("user-1", { n: "Grace" }) });
+      await within(next).findByRole("button", { name: "msg:sign-in" });
+      expect(api.find("POST /sessions/sso")).toHaveLength(0);
+      fireEvent.click(within(next).getByRole("button", { name: "msg:sign-in" }));
+      await within(next).findByRole("textbox", { name: "msg:composer" });
+      expect(api.find("POST /sessions/sso")).toHaveLength(1);
+    });
+
+    it("signs out when the page's getToken says its user signed out, keeping an email reader", async () => {
+      const api = serve({ "GET /comments": () => page([]) });
+      const getToken = mock(async () => null);
+      const element = mountElement(api, {}, { getToken });
+      await within(element).findByRole("button", { name: "msg:sign-in" });
+      expect(localStorage.getItem(`calmlens-comments:${SITE}`)).toBeNull();
+      // Only this page's session ends: the reader may be signed in elsewhere.
+      expect(api.find("DELETE /sessions/current")).toHaveLength(0);
+      element.remove();
+
+      localStorage.setItem(`calmlens-comments:${SITE}`, JSON.stringify(session("Ada", null)));
+      const emailReader = mountElement(api, {}, { getToken });
+      await within(emailReader).findByRole("button", { name: "msg:account" });
+      expect(localStorage.getItem(`calmlens-comments:${SITE}`)).not.toBeNull();
+    });
+
     it("downloads the commenter's data and deletes their account", async () => {
       const exported = { commenter: session().commenter, comments: [], likes: [] };
       const api = serve({
@@ -821,6 +863,12 @@ describe("<calmlens-comments>", () => {
       expect(api.find("DELETE /me")).toHaveLength(1);
       expect(localStorage.getItem(`calmlens-comments:${SITE}`)).toBeNull();
       expect(api.find("POST /sessions/sso")).toHaveLength(0);
+      // Nor does the next page they open.
+      const reopened = mountElement(api, {}, { getToken });
+      await within(reopened).findByRole("button", { name: "msg:sign-in" });
+      expect(api.find("POST /sessions/sso")).toHaveLength(0);
+      reopened.remove();
+      cleanup = () => element.remove();
       // Pressing Sign in signs them in again, as a new profile.
       fireEvent.click(within(element).getByRole("button", { name: "msg:sign-in" }));
       await within(element).findByRole("textbox", { name: "msg:composer" });

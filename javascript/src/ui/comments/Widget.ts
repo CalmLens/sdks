@@ -31,7 +31,13 @@ import {
   formatCommentsMessage,
   resolveCommentsMessages,
 } from "./Messages";
-import { readCommenterSession, type SavedCommenterSession, writeCommenterSession } from "./Session";
+import {
+  readCommenterSession,
+  readSignedOut,
+  type SavedCommenterSession,
+  writeCommenterSession,
+  writeSignedOut,
+} from "./Session";
 
 export type CommentsThread = WidgetCommentPage["thread"];
 
@@ -266,6 +272,7 @@ class CommentsWidgetView implements CommentsWidget {
           fetch: options.fetch,
         });
         this.#session = readCommenterSession(options.site);
+        this.#stayedOut = readSignedOut(options.site);
         this.#api.session = this.#session?.session;
         this.#tokenTried = undefined;
       }
@@ -528,12 +535,19 @@ class CommentsWidgetView implements CommentsWidget {
       // A reader signed in through the site asks for a fresh token too, to see whether the site's
       // sign-in changed their name or picture.
       const signedInThroughSite = Boolean(this.#session?.commenter.externalId);
-      const source =
-        token ??
-        (getToken && (this.#session ? signedInThroughSite : !this.#stayedOut)
-          ? await getToken()
-          : undefined);
-      if (!source || source === this.#tokenTried) return;
+      // A reader who signed out here stays out until they press Sign in.
+      if (!this.#session && this.#stayedOut) return;
+      const asked = !token && getToken && (!this.#session || signedInThroughSite);
+      const source = token ?? (asked ? await getToken() : undefined);
+      if (!source) {
+        // Your page signed its user out: so does the widget.
+        if (asked && this.#session) {
+          this.#setSession(undefined);
+          void this.#reload();
+        }
+        return;
+      }
+      if (source === this.#tokenTried) return;
       const claims = decodeCommenterToken(source)?.claims;
       const fromToken = claims && { name: claims.n, avatarUrl: claims.a ?? null };
       this.#tokenTried = source;
@@ -568,7 +582,10 @@ class CommentsWidgetView implements CommentsWidget {
 
   #setSession(session: SavedCommenterSession | undefined) {
     this.#session = session;
-    if (session) this.#stayedOut = false;
+    if (session && this.#stayedOut) {
+      this.#stayedOut = false;
+      writeSignedOut(this.#options.site, false);
+    }
     this.#api.session = session?.session;
     // A pass belongs to the commenter it was issued to.
     this.#api.humanPass = undefined;
@@ -589,9 +606,9 @@ class CommentsWidgetView implements CommentsWidget {
 
   async #requestSignIn() {
     const { signIn } = this.#thread?.settings ?? { signIn: { sso: true, email: true } };
-    if (signIn.sso && this.#options.getToken) {
+    if (signIn.sso && (this.#options.token || this.#options.getToken)) {
       this.#tokenTried = undefined;
-      const token = await this.#options.getToken();
+      const token = this.#options.token ?? (await this.#options.getToken?.());
       if (token) {
         this.#tokenTried = token;
         const claims = decodeCommenterToken(token)?.claims;
@@ -662,10 +679,18 @@ class CommentsWidgetView implements CommentsWidget {
   }
 
   #signOut() {
-    this.#stayedOut = true;
+    // Ends the session on the server too, so the token can't be used again from anywhere.
+    const ended = this.#session?.session;
+    if (ended) this.#api.endSession(ended).catch(() => {});
+    this.#stayOut();
     this.#setSession(undefined);
     // Their own pending comments are no longer theirs to see.
     void this.#reload();
+  }
+
+  #stayOut() {
+    this.#stayedOut = true;
+    writeSignedOut(this.#options.site, true);
   }
 
   // ------ Acting on comments
@@ -878,7 +903,7 @@ class CommentsWidgetView implements CommentsWidget {
     try {
       await this.#api.deleteMe();
       this.#confirmingAccountDelete = false;
-      this.#stayedOut = true;
+      this.#stayOut();
       this.#setSession(undefined);
       this.#announce(this.#messages.accountDeleted);
       await this.#reload();

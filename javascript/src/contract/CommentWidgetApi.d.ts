@@ -36,6 +36,11 @@ export declare const commentWidgetPaths: (siteId: string) => {
   /** POST `{ email, code, name? }` → `CommenterSession`. */
   emailSession: string;
   /**
+   * DELETE (session) → 204: signs the reader out, ending every session they hold. Your server
+   * can do the same with the `endSessions` request on the reader's author.
+   */
+  currentSession: string;
+  /**
    * GET (session) → `Commenter`; PATCH `{ name?, replyEmails? }` → `Commenter`; DELETE → `{}`:
    * erases the commenter (their comments become deleted placeholders) and ends their sessions.
    */
