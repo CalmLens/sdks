@@ -209,6 +209,14 @@ public final class ErrorCodes {
   public static final String SITE_LIMIT_REACHED = "site/limit-reached";
   /** {@code site/origin-not-allowed} (HTTP 403). */
   public static final String SITE_ORIGIN_NOT_ALLOWED = "site/origin-not-allowed";
+  /** {@code picker/token-required} (HTTP 401). */
+  public static final String PICKER_TOKEN_REQUIRED = "picker/token-required";
+  /** {@code picker/token-invalid} (HTTP 401). */
+  public static final String PICKER_TOKEN_INVALID = "picker/token-invalid";
+  /** {@code picker/token-expired} (HTTP 401). */
+  public static final String PICKER_TOKEN_EXPIRED = "picker/token-expired";
+  /** {@code picker/rate-limited} (HTTP 429). */
+  public static final String PICKER_RATE_LIMITED = "picker/rate-limited";
   /** {@code comments/disabled} (HTTP 403). */
   public static final String COMMENTS_DISABLED = "comments/disabled";
   /** {@code comment-thread/not-found} (HTTP 404). */
@@ -455,6 +463,10 @@ public final class ErrorCodes {
       Map.entry(CUSTOM_DOMAIN_UNAVAILABLE, 503),
       Map.entry(SITE_LIMIT_REACHED, 409),
       Map.entry(SITE_ORIGIN_NOT_ALLOWED, 403),
+      Map.entry(PICKER_TOKEN_REQUIRED, 401),
+      Map.entry(PICKER_TOKEN_INVALID, 401),
+      Map.entry(PICKER_TOKEN_EXPIRED, 401),
+      Map.entry(PICKER_RATE_LIMITED, 429),
       Map.entry(COMMENTS_DISABLED, 403),
       Map.entry(COMMENT_THREAD_NOT_FOUND, 404),
       Map.entry(COMMENT_THREAD_CLOSED, 409),

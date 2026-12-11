@@ -152,6 +152,13 @@ module CalmLens
       # The longest a signed URL and an upload token may last, in seconds.
       MAX_SIGNED_URL_EXPIRES_IN = 24 * 60 * 60
       MAX_UPLOAD_TOKEN_EXPIRES_IN = 60 * 60
+      # A picker token's lifetime in seconds: 10 minutes by default, an hour at most.
+      DEFAULT_PICKER_TOKEN_EXPIRES_IN = 10 * 60
+      MAX_PICKER_TOKEN_EXPIRES_IN = 60 * 60
+      # The longest picker `accept`, the most types in it, and the form of each.
+      MAX_PICKER_ACCEPT_LENGTH = 500
+      MAX_PICKER_ACCEPT_TYPES = 20
+      PICKER_MIME_PATTERN = %r{\A[a-z0-9][a-z0-9!\#$&^_.+-]*/(\*|[a-z0-9][a-z0-9!\#$&^_.+-]*)\z}
       MAX_DECISION_NOTE_LENGTH = 1499
       # The ID of every mock API key ({MockServerClient::API_KEY_ID}).
       API_KEY_ID = 'key_mock0000000000000000'
@@ -3217,11 +3224,43 @@ module CalmLens
         in ['GET', []] then find_site(site_id)
         in ['PATCH', []] then update_site(site_id, json)
         in ['DELETE', []] then delete_site(site_id)
+        in ['POST', ['picker-tokens']] then create_picker_token(site_id, json)
         in ['POST', ['comment-imports']] then import_comments(site_id, json)
         in ['GET', ['comment-threads']] then list_comment_threads(site_id, query)
         in ['GET', ['comments']] then list_comments(site_id, query)
         else route_not_found!(method, parts)
         end
+      end
+
+      # `POST /sites/:siteId/picker-tokens`, as PickerApi.ts checks it: the lifetime (an hour at most,
+      # 10 minutes by default), a folder of the project and MIME types. The token is the mock's own:
+      # it names nothing, and nothing serves the picker's list from it.
+      def create_picker_token(site_id, json)
+        invalid!('validation/invalid-type', '', json) unless json.is_a?(Hash)
+        reject_unknown_keys(json, '', %w[expiresInSeconds folderId accept])
+        ttl = DEFAULT_PICKER_TOKEN_EXPIRES_IN
+        ttl = check_integer(json['expiresInSeconds'], 'expiresInSeconds', 1, MAX_PICKER_TOKEN_EXPIRES_IN) if json.key?('expiresInSeconds')
+        folder_id = json['folderId']
+        if json.key?('folderId')
+          invalid!('validation/invalid-type', 'folderId', folder_id) unless folder_id.is_a?(String)
+          invalid!('validation/invalid-format', 'folderId', folder_id) unless folder_id.match?(/\Afldr_[0-9A-Za-z]{20}\z/)
+        end
+        if json.key?('accept')
+          accept = json['accept']
+          invalid!('validation/invalid-type', 'accept', accept) unless accept.is_a?(String)
+          invalid!('validation/too-big', 'accept', accept) if js_length(accept) > MAX_PICKER_ACCEPT_LENGTH
+          invalid!('validation/invalid-format', 'accept', accept) unless picker_accept?(accept)
+        end
+        find_site(site_id)
+        check_folder(folder_id) if folder_id
+        respond(201, { 'token' => "clpt_mock.#{SecureRandom.hex(16)}", 'expiresAt' => @now.call + (ttl * 1000) })
+      end
+
+      # Whether `accept` lists 1 to 20 distinct MIME types or patterns (`image/*`, `video/mp4`),
+      # comma-separated, as the picker takes them; file extensions aren't.
+      def picker_accept?(accept)
+        types = accept.split(',').map { _1.strip.downcase }.reject(&:empty?).uniq
+        types.size.between?(1, MAX_PICKER_ACCEPT_TYPES) && types.all? { _1.match?(PICKER_MIME_PATTERN) }
       end
 
       # `PATCH /sites/:siteId`: a `revision` other than the site's is `site/changed`; `comments`

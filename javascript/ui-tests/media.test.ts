@@ -27,16 +27,20 @@ afterEach(() => {
   mounted = undefined;
 });
 
+/** An asset as GET /sites/:siteId/picker/assets lists it (shared/PickerApi.ts). */
 const asset = (id: string, folder = "/"): PickedAsset => ({
   id,
   name: `${id}.jpg`,
   mimeType: "image/jpeg",
   kind: "image",
   size: 1000,
+  width: 640,
+  height: 480,
   folder,
-  createdAt: "2026-12-01T00:00:00.000Z",
-  url: `https://cdn.calmlens.com/v1/assets/proj_1/${id}`,
+  createdAt: 1_764_547_200_000,
+  url: `https://cdn.calmlens.com/v1/assets/proj_1/${id}/rendered`,
   previewUrl: `https://cdn.calmlens.com/v1/assets/proj_1/${id}/preview`,
+  altText: `Photo ${id}`,
 });
 
 /** A picker API answering from `pages`, keyed by `folder`, `search` or `cursor`, recording requests. */
@@ -56,7 +60,7 @@ const fakeApi = (
       parsed.searchParams.get("search") ??
       parsed.searchParams.get("folder") ??
       "/";
-    return Response.json(pages[key] ?? { items: [], folders: [] });
+    return Response.json(pages[key] ?? { items: [], folders: [], nextCursor: null });
   });
   return { fetch, requests };
 };
@@ -64,6 +68,7 @@ const fakeApi = (
 const TOP: PickerPage = {
   items: [asset("ast_a"), asset("ast_b"), asset("ast_c")],
   folders: [{ path: "/products", name: "products" }],
+  nextCursor: null,
 };
 
 describe.each(MEDIA_BINDINGS)("CalmLensImage ($name)", (binding) => {
@@ -288,7 +293,7 @@ describe.each(MEDIA_BINDINGS)("CalmLensMediaPicker ($name)", (binding) => {
   it("opens a folder and goes back through the path", async () => {
     const api = fakeApi({
       "/": TOP,
-      "/products": { items: [asset("ast_shoe", "/products")], folders: [] },
+      "/products": { items: [asset("ast_shoe", "/products")], folders: [], nextCursor: null },
     });
     mounted = binding.mount("picker", { site: SITE, token: "pick_1", messages, fetch: api.fetch });
     const { container } = mounted;
@@ -302,7 +307,7 @@ describe.each(MEDIA_BINDINGS)("CalmLensMediaPicker ($name)", (binding) => {
     await within(container).findByRole("option", { name: "ast_a.jpg" });
   });
 
-  it("returns the chosen asset's ID and URL", async () => {
+  it("returns the chosen asset's ID, URL and alt text", async () => {
     const onSelect = mock((_assets: PickedAsset[]) => {});
     const api = fakeApi({ "/": TOP });
     mounted = binding.mount("picker", {
@@ -323,8 +328,14 @@ describe.each(MEDIA_BINDINGS)("CalmLensMediaPicker ($name)", (binding) => {
     ).toBe("false");
     fireEvent.click(within(container).getByRole("button", { name: messages.pickerSelect }));
     expect(onSelect).toHaveBeenCalledTimes(1);
-    expect(onSelect.mock.calls[0]![0].map(({ id, url }) => ({ id, url }))).toEqual([
-      { id: "ast_b", url: "https://cdn.calmlens.com/v1/assets/proj_1/ast_b" },
+    expect(
+      onSelect.mock.calls[0]![0].map(({ id, url, altText }) => ({ id, url, altText })),
+    ).toEqual([
+      {
+        id: "ast_b",
+        url: "https://cdn.calmlens.com/v1/assets/proj_1/ast_b/rendered",
+        altText: "Photo ast_b",
+      },
     ]);
   });
 
@@ -363,7 +374,7 @@ describe.each(MEDIA_BINDINGS)("CalmLensMediaPicker ($name)", (binding) => {
   it("searches every folder", async () => {
     const api = fakeApi({
       "/": TOP,
-      shoe: { items: [asset("ast_shoe", "/products")], folders: [] },
+      shoe: { items: [asset("ast_shoe", "/products")], folders: [], nextCursor: null },
     });
     mounted = binding.mount("picker", { site: SITE, token: "pick_1", messages, fetch: api.fetch });
     const { container } = mounted;
@@ -379,7 +390,7 @@ describe.each(MEDIA_BINDINGS)("CalmLensMediaPicker ($name)", (binding) => {
   it("loads the next page with the cursor", async () => {
     const api = fakeApi({
       "/": { ...TOP, nextCursor: "page2" },
-      page2: { items: [asset("ast_d")], folders: [] },
+      page2: { items: [asset("ast_d")], folders: [], nextCursor: null },
     });
     mounted = binding.mount("picker", { site: SITE, token: "pick_1", messages, fetch: api.fetch });
     const { container } = mounted;
@@ -404,6 +415,30 @@ describe.each(MEDIA_BINDINGS)("CalmLensMediaPicker ($name)", (binding) => {
     });
     await within(mounted.container).findByRole("option", { name: "ast_a.jpg" });
     expect(getToken).toHaveBeenCalledTimes(1);
+    expect(api.requests.map((request) => request.authorization)).toEqual([
+      "Bearer pick_old",
+      "Bearer pick_fresh",
+    ]);
+  });
+
+  it("renews a token from tokenUrl, posting the site's ID", async () => {
+    const api = fakeApi({ "/": TOP }, (token) =>
+      token === "pick_fresh" ? undefined : "picker/token-invalid",
+    );
+    const fetch = mock(async (url: string, init: RequestInit) =>
+      url === "/api/picker-token" ? Response.json({ token: "pick_fresh" }) : api.fetch(url, init),
+    );
+    mounted = binding.mount("picker", {
+      site: SITE,
+      token: "pick_old",
+      tokenUrl: "/api/picker-token",
+      messages,
+      fetch,
+    });
+    await within(mounted.container).findByRole("option", { name: "ast_a.jpg" });
+    const renewal = fetch.mock.calls.find(([url]) => url === "/api/picker-token")!;
+    expect(renewal[1].method).toBe("POST");
+    expect(JSON.parse(String(renewal[1].body))).toEqual({ siteId: SITE });
     expect(api.requests.map((request) => request.authorization)).toEqual([
       "Bearer pick_old",
       "Bearer pick_fresh",

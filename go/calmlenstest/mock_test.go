@@ -1060,6 +1060,10 @@ func TestMockValidatesRequestsTheClientCannotSend(t *testing.T) {
 		{"hash list name too long", "POST", "/projects/project-1/hash-lists", "", jsonHeader, `{"name":"` + strings.Repeat("x", 200) + `","action":"flag"}`, calmlens.CodeValidationInvalidRequest, issue("validation/invalid-value", "name")},
 		{"hash list without an action", "POST", "/projects/project-1/hash-lists", "", jsonHeader, `{"name":"List"}`, calmlens.CodeValidationInvalidRequest, issue("validation/invalid-value", "action")},
 		{"form whose sizeInBytes isn't its file's", "POST", assets, "contentType=text%2Fplain&sizeInBytes=99", upload("content"), form(`{"name":"x"}`), calmlens.CodeUploadPayloadInvalid, map[string]any{}},
+		{"picker token option the API doesn't know", "POST", "/sites/missing/picker-tokens", "", jsonHeader, `{"scope":"write"}`, calmlens.CodeValidationInvalidRequest, issue("validation/unknown-field", "")},
+		{"picker token lifetime that isn't whole", "POST", "/sites/missing/picker-tokens", "", jsonHeader, `{"expiresInSeconds":1.5}`, calmlens.CodeValidationInvalidRequest, issue("validation/invalid-type", "expiresInSeconds")},
+		{"picker token folder that isn't text", "POST", "/sites/missing/picker-tokens", "", jsonHeader, `{"folderId":7}`, calmlens.CodeValidationInvalidRequest, issue("validation/invalid-type", "folderId")},
+		{"picker token accept that isn't text", "POST", "/sites/missing/picker-tokens", "", jsonHeader, `{"accept":["image/*"]}`, calmlens.CodeValidationInvalidRequest, issue("validation/invalid-type", "accept")},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -2091,5 +2095,78 @@ func TestMockSiteListsHoldTheSitesUploads(t *testing.T) {
 	cleared, err := c.Sites.Update(ctx, calmlens.UpdateSiteOptions{SiteID: shop.ID, DefaultFolderID: calmlens.Null[string]()})
 	if err != nil || cleared.DefaultFolderID != nil {
 		t.Fatalf("clearing the default folder %+v %v", cleared, err)
+	}
+}
+
+// Picker tokens are checked as the API checks them: a lifetime of 1 to 3600 seconds (600 when
+// left out), a project folder ID and up to 20 MIME types or patterns; the token expires on the
+// mock clock.
+func TestMockCreatesPickerTokens(t *testing.T) {
+	now := time.Now().UnixMilli()
+	c, err := NewServerClient(Options{Now: func() int64 { return now }})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	site, err := c.Sites.Create(ctx, calmlens.CreateSiteOptions{Name: "Shop", Origins: []string{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, err := c.Sites.CreatePickerToken(ctx, calmlens.CreatePickerTokenOptions{SiteID: site.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(first.Token, "clpt_") || first.ExpiresAt != now+600_000 {
+		t.Fatalf("token %+v", first)
+	}
+	second, err := c.Sites.CreatePickerToken(ctx, calmlens.CreatePickerTokenOptions{SiteID: site.ID, ExpiresInSeconds: calmlens.Ptr(3600), Accept: calmlens.Ptr(" Image/* , video/mp4,image/*")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if second.Token == first.Token || second.ExpiresAt != now+3_600_000 {
+		t.Fatalf("tokens %+v and %+v", first, second)
+	}
+	types := strings.TrimSuffix(strings.Repeat("image/png,", 20), ",")
+	if _, err = c.Sites.CreatePickerToken(ctx, calmlens.CreatePickerTokenOptions{SiteID: site.ID, Accept: &types}); err != nil {
+		t.Fatalf("20 types: %v", err)
+	}
+	tooMany := ""
+	for i := range 21 {
+		tooMany += fmt.Sprintf("image/x-%d,", i)
+	}
+	refused := []struct {
+		name    string
+		options calmlens.CreatePickerTokenOptions
+		code    calmlens.ErrorCode
+		path    string
+	}{
+		{"no lifetime", calmlens.CreatePickerTokenOptions{ExpiresInSeconds: calmlens.Ptr(0)}, "validation/too-small", "expiresInSeconds"},
+		{"over an hour", calmlens.CreatePickerTokenOptions{ExpiresInSeconds: calmlens.Ptr(3601)}, "validation/too-big", "expiresInSeconds"},
+		{"folder ID of another form", calmlens.CreatePickerTokenOptions{FolderID: calmlens.Ptr("folder-1")}, "validation/invalid-format", "folderId"},
+		{"file extension", calmlens.CreatePickerTokenOptions{Accept: calmlens.Ptr("image/*,.jpg")}, "validation/invalid-format", "accept"},
+		{"no types", calmlens.CreatePickerTokenOptions{Accept: calmlens.Ptr(" , ")}, "validation/invalid-format", "accept"},
+		{"21 types", calmlens.CreatePickerTokenOptions{Accept: &tooMany}, "validation/invalid-format", "accept"},
+		{"over 500 characters", calmlens.CreatePickerTokenOptions{Accept: calmlens.Ptr("image/" + strings.Repeat("x", 495))}, "validation/too-big", "accept"},
+	}
+	for _, r := range refused {
+		r.options.SiteID = site.ID
+		_, err := c.Sites.CreatePickerToken(ctx, r.options)
+		var sdkErr *calmlens.Error
+		if !errors.As(err, &sdkErr) || sdkErr.Code != calmlens.CodeValidationInvalidRequest {
+			t.Fatalf("%s: %v", r.name, err)
+		}
+		if issues, _ := sdkErr.Details["issues"].([]any); len(issues) != 1 {
+			t.Fatalf("%s: issues %v", r.name, sdkErr.Details)
+		}
+		if got := sdkErr.Details["issues"].([]any)[0].(map[string]any); got["code"] != string(r.code) || got["path"] != r.path {
+			t.Fatalf("%s: issue %v", r.name, got)
+		}
+	}
+	var notFound *calmlens.Error
+	if _, err = c.Sites.CreatePickerToken(ctx, calmlens.CreatePickerTokenOptions{SiteID: site.ID, FolderID: calmlens.Ptr("fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P")}); !errors.As(err, &notFound) || notFound.Code != calmlens.CodeFolderNotFound {
+		t.Fatal(err)
+	}
+	if _, err = c.Sites.CreatePickerToken(ctx, calmlens.CreatePickerTokenOptions{SiteID: "site_7Wb3Xm9Rk2Lq4Vt8Np6C"}); !errors.As(err, &notFound) || notFound.Code != calmlens.CodeSiteNotFound {
+		t.Fatal(err)
 	}
 }

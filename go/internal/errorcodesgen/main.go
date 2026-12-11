@@ -15,7 +15,7 @@ import (
 
 var entry = regexp.MustCompile(`(?s)\n  ([A-Z0-9_]+): new ErrorCode\(\{\s*id: ("[^"]+"|[A-Z][A-Z0-9_]*),.*?status: (\d+),`)
 var stringConstant = regexp.MustCompile(`(?m)^export const ([A-Z][A-Z0-9_]*) = ("[^"]+");$`)
-var relativeImport = regexp.MustCompile(`(?m)^import [^\n]+ from "\./([A-Za-z0-9]+)";$`)
+var relativeImport = regexp.MustCompile(`(?m)^import [^;]+? from "\./([A-Za-z0-9]+)";$`)
 
 func generateFile(path string) ([]byte, error) {
 	source, err := os.ReadFile(path)

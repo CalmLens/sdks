@@ -113,6 +113,22 @@ module CalmLens
       end
     end
 
+    # Creates a short-lived, read-only token that lets the media picker on one of the site's pages
+    # list the site's allowed assets and folders, so no API key reaches the browser. It acts for
+    # this client's API key, which needs `assets:read`. Create one per editor session.
+    # @param site_id [String]
+    # @option options [Integer] :expires_in_seconds lifetime in seconds, 1 to 3600 (default 600)
+    # @option options [String] :folder_id the folder the picker is limited to, with its subfolders
+    # @option options [String] :accept the file types the picker is limited to: MIME types or
+    #   patterns such as `image/*` or `video/mp4`, comma-separated
+    # @return [PickerToken] `token` and `expires_at` (milliseconds since the Unix epoch)
+    def create_picker_token(site_id, **options)
+      call(with_ids(options, site_id: site_id), __method__) do |api, request|
+        path = "#{site_path(api)}/picker-tokens"
+        build(PickerToken, request('POST', path, body: without(api, 'siteId'), request_options: request))
+      end
+    end
+
     # Imports up to 1,000 comments from another comment system, parents before their replies.
     # Comments imported before are skipped, so a failed import can be sent again.
     # @param site_id [String]

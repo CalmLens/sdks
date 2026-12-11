@@ -512,6 +512,8 @@ func invoke(t *testing.T, ctx context.Context, c *ServerClient, operation string
 		return one(c.Sites.ListUploaders(ctx, into[ListSiteUploadersOptions](t, args)))
 	case "sites.importComments":
 		return one(c.Sites.ImportComments(ctx, into[ImportCommentsOptions](t, args)))
+	case "sites.createPickerToken":
+		return one(c.Sites.CreatePickerToken(ctx, into[CreatePickerTokenOptions](t, args)))
 	case "commentThreads.list":
 		return one(c.CommentThreads.List(ctx, into[ListCommentThreadsOptions](t, args)))
 	case "commentThreads.iterate":

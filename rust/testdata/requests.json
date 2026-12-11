@@ -5538,6 +5538,45 @@
     "response": {}
   },
   {
+    "operation": "sites.createPickerToken",
+    "options": {
+      "siteId": "site-1"
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/sites/site-1/picker-tokens",
+      "query": {},
+      "body": {}
+    },
+    "response": {
+      "token": "clpt_eyJ2IjoxfQ.0123abcd",
+      "expiresAt": 1760000600000
+    }
+  },
+  {
+    "operation": "sites.createPickerToken",
+    "options": {
+      "siteId": "site/1 é",
+      "expiresInSeconds": 300,
+      "folderId": "fldr-1",
+      "accept": "image/*,video/mp4"
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/sites/site%2F1%20%C3%A9/picker-tokens",
+      "query": {},
+      "body": {
+        "expiresInSeconds": 300,
+        "folderId": "fldr-1",
+        "accept": "image/*,video/mp4"
+      }
+    },
+    "response": {
+      "token": "clpt_eyJ2IjoxfQ.0123abcd",
+      "expiresAt": 1760000600000
+    }
+  },
+  {
     "operation": "sites.listAssets",
     "options": {
       "siteId": "site-1"
@@ -130395,6 +130434,23 @@
     "fullModel": true
   },
   {
+    "operation": "sites.createPickerToken",
+    "options": {
+      "siteId": "site-1"
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/sites/site-1/picker-tokens",
+      "query": {},
+      "body": {}
+    },
+    "response": {
+      "token": "example",
+      "expiresAt": 1
+    },
+    "fullModel": true
+  },
+  {
     "operation": "sites.listAssets",
     "options": {
       "siteId": "site-1"
@@ -172369,6 +172425,117 @@
     "inputContract": {
       "field": "siteId",
       "location": "params"
+    }
+  },
+  {
+    "operation": "sites.createPickerToken",
+    "options": {
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C"
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/sites/site_7Wb3Xm9Rk2Lq4Vt8Np6C/picker-tokens",
+      "query": {},
+      "body": {}
+    },
+    "response": {
+      "token": "clpt_eyJ2IjoxfQ.0123abcd",
+      "expiresAt": 1760000600000
+    },
+    "inputContract": {
+      "minimal": true,
+      "requiredKeys": [
+        "siteId"
+      ]
+    }
+  },
+  {
+    "operation": "sites.createPickerToken",
+    "options": {
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C"
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/sites/site_7Wb3Xm9Rk2Lq4Vt8Np6C/picker-tokens",
+      "query": {},
+      "body": {}
+    },
+    "response": {
+      "token": "clpt_eyJ2IjoxfQ.0123abcd",
+      "expiresAt": 1760000600000
+    },
+    "inputContract": {
+      "field": "siteId",
+      "location": "params"
+    }
+  },
+  {
+    "operation": "sites.createPickerToken",
+    "options": {
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "expiresInSeconds": 1
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/sites/site_7Wb3Xm9Rk2Lq4Vt8Np6C/picker-tokens",
+      "query": {},
+      "body": {
+        "expiresInSeconds": 1
+      }
+    },
+    "response": {
+      "token": "clpt_eyJ2IjoxfQ.0123abcd",
+      "expiresAt": 1760000600000
+    },
+    "inputContract": {
+      "field": "expiresInSeconds",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "sites.createPickerToken",
+    "options": {
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P"
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/sites/site_7Wb3Xm9Rk2Lq4Vt8Np6C/picker-tokens",
+      "query": {},
+      "body": {
+        "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P"
+      }
+    },
+    "response": {
+      "token": "clpt_eyJ2IjoxfQ.0123abcd",
+      "expiresAt": 1760000600000
+    },
+    "inputContract": {
+      "field": "folderId",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "sites.createPickerToken",
+    "options": {
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "accept": "image/png"
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/sites/site_7Wb3Xm9Rk2Lq4Vt8Np6C/picker-tokens",
+      "query": {},
+      "body": {
+        "accept": "image/png"
+      }
+    },
+    "response": {
+      "token": "clpt_eyJ2IjoxfQ.0123abcd",
+      "expiresAt": 1760000600000
+    },
+    "inputContract": {
+      "field": "accept",
+      "location": "body"
     }
   },
   {

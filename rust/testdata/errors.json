@@ -3136,6 +3136,139 @@
     }
   },
   {
+    "code": "picker/token-required",
+    "status": 401,
+    "kind": "authentication",
+    "operation": "assets.retrieve",
+    "args": {
+      "assetId": "asset-1"
+    },
+    "response": {
+      "status": 401,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "req-picker-token-required"
+      },
+      "body": {
+        "code": "picker/token-required",
+        "message": "The media picker needs a picker token. Create one on your server with sites.createPickerToken and send it as `Authorization: Bearer <token>`.",
+        "requestId": "req-picker-token-required",
+        "details": {
+          "reason": "picker_token_required"
+        }
+      }
+    },
+    "expected": {
+      "code": "picker/token-required",
+      "status": 401,
+      "requestId": "req-picker-token-required",
+      "retryAfter": null,
+      "details": {
+        "reason": "picker_token_required"
+      }
+    }
+  },
+  {
+    "code": "picker/token-invalid",
+    "status": 401,
+    "kind": "authentication",
+    "operation": "assets.retrieve",
+    "args": {
+      "assetId": "asset-1"
+    },
+    "response": {
+      "status": 401,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "req-picker-token-invalid"
+      },
+      "body": {
+        "code": "picker/token-invalid",
+        "message": "The picker token isn't valid for this site, or the API key or member it acts for can no longer see these assets. Create a new one on your server.",
+        "requestId": "req-picker-token-invalid",
+        "details": {
+          "reason": "picker_token_invalid"
+        }
+      }
+    },
+    "expected": {
+      "code": "picker/token-invalid",
+      "status": 401,
+      "requestId": "req-picker-token-invalid",
+      "retryAfter": null,
+      "details": {
+        "reason": "picker_token_invalid"
+      }
+    }
+  },
+  {
+    "code": "picker/token-expired",
+    "status": 401,
+    "kind": "authentication",
+    "operation": "assets.retrieve",
+    "args": {
+      "assetId": "asset-1"
+    },
+    "response": {
+      "status": 401,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "req-picker-token-expired"
+      },
+      "body": {
+        "code": "picker/token-expired",
+        "message": "The picker token has expired. Create a new one on your server.",
+        "requestId": "req-picker-token-expired",
+        "details": {
+          "reason": "picker_token_expired"
+        }
+      }
+    },
+    "expected": {
+      "code": "picker/token-expired",
+      "status": 401,
+      "requestId": "req-picker-token-expired",
+      "retryAfter": null,
+      "details": {
+        "reason": "picker_token_expired"
+      }
+    }
+  },
+  {
+    "code": "picker/rate-limited",
+    "status": 429,
+    "kind": "rate-limit",
+    "operation": "assets.retrieve",
+    "args": {
+      "assetId": "asset-1"
+    },
+    "response": {
+      "status": 429,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "req-picker-rate-limited",
+        "retry-after": "60"
+      },
+      "body": {
+        "code": "picker/rate-limited",
+        "message": "The media picker is listing too quickly. Wait a minute and try again.",
+        "requestId": "req-picker-rate-limited",
+        "details": {
+          "reason": "picker_rate_limited"
+        }
+      }
+    },
+    "expected": {
+      "code": "picker/rate-limited",
+      "status": 429,
+      "requestId": "req-picker-rate-limited",
+      "retryAfter": 60,
+      "details": {
+        "reason": "picker_rate_limited"
+      }
+    }
+  },
+  {
     "code": "comments/disabled",
     "status": 403,
     "kind": "permission-denied",

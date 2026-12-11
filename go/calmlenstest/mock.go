@@ -1772,6 +1772,8 @@ func operationsOf(method string, parts []string, q url.Values, body calmlens.JSO
 		return []string{"sites.delete"}
 	case parts[0] == "sites" && suffix == "comment-imports":
 		return []string{"sites.importComments"}
+	case parts[0] == "sites" && suffix == "picker-tokens":
+		return []string{"sites.createPickerToken"}
 	case parts[0] == "sites" && suffix == "comment-threads":
 		return []string{"commentThreads.list", "commentThreads.iterate"}
 	case parts[0] == "sites" && suffix == "comments":
@@ -1848,7 +1850,7 @@ var mockOperations = []string{
 	"events.list", "events.pages", "events.retrieveAsset", "folders.list", "folders.iterate", "folders.retrieve",
 	"folders.create", "folders.update", "folders.delete", "folders.move", "authors.list",
 	"authors.retrieve", "authors.update", "authors.delete", "authors.listSignals", "authors.export", "authors.deleteAvatar", "authors.endSessions", "sites.list", "sites.iterate",
-	"sites.create", "sites.retrieve", "sites.update", "sites.delete", "sites.importComments",
+	"sites.create", "sites.retrieve", "sites.update", "sites.delete", "sites.createPickerToken", "sites.importComments",
 	"sites.listAssets", "sites.listAuthors", "sites.listUploaders",
 	"domains.list", "domains.iterate", "domains.create", "domains.retrieve", "domains.update", "domains.delete",
 	"commentThreads.list", "commentThreads.iterate", "commentThreads.retrieve", "commentThreads.update",
@@ -1888,11 +1890,11 @@ func (m *MockServerClient) jsonResponse(req *http.Request, header http.Header, r
 }
 
 // successStatus is the status the API answers a successful request with: 201 Created for a new
-// folder, hash list, policy, lens, site or custom domain, 202 Accepted for a queued batch, otherwise 200 OK. Adding a hash list
-// entry sets its own status.
+// folder, hash list, policy, lens, site, custom domain or picker token, 202 Accepted for a queued batch, otherwise 200 OK.
+// Adding a hash list entry sets its own status.
 func successStatus(operations []string) int {
 	switch {
-	case contains(operations, "folders.create"), contains(operations, "hashLists.create"), contains(operations, "policies.create"), contains(operations, "lenses.create"), contains(operations, "sites.create"), contains(operations, "domains.create"):
+	case contains(operations, "folders.create"), contains(operations, "hashLists.create"), contains(operations, "policies.create"), contains(operations, "lenses.create"), contains(operations, "sites.create"), contains(operations, "domains.create"), contains(operations, "sites.createPickerToken"):
 		return http.StatusCreated
 	case contains(operations, "assets.batch"):
 		return http.StatusAccepted

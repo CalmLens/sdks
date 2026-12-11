@@ -6277,6 +6277,117 @@
       ]
     },
     {
+      "name": "picker tokens are created for a site, at most an hour, in a folder of the project",
+      "mock": {},
+      "steps": [
+        {
+          "operation": "sites.create",
+          "args": {
+            "name": "Site",
+            "origins": []
+          },
+          "save": "site",
+          "expect": {
+            "httpStatus": 201
+          }
+        },
+        {
+          "operation": "folders.create",
+          "args": {
+            "name": "Products"
+          },
+          "save": "folder",
+          "expect": {
+            "httpStatus": 201
+          }
+        },
+        {
+          "operation": "sites.createPickerToken",
+          "args": {
+            "siteId": {
+              "$ref": "site.id"
+            },
+            "expiresInSeconds": 300,
+            "folderId": {
+              "$ref": "folder.id"
+            },
+            "accept": "image/*"
+          },
+          "expect": {
+            "httpStatus": 201
+          }
+        },
+        {
+          "operation": "sites.createPickerToken",
+          "args": {
+            "siteId": {
+              "$ref": "site.id"
+            },
+            "expiresInSeconds": 3601
+          },
+          "expect": {
+            "error": {
+              "code": "validation/invalid-request",
+              "status": 400,
+              "message": "expiresInSeconds: Too big: expected number to be <=3600",
+              "details": {
+                "issues": [
+                  {
+                    "path": "expiresInSeconds",
+                    "message": "Too big: expected number to be <=3600",
+                    "code": "validation/too-big"
+                  }
+                ]
+              },
+              "kind": "bad-request"
+            }
+          }
+        },
+        {
+          "operation": "sites.createPickerToken",
+          "args": {
+            "siteId": {
+              "$ref": "site.id"
+            },
+            "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P"
+          },
+          "expect": {
+            "error": {
+              "code": "folder/not-found",
+              "status": 404,
+              "kind": "not-found"
+            }
+          }
+        },
+        {
+          "operation": "sites.delete",
+          "args": {
+            "siteId": {
+              "$ref": "site.id"
+            }
+          },
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "sites.createPickerToken",
+          "args": {
+            "siteId": {
+              "$ref": "site.id"
+            }
+          },
+          "expect": {
+            "error": {
+              "code": "site/not-found",
+              "status": 404,
+              "kind": "not-found"
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "uploaders, settings and metadata fields are ensured by key with revisions",
       "mock": {},
       "steps": [
@@ -19665,6 +19776,13 @@
           "args": {
             "failure": "transport-error",
             "operation": "sites.delete"
+          }
+        },
+        {
+          "operation": "mock.failNext",
+          "args": {
+            "failure": "transport-error",
+            "operation": "sites.createPickerToken"
           }
         },
         {

@@ -1560,6 +1560,46 @@ final class MockServerClientTest extends TestCase
     }
 
     /** A site's lists hold only what came from it, and an uploader belongs to one of the project's sites. */
+    public function testAPickerTokenLastsItsLifetimeOnTheMockClockAndItsOptionsAreChecked(): void
+    {
+        $now = 1_700_000_000_000;
+        $mock = new MockServerClient(now: function () use (&$now): int { return $now; });
+        $client = $mock->client();
+        $site = $client->sites->create(['name' => 'Shop', 'origins' => []]);
+        $folder = $client->folders->create(['name' => 'Products']);
+        $default = $client->sites->createPickerToken(['siteId' => $site['id']]);
+        $short = $client->sites->createPickerToken(['siteId' => $site['id'], 'expiresInSeconds' => 60, 'folderId' => $folder['id'],
+            'accept' => ' Image/* , video/mp4,image/*']);
+        self::assertSame([$now + 600_000, $now + 60_000], [$default->expiresAt, $short->expiresAt]);
+        self::assertMatchesRegularExpression('/^clpt_mock\.[0-9a-f]{32}$/D', $default->token);
+        self::assertNotSame($default->token, $short->token);
+        $refusals = [[['expiresInSeconds' => 0], 'expiresInSeconds', ErrorCodes::VALIDATION_TOO_SMALL],
+            [['expiresInSeconds' => '60'], 'expiresInSeconds', ErrorCodes::VALIDATION_INVALID_TYPE],
+            [['folderId' => 'folder-1'], 'folderId', ErrorCodes::VALIDATION_INVALID_FORMAT],
+            [['accept' => '.jpg'], 'accept', ErrorCodes::VALIDATION_INVALID_FORMAT],
+            [['accept' => ' , '], 'accept', ErrorCodes::VALIDATION_INVALID_FORMAT],
+            [['accept' => implode(',', array_map(fn (int $i) => "image/x$i", range(1, 21)))], 'accept', ErrorCodes::VALIDATION_INVALID_FORMAT],
+            [['accept' => str_repeat('image/png,', 50) . 'image/gif'], 'accept', ErrorCodes::VALIDATION_TOO_BIG],
+            [['accept' => ['image/*']], 'accept', ErrorCodes::VALIDATION_INVALID_TYPE]];
+        foreach ($refusals as [$options, $path, $issue]) {
+            $error = self::error(fn () => $client->sites->createPickerToken(['siteId' => $site['id']] + $options));
+            self::assertSame([ErrorCodes::VALIDATION_INVALID_REQUEST, [['path' => $path, 'code' => $issue]]],
+                [$error->errorCode, array_map(fn ($found) => ['path' => $found['path'], 'code' => $found['code']], $error->details['issues'])]);
+        }
+        $unknown = self::http($mock)->request('POST', "https://api.calmlens.invalid/v1/sites/{$site['id']}/picker-tokens", ['http_errors' => false,
+            'json' => ['siteId' => $site['id']]]);
+        self::assertSame([400, ErrorCodes::VALIDATION_INVALID_REQUEST], array_slice(self::outcome($unknown), 0, 2));
+        self::assertSame(ErrorCodes::VALIDATION_UNKNOWN_FIELD, self::outcome($unknown)[2]['issues'][0]['code']);
+        self::assertSame(ErrorCodes::FOLDER_NOT_FOUND,
+            self::error(fn () => $client->sites->createPickerToken(['siteId' => $site['id'], 'folderId' => 'fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P']))->errorCode);
+        self::assertSame(ErrorCodes::SITE_NOT_FOUND,
+            self::error(fn () => $client->sites->createPickerToken(['siteId' => 'site_7Nc4Wq2Lm8Xt5Rk9Bv3P']))->errorCode);
+        // A failure aimed at the method fails it, and no other site call.
+        $mock->failNextRequest(ErrorCodes::SERVER_INTERNAL_ERROR, 'sites.createPickerToken');
+        self::assertSame($site['id'], $client->sites->retrieve(['siteId' => $site['id']])['id']);
+        self::assertSame(ErrorCodes::SERVER_INTERNAL_ERROR, self::error(fn () => $client->sites->createPickerToken(['siteId' => $site['id']]))->errorCode);
+    }
+
     public function testASitesListsHoldOnlyItsUploadersAssetsAndAuthors(): void
     {
         $mock = new MockServerClient();

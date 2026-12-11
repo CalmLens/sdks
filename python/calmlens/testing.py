@@ -997,7 +997,7 @@ _OPERATIONS = frozenset({
     "hashLists.list", "hashLists.iterate", "hashLists.retrieve", "hashLists.create",
     "hashLists.update", "hashLists.delete", "hashLists.listEntries", "hashLists.iterateEntries", "hashLists.addEntry",
     "hashLists.removeEntry", "sites.list", "sites.iterate", "sites.create", "sites.retrieve", "sites.update",
-    "sites.delete", "sites.importComments", "sites.listAssets", "sites.listAuthors", "sites.listUploaders",
+    "sites.delete", "sites.createPickerToken", "sites.importComments", "sites.listAssets", "sites.listAuthors", "sites.listUploaders",
     "domains.list", "domains.iterate", "domains.create", "domains.retrieve", "domains.update", "domains.delete",
     "commentThreads.list", "commentThreads.iterate", "commentThreads.retrieve",
     "commentThreads.update", "comments.list", "comments.iterate", "comments.retrieve", "comments.update",
@@ -1437,6 +1437,24 @@ _BATCH_OPERATIONS = ("delete", "restore", "remove-content", "add-tags", "remove-
 #: The argument each batch operation needs (POST_ASSET_BATCH_OPERATION_BODY_SCHEMA).
 _BATCH_ARGUMENTS = {"add-tags": "tags", "remove-tags": "tags", "move": "folderId", "update-metadata": "metadata"}
 _FOLDER_ID_PATTERN = re.compile(r"fldr_[0-9A-Za-z]{20}")
+
+#: A picker token's lifetime when none is asked for, and the longest it can be, in seconds.
+_PICKER_TOKEN_DEFAULT_TTL_SECONDS = 600
+_PICKER_TOKEN_MAX_TTL_SECONDS = 3600
+#: The longest ``accept`` a picker token takes, and the most types in it.
+_PICKER_ACCEPT_MAX_LENGTH = 500
+_PICKER_ACCEPT_MAX_TYPES = 20
+_PICKER_MIME_PATTERN = re.compile(r"[a-z0-9][a-z0-9!#$&^_.+-]*/(\*|[a-z0-9][a-z0-9!#$&^_.+-]*)")
+
+
+def _parse_picker_accept(accept: str) -> list[str] | None:
+    """The MIME patterns of a picker token's ``accept``, lower-cased: ``image/*`` or ``video/mp4``,
+    comma-separated, as PickerToken.ts reads them. ``None`` when one isn't a MIME type or pattern
+    (file extensions such as ``.jpg`` aren't taken)."""
+    types = list(dict.fromkeys(part.strip().lower() for part in accept.split(",") if part.strip()))
+    if not types or len(types) > _PICKER_ACCEPT_MAX_TYPES:
+        return None
+    return types if all(_PICKER_MIME_PATTERN.fullmatch(type_) for type_ in types) else None
 
 
 def _check_batch_arguments(body: Mapping[str, Any]) -> None:
@@ -2713,6 +2731,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 return [f"{lists[suffix]}.list", f"{lists[suffix]}.iterate"]
             if suffix == "comment-imports":
                 return ["sites.importComments"]
+            if suffix == "picker-tokens":
+                return ["sites.createPickerToken"]
             return [] if suffix else ["sites." + by_method.get(method, "")]
         if resource in ("comment-threads", "comments"):
             kind = "commentThreads" if resource == "comment-threads" else "comments"
@@ -2864,7 +2884,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 return self._failure_response(failure_response.for_operation(operation))
             # Like the API: a new folder or hash list is 201 Created, a queued batch 202 Accepted,
             # and deletes answer 200 with an empty object.
-            status = {"folders.create": 201, "hashLists.create": 201, "sites.create": 201, "domains.create": 201, "policies.create": 201, "lenses.create": 201,
+            status = {"folders.create": 201, "hashLists.create": 201, "sites.create": 201, "sites.createPickerToken": 201, "domains.create": 201, "policies.create": 201, "lenses.create": 201,
                       "assets.batch": 202}.get(operation, 200)
             if isinstance(result, _Answer):
                 status, result = result.status, result.body
@@ -4167,6 +4187,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
             return self._delete_site(identifier)
         if route == "POST sites/comment-imports":
             return self._import_comments(identifier, body)
+        if route == "POST sites/picker-tokens":
+            return self._create_picker_token(identifier, body)
         if route == "GET sites/comment-threads":
             return self._list_comment_threads(identifier, query)
         if route == "GET sites/comments":
@@ -4343,6 +4365,39 @@ class MockCalmLensServerClient(CalmLensServerClient):
         """``DELETE /domains/:domainId``: the domain stops serving; its assets stay."""
         self._domain(domain_id)
         del self._domains[domain_id]
+
+    def _create_picker_token(self, site_id: str, body: dict[str, Any]) -> dict[str, Any]:
+        """``POST /sites/:siteId/picker-tokens``, as PickerApi.ts checks it: the lifetime (an hour at
+        most, 10 minutes by default), a folder of the project and MIME types. The token is the
+        mock's own: it names no site or expiry, and nothing serves the picker's list from it."""
+        _reject_unknown_keys(body, "", ("expiresInSeconds", "folderId", "accept"))
+        expires_in = body.get("expiresInSeconds", _ABSENT)
+        if expires_in is not _ABSENT:
+            if not _is_whole_number(expires_in):
+                raise _invalid_field("validation/invalid-type", "expiresInSeconds", expires_in)
+            if expires_in < 1:
+                raise _invalid_field("validation/too-small", "expiresInSeconds", expires_in)
+            if expires_in > _PICKER_TOKEN_MAX_TTL_SECONDS:
+                raise _invalid_field("validation/too-big", "expiresInSeconds", expires_in)
+        folder_id = body.get("folderId", _ABSENT)
+        if folder_id is not _ABSENT:
+            if not isinstance(folder_id, str):
+                raise _invalid_field("validation/invalid-type", "folderId", folder_id)
+            if not _FOLDER_ID_PATTERN.fullmatch(folder_id):
+                raise _invalid_field("validation/invalid-format", "folderId", folder_id)
+        accept = body.get("accept", _ABSENT)
+        if accept is not _ABSENT:
+            if not isinstance(accept, str):
+                raise _invalid_field("validation/invalid-type", "accept", accept)
+            if _js_length(accept) > _PICKER_ACCEPT_MAX_LENGTH:
+                raise _invalid_field("validation/too-big", "accept", accept)
+            if _parse_picker_accept(accept) is None:
+                raise _invalid_field("validation/invalid-format", "accept", accept)
+        self._site(site_id)
+        if folder_id is not _ABSENT:
+            self._folder(cast(str, folder_id))
+        lifetime = _PICKER_TOKEN_DEFAULT_TTL_SECONDS if expires_in is _ABSENT else int(expires_in)
+        return {"token": f"clpt_mock.{uuid.uuid4().hex}", "expiresAt": self.now() + lifetime * 1000}
 
     def _import_comments(self, site_id: str, body: dict[str, Any]) -> dict[str, Any]:
         """``POST /sites/:siteId/comment-imports``, line by line in order, like CommentServerApi.ts:

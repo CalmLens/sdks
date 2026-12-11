@@ -120,6 +120,8 @@ client.sites.update(site.id, comments: { close_after_days: nil }, revision: site
 updated_site = client.sites.update(site.id, human_check: 'always', native_apps: true)
 [updated_site.human_check, updated_site.native_apps]
 client.sites.list(page_size: 20).auto_paging_each.map(&:origins)
+picker_token = client.sites.create_picker_token(site.id, expires_in_seconds: 300, folder_id: 'fldr_1', accept: 'image/*')
+[picker_token.token, picker_token.expires_at]
 imported = client.sites.import_comments(site.id, comments: [
                                           { id: 'c-1', thread: { key: 'article-1', url: 'https://dailybugle.example/1' },
                                             author: { id: 'u-7', name: 'Priya', email: nil }, body: 'Great piece.',

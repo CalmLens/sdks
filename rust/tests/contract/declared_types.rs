@@ -153,6 +153,7 @@ fn declared(client: &ServerClient, name: &str) -> Option<Declared> {
         "sites().update" => op(|o| async move { c.sites().update(o).await }),
         "sites().delete" => op(|o| async move { c.sites().delete(o).await }),
         "sites().import_comments" => op(|o| async move { c.sites().import_comments(o).await }),
+        "sites().create_picker_token" => op(|o| async move { c.sites().create_picker_token(o).await }),
         "sites().list_assets" => op(|o| async move { c.sites().list_assets(o).await }),
         "sites().list_authors" => op(|o| async move { c.sites().list_authors(o).await }),
         "sites().list_uploaders" => op(|o| async move { c.sites().list_uploaders(o).await }),

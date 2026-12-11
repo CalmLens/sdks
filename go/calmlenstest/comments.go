@@ -573,6 +573,8 @@ func (m *MockServerClient) siteRoute(method, id, suffix string, body calmlens.JS
 		return m.deleteSite(id)
 	case method == "POST" && suffix == "comment-imports":
 		return m.importComments(id, body, now)
+	case method == "POST" && suffix == "picker-tokens":
+		return m.createPickerToken(id, body, now)
 	case method == "GET" && suffix == "comment-threads":
 		return m.listCommentThreads(id, q)
 	case method == "GET" && suffix == "comments":

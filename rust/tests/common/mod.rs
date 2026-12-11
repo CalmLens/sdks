@@ -125,6 +125,7 @@ fn invoke_comments<'a>(
         "sites.update" => call!(client.sites().update(input(options)?)),
         "sites.delete" => call!(client.sites().delete(input(options)?)),
         "sites.importComments" => call!(client.sites().import_comments(input(options)?)),
+        "sites.createPickerToken" => call!(client.sites().create_picker_token(input(options)?)),
         "domains.list" => call!(client.domains().list(input(options)?)),
         "domains.create" => call!(client.domains().create(input(options)?)),
         "domains.retrieve" => call!(client.domains().retrieve(input(options)?)),

@@ -53,7 +53,7 @@ from .types import (IMAGE_TRANSFORM_COLOUR_KEYS, Asset, AssetBatchOperation, Del
                     Comment, CommenterTokenUser, CommentImportLineParams,
                     CommentImportResult, CommentPage, CommentPremoderation, CommentSettingsParams, CommentStatus, SiteThemeParams,
                     CommentThread, CommentThreadPage, CommentThreadStatus, SignedCommenterToken, Site, SitePage,
-                    CustomDomain, CustomDomainPage,
+                    CustomDomain, CustomDomainPage, PickerToken,
                     PolicySettings, LensPage, AssetTimelineSegment, EnsureUploadersResponse,
                     MetadataFieldDefinition, MetadataFieldsResource, ProjectSettingsResource,
                     PublicProjectSettingsInput, Uploader, UploaderDefinition, UploaderPage,
@@ -2894,6 +2894,19 @@ class Sites:
         query = _without(merged, "siteId")
         return _page(UploaderPage, lambda cursor: self._c._request("GET", path, query=_at_cursor(query, cursor)),
                      query.get("cursor"))
+
+    def create_picker_token(self, *, site_id: str, expires_in_seconds: int = _UNSET, folder_id: str = _UNSET,
+                            accept: str = _UNSET, options: RequestOptions | None = None) -> PickerToken:
+        """Create a short-lived, read-only token that lets the media picker on one of the site's
+        pages list the site's allowed assets and folders, without an API key in the browser. The
+        token acts for this client's API key, which needs ``assets:read`` (in the folder, when you
+        limit the token to one). ``expires_in_seconds`` is its lifetime (1 to 3600, default 600),
+        ``folder_id`` the folder it lists and ``accept`` the file types it lists, as comma-separated
+        MIME types or patterns such as ``"image/*,video/mp4"``. Create one per editor session."""
+        merged = _merge("sites.createPickerToken", site_id=site_id, expires_in_seconds=expires_in_seconds,
+                        folder_id=folder_id, accept=accept)
+        return _load(PickerToken, self._c._request(
+            "POST", self._path(merged.get("siteId")) + "/picker-tokens", body=_without(merged, "siteId")))
 
     def import_comments(self, *, site_id: str, comments: List[CommentImportLineParams], classify: bool = _UNSET,
                         options: RequestOptions | None = None) -> CommentImportResult:

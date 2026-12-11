@@ -245,3 +245,8 @@ fieldset.row legend {
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+.picker {
+  height: 32rem;
+  margin-block: 1rem;
+}

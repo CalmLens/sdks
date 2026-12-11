@@ -976,6 +976,24 @@ class MockProjectConfigurationTests(unittest.TestCase):
         self.assertEqual(raised.exception.code, error_codes.UPLOADER_INVALID_SITE)
         self.assertEqual(list(self.client.uploaders.iter()), [])
 
+    def test_a_picker_token_expires_by_the_mock_clock_and_takes_only_mime_types(self) -> None:
+        client = MockCalmLensServerClient(mock_options={"now": lambda: 1_000})
+        site = client.sites.create(name="Site", origins=[])["id"]
+        default, hour = (client.sites.create_picker_token(site_id=site, **lifetime)
+                         for lifetime in ({}, {"expires_in_seconds": 3600}))
+        self.assertEqual((default.expires_at, hour.expires_at), (601_000, 3_601_000))
+        self.assertTrue(default.token.startswith("clpt_mock."))
+        self.assertNotEqual(default.token, hour.token)
+        client.sites.create_picker_token(site_id=site, accept=" Image/* , video/mp4,")
+        for accept in (".jpg", "image", ",".join(f"image/x-{i}" for i in range(21)), ","):
+            with self.subTest(accept=accept), self.assertRaises(CalmLensAPIError) as raised:
+                client.sites.create_picker_token(site_id=site, accept=accept)
+            self.assertEqual(raised.exception.details["issues"][0]["code"], "validation/invalid-format")
+        with self.assertRaises(CalmLensAPIError) as raised:
+            client.sites.create_picker_token(site_id=site, folder_id="fldr-1")
+        issue = raised.exception.details["issues"][0]
+        self.assertEqual((issue["path"], issue["code"]), ("folderId", "validation/invalid-format"))
+
     def test_a_sites_lists_hold_only_its_uploaders_assets_and_authors(self) -> None:
         other = self.client.sites.create(name="Other", origins=[])["id"]
         folder = self.client.folders.create(name="Visitors")["id"]

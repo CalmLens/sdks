@@ -561,6 +561,17 @@ export const createKitchenSinkApi = (options: KitchenSinkOptions) => {
     });
     return json({ token });
   });
+  // ---- Media picker: a read-only token for this site's picker, images only, for ten minutes.
+  // A real CMS checks that the person is a signed-in editor first.
+  route("POST", "/api/picker-token", async (_match, _request, calmlens) => {
+    const { site } = await resolveSetup(calmlens);
+    const { token } = await calmlens.sites.createPickerToken({
+      siteId: site.id,
+      expiresInSeconds: 600,
+      accept: "image/*",
+    });
+    return json({ token });
+  });
   route("GET", "/api/site", async (_match, _request, calmlens) => {
     const { site } = await resolveSetup(calmlens);
     const [current, uploaders, assets] = await Promise.all([

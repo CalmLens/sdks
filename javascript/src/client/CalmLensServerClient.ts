@@ -63,6 +63,7 @@ import type {
   CreateFolderOptions,
   CreateHashListOptions,
   CreateLensOptions,
+  CreatePickerTokenOptions,
   CreatePolicyOptions,
   CreateSiteOptions,
   CustomDomain,
@@ -115,6 +116,7 @@ import type {
   MoveAssetOptions,
   MoveFolderOptions,
   PatchProjectSettingsOptions,
+  PickerToken,
   Policy,
   PolicyIdOptions,
   PolicyPage,
@@ -1236,6 +1238,25 @@ export default class CalmLensServerClient {
       delete: async (options: SiteIdOptions, requestOptions?: RequestOptions): Promise<void> => {
         const { siteId } = checked("sites.delete", options);
         await this.#send("sites.delete", requestOptions, "DELETE", sitePath(siteId));
+      },
+
+      /**
+       * Creates a short-lived, read-only token that lets the media picker on one of the site's
+       * pages list the site's allowed assets and folders, so no API key reaches the browser. It
+       * acts for this client's API key, which needs `assets:read`. Create one per editor session.
+       */
+      createPickerToken: async (
+        options: CreatePickerTokenOptions,
+        requestOptions?: RequestOptions,
+      ): Promise<CalmLensResponse<PickerToken>> => {
+        const { siteId, ...body } = checked("sites.createPickerToken", options);
+        return this.#send(
+          "sites.createPickerToken",
+          requestOptions,
+          "POST",
+          `${sitePath(siteId)}/picker-tokens`,
+          { body },
+        );
       },
 
       /**

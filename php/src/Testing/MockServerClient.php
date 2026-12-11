@@ -173,7 +173,7 @@ final class MockServerClient
         'assets.restore', 'assets.rollback', 'assets.listVersions', 'assets.eachVersion', 'assets.batch', 'text.classify', 'cdn.serve', 'cdn.getAssetInfo', 'events.list', 'events.retrieveAsset', 'folders.list', 'folders.each',
         'folders.retrieve', 'folders.create', 'folders.update', 'folders.delete', 'folders.move', 'authors.list',
         'authors.retrieve', 'authors.listSignals', 'authors.update', 'authors.delete', 'authors.export', 'authors.deleteAvatar', 'authors.endSessions', 'sites.list', 'sites.each', 'sites.create', 'sites.retrieve',
-        'sites.update', 'sites.delete', 'sites.listAssets', 'sites.listAuthors', 'sites.listUploaders', 'sites.importComments', 'domains.list', 'domains.each', 'domains.create', 'domains.retrieve',
+        'sites.update', 'sites.delete', 'sites.listAssets', 'sites.listAuthors', 'sites.listUploaders', 'sites.createPickerToken', 'sites.importComments', 'domains.list', 'domains.each', 'domains.create', 'domains.retrieve',
         'domains.update', 'domains.delete', 'commentThreads.list', 'commentThreads.each', 'commentThreads.retrieve',
         'commentThreads.update', 'comments.list', 'comments.each', 'comments.retrieve', 'comments.update', 'hashLists.list', 'hashLists.each',
         'hashLists.retrieve', 'hashLists.create', 'hashLists.update', 'hashLists.delete', 'hashLists.listEntries', 'hashLists.eachEntry',
@@ -293,7 +293,7 @@ final class MockServerClient
     /** Every API cursor list returns this many items unless `pageSize` says otherwise. */
     private const DEFAULT_PAGE_SIZE = 50;
     private const MAX_PAGE_SIZE = 100;
-    /** The status of the response being answered: 200, 201 for a new folder, hash list, entry or policy, or 202 for a queued batch. */
+    /** The status of the response being answered: 200, 201 for a new folder, hash list, entry, policy or picker token, or 202 for a queued batch. */
     private int $status = 200;
     private \Closure $now;
     private \Closure $createId;
@@ -1070,7 +1070,7 @@ final class MockServerClient
         if (in_array($resource, ['sites', 'comment-threads', 'comments'], true) && isset($parts[1]) && count($parts) <= 3) {
             $name = match ($resource) {
                 'sites' => ['GET ' => ['sites.retrieve'], 'PATCH ' => ['sites.update'], 'DELETE ' => ['sites.delete'],
-                    'POST comment-imports' => ['sites.importComments'], 'GET comment-threads' => ['commentThreads.list', 'commentThreads.each'],
+                    'POST picker-tokens' => ['sites.createPickerToken'], 'POST comment-imports' => ['sites.importComments'], 'GET comment-threads' => ['commentThreads.list', 'commentThreads.each'],
                     'GET comments' => ['comments.list', 'comments.each']],
                 'comment-threads' => ['GET ' => ['commentThreads.retrieve'], 'PATCH ' => ['commentThreads.update']],
                 default => ['GET ' => ['comments.retrieve'], 'PATCH ' => ['comments.update']],
@@ -4565,6 +4565,8 @@ final class MockServerClient
                 $this->comments = array_filter($this->comments, $others);
                 $this->commenters = array_filter($this->commenters, $others);
                 return null;
+            case 'POST picker-tokens':
+                return $this->createPickerToken($siteId, $json);
             case 'POST comment-imports':
                 return $this->importComments($siteId, $json);
             case 'GET comment-threads':
@@ -4616,6 +4618,11 @@ final class MockServerClient
     /** What every domain's CNAME record points to, like the API's. */
     private const DOMAIN_CNAME_TARGET = 'domains.calmlens.com';
     private const SITE_ID_PATTERN = '/^site_[0-9A-Za-z]{20}$/D';
+    private const PICKER_TOKEN_DEFAULT_TTL_SECONDS = 600;
+    private const PICKER_TOKEN_MAX_TTL_SECONDS = 3600;
+    private const PICKER_ACCEPT_MAX_LENGTH = 500;
+    private const PICKER_ACCEPT_MAX_TYPES = 20;
+    private const PICKER_MIME_PATTERN = '~^[a-z0-9][a-z0-9!#$&^_.+-]*/(\\*|[a-z0-9][a-z0-9!#$&^_.+-]*)$~D';
 
     private function domain(string $domainId): array
     {
@@ -4744,6 +4751,80 @@ final class MockServerClient
         }
         $domain['updatedAt'] = ($this->now)();
         return $this->domains[$domainId] = $domain;
+    }
+
+    /**
+     * `POST /sites/:siteId/picker-tokens`, as the API checks it: the lifetime (an hour at most, 10
+     * minutes by default), a folder of the project and MIME types. The token is the mock's own: it
+     * names no site or expiry, and nothing serves the picker's list from it.
+     *
+     * @return array{token: string, expiresAt: int}
+     */
+    private function createPickerToken(string $siteId, array $json): array
+    {
+        self::rejectUnknownKeys($json, '', ['expiresInSeconds', 'folderId', 'accept']);
+        $expiresIn = $json['expiresInSeconds'] ?? null;
+        if (array_key_exists('expiresInSeconds', $json)) {
+            if (!is_int($expiresIn)) {
+                self::invalid('validation/invalid-type', 'expiresInSeconds', $expiresIn);
+            }
+            if ($expiresIn < 1) {
+                self::invalid('validation/too-small', 'expiresInSeconds', $expiresIn);
+            }
+            if ($expiresIn > self::PICKER_TOKEN_MAX_TTL_SECONDS) {
+                self::invalid('validation/too-big', 'expiresInSeconds', $expiresIn);
+            }
+        }
+        $folderId = $json['folderId'] ?? null;
+        if (array_key_exists('folderId', $json)) {
+            if (!is_string($folderId)) {
+                self::invalid('validation/invalid-type', 'folderId', $folderId);
+            }
+            if (!preg_match(self::FOLDER_ID_PATTERN, $folderId)) {
+                self::invalid(ErrorCodes::VALIDATION_INVALID_FORMAT, 'folderId', $folderId);
+            }
+        }
+        if (array_key_exists('accept', $json)) {
+            $accept = $json['accept'];
+            if (!is_string($accept)) {
+                self::invalid('validation/invalid-type', 'accept', $accept);
+            }
+            if (mb_strlen($accept) > self::PICKER_ACCEPT_MAX_LENGTH) {
+                self::invalid('validation/too-big', 'accept', $accept);
+            }
+            if (!self::isPickerAccept($accept)) {
+                self::invalid(ErrorCodes::VALIDATION_INVALID_FORMAT, 'accept', $accept);
+            }
+        }
+        $this->site($siteId);
+        if ($folderId !== null) {
+            $this->folder($folderId);
+        }
+        // Like the API, a new picker token is 201 Created.
+        $this->status = 201;
+        return ['token' => 'clpt_mock.' . bin2hex(random_bytes(16)),
+            'expiresAt' => ($this->now)() + ($expiresIn ?? self::PICKER_TOKEN_DEFAULT_TTL_SECONDS) * 1000];
+    }
+
+    /**
+     * Whether `$accept` lists 1 to 20 distinct MIME types or patterns, comma-separated, such as
+     * `image/*,video/mp4` (file extensions such as `.jpg` aren't taken).
+     */
+    private static function isPickerAccept(string $accept): bool
+    {
+        $types = array_values(array_unique(array_filter(
+            array_map(fn (string $type) => strtolower(trim($type)), explode(',', $accept)),
+            fn (string $type) => $type !== '',
+        )));
+        if ($types === [] || count($types) > self::PICKER_ACCEPT_MAX_TYPES) {
+            return false;
+        }
+        foreach ($types as $type) {
+            if (!preg_match(self::PICKER_MIME_PATTERN, $type)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**

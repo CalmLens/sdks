@@ -5,6 +5,7 @@ import { DeliveryPage } from "./pages/Delivery";
 import { EventsPage } from "./pages/Events";
 import { HashListsPage, SearchPage, VersionsPage } from "./pages/Library";
 import { ModerationPage, PoliciesPage, ReviewPage } from "./pages/Moderation";
+import { PickerPage } from "./pages/Picker";
 import { UploadsPage } from "./pages/Uploads";
 import { ConfigContext } from "./ui";
 
@@ -16,6 +17,7 @@ const PAGES: { path: string; title: string; render: () => ReactNode }[] = [
   { path: "/events", title: "Events and webhooks", render: () => <EventsPage /> },
   { path: "/uploads", title: "Uploaders and sites", render: () => <UploadsPage /> },
   { path: "/delivery", title: "Delivery and lenses", render: () => <DeliveryPage /> },
+  { path: "/picker", title: "Media picker", render: () => <PickerPage /> },
   { path: "/versions", title: "Versions and trash", render: () => <VersionsPage /> },
   { path: "/search", title: "Tags and search", render: () => <SearchPage /> },
   { path: "/hash-lists", title: "Hash lists", render: () => <HashListsPage /> },
@@ -140,7 +142,7 @@ function Home(props: {
         ))}
       </ul>
       <p className="muted">
-        Not shown here: appeals, custom domains and the media picker, which aren't released yet.
+        Not shown here: appeals and custom domains, which aren't released yet.
       </p>
     </>
   );

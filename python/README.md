@@ -79,6 +79,9 @@ Treat a status you don't recognise, and a failed request, as not allowed.
 - See what came from each site: `client.sites.list_assets`, `list_authors` and `list_uploaders` (each page's
   `auto_paging_iter()` walks the rest), or pass `site_id` to `assets.list`, `assets.search`, `authors.list`
   and `uploaders.list`.
+- Let editors pick from a site's library in the media picker without an API key in the browser:
+  `client.sites.create_picker_token(site_id=..., expires_in_seconds=..., folder_id=..., accept="image/*")` returns
+  a short-lived, read-only `token` and its `expires_at`. Create one per editor session on your server.
 - Serve assets from hostnames of your own: `client.domains` (`list`, `iter`, `create`, `retrieve`, `update`,
   `delete`). Add a new domain's `dns_record` at your DNS provider; it becomes `active` once it points at
   CalmLens and its certificate is issued.

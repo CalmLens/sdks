@@ -317,6 +317,13 @@ export function checkSignatures(client: CalmLensServerClient): void {
   // @ts-expect-error sites.delete requires siteId
   void client.sites.delete({});
   void client.sites.delete({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C"});
+  void client.sites.createPickerToken({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C"});
+  // @ts-expect-error sites.createPickerToken requires siteId
+  void client.sites.createPickerToken({});
+  void client.sites.createPickerToken({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C"});
+  void client.sites.createPickerToken({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C","expiresInSeconds":1});
+  void client.sites.createPickerToken({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C","folderId":"fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P"});
+  void client.sites.createPickerToken({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C","accept":"image/png"});
   void client.sites.listAssets({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C"});
   // @ts-expect-error sites.listAssets requires siteId
   void client.sites.listAssets({});

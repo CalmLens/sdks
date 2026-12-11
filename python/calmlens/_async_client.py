@@ -403,6 +403,10 @@ class AsyncSites:
         """Like :meth:`calmlens.client.Sites.list_uploaders`, awaitable."""
         return await _run(lambda: self._sync.list_uploaders(site_id=site_id, cursor=cursor, page_size=page_size, sort=sort, options=options))
 
+    async def create_picker_token(self, *, site_id: str, expires_in_seconds: int = _UNSET, folder_id: str = _UNSET, accept: str = _UNSET, options: RequestOptions | None = None) -> PickerToken:
+        """Like :meth:`calmlens.client.Sites.create_picker_token`, awaitable."""
+        return await _run(lambda: self._sync.create_picker_token(site_id=site_id, expires_in_seconds=expires_in_seconds, folder_id=folder_id, accept=accept, options=options))
+
     async def import_comments(self, *, site_id: str, comments: List[CommentImportLineParams], classify: bool = _UNSET, options: RequestOptions | None = None) -> CommentImportResult:
         """Like :meth:`calmlens.client.Sites.import_comments`, awaitable."""
         return await _run(lambda: self._sync.import_comments(site_id=site_id, comments=comments, classify=classify, options=options))

@@ -190,6 +190,14 @@ error_codes! {
     SiteLimitReached = "site/limit-reached", 409;
     /// `site/origin-not-allowed` (HTTP 403): This page's origin isn't one of the site's origins, or the request came from an app and the site doesn't accept apps. Add the origin, or turn on native apps, in the site's settings.
     SiteOriginNotAllowed = "site/origin-not-allowed", 403;
+    /// `picker/token-required` (HTTP 401): The media picker needs a picker token. Create one on your server with sites.createPickerToken and send it as `Authorization: Bearer <token>`.
+    PickerTokenRequired = "picker/token-required", 401;
+    /// `picker/token-invalid` (HTTP 401): The picker token isn't valid for this site, or the API key or member it acts for can no longer see these assets. Create a new one on your server.
+    PickerTokenInvalid = "picker/token-invalid", 401;
+    /// `picker/token-expired` (HTTP 401): The picker token has expired. Create a new one on your server.
+    PickerTokenExpired = "picker/token-expired", 401;
+    /// `picker/rate-limited` (HTTP 429): The media picker is listing too quickly. Wait a minute and try again.
+    PickerRateLimited = "picker/rate-limited", 429;
     /// `comments/disabled` (HTTP 403): Comments are switched off for this site.
     CommentsDisabled = "comments/disabled", 403;
     /// `comment-thread/not-found` (HTTP 404): Comment thread not found.

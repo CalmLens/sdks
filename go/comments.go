@@ -407,6 +407,27 @@ type ImportCommentsOptions struct {
 	Params   `json:"-"`
 }
 
+// CreatePickerTokenOptions asks for a picker token for one of the project's sites. Every field
+// but SiteID is optional: ExpiresInSeconds is the token's lifetime, 1 to 3600 seconds (10
+// minutes when nil); FolderID limits the picker to that folder and its subfolders; Accept limits
+// it to file types, as MIME types or patterns such as "image/*,video/mp4", comma-separated.
+type CreatePickerTokenOptions struct {
+	SiteID           string  `json:"siteId"`
+	ExpiresInSeconds *int    `json:"expiresInSeconds,omitempty"`
+	FolderID         *string `json:"folderId,omitempty"`
+	Accept           *string `json:"accept,omitempty"`
+	Params           `json:"-"`
+}
+
+// PickerToken is a short-lived, read-only token the media picker sends to list one site's
+// assets, with when it expires in Unix milliseconds.
+type PickerToken struct {
+	responseJSON
+	Token     string `json:"token"`
+	ExpiresAt int64  `json:"expiresAt"`
+	APIResource
+}
+
 // CommentImportFailure is a comment an import couldn't add, by its source ID, with the error
 // code why, such as "comment/parent-not-found".
 type CommentImportFailure struct {
@@ -759,6 +780,32 @@ func (s *SitesService) ImportComments(ctx context.Context, options ImportComment
 		Classify *bool               `json:"classify,omitempty"`
 	}{options.Comments, options.Classify}
 	var result CommentImportResult
+	if err = s.c.request(ctx, "POST", path, nil, body, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
+// CreatePickerToken creates a short-lived, read-only token that lets the media picker on one of
+// the site's pages list the site's allowed assets and folders, without an API key in the browser.
+// The token acts for the API key that created it: the key needs assets:read (in the folder, when
+// you limit the token to one), and the picker stops listing once the key is revoked or loses it.
+// Create one per editor session on your server.
+func (s *SitesService) CreatePickerToken(ctx context.Context, options CreatePickerTokenOptions) (*PickerToken, error) {
+	ctx, paramsErr := withCall(ctx, "sites.createPickerToken", options.Params)
+	if paramsErr != nil {
+		return nil, paramsErr
+	}
+	path, err := resourcePath("sites", options.SiteID, "/picker-tokens")
+	if err != nil {
+		return nil, err
+	}
+	body := struct {
+		ExpiresInSeconds *int    `json:"expiresInSeconds,omitempty"`
+		FolderID         *string `json:"folderId,omitempty"`
+		Accept           *string `json:"accept,omitempty"`
+	}{options.ExpiresInSeconds, options.FolderID, options.Accept}
+	var result PickerToken
 	if err = s.c.request(ctx, "POST", path, nil, body, &result); err != nil {
 		return nil, err
 	}

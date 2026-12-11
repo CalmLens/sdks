@@ -1990,6 +1990,7 @@ fn references() -> BTreeSet<&'static str> {
         "sites().update" => ServerClient::sites, SitesClient::update;
         "sites().delete" => ServerClient::sites, SitesClient::delete;
         "sites().import_comments" => ServerClient::sites, SitesClient::import_comments;
+        "sites().create_picker_token" => ServerClient::sites, SitesClient::create_picker_token;
         "sites().list_assets" => ServerClient::sites, SitesClient::list_assets;
         "sites().list_authors" => ServerClient::sites, SitesClient::list_authors;
         "sites().list_uploaders" => ServerClient::sites, SitesClient::list_uploaders;

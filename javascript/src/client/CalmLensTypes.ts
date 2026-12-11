@@ -104,12 +104,14 @@ import type {
   PatchFolderBody,
   PatchHashListBody,
   PatchLensBody,
+  PickerTokenResponse,
   PostAssetBatchOperationResponse,
   PostAssetDecisionBody,
   PostAssetReviewRequestBody,
   PostFolderBody,
   PostHashListBody,
   PostHashListEntryBody,
+  PostPickerTokenBody,
 } from "../contract/PublicApiSchemas.js";
 import type {
   GetSimilarAssetsQuery,
@@ -922,6 +924,13 @@ export interface SiteIdOptions {
 }
 /** Send the site's `revision` you last read to refuse the update if it changed since. */
 export type UpdateSiteOptions = SiteUpdateBody & SiteIdOptions;
+/**
+ * `sites.createPickerToken` options: how long the token lasts (`expiresInSeconds`, up to an hour,
+ * 10 minutes by default), and the folder (`folderId`) and file types (`accept`) it is limited to.
+ */
+export type CreatePickerTokenOptions = PostPickerTokenBody & SiteIdOptions;
+/** A picker token for the media picker on your page, and when it expires (milliseconds). */
+export type PickerToken = PickerTokenResponse;
 /** `sites.listAssets` options: the site and the same filters as `assets.list`. */
 export type ListSiteAssetsOptions = Omit<ListAssetsOptions, "siteId"> & SiteIdOptions;
 /** `sites.listAuthors` options: the site and the same filters as `authors.list`. */

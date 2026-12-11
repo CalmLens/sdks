@@ -921,6 +921,27 @@ public final class CalmLensServerClientAsync {
     public CompletableFuture<Void> delete(String siteId, @Nullable RequestOptions requestOptions) { return run(() -> { sync.sites().delete(siteId, requestOptions); return null; }); }
 
     /**
+     * {@link CalmLensServerClient.SiteService#createPickerToken(String)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<PickerToken> createPickerToken(String siteId) { return run(() -> sync.sites().createPickerToken(siteId)); }
+
+    /**
+     * {@link CalmLensServerClient.SiteService#createPickerToken(String, PickerTokenCreateParams)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<PickerToken> createPickerToken(String siteId, @Nullable PickerTokenCreateParams params) { return run(() -> sync.sites().createPickerToken(siteId, params)); }
+
+    /**
+     * {@link CalmLensServerClient.SiteService#createPickerToken(String, PickerTokenCreateParams, RequestOptions)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<PickerToken> createPickerToken(String siteId, @Nullable PickerTokenCreateParams params, @Nullable RequestOptions requestOptions) { return run(() -> sync.sites().createPickerToken(siteId, params, requestOptions)); }
+
+    /**
      * {@link CalmLensServerClient.SiteService#importComments(String, CommentImportParams)}, run on the async executor.
      *
      * @return the result, or the exception the call throws

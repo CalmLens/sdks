@@ -95,6 +95,10 @@ export declare const PUBLIC_ERROR_CODES: {
   readonly CUSTOM_DOMAIN_UNAVAILABLE: RequestErrorCode;
   readonly SITE_LIMIT_REACHED: RequestErrorCode;
   readonly SITE_ORIGIN_NOT_ALLOWED: RequestErrorCode;
+  readonly PICKER_TOKEN_REQUIRED: RequestErrorCode;
+  readonly PICKER_TOKEN_INVALID: RequestErrorCode;
+  readonly PICKER_TOKEN_EXPIRED: RequestErrorCode;
+  readonly PICKER_RATE_LIMITED: RequestErrorCode;
   readonly COMMENTS_DISABLED: RequestErrorCode;
   readonly COMMENT_THREAD_NOT_FOUND: RequestErrorCode;
   readonly COMMENT_THREAD_CLOSED: RequestErrorCode;

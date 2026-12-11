@@ -195,6 +195,14 @@ const (
 	CodeSiteLimitReached ErrorCode = "site/limit-reached"
 	// CodeSiteOriginNotAllowed is returned with HTTP 403.
 	CodeSiteOriginNotAllowed ErrorCode = "site/origin-not-allowed"
+	// CodePickerTokenRequired is returned with HTTP 401.
+	CodePickerTokenRequired ErrorCode = "picker/token-required"
+	// CodePickerTokenInvalid is returned with HTTP 401.
+	CodePickerTokenInvalid ErrorCode = "picker/token-invalid"
+	// CodePickerTokenExpired is returned with HTTP 401.
+	CodePickerTokenExpired ErrorCode = "picker/token-expired"
+	// CodePickerRateLimited is returned with HTTP 429.
+	CodePickerRateLimited ErrorCode = "picker/rate-limited"
 	// CodeCommentsDisabled is returned with HTTP 403.
 	CodeCommentsDisabled ErrorCode = "comments/disabled"
 	// CodeCommentThreadNotFound is returned with HTTP 404.
@@ -419,6 +427,10 @@ var publicErrorStatuses = map[ErrorCode]int{
 	CodeCustomDomainUnavailable:           503,
 	CodeSiteLimitReached:                  409,
 	CodeSiteOriginNotAllowed:              403,
+	CodePickerTokenRequired:               401,
+	CodePickerTokenInvalid:                401,
+	CodePickerTokenExpired:                401,
+	CodePickerRateLimited:                 429,
 	CodeCommentsDisabled:                  403,
 	CodeCommentThreadNotFound:             404,
 	CodeCommentThreadClosed:               409,

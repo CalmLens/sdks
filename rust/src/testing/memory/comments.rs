@@ -162,6 +162,31 @@ fn is_integer(value: Option<&Value>) -> bool {
 }
 
 /// Whether `value` is a well-formed ID with `prefix`: `<prefix>_` and 20 base62 characters.
+const PICKER_TOKEN_DEFAULT_TTL_SECONDS: u64 = 600;
+const PICKER_TOKEN_MAX_TTL_SECONDS: u64 = 3600;
+const PICKER_ACCEPT_MAX_LENGTH: usize = 500;
+const PICKER_ACCEPT_MAX_TYPES: usize = 20;
+
+/// Whether `accept` lists 1 to 20 MIME types or patterns (`image/*`, `video/mp4`), comma-separated,
+/// like the API's picker tokens; file extensions such as `.jpg` aren't taken.
+fn is_picker_accept(accept: &str) -> bool {
+    static PATTERN: OnceLock<Regex> = OnceLock::new();
+    let pattern = PATTERN.get_or_init(|| {
+        Regex::new(r"^[a-z0-9][a-z0-9!#$&^_.+-]*/(\*|[a-z0-9][a-z0-9!#$&^_.+-]*)$")
+            .expect("the MIME pattern compiles")
+    });
+    let mut types: Vec<String> = Vec::new();
+    for part in accept.split(',') {
+        let kind = part.trim().to_lowercase();
+        if !kind.is_empty() && !types.contains(&kind) {
+            types.push(kind);
+        }
+    }
+    !types.is_empty()
+        && types.len() <= PICKER_ACCEPT_MAX_TYPES
+        && types.iter().all(|kind| pattern.is_match(kind))
+}
+
 pub(super) fn is_id(value: &str, prefix: &str) -> bool {
     value
         .strip_prefix(prefix)
@@ -724,6 +749,7 @@ impl Backend {
                 }
                 Ok(json!({}))
             }
+            ("POST", "picker-tokens") => self.create_picker_token(site_id, body, now),
             ("POST", "comment-imports") => self.import_comments(site_id, body),
             ("GET", "comment-threads") => self.list_comment_threads(site_id, q),
             ("GET", "comments") => self.list_comments(site_id, q),
@@ -780,6 +806,74 @@ impl Backend {
         site["updatedAt"] = now.into();
         site["revision"] = (site["revision"].as_u64().unwrap_or_default() + 1).into();
         Ok(site.clone())
+    }
+
+    /// `POST /sites/:siteId/picker-tokens`: a read-only token for the site's media picker, for
+    /// `expiresInSeconds` (1 to 3,600, ten minutes by default), in one of the project's folders
+    /// when `folderId` is sent and for the MIME patterns `accept` lists.
+    fn create_picker_token(
+        &mut self,
+        site_id: &str,
+        body: Map<String, Value>,
+        now: u64,
+    ) -> Outcome<Value> {
+        reject_unknown_keys(&body, "", &["expiresInSeconds", "folderId", "accept"])?;
+        let lifetime = body.get("expiresInSeconds");
+        let seconds = match lifetime {
+            None => PICKER_TOKEN_DEFAULT_TTL_SECONDS,
+            Some(_) if !is_integer(lifetime) => {
+                return Err(validation(
+                    IssueCode::InvalidType,
+                    "expiresInSeconds",
+                    lifetime,
+                ))
+            }
+            Some(value) => {
+                let seconds = value.as_f64().unwrap_or_default();
+                if seconds < 1.0 {
+                    return Err(validation(
+                        IssueCode::TooSmall,
+                        "expiresInSeconds",
+                        lifetime,
+                    ));
+                }
+                if seconds > PICKER_TOKEN_MAX_TTL_SECONDS as f64 {
+                    return Err(validation(IssueCode::TooBig, "expiresInSeconds", lifetime));
+                }
+                seconds as u64
+            }
+        };
+        let folder_id = body.get("folderId");
+        match folder_id {
+            None => {}
+            Some(Value::String(id)) if is_id(id, "fldr") => {}
+            Some(Value::String(_)) => {
+                return Err(validation(IssueCode::InvalidFormat, "folderId", folder_id))
+            }
+            Some(_) => return Err(validation(IssueCode::InvalidType, "folderId", folder_id)),
+        }
+        let accept = body.get("accept");
+        match accept {
+            None => {}
+            Some(Value::String(text)) if text.chars().count() > PICKER_ACCEPT_MAX_LENGTH => {
+                return Err(validation(IssueCode::TooBig, "accept", accept))
+            }
+            Some(Value::String(text)) if !is_picker_accept(text) => {
+                return Err(validation(IssueCode::InvalidFormat, "accept", accept))
+            }
+            Some(Value::String(_)) => {}
+            Some(_) => return Err(validation(IssueCode::InvalidType, "accept", accept)),
+        }
+        self.site_index(site_id)?;
+        if let Some(Value::String(id)) = folder_id {
+            self.folder(id)?;
+        }
+        let id = self.create_id("clpt");
+        let random = id.split_once('_').map_or(id.as_str(), |(_, rest)| rest);
+        Ok(json!({
+            "token": format!("clpt_mock.{random}"),
+            "expiresAt": now + seconds * 1000,
+        }))
     }
 
     fn imported_comment(&self, site_id: &str, import_id: &str) -> Option<usize> {

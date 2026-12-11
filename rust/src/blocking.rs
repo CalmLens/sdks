@@ -431,6 +431,8 @@ blocking_methods!(SitesClient => sites {
     fn delete(options: SiteId) -> Result<()>;
     /// See [`crate::SitesClient::import_comments`].
     fn import_comments(options: ImportComments) -> Result<CommentImportResult>;
+    /// See [`crate::SitesClient::create_picker_token`].
+    fn create_picker_token(options: CreatePickerToken) -> Result<PickerToken>;
     /// See [`crate::SitesClient::list_assets`].
     fn list_assets(options: ListSiteAssets) -> Result<AssetPage>;
     /// See [`crate::SitesClient::list_authors`].

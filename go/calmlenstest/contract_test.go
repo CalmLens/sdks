@@ -1016,6 +1016,8 @@ func runStep(t *testing.T, ctx context.Context, m *MockServerClient, operation s
 		err = m.Domains.Delete(ctx, decode[calmlens.DomainIDOptions](t, args))
 	case "sites.importComments":
 		result, err = m.Sites.ImportComments(ctx, decode[calmlens.ImportCommentsOptions](t, args))
+	case "sites.createPickerToken":
+		result, err = m.Sites.CreatePickerToken(ctx, decode[calmlens.CreatePickerTokenOptions](t, args))
 	case "commentThreads.list":
 		result, err = m.CommentThreads.List(ctx, decode[calmlens.ListCommentThreadsOptions](t, args))
 	case "commentThreads.iterate":

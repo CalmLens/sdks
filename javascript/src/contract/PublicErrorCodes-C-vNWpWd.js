@@ -760,6 +760,26 @@ const PUBLIC_ERROR_CODES = {
 		defaultMessage: "This page's origin isn't one of the site's origins, or the request came from an app and the site doesn't accept apps. Add the origin, or turn on native apps, in the site's settings.",
 		status: 403
 	}),
+	PICKER_TOKEN_REQUIRED: new ErrorCode({
+		id: "picker/token-required",
+		defaultMessage: "The media picker needs a picker token. Create one on your server with sites.createPickerToken and send it as `Authorization: Bearer <token>`.",
+		status: 401
+	}),
+	PICKER_TOKEN_INVALID: new ErrorCode({
+		id: "picker/token-invalid",
+		defaultMessage: "The picker token isn't valid for this site, or the API key or member it acts for can no longer see these assets. Create a new one on your server.",
+		status: 401
+	}),
+	PICKER_TOKEN_EXPIRED: new ErrorCode({
+		id: "picker/token-expired",
+		defaultMessage: "The picker token has expired. Create a new one on your server.",
+		status: 401
+	}),
+	PICKER_RATE_LIMITED: new ErrorCode({
+		id: "picker/rate-limited",
+		defaultMessage: "The media picker is listing too quickly. Wait a minute and try again.",
+		status: 429
+	}),
 	COMMENTS_DISABLED: new ErrorCode({
 		id: "comments/disabled",
 		defaultMessage: "Comments are switched off for this site.",

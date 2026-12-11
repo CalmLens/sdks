@@ -73,6 +73,13 @@ import {
   selectModerationContextItems,
 } from "../contract/ModerationContextLimits.js";
 import { type PermissionGrant, permits } from "../contract/Permissions.js";
+import {
+  PICKER_ACCEPT_MAX_LENGTH,
+  PICKER_TOKEN_DEFAULT_TTL_SECONDS,
+  PICKER_TOKEN_MAX_TTL_SECONDS,
+  PICKER_TOKEN_PREFIX,
+  parsePickerAccept,
+} from "../contract/PickerToken.js";
 import { placeholderHashToDataURL } from "../contract/PlaceholderHashDecode.js";
 import {
   getRejectedUploadMimeTypeError,
@@ -174,6 +181,7 @@ const MOCK_OPERATIONS = [
   "sites.retrieve",
   "sites.update",
   "sites.delete",
+  "sites.createPickerToken",
   "sites.importComments",
   "sites.listAssets",
   "sites.listAuthors",
@@ -1627,6 +1635,8 @@ const operationsOf = (request: MockRequest): MockCalmLensOperation[] => {
           : method === "PATCH"
             ? ["sites.update"]
             : ["sites.delete"];
+      case "picker-tokens":
+        return ["sites.createPickerToken"];
       case "comment-imports":
         return ["sites.importComments"];
       case "comment-threads":
@@ -2875,6 +2885,8 @@ export class MockCalmLensApi {
           return [200, await this.updateSite(id, this.json(request))];
         case "DELETE ":
           return [200, this.deleteSite(id)];
+        case "POST picker-tokens":
+          return [201, await this.createPickerToken(id, this.json(request))];
         case "POST comment-imports":
           return [200, this.importComments(id, this.json(request))];
         case "GET comment-threads":
@@ -3632,6 +3644,50 @@ export class MockCalmLensApi {
     this.findDomain(domainId);
     this.domains.delete(domainId);
     return {};
+  }
+
+  /**
+   * `POST /sites/:siteId/picker-tokens`, as PickerApi.ts checks it: the lifetime (an hour at most,
+   * 10 minutes by default), a folder of the project and MIME types. The token is the mock's own:
+   * it names the site and expiry, and nothing serves the picker's list from it.
+   */
+  private async createPickerToken(
+    siteId: string,
+    body: Record<string, unknown>,
+  ): Promise<{ token: string; expiresAt: number }> {
+    rejectUnknownKeys(body, "", ["expiresInSeconds", "folderId", "accept"]);
+    const { expiresInSeconds, folderId, accept } = body;
+    if (expiresInSeconds !== undefined) {
+      if (typeof expiresInSeconds !== "number" || !Number.isInteger(expiresInSeconds))
+        throw invalidField("validation/invalid-type", "expiresInSeconds", expiresInSeconds);
+      if (expiresInSeconds < 1)
+        throw invalidField("validation/too-small", "expiresInSeconds", expiresInSeconds);
+      if (expiresInSeconds > PICKER_TOKEN_MAX_TTL_SECONDS)
+        throw invalidField("validation/too-big", "expiresInSeconds", expiresInSeconds);
+    }
+    if (folderId !== undefined) {
+      if (typeof folderId !== "string")
+        throw invalidField("validation/invalid-type", "folderId", folderId);
+      if (!isId(folderId, "fldr"))
+        throw invalidField("validation/invalid-format", "folderId", folderId);
+    }
+    if (accept !== undefined) {
+      if (typeof accept !== "string")
+        throw invalidField("validation/invalid-type", "accept", accept);
+      if (accept.length > PICKER_ACCEPT_MAX_LENGTH)
+        throw invalidField("validation/too-big", "accept", accept);
+      if (!parsePickerAccept(accept))
+        throw invalidField("validation/invalid-format", "accept", accept);
+    }
+    this.findSite(siteId);
+    if (folderId !== undefined) await this.findOwnFolder(folderId as string);
+    const expiresAt =
+      this.now() +
+      ((expiresInSeconds as number | undefined) ?? PICKER_TOKEN_DEFAULT_TTL_SECONDS) * 1000;
+    return {
+      token: `${PICKER_TOKEN_PREFIX}mock.${crypto.randomUUID().replaceAll("-", "")}`,
+      expiresAt,
+    };
   }
 
   /**

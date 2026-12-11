@@ -44,6 +44,7 @@ module CalmLens
   class MetadataFieldsResource < Model; end
   class MetadataItem < Model; end
   class Moderation < Model; end
+  class PickerToken < Model; end
   class Policy < Model; end
   class PolicyPage < Page; end
   class PolicyRule < Model; end
@@ -513,6 +514,11 @@ module CalmLens
     regions: ["regions", [:array, [:model, "CalmLens::Moderation::Region"]]],
     raw: ["raw", [:model, "CalmLens::Moderation::Raw"]],
     timeline: ["timeline", [:model, "CalmLens::Moderation::Timeline"]]
+  )
+
+  PickerToken.declare(
+    token: ["token", nil],
+    expires_at: ["expiresAt", nil]
   )
 
   Policy.declare(

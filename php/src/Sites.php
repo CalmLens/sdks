@@ -7,6 +7,7 @@ namespace CalmLens;
 use CalmLens\Model\Asset;
 use CalmLens\Model\Author;
 use CalmLens\Model\CommentImportResult;
+use CalmLens\Model\PickerToken;
 use CalmLens\Model\Site;
 use CalmLens\Model\Uploader;
 
@@ -166,6 +167,24 @@ final class Sites extends Resource
         [$api, $request] = $this->split($params, __FUNCTION__, $requestOptions);
         $page = $this->session->request('GET', $this->listPath($api, 'uploaders'), query: $api, options: $request);
         return $this->collection(Collection::class, Uploader::class, $page, fn (array $next) => $this->listUploaders($next, $requestOptions), $params);
+    }
+
+    /**
+     * A short-lived, read-only token for the media picker to list the site `siteId`'s assets and
+     * folders in a browser without an API key. It acts for the API key that created it, which needs
+     * `assets:read` (in the folder, when limited to one), and lasts `expiresInSeconds` (1 to 3,600,
+     * 600 by default). `folderId` limits the picker to a folder and its subfolders, and `accept` to
+     * file types, as MIME types or patterns such as `image/*,video/mp4`. Create one per editor session.
+     *
+     * @param array{siteId: string, expiresInSeconds?: int, folderId?: string, accept?: string} $params
+     * @param RequestOptions $requestOptions
+     * @return PickerToken
+     */
+    public function createPickerToken(array $params, array $requestOptions = []): PickerToken
+    {
+        [$api, $request] = $this->split($params, __FUNCTION__, $requestOptions);
+        $path = $this->path($api, 'sites', 'siteId') . '/picker-tokens';
+        return $this->model(PickerToken::class, $this->session->request('POST', $path, body: (object) $api, options: $request));
     }
 
     /**

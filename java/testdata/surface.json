@@ -668,6 +668,20 @@
       }
     },
     {
+      "id": "sites.createPickerToken",
+      "kind": "method",
+      "description": "Create a short-lived, read-only token that lets the media picker on one of the site's pages list the site's allowed assets and folders, without an API key in the browser. The token acts for the API key that created it: the key needs `assets:read` (in the folder, when you limit the token to one), and the picker stops listing once the key is revoked or loses it. Create one per editor session on your server.",
+      "names": {
+        "javascript": "sites.createPickerToken",
+        "python": "sites.create_picker_token",
+        "go": "Sites.CreatePickerToken",
+        "rust": "sites().create_picker_token",
+        "java": "sites().createPickerToken",
+        "ruby": "sites.create_picker_token",
+        "php": "sites->createPickerToken"
+      }
+    },
+    {
       "id": "commentThreads.list",
       "kind": "method",
       "description": "Get a page of a site's comment threads, newest first",
@@ -3274,6 +3288,34 @@
       "retryable": false,
       "local": false,
       "kind": "permission-denied"
+    },
+    {
+      "code": "picker/token-required",
+      "status": 401,
+      "retryable": false,
+      "local": false,
+      "kind": "authentication"
+    },
+    {
+      "code": "picker/token-invalid",
+      "status": 401,
+      "retryable": false,
+      "local": false,
+      "kind": "authentication"
+    },
+    {
+      "code": "picker/token-expired",
+      "status": 401,
+      "retryable": false,
+      "local": false,
+      "kind": "authentication"
+    },
+    {
+      "code": "picker/rate-limited",
+      "status": 429,
+      "retryable": true,
+      "local": false,
+      "kind": "rate-limit"
     },
     {
       "code": "comments/disabled",

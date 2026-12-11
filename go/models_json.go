@@ -497,6 +497,11 @@ func (m *PersonDetectionResult) UnmarshalJSON(data []byte) error {
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
 }
 
+func (m *PickerToken) UnmarshalJSON(data []byte) error {
+	type plain PickerToken
+	return decodeModel(data, (*plain)(m), &m.responseJSON)
+}
+
 func (m *Policy) UnmarshalJSON(data []byte) error {
 	type plain Policy
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
@@ -841,6 +846,8 @@ func (m OCRResult) String() string { return showModel(m) }
 func (m PersonDetectionFeatureOptions) String() string { return showModel(m) }
 
 func (m PersonDetectionResult) String() string { return showModel(m) }
+
+func (m PickerToken) String() string { return showModel(m) }
 
 func (m Policy) String() string { return showModel(m) }
 

@@ -95,6 +95,10 @@ CUSTOM_DOMAIN_LIMIT_REACHED = "custom-domain/limit-reached"
 CUSTOM_DOMAIN_UNAVAILABLE = "custom-domain/unavailable"
 SITE_LIMIT_REACHED = "site/limit-reached"
 SITE_ORIGIN_NOT_ALLOWED = "site/origin-not-allowed"
+PICKER_TOKEN_REQUIRED = "picker/token-required"
+PICKER_TOKEN_INVALID = "picker/token-invalid"
+PICKER_TOKEN_EXPIRED = "picker/token-expired"
+PICKER_RATE_LIMITED = "picker/rate-limited"
 COMMENTS_DISABLED = "comments/disabled"
 COMMENT_THREAD_NOT_FOUND = "comment-thread/not-found"
 COMMENT_THREAD_CLOSED = "comment-thread/closed"
@@ -268,6 +272,10 @@ STATUS_BY_CODE: dict[str, int] = {
     "custom-domain/unavailable": 503,
     "site/limit-reached": 409,
     "site/origin-not-allowed": 403,
+    "picker/token-required": 401,
+    "picker/token-invalid": 401,
+    "picker/token-expired": 401,
+    "picker/rate-limited": 429,
     "comments/disabled": 403,
     "comment-thread/not-found": 404,
     "comment-thread/closed": 409,

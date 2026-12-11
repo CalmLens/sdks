@@ -105,6 +105,7 @@ final class OptionKeys
         'projectSettings.patch' => ['revision', 'searchIndexingBudgetUnits', 'settings'],
         'projectSettings.update' => ['revision', 'searchIndexingBudgetUnits', 'settings'],
         'sites.create' => ['comments', 'defaultFolderId', 'humanCheck', 'name', 'nativeApps', 'origins', 'theme'],
+        'sites.createPickerToken' => ['accept', 'expiresInSeconds', 'folderId', 'siteId'],
         'sites.delete' => ['siteId'],
         'sites.importComments' => ['classify', 'comments', 'siteId'],
         'sites.list' => ['cursor', 'pageSize'],

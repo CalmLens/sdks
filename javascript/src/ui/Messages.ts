@@ -137,6 +137,7 @@ export const DEFAULT_MESSAGES: CalmLensMessages = {
   pickerCancel: "Cancel",
   "picker/token-expired": "This picker has expired. Please reopen it.",
   "picker/token-invalid": "This picker can't show these files. Please reopen it.",
+  "picker/rate-limited": "Too many requests. Please wait a minute and try again.",
 };
 
 export const resolveMessages = (overrides?: Partial<CalmLensMessages>): CalmLensMessages =>

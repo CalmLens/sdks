@@ -97,6 +97,10 @@ export const API_ERROR_CODES = {
   CUSTOM_DOMAIN_UNAVAILABLE: "custom-domain/unavailable",
   SITE_LIMIT_REACHED: "site/limit-reached",
   SITE_ORIGIN_NOT_ALLOWED: "site/origin-not-allowed",
+  PICKER_TOKEN_REQUIRED: "picker/token-required",
+  PICKER_TOKEN_INVALID: "picker/token-invalid",
+  PICKER_TOKEN_EXPIRED: "picker/token-expired",
+  PICKER_RATE_LIMITED: "picker/rate-limited",
   COMMENTS_DISABLED: "comments/disabled",
   COMMENT_THREAD_NOT_FOUND: "comment-thread/not-found",
   COMMENT_THREAD_CLOSED: "comment-thread/closed",
@@ -550,6 +554,22 @@ export const API_ERROR_DEFINITIONS: Record<ApiErrorCode, ApiErrorDefinition> = {
   "site/origin-not-allowed": {
     status: 403,
     message: "This page's origin isn't one of the site's origins, or the request came from an app and the site doesn't accept apps. Add the origin, or turn on native apps, in the site's settings.",
+  },
+  "picker/token-required": {
+    status: 401,
+    message: "The media picker needs a picker token. Create one on your server with sites.createPickerToken and send it as `Authorization: Bearer <token>`.",
+  },
+  "picker/token-invalid": {
+    status: 401,
+    message: "The picker token isn't valid for this site, or the API key or member it acts for can no longer see these assets. Create a new one on your server.",
+  },
+  "picker/token-expired": {
+    status: 401,
+    message: "The picker token has expired. Create a new one on your server.",
+  },
+  "picker/rate-limited": {
+    status: 429,
+    message: "The media picker is listing too quickly. Wait a minute and try again.",
   },
   "comments/disabled": {
     status: 403,

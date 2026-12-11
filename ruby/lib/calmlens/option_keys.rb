@@ -105,6 +105,7 @@ module CalmLens
       'projectSettings.patch' => %w[revision searchIndexingBudgetUnits settings].freeze,
       'projectSettings.update' => %w[revision searchIndexingBudgetUnits settings].freeze,
       'sites.create' => %w[comments defaultFolderId humanCheck name nativeApps origins theme].freeze,
+      'sites.createPickerToken' => %w[accept expiresInSeconds folderId siteId].freeze,
       'sites.delete' => %w[siteId].freeze,
       'sites.importComments' => %w[classify comments siteId].freeze,
       'sites.list' => %w[cursor pageSize].freeze,

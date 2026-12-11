@@ -9582,6 +9582,76 @@ pub struct CommentImportResult {
     pub(crate) last_response: ResponseSlot,
 }
 
+/// A read-only token for a site's media picker. Every option is optional.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct CreatePickerToken {
+    /// The site ID.
+    #[serde(skip_serializing)]
+    pub site_id: String,
+    /// How long the token works, 1 to 3,600 seconds. Defaults to 600.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub expires_in_seconds: Option<u32>,
+    /// Lists only this folder and its subfolders, which the picker shows as its top.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub folder_id: Option<String>,
+    /// Lists only these file types, comma-separated MIME types or patterns such as `image/*`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub accept: Option<String>,
+}
+impl CreatePickerToken {
+    /// A picker token for site `site_id`.
+    pub fn new(site_id: impl Into<String>) -> Self {
+        Self {
+            site_id: site_id.into(),
+            expires_in_seconds: None,
+            folder_id: None,
+            accept: None,
+        }
+    }
+    /// How long the token works, 1 to 3,600 seconds.
+    pub fn expires_in_seconds(mut self, value: u32) -> Self {
+        self.expires_in_seconds = Some(value);
+        self
+    }
+    /// Lists only this folder and its subfolders.
+    pub fn folder_id(mut self, value: impl Into<String>) -> Self {
+        self.folder_id = Some(value.into());
+        self
+    }
+    /// Lists only these file types, such as `image/*`.
+    pub fn accept(mut self, value: impl Into<String>) -> Self {
+        self.accept = Some(value.into());
+        self
+    }
+}
+
+/// A media picker token, for the picker on one of the site's pages.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct PickerToken {
+    /// The token, for the picker's `token` or your token endpoint's `{ token }`.
+    pub token: String,
+    /// When it stops working, in milliseconds since the Unix epoch.
+    pub expires_at: u64,
+    /// Fields this SDK version does not know.
+    #[serde(flatten, deserialize_with = "extra_fields::<PickerToken, _>")]
+    pub extra: HashMap<String, Value>,
+    /// The HTTP response this came from, read with `last_response()`.
+    #[serde(skip)]
+    pub(crate) last_response: ResponseSlot,
+}
+
 string_enum! {
     /// Whether a thread takes new comments.
     CommentThreadStatus {
@@ -10103,6 +10173,7 @@ responded_models!(
     Site,
     SitePage,
     CommentImportResult,
+    PickerToken,
     CommentThread,
     CommentThreadPage,
     Comment,

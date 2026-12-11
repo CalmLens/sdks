@@ -89,6 +89,9 @@ An asset is settled once `classification.status` is `completed` or `failed`; whi
   sites, `siteId`); `projectSettings->get` and `update`; and `metadataFields->list`, `ensure` and `delete`.
 - See what each site brings in: `sites->listAssets`, `listAuthors` and `listUploaders`, or `siteId`
   on `assets->list`, `assets->search`, `authors->list` and `uploaders->list`.
+- Let editors pick from a site's library in the media picker without an API key in the browser:
+  `$client->sites->createPickerToken(['siteId' => ..., 'expiresInSeconds' => ..., 'folderId' => ..., 'accept' => 'image/*'])`
+  returns a short-lived, read-only `token` and its `expiresAt` for the picker to list with.
 - [Page through lists and the events feed](https://calmlens.com/docs/sdk/php/reference#pagination-and-filters),
   with [filters](https://calmlens.com/docs/guides/pagination-and-filtering).
 - [Build CDN URLs, sign URLs and stream content](https://calmlens.com/docs/sdk/php/reference#cdn-urls-and-transforms),

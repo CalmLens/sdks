@@ -107,6 +107,10 @@ final class ErrorCodes
     public const CUSTOM_DOMAIN_UNAVAILABLE = 'custom-domain/unavailable';
     public const SITE_LIMIT_REACHED = 'site/limit-reached';
     public const SITE_ORIGIN_NOT_ALLOWED = 'site/origin-not-allowed';
+    public const PICKER_TOKEN_REQUIRED = 'picker/token-required';
+    public const PICKER_TOKEN_INVALID = 'picker/token-invalid';
+    public const PICKER_TOKEN_EXPIRED = 'picker/token-expired';
+    public const PICKER_RATE_LIMITED = 'picker/rate-limited';
     public const COMMENTS_DISABLED = 'comments/disabled';
     public const COMMENT_THREAD_NOT_FOUND = 'comment-thread/not-found';
     public const COMMENT_THREAD_CLOSED = 'comment-thread/closed';
@@ -268,6 +272,10 @@ final class ErrorCodes
         'custom-domain/unavailable' => 503,
         'site/limit-reached' => 409,
         'site/origin-not-allowed' => 403,
+        'picker/token-required' => 401,
+        'picker/token-invalid' => 401,
+        'picker/token-expired' => 401,
+        'picker/rate-limited' => 429,
         'comments/disabled' => 403,
         'comment-thread/not-found' => 404,
         'comment-thread/closed' => 409,

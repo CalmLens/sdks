@@ -303,7 +303,7 @@ final class MockApi {
       "folders.list", "folders.iterate", "folders.retrieve", "folders.create", "folders.update", "folders.delete", "folders.move",
       "authors.list", "authors.retrieve", "authors.listSignals", "authors.update", "authors.delete", "authors.export",
       "authors.deleteAvatar", "authors.endSessions",
-      "sites.list", "sites.iterate", "sites.retrieve", "sites.create", "sites.update", "sites.delete", "sites.importComments",
+      "sites.list", "sites.iterate", "sites.retrieve", "sites.create", "sites.update", "sites.delete", "sites.createPickerToken", "sites.importComments",
       "sites.listAssets", "sites.listAuthors", "sites.listUploaders",
       "domains.list", "domains.iterate", "domains.create", "domains.retrieve", "domains.update", "domains.delete",
       "commentThreads.list", "commentThreads.iterate", "commentThreads.retrieve", "commentThreads.update",
@@ -466,6 +466,7 @@ final class MockApi {
       case "domains GET " -> Set.of("domains.retrieve");
       case "domains PATCH " -> Set.of("domains.update");
       case "domains DELETE " -> Set.of("domains.delete");
+      case "sites POST picker-tokens" -> Set.of("sites.createPickerToken");
       case "sites POST comment-imports" -> Set.of("sites.importComments");
       case "sites GET comment-threads" -> Set.of("commentThreads.list", "commentThreads.iterate");
       case "sites GET comments" -> Set.of("comments.list", "comments.iterate");
@@ -4370,6 +4371,56 @@ final class MockApi {
       records.values().removeIf(record -> siteId.equals(str(record, "siteId")));
   }
 
+  /** A picker token's lifetime by default and at most, in seconds, and the longest {@code accept} it takes. */
+  private static final int PICKER_TOKEN_DEFAULT_TTL_SECONDS = 600, PICKER_TOKEN_MAX_TTL_SECONDS = 3600, PICKER_ACCEPT_MAX_LENGTH = 500;
+  private static final java.util.regex.Pattern PICKER_MIME_PATTERN =
+      java.util.regex.Pattern.compile("^[a-z0-9][a-z0-9!#$&^_.+-]*/(\\*|[a-z0-9][a-z0-9!#$&^_.+-]*)$");
+
+  /** Whether {@code accept} is 1 to 20 distinct MIME types or patterns, comma-separated, as PickerToken.ts parses it. */
+  private static boolean isPickerAccept(String accept) {
+    java.util.Set<String> types = new java.util.LinkedHashSet<>();
+    for (String type : accept.split(",", -1)) {
+      String trimmed = type.strip().toLowerCase(java.util.Locale.ROOT);
+      if (!trimmed.isEmpty()) types.add(trimmed);
+    }
+    if (types.isEmpty() || types.size() > 20) return false;
+    return types.stream().allMatch(type -> PICKER_MIME_PATTERN.matcher(type).matches());
+  }
+
+  /**
+   * POST /sites/:siteId/picker-tokens, as PickerApi.ts checks it: the lifetime (an hour at most, 10
+   * minutes by default), a folder of the project and MIME types. The token is the mock's own: it
+   * names nothing, and nothing serves the picker's list from it.
+   */
+  private JsonObject createPickerToken(String siteId, JsonObject body, long now) throws Failure {
+    rejectUnknownKeys(body, "", List.of("expiresInSeconds", "folderId", "accept"));
+    JsonElement expiresIn = body.get("expiresInSeconds"), folderId = body.get("folderId"), accept = body.get("accept");
+    long ttl = PICKER_TOKEN_DEFAULT_TTL_SECONDS;
+    if (expiresIn != null) {
+      if (!(expiresIn instanceof JsonPrimitive number && isWhole(number))) throw Failure.validation("validation/invalid-type", "expiresInSeconds", expiresIn);
+      java.math.BigDecimal seconds = expiresIn.getAsBigDecimal();
+      if (seconds.compareTo(java.math.BigDecimal.ONE) < 0) throw Failure.validation("validation/too-small", "expiresInSeconds", expiresIn);
+      if (seconds.compareTo(java.math.BigDecimal.valueOf(PICKER_TOKEN_MAX_TTL_SECONDS)) > 0) throw Failure.validation("validation/too-big", "expiresInSeconds", expiresIn);
+      ttl = seconds.longValueExact();
+    }
+    if (folderId != null) {
+      if (!isString(folderId)) throw Failure.validation("validation/invalid-type", "folderId", folderId);
+      if (!FOLDER_ID_PATTERN.matcher(folderId.getAsString()).matches()) throw Failure.validation("validation/invalid-format", "folderId", folderId);
+    }
+    if (accept != null) {
+      if (!isString(accept)) throw Failure.validation("validation/invalid-type", "accept", accept);
+      if (accept.getAsString().length() > PICKER_ACCEPT_MAX_LENGTH) throw Failure.validation("validation/too-big", "accept", accept);
+      if (!isPickerAccept(accept.getAsString())) throw Failure.validation("validation/invalid-format", "accept", accept);
+    }
+    site(siteId);
+    if (folderId != null) folder(folderId.getAsString());
+    created = true;
+    JsonObject token = new JsonObject();
+    token.addProperty("token", "clpt_mock." + newId("p").substring(2));
+    token.addProperty("expiresAt", now + ttl * 1000L);
+    return token;
+  }
+
   /**
    * POST /sites/:siteId/comment-imports, line by line in order, like CommentServerApi.ts: a line
    * imported before is skipped; otherwise its thread is found by key (or created), a reply whose
@@ -4605,6 +4656,7 @@ final class MockApi {
       case "GET ": return site(id);
       case "PATCH ": return updateSite(id, body, now);
       case "DELETE ": deleteSite(id); return null;
+      case "POST picker-tokens": return createPickerToken(id, body, now);
       case "POST comment-imports": return importComments(id, body, now);
       case "GET comment-threads": return listCommentThreads(id, q);
       case "GET comments": return listComments(id, q);

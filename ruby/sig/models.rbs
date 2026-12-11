@@ -352,6 +352,10 @@ module CalmLens
     def raw: () -> Moderation::Raw?
     def timeline: () -> Moderation::Timeline?
   end
+  class PickerToken < Model
+    def token: () -> String
+    def expires_at: () -> Integer
+  end
   class Policy < Model
     def id: () -> String
     def name: () -> String

@@ -1,6 +1,8 @@
 // The media picker's browser API client: lists a site's assets and folders with a picker token,
 // a short-lived, read-only grant your server creates for one site (`sites.createPickerToken`).
-// No API key reaches the browser.
+// No API key reaches the browser. The shapes are the API's own (shared/PickerApi.ts).
+
+import type { PickerPage } from "../../contract/PickerApi.js";
 
 /** The API's default base URL. */
 export const DEFAULT_PICKER_BASE_URL = "https://api.calmlens.com/v1";
@@ -8,43 +10,12 @@ export const DEFAULT_PICKER_BASE_URL = "https://api.calmlens.com/v1";
 /** The most assets asked for in one page. */
 export const PICKER_PAGE_SIZE = 40;
 
-/** What an asset is, for the picker's icon and filters. */
-export type PickerAssetKind = "image" | "video" | "audio" | "document" | "file";
-
-/** An asset the picker lists, and what `onSelect` returns for each chosen one. */
-export interface PickedAsset {
-  /** The asset's ID, `ast_…`, to save with your record. */
-  id: string;
-  name: string;
-  mimeType: string;
-  kind: PickerAssetKind;
-  /** In bytes. */
-  size: number;
-  width?: number | null;
-  height?: number | null;
-  /** The folder it is in, such as `/products/shoes`; `/` for the top. */
-  folder: string;
-  createdAt: string;
-  /** The asset URL, for `CalmLensImage`, `CalmLensAsset` or your own `<img>`. */
-  url: string;
-  /** A small still for the grid, when the asset has one. */
-  previewUrl?: string | null;
-  /** The asset's alt text, yours or generated, for the `alt` of an image you show it in. */
-  altText?: string | null;
-}
-
-export interface PickerFolder {
-  /** Its full path, such as `/products/shoes`. */
-  path: string;
-  name: string;
-}
-
-export interface PickerPage {
-  items: PickedAsset[];
-  /** The direct subfolders of the folder listed; empty while searching. */
-  folders: PickerFolder[];
-  nextCursor?: string | null;
-}
+export type {
+  PickedAsset,
+  PickerAssetKind,
+  PickerFolder,
+  PickerPage,
+} from "../../contract/PickerApi.js";
 
 /** An API refusal, with its error code (such as `picker/token-expired`) and HTTP status. */
 export class PickerApiError extends Error {
@@ -179,7 +150,7 @@ export class PickerApi {
       return {
         items: data?.items ?? [],
         folders: data?.folders ?? [],
-        nextCursor: data?.nextCursor,
+        nextCursor: data?.nextCursor ?? null,
       };
     };
 

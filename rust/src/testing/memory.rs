@@ -164,7 +164,7 @@ pub(super) struct QueuedFailure {
 /// reports them (`assets.create`, `assets.uploadPart`, `ensureLenses`), and as every SDK's mock
 /// names them, plus the helpers that send their requests (`assets.waitForDecision`,
 /// `assets.iterate`).
-pub(super) const OPERATIONS: [&str; 110] = [
+pub(super) const OPERATIONS: [&str; 111] = [
     "assets.create",
     "assets.classify",
     "text.classify",
@@ -214,6 +214,7 @@ pub(super) const OPERATIONS: [&str; 110] = [
     "sites.update",
     "sites.delete",
     "sites.importComments",
+    "sites.createPickerToken",
     "sites.listAssets",
     "sites.listAuthors",
     "sites.listUploaders",
@@ -2938,15 +2939,20 @@ impl Backend {
         } else {
             Map::new()
         };
-        // Like the API: a new folder, hash list, entry or policy is 201 Created, a queued batch 202
+        // Like the API: a new folder, hash list, entry, policy or picker token is 201 Created, a queued batch 202
         // Accepted. Adding a hash a list already holds returns the entry with 200.
         let entries = self.storage.hash_list_entries.len();
         self.created_review = false;
         let outcome = self.dispatch(method, &parts, &query, body, raw, headers);
         let status = match operation {
             Some(
-                "folders.create" | "hashLists.create" | "policies.create" | "lenses.create"
-                | "sites.create" | "domains.create",
+                "folders.create"
+                | "hashLists.create"
+                | "policies.create"
+                | "lenses.create"
+                | "sites.create"
+                | "domains.create"
+                | "sites.createPickerToken",
             ) => 201,
             Some("hashLists.addEntry") if self.storage.hash_list_entries.len() > entries => 201,
             // A new review; the one already waiting is 200.
@@ -5875,6 +5881,7 @@ impl Backend {
             ("PATCH", ["sites", _]) => "sites.update",
             ("DELETE", ["sites", _]) => "sites.delete",
             ("POST", ["sites", _, "comment-imports"]) => "sites.importComments",
+            ("POST", ["sites", _, "picker-tokens"]) => "sites.createPickerToken",
             ("GET", ["projects", _, "sites", _, "assets"]) => "sites.listAssets",
             ("GET", ["projects", _, "sites", _, "authors"]) => "sites.listAuthors",
             ("GET", ["projects", _, "sites", _, "uploaders"]) => "sites.listUploaders",

@@ -3232,6 +3232,42 @@ public final class CalmLensServerClient implements AutoCloseable {
       success(c.json("DELETE", "/sites/" + id(siteId), null, null));
     }
 
+    /**
+     * Creates a short-lived, read-only token that lets the media picker on one of the site's pages
+     * list the site's allowed assets and folders, without an API key in the browser. Create one per
+     * editor session on your server.
+     *
+     * @param siteId the site
+     * @return the token and when it expires, 10 minutes from now
+     * @see #createPickerToken(String, PickerTokenCreateParams, RequestOptions)
+     */
+    public PickerToken createPickerToken(String siteId) { return createPickerToken(siteId, null, null); }
+
+    /**
+     * @param siteId the site
+     * @param params the token's lifetime, folder and MIME types, or null
+     * @return the token and when it expires
+     * @see #createPickerToken(String, PickerTokenCreateParams, RequestOptions)
+     */
+    public PickerToken createPickerToken(String siteId, @Nullable PickerTokenCreateParams params) { return createPickerToken(siteId, params, null); }
+
+    /**
+     * Creates a short-lived, read-only token that lets the media picker on one of the site's pages
+     * list the site's allowed assets and folders, without an API key in the browser. The token acts
+     * for this client's API key: the key needs {@code assets:read} (in the folder, when you limit the
+     * token to one), and the picker stops listing once the key is revoked or loses it. Create one per
+     * editor session on your server.
+     *
+     * @param siteId the site
+     * @param params the token's lifetime (1 to 3600 seconds, default 600), folder and MIME types, or null
+     * @param requestOptions deadlines, retries, headers and an idempotency key for this call
+     * @return the token and when it expires
+     */
+    public PickerToken createPickerToken(String siteId, @Nullable PickerTokenCreateParams params, @Nullable RequestOptions requestOptions) {
+      CalmLensServerClient c = with(requestOptions, "sites.createPickerToken");
+      return c.decode(c.json("POST", "/sites/" + id(siteId) + "/picker-tokens", null, encode(params)), PickerToken.class);
+    }
+
     /** @param siteId the site @param params up to 1,000 comments, parents before their replies @return how many were imported and skipped, and which failed */
     public CommentImportResult importComments(String siteId, CommentImportParams params) { return importComments(siteId, params, null); }
 

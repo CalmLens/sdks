@@ -3925,6 +3925,20 @@ export function checkTypes(): void {
   >();
   noMismatches<
     InputDifferences<
+      Options<CalmLensServerClient["sites"]["createPickerToken"]>,
+      { siteId: string; expiresInSeconds?: number; folderId?: string; accept?: string },
+      "sites.createPickerToken options $"
+    >
+  >();
+  noMismatches<
+    Differences<
+      Result<CalmLensServerClient["sites"]["createPickerToken"]>,
+      { token: string; expiresAt: number },
+      "sites.createPickerToken result $"
+    >
+  >();
+  noMismatches<
+    InputDifferences<
       Options<CalmLensServerClient["commentThreads"]["list"]>,
       {
         siteId: string;

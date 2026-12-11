@@ -4901,6 +4901,17 @@ declare const GET_AUTHOR_SIGNALS_RESPONSE_SCHEMA: zod.ZodObject<{
 }, zod.core.$strip>;
 type GetAuthorSignalsResponse = zod.infer<typeof GET_AUTHOR_SIGNALS_RESPONSE_SCHEMA>;
 type GetSitesResponse = CursorPage<Site>;
+declare const POST_PICKER_TOKEN_BODY_SCHEMA: zod.ZodObject<{
+  expiresInSeconds: zod.ZodOptional<zod.ZodNumber>;
+  folderId: zod.ZodOptional<zod.ZodString>;
+  accept: zod.ZodOptional<zod.ZodString>;
+}, zod.core.$strict>;
+type PostPickerTokenBody = zod.input<typeof POST_PICKER_TOKEN_BODY_SCHEMA>;
+declare const PICKER_TOKEN_RESPONSE_SCHEMA: zod.ZodObject<{
+  token: zod.ZodString;
+  expiresAt: zod.ZodNumber;
+}, zod.core.$strip>;
+type PickerTokenResponse = zod.infer<typeof PICKER_TOKEN_RESPONSE_SCHEMA>;
 type GetCommentThreadsResponse = CursorPage<CommentThread>;
 type GetCommentsResponse = CursorPage<Comment>;
 declare const GET_HASH_LISTS_QUERY_SCHEMA: zod.ZodObject<{
@@ -4959,4 +4970,4 @@ declare const GET_UPLOADERS_QUERY_SCHEMA: zod.ZodObject<{
 }, zod.core.$strict>;
 type GetUploadersQuery = zod.input<typeof GET_UPLOADERS_QUERY_SCHEMA>;
 type GetUploadersResponse = CursorPage<zod.infer<typeof PUBLIC_UPLOADER_SCHEMA>>;
-export type { AssetReviewRequest, AssetTimelineSegment, GetAssetChildrenQuery, GetAssetTimelineQuery, GetAssetsPageQuery, GetAuthorSignalsResponse, GetAuthorsQuery, GetAuthorsResponse, GetCommentThreadsResponse, GetCommentsResponse, GetEventsQuery, GetEventsResponse, GetFoldersQuery, GetFoldersResponse, GetHashListEntriesQuery, GetHashListEntriesResponse, GetHashListsQuery, GetHashListsResponse, GetLensesQuery, GetSitesResponse, GetUploadersQuery, GetUploadersResponse, ListAssetVersionsQuery, PatchAssetBody, PatchFolderBody, PatchHashListBody, PatchLensBody, PostAssetBatchOperationResponse, PostAssetDecisionBody, PostAssetReviewRequestBody, PostFolderBody, PostHashListBody, PostHashListEntryBody };
+export type { AssetReviewRequest, AssetTimelineSegment, GetAssetChildrenQuery, GetAssetTimelineQuery, GetAssetsPageQuery, GetAuthorSignalsResponse, GetAuthorsQuery, GetAuthorsResponse, GetCommentThreadsResponse, GetCommentsResponse, GetEventsQuery, GetEventsResponse, GetFoldersQuery, GetFoldersResponse, GetHashListEntriesQuery, GetHashListEntriesResponse, GetHashListsQuery, GetHashListsResponse, GetLensesQuery, GetSitesResponse, GetUploadersQuery, GetUploadersResponse, ListAssetVersionsQuery, PatchAssetBody, PatchFolderBody, PatchHashListBody, PatchLensBody, PickerTokenResponse, PostAssetBatchOperationResponse, PostAssetDecisionBody, PostAssetReviewRequestBody, PostFolderBody, PostHashListBody, PostHashListEntryBody, PostPickerTokenBody };

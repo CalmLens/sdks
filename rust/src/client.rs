@@ -2686,6 +2686,17 @@ impl SitesClient<'_> {
             .json(&options)?;
         self.0.call(request).await
     }
+    /// Creates a short-lived, read-only token for the media picker on one of the site's pages,
+    /// which lists the site's allowed assets and folders without an API key in the browser. It
+    /// acts for this API key, which needs `assets:read`; create one per editor session.
+    pub async fn create_picker_token(&self, options: CreatePickerToken) -> Result<PickerToken> {
+        let path = format!("{}/picker-tokens", Self::path(&options.site_id)?);
+        let request = self
+            .0
+            .prepare_for("sites.createPickerToken", Method::POST, &path, &[])?
+            .json(&options)?;
+        self.0.call(request).await
+    }
 }
 
 /// Custom domain operations. Get it from [`ServerClient::domains`].

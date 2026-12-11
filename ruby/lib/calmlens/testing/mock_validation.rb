@@ -72,6 +72,7 @@ module CalmLens
         'PATCH lenses/*' => 'lenses.update',
         'PATCH sites/*' => 'sites.update',
         'PATCH domains/*' => 'domains.update',
+        'POST sites/*/picker-tokens' => 'sites.createPickerToken',
         'POST sites/*/comment-imports' => 'sites.importComments',
         'GET sites/*/comment-threads' => 'commentThreads.list',
         'GET sites/*/comments' => 'comments.list',

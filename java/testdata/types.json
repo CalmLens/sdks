@@ -16676,6 +16676,67 @@
       "result": null
     },
     {
+      "id": "sites.createPickerToken",
+      "method": "POST",
+      "names": {
+        "javascript": "sites.createPickerToken",
+        "python": "sites.create_picker_token",
+        "go": "Sites.CreatePickerToken",
+        "rust": "sites().create_picker_token",
+        "java": "sites().createPickerToken",
+        "ruby": "sites.create_picker_token",
+        "php": "sites->createPickerToken"
+      },
+      "options": {
+        "properties": {
+          "siteId": {
+            "location": "params",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "expiresInSeconds": {
+            "location": "body",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          "folderId": {
+            "location": "body",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "accept": {
+            "location": "body",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "siteId"
+        ],
+        "clientOptions": []
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "token": {
+            "type": "string"
+          },
+          "expiresAt": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "token",
+          "expiresAt"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "id": "commentThreads.list",
       "method": "GET",
       "names": {
