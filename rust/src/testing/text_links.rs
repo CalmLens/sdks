@@ -77,7 +77,7 @@ fn patterns() -> &'static Patterns {
 pub(crate) fn text_links(text: &str) -> Vec<String> {
     // Every link, and every split one joined, holds a `.` or a `:`: without either a text has none,
     // which spares `regex_lite` a scan of a long text, such as a large upload's.
-    if !text.contains(['.', ':']) {
+    if !text.as_bytes().contains(&b'.') && !text.as_bytes().contains(&b':') {
         return Vec::new();
     }
     let patterns = patterns();

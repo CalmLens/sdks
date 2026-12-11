@@ -285,6 +285,43 @@ async fn declared_payload_sizes_are_checked_for_first_and_later_parts() {
     assert_eq!(mock.remaining_responses(), 0);
 }
 
+/// Base64 content may be a data URL and may hold whitespace, ASCII or Unicode, which is dropped
+/// before it is decoded.
+#[tokio::test]
+async fn base64_parts_drop_whitespace_and_a_data_url_prefix() {
+    let mock = MockServerClient::new().unwrap();
+    for encoded in [
+        "aGVsbG8=",
+        "data:text/plain;base64,aGVsbG8=",
+        "aGVs bG8=",
+        "aGVs\tbG8=",
+        "aGVs\r\nbG8=\n",
+        "aGVs\u{0B}bG8=",
+        "aGVs\u{0C}bG8=",
+        "aGVs\u{A0}bG8=",
+        "aGVs\u{2028}bG8=",
+    ] {
+        mock.enqueue(
+            200,
+            Asset::new(
+                "asset-1",
+                AssetClassificationStatus::Completed,
+                Some(AssetModerationDecision::Allowed),
+            ),
+        );
+        let part = Content {
+            payload: Payload::Base64(encoded.into()),
+            ..Content::text("")
+        }
+        .part(2, true);
+        mock.assets()
+            .upload_part(UploadPart::new("asset-1", part))
+            .await
+            .unwrap_or_else(|error| panic!("{encoded:?}: {error}"));
+        assert_eq!(mock.last_request().unwrap().body, b"hello", "{encoded:?}");
+    }
+}
+
 #[tokio::test]
 async fn mock_simulates_transport_failures() {
     let mock = MockServerClient::new().unwrap();

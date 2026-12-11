@@ -480,7 +480,11 @@ pub struct StoredContent {
 impl StoredContent {
     /// The parts joined in order.
     pub fn bytes(&self) -> Vec<u8> {
-        self.parts.values().flatten().copied().collect()
+        self.parts
+            .values()
+            .map(Vec::as_slice)
+            .collect::<Vec<_>>()
+            .concat()
     }
 }
 
@@ -1237,11 +1241,17 @@ struct UploadForm {
 }
 
 fn find_bytes(haystack: &[u8], needle: &[u8], from: usize) -> Option<usize> {
-    haystack
-        .get(from..)?
-        .windows(needle.len())
-        .position(|window| window == needle)
-        .map(|at| at + from)
+    // Steps between the needle's first byte rather than comparing at every offset, so a test
+    // build, which is unoptimized, reads a large upload's body quickly.
+    let (&first, rest) = needle.split_first()?;
+    let mut at = from;
+    loop {
+        let found = at + haystack.get(at..)?.iter().position(|&byte| byte == first)?;
+        if haystack.get(found + 1..found + needle.len())? == rest {
+            return Some(found);
+        }
+        at = found + 1;
+    }
 }
 
 /// Reads a raw upload's `multipart/form-data` body like the API: an `options` part, then a
@@ -3524,7 +3534,7 @@ impl Backend {
             return None;
         }
         let stored = self.storage.content.get(text(&asset["id"]))?;
-        Some(stored.parts.values().flatten().copied().collect())
+        Some(stored.bytes())
     }
 
     /// Gives a decided image its hash and the project's hash list matches, as the API records

@@ -781,13 +781,18 @@ pub(crate) fn upload_body(
             return Ok((RequestBody::Bytes(bytes), Some(size)));
         }
         Payload::Base64(encoded) => {
-            let mut encoded: String = encoded
-                .rsplit(";base64,")
-                .next()
-                .unwrap_or("")
-                .chars()
-                .filter(|c| !c.is_whitespace())
-                .collect();
+            let encoded = encoded.rsplit(";base64,").next().unwrap_or("");
+            // Whitespace is dropped; most base64 has none, and a large part isn't copied a
+            // character at a time to find that out.
+            let spaced = !encoded.is_ascii()
+                || [b'\t', b'\n', 0x0B, 0x0C, b'\r', b' ']
+                    .iter()
+                    .any(|space| encoded.as_bytes().contains(space));
+            let mut encoded: String = if spaced {
+                encoded.chars().filter(|c| !c.is_whitespace()).collect()
+            } else {
+                encoded.to_owned()
+            };
             if multipart && !encoded.len().is_multiple_of(4) {
                 return Err(crate::error::invalid_payload(
                     "Split bytes before base64-encoding each part",
