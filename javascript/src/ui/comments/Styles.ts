@@ -79,7 +79,9 @@ export const COMMENTS_STYLES = `
   border: 1px solid var(--calmlens-border); border-radius: var(--calmlens-radius);
   background: linear-gradient(var(--calmlens-surface), var(--calmlens-surface)), var(--calmlens-site-background, Canvas);
   color: inherit;
-  box-shadow: 0 8px 24px color-mix(in srgb, CanvasText 16%, transparent);
+  /* Always a dark shadow, never a light glow: barely there on light pages, a little deeper on dark ones. */
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.08);
+  box-shadow: 0 4px 12px light-dark(rgb(0 0 0 / 0.08), rgb(0 0 0 / 0.32));
 }
 /* The picture row: the picture beside Change picture and Remove, with any note under them. */
 .calmlens-comments__avatar-settings { display: flex; align-items: center; gap: 12px; padding: 4px; }
