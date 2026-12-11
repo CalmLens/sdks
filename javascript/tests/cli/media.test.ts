@@ -5,6 +5,7 @@ import { join } from "node:path";
 import {
   clientTarget,
   cloudinarySource,
+  itemFromUrl,
   listSource,
   type MediaImportItem,
   type MediaImportSourceReader,
@@ -14,6 +15,7 @@ import {
   readCloudinaryCredentials,
   sendMediaImport,
 } from "../../src/cli/media";
+import { CalmLensError } from "../../src/client/CalmLensError";
 import { createMockApiKey, MockCalmLensServerClient } from "../../src/testing";
 
 /** A target that records each public ID it's given and imports it. */
@@ -55,21 +57,37 @@ describe("Cloudinary delivery URLs", () => {
       parseCloudinaryUrl(
         "https://res.cloudinary.com/demo/image/upload/c_fill,w_200/e_sepia/v1700000000/products/shoes/red%20pair.jpg",
       ),
-    ).toEqual({ publicId: "products/shoes/red pair", format: "jpg", resourceType: "image" });
+    ).toEqual({
+      publicId: "products/shoes/red pair",
+      format: "jpg",
+      resourceType: "image",
+      originalUrl:
+        "https://res.cloudinary.com/demo/image/upload/v1700000000/products/shoes/red%20pair.jpg",
+    });
+    // Without a version, every leading transformation goes from the original's URL.
+    expect(
+      itemFromUrl(
+        "https://res.cloudinary.com/demo/image/upload/c_fill,w_200/t_thumb/cats/tabby.png",
+      ),
+    ).toMatchObject({
+      url: "https://res.cloudinary.com/demo/image/upload/cats/tabby.png",
+      publicId: "cats/tabby",
+    });
   });
 
   test("reads a URL without a version, a custom domain and a raw file", () => {
     expect(
       parseCloudinaryUrl("https://res.cloudinary.com/demo/video/upload/clips/intro.mp4"),
-    ).toEqual({ publicId: "clips/intro", format: "mp4", resourceType: "video" });
+    ).toMatchObject({ publicId: "clips/intro", format: "mp4", resourceType: "video" });
     expect(parseCloudinaryUrl("https://media.example.com/image/upload/v1/logo.png")).toEqual({
       publicId: "logo",
       format: "png",
       resourceType: "image",
+      originalUrl: "https://media.example.com/image/upload/v1/logo.png",
     });
     expect(
       parseCloudinaryUrl("https://res.cloudinary.com/demo/raw/upload/v2/docs/terms.pdf"),
-    ).toEqual({ publicId: "docs/terms.pdf", format: null, resourceType: "raw" });
+    ).toMatchObject({ publicId: "docs/terms.pdf", format: null, resourceType: "raw" });
   });
 
   test("leaves other URLs alone", () => {
@@ -317,7 +335,57 @@ describe("sending", () => {
         resumed: false,
       });
       expect(batches).toEqual([2, 4, 5]);
+
+      // The failure is kept: the next run sends only it again, and reports every run's totals.
+      const retried: string[] = [];
+      const again = await sendMediaImport({
+        source: listSource(
+          "cloudinary",
+          ["a", "b", "c", "d", "e"].map((id) => item(id)),
+          2,
+        ),
+        target: recording(retried),
+        statePath,
+      });
+      expect(retried).toEqual(["c"]);
+      expect(again).toEqual({ imported: 4, skipped: 1, failed: [], resumed: true });
       expect(await exists(statePath)).toBe(false);
+    });
+  });
+
+  test("an invalid key or missing permission stops the import without saving the page as done", async () => {
+    await withTempDir(async (dir) => {
+      const statePath = join(dir, "progress.json");
+      const items = ["a", "b", "c", "d"].map((id) => item(id));
+      let refusing = true;
+      const sent: string[] = [];
+      const target: MediaImportTarget = {
+        upload: async ({ publicId }) => {
+          if (refusing && publicId === "c")
+            throw new CalmLensError("api-key/invalid", { status: 401 });
+          sent.push(publicId);
+          return "imported";
+        },
+      };
+      await expect(
+        sendMediaImport({ source: listSource("x", items, 2), target, statePath, concurrency: 1 }),
+      ).rejects.toMatchObject({ code: "api-key/invalid" });
+      expect(sent).toEqual(["a", "b"]);
+      // The first page is saved as done; the second, which it stopped on, isn't.
+      expect(JSON.parse(await readFile(statePath, "utf8"))).toMatchObject({
+        cursor: "0",
+        done: 2,
+        failed: [],
+      });
+
+      refusing = false;
+      const result = await sendMediaImport({
+        source: listSource("x", items, 2),
+        target,
+        statePath,
+      });
+      expect(sent).toEqual(["a", "b", "c", "d"]);
+      expect(result).toEqual({ imported: 4, skipped: 0, failed: [], resumed: true });
     });
   });
 

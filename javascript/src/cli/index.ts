@@ -494,6 +494,8 @@ const main = async () => {
       say(
         `Imported ${result.imported}, skipped ${result.skipped} already there, ${result.failed.length} failed.\n`,
       );
+      if (result.failed.length)
+        say(`Run the same command again to retry the ones that failed, from ${statePath}.\n`);
       if (json) printJson(result);
       if (result.failed.length) process.exitCode = 1;
     } catch (error) {

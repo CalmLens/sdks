@@ -54,11 +54,19 @@ const isTransformation = (segment: string) =>
 /**
  * The public ID, format and resource type of a Cloudinary delivery URL
  * (`https://res.cloudinary.com/<cloud>/<resource type>/upload/[transformations/][v123/]<public ID>.<format>`),
- * or undefined for any other URL. Raw files keep their extension in the public ID.
+ * or undefined for any other URL. Raw files keep their extension in the public ID. `originalUrl`
+ * is the same file without its transformations: the original, not a derivative.
  */
 export const parseCloudinaryUrl = (
   value: string,
-): { publicId: string; format: string | null; resourceType: string } | undefined => {
+):
+  | {
+      publicId: string;
+      format: string | null;
+      resourceType: string;
+      originalUrl: string;
+    }
+  | undefined => {
   let url: URL;
   try {
     url = new URL(value);
@@ -83,11 +91,16 @@ export const parseCloudinaryUrl = (
   }
   const path = idSegments.join("/");
   if (!path) return undefined;
-  if (resourceType === "raw") return { publicId: path, format: null, resourceType };
+  const version = versionIndex === -1 ? [] : [rest[versionIndex] as string];
+  const original = {
+    resourceType,
+    originalUrl: `${url.origin}/${[...segments.slice(0, start), resourceType, deliveryType, ...version, ...idSegments].map(encodeURIComponent).join("/")}`,
+  };
+  if (resourceType === "raw") return { publicId: path, format: null, ...original };
   const dot = path.lastIndexOf(".");
   return dot > path.lastIndexOf("/") && dot !== -1
-    ? { publicId: path.slice(0, dot), format: path.slice(dot + 1), resourceType }
-    : { publicId: path, format: null, resourceType };
+    ? { publicId: path.slice(0, dot), format: path.slice(dot + 1), ...original }
+    : { publicId: path, format: null, ...original };
 };
 
 const nameOf = (publicId: string, format: string | null) => {
@@ -97,12 +110,15 @@ const nameOf = (publicId: string, format: string | null) => {
     : base;
 };
 
-/** An item for a bare URL: a Cloudinary URL's own public ID, else the URL's path. */
+/**
+ * An item for a bare URL: a Cloudinary URL's original (without transformations) and own public
+ * ID, else the URL and its path.
+ */
 export const itemFromUrl = (url: string): MediaImportItem => {
   const cloudinary = parseCloudinaryUrl(url);
   if (cloudinary) {
     return {
-      url,
+      url: cloudinary.originalUrl,
       publicId: cloudinary.publicId,
       folder: splitFolder(cloudinary.publicId).folder,
       name: nameOf(cloudinary.publicId, cloudinary.format),
@@ -397,23 +413,44 @@ export interface MediaImportFailure {
   message: string;
 }
 
-/** Progress saved after each batch, so an interrupted import resumes at the batch it was on. */
+/**
+ * Codes that no other item would get past: the key or its permissions. The import stops at once,
+ * without saving the page it was on as done.
+ */
+const STOPPING_CODES = new Set([
+  "auth/unauthenticated",
+  "auth/permission-denied",
+  "api-key/missing",
+  "api-key/invalid",
+  "api-key/project-mismatch",
+  "api-key/not-accepted",
+]);
+
+/**
+ * Progress saved after each batch, so an interrupted import resumes at the batch it was on, with
+ * what every run gave so far and the items that failed, which the next run sends again.
+ */
 interface MediaImportState {
   source: string;
   /** The cursor of the page being imported. */
   cursor: string | null;
   /** Items of that page already sent. */
   done: number;
-  totals: { imported: number; skipped: number; failed: number };
+  /** Every page is in: only `failed` is left to send again. */
+  complete?: boolean;
+  totals: { imported: number; skipped: number };
+  failed: (MediaImportFailure & { item: MediaImportItem })[];
 }
 
 export const mediaImportStatePath = (base: string) => `${base}.calmlens-media-import.json`;
 
 /**
  * Imports every page of `source`, sending up to `concurrency` uploads at once and saving progress
- * after each page to `statePath`. A run with the same source resumes at the page it stopped on;
- * the state is removed once every page is in. An asset the project already has (by `externalId`)
- * is skipped by the API, so resending one is harmless.
+ * after each page to `statePath`. A run with the same source first sends again the items earlier
+ * runs couldn't import, then resumes at the page it stopped on; the state is removed once every
+ * page is in and nothing failed. The totals and failures returned cover every run. An asset the
+ * project already has (by `externalId`) is skipped by the API, so resending one is harmless. An
+ * invalid key or missing permission stops the import at once (`STOPPING_CODES`).
  */
 export const sendMediaImport = async (options: {
   source: MediaImportSourceReader;
@@ -432,58 +469,86 @@ export const sendMediaImport = async (options: {
     source: options.source.key,
     cursor: null,
     done: 0,
-    totals: { imported: 0, skipped: 0, failed: 0 },
+    totals: { imported: 0, skipped: 0 },
+    failed: [],
   };
   try {
     const saved = JSON.parse(await readFile(options.statePath, "utf8")) as MediaImportState;
-    if (saved.source === state.source && Number.isInteger(saved.done)) state = saved;
+    if (
+      saved.source === state.source &&
+      Number.isInteger(saved.done) &&
+      Array.isArray(saved.failed)
+    )
+      state = saved;
   } catch {
     // No saved progress: start at the beginning.
   }
-  const resumed = state.cursor !== null || state.done > 0;
-  const failed: MediaImportFailure[] = [];
-  let imported = 0;
-  let skipped = 0;
+  const resumed = state.cursor !== null || state.done > 0 || state.failed.length > 0;
   let sent = 0;
-  let resumeOffset = state.done;
-  for await (const page of options.source.pages(state.cursor)) {
-    const pending = page.items.slice(resumeOffset);
-    resumeOffset = 0;
-    state = { ...state, cursor: page.cursor, done: page.items.length - pending.length };
+  const save = () => writeFile(options.statePath, `${JSON.stringify(state)}\n`);
+
+  /** Sends `items`, adding their outcomes to the state; throws a stopping error once all settle. */
+  const sendAll = async (items: MediaImportItem[]) => {
+    const totals = { ...state.totals };
+    const failed: MediaImportState["failed"] = [];
+    let stopped: unknown;
     let next = 0;
     const worker = async () => {
-      while (next < pending.length) {
-        const item = pending[next++] as MediaImportItem;
+      while (next < items.length && stopped === undefined) {
+        const item = items[next++] as MediaImportItem;
         try {
           const outcome = await options.target.upload(item);
-          if (outcome === "imported") imported++;
-          else skipped++;
+          totals[outcome === "imported" ? "imported" : "skipped"]++;
         } catch (error) {
-          failed.push({
-            publicId: item.publicId,
-            code: error instanceof CalmLensError ? error.code : "failed",
-            message: error instanceof Error ? error.message : String(error),
-          });
+          const code = error instanceof CalmLensError ? error.code : "failed";
+          if (STOPPING_CODES.has(code)) stopped ??= error;
+          else
+            failed.push({
+              publicId: item.publicId,
+              code,
+              message: error instanceof Error ? error.message : String(error),
+              item,
+            });
         }
       }
     };
-    const before = { imported, skipped, failed: failed.length };
-    await Promise.all(Array.from({ length: Math.min(concurrency, pending.length) }, worker));
-    sent += pending.length;
+    await Promise.all(Array.from({ length: Math.min(concurrency, items.length) }, worker));
+    if (stopped !== undefined) throw stopped;
+    sent += items.length;
+    return { totals, failed };
+  };
+
+  if (state.failed.length) {
+    const retried = await sendAll(state.failed.map(({ item }) => item));
+    state = { ...state, totals: retried.totals, failed: retried.failed };
+    await save();
+    options.onBatch?.({ ...state.totals, failed: state.failed.length, sent });
+  }
+  let resumeOffset = state.done;
+  const pages = state.complete ? [] : options.source.pages(state.cursor);
+  for await (const page of pages) {
+    const pending = page.items.slice(resumeOffset);
+    resumeOffset = 0;
+    state = { ...state, cursor: page.cursor, done: page.items.length - pending.length };
+    const result = await sendAll(pending);
     state = {
       ...state,
       done: page.items.length,
-      totals: {
-        imported: state.totals.imported + imported - before.imported,
-        skipped: state.totals.skipped + skipped - before.skipped,
-        failed: state.totals.failed + failed.length - before.failed,
-      },
+      totals: result.totals,
+      failed: [...state.failed, ...result.failed],
     };
-    await writeFile(options.statePath, `${JSON.stringify(state)}\n`);
-    options.onBatch?.({ imported, skipped, failed: failed.length, sent });
+    await save();
+    options.onBatch?.({ ...state.totals, failed: state.failed.length, sent });
   }
-  await rm(options.statePath, { force: true });
-  return { imported, skipped, failed, resumed };
+  if (state.failed.length) {
+    state = { ...state, complete: true };
+    await save();
+  } else await rm(options.statePath, { force: true });
+  return {
+    ...state.totals,
+    failed: state.failed.map(({ item: _item, ...failure }) => failure),
+    resumed,
+  };
 };
 
 // ------ The CalmLens side
