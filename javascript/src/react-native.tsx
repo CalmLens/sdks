@@ -1,6 +1,7 @@
-// React Native components for uploads and assets: `CalmLensUploader`, `CalmLensAsset` and the
-// `useCalmLensUpload` hook for your own upload UI. They render the same upload queue, messages and
-// asset states as the web components, with React Native's own views and no native modules.
+// React Native components for uploads, assets and comments: `CalmLensUploader`, `CalmLensAsset`,
+// `CalmLensComments` and the `useCalmLensUpload` hook for your own upload UI. They render the same
+// upload queue, messages and asset states as the web components, with React Native's own views and
+// no native modules.
 
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -39,6 +40,13 @@ import { useOwnController, useUploadSnapshot } from "./ui/ReactUpload";
 import { type CalmLensTheme, resolveTheme } from "./ui/Theme";
 import type { UploadFile, UploadItem } from "./ui/UploadController";
 
+export {
+  CalmLensComments,
+  type CalmLensCommentsProps,
+  type HumanCheckWebViewProps,
+  humanCheckPageUrl,
+  type NativeCommenterTokenSource,
+} from "./react-native-comments";
 // Not `./ui`: its stream player loads hls.js, which native players never need.
 export * from "./ui/Core";
 export {

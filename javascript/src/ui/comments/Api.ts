@@ -100,14 +100,17 @@ export class CommentsApi {
       session?: boolean;
     } = {},
   ): Promise<T> {
-    const url = new URL(`${this.origin}${path}`);
-    for (const [name, value] of options.query ?? []) url.searchParams.append(name, value);
+    // Built by hand rather than with `URL`, whose query support React Native lacks.
+    const query = (options.query ?? [])
+      .map(([name, value]) => `${encodeURIComponent(name)}=${encodeURIComponent(value)}`)
+      .join("&");
+    const url = `${this.origin}${path}${query ? `?${query}` : ""}`;
     const headers: Record<string, string> = { ...options.headers };
     if (options.body !== undefined) headers["content-type"] = "application/json";
     if (options.session && this.session) headers.authorization = `Bearer ${this.session}`;
     let response: Response;
     try {
-      response = await this.#fetch(url.href, {
+      response = await this.#fetch(url, {
         method,
         headers,
         body: options.body === undefined ? undefined : JSON.stringify(options.body),
