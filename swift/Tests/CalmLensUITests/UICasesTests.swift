@@ -157,6 +157,7 @@ import ViewInspector
 
     @MainActor init(_ element: Element) {
       let shown = (try? element.text().string()) ?? (try? element.button().labelView().text().string())
+        ?? (try? element.link().labelView().text().string())
       let input = try? element.textField().input()
       text = shown ?? ""
       label = (try? element.accessibilityLabel().string()) ?? shown ?? ""

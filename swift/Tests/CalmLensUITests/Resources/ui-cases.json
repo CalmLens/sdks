@@ -35,6 +35,7 @@
                 "status": "open",
                 "commentCount": 2,
                 "settings": {
+                  "branding": false,
                   "signIn": {
                     "sso": true,
                     "email": false
@@ -243,6 +244,7 @@
                 "status": "open",
                 "commentCount": 0,
                 "settings": {
+                  "branding": false,
                   "signIn": {
                     "sso": true,
                     "email": false
@@ -344,6 +346,7 @@
                 "status": "open",
                 "commentCount": 2,
                 "settings": {
+                  "branding": false,
                   "signIn": {
                     "sso": true,
                     "email": false
@@ -547,6 +550,7 @@
                 "status": "open",
                 "commentCount": 2,
                 "settings": {
+                  "branding": false,
                   "signIn": {
                     "sso": true,
                     "email": false
@@ -734,6 +738,7 @@
                 "status": "open",
                 "commentCount": 2,
                 "settings": {
+                  "branding": false,
                   "signIn": {
                     "sso": true,
                     "email": false
@@ -863,6 +868,7 @@
                 "status": "open",
                 "commentCount": 2,
                 "settings": {
+                  "branding": false,
                   "signIn": {
                     "sso": true,
                     "email": false
@@ -1006,6 +1012,7 @@
                 "status": "closed",
                 "commentCount": 2,
                 "settings": {
+                  "branding": false,
                   "signIn": {
                     "sso": true,
                     "email": false
@@ -1077,6 +1084,192 @@
       ]
     },
     {
+      "name": "a thread with CalmLens branding shows the CalmLens link at its foot",
+      "view": "comments",
+      "props": {
+        "siteId": "site_ui",
+        "thread": "article-ui",
+        "commenterToken": null
+      },
+      "exchanges": [
+        {
+          "request": {
+            "method": "GET",
+            "path": "/v1/comment-sites/site_ui/comments",
+            "query": [
+              [
+                "thread",
+                "article-ui"
+              ]
+            ],
+            "headers": {
+              "authorization": {
+                "$absent": true
+              }
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "thread": {
+                "threadId": "cthr_ui",
+                "status": "open",
+                "commentCount": 1,
+                "settings": {
+                  "branding": true,
+                  "signIn": {
+                    "sso": true,
+                    "email": false
+                  },
+                  "reactions": true,
+                  "avatarUploaderId": null,
+                  "sort": "newest",
+                  "theme": {
+                    "colorScheme": "light",
+                    "primary": "#5b4cf5",
+                    "background": null,
+                    "surface": null,
+                    "radius": 8,
+                    "fontFamily": null
+                  },
+                  "font": null,
+                  "humanCheck": "off"
+                }
+              },
+              "comments": [
+                {
+                  "id": "cmt_1",
+                  "parentId": null,
+                  "depth": 0,
+                  "author": {
+                    "id": "cmtr_ada",
+                    "name": "Ada",
+                    "avatarUrl": null
+                  },
+                  "body": "Body of cmt_1",
+                  "status": "published",
+                  "featured": false,
+                  "likes": 0,
+                  "liked": false,
+                  "own": false,
+                  "replyCount": 0,
+                  "createdAt": 1765000000000,
+                  "editedAt": null
+                }
+              ],
+              "nextCursor": null
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "expect": {
+            "id": "comments.powered-by",
+            "text": {
+              "message": "comments.poweredBy"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "a thread without CalmLens branding shows no CalmLens link",
+      "view": "comments",
+      "props": {
+        "siteId": "site_ui",
+        "thread": "article-ui",
+        "commenterToken": null
+      },
+      "exchanges": [
+        {
+          "request": {
+            "method": "GET",
+            "path": "/v1/comment-sites/site_ui/comments",
+            "query": [
+              [
+                "thread",
+                "article-ui"
+              ]
+            ],
+            "headers": {
+              "authorization": {
+                "$absent": true
+              }
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "thread": {
+                "threadId": "cthr_ui",
+                "status": "open",
+                "commentCount": 1,
+                "settings": {
+                  "branding": false,
+                  "signIn": {
+                    "sso": true,
+                    "email": false
+                  },
+                  "reactions": true,
+                  "avatarUploaderId": null,
+                  "sort": "newest",
+                  "theme": {
+                    "colorScheme": "light",
+                    "primary": "#5b4cf5",
+                    "background": null,
+                    "surface": null,
+                    "radius": 8,
+                    "fontFamily": null
+                  },
+                  "font": null,
+                  "humanCheck": "off"
+                }
+              },
+              "comments": [
+                {
+                  "id": "cmt_1",
+                  "parentId": null,
+                  "depth": 0,
+                  "author": {
+                    "id": "cmtr_ada",
+                    "name": "Ada",
+                    "avatarUrl": null
+                  },
+                  "body": "Body of cmt_1",
+                  "status": "published",
+                  "featured": false,
+                  "likes": 0,
+                  "liked": false,
+                  "own": false,
+                  "replyCount": 0,
+                  "createdAt": 1765000000000,
+                  "editedAt": null
+                }
+              ],
+              "nextCursor": null
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "expect": {
+            "id": "comment.cmt_1.body",
+            "text": {
+              "literal": "Body of cmt_1"
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "comments.powered-by",
+            "exists": false
+          }
+        }
+      ]
+    },
+    {
       "name": "a banned reader sees the notice in place of the composer and can't reply",
       "view": "comments",
       "props": {
@@ -1135,6 +1328,7 @@
                 "status": "open",
                 "commentCount": 2,
                 "settings": {
+                  "branding": false,
                   "signIn": {
                     "sso": true,
                     "email": false
@@ -1274,6 +1468,7 @@
                 "status": "open",
                 "commentCount": 2,
                 "settings": {
+                  "branding": false,
                   "signIn": {
                     "sso": true,
                     "email": false
@@ -1401,6 +1596,7 @@
                 "status": "open",
                 "commentCount": 2,
                 "settings": {
+                  "branding": false,
                   "signIn": {
                     "sso": true,
                     "email": false
@@ -1507,6 +1703,7 @@
                 "status": "open",
                 "commentCount": 3,
                 "settings": {
+                  "branding": false,
                   "signIn": {
                     "sso": true,
                     "email": false
@@ -1598,6 +1795,7 @@
                 "status": "open",
                 "commentCount": 3,
                 "settings": {
+                  "branding": false,
                   "signIn": {
                     "sso": true,
                     "email": false
@@ -1708,6 +1906,7 @@
                 "status": "open",
                 "commentCount": 2,
                 "settings": {
+                  "branding": false,
                   "signIn": {
                     "sso": true,
                     "email": false
