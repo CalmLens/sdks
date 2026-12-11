@@ -429,6 +429,9 @@ export function CalmLensComments(props: CalmLensCommentsProps): ReactNode {
   };
 
   const signOut = () => {
+    // Ends the session on the server too, so its token can't be used again.
+    const ended = api.session;
+    if (ended) api.endSession(ended).catch(() => {});
     changeSession(null);
     void load(sort);
   };

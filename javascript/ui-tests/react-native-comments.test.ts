@@ -24,6 +24,7 @@ const messages = {
   like: "msg:like",
   likes: "{count}",
   signIn: "msg:sign-in",
+  signOut: "msg:sign-out",
   composerLabel: "msg:composer",
   replyTo: "msg:reply-to {name}",
   moreReplies: "msg:more-replies {count}",
@@ -177,6 +178,27 @@ const write = (view: ReturnType<typeof within>, label: string, text: string) =>
   fireEvent.change(view.getByLabelText(label), { target: { value: text } });
 
 describe("React Native CalmLensComments", () => {
+  it("signs the reader out on the server too, then reloads the thread signed out", async () => {
+    const api = serve({
+      "POST /sessions/sso": () => session(),
+      "GET /comments": () => page([comment("cmt_1")]),
+      "DELETE /sessions/current": () => new Response(null, { status: 204 }),
+    });
+    const onSessionChange = mock((_commenter: unknown) => {});
+    const view = mountComments(api, { getToken: async () => "clct_token", onSessionChange });
+
+    fireEvent.click(await view.findByRole("button", { name: "msg:sign-out" }));
+
+    await waitFor(() => expect(api.find("DELETE /sessions/current")).toHaveLength(1));
+    expect(api.find("DELETE /sessions/current")[0]?.headers.authorization).toBe(
+      "Bearer sess_grace",
+    );
+    expect(onSessionChange).toHaveBeenLastCalledWith(null);
+    await view.findByRole("button", { name: "msg:sign-in" });
+    await waitFor(() => expect(api.find("GET /comments").length).toBeGreaterThan(1));
+    expect(api.find("GET /comments").at(-1)?.headers.authorization).toBeUndefined();
+  });
+
   it("signs the app's user in with its token, then loads the thread and posts as them", async () => {
     const api = serve({
       "POST /sessions/sso": () => session(),
