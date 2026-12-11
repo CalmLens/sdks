@@ -16,8 +16,7 @@ const ERROR_MESSAGES = {
   "uploader/origin-not-allowed":
     "Uploads aren't allowed from this site. Add it to the preset's allowed sites.",
   "uploader/disabled": "Feedback uploads are paused right now. Please try again later.",
-  "uploader/not-found":
-    "This form isn't set up yet. Check the uploader ID and its access setting.",
+  "uploader/not-found": "This form isn't set up yet. Check the uploader ID and its access setting.",
   "uploader/token-required":
     "This form isn't set up yet. Check the uploader ID and its access setting.",
   "sdk/transport-error": "We couldn't reach the server. Please try again.",

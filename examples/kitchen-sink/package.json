@@ -1,0 +1,29 @@
+{
+  "name": "calmlens-kitchen-sink",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Every CalmLens feature in one locally runnable React app: moderation, review, events, uploaders, delivery, versions, search, hash lists, lenses, sites, Comments, Authors, avatars and data requests.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "check": "tsc --noEmit && biome check .",
+    "test": "bun test tests"
+  },
+  "dependencies": {
+    "calmlens": "file:../../javascript",
+    "react": "19.2.0",
+    "react-dom": "19.2.0"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.5.15",
+    "@types/bun": "^1.4.4",
+    "@types/react": "19.2.2",
+    "@types/react-dom": "19.2.2",
+    "@vitejs/plugin-react": "5.1.0",
+    "typescript": "5.9.3",
+    "vite": "7.1.12"
+  }
+}

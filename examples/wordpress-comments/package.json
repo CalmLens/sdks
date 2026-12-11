@@ -10,6 +10,12 @@
     "start": "bun build-widget.ts && docker compose up",
     "import": "docker compose run --rm --no-deps cli wp calmlens-comments import",
     "stop": "docker compose down",
-    "reset": "docker compose down --volumes"
+    "reset": "docker compose down --volumes",
+    "check": "tsc --noEmit && biome check ."
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.5.15",
+    "@types/bun": "^1.4.4",
+    "typescript": "5.9.3"
   }
 }

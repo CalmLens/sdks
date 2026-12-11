@@ -48,7 +48,8 @@ type Action =
   | "sites:read"
   | "sites:write"
   | "comments:read"
-  | "comments:write";
+  | "comments:write"
+  | "project:manage";
 
 /** The fields this launcher sets on an uploader, as the private API accepts them. */
 type PresetSettings = {
@@ -310,6 +311,46 @@ export const examples: Record<string, Example> = {
       command: ["bun", "run", "dev", ...args],
       env: { ...calmlensEnv(credentials), CALMLENS_TEST_INPUT_KEY: credentials.testInputKey },
     }),
+  },
+  "kitchen-sink": {
+    name: "Kitchen sink",
+    mock: false,
+    // Every feature: uploads, decisions and reviews, delivery, versions and the trash, plus the
+    // project's configuration (site, uploaders, lenses, hash lists, policies, Comments and
+    // authors), which project:manage covers.
+    grants: [
+      "assets:read",
+      "assets:download",
+      "assets:create",
+      "assets:update",
+      "assets:delete",
+      "assets:share",
+      "folders:read",
+      "project:manage",
+    ],
+    run: (credentials, args) => {
+      // A fresh secret for each run, shared by `calmlens listen` and the app's webhook receiver.
+      const webhookSecret = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("hex");
+      return {
+        cwd: `${examplesDirectory}kitchen-sink`,
+        // Vite and the kitchen sink's server on http://localhost:6416.
+        command: ["bun", "run", "dev", ...args],
+        env: {
+          ...calmlensEnv(credentials),
+          CALMLENS_TEST_INPUT_KEY: credentials.testInputKey,
+          CALMLENS_WEBHOOK_SECRET: webhookSecret,
+        },
+        // Forwards the project's events to the app as signed webhook deliveries, from whichever
+        // API CALMLENS_API_URL names (local here, production under run-sdk-example.ts).
+        companions: [
+          [
+            "sh",
+            "-c",
+            'exec bun x calmlens listen --api-url "$CALMLENS_API_URL" --forward-to http://localhost:6416/api/webhooks/calmlens',
+          ],
+        ],
+      };
+    },
   },
   "wordpress-comments": {
     name: "WordPress comments",
@@ -585,8 +626,7 @@ if (import.meta.main) {
     process.stdout.write(
       `${example.name} is using the ${example.name} (local) project on ${api}.\n`,
     );
-    if (credentials.uploaderId)
-      process.stdout.write(`Uploader: ${credentials.uploaderId}\n`);
+    if (credentials.uploaderId) process.stdout.write(`Uploader: ${credentials.uploaderId}\n`);
   }
   const children = [
     ...(plan.companions ?? []).map((command) =>

@@ -1,0 +1,423 @@
+// Hosted Comments with single sign-on, Authors, avatars and data subject requests.
+
+import { CalmLensComments, CalmLensUploader } from "calmlens/react";
+import { getCommentCounts } from "calmlens/ui";
+import { useEffect, useState } from "react";
+import { call, post, type Reader } from "../api";
+import { Action, Failure, Json, Section, Status, useConfig, useLoad } from "../ui";
+
+const THREADS = [
+  { id: "kitchen-sink-recipes", title: "Weeknight recipes" },
+  { id: "kitchen-sink-garden", title: "Garden notes" },
+];
+
+const THEMES = {
+  Default: { colorScheme: "auto", primary: null, radius: null, fontFamily: null },
+  Forest: { colorScheme: "light", primary: "#2f6b3a", radius: 4, fontFamily: "serif" },
+  Night: { colorScheme: "dark", primary: "#8b7bff", radius: 14, fontFamily: null },
+} as const;
+
+/** The app's pretend sign-in, shared by the Comments and Avatars pages. */
+function useReader() {
+  const session = useLoad(() => call<{ reader: Reader | null; readers: Reader[] }>("/api/session"));
+  return {
+    reader: session.value?.reader ?? null,
+    readers: session.value?.readers ?? [],
+    signIn: async (readerId: string) => {
+      await post("/api/sign-in", { readerId });
+      session.reload();
+    },
+    signOut: async () => {
+      await post("/api/sign-out");
+      session.reload();
+    },
+  };
+}
+
+function SignIn({ session }: { session: ReturnType<typeof useReader> }) {
+  return (
+    <fieldset className="row">
+      <legend className="visually-hidden">Sign in to the app</legend>
+      {session.reader ? (
+        <>
+          Signed in to the app as <strong>{session.reader.name}</strong>
+          <Action label="Sign out" onRun={session.signOut} />
+        </>
+      ) : (
+        <>
+          Not signed in to the app.
+          {session.readers.map((reader) => (
+            <Action
+              key={reader.id}
+              label={`Sign in as ${reader.name}`}
+              onRun={() => session.signIn(reader.id)}
+            />
+          ))}
+        </>
+      )}
+    </fieldset>
+  );
+}
+
+export function CommentsPage() {
+  const config = useConfig();
+  const session = useReader();
+  const [thread, setThread] = useState<(typeof THREADS)[number]>(THREADS[0]);
+  const [counts, setCounts] = useState<Record<string, number> | null>(null);
+  const comments = useLoad(() =>
+    call<{
+      items: {
+        id: string;
+        body: string;
+        status: string;
+        featured: boolean;
+        commenter?: { name: string };
+      }[];
+    }>("/api/comments"),
+  );
+  useEffect(() => {
+    // One request from the browser for every thread's count, with no API key.
+    getCommentCounts({
+      siteId: config.siteId,
+      threads: THREADS.map((item) => item.id),
+      ...(config.apiUrl ? { baseUrl: config.apiUrl } : {}),
+    }).then(setCounts, () => setCounts(null));
+  }, [config]);
+  return (
+    <>
+      <Section
+        title="Hosted Comments"
+        note={
+          <>
+            <code>&lt;CalmLensComments&gt;</code> (the React wrapper of{" "}
+            <code>&lt;calmlens-comments&gt;</code>) keyed by a thread ID. Signed in to the app, the
+            server signs a commenter token (<code>commenterTokens.sign</code>) and the widget signs
+            in as that reader; signed out, readers confirm an email code. Readers react, reply and
+            report, every comment is moderated before it appears, and new comments arrive live in
+            every open tab. Counts come from <code>getCommentCounts</code>; posting passes the
+            site's human check.
+          </>
+        }
+      >
+        <SignIn session={session} />
+        <div className="row" role="tablist" aria-label="Threads">
+          {THREADS.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              role="tab"
+              aria-selected={item.id === thread.id}
+              className={item.id === thread.id ? "primary" : "secondary"}
+              onClick={() => setThread(item)}
+            >
+              {item.title} {counts ? `(${counts[item.id] ?? 0})` : ""}
+            </button>
+          ))}
+        </div>
+        <CalmLensComments
+          // A new session or thread starts a fresh widget.
+          key={`${thread.id}-${session.reader?.id ?? "signed-out"}`}
+          site={config.siteId}
+          thread={thread.id}
+          title={thread.title}
+          url={`${window.location.origin}/comments#${thread.id}`}
+          baseUrl={config.apiUrl}
+          cdnBaseUrl={config.cdnUrl}
+          live
+          getToken={async () =>
+            session.reader
+              ? (await post<{ token: string | null }>("/api/commenter-token")).token
+              : null
+          }
+          onCountChange={(count) => setCounts((value) => ({ ...value, [thread.id]: count }))}
+        />
+      </Section>
+      <Section
+        title="Theme"
+        note={
+          <>
+            The site's theme (colour scheme, primary colour, corner radius and font) styles both the
+            comments and the uploader; <code>sites.update({"{ theme }"})</code> changes it for every
+            page that shows them. Reload the widget to see it.
+          </>
+        }
+      >
+        <div className="row">
+          {Object.entries(THEMES).map(([name, theme]) => (
+            <Action key={name} label={`Use ${name}`} onRun={() => post("/api/site", { theme })} />
+          ))}
+        </div>
+      </Section>
+      <Section
+        title="Moderating comments from the server"
+        note={
+          <>
+            <code>comments.list</code> reads the site's comments with their status, and{" "}
+            <code>comments.update</code> removes, restores or features one.
+          </>
+        }
+      >
+        <Failure error={comments.error} />
+        <Action label="Refresh" onRun={async () => comments.reload()} />
+        <ul className="list">
+          {comments.value?.items.map((comment) => (
+            <li key={comment.id}>
+              <span>
+                <strong>{comment.commenter?.name ?? "Someone"}</strong>: {comment.body}
+              </span>
+              <Status value={comment.status} />
+              {comment.status === "removed" ? (
+                <Action
+                  label="Restore"
+                  onRun={async () => {
+                    await call(`/api/comments/${comment.id}`, {
+                      method: "PATCH",
+                      json: { status: "published" },
+                    });
+                    comments.reload();
+                  }}
+                />
+              ) : (
+                <Action
+                  label="Remove"
+                  kind="danger"
+                  onRun={async () => {
+                    await call(`/api/comments/${comment.id}`, {
+                      method: "PATCH",
+                      json: { status: "removed" },
+                    });
+                    comments.reload();
+                  }}
+                />
+              )}
+              <Action
+                label={comment.featured ? "Unfeature" : "Feature"}
+                onRun={async () => {
+                  await call(`/api/comments/${comment.id}`, {
+                    method: "PATCH",
+                    json: { featured: !comment.featured },
+                  });
+                  comments.reload();
+                }}
+              />
+            </li>
+          ))}
+        </ul>
+      </Section>
+    </>
+  );
+}
+
+interface AuthorView {
+  authorId: string;
+  status: "active" | "watched" | "suspended" | "banned";
+  statusUntil: number | null;
+  statusReason: string | null;
+  strikes: number;
+  lastSeenAt: number;
+}
+
+export function AuthorsPage() {
+  const authors = useLoad(() => call<{ items: AuthorView[] }>("/api/authors"));
+  const [signals, setSignals] = useState<{ authorId: string; items: unknown[] } | null>(null);
+  const setStatus = async (author: AuthorView, status: AuthorView["status"], days?: number) => {
+    await call(`/api/authors/${encodeURIComponent(author.authorId)}`, {
+      method: "PATCH",
+      json: {
+        status,
+        statusUntil: days ? Date.now() + days * 24 * 60 * 60 * 1000 : null,
+        reason: `Set to ${status} in the kitchen sink`,
+      },
+    });
+    authors.reload();
+  };
+  return (
+    <Section
+      title="Authors: status, strikes and bans"
+      note={
+        <>
+          Every commenter (and every upload's <code>authorId</code>) is an author. Blocked content
+          adds strikes; <code>authors.update</code> watches, suspends (until a time) or bans an
+          author, whose new posts are then held or refused, and <code>authors.listSignals</code>{" "}
+          shows the bot and spam signals recorded for them. <code>sites.listAuthors</code> lists
+          those active on this site.
+        </>
+      }
+    >
+      <Failure error={authors.error} />
+      {authors.value?.items.length === 0 ? (
+        <p className="muted">Post a comment on the Comments page first.</p>
+      ) : null}
+      <ul className="list">
+        {authors.value?.items.map((author) => (
+          <li key={author.authorId}>
+            <code>{author.authorId}</code> <Status value={author.status} />
+            <span className="muted">
+              {author.strikes} strikes
+              {author.statusUntil ? `, until ${new Date(author.statusUntil).toLocaleString()}` : ""}
+            </span>
+            <Action label="Watch" onRun={() => setStatus(author, "watched")} />
+            <Action label="Suspend 1 day" onRun={() => setStatus(author, "suspended", 1)} />
+            <Action label="Ban" kind="danger" onRun={() => setStatus(author, "banned")} />
+            <Action label="Reinstate" onRun={() => setStatus(author, "active")} />
+            <Action
+              label="Signals"
+              onRun={async () =>
+                setSignals({
+                  authorId: author.authorId,
+                  items: (
+                    await call<{ items: unknown[] }>(
+                      `/api/authors/${encodeURIComponent(author.authorId)}/signals`,
+                    )
+                  ).items,
+                })
+              }
+            />
+          </li>
+        ))}
+      </ul>
+      {signals ? (
+        <Json
+          label={`Signals for ${signals.authorId} (${signals.items.length})`}
+          value={signals.items}
+        />
+      ) : null}
+    </Section>
+  );
+}
+
+export function AvatarsPage() {
+  const config = useConfig();
+  const session = useReader();
+  const [avatar, setAvatar] = useState<{ assetId: string; status?: string } | null>(null);
+  const cdn = config.cdnUrl ?? "https://cdn.calmlens.com/v1";
+  return (
+    <Section
+      title="Avatars"
+      note={
+        <>
+          Profile pictures go through their own uploader (public images, token access): the server
+          signs a token for the signed-in user with an external ID of theirs, and the picture is
+          shown through the <code>@{config.lenses.avatar}</code> lens (a 256×256 face-centred crop).
+          In Comments, readers can also upload a picture of their own from the account menu, because
+          the site allows commenter pictures.
+        </>
+      }
+    >
+      <SignIn session={session} />
+      {session.reader ? (
+        <CalmLensUploader
+          key={session.reader.id}
+          uploaderId={config.uploaders.avatars}
+          baseUrl={config.apiUrl}
+          cdnBaseUrl={config.cdnUrl}
+          accept="image/*"
+          camera
+          token={async () =>
+            (
+              await post<{ token: string }>("/api/upload-token", {
+                kind: "avatars",
+                externalId: `avatar-${session.reader?.id}-${Date.now()}`,
+              })
+            ).token
+          }
+          onUploaded={(upload) => setAvatar({ assetId: upload.assetId, status: upload.status })}
+        />
+      ) : (
+        <p className="muted">Sign in to upload a profile picture.</p>
+      )}
+      {avatar ? (
+        <figure className="avatar">
+          <img
+            src={`${cdn}/assets/${config.projectId}/${avatar.assetId}/rendered/@${config.lenses.avatar}`}
+            alt={`${session.reader?.name ?? "Reader"}'s profile`}
+            width={128}
+            height={128}
+          />
+          <figcaption>
+            <Status value={avatar.status ?? null} />
+          </figcaption>
+        </figure>
+      ) : null}
+    </Section>
+  );
+}
+
+interface CommenterView {
+  id: string;
+  name: string;
+  avatarUrl?: string | null;
+}
+
+export function PrivacyPage() {
+  const commenters = useLoad(() => call<{ items: CommenterView[] }>("/api/commenters"));
+  const [exported, setExported] = useState<{ id: string; data: unknown } | null>(null);
+  return (
+    <Section
+      title="Data subject requests (GDPR)"
+      note={
+        <>
+          For a reader's access request, <code>commenters.export</code> returns everything stored
+          about a commenter (profile, comments, reactions and reports) as JSON; for erasure,{" "}
+          <code>commenters.delete</code> deletes the commenter and their comments,{" "}
+          <code>commenters.deleteAvatar</code> just their picture, and <code>authors.delete</code>{" "}
+          an author's record. Asset content is removed with <code>assets.removeContent</code> or
+          deleted with <code>assets.delete</code>.
+        </>
+      }
+    >
+      <Failure error={commenters.error} />
+      {commenters.value?.items.length === 0 ? (
+        <p className="muted">Post a comment on the Comments page first.</p>
+      ) : null}
+      <ul className="list">
+        {commenters.value?.items.map((commenter) => (
+          <li key={commenter.id}>
+            <span>{commenter.name}</span>
+            <code>{commenter.id}</code>
+            <Action
+              label="Export"
+              onRun={async () =>
+                setExported({
+                  id: commenter.id,
+                  data: await call(`/api/commenters/${commenter.id}/export`),
+                })
+              }
+            />
+            {commenter.avatarUrl ? (
+              <Action
+                label="Delete picture"
+                onRun={async () => {
+                  await call(`/api/commenters/${commenter.id}/avatar`, { method: "DELETE" });
+                  commenters.reload();
+                }}
+              />
+            ) : null}
+            <Action
+              label="Delete commenter"
+              kind="danger"
+              onRun={async () => {
+                if (!window.confirm(`Delete ${commenter.name} and their comments?`)) return;
+                await call(`/api/commenters/${commenter.id}`, { method: "DELETE" });
+                commenters.reload();
+              }}
+            />
+          </li>
+        ))}
+      </ul>
+      {exported ? (
+        <>
+          <Json label={`Export of ${exported.id}`} value={exported.data} />
+          <a
+            href={URL.createObjectURL(
+              new Blob([JSON.stringify(exported.data, null, 2)], { type: "application/json" }),
+            )}
+            download={`${exported.id}.json`}
+          >
+            Download the export
+          </a>
+        </>
+      ) : null}
+    </Section>
+  );
+}

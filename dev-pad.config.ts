@@ -57,6 +57,10 @@ export default defineConfig({
       // It has no offline demo, so it always uses the local instance.
       mock: false,
     }),
+    example("kitchen-sink", "Kitchen sink (React)", [6416], "http://localhost:6416", [], {
+      // It has no offline demo, so it always uses the local instance.
+      mock: false,
+    }),
     {
       // A static page that uploads through the preset ID in app.js; it has no API key to provision.
       id: "feedback-form-static",

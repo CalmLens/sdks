@@ -18,6 +18,12 @@ jobs:
           python-version: "3.10"
       - name: Install SDK
         run: python -m pip install ./python
+      - name: Compile
+        run: python -m compileall -q .
+        working-directory: examples/link-board-python
+      - name: Lint
+        run: pipx run ruff==0.17.7 check .
+        working-directory: examples/link-board-python
       - name: Tests
         run: python -m unittest discover -v
         working-directory: examples/link-board-python
@@ -52,6 +58,12 @@ jobs:
           ruby-version: "3.3"
           working-directory: examples/comment-thread-ruby
           bundler-cache: true
+      - name: Syntax Check
+        run: |
+          for file in $(git ls-files '*.rb'); do
+            output="$(ruby -wc "$file" 2>&1)" || { echo "$output"; exit 1; }
+            [ "$output" = "Syntax OK" ] || { echo "$file: $output"; exit 1; }
+          done
       - name: Tests
         run: bundle exec ruby -W app_test.rb
   java-example:
@@ -106,8 +118,11 @@ jobs:
       - name: Calmgram
         run: bun run check && bun run build && bun run test
         working-directory: examples/calmgram
+      - name: Install Feedback Form
+        run: bun install --frozen-lockfile --ignore-scripts
+        working-directory: examples/feedback-form-static
       - name: Feedback Form
-        run: bun run sdk && bun run test
+        run: bun run check && bun run sdk && bun run test
         working-directory: examples/feedback-form-static
       - name: Install Mobile Uploads
         run: bun install --frozen-lockfile --ignore-scripts
@@ -133,6 +148,18 @@ jobs:
       - name: News Site
         run: bun run check && bun run test && bun run build
         working-directory: examples/news-site-react
+      - name: Install WordPress Comments
+        run: bun install --frozen-lockfile --ignore-scripts
+        working-directory: examples/wordpress-comments
+      - name: WordPress Comments
+        run: bun run check && bun run widget
+        working-directory: examples/wordpress-comments
+      - name: Install Kitchen Sink
+        run: bun install --frozen-lockfile --ignore-scripts
+        working-directory: examples/kitchen-sink
+      - name: Kitchen Sink
+        run: bun run check && bun run test && bun run build
+        working-directory: examples/kitchen-sink
 
   widget-playground:
     runs-on: ubuntu-latest
@@ -185,6 +212,8 @@ jobs:
           coverage: none
       - name: Validate
         run: composer validate --strict
+      - name: Lint
+        run: git ls-files -z '*.php' artisan | xargs -0 -n1 php -l
       - name: Install
         run: composer install --no-interaction --prefer-dist
       - name: Tests
@@ -205,7 +234,23 @@ jobs:
           coverage: none
       - name: Validate
         run: composer validate --strict
+      - name: Lint
+        run: git ls-files -z '*.php' | xargs -0 -n1 php -l
       - name: Install
         run: composer install --no-interaction --prefer-dist
       - name: Tests
         run: composer test
+
+  php-wordpress:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: examples/wordpress-comments
+    steps:
+      - uses: actions/checkout@v6
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.2.35"
+          coverage: none
+      - name: Lint
+        run: git ls-files -z '*.php' | xargs -0 -n1 php -l

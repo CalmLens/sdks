@@ -46,21 +46,21 @@ with the decision is in [`feedback.js`](feedback.js):
 | `allowed`, `limited`, `age-restricted` | Sends the feedback. Screenshots are only seen by your team, so restricted ones are fine.                                                   |
 | Still `pending` after 15 seconds       | Sends the feedback; your team sees the screenshot once it's checked.                                                                       |
 | `blocked`, `purged`                    | Doesn't send it. The widget says the image breaks the content rules, and the visitor keeps their message and picks a different screenshot. |
-| An upload error                        | Shows a message for its code, such as `uploader/daily-limit-reached`, and sending again retries the upload.                           |
+| An upload error                        | Shows a message for its code, such as `uploader/daily-limit-reached`, and sending again retries the upload.                                |
 
 ## 1. Create the uploader
 
 In the CalmLens portal, open [Uploaders](https://calmlens.com/portal/uploaders), choose **New preset** and set:
 
-| Setting                           | Value for this example                                                               |
-| --------------------------------- | ------------------------------------------------------------------------------------ |
-| Who can upload?                   | **Anyone with the preset ID**                                                        |
-| Daily upload limit                | Required. The most uploads each client IP/address group can submit per UTC day, for example `100`.             |
-| Allowed sites                     | `http://localhost:6406`                                                              |
-| File types                        | `image/*`                                                                            |
-| Maximum file size (MB)            | For example `10`.                                                                    |
-| Show the decision to the uploader | On, so the page can say when a screenshot breaks your policy.                        |
-| Folder and visibility             | Where uploads go. Leave visibility private unless you want to show uploads publicly. |
+| Setting                           | Value for this example                                                                             |
+| --------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Who can upload?                   | **Anyone with the preset ID**                                                                      |
+| Daily upload limit                | Required. The most uploads each client IP/address group can submit per UTC day, for example `100`. |
+| Allowed sites                     | `http://localhost:6406`                                                                            |
+| File types                        | `image/*`                                                                                          |
+| Maximum file size (MB)            | For example `10`.                                                                                  |
+| Show the decision to the uploader | On, so the page can say when a screenshot breaks your policy.                                      |
+| Folder and visibility             | Where uploads go. Leave visibility private unless you want to show uploads publicly.               |
 
 Copy the preset ID and paste it into `UPLOADER_ID` in [`config.js`](config.js).
 
@@ -98,7 +98,8 @@ To try a preset without editing `config.js`, set `CALMLENS_UPLOADER_ID` (and
 `CALMLENS_API_URL` for a CalmLens instance other than `https://api.calmlens.com/v1`) when starting
 the server, which then serves `config.js` from them.
 
-Run the tests for the form's logic with `bun test`.
+Run the tests for the form's logic with `bun test`. After `bun install`, `bun run check` type-checks and
+lints the example.
 
 ### Using a published SDK release
 

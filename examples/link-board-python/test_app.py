@@ -9,8 +9,17 @@ from urllib.parse import urlencode
 from calmlens import Asset, AssetModeration, CalmLensError
 from calmlens.testing import MockCalmLensServerClient
 
-from app import (RECHECK_SECONDS, Board, ConfigurationError, InvalidInput, Moderator, create_moderator, explain,
-                 make_handler, validate_url)
+from app import (
+    RECHECK_SECONDS,
+    Board,
+    ConfigurationError,
+    InvalidInput,
+    Moderator,
+    create_moderator,
+    explain,
+    make_handler,
+    validate_url,
+)
 from demo import DemoModerator, seed
 
 

@@ -2,8 +2,6 @@
 from __future__ import annotations
 
 import argparse
-from html import escape
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import ipaddress
 import logging
 import os
@@ -11,10 +9,21 @@ import secrets
 import threading
 import time
 import uuid
+from html import escape
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlencode, urlsplit
 
-from calmlens import (Asset, AssetModeration, CalmLensConnectionError, CalmLensError, CalmLensServerClient,
-                      EvaluatedCategoryResult, PartialCategoryResult)
+from calmlens import (
+    Asset,
+    AssetModeration,
+    CalmLensConnectionError,
+    CalmLensError,
+    CalmLensServerClient,
+    EvaluatedCategoryResult,
+    PartialCategoryResult,
+)
+
+logger = logging.getLogger(__name__)
 
 HOST = "127.0.0.1"
 DEFAULT_PORT = 6401
@@ -325,7 +334,7 @@ class Board:
             try:
                 asset = self.moderator.retrieve(asset_id)
             except CalmLensError as error:
-                logging.warning("Could not refresh %s: %s (request %s)", asset_id, error.code, error.request_id)
+                logger.warning("Could not refresh %s: %s (request %s)", asset_id, error.code, error.request_id)
                 continue
             update = self._read_page(asset, link)
             with self.lock:
@@ -360,7 +369,7 @@ class Board:
         try:
             return self.moderator.children(asset_id)
         except CalmLensError as error:
-            logging.warning("Could not list parts of %s: %s", asset_id, error.code)
+            logger.warning("Could not list parts of %s: %s", asset_id, error.code)
             return []
 
     @staticmethod
@@ -572,8 +581,8 @@ def make_handler(board: Board):
             except CalmLensError as error:
                 # Logged for the operator (with the request ID to quote to support); the member
                 # gets a fixed message, never the SDK's error text.
-                logging.warning("CalmLens request failed: %s (status %s, request %s)", error.code, error.status,
-                                error.request_id)
+                logger.warning("CalmLens request failed: %s (status %s, request %s)", error.code, error.status,
+                               error.request_id)
                 unreachable = isinstance(error, CalmLensConnectionError)
                 self.send_page("CalmLens could not be reached. Please try again." if unreachable else "The request to CalmLens failed. Please try again.", 502)
                 return
