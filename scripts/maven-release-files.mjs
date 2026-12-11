@@ -2,8 +2,11 @@
 // release tag's GitHub release (release-java-sdk.yml). After `mvn -P release verify` has built and
 // signed the jars, it copies the jar, sources jar, javadoc jar and pom with their `.asc`
 // signatures into one folder under their Maven names, and writes a `.sha1` and `.md5` for each.
+// The Android library (calmlens-android) releases from the same tag: Gradle publishes its aar,
+// sources jar, javadoc jar and pom to the build's `release` folder, where the workflow signs them.
 //
 //   node scripts/maven-release-files.mjs java 0.44.0 "$RUNNER_TEMP/maven"
+//   node scripts/maven-release-files.mjs java/android 0.44.0 "$RUNNER_TEMP/maven" calmlens-android
 //
 // Prints each file it wrote. Fails when any signed file is missing, so a release is never partial.
 
@@ -12,11 +15,22 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-export const ARTIFACT_ID = "calmlens-sdk";
+export const ARTIFACTS = ["calmlens-sdk", "calmlens-android"];
 
-/** Where each Maven file of a release comes from, relative to the Maven project. */
-export const releaseSources = (version) => {
-  const base = `${ARTIFACT_ID}-${version}`;
+/** Where each Maven file of a release comes from, relative to the artifact's project. */
+export const releaseSources = (version, artifact = "calmlens-sdk") => {
+  if (!ARTIFACTS.includes(artifact)) throw new Error(`Unknown artifact ${artifact}`);
+  const base = `${artifact}-${version}`;
+  if (artifact === "calmlens-android") {
+    // Gradle's publication, in the Maven layout, with each signature beside its file.
+    const folder = `calmlens-android/build/release/com/calmlens/calmlens-android/${version}`;
+    return [`${base}.aar`, `${base}-sources.jar`, `${base}-javadoc.jar`, `${base}.pom`].flatMap(
+      (name) => [
+        [name, `${folder}/${name}`],
+        [`${name}.asc`, `${folder}/${name}.asc`],
+      ],
+    );
+  }
   return [
     [`${base}.jar`, `target/${base}.jar`],
     [`${base}-sources.jar`, `target/${base}-sources.jar`],
@@ -31,9 +45,9 @@ export const releaseSources = (version) => {
 };
 
 /** Copies a release's signed files into `out` with their checksums, and lists every file written. */
-export function writeReleaseFiles(project, version, out) {
+export function writeReleaseFiles(project, version, out, artifact = "calmlens-sdk") {
   if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error(`Invalid version ${version}`);
-  const sources = releaseSources(version);
+  const sources = releaseSources(version, artifact);
   const missing = sources.filter(([, source]) => !existsSync(join(project, source)));
   if (missing.length)
     throw new Error(`Missing release files: ${missing.map(([, source]) => source).join(", ")}`);
@@ -51,7 +65,8 @@ export function writeReleaseFiles(project, version, out) {
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const [project, version, out] = process.argv.slice(2);
+  const [project, version, out, artifact] = process.argv.slice(2);
   if (!project || !version || !out) throw new Error("Pass the Maven project, version and folder.");
-  for (const name of writeReleaseFiles(project, version, out)) process.stdout.write(`${name}\n`);
+  for (const name of writeReleaseFiles(project, version, out, artifact))
+    process.stdout.write(`${name}\n`);
 }

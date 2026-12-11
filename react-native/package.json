@@ -16,6 +16,7 @@
   "main": "build/index.js",
   "types": "build/index.d.ts",
   "files": [
+    "app.plugin.js",
     "build",
     "src",
     "ios/*.swift",

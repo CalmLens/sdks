@@ -6,11 +6,12 @@ import { join } from "node:path";
 import test from "node:test";
 import { releaseSources, writeReleaseFiles } from "./maven-release-files.mjs";
 
-const signedProject = (version) => {
+const signedProject = (version, artifact) => {
   const project = mkdtempSync(join(tmpdir(), "maven-release-"));
-  mkdirSync(join(project, "target"));
-  for (const [name, source] of releaseSources(version))
+  for (const [name, source] of releaseSources(version, artifact)) {
+    mkdirSync(join(project, source, ".."), { recursive: true });
     writeFileSync(join(project, source), `bytes of ${name}`);
+  }
   return project;
 };
 
@@ -52,6 +53,24 @@ test("a release missing a signature writes nothing", () => {
     rmSync(join(project, "target/calmlens-sdk-1.2.3-javadoc.jar.asc"));
     assert.throws(() => writeReleaseFiles(project, "1.2.3", out), /javadoc\.jar\.asc/);
     assert.deepEqual(readdirSync(project).includes("out"), false);
+  } finally {
+    rmSync(project, { recursive: true, force: true });
+  }
+});
+
+test("the Android library's release is its signed Gradle publication, with an aar", () => {
+  const project = signedProject("1.2.3", "calmlens-android");
+  const out = join(project, "out");
+  try {
+    const written = writeReleaseFiles(project, "1.2.3", out, "calmlens-android");
+    assert.deepEqual(written.toSorted(), readdirSync(out).toSorted());
+    for (const name of [".aar", "-sources.jar", "-javadoc.jar", ".pom"].map(
+      (kind) => `calmlens-android-1.2.3${kind}`,
+    ))
+      for (const file of [name, `${name}.asc`])
+        assert.equal(readFileSync(join(out, file), "utf8"), `bytes of ${file}`);
+    assert.equal(written.length, 24);
+    assert.throws(() => releaseSources("1.2.3", "calmlens-ios"), /Unknown artifact/);
   } finally {
     rmSync(project, { recursive: true, force: true });
   }

@@ -34,6 +34,7 @@ android {
   publishing {
     singleVariant("release") {
       withSourcesJar()
+      withJavadocJar()
     }
   }
 
@@ -73,8 +74,14 @@ dependencies {
   testImplementation("junit:junit:4.13.2")
 }
 
+// The CalmLens Maven repository serves each release's aar, jars and pom (and no Gradle module
+// metadata), so the pom alone describes the dependencies.
+tasks.withType<GenerateModuleMetadata> { enabled = false }
+
 afterEvaluate {
   publishing {
+    // Where the release workflow (release-java-sdk.yml) signs the files and gathers them.
+    repositories { maven { name = "release"; url = uri(layout.buildDirectory.dir("release")) } }
     publications {
       register<MavenPublication>("release") {
         from(components["release"])

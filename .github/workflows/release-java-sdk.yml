@@ -1,8 +1,10 @@
 name: Publish Java SDK
 
 # Publishes java/ to the CalmLens Maven repository (https://maven.calmlens.com) as
-# com.calmlens:calmlens-sdk, with sources and javadoc jars, GPG signatures and checksums. Versions up
-# to 0.43.0 are on Maven Central, which now charges to publish an SDK for a commercial service.
+# com.calmlens:calmlens-sdk, and java/android's Compose views as com.calmlens:calmlens-android (an
+# aar) of the same version, each with sources and javadoc jars, GPG signatures and checksums; then
+# @calmlens/react-native to npm. Java SDK versions up to 0.43.0 are on Maven Central, which now
+# charges to publish an SDK for a commercial service.
 #
 # When a merged release plan includes Java and its commit's SDK Tests and SDK examples runs have
 # passed, the tag job tags `java-sdk/v<version>`, and the publish job builds and signs that tag's
@@ -160,3 +162,104 @@ jobs:
             [ "$(sha1sum "$name" | cut -d' ' -f1)" = "$(cat "$name.sha1")" ]
             [ "$(md5sum "$name" | cut -d' ' -f1)" = "$(cat "$name.md5")" ]
           done
+      # The Android library, from the same tag: Gradle publishes it to the build's release folder,
+      # where each file is signed with the same key.
+      - name: Check whether the repository serves the Android library
+        id: android-published
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          status=$(curl -s -o /dev/null -w '%{http_code}' "$REPOSITORY/com/calmlens/calmlens-android/$VERSION/calmlens-android-$VERSION.pom")
+          case "$status" in
+            200) echo "calmlens-android $VERSION is already on $REPOSITORY"; echo "published=true" >> "$GITHUB_OUTPUT" ;;
+            404) echo "published=false" >> "$GITHUB_OUTPUT" ;;
+            *) echo "::error::$REPOSITORY answered $status"; exit 1 ;;
+          esac
+      - uses: actions/setup-java@v4
+        if: steps.android-published.outputs.published == 'false'
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+          gpg-private-key: ${{ secrets.MAVEN_GPG_PRIVATE_KEY }}
+          gpg-passphrase: MAVEN_GPG_PASSPHRASE
+      - name: Build and sign the Android library
+        if: steps.android-published.outputs.published == 'false'
+        working-directory: java/android
+        env:
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.MAVEN_GPG_PASSPHRASE }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          ./gradlew --no-daemon :calmlens-android:publishReleasePublicationToReleaseRepository
+          cd "calmlens-android/build/release/com/calmlens/calmlens-android/$VERSION"
+          for file in *.aar *.jar *.pom; do
+            gpg --batch --yes --pinentry-mode loopback --passphrase "$MAVEN_GPG_PASSPHRASE" --armor --detach-sign "$file"
+          done
+      - name: Gather the Android library's files
+        if: steps.android-published.outputs.published == 'false'
+        working-directory: .
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          rm -rf "$RUNNER_TEMP/android"
+          node .release-tools/scripts/maven-release-files.mjs java/android "$VERSION" "$RUNNER_TEMP/android" calmlens-android
+          cd "$RUNNER_TEMP/android"
+          for signature in *.asc; do gpg --batch --verify "$signature" "${signature%.asc}"; done
+      - name: Attach and copy the Android library
+        if: steps.android-published.outputs.published == 'false'
+        working-directory: .
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if ! gh release view "$TAG" >/dev/null 2>&1; then
+            gh release create "$TAG" --verify-tag --latest=false --title "CalmLens Java SDK $VERSION" \
+              --notes "com.calmlens:calmlens-sdk and com.calmlens:calmlens-android $VERSION, served from $REPOSITORY. See https://calmlens.com/docs/sdk/java for installation."
+          fi
+          gh release upload "$TAG" "$RUNNER_TEMP"/android/* --clobber
+          curl -fsS --retry 3 -X POST "$REPOSITORY/-/sync/com.calmlens/calmlens-android/$VERSION"
+          curl -fsS "$REPOSITORY/com/calmlens/calmlens-android/maven-metadata.xml" | grep -q "<version>$VERSION</version>"
+
+  # @calmlens/react-native shows the Android library's views, so it releases with it, once the
+  # repository serves that version. npm trusted publishing for this workflow and the `npm`
+  # environment.
+  react-native:
+    needs: [tag, publish]
+    if: needs.tag.outputs.tag != ''
+    runs-on: macos-26
+    environment: npm
+    permissions:
+      id-token: write
+      contents: read
+    defaults:
+      run:
+        working-directory: react-native
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ needs.tag.outputs.tag }}
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.4.4"
+      # Trusted publishing needs npm 11.5.1 or later.
+      - run: npm install -g npm@11
+      - run: bun install --frozen-lockfile --ignore-scripts
+      - name: Check the package's version matches the tag
+        env:
+          TAG: ${{ needs.tag.outputs.tag }}
+        run: test "$TAG" = "java-sdk/v$(node -p 'require("./package.json").version')"
+      # The pod builds the Swift package's sources, copied in by prepack; checked on macOS first.
+      - name: Check the Swift sources build
+        working-directory: .
+        run: swift build
+      - name: Publish @calmlens/react-native
+        run: |
+          VERSION=$(node -p 'require("./package.json").version')
+          if npm view "@calmlens/react-native@$VERSION" version 2>/dev/null | grep -q "$VERSION"; then
+            echo "@calmlens/react-native@$VERSION is already on npm"
+          else
+            npm publish --provenance --access public
+          fi
