@@ -1227,7 +1227,13 @@ const checkNativeApps = (value: unknown): boolean | undefined => {
     throw invalidField("validation/invalid-type", "nativeApps", value);
   return value as boolean | undefined;
 };
-const COMMENT_SETTING_BOOLEANS = ["enabled", "reactions", "replyEmails", "avatarUploads"] as const;
+const COMMENT_SETTING_BOOLEANS = [
+  "enabled",
+  "reactions",
+  "replyEmails",
+  "avatarUploads",
+  "branding",
+] as const;
 const SITE_THEME_COLORS = ["primary", "background", "surface"] as const;
 /** The longest site origin, page URL and thread title the API takes (Site.ts, Comments.ts). */
 const SITE_ORIGIN_MAX_LENGTH = 253;

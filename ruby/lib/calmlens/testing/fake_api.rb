@@ -130,13 +130,13 @@ module CalmLens
       # How a site checks visitors are people (HumanCheck.ts); `invisible` when a new site leaves it out.
       HUMAN_CHECK_MODES = %w[off invisible always].freeze
       COMMENT_SORTS = %w[newest oldest top].freeze
-      COMMENT_SETTING_BOOLEANS = %w[enabled reactions replyEmails avatarUploads].freeze
+      COMMENT_SETTING_BOOLEANS = %w[enabled reactions replyEmails avatarUploads branding].freeze
       SITE_THEME_COLORS = %w[primary background surface].freeze
       # A new site's comments settings (DEFAULT_COMMENT_SETTINGS).
       DEFAULT_COMMENT_SETTINGS = {
         'enabled' => true, 'signIn' => { 'sso' => true, 'email' => true }.freeze, 'premoderation' => 'off',
         'newCommenterComments' => 3, 'sort' => 'newest', 'reactions' => true, 'replyEmails' => true, 'avatarUploads' => true,
-        'closeAfterDays' => nil
+        'closeAfterDays' => nil, 'branding' => true
       }.freeze
       # A new site's theme (DEFAULT_SITE_THEME).
       DEFAULT_SITE_THEME = {

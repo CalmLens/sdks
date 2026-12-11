@@ -16,6 +16,7 @@ public final class CommentSettingsParams extends ApiParams {
   private final @Nullable Boolean replyEmails;
   private final @Nullable Boolean avatarUploads;
   private final @Nullable Patch<Integer> closeAfterDays;
+  private final @Nullable Boolean branding;
 
   private CommentSettingsParams(Builder builder) {
     super(builder);
@@ -28,6 +29,7 @@ public final class CommentSettingsParams extends ApiParams {
     this.replyEmails = builder.replyEmails;
     this.avatarUploads = builder.avatarUploads;
     this.closeAfterDays = builder.closeAfterDays;
+    this.branding = builder.branding;
   }
 
   /** @return a builder with nothing set */
@@ -60,6 +62,9 @@ public final class CommentSettingsParams extends ApiParams {
   /** @return threads close to new comments this many days after their first, 1 to 3650: empty when unset or cleared; a cleared option is sent as null (see {@link #isCleared(String)}) */
   public java.util.Optional<Integer> getCloseAfterDays() { return java.util.Optional.ofNullable(closeAfterDays == null ? null : closeAfterDays.get()); }
 
+  /** @return whether the widget shows the "Comments by CalmLens" link; empty when unset */
+  public java.util.Optional<Boolean> getBranding() { return java.util.Optional.ofNullable(branding); }
+
   /**
    * @param name an option's API name
    * @return whether the option is cleared: sent as null
@@ -79,6 +84,7 @@ public final class CommentSettingsParams extends ApiParams {
     private @Nullable Boolean replyEmails;
     private @Nullable Boolean avatarUploads;
     private @Nullable Patch<Integer> closeAfterDays;
+    private @Nullable Boolean branding;
 
     private Builder() {}
 
@@ -142,6 +148,13 @@ public final class CommentSettingsParams extends ApiParams {
      * @return this builder
      */
     public Builder clearCloseAfterDays() { this.closeAfterDays = Patch.clear(); return this; }
+
+    /**
+     * @param value whether the widget shows a "Comments by CalmLens" link under the thread; turning
+     *     it off needs a payment method in the organisation's billing; null unsets it
+     * @return this builder
+     */
+    public Builder setBranding(@Nullable Boolean value) { this.branding = value; return this; }
 
     /**
      * @return the params

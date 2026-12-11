@@ -5,7 +5,7 @@ import "./Ids-DoIzlNM3.js";
 import "./LazySchema-BKMpWIaF.js";
 import "./Messages-CAx0COI8.js";
 import "./SiteTheme-BXbdrjLF.js";
-import { u as DEFAULT_COMMENT_SETTINGS } from "./Comments-C6yhfZ21.js";
+import { u as DEFAULT_COMMENT_SETTINGS } from "./Comments-ovFM1Vxy.js";
 import "./ZodUtils-DdEMz_Cc.js";
 import "zod";
 // packages/shared/src/Site.ts

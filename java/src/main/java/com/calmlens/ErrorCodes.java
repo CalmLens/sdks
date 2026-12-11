@@ -97,6 +97,8 @@ public final class ErrorCodes {
   public static final String USAGE_FREE_UPLOADS_EXHAUSTED = "usage/free-uploads-exhausted";
   /** {@code payment/billing-required} (HTTP 409). */
   public static final String BILLING_REQUIRED = "payment/billing-required";
+  /** {@code payment/payment-method-required} (HTTP 409). */
+  public static final String PAYMENT_METHOD_REQUIRED = "payment/payment-method-required";
   /** {@code usage/uploads-paused} (HTTP 402). */
   public static final String USAGE_UPLOADS_PAUSED = "usage/uploads-paused";
   /** {@code upload/unsupported-type} (HTTP 415). */
@@ -400,6 +402,7 @@ public final class ErrorCodes {
       Map.entry(MEDIA_DURATION_LIMIT, 422),
       Map.entry(USAGE_FREE_UPLOADS_EXHAUSTED, 403),
       Map.entry(BILLING_REQUIRED, 409),
+      Map.entry(PAYMENT_METHOD_REQUIRED, 409),
       Map.entry(USAGE_UPLOADS_PAUSED, 402),
       Map.entry(UPLOAD_UNSUPPORTED_TYPE, 415),
       Map.entry(UPLOAD_PAYLOAD_INVALID, 400),

@@ -14,6 +14,7 @@ import { type HumanCheckRequiredDetails, humanCheckAppearance } from "../../cont
 import { applySiteTheme } from "../SiteTheme";
 import type { UploadController, UploadControllerOptions } from "../UploadController";
 import {
+  COMMENTS_BRANDING_URL,
   type Commenter,
   type CommentLiveMessage,
   type CommentSort,
@@ -1250,6 +1251,15 @@ class CommentsWidgetView implements CommentsWidget {
         [
           ["newest", m.sortNewest],
           ["oldest", m.sortOldest],
+      if (this.#thread?.settings.branding) {
+        children.push(
+          el("p", { class: "calmlens-comments__branding" }, [
+            el("a", { href: COMMENTS_BRANDING_URL, target: "_blank", rel: "noopener" }, [
+              m.poweredBy,
+            ]),
+          ]),
+        );
+      }
           ["top", m.sortTop],
         ] as const
       ).map(([value, label]) => el("option", { value, selected: value === this.#sort }, [label])),

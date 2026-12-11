@@ -22,6 +22,7 @@ export const COMMENTS_STYLES = `
   --calmlens-muted: var(--calmlens-site-muted, color-mix(in srgb, currentColor 72%, transparent));
   --calmlens-link: var(--calmlens-site-link, var(--calmlens-accent));
   --calmlens-danger: var(--calmlens-site-danger, ${CALMLENS_THEME.danger});
+  --calmlens-comments-branding-color: var(--calmlens-muted);
   --calmlens-focus-ring: var(--calmlens-accent);
   --calmlens-focus-width: 2px;
   --calmlens-focus-offset: 2px;
@@ -155,3 +156,6 @@ export const COMMENTS_STYLES = `
 .calmlens-comments__more-replies { margin-block-start: 8px; padding-inline-start: 16px; }
 .calmlens-comments__more { display: grid; justify-items: center; gap: 8px; }
 `;
+.calmlens-comments__branding { margin: 0; font-size: 0.75em; text-align: end; }
+.calmlens-comments__branding a { color: var(--calmlens-comments-branding-color); text-decoration: none; }
+.calmlens-comments__branding a:hover { text-decoration: underline; }

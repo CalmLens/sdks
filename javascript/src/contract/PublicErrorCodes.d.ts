@@ -42,6 +42,7 @@ export declare const PUBLIC_ERROR_CODES: {
   readonly IMAGE_TOO_LARGE: RequestErrorCode;
   readonly USAGE_FREE_UPLOADS_EXHAUSTED: RequestErrorCode;
   readonly PAYMENT_BILLING_REQUIRED: RequestErrorCode;
+  readonly PAYMENT_METHOD_REQUIRED: RequestErrorCode;
   readonly USAGE_UPLOADS_PAUSED: RequestErrorCode;
   readonly UPLOAD_UNSUPPORTED_TYPE: RequestErrorCode;
   readonly UPLOAD_PAYLOAD_INVALID: RequestErrorCode;

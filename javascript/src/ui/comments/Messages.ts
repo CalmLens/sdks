@@ -14,6 +14,8 @@ export interface CommentsMessages {
   empty: string;
   closed: string;
   disabled: string;
+  /** The "Comments by CalmLens" link under the thread, and its accessible name. */
+  poweredBy: string;
   sort: string;
   sortNewest: string;
   sortOldest: string;
@@ -109,6 +111,7 @@ export const DEFAULT_COMMENTS_MESSAGES: CommentsMessages = {
   empty: "No comments yet. Start the conversation.",
   closed: "Comments are closed.",
   disabled: "Comments are turned off.",
+  poweredBy: "Comments by CalmLens",
   sort: "Sort by",
   sortNewest: "Newest",
   sortOldest: "Oldest",

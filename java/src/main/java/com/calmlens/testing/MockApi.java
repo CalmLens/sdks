@@ -3999,10 +3999,11 @@ final class MockApi {
   private static final List<String> COMMENT_PREMODERATIONS = List.of("off", "new-commenters", "all");
   private static final List<String> COMMENT_SORTS = List.of("newest", "oldest", "top");
   private static final List<String> COMMENT_STATUSES = List.of("published", "limited", "pending", "removed", "deleted");
-  private static final List<String> COMMENT_SETTING_BOOLEANS = List.of("enabled", "reactions", "replyEmails", "avatarUploads");
+  private static final List<String> COMMENT_SETTING_BOOLEANS = List.of("enabled", "reactions", "replyEmails", "avatarUploads",
+      "branding");
   private static final List<String> SITE_THEME_COLORS = List.of("primary", "background", "surface");
   private static final List<String> COMMENT_SETTINGS_KEYS = List.of("enabled", "signIn", "premoderation", "newCommenterComments",
-      "sort", "reactions", "replyEmails", "avatarUploads", "closeAfterDays");
+      "sort", "reactions", "replyEmails", "avatarUploads", "closeAfterDays", "branding");
   private static final List<String> SITE_THEME_KEYS = List.of("colorScheme", "primary", "background", "surface", "radius",
       "fontFamily");
 
@@ -4021,6 +4022,7 @@ final class MockApi {
     settings.addProperty("replyEmails", true);
     settings.addProperty("avatarUploads", true);
     settings.add("closeAfterDays", JsonNull.INSTANCE);
+    settings.addProperty("branding", true);
     return settings;
   }
 

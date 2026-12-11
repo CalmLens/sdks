@@ -947,12 +947,13 @@ _DOMAIN_CNAME_TARGET = "domains.calmlens.com"
 _COMMENT_PREMODERATIONS = ("off", "new-commenters", "all")
 _COMMENT_SORTS = ("newest", "oldest", "top")
 _COMMENT_STATUSES = ("published", "limited", "pending", "removed", "deleted")
-_COMMENT_SETTING_BOOLEANS = ("enabled", "reactions", "replyEmails", "avatarUploads")
+_COMMENT_SETTING_BOOLEANS = ("enabled", "reactions", "replyEmails", "avatarUploads", "branding")
 _SITE_THEME_COLORS = ("primary", "background", "surface")
 #: A new site's comments settings (Comments.ts, DEFAULT_COMMENT_SETTINGS).
 _DEFAULT_COMMENT_SETTINGS: dict[str, Any] = {
     "enabled": True, "signIn": {"sso": True, "email": True}, "premoderation": "off", "newCommenterComments": 3,
-    "sort": "newest", "reactions": True, "replyEmails": True, "avatarUploads": True, "closeAfterDays": None}
+    "sort": "newest", "reactions": True, "replyEmails": True, "avatarUploads": True, "closeAfterDays": None,
+    "branding": True}
 #: A new site's theme (SiteTheme.ts, DEFAULT_SITE_THEME).
 _DEFAULT_SITE_THEME: dict[str, Any] = {"colorScheme": "auto", "primary": None, "background": None, "surface": None,
                                        "radius": None, "fontFamily": None}

@@ -34,6 +34,9 @@ export type {
 /** The API's default base URL; the widget paths start with its `/v1`. */
 export const DEFAULT_COMMENTS_BASE_URL = "https://api.calmlens.com/v1";
 
+/** Where the "Comments by CalmLens" link under a thread goes, when the thread says to show it. */
+export const COMMENTS_BRANDING_URL = "https://calmlens.com/comments";
+
 /** Counts asked for in one request, as the API allows. */
 export const COMMENT_COUNTS_MAX_THREADS = 50;
 

@@ -8603,6 +8603,9 @@ pub struct CommentSettings {
     /// Days after a thread's creation when it closes to new comments, or None to keep it open.
     #[serde(default)]
     pub close_after_days: Option<u32>,
+    /// Whether the widget shows a "Comments by CalmLens" link under the thread. Turning it off
+    /// needs a payment method in the organisation's billing; the link shows while there is none.
+    pub branding: bool,
 }
 
 /// Comments settings to change: each one set changes, the rest stay (on a new site, the
@@ -8643,6 +8646,9 @@ pub struct CommentSettingsUpdate {
     /// open.
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
     pub close_after_days: Patch<u32>,
+    /// Whether the widget shows the "Comments by CalmLens" link.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub branding: Option<bool>,
 }
 impl CommentSettingsUpdate {
     /// No changes; set them with the methods below.
@@ -8692,6 +8698,12 @@ impl CommentSettingsUpdate {
     /// Days after a thread's creation when it closes, 1 to 3650.
     pub fn close_after_days(mut self, value: u32) -> Self {
         self.close_after_days = Patch::Value(value);
+        self
+    }
+    /// Whether the widget shows the "Comments by CalmLens" link; turning it off needs a payment
+    /// method on file.
+    pub fn branding(mut self, value: bool) -> Self {
+        self.branding = Some(value);
         self
     }
 }

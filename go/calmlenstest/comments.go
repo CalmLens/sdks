@@ -50,7 +50,7 @@ var (
 	commentSorts          = []string{"newest", "oldest", "top"}
 	commentStatuses       = []string{"published", "limited", "pending", "removed", "deleted"}
 	siteThemeColors       = []string{"primary", "background", "surface"}
-	commentSettingKeys    = []string{"enabled", "signIn", "premoderation", "newCommenterComments", "sort", "reactions", "replyEmails", "avatarUploads", "closeAfterDays"}
+	commentSettingKeys    = []string{"enabled", "signIn", "premoderation", "newCommenterComments", "sort", "reactions", "replyEmails", "avatarUploads", "closeAfterDays", "branding"}
 	siteThemeKeys         = []string{"colorScheme", "primary", "background", "surface", "radius", "fontFamily"}
 	// newestFirstOrdering is every comments list's order: createdAt, then ID, newest first.
 	newestFirstOrdering = []sortRule{{Field: "createdAt", Direction: sortDescending}, {Field: "id", Direction: sortDescending}}
@@ -61,6 +61,7 @@ func defaultCommentSettings() calmlens.JSON {
 	return calmlens.JSON{
 		"enabled": true, "signIn": calmlens.JSON{"sso": true, "email": true}, "premoderation": "off",
 		"newCommenterComments": 3, "sort": "newest", "reactions": true, "replyEmails": true, "avatarUploads": true, "closeAfterDays": nil,
+		"branding": true,
 	}
 }
 
@@ -223,7 +224,7 @@ func checkCommentSettings(value any, path string) (calmlens.JSON, error) {
 		return nil, err
 	}
 	checked := maps.Clone(settings)
-	for _, key := range []string{"enabled", "reactions", "replyEmails", "avatarUploads"} {
+	for _, key := range []string{"enabled", "reactions", "replyEmails", "avatarUploads", "branding"} {
 		if setting, ok := settings[key]; ok {
 			if _, isBool := setting.(bool); !isBool {
 				return nil, validation("validation/invalid-type", path+"."+key, setting)

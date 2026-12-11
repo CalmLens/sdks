@@ -58,6 +58,7 @@ const messages = {
   posted: "msg:posted",
   closed: "msg:closed",
   account: "msg:account",
+  poweredBy: "msg:powered-by",
   downloadData: "msg:download",
   deleteAccount: "msg:delete-account",
   deleteAccountConfirm: "msg:delete-account-confirm",
@@ -116,6 +117,7 @@ const thread = (
     avatarUploaderId: null,
     humanCheck: "off",
     ...settings,
+    branding: false,
   },
   ...overrides,
 });
@@ -362,6 +364,19 @@ describe("<calmlens-comments>", () => {
       "GET /comments": () => page([]),
     });
     const next = mountElement(api, { token: renamed });
+  it("links to CalmLens Comments under the thread only when the thread says to", async () => {
+    const shown = mountElement(
+      serve({ "GET /comments": () => page([], null, [{}, { branding: true }]) }),
+    );
+    const link = await within(shown).findByRole("link", { name: "msg:powered-by" });
+    expect(link.getAttribute("href")).toBe("https://calmlens.com/comments");
+    cleanup?.();
+
+    const hidden = mountElement(serve({ "GET /comments": () => page([comment("cmt_1")]) }));
+    await waitFor(() => expect(articles(hidden)).toEqual(["cmt_1"]));
+    expect(within(hidden).queryByRole("link", { name: "msg:powered-by" })).toBeNull();
+  });
+
     await within(next).findByText("msg:signed-in Grace Hopper");
     expect(api.find("POST /me/sso-profile")[0]?.body).toEqual({ token: renamed });
     expect(api.find("POST /me/sso-profile")[0]?.headers.authorization).toBe("Bearer sess_Grace");

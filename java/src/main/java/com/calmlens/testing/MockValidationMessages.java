@@ -1350,6 +1350,7 @@ final class MockValidationMessages {
       index.put("sites.create comments validation/invalid-type", 16);
       index.put("sites.create comments validation/unknown-field", 110);
       index.put("sites.create comments.avatarUploads validation/invalid-type", 14);
+      index.put("sites.create comments.branding validation/invalid-type", 14);
       index.put("sites.create comments.closeAfterDays validation/invalid-type", 20);
       index.put("sites.create comments.closeAfterDays validation/too-big", 84);
       index.put("sites.create comments.closeAfterDays validation/too-small", 106);
@@ -1378,12 +1379,12 @@ final class MockValidationMessages {
       index.put("sites.create origins.* validation/invalid-type", 18);
       index.put("sites.create origins.* validation/too-big", 92);
       index.put("sites.create theme validation/invalid-type", 16);
-      index.put("sites.create theme validation/unknown-field", 110);
     }
   }
 
   private static final class Keys3 {
     static void add(Map<String, Integer> index) {
+      index.put("sites.create theme validation/unknown-field", 110);
       index.put("sites.create theme.background validation/invalid-format", 114);
       index.put("sites.create theme.background validation/invalid-type", 18);
       index.put("sites.create theme.colorScheme validation/invalid-value", 25);
@@ -1487,6 +1488,7 @@ final class MockValidationMessages {
       index.put("sites.update comments validation/invalid-type", 16);
       index.put("sites.update comments validation/unknown-field", 110);
       index.put("sites.update comments.avatarUploads validation/invalid-type", 14);
+      index.put("sites.update comments.branding validation/invalid-type", 14);
       index.put("sites.update comments.closeAfterDays validation/invalid-type", 20);
       index.put("sites.update comments.closeAfterDays validation/too-big", 84);
       index.put("sites.update comments.closeAfterDays validation/too-small", 106);

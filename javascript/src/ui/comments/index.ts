@@ -14,6 +14,7 @@ export type {
 } from "./Api";
 export {
   COMMENT_COUNTS_MAX_THREADS,
+  COMMENTS_BRANDING_URL,
   CommentsApi,
   CommentsApiError,
   DEFAULT_COMMENTS_BASE_URL,

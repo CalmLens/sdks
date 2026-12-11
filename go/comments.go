@@ -111,6 +111,9 @@ type CommentSettings struct {
 	AvatarUploads bool `json:"avatarUploads"`
 	// CloseAfterDays closes threads this many days after they start, nil to keep them open.
 	CloseAfterDays *int `json:"closeAfterDays"`
+	// Branding is whether the widget shows a "Comments by CalmLens" link under the thread. Turning
+	// it off needs a payment method in the organisation's billing; the link shows while there is none.
+	Branding bool `json:"branding"`
 }
 
 // CommentSettingsUpdate is the comments settings to change; fields left unset stay as they are
@@ -126,6 +129,7 @@ type CommentSettingsUpdate struct {
 	ReplyEmails          *bool                `json:"replyEmails"`
 	AvatarUploads        *bool                `json:"avatarUploads"`
 	CloseAfterDays       Patch[int]           `json:"closeAfterDays"`
+	Branding             *bool                `json:"branding"`
 }
 
 // MarshalJSON encodes only the settings that are set.
@@ -156,6 +160,9 @@ func (o CommentSettingsUpdate) MarshalJSON() ([]byte, error) {
 		body["avatarUploads"] = *o.AvatarUploads
 	}
 	o.CloseAfterDays.put(body, "closeAfterDays")
+	if o.Branding != nil {
+		body["branding"] = *o.Branding
+	}
 	return json.Marshal(body)
 }
 

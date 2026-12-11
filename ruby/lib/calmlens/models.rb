@@ -347,7 +347,8 @@ module CalmLens
     reactions: ["reactions", nil],
     reply_emails: ["replyEmails", nil],
     avatar_uploads: ["avatarUploads", nil],
-    close_after_days: ["closeAfterDays", nil]
+    close_after_days: ["closeAfterDays", nil],
+    branding: ["branding", nil]
   )
 
   CommentThread.declare(

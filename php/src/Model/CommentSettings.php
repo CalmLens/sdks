@@ -19,6 +19,8 @@ use CalmLens\CalmLensObject;
  * @property-read bool $replyEmails
  * @property-read bool $avatarUploads whether commenters can upload their own profile picture
  * @property-read null|int $closeAfterDays
+ * @property-read bool $branding whether the widget shows a "Comments by CalmLens" link under the
+ *     thread; turning it off needs a payment method in the organisation's billing
  */
 final class CommentSettings extends CalmLensObject
 {

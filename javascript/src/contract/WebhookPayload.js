@@ -3,7 +3,7 @@ import { t as docPropertyInfo } from "./DocMetaTypes-Cu9F_Rmr.js";
 import { n as idField, o as primaryIdField, t as EXAMPLE_IDS } from "./Ids-DoIzlNM3.js";
 import { t as lazySchema } from "./LazySchema-BKMpWIaF.js";
 import { t as msg } from "./Messages-CAx0COI8.js";
-import "./Comments-C6yhfZ21.js";
+import "./Comments-ovFM1Vxy.js";
 import { t as CLASSIFICATION_CATEGORIES } from "./ModerationCategories-CRBcFHLU.js";
 import { t as hmacSha256Hex } from "./CryptoUtils-BLCa-oZe.js";
 import "./SharedConstants-CH8DiJ5i.js";

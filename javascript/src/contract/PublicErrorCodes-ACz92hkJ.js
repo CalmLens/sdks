@@ -495,6 +495,11 @@ const PUBLIC_ERROR_CODES = {
 		defaultMessage: "Set up billing to upload websites.",
 		status: 409
 	}),
+	PAYMENT_METHOD_REQUIRED: new ErrorCode({
+		id: "payment/payment-method-required",
+		defaultMessage: "Add a payment method in your organisation's billing before hiding the Comments by CalmLens link.",
+		status: 409
+	}),
 	USAGE_UPLOADS_PAUSED: new ErrorCode({
 		id: "usage/uploads-paused",
 		defaultMessage: "This upload would pass its organisation's usage limits, so it was refused. See details.reason; an owner can review them in Billing.",

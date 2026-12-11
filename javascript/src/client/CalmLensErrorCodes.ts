@@ -44,6 +44,7 @@ export const API_ERROR_CODES = {
   IMAGE_TOO_LARGE: "image/too-large",
   USAGE_FREE_UPLOADS_EXHAUSTED: "usage/free-uploads-exhausted",
   PAYMENT_BILLING_REQUIRED: "payment/billing-required",
+  PAYMENT_METHOD_REQUIRED: "payment/payment-method-required",
   USAGE_UPLOADS_PAUSED: "usage/uploads-paused",
   UPLOAD_UNSUPPORTED_TYPE: "upload/unsupported-type",
   UPLOAD_PAYLOAD_INVALID: "upload-payload/invalid",
@@ -337,6 +338,10 @@ export const API_ERROR_DEFINITIONS: Record<ApiErrorCode, ApiErrorDefinition> = {
   "payment/billing-required": {
     status: 409,
     message: "Set up billing to upload websites.",
+  },
+  "payment/payment-method-required": {
+    status: 409,
+    message: "Add a payment method in your organisation's billing before hiding the Comments by CalmLens link.",
   },
   "usage/uploads-paused": {
     status: 402,

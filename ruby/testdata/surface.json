@@ -2905,6 +2905,13 @@
       "kind": "conflict"
     },
     {
+      "code": "payment/payment-method-required",
+      "status": 409,
+      "retryable": false,
+      "local": false,
+      "kind": "conflict"
+    },
+    {
       "code": "usage/uploads-paused",
       "status": 402,
       "retryable": false,

@@ -311,7 +311,9 @@ module CalmLens
     ?reply_emails: bool,
     ?avatar_uploads: bool,
     # Days after a thread's first comment that it closes, 1 to 3650; nil never closes it.
-    ?close_after_days: Integer?
+    ?close_after_days: Integer?,
+    # The widget's "Comments by CalmLens" link; turning it off needs a payment method on file.
+    ?branding: bool
   }
   # How a site's comments and uploaders look: values left out take their defaults (create) or keep
   # their values (update). Colours are `#rrggbb`; nil follows the defaults.

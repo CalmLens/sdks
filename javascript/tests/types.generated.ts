@@ -1109,6 +1109,7 @@ type T_shared_66 = {
   replyEmails: boolean;
   avatarUploads: boolean;
   closeAfterDays: number | null;
+  branding: boolean;
 };
 type T_shared_67 = {
   colorScheme: "auto" | "light" | "dark";
@@ -1143,6 +1144,7 @@ type T_shared_68 = {
   replyEmails?: boolean;
   avatarUploads?: boolean;
   closeAfterDays?: number | null;
+  branding?: boolean;
 };
 type T_shared_69 = {
   colorScheme?: "auto" | "light" | "dark";

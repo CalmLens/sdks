@@ -1834,6 +1834,9 @@ class CommentSettings(CalmLensObject):
     avatar_uploads: bool
     #: Threads close to new comments this many days after their first; ``None`` never.
     close_after_days: Optional[int]
+    #: Whether the widget shows a "Comments by CalmLens" link under the thread. Turning it off
+    #: needs a payment method in the organisation's billing, and the link shows while there is none.
+    branding: bool
 
 
 class Site(CalmLensObject):
@@ -1943,6 +1946,7 @@ class CommentSettingsParams(TypedDict, total=False):
     reply_emails: bool
     avatar_uploads: bool
     close_after_days: Optional[int]
+    branding: bool
 
 
 class _CommentImportThreadRequired(TypedDict):

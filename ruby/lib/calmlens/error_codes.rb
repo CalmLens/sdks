@@ -47,6 +47,7 @@ module CalmLens
     IMAGE_TOO_LARGE = 'image/too-large'
     USAGE_FREE_UPLOADS_EXHAUSTED = 'usage/free-uploads-exhausted'
     PAYMENT_BILLING_REQUIRED = 'payment/billing-required'
+    PAYMENT_METHOD_REQUIRED = 'payment/payment-method-required'
     USAGE_UPLOADS_PAUSED = 'usage/uploads-paused'
     UPLOAD_UNSUPPORTED_TYPE = 'upload/unsupported-type'
     UPLOAD_PAYLOAD_INVALID = 'upload-payload/invalid'
@@ -207,6 +208,7 @@ module CalmLens
       'image/too-large' => 422,
       'usage/free-uploads-exhausted' => 403,
       'payment/billing-required' => 409,
+      'payment/payment-method-required' => 409,
       'usage/uploads-paused' => 402,
       'upload/unsupported-type' => 415,
       'upload-payload/invalid' => 400,

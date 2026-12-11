@@ -16,6 +16,7 @@ public final class CommentSettings extends CalmLensObject {
   @Required private Boolean replyEmails;
   @Required private Boolean avatarUploads;
   private Integer closeAfterDays;
+  @Required private Boolean branding;
 
   private CommentSettings() {}
 
@@ -45,4 +46,10 @@ public final class CommentSettings extends CalmLensObject {
 
   /** @return threads close to new comments this many days after their first; empty when they never close */
   public Optional<Integer> getCloseAfterDays() { return Optional.ofNullable(closeAfterDays); }
+
+  /**
+   * @return whether the widget shows a "Comments by CalmLens" link under the thread; the link shows
+   *     while the organisation has no payment method, whatever this says
+   */
+  public boolean getBranding() { return required(branding, "branding"); }
 }

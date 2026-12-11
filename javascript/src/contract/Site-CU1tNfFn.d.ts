@@ -1,4 +1,4 @@
-import { g as CommentSettings } from "./Comments-HcEOA4BK.js";
+import { g as CommentSettings } from "./Comments-BCYjeqmu.js";
 import * as zod from "zod";
 /**
  * Sites: the websites and apps a project serves directly to their visitors, each with the origins
@@ -42,6 +42,7 @@ declare const SITE_SCHEMA: zod.ZodObject<{
     replyEmails: zod.ZodBoolean;
     avatarUploads: zod.ZodBoolean;
     closeAfterDays: zod.ZodNullable<zod.ZodNumber>;
+    branding: zod.ZodBoolean;
   }, zod.core.$strict>;
   theme: zod.ZodObject<{
     colorScheme: zod.ZodEnum<{
@@ -91,6 +92,7 @@ declare const SITE_CREATE_BODY_SCHEMA: zod.ZodObject<{
     replyEmails: zod.ZodOptional<zod.ZodBoolean>;
     avatarUploads: zod.ZodOptional<zod.ZodBoolean>;
     closeAfterDays: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
+    branding: zod.ZodOptional<zod.ZodBoolean>;
   }, zod.core.$strict>>;
   theme: zod.ZodOptional<zod.ZodObject<{
     colorScheme: zod.ZodOptional<zod.ZodEnum<{
@@ -137,6 +139,7 @@ declare const SITE_UPDATE_BODY_SCHEMA: zod.ZodObject<{
     replyEmails: zod.ZodOptional<zod.ZodBoolean>;
     avatarUploads: zod.ZodOptional<zod.ZodBoolean>;
     closeAfterDays: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
+    branding: zod.ZodOptional<zod.ZodBoolean>;
   }, zod.core.$strict>>;
   theme: zod.ZodOptional<zod.ZodObject<{
     colorScheme: zod.ZodOptional<zod.ZodEnum<{

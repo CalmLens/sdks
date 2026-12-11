@@ -23959,6 +23959,9 @@
               "type": "null"
             }
           ]
+        },
+        "branding": {
+          "type": "boolean"
         }
       },
       "required": [
@@ -23970,7 +23973,8 @@
         "reactions",
         "replyEmails",
         "avatarUploads",
-        "closeAfterDays"
+        "closeAfterDays",
+        "branding"
       ],
       "additionalProperties": false
     },
@@ -24185,6 +24189,9 @@
               "type": "null"
             }
           ]
+        },
+        "branding": {
+          "type": "boolean"
         }
       },
       "additionalProperties": false

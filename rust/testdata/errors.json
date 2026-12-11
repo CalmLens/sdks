@@ -1386,6 +1386,39 @@
     }
   },
   {
+    "code": "payment/payment-method-required",
+    "status": 409,
+    "kind": "conflict",
+    "operation": "assets.retrieve",
+    "args": {
+      "assetId": "asset-1"
+    },
+    "response": {
+      "status": 409,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "req-payment-payment-method-required"
+      },
+      "body": {
+        "code": "payment/payment-method-required",
+        "message": "Add a payment method in your organisation's billing before hiding the Comments by CalmLens link.",
+        "requestId": "req-payment-payment-method-required",
+        "details": {
+          "reason": "payment_method_required"
+        }
+      }
+    },
+    "expected": {
+      "code": "payment/payment-method-required",
+      "status": 409,
+      "requestId": "req-payment-payment-method-required",
+      "retryAfter": null,
+      "details": {
+        "reason": "payment_method_required"
+      }
+    }
+  },
+  {
     "code": "usage/uploads-paused",
     "status": 402,
     "kind": "api",

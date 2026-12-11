@@ -206,6 +206,7 @@ module CalmLens
     def reply_emails: () -> bool
     def avatar_uploads: () -> bool
     def close_after_days: () -> Integer?
+    def branding: () -> bool
   end
   class CommentThread < Model
     def id: () -> String

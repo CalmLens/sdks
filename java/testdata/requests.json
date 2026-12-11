@@ -5188,7 +5188,8 @@
             "reactions": true,
             "replyEmails": true,
             "avatarUploads": true,
-            "closeAfterDays": 30
+            "closeAfterDays": 30,
+            "branding": true
           },
           "theme": {
             "colorScheme": "auto",
@@ -5247,7 +5248,8 @@
             "reactions": true,
             "replyEmails": true,
             "avatarUploads": true,
-            "closeAfterDays": 30
+            "closeAfterDays": 30,
+            "branding": true
           },
           "theme": {
             "colorScheme": "auto",
@@ -5308,7 +5310,8 @@
         "reactions": true,
         "replyEmails": true,
         "avatarUploads": true,
-        "closeAfterDays": 30
+        "closeAfterDays": 30,
+        "branding": true
       },
       "theme": {
         "colorScheme": "auto",
@@ -5383,7 +5386,8 @@
         "reactions": true,
         "replyEmails": true,
         "avatarUploads": true,
-        "closeAfterDays": 30
+        "closeAfterDays": 30,
+        "branding": true
       },
       "theme": {
         "colorScheme": "auto",
@@ -5432,7 +5436,8 @@
         "reactions": true,
         "replyEmails": true,
         "avatarUploads": true,
-        "closeAfterDays": 30
+        "closeAfterDays": 30,
+        "branding": true
       },
       "theme": {
         "colorScheme": "auto",
@@ -5502,7 +5507,8 @@
         "reactions": true,
         "replyEmails": true,
         "avatarUploads": true,
-        "closeAfterDays": 30
+        "closeAfterDays": 30,
+        "branding": true
       },
       "theme": {
         "colorScheme": "auto",
@@ -129711,7 +129717,8 @@
             "reactions": true,
             "replyEmails": true,
             "avatarUploads": true,
-            "closeAfterDays": 1
+            "closeAfterDays": 1,
+            "branding": true
           },
           "theme": {
             "colorScheme": "auto",
@@ -129765,7 +129772,8 @@
             "reactions": true,
             "replyEmails": true,
             "avatarUploads": true,
-            "closeAfterDays": 1
+            "closeAfterDays": 1,
+            "branding": true
           },
           "theme": {
             "colorScheme": "light",
@@ -129819,7 +129827,8 @@
             "reactions": true,
             "replyEmails": true,
             "avatarUploads": true,
-            "closeAfterDays": 1
+            "closeAfterDays": 1,
+            "branding": true
           },
           "theme": {
             "colorScheme": "dark",
@@ -129881,7 +129890,8 @@
         "reactions": true,
         "replyEmails": true,
         "avatarUploads": true,
-        "closeAfterDays": 1
+        "closeAfterDays": 1,
+        "branding": true
       },
       "theme": {
         "colorScheme": "auto",
@@ -129939,7 +129949,8 @@
         "reactions": true,
         "replyEmails": true,
         "avatarUploads": true,
-        "closeAfterDays": 1
+        "closeAfterDays": 1,
+        "branding": true
       },
       "theme": {
         "colorScheme": "light",
@@ -129997,7 +130008,8 @@
         "reactions": true,
         "replyEmails": true,
         "avatarUploads": true,
-        "closeAfterDays": 1
+        "closeAfterDays": 1,
+        "branding": true
       },
       "theme": {
         "colorScheme": "dark",
@@ -130047,7 +130059,8 @@
         "reactions": true,
         "replyEmails": true,
         "avatarUploads": true,
-        "closeAfterDays": 1
+        "closeAfterDays": 1,
+        "branding": true
       },
       "theme": {
         "colorScheme": "auto",
@@ -130097,7 +130110,8 @@
         "reactions": true,
         "replyEmails": true,
         "avatarUploads": true,
-        "closeAfterDays": 1
+        "closeAfterDays": 1,
+        "branding": true
       },
       "theme": {
         "colorScheme": "light",
@@ -130147,7 +130161,8 @@
         "reactions": true,
         "replyEmails": true,
         "avatarUploads": true,
-        "closeAfterDays": 1
+        "closeAfterDays": 1,
+        "branding": true
       },
       "theme": {
         "colorScheme": "dark",
@@ -130218,7 +130233,8 @@
         "reactions": true,
         "replyEmails": true,
         "avatarUploads": true,
-        "closeAfterDays": 1
+        "closeAfterDays": 1,
+        "branding": true
       },
       "theme": {
         "colorScheme": "auto",
@@ -130289,7 +130305,8 @@
         "reactions": true,
         "replyEmails": true,
         "avatarUploads": true,
-        "closeAfterDays": 1
+        "closeAfterDays": 1,
+        "branding": true
       },
       "theme": {
         "colorScheme": "light",
@@ -130360,7 +130377,8 @@
         "reactions": true,
         "replyEmails": true,
         "avatarUploads": true,
-        "closeAfterDays": 1
+        "closeAfterDays": 1,
+        "branding": true
       },
       "theme": {
         "colorScheme": "dark",
@@ -169752,7 +169770,8 @@
             "reactions": true,
             "replyEmails": true,
             "avatarUploads": true,
-            "closeAfterDays": 30
+            "closeAfterDays": 30,
+            "branding": true
           },
           "theme": {
             "colorScheme": "auto",
@@ -169813,7 +169832,8 @@
             "reactions": true,
             "replyEmails": true,
             "avatarUploads": true,
-            "closeAfterDays": 30
+            "closeAfterDays": 30,
+            "branding": true
           },
           "theme": {
             "colorScheme": "auto",
@@ -169874,7 +169894,8 @@
             "reactions": true,
             "replyEmails": true,
             "avatarUploads": true,
-            "closeAfterDays": 30
+            "closeAfterDays": 30,
+            "branding": true
           },
           "theme": {
             "colorScheme": "auto",
@@ -169939,7 +169960,8 @@
         "reactions": true,
         "replyEmails": true,
         "avatarUploads": true,
-        "closeAfterDays": 30
+        "closeAfterDays": 30,
+        "branding": true
       },
       "theme": {
         "colorScheme": "auto",
@@ -170003,7 +170025,8 @@
         "reactions": true,
         "replyEmails": true,
         "avatarUploads": true,
-        "closeAfterDays": 30
+        "closeAfterDays": 30,
+        "branding": true
       },
       "theme": {
         "colorScheme": "auto",
@@ -170064,7 +170087,8 @@
         "reactions": true,
         "replyEmails": true,
         "avatarUploads": true,
-        "closeAfterDays": 30
+        "closeAfterDays": 30,
+        "branding": true
       },
       "theme": {
         "colorScheme": "auto",
@@ -170127,7 +170151,8 @@
         "reactions": true,
         "replyEmails": true,
         "avatarUploads": true,
-        "closeAfterDays": 30
+        "closeAfterDays": 30,
+        "branding": true
       },
       "theme": {
         "colorScheme": "auto",
@@ -170190,7 +170215,8 @@
         "reactions": true,
         "replyEmails": true,
         "avatarUploads": true,
-        "closeAfterDays": 30
+        "closeAfterDays": 30,
+        "branding": true
       },
       "theme": {
         "colorScheme": "auto",
@@ -170253,7 +170279,8 @@
         "reactions": true,
         "replyEmails": true,
         "avatarUploads": true,
-        "closeAfterDays": 30
+        "closeAfterDays": 30,
+        "branding": true
       },
       "theme": {
         "colorScheme": "auto",
@@ -170316,7 +170343,8 @@
         "reactions": true,
         "replyEmails": true,
         "avatarUploads": true,
-        "closeAfterDays": 30
+        "closeAfterDays": 30,
+        "branding": true
       },
       "theme": {
         "colorScheme": "auto",
@@ -170379,7 +170407,8 @@
         "reactions": true,
         "replyEmails": true,
         "avatarUploads": true,
-        "closeAfterDays": 30
+        "closeAfterDays": 30,
+        "branding": true
       },
       "theme": {
         "colorScheme": "auto",
@@ -170418,7 +170447,8 @@
         "reactions": true,
         "replyEmails": true,
         "avatarUploads": true,
-        "closeAfterDays": 1
+        "closeAfterDays": 1,
+        "branding": true
       }
     },
     "request": {
@@ -170442,7 +170472,8 @@
           "reactions": true,
           "replyEmails": true,
           "avatarUploads": true,
-          "closeAfterDays": 1
+          "closeAfterDays": 1,
+          "branding": true
         }
       }
     },
@@ -170468,7 +170499,8 @@
         "reactions": true,
         "replyEmails": true,
         "avatarUploads": true,
-        "closeAfterDays": 30
+        "closeAfterDays": 30,
+        "branding": true
       },
       "theme": {
         "colorScheme": "auto",
@@ -170507,7 +170539,8 @@
         "reactions": true,
         "replyEmails": true,
         "avatarUploads": true,
-        "closeAfterDays": 1
+        "closeAfterDays": 1,
+        "branding": true
       }
     },
     "request": {
@@ -170531,7 +170564,8 @@
           "reactions": true,
           "replyEmails": true,
           "avatarUploads": true,
-          "closeAfterDays": 1
+          "closeAfterDays": 1,
+          "branding": true
         }
       }
     },
@@ -170557,7 +170591,8 @@
         "reactions": true,
         "replyEmails": true,
         "avatarUploads": true,
-        "closeAfterDays": 30
+        "closeAfterDays": 30,
+        "branding": true
       },
       "theme": {
         "colorScheme": "auto",
@@ -170596,7 +170631,8 @@
         "reactions": true,
         "replyEmails": true,
         "avatarUploads": true,
-        "closeAfterDays": 1
+        "closeAfterDays": 1,
+        "branding": true
       }
     },
     "request": {
@@ -170620,7 +170656,8 @@
           "reactions": true,
           "replyEmails": true,
           "avatarUploads": true,
-          "closeAfterDays": 1
+          "closeAfterDays": 1,
+          "branding": true
         }
       }
     },
@@ -170646,7 +170683,8 @@
         "reactions": true,
         "replyEmails": true,
         "avatarUploads": true,
-        "closeAfterDays": 30
+        "closeAfterDays": 30,
+        "branding": true
       },
       "theme": {
         "colorScheme": "auto",
@@ -170723,7 +170761,8 @@
         "reactions": true,
         "replyEmails": true,
         "avatarUploads": true,
-        "closeAfterDays": 30
+        "closeAfterDays": 30,
+        "branding": true
       },
       "theme": {
         "colorScheme": "auto",
@@ -170800,7 +170839,8 @@
         "reactions": true,
         "replyEmails": true,
         "avatarUploads": true,
-        "closeAfterDays": 30
+        "closeAfterDays": 30,
+        "branding": true
       },
       "theme": {
         "colorScheme": "auto",
@@ -170877,7 +170917,8 @@
         "reactions": true,
         "replyEmails": true,
         "avatarUploads": true,
-        "closeAfterDays": 30
+        "closeAfterDays": 30,
+        "branding": true
       },
       "theme": {
         "colorScheme": "auto",
@@ -170930,7 +170971,8 @@
         "reactions": true,
         "replyEmails": true,
         "avatarUploads": true,
-        "closeAfterDays": 30
+        "closeAfterDays": 30,
+        "branding": true
       },
       "theme": {
         "colorScheme": "auto",
@@ -170985,7 +171027,8 @@
         "reactions": true,
         "replyEmails": true,
         "avatarUploads": true,
-        "closeAfterDays": 30
+        "closeAfterDays": 30,
+        "branding": true
       },
       "theme": {
         "colorScheme": "auto",
@@ -171038,7 +171081,8 @@
         "reactions": true,
         "replyEmails": true,
         "avatarUploads": true,
-        "closeAfterDays": 30
+        "closeAfterDays": 30,
+        "branding": true
       },
       "theme": {
         "colorScheme": "auto",
@@ -171114,7 +171158,8 @@
         "reactions": true,
         "replyEmails": true,
         "avatarUploads": true,
-        "closeAfterDays": 30
+        "closeAfterDays": 30,
+        "branding": true
       },
       "theme": {
         "colorScheme": "auto",
@@ -171188,7 +171233,8 @@
         "reactions": true,
         "replyEmails": true,
         "avatarUploads": true,
-        "closeAfterDays": 30
+        "closeAfterDays": 30,
+        "branding": true
       },
       "theme": {
         "colorScheme": "auto",
@@ -171268,7 +171314,8 @@
         "reactions": true,
         "replyEmails": true,
         "avatarUploads": true,
-        "closeAfterDays": 30
+        "closeAfterDays": 30,
+        "branding": true
       },
       "theme": {
         "colorScheme": "auto",
@@ -171344,7 +171391,8 @@
         "reactions": true,
         "replyEmails": true,
         "avatarUploads": true,
-        "closeAfterDays": 30
+        "closeAfterDays": 30,
+        "branding": true
       },
       "theme": {
         "colorScheme": "auto",
@@ -171418,7 +171466,8 @@
         "reactions": true,
         "replyEmails": true,
         "avatarUploads": true,
-        "closeAfterDays": 30
+        "closeAfterDays": 30,
+        "branding": true
       },
       "theme": {
         "colorScheme": "auto",
@@ -171492,7 +171541,8 @@
         "reactions": true,
         "replyEmails": true,
         "avatarUploads": true,
-        "closeAfterDays": 30
+        "closeAfterDays": 30,
+        "branding": true
       },
       "theme": {
         "colorScheme": "auto",
@@ -171566,7 +171616,8 @@
         "reactions": true,
         "replyEmails": true,
         "avatarUploads": true,
-        "closeAfterDays": 30
+        "closeAfterDays": 30,
+        "branding": true
       },
       "theme": {
         "colorScheme": "auto",
@@ -171642,7 +171693,8 @@
         "reactions": true,
         "replyEmails": true,
         "avatarUploads": true,
-        "closeAfterDays": 30
+        "closeAfterDays": 30,
+        "branding": true
       },
       "theme": {
         "colorScheme": "auto",
@@ -171680,7 +171732,8 @@
         "reactions": true,
         "replyEmails": true,
         "avatarUploads": true,
-        "closeAfterDays": 1
+        "closeAfterDays": 1,
+        "branding": true
       },
       "revision": 2
     },
@@ -171703,7 +171756,8 @@
           "reactions": true,
           "replyEmails": true,
           "avatarUploads": true,
-          "closeAfterDays": 1
+          "closeAfterDays": 1,
+          "branding": true
         },
         "revision": 2
       }
@@ -171730,7 +171784,8 @@
         "reactions": true,
         "replyEmails": true,
         "avatarUploads": true,
-        "closeAfterDays": 30
+        "closeAfterDays": 30,
+        "branding": true
       },
       "theme": {
         "colorScheme": "auto",
@@ -171768,7 +171823,8 @@
         "reactions": true,
         "replyEmails": true,
         "avatarUploads": true,
-        "closeAfterDays": 1
+        "closeAfterDays": 1,
+        "branding": true
       },
       "revision": 2
     },
@@ -171791,7 +171847,8 @@
           "reactions": true,
           "replyEmails": true,
           "avatarUploads": true,
-          "closeAfterDays": 1
+          "closeAfterDays": 1,
+          "branding": true
         },
         "revision": 2
       }
@@ -171818,7 +171875,8 @@
         "reactions": true,
         "replyEmails": true,
         "avatarUploads": true,
-        "closeAfterDays": 30
+        "closeAfterDays": 30,
+        "branding": true
       },
       "theme": {
         "colorScheme": "auto",
@@ -171856,7 +171914,8 @@
         "reactions": true,
         "replyEmails": true,
         "avatarUploads": true,
-        "closeAfterDays": 1
+        "closeAfterDays": 1,
+        "branding": true
       },
       "revision": 2
     },
@@ -171879,7 +171938,8 @@
           "reactions": true,
           "replyEmails": true,
           "avatarUploads": true,
-          "closeAfterDays": 1
+          "closeAfterDays": 1,
+          "branding": true
         },
         "revision": 2
       }
@@ -171906,7 +171966,8 @@
         "reactions": true,
         "replyEmails": true,
         "avatarUploads": true,
-        "closeAfterDays": 30
+        "closeAfterDays": 30,
+        "branding": true
       },
       "theme": {
         "colorScheme": "auto",
@@ -171996,7 +172057,8 @@
         "reactions": true,
         "replyEmails": true,
         "avatarUploads": true,
-        "closeAfterDays": 30
+        "closeAfterDays": 30,
+        "branding": true
       },
       "theme": {
         "colorScheme": "auto",
@@ -172086,7 +172148,8 @@
         "reactions": true,
         "replyEmails": true,
         "avatarUploads": true,
-        "closeAfterDays": 30
+        "closeAfterDays": 30,
+        "branding": true
       },
       "theme": {
         "colorScheme": "auto",
@@ -172176,7 +172239,8 @@
         "reactions": true,
         "replyEmails": true,
         "avatarUploads": true,
-        "closeAfterDays": 30
+        "closeAfterDays": 30,
+        "branding": true
       },
       "theme": {
         "colorScheme": "auto",
@@ -172250,7 +172314,8 @@
         "reactions": true,
         "replyEmails": true,
         "avatarUploads": true,
-        "closeAfterDays": 30
+        "closeAfterDays": 30,
+        "branding": true
       },
       "theme": {
         "colorScheme": "auto",

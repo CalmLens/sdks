@@ -53,7 +53,7 @@ const SITE_UPDATE_KEYS: [&str; 8] = [
 ];
 /// How a site can check visitors are people (`humanCheck`).
 const HUMAN_CHECK_MODES: [&str; 3] = ["off", "invisible", "always"];
-const COMMENT_SETTING_KEYS: [&str; 9] = [
+const COMMENT_SETTING_KEYS: [&str; 10] = [
     "enabled",
     "signIn",
     "premoderation",
@@ -63,6 +63,7 @@ const COMMENT_SETTING_KEYS: [&str; 9] = [
     "replyEmails",
     "avatarUploads",
     "closeAfterDays",
+    "branding",
 ];
 const SITE_THEME_KEYS: [&str; 6] = [
     "colorScheme",
@@ -73,8 +74,13 @@ const SITE_THEME_KEYS: [&str; 6] = [
     "fontFamily",
 ];
 const SITE_THEME_COLORS: [&str; 3] = ["primary", "background", "surface"];
-const COMMENT_SETTING_BOOLEANS: [&str; 4] =
-    ["enabled", "reactions", "replyEmails", "avatarUploads"];
+const COMMENT_SETTING_BOOLEANS: [&str; 5] = [
+    "enabled",
+    "reactions",
+    "replyEmails",
+    "avatarUploads",
+    "branding",
+];
 const COMMENT_PREMODERATIONS: [&str; 3] = ["off", "new-commenters", "all"];
 const COMMENT_SORTS: [&str; 3] = ["newest", "oldest", "top"];
 const COMMENT_STATUSES: [&str; 5] = ["published", "limited", "pending", "removed", "deleted"];
@@ -103,6 +109,7 @@ fn default_comment_settings() -> Value {
         "replyEmails": true,
         "avatarUploads": true,
         "closeAfterDays": null,
+        "branding": true,
     })
 }
 

@@ -89,6 +89,8 @@ const (
 	CodeUsageFreeUploadsExhausted ErrorCode = "usage/free-uploads-exhausted"
 	// CodePaymentBillingRequired is returned with HTTP 409.
 	CodePaymentBillingRequired ErrorCode = "payment/billing-required"
+	// CodePaymentMethodRequired is returned with HTTP 409.
+	CodePaymentMethodRequired ErrorCode = "payment/payment-method-required"
 	// CodeUsageUploadsPaused is returned with HTTP 402.
 	CodeUsageUploadsPaused ErrorCode = "usage/uploads-paused"
 	// CodeUploadUnsupportedType is returned with HTTP 415.
@@ -364,6 +366,7 @@ var publicErrorStatuses = map[ErrorCode]int{
 	CodeImageTooLarge:                     422,
 	CodeUsageFreeUploadsExhausted:         403,
 	CodePaymentBillingRequired:            409,
+	CodePaymentMethodRequired:             409,
 	CodeUsageUploadsPaused:                402,
 	CodeUploadUnsupportedType:             415,
 	CodeUploadPayloadInvalid:              400,

@@ -41,6 +41,7 @@ declare const COMMENT_SETTINGS_SCHEMA: zod.ZodObject<{
   replyEmails: zod.ZodBoolean;
   avatarUploads: zod.ZodBoolean;
   closeAfterDays: zod.ZodNullable<zod.ZodNumber>;
+  branding: zod.ZodBoolean;
 }, zod.core.$strict>;
 type CommentSettings = zod.infer<typeof COMMENT_SETTINGS_SCHEMA>;
 declare const DEFAULT_COMMENT_SETTINGS: CommentSettings;
@@ -255,6 +256,7 @@ declare const WIDGET_THREAD_SCHEMA: zod.ZodObject<{
       invisible: "invisible";
       off: "off";
     }>;
+    branding: zod.ZodBoolean;
   }, zod.core.$strip>;
 }, zod.core.$strip>;
 type WidgetThread = zod.infer<typeof WIDGET_THREAD_SCHEMA>;

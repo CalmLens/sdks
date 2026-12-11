@@ -4148,12 +4148,12 @@ final class MockServerClient
     private const COMMENT_SORTS = ['newest', 'oldest', 'top'];
     /** How a site checks its visitors are people, like the API's. */
     private const HUMAN_CHECK_MODES = ['off', 'invisible', 'always'];
-    private const COMMENT_SETTING_BOOLEANS = ['enabled', 'reactions', 'replyEmails', 'avatarUploads'];
+    private const COMMENT_SETTING_BOOLEANS = ['enabled', 'reactions', 'replyEmails', 'avatarUploads', 'branding'];
     private const SITE_THEME_COLORS = ['primary', 'background', 'surface'];
     /** A new site's comments settings, like the API's. */
     private const DEFAULT_COMMENT_SETTINGS = ['enabled' => true, 'signIn' => ['sso' => true, 'email' => true], 'premoderation' => 'off',
         'newCommenterComments' => 3, 'sort' => 'newest', 'reactions' => true, 'replyEmails' => true, 'avatarUploads' => true,
-        'closeAfterDays' => null];
+        'closeAfterDays' => null, 'branding' => true];
     /** A new site's theme, like the API's. */
     private const DEFAULT_SITE_THEME = ['colorScheme' => 'auto', 'primary' => null, 'background' => null, 'surface' => null,
         'radius' => null, 'fontFamily' => null];

@@ -84,6 +84,8 @@ error_codes! {
     UsageFreeUploadsExhausted = "usage/free-uploads-exhausted", 403;
     /// `payment/billing-required` (HTTP 409): Set up billing to upload websites.
     PaymentBillingRequired = "payment/billing-required", 409;
+    /// `payment/payment-method-required` (HTTP 409): Add a payment method in your organisation's billing before hiding the Comments by CalmLens link.
+    PaymentMethodRequired = "payment/payment-method-required", 409;
     /// `usage/uploads-paused` (HTTP 402): This upload would pass its organisation's usage limits, so it was refused. See details.reason; an owner can review them in Billing.
     UsageUploadsPaused = "usage/uploads-paused", 402;
     /// `upload/unsupported-type` (HTTP 415): The file type is not accepted. details.source is `calmlens` when CalmLens cannot store and process it (use a concrete MIME type such as image/png, application/pdf or text/plain) or `preset` when the uploader doesn't allow it (details.contentType and details.allowedContentTypes say what was sent and what it accepts).

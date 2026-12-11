@@ -14,6 +14,7 @@ import {
 } from "react";
 import {
   Image,
+  Linking,
   Pressable,
   type StyleProp,
   StyleSheet,
@@ -25,6 +26,7 @@ import {
 import { COMMENT_BODY_MAX_LENGTH, COMMENT_MAX_DEPTH } from "./contract/Comments";
 import { type HumanCheckRequiredDetails, humanCheckAppearance } from "./contract/HumanCheck";
 import {
+  COMMENTS_BRANDING_URL,
   type Commenter,
   type CommentSort,
   CommentsApi,
@@ -218,6 +220,7 @@ const createStyles = (theme: CalmLensTheme) =>
     avatarInitial: { fontSize: 13, fontWeight: "600", color: theme.text },
     name: { fontWeight: "600", color: theme.text },
     meta: { fontSize: 12, color: theme.muted },
+    branding: { fontSize: 12, color: theme.muted, alignSelf: "flex-end" },
     body: { fontSize: 15, lineHeight: 21, color: theme.text },
     placeholder: { fontSize: 14, fontStyle: "italic", color: theme.muted },
     button: {
@@ -958,3 +961,12 @@ export function CalmLensComments(props: CalmLensCommentsProps): ReactNode {
     </View>
   );
 }
+          {info?.settings.branding ? (
+            <Text
+              role="link"
+              style={styles.branding}
+              onPress={() => void Linking.openURL(COMMENTS_BRANDING_URL)}
+            >
+              {messages.poweredBy}
+            </Text>
+          ) : null}

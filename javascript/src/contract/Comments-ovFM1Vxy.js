@@ -37,7 +37,8 @@ const DEFAULT_COMMENT_SETTINGS = {
 	reactions: true,
 	replyEmails: true,
 	avatarUploads: true,
-	closeAfterDays: null
+	closeAfterDays: null,
+	branding: true
 };
 /**
 * A comment's status: `published` (shown), `limited` (shown, with reduced reach: below published
