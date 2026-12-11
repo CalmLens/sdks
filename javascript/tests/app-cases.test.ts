@@ -8,7 +8,10 @@ import { CommentsApi, CommentsApiError, humanCheckRequired } from "../src/ui/com
 import { testdata } from "./testdata";
 
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json };
-type Content = { bytesBase64: string } | { fill: { byte: number; length: number } } | { text: string };
+type Content =
+  | { bytesBase64: string }
+  | { fill: { byte: number; length: number } }
+  | { text: string };
 
 interface Exchange {
   request: {
@@ -21,19 +24,29 @@ interface Exchange {
     raw?: { length: number; sha256: string };
     empty?: true;
   };
-  response: { status: number; body?: Json; headers?: Record<string, string> } | { transportError: true };
+  response:
+    | { status: number; body?: Json; headers?: Record<string, string> }
+    | { transportError: true };
 }
 
 interface AppCase {
   name: string;
   client: "uploader" | "comments";
   options: Record<string, Json>;
-  steps: { call: string; args?: Record<string, Json>; expect: { result: Json } | { error: { code: string; status: number | null } } }[];
+  steps: {
+    call: string;
+    args?: Record<string, Json>;
+    expect: { result: Json } | { error: { code: string; status: number | null } };
+  }[];
   exchanges: Exchange[];
   humanChecks?: { mode: string; action: string }[];
 }
 
-const fixture = testdata("app-cases.json") as { baseUrl: string; cdnBaseUrl: string; cases: AppCase[] };
+const fixture = testdata("app-cases.json") as {
+  baseUrl: string;
+  cdnBaseUrl: string;
+  cases: AppCase[];
+};
 
 const sha256 = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
 
@@ -58,10 +71,16 @@ const readForm = (body: Uint8Array, contentType: string) => {
 };
 
 /** Checks one header against the fixture's matcher; `$uuid` labels must map to one key each. */
-const checkHeader = (name: string, actual: string | null, want: Json, labels: Map<string, string>) => {
+const checkHeader = (
+  name: string,
+  actual: string | null,
+  want: Json,
+  labels: Map<string, string>,
+) => {
   if (want && typeof want === "object" && !Array.isArray(want)) {
     if ("$absent" in want) return expect(actual, name).toBeNull();
-    if ("$regex" in want) return expect(actual ?? "", name).toMatch(new RegExp(want.$regex as string));
+    if ("$regex" in want)
+      return expect(actual ?? "", name).toMatch(new RegExp(want.$regex as string));
     if ("$uuid" in want) {
       const suffix = (want.suffix as string | undefined) ?? "";
       expect(actual, name).not.toBeNull();
@@ -79,7 +98,8 @@ const checkHeader = (name: string, actual: string | null, want: Json, labels: Ma
   expect(actual, name).toBe(want as string);
 };
 
-const sortPairs = (pairs: [string, string][]) => [...pairs].sort((a, b) => `${a[0]}=${a[1]}`.localeCompare(`${b[0]}=${b[1]}`));
+const sortPairs = (pairs: [string, string][]) =>
+  [...pairs].sort((a, b) => `${a[0]}=${a[1]}`.localeCompare(`${b[0]}=${b[1]}`));
 
 /** A fetch that answers each request with the next exchange, after checking it. */
 const scripted = (appCase: AppCase) => {
@@ -98,15 +118,23 @@ const scripted = (appCase: AppCase) => {
   }) as typeof fetch;
   const answer = async (request: Request) => {
     const exchange = appCase.exchanges[index++];
-    if (!exchange) throw new Error(`${appCase.name}: request ${index} wasn't expected: ${request.method} ${request.url}`);
+    if (!exchange)
+      throw new Error(
+        `${appCase.name}: request ${index} wasn't expected: ${request.method} ${request.url}`,
+      );
     const url = new URL(request.url);
     const want = exchange.request;
-    expect(`${request.method} ${url.origin}${url.pathname}`).toBe(`${want.method} ${new URL(fixture.baseUrl).origin}${want.path}`);
-    if (want.query) expect(sortPairs([...url.searchParams] as [string, string][])).toEqual(sortPairs(want.query));
-    for (const [name, value] of Object.entries(want.headers ?? {})) checkHeader(name, request.headers.get(name), value, labels);
+    expect(`${request.method} ${url.origin}${url.pathname}`).toBe(
+      `${want.method} ${new URL(fixture.baseUrl).origin}${want.path}`,
+    );
+    if (want.query)
+      expect(sortPairs([...url.searchParams] as [string, string][])).toEqual(sortPairs(want.query));
+    for (const [name, value] of Object.entries(want.headers ?? {}))
+      checkHeader(name, request.headers.get(name), value, labels);
     const body = new Uint8Array(await request.arrayBuffer());
     if (want.empty) expect(body.byteLength).toBe(0);
-    if (want.json !== undefined) expect(JSON.parse(new TextDecoder().decode(body))).toEqual(want.json);
+    if (want.json !== undefined)
+      expect(JSON.parse(new TextDecoder().decode(body))).toEqual(want.json);
     if (want.raw) expect({ length: body.byteLength, sha256: sha256(body) }).toEqual(want.raw);
     if (want.form) {
       const [options, file, ...rest] = readForm(body, request.headers.get("content-type") ?? "");
@@ -130,7 +158,8 @@ const scripted = (appCase: AppCase) => {
   return {
     fetchImpl,
     mismatch: () => mismatch,
-    done: () => expect(index, `${appCase.name}: every exchange happened`).toBe(appCase.exchanges.length),
+    done: () =>
+      expect(index, `${appCase.name}: every exchange happened`).toBe(appCase.exchanges.length),
   };
 };
 
@@ -144,10 +173,17 @@ const projectAsset = (asset: Awaited<ReturnType<CalmLensAppClient["assets"]["cre
 const uploadOptions = (args: Record<string, Json>) => {
   const content = args.content as Content;
   if ("text" in content) return { name: args.name as string, content: { plainText: content.text } };
-  return { name: args.name as string, content: { uint8Array: bytesOf(content), type: args.contentType as string } };
+  return {
+    name: args.name as string,
+    content: { uint8Array: bytesOf(content), type: args.contentType as string },
+  };
 };
 
-const runUploader = async (appCase: AppCase, fetchImpl: typeof fetch, checks: { mode: string; action: string }[]) => {
+const runUploader = async (
+  appCase: AppCase,
+  fetchImpl: typeof fetch,
+  checks: { mode: string; action: string }[],
+) => {
   const { uploaderId, uploadToken, humanCheckToken, projectId, partSizeBytes } = appCase.options;
   const client = new CalmLensAppClient({
     uploaderId: uploaderId as string,
@@ -155,7 +191,12 @@ const runUploader = async (appCase: AppCase, fetchImpl: typeof fetch, checks: { 
     ...(projectId ? { projectId: projectId as string } : {}),
     ...(partSizeBytes ? { partSizeBytes: partSizeBytes as number } : {}),
     ...(humanCheckToken
-      ? { humanCheck: async (required: { mode: string; action: string }) => (checks.push(required), humanCheckToken as string) }
+      ? {
+          humanCheck: async (required: { mode: string; action: string }) => {
+            checks.push(required);
+            return humanCheckToken as string;
+          },
+        }
       : {}),
     baseUrl: fixture.baseUrl,
     cdnBaseUrl: fixture.cdnBaseUrl,
@@ -180,11 +221,23 @@ const runUploader = async (appCase: AppCase, fetchImpl: typeof fetch, checks: { 
   };
 };
 
-const runComments = (appCase: AppCase, fetchImpl: typeof fetch, checks: { mode: string; action: string }[]) => {
+const runComments = (
+  appCase: AppCase,
+  fetchImpl: typeof fetch,
+  checks: { mode: string; action: string }[],
+) => {
   const { siteId, session, humanCheckToken } = appCase.options;
-  const api = new CommentsApi({ siteId: siteId as string, baseUrl: fixture.baseUrl, fetch: (url, init) => fetchImpl(url, init) });
+  const api = new CommentsApi({
+    siteId: siteId as string,
+    baseUrl: fixture.baseUrl,
+    fetch: (url, init) => fetchImpl(url, init),
+  });
   api.session = (session as string | undefined) ?? undefined;
-  const reader = (commenter: { id: string; name: string }) => ({ commenterId: commenter.id, name: commenter.name, signedIn: !!api.session });
+  const reader = (commenter: { id: string; name: string }) => ({
+    commenterId: commenter.id,
+    name: commenter.name,
+    signedIn: !!api.session,
+  });
   return async (call: string, args: Record<string, Json> = {}): Promise<Json> => {
     switch (call) {
       case "signIn": {
@@ -203,7 +256,9 @@ const runComments = (appCase: AppCase, fetchImpl: typeof fetch, checks: { mode: 
           threadStatus: page.thread.status,
           commentIds: page.comments.map((comment) => comment.id),
           replyIds: Object.fromEntries(
-            page.comments.filter((comment) => comment.replies?.length).map((comment) => [comment.id, comment.replies!.map((reply) => reply.id)]),
+            page.comments
+              .filter((comment) => comment.replies?.length)
+              .map((comment) => [comment.id, comment.replies!.map((reply) => reply.id)]),
           ),
           nextCursor: page.nextCursor,
         };
@@ -232,7 +287,9 @@ const runComments = (appCase: AppCase, fetchImpl: typeof fetch, checks: { mode: 
         await api.deleteComment(args.commentId as string);
         return null;
       case "setLiked":
-        return { likes: (await api.setLike(args.commentId as string, args.liked as boolean)).likes };
+        return {
+          likes: (await api.setLike(args.commentId as string, args.liked as boolean)).likes,
+        };
       case "report":
         await api.reportComment(args.commentId as string, args.reason as string | undefined);
         return null;

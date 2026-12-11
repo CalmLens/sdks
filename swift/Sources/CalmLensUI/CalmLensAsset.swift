@@ -202,9 +202,9 @@ struct AssetContent: View {
 
   /// What the app's player plays: the stream until it fails, then the file.
   private func mediaSource(_ view: AssetView, _ description: String) -> CalmLensMediaSource? {
+    let model = model
     let stream = view.stream.flatMap { $0 == model.failedStream ? nil : $0 }
     guard let address = stream ?? view.src, let url = URL(string: address) else { return nil }
-    let model = model
     return CalmLensMediaSource(kind: view.kind, url: url, streaming: stream != nil,
       poster: (view.poster ?? view.waveformURL).flatMap(URL.init(string:)), peaks: view.peaks, alt: description, resumeFrom: model.resume,
       failed: { playback in Task { await model.mediaFailed(playback, stream: stream) } }, loaded: { model.loaded() })
