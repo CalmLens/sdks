@@ -1,6 +1,7 @@
 package com.calmlens.android
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -22,10 +23,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.calmlens.ErrorCodes
 import com.calmlens.Transport
@@ -125,7 +130,23 @@ private fun Loaded(state: CommentsState, messages: CalmLensMessages, scope: Coro
   if (state.nextCursor != null) {
     TextButton(onClick = { scope.launch { state.loadMore() } }, Modifier.testTag("comments.load-more")) { Text(messages["loadMore"]) }
   }
+  if (thread.branding()) {
+    val uriHandler = LocalUriHandler.current
+    Text(
+      messages["poweredBy"],
+      Modifier.fillMaxWidth()
+        .clickable(role = Role.Button) { uriHandler.openUri(BRANDING_URL) }
+        .semantics { role = Role.Button }
+        .testTag("comments.powered-by"),
+      color = style.mutedColor(),
+      style = MaterialTheme.typography.labelSmall,
+      textAlign = TextAlign.End,
+    )
+  }
 }
+
+/** Where the "Comments by CalmLens" link goes. */
+private const val BRANDING_URL = "https://calmlens.com/comments"
 
 @Composable
 private fun Composer(state: CommentsState, messages: CalmLensMessages, scope: CoroutineScope, onCommentPosted: (Comment) -> Unit) {
@@ -352,5 +373,5 @@ internal class CommentsState(private val client: CalmLensCommentsClient, private
   }
 
   private fun withCount(thread: CommentThread, count: Long) = CommentThread(thread.threadId(), thread.status(), count,
-    thread.ssoSignIn(), thread.emailSignIn(), thread.reactions(), thread.avatarUploaderId(), thread.sort(), thread.theme())
+    thread.ssoSignIn(), thread.emailSignIn(), thread.reactions(), thread.avatarUploaderId(), thread.sort(), thread.theme(), thread.branding())
 }

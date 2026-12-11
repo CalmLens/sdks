@@ -119,6 +119,8 @@ public struct CommentThread: Sendable, Equatable {
   /// The site's default order: `newest`, `oldest` or `top`.
   public let sort: String
   public let theme: CalmLensTheme
+  /// Whether the thread shows the "Comments by CalmLens" link.
+  public let branding: Bool
 
   public var isOpen: Bool { status == "open" }
 
@@ -134,6 +136,7 @@ public struct CommentThread: Sendable, Equatable {
     avatarUploaderId = settings.string("avatarUploaderId")
     sort = settings.string("sort") ?? "newest"
     theme = CalmLensTheme(settings.object("theme"))
+    branding = settings.bool("branding")
   }
 }
 

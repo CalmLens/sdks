@@ -14,9 +14,10 @@ import com.google.gson.JsonObject;
  * @param avatarUploaderId the uploader commenters' pictures go through, or null
  * @param sort the site's default order: {@code newest}, {@code oldest} or {@code top}
  * @param theme the site's theme
+ * @param branding whether the thread shows the "Comments by CalmLens" link
  */
 public record CommentThread(String threadId, String status, long commentCount, boolean ssoSignIn, boolean emailSignIn,
-    boolean reactions, String avatarUploaderId, String sort, UploaderTheme theme) {
+    boolean reactions, String avatarUploaderId, String sort, UploaderTheme theme, boolean branding) {
 
   /** @return whether readers can post */
   public boolean isOpen() { return "open".equals(status); }
@@ -29,6 +30,7 @@ public record CommentThread(String threadId, String status, long commentCount, b
     String sort = JsonValues.string(settings, "sort");
     return new CommentThread(JsonValues.string(o, "threadId"), JsonValues.requiredString(o, "status"), JsonValues.number(o, "commentCount", 0),
         JsonValues.bool(signIn, "sso"), JsonValues.bool(signIn, "email"), JsonValues.bool(settings, "reactions"),
-        JsonValues.string(settings, "avatarUploaderId"), sort == null ? "newest" : sort, UploaderTheme.from(JsonValues.object(settings, "theme")));
+        JsonValues.string(settings, "avatarUploaderId"), sort == null ? "newest" : sort, UploaderTheme.from(JsonValues.object(settings, "theme")),
+        JsonValues.bool(settings, "branding"));
   }
 }

@@ -57,6 +57,9 @@ struct CommentsContent: View {
   var onCommentPosted: (Comment) -> Void = { _ in }
   @Environment(\.calmLensStyle) private var style
 
+  /// Where the "Comments by CalmLens" link goes.
+  static let brandingURL = URL(string: "https://calmlens.com/comments")!
+
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
       if model.loadFailed {
@@ -92,6 +95,13 @@ struct CommentsContent: View {
     ForEach(model.comments) { comment in CommentRow(comment: comment, model: model, thread: thread, messages: messages) }
     if model.nextCursor != nil {
       Button(messages["loadMore"]) { Task { await model.loadMore() } }.accessibilityIdentifier("comments.load-more")
+    }
+    if thread.branding {
+      Link(messages["poweredBy"], destination: Self.brandingURL)
+        .font(.caption)
+        .foregroundStyle(style.muted)
+        .frame(maxWidth: .infinity, alignment: .trailing)
+        .accessibilityIdentifier("comments.powered-by")
     }
   }
 
