@@ -5,7 +5,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextReplacement
@@ -35,6 +35,9 @@ import org.robolectric.annotation.GraphicsMode
 @Config(sdk = [35])
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class UiCasesTest(private val name: String) {
+  // The v2 rule runs effects on the main thread, as an app does. The v1 rule ran them unconfined, so
+  // a view's work after its IO went on on the IO thread and could recompose there, which Android
+  // refuses with CalledFromWrongThreadException.
   @get:Rule val compose = createComposeRule()
 
   @Test
