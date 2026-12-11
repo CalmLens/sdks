@@ -1,0 +1,104 @@
+name: Release WordPress plugin
+
+# The CalmLens Comments WordPress plugin (wordpress/) is released with the PHP SDK and takes its
+# version (scripts/version-sdks.mjs keeps the plugin header, its version constant and readme.txt's
+# stable tag on it). Each release is a `wordpress/v<version>` GitHub release in this repository with
+# the installable zip, calmlens-comments-<version>.zip, which scripts/build-wordpress-plugin.mjs
+# builds: the plugin's runtime files in a calmlens-comments/ folder, with any vendor packages and
+# without tests or tooling.
+#
+# When a merged release plan includes PHP and its commit's SDK Tests and SDK examples runs have
+# passed, the tag job tags `wordpress/v<version>` and dispatches this workflow on that tag. It runs
+# again whenever one of those checks completes on main. A manual run on a branch only builds the zip.
+on:
+  push:
+    branches: [main]
+    paths: [".changeset/release.json"]
+  workflow_run:
+    workflows: ["SDK Tests", "SDK examples"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch: {}
+
+concurrency:
+  group: calmlens-wordpress-release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  tag:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: node scripts/release-tag.mjs php wordpress/v release-wordpress.yml --after-checks
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  build:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          # Main's history, to find the push that checked the release (release-checks.mjs).
+          fetch-depth: 0
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.5.12"
+          tools: composer:v2
+          coverage: none
+      - name: Require passed SDK Tests and SDK examples runs
+        if: startsWith(github.ref, 'refs/tags/wordpress/v')
+        run: node scripts/release-checks.mjs "$GITHUB_SHA"
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Build the plugin zip
+        id: plugin
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            node scripts/build-wordpress-plugin.mjs "$RUNNER_TEMP/dist" "$GITHUB_REF_NAME"
+          else
+            node scripts/build-wordpress-plugin.mjs "$RUNNER_TEMP/dist"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wordpress-plugin
+          path: ${{ steps.plugin.outputs.zip }}
+      - name: Publish the GitHub release
+        if: startsWith(github.ref, 'refs/tags/wordpress/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.plugin.outputs.version }}
+          ZIP: ${{ steps.plugin.outputs.zip }}
+        run: |
+          # The PHP SDK changelog's section for this version, without its heading.
+          awk -v heading="## $VERSION" '$0 == heading { found = 1; next } found && /^## / { exit } found' \
+            php/CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          {
+            echo "Download calmlens-comments-$VERSION.zip below, then in WordPress choose **Plugins → Add New Plugin → Upload Plugin**."
+            echo
+            echo "Released with the CalmLens PHP SDK $VERSION:"
+            cat "$RUNNER_TEMP/notes.md"
+          } > "$RUNNER_TEMP/release.md"
+          if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            # Not the repository's latest release, which stays the SDKs'.
+            gh release create "$GITHUB_REF_NAME" --verify-tag --latest=false \
+              --title "CalmLens Comments for WordPress $VERSION" --notes-file "$RUNNER_TEMP/release.md"
+          fi
+          gh release upload "$GITHUB_REF_NAME" "$ZIP" --clobber

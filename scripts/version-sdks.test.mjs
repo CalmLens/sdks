@@ -27,6 +27,9 @@ test("version synchronization updates every native SDK without changing dependen
       join(source, "examples/native-comments-android/app/build.gradle.kts"),
       join(root, "examples/native-comments-android/app/build.gradle.kts"),
     );
+    mkdirSync(join(root, "wordpress"), { recursive: true });
+    for (const file of ["wordpress/calmlens-comments.php", "wordpress/readme.txt"])
+      cpSync(join(source, file), join(root, file));
     mkdirSync(join(root, "react-native"), { recursive: true });
     cpSync(join(source, "react-native/package.json"), join(root, "react-native/package.json"));
     mkdirSync(join(root, "examples/marketplace-listing-java"), { recursive: true });
@@ -63,6 +66,13 @@ test("version synchronization updates every native SDK without changing dependen
     assert.match(
       readFileSync(join(root, "examples/native-comments-android/app/build.gradle.kts"), "utf8"),
       /implementation\("com\.calmlens:calmlens-android:1\.2\.3"\)/,
+    );
+    const plugin = readFileSync(join(root, "wordpress/calmlens-comments.php"), "utf8");
+    assert.match(plugin, /^ \* Version: +1\.2\.3$/m);
+    assert.match(plugin, /^define\('CALMLENS_COMMENTS_VERSION', '1\.2\.3'\);$/m);
+    assert.match(
+      readFileSync(join(root, "wordpress/readme.txt"), "utf8"),
+      /^Stable tag: 1\.2\.3$/m,
     );
     const reactNative = JSON.parse(readFileSync(join(root, "react-native/package.json"), "utf8"));
     assert.equal(reactNative.version, "1.2.3");

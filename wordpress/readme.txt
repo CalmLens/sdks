@@ -4,7 +4,7 @@ Tags: comments, moderation, spam, community, comment system
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.1.0
+Stable tag: 0.48.1
 License: MIT
 License URI: https://opensource.org/licenses/MIT
 
@@ -73,5 +73,4 @@ CalmLens [Terms of Service](https://calmlens.com/terms) and [Privacy Policy](htt
 
 == Changelog ==
 
-= 0.1.0 =
-* Comment area, single sign-on for WordPress users, comment counts and comment import.
+The plugin is released with the CalmLens PHP SDK and shares its version. Each release's notes are on its `wordpress/v<version>` release at https://github.com/CalmLens/sdks/releases.

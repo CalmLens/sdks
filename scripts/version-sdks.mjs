@@ -31,6 +31,25 @@ const cargoLock = /(\[\[package\]\]\nname = "calmlens"\nversion = ")[^"]+(")/;
  * SDK version before versioning, and `--check` reports the message when it does not.
  */
 export const companions = {
+  // The WordPress plugin (wordpress/) is released with the PHP SDK, as a zip on its own
+  // `wordpress/v<version>` GitHub release (release-wordpress.yml).
+  php: [
+    [
+      "wordpress/calmlens-comments.php",
+      /^( \* Version:\s+)\S+()$/m,
+      "The WordPress plugin's header disagrees with the PHP SDK version",
+    ],
+    [
+      "wordpress/calmlens-comments.php",
+      /^(define\('CALMLENS_COMMENTS_VERSION', ')[^']+('\);)$/m,
+      "The WordPress plugin's version constant disagrees with the PHP SDK version",
+    ],
+    [
+      "wordpress/readme.txt",
+      /^(Stable tag:\s+)\S+()$/m,
+      "The WordPress plugin's readme.txt stable tag disagrees with the PHP SDK version",
+    ],
+  ],
   rust: [
     ["rust/Cargo.lock", cargoLock, "Rust lockfile version disagrees with manifest"],
     [
