@@ -2413,10 +2413,16 @@ class MockCalmLensServerClient(CalmLensServerClient):
         self._record_decision(asset, decision, note, True, categories)
         return asset
 
+    def _external_id_holder(self, external_id: str, except_id: str | None = None) -> dict[str, Any] | None:
+        """Like the API: the project's asset outside the trash that holds ``external_id``. A trashed
+        asset keeps its ``externalId`` but no longer reserves it."""
+        return next((a for a in self._project_assets() if a.get("externalId") == external_id
+                     and not a.get("trashedAt") and a["id"] != except_id), None)
+
     def _find_by_external_id(self, external_id: str) -> dict[str, Any]:
-        """``GET /projects/:projectId/assets/by-external-id/:externalId``: the asset with exactly
-        that external ID."""
-        asset = next((a for a in self._project_assets() if a.get("externalId") == external_id), None)
+        """``GET /projects/:projectId/assets/by-external-id/:externalId``: the asset outside the
+        trash with exactly that external ID."""
+        asset = self._external_id_holder(external_id)
         if asset is None:
             raise _Failure(error_codes.ASSET_NOT_FOUND)
         return asset
@@ -3663,6 +3669,11 @@ class MockCalmLensServerClient(CalmLensServerClient):
         if method == "POST" and suffix == "restore":
             if not asset.get("trashedAt"):
                 raise _Failure(error_codes.ASSET_NOT_TRASHED)
+            # Like the API: an asset whose externalId a live asset took while it was in the trash
+            # stays there until that externalId is free again.
+            holder = self._external_id_holder(asset["externalId"], asset["id"]) if asset.get("externalId") else None
+            if holder is not None:
+                raise _Failure(error_codes.ASSET_EXTERNAL_ID_TAKEN, details={"assetId": holder["id"]})
             return self._restore_trashed(asset)
         if method == "GET":
             if suffix == "versions":
@@ -3697,9 +3708,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
             return asset
         elif method == "PATCH":
             # Like the API: an externalId stays unique in the project; null clears a field.
-            holder = next((other for other in self._project_assets()
-                           if other["id"] != identifier and other.get("externalId") == body["externalId"]), None) \
-                if body.get("externalId") else None
+            holder = self._external_id_holder(body["externalId"], identifier) if body.get("externalId") else None
             if holder is not None:
                 raise _duplicate_external_id(holder)
             asset.update(body)
@@ -3771,7 +3780,9 @@ class MockCalmLensServerClient(CalmLensServerClient):
             if operation == "delete":
                 self._delete_or_trash(asset, batch_id)
             elif operation == "restore":
-                if asset.get("trashedAt"):
+                # Like the API, an asset whose externalId a live asset holds stays in the trash.
+                if asset.get("trashedAt") and not (
+                        asset.get("externalId") and self._external_id_holder(asset["externalId"], asset["id"])):
                     self._restore_trashed(asset, batch_id)
             elif operation == "remove-content":
                 self._remove_content(asset, now, batch_id)
@@ -3839,7 +3850,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
                            "overwrite needs the externalId of the asset to replace", details={"field": "overwrite"})
         if not external_id:
             return None, None
-        holder = next((a for a in self._project_assets() if a.get("externalId") == external_id), None)
+        holder = self._external_id_holder(external_id)
         if holder is None:
             return external_id, None
         if not overwrite:
@@ -3862,8 +3873,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
             return
         external_id = asset["versionExternalId"]
         now = self.now()
-        previous = next((other for other in self._project_assets()
-                         if other["id"] != asset["id"] and other.get("externalId") == external_id), None)
+        previous = self._external_id_holder(external_id, asset["id"])
         if previous is not None:
             # The event names the external ID the earlier version held.
             self._lifecycle_event("asset.replaced", previous, actor=_AUTOMATED_ACTOR,
@@ -5166,14 +5176,16 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 if grant[2] <= self.now():
                     return self._failure_response(_Failure(error_codes.SIGNED_URL_EXPIRED, "The signed URL has expired", 403))
                 granted = grant[0]
+                # Lookups by external ID skip the trash, as the API's do.
                 asset = find(lambda a: a["id"] == granted["assetId"] if "assetId" in granted
-                             else a.get("externalId") == granted["externalId"])
+                             else a.get("externalId") == granted["externalId"] and not a.get("trashedAt"))
             elif segment.startswith("ext:"):
                 try:
                     external_id = _decode_selector_text(segment.removeprefix("ext:"))
                 except _InvalidSelector:
                     external_id = ""
-                asset = find(lambda a: a.get("externalId") == external_id) if external_id else None
+                asset = find(lambda a: a.get("externalId") == external_id and not a.get("trashedAt")) \
+                    if external_id else None
             else:
                 identifier = unquote(segment)
                 asset = find(lambda a: a["id"] == identifier)

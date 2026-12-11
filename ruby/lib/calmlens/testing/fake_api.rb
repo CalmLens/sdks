@@ -992,9 +992,21 @@ module CalmLens
         end
       end
 
-      # `GET /projects/:projectId/assets/by-external-id/:externalId`: the asset with that external ID.
+      # `GET /projects/:projectId/assets/by-external-id/:externalId`: the asset outside the trash with
+      # that external ID.
       def by_external_id(external_id)
-        project_assets.find { |item| item['externalId'] == external_id } || fail!(ErrorCodes::ASSET_NOT_FOUND)
+        external_id_holder(external_id) || fail!(ErrorCodes::ASSET_NOT_FOUND)
+      end
+
+      # The project's asset outside the trash, other than `except_id`, that holds `external_id`, like
+      # the API: a trashed asset keeps its externalId but no longer reserves it, and lookups by
+      # external ID skip it.
+      def external_id_holder(external_id, except_id = nil)
+        return nil if external_id.to_s.empty?
+
+        project_assets.find do |item|
+          item['id'] != except_id && item['externalId'] == external_id && !item['trashedAt']
+        end
       end
 
       # A project's uploaders, settings and metadata fields.
@@ -1072,7 +1084,9 @@ module CalmLens
       def batch_apply(item, operation, json, batch_id)
         case operation
         when 'delete' then delete_or_trash(item, batch_id)
-        when 'restore' then restore_trashed(item, batch_id) if item['trashedAt']
+        # Like the API, an asset whose externalId a live asset holds stays in the trash.
+        when 'restore'
+          restore_trashed(item, batch_id) if item['trashedAt'] && !external_id_holder(item['externalId'], item['id'])
         when 'remove-content' then remove_content(item, batch_id)
         else
           edited = batch_edited_values(item, operation, json)
@@ -1149,6 +1163,10 @@ module CalmLens
       # `asset.restored`; `asset/not-trashed` for one that isn't in the trash.
       def restore_asset(item)
         fail!(ErrorCodes::ASSET_NOT_TRASHED) unless item['trashedAt']
+        # Like the API: an asset whose externalId a live asset took while it was in the trash stays
+        # there until that externalId is free again.
+        holder = external_id_holder(item['externalId'], item['id'])
+        fail!(ErrorCodes::ASSET_EXTERNAL_ID_TAKEN, details: { 'assetId' => holder['id'] }) if holder
         restore_trashed(item)
       end
 
@@ -1199,7 +1217,7 @@ module CalmLens
         end
         return [nil, nil] unless external_id
 
-        holder = project_assets.find { |item| item['externalId'] == external_id }
+        holder = external_id_holder(external_id)
         return [external_id, nil] unless holder
 
         duplicate_external_id!(holder) unless overwrite
@@ -1221,7 +1239,7 @@ module CalmLens
 
         external_id = item['versionExternalId']
         now = @now.call
-        previous = project_assets.find { |other| other['id'] != item['id'] && other['externalId'] == external_id }
+        previous = external_id_holder(external_id, item['id'])
         if previous
           # Recorded first, so the event's resource still names the external ID it gives up.
           lifecycle_event('asset.replaced', previous, actor: AUTOMATED_ACTOR, replaced_by: item['id'])
@@ -2342,7 +2360,7 @@ module CalmLens
       # Like the API: an externalId stays unique in the project; null clears a field.
       def update(item, json)
         if json['externalId']
-          holder = project_assets.find { |other| other['id'] != item['id'] && other['externalId'] == json['externalId'] }
+          holder = external_id_holder(json['externalId'], item['id'])
           duplicate_external_id!(holder) if holder
         end
         # Like the API, null automatic tags are an empty list.
@@ -3713,11 +3731,12 @@ module CalmLens
 
           asset = grant[:asset]
           [grant, project_assets.find do |item|
-            asset.key?('assetId') ? item['id'] == asset['assetId'] : item['externalId'] == asset['externalId']
+            # Lookups by external ID skip the trash, as the API's do.
+            asset.key?('assetId') ? item['id'] == asset['assetId'] : item['externalId'] == asset['externalId'] && !item['trashedAt']
           end]
         elsif segment.start_with?(CDN::EXTERNAL_ID_PREFIX)
           external = MockGrant.percent_decode(segment.delete_prefix(CDN::EXTERNAL_ID_PREFIX))
-          [nil, external && !external.empty? ? project_assets.find { |asset| asset['externalId'] == external } : nil]
+          [nil, external && !external.empty? ? external_id_holder(external) : nil]
         else
           id = MockGrant.percent_decode(segment)
           [nil, project_assets.find { |asset| asset['id'] == id }]

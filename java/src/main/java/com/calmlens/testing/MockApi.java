@@ -799,8 +799,9 @@ final class MockApi {
       }
       if (parts.size() == 5 && parts.get(2).equals("assets") && parts.get(3).equals("by-external-id") && method.equals("GET")) {
         String externalId = parts.get(4);
-        return projectAssets().stream().filter(asset -> externalId.equals(str(asset, "externalId"))).findFirst()
-            .orElseThrow(() -> new Failure(ErrorCodes.ASSET_NOT_FOUND, "Asset not found"));
+        JsonObject holder = externalIdHolder(externalId, null);
+        if (holder == null) throw new Failure(ErrorCodes.ASSET_NOT_FOUND, "Asset not found");
+        return holder;
       }
     } else if (parts.get(0).equals("policies") && parts.size() == 1) {
       if (method.equals("GET")) return listPolicies(q);
@@ -1177,7 +1178,7 @@ final class MockApi {
       throw new Failure(ErrorCodes.VALIDATION_INVALID_REQUEST, 400, "overwrite needs the externalId of the asset to replace", Map.of("field", "overwrite"));
     String externalId = requestedExternalId, versionExternalId = null;
     if (requestedExternalId != null) {
-      JsonObject holder = projectAssets().stream().filter(a -> requestedExternalId.equals(str(a, "externalId"))).findFirst().orElse(null);
+      JsonObject holder = externalIdHolder(requestedExternalId, null);
       if (holder != null && !overwrite) throw duplicateExternalId(holder);
       if (holder != null) {
         externalId = null;
@@ -2074,6 +2075,17 @@ final class MockApi {
     return resource;
   }
 
+  /**
+   * The project's asset outside the trash, other than {@code exceptId}, that holds {@code externalId}, like the API: a
+   * trashed asset keeps its externalId but no longer reserves it, and lookups by external ID skip it.
+   */
+  private JsonObject externalIdHolder(String externalId, String exceptId) {
+    if (externalId == null || externalId.isEmpty()) return null;
+    return projectAssets().stream()
+        .filter(a -> !str(a, "id").equals(exceptId) && externalId.equals(str(a, "externalId")) && !isTrashed(a))
+        .findFirst().orElse(null);
+  }
+
   /** {@code asset/duplicate-external-id}, naming the stored asset that holds the external ID in {@code details.assetId}, like the API. */
   private static Failure duplicateExternalId(JsonObject holder) {
     return Failure.of(ErrorCodes.ASSET_DUPLICATE_EXTERNAL_ID, Map.of("assetId", str(holder, "id")));
@@ -2207,7 +2219,10 @@ final class MockApi {
     for (JsonObject asset : assets) {
       switch (operation) {
         case "delete" -> deleteOrTrash(asset, batchId);
-        case "restore" -> { if (isTrashed(asset)) restoreTrashed(asset, batchId); }
+        // Like the API, an asset whose externalId a live asset holds stays in the trash.
+        case "restore" -> {
+          if (isTrashed(asset) && externalIdHolder(str(asset, "externalId"), str(asset, "id")) == null) restoreTrashed(asset, batchId);
+        }
         case "remove-content" -> removeContent(asset, now, API_KEY_ACTOR, batchId, "requested");
         default -> { if (batchEdit(asset, operation, tags, target, metadata)) asset.addProperty("updatedAt", now); }
       }
@@ -2336,8 +2351,7 @@ final class MockApi {
     if (!claiming || !approved || "removed".equals(str(asset.getAsJsonObject("content"), "status"))) return;
     long now = now();
     String id = str(asset, "id");
-    JsonObject previous = projectAssets().stream().filter(other -> !id.equals(str(other, "id")) && externalId.equals(str(other, "externalId")))
-        .findFirst().orElse(null);
+    JsonObject previous = externalIdHolder(externalId, id);
     // Recorded while the earlier version still holds the external ID, as the event names it.
     if (previous != null) lifecycle("asset.replaced", previous, AUTOMATED_ACTOR, null, id);
     if (previous != null) {
@@ -2821,6 +2835,10 @@ final class MockApi {
       }
       case "POST restore":
         if (!isTrashed(asset)) throw new Failure(ErrorCodes.ASSET_NOT_TRASHED);
+        // Like the API: an asset whose externalId a live asset took while it was in the trash stays there until that
+        // externalId is free again.
+        JsonObject taker = externalIdHolder(str(asset, "externalId"), str(asset, "id"));
+        if (taker != null) throw Failure.of(ErrorCodes.ASSET_EXTERNAL_ID_TAKEN, Map.of("assetId", str(taker, "id")));
         return restoreTrashed(asset, null);
       case "GET versions": return listVersions(asset, q);
       case "POST review-requests": return requestReview(asset, body, now);
@@ -2840,7 +2858,7 @@ final class MockApi {
           String value = entry.getValue().isJsonPrimitive() ? entry.getValue().getAsString() : null;
           if (key.equals("folderId") && value != null) folder(value);
           if (key.equals("externalId") && value != null) {
-            JsonObject holder = projectAssets().stream().filter(other -> other != asset && value.equals(str(other, "externalId"))).findFirst().orElse(null);
+            JsonObject holder = externalIdHolder(value, str(asset, "id"));
             if (holder != null) throw duplicateExternalId(holder);
           }
         }
@@ -5239,7 +5257,9 @@ final class MockApi {
     }
     String wantedId = assetId, wantedExternalId = externalId;
     JsonObject asset = projectAssets().stream()
-        .filter(a -> wantedId != null ? wantedId.equals(str(a, "id")) : !wantedExternalId.isEmpty() && wantedExternalId.equals(str(a, "externalId")))
+        // Lookups by external ID skip the trash, as the API's do.
+        .filter(a -> wantedId != null ? wantedId.equals(str(a, "id"))
+            : !wantedExternalId.isEmpty() && wantedExternalId.equals(str(a, "externalId")) && !isTrashed(a))
         .findFirst().orElse(null);
     // Like the CDN, a trashed asset isn't delivered, as if it were deleted, until it is restored.
     if (asset == null || isTrashed(asset)) return error(notFound);

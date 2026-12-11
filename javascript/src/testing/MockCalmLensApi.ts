@@ -629,6 +629,13 @@ class ApiFailure {
 const duplicateExternalId = (holder: Asset) =>
   fail(API_ERROR_CODES.ASSET_DUPLICATE_EXTERNAL_ID, { details: { assetId: holder.id } });
 
+/**
+ * Whether `asset` holds `externalId`, like the API: a trashed asset keeps its `externalId` but no
+ * longer reserves it, and lookups by external ID skip it.
+ */
+const holdsExternalId = (asset: Asset, externalId: string | null | undefined) =>
+  Boolean(externalId) && asset.externalId === externalId && !asset.trashedAt;
+
 const fail = (
   code: ApiErrorCode,
   { message, details }: { message?: string; details?: Record<string, unknown> } = {},
@@ -4000,10 +4007,13 @@ export class MockCalmLensApi {
     return asset;
   }
 
-  /** `GET /projects/:projectId/assets/by-external-id/:externalId`: the asset with that external ID. */
+  /**
+   * `GET /projects/:projectId/assets/by-external-id/:externalId`: the asset outside the trash with
+   * that external ID.
+   */
   private async findByExternalId(externalId: string): Promise<Asset> {
     const assets = await this.databaseStorage.listAssets(this.projectId);
-    const asset = assets.find((candidate) => candidate.externalId === externalId);
+    const asset = assets.find((candidate) => holdsExternalId(candidate, externalId));
     if (!asset) throw fail(API_ERROR_CODES.ASSET_NOT_FOUND);
     return asset;
   }
@@ -4324,7 +4334,7 @@ export class MockCalmLensApi {
     if (body.externalId) {
       const assets = await this.databaseStorage.listAssets(this.projectId);
       const holder = assets.find(
-        (other) => other.id !== asset.id && other.externalId === body.externalId,
+        (other) => other.id !== asset.id && holdsExternalId(other, body.externalId as string),
       );
       if (holder) throw duplicateExternalId(holder);
     }
@@ -4359,7 +4369,21 @@ export class MockCalmLensApi {
   private async restoreAsset(assetId: string): Promise<Asset> {
     const asset = await this.findOwnAsset(assetId);
     if (!asset.trashedAt) throw fail(API_ERROR_CODES.ASSET_NOT_TRASHED);
+    // Like the API: an asset whose externalId a live asset took while it was in the trash stays
+    // there until that externalId is free again.
+    const holder = await this.externalIdHolder(asset);
+    if (holder)
+      throw fail(API_ERROR_CODES.ASSET_EXTERNAL_ID_TAKEN, { details: { assetId: holder.id } });
     return this.restoreTrashed(asset);
+  }
+
+  /** The live asset other than `asset` that holds `asset`'s externalId, if any. */
+  private async externalIdHolder(asset: Asset): Promise<Asset | undefined> {
+    if (!asset.externalId) return undefined;
+    const assets = await this.databaseStorage.listAssets(this.projectId);
+    return assets.find(
+      (other) => other.id !== asset.id && holdsExternalId(other, asset.externalId),
+    );
   }
 
   private async restoreTrashed(asset: Asset, batchId?: string): Promise<Asset> {
@@ -4414,7 +4438,7 @@ export class MockCalmLensApi {
       });
     if (!externalId) return { externalId: null, versionExternalId: null };
     const assets = await this.databaseStorage.listAssets(this.projectId);
-    const holder = assets.find((asset) => asset.externalId === externalId);
+    const holder = assets.find((asset) => holdsExternalId(asset, externalId));
     if (!holder) return { externalId, versionExternalId: null };
     if (!overwrite) throw duplicateExternalId(holder);
     return { externalId: null, versionExternalId: externalId };
@@ -4446,7 +4470,7 @@ export class MockCalmLensApi {
     const now = this.now();
     const assets = await this.databaseStorage.listAssets(this.projectId);
     const previous = assets.find(
-      (other) => other.id !== asset.id && other.externalId === externalId,
+      (other) => other.id !== asset.id && holdsExternalId(other, externalId),
     );
     if (previous) {
       await this.databaseStorage.updateAsset({
@@ -4632,7 +4656,9 @@ export class MockCalmLensApi {
           await this.deleteOrTrash(asset, batchId);
           break;
         case "restore":
-          if (asset.trashedAt) await this.restoreTrashed(asset, batchId);
+          // Like the API, an asset whose externalId a live asset holds stays in the trash.
+          if (asset.trashedAt && !(await this.externalIdHolder(asset)))
+            await this.restoreTrashed(asset, batchId);
           break;
         case "remove-content":
           await this.removeContent(asset, batchId);
@@ -6540,7 +6566,7 @@ export class MockCalmLensApi {
       asset = assets.find((candidate) =>
         "assetId" in granted
           ? candidate.id === granted.assetId
-          : candidate.externalId === granted.externalId,
+          : holdsExternalId(candidate, granted.externalId),
       );
     } else if (assetSegment.startsWith("ext:")) {
       let externalId: string | undefined;
@@ -6548,7 +6574,7 @@ export class MockCalmLensApi {
         externalId = decodeURIComponent(assetSegment.slice("ext:".length));
       } catch {}
       asset = externalId
-        ? assets.find((candidate) => candidate.externalId === externalId)
+        ? assets.find((candidate) => holdsExternalId(candidate, externalId))
         : undefined;
     } else {
       const assetId = decodeSegment(assetSegment);

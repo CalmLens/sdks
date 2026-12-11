@@ -4,7 +4,8 @@ require 'minitest/autorun'
 require 'calmlens/testing'
 
 # The mock keeps an asset's versions as the API does: an overwrite upload takes over the external ID
-# once approved, and deleting a version for good keeps the rest of its chain linked.
+# once approved, deleting a version for good keeps the rest of its chain linked, and a trashed asset
+# keeps its external ID without reserving it.
 class MockVersionsTest < Minitest::Test
   def upload(mock, name, **)
     mock.assets.classify(name: name, content: { data: name, type: 'text/plain' }, external_id: 'post-1', **)
@@ -30,9 +31,17 @@ class MockVersionsTest < Minitest::Test
     mock.assets.delete(first.id)
     trashed = mock.assets.retrieve(first.id)
     assert_equal ['post-1', 1_000], [trashed.external_id, trashed.trashed_at]
-    error = assert_raises(CalmLens::ConflictError) { upload(mock, 'v2.txt') }
-    assert_equal ['asset/duplicate-external-id', first.id], [error.code, error.details['assetId']]
     assert_equal [first.id], mock.assets.list(trashed: true).map(&:id)
     assert_empty mock.assets.list.to_a
+  end
+
+  def test_a_trashed_asset_restored_after_its_external_id_is_taken_names_the_holder
+    mock = CalmLens::MockServerClient.new
+    first = upload(mock, 'v1.txt')
+    mock.assets.delete(first.id)
+    second = upload(mock, 'v2.txt')
+    error = assert_raises(CalmLens::ConflictError) { mock.assets.restore(first.id) }
+    assert_equal ['asset/external-id-taken', second.id], [error.code, error.details['assetId']]
+    refute_nil mock.assets.retrieve(first.id).trashed_at
   end
 end

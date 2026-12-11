@@ -2038,16 +2038,26 @@ impl Backend {
     }
 
     /// Answers `GET /projects/:projectId/assets/by-external-id/:externalId`: the project's asset
-    /// with exactly that external ID.
+    /// outside the trash with exactly that external ID.
     fn find_by_external_id(&self, external_id: &str) -> Outcome<Value> {
-        self.storage
-            .assets
-            .values()
-            .find(|asset| {
-                asset["projectId"] == self.options.project_id && asset["externalId"] == external_id
-            })
+        self.external_id_holder(external_id, None)
             .cloned()
             .ok_or_else(|| fail(ErrorCode::AssetNotFound, "Asset not found"))
+    }
+
+    /// The project's asset outside the trash, other than `except`, that holds `external_id`, like
+    /// the API: a trashed asset keeps its externalId but no longer reserves it, and lookups by
+    /// external ID skip it.
+    fn external_id_holder(&self, external_id: &str, except: Option<&str>) -> Option<&Value> {
+        if external_id.is_empty() {
+            return None;
+        }
+        self.storage.assets.values().find(|other| {
+            other["projectId"] == self.options.project_id.as_str()
+                && other["externalId"] == external_id
+                && other["trashedAt"].is_null()
+                && except.is_none_or(|id| other["id"] != id)
+        })
     }
 
     /// The review the queue holds for `asset`, or `None` when none is waiting. A review a
@@ -2396,10 +2406,7 @@ impl Backend {
             self.check_external_id(external_id, None)?;
             return Ok((external_id.into(), Value::Null));
         }
-        let held = self.storage.assets.values().any(|other| {
-            other["projectId"] == self.options.project_id.as_str()
-                && other["externalId"] == external_id
-        });
+        let held = self.external_id_holder(external_id, None).is_some();
         Ok(if held {
             (Value::Null, external_id.into())
         } else {
@@ -2434,14 +2441,7 @@ impl Backend {
         let id = text(&asset["id"]).to_owned();
         let now = self.now();
         let previous = self
-            .storage
-            .assets
-            .values()
-            .find(|other| {
-                other["projectId"] == self.options.project_id.as_str()
-                    && other["id"] != id.as_str()
-                    && other["externalId"] == external_id
-            })
+            .external_id_holder(text(&external_id), Some(id.as_str()))
             .cloned();
         if let Some(previous) = &previous {
             let stored = self
@@ -2654,7 +2654,11 @@ impl Backend {
             match operation.as_str() {
                 "delete" => self.delete_or_trash(asset, now, Some(&batch_id)),
                 "restore" => {
-                    if !asset["trashedAt"].is_null() {
+                    // Like the API, an asset whose externalId a live asset holds stays in the trash.
+                    let taken = self
+                        .external_id_holder(text(&asset["externalId"]), Some(text(&asset["id"])))
+                        .is_some();
+                    if !asset["trashedAt"].is_null() && !taken {
                         self.restore_trashed(&asset, now, Some(&batch_id));
                     }
                 }
@@ -4806,12 +4810,7 @@ impl Backend {
     /// Like the API: `asset/duplicate-external-id` when another asset of the project than
     /// `except` already has `external_id`, naming that asset in `details.assetId`.
     fn check_external_id(&self, external_id: &str, except: Option<&str>) -> Outcome<()> {
-        let holder = self.storage.assets.values().find(|other| {
-            other["projectId"] == self.options.project_id.as_str()
-                && other["externalId"] == external_id
-                && except.is_none_or(|id| other["id"] != id)
-        });
-        match holder {
+        match self.external_id_holder(external_id, except) {
             Some(holder) => {
                 let mut failure = fail(
                     ErrorCode::AssetDuplicateExternalId,
@@ -4878,6 +4877,18 @@ impl Backend {
                         ErrorCode::AssetNotTrashed,
                         "The asset isn't in the trash",
                     ));
+                }
+                // Like the API: an asset whose externalId a live asset took while it was in the
+                // trash stays there until that externalId is free again.
+                if let Some(holder) =
+                    self.external_id_holder(text(&asset["externalId"]), Some(text(&asset["id"])))
+                {
+                    let mut failure = fail(
+                        ErrorCode::AssetExternalIdTaken,
+                        "Another asset now has this asset's externalId",
+                    );
+                    failure.details = json!({ "assetId": holder["id"] });
+                    return Err(failure);
                 }
                 return Ok(self.restore_trashed(&asset, now, None));
             }
@@ -5206,7 +5217,12 @@ impl Backend {
             self.storage
                 .assets
                 .values()
-                .find(|asset| asset["projectId"] == project.as_str() && asset[field] == value)
+                // Lookups by external ID skip the trash, as the API's do.
+                .find(|asset| {
+                    asset["projectId"] == project.as_str()
+                        && asset[field] == value
+                        && (field != "externalId" || asset["trashedAt"].is_null())
+                })
         };
         let segment = raw_parts[2];
         let mut grant = None;

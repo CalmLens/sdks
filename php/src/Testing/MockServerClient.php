@@ -1475,10 +1475,9 @@ final class MockServerClient
                 $fields = array_diff_key($json, array_flip(['id', 'projectId', 'upload', 'classification', 'content']));
                 // Like the API: an externalId stays unique in the project; null clears a field.
                 if (is_string($fields['externalId'] ?? null) && $fields['externalId'] !== '') {
-                    foreach ($this->assets as $other) {
-                        if ($other['id'] !== $id && ($other['externalId'] ?? null) === $fields['externalId']) {
-                            self::fail(ErrorCodes::ASSET_DUPLICATE_EXTERNAL_ID, details: ['assetId' => $other['id']]);
-                        }
+                    $other = $this->externalIdHolder($fields['externalId'], $id);
+                    if ($other !== null) {
+                        self::fail(ErrorCodes::ASSET_DUPLICATE_EXTERNAL_ID, details: ['assetId' => $other['id']]);
                     }
                 }
                 return $this->assets[$id] = $this->touch(array_replace($asset, $fields));
@@ -1488,6 +1487,12 @@ final class MockServerClient
             case 'POST restore':
                 if (($asset['trashedAt'] ?? null) === null) {
                     self::fail(ErrorCodes::ASSET_NOT_TRASHED, null, 'This asset is not in the trash');
+                }
+                // Like the API: an asset whose externalId a live asset took while it was in the trash
+                // stays there until that externalId is free again.
+                $holder = $this->externalIdHolder($asset['externalId'] ?? null, $asset['id']);
+                if ($holder !== null) {
+                    self::fail(ErrorCodes::ASSET_EXTERNAL_ID_TAKEN, details: ['assetId' => $holder['id']]);
                 }
                 return $this->restoreTrashed($asset);
             case 'GET versions':
@@ -1533,15 +1538,27 @@ final class MockServerClient
         return $method === 'GET' && count($parts) === 5 && $parts[2] === 'assets' && $parts[3] === 'by-external-id';
     }
 
-    /** The project's asset with exactly this external ID, like the API, or `asset/not-found`. */
+    /** The project's asset outside the trash with exactly this external ID, like the API, or `asset/not-found`. */
     private function assetByExternalId(string $externalId): array
     {
+        return $this->externalIdHolder($externalId) ?? self::fail(ErrorCodes::ASSET_NOT_FOUND, null, 'Asset not found');
+    }
+
+    /**
+     * The asset outside the trash, other than `$exceptId`, that holds `$externalId`, like the API: a
+     * trashed asset keeps its externalId but no longer reserves it, and lookups by external ID skip it.
+     */
+    private function externalIdHolder(?string $externalId, ?string $exceptId = null): ?array
+    {
+        if ($externalId === null || $externalId === '') {
+            return null;
+        }
         foreach ($this->assets as $asset) {
-            if (($asset['externalId'] ?? null) === $externalId) {
+            if ($asset['id'] !== $exceptId && ($asset['externalId'] ?? null) === $externalId && ($asset['trashedAt'] ?? null) === null) {
                 return $asset;
             }
         }
-        self::fail(ErrorCodes::ASSET_NOT_FOUND, null, 'Asset not found');
+        return null;
     }
 
     /** Like the API's schema: a reporter reference is 1 to 256 characters once trimmed. */
@@ -2732,7 +2749,8 @@ final class MockServerClient
                     $this->deleteOrTrash($asset, $batchId);
                     break;
                 case Assets::BATCH_RESTORE:
-                    if (($asset['trashedAt'] ?? null) !== null) {
+                    // Like the API, an asset whose externalId a live asset holds stays in the trash.
+                    if (($asset['trashedAt'] ?? null) !== null && $this->externalIdHolder($asset['externalId'] ?? null, $asset['id']) === null) {
                         $this->restoreTrashed($asset, $batchId);
                     }
                     break;
@@ -2907,13 +2925,12 @@ final class MockServerClient
         if ($externalId === null) {
             return [null, null];
         }
-        foreach ($this->assets as $holder) {
-            if (($holder['externalId'] ?? null) === $externalId) {
-                if ($overwrite !== true) {
-                    self::fail(ErrorCodes::ASSET_DUPLICATE_EXTERNAL_ID, details: ['assetId' => $holder['id']]);
-                }
-                return [null, $externalId];
+        $holder = $this->externalIdHolder($externalId);
+        if ($holder !== null) {
+            if ($overwrite !== true) {
+                self::fail(ErrorCodes::ASSET_DUPLICATE_EXTERNAL_ID, details: ['assetId' => $holder['id']]);
             }
+            return [null, $externalId];
         }
         return [$externalId, null];
     }
@@ -2936,13 +2953,7 @@ final class MockServerClient
         if (!$claiming || !$approved || $asset['content']['status'] === 'removed') {
             return $asset;
         }
-        $previous = null;
-        foreach ($this->assets as $other) {
-            if ($other['id'] !== $asset['id'] && ($other['externalId'] ?? null) === $externalId) {
-                $previous = $other;
-                break;
-            }
-        }
+        $previous = $this->externalIdHolder($externalId, $asset['id']);
         if ($previous !== null) {
             // Recorded first, so the event names the external ID the earlier version held.
             $this->lifecycleEvent('asset.replaced', $previous, actor: self::AUTOMATED_ACTOR, replacedByAssetId: $asset['id']);
@@ -5521,7 +5532,8 @@ final class MockServerClient
         $grant = null;
         $find = function (string $field, string $value): ?array {
             foreach ($this->assets as $candidate) {
-                if (($candidate[$field] ?? null) === $value) {
+                // Lookups by external ID skip the trash, as the API's do.
+                if (($candidate[$field] ?? null) === $value && ($field !== 'externalId' || ($candidate['trashedAt'] ?? null) === null)) {
                     return $candidate;
                 }
             }

@@ -421,6 +421,7 @@ public final class ErrorCodes {
       Map.entry(ASSET_CONTENT_PURGED, 409),
       Map.entry(ASSET_NOT_REVIEWABLE, 409),
       Map.entry(ASSET_NOT_TRASHED, 409),
+      Map.entry(ASSET_EXTERNAL_ID_TAKEN, 409),
       Map.entry(SUPPORT_TICKET_NOT_FOUND, 404),
       Map.entry(ASSET_DUPLICATE_EXTERNAL_ID, 409),
       Map.entry(FOLDER_NOT_FOUND, 404),

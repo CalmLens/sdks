@@ -902,14 +902,27 @@ func (m *MockServerClient) settleReview(a calmlens.JSON) {
 }
 
 // findByExternalID answers GET /projects/:projectId/assets/by-external-id/:externalId like the
-// API: the project's asset with exactly that external ID, or asset/not-found.
+// API: the project's asset outside the trash with exactly that external ID, or asset/not-found.
 func (m *MockServerClient) findByExternalID(externalID string) (any, error) {
-	for _, a := range m.DatabaseStorage.Assets {
-		if a["projectId"] == m.options.ProjectID && a["externalId"] == externalID {
-			return a, nil
-		}
+	if a := m.externalIDHolder(externalID, ""); a != nil {
+		return a, nil
 	}
 	return nil, fail(calmlens.CodeAssetNotFound)
+}
+
+// externalIDHolder is the project's asset outside the trash, other than exceptID, that holds
+// external, like the API: a trashed asset keeps its externalId but no longer reserves it, and
+// lookups by external ID skip it.
+func (m *MockServerClient) externalIDHolder(external, exceptID string) calmlens.JSON {
+	if external == "" {
+		return nil
+	}
+	for id, a := range m.DatabaseStorage.Assets {
+		if id != exceptID && a["projectId"] == m.options.ProjectID && a["externalId"] == external && a["trashedAt"] == nil {
+			return a
+		}
+	}
+	return nil
 }
 
 // pendingReviewOf is the review the queue holds for an asset, or nil when none is waiting. A
@@ -3564,7 +3577,8 @@ func (m *MockServerClient) batchAssets(body calmlens.JSON, now int64) (any, erro
 		case calmlens.AssetBatchOperationDelete:
 			m.deleteOrTrash(a, now, batchID)
 		case calmlens.AssetBatchOperationRestore:
-			if a["trashedAt"] != nil {
+			// Like the API, an asset whose externalId a live asset holds stays in the trash.
+			if a["trashedAt"] != nil && m.externalIDHolder(text(a["externalId"]), text(a["id"])) == nil {
 				m.restoreTrashed(a, now, batchID)
 			}
 		case calmlens.AssetBatchOperationRemoveContent:
@@ -3710,13 +3724,11 @@ func (m *MockServerClient) resolveOverwriteExternalID(options calmlens.JSON) (ex
 	if external == "" {
 		return options["externalId"], nil, nil
 	}
-	for _, other := range m.DatabaseStorage.Assets {
-		if other["projectId"] == m.options.ProjectID && other["externalId"] == external {
-			if overwrite != true {
-				return nil, nil, duplicateExternalID(other)
-			}
-			return nil, external, nil
+	if other := m.externalIDHolder(external, ""); other != nil {
+		if overwrite != true {
+			return nil, nil, duplicateExternalID(other)
 		}
+		return nil, external, nil
 	}
 	return external, nil, nil
 }
@@ -3738,12 +3750,7 @@ func (m *MockServerClient) settleVersion(a calmlens.JSON) {
 		return
 	}
 	now := m.options.Now()
-	var previous calmlens.JSON
-	for otherID, other := range m.DatabaseStorage.Assets {
-		if otherID != text(a["id"]) && other["projectId"] == m.options.ProjectID && other["externalId"] == external {
-			previous = other
-		}
-	}
+	previous := m.externalIDHolder(external, text(a["id"]))
 	if previous != nil {
 		// Recorded first, so the event names the external ID the earlier version held.
 		facts := append(lifecycleFacts(string(calmlens.EventAssetReplaced), previous, ""), calmlens.JSON{
@@ -3887,17 +3894,20 @@ func (m *MockServerClient) assetRoute(method, id, suffix string, body calmlens.J
 		if a["trashedAt"] == nil {
 			return nil, fail(calmlens.CodeAssetNotTrashed)
 		}
+		// Like the API: an asset whose externalId a live asset took while it was in the trash stays
+		// there until that externalId is free again.
+		if holder := m.externalIDHolder(text(a["externalId"]), id); holder != nil {
+			failure := fail(calmlens.CodeAssetExternalIDTaken).(*apiError)
+			failure.details = calmlens.JSON{"assetId": holder["id"]}
+			return nil, failure
+		}
 		m.restoreTrashed(a, now, "")
 	case method == "GET" && suffix == "versions":
 		return m.listVersions(a, q)
 	case method == "PATCH" && suffix == "":
 		// Like the API: an externalId stays unique in the project; null clears a field.
-		if external := text(body["externalId"]); external != "" {
-			for otherID, other := range m.DatabaseStorage.Assets {
-				if otherID != id && other["projectId"] == m.options.ProjectID && other["externalId"] == external {
-					return nil, duplicateExternalID(other)
-				}
-			}
+		if other := m.externalIDHolder(text(body["externalId"]), id); other != nil {
+			return nil, duplicateExternalID(other)
 		}
 		for key, value := range body {
 			a[key] = value
@@ -4617,13 +4627,14 @@ func (m *MockServerClient) serve(req *http.Request, parts, escaped []string, hea
 		grant = &decoded
 		asset = find(func(a calmlens.JSON) bool {
 			if decoded.ExternalID != "" {
-				return a["externalId"] == decoded.ExternalID
+				// Lookups by external ID skip the trash, as the API's do.
+				return a["externalId"] == decoded.ExternalID && a["trashedAt"] == nil
 			}
 			return a["id"] == decoded.AssetID
 		})
 	case strings.HasPrefix(raw, externalIDPrefix):
 		if external, err := url.PathUnescape(strings.TrimPrefix(raw, externalIDPrefix)); err == nil && external != "" {
-			asset = find(func(a calmlens.JSON) bool { return a["externalId"] == external })
+			asset = find(func(a calmlens.JSON) bool { return a["externalId"] == external && a["trashedAt"] == nil })
 		}
 	default:
 		asset = find(func(a calmlens.JSON) bool { return a["id"] == parts[2] })
