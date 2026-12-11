@@ -17,14 +17,13 @@ test("refuses to run without CalmLens keys unless demo mode is requested", () =>
 
 test("lets browsers upload through the configured preset only in live mode", () => {
   const live = { CALMLENS_API_KEY: "key", CALMLENS_PROJECT_ID: "p" };
-  expect(
-    getModeration(env({ ...live, CALMLENS_UPLOADER_ID: "preset-1" })).uploaderId,
-  ).toBe("preset-1");
+  expect(getModeration(env({ ...live, CALMLENS_UPLOADER_ID: "preset-1" })).uploaderId).toBe(
+    "preset-1",
+  );
   expect(getModeration(env(live)).uploaderId).toBeNull();
   // Demo mode simulates moderation on the Worker, so photos are always posted there.
   expect(
-    getModeration(env({ CALMLENS_DEMO: "1", CALMLENS_UPLOADER_ID: "preset-1" }))
-      .uploaderId,
+    getModeration(env({ CALMLENS_DEMO: "1", CALMLENS_UPLOADER_ID: "preset-1" })).uploaderId,
   ).toBeNull();
 });
 
