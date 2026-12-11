@@ -68,6 +68,17 @@ const stderrLogger = {
 
 const printJson = (value: unknown) => process.stdout.write(`${JSON.stringify(value)}\n`);
 
+/** Fails an interrupted import, saying how to resume only when it saved progress to resume. */
+const importStopped = async (error: unknown, statePath: string): Promise<never> => {
+  const saved = await readFile(statePath).then(
+    () => true,
+    () => false,
+  );
+  return fail(
+    `Import stopped: ${describeError(error)}${saved ? `\nRun the same command again to carry on from ${statePath}.` : ""}`,
+  );
+};
+
 const describeError = (error: unknown) => {
   if (error instanceof CalmLensError) {
     return `${error.message.replace(/^\[calmlens\] /, "")} (${error.code})`;
@@ -408,9 +419,7 @@ const main = async () => {
         printJson({ ...result, read: conversion.lines.length, leftOut: conversion.skipped });
       if (result.failed.length) process.exitCode = 1;
     } catch (error) {
-      fail(
-        `Import stopped: ${describeError(error)}\nRun the same command again to carry on from ${statePath}.`,
-      );
+      await importStopped(error, statePath);
     }
     return;
   }
@@ -478,9 +487,7 @@ const main = async () => {
       if (json) printJson(result);
       if (result.failed.length) process.exitCode = 1;
     } catch (error) {
-      fail(
-        `Import stopped: ${describeError(error)}\nRun the same command again to carry on from ${statePath}.`,
-      );
+      await importStopped(error, statePath);
     }
     return;
   }

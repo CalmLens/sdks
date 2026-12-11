@@ -26,6 +26,12 @@ export interface CommentConversion {
   orphans: number;
 }
 
+/** One export file's comments as it lists them, before they are ordered. */
+interface ExportLines {
+  lines: CommentImportLine[];
+  skipped: number;
+}
+
 // ------ Text
 
 const ENTITIES: Record<string, string> = {
@@ -260,10 +266,10 @@ const openWebBody = (content: string) => {
   return htmlToText(trimmed);
 };
 
-/** Converts an OpenWeb comments export (CSV, one comment per row, with a header row). */
-export const convertOpenWeb = (text: string): CommentConversion => {
+/** Reads an OpenWeb comments export (CSV, one comment per row, with a header row). */
+const readOpenWeb = (text: string): ExportLines => {
   const [header, ...rows] = parseCsv(text);
-  if (!header) return { lines: [], skipped: 0, orphans: 0 };
+  if (!header) return { lines: [], skipped: 0 };
   const names = header.map(normalizeColumn);
   const column = (field: keyof typeof OPENWEB_COLUMNS) => {
     for (const candidate of OPENWEB_COLUMNS[field]) {
@@ -325,8 +331,7 @@ export const convertOpenWeb = (text: string): CommentConversion => {
       }),
     );
   }
-  const ordered = orderParentsFirst(lines);
-  return { ...ordered, skipped };
+  return { lines, skipped };
 };
 
 // ------ XML (Disqus and WordPress)
@@ -387,8 +392,8 @@ const descendants = function* (element: XmlElement, name: string): Generator<Xml
   }
 };
 
-/** Converts a Disqus export (XML with `<thread>` and `<post>` elements). */
-export const convertDisqus = (xml: string): CommentConversion => {
+/** Reads a Disqus export. */
+const readDisqus = (xml: string): ExportLines => {
   const document = parseXml(xml);
   const disqus = document.children.find((node) => node.name === "disqus") ?? document;
   const threads = new Map<string, { key: string; url: string; title: string }>();
@@ -440,7 +445,7 @@ export const convertDisqus = (xml: string): CommentConversion => {
       }),
     );
   }
-  return { ...orderParentsFirst(lines), skipped };
+  return { lines, skipped };
 };
 
 /** WordPress's comment statuses: approved, held (`0`), spam and trash. */
@@ -467,8 +472,8 @@ export const wordPressCommenterId = (userId: string, address: string, commentId:
     : `wp-comment-${commentId}`;
 };
 
-/** Converts a WordPress export (WXR) with its posts' comments; pingbacks and trackbacks are skipped. */
-export const convertWordPress = (xml: string): CommentConversion => {
+/** Reads a WordPress export's posts' comments, without pingbacks and trackbacks. */
+const readWordPress = (xml: string): ExportLines => {
   const document = parseXml(xml);
   const lines: CommentImportLine[] = [];
   let skipped = 0;
@@ -506,26 +511,44 @@ export const convertWordPress = (xml: string): CommentConversion => {
       );
     }
   }
-  return { ...orderParentsFirst(lines), skipped };
+  return { lines, skipped };
 };
 
-/** Converts each export file and merges them, such as OpenWeb's export windows. */
+const READERS: Record<CommentImportSource, (text: string) => ExportLines> = {
+  openweb: (text) => readOpenWeb(text),
+  disqus: (xml) => readDisqus(xml),
+  wordpress: (xml) => readWordPress(xml),
+};
+
+/** Converts an OpenWeb export (CSV), parents before replies. */
+export const convertOpenWeb = (text: string): CommentConversion =>
+  convertComments("openweb", [text]);
+
+/** Converts a Disqus export (XML with `<thread>` and `<post>` elements), parents before replies. */
+export const convertDisqus = (xml: string): CommentConversion => convertComments("disqus", [xml]);
+
+/** Converts a WordPress export (WXR), parents before replies; pingbacks and trackbacks are skipped. */
+export const convertWordPress = (xml: string): CommentConversion =>
+  convertComments("wordpress", [xml]);
+
+/**
+ * Converts each export file and merges them, such as OpenWeb's export windows, then orders them
+ * once: a reply in one file to a comment in another keeps its parent.
+ */
 export const convertComments = (
   source: CommentImportSource,
   texts: string[],
 ): CommentConversion => {
-  const convert =
-    source === "openweb" ? convertOpenWeb : source === "disqus" ? convertDisqus : convertWordPress;
-  const converted = texts.map(convert);
+  const read = texts.map(READERS[source]);
   // One comment can be in two overlapping windows: the later file's copy wins.
   const lines = new Map<string, CommentImportLine>();
-  for (const conversion of converted) {
-    for (const entry of conversion.lines) lines.set(entry.id, entry);
+  for (const file of read) {
+    for (const entry of file.lines) lines.set(entry.id, entry);
   }
   const merged = orderParentsFirst([...lines.values()]);
   return {
     lines: merged.lines,
-    skipped: converted.reduce((total, conversion) => total + conversion.skipped, 0),
+    skipped: read.reduce((total, file) => total + file.skipped, 0),
     orphans: merged.orphans,
   };
 };
@@ -540,7 +563,8 @@ interface ImportState {
   /** The first line id of the conversion, to tell a changed export from the same one. */
   first: string | null;
   done: number;
-  totals: { imported: number; skipped: number; failed: number };
+  /** What every batch sent so far gave, across interrupted runs. */
+  totals: { imported: number; skipped: number; failed: CommentImportResult["failed"] };
 }
 
 export const importStatePath = (file: string) => `${file}.calmlens-import.json`;
@@ -555,7 +579,8 @@ export type SendCommentBatch = (body: {
  * Sends `lines` in batches of up to 1,000, saving progress after each to `statePath`. A run with
  * the same site, source and lines resumes after the last batch sent; the state is removed once
  * every batch is in. Comments the site already has are skipped by the API, so resending a batch
- * is harmless.
+ * is harmless. The totals and failures returned cover every batch, including those an earlier,
+ * interrupted run sent.
  */
 export const sendCommentImport = async (options: {
   site: string;
@@ -583,7 +608,7 @@ export const sendCommentImport = async (options: {
     lines: options.lines.length,
     first,
     done: 0,
-    totals: { imported: 0, skipped: 0, failed: 0 },
+    totals: { imported: 0, skipped: 0, failed: [] },
   };
   try {
     const saved = JSON.parse(await readFile(options.statePath, "utf8")) as ImportState;
@@ -592,7 +617,8 @@ export const sendCommentImport = async (options: {
       saved.from === state.from &&
       saved.lines === state.lines &&
       saved.first === state.first &&
-      Number.isInteger(saved.done)
+      Number.isInteger(saved.done) &&
+      Array.isArray(saved.totals?.failed)
     ) {
       state = saved;
     }
@@ -600,30 +626,24 @@ export const sendCommentImport = async (options: {
     // No saved progress: start at the beginning.
   }
   const resumedAt = state.done;
-  const failed: CommentImportResult["failed"] = [];
-  let imported = 0;
-  let skipped = 0;
   while (state.done < options.lines.length) {
     const comments = options.lines.slice(state.done, state.done + batchSize);
     const result = await options.send({
       comments,
       ...(options.classify ? { classify: true } : {}),
     });
-    imported += result.imported;
-    skipped += result.skipped;
-    failed.push(...result.failed);
     state = {
       ...state,
       done: state.done + comments.length,
       totals: {
         imported: state.totals.imported + result.imported,
         skipped: state.totals.skipped + result.skipped,
-        failed: state.totals.failed + result.failed.length,
+        failed: [...state.totals.failed, ...result.failed],
       },
     };
     await writeFile(options.statePath, `${JSON.stringify(state)}\n`);
     options.onBatch?.({ done: state.done, total: options.lines.length, result });
   }
   await rm(options.statePath, { force: true });
-  return { imported, skipped, failed, resumedAt };
+  return { ...state.totals, resumedAt };
 };

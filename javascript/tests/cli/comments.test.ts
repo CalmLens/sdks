@@ -89,6 +89,19 @@ describe("OpenWeb", () => {
     expect(ids(lines)).toEqual(["a", "b", "c"]);
     expect(lines[1]?.body).toBe("reply edited");
   });
+
+  test("keeps a reply's parent when the parent is in another export window", () => {
+    const header = "MessageID,ParentID,PostID,Content,WrittenAt\n";
+    const { lines, orphans } = convertComments("openweb", [
+      `${header}a,,p,first,1700000000\n`,
+      `${header}r,a,p,reply a week later,1700600000\n`,
+    ]);
+    expect(lines.map(({ id, parentId }) => ({ id, parentId }))).toEqual([
+      { id: "a", parentId: null },
+      { id: "r", parentId: "a" },
+    ]);
+    expect(orphans).toBe(0);
+  });
 });
 
 describe("Disqus", () => {
@@ -290,7 +303,11 @@ describe("sendCommentImport", () => {
           send: async ({ comments, classify }) => {
             if (sent.length === 1) throw new Error("connection reset");
             sent.push({ first: comments[0]?.id, size: comments.length, classify });
-            return ok(comments.length);
+            return {
+              imported: comments.length - 1,
+              skipped: 0,
+              failed: [{ id: "c5", code: "comment/invalid" }],
+            };
           },
         }),
       ).rejects.toThrow("connection reset");
@@ -313,10 +330,14 @@ describe("sendCommentImport", () => {
         { first: "c1000", size: 1_000 },
         { first: "c2000", size: 500 },
       ]);
+      // The totals cover the interrupted run's batch too.
       expect(result).toEqual({
-        imported: 1_499,
+        imported: 2_498,
         skipped: 0,
-        failed: [{ id: "c2499", code: "comment/invalid" }],
+        failed: [
+          { id: "c5", code: "comment/invalid" },
+          { id: "c2499", code: "comment/invalid" },
+        ],
         resumedAt: 1_000,
       });
       // Finished: the progress is gone, so the next run starts over.
