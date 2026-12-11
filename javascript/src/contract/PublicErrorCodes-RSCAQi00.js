@@ -650,6 +650,11 @@ const PUBLIC_ERROR_CODES = {
 		defaultMessage: "The asset isn't in the trash, so there is nothing to restore.",
 		status: 409
 	}),
+	ASSET_EXTERNAL_ID_TAKEN: new ErrorCode({
+		id: "asset/external-id-taken",
+		defaultMessage: "Another asset now has this asset's externalId, so it can't be restored. Delete that asset or change its externalId, then restore this one.",
+		status: 409
+	}),
 	FOLDER_NOT_FOUND: new ErrorCode({
 		id: "folder/not-found",
 		defaultMessage: "Folder not found",

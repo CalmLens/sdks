@@ -75,6 +75,7 @@ export const API_ERROR_CODES = {
   SUPPORT_TICKET_NOT_FOUND: "support-ticket/not-found",
   ASSET_DUPLICATE_EXTERNAL_ID: "asset/duplicate-external-id",
   ASSET_NOT_TRASHED: "asset/not-trashed",
+  ASSET_EXTERNAL_ID_TAKEN: "asset/external-id-taken",
   FOLDER_NOT_FOUND: "folder/not-found",
   FOLDER_DUPLICATE_NAME: "folder/duplicate-name",
   FOLDER_NOT_EMPTY: "folder/not-empty",
@@ -459,6 +460,10 @@ export const API_ERROR_DEFINITIONS: Record<ApiErrorCode, ApiErrorDefinition> = {
   "asset/not-trashed": {
     status: 409,
     message: "The asset isn't in the trash, so there is nothing to restore.",
+  },
+  "asset/external-id-taken": {
+    status: 409,
+    message: "Another asset now has this asset's externalId, so it can't be restored. Delete that asset or change its externalId, then restore this one.",
   },
   "folder/not-found": {
     status: 404,

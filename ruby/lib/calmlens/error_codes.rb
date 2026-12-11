@@ -78,6 +78,7 @@ module CalmLens
     SUPPORT_TICKET_NOT_FOUND = 'support-ticket/not-found'
     ASSET_DUPLICATE_EXTERNAL_ID = 'asset/duplicate-external-id'
     ASSET_NOT_TRASHED = 'asset/not-trashed'
+    ASSET_EXTERNAL_ID_TAKEN = 'asset/external-id-taken'
     FOLDER_NOT_FOUND = 'folder/not-found'
     FOLDER_DUPLICATE_NAME = 'folder/duplicate-name'
     FOLDER_NOT_EMPTY = 'folder/not-empty'
@@ -236,6 +237,7 @@ module CalmLens
       'support-ticket/not-found' => 404,
       'asset/duplicate-external-id' => 409,
       'asset/not-trashed' => 409,
+      'asset/external-id-taken' => 409,
       'folder/not-found' => 404,
       'folder/duplicate-name' => 409,
       'folder/not-empty' => 409,

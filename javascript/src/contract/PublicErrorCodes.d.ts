@@ -73,6 +73,7 @@ export declare const PUBLIC_ERROR_CODES: {
   readonly SUPPORT_TICKET_NOT_FOUND: RequestErrorCode;
   readonly ASSET_DUPLICATE_EXTERNAL_ID: RequestErrorCode;
   readonly ASSET_NOT_TRASHED: RequestErrorCode;
+  readonly ASSET_EXTERNAL_ID_TAKEN: RequestErrorCode;
   readonly FOLDER_NOT_FOUND: RequestErrorCode;
   readonly FOLDER_DUPLICATE_NAME: RequestErrorCode;
   readonly FOLDER_NOT_EMPTY: RequestErrorCode;

@@ -10187,6 +10187,144 @@
       ]
     },
     {
+      "name": "a trashed asset frees its externalId, and restoring it waits until the externalId is free",
+      "mock": {},
+      "steps": [
+        {
+          "operation": "assets.create",
+          "args": {
+            "name": "old.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "externalId": "page-7"
+          },
+          "save": "old",
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "assets.delete",
+          "args": {
+            "assetId": {
+              "$ref": "old.id"
+            }
+          },
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "assets.create",
+          "args": {
+            "name": "new.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "externalId": "page-7"
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "externalId": "page-7"
+            }
+          },
+          "save": "fresh"
+        },
+        {
+          "operation": "assets.retrieveByExternalId",
+          "args": {
+            "externalId": "page-7"
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "id": {
+                "$ref": "fresh.id"
+              }
+            }
+          }
+        },
+        {
+          "operation": "assets.retrieve",
+          "args": {
+            "assetId": {
+              "$ref": "old.id"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "id": {
+                "$ref": "old.id"
+              },
+              "externalId": "page-7"
+            }
+          }
+        },
+        {
+          "operation": "assets.restore",
+          "args": {
+            "assetId": {
+              "$ref": "old.id"
+            }
+          },
+          "expect": {
+            "error": {
+              "code": "asset/external-id-taken",
+              "status": 409,
+              "kind": "conflict"
+            }
+          }
+        },
+        {
+          "operation": "assets.delete",
+          "args": {
+            "assetId": {
+              "$ref": "fresh.id"
+            }
+          },
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "assets.restore",
+          "args": {
+            "assetId": {
+              "$ref": "old.id"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "id": {
+                "$ref": "old.id"
+              },
+              "trashedAt": null
+            }
+          }
+        },
+        {
+          "operation": "assets.retrieveByExternalId",
+          "args": {
+            "externalId": "page-7"
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "id": {
+                "$ref": "old.id"
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "an approved overwrite takes over the external ID, a refused one waits, and versions list newest first",
       "mock": {
         "moderate": {

@@ -85,6 +85,7 @@ final class ErrorCodes
     public const SUPPORT_TICKET_NOT_FOUND = 'support-ticket/not-found';
     public const ASSET_DUPLICATE_EXTERNAL_ID = 'asset/duplicate-external-id';
     public const ASSET_NOT_TRASHED = 'asset/not-trashed';
+    public const ASSET_EXTERNAL_ID_TAKEN = 'asset/external-id-taken';
     public const FOLDER_NOT_FOUND = 'folder/not-found';
     public const FOLDER_DUPLICATE_NAME = 'folder/duplicate-name';
     public const FOLDER_NOT_EMPTY = 'folder/not-empty';
@@ -243,6 +244,7 @@ final class ErrorCodes
         'support-ticket/not-found' => 404,
         'asset/duplicate-external-id' => 409,
         'asset/not-trashed' => 409,
+        'asset/external-id-taken' => 409,
         'folder/not-found' => 404,
         'folder/duplicate-name' => 409,
         'folder/not-empty' => 409,

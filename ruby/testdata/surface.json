@@ -3150,6 +3150,13 @@
       "kind": "conflict"
     },
     {
+      "code": "asset/external-id-taken",
+      "status": 409,
+      "retryable": false,
+      "local": false,
+      "kind": "conflict"
+    },
+    {
       "code": "folder/not-found",
       "status": 404,
       "retryable": false,

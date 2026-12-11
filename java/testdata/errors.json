@@ -2410,6 +2410,39 @@
     }
   },
   {
+    "code": "asset/external-id-taken",
+    "status": 409,
+    "kind": "conflict",
+    "operation": "assets.retrieve",
+    "args": {
+      "assetId": "asset-1"
+    },
+    "response": {
+      "status": 409,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "req-asset-external-id-taken"
+      },
+      "body": {
+        "code": "asset/external-id-taken",
+        "message": "Another asset now has this asset's externalId, so it can't be restored. Delete that asset or change its externalId, then restore this one.",
+        "requestId": "req-asset-external-id-taken",
+        "details": {
+          "reason": "asset_external_id_taken"
+        }
+      }
+    },
+    "expected": {
+      "code": "asset/external-id-taken",
+      "status": 409,
+      "requestId": "req-asset-external-id-taken",
+      "retryAfter": null,
+      "details": {
+        "reason": "asset_external_id_taken"
+      }
+    }
+  },
+  {
     "code": "folder/not-found",
     "status": 404,
     "kind": "not-found",

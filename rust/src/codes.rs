@@ -146,6 +146,8 @@ error_codes! {
     AssetDuplicateExternalId = "asset/duplicate-external-id", 409;
     /// `asset/not-trashed` (HTTP 409): The asset isn't in the trash, so there is nothing to restore.
     AssetNotTrashed = "asset/not-trashed", 409;
+    /// `asset/external-id-taken` (HTTP 409): Another asset now has this asset's externalId, so it can't be restored. Delete that asset or change its externalId, then restore this one.
+    AssetExternalIdTaken = "asset/external-id-taken", 409;
     /// `folder/not-found` (HTTP 404): Folder not found
     FolderNotFound = "folder/not-found", 404;
     /// `folder/duplicate-name` (HTTP 409): A folder with this name already exists in this location.

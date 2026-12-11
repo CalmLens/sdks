@@ -152,6 +152,11 @@ public final class ErrorCodes {
   public static final String ASSET_NOT_REVIEWABLE = "asset/not-reviewable";
   /** {@code asset/not-trashed} (HTTP 409): the asset isn't in the trash, so there is nothing to restore. */
   public static final String ASSET_NOT_TRASHED = "asset/not-trashed";
+  /**
+   * {@code asset/external-id-taken} (HTTP 409): another asset now has the trashed asset's external ID,
+   * so it can't be restored.
+   */
+  public static final String ASSET_EXTERNAL_ID_TAKEN = "asset/external-id-taken";
   /** {@code support-ticket/not-found} (HTTP 404). */
   public static final String SUPPORT_TICKET_NOT_FOUND = "support-ticket/not-found";
   /** {@code asset/duplicate-external-id} (HTTP 409). */

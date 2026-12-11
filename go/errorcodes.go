@@ -151,6 +151,8 @@ const (
 	CodeAssetDuplicateExternalID ErrorCode = "asset/duplicate-external-id"
 	// CodeAssetNotTrashed is returned with HTTP 409.
 	CodeAssetNotTrashed ErrorCode = "asset/not-trashed"
+	// CodeAssetExternalIDTaken is returned with HTTP 409.
+	CodeAssetExternalIDTaken ErrorCode = "asset/external-id-taken"
 	// CodeFolderNotFound is returned with HTTP 404.
 	CodeFolderNotFound ErrorCode = "folder/not-found"
 	// CodeFolderDuplicateName is returned with HTTP 409.
@@ -391,6 +393,7 @@ var publicErrorStatuses = map[ErrorCode]int{
 	CodeSupportTicketNotFound:             404,
 	CodeAssetDuplicateExternalID:          409,
 	CodeAssetNotTrashed:                   409,
+	CodeAssetExternalIDTaken:              409,
 	CodeFolderNotFound:                    404,
 	CodeFolderDuplicateName:               409,
 	CodeFolderNotEmpty:                    409,
