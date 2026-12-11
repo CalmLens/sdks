@@ -1199,6 +1199,15 @@ class CommentsWidgetView implements CommentsWidget {
           ]),
         );
       }
+      if (this.#thread?.settings.branding) {
+        children.push(
+          el("p", { class: "calmlens-comments__branding" }, [
+            el("a", { href: COMMENTS_BRANDING_URL, target: "_blank", rel: "noopener" }, [
+              m.poweredBy,
+            ]),
+          ]),
+        );
+      }
     }
     this.#content.replaceChildren(
       ...children.filter((child): child is Node | string => Boolean(child)),
@@ -1251,15 +1260,6 @@ class CommentsWidgetView implements CommentsWidget {
         [
           ["newest", m.sortNewest],
           ["oldest", m.sortOldest],
-      if (this.#thread?.settings.branding) {
-        children.push(
-          el("p", { class: "calmlens-comments__branding" }, [
-            el("a", { href: COMMENTS_BRANDING_URL, target: "_blank", rel: "noopener" }, [
-              m.poweredBy,
-            ]),
-          ]),
-        );
-      }
           ["top", m.sortTop],
         ] as const
       ).map(([value, label]) => el("option", { value, selected: value === this.#sort }, [label])),

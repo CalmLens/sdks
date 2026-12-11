@@ -956,11 +956,6 @@ export function CalmLensComments(props: CalmLensCommentsProps): ReactNode {
               {errorOf("more")}
             </View>
           ) : null}
-        </>
-      ) : null}
-    </View>
-  );
-}
           {info?.settings.branding ? (
             <Text
               role="link"
@@ -970,3 +965,8 @@ export function CalmLensComments(props: CalmLensCommentsProps): ReactNode {
               {messages.poweredBy}
             </Text>
           ) : null}
+        </>
+      ) : null}
+    </View>
+  );
+}

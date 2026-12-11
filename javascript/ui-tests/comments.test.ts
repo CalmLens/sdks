@@ -116,8 +116,8 @@ const thread = (
     font: null,
     avatarUploaderId: null,
     humanCheck: "off",
-    ...settings,
     branding: false,
+    ...settings,
   },
   ...overrides,
 });
@@ -305,6 +305,19 @@ describe("<calmlens-comments>", () => {
     await waitFor(() => expect(api.find("GET /comments")[1]?.query.get("sort")).toBe("oldest"));
   });
 
+  it("links to CalmLens Comments under the thread only when the thread says to", async () => {
+    const shown = mountElement(
+      serve({ "GET /comments": () => page([], null, [{}, { branding: true }]) }),
+    );
+    const link = await within(shown).findByRole("link", { name: "msg:powered-by" });
+    expect(link.getAttribute("href")).toBe("https://calmlens.com/comments");
+    cleanup?.();
+
+    const hidden = mountElement(serve({ "GET /comments": () => page([comment("cmt_1")]) }));
+    await waitFor(() => expect(articles(hidden)).toEqual(["cmt_1"]));
+    expect(within(hidden).queryByRole("link", { name: "msg:powered-by" })).toBeNull();
+  });
+
   it("exchanges the page's commenter token for a session it keeps per site", async () => {
     const api = serve({
       "POST /sessions/sso": () => session(),
@@ -364,19 +377,6 @@ describe("<calmlens-comments>", () => {
       "GET /comments": () => page([]),
     });
     const next = mountElement(api, { token: renamed });
-  it("links to CalmLens Comments under the thread only when the thread says to", async () => {
-    const shown = mountElement(
-      serve({ "GET /comments": () => page([], null, [{}, { branding: true }]) }),
-    );
-    const link = await within(shown).findByRole("link", { name: "msg:powered-by" });
-    expect(link.getAttribute("href")).toBe("https://calmlens.com/comments");
-    cleanup?.();
-
-    const hidden = mountElement(serve({ "GET /comments": () => page([comment("cmt_1")]) }));
-    await waitFor(() => expect(articles(hidden)).toEqual(["cmt_1"]));
-    expect(within(hidden).queryByRole("link", { name: "msg:powered-by" })).toBeNull();
-  });
-
     await within(next).findByText("msg:signed-in Grace Hopper");
     expect(api.find("POST /me/sso-profile")[0]?.body).toEqual({ token: renamed });
     expect(api.find("POST /me/sso-profile")[0]?.headers.authorization).toBe("Bearer sess_Grace");

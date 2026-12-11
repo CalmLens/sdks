@@ -78,9 +78,9 @@ const page = (
       font: null,
       avatarUploaderId: null,
       humanCheck: "off",
+      branding: false,
     },
   },
-      branding: false,
   comments,
   nextCursor,
   restriction,
@@ -257,6 +257,28 @@ describe("React Native CalmLensComments", () => {
     expect(view.queryByRole("button", { name: messages.reply })).toBeNull();
   });
 
+  it("links to CalmLens Comments under the thread only when the thread says to", async () => {
+    const branded = page([comment("cmt_1")]);
+    branded.thread.settings.branding = true;
+    const open = mock((_url?: string | URL) => null);
+    const original = window.open;
+    window.open = open as unknown as typeof window.open;
+    try {
+      const shown = mountComments(serve({ "GET /comments": () => branded }));
+      fireEvent.click(await shown.findByRole("link", { name: "msg:powered-by" }));
+      await waitFor(() =>
+        expect(String(open.mock.calls[0]?.[0])).toBe("https://calmlens.com/comments"),
+      );
+    } finally {
+      window.open = original;
+    }
+    cleanup?.();
+
+    const hidden = mountComments(serve({ "GET /comments": () => page([comment("cmt_1")]) }));
+    await hidden.findByRole("article", { name: "Ada" });
+    expect(hidden.queryByRole("link", { name: "msg:powered-by" })).toBeNull();
+  });
+
   it("asks the app to sign the reader in when it has no token", async () => {
     const api = serve({ "GET /comments": () => page([comment("cmt_1")]) });
     const onSignInRequest = mock(() => {});
@@ -305,28 +327,6 @@ describe("React Native CalmLensComments", () => {
     expect(api.find("POST /human-check")[0]?.headers["x-turnstile-token"]).toBe("turnstile-token");
     expect(api.find("POST /comments")[1]?.headers["x-calmlens-human-pass"]).toBe("clhp_pass");
     // The check is gone once passed.
-  it("links to CalmLens Comments under the thread only when the thread says to", async () => {
-    const branded = page([comment("cmt_1")]);
-    branded.thread.settings.branding = true;
-    const open = mock((_url?: string | URL) => null);
-    const original = window.open;
-    window.open = open as unknown as typeof window.open;
-    try {
-      const shown = mountComments(serve({ "GET /comments": () => branded }));
-      fireEvent.click(await shown.findByRole("link", { name: "msg:powered-by" }));
-      await waitFor(() =>
-        expect(String(open.mock.calls[0]?.[0])).toBe("https://calmlens.com/comments"),
-      );
-    } finally {
-      window.open = original;
-    }
-    cleanup?.();
-
-    const hidden = mountComments(serve({ "GET /comments": () => page([comment("cmt_1")]) }));
-    await hidden.findByRole("article", { name: "Ada" });
-    expect(hidden.queryByRole("link", { name: "msg:powered-by" })).toBeNull();
-  });
-
     expect(view.queryByTestId("webview")).toBeNull();
   });
 

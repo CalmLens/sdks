@@ -153,9 +153,9 @@ export const COMMENTS_STYLES = `
 .calmlens-comments__select:focus-visible, .calmlens-comments__input:focus-visible, .calmlens-comments__field input:focus-visible {
   outline: var(--calmlens-focus-width) solid var(--calmlens-focus-ring); outline-offset: var(--calmlens-focus-offset);
 }
-.calmlens-comments__more-replies { margin-block-start: 8px; padding-inline-start: 16px; }
-.calmlens-comments__more { display: grid; justify-items: center; gap: 8px; }
-`;
 .calmlens-comments__branding { margin: 0; font-size: 0.75em; text-align: end; }
 .calmlens-comments__branding a { color: var(--calmlens-comments-branding-color); text-decoration: none; }
 .calmlens-comments__branding a:hover { text-decoration: underline; }
+.calmlens-comments__more-replies { margin-block-start: 8px; padding-inline-start: 16px; }
+.calmlens-comments__more { display: grid; justify-items: center; gap: 8px; }
+`;
