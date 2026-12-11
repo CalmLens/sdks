@@ -151,6 +151,8 @@ export const getUploadItemMessage = (item: UploadItem, messages: CalmLensMessage
   if (item.stage === "failed") {
     return (item.errorCode && messages[item.errorCode]) || messages.failed;
   }
+  if (item.stage === "complete" && item.refusal !== undefined)
+    return item.refusal || messages.failed;
   if (item.stage === "complete") return messages[item.status ?? "submitted"] ?? messages.submitted;
   return messages[item.stage];
 };
@@ -161,6 +163,7 @@ export const getUploadItemOutcome = (
 ): "accepted" | "restricted" | "rejected" | undefined => {
   if (item.stage === "failed") return "rejected";
   if (item.stage !== "complete") return undefined;
+  if (item.refusal !== undefined) return "rejected";
   if (item.status === "blocked" || item.status === "purged") return "rejected";
   return item.status === "age-restricted" ? "restricted" : "accepted";
 };

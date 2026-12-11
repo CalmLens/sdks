@@ -45,6 +45,11 @@ export interface UploadItem<F extends UploadFile = UploadFile> {
   /** The moderation status, when the uploader shows decisions to the uploader. */
   readonly status?: AssetModerationStatus;
   /**
+   * Your app's message when `checkUpload` refused a finished upload, shown in the file's row in
+   * place of the upload's outcome.
+   */
+  readonly refusal?: string;
+  /**
    * Why the file failed: a `CalmLensError` code, or `file/not-accepted` and `file/too-large` when
    * the uploader refused the file before sending it.
    */
@@ -165,11 +170,20 @@ export interface UploadControllerOptions<F extends UploadFile = UploadFile> {
    */
   createClient?: (options: CalmLensAppClientOptions) => UploadClient;
   /**
+   * Checks each finished upload that wasn't blocked or purged before it counts as uploaded, such
+   * as looking for a face in a profile picture. Return a message to refuse it: the file's row shows
+   * the message and `onRejected` is called instead of `onUploaded`. Return nothing to accept it. A
+   * check that throws refuses the upload with the `failed` message.
+   */
+  checkUpload?: (
+    upload: CalmLensUpload<F>,
+  ) => string | null | undefined | Promise<string | null | undefined>;
+  /**
    * Called for each finished upload that wasn't blocked or purged, and again with the new status
    * when `retry` checks one that was still pending.
    */
   onUploaded?: (upload: CalmLensUpload<F>) => void;
-  /** Called when moderation blocks or purges a file. */
+  /** Called when moderation blocks or purges a file, or `checkUpload` refuses it. */
   onRejected?: (item: UploadItem<F>) => void;
   /** Called when a file couldn't be uploaded. */
   onFailed?: (item: UploadItem<F>) => void;
@@ -373,7 +387,7 @@ export class UploadController<F extends UploadFile = UploadFile> {
    */
   retry(key: string): void {
     const item = this.#find(key);
-    if (!item || item.errorCode?.startsWith("file/")) return;
+    if (!item || item.errorCode?.startsWith("file/") || item.refusal !== undefined) return;
     const pending = item.stage === "complete" && item.status === "pending";
     if (item.stage !== "failed" && !(pending && this.#checks.has(key))) return;
     this.#update(key, {
@@ -490,11 +504,14 @@ export class UploadController<F extends UploadFile = UploadFile> {
         if (item) options.onFailed?.(item);
         return;
       }
-      this.#update(key, { stage: "complete", status: asset.status });
+      const upload: CalmLensUpload<F> = { assetId: asset.id, status: asset.status, file };
+      const refusal = isRejected(asset.status) ? undefined : await this.#refusal(upload);
+      if (abort.signal.aborted) return;
+      this.#update(key, { stage: "complete", status: asset.status, refusal });
       const item = this.#find(key);
       if (!item) return;
-      if (isRejected(asset.status)) options.onRejected?.(item);
-      else options.onUploaded?.({ assetId: asset.id, status: asset.status, file });
+      if (isRejected(asset.status) || refusal !== undefined) options.onRejected?.(item);
+      else options.onUploaded?.(upload);
     } catch (error) {
       if (abort.signal.aborted) return;
       const errorCode = CalmLensError.isCalmLensError(error)
@@ -506,6 +523,17 @@ export class UploadController<F extends UploadFile = UploadFile> {
     } finally {
       if (this.#aborts.get(key) === abort) this.#aborts.delete(key);
       this.#pump();
+    }
+  }
+
+  /** The app's message refusing a finished upload, from `checkUpload`, or `undefined` to accept it. */
+  async #refusal(upload: CalmLensUpload<F>): Promise<string | undefined> {
+    const check = this.#options.checkUpload;
+    if (!check) return undefined;
+    try {
+      return (await check(upload)) ?? undefined;
+    } catch {
+      return "";
     }
   }
 

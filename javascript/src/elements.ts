@@ -149,7 +149,7 @@ interface UploadRow {
  * uploader and dispatches `calmlens-uploaded` with `{ assetId, status, file }` for each
  * finished upload. Attributes: `uploader-id`, `token-url`, `accept`, `max-file-size`
  * (bytes), `no-auto-upload`, `multiple`, `max-files`, `disabled`, `capture`, `camera` and
- * `base-url`. Set the `token`, `upload`, `checkStatus`, `messages`, `theme` (your site's theme) and
+ * `base-url`. Set the `token`, `upload`, `checkStatus`, `checkUpload`, `messages`, `theme` (your site's theme) and
  * `controller` properties from script for anything an attribute can't hold.
  */
 export class CalmLensUploaderElement extends BaseElement {
@@ -171,6 +171,7 @@ export class CalmLensUploaderElement extends BaseElement {
   #token?: UploadControllerOptions["token"];
   #upload?: UploadControllerOptions["upload"];
   #checkStatus?: UploadControllerOptions["checkStatus"];
+  #checkUpload?: UploadControllerOptions["checkUpload"];
   #createClient?: UploadControllerOptions["createClient"];
   #messages?: Partial<CalmLensMessages>;
   #theme?: SiteTheme | null;
@@ -210,6 +211,15 @@ export class CalmLensUploaderElement extends BaseElement {
   }
   set checkStatus(value: UploadControllerOptions["checkStatus"]) {
     this.#checkStatus = value;
+    this.#updateOptions();
+  }
+
+  /** Checks a finished upload before it counts: return a message to refuse it. */
+  get checkUpload(): UploadControllerOptions["checkUpload"] {
+    return this.#checkUpload;
+  }
+  set checkUpload(value: UploadControllerOptions["checkUpload"]) {
+    this.#checkUpload = value;
     this.#updateOptions();
   }
 
@@ -307,6 +317,7 @@ export class CalmLensUploaderElement extends BaseElement {
       uploaderId: this.getAttribute("uploader-id") ?? undefined,
       upload: this.upload,
       checkStatus: this.checkStatus,
+      checkUpload: this.checkUpload,
       createClient: this.createClient,
       token: this.token,
       tokenUrl: this.getAttribute("token-url") ?? undefined,
@@ -331,6 +342,7 @@ export class CalmLensUploaderElement extends BaseElement {
       "token",
       "upload",
       "checkStatus",
+      "checkUpload",
       "createClient",
       "messages",
       "theme",

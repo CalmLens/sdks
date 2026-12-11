@@ -161,6 +161,45 @@ for (const binding of BINDINGS) {
       expect(uploaded).not.toHaveBeenCalled();
     });
 
+    it("shows the app's refusal of an allowed upload without reporting it as uploaded", async () => {
+      const uploaded = mock();
+      const rejected: UploadItem[] = [];
+      const checked: string[] = [];
+      mounted = binding.mountUploader({
+        ...mockPreset("allowed"),
+        messages,
+        checkUpload: ({ status, file }) => {
+          checked.push(`${status} ${file.name}`);
+          return file.name === "landscape.png" ? "app:no face found" : undefined;
+        },
+        onUploaded: uploaded,
+        onRejected: (item) => rejected.push(item),
+      });
+      binding.pick(mounted, [photo("landscape.png")]);
+
+      await waitFor(() => expect(statuses(mounted!.container)).toEqual(["app:no face found"]));
+      expect(checked).toEqual(["allowed landscape.png"]);
+      expect(rejected.map((item) => [item.status, item.refusal])).toEqual([
+        ["allowed", "app:no face found"],
+      ]);
+      expect(uploaded).not.toHaveBeenCalled();
+      expect(within(mounted.container).queryByRole("button", { name: messages.retry })).toBeNull();
+    });
+
+    it("reports an upload the app's check accepts", async () => {
+      const uploaded: CalmLensUpload[] = [];
+      mounted = binding.mountUploader({
+        ...mockPreset("allowed"),
+        messages,
+        checkUpload: async () => null,
+        onUploaded: (upload) => uploaded.push(upload),
+      });
+      binding.pick(mounted, [photo("face.png")]);
+
+      await waitFor(() => expect(statuses(mounted!.container)).toEqual(["msg:allowed"]));
+      expect(uploaded.map(({ file }) => file.name)).toEqual(["face.png"]);
+    });
+
     it("refuses a file over the size limit without sending it, and removes it", async () => {
       const upload = mock(async () => ({ assetId: "a1" }));
       const removed: UploadItem[] = [];
