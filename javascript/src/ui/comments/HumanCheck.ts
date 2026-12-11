@@ -11,8 +11,10 @@ import type { HumanCheckAction, HumanCheckAppearance } from "../../contract/Huma
 /** The CDN's base URL when the widget isn't given one. */
 export const DEFAULT_COMMENTS_CDN_BASE_URL = "https://cdn.calmlens.com/v1";
 
-/** How long `token()` waits for the check before giving up. */
+/** How long `token()` waits for the check before giving up, while it needs nobody's click. */
 const TOKEN_TIMEOUT_MS = 30_000;
+/** How long it waits once the check asks the visitor to interact, who may take their time. */
+const INTERACTIVE_TIMEOUT_MS = 5 * 60_000;
 
 type HumanCheckMessage =
   | { calmlensHumanCheck: 1; type: "token"; token: string }
@@ -70,7 +72,14 @@ export const renderHumanCheck = (options: {
   let current: string | undefined;
   let notRequired = false;
   let failed = false;
-  const waiting = new Set<{ resolve: (token: string) => void; reject: (error: Error) => void }>();
+  let interactive = false;
+  type Waiter = {
+    resolve: (token: string) => void;
+    reject: (error: Error) => void;
+    /** (Re)starts the waiter's deadline. */
+    wait: (ms: number) => void;
+  };
+  const waiting = new Set<Waiter>();
   const settle = (result: { token: string } | { error: Error }) => {
     for (const waiter of waiting)
       "token" in result ? waiter.resolve(result.token) : waiter.reject(result.error);
@@ -88,6 +97,9 @@ export const renderHumanCheck = (options: {
       notRequired = true;
       settle({ token: "" });
     } else if (event.data.type === "interactive") {
+      // The visitor has a challenge to answer now: give them time rather than fail mid-click.
+      interactive = true;
+      for (const waiter of waiting) waiter.wait(INTERACTIVE_TIMEOUT_MS);
       showFrame();
     } else if (event.data.type === "expired") {
       current = undefined;
@@ -105,20 +117,25 @@ export const renderHumanCheck = (options: {
       if (notRequired) return Promise.resolve("");
       if (failed) return Promise.reject(new HumanCheckError("The human check failed"));
       return new Promise((resolve, reject) => {
-        const waiter = {
-          resolve: (token: string) => {
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const waiter: Waiter = {
+          resolve: (token) => {
             clearTimeout(timer);
             resolve(token);
           },
-          reject: (error: Error) => {
+          reject: (error) => {
             clearTimeout(timer);
             reject(error);
           },
+          wait: (ms) => {
+            clearTimeout(timer);
+            timer = setTimeout(() => {
+              waiting.delete(waiter);
+              reject(new HumanCheckError("The human check didn't answer"));
+            }, ms);
+          },
         };
-        const timer = setTimeout(() => {
-          waiting.delete(waiter);
-          reject(new HumanCheckError("The human check didn't answer"));
-        }, TOKEN_TIMEOUT_MS);
+        waiter.wait(interactive ? INTERACTIVE_TIMEOUT_MS : TOKEN_TIMEOUT_MS);
         waiting.add(waiter);
       });
     },

@@ -1,6 +1,7 @@
-import { afterEach, describe, expect, it, mock } from "bun:test";
+import { afterEach, describe, expect, it, jest, mock } from "bun:test";
 import { fireEvent, waitFor, within } from "@testing-library/dom";
 import CalmLensAppClient from "../src/client/CalmLensAppClient";
+import type { RequestAttempt } from "../src/client/CalmLensTypes";
 import { createMockApiKey, MockCalmLensAppClient, MockCalmLensServerClient } from "../src/testing";
 import {
   type CalmLensUpload,
@@ -8,6 +9,7 @@ import {
   type UploaderProps,
   type UploadItem,
 } from "../src/ui/BrowserUpload";
+import { HumanCheckError, renderHumanCheck } from "../src/ui/comments/HumanCheck";
 import { BINDINGS, type Mounted } from "./bindings";
 
 const PRESET_ID = "upl_4Lk8Qw2Xm9Rt5Vb3Nc7P";
@@ -560,12 +562,19 @@ describe("the site's human check", () => {
         classification: { status: "completed", moderation: { decision: "allowed" } },
       });
     }) as typeof fetch;
+    const attempts: RequestAttempt[] = [];
     const controller = createUploadController({
       uploaderId: PRESET_ID,
       baseUrl: "https://api.test/v1",
       multiple: true,
       createClient: (options) =>
-        new CalmLensAppClient({ ...options, fetch: api, uploadFetch: api, maxRetries: 0 }),
+        new CalmLensAppClient({
+          ...options,
+          fetch: api,
+          uploadFetch: api,
+          maxRetries: 0,
+          onAttempt: (attempt) => attempts.push(attempt),
+        }),
     });
     controller.addFiles([photo("a.png"), photo("b.png")]);
 
@@ -592,8 +601,92 @@ describe("the site's human check", () => {
       ]),
     );
     expect(exchanges).toEqual([{ token: "human-ok" }]);
+    // The exchange reports as its own operation, not as the upload that needed it.
+    expect(
+      attempts.filter((attempt) => attempt.path.endsWith("/human-check")).map((a) => a.operation),
+    ).toEqual(["uploaders.humanCheck"]);
     expect(uploads.filter((u) => u.pass === "clhp_ok")).toHaveLength(2);
     expect(within(document.body).queryByRole("dialog")).toBeNull();
     controller.clear();
+  });
+});
+
+describe("a human check that can't finish", () => {
+  it("fails the upload with the human check's refusal, which the uploader explains", async () => {
+    const api = (async (_input: RequestInfo | URL, _init?: RequestInit) =>
+      Response.json(
+        {
+          code: "human-check/required",
+          message: "check",
+          details: { mode: "invisible", action: "upload" },
+        },
+        { status: 403 },
+      )) as typeof fetch;
+    const controller = createUploadController({
+      uploaderId: PRESET_ID,
+      // Its own API: the page shares one check per API and uploader.
+      baseUrl: "https://failing-check.api.test/v1",
+      createClient: (options) =>
+        new CalmLensAppClient({ ...options, fetch: api, uploadFetch: api, maxRetries: 0 }),
+    });
+    controller.addFiles([photo()]);
+    const frame = await waitFor(
+      () => within(document.body).getByTitle("Human check") as HTMLIFrameElement,
+    );
+    dispatchEvent(
+      new MessageEvent("message", {
+        data: { calmlensHumanCheck: 1, type: "error" },
+        origin: "https://cdn.calmlens.com",
+        source: frame.contentWindow,
+      }),
+    );
+
+    await waitFor(() =>
+      expect(
+        controller.getSnapshot().items.map(({ stage, errorCode }) => ({ stage, errorCode })),
+      ).toEqual([{ stage: "failed", errorCode: "human-check/required" }]),
+    );
+    expect(within(document.body).queryByTitle("Human check")).toBeNull();
+    controller.clear();
+  });
+});
+
+describe("the human check's deadline", () => {
+  const start = () => {
+    const check = renderHumanCheck({ theme: "light", title: "Check" });
+    document.body.append(check.frame);
+    const message = (data: object) =>
+      dispatchEvent(
+        new MessageEvent("message", {
+          data: { calmlensHumanCheck: 1, ...data },
+          origin: "https://cdn.calmlens.com",
+          source: check.frame.contentWindow,
+        }),
+      );
+    return { check, message };
+  };
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  it("gives up on a check that never answers", async () => {
+    jest.useFakeTimers();
+    const { check } = start();
+    const token = check.token();
+    jest.advanceTimersByTime(31_000);
+    await expect(token).rejects.toBeInstanceOf(HumanCheckError);
+    check.remove();
+  });
+
+  it("waits for a visitor answering the challenge past that deadline", async () => {
+    jest.useFakeTimers();
+    const { check, message } = start();
+    const token = check.token();
+    jest.advanceTimersByTime(20_000);
+    message({ type: "interactive" });
+    jest.advanceTimersByTime(60_000);
+    message({ type: "token", token: "human-ok" });
+    expect(await token).toBe("human-ok");
+    check.remove();
   });
 });

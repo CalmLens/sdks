@@ -125,10 +125,12 @@ export default class CalmLensAppClient {
 
   /**
    * Starts an upload with `start`; when the site asks for its human check first, runs it through
-   * `humanCheck`, exchanges the token for a pass and starts again with the pass.
+   * `humanCheck`, exchanges the token for a pass (as `uploaders.humanCheck`) and starts again with
+   * the pass. A check that fails or doesn't finish rejects with the `human-check/required` refusal,
+   * its failure as the `cause`.
    */
   private async withHumanPass<T>(
-    connection: CalmLensConnection,
+    requestOptions: RequestOptions | undefined,
     start: (passHeaders: Record<string, string>) => Promise<T>,
   ): Promise<T> {
     try {
@@ -147,7 +149,20 @@ export default class CalmLensAppClient {
       if (!running) {
         running = (async () => {
           const required = error.details as { mode: "invisible" | "always"; action: string };
-          const token = await humanCheck(required);
+          let token: string;
+          try {
+            token = await humanCheck(required);
+          } catch (cause) {
+            if (cause instanceof CalmLensError) throw cause;
+            throw new CalmLensError(HUMAN_CHECK_REQUIRED_ERROR_CODE, {
+              message: "The human check didn't finish",
+              status: error.status,
+              details: error.details,
+              requestId: error.requestId,
+              cause,
+            });
+          }
+          const connection = this.#connection.forCall("uploaders.humanCheck", requestOptions);
           humanPasses.set(
             key,
             await connection.json<{ pass: string; expiresAt: number }>(
@@ -185,7 +200,7 @@ export default class CalmLensAppClient {
     const token = await this.newUploadToken();
     if ("content" in prepared && splitsIntoParts(prepared.content, connection.partSizeBytes)) {
       // The token that started the upload authorizes its later parts.
-      const data = await this.withHumanPass(connection, (passHeaders) =>
+      const data = await this.withHumanPass(requestOptions, (passHeaders) =>
         connection.submitInParts(this.uploadsPath, prepared, wait, {
           authHeaders: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...passHeaders },
           partPath: (assetId) => `${this.uploadsPath}/${encodeURIComponent(assetId)}/part`,
@@ -204,7 +219,7 @@ export default class CalmLensAppClient {
       );
       return expectUploadedAsset(data);
     }
-    const data = await this.withHumanPass(connection, (passHeaders) =>
+    const data = await this.withHumanPass(requestOptions, (passHeaders) =>
       connection.submitUpload(
         this.uploadsPath,
         prepared as Exclude<typeof prepared, { url: string }>,

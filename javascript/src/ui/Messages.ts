@@ -107,6 +107,7 @@ export const DEFAULT_MESSAGES: CalmLensMessages = {
   "upload/unsupported-type": "This type of file isn't accepted.",
   "uploader/daily-limit-reached": "You've reached today's upload limit. Try again tomorrow.",
   "upload-token/expired": "Your upload expired. Please try again.",
+  "human-check/required": "We couldn't check you're human. Please try again.",
   "sdk/cancelled": "Cancelled.",
   retry: "Retry",
   remove: "Remove {name}",
