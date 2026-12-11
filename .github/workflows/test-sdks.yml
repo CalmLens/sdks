@@ -119,7 +119,7 @@ jobs:
           'k', projectId: 'p' })"
 
           node --input-type=module -e "const { CalmLensAppClient } = await
-          import('@calmlens/sdk/app'); new CalmLensAppClient({ uploadPresetId:
+          import('@calmlens/sdk/app'); new CalmLensAppClient({ uploaderId:
           'u' })"
         working-directory: javascript
   java:
