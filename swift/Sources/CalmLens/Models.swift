@@ -1,0 +1,245 @@
+import Foundation
+
+/// An upload made through an uploader, as the uploader's reader can see it.
+public struct UploadedAsset: Sendable, Equatable {
+  public let id: String
+  public let name: String
+  public let uploaderId: String?
+  /// When it was uploaded, in milliseconds since the Unix epoch.
+  public let createdAt: Double
+  /// `pending`, `uploading`, `completed` or `failed`.
+  public let uploadStatus: String
+  public let partsReceived: Int?
+  /// `pending`, `processing`, `completed` or `failed`.
+  public let classificationStatus: String
+  public let failureReason: String?
+  /// `allowed`, `limited`, `age-restricted`, `blocked` or `purged`, when the uploader reveals
+  /// decisions and one was made.
+  public let decision: String?
+  /// Whether the uploader reveals decisions to the reader.
+  public let decisionRevealed: Bool
+
+  /// Whether processing finished, either way.
+  public var isSettled: Bool { classificationStatus == "completed" || classificationStatus == "failed" }
+
+  init(_ o: [String: JSONValue]) throws {
+    guard let upload = o.object("upload"), let classification = o.object("classification") else {
+      throw CalmLensError.invalidResponse("The API returned no uploaded asset")
+    }
+    let moderation = classification.object("moderation")
+    id = try o.requiredString("id")
+    name = try o.requiredString("name")
+    uploaderId = o.string("uploaderId")
+    createdAt = o.number("createdAt") ?? 0
+    uploadStatus = try upload.requiredString("status")
+    partsReceived = upload.number("partsReceived").map { Int($0) }
+    classificationStatus = try classification.requiredString("status")
+    failureReason = classification.string("failureReason")
+    decision = moderation?.string("decision")
+    decisionRevealed = moderation != nil
+  }
+}
+
+/// The colours and shape of an uploader's or comment site's theme.
+public struct CalmLensTheme: Sendable, Equatable {
+  /// `light`, `dark` or `auto`.
+  public let colorScheme: String
+  public let primary: String?
+  public let background: String?
+  public let surface: String?
+  public let radius: Int?
+  public let fontFamily: String?
+
+  public static let `default` = CalmLensTheme([:])
+
+  init(_ o: [String: JSONValue]?) {
+    let o = o ?? [:]
+    colorScheme = o.string("colorScheme") ?? "auto"
+    primary = o.string("primary")
+    background = o.string("background")
+    surface = o.string("surface")
+    radius = o.number("radius").map { Int($0) }
+    fontFamily = o.string("fontFamily")
+  }
+}
+
+/// A comment or reply.
+public struct Comment: Sendable, Equatable, Identifiable {
+  public let id: String
+  public let parentId: String?
+  public let depth: Int
+  public let authorId: String
+  public let authorName: String
+  public let authorAvatarURL: String?
+  /// The text, or nil for a removed or deleted placeholder.
+  public var body: String?
+  /// `published`, `limited`, `pending`, `removed` or `deleted`.
+  public var status: String
+  public let featured: Bool
+  public var likes: Int
+  public var liked: Bool
+  public let own: Bool
+  public var replyCount: Int
+  /// Milliseconds since the Unix epoch.
+  public let createdAt: Double
+  public var editedAt: Double?
+  public var replies: [Comment]
+
+  init(_ o: [String: JSONValue]) throws {
+    guard let author = o.object("author") else { throw CalmLensError.invalidResponse("The comment has no author") }
+    id = try o.requiredString("id")
+    parentId = o.string("parentId")
+    depth = Int(o.number("depth") ?? 0)
+    authorId = try author.requiredString("id")
+    authorName = try author.requiredString("name")
+    authorAvatarURL = author.string("avatarUrl")
+    body = o.string("body")
+    status = try o.requiredString("status")
+    featured = o.bool("featured")
+    likes = Int(o.number("likes") ?? 0)
+    liked = o.bool("liked")
+    own = o.bool("own")
+    replyCount = Int(o.number("replyCount") ?? 0)
+    createdAt = o.number("createdAt") ?? 0
+    editedAt = o.number("editedAt")
+    replies = try o.array("replies").compactMap(\.object).map(Comment.init)
+  }
+}
+
+/// A thread's state and its site's settings.
+public struct CommentThread: Sendable, Equatable {
+  public let threadId: String?
+  /// `open` or `closed`.
+  public let status: String
+  public var commentCount: Int
+  public let ssoSignIn: Bool
+  public let emailSignIn: Bool
+  public let reactions: Bool
+  public let avatarUploaderId: String?
+  /// The site's default order: `newest`, `oldest` or `top`.
+  public let sort: String
+  public let theme: CalmLensTheme
+
+  public var isOpen: Bool { status == "open" }
+
+  init(_ o: [String: JSONValue]) throws {
+    let settings = o.object("settings") ?? [:]
+    let signIn = settings.object("signIn") ?? [:]
+    threadId = o.string("threadId")
+    status = try o.requiredString("status")
+    commentCount = Int(o.number("commentCount") ?? 0)
+    ssoSignIn = signIn.bool("sso")
+    emailSignIn = signIn.bool("email")
+    reactions = settings.bool("reactions")
+    avatarUploaderId = settings.string("avatarUploaderId")
+    sort = settings.string("sort") ?? "newest"
+    theme = CalmLensTheme(settings.object("theme"))
+  }
+}
+
+/// A page of a thread's comments, or of a comment's replies.
+public struct CommentPage: Sendable, Equatable {
+  public let thread: CommentThread
+  public let comments: [Comment]
+  public let nextCursor: String?
+
+  init(_ o: [String: JSONValue]) throws {
+    guard let thread = o.object("thread") else { throw CalmLensError.invalidResponse("The page has no thread") }
+    self.thread = try CommentThread(thread)
+    comments = try o.array("comments").compactMap(\.object).map(Comment.init)
+    nextCursor = o.string("nextCursor")
+  }
+}
+
+/// A signed-in reader.
+public struct Commenter: Sendable, Equatable {
+  public let id: String
+  public let externalId: String?
+  public let name: String
+  public let avatarURL: String?
+  public let email: String?
+  public let replyEmails: Bool
+
+  init(_ o: [String: JSONValue]) throws {
+    id = try o.requiredString("id")
+    externalId = o.string("externalId")
+    name = try o.requiredString("name")
+    avatarURL = o.object("avatar")?.string("url")
+    email = o.string("email")
+    replyEmails = o.bool("replyEmails")
+  }
+}
+
+/// A reader's session, from signing in with a commenter token.
+public struct CommenterSession: Sendable, Equatable {
+  public let session: String
+  /// Milliseconds since the Unix epoch.
+  public let expiresAt: Double
+  public let commenter: Commenter
+
+  init(_ o: [String: JSONValue]) throws {
+    guard let commenter = o.object("commenter") else { throw CalmLensError.invalidResponse("The session has no commenter") }
+    session = try o.requiredString("session")
+    expiresAt = o.number("expiresAt") ?? 0
+    self.commenter = try Commenter(commenter)
+  }
+}
+
+/// A file to upload: bytes, a file on disk, or plain text.
+public struct AppUpload: Sendable {
+  enum Content: Sendable {
+    case data(Data)
+    case file(URL, Int)
+    case text(String)
+  }
+
+  public let name: String
+  public let contentType: String
+  let content: Content
+  /// The key that makes retries safe; a new one for each upload unless you set one.
+  public var idempotencyKey: String?
+
+  /// Bytes in memory.
+  public static func data(_ data: Data, name: String, contentType: String) -> AppUpload {
+    AppUpload(name: name, contentType: contentType, content: .data(data))
+  }
+
+  /// A file on disk, read a part at a time.
+  public static func file(_ url: URL, name: String? = nil, contentType: String) throws -> AppUpload {
+    let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+    return AppUpload(name: name ?? url.lastPathComponent, contentType: contentType, content: .file(url, size))
+  }
+
+  /// Plain text, sent as JSON.
+  public static func text(_ text: String, name: String) -> AppUpload {
+    AppUpload(name: name, contentType: "text/plain", content: .text(text))
+  }
+
+  /// This upload with a key of your own.
+  public func withIdempotencyKey(_ key: String) -> AppUpload {
+    var copy = self
+    copy.idempotencyKey = key
+    return copy
+  }
+
+  var size: Int {
+    switch content {
+    case .data(let data): data.count
+    case .file(_, let size): size
+    case .text(let text): text.utf8.count
+    }
+  }
+
+  /// The bytes from `offset`, `length` long.
+  func bytes(offset: Int, length: Int) throws -> Data {
+    switch content {
+    case .data(let data): return data.subdata(in: offset..<(offset + length))
+    case .file(let url, _):
+      let handle = try FileHandle(forReadingFrom: url)
+      defer { try? handle.close() }
+      try handle.seek(toOffset: UInt64(offset))
+      return try handle.read(upToCount: length) ?? Data()
+    case .text(let text): return Data(text.utf8).subdata(in: offset..<(offset + length))
+    }
+  }
+}

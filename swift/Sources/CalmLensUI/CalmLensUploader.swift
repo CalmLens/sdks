@@ -1,0 +1,258 @@
+import CalmLens
+import SwiftUI
+import UniformTypeIdentifiers
+
+/// A file the reader picked: its name and type, and its bytes or where they are.
+public struct PickedFile: Sendable {
+  public let name: String
+  public let contentType: String
+  let source: Source
+
+  enum Source: Sendable {
+    case data(Data)
+    case url(URL)
+  }
+
+  /// Bytes in memory.
+  public init(name: String, contentType: String, data: Data) {
+    self.name = name
+    self.contentType = contentType
+    source = .data(data)
+  }
+
+  /// A file on disk or from the document picker, read a part at a time.
+  public init(url: URL, contentType: String? = nil) {
+    name = url.lastPathComponent
+    self.contentType = contentType ?? UTType(filenameExtension: url.pathExtension)?.preferredMIMEType ?? "application/octet-stream"
+    source = .url(url)
+  }
+
+  /// Runs `body` with the file as an upload, inside its security scope when it came from the picker.
+  func withUpload<T: Sendable>(_ body: @Sendable (AppUpload) async throws -> T) async throws -> T {
+    switch source {
+    case .data(let data): return try await body(.data(data, name: name, contentType: contentType))
+    case .url(let url):
+      let scoped = url.startAccessingSecurityScopedResource()
+      defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+      return try await body(try .file(url, name: name, contentType: contentType))
+    }
+  }
+}
+
+/// Asks the reader for files. The uploader uses the system's document picker by default.
+public protocol CalmLensFilePicker: Sendable {
+  /// The files picked, or none when the reader cancelled.
+  func pick(multiple: Bool, accept: [UTType]) async -> [PickedFile]
+}
+
+/// The uploader's outcome for one file.
+public struct UploadResult: Sendable {
+  public let assetId: String
+  /// The moderation decision, when the uploader reveals decisions.
+  public let decision: String?
+  public let file: PickedFile
+}
+
+/// Uploads files through an uploader and shows each one's progress and outcome: its moderation
+/// decision when the uploader reveals decisions, else that it was submitted. Runs the uploader's
+/// human check when it asks for one. Accessibility identifiers follow the SDK's UI contract:
+/// `uploader.choose`, `uploader.file.<n>`, `uploader.file.<n>.status`, `.retry` and `.remove`.
+public struct CalmLensUploader: View {
+  @StateObject private var model: UploaderModel
+  @StateObject private var webCheck: WebViewHumanCheck
+  @State private var importing = false
+  private let multiple: Bool
+  private let accept: [UTType]
+  private let messages: CalmLensMessages
+  private let usesWebCheck: Bool
+  private let filePicker: (any CalmLensFilePicker)?
+
+  /// - Parameters:
+  ///   - uploaderId: the uploader
+  ///   - uploadToken: a token your server signed for the reader (`uploadTokens.sign`), when the uploader needs one
+  ///   - uploadTokens: fetches a new token from your server for each upload, instead of `uploadToken`
+  ///   - multiple: whether the reader can pick several files
+  ///   - accept: the types to offer
+  ///   - onUploaded: called with each upload that wasn't rejected
+  ///   - onRejected: called with each upload that was blocked or purged
+  public init(uploaderId: String, uploadToken: String? = nil, uploadTokens: (@Sendable () async throws -> String)? = nil,
+    multiple: Bool = false, accept: [UTType] = [.item], baseURL: String? = nil, cdnBaseURL: String = WebViewHumanCheck.defaultCDNBaseURL,
+    messages: CalmLensMessages = .uploader, humanCheck: (any HumanCheck)? = nil, transport: (any CalmLensTransport)? = nil,
+    filePicker: (any CalmLensFilePicker)? = nil, onUploaded: @escaping (UploadResult) -> Void = { _ in },
+    onRejected: @escaping (UploadResult) -> Void = { _ in })
+  {
+    let webCheck = WebViewHumanCheck(cdnBaseURL: cdnBaseURL)
+    _webCheck = StateObject(wrappedValue: webCheck)
+    let client = try? CalmLensAppClient(uploaderId: uploaderId, uploadToken: uploadToken, uploadTokens: uploadTokens, baseURL: baseURL,
+      cdnBaseURL: cdnBaseURL, humanCheck: humanCheck ?? webCheck, transport: transport)
+    _model = StateObject(wrappedValue: UploaderModel(client: client, onUploaded: onUploaded, onRejected: onRejected))
+    self.multiple = multiple
+    self.accept = accept
+    self.messages = messages
+    usesWebCheck = humanCheck == nil
+    self.filePicker = filePicker
+  }
+
+  public var body: some View {
+    VStack(alignment: .leading, spacing: 12) {
+      if usesWebCheck { CalmLensHumanCheckHost(webCheck) }
+      UploaderContent(model: model, messages: messages, multiple: multiple) {
+        if let filePicker {
+          Task { model.add(await filePicker.pick(multiple: multiple, accept: accept)) }
+        } else {
+          importing = true
+        }
+      }
+    }
+    .fileImporter(isPresented: $importing, allowedContentTypes: accept, allowsMultipleSelection: multiple) { result in
+      if case .success(let urls) = result { model.add(urls.map { PickedFile(url: $0) }) }
+    }
+  }
+}
+
+struct UploaderContent: View {
+  @ObservedObject var model: UploaderModel
+  let messages: CalmLensMessages
+  let multiple: Bool
+  let choose: () -> Void
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 12) {
+      Button(multiple ? messages["chooseFiles"] : messages["chooseFile"], action: choose)
+        .buttonStyle(.borderedProminent)
+        .accessibilityIdentifier("uploader.choose")
+      ForEach(model.items) { item in row(item) }
+    }
+    .padding()
+  }
+
+  private func row(_ item: UploadItem) -> some View {
+    let tag = "uploader.file.\(item.id)"
+    let busy = item.stage == .uploading || item.stage == .checking
+    return VStack(alignment: .leading) {
+      HStack(spacing: 8) {
+        VStack(alignment: .leading) {
+          Text(item.file.name).accessibilityIdentifier("\(tag).name")
+          Text(item.message(messages)).font(.footnote).accessibilityIdentifier("\(tag).status")
+        }
+        Spacer()
+        if item.stage == .failed {
+          Button(messages["retry"]) { model.retry(item.id) }.accessibilityIdentifier("\(tag).retry")
+        }
+        Button { model.remove(item.id) } label: { Image(systemName: "xmark") }
+          .buttonStyle(.borderless)
+          .accessibilityLabel(messages.format(busy ? "cancel" : "remove", ["name": item.file.name]))
+          .accessibilityIdentifier(busy ? "\(tag).cancel" : "\(tag).remove")
+      }
+      if item.stage == .uploading { ProgressView().progressViewStyle(.linear) }
+    }
+    .accessibilityElement(children: .contain)
+    .accessibilityIdentifier(tag)
+  }
+}
+
+struct UploadItem: Identifiable {
+  enum Stage { case uploading, checking, complete, failed }
+
+  let id: Int
+  let file: PickedFile
+  var stage = Stage.uploading
+  var decision: String?
+  var revealed = false
+  var errorCode: String?
+
+  func message(_ messages: CalmLensMessages) -> String {
+    switch stage {
+    case .uploading: messages["uploading"]
+    case .checking: messages["checking"]
+    case .failed: messages.error(errorCode)
+    case .complete: revealed ? messages[decision ?? "pending"] : messages["submitted"]
+    }
+  }
+}
+
+@MainActor
+final class UploaderModel: ObservableObject {
+  static let firstCheckDelay: TimeInterval = 1
+  static let decisionTimeout: TimeInterval = 120
+
+  private let client: CalmLensAppClient?
+  private let onUploaded: (UploadResult) -> Void
+  private let onRejected: (UploadResult) -> Void
+  @Published var items: [UploadItem] = []
+  private var tasks: [Int: Task<Void, Never>] = [:]
+  private var nextKey = 0
+
+  init(client: CalmLensAppClient?, onUploaded: @escaping (UploadResult) -> Void, onRejected: @escaping (UploadResult) -> Void) {
+    self.client = client
+    self.onUploaded = onUploaded
+    self.onRejected = onRejected
+  }
+
+  func add(_ files: [PickedFile]) {
+    for file in files {
+      let key = nextKey
+      nextKey += 1
+      items.append(UploadItem(id: key, file: file))
+      tasks[key] = Task { await upload(key) }
+    }
+  }
+
+  func retry(_ key: Int) {
+    update(key) {
+      $0.stage = .uploading
+      $0.errorCode = nil
+    }
+    tasks[key] = Task { await upload(key) }
+  }
+
+  func remove(_ key: Int) {
+    tasks.removeValue(forKey: key)?.cancel()
+    items.removeAll { $0.id == key }
+  }
+
+  private func update(_ key: Int, _ change: (inout UploadItem) -> Void) {
+    if let index = items.firstIndex(where: { $0.id == key }) { change(&items[index]) }
+  }
+
+  private func upload(_ key: Int) async {
+    guard let file = items.first(where: { $0.id == key })?.file else { return }
+    do {
+      guard let client else { throw CalmLensError(code: CalmLensError.invalidConfig, message: "The uploader isn't configured") }
+      var asset = try await file.withUpload { try await client.create($0) }
+      update(key) { $0.stage = .checking }
+      let deadline = Date().addingTimeInterval(Self.decisionTimeout)
+      var delay = Self.firstCheckDelay
+      while !asset.isSettled && Date() < deadline {
+        try await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
+        asset = try await client.retrieve(asset.id)
+        delay *= 2
+      }
+      if asset.classificationStatus == "failed" {
+        update(key) { $0.stage = .failed }
+        return
+      }
+      let settled = asset
+      update(key) {
+        $0.revealed = settled.decisionRevealed
+        $0.decision = settled.decision
+        $0.stage = .complete
+      }
+      let result = UploadResult(assetId: asset.id, decision: asset.decision, file: file)
+      if asset.decision == "blocked" || asset.decision == "purged" { onRejected(result) } else { onUploaded(result) }
+    } catch is CancellationError {
+      return
+    } catch let failure as CalmLensError {
+      if failure.code == CalmLensError.cancelled { return }
+      update(key) {
+        $0.errorCode = failure.code
+        $0.stage = .failed
+      }
+    } catch {
+      update(key) {
+        $0.errorCode = CalmLensError.transportError
+        $0.stage = .failed
+      }
+    }
+  }
+}

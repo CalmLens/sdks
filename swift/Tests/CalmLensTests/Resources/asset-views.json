@@ -1,0 +1,794 @@
+{
+  "cases": [
+    {
+      "name": "no info yet is pending",
+      "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1",
+      "options": {},
+      "info": null,
+      "unavailable": false,
+      "view": {
+        "kind": "pending"
+      }
+    },
+    {
+      "name": "an image at the default widths below its own width",
+      "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1",
+      "options": {},
+      "info": {
+        "id": "asset_1",
+        "projectId": "proj_1",
+        "type": "image",
+        "name": "photo.png",
+        "availability": "available",
+        "altText": "A red kite over a hill",
+        "content": {
+          "format": "image/png",
+          "width": 1600,
+          "height": 1200,
+          "rendered": {
+            "kind": "image",
+            "format": "image/webp",
+            "width": 1600,
+            "height": 1200
+          },
+          "preview": {
+            "width": 640,
+            "height": 480
+          }
+        }
+      },
+      "unavailable": false,
+      "view": {
+        "kind": "image",
+        "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered",
+        "sources": [
+          {
+            "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered/width=320",
+            "width": 320
+          },
+          {
+            "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered/width=640",
+            "width": 640
+          },
+          {
+            "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered/width=960",
+            "width": 960
+          },
+          {
+            "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered/width=1280",
+            "width": 1280
+          },
+          {
+            "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered",
+            "width": 1600
+          }
+        ],
+        "width": 1600,
+        "height": 1200,
+        "placeholderUrl": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/placeholder"
+      }
+    },
+    {
+      "name": "an image wider than every default width",
+      "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1",
+      "options": {},
+      "info": {
+        "id": "asset_1",
+        "projectId": "proj_1",
+        "type": "image",
+        "name": "photo.png",
+        "availability": "available",
+        "altText": "A red kite over a hill",
+        "content": {
+          "width": 4000,
+          "height": 3000,
+          "rendered": {
+            "kind": "image",
+            "width": 4000,
+            "height": 3000
+          },
+          "preview": null
+        }
+      },
+      "unavailable": false,
+      "view": {
+        "kind": "image",
+        "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered",
+        "sources": [
+          {
+            "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered/width=320",
+            "width": 320
+          },
+          {
+            "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered/width=640",
+            "width": 640
+          },
+          {
+            "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered/width=960",
+            "width": 960
+          },
+          {
+            "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered/width=1280",
+            "width": 1280
+          },
+          {
+            "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered/width=1920",
+            "width": 1920
+          },
+          {
+            "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered/width=2560",
+            "width": 2560
+          }
+        ],
+        "width": 4000,
+        "height": 3000,
+        "placeholderUrl": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/placeholder"
+      }
+    },
+    {
+      "name": "an image at the app's widths",
+      "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1",
+      "options": {
+        "image": {
+          "widths": [
+            480,
+            240,
+            960
+          ]
+        }
+      },
+      "info": {
+        "id": "asset_1",
+        "projectId": "proj_1",
+        "type": "image",
+        "name": "photo.png",
+        "availability": "available",
+        "altText": "A red kite over a hill",
+        "content": {
+          "format": "image/png",
+          "width": 1600,
+          "height": 1200,
+          "rendered": {
+            "kind": "image",
+            "format": "image/webp",
+            "width": 1600,
+            "height": 1200
+          },
+          "preview": {
+            "width": 640,
+            "height": 480
+          }
+        }
+      },
+      "unavailable": false,
+      "view": {
+        "kind": "image",
+        "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered/width=960",
+        "sources": [
+          {
+            "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered/width=240",
+            "width": 240
+          },
+          {
+            "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered/width=480",
+            "width": 480
+          },
+          {
+            "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered/width=960",
+            "width": 960
+          }
+        ],
+        "width": 1600,
+        "height": 1200,
+        "placeholderUrl": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/placeholder"
+      }
+    },
+    {
+      "name": "an image through a lens has no widths",
+      "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1",
+      "options": {
+        "image": {
+          "lens": "thumb"
+        }
+      },
+      "info": {
+        "id": "asset_1",
+        "projectId": "proj_1",
+        "type": "image",
+        "name": "photo.png",
+        "availability": "available",
+        "altText": "A red kite over a hill",
+        "content": {
+          "format": "image/png",
+          "width": 1600,
+          "height": 1200,
+          "rendered": {
+            "kind": "image",
+            "format": "image/webp",
+            "width": 1600,
+            "height": 1200
+          },
+          "preview": {
+            "width": 640,
+            "height": 480
+          }
+        }
+      },
+      "unavailable": false,
+      "view": {
+        "kind": "image",
+        "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered/@thumb",
+        "width": 1600,
+        "height": 1200,
+        "placeholderUrl": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/placeholder"
+      }
+    },
+    {
+      "name": "an image with a transform keeps it at each width",
+      "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1",
+      "options": {
+        "image": {
+          "transform": {
+            "fit": "cover",
+            "height": 300
+          }
+        }
+      },
+      "info": {
+        "id": "asset_1",
+        "projectId": "proj_1",
+        "type": "image",
+        "name": "photo.png",
+        "availability": "available",
+        "altText": "A red kite over a hill",
+        "content": {
+          "format": "image/png",
+          "width": 1600,
+          "height": 1200,
+          "rendered": {
+            "kind": "image",
+            "format": "image/webp",
+            "width": 1600,
+            "height": 1200
+          },
+          "preview": {
+            "width": 640,
+            "height": 480
+          }
+        }
+      },
+      "unavailable": false,
+      "view": {
+        "kind": "image",
+        "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered/fit=cover,height=300",
+        "width": 1600,
+        "height": 1200,
+        "placeholderUrl": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/placeholder"
+      }
+    },
+    {
+      "name": "viewer claims travel with every resource but the placeholder keeps only the region",
+      "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1",
+      "options": {
+        "viewerClaims": {
+          "region": "DE",
+          "ageConfirmed": true
+        }
+      },
+      "info": {
+        "id": "asset_1",
+        "projectId": "proj_1",
+        "type": "image",
+        "name": "photo.png",
+        "availability": "available",
+        "altText": "A red kite over a hill",
+        "content": {
+          "format": "image/png",
+          "width": 1600,
+          "height": 1200,
+          "rendered": {
+            "kind": "image",
+            "format": "image/webp",
+            "width": 1600,
+            "height": 1200
+          },
+          "preview": {
+            "width": 640,
+            "height": 480
+          }
+        }
+      },
+      "unavailable": false,
+      "view": {
+        "kind": "image",
+        "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered?viewerClaims=%7B%22region%22%3A%22DE%22%2C%22ageConfirmed%22%3Atrue%7D",
+        "sources": [
+          {
+            "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered/width=320?viewerClaims=%7B%22region%22%3A%22DE%22%2C%22ageConfirmed%22%3Atrue%7D",
+            "width": 320
+          },
+          {
+            "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered/width=640?viewerClaims=%7B%22region%22%3A%22DE%22%2C%22ageConfirmed%22%3Atrue%7D",
+            "width": 640
+          },
+          {
+            "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered/width=960?viewerClaims=%7B%22region%22%3A%22DE%22%2C%22ageConfirmed%22%3Atrue%7D",
+            "width": 960
+          },
+          {
+            "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered/width=1280?viewerClaims=%7B%22region%22%3A%22DE%22%2C%22ageConfirmed%22%3Atrue%7D",
+            "width": 1280
+          },
+          {
+            "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered?viewerClaims=%7B%22region%22%3A%22DE%22%2C%22ageConfirmed%22%3Atrue%7D",
+            "width": 1600
+          }
+        ],
+        "width": 1600,
+        "height": 1200,
+        "placeholderUrl": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/placeholder?viewerClaims=%7B%22region%22%3A%22DE%22%7D"
+      }
+    },
+    {
+      "name": "claims in a signed URL's query are used",
+      "src": "https://cdn.calmlens.test/v1/assets/proj_1/sig_abc/rendered?viewerClaims=%7B%22region%22%3A%22FR%22%7D",
+      "options": {},
+      "info": {
+        "id": "asset_1",
+        "projectId": "proj_1",
+        "type": "image",
+        "name": "photo.png",
+        "availability": "available",
+        "altText": "A red kite over a hill",
+        "content": {
+          "format": "image/png",
+          "width": 1600,
+          "height": 1200,
+          "rendered": {
+            "kind": "image",
+            "format": "image/webp",
+            "width": 1600,
+            "height": 1200
+          },
+          "preview": {
+            "width": 640,
+            "height": 480
+          }
+        }
+      },
+      "unavailable": false,
+      "view": {
+        "kind": "image",
+        "src": "https://cdn.calmlens.test/v1/assets/proj_1/sig_abc/rendered?viewerClaims=%7B%22region%22%3A%22FR%22%7D",
+        "sources": [
+          {
+            "src": "https://cdn.calmlens.test/v1/assets/proj_1/sig_abc/rendered/width=320?viewerClaims=%7B%22region%22%3A%22FR%22%7D",
+            "width": 320
+          },
+          {
+            "src": "https://cdn.calmlens.test/v1/assets/proj_1/sig_abc/rendered/width=640?viewerClaims=%7B%22region%22%3A%22FR%22%7D",
+            "width": 640
+          },
+          {
+            "src": "https://cdn.calmlens.test/v1/assets/proj_1/sig_abc/rendered/width=960?viewerClaims=%7B%22region%22%3A%22FR%22%7D",
+            "width": 960
+          },
+          {
+            "src": "https://cdn.calmlens.test/v1/assets/proj_1/sig_abc/rendered/width=1280?viewerClaims=%7B%22region%22%3A%22FR%22%7D",
+            "width": 1280
+          },
+          {
+            "src": "https://cdn.calmlens.test/v1/assets/proj_1/sig_abc/rendered?viewerClaims=%7B%22region%22%3A%22FR%22%7D",
+            "width": 1600
+          }
+        ],
+        "width": 1600,
+        "height": 1200,
+        "placeholderUrl": "https://cdn.calmlens.test/v1/assets/proj_1/sig_abc/placeholder?viewerClaims=%7B%22region%22%3A%22FR%22%7D"
+      }
+    },
+    {
+      "name": "the preview display shows the preview still",
+      "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1",
+      "options": {
+        "display": "preview"
+      },
+      "info": {
+        "id": "asset_1",
+        "projectId": "proj_1",
+        "type": "image",
+        "name": "photo.png",
+        "availability": "available",
+        "altText": "A red kite over a hill",
+        "content": {
+          "format": "image/png",
+          "width": 1600,
+          "height": 1200,
+          "rendered": {
+            "kind": "image",
+            "format": "image/webp",
+            "width": 1600,
+            "height": 1200
+          },
+          "preview": {
+            "width": 640,
+            "height": 480
+          }
+        }
+      },
+      "unavailable": false,
+      "view": {
+        "kind": "image",
+        "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/preview",
+        "width": 640,
+        "height": 480,
+        "placeholderUrl": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/placeholder"
+      }
+    },
+    {
+      "name": "unavailable content",
+      "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1",
+      "options": {},
+      "info": {
+        "id": "asset_1",
+        "projectId": "proj_1",
+        "type": "image",
+        "name": "photo.png",
+        "availability": "unavailable",
+        "altText": null,
+        "content": null
+      },
+      "unavailable": false,
+      "view": {
+        "kind": "unavailable"
+      }
+    },
+    {
+      "name": "age-restricted content shows its placeholder behind the notice",
+      "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1",
+      "options": {},
+      "info": {
+        "id": "asset_1",
+        "projectId": "proj_1",
+        "type": "image",
+        "name": "photo.png",
+        "availability": "age-restricted",
+        "altText": null,
+        "content": {
+          "format": "image/png",
+          "width": 1600,
+          "height": 1200,
+          "rendered": {
+            "kind": "image",
+            "format": "image/webp",
+            "width": 1600,
+            "height": 1200
+          },
+          "preview": {
+            "width": 640,
+            "height": 480
+          }
+        }
+      },
+      "unavailable": false,
+      "view": {
+        "kind": "age-restricted",
+        "placeholderUrl": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/placeholder"
+      }
+    },
+    {
+      "name": "the CDN refused the asset",
+      "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1",
+      "options": {},
+      "info": {
+        "id": "asset_1",
+        "projectId": "proj_1",
+        "type": "image",
+        "name": "photo.png",
+        "availability": "available",
+        "altText": "A red kite over a hill",
+        "content": {
+          "format": "image/png",
+          "width": 1600,
+          "height": 1200,
+          "rendered": {
+            "kind": "image",
+            "format": "image/webp",
+            "width": 1600,
+            "height": 1200
+          },
+          "preview": {
+            "width": 640,
+            "height": 480
+          }
+        }
+      },
+      "unavailable": true,
+      "view": {
+        "kind": "unavailable"
+      }
+    },
+    {
+      "name": "a video with its ready stream, poster and captions",
+      "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1",
+      "options": {},
+      "info": {
+        "id": "asset_1",
+        "projectId": "proj_1",
+        "type": "video",
+        "name": "clip.mp4",
+        "availability": "available",
+        "altText": null,
+        "content": {
+          "format": "video/mp4",
+          "width": 1920,
+          "height": 1080,
+          "durationSeconds": 12,
+          "rendered": {
+            "kind": "video",
+            "format": "video/mp4",
+            "width": 1920,
+            "height": 1080
+          },
+          "preview": {
+            "width": 1920,
+            "height": 1080
+          },
+          "hls": {
+            "status": "ready"
+          },
+          "captions": {
+            "language": "en"
+          }
+        }
+      },
+      "unavailable": false,
+      "view": {
+        "kind": "video",
+        "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered",
+        "stream": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/hls/index.m3u8",
+        "poster": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/preview",
+        "captions": {
+          "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/captions.vtt",
+          "language": "en"
+        },
+        "width": 1920,
+        "height": 1080,
+        "placeholderUrl": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/placeholder"
+      }
+    },
+    {
+      "name": "a video whose stream isn't ready plays the file",
+      "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1",
+      "options": {},
+      "info": {
+        "id": "asset_1",
+        "projectId": "proj_1",
+        "type": "video",
+        "name": "clip.mp4",
+        "availability": "available",
+        "altText": null,
+        "content": {
+          "format": "video/mp4",
+          "width": 1920,
+          "height": 1080,
+          "durationSeconds": 12,
+          "rendered": {
+            "kind": "video",
+            "format": "video/mp4",
+            "width": 1920,
+            "height": 1080
+          },
+          "preview": {
+            "width": 1920,
+            "height": 1080
+          },
+          "hls": {
+            "status": "processing"
+          },
+          "captions": null
+        }
+      },
+      "unavailable": false,
+      "view": {
+        "kind": "video",
+        "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered",
+        "poster": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/preview",
+        "width": 1920,
+        "height": 1080,
+        "placeholderUrl": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/placeholder"
+      }
+    },
+    {
+      "name": "the app turns streaming off",
+      "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1",
+      "options": {
+        "video": {
+          "stream": false
+        }
+      },
+      "info": {
+        "id": "asset_1",
+        "projectId": "proj_1",
+        "type": "video",
+        "name": "clip.mp4",
+        "availability": "available",
+        "altText": null,
+        "content": {
+          "format": "video/mp4",
+          "width": 1920,
+          "height": 1080,
+          "durationSeconds": 12,
+          "rendered": {
+            "kind": "video",
+            "format": "video/mp4",
+            "width": 1920,
+            "height": 1080
+          },
+          "preview": {
+            "width": 1920,
+            "height": 1080
+          },
+          "hls": {
+            "status": "ready"
+          },
+          "captions": null
+        }
+      },
+      "unavailable": false,
+      "view": {
+        "kind": "video",
+        "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered",
+        "poster": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/preview",
+        "width": 1920,
+        "height": 1080,
+        "placeholderUrl": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/placeholder"
+      }
+    },
+    {
+      "name": "audio with its waveform and peaks",
+      "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1",
+      "options": {},
+      "info": {
+        "id": "asset_1",
+        "type": "audio",
+        "availability": "available",
+        "content": {
+          "rendered": {
+            "kind": "audio",
+            "format": "audio/mpeg",
+            "peaks": [
+              0.1,
+              0.8,
+              0.4
+            ]
+          },
+          "preview": {
+            "width": 800,
+            "height": 200
+          },
+          "hls": null
+        }
+      },
+      "unavailable": false,
+      "view": {
+        "kind": "audio",
+        "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered",
+        "waveformUrl": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/preview",
+        "peaks": [
+          0.1,
+          0.8,
+          0.4
+        ]
+      }
+    },
+    {
+      "name": "a PDF document with its first page",
+      "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1",
+      "options": {},
+      "info": {
+        "id": "asset_1",
+        "type": "multimedia-document",
+        "availability": "available",
+        "content": {
+          "rendered": {
+            "kind": "pdf"
+          },
+          "preview": {
+            "width": 800,
+            "height": 1100
+          }
+        }
+      },
+      "unavailable": false,
+      "view": {
+        "kind": "document",
+        "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered",
+        "still": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/preview"
+      }
+    },
+    {
+      "name": "a website's screenshot links to its page",
+      "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1",
+      "options": {},
+      "info": {
+        "id": "asset_1",
+        "type": "website",
+        "externalUrl": "https://example.com/post",
+        "availability": "available",
+        "content": {
+          "rendered": {
+            "kind": "image",
+            "width": 1280,
+            "height": 800
+          },
+          "preview": null
+        }
+      },
+      "unavailable": false,
+      "view": {
+        "kind": "website",
+        "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered",
+        "sources": [
+          {
+            "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered/width=320",
+            "width": 320
+          },
+          {
+            "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered/width=640",
+            "width": 640
+          },
+          {
+            "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered/width=960",
+            "width": 960
+          },
+          {
+            "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered",
+            "width": 1280
+          }
+        ],
+        "width": 1280,
+        "height": 800,
+        "placeholderUrl": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/placeholder",
+        "link": "https://example.com/post"
+      }
+    },
+    {
+      "name": "plain text",
+      "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1",
+      "options": {},
+      "info": {
+        "id": "asset_1",
+        "type": "plaintext-document",
+        "availability": "available",
+        "content": {
+          "rendered": null,
+          "preview": null
+        }
+      },
+      "unavailable": false,
+      "view": {
+        "kind": "text"
+      }
+    },
+    {
+      "name": "nothing to show is a file icon",
+      "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1",
+      "options": {},
+      "info": {
+        "id": "asset_1",
+        "type": "audio",
+        "availability": "available",
+        "content": {
+          "rendered": null,
+          "preview": null
+        }
+      },
+      "unavailable": false,
+      "view": {
+        "kind": "file",
+        "icon": "audio"
+      }
+    }
+  ]
+}

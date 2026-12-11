@@ -16,3 +16,6 @@ java/target/
 /go/sdk-e2e
 javascript/bin/
 javascript/dist/
+.build/
+.swiftpm/
+Package.resolved
