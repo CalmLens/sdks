@@ -19,6 +19,13 @@ export const SDK_MANIFESTS = {
     // Packagist reads only version tags, so PHP releases are the repository's plain `v` tags.
     tagPrefix: "v",
   },
+  swift: {
+    path: "swift/Sources/CalmLens/Version.swift",
+    version: /^public let calmLensVersion = "([^"]+)"/m,
+    // Swift Package Manager reads the root Package.swift at version tags, and accepts a leading
+    // `v`, so a Swift release is the same plain `v` tag as PHP's (release-php.yml).
+    tagPrefix: "v",
+  },
   go: {
     path: "go/version.go",
     version: /^const Version = "([^"]+)"/m,

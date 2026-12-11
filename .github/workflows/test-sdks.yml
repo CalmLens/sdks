@@ -164,7 +164,12 @@ jobs:
       - name: iOS Tests
         run: |
           device=$(xcrun simctl list devices available | grep -m1 -oE 'iPhone[^(]*\([0-9A-F-]{36}\)' | grep -oE '[0-9A-F-]{36}')
-          xcodebuild test -quiet -scheme CalmLens-Package -destination "platform=iOS Simulator,id=$device" CODE_SIGNING_ALLOWED=NO
+          xcodebuild test -quiet -scheme CalmLens-Package -destination "platform=iOS Simulator,id=$device" CODE_SIGNING_ALLOWED=NO \
+            -resultBundlePath "$RUNNER_TEMP/ios-tests.xcresult"
+      # xcodebuild names only the failing test function, so list each failing case and its issue.
+      - name: iOS test failures
+        if: failure()
+        run: xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/ios-tests.xcresult"
   react-native:
     runs-on: ubuntu-latest
     steps:

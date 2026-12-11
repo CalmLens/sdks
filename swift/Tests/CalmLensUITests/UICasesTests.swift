@@ -14,7 +14,9 @@ import ViewInspector
   nonisolated static let fixture = load("ui-cases.json")
   nonisolated static let messages = load("ui-messages.json")
   nonisolated static let cases = fixture["cases"]?.array ?? []
-  nonisolated static let timeout: TimeInterval = 5
+  /// How long a step may take. Waits end as soon as their condition holds, so this only bounds a
+  /// failing case; CI's iOS simulators are far slower than a Mac.
+  nonisolated static let timeout: TimeInterval = 30
 
   nonisolated static func load(_ name: String) -> JSONValue {
     guard let url = Bundle.module.url(forResource: name, withExtension: nil, subdirectory: "Resources"),
@@ -104,6 +106,9 @@ import ViewInspector
         Issue.record("Unknown step \(step)")
       }
     }
+    // Requests still in flight on a slow simulator arrive before the count is checked, and the
+    // short pause after them catches any the case doesn't list.
+    try? await waitUntil("every request", script) { script.index >= script.expected }
     try await Task.sleep(nanoseconds: 50_000_000)
     #expect(script.mismatch == nil, "\(script.mismatch ?? "")")
     #expect(script.index == script.expected, "requests sent")

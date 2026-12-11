@@ -48,6 +48,13 @@ test("PHP releases use the plain version tags Packagist reads", () => {
   assert.throws(() => checkReleaseTag("php", "v0.2.0", source), /declares 0\.1\.0/);
 });
 
+test("Swift releases use the same plain version tags, which Swift Package Manager reads", () => {
+  const source = 'import Foundation\n\npublic let calmLensVersion = "0.1.0"\n';
+  assert.equal(checkReleaseTag("swift", "v0.1.0", source), "0.1.0");
+  assert.throws(() => checkReleaseTag("swift", "swift-sdk/v0.1.0", source), /expected v/);
+  assert.throws(() => checkReleaseTag("swift", "v0.2.0", source), /declares 0\.1\.0/);
+});
+
 test("the command fails a mismatched tag and prints the version of a matching one", () => {
   const version = readManifestVersion(
     "python",

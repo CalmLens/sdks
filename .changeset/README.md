@@ -31,4 +31,9 @@ updates the native manifests, Rust lockfile and example dependency together.
 PHP uses `@calmlens/sdk-php` and synchronizes `php/src/Version.php`. Packagist
 installs `calmlens/sdk` from this repository: the root `composer.json` describes the
 package, `.gitattributes` keeps its archives to `php/src`, and `release-php.yml` tags
-each release `v<version>`, which Packagist's GitHub hook picks up.
+each release `v<version>`, which Packagist's GitHub hook picks up. Swift uses
+`@calmlens/sdk-swift` and synchronizes `swift/Sources/CalmLens/Version.swift`; Swift Package
+Manager installs it from the root `Package.swift` at the same `v<version>` tags, which
+`release-php.yml` also makes for a release that lists Swift. `@calmlens/react-native` takes the
+Java SDK's version, since it shows the views of `com.calmlens:calmlens-android`, and
+`release-java-sdk.yml` publishes it to npm with provenance after the Android library.
