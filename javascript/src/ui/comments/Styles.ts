@@ -12,6 +12,8 @@ export const COMMENTS_STYLES = `
   --calmlens-accent: var(--calmlens-site-primary, ${CALMLENS_THEME.accent});
   --calmlens-accent-text: var(--calmlens-site-primary-text, ${CALMLENS_THEME.accentText});
   --calmlens-radius: var(--calmlens-site-radius, ${CALMLENS_THEME.radius}px);
+  /* Buttons and fields: two thirds of the radius, 8px with the default 12px. */
+  --calmlens-control-radius: calc(var(--calmlens-radius) * 2 / 3);
   --calmlens-comments-background: transparent;
   --calmlens-comments-text: var(--calmlens-site-text, inherit);
   --calmlens-comments-font: var(--calmlens-site-font, inherit);
@@ -49,7 +51,7 @@ export const COMMENTS_STYLES = `
 .calmlens-comments__sort { display: inline-flex; align-items: center; gap: 8px; font-size: 0.875em; }
 .calmlens-comments__select, .calmlens-comments__field input, .calmlens-comments__input {
   font: inherit; color: inherit; background: var(--calmlens-surface);
-  border: 1px solid var(--calmlens-border); border-radius: calc(var(--calmlens-radius) / 2);
+  border: 1px solid var(--calmlens-border); border-radius: var(--calmlens-control-radius);
 }
 .calmlens-comments__select { padding-block: 4px; padding-inline: 8px; }
 .calmlens-comments__notice, .calmlens-comments__empty { margin: 0; color: var(--calmlens-muted); }
@@ -61,7 +63,7 @@ export const COMMENTS_STYLES = `
 .calmlens-comments__account-toggle {
   display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 0.875em; font-weight: 500;
   margin: 0; padding-block: 4px; padding-inline: 10px; min-block-size: 32px; cursor: pointer; color: inherit;
-  background: var(--calmlens-surface); border: 1px solid var(--calmlens-border); border-radius: 8px;
+  background: var(--calmlens-surface); border: 1px solid var(--calmlens-border); border-radius: var(--calmlens-control-radius);
 }
 .calmlens-comments__account-toggle::after {
   content: ""; inline-size: 0.45em; block-size: 0.45em; margin-block-start: -0.2em;
@@ -133,7 +135,7 @@ export const COMMENTS_STYLES = `
 .calmlens-comments__confirm p { margin: 0; }
 .calmlens-comments__action {
   font: inherit; font-size: 0.875em; font-weight: 500; margin: 0; padding-block: 4px; padding-inline: 8px;
-  min-block-size: 32px; border-radius: 8px; border: 1px solid transparent; background: none; color: inherit; cursor: pointer;
+  min-block-size: 32px; border-radius: var(--calmlens-control-radius); border: 1px solid transparent; background: none; color: inherit; cursor: pointer;
 }
 .calmlens-comments__action:hover:not(:disabled) { background: color-mix(in srgb, var(--calmlens-accent) 8%, transparent); }
 .calmlens-comments__action[aria-pressed="true"] { color: var(--calmlens-link); }

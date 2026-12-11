@@ -7,7 +7,12 @@
 // the page's font.
 
 import type { SiteTheme, SiteThemeFont } from "../contract/SiteTheme";
-import { type ColorScheme, THEME_PROPERTY_NAMES, themeProperties } from "./ThemeColors";
+import {
+  type ColorScheme,
+  relativeLuminance,
+  THEME_PROPERTY_NAMES,
+  themeProperties,
+} from "./ThemeColors";
 
 export type { SiteTheme, SiteThemeFont };
 
@@ -29,10 +34,30 @@ const loadFont = (font: NonNullable<SiteThemeFont>) => {
 
 const DARK_QUERY = "(prefers-color-scheme: dark)";
 
-/** The scheme `theme` is drawn in for this visitor. */
-export const siteColorScheme = (theme: Pick<SiteTheme, "colorScheme">): ColorScheme => {
+/** Luminance above which black text reads better than white: a light background. */
+const LIGHT_BACKGROUND_LUMINANCE = 0.179;
+
+/**
+ * The scheme an `auto` theme's own background fixes, or undefined when it leaves the background
+ * to the scheme: a custom light background stays light under a dark system setting.
+ */
+const backgroundScheme = (theme: Pick<SiteTheme, "background">): ColorScheme | undefined => {
+  const luminance = theme.background ? relativeLuminance(theme.background) : null;
+  if (luminance === null) return undefined;
+  return luminance > LIGHT_BACKGROUND_LUMINANCE ? "light" : "dark";
+};
+
+/**
+ * The scheme `theme` is drawn in for this visitor: its own, or for `auto` the one its background
+ * sets, else the visitor's light or dark setting.
+ */
+export const siteColorScheme = (
+  theme: Pick<SiteTheme, "colorScheme" | "background">,
+): ColorScheme => {
   if (theme.colorScheme !== "auto") return theme.colorScheme;
-  return globalThis.matchMedia?.(DARK_QUERY).matches ? "dark" : "light";
+  return (
+    backgroundScheme(theme) ?? (globalThis.matchMedia?.(DARK_QUERY).matches ? "dark" : "light")
+  );
 };
 
 /** Stops following the visitor's scheme, per element. */
@@ -65,7 +90,11 @@ export const applySiteTheme = (
   }
   if (font) loadFont(font);
   setProperties(element, theme, font);
-  const query = theme.colorScheme === "auto" ? globalThis.matchMedia?.(DARK_QUERY) : undefined;
+  // Only an `auto` theme whose background the scheme picks follows the visitor's setting.
+  const query =
+    theme.colorScheme === "auto" && !backgroundScheme(theme)
+      ? globalThis.matchMedia?.(DARK_QUERY)
+      : undefined;
   if (!query) return;
   const follow = () => setProperties(element, theme, font);
   query.addEventListener("change", follow);

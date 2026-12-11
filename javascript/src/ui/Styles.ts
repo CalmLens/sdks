@@ -17,6 +17,8 @@ export const CALMLENS_STYLES = `
   --calmlens-accent: var(--calmlens-site-primary, ${CALMLENS_THEME.accent});
   --calmlens-accent-text: var(--calmlens-site-primary-text, ${CALMLENS_THEME.accentText});
   --calmlens-radius: var(--calmlens-site-radius, ${CALMLENS_THEME.radius}px);
+  /* Buttons and fields: two thirds of the radius, 8px with the default 12px. */
+  --calmlens-control-radius: calc(var(--calmlens-radius) * 2 / 3);
   --calmlens-border: var(--calmlens-site-border, color-mix(in srgb, currentColor 18%, transparent));
   --calmlens-surface: var(--calmlens-site-surface, color-mix(in srgb, currentColor 4%, transparent));
   --calmlens-background: var(--calmlens-site-background, ${CALMLENS_THEME.background});
@@ -73,7 +75,7 @@ export const CALMLENS_STYLES = `
 .calmlens-dropzone__hint { font-size: 0.875em; margin: 0; color: var(--calmlens-muted); }
 .calmlens-button, .calmlens-icon-button { margin: 0; width: auto; text-transform: none; letter-spacing: normal; }
 .calmlens-button {
-  font: inherit; font-weight: 500; font-size: 0.875em; padding: 7px 14px; border-radius: 8px; cursor: pointer;
+  font: inherit; font-weight: 500; font-size: 0.875em; padding: 7px 14px; border-radius: var(--calmlens-control-radius); cursor: pointer;
   border: 1px solid var(--calmlens-accent); background: var(--calmlens-accent); color: var(--calmlens-accent-text);
   white-space: nowrap; transition: background-color 150ms, border-color 150ms;
 }
@@ -141,7 +143,7 @@ export const CALMLENS_STYLES = `
 }
 .calmlens-upload__actions { display: flex; gap: 8px; align-items: center; }
 .calmlens-icon-button {
-  display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border-radius: 8px; cursor: pointer;
+  display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border-radius: var(--calmlens-control-radius); cursor: pointer;
   border: 1px solid transparent; background: none; color: inherit;
 }
 .calmlens-icon-button:hover { background: color-mix(in srgb, var(--calmlens-accent) 8%, transparent); border-color: var(--calmlens-border); }
