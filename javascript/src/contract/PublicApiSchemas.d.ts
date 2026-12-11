@@ -1,16 +1,16 @@
-import "./Asset-D01fE4Od.js";
+import "./Asset-DWeOp0Oo.js";
 import { n as HashListEntry, t as HashList } from "./HashList-B-tYWgXP.js";
 import "./AssetPayload-BpPkhqVM.js";
-import { f as Comment, y as CommentThread } from "./Comments-CPuwiWs-.js";
-import { t as Author } from "./Author-1ONechAH.js";
+import { f as Comment, y as CommentThread } from "./Comments-CPZvTQB7.js";
+import { t as Author } from "./Author-CSejpQ2q.js";
 import { t as CursorPage } from "./Page-Bwn9Pb4k.js";
 import { t as Folder } from "./Folder-D1CVstEY.js";
 import "./RequestInfo-DUjYMpXU.js";
-import { r as TypedEvent } from "./Event-BxChmbk9.js";
-import { s as EventType } from "./EventCatalog-nb6xrGgy.js";
+import { r as TypedEvent } from "./Event-BZS17jfv.js";
+import { s as EventType } from "./EventCatalog-BFcK5x_Y.js";
 import "./Lens-CLZcyVve.js";
-import { i as PUBLIC_UPLOADER_SCHEMA } from "./ProjectConfiguration-PcLBQQdK.js";
-import { r as Site } from "./Site-CJacc5CT.js";
+import { i as PUBLIC_UPLOADER_SCHEMA } from "./ProjectConfiguration-D8pcB7Iu.js";
+import { r as Site } from "./Site-fbNtbzN0.js";
 import * as zod from "zod";
 declare const GET_FOLDERS_QUERY_SCHEMA: zod.ZodObject<{
   parentId: zod.ZodOptional<zod.ZodString>;
@@ -4839,6 +4839,13 @@ declare const GET_EVENTS_QUERY_SCHEMA: zod.ZodObject<{
     "author.profile-changed": "author.profile-changed";
     "author.signal-detected": "author.signal-detected";
     "author.status-changed": "author.status-changed";
+    "comment-site.import-completed": "comment-site.import-completed";
+    "comment-thread.closed": "comment-thread.closed";
+    "comment-thread.reopened": "comment-thread.reopened";
+    "comment.featured": "comment.featured";
+    "comment.posted": "comment.posted";
+    "comment.removed": "comment.removed";
+    "comment.restored": "comment.restored";
     "connector.disabled": "connector.disabled";
     "project.invitation-sent": "project.invitation-sent";
     "project.member-joined": "project.member-joined";

@@ -15,8 +15,8 @@ interface UploadTokenClaims {
   /** External ID the uploaded asset gets, when the server chose one. */
   x?: string;
   /**
-   * Author ID the uploaded asset gets. Only CalmLens signs it, in the tokens it gives commenters
-   * for their picture (`k` is then `COMMENTER_UPLOAD_TOKEN_SIGNER`).
+   * Author ID the uploaded asset gets, when the server named one: your `authorId`, or a commenter's
+   * ID in the tokens CalmLens signs for their picture (`k` is then `COMMENTER_UPLOAD_TOKEN_SIGNER`).
    */
   a?: string;
 }

@@ -1,5 +1,5 @@
 import "./AssetModerationDecision-FHfrXwfG.js";
-import { i as EventFacts, s as EventType } from "./EventCatalog-nb6xrGgy.js";
+import { i as EventFacts, s as EventType } from "./EventCatalog-BFcK5x_Y.js";
 import * as zod from "zod";
 declare const ACTOR_SCHEMA: zod.ZodObject<{
   type: zod.ZodEnum<{
@@ -69,6 +69,13 @@ declare const EVENT_SCHEMA: zod.ZodObject<{
     "author.profile-changed": "author.profile-changed";
     "author.signal-detected": "author.signal-detected";
     "author.status-changed": "author.status-changed";
+    "comment-site.import-completed": "comment-site.import-completed";
+    "comment-thread.closed": "comment-thread.closed";
+    "comment-thread.reopened": "comment-thread.reopened";
+    "comment.featured": "comment.featured";
+    "comment.posted": "comment.posted";
+    "comment.removed": "comment.removed";
+    "comment.restored": "comment.restored";
     "connector.disabled": "connector.disabled";
     "project.invitation-sent": "project.invitation-sent";
     "project.member-joined": "project.member-joined";
@@ -146,6 +153,13 @@ declare const PUBLIC_EVENT_SCHEMA: zod.ZodObject<{
     "author.profile-changed": "author.profile-changed";
     "author.signal-detected": "author.signal-detected";
     "author.status-changed": "author.status-changed";
+    "comment-site.import-completed": "comment-site.import-completed";
+    "comment-thread.closed": "comment-thread.closed";
+    "comment-thread.reopened": "comment-thread.reopened";
+    "comment.featured": "comment.featured";
+    "comment.posted": "comment.posted";
+    "comment.removed": "comment.removed";
+    "comment.restored": "comment.restored";
     "connector.disabled": "connector.disabled";
     "project.invitation-sent": "project.invitation-sent";
     "project.member-joined": "project.member-joined";

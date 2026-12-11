@@ -35,4 +35,4 @@ interface HumanPass {
   pass: string;
   expiresAt: number;
 }
-export type { HumanCheckAction, HumanCheckAppearance, HumanCheckRequiredDetails, HumanPass };
+export type { HumanCheckAction, HumanCheckAppearance, HumanCheckMode, HumanCheckRequiredDetails, HumanPass };

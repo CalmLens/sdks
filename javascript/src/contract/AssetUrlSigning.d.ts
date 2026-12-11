@@ -3,6 +3,14 @@ export declare const ASSET_GRANT_TOKEN_PREFIX = "sig_";
 export declare const SIGNED_ASSET_URL_MAX_TTL_SECONDS = 86400;
 /** Bytes of the HMAC-SHA256 a grant keeps: 128 bits. */
 export declare const ASSET_GRANT_MAC_BYTES = 16;
+/**
+ * What a grant serves: `all`, every resource but the exact uploaded file; `original`, that file
+ * too; or a lens's identifier, only that lens's `rendered` and `preview` images, with the lens's
+ * overlays always drawn, so the asset's clean image needs a grant of its own.
+ */
+type AssetGrantScope = "all" | "original" | {
+  lens: string;
+};
 /** What a key-signed grant grants: one asset of one project until it expires. */
 interface ApiKeyAssetGrantClaims {
   projectId: string;
@@ -12,8 +20,7 @@ interface ApiKeyAssetGrantClaims {
   } | {
     externalId: string;
   };
-  /** Whether it serves the exact uploaded file, `/original`; every other resource is served. */
-  original: boolean;
+  scope: AssetGrantScope;
   /** Milliseconds since the Unix epoch; the grant carries it rounded up to the second. */
   expiresAt: number;
 }
@@ -28,7 +35,7 @@ export declare const assetGrantKeyId: (keyHash: string) => Promise<string>;
 export declare const decodeApiKeyAssetGrantPayload: (payload: string) => {
   keyId: string;
   expiresAt: number;
-  original: boolean;
+  scope: AssetGrantScope;
   asset: {
     assetId: string;
   } | {

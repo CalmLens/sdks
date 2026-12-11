@@ -68,6 +68,12 @@ declare const ASSET_SEARCH_RESULT_SCHEMA: zod.ZodObject<{
     tags: zod.ZodArray<zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>>;
     autoTags: zod.ZodArray<zod.ZodString>;
     altText: zod.ZodNullable<zod.ZodString>;
+    autoTaggingStatus: zod.ZodNullable<zod.ZodEnum<{
+      done: "done";
+      failed: "failed";
+      pending: "pending";
+      skipped: "skipped";
+    }>>;
     visibility: zod.ZodEnum<{
       private: "private";
       public: "public";

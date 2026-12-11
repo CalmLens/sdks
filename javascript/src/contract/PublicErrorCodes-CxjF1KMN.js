@@ -320,9 +320,9 @@ const PUBLIC_ERROR_CODES = {
 		defaultMessage: "The signed asset URL's grant wasn't signed for this project, or was changed after signing. Use the URL as created, adding only resources, selectors and viewer claims.",
 		status: 403
 	}),
-	SIGNED_URL_ORIGINAL_NOT_GRANTED: new ErrorCode({
-		id: "signed-url/original-not-granted",
-		defaultMessage: "This signed asset URL doesn't grant the original file. Sign a URL for the original resource.",
+	SIGNED_URL_NOT_GRANTED: new ErrorCode({
+		id: "signed-url/not-granted",
+		defaultMessage: "This signed asset URL doesn't grant what the request asks for: the original file needs a URL signed for the original resource, and a URL signed for a lens serves only that lens's rendered and preview images, without overlays of its own. Sign a URL for what you serve.",
 		status: 403
 	}),
 	VALIDATION_INVALID_REQUEST: new ErrorCode({
@@ -650,6 +650,11 @@ const PUBLIC_ERROR_CODES = {
 		defaultMessage: "The asset isn't in the trash, so there is nothing to restore.",
 		status: 409
 	}),
+	ASSET_VERSION_NOT_RESTORABLE: new ErrorCode({
+		id: "asset/version-not-restorable",
+		defaultMessage: "This asset can't be made the current version: details.reason is `not-a-version` (it never replaced or was replaced by another), `trashed` (restore it first), `not-approved` (its decision doesn't deliver it to everyone) or `content-removed`.",
+		status: 409
+	}),
 	ASSET_EXTERNAL_ID_TAKEN: new ErrorCode({
 		id: "asset/external-id-taken",
 		defaultMessage: "Another asset now has this asset's externalId, so it can't be restored. Delete that asset or change its externalId, then restore this one.",
@@ -747,7 +752,7 @@ const PUBLIC_ERROR_CODES = {
 	}),
 	SITE_ORIGIN_NOT_ALLOWED: new ErrorCode({
 		id: "site/origin-not-allowed",
-		defaultMessage: "This page's origin isn't one of the site's origins. Add it to the site in the portal.",
+		defaultMessage: "This page's origin isn't one of the site's origins, or the request came from an app and the site doesn't accept apps. Add the origin, or turn on native apps, in the site's settings.",
 		status: 403
 	}),
 	COMMENTS_DISABLED: new ErrorCode({
@@ -778,6 +783,11 @@ const PUBLIC_ERROR_CODES = {
 	COMMENT_PARENT_NOT_FOUND: new ErrorCode({
 		id: "comment/parent-not-found",
 		defaultMessage: "The comment you're replying to isn't in this thread, or can't be replied to.",
+		status: 422
+	}),
+	COMMENT_EDIT_REFUSED: new ErrorCode({
+		id: "comment/edit-refused",
+		defaultMessage: "Moderation refused this edit, so the comment keeps its earlier text. `details.categories` lists the categories it broke.",
 		status: 422
 	}),
 	COMMENT_RATE_LIMITED: new ErrorCode({

@@ -70,6 +70,7 @@ const page = (comments: WidgetComment[], nextCursor: string | null = null): Widg
       },
       font: null,
       avatarUploaderId: null,
+      humanCheck: "off",
     },
   },
   comments,

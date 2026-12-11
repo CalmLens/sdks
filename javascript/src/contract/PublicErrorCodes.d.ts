@@ -7,7 +7,7 @@ export declare const PUBLIC_ERROR_CODES: {
   readonly ASSET_REGIONAL_EVIDENCE_REQUIRED: RequestErrorCode;
   readonly SIGNED_URL_EXPIRED: RequestErrorCode;
   readonly SIGNED_URL_INVALID: RequestErrorCode;
-  readonly SIGNED_URL_ORIGINAL_NOT_GRANTED: RequestErrorCode;
+  readonly SIGNED_URL_NOT_GRANTED: RequestErrorCode;
   readonly VALIDATION_INVALID_REQUEST: RequestErrorCode;
   readonly VALIDATION_INVALID_TYPE: RequestErrorCode;
   readonly VALIDATION_TOO_SMALL: RequestErrorCode;
@@ -73,6 +73,7 @@ export declare const PUBLIC_ERROR_CODES: {
   readonly SUPPORT_TICKET_NOT_FOUND: RequestErrorCode;
   readonly ASSET_DUPLICATE_EXTERNAL_ID: RequestErrorCode;
   readonly ASSET_NOT_TRASHED: RequestErrorCode;
+  readonly ASSET_VERSION_NOT_RESTORABLE: RequestErrorCode;
   readonly ASSET_EXTERNAL_ID_TAKEN: RequestErrorCode;
   readonly FOLDER_NOT_FOUND: RequestErrorCode;
   readonly FOLDER_DUPLICATE_NAME: RequestErrorCode;
@@ -99,6 +100,7 @@ export declare const PUBLIC_ERROR_CODES: {
   readonly COMMENT_NOT_FOUND: RequestErrorCode;
   readonly COMMENT_NOT_OWN: RequestErrorCode;
   readonly COMMENT_PARENT_NOT_FOUND: RequestErrorCode;
+  readonly COMMENT_EDIT_REFUSED: RequestErrorCode;
   readonly COMMENT_RATE_LIMITED: RequestErrorCode;
   readonly COMMENTER_SESSION_REQUIRED: RequestErrorCode;
   readonly COMMENTER_SESSION_INVALID: RequestErrorCode;

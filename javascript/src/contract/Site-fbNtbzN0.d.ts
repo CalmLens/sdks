@@ -1,4 +1,4 @@
-import { g as CommentSettings } from "./Comments-CPuwiWs-.js";
+import { g as CommentSettings } from "./Comments-CPZvTQB7.js";
 import * as zod from "zod";
 /**
  * Sites: the websites and apps a project serves directly to their visitors, each with the origins

@@ -710,6 +710,8 @@ class CommentsWidgetView implements CommentsWidget {
           ...(parent ? { parentId: parent.id } : {}),
           body,
         });
+      // A check started while the reader wrote finishes first; one that failed runs again below.
+      await this.#passing?.catch(() => undefined);
       let comment: WidgetComment;
       try {
         comment = await send();
@@ -751,6 +753,17 @@ class CommentsWidgetView implements CommentsWidget {
     }
     this.#busy.delete(key);
     this.#render();
+  }
+
+  /**
+   * Starts the site's human check while a signed-in reader writes, so posting doesn't wait for it
+   * or for a refusal first. A check that fails here runs again when they post.
+   */
+  #prepareHumanCheck() {
+    const mode = this.#thread?.settings.humanCheck;
+    if (!mode || mode === "off" || !this.#session || this.#passing || this.#api.hasHumanPass())
+      return;
+    this.#passHumanCheck({ mode, action: "comment-post" }).catch(() => undefined);
   }
 
   /**
@@ -1458,7 +1471,10 @@ class CommentsWidgetView implements CommentsWidget {
       "data-focus": key === "root" ? "composer" : key,
     });
     textarea.value = this.#drafts.get(key) ?? "";
-    textarea.addEventListener("input", () => this.#drafts.set(key, textarea.value));
+    textarea.addEventListener("input", () => {
+      this.#drafts.set(key, textarea.value);
+      this.#prepareHumanCheck();
+    });
     const form = el("form", { class: "calmlens-comments__composer", "aria-label": label }, [
       textarea,
       el("div", { class: "calmlens-comments__buttons" }, [

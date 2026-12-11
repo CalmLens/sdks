@@ -571,6 +571,20 @@ for (const binding of BINDINGS) {
   });
 }
 
+/** An uploader theme whose site checks uploads with `humanCheck`. */
+const themeChecking = (humanCheck: "off" | "invisible" | "always") => ({
+  theme: {
+    colorScheme: "auto",
+    primary: null,
+    background: null,
+    surface: null,
+    radius: null,
+    fontFamily: null,
+  },
+  font: null,
+  humanCheck,
+});
+
 describe("the site's human check", () => {
   it("runs CalmLens's check once for files refused together, then uploads them with its pass", async () => {
     const uploads: { pass: string | null }[] = [];
@@ -646,6 +660,76 @@ describe("the site's human check", () => {
     ).toEqual(["uploaders.humanCheck"]);
     expect(uploads.filter((u) => u.pass === "clhp_ok")).toHaveLength(2);
     expect(within(document.body).queryByRole("dialog")).toBeNull();
+    controller.clear();
+  });
+});
+
+describe("a site whose theme says it checks uploads", () => {
+  it("runs the check as files are picked, so no upload is refused first", async () => {
+    const UPLOADER = "upl_checksUpFront";
+    const uploads: { pass: string | null }[] = [];
+    const exchanges: string[] = [];
+    const api = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = input instanceof Request ? input.url : String(input);
+      const headers = new Headers(init?.headers);
+      const path = new URL(url).pathname;
+      if (path === `/v1/uploaders/${UPLOADER}/theme`)
+        return Response.json(themeChecking("invisible"));
+      if (path === `/v1/uploaders/${UPLOADER}/human-check`) {
+        exchanges.push(headers.get("x-turnstile-token") ?? "");
+        return Response.json({ pass: "clhp_early", expiresAt: Date.now() + 600_000 });
+      }
+      const pass = headers.get("x-calmlens-human-pass");
+      uploads.push({ pass });
+      if (pass !== "clhp_early") {
+        return Response.json(
+          {
+            code: "human-check/required",
+            message: "check",
+            details: { mode: "invisible", action: "upload" },
+          },
+          { status: 403 },
+        );
+      }
+      return Response.json({
+        id: `ast_early_${uploads.length}`,
+        upload: { status: "completed" },
+        classification: { status: "completed", moderation: { decision: "allowed" } },
+      });
+    }) as typeof fetch;
+    const controller = createUploadController({
+      uploaderId: UPLOADER,
+      baseUrl: "https://api.test/v1",
+      multiple: true,
+      createClient: (options) =>
+        new CalmLensAppClient({ ...options, fetch: api, uploadFetch: api, maxRetries: 0 }),
+    });
+    // As the components do when they mount.
+    await controller.loadTheme();
+    controller.addFiles([photo("a.png"), photo("b.png")]);
+
+    // The check starts before any upload, which waits for it.
+    const dialog = await waitFor(() => within(document.body).getByRole("dialog"));
+    const frame = within(dialog).getByTitle("Human check") as HTMLIFrameElement;
+    expect(new URL(frame.src).searchParams.get("action")).toBe("upload");
+    expect(new URL(frame.src).searchParams.get("appearance")).toBe("interaction-only");
+    expect(uploads).toEqual([]);
+    dispatchEvent(
+      new MessageEvent("message", {
+        data: { calmlensHumanCheck: 1, type: "token", token: "human-early" },
+        origin: "https://cdn.calmlens.com",
+        source: frame.contentWindow,
+      }),
+    );
+
+    await waitFor(() =>
+      expect(controller.getSnapshot().items.map((item) => item.status)).toEqual([
+        "allowed",
+        "allowed",
+      ]),
+    );
+    expect(exchanges).toEqual(["human-early"]);
+    expect(uploads).toEqual([{ pass: "clhp_early" }, { pass: "clhp_early" }]);
     controller.clear();
   });
 });

@@ -3,7 +3,7 @@ import { t as docPropertyInfo } from "./DocMetaTypes-Cu9F_Rmr.js";
 import { n as idField, o as primaryIdField, t as EXAMPLE_IDS } from "./Ids-DoIzlNM3.js";
 import { t as lazySchema } from "./LazySchema-BKMpWIaF.js";
 import { t as msg } from "./Messages-CAx0COI8.js";
-import "./Comments-BHDfetFw.js";
+import "./Comments-C6yhfZ21.js";
 import { t as CLASSIFICATION_CATEGORIES } from "./ModerationCategories-CRBcFHLU.js";
 import { t as hmacSha256Hex } from "./CryptoUtils-BLCa-oZe.js";
 import "./SharedConstants-CH8DiJ5i.js";
@@ -1605,6 +1605,210 @@ const AUTHOR_DELETED = defineEventType({
 		deletedBy: "project"
 	}
 });
+const commentSiteIdField = field(() => idField("site"), {
+	label: msg("Site"),
+	description: "ID of the comments site.",
+	display: "code"
+});
+const commentThreadIdField = field(() => idField("cthr"), {
+	label: msg("Thread"),
+	description: "ID of the comment thread.",
+	display: "code"
+});
+const commentThreadKeyField = field(() => zod.string(), {
+	label: msg("Thread key"),
+	description: "Your identifier for the page the thread belongs to, as the widget's `thread`.",
+	display: "code"
+});
+const commentIdField = field(() => idField("cmt"), {
+	label: msg("Comment"),
+	description: "ID of the comment.",
+	display: "code"
+});
+const commentAuthorIdField = field(() => MODERATION_AUTHOR_ID_SCHEMA, {
+	label: msg("Author"),
+	description: "The author ID of the reader who wrote the comment.",
+	display: "code"
+});
+const COMMENT_STATUS_LABELS = {
+	published: msg("Published"),
+	limited: msg("Limited"),
+	pending: msg("Pending review"),
+	removed: msg("Removed")
+};
+const commentStatusField = (description) => field(() => zod.enum([
+	"published",
+	"limited",
+	"pending",
+	"removed"
+]), {
+	label: msg("Status"),
+	description,
+	display: "enum",
+	valueLabels: COMMENT_STATUS_LABELS
+});
+const commentFields = {
+	siteId: commentSiteIdField,
+	threadId: commentThreadIdField,
+	threadKey: commentThreadKeyField,
+	commentId: commentIdField,
+	authorId: commentAuthorIdField
+};
+const commentExample = {
+	siteId: EXAMPLE_IDS.site,
+	threadId: EXAMPLE_IDS.cthr,
+	threadKey: "article-1842",
+	commentId: EXAMPLE_IDS.cmt,
+	authorId: EXAMPLE_IDS.cmtr
+};
+const COMMENT_POSTED = defineEventType({
+	id: "comment.posted",
+	name: msg("Comment posted"),
+	description: msg("A reader posted a comment or reply on hosted Comments. Its status says whether other readers see it."),
+	category: "moderation",
+	severity: "low",
+	notify: false,
+	permission: "comments:read",
+	enabled: true,
+	fields: {
+		...commentFields,
+		parentId: field(() => idField("cmt").nullable(), {
+			label: msg("Reply to"),
+			description: "ID of the comment it replies to, or null for a top-level comment.",
+			display: "code"
+		}),
+		status: commentStatusField("`published` or `limited` when readers see it, `pending` while it waits for review, `removed` when moderation refused it.")
+	},
+	example: {
+		...commentExample,
+		parentId: null,
+		status: "published"
+	}
+});
+const COMMENT_REMOVED = defineEventType({
+	id: "comment.removed",
+	name: msg("Comment removed"),
+	description: msg("A comment was taken down: by moderation, when its decision changed, or by a member or API key."),
+	category: "moderation",
+	severity: "low",
+	notify: false,
+	permission: "comments:read",
+	enabled: true,
+	fields: {
+		...commentFields,
+		removedBy: field(() => zod.enum(["moderation", "moderator"]), {
+			label: msg("Removed by"),
+			description: "`moderation` when its moderation decision took it down, `moderator` for a member or API key.",
+			display: "enum",
+			valueLabels: {
+				moderation: msg("Moderation"),
+				moderator: msg("Moderator")
+			}
+		})
+	},
+	example: {
+		...commentExample,
+		removedBy: "moderator"
+	}
+});
+const COMMENT_RESTORED = defineEventType({
+	id: "comment.restored",
+	name: msg("Comment restored"),
+	description: msg("A removed comment came back: a member or API key restored it, or its moderation decision changed."),
+	category: "moderation",
+	severity: "low",
+	notify: false,
+	permission: "comments:read",
+	enabled: true,
+	fields: {
+		...commentFields,
+		status: commentStatusField("The comment's status now.")
+	},
+	example: {
+		...commentExample,
+		status: "published"
+	}
+});
+const COMMENT_FEATURED = defineEventType({
+	id: "comment.featured",
+	name: msg("Comment featured"),
+	description: msg("A member or API key featured a comment, so it shows first in its thread."),
+	category: "moderation",
+	severity: "low",
+	notify: false,
+	permission: "comments:read",
+	enabled: true,
+	fields: commentFields,
+	example: commentExample
+});
+const threadFields = {
+	siteId: commentSiteIdField,
+	threadId: commentThreadIdField,
+	threadKey: commentThreadKeyField
+};
+const threadExample = {
+	siteId: EXAMPLE_IDS.site,
+	threadId: EXAMPLE_IDS.cthr,
+	threadKey: "article-1842"
+};
+const COMMENT_THREAD_CLOSED = defineEventType({
+	id: "comment-thread.closed",
+	name: msg("Thread closed"),
+	description: msg("A member or API key closed a comment thread: readers still see its comments but can't post."),
+	category: "moderation",
+	severity: "low",
+	notify: false,
+	permission: "comments:read",
+	enabled: true,
+	fields: threadFields,
+	example: threadExample
+});
+const COMMENT_THREAD_REOPENED = defineEventType({
+	id: "comment-thread.reopened",
+	name: msg("Thread reopened"),
+	description: msg("A member or API key reopened a closed comment thread, so readers can post again."),
+	category: "moderation",
+	severity: "low",
+	notify: false,
+	permission: "comments:read",
+	enabled: true,
+	fields: threadFields,
+	example: threadExample
+});
+const COMMENT_SITE_IMPORT_COMPLETED = defineEventType({
+	id: "comment-site.import-completed",
+	name: msg("Comment import completed"),
+	description: msg("A batch of comments imported into a site finished: how many were imported, skipped as imported before, or failed."),
+	category: "moderation",
+	severity: "low",
+	notify: false,
+	permission: "comments:read",
+	enabled: true,
+	fields: {
+		siteId: commentSiteIdField,
+		imported: field(() => zod.number().int(), {
+			label: msg("Imported"),
+			description: "Comments imported by the batch.",
+			display: "number"
+		}),
+		skipped: field(() => zod.number().int(), {
+			label: msg("Skipped"),
+			description: "Comments skipped because they were imported before.",
+			display: "number"
+		}),
+		failed: field(() => zod.number().int(), {
+			label: msg("Failed"),
+			description: "Comments that failed; the import's response lists each with its error code.",
+			display: "number"
+		})
+	},
+	example: {
+		siteId: EXAMPLE_IDS.site,
+		imported: 498,
+		skipped: 2,
+		failed: 0
+	}
+});
 const PROJECT_MEMBER_REMOVED = defineEventType({
 	id: "project.member-removed",
 	name: msg("Member removed"),
@@ -1947,6 +2151,13 @@ const EVENT_TYPE_INFO = {
 	"author.signal-detected": AUTHOR_SIGNAL_DETECTED,
 	"author.profile-changed": AUTHOR_PROFILE_CHANGED,
 	"author.deleted": AUTHOR_DELETED,
+	"comment.posted": COMMENT_POSTED,
+	"comment.removed": COMMENT_REMOVED,
+	"comment.restored": COMMENT_RESTORED,
+	"comment.featured": COMMENT_FEATURED,
+	"comment-thread.closed": COMMENT_THREAD_CLOSED,
+	"comment-thread.reopened": COMMENT_THREAD_REOPENED,
+	"comment-site.import-completed": COMMENT_SITE_IMPORT_COMPLETED,
 	"project.member-joined": PROJECT_MEMBER_JOINED,
 	"project.member-removed": PROJECT_MEMBER_REMOVED,
 	"project.member-left": PROJECT_MEMBER_LEFT,

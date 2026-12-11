@@ -1,11 +1,11 @@
 import "./esm-EXxDXn3p.js";
 import "./DocMetaTypes-Cu9F_Rmr.js";
+import "./HumanCheck-BC5uLzER.js";
 import "./Ids-DoIzlNM3.js";
 import "./LazySchema-BKMpWIaF.js";
 import "./Messages-CAx0COI8.js";
-import "./SiteTheme-D0c8IZ3u.js";
-import { u as DEFAULT_COMMENT_SETTINGS } from "./Comments-BHDfetFw.js";
-import "./HumanCheck-BC5uLzER.js";
+import "./SiteTheme-BXbdrjLF.js";
+import { u as DEFAULT_COMMENT_SETTINGS } from "./Comments-C6yhfZ21.js";
 import "./ZodUtils-DdEMz_Cc.js";
 import "zod";
 // packages/shared/src/Site.ts

@@ -168,6 +168,11 @@ export class CommentsApi {
     });
   }
 
+  /** Whether the commenter holds a pass that lasts at least another minute. */
+  hasHumanPass(): boolean {
+    return Boolean(this.humanPass && this.humanPass.expiresAt > Date.now() + 60_000);
+  }
+
   /** Exchanges a human check's token for a pass that covers the commenter's next comments. */
   async createHumanPass(turnstileToken: string): Promise<HumanPass> {
     this.humanPass = await this.#request<HumanPass>("POST", this.paths.humanCheck, {

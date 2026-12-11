@@ -1,4 +1,4 @@
-import "./Asset-D01fE4Od.js";
+import "./Asset-DWeOp0Oo.js";
 import * as zod from "zod";
 /**
  * CalmLens Comments: hosted comment threads for a site's pages. Every comment (and each edit) is an
@@ -250,6 +250,11 @@ declare const WIDGET_THREAD_SCHEMA: zod.ZodObject<{
       stack: zod.ZodString;
       stylesheet: zod.ZodString;
     }, zod.core.$strip>>;
+    humanCheck: zod.ZodEnum<{
+      always: "always";
+      invisible: "invisible";
+      off: "off";
+    }>;
   }, zod.core.$strip>;
 }, zod.core.$strip>;
 type WidgetThread = zod.infer<typeof WIDGET_THREAD_SCHEMA>;

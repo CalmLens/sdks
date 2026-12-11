@@ -75,6 +75,8 @@ export interface UploadClient {
   assets: Pick<CalmLensAppClient["assets"], "create" | "retrieve">;
   /** The uploader's site theme; a client without it leaves the components' own look. */
   getTheme?: CalmLensAppClient["getTheme"];
+  /** Runs the site's human check ahead of the uploads; a client without it checks when refused. */
+  passHumanCheck?: CalmLensAppClient["passHumanCheck"];
 }
 
 /** An uploader's site theme, with its font, as `loadTheme` reads it. */
@@ -288,6 +290,10 @@ export class UploadController<F extends UploadFile = UploadFile> {
   readonly #aborts = new Map<string, AbortController>();
   /** How to check each upload again, with the client and token it was uploaded with. */
   readonly #checks = new Map<string, (assetId: string) => Promise<CheckedAsset>>();
+  /** How the uploader's site checks uploads, once its theme is loaded. */
+  #siteHumanCheck?: UploaderTheme["humanCheck"];
+  /** The human check started when files were picked, while it runs. */
+  #humanCheckRun?: Promise<void>;
 
   constructor(options: UploadControllerOptions<F>) {
     this.#options = options;
@@ -308,6 +314,13 @@ export class UploadController<F extends UploadFile = UploadFile> {
    * `undefined` with a custom `upload`, without an `uploaderId` or with a client that can't read it.
    */
   async loadTheme(): Promise<UploaderTheme | undefined> {
+    const theme = await this.#readTheme();
+    // Files picked from now on start the site's human check at once (see `addFiles`).
+    this.#siteHumanCheck = theme?.humanCheck ?? "off";
+    return theme;
+  }
+
+  async #readTheme(): Promise<UploaderTheme | undefined> {
     const { upload, uploaderId, createClient, baseUrl } = this.#options;
     if (upload || !uploaderId) return undefined;
     if (createClient) return createClient({ uploaderId, baseUrl }).getTheme?.();
@@ -370,7 +383,40 @@ export class UploadController<F extends UploadFile = UploadFile> {
     });
     this.#set([...this.#snapshot.items, ...added]);
     for (const item of added) if (item.stage === "failed") this.#options.onFailed?.(item);
+    if (added.some((item) => item.stage !== "failed")) this.#prepareHumanCheck();
     this.#pump();
+  }
+
+  /**
+   * Starts the site's human check as soon as files are picked, when the uploader's theme (loaded
+   * by the components when they mount) says the site checks uploads, so they aren't refused first.
+   * Uploads wait for it; one that fails here runs again when an upload is refused. Before the
+   * theme is loaded, uploads find out from their refusal.
+   */
+  #prepareHumanCheck() {
+    const mode = this.#siteHumanCheck;
+    const { upload, uploaderId, createClient, baseUrl } = this.#options;
+    const humanCheck = this.#humanCheckRunner();
+    if (this.#humanCheckRun || !mode || mode === "off" || upload || !uploaderId || !humanCheck)
+      return;
+    const options = { uploaderId, baseUrl, humanCheck };
+    const client = createClient ? createClient(options) : new CalmLensAppClient(options);
+    this.#humanCheckRun = Promise.resolve(client.passHumanCheck?.({ mode, action: "upload" }))
+      .catch(() => undefined)
+      .finally(() => {
+        this.#humanCheckRun = undefined;
+      });
+  }
+
+  /** The human check `humanCheck` sets, or CalmLens's own where a browser can show it. */
+  #humanCheckRunner(): CalmLensAppClientOptions["humanCheck"] {
+    const { humanCheck, cdnBaseUrl, colorScheme } = this.#options;
+    return (
+      humanCheck ??
+      (canShowHumanCheck()
+        ? browserHumanCheck({ cdnBaseUrl, theme: colorScheme && themeOrVisitor(colorScheme) })
+        : undefined)
+    );
   }
 
   /** Uploads every `selected` file, for an uploader with `autoUpload: false`. */
@@ -546,16 +592,7 @@ export class UploadController<F extends UploadFile = UploadFile> {
     create: () => Promise<CheckedAsset>;
     retrieve?: (assetId: string) => Promise<CheckedAsset>;
   }> {
-    const {
-      upload,
-      checkStatus,
-      uploaderId,
-      createClient,
-      baseUrl,
-      humanCheck,
-      cdnBaseUrl,
-      colorScheme,
-    } = this.#options;
+    const { upload, checkStatus, uploaderId, createClient, baseUrl } = this.#options;
     if (upload) {
       return {
         create: async () => {
@@ -576,17 +613,15 @@ export class UploadController<F extends UploadFile = UploadFile> {
       uploaderId,
       token: await this.#tokenFor(file, signal),
       baseUrl,
-      humanCheck:
-        humanCheck ??
-        (canShowHumanCheck()
-          ? browserHumanCheck({ cdnBaseUrl, theme: colorScheme && themeOrVisitor(colorScheme) })
-          : undefined),
+      humanCheck: this.#humanCheckRunner(),
       signal,
       uploadFetch: createProgressFetch(onProgress, { totalBytes: file.size }) as typeof fetch,
     };
     const client = createClient ? createClient(options) : new CalmLensAppClient(options);
     return {
       create: async () => {
+        // A check started when the files were picked finishes first, so this upload isn't refused.
+        if (this.#humanCheckRun) await this.#humanCheckRun;
         const type = file.type || "application/octet-stream";
         return checkedUploaderUpload(
           await client.assets.create({

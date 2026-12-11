@@ -18,31 +18,45 @@ const apiKeySigningSecret = (apiKey) => sha256Hex(apiKey);
 * without revealing any of it.
 */
 const assetGrantKeyId = async (keyHash) => base64UrlEncodeBytes(hexToBytes(await sha256Hex(KEY_ID_CONTEXT + keyHash)).subarray(0, KEY_ID_BYTES));
+/** A lens identifier, as a lens-bound grant names it: as the lens API allows it. */
+const LENS_IDENTIFIER = /^[a-z0-9-]{1,50}$/;
+/** A scope as a grant's payload carries it: nothing for `all`, `o`, or `@` and the lens. */
+const encodeAssetGrantScope = (scope) => scope === "all" ? "" : scope === "original" ? "o" : `@${scope.lens}`;
+/** A scope from its payload field, or undefined when it is not one. */
+const decodeAssetGrantScope = (field) => {
+	if (field === "") return "all";
+	if (field === "o") return "original";
+	const lens = field.startsWith("@") ? field.slice(1) : void 0;
+	return lens !== void 0 && LENS_IDENTIFIER.test(lens) ? { lens } : void 0;
+};
 /**
 * The payload a key-signed grant carries in the clear:
-* `k1.<key ID>.<expiry in seconds, base 36>.<flags>.<asset>`, where the flags are `o` for original
-* access or nothing, and the asset is its ID or `ext:` and its external ID (last, so it may hold
-* dots). The project is in the URL beside it, so it is signed but not carried.
+* `k1.<key ID>.<expiry in seconds, base 36>.<scope>.<asset>`, where the scope is nothing for every
+* resource but the original, `o` for the original too, or `@<lens>` for only that lens's images,
+* and the asset is its ID or `ext:` and its external ID (last, so it may hold dots). The project is
+* in the URL beside it, so it is signed but not carried.
 */
 const encodeApiKeyAssetGrantPayload = (keyId, claims) => [
 	"k1",
 	keyId,
 	Math.ceil(claims.expiresAt / 1e3).toString(36),
-	claims.original ? "o" : "",
+	encodeAssetGrantScope(claims.scope),
 	"assetId" in claims.asset ? claims.asset.assetId : `ext:${claims.asset.externalId}`
 ].join(".");
 /** A key-signed payload's parts, or undefined when it is not one. */
 const decodeApiKeyAssetGrantPayload = (payload) => {
-	const [version, keyId, expiry, flags, ...rest] = payload.split(".");
+	const [version, keyId, expiry, scopeField, ...rest] = payload.split(".");
 	const asset = rest.join(".");
-	if (version !== "k1" || !keyId || !expiry || flags === void 0) return void 0;
-	if (!/^[0-9A-Za-z_-]+$/.test(keyId) || !/^[0-9a-z]+$/.test(expiry) || !/^o?$/.test(flags)) return void 0;
+	if (version !== "k1" || !keyId || !expiry || scopeField === void 0) return void 0;
+	if (!/^[0-9A-Za-z_-]+$/.test(keyId) || !/^[0-9a-z]+$/.test(expiry)) return void 0;
+	const scope = decodeAssetGrantScope(scopeField);
+	if (!scope) return void 0;
 	const reference = asset.startsWith("ext:") ? asset.length > 4 ? { externalId: asset.slice(4) } : void 0 : /^asset_[0-9A-Za-z]+$/.test(asset) ? { assetId: asset } : void 0;
 	if (!reference) return void 0;
 	return {
 		keyId,
 		expiresAt: Number.parseInt(expiry, 36) * 1e3,
-		original: flags === "o",
+		scope,
 		asset: reference
 	};
 };

@@ -1,4 +1,8 @@
-import { HUMAN_CHECK_REQUIRED_ERROR_CODE, HUMAN_PASS_HEADER } from "../contract/HumanCheck";
+import {
+  HUMAN_CHECK_REQUIRED_ERROR_CODE,
+  HUMAN_PASS_HEADER,
+  type HumanCheckMode,
+} from "../contract/HumanCheck";
 import type { SiteTheme, SiteThemeFont } from "../contract/SiteTheme";
 import { buildAssetUrl } from "./CalmLensCdn";
 import {
@@ -36,6 +40,9 @@ const inspectSymbol = Symbol.for("nodejs.util.inspect.custom");
 const humanPasses = new Map<string, { pass: string; expiresAt: number }>();
 /** Human checks running, by the same key, so uploads refused together share one check. */
 const humanChecks = new Map<string, Promise<void>>();
+
+/** What a site's human check needs: its mode, and the action it runs for. */
+type HumanCheckRequired = { mode: "invisible" | "always"; action: string };
 
 /** `options`, once `checkOptionKeys` finds only keys `operation` takes. */
 const checked = <T>(operation: string, options: T): T => {
@@ -81,14 +88,16 @@ export default class CalmLensAppClient {
 
   /**
    * The theme of the uploader's site, for browser components to look like the site: its colours,
-   * corner radius and colour scheme, with its font when it has one. Anyone may read it, from the
-   * uploader's allowed origins.
+   * corner radius and colour scheme, with its font when it has one, and `humanCheck`, how the site
+   * checks visitors before they upload (`off` when it doesn't), so a component can run the check
+   * with `passHumanCheck` while files are picked. Anyone may read it, from the uploader's allowed
+   * origins.
    */
   async getTheme(
     requestOptions?: RequestOptions,
-  ): Promise<{ theme: SiteTheme; font: SiteThemeFont }> {
+  ): Promise<{ theme: SiteTheme; font: SiteThemeFont; humanCheck: HumanCheckMode }> {
     const connection = this.#connection.forCall("uploaders.theme", requestOptions);
-    return connection.json<{ theme: SiteTheme; font: SiteThemeFont }>(
+    return connection.json<{ theme: SiteTheme; font: SiteThemeFont; humanCheck: HumanCheckMode }>(
       "GET",
       `/uploaders/${encodeURIComponent(this.#uploaderId)}/theme`,
     );
@@ -143,40 +152,65 @@ export default class CalmLensAppClient {
       ) {
         throw error;
       }
-      const key = this.passKey;
-      const humanCheck = this.#humanCheck;
-      let running = humanChecks.get(key);
-      if (!running) {
-        running = (async () => {
-          const required = error.details as { mode: "invisible" | "always"; action: string };
-          let token: string;
-          try {
-            token = await humanCheck(required);
-          } catch (cause) {
-            if (cause instanceof CalmLensError) throw cause;
-            throw new CalmLensError(HUMAN_CHECK_REQUIRED_ERROR_CODE, {
-              message: "The human check didn't finish",
-              status: error.status,
-              details: error.details,
-              requestId: error.requestId,
-              cause,
-            });
-          }
-          const connection = this.#connection.forCall("uploaders.humanCheck", requestOptions);
-          humanPasses.set(
-            key,
-            await connection.json<{ pass: string; expiresAt: number }>(
-              "POST",
-              `/uploaders/${encodeURIComponent(this.#uploaderId)}/human-check`,
-              { headers: token ? { "x-turnstile-token": token } : {} },
-            ),
-          );
-        })().finally(() => humanChecks.delete(key));
-        humanChecks.set(key, running);
-      }
-      await running;
+      await this.runHumanCheck(error.details as HumanCheckRequired, requestOptions, error);
       return start(this.passHeaders());
     }
+  }
+
+  /**
+   * Runs the site's human check now, before the uploads that need it, so they start at once
+   * instead of being refused first: `getTheme` says the site's `humanCheck` mode, and `upload` is
+   * the action. The pass covers this visitor's uploads through the uploader for a few minutes;
+   * with one still valid, or without a `humanCheck` option, nothing runs. Rejects with
+   * `human-check/required` when the check fails or doesn't finish.
+   */
+  async passHumanCheck(
+    required: HumanCheckRequired,
+    requestOptions?: RequestOptions,
+  ): Promise<void> {
+    const pass = humanPasses.get(this.passKey);
+    if (!this.#humanCheck || (pass && pass.expiresAt > Date.now() + 60_000)) return;
+    await this.runHumanCheck(required, requestOptions);
+  }
+
+  /** Runs the check once for every client of the uploader, and keeps the pass. */
+  private async runHumanCheck(
+    required: HumanCheckRequired,
+    requestOptions: RequestOptions | undefined,
+    refusal?: CalmLensError,
+  ): Promise<void> {
+    const key = this.passKey;
+    const humanCheck = this.#humanCheck;
+    if (!humanCheck) return;
+    let running = humanChecks.get(key);
+    if (!running) {
+      running = (async () => {
+        let token: string;
+        try {
+          token = await humanCheck(required);
+        } catch (cause) {
+          if (cause instanceof CalmLensError) throw cause;
+          throw new CalmLensError(HUMAN_CHECK_REQUIRED_ERROR_CODE, {
+            message: "The human check didn't finish",
+            status: refusal?.status ?? 403,
+            details: required,
+            requestId: refusal?.requestId,
+            cause,
+          });
+        }
+        const connection = this.#connection.forCall("uploaders.humanCheck", requestOptions);
+        humanPasses.set(
+          key,
+          await connection.json<{ pass: string; expiresAt: number }>(
+            "POST",
+            `/uploaders/${encodeURIComponent(this.#uploaderId)}/human-check`,
+            { headers: token ? { "x-turnstile-token": token } : {} },
+          ),
+        );
+      })().finally(() => humanChecks.delete(key));
+      humanChecks.set(key, running);
+    }
+    await running;
   }
 
   /** Uploads with a new token, kept for the upload's parts and status checks. */

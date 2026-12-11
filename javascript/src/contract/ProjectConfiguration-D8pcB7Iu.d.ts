@@ -1,6 +1,6 @@
 import "./Classification-D_gFVKXB.js";
 import "./SharedConstants-nmG_MDER.js";
-import "./Uploader-ps83K14j.js";
+import "./Uploader-6Ll-oxkm.js";
 import * as zod from "zod";
 declare const PUBLIC_UPLOADER_SCHEMA: zod.ZodObject<{
   id: zod.ZodString;
@@ -131,11 +131,48 @@ declare const PUBLIC_PROJECT_SETTINGS_SCHEMA: zod.ZodObject<{
     }>;
     domains: zod.ZodArray<zod.ZodString>;
   }, zod.core.$strip>>>;
+  unsignedTransforms: zod.ZodDefault<zod.ZodObject<{
+    widths: zod.ZodArray<zod.ZodNumber>;
+    heights: zod.ZodArray<zod.ZodNumber>;
+  }, zod.core.$strict>>;
   humanReview: zod.ZodDefault<zod.ZodObject<{
     allowedSamplePercent: zod.ZodDefault<zod.ZodNumber>;
     restrictedSamplePercent: zod.ZodDefault<zod.ZodNumber>;
     uncertaintyMarginPercent: zod.ZodDefault<zod.ZodNumber>;
     reviewMissingEvidence: zod.ZodDefault<zod.ZodBoolean>;
+  }, zod.core.$strict>>;
+  authorRules: zod.ZodDefault<zod.ZodObject<{
+    enabled: zod.ZodBoolean;
+    strikes: zod.ZodNumber;
+    windowDays: zod.ZodNumber;
+    status: zod.ZodEnum<{
+      suspended: "suspended";
+      watched: "watched";
+    }>;
+    durationDays: zod.ZodNumber;
+  }, zod.core.$strict>>;
+  authorSignals: zod.ZodDefault<zod.ZodObject<{
+    velocity: zod.ZodObject<{
+      effect: zod.ZodEnum<{
+        strike: "strike";
+        watch: "watch";
+      }>;
+      durationDays: zod.ZodNumber;
+      enabled: zod.ZodBoolean;
+      uploads: zod.ZodNumber;
+      windowMinutes: zod.ZodNumber;
+    }, zod.core.$strict>;
+    repetition: zod.ZodObject<{
+      effect: zod.ZodEnum<{
+        strike: "strike";
+        watch: "watch";
+      }>;
+      durationDays: zod.ZodNumber;
+      enabled: zod.ZodBoolean;
+      copies: zod.ZodNumber;
+      windowHours: zod.ZodNumber;
+      acrossAuthors: zod.ZodBoolean;
+    }, zod.core.$strict>;
   }, zod.core.$strict>>;
 }, zod.core.$strict>;
 type PublicProjectSettings = zod.infer<typeof PUBLIC_PROJECT_SETTINGS_SCHEMA>;
@@ -157,11 +194,48 @@ declare const PROJECT_SETTINGS_RESOURCE_SCHEMA: zod.ZodObject<{
       }>;
       domains: zod.ZodArray<zod.ZodString>;
     }, zod.core.$strip>>>;
+    unsignedTransforms: zod.ZodDefault<zod.ZodObject<{
+      widths: zod.ZodArray<zod.ZodNumber>;
+      heights: zod.ZodArray<zod.ZodNumber>;
+    }, zod.core.$strict>>;
     humanReview: zod.ZodDefault<zod.ZodObject<{
       allowedSamplePercent: zod.ZodDefault<zod.ZodNumber>;
       restrictedSamplePercent: zod.ZodDefault<zod.ZodNumber>;
       uncertaintyMarginPercent: zod.ZodDefault<zod.ZodNumber>;
       reviewMissingEvidence: zod.ZodDefault<zod.ZodBoolean>;
+    }, zod.core.$strict>>;
+    authorRules: zod.ZodDefault<zod.ZodObject<{
+      enabled: zod.ZodBoolean;
+      strikes: zod.ZodNumber;
+      windowDays: zod.ZodNumber;
+      status: zod.ZodEnum<{
+        suspended: "suspended";
+        watched: "watched";
+      }>;
+      durationDays: zod.ZodNumber;
+    }, zod.core.$strict>>;
+    authorSignals: zod.ZodDefault<zod.ZodObject<{
+      velocity: zod.ZodObject<{
+        effect: zod.ZodEnum<{
+          strike: "strike";
+          watch: "watch";
+        }>;
+        durationDays: zod.ZodNumber;
+        enabled: zod.ZodBoolean;
+        uploads: zod.ZodNumber;
+        windowMinutes: zod.ZodNumber;
+      }, zod.core.$strict>;
+      repetition: zod.ZodObject<{
+        effect: zod.ZodEnum<{
+          strike: "strike";
+          watch: "watch";
+        }>;
+        durationDays: zod.ZodNumber;
+        enabled: zod.ZodBoolean;
+        copies: zod.ZodNumber;
+        windowHours: zod.ZodNumber;
+        acrossAuthors: zod.ZodBoolean;
+      }, zod.core.$strict>;
     }, zod.core.$strict>>;
   }, zod.core.$strict>;
 }, zod.core.$strip>;
@@ -183,11 +257,48 @@ declare const PUT_PROJECT_SETTINGS_BODY_SCHEMA: zod.ZodObject<{
       }>;
       domains: zod.ZodArray<zod.ZodString>;
     }, zod.core.$strip>>>;
+    unsignedTransforms: zod.ZodDefault<zod.ZodObject<{
+      widths: zod.ZodArray<zod.ZodNumber>;
+      heights: zod.ZodArray<zod.ZodNumber>;
+    }, zod.core.$strict>>;
     humanReview: zod.ZodDefault<zod.ZodObject<{
       allowedSamplePercent: zod.ZodDefault<zod.ZodNumber>;
       restrictedSamplePercent: zod.ZodDefault<zod.ZodNumber>;
       uncertaintyMarginPercent: zod.ZodDefault<zod.ZodNumber>;
       reviewMissingEvidence: zod.ZodDefault<zod.ZodBoolean>;
+    }, zod.core.$strict>>;
+    authorRules: zod.ZodDefault<zod.ZodObject<{
+      enabled: zod.ZodBoolean;
+      strikes: zod.ZodNumber;
+      windowDays: zod.ZodNumber;
+      status: zod.ZodEnum<{
+        suspended: "suspended";
+        watched: "watched";
+      }>;
+      durationDays: zod.ZodNumber;
+    }, zod.core.$strict>>;
+    authorSignals: zod.ZodDefault<zod.ZodObject<{
+      velocity: zod.ZodObject<{
+        effect: zod.ZodEnum<{
+          strike: "strike";
+          watch: "watch";
+        }>;
+        durationDays: zod.ZodNumber;
+        enabled: zod.ZodBoolean;
+        uploads: zod.ZodNumber;
+        windowMinutes: zod.ZodNumber;
+      }, zod.core.$strict>;
+      repetition: zod.ZodObject<{
+        effect: zod.ZodEnum<{
+          strike: "strike";
+          watch: "watch";
+        }>;
+        durationDays: zod.ZodNumber;
+        enabled: zod.ZodBoolean;
+        copies: zod.ZodNumber;
+        windowHours: zod.ZodNumber;
+        acrossAuthors: zod.ZodBoolean;
+      }, zod.core.$strict>;
     }, zod.core.$strict>>;
   }, zod.core.$strict>;
   searchIndexingBudgetUnits: zod.ZodOptional<zod.ZodNumber>;
@@ -208,11 +319,39 @@ declare const PATCH_PROJECT_SETTINGS_BODY_SCHEMA: zod.ZodObject<{
       mode?: "allow" | "deny" | null | undefined;
       domains?: string[] | null | undefined;
     } | null | undefined;
+    unsignedTransforms?: {
+      widths?: number[] | null | undefined;
+      heights?: number[] | null | undefined;
+    } | null | undefined;
     humanReview?: {
       allowedSamplePercent?: number | null | undefined;
       restrictedSamplePercent?: number | null | undefined;
       uncertaintyMarginPercent?: number | null | undefined;
       reviewMissingEvidence?: boolean | null | undefined;
+    } | null | undefined;
+    authorRules?: {
+      enabled?: boolean | null | undefined;
+      strikes?: number | null | undefined;
+      windowDays?: number | null | undefined;
+      status?: "suspended" | "watched" | null | undefined;
+      durationDays?: number | null | undefined;
+    } | null | undefined;
+    authorSignals?: {
+      velocity?: {
+        effect?: "strike" | "watch" | null | undefined;
+        durationDays?: number | null | undefined;
+        enabled?: boolean | null | undefined;
+        uploads?: number | null | undefined;
+        windowMinutes?: number | null | undefined;
+      } | null | undefined;
+      repetition?: {
+        effect?: "strike" | "watch" | null | undefined;
+        durationDays?: number | null | undefined;
+        enabled?: boolean | null | undefined;
+        copies?: number | null | undefined;
+        windowHours?: number | null | undefined;
+        acrossAuthors?: boolean | null | undefined;
+      } | null | undefined;
     } | null | undefined;
   }, unknown, zod.core.$ZodTypeInternals<{
     retainContent?: boolean | null | undefined;
@@ -226,11 +365,39 @@ declare const PATCH_PROJECT_SETTINGS_BODY_SCHEMA: zod.ZodObject<{
       mode?: "allow" | "deny" | null | undefined;
       domains?: string[] | null | undefined;
     } | null | undefined;
+    unsignedTransforms?: {
+      widths?: number[] | null | undefined;
+      heights?: number[] | null | undefined;
+    } | null | undefined;
     humanReview?: {
       allowedSamplePercent?: number | null | undefined;
       restrictedSamplePercent?: number | null | undefined;
       uncertaintyMarginPercent?: number | null | undefined;
       reviewMissingEvidence?: boolean | null | undefined;
+    } | null | undefined;
+    authorRules?: {
+      enabled?: boolean | null | undefined;
+      strikes?: number | null | undefined;
+      windowDays?: number | null | undefined;
+      status?: "suspended" | "watched" | null | undefined;
+      durationDays?: number | null | undefined;
+    } | null | undefined;
+    authorSignals?: {
+      velocity?: {
+        effect?: "strike" | "watch" | null | undefined;
+        durationDays?: number | null | undefined;
+        enabled?: boolean | null | undefined;
+        uploads?: number | null | undefined;
+        windowMinutes?: number | null | undefined;
+      } | null | undefined;
+      repetition?: {
+        effect?: "strike" | "watch" | null | undefined;
+        durationDays?: number | null | undefined;
+        enabled?: boolean | null | undefined;
+        copies?: number | null | undefined;
+        windowHours?: number | null | undefined;
+        acrossAuthors?: boolean | null | undefined;
+      } | null | undefined;
     } | null | undefined;
   }, unknown>>;
 }, zod.core.$strict>;

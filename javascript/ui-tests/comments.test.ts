@@ -110,6 +110,7 @@ const thread = (
     },
     font: null,
     avatarUploaderId: null,
+    humanCheck: "off",
     ...settings,
   },
   ...overrides,
@@ -571,6 +572,41 @@ describe("<calmlens-comments>", () => {
       expect(
         api.find("POST /comments").map((s) => s.headers["x-calmlens-human-pass"] ?? "none"),
       ).toEqual(["none", PASS.pass, PASS.pass]);
+    });
+
+    it("runs the check the thread says while the reader writes, so posting isn't refused", async () => {
+      const PASS = { pass: "clhp_early", expiresAt: Date.now() + 600_000 };
+      const api = serve({
+        "GET /comments": () => page([], null, [{}, { humanCheck: "invisible" }]),
+        "POST /comments": ({ headers, body }) =>
+          headers["x-calmlens-human-pass"] === PASS.pass
+            ? comment(`cmt_${(body as { body: string }).body}`, { own: true })
+            : refuse("human-check/required", 403),
+        "POST /human-check": ({ headers }) =>
+          headers["x-turnstile-token"] === "human-early" ? PASS : refuse("turnstile/failed", 403),
+      });
+      const element = mountElement(api, { "cdn-base-url": "https://cdn.test/v1" });
+      const field = await within(element).findByRole("textbox", { name: "msg:composer" });
+      fireEvent.input(field, { target: { value: "early" } });
+
+      // Writing starts the check, before anything is posted.
+      const frame = (await within(element).findByTitle("msg:human-check")) as HTMLIFrameElement;
+      expect(new URL(frame.src).searchParams.get("action")).toBe("comment-post");
+      expect(new URL(frame.src).searchParams.get("appearance")).toBe("interaction-only");
+      fireEvent.click(within(field.closest("form")!).getByRole("button", { name: "msg:post" }));
+      dispatchEvent(
+        new MessageEvent("message", {
+          data: { calmlensHumanCheck: 1, type: "token", token: "human-early" },
+          origin: "https://cdn.test",
+          source: frame.contentWindow,
+        }),
+      );
+
+      await waitFor(() => expect(articles(element)).toEqual(["cmt_early"]));
+      expect(api.find("POST /human-check")).toHaveLength(1);
+      expect(api.find("POST /comments").map((s) => s.headers["x-calmlens-human-pass"])).toEqual([
+        PASS.pass,
+      ]);
     });
 
     it("counts a posted comment once when its live messages arrive before the reply", async () => {
