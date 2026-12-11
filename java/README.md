@@ -18,7 +18,7 @@ The SDK is published to the CalmLens Maven repository, `https://maven.calmlens.c
   <dependency>
     <groupId>com.calmlens</groupId>
     <artifactId>calmlens-sdk</artifactId>
-    <version>0.48.1</version>
+    <version>0.48.2</version>
   </dependency>
 </dependencies>
 ```
@@ -35,7 +35,7 @@ repositories {
 }
 
 dependencies {
-    implementation("com.calmlens:calmlens-sdk:0.48.1")
+    implementation("com.calmlens:calmlens-sdk:0.48.2")
 }
 ```
 
