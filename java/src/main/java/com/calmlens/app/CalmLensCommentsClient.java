@@ -106,8 +106,18 @@ public final class CalmLensCommentsClient {
     return signedIn;
   }
 
-  /** Forgets the session on this device. */
-  public void signOut() { setSession(null); }
+  /**
+   * Signs the reader out: ends every session they hold on the server, then forgets the session on
+   * this device. Does nothing when signed out.
+   */
+  public void signOut() {
+    if (session == null) return;
+    try {
+      connection.json("DELETE", base + "/sessions/current", null, sessionHeaders(), true);
+    } finally {
+      setSession(null);
+    }
+  }
 
   /**
    * A page of a thread's comments, or of one comment's replies.

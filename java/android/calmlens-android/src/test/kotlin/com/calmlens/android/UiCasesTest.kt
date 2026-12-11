@@ -1,0 +1,243 @@
+package com.calmlens.android
+
+import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
+import com.calmlens.Transport
+import com.calmlens.app.HumanCheck
+import com.google.gson.JsonElement
+import com.google.gson.JsonObject
+import com.google.gson.JsonParser
+import java.io.IOException
+import java.net.URLDecoder
+import java.util.Base64
+import org.junit.Assert.assertEquals
+import org.junit.Assert.fail
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.ParameterizedRobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/**
+ * Replays the SDK contract's ui-cases.json (packages/sdk-contract/uiCases.ts) through the Compose
+ * views: each case's requests must be the ones it lists, in order, and each element must reach the
+ * state it expects. The iOS views and the JavaScript components replay the same cases.
+ */
+@RunWith(ParameterizedRobolectricTestRunner::class)
+@Config(sdk = [35])
+class UiCasesTest(private val name: String) {
+  @get:Rule val compose = createComposeRule()
+
+  @Test
+  fun replaysTheCase() {
+    val case = cases.first { it.get("name").asString == name }
+    val props = case.getAsJsonObject("props")
+    val script = Script(case)
+    val humanChecks = mutableListOf<JsonObject>()
+    val humanCheck = HumanCheck { required ->
+      humanChecks += JsonObject().apply {
+        addProperty("mode", required.mode())
+        addProperty("action", required.action())
+      }
+      props.get("humanCheckToken")?.asString ?: error("This case runs no human check")
+    }
+    val picks = ArrayDeque<List<PickedFile>>()
+    val picker = CalmLensFilePicker { _, _ -> picks.removeFirstOrNull() ?: emptyList() }
+
+    compose.setContent {
+      when (case.get("view").asString) {
+        "comments" -> CalmLensComments(
+          siteId = props.get("siteId").asString,
+          thread = props.get("thread").asString,
+          commenterToken = props.get("commenterToken")?.takeUnless { it.isJsonNull }?.asString,
+          baseUrl = baseUrl,
+          humanCheck = humanCheck,
+          transport = script,
+        )
+        "uploader" -> CalmLensUploader(
+          uploaderId = props.get("uploaderId").asString,
+          uploadToken = props.get("uploadToken")?.asString,
+          baseUrl = baseUrl,
+          humanCheck = humanCheck,
+          transport = script,
+          filePicker = picker,
+        )
+        "asset" -> CalmLensAsset(
+          src = props.get("src").asString,
+          alt = props.get("alt")?.asString,
+          transport = script,
+          imageLoader = { null },
+          onOpen = {},
+        )
+      }
+    }
+
+    for (element in case.getAsJsonArray("steps")) {
+      val step = element.asJsonObject
+      script.rethrow()
+      when {
+        step.has("expect") -> expect(step.getAsJsonObject("expect"), script)
+        step.has("tap") -> {
+          val id = step.get("tap").asString
+          waitFor("$id to be enabled", script) { node(id)?.let { SemanticsProperties.Disabled !in it.config } == true }
+          compose.onNodeWithTag(id).performClick()
+        }
+        step.has("type") -> {
+          val type = step.getAsJsonObject("type")
+          val id = type.get("id").asString
+          waitFor("$id to exist", script) { node(id) != null }
+          compose.onNodeWithTag(id).performTextReplacement(type.get("text").asString)
+        }
+        step.has("pick") -> picks.addLast(step.getAsJsonArray("pick").map { file ->
+          val bytes = Base64.getDecoder().decode(file.asJsonObject.get("bytesBase64").asString)
+          PickedFile(file.asJsonObject.get("name").asString, file.asJsonObject.get("contentType").asString, bytes.size.toLong()) {
+            bytes.inputStream()
+          }
+        })
+        else -> fail("Unknown step $step")
+      }
+    }
+    compose.waitForIdle()
+    script.rethrow()
+    assertEquals("requests sent", script.expected, script.index)
+    val wantChecks = case.getAsJsonArray("humanChecks")?.map { it.asJsonObject } ?: emptyList()
+    assertEquals("human checks", wantChecks, humanChecks)
+  }
+
+  private fun node(id: String): SemanticsNode? =
+    compose.onAllNodes(androidx.compose.ui.test.hasTestTag(id)).fetchSemanticsNodes().firstOrNull()
+
+  private fun expect(want: JsonObject, script: Script) {
+    val id = want.get("id").asString
+    val exists = want.get("exists")?.asBoolean
+    var last = "missing"
+    waitFor("$id to be $want", script) {
+      val found = node(id)
+      if (found == null) {
+        last = "missing"
+        return@waitFor exists == false
+      }
+      if (exists == false) {
+        last = "present"
+        return@waitFor false
+      }
+      val state = State(found)
+      last = state.toString()
+      (!want.has("text") || state.text == text(want.get("text"))) &&
+        (!want.has("label") || state.label == text(want.get("label"))) &&
+        (!want.has("value") || state.value == want.get("value").asString) &&
+        (!want.has("enabled") || state.enabled == want.get("enabled").asBoolean) &&
+        (!want.has("selected") || state.selected == want.get("selected").asBoolean)
+    }.also { if (!it) fail("$id: wanted $want, found $last") }
+  }
+
+  /** What the contract reads of an element: its text, accessible label, value and state. */
+  private class State(node: SemanticsNode) {
+    private val config = node.config
+    private val texts = config.getOrNull(SemanticsProperties.Text)?.joinToString(" ") { it.text }
+    private val editable = config.getOrNull(SemanticsProperties.EditableText)?.text
+    private val description = config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString(" ")
+    val text = texts ?: ""
+    val label = description ?: texts ?: ""
+    val value = editable ?: texts ?: ""
+    val enabled = SemanticsProperties.Disabled !in config
+    val selected = config.getOrNull(SemanticsProperties.Selected) == true
+
+    override fun toString() = "text=$text label=$label value=$value enabled=$enabled selected=$selected"
+  }
+
+  private fun text(want: JsonElement): String {
+    val o = want.asJsonObject
+    if (o.has("literal")) return o.get("literal").asString
+    val (view, key) = o.get("message").asString.split(".", limit = 2)
+    val message = messages.getAsJsonObject(view).get(key).asString
+    val values = o.getAsJsonObject("values")?.entrySet()?.associate { (k, v) -> k to (v.asJsonPrimitive.let { if (it.isNumber) it.asLong else it.asString }) as Any }
+    return CalmLensMessages.fill(message, values ?: emptyMap())
+  }
+
+  private fun waitFor(what: String, script: Script, condition: () -> Boolean): Boolean {
+    try {
+      compose.waitUntil(TIMEOUT_MS) {
+        script.rethrow()
+        condition()
+      }
+      return true
+    } catch (timeout: androidx.compose.ui.test.ComposeTimeoutException) {
+      script.rethrow()
+      return false.also { if (what.endsWith("enabled") || what.endsWith("exist")) fail("Timed out waiting for $what") }
+    }
+  }
+
+  /** Answers each request with the case's next exchange, after checking it is the one expected. */
+  private class Script(case: JsonObject) : Transport {
+    private val exchanges = case.getAsJsonArray("exchanges").map { it.asJsonObject }
+    val expected = exchanges.size
+    @Volatile var index = 0
+    @Volatile private var mismatch: AssertionError? = null
+
+    fun rethrow() {
+      mismatch?.let { throw it }
+    }
+
+    @Synchronized
+    override fun send(request: Transport.Request): Transport.Response = try {
+      answer(request)
+    } catch (wrong: AssertionError) {
+      if (mismatch == null) mismatch = wrong
+      throw IOException("Mismatch: ${wrong.message}")
+    }
+
+    private fun answer(request: Transport.Request): Transport.Response {
+      if (index >= exchanges.size) fail("Request ${index + 1} wasn't expected: ${request.method()} ${request.uri()}")
+      val exchange = exchanges[index++]
+      val want = exchange.getAsJsonObject("request")
+      val uri = request.uri()
+      assertEquals("request $index", "${want.get("method").asString} ${want.get("path").asString}", "${request.method()} ${uri.rawPath}")
+      want.getAsJsonArray("query")?.let { query ->
+        val wanted = query.map { pair -> pair.asJsonArray.let { it[0].asString to it[1].asString } }.sortedWith(compareBy({ it.first }, { it.second }))
+        val sent = (uri.rawQuery ?: "").split("&").filter { it.isNotEmpty() }.map { pair ->
+          val (key, value) = (pair.split("=", limit = 2) + "").take(2)
+          decode(key) to decode(value)
+        }.sortedWith(compareBy({ it.first }, { it.second }))
+        assertEquals("request $index query", wanted, sent)
+      }
+      want.getAsJsonObject("headers")?.entrySet()?.forEach { (name, value) ->
+        val sent = request.headers().entries.firstOrNull { it.key.equals(name, ignoreCase = true) }?.value
+        if (value.isJsonObject && value.asJsonObject.has("\$absent")) {
+          assertEquals("request $index header $name", null, sent)
+        } else {
+          assertEquals("request $index header $name", value.asString, sent)
+        }
+      }
+      want.get("json")?.let { json ->
+        val body = request.body()?.open()?.use { it.readBytes().toString(Charsets.UTF_8) } ?: ""
+        assertEquals("request $index body", json, JsonParser.parseString(body))
+      }
+      val response = exchange.getAsJsonObject("response")
+      val body = response.get("body")?.toString()?.toByteArray() ?: ByteArray(0)
+      return Transport.Response(response.get("status").asInt, mapOf("content-type" to listOf("application/json")), body)
+    }
+
+    private fun decode(text: String) = URLDecoder.decode(text, "UTF-8")
+  }
+
+  companion object {
+    private const val TIMEOUT_MS = 5_000L
+    private val fixture: JsonObject = read("ui-cases.json")
+    private val messages: JsonObject = read("ui-messages.json")
+    private val cases = fixture.getAsJsonArray("cases").map { it.asJsonObject }
+    private val baseUrl = fixture.get("baseUrl").asString
+
+    private fun read(name: String): JsonObject =
+      UiCasesTest::class.java.classLoader!!.getResourceAsStream(name)!!.reader().use { JsonParser.parseReader(it).asJsonObject }
+
+    @JvmStatic
+    @ParameterizedRobolectricTestRunner.Parameters(name = "{0}")
+    fun names(): List<Array<Any>> = cases.map { arrayOf<Any>(it.get("name").asString) }
+  }
+}

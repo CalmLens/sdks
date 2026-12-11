@@ -65,6 +65,7 @@ final class AppConnection {
   }
 
   /** Kept apart so that only a runtime with {@code java.net.http} loads it. */
+  @com.calmlens.internal.JvmOnly
   private static final class JdkTransportHolder {
     static Transport create() {
       return new JdkHttpTransport(java.net.http.HttpClient.newBuilder()

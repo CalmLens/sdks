@@ -1,0 +1,86 @@
+// CalmLens for Android: Jetpack Compose views for comments, uploads and assets over the Java SDK's
+// app client. Published as com.calmlens:calmlens-android (an AAR).
+plugins {
+  id("com.android.library")
+  id("org.jetbrains.kotlin.plugin.compose")
+  `maven-publish`
+}
+
+android {
+  namespace = "com.calmlens.android"
+  compileSdk { version = release(37) { minorApiLevel = 2 } }
+
+  defaultConfig {
+    minSdk = 26
+    consumerProguardFiles("consumer-rules.pro")
+  }
+
+  compileOptions {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+  }
+
+  buildFeatures { compose = true }
+
+  testOptions {
+    unitTests {
+      isIncludeAndroidResources = true
+      all { it.systemProperty("robolectric.logging.enabled", "false") }
+    }
+  }
+
+  publishing {
+    singleVariant("release") {
+      withSourcesJar()
+    }
+  }
+
+  lint {
+    abortOnError = true
+    warningsAsErrors = false
+    checkDependencies = true
+  }
+}
+
+kotlin {
+  jvmToolchain(17)
+  explicitApi()
+}
+
+dependencies {
+  api(project(":core"))
+
+  val composeBom = platform("androidx.compose:compose-bom:2026.12.00")
+  implementation(composeBom)
+  api("androidx.compose.runtime:runtime")
+  api("androidx.compose.ui:ui")
+  implementation("androidx.compose.foundation:foundation")
+  implementation("androidx.compose.material3:material3")
+  implementation("androidx.activity:activity-compose:1.13.0")
+  implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
+
+  testImplementation(composeBom)
+  testImplementation("androidx.compose.ui:ui-test-junit4")
+  testImplementation("androidx.compose.ui:ui-test-manifest")
+  testImplementation("org.robolectric:robolectric:4.18.1")
+  testImplementation("junit:junit:4.13.2")
+}
+
+afterEvaluate {
+  publishing {
+    publications {
+      register<MavenPublication>("release") {
+        from(components["release"])
+        artifactId = "calmlens-android"
+        pom {
+          name.set("CalmLens for Android")
+          description.set("Jetpack Compose views for CalmLens comments, uploads and assets.")
+          url.set("https://calmlens.com/docs/sdk/java/android")
+          licenses { license { name.set("MIT License"); url.set("https://opensource.org/license/mit") } }
+          scm { url.set("https://github.com/CalmLens/sdks/tree/main/java/android") }
+          developers { developer { name.set("CalmLens"); url.set("https://calmlens.com") } }
+        }
+      }
+    }
+  }
+}

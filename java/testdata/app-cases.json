@@ -24,7 +24,7 @@
               "id": "asset_1",
               "uploadStatus": "completed",
               "classificationStatus": "completed",
-              "decision": "allow"
+              "decision": "allowed"
             }
           }
         }
@@ -88,7 +88,7 @@
                 "status": "completed",
                 "failureReason": null,
                 "moderation": {
-                  "decision": "allow"
+                  "decision": "allowed"
                 }
               }
             }
@@ -200,7 +200,7 @@
               "id": "asset_7",
               "uploadStatus": "completed",
               "classificationStatus": "completed",
-              "decision": "allow"
+              "decision": "allowed"
             }
           }
         }
@@ -249,7 +249,7 @@
                 "status": "completed",
                 "failureReason": null,
                 "moderation": {
-                  "decision": "allow"
+                  "decision": "allowed"
                 }
               }
             }
@@ -286,7 +286,7 @@
               "id": "asset_3",
               "uploadStatus": "completed",
               "classificationStatus": "completed",
-              "decision": "allow"
+              "decision": "allowed"
             }
           }
         }
@@ -381,7 +381,7 @@
                 "status": "completed",
                 "failureReason": null,
                 "moderation": {
-                  "decision": "allow"
+                  "decision": "allowed"
                 }
               }
             }
@@ -468,7 +468,7 @@
               "id": "asset_4",
               "uploadStatus": "completed",
               "classificationStatus": "completed",
-              "decision": "allow"
+              "decision": "allowed"
             }
           }
         }
@@ -636,7 +636,7 @@
                 "status": "completed",
                 "failureReason": null,
                 "moderation": {
-                  "decision": "allow"
+                  "decision": "allowed"
                 }
               }
             }
@@ -775,7 +775,7 @@
               "id": "asset_6",
               "uploadStatus": "completed",
               "classificationStatus": "completed",
-              "decision": "block"
+              "decision": "blocked"
             }
           }
         }
@@ -837,7 +837,7 @@
                 "status": "completed",
                 "failureReason": null,
                 "moderation": {
-                  "decision": "block"
+                  "decision": "blocked"
                 }
               }
             }
@@ -2129,6 +2129,39 @@
           "response": {
             "status": 200,
             "body": {}
+          }
+        }
+      ]
+    },
+    {
+      "name": "signOut ends the reader's sessions on the server and forgets this one",
+      "client": "comments",
+      "options": {
+        "siteId": "site_C",
+        "session": "clcs_session1"
+      },
+      "steps": [
+        {
+          "call": "signOut",
+          "expect": {
+            "result": {
+              "signedIn": false
+            }
+          }
+        }
+      ],
+      "exchanges": [
+        {
+          "request": {
+            "method": "DELETE",
+            "path": "/v1/comment-sites/site_C/sessions/current",
+            "headers": {
+              "authorization": "Bearer clcs_session1"
+            },
+            "empty": true
+          },
+          "response": {
+            "status": 204
           }
         }
       ]

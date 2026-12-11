@@ -82,6 +82,7 @@ import org.jspecify.annotations.Nullable;
  * 503 and 504 and {@link ErrorCodes#IDEMPOTENCY_REQUEST_IN_PROGRESS}, honouring {@code Retry-After}.
  * Requests never follow redirects.
  */
+@com.calmlens.internal.JvmOnly
 public final class CalmLensServerClient implements AutoCloseable {
   /** This SDK's version, from its Maven manifest. */
   public static final String VERSION = loadVersion();
@@ -564,6 +565,7 @@ public final class CalmLensServerClient implements AutoCloseable {
   public static CalmLensServerClient fromEnv() { return builder().fromEnv().build(); }
 
   /** Client options. Every option is validated by {@link #build()}. */
+  @com.calmlens.internal.JvmOnly
   public static final class Builder {
     private @Nullable String apiKey, projectId;
     private String baseUrl = DEFAULT_BASE_URL, cdnBaseUrl = DEFAULT_CDN_BASE_URL;
@@ -4154,6 +4156,7 @@ public final class CalmLensServerClient implements AutoCloseable {
    * use {@link #signAssetUrl} if the asset is private, {@link #getAssetUrl} otherwise, and add
    * viewer claims to either.
    */
+  @com.calmlens.internal.JvmOnly
   public final class CdnService {
     private CdnService() {}
 

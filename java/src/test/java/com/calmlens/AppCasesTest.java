@@ -182,6 +182,12 @@ class AppCasesTest {
         var me = client.me();
         yield reader(me.id(), me.name(), client.isSignedIn());
       }
+      case "signOut" -> {
+        client.signOut();
+        JsonObject out = new JsonObject();
+        out.addProperty("signedIn", client.isSignedIn());
+        yield out;
+      }
       case "deleteMe" -> {
         client.deleteMe();
         JsonObject out = new JsonObject();

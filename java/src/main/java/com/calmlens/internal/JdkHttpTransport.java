@@ -14,6 +14,7 @@ import java.net.http.HttpResponse;
  * default transport on the JVM. Android has no {@code java.net.http}, so apps use {@link
  * com.calmlens.UrlConnectionTransport} instead.
  */
+@JvmOnly
 public final class JdkHttpTransport implements Transport {
   private final HttpClient http;
 

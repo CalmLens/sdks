@@ -77,7 +77,7 @@ public interface Transport {
       if (headers != null)
         headers.forEach((name, values) -> { if (name != null && values != null) copy.put(name, List.copyOf(values)); });
       headers = Collections.unmodifiableMap(copy);
-      body = body == null ? InputStream.nullInputStream() : body;
+      body = body == null ? new java.io.ByteArrayInputStream(new byte[0]) : body;
     }
 
     /**

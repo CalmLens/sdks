@@ -23,6 +23,7 @@ import java.util.regex.Pattern;
  * }
  * }</pre>
  */
+@com.calmlens.internal.JvmOnly
 public final class CdnResponse implements Closeable {
   private static final Pattern ASSET_INFO_DELIMITER = Pattern.compile("\"(?:[^\"\\\\]|\\\\.)*\"|[\",]");
   private static final Pattern ASSET_INFO_DIMENSION = Pattern.compile("^(width|height)=([0-9]{1,15})$");

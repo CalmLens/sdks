@@ -14,8 +14,8 @@ import com.google.gson.JsonObject;
  * @param partsReceived parts the API has, for an upload sent in parts, or null
  * @param classificationStatus {@code queued}, {@code processing}, then {@code completed} or {@code failed}
  * @param failureReason why processing failed, or null
- * @param decision the moderation decision ({@code allow}, {@code limit}, {@code age-restrict},
- *     {@code block} …) when the uploader reveals it and it is made, else null
+ * @param decision the moderation decision ({@code allowed}, {@code limited}, {@code age-restricted},
+ *     {@code blocked} or {@code purged}) when the uploader reveals it and it is made, else null
  * @param decisionRevealed whether the uploader reveals decisions, so {@code decision} is meaningful
  */
 public record UploadedAsset(String id, String name, String uploaderId, long createdAt, String uploadStatus,

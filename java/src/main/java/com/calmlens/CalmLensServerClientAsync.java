@@ -21,6 +21,7 @@ import org.jspecify.annotations.Nullable;
  * nextCursor}; the lazy {@code iterate} methods are on the synchronous client. Cancelling a
  * future interrupts its call.
  */
+@com.calmlens.internal.JvmOnly
 public final class CalmLensServerClientAsync {
   private final CalmLensServerClient sync;
   private final Executor executor;

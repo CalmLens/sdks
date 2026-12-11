@@ -247,6 +247,10 @@ const runComments = (appCase: AppCase, fetchImpl: typeof fetch, checks: { mode: 
         await api.deleteMe();
         api.session = undefined;
         return { signedIn: false };
+      case "signOut":
+        await api.endSession();
+        api.session = undefined;
+        return { signedIn: false };
       default:
         throw new Error(`Unknown comments call ${call}`);
     }

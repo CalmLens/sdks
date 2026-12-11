@@ -15,6 +15,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * single daemon thread closes a stream whose deadline passes, so a blocked read fails instead of
  * hanging.
  */
+@JvmOnly
 public final class Timeouts {
   private Timeouts() {}
 
@@ -37,6 +38,7 @@ public final class Timeouts {
   }
 
   /** Thrown when a deadline or idle timeout closed the stream. */
+  @JvmOnly
   public static final class BodyTimeout extends HttpTimeoutException {
     private static final long serialVersionUID = 1L;
     BodyTimeout(String message) { super(message); }
