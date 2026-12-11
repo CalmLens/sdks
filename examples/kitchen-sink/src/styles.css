@@ -159,7 +159,8 @@ button:disabled {
 }
 
 .asset-card dd,
-.facts dd {
+.facts dd,
+code.wrap {
   margin: 0;
   overflow-wrap: anywhere;
 }

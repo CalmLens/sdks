@@ -139,6 +139,12 @@ export function AssetCard({ asset, children }: { asset: AssetSummary; children?:
             <dd>{asset.pendingReview}</dd>
           </>
         ) : null}
+        {asset.tags.length ? (
+          <>
+            <dt>Tags</dt>
+            <dd>{asset.tags.join(", ")}</dd>
+          </>
+        ) : null}
         {asset.autoTags.length ? (
           <>
             <dt>Automatic tags</dt>

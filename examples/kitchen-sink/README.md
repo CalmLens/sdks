@@ -7,21 +7,21 @@ browser only ever talks to those routes and to the hosted widgets, so the API ke
 server. Every name, comment and picture in it is made up or freely licensed
 ([`samples/PHOTOS.md`](samples/PHOTOS.md)).
 
-| Page                    | What it shows                                                                                                                                                        |
-| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Moderation              | Server uploads of text, an image, a video, audio, a PDF and a website, each clean or as a documented test input CalmLens always blocks, with the decision           |
-| Policies                | The project's policies, assigning a built-in preset and copying one into a policy of your own                                                                         |
-| Review and reports      | Reporting an asset into the review queue, then allowing or blocking it as a reviewer                                                                                 |
-| Events and webhooks     | The project's event feed, and webhook deliveries forwarded by `calmlens listen` and verified with `parseWebhookEvent`                                                 |
-| Uploaders and sites     | The upload widget (`CalmLensUploader`) on an uploader anyone can use and on one that needs a token from the server, the site's human check, and the site's assets  |
-| Delivery and lenses     | `CalmLensImage`, `CalmLensAsset` and `CalmLensVideo`; automatic format and quality, signed transformation URLs, overlays, blur, `/clip` previews, `/preview/time=` stills and lenses |
-| Versions and trash      | New versions under one external ID, the trash and restoring from it                                                                                                  |
-| Tags and search         | Automatic tags and alt text, your own tags, and keyword and semantic search                                                                                          |
-| Hash lists              | Adding a removed picture to a hash list, so a new upload of it is blocked                                                                                           |
-| Comments                | `CalmLensComments` with single sign-on and email sign-in, reactions, reports, live updates, comment counts, the site's theme and moderating comments from the server |
-| Authors                 | Each commenter's status (watched, suspended, banned), strikes and signals                                                                                            |
-| Avatars                 | Profile pictures uploaded through an avatar uploader and served through a face-centred lens                                                                          |
-| Data requests           | Exporting a commenter's data and deleting their picture or everything about them                                                                                     |
+| Page                | What it shows                                                                                                                                                                        |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Moderation          | Server uploads of text, an image, a video, audio, a PDF and a website, each clean or as a documented test input CalmLens always blocks, with the decision                            |
+| Policies            | The project's policies, assigning a built-in preset and copying one into a policy of your own                                                                                        |
+| Review and reports  | Reporting an asset into the review queue, then allowing or blocking it as a reviewer                                                                                                 |
+| Events and webhooks | The project's event feed, and webhook deliveries forwarded by `calmlens listen` and verified with `parseWebhookEvent`                                                                |
+| Uploaders and sites | The upload widget (`CalmLensUploader`) on an uploader anyone can use and on one that needs a token from the server, the site's human check, and the site's assets                    |
+| Delivery and lenses | `CalmLensImage`, `CalmLensAsset` and `CalmLensVideo`; automatic format and quality, signed transformation URLs, overlays, blur, `/clip` previews, `/preview/time=` stills and lenses |
+| Versions and trash  | New versions under one external ID, the trash and restoring from it                                                                                                                  |
+| Tags and search     | Automatic tags and alt text, your own tags, and keyword and semantic search                                                                                                          |
+| Hash lists          | Adding a removed picture to a hash list, so a new upload of it is blocked                                                                                                            |
+| Comments            | `CalmLensComments` with single sign-on and email sign-in, reactions, reports, live updates, comment counts, the site's theme and moderating comments from the server                 |
+| Authors             | Each commenter's status (watched, suspended, banned), strikes and signals                                                                                                            |
+| Avatars             | Profile pictures uploaded through an avatar uploader and served through a face-centred lens                                                                                          |
+| Data requests       | Exporting a commenter's data and deleting their picture or everything about them                                                                                                     |
 
 Appeals, custom domains and the media picker aren't released yet, so they aren't shown.
 
@@ -63,7 +63,7 @@ Clear `node_modules/.vite` too, or Vite keeps serving the previous build.
 | ------------------------- | ------------------------------------------------------------------------------ |
 | `CALMLENS_API_KEY`        | Every call to CalmLens; never sent to the browser                              |
 | `CALMLENS_PROJECT_ID`     | The project to use                                                             |
-| `CALMLENS_TEST_INPUT_KEY` | Optional: the project's test input key, for samples CalmLens always blocks      |
+| `CALMLENS_TEST_INPUT_KEY` | Optional: the project's test input key, for samples CalmLens always blocks     |
 | `CALMLENS_WEBHOOK_SECRET` | Optional: the secret `calmlens listen` signs forwarded webhooks with           |
 | `CALMLENS_API_URL`        | Optional: a CalmLens instance other than the hosted one, such as `…/v1`        |
 | `CALMLENS_CDN_URL`        | Optional: that instance's CDN                                                  |

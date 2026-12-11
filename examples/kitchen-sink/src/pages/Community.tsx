@@ -13,7 +13,7 @@ const THREADS = [
 
 const THEMES = {
   Default: { colorScheme: "auto", primary: null, radius: null, fontFamily: null },
-  Forest: { colorScheme: "light", primary: "#2f6b3a", radius: 4, fontFamily: "serif" },
+  Forest: { colorScheme: "light", primary: "#2f6b3a", radius: 4, fontFamily: "Lora" },
   Night: { colorScheme: "dark", primary: "#8b7bff", radius: 14, fontFamily: null },
 } as const;
 
@@ -64,6 +64,14 @@ export function CommentsPage() {
   const session = useReader();
   const [thread, setThread] = useState<(typeof THREADS)[number]>(THREADS[0]);
   const [counts, setCounts] = useState<Record<string, number> | null>(null);
+  const [testCode, setTestCode] = useState<string | null>(null);
+  useEffect(() => {
+    if (!config.testInputs) return;
+    call<{ text: string }>("/api/comment-test-code").then(
+      (result) => setTestCode(result.text),
+      () => setTestCode(null),
+    );
+  }, [config]);
   const comments = useLoad(() =>
     call<{
       items: {
@@ -114,6 +122,16 @@ export function CommentsPage() {
             </button>
           ))}
         </div>
+        {testCode ? (
+          <details>
+            <summary>Try a comment CalmLens refuses</summary>
+            <p>
+              Post this test code as the whole comment. CalmLens treats it as harassment, so it's
+              refused and the text stays in the box.
+            </p>
+            <code className="wrap">{testCode}</code>
+          </details>
+        ) : null}
         <CalmLensComments
           // A new session or thread starts a fresh widget.
           key={`${thread.id}-${session.reader?.id ?? "signed-out"}`}
@@ -253,7 +271,7 @@ export function AuthorsPage() {
           <li key={author.authorId}>
             <code>{author.authorId}</code> <Status value={author.status} />
             <span className="muted">
-              {author.strikes} strikes
+              {author.strikes} {author.strikes === 1 ? "strike" : "strikes"}
               {author.statusUntil ? `, until ${new Date(author.statusUntil).toLocaleString()}` : ""}
             </span>
             <Action label="Watch" onRun={() => setStatus(author, "watched")} />

@@ -788,6 +788,10 @@ export const createKitchenSinkApi = (options: KitchenSinkOptions) => {
   });
 
   // ---- Comments: reader sign-in, commenter tokens and the comments on the site
+  route("GET", "/api/comment-test-code", async () =>
+    // A comment CalmLens always refuses, for showing a refused comment without abuse.
+    json({ text: await generateTestTextCode(BLOCKED_SIGNAL, requireTestKey()) }),
+  );
   route("GET", "/api/session", async (_match, request) =>
     json({ reader: readerFrom(request) ?? null, readers: READERS }),
   );
