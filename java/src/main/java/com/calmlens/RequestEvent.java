@@ -93,7 +93,7 @@ public final class RequestEvent {
           .map(phase -> phase.getKey() + " " + roundedMillis(phase.getValue())).collect(Collectors.joining(", "));
       if (!largest.isEmpty()) line.append(": ").append(largest);
       if (serverTiming.isCold()) line.append(", cold start");
-      line.append("; client ").append(roundedMillis(getClientOverhead().orElseThrow())).append(" ms)");
+      line.append("; client ").append(roundedMillis(getClientOverhead().get())).append(" ms)");
     }
     if (status != 0 && errorCode != null) line.append(' ').append(errorCode);
     if (requestId != null) line.append(" req ").append(requestId);
@@ -108,7 +108,7 @@ public final class RequestEvent {
     return "RequestEvent[" + (operation == null ? "" : operation + " ") + method + " " + path + " attempt=" + attempt + " status=" + status
         + (requestId == null ? "" : " requestId=" + requestId) + (errorCode == null ? "" : " error=" + errorCode)
         + " duration=" + duration.toMillis() + "ms"
-        + (serverTiming == null ? "" : " server=" + roundedMillis(serverTiming.getTotal()) + "ms client=" + roundedMillis(getClientOverhead().orElseThrow()) + "ms")
+        + (serverTiming == null ? "" : " server=" + roundedMillis(serverTiming.getTotal()) + "ms client=" + roundedMillis(getClientOverhead().get()) + "ms")
         + (delay == null ? "" : " retryIn=" + delay.toMillis() + "ms") + "]";
   }
 }

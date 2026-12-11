@@ -190,14 +190,20 @@ public final class CdnUrls {
     int k = digits.length();
     int n = k - decimal.scale();
     StringBuilder out = new StringBuilder(value < 0 ? "-" : "");
-    if (k <= n && n <= 21) out.append(digits).append("0".repeat(n - k));
+    if (k <= n && n <= 21) out.append(digits).append(zeros(n - k));
     else if (0 < n && n <= 21) out.append(digits, 0, n).append('.').append(digits, n, k);
-    else if (-6 < n && n <= 0) out.append("0.").append("0".repeat(-n)).append(digits);
+    else if (-6 < n && n <= 0) out.append("0.").append(zeros(-n)).append(digits);
     else {
       out.append(digits.charAt(0));
       if (k > 1) out.append('.').append(digits, 1, k);
       out.append('e').append(n - 1 >= 0 ? "+" : "-").append(Math.abs(n - 1));
     }
+    return out.toString();
+  }
+
+  private static String zeros(int count) {
+    StringBuilder out = new StringBuilder(count);
+    for (int i = 0; i < count; i++) out.append('0');
     return out.toString();
   }
 

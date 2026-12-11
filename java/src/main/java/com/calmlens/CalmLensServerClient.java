@@ -4055,6 +4055,7 @@ public final class CalmLensServerClient implements AutoCloseable {
   }
 
   /** The events feed. Prefer webhooks in production. Reached through {@link CalmLensServerClient#events()}. */
+  @com.calmlens.internal.JvmOnly
   public final class EventService {
     private EventService() {}
 

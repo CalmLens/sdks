@@ -61,7 +61,7 @@ public final class UploadForm {
 
   /** Whether {@code contentType} is {@code multipart/form-data}, whatever its parameters. */
   public static boolean isForm(String contentType) {
-    return contentType != null && contentType.split(";", 2)[0].strip().toLowerCase(Locale.ROOT).equals("multipart/form-data");
+    return contentType != null && contentType.split(";", 2)[0].trim().toLowerCase(Locale.ROOT).equals("multipart/form-data");
   }
 
   /**
@@ -94,7 +94,7 @@ public final class UploadForm {
       String headers = new String(framed, start, headerEnd - start, StandardCharsets.UTF_8);
       Matcher name = NAME.matcher(headers), type = TYPE.matcher(headers);
       names.add(name.find() ? name.group(1) : null);
-      types.add(type.find() ? type.group(1).strip() : null);
+      types.add(type.find() ? type.group(1).trim() : null);
       contents.add(Arrays.copyOfRange(framed, headerEnd + 4, next));
       at = next;
     }

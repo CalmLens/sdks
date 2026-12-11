@@ -66,7 +66,7 @@ public final class CalmLensAppClient {
   }
 
   private CalmLensAppClient(Builder b) {
-    if (b.uploaderId == null || b.uploaderId.isBlank()) throw AppConnection.config("uploaderId is required");
+    if (b.uploaderId == null || b.uploaderId.trim().isEmpty()) throw AppConnection.config("uploaderId is required");
     if (b.partSizeBytes < MIN_PART_SIZE_BYTES) throw AppConnection.config("partSizeBytes must be at least 5 MiB");
     if (b.maxRetries < 0 || b.maxRetries > 10) throw AppConnection.config("maxRetries must be between 0 and 10");
     this.uploaderId = b.uploaderId;
@@ -166,7 +166,7 @@ public final class CalmLensAppClient {
     } catch (Exception e) {
       throw CalmLensException.of(ErrorCodes.SDK_INVALID_CONFIG, "The upload token couldn't be fetched", e);
     }
-    if (token == null || token.isBlank()) throw AppConnection.config("The upload token provider returned no token");
+    if (token == null || token.trim().isEmpty()) throw AppConnection.config("The upload token provider returned no token");
     return token;
   }
 

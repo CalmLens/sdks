@@ -30,7 +30,7 @@ sourceSets {
 dependencies {
   api("com.google.code.gson:gson:2.11.0")
   compileOnly("org.jspecify:jspecify:1.0.0")
-  signature("com.toasttab.android:gummy-bears-api-26:0.16.0:coreLib2@signature")
+  signature("com.toasttab.android:gummy-bears-api-26:0.16.0@signature")
 }
 
 animalsniffer {

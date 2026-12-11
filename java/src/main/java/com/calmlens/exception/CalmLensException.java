@@ -98,8 +98,8 @@ public class CalmLensException extends RuntimeException {
    * @return the delay, or null when there is none or it can't be read
    */
   public static @Nullable Duration retryAfter(@Nullable String value) {
-    if (value == null || value.isBlank()) return null;
-    String text = value.strip();
+    if (value == null || value.trim().isEmpty()) return null;
+    String text = value.trim();
     try {
       long seconds = Long.parseLong(text);
       return seconds < 0 ? null : Duration.ofSeconds(seconds);

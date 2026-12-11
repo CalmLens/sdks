@@ -8,7 +8,9 @@ plugins {
 
 android {
   namespace = "com.calmlens.android"
-  compileSdk { version = release(37) { minorApiLevel = 2 } }
+  // 36 and Compose BOM 2026.06: later Compose releases need compileSdk 37, which apps (and React
+  // Native's template) don't use yet.
+  compileSdk = 36
 
   defaultConfig {
     minSdk = 26
@@ -45,12 +47,17 @@ android {
 kotlin {
   jvmToolchain(17)
   explicitApi()
+  // Metadata that apps on Kotlin 2.1 and later can read (a compiler reads the next version's).
+  compilerOptions {
+    languageVersion.set(org.jetbrains.kotlin.gradle.dsl.KotlinVersion.KOTLIN_2_2)
+    apiVersion.set(org.jetbrains.kotlin.gradle.dsl.KotlinVersion.KOTLIN_2_2)
+  }
 }
 
 dependencies {
   api(project(":core"))
 
-  val composeBom = platform("androidx.compose:compose-bom:2026.12.00")
+  val composeBom = platform("androidx.compose:compose-bom:2026.06.01")
   implementation(composeBom)
   api("androidx.compose.runtime:runtime")
   api("androidx.compose.ui:ui")

@@ -171,7 +171,7 @@ final class AppConnection {
   }
 
   private static JsonObject parseObject(String text, int status) {
-    if (text.isBlank()) return new JsonObject();
+    if (text.trim().isEmpty()) return new JsonObject();
     try {
       JsonElement parsed = JsonParser.parseString(text);
       if (parsed.isJsonObject()) return parsed.getAsJsonObject();

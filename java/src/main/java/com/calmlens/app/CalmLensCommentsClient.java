@@ -38,7 +38,7 @@ public final class CalmLensCommentsClient {
   private volatile HumanPass humanPass;
 
   private CalmLensCommentsClient(Builder b) {
-    if (b.siteId == null || b.siteId.isBlank()) throw AppConnection.config("siteId is required");
+    if (b.siteId == null || b.siteId.trim().isEmpty()) throw AppConnection.config("siteId is required");
     this.siteId = b.siteId;
     this.connection = new AppConnection(b.baseUrl, b.transport, b.timeout, b.maxRetries, b.sleeper);
     // The widget paths start with the API's /v1, which the base URL already has.
@@ -88,7 +88,7 @@ public final class CalmLensCommentsClient {
   }
 
   private static String requireText(String value, String name) {
-    if (value == null || value.isBlank()) throw AppConnection.argument(name + " is required");
+    if (value == null || value.trim().isEmpty()) throw AppConnection.argument(name + " is required");
     return value;
   }
 
@@ -203,7 +203,7 @@ public final class CalmLensCommentsClient {
   /** Asks a moderator to look at a comment. @param commentId the comment @param reason why, or null */
   public void report(String commentId, String reason) {
     JsonObject payload = new JsonObject();
-    if (reason != null && !reason.isBlank()) payload.addProperty("reason", reason);
+    if (reason != null && !reason.trim().isEmpty()) payload.addProperty("reason", reason);
     connection.json("POST", commentPath(commentId) + "/reports", payload, sessionHeaders(), false);
   }
 

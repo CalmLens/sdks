@@ -26,8 +26,8 @@ public final class AppUpload {
   private final String idempotencyKey;
 
   private AppUpload(String name, String contentType, Transport.Body body, String text, String idempotencyKey) {
-    if (name == null || name.isBlank()) throw AppConnection.argument("An upload needs a name");
-    if (contentType == null || contentType.isBlank() || contentType.contains("\r") || contentType.contains("\n"))
+    if (name == null || name.trim().isEmpty()) throw AppConnection.argument("An upload needs a name");
+    if (contentType == null || contentType.trim().isEmpty() || contentType.contains("\r") || contentType.contains("\n"))
       throw AppConnection.argument("An upload needs a content type, such as image/jpeg");
     this.name = name;
     this.contentType = contentType;
@@ -92,7 +92,7 @@ public final class AppUpload {
    * @return a copy with the key
    */
   public AppUpload withIdempotencyKey(String key) {
-    if (key == null || key.isBlank()) throw AppConnection.argument("The idempotency key can't be empty");
+    if (key == null || key.trim().isEmpty()) throw AppConnection.argument("The idempotency key can't be empty");
     return new AppUpload(name, contentType, body, text, key);
   }
 
