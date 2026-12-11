@@ -62,6 +62,11 @@ export const companions = {
       /(<calmlens\.sdk\.version>)[^<]+(<\/calmlens\.sdk\.version>)/,
       "The Java example's default dependency disagrees with the SDK version",
     ],
+    [
+      "examples/native-comments-android/app/build.gradle.kts",
+      /(implementation\("com\.calmlens:calmlens-android:)[^"]+("\))/,
+      "The Android example's dependency disagrees with the SDK version",
+    ],
     // The React Native package isn't a workspace (it would bring Expo into every install): it takes
     // the Java SDK's version, since its Android views are com.calmlens:calmlens-android of that release.
     [

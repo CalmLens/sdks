@@ -22,6 +22,11 @@ test("version synchronization updates every native SDK without changing dependen
       join(source, "examples/comment-thread-ruby/Gemfile.lock"),
       join(root, "examples/comment-thread-ruby/Gemfile.lock"),
     );
+    mkdirSync(join(root, "examples/native-comments-android/app"), { recursive: true });
+    cpSync(
+      join(source, "examples/native-comments-android/app/build.gradle.kts"),
+      join(root, "examples/native-comments-android/app/build.gradle.kts"),
+    );
     mkdirSync(join(root, "react-native"), { recursive: true });
     cpSync(join(source, "react-native/package.json"), join(root, "react-native/package.json"));
     mkdirSync(join(root, "examples/marketplace-listing-java"), { recursive: true });
@@ -54,6 +59,10 @@ test("version synchronization updates every native SDK without changing dependen
     assert.match(
       readFileSync(join(root, companions.java[1][0]), "utf8"),
       /implementation\("com\.calmlens:calmlens-sdk:1\.2\.3"\)/,
+    );
+    assert.match(
+      readFileSync(join(root, "examples/native-comments-android/app/build.gradle.kts"), "utf8"),
+      /implementation\("com\.calmlens:calmlens-android:1\.2\.3"\)/,
     );
     const reactNative = JSON.parse(readFileSync(join(root, "react-native/package.json"), "utf8"));
     assert.equal(reactNative.version, "1.2.3");
