@@ -1069,7 +1069,7 @@ async fn deleting_removes_the_asset() {
 
     let mock = MockServerClient::new().unwrap();
     let app = live(&mock, "");
-    mock.enqueue_response(calmlens::testing::MockResponse::new(204));
+    mock.enqueue(200, json!({"asset": asset("asset-1", "allowed")}));
     assert_eq!(
         app.post("/assets/asset-1/delete", "confirm=yes")
             .await
