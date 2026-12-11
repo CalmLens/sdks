@@ -1,0 +1,8 @@
+{
+  "extends": "expo/tsconfig.base",
+  "compilerOptions": {
+    "strict": true,
+    "paths": { "@calmlens/react-native": ["../../react-native/src/index.tsx"] }
+  },
+  "exclude": ["node_modules"]
+}

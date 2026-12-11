@@ -246,10 +246,12 @@ struct RemoteImage: View {
   let loader: any CalmLensImageLoader
   var loaded: () -> Void = {}
   var failed: () -> Void = {}
+  /// Fills the frame, cropping the image, rather than fitting inside it.
+  var fills = false
   @State private var image: Image?
 
   var body: some View {
-    ZStack { if let image { image.resizable().scaledToFit() } }
+    ZStack { if let image { image.resizable().aspectRatio(contentMode: fills ? .fill : .fit) } }
       .frame(maxWidth: .infinity, maxHeight: .infinity)
       .accessibilityHidden(true)
       .task(id: url) {

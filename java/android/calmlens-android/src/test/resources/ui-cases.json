@@ -3185,6 +3185,1113 @@
           }
         }
       ]
+    },
+    {
+      "name": "the picker lists the top folder's folders and files, and returns the file chosen",
+      "view": "picker",
+      "props": {
+        "siteId": "site_ui",
+        "pickerToken": "pkt_ui"
+      },
+      "exchanges": [
+        {
+          "request": {
+            "method": "GET",
+            "path": "/v1/sites/site_ui/picker/assets",
+            "query": [
+              [
+                "folder",
+                "/"
+              ],
+              [
+                "limit",
+                "40"
+              ]
+            ],
+            "headers": {
+              "authorization": "Bearer pkt_ui"
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "items": [
+                {
+                  "id": "asset_a",
+                  "name": "asset_a.jpg",
+                  "mimeType": "image/jpeg",
+                  "kind": "image",
+                  "size": 1024,
+                  "width": 800,
+                  "height": 600,
+                  "folder": "/",
+                  "createdAt": 1765000000000,
+                  "url": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_a",
+                  "previewUrl": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_a/preview",
+                  "altText": null
+                },
+                {
+                  "id": "asset_b",
+                  "name": "asset_b.mp4",
+                  "mimeType": "video/mp4",
+                  "kind": "video",
+                  "size": 1024,
+                  "width": 800,
+                  "height": 600,
+                  "folder": "/",
+                  "createdAt": 1765000000000,
+                  "url": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_b",
+                  "previewUrl": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_b/preview",
+                  "altText": null
+                }
+              ],
+              "folders": [
+                {
+                  "path": "/Photos",
+                  "name": "Photos"
+                }
+              ],
+              "nextCursor": null
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "expect": {
+            "id": "picker.folder.0",
+            "text": {
+              "literal": "Photos"
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "picker.asset.asset_a.name",
+            "text": {
+              "literal": "asset_a.jpg"
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "picker.asset.asset_b.name",
+            "text": {
+              "literal": "asset_b.mp4"
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "picker.select",
+            "enabled": false
+          }
+        },
+        {
+          "expect": {
+            "id": "picker.cancel",
+            "exists": false
+          }
+        },
+        {
+          "tap": "picker.asset.asset_a"
+        },
+        {
+          "expect": {
+            "id": "picker.asset.asset_a",
+            "selected": true
+          }
+        },
+        {
+          "expect": {
+            "id": "picker.count",
+            "text": {
+              "message": "uploader.pickerSelectedCount",
+              "values": {
+                "count": "1"
+              }
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "picker.select",
+            "enabled": true
+          }
+        },
+        {
+          "tap": "picker.select"
+        },
+        {
+          "chosen": [
+            "asset_a"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "choosing another file in a single-choice picker replaces the first",
+      "view": "picker",
+      "props": {
+        "siteId": "site_ui",
+        "pickerToken": "pkt_ui",
+        "cancellable": true
+      },
+      "exchanges": [
+        {
+          "request": {
+            "method": "GET",
+            "path": "/v1/sites/site_ui/picker/assets",
+            "query": [
+              [
+                "folder",
+                "/"
+              ],
+              [
+                "limit",
+                "40"
+              ]
+            ],
+            "headers": {
+              "authorization": "Bearer pkt_ui"
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "items": [
+                {
+                  "id": "asset_a",
+                  "name": "asset_a.jpg",
+                  "mimeType": "image/jpeg",
+                  "kind": "image",
+                  "size": 1024,
+                  "width": 800,
+                  "height": 600,
+                  "folder": "/",
+                  "createdAt": 1765000000000,
+                  "url": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_a",
+                  "previewUrl": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_a/preview",
+                  "altText": null
+                },
+                {
+                  "id": "asset_b",
+                  "name": "asset_b.jpg",
+                  "mimeType": "image/jpeg",
+                  "kind": "image",
+                  "size": 1024,
+                  "width": 800,
+                  "height": 600,
+                  "folder": "/",
+                  "createdAt": 1765000000000,
+                  "url": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_b",
+                  "previewUrl": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_b/preview",
+                  "altText": null
+                }
+              ],
+              "folders": [],
+              "nextCursor": null
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "tap": "picker.asset.asset_a"
+        },
+        {
+          "tap": "picker.asset.asset_b"
+        },
+        {
+          "expect": {
+            "id": "picker.asset.asset_a",
+            "selected": false
+          }
+        },
+        {
+          "expect": {
+            "id": "picker.asset.asset_b",
+            "selected": true
+          }
+        },
+        {
+          "tap": "picker.select"
+        },
+        {
+          "chosen": [
+            "asset_b"
+          ]
+        },
+        {
+          "tap": "picker.cancel"
+        },
+        {
+          "cancelled": 1
+        }
+      ]
+    },
+    {
+      "name": "a multiple-choice picker chooses up to its maximum, and tapping a chosen file clears it",
+      "view": "picker",
+      "props": {
+        "siteId": "site_ui",
+        "pickerToken": "pkt_ui",
+        "multiple": true,
+        "maxSelected": 2
+      },
+      "exchanges": [
+        {
+          "request": {
+            "method": "GET",
+            "path": "/v1/sites/site_ui/picker/assets",
+            "query": [
+              [
+                "folder",
+                "/"
+              ],
+              [
+                "limit",
+                "40"
+              ]
+            ],
+            "headers": {
+              "authorization": "Bearer pkt_ui"
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "items": [
+                {
+                  "id": "asset_a",
+                  "name": "asset_a.jpg",
+                  "mimeType": "image/jpeg",
+                  "kind": "image",
+                  "size": 1024,
+                  "width": 800,
+                  "height": 600,
+                  "folder": "/",
+                  "createdAt": 1765000000000,
+                  "url": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_a",
+                  "previewUrl": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_a/preview",
+                  "altText": null
+                },
+                {
+                  "id": "asset_b",
+                  "name": "asset_b.jpg",
+                  "mimeType": "image/jpeg",
+                  "kind": "image",
+                  "size": 1024,
+                  "width": 800,
+                  "height": 600,
+                  "folder": "/",
+                  "createdAt": 1765000000000,
+                  "url": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_b",
+                  "previewUrl": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_b/preview",
+                  "altText": null
+                },
+                {
+                  "id": "asset_c",
+                  "name": "asset_c.jpg",
+                  "mimeType": "image/jpeg",
+                  "kind": "image",
+                  "size": 1024,
+                  "width": 800,
+                  "height": 600,
+                  "folder": "/",
+                  "createdAt": 1765000000000,
+                  "url": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_c",
+                  "previewUrl": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_c/preview",
+                  "altText": null
+                }
+              ],
+              "folders": [],
+              "nextCursor": null
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "tap": "picker.asset.asset_a"
+        },
+        {
+          "tap": "picker.asset.asset_b"
+        },
+        {
+          "tap": "picker.asset.asset_c"
+        },
+        {
+          "expect": {
+            "id": "picker.asset.asset_c",
+            "selected": false
+          }
+        },
+        {
+          "expect": {
+            "id": "picker.count",
+            "text": {
+              "message": "uploader.pickerSelectedCount",
+              "values": {
+                "count": "2"
+              }
+            }
+          }
+        },
+        {
+          "tap": "picker.asset.asset_a"
+        },
+        {
+          "expect": {
+            "id": "picker.asset.asset_a",
+            "selected": false
+          }
+        },
+        {
+          "tap": "picker.asset.asset_c"
+        },
+        {
+          "tap": "picker.select"
+        },
+        {
+          "chosen": [
+            "asset_b",
+            "asset_c"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "opening a folder lists it, and the path goes back to the top",
+      "view": "picker",
+      "props": {
+        "siteId": "site_ui",
+        "pickerToken": "pkt_ui"
+      },
+      "exchanges": [
+        {
+          "request": {
+            "method": "GET",
+            "path": "/v1/sites/site_ui/picker/assets",
+            "query": [
+              [
+                "folder",
+                "/"
+              ],
+              [
+                "limit",
+                "40"
+              ]
+            ],
+            "headers": {
+              "authorization": "Bearer pkt_ui"
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "items": [
+                {
+                  "id": "asset_a",
+                  "name": "asset_a.jpg",
+                  "mimeType": "image/jpeg",
+                  "kind": "image",
+                  "size": 1024,
+                  "width": 800,
+                  "height": 600,
+                  "folder": "/",
+                  "createdAt": 1765000000000,
+                  "url": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_a",
+                  "previewUrl": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_a/preview",
+                  "altText": null
+                }
+              ],
+              "folders": [
+                {
+                  "path": "/Photos",
+                  "name": "Photos"
+                }
+              ],
+              "nextCursor": null
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/v1/sites/site_ui/picker/assets",
+            "query": [
+              [
+                "folder",
+                "/Photos"
+              ],
+              [
+                "limit",
+                "40"
+              ]
+            ],
+            "headers": {
+              "authorization": "Bearer pkt_ui"
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "items": [
+                {
+                  "id": "asset_p",
+                  "name": "asset_p.jpg",
+                  "mimeType": "image/jpeg",
+                  "kind": "image",
+                  "size": 1024,
+                  "width": 800,
+                  "height": 600,
+                  "folder": "/Photos",
+                  "createdAt": 1765000000000,
+                  "url": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_p",
+                  "previewUrl": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_p/preview",
+                  "altText": null
+                }
+              ],
+              "folders": [],
+              "nextCursor": null
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/v1/sites/site_ui/picker/assets",
+            "query": [
+              [
+                "folder",
+                "/"
+              ],
+              [
+                "limit",
+                "40"
+              ]
+            ],
+            "headers": {
+              "authorization": "Bearer pkt_ui"
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "items": [
+                {
+                  "id": "asset_a",
+                  "name": "asset_a.jpg",
+                  "mimeType": "image/jpeg",
+                  "kind": "image",
+                  "size": 1024,
+                  "width": 800,
+                  "height": 600,
+                  "folder": "/",
+                  "createdAt": 1765000000000,
+                  "url": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_a",
+                  "previewUrl": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_a/preview",
+                  "altText": null
+                }
+              ],
+              "folders": [
+                {
+                  "path": "/Photos",
+                  "name": "Photos"
+                }
+              ],
+              "nextCursor": null
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "tap": "picker.folder.0"
+        },
+        {
+          "expect": {
+            "id": "picker.asset.asset_p",
+            "exists": true
+          }
+        },
+        {
+          "expect": {
+            "id": "picker.crumb.0",
+            "text": {
+              "message": "uploader.pickerAllFiles"
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "picker.crumb.1",
+            "text": {
+              "literal": "Photos"
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "picker.folder.0",
+            "exists": false
+          }
+        },
+        {
+          "tap": "picker.crumb.0"
+        },
+        {
+          "expect": {
+            "id": "picker.asset.asset_a",
+            "exists": true
+          }
+        },
+        {
+          "expect": {
+            "id": "picker.crumb.1",
+            "exists": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "a search covers every folder and says when nothing matches",
+      "view": "picker",
+      "props": {
+        "siteId": "site_ui",
+        "pickerToken": "pkt_ui"
+      },
+      "exchanges": [
+        {
+          "request": {
+            "method": "GET",
+            "path": "/v1/sites/site_ui/picker/assets",
+            "query": [
+              [
+                "folder",
+                "/"
+              ],
+              [
+                "limit",
+                "40"
+              ]
+            ],
+            "headers": {
+              "authorization": "Bearer pkt_ui"
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "items": [
+                {
+                  "id": "asset_a",
+                  "name": "asset_a.jpg",
+                  "mimeType": "image/jpeg",
+                  "kind": "image",
+                  "size": 1024,
+                  "width": 800,
+                  "height": 600,
+                  "folder": "/",
+                  "createdAt": 1765000000000,
+                  "url": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_a",
+                  "previewUrl": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_a/preview",
+                  "altText": null
+                }
+              ],
+              "folders": [
+                {
+                  "path": "/Photos",
+                  "name": "Photos"
+                }
+              ],
+              "nextCursor": null
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/v1/sites/site_ui/picker/assets",
+            "query": [
+              [
+                "search",
+                "kite"
+              ],
+              [
+                "limit",
+                "40"
+              ]
+            ],
+            "headers": {
+              "authorization": "Bearer pkt_ui"
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "items": [],
+              "folders": [
+                {
+                  "path": "/Kites",
+                  "name": "Kites"
+                }
+              ],
+              "nextCursor": null
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "expect": {
+            "id": "picker.asset.asset_a",
+            "exists": true
+          }
+        },
+        {
+          "type": {
+            "id": "picker.search",
+            "text": "kite"
+          }
+        },
+        {
+          "expect": {
+            "id": "picker.status",
+            "text": {
+              "message": "uploader.pickerNoMatches"
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "picker.folder.0",
+            "exists": false
+          }
+        },
+        {
+          "expect": {
+            "id": "picker.asset.asset_a",
+            "exists": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "an empty folder says there are no files, and the accepted types filter the list",
+      "view": "picker",
+      "props": {
+        "siteId": "site_ui",
+        "pickerToken": "pkt_ui",
+        "accept": "image/*"
+      },
+      "exchanges": [
+        {
+          "request": {
+            "method": "GET",
+            "path": "/v1/sites/site_ui/picker/assets",
+            "query": [
+              [
+                "folder",
+                "/"
+              ],
+              [
+                "accept",
+                "image/*"
+              ],
+              [
+                "limit",
+                "40"
+              ]
+            ],
+            "headers": {
+              "authorization": "Bearer pkt_ui"
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "items": [],
+              "folders": [],
+              "nextCursor": null
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "expect": {
+            "id": "picker.status",
+            "text": {
+              "message": "uploader.pickerEmpty"
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "picker.retry",
+            "exists": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "a list that fails to load can be tried again",
+      "view": "picker",
+      "props": {
+        "siteId": "site_ui",
+        "pickerToken": "pkt_ui"
+      },
+      "exchanges": [
+        {
+          "request": {
+            "method": "GET",
+            "path": "/v1/sites/site_ui/picker/assets",
+            "query": [
+              [
+                "folder",
+                "/"
+              ],
+              [
+                "limit",
+                "40"
+              ]
+            ],
+            "headers": {
+              "authorization": "Bearer pkt_ui"
+            }
+          },
+          "response": {
+            "status": 500,
+            "body": {
+              "code": "server/error",
+              "message": "Boom"
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/v1/sites/site_ui/picker/assets",
+            "query": [
+              [
+                "folder",
+                "/"
+              ],
+              [
+                "limit",
+                "40"
+              ]
+            ],
+            "headers": {
+              "authorization": "Bearer pkt_ui"
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "items": [
+                {
+                  "id": "asset_a",
+                  "name": "asset_a.jpg",
+                  "mimeType": "image/jpeg",
+                  "kind": "image",
+                  "size": 1024,
+                  "width": 800,
+                  "height": 600,
+                  "folder": "/",
+                  "createdAt": 1765000000000,
+                  "url": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_a",
+                  "previewUrl": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_a/preview",
+                  "altText": null
+                }
+              ],
+              "folders": [],
+              "nextCursor": null
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "expect": {
+            "id": "picker.status",
+            "text": {
+              "message": "uploader.pickerFailed"
+            }
+          }
+        },
+        {
+          "tap": "picker.retry"
+        },
+        {
+          "expect": {
+            "id": "picker.asset.asset_a",
+            "exists": true
+          }
+        },
+        {
+          "expect": {
+            "id": "picker.status",
+            "exists": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "a further page loads beneath the first",
+      "view": "picker",
+      "props": {
+        "siteId": "site_ui",
+        "pickerToken": "pkt_ui"
+      },
+      "exchanges": [
+        {
+          "request": {
+            "method": "GET",
+            "path": "/v1/sites/site_ui/picker/assets",
+            "query": [
+              [
+                "folder",
+                "/"
+              ],
+              [
+                "limit",
+                "40"
+              ]
+            ],
+            "headers": {
+              "authorization": "Bearer pkt_ui"
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "items": [
+                {
+                  "id": "asset_a",
+                  "name": "asset_a.jpg",
+                  "mimeType": "image/jpeg",
+                  "kind": "image",
+                  "size": 1024,
+                  "width": 800,
+                  "height": 600,
+                  "folder": "/",
+                  "createdAt": 1765000000000,
+                  "url": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_a",
+                  "previewUrl": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_a/preview",
+                  "altText": null
+                }
+              ],
+              "folders": [],
+              "nextCursor": "cur_2"
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/v1/sites/site_ui/picker/assets",
+            "query": [
+              [
+                "folder",
+                "/"
+              ],
+              [
+                "cursor",
+                "cur_2"
+              ],
+              [
+                "limit",
+                "40"
+              ]
+            ],
+            "headers": {
+              "authorization": "Bearer pkt_ui"
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "items": [
+                {
+                  "id": "asset_b",
+                  "name": "asset_b.jpg",
+                  "mimeType": "image/jpeg",
+                  "kind": "image",
+                  "size": 1024,
+                  "width": 800,
+                  "height": 600,
+                  "folder": "/",
+                  "createdAt": 1765000000000,
+                  "url": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_b",
+                  "previewUrl": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_b/preview",
+                  "altText": null
+                }
+              ],
+              "folders": [],
+              "nextCursor": null
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "tap": "picker.load-more"
+        },
+        {
+          "expect": {
+            "id": "picker.asset.asset_b",
+            "exists": true
+          }
+        },
+        {
+          "expect": {
+            "id": "picker.asset.asset_a",
+            "exists": true
+          }
+        },
+        {
+          "expect": {
+            "id": "picker.load-more",
+            "exists": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "an expired picker token is renewed by the app and the list asked for again",
+      "view": "picker",
+      "props": {
+        "siteId": "site_ui",
+        "pickerToken": "pkt_ui",
+        "freshPickerToken": "pkt_fresh"
+      },
+      "exchanges": [
+        {
+          "request": {
+            "method": "GET",
+            "path": "/v1/sites/site_ui/picker/assets",
+            "query": [
+              [
+                "folder",
+                "/"
+              ],
+              [
+                "limit",
+                "40"
+              ]
+            ],
+            "headers": {
+              "authorization": "Bearer pkt_ui"
+            }
+          },
+          "response": {
+            "status": 401,
+            "body": {
+              "code": "picker/token-expired",
+              "message": "Expired"
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/v1/sites/site_ui/picker/assets",
+            "query": [
+              [
+                "folder",
+                "/"
+              ],
+              [
+                "limit",
+                "40"
+              ]
+            ],
+            "headers": {
+              "authorization": "Bearer pkt_fresh"
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "items": [
+                {
+                  "id": "asset_a",
+                  "name": "asset_a.jpg",
+                  "mimeType": "image/jpeg",
+                  "kind": "image",
+                  "size": 1024,
+                  "width": 800,
+                  "height": 600,
+                  "folder": "/",
+                  "createdAt": 1765000000000,
+                  "url": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_a",
+                  "previewUrl": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_a/preview",
+                  "altText": null
+                }
+              ],
+              "folders": [],
+              "nextCursor": null
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "expect": {
+            "id": "picker.asset.asset_a",
+            "exists": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "a refused picker token shows its message when the app can't renew it",
+      "view": "picker",
+      "props": {
+        "siteId": "site_ui",
+        "pickerToken": "pkt_ui"
+      },
+      "exchanges": [
+        {
+          "request": {
+            "method": "GET",
+            "path": "/v1/sites/site_ui/picker/assets",
+            "query": [
+              [
+                "folder",
+                "/"
+              ],
+              [
+                "limit",
+                "40"
+              ]
+            ],
+            "headers": {
+              "authorization": "Bearer pkt_ui"
+            }
+          },
+          "response": {
+            "status": 401,
+            "body": {
+              "code": "picker/token-invalid",
+              "message": "Invalid"
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "expect": {
+            "id": "picker.status",
+            "text": {
+              "message": "uploader.picker/token-invalid"
+            }
+          }
+        }
+      ]
     }
   ]
 }

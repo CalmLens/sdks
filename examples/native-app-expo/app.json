@@ -1,0 +1,17 @@
+{
+  "expo": {
+    "name": "CalmLens",
+    "slug": "calmlens-native-app",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "bundleIdentifier": "com.calmlens.example.expo",
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "com.calmlens.example.expo"
+    },
+    "plugins": ["@calmlens/react-native", "./plugins/withThisCheckout.js"]
+  }
+}

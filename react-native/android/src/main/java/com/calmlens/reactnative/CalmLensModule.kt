@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.dp
 import com.calmlens.android.CalmLensAsset
 import com.calmlens.android.CalmLensComments
 import com.calmlens.android.CalmLensFilePicker
+import com.calmlens.android.CalmLensMediaPicker
 import com.calmlens.android.CalmLensMediaSource
 import com.calmlens.android.CalmLensMessages
 import com.calmlens.android.CalmLensStyle
@@ -25,6 +26,8 @@ import com.calmlens.android.UploadResult
 import com.calmlens.android.WebViewHumanCheck
 import com.calmlens.app.AssetView
 import com.calmlens.app.CalmLensAppClient
+import com.calmlens.app.CalmLensPickerClient
+import com.calmlens.app.PickedAsset
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import expo.modules.kotlin.modules.Module
@@ -88,10 +91,26 @@ data class CalmLensAssetProps(
   val playerId: String? = null,
 ) : ComposeProps
 
+data class CalmLensMediaPickerProps(
+  val siteId: String = "",
+  val pickerToken: String? = null,
+  /** Whether JavaScript supplies a fresh picker token, through onPickerTokenRequest. */
+  val requestsPickerTokens: Boolean = false,
+  val multiple: Boolean = false,
+  val maxSelected: Int? = null,
+  val accept: String? = null,
+  val folder: String = "/",
+  val cancellable: Boolean = false,
+  val baseUrl: String? = null,
+  val messages: Map<String, String> = emptyMap(),
+  val theme: String? = null,
+) : ComposeProps
+
 /**
- * The CalmLens views for React Native: the Compose comments, uploader and asset views, with their
- * props and events. The module's functions answer what the views ask JavaScript for: an upload
- * token, the files the app's picker returned, a fresh asset URL, and what the app's player did.
+ * The CalmLens views for React Native: the Compose comments, uploader, media picker and asset views,
+ * with their props and events. The module's functions answer what the views ask JavaScript for: an
+ * upload or picker token, the files the app's picker returned, a fresh asset URL, and what the app's
+ * player did.
  */
 class CalmLensModule : Module() {
   override fun definition() = ModuleDefinition {
@@ -116,6 +135,8 @@ class CalmLensModule : Module() {
     AsyncFunction("mediaLoaded") { playerId: String ->
       main.post { MediaPlayers.sources[playerId]?.loaded?.invoke() }
     }
+
+    View(CalmLensHostView::class) { Name("CalmLensHostView") }
 
     View<CalmLensCommentsProps>("CalmLensCommentsView") {
       val onCommentPosted by Event<Map<String, Any?>>()
@@ -203,7 +224,54 @@ class CalmLensModule : Module() {
         }
       }
     }
+
+    View<CalmLensMediaPickerProps>("CalmLensMediaPickerView") {
+      val onChoose by Event<Map<String, Any?>>()
+      val onCancel by Event<Map<String, Any?>>()
+      val onSelectionChange by Event<Map<String, Any?>>()
+      val onPickerTokenRequest by Event<Map<String, Any?>>()
+      Content { props ->
+        val tokens = if (props.requestsPickerTokens) {
+          CalmLensPickerClient.TokenProvider { TextRequests.request { onPickerTokenRequest(it) } }
+        } else {
+          null
+        }
+        key(props.siteId, props.pickerToken, props.requestsPickerTokens, props.multiple, props.maxSelected, props.accept, props.folder, props.baseUrl) {
+          Styled(props.theme) {
+            CalmLensMediaPicker(
+              siteId = props.siteId,
+              onSelect = { assets -> onChoose(mapOf("assets" to assets.map(::asset))) },
+              pickerToken = props.pickerToken,
+              pickerTokens = tokens,
+              multiple = props.multiple,
+              maxSelected = props.maxSelected,
+              accept = props.accept,
+              folder = props.folder,
+              baseUrl = props.baseUrl,
+              messages = CalmLensMessages.uploader.with(props.messages),
+              onCancel = if (props.cancellable) { { onCancel(emptyMap()) } } else null,
+              onSelectionChange = { assets -> onSelectionChange(mapOf("assets" to assets.map(::asset))) },
+            )
+          }
+        }
+      }
+    }
   }
+
+  private fun asset(asset: PickedAsset): Map<String, Any?> = mapOf(
+    "id" to asset.id(),
+    "name" to asset.name(),
+    "mimeType" to asset.mimeType(),
+    "kind" to asset.kind(),
+    "size" to asset.size(),
+    "width" to asset.width(),
+    "height" to asset.height(),
+    "folder" to asset.folder(),
+    "createdAt" to asset.createdAt(),
+    "url" to asset.url(),
+    "previewUrl" to asset.previewUrl(),
+    "altText" to asset.altText(),
+  )
 
   private fun payload(result: UploadResult): Map<String, Any?> =
     mapOf("assetId" to result.assetId, "decision" to result.decision, "name" to result.file.name, "contentType" to result.file.contentType)

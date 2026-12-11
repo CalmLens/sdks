@@ -22,10 +22,10 @@ test("version synchronization updates every native SDK without changing dependen
       join(source, "examples/comment-thread-ruby/Gemfile.lock"),
       join(root, "examples/comment-thread-ruby/Gemfile.lock"),
     );
-    mkdirSync(join(root, "examples/native-comments-android/app"), { recursive: true });
+    mkdirSync(join(root, "examples/native-app-android/app"), { recursive: true });
     cpSync(
-      join(source, "examples/native-comments-android/app/build.gradle.kts"),
-      join(root, "examples/native-comments-android/app/build.gradle.kts"),
+      join(source, "examples/native-app-android/app/build.gradle.kts"),
+      join(root, "examples/native-app-android/app/build.gradle.kts"),
     );
     mkdirSync(join(root, "wordpress"), { recursive: true });
     for (const file of ["wordpress/calmlens-comments.php", "wordpress/readme.txt"])
@@ -64,7 +64,7 @@ test("version synchronization updates every native SDK without changing dependen
       /implementation\("com\.calmlens:calmlens-sdk:1\.2\.3"\)/,
     );
     assert.match(
-      readFileSync(join(root, "examples/native-comments-android/app/build.gradle.kts"), "utf8"),
+      readFileSync(join(root, "examples/native-app-android/app/build.gradle.kts"), "utf8"),
       /implementation\("com\.calmlens:calmlens-android:1\.2\.3"\)/,
     );
     const plugin = readFileSync(join(root, "wordpress/calmlens-comments.php"), "utf8");

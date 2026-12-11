@@ -1,0 +1,28 @@
+{
+  "name": "calmlens-native-app-expo",
+  "version": "0.1.0",
+  "private": true,
+  "description": "An Expo app with the CalmLens uploader, media picker, asset view and comments from @calmlens/react-native: the native iOS and Android views.",
+  "license": "MIT",
+  "main": "index.ts",
+  "scripts": {
+    "postinstall": "node scripts/sync-sdk.mjs",
+    "sync-sdk": "node scripts/sync-sdk.mjs",
+    "start": "expo start",
+    "ios": "expo run:ios",
+    "android": "node scripts/android-sdk.mjs && expo run:android",
+    "check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@calmlens/react-native": "file:../../react-native",
+    "expo": "~57.0.29",
+    "expo-status-bar": "~57.0.1",
+    "react": "19.2.3",
+    "react-native": "0.86.3",
+    "react-native-safe-area-context": "~5.7.0"
+  },
+  "devDependencies": {
+    "@types/react": "~19.2.2",
+    "typescript": "~6.0.3"
+  }
+}

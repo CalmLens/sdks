@@ -36,6 +36,7 @@ import ViewInspector
       return token
     }
     let picker = Picker()
+    let choices = Choices()
     let player = FakePlayer()
     await HumanPasses.shared.reset()
 
@@ -60,6 +61,15 @@ import ViewInspector
       Task { await model.load() }
       view = AnyView(AssetContent(model: model, alt: props.string("alt"), options: AssetView.Options(), messages: .uploader,
         imageLoader: NoImages(), onOpen: { _ in }, player: props["player"]?.bool == true ? { player.play($0) } : nil))
+    case "picker":
+      let fresh = props.string("freshPickerToken")
+      let client = try CalmLensPickerClient(siteId: props.string("siteId")!, token: props.string("pickerToken"),
+        getToken: fresh.map { token in { @Sendable in token } }, baseURL: baseURL, transport: script)
+      let model = PickerModel(client: client, multiple: props["multiple"]?.bool ?? false, maxSelected: props["maxSelected"]?.double.map { Int($0) },
+        accept: props.string("accept"), folder: props.string("folder") ?? "/", onSelect: { choices.chosen = $0.map(\.id) },
+        onCancel: props["cancellable"]?.bool == true ? { choices.cancelled += 1 } : nil, onSelectionChange: nil)
+      Task { await model.loadIfNeeded() }
+      view = AnyView(PickerContent(model: model, messages: .uploader, imageLoader: NoImages()))
     default:
       Issue.record("Unknown view in \(name)")
       return
@@ -81,6 +91,11 @@ import ViewInspector
         _ = found
         let source = try #require(player.source, "no player was shown")
         source.failed(MediaPlayback(position: failure["position"]!.double!, playing: failure["playing"]!.bool!))
+      } else if let ids = step["chosen"]?.array {
+        let want = ids.compactMap(\.string)
+        try await waitUntil("the picker to choose \(want)", script) { choices.chosen == want }
+      } else if let times = step["cancelled"]?.double {
+        try await waitUntil("the picker to cancel \(Int(times)) times", script) { choices.cancelled == Int(times) }
       } else if let files = step["pick"]?.array {
         picker.queue(files.map {
           PickedFile(name: $0["name"]!.string!, contentType: $0["contentType"]!.string!, data: Data(base64Encoded: $0["bytesBase64"]!.string!)!)
@@ -116,6 +131,23 @@ import ViewInspector
       }
       throw Failure(description: "Timed out waiting for \(what)")
     }
+  }
+
+  /// Polls until `condition` holds, letting the views' tasks run.
+  private func waitUntil(_ what: String, _ script: Script, _ condition: () -> Bool) async throws {
+    let deadline = Date().addingTimeInterval(Self.timeout)
+    while Date() < deadline {
+      if let mismatch = script.mismatch { throw Failure(description: mismatch) }
+      if condition() { return }
+      try await Task.sleep(nanoseconds: 10_000_000)
+    }
+    throw Failure(description: "Timed out waiting for \(what)")
+  }
+
+  /// What the media picker gave the app.
+  @MainActor final class Choices {
+    var chosen: [String]?
+    var cancelled = 0
   }
 
   struct Failure: Error, CustomStringConvertible { let description: String }
@@ -158,6 +190,7 @@ import ViewInspector
     @MainActor init(_ element: Element) {
       let shown = (try? element.text().string()) ?? (try? element.button().labelView().text().string())
         ?? (try? element.link().labelView().text().string())
+        ?? (try? element.button().labelView().find(ViewType.Text.self).string())
       let input = try? element.textField().input()
       text = shown ?? ""
       label = (try? element.accessibilityLabel().string()) ?? shown ?? ""

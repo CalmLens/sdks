@@ -92,14 +92,17 @@ jobs:
           cache: gradle
       - name: Build the app
         run: ./gradlew --no-daemon :app:assembleDebug
-        working-directory: examples/native-comments-android
+        working-directory: examples/native-app-android
   swiftui-example:
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v6
-      - name: Build the app
+      - name: Build the macOS app
         run: swift build
-        working-directory: examples/native-comments-swiftui
+        working-directory: examples/native-app-swiftui
+      - name: Build the iOS app
+        run: xcodebuild -project NativeApp.xcodeproj -scheme NativeApp -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+        working-directory: examples/native-app-swiftui
   rust-example:
     runs-on: ubuntu-latest
     defaults:
@@ -153,6 +156,24 @@ jobs:
           bun run test
           bunx --no-install expo export --platform ios --platform android
         working-directory: examples/mobile-uploads-expo
+      - name: Install Native App Server
+        run: bun install --frozen-lockfile --ignore-scripts
+        working-directory: examples/native-app-server
+      - name: Native App Server
+        run: bun run check
+        working-directory: examples/native-app-server
+      - name: Install Native App (Expo)
+        # The app type-checks and bundles this repository's react-native source, which reads its
+        # own packages.
+        run: |
+          (cd ../../react-native && bun install --frozen-lockfile --ignore-scripts)
+          bun install --frozen-lockfile --ignore-scripts
+        working-directory: examples/native-app-expo
+      - name: Native App (Expo)
+        run: |
+          bun run check
+          bunx --no-install expo export --platform ios --platform android
+        working-directory: examples/native-app-expo
       - name: Install UI Components
         run: bun install --frozen-lockfile --ignore-scripts
         working-directory: examples/ui-components

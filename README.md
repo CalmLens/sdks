@@ -16,22 +16,25 @@ See the [SDK documentation](https://calmlens.com/docs/sdk) for usage and API cov
 
 ## Examples
 
-| Example                                                         | Language                           |
-| --------------------------------------------------------------- | ---------------------------------- |
-| [Calmgram: photo sharing](examples/calmgram)                    | JavaScript / TypeScript            |
-| [Calmform: static feedback form](examples/feedback-form-static) | JavaScript                         |
-| [UI components](examples/ui-components)                         | React, Vue, Svelte, JavaScript     |
-| [Widget playground](examples/widget-playground)                 | React, Vue, Svelte, web components |
-| [Calmnews: news site with comments](examples/news-site-react)   | React / TypeScript                 |
-| [Kitchen sink: every feature](examples/kitchen-sink)            | React / TypeScript                 |
-| [Calmsnap: mobile photo uploads](examples/mobile-uploads-expo)  | TypeScript / Expo                  |
-| [Link board](examples/link-board-python)                        | Python                             |
-| [Comment board](examples/comment-board-laravel)                 | PHP / Laravel                      |
-| [Chirp: short posts with images](examples/chirp-php)            | PHP                                |
-| [Comment thread](examples/comment-thread-ruby)                  | Ruby                               |
-| [Media library](examples/media-library-rust)                    | Rust                               |
-| [Marketplace listings](examples/marketplace-listing-java)       | Java                               |
-| [Voice clips](examples/voice-clips-go)                          | Go                                 |
+| Example                                                                     | Language                           |
+| --------------------------------------------------------------------------- | ---------------------------------- |
+| [Calmgram: photo sharing](examples/calmgram)                                | JavaScript / TypeScript            |
+| [Calmform: static feedback form](examples/feedback-form-static)             | JavaScript                         |
+| [UI components](examples/ui-components)                                     | React, Vue, Svelte, JavaScript     |
+| [Widget playground](examples/widget-playground)                             | React, Vue, Svelte, web components |
+| [Calmnews: news site with comments](examples/news-site-react)               | React / TypeScript                 |
+| [Kitchen sink: every feature](examples/kitchen-sink)                        | React / TypeScript                 |
+| [Calmsnap: mobile photo uploads](examples/mobile-uploads-expo)              | TypeScript / Expo                  |
+| [Native app: uploads, media picker and assets](examples/native-app-swiftui) | Swift / SwiftUI                    |
+| [Native app: uploads, media picker and assets](examples/native-app-android) | Kotlin / Jetpack Compose           |
+| [Native app: uploads, media picker and assets](examples/native-app-expo)    | React Native / Expo                |
+| [Link board](examples/link-board-python)                                    | Python                             |
+| [Comment board](examples/comment-board-laravel)                             | PHP / Laravel                      |
+| [Chirp: short posts with images](examples/chirp-php)                        | PHP                                |
+| [Comment thread](examples/comment-thread-ruby)                              | Ruby                               |
+| [Media library](examples/media-library-rust)                                | Rust                               |
+| [Marketplace listings](examples/marketplace-listing-java)                   | Java                               |
+| [Voice clips](examples/voice-clips-go)                                      | Go                                 |
 
 ## Development
 

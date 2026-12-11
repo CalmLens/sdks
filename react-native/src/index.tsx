@@ -1,5 +1,5 @@
 // CalmLens views for React Native: the native iOS (SwiftUI) and Android (Jetpack Compose) comments,
-// uploader and asset views, with the same behaviour, text and accessibility as the native SDKs, your
+// uploader, media picker and asset views, with the same behaviour, text and accessibility as the native SDKs, your
 // app's picker, player and theme.
 // They are Expo native views, so an app needs a development build (not Expo Go).
 
@@ -7,6 +7,7 @@ import { requireNativeModule, requireNativeView } from "expo";
 import { type ReactNode, useEffect, useId, useState } from "react";
 import {
   type NativeSyntheticEvent,
+  Platform,
   type StyleProp,
   StyleSheet,
   View,
@@ -125,6 +126,55 @@ export interface CalmLensUploaderProps {
   style?: StyleProp<ViewStyle>;
 }
 
+/** One of a site's assets, as the media picker lists it and returns it once chosen. */
+export interface PickedAsset {
+  id: string;
+  name: string;
+  mimeType: string;
+  kind: "image" | "video" | "audio" | "document" | "file";
+  /** Its size in bytes. */
+  size: number;
+  width: number | null;
+  height: number | null;
+  /** The folder it is in, `/` for the top. */
+  folder: string;
+  /** When it was uploaded, in milliseconds since the Unix epoch. */
+  createdAt: number;
+  /** Its CDN URL, to show with `CalmLensAsset` or keep. */
+  url: string;
+  /** A small preview image's URL, when it has one. */
+  previewUrl: string | null;
+  altText: string | null;
+}
+
+export interface CalmLensMediaPickerProps {
+  /** The site whose assets are listed. */
+  siteId: string;
+  /** A picker token your server created for the site (`sites.createPickerToken`). */
+  pickerToken?: string;
+  /** Fetches a fresh picker token from your server, when there's no `pickerToken` and once it expires. */
+  pickerTokens?: () => Promise<string>;
+  /** Whether the reader can choose several assets. */
+  multiple?: boolean;
+  /** The most assets that can be chosen with `multiple`. */
+  maxSelected?: number;
+  /** The file types to list, as in an HTML `accept` attribute: `image/*,video/mp4`. */
+  accept?: string;
+  /** The folder shown first, `/` (the top) by default. */
+  folder?: string;
+  baseUrl?: string;
+  messages?: CalmLensMessageOverrides;
+  theme?: CalmLensTheme;
+  /** Called with the chosen assets when the reader presses the select button. */
+  onSelect: (assets: PickedAsset[]) => void;
+  /** Called when the reader presses the cancel button, which shows only with it. */
+  onCancel?: () => void;
+  /** Called whenever the chosen assets change. */
+  onSelectionChange?: (assets: PickedAsset[]) => void;
+  /** Give it a height, such as `flex: 1`: its file grid scrolls within it. */
+  style?: StyleProp<ViewStyle>;
+}
+
 /** Where a player was when it failed. */
 export interface MediaPlayback {
   /** Seconds from the start. */
@@ -213,15 +263,66 @@ const answerText = (requestId: string, get: (() => Promise<string>) | undefined)
       CalmLens.resolveText(requestId, null, error instanceof Error ? error.message : String(error)),
   );
 };
-const NativeComments = requireNativeView<Record<string, unknown>>(
-  "CalmLens",
-  "CalmLensCommentsView",
-);
-const NativeUploader = requireNativeView<Record<string, unknown>>(
-  "CalmLens",
-  "CalmLensUploaderView",
-);
-const NativeAsset = requireNativeView<Record<string, unknown>>("CalmLens", "CalmLensAssetView");
+type NativeProps = Record<string, unknown> & { style?: StyleProp<ViewStyle> };
+const NativeHost =
+  Platform.OS === "android"
+    ? requireNativeView<{
+        style?: StyleProp<ViewStyle>;
+        collapsable: boolean;
+        children: ReactNode;
+      }>("CalmLens", "CalmLensHostView")
+    : null;
+/**
+ * A native view. On Android each renders its Compose view inside a host that owns the
+ * composition, sized by the component's style.
+ */
+const nativeView = (name: string) => {
+  const Native = requireNativeView<NativeProps>("CalmLens", name);
+  if (!NativeHost) return Native;
+  return ({ style, ...props }: NativeProps): ReactNode => (
+    <NativeHost style={style} collapsable={false}>
+      <Native {...props} />
+    </NativeHost>
+  );
+};
+const NativeComments = nativeView("CalmLensCommentsView");
+const NativeUploader = nativeView("CalmLensUploaderView");
+const NativeAsset = nativeView("CalmLensAssetView");
+const NativeMediaPicker = nativeView("CalmLensMediaPickerView");
+
+/**
+ * Lets the reader choose one or several of a site's assets: its folders, a search across every
+ * folder, and a grid of files to choose from. It returns each chosen asset's ID and CDN URL. It
+ * lists with a picker token your server creates for the site, never an API key. Give it a height:
+ * its file grid scrolls within it.
+ */
+export function CalmLensMediaPicker({
+  pickerTokens,
+  onSelect,
+  onCancel,
+  onSelectionChange,
+  theme,
+  style,
+  ...props
+}: CalmLensMediaPickerProps): ReactNode {
+  return (
+    <NativeMediaPicker
+      {...props}
+      theme={themeProp(theme)}
+      requestsPickerTokens={pickerTokens !== undefined}
+      onPickerTokenRequest={(event: Event<{ requestId: string }>) =>
+        answerText(event.nativeEvent.requestId, pickerTokens)
+      }
+      cancellable={onCancel !== undefined}
+      onChoose={(event: Event<{ assets: PickedAsset[] }>) => onSelect(event.nativeEvent.assets)}
+      onCancel={() => onCancel?.()}
+      onSelectionChange={(event: Event<{ assets: PickedAsset[] }>) =>
+        onSelectionChange?.(event.nativeEvent.assets)
+      }
+      style={style}
+    />
+  );
+}
 
 /**
  * A comment thread: its comments and replies, likes, edits, reports, a composer for signed-in

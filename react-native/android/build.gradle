@@ -25,6 +25,9 @@ android {
   defaultConfig {
     // The CalmLens Java SDK needs java.time.
     minSdkVersion 26
+    // Expo's module plugin reads the module's version from here.
+    versionCode 1
+    versionName packageJson.version
   }
   buildFeatures {
     compose true

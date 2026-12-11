@@ -1,9 +1,10 @@
 import ExpoModulesCore
 import SwiftUI
 
-/// The CalmLens views for React Native: the SwiftUI comments, uploader and asset views, with their
-/// props and events. The module's functions answer what the views ask JavaScript for: an upload
-/// token, the files the app's picker returned, a fresh asset URL, and what the app's player did.
+/// The CalmLens views for React Native: the SwiftUI comments, uploader, media picker and asset views,
+/// with their props and events. The module's functions answer what the views ask JavaScript for: an
+/// upload or picker token, the files the app's picker returned, a fresh asset URL, and what the app's
+/// player did.
 public final class CalmLensModule: Module {
   public func definition() -> ModuleDefinition {
     Name("CalmLens")
@@ -31,6 +32,7 @@ public final class CalmLensModule: Module {
     View(CalmLensCommentsView.self)
     View(CalmLensUploaderView.self)
     View(CalmLensAssetView.self)
+    View(CalmLensMediaPickerView.self)
   }
 }
 
@@ -264,5 +266,54 @@ struct JSPlayerHost: View {
         MediaPlayers.sources[playerId] = nil
         dispatch(["source": NSNull()])
       }
+  }
+}
+
+final class CalmLensMediaPickerProps: ExpoSwiftUI.ViewProps {
+  @Field var siteId: String = ""
+  @Field var pickerToken: String?
+  /// Whether JavaScript supplies a fresh picker token, through onPickerTokenRequest.
+  @Field var requestsPickerTokens: Bool = false
+  @Field var multiple: Bool = false
+  @Field var maxSelected: Int?
+  @Field var accept: String?
+  @Field var folder: String = "/"
+  @Field var cancellable: Bool = false
+  @Field var baseUrl: String?
+  @Field var messages: [String: String] = [:]
+  @Field var theme: String?
+  var onChoose = EventDispatcher()
+  var onCancel = EventDispatcher()
+  var onSelectionChange = EventDispatcher()
+  var onPickerTokenRequest = EventDispatcher()
+}
+
+struct CalmLensMediaPickerView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
+  @ObservedObject var props: CalmLensMediaPickerProps
+
+  var body: some View {
+    picker
+      .id([props.siteId, props.pickerToken ?? "", String(props.requestsPickerTokens), String(props.multiple), String(props.maxSelected ?? 0),
+        props.accept ?? "", props.folder, props.baseUrl ?? ""])
+      .calmLensStyle(style(props.theme))
+  }
+
+  private var picker: some View {
+    let request = props.onPickerTokenRequest
+    let select = props.onChoose
+    let cancel = props.onCancel
+    let change = props.onSelectionChange
+    return CalmLensMediaPicker(
+      siteId: props.siteId, pickerToken: props.pickerToken,
+      pickerTokens: props.requestsPickerTokens ? { try await TextRequests.shared.ask { request($0) } } : nil, multiple: props.multiple,
+      maxSelected: props.maxSelected, accept: props.accept, folder: props.folder, baseURL: props.baseUrl,
+      messages: CalmLensMessages.uploader.with(props.messages), onSelect: { select(["assets": $0.map(Self.payload)]) },
+      onCancel: props.cancellable ? { cancel() } : nil, onSelectionChange: { change(["assets": $0.map(Self.payload)]) })
+  }
+
+  static func payload(_ asset: PickedAsset) -> [String: Any] {
+    ["id": asset.id, "name": asset.name, "mimeType": asset.mimeType, "kind": asset.kind, "size": asset.size, "width": asset.width as Any,
+      "height": asset.height as Any, "folder": asset.folder, "createdAt": asset.createdAt, "url": asset.url,
+      "previewUrl": asset.previewURL as Any, "altText": asset.altText as Any]
   }
 }

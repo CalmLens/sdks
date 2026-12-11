@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -31,6 +30,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
+import kotlin.math.roundToInt
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -160,7 +162,7 @@ internal fun AssetContent(
   val shape = RoundedCornerShape(style.radius)
   Box(
     modifier.fillMaxWidth()
-      .then(if (ratio != null) Modifier.aspectRatio(ratio) else Modifier.heightIn(min = 160.dp))
+      .then(if (ratio != null) Modifier.ratioWithin(ratio) else Modifier.heightIn(min = 160.dp))
       .clip(shape)
       .background(style.surfaceColor()),
   ) {
@@ -396,19 +398,20 @@ private fun ResponsiveImage(view: AssetView, description: String, loader: CalmLe
 }
 
 @Composable
-private fun RemoteImage(
+internal fun RemoteImage(
   url: String,
   description: String?,
   loader: CalmLensImageLoader,
   modifier: Modifier,
   loaded: () -> Unit = {},
   failed: () -> Unit = {},
+  contentScale: ContentScale = ContentScale.Fit,
 ) {
   val bitmap by produceState<ImageBitmap?>(null, url, loader) {
     value = withContext(Dispatchers.IO) { loader.load(url) }
     if (value == null) failed() else loaded()
   }
-  bitmap?.let { Image(it, description, modifier, contentScale = ContentScale.Fit) }
+  bitmap?.let { Image(it, description, modifier, contentScale = contentScale) }
 }
 
 /** Loads images over HTTP with the platform's [HttpURLConnection]. */
@@ -425,4 +428,15 @@ public object HttpImageLoader : CalmLensImageLoader {
   } catch (_: java.io.IOException) {
     null
   }
+}
+
+/**
+ * The media's aspect ratio where the app leaves the height free, else the size the app gives, which
+ * the media fits inside: unlike `aspectRatio`, never larger than the app's constraints.
+ */
+private fun Modifier.ratioWithin(ratio: Float): Modifier = layout { measurable, constraints ->
+  val width = if (constraints.hasBoundedWidth) constraints.maxWidth else (constraints.maxHeight * ratio).roundToInt()
+  val height = (width / ratio).roundToInt().coerceIn(constraints.minHeight, constraints.maxHeight)
+  val placeable = measurable.measure(Constraints.fixed(width, height))
+  layout(width, height) { placeable.place(0, 0) }
 }

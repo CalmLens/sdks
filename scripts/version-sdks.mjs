@@ -82,7 +82,7 @@ export const companions = {
       "The Java example's default dependency disagrees with the SDK version",
     ],
     [
-      "examples/native-comments-android/app/build.gradle.kts",
+      "examples/native-app-android/app/build.gradle.kts",
       /(implementation\("com\.calmlens:calmlens-android:)[^"]+("\))/,
       "The Android example's dependency disagrees with the SDK version",
     ],

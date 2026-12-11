@@ -53,6 +53,8 @@ class UiCasesTest(private val name: String) {
     val picks = ArrayDeque<List<PickedFile>>()
     val picker = CalmLensFilePicker { _, _ -> picks.removeFirstOrNull() ?: emptyList() }
     var player: CalmLensMediaSource? = null
+    var chosen: List<String>? = null
+    var cancelled = 0
 
     compose.setContent {
       when (case.get("view").asString) {
@@ -80,6 +82,19 @@ class UiCasesTest(private val name: String) {
           onExpired = props.get("freshSrc")?.asString?.let { fresh -> { fresh } },
           onOpen = {},
           player = if (props.get("player")?.asBoolean == true) { source -> FakePlayer(source) { player = it } } else null,
+        )
+        "picker" -> CalmLensMediaPicker(
+          siteId = props.get("siteId").asString,
+          onSelect = { assets -> chosen = assets.map { it.id() } },
+          pickerToken = props.get("pickerToken")?.asString,
+          pickerTokens = props.get("freshPickerToken")?.asString?.let { fresh -> com.calmlens.app.CalmLensPickerClient.TokenProvider { fresh } },
+          multiple = props.get("multiple")?.asBoolean ?: false,
+          maxSelected = props.get("maxSelected")?.asInt,
+          accept = props.get("accept")?.asString,
+          baseUrl = baseUrl,
+          transport = script,
+          imageLoader = { ImageBitmap(1, 1) },
+          onCancel = if (props.get("cancellable")?.asBoolean == true) { { cancelled++ } } else null,
         )
       }
     }
@@ -111,6 +126,14 @@ class UiCasesTest(private val name: String) {
           val failure = step.getAsJsonObject("playerFails")
           val source = player ?: error("No player was shown")
           compose.runOnIdle { source.failed(MediaPlayback(failure.get("position").asDouble, failure.get("playing").asBoolean)) }
+        }
+        step.has("chosen") -> {
+          val want = step.getAsJsonArray("chosen").map { it.asString }
+          if (!waitFor("the picker to choose $want", script) { chosen == want }) fail("Chose $chosen, wanted $want")
+        }
+        step.has("cancelled") -> {
+          val want = step.get("cancelled").asInt
+          if (!waitFor("the picker to cancel $want times", script) { cancelled == want }) fail("Cancelled $cancelled times, wanted $want")
         }
         else -> fail("Unknown step $step")
       }
