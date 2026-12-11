@@ -144,13 +144,13 @@ Local playback accepts HTTP URLs on loopback; deployed playback uses HTTPS.
   reports a different decision drops it. In the demo, `/media` streams the mock CDN response and passes `Range` through.
 - **Retry.** A clip whose processing `failed` offers **Retry processing**, which calls
   `Assets.Retry` and returns it to processing.
-- **Delete.** **Delete clip** calls `Assets.Delete`, which removes the asset record and
-  its stored content in CalmLens, and then removes the clip from the page. If the call
+- **Delete.** **Delete clip** calls `Assets.Delete`, which moves the asset to the project's
+  trash in CalmLens, where it is no longer served, and then removes the clip from the page. If the call
   fails, the clip stays listed. A clip whose browser upload never finished has no linked
   asset, so deleting it only frees its slot.
 
 Live uploads consume project quota (audio and video use the token meter) and retain
-content in your project until you delete the clip. Restarting the app clears only
+content in your project until you delete the clip and the project's trash period passes. Restarting the app clears only
 local state; manage earlier assets in the portal.
 
 ## Webhooks

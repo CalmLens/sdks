@@ -106,7 +106,8 @@ Without webhooks, a page showing your own pending image re-checks it at most eve
 - [src/Moderation.php](src/Moderation.php): every SDK call, the lens, and turning an asset into
   Chirp's outcome (unknown statuses count as pending).
 - [src/Content.php](src/Content.php): what is saved, `isVisibleTo`, `mediaFor`, syncing a
-  decision, polling and deleting (which also deletes the image on CalmLens).
+  decision, polling and deleting (which also deletes the image on CalmLens, moving it to the
+  project's trash).
 - [src/Webhooks.php](src/Webhooks.php): verification, deduplication and syncing.
 - [src/App.php](src/App.php) and [src/View.php](src/View.php): routes, signed session cookie,
   CSRF tokens, upload checks (the file's bytes decide its type) and server-rendered HTML with no

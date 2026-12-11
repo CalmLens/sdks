@@ -382,12 +382,12 @@ final class ChirpTest extends TestCase
         self::assertSame('blocked', $this->onlyPost()['image']['status']);
     }
 
-    public function testDeletingAPostDeletesItsImageOnCalmLens(): void
+    public function testDeletingAPostTrashesItsImageOnCalmLens(): void
     {
         $post = $this->postDecidedImage('allowed');
         self::assertSame(303, $this->request('POST', '/posts/' . $post['id'] . '/delete')->status);
         self::assertSame([], $this->posts());
-        self::assertArrayNotHasKey($post['image']['assetId'], $this->mock->assets);
+        self::assertIsInt($this->mock->assets[$post['image']['assetId']]['trashedAt']);
     }
 
     public function testFormsNeedTheCsrfToken(): void

@@ -112,7 +112,7 @@ class DemoFlowTests(unittest.TestCase):
         failed_id, note_id = link["asset_id"], link["note_asset_id"]
         self.assertEqual(board.retry(link["id"]), "retried")
         stored = board.moderator.client.database_storage.assets
-        self.assertNotIn(failed_id, stored)
+        self.assertIsInstance(stored[failed_id]["trashedAt"], int)
         self.assertEqual(link["note_asset_id"], note_id)
         self.assertEqual(stored[link["asset_id"]]["externalId"], f"{link['id']}:page")
         self.assertEqual(link["status"], "pending")
@@ -181,13 +181,15 @@ class DemoFlowTests(unittest.TestCase):
         self.assertEqual(board.link_for_external_id(page["externalId"])["asset_id"], page["id"])
         self.assertIsNone(board.link_for_external_id("unknown:page"))
 
-    def test_remove_deletes_the_page_and_note_assets(self):
+    def test_remove_trashes_the_page_and_note_assets(self):
         board, _ = demo_board()
         board.submit("https://example.com/page", "Hello")
         link = board.links[0]
         self.assertEqual(board.remove(link["id"]), "removed")
         self.assertEqual(board.links, [])
-        self.assertEqual(board.moderator.client.database_storage.assets, {})
+        stored = board.moderator.client.database_storage.assets
+        self.assertEqual(sorted(stored), sorted([link["asset_id"], link["note_asset_id"]]))
+        self.assertTrue(all(isinstance(asset["trashedAt"], int) for asset in stored.values()))
         self.assertEqual([r.method for r in board.moderator.client.requests[-2:]], ["DELETE", "DELETE"])
         with self.assertRaises(InvalidInput):
             board.remove(link["id"])

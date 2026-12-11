@@ -613,8 +613,9 @@ func TestDeleteClip(t *testing.T) {
 	if len(requests) != 1 || requests[0].Method != "DELETE" || requests[0].Path != "/assets/"+item.ID {
 		t.Fatalf("%+v", requests)
 	}
-	if a.demo.Mock.DatabaseStorage.Assets[item.ID] != nil || a.demo.Mock.ImageStorage.Content[item.ID] != nil {
-		t.Fatal("asset or content still stored")
+	// Assets.Delete moves the asset to the project's trash, where it is no longer served.
+	if trashed := a.demo.Mock.DatabaseStorage.Assets[item.ID]; trashed == nil || trashed["trashedAt"] == nil {
+		t.Fatal("asset not moved to the trash")
 	}
 	if len(a.entries) != 1 || a.entries[0] != keep || get(a, "/media?id="+item.ID).Code != 404 {
 		t.Fatal("deleted clip still listed")

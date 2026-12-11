@@ -33,7 +33,7 @@ including the text and images it finds there, before anyone can click the link.
    (the latest applied `decided` entry in `history`) and becomes a link if it is now allowed.
 7. **Try again** resubmits a page that couldn't be checked as a new asset and deletes the failed
    one. **Remove** deletes the link and the CalmLens records of its page and note with
-   `assets.delete`.
+   `assets.delete`, which moves them to the project's trash.
 
 Each link is saved before anything is sent to CalmLens, and both of its assets carry an
 `externalId` of `<link-id>:note` or `<link-id>:page`. Every asset, and every webhook or feed
