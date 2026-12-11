@@ -73,9 +73,9 @@ struct JSFilePicker: CalmLensFilePicker {
   let multiple: Bool
   let accept: [String]
 
-  func pick(multiple: Bool, accept: [UTType]) async -> [PickedFile] {
+  func pick(from source: CalmLensFileSource, multiple: Bool, accept: [UTType]) async -> [PickedFile] {
     let request = dispatch
-    let details: [String: Any] = ["multiple": self.multiple, "accept": self.accept.joined(separator: ",")]
+    let details: [String: Any] = ["source": source.rawValue, "multiple": self.multiple, "accept": self.accept.joined(separator: ",")]
     return (try? await PickRequests.shared.ask { payload in request(payload.merging(details) { $1 }) }) ?? []
   }
 }
@@ -279,13 +279,24 @@ final class CalmLensMediaPickerProps: ExpoSwiftUI.ViewProps {
   @Field var accept: String?
   @Field var folder: String = "/"
   @Field var cancellable: Bool = false
+  @Field var uploaderId: String?
+  @Field var uploadToken: String?
+  /// Whether JavaScript supplies a new upload token for each upload, through onUploadTokenRequest.
+  @Field var requestsUploadTokens: Bool = false
+  /// Where the reader can add files from: `camera`, `photos` and `files`.
+  @Field var sources: [String] = CalmLensFileSource.allCases.map(\.rawValue)
+  /// Whether JavaScript runs the app's picker, through onPickRequest.
+  @Field var picksFiles: Bool = false
   @Field var baseUrl: String?
+  @Field var cdnBaseUrl: String?
   @Field var messages: [String: String] = [:]
   @Field var theme: String?
   var onChoose = EventDispatcher()
   var onCancel = EventDispatcher()
   var onSelectionChange = EventDispatcher()
   var onPickerTokenRequest = EventDispatcher()
+  var onUploadTokenRequest = EventDispatcher()
+  var onPickRequest = EventDispatcher()
 }
 
 struct CalmLensMediaPickerView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
@@ -294,7 +305,8 @@ struct CalmLensMediaPickerView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
   var body: some View {
     picker
       .id([props.siteId, props.pickerToken ?? "", String(props.requestsPickerTokens), String(props.multiple), String(props.maxSelected ?? 0),
-        props.accept ?? "", props.folder, props.baseUrl ?? ""])
+        props.accept ?? "", props.folder, props.uploaderId ?? "", props.uploadToken ?? "", String(props.requestsUploadTokens),
+        props.sources.joined(separator: ","), String(props.picksFiles), props.baseUrl ?? "", props.cdnBaseUrl ?? ""])
       .calmLensStyle(style(props.theme))
   }
 
@@ -303,12 +315,20 @@ struct CalmLensMediaPickerView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
     let select = props.onChoose
     let cancel = props.onCancel
     let change = props.onSelectionChange
+    let uploadRequest = props.onUploadTokenRequest
+    let pick = props.onPickRequest
+    let accept = (props.accept ?? "").split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
     return CalmLensMediaPicker(
       siteId: props.siteId, pickerToken: props.pickerToken,
       pickerTokens: props.requestsPickerTokens ? { try await TextRequests.shared.ask { request($0) } } : nil, multiple: props.multiple,
-      maxSelected: props.maxSelected, accept: props.accept, folder: props.folder, baseURL: props.baseUrl,
-      messages: CalmLensMessages.uploader.with(props.messages), onSelect: { select(["assets": $0.map(Self.payload)]) },
-      onCancel: props.cancellable ? { cancel() } : nil, onSelectionChange: { change(["assets": $0.map(Self.payload)]) })
+      maxSelected: props.maxSelected, accept: props.accept, folder: props.folder, uploaderId: props.uploaderId,
+      uploadToken: props.requestsUploadTokens ? nil : props.uploadToken,
+      uploadTokens: props.requestsUploadTokens ? { try await TextRequests.shared.ask { uploadRequest($0) } } : nil,
+      sources: props.sources.compactMap(CalmLensFileSource.init(rawValue:)), baseURL: props.baseUrl,
+      cdnBaseURL: props.cdnBaseUrl ?? WebViewHumanCheck.defaultCDNBaseURL, messages: CalmLensMessages.uploader.with(props.messages),
+      filePicker: props.picksFiles ? JSFilePicker(dispatch: { pick($0) }, multiple: props.multiple, accept: accept) : nil,
+      onSelect: { select(["assets": $0.map(Self.payload)]) }, onCancel: props.cancellable ? { cancel() } : nil,
+      onSelectionChange: { change(["assets": $0.map(Self.payload)]) })
   }
 
   static func payload(_ asset: PickedAsset) -> [String: Any] {

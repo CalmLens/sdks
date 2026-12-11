@@ -41,10 +41,21 @@ public struct PickedFile: Sendable {
   }
 }
 
-/// Asks the reader for files. The uploader uses the system's document picker by default.
+/// Where the reader adds files from.
+public enum CalmLensFileSource: String, Sendable, CaseIterable {
+  /// A photo or video taken with the device's camera, on iOS.
+  case camera
+  /// The device's photo library.
+  case photos
+  /// The system's document picker: the device's files and the cloud drives installed on it, such
+  /// as iCloud Drive, Google Drive, Dropbox and OneDrive.
+  case files
+}
+
+/// Asks the reader for files. The views use the system's own pickers by default.
 public protocol CalmLensFilePicker: Sendable {
-  /// The files picked, or none when the reader cancelled.
-  func pick(multiple: Bool, accept: [UTType]) async -> [PickedFile]
+  /// The files picked from `source`, or none when the reader cancelled.
+  func pick(from source: CalmLensFileSource, multiple: Bool, accept: [UTType]) async -> [PickedFile]
 }
 
 /// The uploader's outcome for one file.
@@ -100,7 +111,7 @@ public struct CalmLensUploader: View {
       if usesWebCheck { CalmLensHumanCheckHost(webCheck) }
       UploaderContent(model: model, messages: messages, multiple: multiple) {
         if let filePicker {
-          Task { model.add(await filePicker.pick(multiple: multiple, accept: accept)) }
+          Task { model.add(await filePicker.pick(from: .files, multiple: multiple, accept: accept)) }
         } else {
           importing = true
         }
@@ -131,10 +142,22 @@ struct UploaderContent: View {
         .padding()
         .background(style.surface, in: RoundedRectangle(cornerRadius: style.radius))
         .overlay(RoundedRectangle(cornerRadius: style.radius).strokeBorder(style.border, style: StrokeStyle(lineWidth: 1, dash: [6, 4])))
-      ForEach(model.items) { item in row(item) }
+      ForEach(model.items) { item in UploadRow(item: item, model: model, messages: messages) }
     }
     .padding()
   }
+}
+
+/// One file's row: its name, progress and outcome, with retry and remove. The uploader shows one
+/// per file, and the media picker one per upload it doesn't list yet.
+struct UploadRow: View {
+  let item: UploadItem
+  @ObservedObject var model: UploaderModel
+  let messages: CalmLensMessages
+
+  @Environment(\.calmLensStyle) private var style
+
+  var body: some View { row(item) }
 
   /// The status dot's colour for a finished, refused or failed file.
   private func statusColor(_ item: UploadItem) -> Color? {
@@ -190,12 +213,17 @@ struct UploadItem: Identifiable {
   var decision: String?
   var revealed = false
   var errorCode: String?
+  /// The asset, once uploaded.
+  var assetId: String?
+  /// The media picker looked it up and doesn't list it.
+  var unlisted = false
 
   func message(_ messages: CalmLensMessages) -> String {
     switch stage {
     case .uploading: messages["uploading"]
     case .checking: messages["checking"]
     case .failed: messages.error(errorCode)
+    case .complete where unlisted: messages["pickerUploadNotListed"]
     case .complete: revealed ? messages[decision ?? "pending"] : messages["submitted"]
     }
   }
@@ -241,6 +269,14 @@ final class UploaderModel: ObservableObject {
     items.removeAll { $0.id == key }
   }
 
+  /// The media picker lists the asset now: its row gives way to the asset's tile.
+  func listed(_ assetId: String) { items.removeAll { $0.assetId == assetId } }
+
+  /// The media picker doesn't list the asset, so its row says so.
+  func unlisted(_ assetId: String) {
+    if let index = items.firstIndex(where: { $0.assetId == assetId }) { items[index].unlisted = true }
+  }
+
   private func update(_ key: Int, _ change: (inout UploadItem) -> Void) {
     if let index = items.firstIndex(where: { $0.id == key }) { change(&items[index]) }
   }
@@ -266,6 +302,7 @@ final class UploaderModel: ObservableObject {
       update(key) {
         $0.revealed = settled.decisionRevealed
         $0.decision = settled.decision
+        $0.assetId = settled.id
         $0.stage = .complete
       }
       let result = UploadResult(assetId: asset.id, decision: asset.decision, file: file)

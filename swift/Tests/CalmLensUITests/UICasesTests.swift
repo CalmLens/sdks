@@ -54,7 +54,7 @@ import ViewInspector
         humanCheck: humanCheck, transport: script, retryBaseDelay: 0)
       let model = UploaderModel(client: client, onUploaded: { _ in }, onRejected: { _ in })
       view = AnyView(UploaderContent(model: model, messages: .uploader, multiple: false) {
-        Task { model.add(await picker.pick(multiple: false, accept: [.item])) }
+        Task { model.add(await picker.pick(from: .files, multiple: false, accept: [.item])) }
       })
     case "asset":
       let fresh = props.string("freshSrc")
@@ -67,11 +67,19 @@ import ViewInspector
       let fresh = props.string("freshPickerToken")
       let client = try CalmLensPickerClient(siteId: props.string("siteId")!, token: props.string("pickerToken"),
         getToken: fresh.map { token in { @Sendable in token } }, baseURL: baseURL, transport: script)
+      let uploaderId = props.string("uploaderId")
+      let uploader = try uploaderId.map {
+        try CalmLensAppClient(uploaderId: $0, uploadToken: props.string("uploadToken"), baseURL: baseURL, humanCheck: humanCheck,
+          transport: script, retryBaseDelay: 0)
+      }
       let model = PickerModel(client: client, multiple: props["multiple"]?.bool ?? false, maxSelected: props["maxSelected"]?.double.map { Int($0) },
-        accept: props.string("accept"), folder: props.string("folder") ?? "/", onSelect: { choices.chosen = $0.map(\.id) },
+        accept: props.string("accept"), folder: props.string("folder") ?? "/", uploads: uploaderId != nil, uploader: uploader,
+        sources: uploaderId == nil ? [] : CalmLensFileSource.allCases, onSelect: { choices.chosen = $0.map(\.id) },
         onCancel: props["cancellable"]?.bool == true ? { choices.cancelled += 1 } : nil, onSelectionChange: nil)
       Task { await model.loadIfNeeded() }
-      view = AnyView(PickerContent(model: model, messages: .uploader, imageLoader: NoImages()))
+      view = AnyView(PickerContent(model: model, messages: .uploader, imageLoader: NoImages()) { source in
+        Task { model.upload(await picker.pick(from: source, multiple: model.multiple, accept: model.types.contentTypes)) }
+      })
     default:
       Issue.record("Unknown view in \(name)")
       return
@@ -227,7 +235,9 @@ import ViewInspector
     private let lock = NSLock()
     private var picks: [[PickedFile]] = []
     func queue(_ files: [PickedFile]) { lock.withLock { picks.append(files) } }
-    func pick(multiple: Bool, accept: [UTType]) async -> [PickedFile] { lock.withLock { picks.isEmpty ? [] : picks.removeFirst() } }
+    func pick(from source: CalmLensFileSource, multiple: Bool, accept: [UTType]) async -> [PickedFile] {
+      lock.withLock { picks.isEmpty ? [] : picks.removeFirst() }
+    }
   }
 
   /// The app's player: shows what it plays and where it resumes, and keeps the source to fail it.

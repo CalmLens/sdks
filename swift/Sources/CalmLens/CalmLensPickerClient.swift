@@ -79,16 +79,20 @@ public struct PickerQuery: Sendable, Equatable {
   /// The folder to list, `/` for the top. Ignored while searching.
   public var folder: String
   public var search: String?
+  /// Assets to look up, such as files the picker just uploaded: the page holds those of them it
+  /// lists, from every folder, in place of a folder or a search.
+  public var ids: [String]?
   /// File types to list, as in an HTML `accept` attribute: `image/*`, `video/mp4`.
   public var accept: String?
   public var cursor: String?
   public var limit: Int
 
-  public init(folder: String = "/", search: String? = nil, accept: String? = nil, cursor: String? = nil,
+  public init(folder: String = "/", search: String? = nil, ids: [String]? = nil, accept: String? = nil, cursor: String? = nil,
     limit: Int = CalmLensPickerClient.pageSize)
   {
     self.folder = folder
     self.search = search
+    self.ids = ids
     self.accept = accept
     self.cursor = cursor
     self.limit = limit
@@ -122,11 +126,17 @@ public actor CalmLensPickerClient {
     connection = try Connection(baseURL: baseURL, transport: transport, timeout: timeout, maxRetries: 0, retryBaseDelay: 0)
   }
 
-  /// One page of assets and the folder's subfolders (none while searching).
+  /// One page of assets and the folder's subfolders (none while searching or looking up `ids`).
   public func list(_ query: PickerQuery) async throws -> PickerPage {
     var params: [(String, String)] = []
     let search = query.search?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-    if search.isEmpty { params.append(("folder", query.folder)) } else { params.append(("search", search)) }
+    if let ids = query.ids {
+      params.append(("ids", ids.joined(separator: ",")))
+    } else if search.isEmpty {
+      params.append(("folder", query.folder))
+    } else {
+      params.append(("search", search))
+    }
     if let accept = query.accept, !accept.isEmpty { params.append(("accept", accept)) }
     if let cursor = query.cursor { params.append(("cursor", cursor)) }
     params.append(("limit", String(query.limit)))

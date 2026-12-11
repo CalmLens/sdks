@@ -3294,6 +3294,12 @@
           }
         },
         {
+          "expect": {
+            "id": "picker.add.files",
+            "exists": false
+          }
+        },
+        {
           "tap": "picker.asset.asset_a"
         },
         {
@@ -4289,6 +4295,465 @@
             "text": {
               "message": "uploader.picker/token-invalid"
             }
+          }
+        }
+      ]
+    },
+    {
+      "name": "a file added from the device uploads, and the picker chooses it once it lists it",
+      "view": "picker",
+      "props": {
+        "siteId": "site_ui",
+        "pickerToken": "pkt_ui",
+        "uploaderId": "upl_ui",
+        "uploadToken": "upt_ui"
+      },
+      "exchanges": [
+        {
+          "request": {
+            "method": "GET",
+            "path": "/v1/sites/site_ui/picker/assets",
+            "query": [
+              [
+                "folder",
+                "/"
+              ],
+              [
+                "limit",
+                "40"
+              ]
+            ],
+            "headers": {
+              "authorization": "Bearer pkt_ui"
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "items": [
+                {
+                  "id": "asset_a",
+                  "name": "asset_a.jpg",
+                  "mimeType": "image/jpeg",
+                  "kind": "image",
+                  "size": 1024,
+                  "width": 800,
+                  "height": 600,
+                  "folder": "/",
+                  "createdAt": 1765000000000,
+                  "url": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_a",
+                  "previewUrl": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_a/preview",
+                  "altText": null
+                }
+              ],
+              "folders": [],
+              "nextCursor": null
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/v1/uploaders/upl_ui/assets",
+            "query": [
+              [
+                "wait",
+                "false"
+              ],
+              [
+                "contentType",
+                "image/png"
+              ],
+              [
+                "sizeInBytes",
+                "70"
+              ]
+            ],
+            "headers": {
+              "authorization": "Bearer upt_ui"
+            }
+          },
+          "response": {
+            "status": 202,
+            "body": {
+              "id": "asset_new",
+              "name": "kite.png",
+              "uploaderId": "upl_ui",
+              "createdAt": 1765000000000,
+              "upload": {
+                "status": "completed",
+                "partsReceived": null
+              },
+              "classification": {
+                "status": "completed",
+                "failureReason": null,
+                "moderation": {
+                  "decision": "allowed"
+                }
+              }
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/v1/sites/site_ui/picker/assets",
+            "query": [
+              [
+                "ids",
+                "asset_new"
+              ],
+              [
+                "limit",
+                "40"
+              ]
+            ],
+            "headers": {
+              "authorization": "Bearer pkt_ui"
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "items": [
+                {
+                  "id": "asset_new",
+                  "name": "asset_new.jpg",
+                  "mimeType": "image/jpeg",
+                  "kind": "image",
+                  "size": 1024,
+                  "width": 800,
+                  "height": 600,
+                  "folder": "/",
+                  "createdAt": 1765000000000,
+                  "url": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_new",
+                  "previewUrl": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_new/preview",
+                  "altText": null
+                }
+              ],
+              "folders": [],
+              "nextCursor": null
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "expect": {
+            "id": "picker.add.files",
+            "label": {
+              "message": "uploader.pickerBrowseFiles"
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "picker.add.photos",
+            "label": {
+              "message": "uploader.pickerPhotoLibrary"
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "picker.asset.asset_a",
+            "exists": true
+          }
+        },
+        {
+          "pick": [
+            {
+              "name": "kite.png",
+              "contentType": "image/png",
+              "bytesBase64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg=="
+            }
+          ]
+        },
+        {
+          "tap": "picker.add.files"
+        },
+        {
+          "expect": {
+            "id": "picker.asset.asset_new",
+            "selected": true
+          }
+        },
+        {
+          "expect": {
+            "id": "uploader.file.0",
+            "exists": false
+          }
+        },
+        {
+          "expect": {
+            "id": "picker.asset.asset_a",
+            "selected": false
+          }
+        },
+        {
+          "tap": "picker.select"
+        },
+        {
+          "chosen": [
+            "asset_new"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "an upload the picker doesn't list stays as a row that says so",
+      "view": "picker",
+      "props": {
+        "siteId": "site_ui",
+        "pickerToken": "pkt_ui",
+        "uploaderId": "upl_ui",
+        "uploadToken": "upt_ui"
+      },
+      "exchanges": [
+        {
+          "request": {
+            "method": "GET",
+            "path": "/v1/sites/site_ui/picker/assets",
+            "query": [
+              [
+                "folder",
+                "/"
+              ],
+              [
+                "limit",
+                "40"
+              ]
+            ],
+            "headers": {
+              "authorization": "Bearer pkt_ui"
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "items": [],
+              "folders": [],
+              "nextCursor": null
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/v1/uploaders/upl_ui/assets",
+            "query": [
+              [
+                "wait",
+                "false"
+              ],
+              [
+                "contentType",
+                "image/png"
+              ],
+              [
+                "sizeInBytes",
+                "70"
+              ]
+            ],
+            "headers": {
+              "authorization": "Bearer upt_ui"
+            }
+          },
+          "response": {
+            "status": 202,
+            "body": {
+              "id": "asset_new",
+              "name": "kite.png",
+              "uploaderId": "upl_ui",
+              "createdAt": 1765000000000,
+              "upload": {
+                "status": "completed",
+                "partsReceived": null
+              },
+              "classification": {
+                "status": "completed",
+                "failureReason": null
+              }
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/v1/sites/site_ui/picker/assets",
+            "query": [
+              [
+                "ids",
+                "asset_new"
+              ],
+              [
+                "limit",
+                "40"
+              ]
+            ],
+            "headers": {
+              "authorization": "Bearer pkt_ui"
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "items": [],
+              "folders": [],
+              "nextCursor": null
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "pick": [
+            {
+              "name": "kite.png",
+              "contentType": "image/png",
+              "bytesBase64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg=="
+            }
+          ]
+        },
+        {
+          "tap": "picker.add.photos"
+        },
+        {
+          "expect": {
+            "id": "uploader.file.0.name",
+            "text": {
+              "literal": "kite.png"
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "uploader.file.0.status",
+            "text": {
+              "message": "uploader.pickerUploadNotListed"
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "picker.asset.asset_new",
+            "exists": false
+          }
+        },
+        {
+          "expect": {
+            "id": "picker.select",
+            "enabled": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "a blocked upload shows its decision and isn't looked up",
+      "view": "picker",
+      "props": {
+        "siteId": "site_ui",
+        "pickerToken": "pkt_ui",
+        "uploaderId": "upl_ui",
+        "uploadToken": "upt_ui"
+      },
+      "exchanges": [
+        {
+          "request": {
+            "method": "GET",
+            "path": "/v1/sites/site_ui/picker/assets",
+            "query": [
+              [
+                "folder",
+                "/"
+              ],
+              [
+                "limit",
+                "40"
+              ]
+            ],
+            "headers": {
+              "authorization": "Bearer pkt_ui"
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "items": [],
+              "folders": [],
+              "nextCursor": null
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/v1/uploaders/upl_ui/assets",
+            "query": [
+              [
+                "wait",
+                "false"
+              ],
+              [
+                "contentType",
+                "image/png"
+              ],
+              [
+                "sizeInBytes",
+                "70"
+              ]
+            ],
+            "headers": {
+              "authorization": "Bearer upt_ui"
+            }
+          },
+          "response": {
+            "status": 202,
+            "body": {
+              "id": "asset_new",
+              "name": "kite.png",
+              "uploaderId": "upl_ui",
+              "createdAt": 1765000000000,
+              "upload": {
+                "status": "completed",
+                "partsReceived": null
+              },
+              "classification": {
+                "status": "completed",
+                "failureReason": null,
+                "moderation": {
+                  "decision": "blocked"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "pick": [
+            {
+              "name": "kite.png",
+              "contentType": "image/png",
+              "bytesBase64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg=="
+            }
+          ]
+        },
+        {
+          "tap": "picker.add.files"
+        },
+        {
+          "expect": {
+            "id": "uploader.file.0.status",
+            "text": {
+              "message": "uploader.blocked"
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "uploader.file.0.remove",
+            "exists": true
           }
         }
       ]

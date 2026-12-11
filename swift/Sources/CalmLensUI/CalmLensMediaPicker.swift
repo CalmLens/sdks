@@ -6,14 +6,26 @@ import SwiftUI
 /// Lets the reader choose one or several of a site's assets: its folders, a search across every
 /// folder, and a grid of files to choose from. It returns each chosen asset's ID and CDN URL, to
 /// show with ``CalmLensAsset`` or keep. It lists with a picker token your server creates for the
-/// site (`sites.createPickerToken`), never an API key. Accessibility identifiers follow the SDK's
-/// UI contract: `picker.search`, `picker.crumb.<n>`, `picker.folder.<n>`, `picker.asset.<id>` with
-/// `.name`, `picker.status`, `picker.retry`, `picker.load-more`, `picker.count`, `picker.select` and
-/// `picker.cancel`.
+/// site (`sites.createPickerToken`), never an API key.
+///
+/// With an uploader of the site, the reader can also add new files: a photo or video from the
+/// camera, the photo library, or the system's document picker, which holds the device's files and
+/// its cloud drives. Each uploads through the uploader, and the picker chooses it once moderation
+/// allows it for everyone. Taking photos needs `NSCameraUsageDescription` in your app's
+/// Info.plist, and videos `NSMicrophoneUsageDescription` too.
+///
+/// Accessibility identifiers follow the SDK's UI contract: `picker.search`, `picker.crumb.<n>`,
+/// `picker.folder.<n>`, `picker.asset.<id>` with `.name`, `picker.status`, `picker.retry`,
+/// `picker.load-more`, `picker.count`, `picker.select`, `picker.cancel` and `picker.add.<source>`,
+/// with the uploader's `uploader.file.<n>` rows for uploads it doesn't list yet.
 public struct CalmLensMediaPicker: View {
   @StateObject private var model: PickerModel
+  @StateObject private var webCheck: WebViewHumanCheck
+  @State private var adding: CalmLensFileSource?
   private let messages: CalmLensMessages
   private let imageLoader: any CalmLensImageLoader
+  private let usesWebCheck: Bool
+  private let filePicker: (any CalmLensFilePicker)?
 
   /// - Parameters:
   ///   - siteId: the site whose assets are listed
@@ -23,26 +35,57 @@ public struct CalmLensMediaPicker: View {
   ///   - maxSelected: the most assets that can be chosen with `multiple`
   ///   - accept: the file types to list, as in an HTML `accept` attribute: `image/*`, `video/mp4`
   ///   - folder: the folder shown first, `/` (the top) by default
+  ///   - uploaderId: an uploader of the site, to let the reader add new files through it
+  ///   - uploadToken: a token your server signed for the reader (`uploadTokens.sign`), when the uploader needs one
+  ///   - uploadTokens: fetches a new upload token from your server for each upload, instead of `uploadToken`
+  ///   - sources: where the reader can add files from, with an uploader; the camera shows only on
+  ///     devices that have one
+  ///   - filePicker: picks the files in place of the system's pickers
   ///   - onSelect: called with the chosen assets when the reader presses the select button
   ///   - onCancel: called when the reader presses the cancel button, which shows only with it
   ///   - onSelectionChange: called whenever the chosen assets change
   public init(siteId: String, pickerToken: String? = nil, pickerTokens: (@Sendable () async throws -> String)? = nil,
-    multiple: Bool = false, maxSelected: Int? = nil, accept: String? = nil, folder: String = "/", baseURL: String? = nil,
-    messages: CalmLensMessages = .uploader, transport: (any CalmLensTransport)? = nil,
-    imageLoader: any CalmLensImageLoader = URLSessionImageLoader(), onSelect: @escaping ([PickedAsset]) -> Void,
-    onCancel: (() -> Void)? = nil, onSelectionChange: (([PickedAsset]) -> Void)? = nil)
+    multiple: Bool = false, maxSelected: Int? = nil, accept: String? = nil, folder: String = "/", uploaderId: String? = nil,
+    uploadToken: String? = nil, uploadTokens: (@Sendable () async throws -> String)? = nil,
+    sources: [CalmLensFileSource] = CalmLensFileSource.allCases, baseURL: String? = nil,
+    cdnBaseURL: String = WebViewHumanCheck.defaultCDNBaseURL, messages: CalmLensMessages = .uploader,
+    humanCheck: (any HumanCheck)? = nil, transport: (any CalmLensTransport)? = nil,
+    imageLoader: any CalmLensImageLoader = URLSessionImageLoader(), filePicker: (any CalmLensFilePicker)? = nil,
+    onSelect: @escaping ([PickedAsset]) -> Void, onCancel: (() -> Void)? = nil, onSelectionChange: (([PickedAsset]) -> Void)? = nil)
   {
+    let webCheck = WebViewHumanCheck(cdnBaseURL: cdnBaseURL)
+    _webCheck = StateObject(wrappedValue: webCheck)
     let client = try? CalmLensPickerClient(siteId: siteId, token: pickerToken, getToken: pickerTokens, baseURL: baseURL,
       transport: transport)
+    let uploader = uploaderId.flatMap {
+      try? CalmLensAppClient(uploaderId: $0, uploadToken: uploadToken, uploadTokens: uploadTokens, baseURL: baseURL,
+        cdnBaseURL: cdnBaseURL, humanCheck: humanCheck ?? webCheck, transport: transport)
+    }
+    // The system's pickers offer only what the device has; an app's own picker offers every source.
+    let offered = filePicker == nil ? AcceptedTypes(accept).available(sources) : sources
     _model = StateObject(wrappedValue: PickerModel(client: client, multiple: multiple, maxSelected: maxSelected, accept: accept,
-      folder: folder, onSelect: onSelect, onCancel: onCancel, onSelectionChange: onSelectionChange))
+      folder: folder, uploads: uploaderId != nil, uploader: uploader, sources: uploaderId == nil ? [] : offered, onSelect: onSelect,
+      onCancel: onCancel,
+      onSelectionChange: onSelectionChange))
     self.messages = messages
     self.imageLoader = imageLoader
+    usesWebCheck = uploaderId != nil && humanCheck == nil
+    self.filePicker = filePicker
   }
 
   public var body: some View {
-    PickerContent(model: model, messages: messages, imageLoader: imageLoader)
-      .task { await model.loadIfNeeded() }
+    VStack(spacing: 0) {
+      if usesWebCheck { CalmLensHumanCheckHost(webCheck) }
+      PickerContent(model: model, messages: messages, imageLoader: imageLoader) { source in
+        if let filePicker {
+          Task { model.upload(await filePicker.pick(from: source, multiple: model.multiple, accept: model.types.contentTypes)) }
+        } else {
+          adding = source
+        }
+      }
+    }
+    .fileSources($adding, multiple: model.multiple, maxCount: model.maxSelected, types: model.types) { model.upload($0) }
+    .task { await model.loadIfNeeded() }
   }
 }
 
@@ -55,6 +98,11 @@ final class PickerModel: ObservableObject {
   let multiple: Bool
   let maxSelected: Int?
   private let accept: String?
+  let types: AcceptedTypes
+  /// Uploads the files the reader adds, when the picker has an uploader.
+  private(set) var uploads: UploaderModel?
+  /// Where the reader can add files from; none without an uploader.
+  let sources: [CalmLensFileSource]
   private let onSelect: ([PickedAsset]) -> Void
   let onCancel: (() -> Void)?
   private let onSelectionChange: (([PickedAsset]) -> Void)?
@@ -72,16 +120,49 @@ final class PickerModel: ObservableObject {
   private var searchTask: Task<Void, Never>?
 
   init(client: CalmLensPickerClient?, multiple: Bool, maxSelected: Int?, accept: String?, folder: String,
-    onSelect: @escaping ([PickedAsset]) -> Void, onCancel: (() -> Void)?, onSelectionChange: (([PickedAsset]) -> Void)?)
+    uploads: Bool = false, uploader: CalmLensAppClient? = nil, sources: [CalmLensFileSource] = [],
+    onSelect: @escaping ([PickedAsset]) -> Void,
+    onCancel: (() -> Void)?, onSelectionChange: (([PickedAsset]) -> Void)?)
   {
     self.client = client
     self.multiple = multiple
     self.maxSelected = maxSelected
     self.accept = accept
+    types = AcceptedTypes(accept)
+    self.sources = sources
     self.folder = Self.normalise(folder)
     self.onSelect = onSelect
     self.onCancel = onCancel
     self.onSelectionChange = onSelectionChange
+    // Without a client the uploader isn't configured, and its rows say so.
+    if uploads {
+      self.uploads = UploaderModel(client: uploader, onUploaded: { [weak self] result in
+        Task { await self?.uploaded(result) }
+      }, onRejected: { _ in })
+    }
+  }
+
+  /// Uploads the files the reader added.
+  func upload(_ files: [PickedFile]) {
+    uploads?.add(files)
+  }
+
+  /// Offers an upload once the picker lists it, chosen as if the reader tapped it; an upload it
+  /// doesn't list, because moderation hasn't allowed it for everyone or it's outside the picker's
+  /// folder or types, keeps its row, which says so.
+  func uploaded(_ result: UploadResult) async {
+    guard let uploads, let client else { return }
+    let shown = uploads.items.first { $0.assetId == result.assetId }
+    // A decision the reader sees that isn't allowed is never listed: its row already says why.
+    if let shown, shown.revealed, shown.decision != "allowed" { return }
+    let found = try? await client.list(PickerQuery(ids: [result.assetId], accept: accept))
+    guard let asset = found?.items.first(where: { $0.id == result.assetId }) else {
+      uploads.unlisted(result.assetId)
+      return
+    }
+    if !items.contains(where: { $0.id == asset.id }) { items.insert(asset, at: 0) }
+    uploads.listed(asset.id)
+    if !isSelected(asset) { toggle(asset) }
   }
 
   static func normalise(_ folder: String) -> String { "/" + folder.split(separator: "/").joined(separator: "/") }
@@ -169,6 +250,8 @@ struct PickerContent: View {
   @ObservedObject var model: PickerModel
   let messages: CalmLensMessages
   let imageLoader: any CalmLensImageLoader
+  /// Asks for files from a source, to upload.
+  let add: (CalmLensFileSource) -> Void
 
   @Environment(\.calmLensStyle) private var style
 
@@ -181,12 +264,16 @@ struct PickerContent: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
-      TextField(messages["pickerSearch"], text: Binding(get: { model.search }, set: { model.setSearch($0) }))
-        .textFieldStyle(.roundedBorder)
-        .accessibilityLabel(messages["pickerSearch"])
-        .accessibilityIdentifier("picker.search")
+      HStack(spacing: 8) {
+        TextField(messages["pickerSearch"], text: Binding(get: { model.search }, set: { model.setSearch($0) }))
+          .textFieldStyle(.roundedBorder)
+          .accessibilityLabel(messages["pickerSearch"])
+          .accessibilityIdentifier("picker.search")
+        if !model.sources.isEmpty { sourceButtons }
+      }
       crumbs
       if !model.folders.isEmpty { folderList }
+      if let uploads = model.uploads { UploadRows(model: uploads, messages: messages) }
       ScrollView {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 8)], spacing: 8) {
           ForEach(model.items) { asset in tile(asset) }
@@ -214,6 +301,39 @@ struct PickerContent: View {
     .padding()
     .foregroundStyle(style.text)
     .background(style.background)
+  }
+
+  /// A button for each place the reader can add files from.
+  private var sourceButtons: some View {
+    HStack(spacing: 4) {
+      ForEach(model.sources, id: \.self) { source in
+        Button { add(source) } label: {
+          Image(systemName: Self.symbol(source)).frame(width: 32, height: 32)
+        }
+        .buttonStyle(.borderless)
+        .tint(style.accent)
+        .accessibilityLabel(messages[Self.label(source)])
+        .accessibilityIdentifier("picker.add.\(source.rawValue)")
+      }
+    }
+    .accessibilityElement(children: .contain)
+    .accessibilityLabel(messages["pickerAdd"])
+  }
+
+  static func symbol(_ source: CalmLensFileSource) -> String {
+    switch source {
+    case .camera: "camera"
+    case .photos: "photo.on.rectangle"
+    case .files: "folder"
+    }
+  }
+
+  static func label(_ source: CalmLensFileSource) -> String {
+    switch source {
+    case .camera: "useCamera"
+    case .photos: "pickerPhotoLibrary"
+    case .files: "pickerBrowseFiles"
+    }
   }
 
   private var crumbs: some View {
@@ -331,5 +451,15 @@ struct PickerContent: View {
     case "document": "doc.text"
     default: "doc"
     }
+  }
+}
+
+/// The rows of the uploads the picker doesn't list yet.
+struct UploadRows: View {
+  @ObservedObject var model: UploaderModel
+  let messages: CalmLensMessages
+
+  var body: some View {
+    ForEach(model.items) { item in UploadRow(item: item, model: model, messages: messages) }
   }
 }

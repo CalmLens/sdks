@@ -248,7 +248,10 @@ const accepts = (accept: string | null, mimeType: string) =>
 const error = (status: number, code: string, message: string) =>
   Response.json({ code, message }, { status, headers: { "access-control-allow-origin": "*" } });
 
-/** `GET /v1/sites/<site>/picker/assets`: a folder's assets and subfolders, or a search's assets. */
+/**
+ * `GET /v1/sites/<site>/picker/assets`: a folder's assets and subfolders, a search's assets, or the
+ * assets asked for by ID, such as the files the picker just uploaded.
+ */
 const pickerList = (request: Request, site: string) => {
   if (site !== SITE) return error(404, "site/not-found", "No such site");
   if (!request.headers.get("authorization")?.startsWith("Bearer pkt_demo")) {
@@ -256,26 +259,32 @@ const pickerList = (request: Request, site: string) => {
   }
   const query = new URL(request.url).searchParams;
   const search = query.get("search")?.trim().toLowerCase();
+  const ids = query.get("ids")?.split(",");
   const folder = query.get("folder") ?? "/";
   const accept = query.get("accept");
   const offset = Number(query.get("cursor") ?? 0);
   const limit = Math.min(Number(query.get("limit") ?? 40), 100);
   const matching = assets
     .filter((asset) =>
-      search ? asset.name.toLowerCase().includes(search) : asset.folder === folder,
+      ids
+        ? ids.includes(asset.id)
+        : search
+          ? asset.name.toLowerCase().includes(search)
+          : asset.folder === folder,
     )
     .filter((asset) => accepts(accept, asset.mimeType))
     .sort((a, b) => b.createdAt - a.createdAt);
   const page = matching.slice(offset, offset + limit);
   const prefix = folder === "/" ? "/" : `${folder}/`;
-  const folders = search
-    ? []
-    : [...new Set(assets.map((asset) => asset.folder))]
-        .filter((path) => path.startsWith(prefix) && path !== folder)
-        .map((path) => prefix + path.slice(prefix.length).split("/")[0])
-        .filter((path, index, all) => all.indexOf(path) === index)
-        .sort()
-        .map((path) => ({ path, name: path.split("/").pop() }));
+  const folders =
+    search || ids
+      ? []
+      : [...new Set(assets.map((asset) => asset.folder))]
+          .filter((path) => path.startsWith(prefix) && path !== folder)
+          .map((path) => prefix + path.slice(prefix.length).split("/")[0])
+          .filter((path, index, all) => all.indexOf(path) === index)
+          .sort()
+          .map((path) => ({ path, name: path.split("/").pop() }));
   return Response.json({
     items: page.map((asset) => picked(request, asset)),
     folders,
@@ -318,7 +327,19 @@ const startUpload = async (request: Request, uploader: string) => {
     return error(401, "upload-token/invalid", "The upload token is not valid");
   }
   const query = new URL(request.url).searchParams;
-  const form = await request.formData();
+  // The SDKs send the file part without a filename, which the API accepts but `formData()` reads
+  // as text, so give it one first.
+  const body = Buffer.from(await request.arrayBuffer());
+  const part = body.indexOf('name="file"');
+  const named =
+    part < 0
+      ? body
+      : Buffer.concat([
+          body.subarray(0, part + 11),
+          Buffer.from('; filename="file"'),
+          body.subarray(part + 11),
+        ]);
+  const form = await new Response(named, { headers: request.headers }).formData();
   const options = JSON.parse(String(form.get("options") ?? "{}")) as { name?: string };
   const file = form.get("file");
   if (!(file instanceof Blob)) return error(400, "upload/invalid", "No file");

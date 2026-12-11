@@ -51,7 +51,7 @@ class UiCasesTest(private val name: String) {
       props.get("humanCheckToken")?.asString ?: error("This case runs no human check")
     }
     val picks = ArrayDeque<List<PickedFile>>()
-    val picker = CalmLensFilePicker { _, _ -> picks.removeFirstOrNull() ?: emptyList() }
+    val picker = CalmLensFilePicker { _, _, _ -> picks.removeFirstOrNull() ?: emptyList() }
     var player: CalmLensMediaSource? = null
     var chosen: List<String>? = null
     var cancelled = 0
@@ -91,9 +91,13 @@ class UiCasesTest(private val name: String) {
           multiple = props.get("multiple")?.asBoolean ?: false,
           maxSelected = props.get("maxSelected")?.asInt,
           accept = props.get("accept")?.asString,
+          uploaderId = props.get("uploaderId")?.asString,
+          uploadToken = props.get("uploadToken")?.asString,
           baseUrl = baseUrl,
+          humanCheck = humanCheck,
           transport = script,
           imageLoader = { ImageBitmap(1, 1) },
+          filePicker = picker,
           onCancel = if (props.get("cancellable")?.asBoolean == true) { { cancelled++ } } else null,
         )
       }

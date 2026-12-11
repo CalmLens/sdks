@@ -161,7 +161,11 @@ private fun Library() {
         pickerTokens = { fetchToken("picker") },
         multiple = true,
         maxSelected = 4,
+        // New photos and files upload through the uploader, and the picker chooses them once they're allowed.
+        uploaderId = Config.uploaderId,
+        uploadTokens = { fetchToken("upload") },
         baseUrl = Config.baseUrl,
+        cdnBaseUrl = Config.cdnBaseUrl ?: com.calmlens.android.WebViewHumanCheck.DEFAULT_CDN_BASE_URL,
         onCancel = { picking = false },
       )
     }

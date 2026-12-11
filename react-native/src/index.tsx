@@ -75,11 +75,16 @@ export interface CalmLensCommentsProps {
   style?: StyleProp<ViewStyle>;
 }
 
-/** What the uploader asks your picker for. */
+/** Where the person adds files from: the camera, the photo library, or files and cloud drives. */
+export type CalmLensFileSource = "camera" | "photos" | "files";
+
+/** What the uploader or media picker asks your picker for. */
 export interface PickRequest {
-  /** Whether the uploader takes more than one file. */
+  /** Where the person chose to add files from; the uploader always asks for `files`. */
+  source: CalmLensFileSource;
+  /** Whether the view takes more than one file. */
   multiple: boolean;
-  /** The uploader's `accept` list, such as `image/*`, to limit the picker to those types. */
+  /** The view's `accept` list, such as `image/*`, to limit the picker to those types. */
   accept: string;
 }
 
@@ -162,7 +167,26 @@ export interface CalmLensMediaPickerProps {
   accept?: string;
   /** The folder shown first, `/` (the top) by default. */
   folder?: string;
+  /**
+   * An uploader of the site, to let the person add new files: from the camera, the photo library,
+   * or files and cloud drives. Each uploads through it, and the picker chooses it once moderation
+   * allows it for everyone.
+   */
+  uploaderId?: string;
+  /** A token your server signed for the reader (`uploadTokens.sign`), when the uploader needs one. */
+  uploadToken?: string;
+  /** Fetches a new upload token from your server for each upload, instead of `uploadToken`. */
+  uploadTokens?: () => Promise<string>;
+  /** Where the person can add files from, with `uploaderId`; all three by default. The camera shows only on devices that have one. */
+  sources?: readonly CalmLensFileSource[];
+  /**
+   * Opens your app's picker for a source in place of the system's, and resolves with the picked
+   * files; none when the person cancels.
+   */
+  pick?: (request: PickRequest) => Promise<readonly PickedFile[] | null | undefined>;
   baseUrl?: string;
+  /** The CDN, which serves the human check; `https://cdn.calmlens.com/v1` by default. */
+  cdnBaseUrl?: string;
   messages?: CalmLensMessageOverrides;
   theme?: CalmLensTheme;
   /** Called with the chosen assets when the reader presses the select button. */
@@ -298,6 +322,8 @@ const NativeMediaPicker = nativeView("CalmLensMediaPickerView");
  */
 export function CalmLensMediaPicker({
   pickerTokens,
+  uploadTokens,
+  pick,
   onSelect,
   onCancel,
   onSelectionChange,
@@ -312,6 +338,14 @@ export function CalmLensMediaPicker({
       requestsPickerTokens={pickerTokens !== undefined}
       onPickerTokenRequest={(event: Event<{ requestId: string }>) =>
         answerText(event.nativeEvent.requestId, pickerTokens)
+      }
+      requestsUploadTokens={uploadTokens !== undefined}
+      onUploadTokenRequest={(event: Event<{ requestId: string }>) =>
+        answerText(event.nativeEvent.requestId, uploadTokens)
+      }
+      picksFiles={pick !== undefined}
+      onPickRequest={(event: Event<{ requestId: string } & PickRequest>) =>
+        answerPick(event.nativeEvent, pick)
       }
       cancellable={onCancel !== undefined}
       onChoose={(event: Event<{ assets: PickedAsset[] }>) => onSelect(event.nativeEvent.assets)}
@@ -345,6 +379,17 @@ export function CalmLensComments({
       onCommentPosted={(event: Event<PostedComment>) => onCommentPosted?.(event.nativeEvent)}
       style={style}
     />
+  );
+}
+
+/** Runs the app's picker for a view's request and hands the files back; none when it fails. */
+function answerPick(
+  { requestId, source, multiple, accept }: { requestId: string } & PickRequest,
+  pick: ((request: PickRequest) => Promise<readonly PickedFile[] | null | undefined>) | undefined,
+): void {
+  Promise.resolve(pick?.({ source, multiple, accept })).then(
+    (files) => CalmLens.resolvePick(requestId, files ? [...files] : null),
+    () => CalmLens.resolvePick(requestId, null),
   );
 }
 
@@ -391,13 +436,9 @@ export function CalmLensUploader({
         answerText(event.nativeEvent.requestId, uploadTokens)
       }
       picksFiles={pick !== undefined}
-      onPickRequest={(event: Event<{ requestId: string } & PickRequest>) => {
-        const { requestId, multiple, accept } = event.nativeEvent;
-        Promise.resolve(pick?.({ multiple, accept })).then(
-          (files) => CalmLens.resolvePick(requestId, files ? [...files] : null),
-          () => CalmLens.resolvePick(requestId, null),
-        );
-      }}
+      onPickRequest={(event: Event<{ requestId: string } & PickRequest>) =>
+        answerPick(event.nativeEvent, pick)
+      }
       onUploaded={(event: Event<UploadedFile>) => onUploaded?.(event.nativeEvent)}
       onRejected={(event: Event<UploadedFile>) => onRejected?.(event.nativeEvent)}
       style={style}

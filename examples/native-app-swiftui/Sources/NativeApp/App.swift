@@ -131,7 +131,10 @@ struct LibraryTab: View {
       .navigationTitle("Library")
       .sheet(isPresented: $picking) {
         CalmLensMediaPicker(
-          siteId: config.siteId, pickerTokens: config.tokens("picker"), multiple: true, maxSelected: 4, baseURL: config.baseURL,
+          siteId: config.siteId, pickerTokens: config.tokens("picker"), multiple: true, maxSelected: 4,
+          // New photos and files upload through the uploader, and the picker chooses them once they're allowed.
+          uploaderId: config.uploaderId, uploadTokens: config.tokens("upload"), baseURL: config.baseURL,
+          cdnBaseURL: config.cdnBaseURL ?? WebViewHumanCheck.defaultCDNBaseURL,
           onSelect: { assets in
             chosen = assets
             picking = false

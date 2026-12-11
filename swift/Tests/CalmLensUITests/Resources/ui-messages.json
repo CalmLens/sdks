@@ -136,6 +136,10 @@
     "pickerSelectedCount": "{count} selected",
     "pickerSelect": "Select",
     "pickerCancel": "Cancel",
+    "pickerAdd": "Add files",
+    "pickerPhotoLibrary": "Photo library",
+    "pickerBrowseFiles": "Browse files",
+    "pickerUploadNotListed": "Uploaded, but it can't be chosen here.",
     "picker/token-expired": "This picker has expired. Please reopen it.",
     "picker/token-invalid": "This picker can't show these files. Please reopen it.",
     "picker/rate-limited": "Too many requests. Please wait a minute and try again."

@@ -41,17 +41,22 @@ public final class CalmLensPickerClient {
   }
 
   /**
-   * What to list: a folder, or a search across every folder.
+   * What to list: a folder, a search across every folder, or given assets.
    *
    * @param folder the folder to list, {@code /} for the top; ignored while searching
    * @param search what to search for, or null
+   * @param ids assets to look up, such as files the picker just uploaded: the page holds those of
+   *     them it lists, from every folder, in place of a folder or a search; or null
    * @param accept the file types to list, as in an HTML {@code accept} attribute ({@code image/*}), or null
    * @param cursor the page to list, from the previous page's {@code nextCursor}, or null for the first
    * @param limit the most assets in the page
    */
-  public record PickerQuery(String folder, String search, String accept, String cursor, int limit) {
+  public record PickerQuery(String folder, String search, List<String> ids, String accept, String cursor, int limit) {
     /** @param folder the folder to list @return a query for its first page */
-    public static PickerQuery folder(String folder) { return new PickerQuery(folder, null, null, null, PAGE_SIZE); }
+    public static PickerQuery folder(String folder) { return new PickerQuery(folder, null, null, null, null, PAGE_SIZE); }
+
+    /** @param ids the assets to look up @return a query for those the picker lists */
+    public static PickerQuery ids(List<String> ids) { return new PickerQuery("/", null, List.copyOf(ids), null, null, PAGE_SIZE); }
   }
 
   private final String siteId;
@@ -75,7 +80,7 @@ public final class CalmLensPickerClient {
   public String siteId() { return siteId; }
 
   /**
-   * One page of assets and the folder's subfolders (none while searching).
+   * One page of assets and the folder's subfolders (none while searching or looking up ids).
    *
    * @param query what to list
    * @return the page
@@ -83,7 +88,8 @@ public final class CalmLensPickerClient {
   public PickerPage list(PickerQuery query) {
     List<String[]> params = new ArrayList<>();
     String search = query.search() == null ? "" : query.search().trim();
-    if (search.isEmpty()) params.add(new String[] {"folder", query.folder() == null ? "/" : query.folder()});
+    if (query.ids() != null) params.add(new String[] {"ids", String.join(",", query.ids())});
+    else if (search.isEmpty()) params.add(new String[] {"folder", query.folder() == null ? "/" : query.folder()});
     else params.add(new String[] {"search", search});
     if (query.accept() != null && !query.accept().isEmpty()) params.add(new String[] {"accept", query.accept()});
     if (query.cursor() != null) params.add(new String[] {"cursor", query.cursor()});

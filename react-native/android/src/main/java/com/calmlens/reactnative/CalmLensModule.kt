@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.dp
 import com.calmlens.android.CalmLensAsset
 import com.calmlens.android.CalmLensComments
 import com.calmlens.android.CalmLensFilePicker
+import com.calmlens.android.CalmLensFileSource
 import com.calmlens.android.CalmLensMediaPicker
 import com.calmlens.android.CalmLensMediaSource
 import com.calmlens.android.CalmLensMessages
@@ -101,7 +102,16 @@ data class CalmLensMediaPickerProps(
   val accept: String? = null,
   val folder: String = "/",
   val cancellable: Boolean = false,
+  val uploaderId: String? = null,
+  val uploadToken: String? = null,
+  /** Whether JavaScript supplies a new upload token for each upload, through onUploadTokenRequest. */
+  val requestsUploadTokens: Boolean = false,
+  /** Where the reader can add files from: `camera`, `photos` and `files`. */
+  val sources: List<String> = listOf("camera", "photos", "files"),
+  /** Whether JavaScript runs the app's picker, through onPickRequest. */
+  val picksFiles: Boolean = false,
   val baseUrl: String? = null,
+  val cdnBaseUrl: String? = null,
   val messages: Map<String, String> = emptyMap(),
   val theme: String? = null,
 ) : ComposeProps
@@ -173,8 +183,10 @@ class CalmLensModule : Module() {
           null
         }
         val picker = if (props.picksFiles) {
-          CalmLensFilePicker { multiple, accept ->
-            PickRequests.request { onPickRequest(it + mapOf("multiple" to multiple, "accept" to props.accept.joinToString(","))) }
+          CalmLensFilePicker { source, multiple, _ ->
+            PickRequests.request {
+              onPickRequest(it + mapOf("source" to source.name.lowercase(), "multiple" to multiple, "accept" to props.accept.joinToString(",")))
+            }
           }
         } else {
           null
@@ -230,13 +242,33 @@ class CalmLensModule : Module() {
       val onCancel by Event<Map<String, Any?>>()
       val onSelectionChange by Event<Map<String, Any?>>()
       val onPickerTokenRequest by Event<Map<String, Any?>>()
+      val onUploadTokenRequest by Event<Map<String, Any?>>()
+      val onPickRequest by Event<Map<String, Any?>>()
       Content { props ->
         val tokens = if (props.requestsPickerTokens) {
           CalmLensPickerClient.TokenProvider { TextRequests.request { onPickerTokenRequest(it) } }
         } else {
           null
         }
-        key(props.siteId, props.pickerToken, props.requestsPickerTokens, props.multiple, props.maxSelected, props.accept, props.folder, props.baseUrl) {
+        val uploadTokens = if (props.requestsUploadTokens) {
+          CalmLensAppClient.UploadTokenProvider { TextRequests.request { onUploadTokenRequest(it) } }
+        } else {
+          null
+        }
+        val picker = if (props.picksFiles) {
+          CalmLensFilePicker { source, multiple, _ ->
+            PickRequests.request {
+              onPickRequest(it + mapOf("source" to source.name.lowercase(), "multiple" to multiple, "accept" to (props.accept ?: "")))
+            }
+          }
+        } else {
+          null
+        }
+        val sources = props.sources.mapNotNull { id -> CalmLensFileSource.entries.firstOrNull { it.name.lowercase() == id } }
+        key(
+          props.siteId, props.pickerToken, props.requestsPickerTokens, props.multiple, props.maxSelected, props.accept, props.folder,
+          props.uploaderId, props.uploadToken, props.requestsUploadTokens, props.sources, props.picksFiles, props.baseUrl, props.cdnBaseUrl,
+        ) {
           Styled(props.theme) {
             CalmLensMediaPicker(
               siteId = props.siteId,
@@ -247,8 +279,14 @@ class CalmLensModule : Module() {
               maxSelected = props.maxSelected,
               accept = props.accept,
               folder = props.folder,
+              uploaderId = props.uploaderId,
+              uploadToken = if (props.requestsUploadTokens) null else props.uploadToken,
+              uploadTokens = uploadTokens,
+              sources = sources,
               baseUrl = props.baseUrl,
+              cdnBaseUrl = props.cdnBaseUrl ?: WebViewHumanCheck.DEFAULT_CDN_BASE_URL,
               messages = CalmLensMessages.uploader.with(props.messages),
+              filePicker = picker,
               onCancel = if (props.cancellable) { { onCancel(emptyMap()) } } else null,
               onSelectionChange = { assets -> onSelectionChange(mapOf("assets" to assets.map(::asset))) },
             )

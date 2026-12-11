@@ -79,6 +79,14 @@ export interface CalmLensMessages {
   pickerSelectedCount: string;
   pickerSelect: string;
   pickerCancel: string;
+  /** The native media picker's buttons that add new files, for screen readers. */
+  pickerAdd: string;
+  /** The native media picker's button that opens the device's photo library. */
+  pickerPhotoLibrary: string;
+  /** The native media picker's button that opens the device's files, cloud drives included. */
+  pickerBrowseFiles: string;
+  /** A file the native media picker uploaded but can't offer: it isn't allowed for everyone, or it's elsewhere. */
+  pickerUploadNotListed: string;
   [errorCode: string]: string;
 }
 
@@ -135,6 +143,10 @@ export const DEFAULT_MESSAGES: CalmLensMessages = {
   pickerSelectedCount: "{count} selected",
   pickerSelect: "Select",
   pickerCancel: "Cancel",
+  pickerAdd: "Add files",
+  pickerPhotoLibrary: "Photo library",
+  pickerBrowseFiles: "Browse files",
+  pickerUploadNotListed: "Uploaded, but it can't be chosen here.",
   "picker/token-expired": "This picker has expired. Please reopen it.",
   "picker/token-invalid": "This picker can't show these files. Please reopen it.",
   "picker/rate-limited": "Too many requests. Please wait a minute and try again.",

@@ -7,7 +7,11 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "bundleIdentifier": "com.calmlens.example.expo",
-      "supportsTablet": true
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSCameraUsageDescription": "Take photos and videos to add to the library.",
+        "NSMicrophoneUsageDescription": "Record sound with the videos you add to the library."
+      }
     },
     "android": {
       "package": "com.calmlens.example.expo"

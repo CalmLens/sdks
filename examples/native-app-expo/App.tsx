@@ -142,7 +142,11 @@ function Library() {
             pickerTokens={() => fetchToken("picker")}
             multiple
             maxSelected={4}
+            // New photos and files upload through the uploader, and the picker chooses them once they're allowed.
+            uploaderId={config.uploaderId}
+            uploadTokens={() => fetchToken("upload")}
             baseUrl={config.baseUrl}
+            cdnBaseUrl={config.cdnBaseUrl}
             onSelect={(assets) => {
               setChosen(assets);
               setPicking(false);

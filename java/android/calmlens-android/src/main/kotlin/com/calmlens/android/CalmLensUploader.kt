@@ -1,9 +1,11 @@
 package com.calmlens.android
 
 import android.content.Context
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -36,6 +38,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.core.content.FileProvider
 import com.calmlens.ErrorCodes
 import com.calmlens.Transport
 import com.calmlens.app.AppUpload
@@ -83,10 +86,25 @@ public class PickedFile(
   }
 }
 
-/** Asks the reader for files; the uploader uses the system's document picker by default. */
+/** Where the reader adds files from. */
+public enum class CalmLensFileSource(internal val id: String) {
+  /** A photo, or a video when only videos are accepted, taken with the device's camera. */
+  CAMERA("camera"),
+
+  /** The system's photo picker. */
+  PHOTOS("photos"),
+
+  /**
+   * The system's document picker: the device's files and the cloud drives installed on it, such as
+   * Google Drive, Dropbox and OneDrive.
+   */
+  FILES("files"),
+}
+
+/** Asks the reader for files; the views use the system's own pickers by default. */
 public fun interface CalmLensFilePicker {
-  /** The files picked, or none when the reader cancelled. */
-  public suspend fun pick(multiple: Boolean, accept: List<String>): List<PickedFile>
+  /** The files picked from [source], or none when the reader cancelled. */
+  public suspend fun pick(source: CalmLensFileSource, multiple: Boolean, accept: List<String>): List<PickedFile>
 }
 
 /** The uploader's outcome for one file. */
@@ -148,7 +166,7 @@ public fun CalmLensUploader(
       Button(
         onClick = {
           scope.launch {
-            for (file in picker.pick(multiple, accept)) state.add(file, scope, onUploaded, onRejected)
+            for (file in picker.pick(CalmLensFileSource.FILES, multiple, accept)) state.add(file, scope, onUploaded, onRejected)
           }
         },
         modifier = Modifier.testTag("uploader.choose"),
@@ -160,7 +178,7 @@ public fun CalmLensUploader(
 }
 
 @Composable
-private fun UploadRow(
+internal fun UploadRow(
   item: UploadItem,
   state: UploaderState,
   messages: CalmLensMessages,
@@ -215,13 +233,20 @@ internal class UploadItem(val key: Int, val file: PickedFile) {
   var decision by mutableStateOf<String?>(null)
   var revealed by mutableStateOf(false)
   var errorCode by mutableStateOf<String?>(null)
+
+  /** The asset, once uploaded. */
+  var assetId by mutableStateOf<String?>(null)
+
+  /** The media picker looked it up and doesn't list it. */
+  var unlisted by mutableStateOf(false)
   var job: Job? = null
 
-  fun message(messages: CalmLensMessages): String = when (stage) {
-    Stage.UPLOADING -> messages["uploading"]
-    Stage.CHECKING -> messages["checking"]
-    Stage.FAILED -> messages.error(errorCode)
-    Stage.COMPLETE -> if (revealed) messages[decision ?: "pending"] else messages["submitted"]
+  fun message(messages: CalmLensMessages): String = when {
+    stage == Stage.UPLOADING -> messages["uploading"]
+    stage == Stage.CHECKING -> messages["checking"]
+    stage == Stage.FAILED -> messages.error(errorCode)
+    unlisted -> messages["pickerUploadNotListed"]
+    else -> if (revealed) messages[decision ?: "pending"] else messages["submitted"]
   }
 }
 
@@ -244,6 +269,16 @@ internal class UploaderState(private val client: CalmLensAppClient) {
   fun remove(item: UploadItem) {
     item.job?.cancel()
     items.remove(item)
+  }
+
+  /** The media picker lists the asset now: its row gives way to the asset's tile. */
+  fun listed(assetId: String) {
+    items.removeAll { it.assetId == assetId }
+  }
+
+  /** The media picker doesn't list the asset, so its row says so. */
+  fun unlisted(assetId: String) {
+    items.firstOrNull { it.assetId == assetId }?.unlisted = true
   }
 
   private suspend fun upload(item: UploadItem, onUploaded: (UploadResult) -> Unit, onRejected: (UploadResult) -> Unit) {
@@ -269,6 +304,7 @@ internal class UploaderState(private val client: CalmLensAppClient) {
       }
       item.revealed = asset.decisionRevealed()
       item.decision = asset.decision()
+      item.assetId = asset.id()
       item.stage = Stage.COMPLETE
       val result = UploadResult(asset.id(), asset.decision(), file)
       if (asset.decision() == "blocked" || asset.decision() == "purged") onRejected(result) else onUploaded(result)
@@ -289,9 +325,45 @@ internal class UploaderState(private val client: CalmLensAppClient) {
   }
 }
 
-/** The system's document picker. */
+/** What an HTML `accept` list, such as `image/ *, application/pdf`, lets the reader add. */
+internal class AcceptedTypes(accept: List<String>) {
+  /** The MIME patterns, lowercased; none accepts everything. */
+  val patterns: List<String> = accept.map { it.trim().lowercase() }.filter { it.isNotEmpty() && it != "*/*" }
+
+  private fun accepts(top: String) = patterns.isEmpty() || patterns.any { it.startsWith("$top/") }
+
+  val images: Boolean get() = accepts("image")
+  val videos: Boolean get() = accepts("video")
+
+  /** The document picker's MIME types: extensions such as `.pdf` aren't types, so they open it to everything. */
+  val documentTypes: Array<String>
+    get() = if (patterns.isEmpty() || patterns.any { !it.contains('/') }) arrayOf("*/*") else patterns.toTypedArray()
+
+  /** The photo picker's filter, or null when it holds nothing these types accept. */
+  val visualMedia: ActivityResultContracts.PickVisualMedia.VisualMediaType?
+    get() = when {
+      images && videos -> ActivityResultContracts.PickVisualMedia.ImageAndVideo
+      images -> ActivityResultContracts.PickVisualMedia.ImageOnly
+      videos -> ActivityResultContracts.PickVisualMedia.VideoOnly
+      else -> null
+    }
+
+  /** The sources among [sources] that can add one of these types on this device. */
+  fun available(context: Context, sources: List<CalmLensFileSource>): List<CalmLensFileSource> = sources.filter {
+    when (it) {
+      CalmLensFileSource.FILES -> true
+      CalmLensFileSource.PHOTOS -> visualMedia != null
+      CalmLensFileSource.CAMERA -> (images || videos) && context.packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)
+    }
+  }
+}
+
+/**
+ * The system's pickers: the document picker, the photo picker and the camera, whose photo or video
+ * is written to a file this library shares through its own `FileProvider`.
+ */
 @Composable
-private fun rememberSystemFilePicker(): CalmLensFilePicker {
+internal fun rememberSystemFilePicker(): CalmLensFilePicker {
   val context = LocalContext.current
   var waiting by remember { mutableStateOf<CompletableDeferred<List<Uri>>?>(null) }
   val single = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
@@ -300,12 +372,48 @@ private fun rememberSystemFilePicker(): CalmLensFilePicker {
   val several = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
     waiting?.complete(uris)
   }
+  val onePhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
+    waiting?.complete(listOfNotNull(uri))
+  }
+  val photos = rememberLauncherForActivityResult(ActivityResultContracts.PickMultipleVisualMedia()) { uris ->
+    waiting?.complete(uris)
+  }
+  var capture by remember { mutableStateOf<Uri?>(null) }
+  val photo = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { taken ->
+    waiting?.complete(if (taken) listOfNotNull(capture) else emptyList())
+  }
+  val video = rememberLauncherForActivityResult(ActivityResultContracts.CaptureVideo()) { taken ->
+    waiting?.complete(if (taken) listOfNotNull(capture) else emptyList())
+  }
   return remember(context) {
-    CalmLensFilePicker { multiple, accept ->
+    CalmLensFilePicker { source, multiple, accept ->
+      val types = AcceptedTypes(accept)
       val result = CompletableDeferred<List<Uri>>()
       waiting = result
-      if (multiple) several.launch(accept.toTypedArray()) else single.launch(accept.toTypedArray())
-      result.await().map { PickedFile.fromUri(context, it) }
+      var names: (Uri) -> String? = { null }
+      when (source) {
+        CalmLensFileSource.FILES -> if (multiple) several.launch(types.documentTypes) else single.launch(types.documentTypes)
+        CalmLensFileSource.PHOTOS -> {
+          val request = PickVisualMediaRequest(types.visualMedia ?: ActivityResultContracts.PickVisualMedia.ImageOnly)
+          if (multiple) photos.launch(request) else onePhoto.launch(request)
+        }
+        CalmLensFileSource.CAMERA -> {
+          val isPhoto = types.images
+          val name = "${if (isPhoto) "Photo" else "Video"} ${System.currentTimeMillis() / 1000}.${if (isPhoto) "jpg" else "mp4"}"
+          val uri = cameraFile(context, name)
+          capture = uri
+          names = { name }
+          if (isPhoto) photo.launch(uri) else video.launch(uri)
+        }
+      }
+      result.await().map { PickedFile.fromUri(context, it, name = names(it)) }
     }
   }
+}
+
+/** A new file in the library's shared cache folder, for the camera to write to. */
+private fun cameraFile(context: Context, name: String): Uri {
+  val folder = java.io.File(context.cacheDir, "calmlens-camera").apply { mkdirs() }
+  val file = java.io.File(folder, name)
+  return FileProvider.getUriForFile(context, "${context.packageName}.calmlens.files", file)
 }
