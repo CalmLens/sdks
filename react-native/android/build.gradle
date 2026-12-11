@@ -1,0 +1,38 @@
+// The CalmLens views for React Native on Android: the Jetpack Compose views of
+// com.calmlens:calmlens-android, as Expo views.
+import groovy.json.JsonSlurper
+
+buildscript {
+  repositories {
+    mavenCentral()
+  }
+  dependencies {
+    classpath("org.jetbrains.kotlin.plugin.compose:org.jetbrains.kotlin.plugin.compose.gradle.plugin:${kotlinVersion}")
+  }
+}
+
+apply plugin: 'com.android.library'
+apply plugin: 'expo-module-gradle-plugin'
+apply plugin: 'org.jetbrains.kotlin.plugin.compose'
+
+def packageJson = new JsonSlurper().parse(file('../package.json'))
+
+group = 'com.calmlens'
+version = packageJson.version
+
+android {
+  namespace "com.calmlens.reactnative"
+  defaultConfig {
+    // The CalmLens Java SDK needs java.time.
+    minSdkVersion 26
+  }
+  buildFeatures {
+    compose true
+  }
+}
+
+dependencies {
+  // The same release as this package: the SDKs are versioned together.
+  implementation "com.calmlens:calmlens-android:${packageJson.version}"
+  implementation "com.google.code.gson:gson:2.11.0"
+}

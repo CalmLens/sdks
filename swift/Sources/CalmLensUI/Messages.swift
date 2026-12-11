@@ -1,5 +1,16 @@
 import Foundation
 
+#if SWIFT_PACKAGE
+  private let resources = Bundle.module
+#else
+  // Built into another module (the React Native package's pod), with the messages in its bundle.
+  private final class BundleToken {}
+  private let resources: Bundle = {
+    let host = Bundle(for: BundleToken.self)
+    return host.url(forResource: "CalmLensUI", withExtension: "bundle").flatMap(Bundle.init(url:)) ?? host
+  }()
+#endif
+
 /// The text a CalmLens view shows, by key: the same keys and defaults as the JavaScript and Android
 /// views, from the SDK contract's `ui-messages.json`. Keys other than the named ones are error
 /// codes, so any ``CalmLensError`` code can have its own message. Override some to translate or
@@ -34,7 +45,7 @@ public struct CalmLensMessages: Sendable, Equatable {
   public static let uploader = load("uploader")
 
   private static func load(_ view: String) -> CalmLensMessages {
-    guard let url = Bundle.module.url(forResource: "ui-messages", withExtension: "json"), let data = try? Data(contentsOf: url),
+    guard let url = resources.url(forResource: "ui-messages", withExtension: "json"), let data = try? Data(contentsOf: url),
       let all = try? JSONSerialization.jsonObject(with: data) as? [String: [String: String]], let messages = all[view]
     else { fatalError("CalmLens: ui-messages.json is missing from the library") }
     return CalmLensMessages(messages)

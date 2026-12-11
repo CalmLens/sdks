@@ -1,4 +1,6 @@
-import CalmLens
+#if canImport(CalmLens)
+  import CalmLens
+#endif
 import SwiftUI
 
 /// Loads an image from a URL. The asset view loads with `URLSession` by default.

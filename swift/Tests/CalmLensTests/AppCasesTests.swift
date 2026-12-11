@@ -79,21 +79,7 @@ import Testing
      "decision": asset.decision.map(JSONValue.string) ?? .null]
   }
 
-  static func transform(_ value: JSONValue?) -> CdnTransform? {
-    guard let value else { return nil }
-    if let selector = value.string { return .selector(selector) }
-    func convert(_ value: JSONValue) -> TransformValue {
-      switch value {
-      case .string(let s): return .string(s)
-      case .number(let n): return .number(n)
-      case .bool(let b): return .bool(b)
-      case .array(let items): return .list(items.compactMap { $0.object?.mapValues(convert) })
-      case .object(let o): return .options(o.mapValues(convert))
-      case .null: return .string("")
-      }
-    }
-    return .options(value.object!.mapValues(convert))
-  }
+  static func transform(_ value: JSONValue?) -> CdnTransform? { value.flatMap(CdnTransform.init(json:)) }
 
   static func claims(_ value: JSONValue?) -> ViewerClaims? {
     value.map { ViewerClaims(region: $0["region"]?.string, ageConfirmed: $0["ageConfirmed"]?.bool ?? false) }

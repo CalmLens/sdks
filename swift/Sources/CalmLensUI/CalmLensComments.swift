@@ -1,4 +1,6 @@
-import CalmLens
+#if canImport(CalmLens)
+  import CalmLens
+#endif
 import SwiftUI
 
 /// A comment thread for a site with native apps on: the thread's comments and replies, likes,

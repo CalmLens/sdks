@@ -62,7 +62,8 @@ public struct AssetView: Sendable, Equatable {
   public var still: String?
   public var icon: String?
 
-  package init(kind: String) { self.kind = kind }
+  /// A view of this kind with nothing else set, such as `unavailable`.
+  public init(kind: String) { self.kind = kind }
 
   /// The widths images are offered at when the app gives none.
   public static let defaultImageWidths = [320, 640, 960, 1280, 1920, 2560]

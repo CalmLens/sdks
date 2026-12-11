@@ -1,4 +1,6 @@
-import CalmLens
+#if canImport(CalmLens)
+  import CalmLens
+#endif
 import SwiftUI
 import WebKit
 

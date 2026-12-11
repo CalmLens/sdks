@@ -1,0 +1,46 @@
+{
+  "name": "@calmlens/react-native",
+  "version": "0.48.1",
+  "description": "CalmLens comments, uploads and assets for React Native: the native iOS and Android views.",
+  "license": "MIT",
+  "homepage": "https://calmlens.com/docs/sdk/react-native",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/CalmLens/sdks.git",
+    "directory": "react-native"
+  },
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  },
+  "main": "build/index.js",
+  "types": "build/index.d.ts",
+  "files": [
+    "build",
+    "src",
+    "ios/*.swift",
+    "ios/*.podspec",
+    "ios/vendor",
+    "android/build.gradle",
+    "android/src",
+    "expo-module.config.json"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "check": "tsc --noEmit",
+    "vendor": "node scripts/vendor-swift.mjs",
+    "prepack": "node scripts/vendor-swift.mjs && tsc"
+  },
+  "peerDependencies": {
+    "expo": ">=57",
+    "react": ">=19",
+    "react-native": ">=0.86"
+  },
+  "devDependencies": {
+    "@types/react": "~19.2.2",
+    "expo": "~57.0.29",
+    "react": "19.2.3",
+    "react-native": "0.86.3",
+    "typescript": "~6.0.3"
+  }
+}
