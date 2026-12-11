@@ -13,8 +13,17 @@ GlobalRegistrator.register({
 });
 
 // Waits for DOM changes allow for a busy machine, so a slow render isn't reported as a failure.
-const { configure } = await import("@testing-library/dom");
+const { configure, prettyDOM } = await import("@testing-library/dom");
 configure({ asyncUtilTimeout: 5000 });
+
+// A failed `expect` on an element prints its markup. Bun would otherwise inspect its whole
+// object graph (listeners, the framework's internals), which takes seconds on Linux on every
+// retry of a `waitFor`, so a wait for an element to leave ran out of time.
+Object.defineProperty(Element.prototype, Symbol.for("nodejs.util.inspect.custom"), {
+  value(this: Element) {
+    return prettyDOM(this, 2000, { highlight: false }) || `<${this.localName}>`;
+  },
+});
 
 const here = import.meta.dir;
 const { compile } = await import("svelte/compiler");

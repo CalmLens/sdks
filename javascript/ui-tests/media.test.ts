@@ -184,8 +184,12 @@ describe("CalmLensVideo with hls.js", () => {
       loaded.length = 0;
       mounted = binding.mount("video", { src: ASSET });
       const video = mounted.container.querySelector("video")!;
+      // Compared as plain values: Bun on Linux runs out of memory formatting a happy-dom element
+      // into the failure message each retry builds before hls.js has loaded.
       await waitFor(() =>
-        expect(loaded).toEqual([{ stream: `${ASSET}/hls/index.m3u8`, media: video }]),
+        expect(loaded.map(({ stream, media }) => ({ stream, video: media === video }))).toEqual([
+          { stream: `${ASSET}/hls/index.m3u8`, video: true },
+        ]),
       );
       expect(video.hasAttribute("src")).toBe(false);
       mounted.unmount();
