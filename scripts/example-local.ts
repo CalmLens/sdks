@@ -451,7 +451,17 @@ export async function provisionLocalExample(id: string): Promise<Provisioned> {
   let uploaderId: string | undefined;
   if (example.preset) {
     const presetName = `${example.name} local uploads`;
-    const settings = { name: presetName, enabled: true, folderId: null, ...example.preset };
+    // An uploader belongs to a site, which holds the origins browsers may upload from.
+    const { allowedOrigins: origins, ...uploader } = example.preset;
+    const siteName = `${example.name} local`;
+    type Site = { id: string; name: string };
+    const site = (
+      await request<{ items: Site[] }>(`/projects/${project.id}/sites?pageSize=100`)
+    ).items.find((item) => item.name === siteName);
+    const siteId = site
+      ? (await request<Site>(`/sites/${site.id}`, { origins }, "PATCH")).id
+      : (await request<Site>(`/projects/${project.id}/sites`, { name: siteName, origins })).id;
+    const settings = { name: presetName, enabled: true, folderId: null, siteId, ...uploader };
     const existing = await find<{ id: string; name: string }>(
       `/projects/${project.id}/uploaders/page`,
       (item) => item.name === presetName,
