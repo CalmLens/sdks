@@ -32,19 +32,21 @@ const COMMENT_IMPORT_MAX_LINES: usize = 1_000;
 /// The name an imported author without one gets, as the API gives it.
 const DEFAULT_COMMENTER_NAME: &str = "Reader";
 
-const SITE_CREATE_KEYS: [&str; 6] = [
+const SITE_CREATE_KEYS: [&str; 7] = [
     "name",
     "origins",
     "defaultFolderId",
     "humanCheck",
+    "nativeApps",
     "comments",
     "theme",
 ];
-const SITE_UPDATE_KEYS: [&str; 7] = [
+const SITE_UPDATE_KEYS: [&str; 8] = [
     "name",
     "origins",
     "defaultFolderId",
     "humanCheck",
+    "nativeApps",
     "comments",
     "theme",
     "revision",
@@ -186,6 +188,15 @@ fn check_enum(value: Option<&Value>, path: &str, values: &[&str]) -> Outcome<()>
     match value.and_then(Value::as_str) {
         Some(text) if values.contains(&text) => Ok(()),
         _ => Err(validation(IssueCode::InvalidValue, path, value)),
+    }
+}
+
+/// A body's `nativeApps`: a boolean; `None` when left out.
+fn check_native_apps(sent: Option<&Value>) -> Outcome<Option<bool>> {
+    match sent {
+        None => Ok(None),
+        Some(Value::Bool(value)) => Ok(Some(*value)),
+        Some(_) => Err(validation(IssueCode::InvalidType, "nativeApps", sent)),
     }
 }
 
@@ -637,6 +648,7 @@ impl Backend {
             .unwrap_or(Value::Null);
         let human_check =
             check_human_check(body.get("humanCheck"))?.unwrap_or_else(|| "invisible".into());
+        let native_apps = check_native_apps(body.get("nativeApps"))?.unwrap_or(false);
         let settings = check_comment_settings(body.get("comments"), "comments")?;
         let theme = check_site_theme(body.get("theme"), "theme")?;
         let project = self.options.project_id.clone();
@@ -659,6 +671,7 @@ impl Backend {
             "origins": origins,
             "defaultFolderId": default_folder_id,
             "humanCheck": human_check,
+            "nativeApps": native_apps,
             "comments": resolve_comment_settings(settings.as_ref(), &default_comment_settings()),
             "theme": resolve_site_theme(theme.as_ref(), &default_site_theme()),
             // The mock makes no avatar uploader: its commenters never have pictures.
@@ -720,6 +733,7 @@ impl Backend {
         };
         let default_folder_id = self.check_site_folder_id(body.get("defaultFolderId"))?;
         let human_check = check_human_check(body.get("humanCheck"))?;
+        let native_apps = check_native_apps(body.get("nativeApps"))?;
         let settings = check_comment_settings(body.get("comments"), "comments")?;
         let theme = check_site_theme(body.get("theme"), "theme")?;
         let revision = body.get("revision");
@@ -745,6 +759,9 @@ impl Backend {
         }
         if let Some(human_check) = human_check {
             site["humanCheck"] = human_check;
+        }
+        if let Some(native_apps) = native_apps {
+            site["nativeApps"] = native_apps.into();
         }
         site["comments"] = resolve_comment_settings(settings.as_ref(), &site["comments"]);
         site["theme"] = resolve_site_theme(theme.as_ref(), &site["theme"]);

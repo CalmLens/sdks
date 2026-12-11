@@ -19,6 +19,7 @@ declare const SITE_SCHEMA: zod.ZodObject<{
     invisible: "invisible";
     off: "off";
   }>;
+  nativeApps: zod.ZodBoolean;
   avatarUploaderId: zod.ZodNullable<zod.ZodString>;
   comments: zod.ZodObject<{
     enabled: zod.ZodBoolean;
@@ -68,6 +69,7 @@ declare const SITE_CREATE_BODY_SCHEMA: zod.ZodObject<{
     invisible: "invisible";
     off: "off";
   }>>;
+  nativeApps: zod.ZodOptional<zod.ZodBoolean>;
   comments: zod.ZodOptional<zod.ZodObject<{
     enabled: zod.ZodOptional<zod.ZodBoolean>;
     signIn: zod.ZodOptional<zod.ZodObject<{
@@ -113,6 +115,7 @@ declare const SITE_UPDATE_BODY_SCHEMA: zod.ZodObject<{
     invisible: "invisible";
     off: "off";
   }>>;
+  nativeApps: zod.ZodOptional<zod.ZodBoolean>;
   comments: zod.ZodOptional<zod.ZodObject<{
     enabled: zod.ZodOptional<zod.ZodBoolean>;
     signIn: zod.ZodOptional<zod.ZodObject<{

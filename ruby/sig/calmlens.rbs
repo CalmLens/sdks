@@ -311,9 +311,9 @@ module CalmLens
 
   class Sites < Resource
     def list: (?cursor: String, ?page_size: Integer, ?request_options: request_options) -> SitePage
-    def create: (name: String, origins: Array[String], ?default_folder_id: String?, ?human_check: human_check_mode, ?comments: comment_settings_input, ?theme: site_theme_input, ?request_options: request_options) -> Site
+    def create: (name: String, origins: Array[String], ?default_folder_id: String?, ?human_check: human_check_mode, ?native_apps: bool, ?comments: comment_settings_input, ?theme: site_theme_input, ?request_options: request_options) -> Site
     def retrieve: (String site_id, ?request_options: request_options) -> Site
-    def update: (String site_id, ?name: String, ?origins: Array[String], ?default_folder_id: String?, ?human_check: human_check_mode, ?comments: comment_settings_input, ?theme: site_theme_input, ?revision: Integer, ?request_options: request_options) -> Site
+    def update: (String site_id, ?name: String, ?origins: Array[String], ?default_folder_id: String?, ?human_check: human_check_mode, ?native_apps: bool, ?comments: comment_settings_input, ?theme: site_theme_input, ?revision: Integer, ?request_options: request_options) -> Site
     def delete: (String site_id, ?request_options: request_options) -> nil
     def list_assets: (String site_id, ?cursor: String, ?page_size: Integer, ?sort: sort, ?filter: String?, ?trashed: bool, ?uploader_id: String, ?request_options: request_options) -> AssetPage
     def list_authors: (String site_id, ?cursor: String, ?page_size: Integer, ?status: author_status, ?sort: sort, ?request_options: request_options) -> AuthorPage

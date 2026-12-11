@@ -1830,6 +1830,9 @@ class Site(CalmLensObject):
     #: How the site checks visitors are people before they post a comment or start an upload
     #: through one of its uploaders.
     human_check: Union[HumanCheckMode, str]
+    #: Whether the site's native and React Native apps, which send no ``Origin``, may upload and
+    #: comment.
+    native_apps: bool
     comments: CommentSettings
     #: How the site's comments and uploaders look.
     theme: SiteTheme

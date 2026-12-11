@@ -8638,6 +8638,9 @@ pub struct Site {
     /// How the site checks visitors are people before they post a comment or start an upload
     /// through one of its uploaders. Server uploads with an API key are never checked.
     pub human_check: SiteHumanCheck,
+    /// Whether the site's native and React Native apps, which send no `Origin`, may upload and
+    /// comment.
+    pub native_apps: bool,
     /// The CalmLens Comments settings.
     pub comments: CommentSettings,
     /// How the site's comments and uploaders look.
@@ -8751,6 +8754,10 @@ pub struct CreateSite {
     /// through one of its uploaders. Server uploads with an API key are never checked. The API's default is `Invisible`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub human_check: Option<SiteHumanCheck>,
+    /// Whether the site's native and React Native apps, which send no `Origin`, may upload and
+    /// comment. The API's default is `false`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub native_apps: Option<bool>,
     /// Comments settings that differ from the defaults.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub comments: Option<CommentSettingsUpdate>,
@@ -8770,6 +8777,7 @@ impl CreateSite {
             origins: origins.into_iter().map(Into::into).collect(),
             default_folder_id: Patch::Missing,
             human_check: None,
+            native_apps: None,
             comments: None,
             theme: None,
         }
@@ -8778,6 +8786,12 @@ impl CreateSite {
     /// through one of its uploaders; `Invisible` unless set.
     pub fn human_check(mut self, value: impl Into<SiteHumanCheck>) -> Self {
         self.human_check = Some(value.into());
+        self
+    }
+    /// Whether the site's native and React Native apps, which send no `Origin`, may upload and
+    /// comment; `false` unless set.
+    pub fn native_apps(mut self, value: bool) -> Self {
+        self.native_apps = Some(value);
         self
     }
     /// The folder new uploads from the site's visitors go into, unless an uploader names its
@@ -8861,6 +8875,10 @@ pub struct UpdateSite {
     /// through one of its uploaders. Server uploads with an API key are never checked.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub human_check: Option<SiteHumanCheck>,
+    /// Whether the site's native and React Native apps, which send no `Origin`, may upload and
+    /// comment.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub native_apps: Option<bool>,
     /// Comments settings to change.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub comments: Option<CommentSettingsUpdate>,
@@ -8881,6 +8899,7 @@ impl UpdateSite {
             origins: None,
             default_folder_id: Patch::Missing,
             human_check: None,
+            native_apps: None,
             comments: None,
             theme: None,
             revision: None,
@@ -8890,6 +8909,12 @@ impl UpdateSite {
     /// through one of its uploaders.
     pub fn human_check(mut self, value: impl Into<SiteHumanCheck>) -> Self {
         self.human_check = Some(value.into());
+        self
+    }
+    /// Whether the site's native and React Native apps, which send no `Origin`, may upload and
+    /// comment.
+    pub fn native_apps(mut self, value: bool) -> Self {
+        self.native_apps = Some(value);
         self
     }
     /// The folder new uploads from the site's visitors go into.

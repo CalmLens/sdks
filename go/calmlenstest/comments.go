@@ -486,7 +486,7 @@ func (m *MockServerClient) listSites(q url.Values) (any, error) {
 
 // createSite creates a site like the API: the 51st site is site/limit-reached.
 func (m *MockServerClient) createSite(body calmlens.JSON, now int64) (any, error) {
-	if err := rejectUnknownKeys(body, "", []string{"name", "origins", "defaultFolderId", "comments", "theme", "humanCheck"}); err != nil {
+	if err := rejectUnknownKeys(body, "", []string{"name", "origins", "defaultFolderId", "comments", "theme", "humanCheck", "nativeApps"}); err != nil {
 		return nil, err
 	}
 	name, err := saneName("name", field(body, "name"))
@@ -517,6 +517,14 @@ func (m *MockServerClient) createSite(body calmlens.JSON, now int64) (any, error
 	} else {
 		humanCheck = "invisible"
 	}
+	nativeApps, hasNativeApps := body["nativeApps"]
+	if hasNativeApps {
+		if _, ok := nativeApps.(bool); !ok {
+			return nil, validation("validation/invalid-type", "nativeApps", nativeApps)
+		}
+	} else {
+		nativeApps = false
+	}
 	count := 0
 	for _, site := range m.DatabaseStorage.Sites {
 		if site["projectId"] == m.options.ProjectID {
@@ -528,7 +536,7 @@ func (m *MockServerClient) createSite(body calmlens.JSON, now int64) (any, error
 	}
 	site := calmlens.JSON{
 		"id": m.options.CreateID("site"), "projectId": m.options.ProjectID, "name": name, "origins": origins,
-		"defaultFolderId": defaultFolderID, "humanCheck": humanCheck, "comments": resolveCommentSettings(comments, defaultCommentSettings()),
+		"defaultFolderId": defaultFolderID, "humanCheck": humanCheck, "nativeApps": nativeApps, "comments": resolveCommentSettings(comments, defaultCommentSettings()),
 		"theme": resolveSiteTheme(theme, defaultSiteTheme()),
 		// The mock makes no avatar uploader: its commenters never have pictures.
 		"avatarUploaderId": nil, "createdAt": now, "updatedAt": now, "revision": int64(1),
@@ -574,7 +582,7 @@ func (m *MockServerClient) siteRoute(method, id, suffix string, body calmlens.JS
 // updateSite changes a site like the API: a revision other than the site's is site/changed, and
 // comments and theme change only the values they hold, signIn included.
 func (m *MockServerClient) updateSite(id string, body calmlens.JSON, now int64) (any, error) {
-	if err := rejectUnknownKeys(body, "", []string{"name", "origins", "defaultFolderId", "comments", "theme", "humanCheck", "revision"}); err != nil {
+	if err := rejectUnknownKeys(body, "", []string{"name", "origins", "defaultFolderId", "comments", "theme", "humanCheck", "nativeApps", "revision"}); err != nil {
 		return nil, err
 	}
 	var name string
@@ -608,6 +616,10 @@ func (m *MockServerClient) updateSite(id string, body calmlens.JSON, now int64) 
 			return nil, err
 		}
 	}
+	nativeApps, hasNativeApps := body["nativeApps"]
+	if _, ok := nativeApps.(bool); hasNativeApps && !ok {
+		return nil, validation("validation/invalid-type", "nativeApps", nativeApps)
+	}
 	revision, hasRevision := body["revision"]
 	if hasRevision && !isInteger(revision) {
 		return nil, validation("validation/invalid-type", "revision", revision)
@@ -630,6 +642,9 @@ func (m *MockServerClient) updateSite(id string, body calmlens.JSON, now int64) 
 	}
 	if hasHumanCheck {
 		site["humanCheck"] = humanCheck
+	}
+	if hasNativeApps {
+		site["nativeApps"] = nativeApps
 	}
 	site["comments"] = resolveCommentSettings(comments, asJSON(site["comments"]))
 	site["theme"] = resolveSiteTheme(theme, asJSON(site["theme"]))

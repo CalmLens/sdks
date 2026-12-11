@@ -102,7 +102,7 @@ module CalmLens
       'projectSettings.get' => %w[].freeze,
       'projectSettings.patch' => %w[revision searchIndexingBudgetUnits settings].freeze,
       'projectSettings.update' => %w[revision searchIndexingBudgetUnits settings].freeze,
-      'sites.create' => %w[comments defaultFolderId humanCheck name origins theme].freeze,
+      'sites.create' => %w[comments defaultFolderId humanCheck name nativeApps origins theme].freeze,
       'sites.delete' => %w[siteId].freeze,
       'sites.importComments' => %w[classify comments siteId].freeze,
       'sites.list' => %w[cursor pageSize].freeze,
@@ -110,7 +110,7 @@ module CalmLens
       'sites.listAuthors' => %w[cursor pageSize siteId sort status].freeze,
       'sites.listUploaders' => %w[cursor pageSize siteId sort].freeze,
       'sites.retrieve' => %w[siteId].freeze,
-      'sites.update' => %w[comments defaultFolderId humanCheck name origins revision siteId theme].freeze,
+      'sites.update' => %w[comments defaultFolderId humanCheck name nativeApps origins revision siteId theme].freeze,
       'text.classify' => %w[
         authorId context externalId externalUrl folderId metadata name overwrite processingOptions siteId tags
         text uploaderId visibility

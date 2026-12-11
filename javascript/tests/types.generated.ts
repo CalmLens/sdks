@@ -1106,6 +1106,7 @@ type T_shared_64 = {
   origins: string[];
   defaultFolderId?: string | null;
   humanCheck: "off" | "invisible" | "always";
+  nativeApps: boolean;
   avatarUploaderId: string | null;
   comments: T_shared_65;
   theme: T_shared_66;
@@ -3548,6 +3549,7 @@ export function checkTypes(): void {
         origins: string[];
         defaultFolderId?: string | null;
         humanCheck?: "off" | "invisible" | "always";
+        nativeApps?: boolean;
         comments?: T_shared_67;
         theme?: T_shared_68;
       },
@@ -3584,6 +3586,7 @@ export function checkTypes(): void {
         origins?: string[];
         defaultFolderId?: string | null;
         humanCheck?: "off" | "invisible" | "always";
+        nativeApps?: boolean;
         comments?: T_shared_67;
         theme?: T_shared_68;
         revision?: number;

@@ -1168,6 +1168,7 @@ const SITE_CREATE_KEYS: readonly string[] = [
   "origins",
   "defaultFolderId",
   "humanCheck",
+  "nativeApps",
   "comments",
   "theme",
 ];
@@ -1183,6 +1184,7 @@ const SITE_UPDATE_KEYS: readonly string[] = [
   "origins",
   "defaultFolderId",
   "humanCheck",
+  "nativeApps",
   "comments",
   "theme",
   "revision",
@@ -1190,6 +1192,12 @@ const SITE_UPDATE_KEYS: readonly string[] = [
 const COMMENT_PREMODERATIONS = ["off", "new-commenters", "all"] as const;
 /** How a site checks visitors are people (HumanCheck.ts); `invisible` when a new site leaves it out. */
 const HUMAN_CHECK_MODES = ["off", "invisible", "always"] as const;
+/** A site body's `nativeApps`: a boolean, or undefined when the body leaves it out. */
+const checkNativeApps = (value: unknown): boolean | undefined => {
+  if (value !== undefined && typeof value !== "boolean")
+    throw invalidField("validation/invalid-type", "nativeApps", value);
+  return value as boolean | undefined;
+};
 const COMMENT_SETTING_BOOLEANS = ["enabled", "reactions", "replyEmails", "avatarUploads"] as const;
 const SITE_THEME_COLORS = ["primary", "background", "surface"] as const;
 /** The longest site origin, page URL and thread title the API takes (Site.ts, Comments.ts). */
@@ -3364,6 +3372,7 @@ export class MockCalmLensApi {
     const comments = checkCommentSettings(body.comments, "comments");
     const theme = checkSiteTheme(body.theme, "theme");
     if (body.humanCheck !== undefined) checkEnum(body.humanCheck, "humanCheck", HUMAN_CHECK_MODES);
+    const nativeApps = checkNativeApps(body.nativeApps);
     if (this.sites.size >= SITES_MAX_PER_PROJECT) throw fail(API_ERROR_CODES.SITE_LIMIT_REACHED);
     const defaultFolderId = (await this.checkSiteFolderId(body.defaultFolderId)) ?? null;
     const now = this.now();
@@ -3374,6 +3383,7 @@ export class MockCalmLensApi {
       origins,
       defaultFolderId,
       humanCheck: (body.humanCheck as Site["humanCheck"] | undefined) ?? "invisible",
+      nativeApps: nativeApps ?? false,
       // The mock makes no avatar uploader: its commenters never have pictures.
       avatarUploaderId: null,
       comments: resolveCommentSettings(comments),
@@ -3398,6 +3408,7 @@ export class MockCalmLensApi {
     const theme = checkSiteTheme(body.theme, "theme");
     const humanCheck = body.humanCheck as Site["humanCheck"] | undefined;
     if (humanCheck !== undefined) checkEnum(humanCheck, "humanCheck", HUMAN_CHECK_MODES);
+    const nativeApps = checkNativeApps(body.nativeApps);
     const { revision } = body;
     if (revision !== undefined && !Number.isInteger(revision))
       throw invalidField("validation/invalid-type", "revision", revision);
@@ -3411,6 +3422,7 @@ export class MockCalmLensApi {
       ...(origins !== undefined && { origins }),
       ...(defaultFolderId !== undefined && { defaultFolderId }),
       ...(humanCheck !== undefined && { humanCheck }),
+      ...(nativeApps !== undefined && { nativeApps }),
       comments: resolveCommentSettings(comments, site.comments),
       ...(theme !== undefined && { theme: resolveSiteTheme(theme, site.theme) }),
       updatedAt: this.now(),

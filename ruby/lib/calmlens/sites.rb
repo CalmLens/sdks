@@ -26,6 +26,8 @@ module CalmLens
     #   a comment or start an upload through one of its uploaders: `off`, `invisible` (runs in the
     #   background and asks for a click only when needed) or `always`, by default `invisible`. Server uploads with an API
     #   key are never checked.
+    # @option options [Boolean] :native_apps whether the site's native and React Native apps, which
+    #   send no `Origin`, may upload and comment; `false` by default
     # @option options [Hash] :comments CalmLens Comments settings; those left out take their defaults
     # @option options [Hash] :theme how the site's comments and uploaders look; values left out take
     #   their defaults
@@ -54,6 +56,8 @@ module CalmLens
     #   a comment or start an upload through one of its uploaders: `off`, `invisible` (runs in the
     #   background and asks for a click only when needed) or `always`. Server uploads with an API
     #   key are never checked.
+    # @option options [Boolean] :native_apps whether the site's native and React Native apps may
+    #   upload and comment
     # @option options [Hash] :comments the comments settings to change
     # @option options [Hash] :theme the theme values to change
     # @option options [Integer] :revision the `revision` you last read, to refuse the update if the

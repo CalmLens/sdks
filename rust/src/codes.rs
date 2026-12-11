@@ -184,7 +184,7 @@ error_codes! {
     CustomDomainUnavailable = "custom-domain/unavailable", 503;
     /// `site/limit-reached` (HTTP 409): This project has the most sites it can have. Delete one you no longer use.
     SiteLimitReached = "site/limit-reached", 409;
-    /// `site/origin-not-allowed` (HTTP 403): This page's origin isn't one of the site's origins. Add it to the site in the portal.
+    /// `site/origin-not-allowed` (HTTP 403): This page's origin isn't one of the site's origins, or the request came from an app and the site doesn't accept apps. Add the origin, or turn on native apps, in the site's settings.
     SiteOriginNotAllowed = "site/origin-not-allowed", 403;
     /// `comments/disabled` (HTTP 403): Comments are switched off for this site.
     CommentsDisabled = "comments/disabled", 403;

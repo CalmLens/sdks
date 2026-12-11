@@ -2786,18 +2786,20 @@ class Sites:
         return _lazy(lambda: self.list(page_size=page_size).auto_paging_iter())
 
     def create(self, *, name: str, origins: List[str], default_folder_id: str | None = _UNSET,
-               human_check: HumanCheckMode = _UNSET, comments: CommentSettingsParams = _UNSET,
-               theme: SiteThemeParams = _UNSET, options: RequestOptions | None = None) -> Site:
+               human_check: HumanCheckMode = _UNSET, native_apps: bool = _UNSET,
+               comments: CommentSettingsParams = _UNSET, theme: SiteThemeParams = _UNSET,
+               options: RequestOptions | None = None) -> Site:
         """Add a site with the ``origins`` its pages load from, such as ``https://example.com``.
         ``default_folder_id`` is the folder new uploads from its visitors go into unless an
         uploader names its own (``None``, the default, is the project's root). ``human_check`` is
         how the site checks visitors are people before they post a comment or start an upload
         through one of its uploaders: ``off``, ``invisible`` (the default: runs in the background
         and asks for a click only when needed) or ``always``; server uploads with an API key are
-        never checked. ``theme`` is how its comments and uploaders look. Comments settings and theme
-        values left out take their defaults."""
+        never checked. ``native_apps`` lets its native and React Native apps, which send no
+        ``Origin``, upload and comment (``False`` by default). ``theme`` is how its comments and
+        uploaders look. Comments settings and theme values left out take their defaults."""
         merged = _merge("sites.create", name=name, origins=origins, default_folder_id=default_folder_id,
-                        human_check=human_check, comments=comments, theme=theme)
+                        human_check=human_check, native_apps=native_apps, comments=comments, theme=theme)
         return _load(Site, self._c._request("POST", self._c._project("sites"), body=merged))
 
     def retrieve(self, *, site_id: str, options: RequestOptions | None = None) -> Site:
@@ -2807,15 +2809,17 @@ class Sites:
 
     def update(self, *, site_id: str, name: str = _UNSET, origins: List[str] = _UNSET,
                default_folder_id: str | None = _UNSET, human_check: HumanCheckMode = _UNSET,
-               comments: CommentSettingsParams = _UNSET, theme: SiteThemeParams = _UNSET,
-               revision: int = _UNSET, options: RequestOptions | None = None) -> Site:
+               native_apps: bool = _UNSET, comments: CommentSettingsParams = _UNSET,
+               theme: SiteThemeParams = _UNSET, revision: int = _UNSET,
+               options: RequestOptions | None = None) -> Site:
         """Change a site's name, origins, default folder (``None`` for the project's root), how it
-        checks visitors are people (``human_check``), comments settings or theme; comments settings
+        checks visitors are people (``human_check``), whether its native apps may upload and comment
+        (``native_apps``), comments settings or theme; comments settings
         and theme values left out stay. Pass the ``revision`` you last read to refuse the update if the site changed
         since."""
         merged = _merge("sites.update", site_id=site_id, name=name, origins=origins,
-                        default_folder_id=default_folder_id, human_check=human_check, comments=comments,
-                        theme=theme, revision=revision)
+                        default_folder_id=default_folder_id, human_check=human_check,
+                        native_apps=native_apps, comments=comments, theme=theme, revision=revision)
         return _load(Site, self._c._request("PATCH", self._path(merged.get("siteId")), body=_without(merged, "siteId")))
 
     def delete(self, *, site_id: str, options: RequestOptions | None = None) -> None:

@@ -888,9 +888,10 @@ _AUTHOR_REASON_MAX_LENGTH = 500
 _SITES_MAX_PER_PROJECT = 50
 _SITE_ORIGINS_MAX = 20
 #: An origin as the API accepts it once trimmed and lowercased: a scheme and host, with no path.
-_SITE_ORIGIN = re.compile(r"https?://[a-z0-9.-]+(:[0-9]{1,5})?")
-_SITE_CREATE_KEYS = ("name", "origins", "defaultFolderId", "humanCheck", "comments", "theme")
-_SITE_UPDATE_KEYS = ("name", "origins", "defaultFolderId", "humanCheck", "comments", "theme", "revision")
+_SITE_ORIGIN = re.compile(r"https?://(?:[a-z0-9.-]+(?::[0-9]{1,5})?|(?:localhost|127\.0\.0\.1):\*)")
+_SITE_CREATE_KEYS = ("name", "origins", "defaultFolderId", "humanCheck", "nativeApps", "comments", "theme")
+_SITE_UPDATE_KEYS = ("name", "origins", "defaultFolderId", "humanCheck", "nativeApps", "comments", "theme",
+                     "revision")
 #: How a site checks visitors are people (HumanCheck.ts); ``invisible`` when a new site leaves it out.
 _HUMAN_CHECK_MODES = ("off", "invisible", "always")
 _SITE_ID = re.compile(r"site_[0-9A-Za-z]{20}")
@@ -4041,12 +4042,16 @@ class MockCalmLensServerClient(CalmLensServerClient):
         theme = _check_site_theme(body.get("theme", _ABSENT), "theme")
         human_check = body.get("humanCheck", "invisible")
         _check_enum(human_check, "humanCheck", _HUMAN_CHECK_MODES)
+        native_apps = body.get("nativeApps", False)
+        if not isinstance(native_apps, bool):
+            raise _invalid_field("validation/invalid-type", "nativeApps", native_apps)
         if len(self._sites) >= _SITES_MAX_PER_PROJECT:
             raise _Failure(error_codes.SITE_LIMIT_REACHED)
         default_folder_id = self._site_folder_id(body.get("defaultFolderId"))
         now = self.now()
         site: dict[str, Any] = {"id": self.create_id("site"), "projectId": self.project_id, "name": name, "origins": origins,
                                 "defaultFolderId": default_folder_id, "humanCheck": human_check,
+                                "nativeApps": native_apps,
                                 "comments": _resolve_comment_settings(comments),
                                 "theme": {**_DEFAULT_SITE_THEME, **(theme or {})},
                                 # The mock makes no avatar uploader: its commenters never have pictures.
@@ -4065,6 +4070,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
         theme = _check_site_theme(body.get("theme", _ABSENT), "theme")
         if "humanCheck" in body:
             _check_enum(body["humanCheck"], "humanCheck", _HUMAN_CHECK_MODES)
+        if "nativeApps" in body and not isinstance(body["nativeApps"], bool):
+            raise _invalid_field("validation/invalid-type", "nativeApps", body["nativeApps"])
         revision = body.get("revision", _ABSENT)
         if revision is not _ABSENT and not _is_whole_number(revision):
             raise _invalid_field("validation/invalid-type", "revision", revision)
@@ -4075,6 +4082,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
             site["defaultFolderId"] = self._site_folder_id(body["defaultFolderId"])
         if "humanCheck" in body:
             site["humanCheck"] = body["humanCheck"]
+        if "nativeApps" in body:
+            site["nativeApps"] = body["nativeApps"]
         if name is not None:
             site["name"] = name
         if origins is not None:

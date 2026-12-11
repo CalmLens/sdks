@@ -57,11 +57,12 @@ final class Sites extends Resource
      * the uploader nor the upload names one. `humanCheck` is how the site checks visitors are people
      * before they post a comment or start an upload through one of its uploaders: `off`, `invisible`
      * (the default; runs in the background and asks for a click only when needed) or `always`.
-     * Server uploads with an API key are never checked.
+     * Server uploads with an API key are never checked. `nativeApps` lets the site's native and
+     * React Native apps, which send no `Origin`, upload and comment (`false` by default).
      *
      * @param array{
      *     name: string, origins: list<string>, defaultFolderId?: ?string, comments?: CommentSettingsParams,
-     *     theme?: SiteThemeParams, humanCheck?: 'off'|'invisible'|'always',
+     *     theme?: SiteThemeParams, humanCheck?: 'off'|'invisible'|'always', nativeApps?: bool,
      * } $params
      * @param RequestOptions $requestOptions
      * @return Site
@@ -84,13 +85,13 @@ final class Sites extends Resource
     }
 
     /**
-     * Changes a site's name, origins, human check, comments settings or theme; comments settings and
+     * Changes a site's name, origins, human check, native apps, comments settings or theme; comments settings and
      * theme values left out stay. Send the `revision` you last read to refuse the update if the site changed since.
      *
      * @param array{
      *     siteId: string, name?: string, origins?: list<string>, defaultFolderId?: ?string,
      *     comments?: CommentSettingsParams, theme?: SiteThemeParams, humanCheck?: 'off'|'invisible'|'always',
-     *     revision?: int,
+     *     nativeApps?: bool, revision?: int,
      * } $params
      * @param RequestOptions $requestOptions
      * @return Site

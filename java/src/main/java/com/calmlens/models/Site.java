@@ -19,6 +19,7 @@ public final class Site extends CalmLensObject {
   @Required private CommentSettings comments;
   @Required private SiteTheme theme;
   @Required private SiteHumanCheck humanCheck;
+  @Required private Boolean nativeApps;
   private String avatarUploaderId;
   @Required @JsonAdapter(EpochMillis.class) private Instant createdAt;
   @JsonAdapter(EpochMillis.class) private Instant updatedAt;
@@ -54,6 +55,9 @@ public final class Site extends CalmLensObject {
    *     checked
    */
   public SiteHumanCheck getHumanCheck() { return required(humanCheck, "humanCheck"); }
+
+  /** @return whether the site's native and React Native apps, which send no {@code Origin}, may upload and comment */
+  public boolean getNativeApps() { return required(nativeApps, "nativeApps"); }
 
   /** @return the uploader commenters' profile pictures go through; empty until the site has one */
   public Optional<String> getAvatarUploaderId() { return Optional.ofNullable(avatarUploaderId); }

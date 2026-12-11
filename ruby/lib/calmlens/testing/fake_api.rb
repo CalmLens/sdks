@@ -3050,12 +3050,13 @@ module CalmLens
       # `POST /projects/:projectId/sites`: the 51st site is `site/limit-reached`.
       def create_site(json)
         invalid!('validation/invalid-type', '', json) unless json.is_a?(Hash)
-        reject_unknown_keys(json, '', %w[name origins defaultFolderId humanCheck comments theme])
+        reject_unknown_keys(json, '', %w[name origins defaultFolderId humanCheck nativeApps comments theme])
         name = check_site_name(MockValidation.at(json, 'name'))
         origins = check_site_origins(MockValidation.at(json, 'origins'))
         comments = check_comment_settings(json, 'comments')
         theme = check_site_theme(json, 'theme')
         check_enum(json['humanCheck'], 'humanCheck', HUMAN_CHECK_MODES) if json.key?('humanCheck')
+        check_native_apps(json)
         fail!(ErrorCodes::SITE_LIMIT_REACHED) if @state.sites.values.count do |site|
           site['projectId'] == @project_id
         end >= SITES_MAX_PER_PROJECT
@@ -3063,6 +3064,7 @@ module CalmLens
         now = @now.call
         site = { 'id' => @create_id.call('site'), 'projectId' => @project_id, 'name' => name, 'origins' => origins,
                  'defaultFolderId' => default_folder, 'humanCheck' => json.fetch('humanCheck', 'invisible'),
+                 'nativeApps' => json.fetch('nativeApps', false),
                  'comments' => resolve_comment_settings(comments),
                  'theme' => DEFAULT_SITE_THEME.merge(theme || {}),
                  # The mock makes no avatar uploader: its readers never have pictures.
@@ -3070,6 +3072,13 @@ module CalmLens
                  'createdAt' => now, 'updatedAt' => now, 'revision' => 1 }
         @state.sites[site['id']] = site
         respond(201, deep_copy(site))
+      end
+
+      def check_native_apps(json)
+        return unless json.key?('nativeApps')
+
+        native_apps = json['nativeApps']
+        invalid!('validation/invalid-type', 'nativeApps', native_apps) unless [true, false].include?(native_apps)
       end
 
       def site(method, parts, query, json)
@@ -3089,12 +3098,14 @@ module CalmLens
       # and `theme` change only the values they hold, `signIn` included.
       def update_site(site_id, json)
         invalid!('validation/invalid-type', '', json) unless json.is_a?(Hash)
-        reject_unknown_keys(json, '', %w[name origins defaultFolderId humanCheck comments theme revision])
+        reject_unknown_keys(json, '', %w[name origins defaultFolderId humanCheck nativeApps comments theme
+                                        revision])
         name = json.key?('name') ? check_site_name(json['name']) : nil
         origins = json.key?('origins') ? check_site_origins(json['origins']) : nil
         comments = check_comment_settings(json, 'comments')
         theme = check_site_theme(json, 'theme')
         check_enum(json['humanCheck'], 'humanCheck', HUMAN_CHECK_MODES) if json.key?('humanCheck')
+        check_native_apps(json)
         revision = json['revision']
         invalid!('validation/invalid-type', 'revision', revision) if json.key?('revision') && !whole_number?(revision)
         site = find_site(site_id)
@@ -3103,6 +3114,7 @@ module CalmLens
         site['name'] = name if name
         site['origins'] = origins if origins
         site['humanCheck'] = json['humanCheck'] if json.key?('humanCheck')
+        site['nativeApps'] = json['nativeApps'] if json.key?('nativeApps')
         site['theme'] = site['theme'].merge(theme) if theme
         site.merge!('comments' => resolve_comment_settings(comments, site['comments']), 'updatedAt' => @now.call,
                     'revision' => site['revision'] + 1)

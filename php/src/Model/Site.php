@@ -20,6 +20,8 @@ use CalmLens\CalmLensObject;
  *   post a comment or start an upload through one of its uploaders: `off`, `invisible` (runs in the
  *   background and asks for a click only when needed) or `always`. Server uploads with an API key are
  *   never checked.
+ * @property-read bool $nativeApps whether the site's native and React Native apps, which send no
+ *   `Origin`, may upload and comment
  * @property-read CommentSettings $comments
  * @property-read SiteTheme $theme how the site's comments and uploaders look
  * @property-read null|string $avatarUploaderId the uploader commenters' profile pictures go through;

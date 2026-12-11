@@ -405,6 +405,7 @@ module CalmLens
     def origins: () -> Array[String]
     def default_folder_id: () -> String?
     def human_check: () -> human_check_mode
+    def native_apps: () -> bool
     def avatar_uploader_id: () -> String?
     def comments: () -> CommentSettings
     def theme: () -> Site::Theme

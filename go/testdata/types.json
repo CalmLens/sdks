@@ -14253,6 +14253,12 @@
               ]
             }
           },
+          "nativeApps": {
+            "location": "body",
+            "schema": {
+              "type": "boolean"
+            }
+          },
           "comments": {
             "location": "body",
             "schema": {
@@ -14363,6 +14369,12 @@
                 "invisible",
                 "always"
               ]
+            }
+          },
+          "nativeApps": {
+            "location": "body",
+            "schema": {
+              "type": "boolean"
             }
           },
           "comments": {
@@ -21445,6 +21457,9 @@
             "always"
           ]
         },
+        "nativeApps": {
+          "type": "boolean"
+        },
         "avatarUploaderId": {
           "anyOf": [
             {
@@ -21477,6 +21492,7 @@
         "name",
         "origins",
         "humanCheck",
+        "nativeApps",
         "avatarUploaderId",
         "comments",
         "theme",

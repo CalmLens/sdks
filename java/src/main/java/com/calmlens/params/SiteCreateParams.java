@@ -13,6 +13,7 @@ public final class SiteCreateParams extends ApiParams {
   private final @Nullable CommentSettingsParams comments;
   private final @Nullable SiteThemeParams theme;
   private final @Nullable SiteHumanCheck humanCheck;
+  private final @Nullable Boolean nativeApps;
   private final @Nullable Patch<String> defaultFolderId;
 
   private SiteCreateParams(Builder builder) {
@@ -22,6 +23,7 @@ public final class SiteCreateParams extends ApiParams {
     this.comments = builder.comments;
     this.theme = builder.theme;
     this.humanCheck = builder.humanCheck;
+    this.nativeApps = builder.nativeApps;
     this.defaultFolderId = builder.defaultFolderId;
   }
 
@@ -43,6 +45,9 @@ public final class SiteCreateParams extends ApiParams {
   /** @return how the site checks visitors are people before they post a comment or start an upload through one of its uploaders: {@code off}, {@code invisible} (runs in the background and asks for a click only when needed) or {@code always}; server uploads with an API key are never checked; defaults to {@code invisible}; empty when unset */
   public java.util.Optional<SiteHumanCheck> getHumanCheck() { return java.util.Optional.ofNullable(humanCheck); }
 
+  /** @return whether the site's native and React Native apps, which send no {@code Origin}, may upload and comment; defaults to {@code false}; empty when unset */
+  public java.util.Optional<Boolean> getNativeApps() { return java.util.Optional.ofNullable(nativeApps); }
+
   /** @return the folder new uploads from the site's visitors go into, through its uploaders and comments, unless an uploader names its own; cleared, the project's root: empty when unset; a cleared option is sent as null (see {@link #isCleared(String)}) */
   public java.util.Optional<String> getDefaultFolderId() { return java.util.Optional.ofNullable(defaultFolderId == null ? null : defaultFolderId.get()); }
 
@@ -59,6 +64,7 @@ public final class SiteCreateParams extends ApiParams {
     private @Nullable CommentSettingsParams comments;
     private @Nullable SiteThemeParams theme;
     private @Nullable SiteHumanCheck humanCheck;
+    private @Nullable Boolean nativeApps;
     private @Nullable Patch<String> defaultFolderId;
 
     private Builder() {}
@@ -92,6 +98,12 @@ public final class SiteCreateParams extends ApiParams {
      * @return this builder
      */
     public Builder setHumanCheck(@Nullable SiteHumanCheck value) { this.humanCheck = value; return this; }
+
+    /**
+     * @param value whether the site's native and React Native apps, which send no {@code Origin}, may upload and comment; defaults to {@code false}; null unsets it
+     * @return this builder
+     */
+    public Builder setNativeApps(@Nullable Boolean value) { this.nativeApps = value; return this; }
 
     /**
      * @param value the folder new uploads from the site's visitors go into, through its uploaders and comments, unless an uploader names its own; cleared, the project's root; null unsets it

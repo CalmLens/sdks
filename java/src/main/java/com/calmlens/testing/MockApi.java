@@ -3846,8 +3846,9 @@ final class MockApi {
   private static final Pattern HTTP_URL = Pattern.compile("^https?://.*", Pattern.DOTALL);
   private static final Pattern HEX_COLOR = Pattern.compile("#[0-9a-fA-F]{6}");
   private static final Pattern EMAIL = Pattern.compile("[^\\s@]+@[^\\s@]+\\.[^\\s@]+");
-  private static final List<String> SITE_CREATE_KEYS = List.of("name", "origins", "defaultFolderId", "humanCheck", "comments", "theme");
-  private static final List<String> SITE_UPDATE_KEYS = List.of("name", "origins", "defaultFolderId", "humanCheck", "comments", "theme", "revision");
+  private static final List<String> SITE_CREATE_KEYS = List.of("name", "origins", "defaultFolderId", "humanCheck", "nativeApps", "comments", "theme");
+  private static final List<String> SITE_UPDATE_KEYS = List.of("name", "origins", "defaultFolderId", "humanCheck", "nativeApps", "comments", "theme",
+      "revision");
   /** How a site checks visitors are people (Site.ts, HUMAN_CHECK_MODES). */
   private static final List<String> HUMAN_CHECK_MODES = List.of("off", "invisible", "always");
   private static final List<String> COMMENT_PREMODERATIONS = List.of("off", "new-commenters", "all");
@@ -4153,6 +4154,7 @@ final class MockApi {
     JsonObject comments = checkCommentSettings(body.get("comments"), "comments");
     JsonObject theme = checkSiteTheme(body.get("theme"), "theme");
     if (body.has("humanCheck")) checkEnum(body.get("humanCheck"), "humanCheck", HUMAN_CHECK_MODES);
+    checkSiteNativeApps(body);
     if (storage.sites.values().stream().filter(s -> projectId.equals(str(s, "projectId"))).count() >= SITES_MAX_PER_PROJECT)
       throw new Failure(ErrorCodes.SITE_LIMIT_REACHED);
     JsonObject site = new JsonObject();
@@ -4162,6 +4164,7 @@ final class MockApi {
     site.add("origins", origins);
     site.add("defaultFolderId", defaultFolderId);
     site.addProperty("humanCheck", body.has("humanCheck") ? body.get("humanCheck").getAsString() : "invisible");
+    site.addProperty("nativeApps", bool(body, "nativeApps"));
     site.add("comments", resolveCommentSettings(comments, defaultCommentSettings()));
     site.add("theme", resolveSiteTheme(theme, defaultSiteTheme()));
     // The mock makes no avatar uploader: its commenters never have pictures.
@@ -4172,6 +4175,13 @@ final class MockApi {
     storage.sites.put(str(site, "id"), site);
     created = true;
     return site;
+  }
+
+  /** A site body's {@code nativeApps}, when it has one, must be a boolean. */
+  private static void checkSiteNativeApps(JsonObject body) throws Failure {
+    JsonElement value = body.get("nativeApps");
+    if (body.has("nativeApps") && !(value.isJsonPrimitive() && value.getAsJsonPrimitive().isBoolean()))
+      throw Failure.validation("validation/invalid-type", "nativeApps", value);
   }
 
   /**
@@ -4187,6 +4197,7 @@ final class MockApi {
     JsonObject comments = checkCommentSettings(body.get("comments"), "comments");
     JsonObject theme = checkSiteTheme(body.get("theme"), "theme");
     if (body.has("humanCheck")) checkEnum(body.get("humanCheck"), "humanCheck", HUMAN_CHECK_MODES);
+    checkSiteNativeApps(body);
     JsonElement revision = body.get("revision");
     if (revision != null && !(revision instanceof JsonPrimitive number && isWhole(number)))
       throw Failure.validation("validation/invalid-type", "revision", revision);
@@ -4196,6 +4207,7 @@ final class MockApi {
     if (origins != null) site.add("origins", origins);
     if (body.has("defaultFolderId")) site.add("defaultFolderId", checkSiteFolder(body.get("defaultFolderId")));
     if (body.has("humanCheck")) site.add("humanCheck", body.get("humanCheck"));
+    if (body.has("nativeApps")) site.add("nativeApps", body.get("nativeApps"));
     site.add("comments", resolveCommentSettings(comments, site.getAsJsonObject("comments")));
     site.add("theme", resolveSiteTheme(theme, site.getAsJsonObject("theme")));
     site.addProperty("updatedAt", now);

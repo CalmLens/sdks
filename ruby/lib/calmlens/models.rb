@@ -570,6 +570,7 @@ module CalmLens
     origins: ["origins", [:array, nil]],
     default_folder_id: ["defaultFolderId", nil],
     human_check: ["humanCheck", nil],
+    native_apps: ["nativeApps", nil],
     avatar_uploader_id: ["avatarUploaderId", nil],
     comments: ["comments", [:model, "CalmLens::CommentSettings"]],
     theme: ["theme", [:model, "CalmLens::Site::Theme"]],

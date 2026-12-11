@@ -115,7 +115,8 @@ site = client.sites.create(name: 'Daily Bugle', origins: ['https://dailybugle.ex
 site.comments.sign_in.email
 [site.comments.avatar_uploads, site.avatar_uploader_id]
 client.sites.update(site.id, comments: { close_after_days: nil }, revision: site.revision)
-client.sites.update(site.id, human_check: 'always').human_check
+updated_site = client.sites.update(site.id, human_check: 'always', native_apps: true)
+[updated_site.human_check, updated_site.native_apps]
 client.sites.list(page_size: 20).auto_paging_each.map(&:origins)
 imported = client.sites.import_comments(site.id, comments: [
                                           { id: 'c-1', thread: { key: 'article-1', url: 'https://dailybugle.example/1' },

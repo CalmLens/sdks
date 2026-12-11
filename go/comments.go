@@ -192,6 +192,9 @@ type Site struct {
 	// HumanCheck is how the site checks visitors are people before they post a comment or start
 	// an upload through one of its uploaders.
 	HumanCheck SiteHumanCheck `json:"humanCheck"`
+	// NativeApps is whether the site's native and React Native apps, which send no Origin, may
+	// upload and comment.
+	NativeApps bool `json:"nativeApps"`
 	// AvatarUploaderID is the uploader commenters' profile pictures go through; nil until the
 	// site has one.
 	AvatarUploaderID *string `json:"avatarUploaderId"`
@@ -234,6 +237,9 @@ type CreateSiteOptions struct {
 	// HumanCheck is how the site checks visitors are people; empty takes the default,
 	// SiteHumanCheckInvisible.
 	HumanCheck SiteHumanCheck `json:"humanCheck,omitempty"`
+	// NativeApps lets the site's native and React Native apps, which send no Origin, upload and
+	// comment; false by default.
+	NativeApps bool `json:"nativeApps,omitempty"`
 	Params     `json:"-"`
 }
 
@@ -257,7 +263,9 @@ type UpdateSiteOptions struct {
 	Theme           *SiteThemeUpdate       `json:"theme"`
 	// HumanCheck changes how the site checks visitors are people; empty leaves it unchanged.
 	HumanCheck SiteHumanCheck `json:"humanCheck"`
-	Revision   *int           `json:"revision"`
+	// NativeApps turns the site's native apps on or off; nil leaves it unchanged.
+	NativeApps *bool `json:"nativeApps"`
+	Revision   *int  `json:"revision"`
 	Params     `json:"-"`
 }
 
@@ -280,6 +288,9 @@ func (o UpdateSiteOptions) MarshalJSON() ([]byte, error) {
 	}
 	if o.HumanCheck != "" {
 		body["humanCheck"] = o.HumanCheck
+	}
+	if o.NativeApps != nil {
+		body["nativeApps"] = *o.NativeApps
 	}
 	if o.Revision != nil {
 		body["revision"] = *o.Revision

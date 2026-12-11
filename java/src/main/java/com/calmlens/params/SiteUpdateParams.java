@@ -12,6 +12,7 @@ public final class SiteUpdateParams extends ApiParams {
   private final @Nullable CommentSettingsParams comments;
   private final @Nullable SiteThemeParams theme;
   private final @Nullable SiteHumanCheck humanCheck;
+  private final @Nullable Boolean nativeApps;
   private final @Nullable Integer revision;
   private final @Nullable Patch<String> defaultFolderId;
 
@@ -22,6 +23,7 @@ public final class SiteUpdateParams extends ApiParams {
     this.comments = builder.comments;
     this.theme = builder.theme;
     this.humanCheck = builder.humanCheck;
+    this.nativeApps = builder.nativeApps;
     this.revision = builder.revision;
     this.defaultFolderId = builder.defaultFolderId;
   }
@@ -44,6 +46,9 @@ public final class SiteUpdateParams extends ApiParams {
   /** @return how the site checks visitors are people before they post a comment or start an upload through one of its uploaders: {@code off}, {@code invisible} (runs in the background and asks for a click only when needed) or {@code always}; server uploads with an API key are never checked; empty when unset */
   public java.util.Optional<SiteHumanCheck> getHumanCheck() { return java.util.Optional.ofNullable(humanCheck); }
 
+  /** @return whether the site's native and React Native apps, which send no {@code Origin}, may upload and comment; empty when unset */
+  public java.util.Optional<Boolean> getNativeApps() { return java.util.Optional.ofNullable(nativeApps); }
+
   /** @return the site's {@code revision} you last read, so the update is refused with {@code site/changed} if the site changed since; empty when unset */
   public java.util.Optional<Integer> getRevision() { return java.util.Optional.ofNullable(revision); }
 
@@ -63,6 +68,7 @@ public final class SiteUpdateParams extends ApiParams {
     private @Nullable CommentSettingsParams comments;
     private @Nullable SiteThemeParams theme;
     private @Nullable SiteHumanCheck humanCheck;
+    private @Nullable Boolean nativeApps;
     private @Nullable Integer revision;
     private @Nullable Patch<String> defaultFolderId;
 
@@ -97,6 +103,12 @@ public final class SiteUpdateParams extends ApiParams {
      * @return this builder
      */
     public Builder setHumanCheck(@Nullable SiteHumanCheck value) { this.humanCheck = value; return this; }
+
+    /**
+     * @param value whether the site's native and React Native apps, which send no {@code Origin}, may upload and comment; null unsets it
+     * @return this builder
+     */
+    public Builder setNativeApps(@Nullable Boolean value) { this.nativeApps = value; return this; }
 
     /**
      * @param value the site's {@code revision} you last read, so the update is refused with {@code site/changed} if the site changed since; null unsets it

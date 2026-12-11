@@ -4334,19 +4334,21 @@ final class MockServerClient
     /** `POST /projects/:projectId/sites`: the 51st site is `site/limit-reached`. */
     private function createSite(array $json): array
     {
-        self::rejectUnknownKeys($json, '', ['name', 'origins', 'defaultFolderId', 'comments', 'theme', 'humanCheck']);
+        self::rejectUnknownKeys($json, '', ['name', 'origins', 'defaultFolderId', 'comments', 'theme', 'humanCheck', 'nativeApps']);
         $name = self::saneName($json['name'] ?? null, '', $json);
         $origins = self::checkSiteOrigins(self::member($json, 'origins'));
         $folderId = $this->siteFolderId($json) ?? null;
         $comments = self::checkCommentSettings($json);
         $theme = self::checkSiteTheme($json);
         $humanCheck = self::siteHumanCheck($json) ?? 'invisible';
+        $nativeApps = self::siteNativeApps($json) ?? false;
         if (count($this->sites) >= self::SITES_MAX_PER_PROJECT) {
             self::fail(ErrorCodes::SITE_LIMIT_REACHED, null, 'The project has the most sites it can have.');
         }
         $now = ($this->now)();
         $site = ['id' => ($this->createId)('site'), 'projectId' => $this->projectId, 'name' => $name, 'origins' => $origins,
-            'defaultFolderId' => $folderId, 'humanCheck' => $humanCheck, 'comments' => self::resolveCommentSettings($comments),
+            'defaultFolderId' => $folderId, 'humanCheck' => $humanCheck, 'nativeApps' => $nativeApps,
+            'comments' => self::resolveCommentSettings($comments),
             'theme' => array_replace(self::DEFAULT_SITE_THEME, $theme ?? []),
             // The mock makes no avatar uploader: its readers never have pictures.
             'avatarUploaderId' => null, 'createdAt' => $now, 'updatedAt' => $now, 'revision' => 1];
@@ -4363,6 +4365,18 @@ final class MockServerClient
         }
         self::checkEnum($json['humanCheck'], 'humanCheck', self::HUMAN_CHECK_MODES);
         return $json['humanCheck'];
+    }
+
+    /** A site body's `nativeApps`: a boolean, or null when the body leaves it out. */
+    private static function siteNativeApps(array $json): ?bool
+    {
+        if (!array_key_exists('nativeApps', $json)) {
+            return null;
+        }
+        if (!is_bool($json['nativeApps'])) {
+            self::invalid('validation/invalid-type', 'nativeApps', $json['nativeApps']);
+        }
+        return $json['nativeApps'];
     }
 
     /** A site body's `defaultFolderId`: one of the project's folders, or null for none. */
@@ -4411,13 +4425,14 @@ final class MockServerClient
      */
     private function updateSite(string $siteId, array $json): array
     {
-        self::rejectUnknownKeys($json, '', ['name', 'origins', 'defaultFolderId', 'comments', 'theme', 'humanCheck', 'revision']);
+        self::rejectUnknownKeys($json, '', ['name', 'origins', 'defaultFolderId', 'comments', 'theme', 'humanCheck', 'nativeApps', 'revision']);
         $name = array_key_exists('name', $json) ? self::saneName($json['name'], '', $json) : null;
         $origins = array_key_exists('origins', $json) ? self::checkSiteOrigins($json['origins']) : null;
         $folderId = $this->siteFolderId($json);
         $comments = self::checkCommentSettings($json);
         $theme = self::checkSiteTheme($json);
         $humanCheck = self::siteHumanCheck($json);
+        $nativeApps = self::siteNativeApps($json);
         if (array_key_exists('revision', $json) && !is_int($json['revision'])) {
             self::invalid('validation/invalid-type', 'revision', $json['revision']);
         }
@@ -4427,7 +4442,7 @@ final class MockServerClient
         }
         $site = ['name' => $name ?? $site['name'], 'origins' => $origins ?? $site['origins'],
             'defaultFolderId' => array_key_exists('defaultFolderId', $json) ? $folderId : ($site['defaultFolderId'] ?? null),
-            'humanCheck' => $humanCheck ?? $site['humanCheck'],
+            'humanCheck' => $humanCheck ?? $site['humanCheck'], 'nativeApps' => $nativeApps ?? $site['nativeApps'],
             'comments' => self::resolveCommentSettings($comments, $site['comments']),
             'theme' => array_replace($site['theme'], $theme ?? []), 'updatedAt' => ($this->now)(),
             'revision' => $site['revision'] + 1] + $site;

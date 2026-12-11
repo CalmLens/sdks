@@ -10,7 +10,7 @@ import { r as TypedEvent } from "./Event-BxChmbk9.js";
 import { s as EventType } from "./EventCatalog-nb6xrGgy.js";
 import "./Lens-CLZcyVve.js";
 import { i as PUBLIC_UPLOADER_SCHEMA } from "./ProjectConfiguration-PcLBQQdK.js";
-import { r as Site } from "./Site-ABTZ41wD.js";
+import { r as Site } from "./Site-CJacc5CT.js";
 import * as zod from "zod";
 declare const GET_FOLDERS_QUERY_SCHEMA: zod.ZodObject<{
   parentId: zod.ZodOptional<zod.ZodString>;
