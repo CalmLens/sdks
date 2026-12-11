@@ -1010,6 +1010,7 @@ export function CalmLensComments(props: CalmLensCommentsProps): ReactNode {
           ) : null}
           {info?.settings.branding ? (
             <Text
+              testID="comments.powered-by"
               role="link"
               style={styles.branding}
               onPress={() => void Linking.openURL(COMMENTS_BRANDING_URL)}
