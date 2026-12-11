@@ -1301,7 +1301,12 @@ const checkSiteOrigins = (origins: unknown): string[] => {
     const normalized = origin.trim().toLowerCase();
     if (normalized.length > SITE_ORIGIN_MAX_LENGTH)
       throw invalidField("validation/too-big", path, normalized);
-    if (!/^https?:\/\/[a-z0-9.-]+(:\d{1,5})?$/.test(normalized))
+    // Site.ts: a loopback host takes any port with `:*`; web-view apps send their own scheme.
+    if (
+      !/^(?:https?:\/\/(?:[a-z0-9.-]+(?::\d{1,5})?|(?:localhost|127\.0\.0\.1):\*)|(?:capacitor|ionic|tauri):\/\/[a-z0-9.-]+)$/.test(
+        normalized,
+      )
+    )
       throw invalidField("validation/invalid-format", path, normalized);
     return normalized;
   });
@@ -1817,6 +1822,8 @@ export class MockCalmLensApi {
   private requestCount = 0;
   /** Time the clients have spent waiting: mock waits advance it instead of sleeping. */
   useTimers = false;
+  /** Decides queued work before answering each request (`mockOptions.completeProcessing`). */
+  completesProcessing = false;
   waitedMs = 0;
 
   constructor(options: MockCalmLensApiOptions) {
@@ -2097,6 +2104,18 @@ export class MockCalmLensApi {
   }
 
   /**
+   * Finishes processing every uploaded asset still processing, as `completeProcessing` would, for
+   * `mockOptions.completeProcessing`.
+   */
+  private async completeQueued(): Promise<void> {
+    for (const asset of await this.databaseStorage.listAssets(this.projectId)) {
+      if (asset.classification.status === "processing" && asset.upload.status === "completed") {
+        await this.moderateStored(asset, "complete");
+      }
+    }
+  }
+
+  /**
    * `POST /assets/:assetId/decision`, like the API: an asset still uploading or processing can't
    * be decided, one pending moderation can only be blocked or purged, a decision must change the
    * status and purged content can only be blocked. The review is the API key's (`MOCK_API_KEY_ID`),
@@ -2341,6 +2360,7 @@ export class MockCalmLensApi {
     session: MockAppSession | undefined,
   ): Promise<Response> {
     if (init?.signal?.aborted) throw init.signal.reason;
+    if (this.completesProcessing) await this.completeQueued();
     const started = this.elapsedMs();
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
     const cdn = url.startsWith(`${endpoints.cdnBaseUrl}/`);
@@ -4413,20 +4433,21 @@ export class MockCalmLensApi {
    * `asset.trashed`; or for good, recording `asset.deleted`, when the project keeps no trash
    * (`trashRetentionDays` 0) or the asset is already in it.
    */
-  private async deleteAsset(assetId: string): Promise<undefined> {
-    await this.deleteOrTrash(await this.findOwnAsset(assetId));
-    return undefined;
+  private async deleteAsset(assetId: string): Promise<{ asset: Asset | null }> {
+    return { asset: await this.deleteOrTrash(await this.findOwnAsset(assetId)) };
   }
 
-  private async deleteOrTrash(asset: Asset, batchId?: string): Promise<void> {
+  /** Trashes the asset and returns it, or deletes it for good and returns `null`. */
+  private async deleteOrTrash(asset: Asset, batchId?: string): Promise<Asset | null> {
     if (asset.trashedAt || this.toProjectSettings().settings.trashRetentionDays === 0) {
       await this.deleteAssetTree(asset);
       await this.unlinkDeletedVersion(asset);
       this.recordLifecycleEvent("asset.deleted", asset, { batchId });
-      return;
+      return null;
     }
     const trashed = await this.setTrashedAt(asset, this.now());
     this.recordLifecycleEvent("asset.trashed", trashed, { batchId });
+    return trashed;
   }
 
   /**
@@ -5133,9 +5154,10 @@ export class MockCalmLensApi {
       // Like the API, only the posts CalmLens uses are kept, and only while the content is held.
       context,
       tags: fields.tags ?? [],
-      // The mock runs no automatic tagging; `assets.update` can still set both.
+      // Written when the asset is decided, when it asks for automatic tagging (`withAutoTags`).
       autoTags: [],
       altText: null,
+      autoTaggingStatus: this.asksForAutoTagging(processingOptions) ? "pending" : null,
       visibility: fields.visibility ?? "private",
       // Set as the asset leaves the mock (toPublished).
       sequence: 0,
@@ -5516,6 +5538,44 @@ export class MockCalmLensApi {
    * links of its own (`withLinkDetection`).
    */
   private async decided(asset: Asset, decision: MockDecision): Promise<Asset> {
+    return this.withAutoTags(await this.decidedWithFindings(asset, decision));
+  }
+
+  /** Whether an upload asks for automatic tagging: by its own option, else the project's setting. */
+  private asksForAutoTagging(options: ProcessingOptions | undefined): boolean {
+    const own = options?.features?.autoTagging?.enabled;
+    return typeof own === "boolean"
+      ? own
+      : this.toProjectSettings().settings.autoTaggingEnabled === true;
+  }
+
+  /**
+   * Like the API's automatic tagging (AssetTaggingQueue.ts), at once instead of in a job: a decided
+   * asset that asks for it gets fake tags (`mock` and its type) and alt text (`A mock description of
+   * <name>`) when it is shown, is a type tagging describes and keeps its content; otherwise its
+   * tagging is `skipped`.
+   */
+  private withAutoTags(asset: Asset): Asset {
+    if (asset.autoTaggingStatus !== "pending" || asset.parentId) return asset;
+    const taggable =
+      ["image", "audio", "video", "plaintext-document", "multimedia-document"].includes(
+        asset.type,
+      ) &&
+      ["allowed", "limited", "age-restricted"].includes(
+        asset.classification.moderation.decision ?? "",
+      ) &&
+      asset.content.status === "stored";
+    return taggable
+      ? {
+          ...asset,
+          autoTags: ["mock", asset.type],
+          altText: asset.altText ?? `A mock description of ${asset.name}`,
+          autoTaggingStatus: "done",
+        }
+      : { ...asset, autoTaggingStatus: "skipped" };
+  }
+
+  private async decidedWithFindings(asset: Asset, decision: MockDecision): Promise<Asset> {
     // Read before the outcome removes content kept only for processing.
     const image = asset.type === "image" ? await this.storedBytes(asset) : null;
     const text = asset.type === "plaintext-document" ? await this.retainedText(asset) : "";

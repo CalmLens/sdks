@@ -1346,6 +1346,23 @@ final class MockServerClientTest extends TestCase
         self::assertNull($mock->receiveBrowserUpload($preset['id'], $photo + ['token' => $fresh])['externalId']);
     }
 
+    /** A site's `http://localhost:*` origin takes a page on that host at any port or none, and nothing else. */
+    public function testALoopbackAnyPortOriginAcceptsEveryPortOnItsHost(): void
+    {
+        $mock = new MockServerClient();
+        $client = $mock->client();
+        $site = $client->sites->create(['name' => 'Dev', 'origins' => ['http://localhost:*']]);
+        $preset = $client->uploaders->ensure(['uploaders' => [['key' => 'dev', 'siteId' => $site['id'], 'name' => 'Dev', 'access' => 'anyone', 'dailyUploadLimit' => 100]]])['uploaders'][0];
+        $photo = ['name' => 'me.png', 'data' => 'png-bytes', 'type' => 'image/png'];
+        foreach (['http://localhost:5173', 'http://localhost', 'HTTP://LOCALHOST:65535'] as $origin) {
+            self::assertSame($preset['id'], $mock->receiveBrowserUpload($preset['id'], $photo + ['origin' => $origin])['uploaderId'], $origin);
+        }
+        foreach (['https://localhost:5173', 'http://127.0.0.1:5173', 'http://localhost:123456', 'http://localhost:', 'http://localhost.example'] as $origin) {
+            self::assertSame(ErrorCodes::UPLOADER_ORIGIN_NOT_ALLOWED,
+                self::code(fn () => $mock->receiveBrowserUpload($preset['id'], $photo + ['origin' => $origin])), $origin);
+        }
+    }
+
     /** A policy needs either settings or a known preset, and settings need a name, as the API's schema says. */
     public function testCreatingAPolicyNeedsSettingsWithANameOrAPreset(): void
     {

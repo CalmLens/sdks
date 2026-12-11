@@ -373,14 +373,14 @@ public final class CalmLensServerClientAsync {
      *
      * @return the result, or the exception the call throws
      */
-    public CompletableFuture<Void> delete(String assetId) { return run(() -> { sync.assets().delete(assetId); return null; }); }
+    public CompletableFuture<DeleteAssetResult> delete(String assetId) { return run(() -> sync.assets().delete(assetId)); }
 
     /**
      * {@link CalmLensServerClient.AssetService#delete(String, RequestOptions)}, run on the async executor.
      *
      * @return the result, or the exception the call throws
      */
-    public CompletableFuture<Void> delete(String assetId, @Nullable RequestOptions requestOptions) { return run(() -> { sync.assets().delete(assetId, requestOptions); return null; }); }
+    public CompletableFuture<DeleteAssetResult> delete(String assetId, @Nullable RequestOptions requestOptions) { return run(() -> sync.assets().delete(assetId, requestOptions)); }
 
     /**
      * {@link CalmLensServerClient.AssetService#batch(AssetBatchParams)}, run on the async executor.

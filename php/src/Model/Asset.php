@@ -35,6 +35,10 @@ use CalmLens\CalmLensObject;
  * @property-read list<string> $tags
  * @property-read list<string> $autoTags tags automatic tagging gave the asset, kept apart from your own `tags`
  * @property-read null|string $altText a short description of the asset for people who can't see or hear it
+ * @property-read null|self::AUTO_TAGGING_STATUS_* $autoTaggingStatus where automatic tagging is, when the
+ *   asset asks for it: `pending` until it has a decision and its turn, `done` once `autoTags` and
+ *   `altText` are written, `skipped` when it can't be tagged as it stands, or `failed`; null when
+ *   automatic tagging is off for the asset
  * @property-read self::VISIBILITY_* $visibility
  * @property-read AssetUpload $upload
  * @property-read AssetClassification $classification
@@ -54,6 +58,11 @@ final class Asset extends CalmLensObject
     public const TYPE_MULTIMEDIA_DOCUMENT = 'multimedia-document';
     public const TYPE_WEBSITE = 'website';
     public const TYPE_FILE = 'file';
+
+    public const AUTO_TAGGING_STATUS_PENDING = 'pending';
+    public const AUTO_TAGGING_STATUS_DONE = 'done';
+    public const AUTO_TAGGING_STATUS_SKIPPED = 'skipped';
+    public const AUTO_TAGGING_STATUS_FAILED = 'failed';
 
     public const VISIBILITY_PUBLIC = 'public';
     public const VISIBILITY_PRIVATE = 'private';

@@ -19,8 +19,8 @@ const (
 	CodeSignedURLExpired ErrorCode = "signed-url/expired"
 	// CodeSignedURLInvalid is returned with HTTP 403.
 	CodeSignedURLInvalid ErrorCode = "signed-url/invalid"
-	// CodeSignedURLOriginalNotGranted is returned with HTTP 403.
-	CodeSignedURLOriginalNotGranted ErrorCode = "signed-url/original-not-granted"
+	// CodeSignedURLNotGranted is returned with HTTP 403.
+	CodeSignedURLNotGranted ErrorCode = "signed-url/not-granted"
 	// CodeValidationInvalidRequest is returned with HTTP 400.
 	CodeValidationInvalidRequest ErrorCode = "validation/invalid-request"
 	// CodeValidationInvalidType is returned with HTTP 400.
@@ -151,6 +151,8 @@ const (
 	CodeAssetDuplicateExternalID ErrorCode = "asset/duplicate-external-id"
 	// CodeAssetNotTrashed is returned with HTTP 409.
 	CodeAssetNotTrashed ErrorCode = "asset/not-trashed"
+	// CodeAssetVersionNotRestorable is returned with HTTP 409.
+	CodeAssetVersionNotRestorable ErrorCode = "asset/version-not-restorable"
 	// CodeAssetExternalIDTaken is returned with HTTP 409.
 	CodeAssetExternalIDTaken ErrorCode = "asset/external-id-taken"
 	// CodeFolderNotFound is returned with HTTP 404.
@@ -203,6 +205,8 @@ const (
 	CodeCommentNotOwn ErrorCode = "comment/not-own"
 	// CodeCommentParentNotFound is returned with HTTP 422.
 	CodeCommentParentNotFound ErrorCode = "comment/parent-not-found"
+	// CodeCommentEditRefused is returned with HTTP 422.
+	CodeCommentEditRefused ErrorCode = "comment/edit-refused"
 	// CodeCommentRateLimited is returned with HTTP 429.
 	CodeCommentRateLimited ErrorCode = "comment/rate-limited"
 	// CodeCommenterSessionRequired is returned with HTTP 401.
@@ -325,7 +329,7 @@ var publicErrorStatuses = map[ErrorCode]int{
 	CodeAssetRegionalEvidenceRequired:     403,
 	CodeSignedURLExpired:                  403,
 	CodeSignedURLInvalid:                  403,
-	CodeSignedURLOriginalNotGranted:       403,
+	CodeSignedURLNotGranted:               403,
 	CodeValidationInvalidRequest:          400,
 	CodeValidationInvalidType:             400,
 	CodeValidationTooSmall:                400,
@@ -391,6 +395,7 @@ var publicErrorStatuses = map[ErrorCode]int{
 	CodeSupportTicketNotFound:             404,
 	CodeAssetDuplicateExternalID:          409,
 	CodeAssetNotTrashed:                   409,
+	CodeAssetVersionNotRestorable:         409,
 	CodeAssetExternalIDTaken:              409,
 	CodeFolderNotFound:                    404,
 	CodeFolderDuplicateName:               409,
@@ -417,6 +422,7 @@ var publicErrorStatuses = map[ErrorCode]int{
 	CodeCommentNotFound:                   404,
 	CodeCommentNotOwn:                     403,
 	CodeCommentParentNotFound:             422,
+	CodeCommentEditRefused:                422,
 	CodeCommentRateLimited:                429,
 	CodeCommenterSessionRequired:          401,
 	CodeCommenterSessionInvalid:           401,

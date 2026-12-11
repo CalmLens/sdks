@@ -33,18 +33,20 @@ module CalmLens
       'assets.retrieve' => %w[assetId waitFor waitTimeout].freeze,
       'assets.retrieveByExternalId' => %w[externalId].freeze,
       'assets.retry' => %w[assetId].freeze,
+      'assets.rollback' => %w[assetId].freeze,
       'assets.search' => %w[mode pageSize query siteId uploaderId].freeze,
       'assets.update' => %w[altText assetId autoTags externalId externalUrl metadata name tags visibility].freeze,
       'assets.uploadPart' => %w[assetId part wait].freeze,
       'authors.delete' => %w[authorId].freeze,
       'authors.deleteAvatar' => %w[authorId].freeze,
+      'authors.endSessions' => %w[authorId].freeze,
       'authors.export' => %w[authorId].freeze,
       'authors.list' => %w[cursor pageSize siteId sort status].freeze,
       'authors.listSignals' => %w[authorId].freeze,
       'authors.retrieve' => %w[authorId].freeze,
       'authors.update' => %w[authorId reason revision status statusUntil].freeze,
       'cdn.signAssetUrl' => %w[
-        assetId expiresIn externalId lens projectId resource resource transform viewerClaims
+        assetId expiresIn externalId lens lens projectId resource resource transform viewerClaims
       ].freeze,
       'comments.list' => %w[authorId cursor pageSize siteId status threadId].freeze,
       'comments.retrieve' => %w[commentId].freeze,

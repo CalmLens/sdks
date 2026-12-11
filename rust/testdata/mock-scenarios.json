@@ -6103,6 +6103,57 @@
       ]
     },
     {
+      "name": "a site accepts a localhost origin on any port",
+      "mock": {},
+      "steps": [
+        {
+          "operation": "sites.create",
+          "args": {
+            "name": "Local",
+            "origins": [
+              "http://localhost:*",
+              "http://127.0.0.1:*"
+            ]
+          },
+          "expect": {
+            "httpStatus": 201,
+            "result": {
+              "origins": [
+                "http://localhost:*",
+                "http://127.0.0.1:*"
+              ]
+            }
+          }
+        },
+        {
+          "operation": "sites.create",
+          "args": {
+            "name": "Site",
+            "origins": [
+              "https://example.com:*"
+            ]
+          },
+          "expect": {
+            "error": {
+              "code": "validation/invalid-request",
+              "status": 400,
+              "message": "origins.0: Use an origin such as https://example.com, without a path",
+              "details": {
+                "issues": [
+                  {
+                    "path": "origins.0",
+                    "message": "Use an origin such as https://example.com, without a path",
+                    "code": "validation/invalid-format"
+                  }
+                ]
+              },
+              "kind": "bad-request"
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "site, thread and comment requests are checked like the API's schema",
       "untypedArgs": "Values the API doesn't define can't be held by the SDK's option types.",
       "mock": {},
@@ -9432,7 +9483,12 @@
             }
           },
           "expect": {
-            "httpStatus": 200
+            "httpStatus": 200,
+            "result": {
+              "asset.id": {
+                "$ref": "kept.id"
+              }
+            }
           }
         },
         {
@@ -9443,7 +9499,10 @@
             }
           },
           "expect": {
-            "httpStatus": 200
+            "httpStatus": 200,
+            "result": {
+              "asset": null
+            }
           }
         },
         {
@@ -10039,8 +10098,14 @@
               "$ref": "binned.id"
             }
           },
+          "save": "trashed",
           "expect": {
-            "httpStatus": 200
+            "httpStatus": 200,
+            "result": {
+              "asset.id": {
+                "$ref": "binned.id"
+              }
+            }
           }
         },
         {
@@ -10055,6 +10120,9 @@
             "result": {
               "id": {
                 "$ref": "binned.id"
+              },
+              "trashedAt": {
+                "$ref": "trashed.asset.trashedAt"
               },
               "content.status": "stored"
             }
@@ -10750,6 +10818,187 @@
                   }
                 }
               }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "rolling back makes an earlier version current and detaches the versions after it",
+      "mock": {},
+      "steps": [
+        {
+          "operation": "assets.classify",
+          "args": {
+            "name": "v1.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "processingOptions": {
+              "retainContent": true
+            },
+            "externalId": "post-2"
+          },
+          "save": "v1",
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "assets.classify",
+          "args": {
+            "name": "v2.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "processingOptions": {
+              "retainContent": true
+            },
+            "externalId": "post-2",
+            "overwrite": true
+          },
+          "save": "v2",
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "assets.classify",
+          "args": {
+            "name": "v3.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "processingOptions": {
+              "retainContent": true
+            },
+            "externalId": "post-2",
+            "overwrite": true
+          },
+          "save": "v3",
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "assets.rollback",
+          "args": {
+            "assetId": {
+              "$ref": "v3.id"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "id": {
+                "$ref": "v3.id"
+              },
+              "externalId": "post-2"
+            }
+          }
+        },
+        {
+          "operation": "assets.rollback",
+          "args": {
+            "assetId": {
+              "$ref": "v1.id"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "id": {
+                "$ref": "v1.id"
+              },
+              "externalId": "post-2",
+              "versionExternalId": null,
+              "replacedByAssetId": null
+            }
+          }
+        },
+        {
+          "operation": "assets.retrieveByExternalId",
+          "args": {
+            "externalId": "post-2"
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "id": {
+                "$ref": "v1.id"
+              }
+            }
+          }
+        },
+        {
+          "operation": "assets.retrieve",
+          "args": {
+            "assetId": {
+              "$ref": "v3.id"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "externalId": null,
+              "versionExternalId": null,
+              "previousAssetId": null,
+              "replacedByAssetId": null
+            }
+          }
+        },
+        {
+          "operation": "assets.listVersions",
+          "args": {
+            "assetId": {
+              "$ref": "v1.id"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 1,
+              "items.0.id": {
+                "$ref": "v1.id"
+              }
+            }
+          }
+        },
+        {
+          "operation": "assets.classify",
+          "args": {
+            "name": "alone.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "processingOptions": {
+              "retainContent": true
+            }
+          },
+          "save": "alone",
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "assets.rollback",
+          "args": {
+            "assetId": {
+              "$ref": "alone.id"
+            }
+          },
+          "expect": {
+            "error": {
+              "code": "asset/version-not-restorable",
+              "status": 409,
+              "details": {
+                "reason": "not-a-version"
+              },
+              "kind": "conflict"
             }
           }
         }
@@ -15385,6 +15634,339 @@
       ]
     },
     {
+      "name": "automatic tagging gives an allowed upload that asks for it mock tags and alt text",
+      "mock": {
+        "moderate": {
+          "byName": {
+            "blocked.png": "blocked"
+          }
+        }
+      },
+      "steps": [
+        {
+          "operation": "assets.classify",
+          "args": {
+            "name": "tagged.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "processingOptions": {
+              "features": {
+                "autoTagging": {
+                  "enabled": true
+                }
+              }
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "autoTaggingStatus": "done",
+              "autoTags": [
+                "mock",
+                "image"
+              ],
+              "altText": "A mock description of tagged.png"
+            }
+          }
+        },
+        {
+          "operation": "assets.classify",
+          "args": {
+            "name": "plain.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "autoTaggingStatus": null,
+              "autoTags.length": 0,
+              "altText": null
+            }
+          }
+        },
+        {
+          "operation": "assets.classify",
+          "args": {
+            "name": "blocked.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "processingOptions": {
+              "features": {
+                "autoTagging": {
+                  "enabled": true
+                }
+              }
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "autoTaggingStatus": "skipped",
+              "autoTags.length": 0,
+              "altText": null
+            }
+          }
+        },
+        {
+          "operation": "assets.create",
+          "args": {
+            "name": "queued.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "processingOptions": {
+              "features": {
+                "autoTagging": {
+                  "enabled": true
+                }
+              }
+            }
+          },
+          "save": "queued",
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "autoTaggingStatus": "pending",
+              "autoTags.length": 0
+            }
+          }
+        },
+        {
+          "operation": "mock.completeProcessing",
+          "args": {
+            "assetId": {
+              "$ref": "queued.id"
+            }
+          },
+          "expect": {
+            "result": {
+              "autoTaggingStatus": "done",
+              "autoTags": [
+                "mock",
+                "image"
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "the completeProcessing option decides queued uploads before the next request",
+      "mock": {
+        "completeProcessing": true
+      },
+      "steps": [
+        {
+          "operation": "assets.create",
+          "args": {
+            "name": "queued.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            }
+          },
+          "save": "queued",
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "classification.status": "processing"
+            }
+          }
+        },
+        {
+          "operation": "assets.retrieve",
+          "args": {
+            "assetId": {
+              "$ref": "queued.id"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "classification.status": "completed",
+              "classification.moderation.decision": "allowed",
+              "classification.moderation.decidedBy": "automated",
+              "classification.moderation.flaggedCategories": [],
+              "classification.moderation.automated.decision": "allowed",
+              "classification.moderation.automated.categories": {
+                "sexual": {
+                  "score": 0,
+                  "action": "allow",
+                  "settings": {
+                    "action": "allow",
+                    "allowances": [],
+                    "restrictions": []
+                  },
+                  "source": {
+                    "kind": "below-threshold"
+                  }
+                },
+                "violence": {
+                  "score": 0,
+                  "action": "allow",
+                  "settings": {
+                    "action": "allow",
+                    "allowances": [],
+                    "restrictions": []
+                  },
+                  "source": {
+                    "kind": "below-threshold"
+                  }
+                },
+                "self-harm": {
+                  "score": 0,
+                  "action": "allow",
+                  "settings": {
+                    "action": "allow",
+                    "allowances": [],
+                    "restrictions": []
+                  },
+                  "source": {
+                    "kind": "below-threshold"
+                  }
+                },
+                "harassment": {
+                  "score": 0,
+                  "action": "allow",
+                  "settings": {
+                    "action": "allow",
+                    "allowances": [],
+                    "restrictions": []
+                  },
+                  "source": {
+                    "kind": "below-threshold"
+                  }
+                },
+                "hate": {
+                  "score": 0,
+                  "action": "allow",
+                  "settings": {
+                    "action": "allow",
+                    "allowances": [],
+                    "restrictions": []
+                  },
+                  "source": {
+                    "kind": "below-threshold"
+                  }
+                },
+                "criminal-activity": {
+                  "score": 0,
+                  "action": "allow",
+                  "settings": {
+                    "action": "allow",
+                    "allowances": [],
+                    "restrictions": []
+                  },
+                  "source": {
+                    "kind": "below-threshold"
+                  }
+                },
+                "personal-information": {
+                  "score": 0,
+                  "action": "allow",
+                  "settings": {
+                    "action": "allow",
+                    "allowances": [],
+                    "restrictions": []
+                  },
+                  "source": {
+                    "kind": "below-threshold"
+                  }
+                },
+                "profanity": {
+                  "score": 0,
+                  "action": "allow",
+                  "settings": {
+                    "action": "allow",
+                    "allowances": [],
+                    "restrictions": []
+                  },
+                  "source": {
+                    "kind": "below-threshold"
+                  }
+                },
+                "spam": {
+                  "score": 0,
+                  "action": "allow",
+                  "settings": {
+                    "action": "allow",
+                    "allowances": [],
+                    "restrictions": []
+                  },
+                  "source": {
+                    "kind": "below-threshold"
+                  }
+                }
+              },
+              "classification.moderation.automated.flaggedCategories": [],
+              "classification.moderation.automated.source": "policy",
+              "classification.moderation.automated.explanationComplete": true,
+              "classification.moderation.review": null,
+              "classification.moderation.raw": {
+                "categories": {
+                  "sexual": {
+                    "status": "evaluated",
+                    "likelihood": "very-unlikely",
+                    "score": 0
+                  },
+                  "violence": {
+                    "status": "evaluated",
+                    "likelihood": "very-unlikely",
+                    "score": 0
+                  },
+                  "self-harm": {
+                    "status": "evaluated",
+                    "likelihood": "very-unlikely",
+                    "score": 0
+                  },
+                  "harassment": {
+                    "status": "evaluated",
+                    "likelihood": "very-unlikely",
+                    "score": 0
+                  },
+                  "hate": {
+                    "status": "evaluated",
+                    "likelihood": "very-unlikely",
+                    "score": 0
+                  },
+                  "criminal-activity": {
+                    "status": "evaluated",
+                    "likelihood": "very-unlikely",
+                    "score": 0
+                  },
+                  "personal-information": {
+                    "status": "evaluated",
+                    "likelihood": "very-unlikely",
+                    "score": 0
+                  },
+                  "profanity": {
+                    "status": "evaluated",
+                    "likelihood": "very-unlikely",
+                    "score": 0
+                  },
+                  "spam": {
+                    "status": "evaluated",
+                    "likelihood": "very-unlikely",
+                    "score": 0
+                  }
+                },
+                "hashMatches": []
+              },
+              "classification.moderation.regions": []
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "audio, video, documents, websites and long text are moderated in the background even when waiting",
       "mock": {},
       "steps": [
@@ -17281,7 +17863,7 @@
           "expect": {
             "cdn": {
               "status": 403,
-              "code": "signed-url/original-not-granted"
+              "code": "signed-url/not-granted"
             }
           }
         },
@@ -17354,6 +17936,190 @@
             "cdn": {
               "status": 404,
               "code": "asset/not-found"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "a URL signed for a lens serves only that lens's images",
+      "mock": {
+        "apiKeyGrants": [
+          {
+            "actions": [
+              "assets:share"
+            ],
+            "folderId": null,
+            "includeSubfolders": true
+          }
+        ]
+      },
+      "steps": [
+        {
+          "operation": "lenses.create",
+          "args": {
+            "identifier": "card",
+            "name": "Card",
+            "type": "image",
+            "active": true,
+            "description": null,
+            "transform": null
+          },
+          "expect": {
+            "httpStatus": 201
+          }
+        },
+        {
+          "operation": "assets.classify",
+          "args": {
+            "name": "private.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "processingOptions": {
+              "retainContent": true
+            },
+            "visibility": "private"
+          },
+          "save": "a",
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "cdn.signAssetUrl",
+          "args": {
+            "assetId": {
+              "$ref": "a.id"
+            },
+            "lens": "card",
+            "resource": "preview"
+          },
+          "save": "signed"
+        },
+        {
+          "operation": "mock.fetchCdn",
+          "args": {
+            "url": {
+              "$ref": "signed.url"
+            }
+          },
+          "expect": {
+            "cdn": {
+              "status": 200
+            }
+          }
+        },
+        {
+          "operation": "mock.fetchCdn",
+          "args": {
+            "url": {
+              "$concat": [
+                {
+                  "$withoutSuffix": {
+                    "value": {
+                      "$ref": "signed.url"
+                    },
+                    "suffix": "/preview/@card"
+                  }
+                },
+                "/rendered/@card"
+              ]
+            }
+          },
+          "expect": {
+            "cdn": {
+              "status": 200
+            }
+          }
+        },
+        {
+          "operation": "mock.fetchCdn",
+          "args": {
+            "url": {
+              "$concat": [
+                {
+                  "$withoutSuffix": {
+                    "value": {
+                      "$ref": "signed.url"
+                    },
+                    "suffix": "/preview/@card"
+                  }
+                },
+                "/preview"
+              ]
+            }
+          },
+          "expect": {
+            "cdn": {
+              "status": 403,
+              "code": "signed-url/not-granted"
+            }
+          }
+        },
+        {
+          "operation": "mock.fetchCdn",
+          "args": {
+            "url": {
+              "$concat": [
+                {
+                  "$withoutSuffix": {
+                    "value": {
+                      "$ref": "signed.url"
+                    },
+                    "suffix": "/preview/@card"
+                  }
+                },
+                "/preview/@other"
+              ]
+            }
+          },
+          "expect": {
+            "cdn": {
+              "status": 403,
+              "code": "signed-url/not-granted"
+            }
+          }
+        },
+        {
+          "operation": "mock.fetchCdn",
+          "args": {
+            "url": {
+              "$concat": [
+                {
+                  "$withoutSuffix": {
+                    "value": {
+                      "$ref": "signed.url"
+                    },
+                    "suffix": "/preview/@card"
+                  }
+                },
+                "/original"
+              ]
+            }
+          },
+          "expect": {
+            "cdn": {
+              "status": 403,
+              "code": "signed-url/not-granted"
+            }
+          }
+        },
+        {
+          "operation": "cdn.signAssetUrl",
+          "args": {
+            "assetId": {
+              "$ref": "a.id"
+            },
+            "lens": "card",
+            "resource": "original"
+          },
+          "expect": {
+            "error": {
+              "code": "sdk/invalid-argument",
+              "status": null,
+              "kind": "invalid-argument"
             }
           }
         }
@@ -18710,6 +19476,13 @@
           "args": {
             "failure": "transport-error",
             "operation": "assets.listVersions"
+          }
+        },
+        {
+          "operation": "mock.failNext",
+          "args": {
+            "failure": "transport-error",
+            "operation": "assets.rollback"
           }
         },
         {

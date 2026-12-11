@@ -159,6 +159,22 @@ const (
 	AssetTypeFile               AssetType = "file"
 )
 
+// AutoTaggingStatus is where automatic tagging is for an asset.
+type AutoTaggingStatus string
+
+// Values of Asset.AutoTaggingStatus.
+const (
+	// AutoTaggingStatusPending means the asset waits for its decision before it is tagged.
+	AutoTaggingStatusPending AutoTaggingStatus = "pending"
+	// AutoTaggingStatusDone means automatic tagging gave the asset its AutoTags and AltText.
+	AutoTaggingStatusDone AutoTaggingStatus = "done"
+	// AutoTaggingStatusSkipped means the asset wasn't tagged: its decision withholds it, its
+	// content isn't kept, or tagging doesn't describe its type.
+	AutoTaggingStatusSkipped AutoTaggingStatus = "skipped"
+	// AutoTaggingStatusFailed means automatic tagging failed.
+	AutoTaggingStatusFailed AutoTaggingStatus = "failed"
+)
+
 // ModerationAction is what a policy does with content.
 type ModerationAction string
 
@@ -216,6 +232,9 @@ type Asset struct {
 	// AltText is a short description of the asset for people who can't see or hear it, written by
 	// automatic tagging or set by you. Nil when there is none and while the content is withheld.
 	AltText *string `json:"altText"`
+	// AutoTaggingStatus is where automatic tagging is for the asset (an AutoTaggingStatus
+	// constant); nil when automatic tagging is off for it.
+	AutoTaggingStatus *AutoTaggingStatus `json:"autoTaggingStatus"`
 	// Visibility is VisibilityPrivate or VisibilityPublic.
 	Visibility Visibility `json:"visibility"`
 	// Processing is where the asset is in the pipeline.

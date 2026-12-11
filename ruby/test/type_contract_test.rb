@@ -141,10 +141,11 @@ class TypeContractTest < Minitest::Test
   # The client method a fixture operation calls.
   def method_type(operation) = walker.method_type(ruby_name(operation))
 
-  # The value the client returns for a fixture: nothing for deletes, the lenses for ensureLenses,
-  # and the fixture's `result` when it isn't the response body.
+  # The value the client returns for a fixture: nothing for deletes other than assets.delete, the
+  # lenses for ensureLenses, and the fixture's `result` when it isn't the response body.
   def result(fixture)
     case fixture['operation']
+    when 'assets.delete' then fixture['response']
     when /\.(delete|removeEntry|endSessions)\z/ then nil
     when 'ensureLenses' then fixture['response']['lenses']
     else fixture.fetch('result', fixture['response'])

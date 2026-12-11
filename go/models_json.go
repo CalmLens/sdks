@@ -302,6 +302,11 @@ func (m *DecisionPolicyPreset) UnmarshalJSON(data []byte) error {
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
 }
 
+func (m *DeleteAssetResult) UnmarshalJSON(data []byte) error {
+	type plain DeleteAssetResult
+	return decodeModel(data, (*plain)(m), &m.responseJSON)
+}
+
 func (m *DetectedFace) UnmarshalJSON(data []byte) error {
 	type plain DetectedFace
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
@@ -758,6 +763,8 @@ func (m CustomDomainPage) String() string { return showModel(m) }
 func (m DecisionPolicy) String() string { return showModel(m) }
 
 func (m DecisionPolicyPreset) String() string { return showModel(m) }
+
+func (m DeleteAssetResult) String() string { return showModel(m) }
 
 func (m DetectedFace) String() string { return showModel(m) }
 

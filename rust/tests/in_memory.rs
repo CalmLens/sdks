@@ -414,8 +414,12 @@ async fn failed_processing_can_be_retried_and_deleted_content_cannot() {
         Some(AssetContentRemovalReason::Requested)
     );
     // The first deletion moves the asset into the trash; the second deletes it for good.
-    mock.assets().delete(AssetId::new(&asset.id)).await.unwrap();
-    mock.assets().delete(AssetId::new(&asset.id)).await.unwrap();
+    let trashed = mock.assets().delete(AssetId::new(&asset.id)).await.unwrap();
+    let trashed = trashed.asset.unwrap();
+    assert_eq!(trashed.id, asset.id);
+    assert!(trashed.trashed_at.is_some());
+    let deleted = mock.assets().delete(AssetId::new(&asset.id)).await.unwrap();
+    assert_eq!(deleted.asset, None);
     let error = mock
         .assets()
         .retrieve(RetrieveAsset::new(&asset.id))

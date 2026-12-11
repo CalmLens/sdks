@@ -19,7 +19,7 @@ final class ErrorCodes
     public const ASSET_REGIONAL_EVIDENCE_REQUIRED = 'asset/regional-evidence-required';
     public const SIGNED_URL_EXPIRED = 'signed-url/expired';
     public const SIGNED_URL_INVALID = 'signed-url/invalid';
-    public const SIGNED_URL_ORIGINAL_NOT_GRANTED = 'signed-url/original-not-granted';
+    public const SIGNED_URL_NOT_GRANTED = 'signed-url/not-granted';
     public const VALIDATION_INVALID_REQUEST = 'validation/invalid-request';
     public const VALIDATION_INVALID_TYPE = 'validation/invalid-type';
     public const VALIDATION_TOO_SMALL = 'validation/too-small';
@@ -85,6 +85,7 @@ final class ErrorCodes
     public const SUPPORT_TICKET_NOT_FOUND = 'support-ticket/not-found';
     public const ASSET_DUPLICATE_EXTERNAL_ID = 'asset/duplicate-external-id';
     public const ASSET_NOT_TRASHED = 'asset/not-trashed';
+    public const ASSET_VERSION_NOT_RESTORABLE = 'asset/version-not-restorable';
     public const ASSET_EXTERNAL_ID_TAKEN = 'asset/external-id-taken';
     public const FOLDER_NOT_FOUND = 'folder/not-found';
     public const FOLDER_DUPLICATE_NAME = 'folder/duplicate-name';
@@ -111,6 +112,7 @@ final class ErrorCodes
     public const COMMENT_NOT_FOUND = 'comment/not-found';
     public const COMMENT_NOT_OWN = 'comment/not-own';
     public const COMMENT_PARENT_NOT_FOUND = 'comment/parent-not-found';
+    public const COMMENT_EDIT_REFUSED = 'comment/edit-refused';
     public const COMMENT_RATE_LIMITED = 'comment/rate-limited';
     public const COMMENTER_SESSION_REQUIRED = 'commenter/session-required';
     public const COMMENTER_SESSION_INVALID = 'commenter/session-invalid';
@@ -177,7 +179,7 @@ final class ErrorCodes
         'asset/regional-evidence-required' => 403,
         'signed-url/expired' => 403,
         'signed-url/invalid' => 403,
-        'signed-url/original-not-granted' => 403,
+        'signed-url/not-granted' => 403,
         'validation/invalid-request' => 400,
         'validation/invalid-type' => 400,
         'validation/too-small' => 400,
@@ -243,6 +245,7 @@ final class ErrorCodes
         'support-ticket/not-found' => 404,
         'asset/duplicate-external-id' => 409,
         'asset/not-trashed' => 409,
+        'asset/version-not-restorable' => 409,
         'asset/external-id-taken' => 409,
         'folder/not-found' => 404,
         'folder/duplicate-name' => 409,
@@ -269,6 +272,7 @@ final class ErrorCodes
         'comment/not-found' => 404,
         'comment/not-own' => 403,
         'comment/parent-not-found' => 422,
+        'comment/edit-refused' => 422,
         'comment/rate-limited' => 429,
         'commenter/session-required' => 401,
         'commenter/session-invalid' => 401,

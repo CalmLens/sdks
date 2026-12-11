@@ -13,6 +13,7 @@ use CalmLens\Model\Asset;
 use CalmLens\Model\AssetBatch;
 use CalmLens\Model\AssetReviewRequest;
 use CalmLens\Model\AssetSearchResults;
+use CalmLens\Model\DeleteAssetResult;
 use CalmLens\Model\SimilarAssets;
 use CalmLens\Model\TimelineSegment;
 use GuzzleHttp\Psr7\LimitStream;
@@ -381,15 +382,17 @@ final class Assets extends Resource
      * `trashRetentionDays` (30 by default), where it is no longer delivered or listed but can be
      * restored with `restore`, and is then deleted for good. Deleting an asset already in the
      * trash, or in a project whose `trashRetentionDays` is 0, deletes it for good at once. An asset
-     * extracted from another (one with a `parentId`) fails with `asset/child-not-deletable`.
+     * extracted from another (one with a `parentId`) fails with `asset/child-not-deletable`. Returns
+     * the asset in the trash, with its `trashedAt`, as `asset`, or null there once it is deleted for good.
      *
      * @param array{assetId: string} $params
      * @param RequestOptions $requestOptions
+     * @return DeleteAssetResult
      */
-    public function delete(array $params, array $requestOptions = []): void
+    public function delete(array $params, array $requestOptions = []): DeleteAssetResult
     {
         [$api, $request] = $this->split($params, __FUNCTION__, $requestOptions);
-        $this->session->request('DELETE', $this->path($api, 'assets', 'assetId'), options: $request);
+        return $this->model(DeleteAssetResult::class, $this->session->request('DELETE', $this->path($api, 'assets', 'assetId'), options: $request));
     }
 
     /**

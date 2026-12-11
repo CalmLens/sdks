@@ -434,7 +434,7 @@ func invoke(t *testing.T, ctx context.Context, c *ServerClient, operation string
 	case "assets.removeContent":
 		return one(c.Assets.RemoveContent(ctx, into[AssetIDOptions](t, args)))
 	case "assets.delete":
-		return fixtureCall{}, c.Assets.Delete(ctx, into[AssetIDOptions](t, args))
+		return one(c.Assets.Delete(ctx, into[AssetIDOptions](t, args)))
 	case "assets.restore":
 		return one(c.Assets.Restore(ctx, into[AssetIDOptions](t, args)))
 	case "assets.rollback":
@@ -819,13 +819,13 @@ func TestRequestFixtures(t *testing.T) {
 			if r.method != fixture.Request.Method || r.url.EscapedPath() != fixture.Request.Path || !reflect.DeepEqual(normalizeJSONQuery(params), normalizeJSONQuery(fixture.Request.Query)) || !reflect.DeepEqual(body, fixture.Request.Body) {
 				t.Fatalf("got %s %s %v %#v; want %+v", r.method, r.url.EscapedPath(), params, body, fixture.Request)
 			}
-			// Deletes and removals return nothing; ensureLenses returns the lenses; everything
-			// else the body.
+			// Deletes (except assets.delete) and removals return nothing; ensureLenses returns the
+			// lenses; everything else the body.
 			want := fixture.Response
 			switch {
 			case len(fixture.Result) > 0:
 				want = fixture.Result
-			case strings.HasSuffix(fixture.Operation, ".delete"), fixture.Operation == "hashLists.removeEntry", fixture.Operation == "authors.endSessions":
+			case strings.HasSuffix(fixture.Operation, ".delete") && fixture.Operation != "assets.delete", fixture.Operation == "hashLists.removeEntry", fixture.Operation == "authors.endSessions":
 				want = json.RawMessage("null")
 			case fixture.Operation == "ensureLenses":
 				var response struct{ Lenses json.RawMessage }

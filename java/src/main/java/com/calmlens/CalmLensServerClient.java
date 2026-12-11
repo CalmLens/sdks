@@ -2478,16 +2478,18 @@ public final class CalmLensServerClient implements AutoCloseable {
      * fails with {@code asset/child-not-deletable}: delete its parent instead.
      *
      * @param assetId the asset
+     * @return the asset in the trash, with its {@code trashedAt}, or no asset once it is deleted for good
      */
-    public void delete(String assetId) { delete(assetId, null); }
+    public DeleteAssetResult delete(String assetId) { return delete(assetId, null); }
 
     /**
      * @param assetId the asset
      * @param requestOptions deadlines, retries, headers and an idempotency key for this call
+     * @return the asset in the trash, with its {@code trashedAt}, or no asset once it is deleted for good
      */
-    public void delete(String assetId, @Nullable RequestOptions requestOptions) {
+    public DeleteAssetResult delete(String assetId, @Nullable RequestOptions requestOptions) {
       CalmLensServerClient c = with(requestOptions, "assets.delete");
-      success(c.json("DELETE", "/assets/" + id(assetId), null, null));
+      return c.decode(c.json("DELETE", "/assets/" + id(assetId), null, null), DeleteAssetResult.class);
     }
 
     /**

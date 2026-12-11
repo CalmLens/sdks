@@ -43,7 +43,7 @@ from .errors import (CalmLensAPIError, CalmLensCancelledError, CalmLensConfigura
                      CalmLensInvalidArgumentError, CalmLensInvalidResponseError, CalmLensTimeoutError, _error,
                      _parse_retry_after, api_error_class, MAX_ERROR_BODY_CHARACTERS)
 from ._object import CalmLensObject, CalmLensResponse, ListObject
-from .types import (IMAGE_TRANSFORM_COLOUR_KEYS, Asset, AssetBatchOperation, AssetPage, AssetReviewRequest, AssetTimelinePage,
+from .types import (IMAGE_TRANSFORM_COLOUR_KEYS, Asset, AssetBatchOperation, DeleteAssetResult, AssetPage, AssetReviewRequest, AssetTimelinePage,
                     AssetSearchResponse, AssetInfo, CdnResource, CdnTransform, Content, Event, EventType, WebhookEventPayload,
                     EventsPage, Folder, FolderPage, Lens, ImageTransformOptions, LensDefinition, LensType,
                     BatchAssetsResponse, KnownEventType, KnownPolicyPresetId, MetadataItem, ModerationContext,
@@ -2607,15 +2607,16 @@ class Assets:
         merged = _merge("assets.removeContent", asset_id=asset_id)
         return _load(Asset, self._c._request("DELETE", "/assets/" + _id(merged.get("assetId"), "assetId") + "/content"))
 
-    def delete(self, *, asset_id: str, options: RequestOptions | None = None) -> None:
+    def delete(self, *, asset_id: str, options: RequestOptions | None = None) -> DeleteAssetResult:
         """Delete an asset with its child assets. It goes into the project's trash for
         ``trashRetentionDays`` (30 by default), where it is no longer delivered or listed but can be
         brought back with :meth:`restore`, and is then deleted for good. Deleting an asset already in
         the trash, or in a project whose ``trashRetentionDays`` is 0, deletes it for good at once. An
         asset extracted from another (one with a ``parentId``) raises ``asset/child-not-deletable``:
-        delete its parent instead."""
+        delete its parent instead. Returns the asset in the trash, with its ``trashed_at``, or
+        ``asset`` ``None`` once it is deleted for good."""
         merged = _merge("assets.delete", asset_id=asset_id)
-        self._c._request("DELETE", "/assets/" + _id(merged.get("assetId"), "assetId"))
+        return _load(DeleteAssetResult, self._c._request("DELETE", "/assets/" + _id(merged.get("assetId"), "assetId")))
 
     def restore(self, *, asset_id: str, options: RequestOptions | None = None) -> Asset:
         """Restore an asset from the project's trash, with its child assets: it is delivered and

@@ -286,22 +286,34 @@ func (s *AssetsService) RemoveContent(ctx context.Context, options AssetIDOption
 	return s.assetRequest(ctx, "DELETE", options.AssetID, "/content", nil)
 }
 
+// DeleteAssetResult is what Assets.Delete did with an asset.
+type DeleteAssetResult struct {
+	responseJSON
+	// Asset is the asset in the trash, with its TrashedAt set, or nil once it is deleted for good.
+	Asset *Asset `json:"asset"`
+	APIResource
+}
+
 // Delete deletes the asset with its child assets. It goes into the project's trash for
 // trashRetentionDays (30 by default), where it is neither delivered nor listed but can be
-// restored with Restore, and is then deleted for good. Deleting an asset already in the trash,
-// or in a project whose trashRetentionDays is 0, deletes it for good at once. An asset extracted
-// from another (one with a ParentID) fails with CodeAssetChildNotDeletable: delete its parent
-// instead.
-func (s *AssetsService) Delete(ctx context.Context, options AssetIDOptions) error {
+// restored with Restore, and is then deleted for good; the result holds the trashed asset.
+// Deleting an asset already in the trash, or in a project whose trashRetentionDays is 0, deletes
+// it for good at once, and the result's Asset is nil. An asset extracted from another (one with a
+// ParentID) fails with CodeAssetChildNotDeletable: delete its parent instead.
+func (s *AssetsService) Delete(ctx context.Context, options AssetIDOptions) (*DeleteAssetResult, error) {
 	ctx, paramsErr := withCall(ctx, "assets.delete", options.Params)
 	if paramsErr != nil {
-		return paramsErr
+		return nil, paramsErr
 	}
 	path, err := resourcePath("assets", options.AssetID, "")
 	if err != nil {
-		return err
+		return nil, err
 	}
-	return s.c.request(ctx, "DELETE", path, nil, nil, nil)
+	var result DeleteAssetResult
+	if err = s.c.request(ctx, "DELETE", path, nil, nil, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
 }
 
 // Restore brings an asset back from the project's trash, with its child assets: it is

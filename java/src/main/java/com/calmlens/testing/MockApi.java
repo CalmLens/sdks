@@ -481,6 +481,7 @@ final class MockApi {
   private static final Set<String> WRITE_METHODS = Set.of("POST", "PUT", "PATCH", "DELETE");
 
   Transport.Response answer(MockCalmLensServerClient.Request request) throws IOException {
+    if (options.completeProcessing) completeQueued();
     String url = request.url().split("\\?", 2)[0];
     if (isCdn(url)) {
       List<String> parts = segments(url.substring(cdnBase.length()));
@@ -557,7 +558,7 @@ final class MockApi {
       // A failed request frees its key, as the API does.
       return error(failure.forOperation(operations));
     }
-    // Like the API: deletes answer 200 with an empty object, a new folder, site, hash list, hash list
+    // Like the API: deletes other than an asset's answer 200 with an empty object, a new folder, site, hash list, hash list
     // entry or policy is 201 Created and a queued batch 202 Accepted.
     byte[] bytes = Json.write(result == null ? new JsonObject() : publish(result)).getBytes(StandardCharsets.UTF_8);
     int status = operations.contains("folders.create") || created ? 201 : operations.contains("assets.batch") ? 202 : 200;
@@ -1023,6 +1024,23 @@ final class MockApi {
   private static final long UPLOAD_TOKEN_MAX_TTL_MS = 3_600_000L, UPLOAD_TOKEN_CLOCK_SKEW_MS = 60_000L;
 
   /**
+   * Whether a site's {@code origins} include {@code origin}: an origin it lists exactly, web-view
+   * origins such as {@code capacitor://localhost} included, or a loopback host listed with {@code
+   * :*}, such as {@code http://localhost:*}, on any port or none.
+   */
+  private static boolean siteAllowsOrigin(JsonArray origins, String origin) {
+    for (JsonElement element : origins) {
+      String allowed = element.getAsString();
+      if (allowed.equals(origin)) return true;
+      if (allowed.endsWith(":*")) {
+        String base = allowed.substring(0, allowed.length() - 2);
+        if (origin.equals(base) || (origin.startsWith(base + ":") && origin.substring(base.length() + 1).matches("\\d{1,5}"))) return true;
+      }
+    }
+    return false;
+  }
+
+  /**
    * A browser upload through an uploader, as {@code POST /uploaders/:id/assets} receives
    * it (UploaderUploads.ts), in the API's order: the uploader must exist and be on, the page's
    * origin be one of its site's (any origin when the site lists none), the token (when there is
@@ -1036,7 +1054,7 @@ final class MockApi {
     if (!bool(uploader, "enabled")) throw new Failure(ErrorCodes.UPLOADER_DISABLED);
     // Like the API, a browser must send one of the uploader's site's origins, unless it lists none.
     JsonArray origins = uploaderSite(uploader).getAsJsonArray("origins");
-    if (!origins.isEmpty() && (origin == null || !origins.contains(new JsonPrimitive(origin.toLowerCase(java.util.Locale.ROOT)))))
+    if (!origins.isEmpty() && (origin == null || !siteAllowsOrigin(origins, origin.toLowerCase(java.util.Locale.ROOT))))
       throw new Failure(ErrorCodes.UPLOADER_ORIGIN_NOT_ALLOWED);
     JsonObject claims = token == null ? null : verifyUploadToken(token, uploaderId);
     if ("token".equals(str(uploader, "access")) && claims == null) throw new Failure(ErrorCodes.UPLOADER_TOKEN_REQUIRED);
@@ -1232,6 +1250,8 @@ final class MockApi {
     asset.add("tags", o.has("tags") && !o.get("tags").isJsonNull() ? o.get("tags").deepCopy() : new JsonArray());
     asset.add("autoTags", new JsonArray());
     asset.add("altText", JsonNull.INSTANCE);
+    // Written when the asset is decided, when it asks for automatic tagging (withAutoTags).
+    asset.add("autoTaggingStatus", asksForAutoTagging(processing.getAsJsonObject()) ? new JsonPrimitive("pending") : JsonNull.INSTANCE);
     processingOptions.put(id, processing.getAsJsonObject().deepCopy());
     asset.addProperty("visibility", Objects.requireNonNullElse(str(o, "visibility"), "private"));
     JsonObject content = new JsonObject();
@@ -1452,6 +1472,7 @@ final class MockApi {
     String id = str(asset, "id");
     JsonObject report = earlyReports.remove(id);
     settle(asset, decision);
+    withAutoTags(asset);
     if (report == null) {
       recordModerated(asset);
       return null;
@@ -1477,6 +1498,40 @@ final class MockApi {
     requested.add("uncertainCategories", categories.deepCopy());
     addHistory(asset, requested);
     return report;
+  }
+
+  /** Whether an upload asks for automatic tagging: by its own option, else the project's setting. */
+  private boolean asksForAutoTagging(JsonObject processing) {
+    JsonElement own = path(processing, "features.autoTagging.enabled");
+    if (own instanceof JsonPrimitive flag && flag.isBoolean()) return flag.getAsBoolean();
+    return bool(toProjectSettings().getAsJsonObject("settings"), "autoTaggingEnabled");
+  }
+
+  /** The asset types automatic tagging describes. */
+  private static final Set<String> TAGGED_TYPES = Set.of("image", "audio", "video", "plaintext-document", "multimedia-document");
+
+  /**
+   * Like the API's automatic tagging (AssetTaggingQueue.ts), at once instead of in a job: a decided
+   * asset that asks for it gets fake tags ({@code mock} and its type) and alt text ({@code A mock
+   * description of <name>}) when it is shown, is a type tagging describes and keeps its content;
+   * otherwise its tagging is {@code skipped}. Child assets are left as they are.
+   */
+  private static void withAutoTags(JsonObject asset) {
+    if (!"pending".equals(str(asset, "autoTaggingStatus")) || str(asset, "parentId") != null) return;
+    String type = str(asset, "type");
+    String decision = str(asset.getAsJsonObject("classification").getAsJsonObject("moderation"), "decision");
+    boolean taggable = TAGGED_TYPES.contains(type) && List.of("allowed", "limited", "age-restricted").contains(decision)
+        && "stored".equals(str(asset.getAsJsonObject("content"), "status"));
+    if (!taggable) {
+      asset.addProperty("autoTaggingStatus", "skipped");
+      return;
+    }
+    JsonArray tags = new JsonArray();
+    tags.add("mock");
+    tags.add(type);
+    asset.add("autoTags", tags);
+    if (str(asset, "altText") == null) asset.addProperty("altText", "A mock description of " + str(asset, "name"));
+    asset.addProperty("autoTaggingStatus", "done");
   }
 
   /** {@code asset.review-requested} for a report {@link #decided} queued, after the decision's events. */
@@ -1701,6 +1756,19 @@ final class MockApi {
     result.addProperty("status", "evaluated");
     result.add(list, new JsonArray());
     return result;
+  }
+
+  /**
+   * Finishes processing every uploaded asset still processing, as {@link
+   * MockCalmLensServerClient#completeProcessing(String)} would, for {@link
+   * MockCalmLensServerClient.Options#completeProcessing(boolean)}.
+   */
+  private void completeQueued() {
+    for (JsonObject asset : List.copyOf(storage.assets.values())) {
+      if (projectId.equals(str(asset, "projectId")) && "processing".equals(str(asset.getAsJsonObject("classification"), "status"))
+          && "completed".equals(str(asset.getAsJsonObject("upload"), "status")))
+        moderateStored(asset, MockCalmLensServerClient.Trigger.COMPLETE, null);
+    }
   }
 
   /**
@@ -2299,17 +2367,20 @@ final class MockApi {
    * Like the API (deleteOrTrashAsset): into the project's trash, with its child assets, recording
    * {@code asset.trashed}; or for good, recording {@code asset.deleted}, when the project keeps no
    * trash ({@code trashRetentionDays} 0) or the asset is already in it.
+   *
+   * @return the trashed asset, or null once it is deleted for good
    */
-  private void deleteOrTrash(JsonObject asset, String batchId) {
+  private JsonObject deleteOrTrash(JsonObject asset, String batchId) {
     JsonElement retention = toProjectSettings().getAsJsonObject("settings").get("trashRetentionDays");
     if (isTrashed(asset) || (retention != null && retention.isJsonPrimitive() && retention.getAsLong() == 0)) {
       deleteAssetTree(str(asset, "id"));
       unlinkDeletedVersion(asset);
       lifecycle("asset.deleted", asset, API_KEY_ACTOR, batchId);
-      return;
+      return null;
     }
     setTrashedAt(asset, now());
     lifecycle("asset.trashed", asset, API_KEY_ACTOR, batchId);
+    return asset;
   }
 
   /** Brings a trashed asset back with its child assets, recording {@code asset.restored}. */
@@ -2885,9 +2956,13 @@ final class MockApi {
       case "GET ": return asset;
       case "GET children": return page(projectAssets().stream().filter(child -> id.equals(str(child, "parentId"))).collect(Collectors.toList()), q, Json.write(new JsonPrimitive(id)), null);
       case "GET similar": return findSimilar(q);
-      case "DELETE ":
-        deleteOrTrash(asset, null);
-        return null;
+      case "DELETE ": {
+        // Like the API: { asset }, the asset in the trash or null once it is deleted for good.
+        JsonObject deleted = new JsonObject();
+        JsonObject trashed = deleteOrTrash(asset, null);
+        deleted.add("asset", trashed == null ? JsonNull.INSTANCE : trashed);
+        return deleted;
+      }
       case "DELETE content": return removeContent(asset, now, API_KEY_ACTOR, null, "requested");
       case "POST retry":
         if (!"failed".equals(str(asset.getAsJsonObject("classification"), "status"))
@@ -3912,7 +3987,7 @@ final class MockApi {
   /** The longest site origin, page URL, thread title, thread key, source ID, commenter name and comment body the API takes (Site.ts, Comments.ts). */
   private static final int SITE_ORIGIN_MAX_LENGTH = 253, HTTP_URL_MAX_LENGTH = 2048, THREAD_TITLE_MAX_LENGTH = 300,
       THREAD_KEY_MAX_LENGTH = 256, IMPORT_ID_MAX_LENGTH = 256, COMMENTER_NAME_MAX_LENGTH = 64, COMMENT_BODY_MAX_LENGTH = 5_000;
-  private static final Pattern SITE_ORIGIN = Pattern.compile("https?://[a-z0-9.-]+(:\\d{1,5})?");
+  private static final Pattern SITE_ORIGIN = Pattern.compile("https?://(?:[a-z0-9.-]+(?::\\d{1,5})?|(?:localhost|127\\.0\\.0\\.1):\\*)|(?:capacitor|ionic|tauri)://[a-z0-9.-]+");
   private static final Pattern HTTP_URL = Pattern.compile("^https?://.*", Pattern.DOTALL);
   private static final Pattern HEX_COLOR = Pattern.compile("#[0-9a-fA-F]{6}");
   private static final Pattern EMAIL = Pattern.compile("[^\\s@]+@[^\\s@]+\\.[^\\s@]+");

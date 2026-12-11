@@ -28,6 +28,7 @@ module CalmLens
     def tags: () -> Array[String]
     def auto_tags: () -> Array[String]
     def alt_text: () -> String?
+    def auto_tagging_status: () -> ("pending" | "done" | "skipped" | "failed")?
     def visibility: () -> asset_visibility
     def upload: () -> Asset::Upload
     def classification: () -> Classification
@@ -242,6 +243,9 @@ module CalmLens
     def items: () -> Array[CustomDomain]
     def next_cursor: () -> String?
     def has_more: () -> bool
+  end
+  class DeleteAssetResult < Model
+    def asset: () -> Asset?
   end
   class Event < Model
     def id: () -> String
@@ -646,11 +650,10 @@ module CalmLens
     def auto_tagging_enabled: () -> bool
     def ai_media_search_enabled: () -> bool
     def remote_url_rule: () -> ProjectSettingsResource::Settings::RemoteUrlRule?
-    # Preview. What happens to authors who collect strikes.
-    def author_rules: () -> ProjectSettingsResource::Settings::AuthorRules
-    # Preview. The signals that strike or watch authors on their own.
-    def author_signals: () -> ProjectSettingsResource::Settings::AuthorSignals
+    def unsigned_transforms: () -> ProjectSettingsResource::Settings::UnsignedTransforms
     def human_review: () -> ProjectSettingsResource::Settings::HumanReview
+    def author_rules: () -> ProjectSettingsResource::Settings::AuthorRules
+    def author_signals: () -> ProjectSettingsResource::Settings::AuthorSignals
   end
   class Site::Theme < Model
     def color_scheme: () -> ("auto" | "light" | "dark")
@@ -756,16 +759,6 @@ module CalmLens
     def distance: () -> Integer
     def action: () -> hash_list_action
   end
-  class ProjectSettingsResource::Settings::HumanReview < Model
-    def allowed_sample_percent: () -> number
-    def restricted_sample_percent: () -> number
-    def uncertainty_margin_percent: () -> number
-    def review_missing_evidence: () -> bool
-  end
-  class ProjectSettingsResource::Settings::RemoteUrlRule < Model
-    def mode: () -> ("allow" | "deny")
-    def domains: () -> Array[String]
-  end
   class ProjectSettingsResource::Settings::AuthorRules < Model
     def enabled: () -> bool
     def strikes: () -> Integer
@@ -777,20 +770,19 @@ module CalmLens
     def velocity: () -> ProjectSettingsResource::Settings::AuthorSignals::Velocity
     def repetition: () -> ProjectSettingsResource::Settings::AuthorSignals::Repetition
   end
-  class ProjectSettingsResource::Settings::AuthorSignals::Velocity < Model
-    def enabled: () -> bool
-    def uploads: () -> Integer
-    def window_minutes: () -> Integer
-    def effect: () -> author_signal_effect
-    def duration_days: () -> Integer
+  class ProjectSettingsResource::Settings::HumanReview < Model
+    def allowed_sample_percent: () -> number
+    def restricted_sample_percent: () -> number
+    def uncertainty_margin_percent: () -> number
+    def review_missing_evidence: () -> bool
   end
-  class ProjectSettingsResource::Settings::AuthorSignals::Repetition < Model
-    def enabled: () -> bool
-    def copies: () -> Integer
-    def window_hours: () -> Integer
-    def across_authors: () -> bool
-    def effect: () -> author_signal_effect
-    def duration_days: () -> Integer
+  class ProjectSettingsResource::Settings::RemoteUrlRule < Model
+    def mode: () -> ("allow" | "deny")
+    def domains: () -> Array[String]
+  end
+  class ProjectSettingsResource::Settings::UnsignedTransforms < Model
+    def widths: () -> Array[Integer]
+    def heights: () -> Array[Integer]
   end
   class Uploader::ProcessingOptions::Feature < Model
     def enabled: () -> bool
@@ -827,6 +819,21 @@ module CalmLens
   class Moderation::Automated::Policy::Preset < Model
     def id: () -> policy_preset_id
     def version: () -> Integer
+  end
+  class ProjectSettingsResource::Settings::AuthorSignals::Repetition < Model
+    def enabled: () -> bool
+    def copies: () -> Integer
+    def window_hours: () -> Integer
+    def across_authors: () -> bool
+    def effect: () -> author_signal_effect
+    def duration_days: () -> Integer
+  end
+  class ProjectSettingsResource::Settings::AuthorSignals::Velocity < Model
+    def enabled: () -> bool
+    def uploads: () -> Integer
+    def window_minutes: () -> Integer
+    def effect: () -> author_signal_effect
+    def duration_days: () -> Integer
   end
   class Uploader::ProcessingOptions::Features::FaceDetection < Model
     def enabled: () -> bool

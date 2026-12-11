@@ -78,7 +78,7 @@ __all__ = ["MockCalmLensServerClient", "MOCK_PROJECT_ID", "MockRequest", "MockOp
            "generate_media_test_code", "signal_test_input", "paint_test_image", "PaintedTestImage",
            "generate_compact_test_code", "COMPACT_TEST_CODE_ALIASES", "COMPACT_TEST_CODE_LENGTH", "TEST_LINKS"]
 
-_MOCK_OPTIONS = {"database_storage", "image_storage", "create_id", "now", "moderate"}
+_MOCK_OPTIONS = {"database_storage", "image_storage", "create_id", "now", "moderate", "complete_processing"}
 _MOCK_OUTCOMES = ("pending", "failed", "allowed", "limited", "age-restricted", "blocked", "purged")
 
 #: Where the mock's moderation leaves an upload: ``pending`` (still processing), ``failed``
@@ -864,6 +864,11 @@ class MockOptions(TypedDict, total=False):
     #: (``complete``). Defaults to :func:`default_moderate`: queued work stays ``pending`` and
     #: everything else is ``allowed``.
     moderate: MockModerate
+    #: Finish processing queued work before answering each request: every uploaded asset still
+    #: ``processing`` is decided as :meth:`MockCalmLensServerClient.complete_processing` would
+    #: decide it without a decision. The upload itself still answers ``processing``; the next
+    #: request sees its decision. Off by default.
+    complete_processing: bool
 
 
 #: The ThumbHash the mock gives every processed asset's preview, standing in for one computed from
@@ -918,8 +923,11 @@ _AUTHOR_REASON_MAX_LENGTH = 500
 #: The most sites a project can have (Site.ts, SITES_MAX_PER_PROJECT), and origins a site can list.
 _SITES_MAX_PER_PROJECT = 50
 _SITE_ORIGINS_MAX = 20
-#: An origin as the API accepts it once trimmed and lowercased: a scheme and host, with no path.
-_SITE_ORIGIN = re.compile(r"https?://(?:[a-z0-9.-]+(?::[0-9]{1,5})?|(?:localhost|127\.0\.0\.1):\*)")
+#: An origin as the API accepts it once trimmed and lowercased: a scheme and host, with no path. An
+#: ``http(s)`` host may name a port, and ``localhost`` or ``127.0.0.1`` any port (``:*``); an app's
+#: ``capacitor``, ``ionic`` or ``tauri`` scheme names a host only.
+_SITE_ORIGIN = re.compile(
+    r"https?://(?:[a-z0-9.-]+(?::[0-9]{1,5})?|(?:localhost|127\.0\.0\.1):\*)|(?:capacitor|ionic|tauri)://[a-z0-9.-]+")
 _SITE_CREATE_KEYS = ("name", "origins", "defaultFolderId", "humanCheck", "nativeApps", "comments", "theme")
 _SITE_UPDATE_KEYS = ("name", "origins", "defaultFolderId", "humanCheck", "nativeApps", "comments", "theme",
                      "revision")
@@ -2008,6 +2016,9 @@ class MockCalmLensServerClient(CalmLensServerClient):
         self.moderate: MockModerate = options.get("moderate") or default_moderate
         if not callable(self.moderate):
             raise _invalid("mock_options['moderate'] must be a function", error_codes.SDK_INVALID_CONFIG)
+        self._completes_processing = options.get("complete_processing", False)
+        if not isinstance(self._completes_processing, bool):
+            raise _invalid("mock_options['complete_processing'] must be a boolean", error_codes.SDK_INVALID_CONFIG)
         # Waits (retry backoff, ``assets.wait_for_decision``) take no real time: sleeping only
         # advances this client's clock, so an unsettled asset times out at once.
         self._elapsed = 0.0
@@ -2718,6 +2729,9 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 "decision": ["assets.decide"], "review-requests": ["assets.requestReview"]}.get(suffix, [])
 
     def _serve(self, request: TransportRequest, timeout: float) -> _Response:
+        if self._completes_processing:
+            with self._state_lock:
+                self._complete_queued()
         started = time.monotonic()
         data: Any = request.body
         raw: bytes | None = data.read() if hasattr(data, "read") else data
@@ -2784,6 +2798,13 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 if sent is recorded:
                     self._requests[index] = dataclasses.replace(recorded, status=response.status)
         return response
+
+    def _complete_queued(self) -> None:
+        """Finish processing every uploaded asset still processing, as :meth:`complete_processing`
+        would without a decision, for the ``complete_processing`` mock option."""
+        for asset in self._project_assets():
+            if asset["classification"]["status"] == "processing" and asset["upload"]["status"] == "completed":
+                self._moderate_stored(asset, "complete")
 
     def _answer(self, request: TransportRequest, raw: bytes | None, headers: Mapping[str, str], path: str,
                 query: dict[str, Any], body: Any, parts: list[str], operation: str) -> _Response:
@@ -3211,8 +3232,10 @@ class MockCalmLensServerClient(CalmLensServerClient):
             # Like the API, only the posts CalmLens uses are kept, and only while the content is held.
             "context": context_items,
             "tags": options.get("tags") or [],
-            # Like the API, automatic tags and alt text are empty until automatic tagging runs.
+            # Like the API, automatic tags and alt text are empty until automatic tagging runs, when
+            # the asset is decided (see :meth:`_with_auto_tags`).
             "autoTags": [], "altText": None,
+            "autoTaggingStatus": "pending" if self._asks_for_auto_tagging(processing_options) else None,
             "visibility": options.get("visibility") or "private",
             "content": {"status": "stored" if keep else "temporary", "removalReason": None, "updatedAt": now,
                         "safetyHold": None, "format": mime or None, "extension": None, "sizeInBytes": size,
@@ -3373,6 +3396,40 @@ class MockCalmLensServerClient(CalmLensServerClient):
         return _to_decision(self.moderate(moderation))
 
     def _decided(self, asset: dict[str, Any], decision: MockDecision) -> None:
+        """Decide ``asset`` as ``decision`` says, with its findings (:meth:`_decided_with_findings`),
+        then tag it if it asks for automatic tagging (:meth:`_with_auto_tags`)."""
+        self._decided_with_findings(asset, decision)
+        self._with_auto_tags(asset)
+
+    def _asks_for_auto_tagging(self, processing_options: Mapping[str, Any]) -> bool:
+        """Whether an upload asks for automatic tagging: by its own option, else the project's
+        setting."""
+        features = processing_options.get("features")
+        auto_tagging = features.get("autoTagging") if isinstance(features, dict) else None
+        own = auto_tagging.get("enabled") if isinstance(auto_tagging, dict) else None
+        if isinstance(own, bool):
+            return own
+        return self._project_settings_view()["settings"]["autoTaggingEnabled"] is True
+
+    @staticmethod
+    def _with_auto_tags(asset: dict[str, Any]) -> None:
+        """Like the API's automatic tagging, at once instead of in a job: a decided asset that asks
+        for it gets fake tags (``mock`` and its type) and alt text (``A mock description of <name>``)
+        when it is shown, is a type tagging describes and keeps its content; otherwise its tagging is
+        ``skipped``."""
+        if asset.get("autoTaggingStatus") != "pending" or asset.get("parentId"):
+            return
+        taggable = (asset["type"] in ("image", "audio", "video", "plaintext-document", "multimedia-document")
+                    and asset["classification"]["moderation"]["decision"] in ("allowed", "limited", "age-restricted")
+                    and asset["content"]["status"] == "stored")
+        if taggable:
+            asset.update(autoTags=["mock", asset["type"]],
+                         altText=asset["altText"] if asset.get("altText") is not None else f"A mock description of {asset['name']}",
+                         autoTaggingStatus="done")
+        else:
+            asset["autoTaggingStatus"] = "skipped"
+
+    def _decided_with_findings(self, asset: dict[str, Any], decision: MockDecision) -> None:
         """Decide ``asset`` as ``decision`` says, with its report. A decided image or text asset
         reports link detection unless its upload turned it off (a text asset the links in its text,
         read as the API reads them, or the decision's instead, never QR codes), and a decided image
@@ -3721,8 +3778,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
         if method == "DELETE":
             if suffix == "content":
                 return self._remove_content(asset, now)
-            self._delete_or_trash(asset)
-            return None
+            return {"asset": self._delete_or_trash(asset)}
         if method == "POST" and suffix == "restore":
             if not asset.get("trashedAt"):
                 raise _Failure(error_codes.ASSET_NOT_TRASHED)
@@ -3851,10 +3907,11 @@ class MockCalmLensServerClient(CalmLensServerClient):
                     asset.update(edited, updatedAt=now)
         return {"batchId": batch_id, "status": "queued", "assetCount": len(assets)}
 
-    def _delete_or_trash(self, asset: dict[str, Any], batch_id: str | None = None) -> None:
+    def _delete_or_trash(self, asset: dict[str, Any], batch_id: str | None = None) -> dict[str, Any] | None:
         """Like the API (deleteOrTrashAsset): into the project's trash, with its child assets,
         recording ``asset.trashed``; or for good, recording ``asset.deleted``, when the project keeps
-        no trash (``trashRetentionDays`` 0) or the asset is already in it."""
+        no trash (``trashRetentionDays`` 0) or the asset is already in it. Returns the trashed asset,
+        or ``None`` once it is deleted for good."""
         if asset.get("trashedAt") or self._project_settings_view()["settings"]["trashRetentionDays"] == 0:
             for asset_id in [asset["id"], *self._descendant_ids(asset)]:
                 self.image_storage.content.pop(asset_id, None)
@@ -3865,9 +3922,10 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 self._processing_options.pop(asset_id, None)
             self._unlink_deleted_version(asset)
             self._lifecycle_event("asset.deleted", asset, batch_id=batch_id)
-            return
+            return None
         self._set_trashed_at(asset, self.now())
         self._lifecycle_event("asset.trashed", asset, batch_id=batch_id)
+        return asset
 
     def _restore_trashed(self, asset: dict[str, Any], batch_id: str | None = None) -> dict[str, Any]:
         """Bring a trashed asset back with its child assets, recording ``asset.restored``."""

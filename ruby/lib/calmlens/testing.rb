@@ -210,6 +210,10 @@ module CalmLens
     #   (`complete`). `pending` leaves the asset processing.
     #   Without it, queued work other than `complete` stays `pending` and the rest is `allowed`. It
     #   runs while the mock handles a request, so it must not call the mock.
+    # @param complete_processing [Boolean] `true`: queued uploads and retries finish processing
+    #   before the mock answers the next request, as {#complete_processing} would finish them, so
+    #   {Assets#wait_for_decision} and polling see their decision without a call to
+    #   {#complete_processing}. The upload itself still answers `processing`.
     # @param max_retries [Integer] retries after a retryable failure; 0 by default, so a simulated
     #   failure reaches the caller.
     # @param options [Hash] other {ServerClient#initialize} settings, such as `part_size_bytes`, except
@@ -217,7 +221,8 @@ module CalmLens
     #   Retries and decision checks wait no real time.
     def initialize(project_id: 'project-1', api_key: MockServerClient.create_api_key, base_url: 'https://api.calmlens.invalid/v1',
                    cdn_base_url: 'https://cdn.calmlens.invalid/v1', now: MockServerClient.monotonic_clock,
-                   create_id: ->(prefix) { MockServerClient.new_id(prefix) }, moderate: nil, max_retries: 0, **)
+                   create_id: ->(prefix) { MockServerClient.new_id(prefix) }, moderate: nil, complete_processing: false,
+                   max_retries: 0, **)
       raise Internal.invalid('moderate must respond to call') unless moderate.nil? || moderate.respond_to?(:call)
 
       @mock_lock = Mutex.new
@@ -229,6 +234,7 @@ module CalmLens
       @fake = Testing::FakeAPI.new(project_id: project_id, base_url: self.base_url, cdn_base_url: self.cdn_base_url,
                                    now: now, create_id: create_id, moderate: moderate, api_key: api_key,
                                    grants: MockServerClient.grants_of(api_key))
+      @fake.completes_processing = complete_processing == true
       @state = @fake.state
       # Retries and decision checks advance this clock instead of sleeping.
       @waited = 0.0

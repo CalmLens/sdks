@@ -334,7 +334,7 @@ blocking_methods!(AssetsClient => assets {
     /// See [`crate::AssetsClient::remove_content`].
     fn remove_content(options: AssetId) -> Result<Asset>;
     /// See [`crate::AssetsClient::delete`].
-    fn delete(options: AssetId) -> Result<()>;
+    fn delete(options: AssetId) -> Result<DeleteAssetResult>;
     /// See [`crate::AssetsClient::restore`].
     fn restore(options: AssetId) -> Result<Asset>;
     /// See [`crate::AssetsClient::rollback`].

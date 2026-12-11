@@ -359,9 +359,9 @@ final class ClientTest extends TestCase
         ]));
         self::assertSame([], $mock->requests());
         $mock->enqueue(new Response(204));
-        self::assertNull($mock->client()->assets->delete(['assetId' => 'a']));
+        self::assertNull($mock->client()->folders->delete(['folderId' => 'a']));
         $deleted = $mock->requests()[0];
-        self::assertSame(['DELETE', '/assets/a', 204], [$deleted->method, $deleted->path, $deleted->status]);
+        self::assertSame(['DELETE', '/folders/a', 204], [$deleted->method, $deleted->path, $deleted->status]);
     }
 
     public function testMockSnapshotsFreezeUploadBytesAndExhaustionFails(): void

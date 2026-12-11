@@ -14,8 +14,8 @@ error_codes! {
     SignedUrlExpired = "signed-url/expired", 403;
     /// `signed-url/invalid` (HTTP 403): The signed asset URL's grant wasn't signed for this project, or was changed after signing. Use the URL as created, adding only resources, selectors and viewer claims.
     SignedUrlInvalid = "signed-url/invalid", 403;
-    /// `signed-url/original-not-granted` (HTTP 403): This signed asset URL doesn't grant the original file. Sign a URL for the original resource.
-    SignedUrlOriginalNotGranted = "signed-url/original-not-granted", 403;
+    /// `signed-url/not-granted` (HTTP 403): This signed asset URL doesn't grant what the request asks for: the original file needs a URL signed for the original resource, and a URL signed for a lens serves only that lens's rendered and preview images, without overlays of its own. Sign a URL for what you serve.
+    SignedUrlNotGranted = "signed-url/not-granted", 403;
     /// `validation/invalid-request` (HTTP 400): The request's parameters, query or body are invalid. details.issues lists each problem, with its path and issue code.
     ValidationInvalidRequest = "validation/invalid-request", 400;
     /// `validation/invalid-type` (HTTP 400): Issue code in details.issues: a field has the wrong type.
@@ -146,6 +146,8 @@ error_codes! {
     AssetDuplicateExternalId = "asset/duplicate-external-id", 409;
     /// `asset/not-trashed` (HTTP 409): The asset isn't in the trash, so there is nothing to restore.
     AssetNotTrashed = "asset/not-trashed", 409;
+    /// `asset/version-not-restorable` (HTTP 409): This asset can't be made the current version: details.reason is `not-a-version` (it never replaced or was replaced by another), `trashed` (restore it first), `not-approved` (its decision doesn't deliver it to everyone) or `content-removed`.
+    AssetVersionNotRestorable = "asset/version-not-restorable", 409;
     /// `asset/external-id-taken` (HTTP 409): Another asset now has this asset's externalId, so it can't be restored. Delete that asset or change its externalId, then restore this one.
     AssetExternalIdTaken = "asset/external-id-taken", 409;
     /// `folder/not-found` (HTTP 404): Folder not found
@@ -198,6 +200,8 @@ error_codes! {
     CommentNotOwn = "comment/not-own", 403;
     /// `comment/parent-not-found` (HTTP 422): The comment you're replying to isn't in this thread, or can't be replied to.
     CommentParentNotFound = "comment/parent-not-found", 422;
+    /// `comment/edit-refused` (HTTP 422): Moderation refused this edit, so the comment keeps its earlier text. `details.categories` lists the categories it broke.
+    CommentEditRefused = "comment/edit-refused", 422;
     /// `comment/rate-limited` (HTTP 429): You're commenting too quickly. Wait a minute and try again.
     CommentRateLimited = "comment/rate-limited", 429;
     /// `commenter/session-required` (HTTP 401): Sign in to comment.

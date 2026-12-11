@@ -65,7 +65,7 @@ func invoke(c *sdk.ServerClient, cmd command) (any, error) {
 	case "assets.removeContent":
 		return decode(cmd.Options, func(o sdk.AssetIDOptions) (any, error) { return c.Assets.RemoveContent(ctx, o) })
 	case "assets.delete":
-		return decode(cmd.Options, func(o sdk.AssetIDOptions) (any, error) { return nil, c.Assets.Delete(ctx, o) })
+		return decode(cmd.Options, func(o sdk.AssetIDOptions) (any, error) { return c.Assets.Delete(ctx, o) })
 	case "assets.move":
 		return decode(cmd.Options, func(o sdk.MoveAssetOptions) (any, error) { return c.Assets.Move(ctx, o) })
 	case "cdn.signAssetUrl":

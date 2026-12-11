@@ -296,6 +296,7 @@ pub struct MockOptions {
     pub(super) app_info: Option<(String, Option<String>, Option<String>)>,
     pub(super) on_attempt: Option<crate::observe::AttemptHook>,
     moderate: Option<Moderate>,
+    complete_processing: bool,
     create_id: CreateId,
     now: Now,
 }
@@ -313,6 +314,7 @@ impl Default for MockOptions {
             app_info: None,
             on_attempt: None,
             moderate: None,
+            complete_processing: false,
             create_id: Arc::new(crate::transport::new_id),
             now: monotonic_clock(),
         }
@@ -343,6 +345,7 @@ impl fmt::Debug for MockOptions {
             .field("part_size_bytes", &self.part_size_bytes)
             .field("app_info", &self.app_info)
             .field("on_attempt", &self.on_attempt.is_some())
+            .field("complete_processing", &self.complete_processing)
             .finish_non_exhaustive()
     }
 }
@@ -441,6 +444,14 @@ impl MockOptions {
         R: IntoMockDecision,
     {
         self.moderate = Some(Arc::new(move |input| moderate(input).into_mock_decision()));
+        self
+    }
+    /// `true`: queued uploads and retries finish processing before the mock answers the next
+    /// request, as [`complete_processing`](super::MockServerClient::complete_processing) would
+    /// finish them without a decision, so `wait_for_decision` and polling see their decision
+    /// without a call to it. The upload itself still answers `processing`. Off by default.
+    pub fn complete_processing(mut self, value: bool) -> Self {
+        self.complete_processing = value;
         self
     }
     /// Creates the ID of a new object of the kind its prefix names (`asset`, `fldr`, `hl`, `hle`,
@@ -1482,6 +1493,33 @@ struct ApiReview {
 /// only temporarily (reason `retention`). An asset whose content is held has its rendered file
 /// and preview, completed by its decision (with a ThumbHash for its placeholder); removing the
 /// content removes them with it, and a safety hold withholds them.
+/// Like the API's automatic tagging, at once instead of in a job: a decided asset that asks for
+/// it (`autoTaggingStatus` `pending`, not a child asset) gets fake tags (`mock` and its type) and
+/// alt text (`A mock description of <name>`) when it is shown, is a type tagging describes and
+/// keeps its content; otherwise its tagging is `skipped`.
+fn with_auto_tags(asset: &mut Value) {
+    if asset["autoTaggingStatus"] != "pending" || !asset["parentId"].is_null() {
+        return;
+    }
+    let kind = text(&asset["type"]).to_owned();
+    let taggable = matches!(
+        kind.as_str(),
+        "image" | "audio" | "video" | "plaintext-document" | "multimedia-document"
+    ) && matches!(
+        asset["classification"]["moderation"]["decision"].as_str(),
+        Some("allowed" | "limited" | "age-restricted")
+    ) && asset["content"]["status"] == "stored";
+    if !taggable {
+        asset["autoTaggingStatus"] = "skipped".into();
+        return;
+    }
+    asset["autoTags"] = json!(["mock", kind]);
+    if asset["altText"].is_null() {
+        asset["altText"] = format!("A mock description of {}", text(&asset["name"])).into();
+    }
+    asset["autoTaggingStatus"] = "done".into();
+}
+
 fn apply_outcome(
     asset: &mut Value,
     content: &mut HashMap<String, StoredContent>,
@@ -2324,16 +2362,18 @@ impl Backend {
     /// Like the API (deleteOrTrashAsset): into the project's trash with its child assets,
     /// recording `asset.trashed`; or for good, recording `asset.deleted` with the asset as it
     /// was, when the project keeps no trash (`trashRetentionDays` 0) or it is already there.
-    fn delete_or_trash(&mut self, asset: Value, now: u64, batch_id: Option<&str>) {
+    /// Returns the trashed asset, or `null` once it is deleted for good.
+    fn delete_or_trash(&mut self, asset: Value, now: u64, batch_id: Option<&str>) -> Value {
         let keeps_no_trash = self.full_settings()["trashRetentionDays"] == 0;
         if !asset["trashedAt"].is_null() || keeps_no_trash {
             self.delete_asset_tree(text(&asset["id"]));
             self.unlink_deleted_version(&asset, now);
             self.record_lifecycle_event("asset.deleted", &asset, api_key_actor(), batch_id);
-            return;
+            return Value::Null;
         }
         let trashed = self.set_trashed_at(&asset, now.into(), now);
         self.record_lifecycle_event("asset.trashed", &trashed, api_key_actor(), batch_id);
+        trashed
     }
 
     /// Brings a trashed asset back with its child assets, recording `asset.restored`.
@@ -2715,7 +2755,9 @@ impl Backend {
         let asset_count = assets.len();
         for mut asset in assets {
             match operation.as_str() {
-                "delete" => self.delete_or_trash(asset, now, Some(&batch_id)),
+                "delete" => {
+                    self.delete_or_trash(asset, now, Some(&batch_id));
+                }
                 "restore" => {
                     // Like the API, an asset whose externalId a live asset holds stays in the trash.
                     let taken = self
@@ -2778,6 +2820,9 @@ impl Backend {
         headers: &HeaderMap,
         raw: &[u8],
     ) -> crate::Result<MockResponse> {
+        if self.options.complete_processing {
+            self.complete_queued().map_err(Failure::into_error)?;
+        }
         let cdn = under(url, &self.options.cdn_base_url);
         let Some(rest) = cdn.or_else(|| under(url, &self.options.api_base_url)) else {
             return Ok(unknown_route().response());
@@ -3163,6 +3208,7 @@ impl Backend {
     ) -> Option<Value> {
         let id = text(&asset["id"]).to_owned();
         self.apply_findings(asset, decision, now);
+        with_auto_tags(asset);
         if matches!(
             decision.status(),
             MockOutcome::Pending | MockOutcome::Failed
@@ -3228,6 +3274,15 @@ impl Backend {
             append_history(asset, [entry]);
         }
         None
+    }
+
+    /// Whether an upload asks for automatic tagging: by its own option
+    /// (`features.autoTagging.enabled`), else the project's `autoTaggingEnabled`.
+    fn asks_for_auto_tagging(&self, processing: &Value) -> bool {
+        match &processing["features"]["autoTagging"]["enabled"] {
+            Value::Bool(own) => *own,
+            _ => self.full_settings()["autoTaggingEnabled"] == true,
+        }
     }
 
     /// The decision's report and the features' findings on a settling asset.
@@ -3586,6 +3641,32 @@ impl Backend {
         self.moderate_stored(asset, MockModerationTrigger::Complete, decision, now)
             .map(|asset| self.publish(asset))
             .map_err(Failure::into_error)
+    }
+
+    /// Finishes processing every uploaded asset still processing, as
+    /// [`complete_processing`](Self::complete_processing) would without a decision, for the
+    /// `complete_processing` option. Oldest first.
+    fn complete_queued(&mut self) -> Outcome<()> {
+        let mut queued: Vec<Value> = self
+            .storage
+            .assets
+            .values()
+            .filter(|asset| {
+                asset["projectId"] == self.options.project_id.as_str()
+                    && asset["classification"]["status"] == "processing"
+                    && asset["upload"]["status"] == "completed"
+            })
+            .cloned()
+            .collect();
+        queued.sort_by(|a, b| {
+            (a["createdAt"].as_u64(), text(&a["id"]))
+                .cmp(&(b["createdAt"].as_u64(), text(&b["id"])))
+        });
+        for asset in queued {
+            let now = self.now();
+            self.moderate_stored(asset, MockModerationTrigger::Complete, None, now)?;
+        }
+        Ok(())
     }
 
     /// `asset.uploaded`, as the API records it when an upload completes.
@@ -4830,6 +4911,12 @@ impl Backend {
         for key in ["trashedAt", "previousAssetId", "replacedByAssetId"] {
             asset[key] = Value::Null;
         }
+        // Written when the asset is decided, when it asks for automatic tagging (`with_auto_tags`).
+        asset["autoTaggingStatus"] = if self.asks_for_auto_tagging(&processing) {
+            "pending".into()
+        } else {
+            Value::Null
+        };
         self.processing_options.insert(id.clone(), processing);
         for key in [
             "name",
@@ -4952,8 +5039,7 @@ impl Backend {
         match (method, suffix) {
             ("GET", "") => return Ok(asset),
             ("DELETE", "") => {
-                self.delete_or_trash(asset, now, None);
-                return Ok(json!({}));
+                return Ok(json!({ "asset": self.delete_or_trash(asset, now, None) }));
             }
             ("POST", "restore") => {
                 if asset["trashedAt"].is_null() {

@@ -321,12 +321,14 @@ class MockClientTest {
   @Test void removeContentThenDeleteAsset() {
     MockCalmLensServerClient mock = new MockCalmLensServerClient()
         .enqueue(200, removedContent(asset("asset 1", "completed", "allowed")))
-        .enqueue(200, Map.of());
+        .enqueue(200, trashed(removedContent(asset("asset 1", "completed", "allowed"))));
     Asset removed = mock.client().assets().removeContent("asset 1");
     assertSame(AssetContentStatus.REMOVED, removed.getContent().getStatus());
     assertEquals(Optional.of(ContentRemovalReason.REQUESTED), removed.getContent().getRemovalReason());
     assertEquals(Optional.of(java.time.Instant.ofEpochMilli(1700000000000L)), removed.getContent().getUpdatedAt());
-    mock.client().assets().delete("asset 1");
+    Asset deleted = mock.client().assets().delete("asset 1").getAsset().orElseThrow();
+    assertEquals("asset 1", deleted.getId());
+    assertEquals(Optional.of(java.time.Instant.ofEpochMilli(1700000001000L)), deleted.getTrashedAt());
     var sent = mock.requests();
     assertEquals("DELETE", sent.get(0).method());
     assertEquals("/assets/asset 1/content", sent.get(0).path());
@@ -375,6 +377,14 @@ class MockClientTest {
     @SuppressWarnings("unchecked") Map<String, Object> features = (Map<String, Object>) report.get("features");
     if (features != null) features.forEach((name, result) -> classification.add(name, Json.GSON.toJsonTree(result)));
     return asset;
+  }
+
+  /** What {@code assets.delete} answers for an asset it moved into the trash. */
+  private static JsonObject trashed(JsonObject asset) {
+    asset.addProperty("trashedAt", 1700000001000L);
+    JsonObject result = new JsonObject();
+    result.add("asset", asset);
+    return result;
   }
 
   private static JsonObject removedContent(JsonObject asset) {

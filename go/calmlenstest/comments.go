@@ -38,7 +38,7 @@ const (
 )
 
 var (
-	siteOrigin       = regexp.MustCompile(`^https?://[a-z0-9.-]+(:\d{1,5})?$`)
+	siteOrigin       = regexp.MustCompile(`^(?:https?://(?:[a-z0-9.-]+(?::\d{1,5})?|(?:localhost|127\.0\.0\.1):\*)|(?:capacitor|ionic|tauri)://[a-z0-9.-]+)$`)
 	httpURLStart     = regexp.MustCompile(`^https?://`)
 	hexColor         = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 	emailAddress     = regexp.MustCompile(`^[^\s@]+@[^\s@]+\.[^\s@]+$`)
@@ -152,7 +152,8 @@ func checkInteger(value any, path string, low, high float64) error {
 }
 
 // checkSiteOrigins checks a site's origins: up to 20, each trimmed and lowercased, a scheme and
-// host with no path.
+// host with no path. An http or https origin may have a port, localhost and 127.0.0.1 may take
+// any port with ":*", and an app's capacitor://, ionic:// or tauri:// origin has none.
 func checkSiteOrigins(value any) ([]any, error) {
 	origins, ok := value.([]any)
 	if !ok {

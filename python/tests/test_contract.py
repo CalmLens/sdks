@@ -303,9 +303,11 @@ class RequestTests(unittest.TestCase):
                     body = json.loads(body)
                 self.assertEqual({"method": request.method, "path": url.path, "query": dict(parse_qsl(url.query)),
                                   "body": body}, fixture["request"])
-                # A fixture's ``result`` is what the method returns when it isn't the body: deletes and
-                # removeEntry return nothing, ensureLenses the lenses and everything else the body.
-                returns_nothing = fixture["operation"].endswith(".delete") or fixture["operation"] in ("hashLists.removeEntry", "authors.endSessions")
+                # A fixture's ``result`` is what the method returns when it isn't the body: deletes
+                # other than assets.delete, removeEntry and endSessions return nothing, ensureLenses
+                # the lenses and everything else the body.
+                returns_nothing = (fixture["operation"].endswith(".delete") and fixture["operation"] != "assets.delete") \
+                    or fixture["operation"] in ("hashLists.removeEntry", "authors.endSessions")
                 expected = (fixture["result"] if "result" in fixture else None if returns_nothing
                             else fixture["response"]["lenses"] if fixture["operation"] == "ensureLenses"
                             else fixture["response"])
@@ -1504,6 +1506,8 @@ class MockScenarioTests(unittest.TestCase):
             return testing.default_moderate(moderation) if spec is None else _build_decision(spec)
 
         options: dict[str, Any] = {} if moderate is None else {"moderate": recording_moderate}
+        if mock.get("completeProcessing"):
+            options["complete_processing"] = True
         retries: dict[str, Any] = {} if "maxRetries" not in mock else {"max_retries": mock["maxRetries"]}
         if "partSizeBytes" in mock:
             retries["part_size_bytes"] = mock["partSizeBytes"]

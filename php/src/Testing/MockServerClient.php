@@ -298,6 +298,8 @@ final class MockServerClient
     private \Closure $now;
     private \Closure $createId;
     private \Closure $moderate;
+    /** Finishes processing queued uploads before answering each request (the `completeProcessing` option). */
+    private bool $completesProcessing;
     private string $baseUrl;
     private string $cdnBaseUrl;
 
@@ -324,6 +326,10 @@ final class MockServerClient
      *   same event and operation names as `ServerClient`'s, so tests can check a request log offline;
      *   API responses carry `Server-Timing`, so `serverTiming` and `clientOverheadMs` are set as
      *   for live requests, with the time the in-memory API took as the server's total.
+     * @param bool $completeProcessing true: before answering each request, the mock finishes
+     *   processing every uploaded asset still processing, as `completeProcessing` would without a
+     *   decision, so `waitForDecision` and polling see its decision without a call to
+     *   `completeProcessing`. The upload itself still answers `processing`.
      */
     public function __construct(
         public readonly string $projectId = 'project-1',
@@ -339,7 +345,9 @@ final class MockServerClient
         int|float $partSizeBytes = ServerClient::DEFAULT_PART_SIZE_BYTES,
         ?LoggerInterface $logger = null,
         ?\Closure $onAttempt = null,
+        bool $completeProcessing = false,
     ) {
+        $this->completesProcessing = $completeProcessing;
         $this->moderate = \Closure::fromCallable($moderate
             ?? fn (MockModerationInput $input): string => $input->queued && $input->trigger !== MockModerationInput::COMPLETE ? 'pending' : 'allowed');
         $last = 0;
@@ -436,7 +444,7 @@ final class MockServerClient
         // Like the API, a site with no origins accepts uploads from anywhere.
         $origins = ($this->sites[$uploader['siteId']] ?? null)['origins'] ?? [];
         $origin = $upload['origin'] ?? null;
-        if ($origins !== [] && ($origin === null || !in_array(strtolower($origin), $origins, true))) {
+        if ($origins !== [] && ($origin === null || !self::originAllowed($origins, $origin))) {
             self::fail(ErrorCodes::UPLOADER_ORIGIN_NOT_ALLOWED, null, 'This page may not upload through this uploader.');
         }
         $token = $upload['token'] ?? null;
@@ -466,6 +474,29 @@ final class MockServerClient
             throw $refused;
         }
         return Asset::constructFrom($this->published($asset));
+    }
+
+    /**
+     * Whether `$origin` is one of a site's origins, as the API matches them: exactly, or on any port
+     * (or none) of a loopback origin listed with `:*`, such as `http://localhost:*`.
+     *
+     * @param list<string> $origins
+     */
+    private static function originAllowed(array $origins, string $origin): bool
+    {
+        $origin = strtolower($origin);
+        foreach ($origins as $allowed) {
+            if ($allowed === $origin) {
+                return true;
+            }
+            if (str_ends_with($allowed, ':*')) {
+                $base = substr($allowed, 0, -2);
+                if ($origin === $base || (str_starts_with($origin, $base . ':') && preg_match('/^\d{1,5}$/D', substr($origin, strlen($base) + 1)))) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     /** An upload token's claims, when the client's API key signed it for `$uploaderId` and it is still good. */
@@ -792,6 +823,20 @@ final class MockServerClient
         return Asset::constructFrom($this->published($this->moderateStored($asset, MockModerationInput::COMPLETE, $decision)));
     }
 
+    /**
+     * Finishes processing every uploaded asset still processing, as `completeProcessing` would
+     * without a decision, for the `completeProcessing` option.
+     */
+    private function completeQueued(): void
+    {
+        foreach (array_keys($this->assets) as $id) {
+            $asset = $this->assets[$id] ?? null;
+            if ($asset !== null && $asset['classification']['status'] === 'processing' && $asset['upload']['status'] === 'completed') {
+                $this->moderateStored($asset, MockModerationInput::COMPLETE);
+            }
+        }
+    }
+
     /** A history entry of `$type` (AssetHistory.ts); the mock's actors have no names. */
     private static function historyEntry(string $type, int $at, array $actor): array
     {
@@ -1073,6 +1118,9 @@ final class MockServerClient
     /** Records the request with the status it is answered with, null when it fails without a response. */
     private function handle(RequestInterface $request): ResponseInterface
     {
+        if ($this->completesProcessing) {
+            $this->completeQueued();
+        }
         $body = (string) $request->getBody();
         $request = $request->withBody(\GuzzleHttp\Psr7\Utils::streamFor($body));
         $cdn = str_starts_with((string) $request->getUri()->withQuery(''), $this->cdnBaseUrl . '/');
@@ -1498,8 +1546,7 @@ final class MockServerClient
                 }
                 return $this->assets[$id] = $this->touch(array_replace($asset, $fields));
             case 'DELETE ':
-                $this->deleteOrTrash($asset);
-                return null;
+                return ['asset' => $this->deleteOrTrash($asset)];
             case 'POST restore':
                 if (($asset['trashedAt'] ?? null) === null) {
                     self::fail(ErrorCodes::ASSET_NOT_TRASHED, null, 'This asset is not in the trash');
@@ -1976,7 +2023,8 @@ final class MockServerClient
             'trashedAt' => null, 'versionExternalId' => $versionExternalId, 'previousAssetId' => null, 'replacedByAssetId' => null,
             'type' => $type, 'metadata' => $options['metadata'] ?? [],
             'authorId' => $options['authorId'] ?? null, 'context' => $context, 'tags' => $options['tags'] ?? [],
-            'autoTags' => [], 'altText' => null,
+            // Written when the asset is decided, when it asks for automatic tagging (`withAutoTags`).
+            'autoTags' => [], 'altText' => null, 'autoTaggingStatus' => $this->asksForAutoTagging($processing) ? 'pending' : null,
             'visibility' => $options['visibility'] ?? 'private',
             'content' => ['status' => $keep ? 'stored' : 'temporary', 'removalReason' => null, 'updatedAt' => $now,
                 'safetyHold' => null, 'format' => $mime === '' ? null : $mime, 'extension' => null, 'sizeInBytes' => $size,
@@ -2239,8 +2287,35 @@ final class MockServerClient
      */
     private function decided(array $asset, MockDecision $decision): array
     {
-        $next = $this->settle($asset, $decision);
+        $next = self::withAutoTags($this->settle($asset, $decision));
         return $this->assets[$next['id']] = $this->recordModerated($next);
+    }
+
+    /** Whether an upload asks for automatic tagging: by its own option, else the project's setting. */
+    private function asksForAutoTagging(array $processing): bool
+    {
+        $own = $processing['features']['autoTagging']['enabled'] ?? null;
+        return is_bool($own) ? $own : $this->toProjectSettings()['settings']['autoTaggingEnabled'] === true;
+    }
+
+    /**
+     * Like the API's automatic tagging (AssetTaggingQueue.ts), at once instead of in a job: a decided
+     * asset that asks for it gets fake tags (`mock` and its type) and alt text (`A mock description
+     * of <name>`) when it is shown, is a type tagging describes and keeps its content; otherwise its
+     * tagging is `skipped`.
+     */
+    private static function withAutoTags(array $asset): array
+    {
+        if (($asset['autoTaggingStatus'] ?? null) !== 'pending' || $asset['parentId'] !== null) {
+            return $asset;
+        }
+        $taggable = in_array($asset['type'], ['image', 'audio', 'video', 'plaintext-document', 'multimedia-document'], true)
+            && in_array($asset['classification']['moderation']['decision'], ['allowed', 'limited', 'age-restricted'], true)
+            && $asset['content']['status'] === 'stored';
+        return array_replace($asset, $taggable
+            ? ['autoTags' => ['mock', $asset['type']], 'altText' => $asset['altText'] ?? 'A mock description of ' . $asset['name'],
+                'autoTaggingStatus' => 'done']
+            : ['autoTaggingStatus' => 'skipped']);
     }
 
     private function settle(array $asset, MockDecision $decision): array
@@ -2900,17 +2975,20 @@ final class MockServerClient
     /**
      * Like the API (deleteOrTrashAsset): into the project's trash, with its child assets, recording
      * `asset.trashed`; or for good, recording `asset.deleted`, when the project keeps no trash
-     * (`trashRetentionDays` 0) or the asset is already in it.
+     * (`trashRetentionDays` 0) or the asset is already in it. Returns the trashed asset, or null
+     * once it is deleted for good.
      */
-    private function deleteOrTrash(array $asset, ?string $batchId = null): void
+    private function deleteOrTrash(array $asset, ?string $batchId = null): ?array
     {
         if (($asset['trashedAt'] ?? null) !== null || $this->toProjectSettings()['settings']['trashRetentionDays'] === 0) {
             $this->deleteTree($asset['id']);
             $this->unlinkDeletedVersion($asset);
             $this->lifecycleEvent('asset.deleted', $asset, $batchId);
-            return;
+            return null;
         }
-        $this->lifecycleEvent('asset.trashed', $this->setTrashedAt($asset, ($this->now)()), $batchId);
+        $trashed = $this->setTrashedAt($asset, ($this->now)());
+        $this->lifecycleEvent('asset.trashed', $trashed, $batchId);
+        return $trashed;
     }
 
     /** Brings a trashed asset back with its child assets, recording `asset.restored`. */
@@ -4177,7 +4255,7 @@ final class MockServerClient
             if (mb_strlen($normalized) > self::SITE_ORIGIN_MAX_LENGTH) {
                 self::invalid('validation/too-big', $path, $normalized);
             }
-            if (!preg_match('/^https?:\/\/[a-z0-9.-]+(:\d{1,5})?$/D', $normalized)) {
+            if (!preg_match('/^(?:https?:\/\/(?:[a-z0-9.-]+(?::\d{1,5})?|(?:localhost|127\.0\.0\.1):\*)|(?:capacitor|ionic|tauri):\/\/[a-z0-9.-]+)$/D', $normalized)) {
                 self::invalid(ErrorCodes::VALIDATION_INVALID_FORMAT, $path, $normalized);
             }
             $checked[] = $normalized;

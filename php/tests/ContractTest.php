@@ -169,7 +169,8 @@ final class ContractTest extends TestCase
         return match (true) {
             // What the method returns when it isn't the response body.
             array_key_exists('result', $fixture) => $fixture['result'],
-            str_ends_with($fixture['operation'], '.delete'), $fixture['operation'] === 'hashLists.removeEntry',
+            str_ends_with($fixture['operation'], '.delete') && $fixture['operation'] !== 'assets.delete',
+            $fixture['operation'] === 'hashLists.removeEntry',
             $fixture['operation'] === 'authors.endSessions' => null,
             $fixture['operation'] === 'ensureLenses' => $fixture['response']['lenses'],
             default => $fixture['response'],
@@ -1395,6 +1396,7 @@ final class ContractTest extends TestCase
             apiKey: MockServerClient::createApiKey($options['apiKeyGrants'] ?? []),
             maxRetries: $options['maxRetries'] ?? 0,
             partSizeBytes: $options['partSizeBytes'] ?? ServerClient::DEFAULT_PART_SIZE_BYTES,
+            completeProcessing: $options['completeProcessing'] ?? false,
         );
         $saved = [];
         $started = microtime(true);

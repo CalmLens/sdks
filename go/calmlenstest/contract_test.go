@@ -488,6 +488,8 @@ type mockScenario struct {
 		MaxRetries   *int    `json:"maxRetries"`
 		// DefaultProject builds the mock without a project ID, so it uses its default.
 		DefaultProject bool `json:"defaultProject"`
+		// CompleteProcessing is Options.CompleteProcessing.
+		CompleteProcessing bool `json:"completeProcessing"`
 	}
 	Steps []struct {
 		Operation string
@@ -910,7 +912,7 @@ func runStep(t *testing.T, ctx context.Context, m *MockServerClient, operation s
 	case "assets.removeContent":
 		result, err = m.Assets.RemoveContent(ctx, decode[calmlens.AssetIDOptions](t, args))
 	case "assets.delete":
-		err = m.Assets.Delete(ctx, decode[calmlens.AssetIDOptions](t, args))
+		result, err = m.Assets.Delete(ctx, decode[calmlens.AssetIDOptions](t, args))
 	case "assets.restore":
 		result, err = m.Assets.Restore(ctx, decode[calmlens.AssetIDOptions](t, args))
 	case "assets.rollback":
@@ -1178,7 +1180,7 @@ func TestSharedMockScenarios(t *testing.T) {
 			if scenario.UntypedArgs != "" {
 				t.Skip(scenario.UntypedArgs)
 			}
-			options := Options{APIKey: CreateMockAPIKey(scenario.Mock.APIKeyGrants), MaxRetries: scenario.Mock.MaxRetries}
+			options := Options{APIKey: CreateMockAPIKey(scenario.Mock.APIKeyGrants), MaxRetries: scenario.Mock.MaxRetries, CompleteProcessing: scenario.Mock.CompleteProcessing}
 			if !scenario.Mock.DefaultProject {
 				options.ProjectID = "project-1"
 			}

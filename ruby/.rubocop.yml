@@ -31,7 +31,7 @@ Metrics/PerceivedComplexity:
 Metrics/MethodLength:
   Max: 30
 Metrics/ClassLength:
-  Max: 355
+  Max: 356
   Exclude:
     # The fake API answers every endpoint from one class, like the server's router.
     - 'lib/calmlens/testing/fake_api.rb'

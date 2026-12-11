@@ -12,7 +12,7 @@ module CalmLens
     ASSET_REGIONAL_EVIDENCE_REQUIRED = 'asset/regional-evidence-required'
     SIGNED_URL_EXPIRED = 'signed-url/expired'
     SIGNED_URL_INVALID = 'signed-url/invalid'
-    SIGNED_URL_ORIGINAL_NOT_GRANTED = 'signed-url/original-not-granted'
+    SIGNED_URL_NOT_GRANTED = 'signed-url/not-granted'
     VALIDATION_INVALID_REQUEST = 'validation/invalid-request'
     VALIDATION_INVALID_TYPE = 'validation/invalid-type'
     VALIDATION_TOO_SMALL = 'validation/too-small'
@@ -78,6 +78,7 @@ module CalmLens
     SUPPORT_TICKET_NOT_FOUND = 'support-ticket/not-found'
     ASSET_DUPLICATE_EXTERNAL_ID = 'asset/duplicate-external-id'
     ASSET_NOT_TRASHED = 'asset/not-trashed'
+    ASSET_VERSION_NOT_RESTORABLE = 'asset/version-not-restorable'
     ASSET_EXTERNAL_ID_TAKEN = 'asset/external-id-taken'
     FOLDER_NOT_FOUND = 'folder/not-found'
     FOLDER_DUPLICATE_NAME = 'folder/duplicate-name'
@@ -104,6 +105,7 @@ module CalmLens
     COMMENT_NOT_FOUND = 'comment/not-found'
     COMMENT_NOT_OWN = 'comment/not-own'
     COMMENT_PARENT_NOT_FOUND = 'comment/parent-not-found'
+    COMMENT_EDIT_REFUSED = 'comment/edit-refused'
     COMMENT_RATE_LIMITED = 'comment/rate-limited'
     COMMENTER_SESSION_REQUIRED = 'commenter/session-required'
     COMMENTER_SESSION_INVALID = 'commenter/session-invalid'
@@ -170,7 +172,7 @@ module CalmLens
       'asset/regional-evidence-required' => 403,
       'signed-url/expired' => 403,
       'signed-url/invalid' => 403,
-      'signed-url/original-not-granted' => 403,
+      'signed-url/not-granted' => 403,
       'validation/invalid-request' => 400,
       'validation/invalid-type' => 400,
       'validation/too-small' => 400,
@@ -236,6 +238,7 @@ module CalmLens
       'support-ticket/not-found' => 404,
       'asset/duplicate-external-id' => 409,
       'asset/not-trashed' => 409,
+      'asset/version-not-restorable' => 409,
       'asset/external-id-taken' => 409,
       'folder/not-found' => 404,
       'folder/duplicate-name' => 409,
@@ -262,6 +265,7 @@ module CalmLens
       'comment/not-found' => 404,
       'comment/not-own' => 403,
       'comment/parent-not-found' => 422,
+      'comment/edit-refused' => 422,
       'comment/rate-limited' => 429,
       'commenter/session-required' => 401,
       'commenter/session-invalid' => 401,

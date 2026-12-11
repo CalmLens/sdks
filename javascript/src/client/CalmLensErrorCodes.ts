@@ -9,7 +9,7 @@ export const API_ERROR_CODES = {
   ASSET_REGIONAL_EVIDENCE_REQUIRED: "asset/regional-evidence-required",
   SIGNED_URL_EXPIRED: "signed-url/expired",
   SIGNED_URL_INVALID: "signed-url/invalid",
-  SIGNED_URL_ORIGINAL_NOT_GRANTED: "signed-url/original-not-granted",
+  SIGNED_URL_NOT_GRANTED: "signed-url/not-granted",
   VALIDATION_INVALID_REQUEST: "validation/invalid-request",
   VALIDATION_INVALID_TYPE: "validation/invalid-type",
   VALIDATION_TOO_SMALL: "validation/too-small",
@@ -75,6 +75,7 @@ export const API_ERROR_CODES = {
   SUPPORT_TICKET_NOT_FOUND: "support-ticket/not-found",
   ASSET_DUPLICATE_EXTERNAL_ID: "asset/duplicate-external-id",
   ASSET_NOT_TRASHED: "asset/not-trashed",
+  ASSET_VERSION_NOT_RESTORABLE: "asset/version-not-restorable",
   ASSET_EXTERNAL_ID_TAKEN: "asset/external-id-taken",
   FOLDER_NOT_FOUND: "folder/not-found",
   FOLDER_DUPLICATE_NAME: "folder/duplicate-name",
@@ -101,6 +102,7 @@ export const API_ERROR_CODES = {
   COMMENT_NOT_FOUND: "comment/not-found",
   COMMENT_NOT_OWN: "comment/not-own",
   COMMENT_PARENT_NOT_FOUND: "comment/parent-not-found",
+  COMMENT_EDIT_REFUSED: "comment/edit-refused",
   COMMENT_RATE_LIMITED: "comment/rate-limited",
   COMMENTER_SESSION_REQUIRED: "commenter/session-required",
   COMMENTER_SESSION_INVALID: "commenter/session-invalid",
@@ -196,9 +198,9 @@ export const API_ERROR_DEFINITIONS: Record<ApiErrorCode, ApiErrorDefinition> = {
     status: 403,
     message: "The signed asset URL's grant wasn't signed for this project, or was changed after signing. Use the URL as created, adding only resources, selectors and viewer claims.",
   },
-  "signed-url/original-not-granted": {
+  "signed-url/not-granted": {
     status: 403,
-    message: "This signed asset URL doesn't grant the original file. Sign a URL for the original resource.",
+    message: "This signed asset URL doesn't grant what the request asks for: the original file needs a URL signed for the original resource, and a URL signed for a lens serves only that lens's rendered and preview images, without overlays of its own. Sign a URL for what you serve.",
   },
   "validation/invalid-request": {
     status: 400,
@@ -460,6 +462,10 @@ export const API_ERROR_DEFINITIONS: Record<ApiErrorCode, ApiErrorDefinition> = {
     status: 409,
     message: "The asset isn't in the trash, so there is nothing to restore.",
   },
+  "asset/version-not-restorable": {
+    status: 409,
+    message: "This asset can't be made the current version: details.reason is `not-a-version` (it never replaced or was replaced by another), `trashed` (restore it first), `not-approved` (its decision doesn't deliver it to everyone) or `content-removed`.",
+  },
   "asset/external-id-taken": {
     status: 409,
     message: "Another asset now has this asset's externalId, so it can't be restored. Delete that asset or change its externalId, then restore this one.",
@@ -538,7 +544,7 @@ export const API_ERROR_DEFINITIONS: Record<ApiErrorCode, ApiErrorDefinition> = {
   },
   "site/origin-not-allowed": {
     status: 403,
-    message: "This page's origin isn't one of the site's origins. Add it to the site in the portal.",
+    message: "This page's origin isn't one of the site's origins, or the request came from an app and the site doesn't accept apps. Add the origin, or turn on native apps, in the site's settings.",
   },
   "comments/disabled": {
     status: 403,
@@ -563,6 +569,10 @@ export const API_ERROR_DEFINITIONS: Record<ApiErrorCode, ApiErrorDefinition> = {
   "comment/parent-not-found": {
     status: 422,
     message: "The comment you're replying to isn't in this thread, or can't be replied to.",
+  },
+  "comment/edit-refused": {
+    status: 422,
+    message: "Moderation refused this edit, so the comment keeps its earlier text. `details.categories` lists the categories it broke.",
   },
   "comment/rate-limited": {
     status: 429,

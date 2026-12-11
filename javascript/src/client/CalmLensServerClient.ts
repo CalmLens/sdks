@@ -70,6 +70,7 @@ import type {
   CustomDomainPage,
   DecideAssetOptions,
   DeleteAssetOptions,
+  DeleteAssetResult,
   DeleteMetadataFieldOptions,
   EnsureLensesOptions,
   EnsureLensOptions,
@@ -970,14 +971,15 @@ export default class CalmLensServerClient {
        * restored with `assets.restore`, and is then deleted for good. Deleting an asset already in
        * the trash, or in a project whose `trashRetentionDays` is 0, deletes it for good at once. An
        * asset extracted from another (one with a `parentId`) fails with
-       * `asset/child-not-deletable`: delete its parent instead.
+       * `asset/child-not-deletable`: delete its parent instead. Returns `{ asset }`: the asset in
+       * the trash, with its `trashedAt`, or `null` once it is deleted for good.
        */
       delete: async (
         options: DeleteAssetOptions,
         requestOptions?: RequestOptions,
-      ): Promise<void> => {
+      ): Promise<CalmLensResponse<DeleteAssetResult>> => {
         const { assetId } = checked("assets.delete", options);
-        await this.#send(
+        return this.#send(
           "assets.delete",
           requestOptions,
           "DELETE",

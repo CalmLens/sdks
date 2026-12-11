@@ -24,7 +24,7 @@ module CalmLens
     RESULTS = {
       'folders.list' => 'FolderPage', 'folders.retrieve' => 'Folder',
       'assets.create' => 'Asset', 'assets.list' => 'AssetPage', 'assets.search' => 'AssetSearchResult',
-      'assets.findSimilar' => 'SimilarAssets',
+      'assets.findSimilar' => 'SimilarAssets', 'assets.delete' => 'DeleteAssetResult',
       'assets.listTimeline' => 'AssetTimelinePage', 'assets.batch' => 'AssetBatch', 'assets.requestReview' => 'AssetReviewRequest',
       'cdn.signAssetUrl' => 'SignedAssetUrl',
       'lenses.list' => 'LensPage', 'lenses.create' => 'Lens',

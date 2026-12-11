@@ -224,6 +224,7 @@ public final class MockCalmLensServerClient implements AutoCloseable {
     java.util.function.Function<String, String> createId = MockApi::newId;
     LongSupplier now = monotonicClock();
     String projectId;
+    boolean completeProcessing;
 
     /** Defaults: queued work stays pending until {@link MockCalmLensServerClient#completeProcessing(String)}, everything else is allowed. */
     public Options() {}
@@ -271,13 +272,24 @@ public final class MockCalmLensServerClient implements AutoCloseable {
      */
     public Options projectId(String value) { projectId = Objects.requireNonNull(value, "projectId"); return this; }
 
+    /**
+     * Whether queued uploads and retries finish processing before the mock answers the next
+     * request, as {@link MockCalmLensServerClient#completeProcessing(String)} would finish them, so
+     * {@code waitForDecision} and polling see their decision without a call to it. The upload itself
+     * still answers {@code processing}.
+     *
+     * @param value true to finish them; false by default
+     * @return these options
+     */
+    public Options completeProcessing(boolean value) { completeProcessing = value; return this; }
+
     private static LongSupplier monotonicClock() {
       java.util.concurrent.atomic.AtomicLong last = new java.util.concurrent.atomic.AtomicLong(Long.MIN_VALUE);
       return () -> last.updateAndGet(previous -> Math.max(previous + 1, System.currentTimeMillis()));
     }
 
     private Options copy() {
-      Options copy = new Options().moderate(moderate).createId(createId).now(now);
+      Options copy = new Options().moderate(moderate).createId(createId).now(now).completeProcessing(completeProcessing);
       copy.projectId = projectId;
       return copy;
     }

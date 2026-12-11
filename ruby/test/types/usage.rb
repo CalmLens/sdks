@@ -80,7 +80,8 @@ signed = client.cdn.sign_asset_url(asset_id: updated.id, expires_in: 600, resour
 expires = signed.expires_at
 info = client.cdn.get_asset_info(signed.url, viewer_claims: { region: 'DE' })
 available = info.availability == 'available' && info.content.rendered&.kind
-client.assets.delete(updated.id)
+tagged = uploaded.auto_tagging_status == 'done' && uploaded.alt_text
+trashed = client.assets.delete(updated.id).asset&.trashed_at
 restored = client.assets.restore(updated.id).trashed_at
 trash = client.assets.list(trashed: true).map(&:trashed_at)
 version = client.assets.classify(name: 'v2.txt', content: { data: 'v2', type: 'text/plain' }, external_id: 'post-1',
@@ -307,4 +308,4 @@ painted = CalmLens::TestInputs.paint_image('violence', test_input_key).png
  children, matched, expires, available, lens_width, url, renditions, embed, hls, bytes, webhook_status, webhook_test, earlier,
  author, completed, answered, fetched, signed_code, scored, phrase, painted, automated, decided_by, reviewer_note, regional, batched,
  webhook_actor, segments, lens_names, mode, token, flagged, webhook_facts, sampled_percent, custom_call, from_env, queued_review,
- mock_key_id, restored, trash, versions, rolled_back]
+ mock_key_id, tagged, trashed, restored, trash, versions, rolled_back]

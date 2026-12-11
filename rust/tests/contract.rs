@@ -122,8 +122,8 @@ fn serve_once(listener: TcpListener, response: String) -> thread::JoinHandle<Val
 }
 
 /// The result a request fixture's operation returns: its `result` when the method returns
-/// something other than the response, `null` for deletes, the lenses for `ensureLenses`, else the
-/// response.
+/// something other than the response, `null` for deletes other than `assets.delete`, the lenses
+/// for `ensureLenses`, else the response.
 fn expected_result(fixture: &Value) -> Value {
     if let Some(result) = fixture.get("result") {
         return result.clone();
@@ -131,7 +131,7 @@ fn expected_result(fixture: &Value) -> Value {
     match fixture["operation"].as_str().unwrap() {
         "ensureLenses" => fixture["response"]["lenses"].clone(),
         "hashLists.removeEntry" | "authors.endSessions" => Value::Null,
-        operation if operation.ends_with(".delete") => Value::Null,
+        operation if operation.ends_with(".delete") && operation != "assets.delete" => Value::Null,
         _ => fixture["response"].clone(),
     }
 }
@@ -1933,6 +1933,9 @@ async fn run_mock_scenarios() {
             if let Some(retries) = options["maxRetries"].as_u64() {
                 mock_options = mock_options.max_retries(retries as u32);
             }
+            if options["completeProcessing"] == json!(true) {
+                mock_options = mock_options.complete_processing(true);
+            }
             let moderate_calls = ModerateCalls::default();
             if let Some(spec) = options.get("moderate") {
                 let moderate = recording_moderate(spec.clone(), moderate_calls.clone());
@@ -2397,7 +2400,7 @@ async fn reject(
             .wait_for_decision(WaitForDecision::new(decode::<AssetId>(options)?.asset_id))
             .await
             .map(drop),
-        "assets.delete" => client.assets().delete(decode(options)?).await,
+        "assets.delete" => client.assets().delete(decode(options)?).await.map(drop),
         "assets.batch" => client.assets().batch(decode(options)?).await.map(drop),
         "folders.retrieve" => client.folders().retrieve(decode(options)?).await.map(drop),
         "cdn.serve" => client.cdn().serve(decode(options)?).await.map(drop),

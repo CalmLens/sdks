@@ -29,6 +29,7 @@ module CalmLens
   class CommentThreadPage < Page; end
   class CustomDomain < Model; end
   class CustomDomainPage < Page; end
+  class DeleteAssetResult < Model; end
   class Event < Model; end
   class EventPage < Page; end
   class Folder < Model; end
@@ -111,6 +112,7 @@ module CalmLens
   class ProjectSettingsResource::Settings::AuthorSignals < Model; end
   class ProjectSettingsResource::Settings::HumanReview < Model; end
   class ProjectSettingsResource::Settings::RemoteUrlRule < Model; end
+  class ProjectSettingsResource::Settings::UnsignedTransforms < Model; end
   class Uploader::ProcessingOptions::Feature < Model; end
   class Uploader::ProcessingOptions::Features < Model; end
   class Asset::Content::FileMetadata::Location < Model; end
@@ -146,6 +148,7 @@ module CalmLens
     tags: ["tags", [:array, nil]],
     auto_tags: ["autoTags", [:array, nil]],
     alt_text: ["altText", nil],
+    auto_tagging_status: ["autoTaggingStatus", nil],
     visibility: ["visibility", nil],
     upload: ["upload", [:model, "CalmLens::Asset::Upload"]],
     classification: ["classification", [:model, "CalmLens::Classification"]],
@@ -386,6 +389,10 @@ module CalmLens
     items: ["items", [:array, [:model, "CalmLens::CustomDomain"]]],
     next_cursor: ["nextCursor", nil],
     has_more: ["hasMore", nil]
+  )
+
+  DeleteAssetResult.declare(
+    asset: ["asset", [:model, "CalmLens::Asset"]]
   )
 
   Event.declare(
@@ -850,6 +857,7 @@ module CalmLens
     auto_tagging_enabled: ["autoTaggingEnabled", nil],
     ai_media_search_enabled: ["aiMediaSearchEnabled", nil],
     remote_url_rule: ["remoteUrlRule", [:model, "CalmLens::ProjectSettingsResource::Settings::RemoteUrlRule"]],
+    unsigned_transforms: ["unsignedTransforms", [:model, "CalmLens::ProjectSettingsResource::Settings::UnsignedTransforms"]],
     human_review: ["humanReview", [:model, "CalmLens::ProjectSettingsResource::Settings::HumanReview"]],
     author_rules: ["authorRules", [:model, "CalmLens::ProjectSettingsResource::Settings::AuthorRules"]],
     author_signals: ["authorSignals", [:model, "CalmLens::ProjectSettingsResource::Settings::AuthorSignals"]]
@@ -1001,6 +1009,11 @@ module CalmLens
   ProjectSettingsResource::Settings::RemoteUrlRule.declare(
     mode: ["mode", nil],
     domains: ["domains", [:array, nil]]
+  )
+
+  ProjectSettingsResource::Settings::UnsignedTransforms.declare(
+    widths: ["widths", [:array, nil]],
+    heights: ["heights", [:array, nil]]
   )
 
   Uploader::ProcessingOptions::Feature.declare(

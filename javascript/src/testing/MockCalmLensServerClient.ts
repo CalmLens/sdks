@@ -76,6 +76,13 @@ export interface MockCalmLensServerClientOptions
      * `completeProcessing`, and everything else is `allowed`.
      */
     moderate?: MockModerate;
+    /**
+     * `true`: queued uploads and retries finish processing before the mock answers the next
+     * request, as `completeProcessing` would finish them, so `waitForDecision` and polling see their
+     * decision without a call to `completeProcessing`. The upload itself still answers
+     * `processing`.
+     */
+    completeProcessing?: boolean;
   };
 }
 
@@ -152,6 +159,7 @@ export class MockCalmLensServerClient extends CalmLensServerClient {
       moderate: mockOptions.moderate ?? defaultModerate,
     });
     api.useTimers = mockOptions.useTimers ?? false;
+    api.completesProcessing = mockOptions.completeProcessing ?? false;
     let endpoints: MockEndpoints | undefined;
     super({
       ...clientOptions,

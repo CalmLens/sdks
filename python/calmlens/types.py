@@ -40,7 +40,8 @@ __all__ = [
     "AssetModeration", "AssetAutomatedModeration", "AssetReviewDecision", "AssetPendingReview", "AssetReviewRequest", "HumanReviewReason", "DecisionPolicy", "DecisionPolicyPreset", "ModerationRaw", "AssetModerationDecision",
     "AssetModerationStatus", "AssetPage", "AssetTimelinePage", "AssetTimelineSegment", "AssetClassification", "ClassificationProgress",
     "AssetUpload", "AssetClassificationStatus", "AssetSearchMatch", "AssetSearchMatchField", "AssetSearchResponse", "AssetType",
-    "SimilarAsset", "SimilarAssets", "SimilarAssetsMode", "SimilarAssetsStatus", "AutoTaggingFeatureOptions", "AutoTaggingFeatureParams",
+    "SimilarAsset", "SimilarAssets", "SimilarAssetsMode", "SimilarAssetsStatus", "AutoTaggingFeatureOptions", "AutoTaggingFeatureParams", "AutoTaggingStatus",
+    "DeleteAssetResult",
     "BinaryData", "BoundingBox", "CategoryResult", "CdnResource", "CdnTransform", "Checksums",
     "ClassificationCategories", "ClassificationCategory", "ModerationCategory", "Content", "DetectedFace", "DetectedPerson", "EvaluatedCategoryResult",
     "EvaluatedFaceDetectionResult", "EvaluatedPersonDetectionResult", "EvaluatedQualifierResult", "Event", "EventFact", "EventResource", "EventResourceKind", "EventFactKey", "EventFactValue",
@@ -102,6 +103,8 @@ AssetType = Union[Literal["image", "video", "audio", "plaintext-document", "mult
                           "file"], str]
 #: Who can read retained content from the CDN (request values; responses may add others).
 Visibility = Literal["public", "private"]
+#: Where automatic tagging is for an asset that asks for it.
+AutoTaggingStatus = Literal["pending", "done", "skipped", "failed"]
 #: What a moderation policy does with content that crosses its threshold.
 ModerationAction = Literal["allow", "limit", "age-restrict", "block", "purge"]
 #: Why an asset is under a safety hold. New reasons may be added.
@@ -1162,6 +1165,12 @@ class Asset(CalmLensObject):
     #: A short description of the asset for people who can't see or hear it, written by automatic
     #: tagging or set by you. ``None`` when there is none and while the content is withheld.
     alt_text: Optional[str]
+    #: Where automatic tagging is, when the asset asks for it: ``pending`` until it has a decision
+    #: and its turn, ``done`` once ``auto_tags`` and ``alt_text`` are written, ``skipped`` when it
+    #: can't be tagged as it stands (blocked or purged, a part of another asset, content not kept
+    #: or withheld, or a type tagging doesn't describe), or ``failed``. ``None`` when automatic
+    #: tagging is off for the asset.
+    auto_tagging_status: Optional[Union[AutoTaggingStatus, str]]
     visibility: Union[Visibility, str]
     parent_id: Optional[str]
     folder_id: Optional[str]
@@ -1197,6 +1206,12 @@ class AssetPage(ListObject[Asset]):
     items: list[Asset]
     has_more: bool
     next_cursor: str | None
+
+
+class DeleteAssetResult(CalmLensObject):
+    """What ``assets.delete`` returns."""
+    #: The asset in the trash, with its ``trashed_at``, or ``None`` once it is deleted for good.
+    asset: Optional[Asset]
 
 
 class AssetTimelinePage(ListObject[MediaClassificationSegment]):

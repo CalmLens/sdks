@@ -99,8 +99,10 @@ module CalmLens
       # The most sites a project has, and origins a site has (Site.ts).
       SITES_MAX_PER_PROJECT = 50
       SITE_ORIGINS_MAX = 20
-      # An origin a site's pages load from (SITE_ORIGIN_SCHEMA): scheme, host and optional port.
-      SITE_ORIGIN_PATTERN = %r{\Ahttps?://[a-z0-9.-]+(:\d{1,5})?\z}
+      # An origin a site's pages load from (SITE_ORIGIN_SCHEMA): scheme, host and optional port, any
+      # port of localhost or 127.0.0.1 (`:*`), or a native app's capacitor, ionic or tauri origin.
+      SITE_ORIGIN_PATTERN = %r{\A(?:https?://(?:[a-z0-9.-]+(?::\d{1,5})?|(?:localhost|127\.0\.0\.1):\*)
+                              |(?:capacitor|ionic|tauri)://[a-z0-9.-]+)\z}x
       SITE_ID_PATTERN = /\Asite_[0-9A-Za-z]{20}\z/
       # The most custom domains a project has (CUSTOM_DOMAINS_MAX_PER_PROJECT), the fields a domain's
       # create and update bodies take, and its hostname: a subdomain ending in an alphabetic top-level
@@ -225,8 +227,13 @@ module CalmLens
       WEBSITE_TYPES = %w[text/html application/xhtml+xml].freeze
       # Content a browser could run as a document, which the CDN serves as a download.
       ACTIVE_TYPES = %w[image/svg+xml application/xhtml+xml text/html application/xml text/xml].freeze
+      # The asset types automatic tagging describes.
+      AUTO_TAGGED_TYPES = %w[image audio video plaintext-document multimedia-document].freeze
 
       attr_reader :state
+      # Finishes processing queued uploads and retries before answering each request
+      # (`complete_processing:`).
+      attr_writer :completes_processing
       # The mock API key's `{ 'actions', 'folderId', 'includeSubfolders' }` grants.
       attr_accessor :grants
       # Moves the client's clock on by a number of seconds, for a request the API would hold.
@@ -398,6 +405,16 @@ module CalmLens
         deep_copy(item)
       end
 
+      # Finishes processing every uploaded asset still processing, as {#complete_processing} would
+      # without a decision, for `complete_processing:`.
+      def complete_queued
+        project_assets.each do |item|
+          next unless item['classification']['status'] == 'processing' && item['upload']['status'] == 'completed'
+
+          moderate_stored(item, 'complete')
+        end
+      end
+
       # An upload through an uploader as a browser sends it, like the API's uploader upload route:
       # the uploader, then the token, then the upload, which arrives as a file. A token is used once
       # its upload is stored, and the asset takes the token's external ID and author ID.
@@ -417,6 +434,7 @@ module CalmLens
 
       # @return [Response]
       def handle(method, url, headers, body)
+        complete_queued if @completes_processing
         @operation = nil
         @raw_query = {}
         if url.start_with?("#{@cdn_base_url}/")
@@ -1164,17 +1182,18 @@ module CalmLens
 
       # Like the API (deleteOrTrashAsset): into the project's trash, with its child assets,
       # recording `asset.trashed`; or for good, recording `asset.deleted`, when the project keeps no
-      # trash (`trashRetentionDays` 0) or the asset is already in it.
+      # trash (`trashRetentionDays` 0) or the asset is already in it. Returns the trashed asset, or nil
+      # once it is deleted for good.
       def delete_or_trash(item, batch_id = nil)
         if item['trashedAt'] || show_project_settings['settings']['trashRetentionDays'].zero?
           delete_tree(item)
           unlink_deleted_version(item)
           lifecycle_event('asset.deleted', item, batch_id: batch_id)
-        else
-          set_trashed_at(item, @now.call)
-          lifecycle_event('asset.trashed', item, batch_id: batch_id)
+          return nil
         end
-        nil
+        set_trashed_at(item, @now.call)
+        lifecycle_event('asset.trashed', item, batch_id: batch_id)
+        item
       end
 
       # `POST /assets/:assetId/restore`: brings a trashed asset back with its child assets, recording
@@ -1773,8 +1792,10 @@ module CalmLens
                   'type' => type || kind(mime, url), 'metadata' => options['metadata'] || [], 'authorId' => options['authorId'],
                   # Like the API, only the posts CalmLens uses are kept, and only while the content is held.
                   'context' => context, 'tags' => options['tags'] || [],
-                  # Like the API, automatic tags and alt text are empty until automatic tagging runs.
+                  # Like the API, automatic tags and alt text are empty until automatic tagging runs,
+                  # which the mock does when the asset is decided ({#with_auto_tags}).
                   'autoTags' => [], 'altText' => nil,
+                  'autoTaggingStatus' => asks_for_auto_tagging?(processing) ? 'pending' : nil,
                   'visibility' => options.fetch('visibility', 'private'),
                   # Set as the asset's events are added (add_event).
                   'sequence' => 0,
@@ -2073,8 +2094,36 @@ module CalmLens
       # turned off. Like the API, a face has its `ageRange` only when the upload asked for age
       # estimation. A decided text asset (`plaintext-document`) reports the links in its text, read as
       # the API reads them, or the decision's links instead, and never QR codes, unless its upload
-      # turned link detection off.
-      def decided(asset, decision)
+      # turned link detection off. An asset that asks for automatic tagging is then tagged
+      # ({#with_auto_tags}).
+      def decided(asset, decision) = with_auto_tags(decided_with_findings(asset, decision))
+
+      # Whether an upload asks for automatic tagging: by its own option, else the project's setting.
+      def asks_for_auto_tagging?(processing)
+        features = processing['features'] if processing.is_a?(Hash)
+        tagging = features['autoTagging'] if features.is_a?(Hash)
+        own = tagging['enabled'] if tagging.is_a?(Hash)
+        [true, false].include?(own) ? own : show_project_settings['settings']['autoTaggingEnabled'] == true
+      end
+
+      # Like the API's automatic tagging, at once instead of in a job: a decided asset that asks for it
+      # gets fake tags (`mock` and its type) and alt text (`A mock description of <name>`) when it is
+      # shown, is a type tagging describes and keeps its content; otherwise its tagging is `skipped`.
+      def with_auto_tags(asset)
+        return asset unless asset['autoTaggingStatus'] == 'pending' && asset['parentId'].nil?
+
+        taggable = AUTO_TAGGED_TYPES.include?(asset['type']) &&
+                   %w[allowed limited age-restricted].include?(asset['classification']['moderation']['decision']) &&
+                   asset['content']['status'] == 'stored'
+        unless taggable
+          asset['autoTaggingStatus'] = 'skipped'
+          return asset
+        end
+        asset.merge!('autoTags' => ['mock', asset['type']], 'altText' => asset['altText'] || "A mock description of #{asset['name']}",
+                     'autoTaggingStatus' => 'done')
+      end
+
+      def decided_with_findings(asset, decision)
         # Read before the outcome removes content kept only for processing.
         image, text = decided_content(asset)
         apply_outcome(asset, decision.status, 'policy', decision.report(@now.call))
@@ -2395,7 +2444,7 @@ module CalmLens
         case [method, parts[2]]
         in ['GET', nil] then wait_for_decision(item, query)
         in ['PATCH', nil] then update(item, json)
-        in ['DELETE', nil] then delete_or_trash(item)
+        in ['DELETE', nil] then { 'asset' => delete_or_trash(item) }
         in ['POST', 'restore'] then restore_asset(item)
         in ['POST', 'rollback'] then rollback_version(item)
         in ['GET', 'versions'] then list_versions(item, query)
@@ -3180,7 +3229,7 @@ module CalmLens
       def update_site(site_id, json)
         invalid!('validation/invalid-type', '', json) unless json.is_a?(Hash)
         reject_unknown_keys(json, '', %w[name origins defaultFolderId humanCheck nativeApps comments theme
-                                        revision])
+                                         revision])
         name = json.key?('name') ? check_site_name(json['name']) : nil
         origins = json.key?('origins') ? check_site_origins(json['origins']) : nil
         comments = check_comment_settings(json, 'comments')

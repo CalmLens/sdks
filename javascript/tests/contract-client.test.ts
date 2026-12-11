@@ -135,11 +135,12 @@ describe("request fixtures", () => {
       });
       const result = await invoke(client, operation, options);
       expect(sent).toEqual([request]);
-      // Deletes return nothing; ensureLenses returns the lenses; everything else the body.
+      // Deletes other than an asset's return nothing; ensureLenses returns the lenses; everything
+      // else the body.
       const expected =
         returned !== undefined
           ? returned
-          : operation.endsWith(".delete") ||
+          : (operation.endsWith(".delete") && operation !== "assets.delete") ||
               operation === "hashLists.removeEntry" ||
               operation === "authors.endSessions"
             ? undefined

@@ -399,6 +399,21 @@ string_enum! {
 }
 
 string_enum! {
+    /// Where automatic tagging is for an asset that asks for it.
+    AutoTaggingStatus {
+        /// Waiting for the asset's decision and its turn.
+        Pending = "pending",
+        /// `auto_tags` and `alt_text` are written.
+        Done = "done",
+        /// The asset can't be tagged as it stands: blocked or purged, a part of another asset,
+        /// content not kept or withheld, or a type tagging doesn't describe.
+        Skipped = "skipped",
+        /// Tagging failed.
+        Failed = "failed",
+    }
+}
+
+string_enum! {
     /// Whether the CDN serves an asset without a signed URL.
     Visibility {
         /// Served to anyone with the URL once its moderation status is `allowed`.
@@ -2772,6 +2787,39 @@ impl Responded for BatchAssetsResponse {
     }
 }
 
+/// The response of [`crate::AssetsClient::delete`]: the asset in the trash, or `None` once it
+/// is deleted for good.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct DeleteAssetResult {
+    /// The trashed asset, with `trashed_at` set, or `None` once it is deleted for good.
+    #[serde(default)]
+    pub asset: Option<Asset>,
+    /// Fields this SDK version does not know.
+    #[serde(flatten, deserialize_with = "extra_fields::<DeleteAssetResult, _>")]
+    pub extra: HashMap<String, Value>,
+    /// The HTTP response this came from, read with `last_response()`.
+    #[serde(skip)]
+    pub(crate) last_response: ResponseSlot,
+}
+impl DeleteAssetResult {
+    /// The HTTP response this result came from (status, request ID and headers), or `None`
+    /// for one decoded or built by hand.
+    pub fn last_response(&self) -> Option<&LastResponse> {
+        self.last_response.0.as_deref()
+    }
+}
+impl Responded for DeleteAssetResult {
+    fn set_last_response(&mut self, response: LastResponse) {
+        self.last_response = ResponseSlot(Some(std::sync::Arc::new(response)));
+    }
+}
+
 /// A later part of a multipart upload.
 #[cfg_attr(
     feature = "strict-contract",
@@ -3699,6 +3747,10 @@ pub struct Asset {
     /// withheld.
     #[serde(default)]
     pub alt_text: Option<String>,
+    /// Where automatic tagging is, when the asset asks for it; `None` when automatic tagging is
+    /// off for the asset.
+    #[serde(default)]
+    pub auto_tagging_status: Option<AutoTaggingStatus>,
     /// CDN visibility.
     pub visibility: Visibility,
     /// Where the asset is in the pipeline.

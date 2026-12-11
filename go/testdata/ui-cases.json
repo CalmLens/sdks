@@ -50,7 +50,8 @@
                     "radius": 8,
                     "fontFamily": null
                   },
-                  "font": null
+                  "font": null,
+                  "humanCheck": "off"
                 }
               },
               "comments": [
@@ -257,7 +258,8 @@
                     "radius": 8,
                     "fontFamily": null
                   },
-                  "font": null
+                  "font": null,
+                  "humanCheck": "off"
                 }
               },
               "comments": [],
@@ -357,7 +359,8 @@
                     "radius": 8,
                     "fontFamily": null
                   },
-                  "font": null
+                  "font": null,
+                  "humanCheck": "off"
                 }
               },
               "comments": [
@@ -559,7 +562,8 @@
                     "radius": 8,
                     "fontFamily": null
                   },
-                  "font": null
+                  "font": null,
+                  "humanCheck": "off"
                 }
               },
               "comments": [],
@@ -745,7 +749,8 @@
                     "radius": 8,
                     "fontFamily": null
                   },
-                  "font": null
+                  "font": null,
+                  "humanCheck": "off"
                 }
               },
               "comments": [],
@@ -873,7 +878,8 @@
                     "radius": 8,
                     "fontFamily": null
                   },
-                  "font": null
+                  "font": null,
+                  "humanCheck": "off"
                 }
               },
               "comments": [
@@ -1015,7 +1021,8 @@
                     "radius": 8,
                     "fontFamily": null
                   },
-                  "font": null
+                  "font": null,
+                  "humanCheck": "off"
                 }
               },
               "comments": [
@@ -1130,7 +1137,8 @@
                     "radius": 8,
                     "fontFamily": null
                   },
-                  "font": null
+                  "font": null,
+                  "humanCheck": "off"
                 }
               },
               "comments": [
@@ -1235,7 +1243,8 @@
                     "radius": 8,
                     "fontFamily": null
                   },
-                  "font": null
+                  "font": null,
+                  "humanCheck": "off"
                 }
               },
               "comments": [
@@ -1325,7 +1334,8 @@
                     "radius": 8,
                     "fontFamily": null
                   },
-                  "font": null
+                  "font": null,
+                  "humanCheck": "off"
                 }
               },
               "comments": [
@@ -1434,7 +1444,8 @@
                     "radius": 8,
                     "fontFamily": null
                   },
-                  "font": null
+                  "font": null,
+                  "humanCheck": "off"
                 }
               },
               "comments": [

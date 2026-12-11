@@ -239,6 +239,10 @@ export interface SignedAssetUrl {
 
 /** One page of assets. */
 export type AssetPage = CursorPage<Asset>;
+/** What `assets.delete` returns: the asset in the trash, or `null` once it is deleted for good. */
+export interface DeleteAssetResult {
+  asset: Asset | null;
+}
 /** One page of an asset's extracted children. */
 export type AssetChildrenPage = CursorPage<Asset>;
 /** One page of an asset's versions, newest first. */

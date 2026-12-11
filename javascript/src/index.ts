@@ -126,6 +126,7 @@ export type {
   CustomDomainStatus,
   DecideAssetOptions,
   DeleteAssetOptions,
+  DeleteAssetResult,
   DeleteMetadataFieldOptions,
   EnsureLensesOptions,
   EnsureLensOptions,

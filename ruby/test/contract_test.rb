@@ -293,6 +293,7 @@ class ContractTest < Minitest::Test
     settings[:max_retries] = options['maxRetries'] if options.key?('maxRetries')
     settings[:part_size_bytes] = options['partSizeBytes'] if options.key?('partSizeBytes')
     settings[:moderate] = recording_moderate(options['moderate'], moderate_calls) if options.key?('moderate')
+    settings[:complete_processing] = true if options['completeProcessing']
     mock = CalmLens::MockServerClient.new(**settings)
     saved = {}
     started = Process.clock_gettime(Process::CLOCK_MONOTONIC)

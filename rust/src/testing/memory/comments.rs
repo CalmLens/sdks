@@ -259,7 +259,12 @@ fn check_site_origins(origins: Option<&Value>) -> Outcome<Vec<String>> {
         if utf16_len(&normalized) > SITE_ORIGIN_MAX_LENGTH {
             return Err(validation(IssueCode::TooBig, &path, Some(&sent)));
         }
-        if !regex(&ORIGIN, r"^https?://[a-z0-9.-]+(:\d{1,5})?$").is_match(&normalized) {
+        if !regex(
+            &ORIGIN,
+            r"^(?:https?://(?:[a-z0-9.-]+(?::\d{1,5})?|(?:localhost|127\.0\.0\.1):\*)|(?:capacitor|ionic|tauri)://[a-z0-9.-]+)$",
+        )
+        .is_match(&normalized)
+        {
             return Err(validation(IssueCode::InvalidFormat, &path, Some(&sent)));
         }
         checked.push(normalized);

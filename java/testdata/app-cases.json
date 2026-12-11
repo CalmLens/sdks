@@ -889,7 +889,8 @@
                 "family": "Lora",
                 "stack": "Lora, serif",
                 "stylesheet": "https://fonts.googleapis.com/css2?family=Lora"
-              }
+              },
+              "humanCheck": "invisible"
             }
           }
         }
@@ -1117,7 +1118,8 @@
                     "radius": 8,
                     "fontFamily": null
                   },
-                  "font": null
+                  "font": null,
+                  "humanCheck": "off"
                 }
               },
               "comments": [
@@ -1231,7 +1233,8 @@
                     "radius": 8,
                     "fontFamily": null
                   },
-                  "font": null
+                  "font": null,
+                  "humanCheck": "off"
                 }
               },
               "comments": [],
@@ -1304,7 +1307,8 @@
                     "radius": 8,
                     "fontFamily": null
                   },
-                  "font": null
+                  "font": null,
+                  "humanCheck": "off"
                 }
               },
               "comments": [],

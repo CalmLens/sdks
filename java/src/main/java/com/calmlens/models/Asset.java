@@ -34,6 +34,7 @@ public final class Asset extends CalmLensObject {
   @Required private List<String> tags;
   @Required private List<String> autoTags;
   private String altText;
+  private AutoTaggingStatus autoTaggingStatus;
   @Required private Visibility visibility;
   @Required private AssetUpload upload;
   @Required private AssetClassification classification;
@@ -118,6 +119,12 @@ public final class Asset extends CalmLensObject {
 
   /** @return a short description of the asset for people who can't see or hear it, written by automatic tagging or set by you; empty when there is none */
   public Optional<String> getAltText() { return Optional.ofNullable(altText); }
+
+  /**
+   * @return where automatic tagging stands: {@code pending} until the asset is decided, then
+   *     {@code done}, {@code skipped} or {@code failed}; empty when automatic tagging is off for the asset
+   */
+  public Optional<AutoTaggingStatus> getAutoTaggingStatus() { return Optional.ofNullable(autoTaggingStatus); }
 
   /** @return CDN visibility */
   public Visibility getVisibility() { return required(visibility, "visibility"); }

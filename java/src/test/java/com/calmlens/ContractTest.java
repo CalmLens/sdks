@@ -124,7 +124,7 @@ class ContractTest {
       if (fixture.has("inputContract")) Fixtures.assertSignature(client, operation, fixture.getAsJsonObject("options"));
       // A fixture's result is what the method returns when it isn't the response body.
       JsonElement response = fixture.has("result") ? fixture.get("result") : fixture.get("response");
-      JsonElement expected = operation.endsWith(".delete") || operation.equals("hashLists.removeEntry") || operation.equals("authors.endSessions") ? JsonNull.INSTANCE
+      JsonElement expected = operation.endsWith(".delete") && !operation.equals("assets.delete") || operation.equals("hashLists.removeEntry") || operation.equals("authors.endSessions") ? JsonNull.INSTANCE
           : operation.equals("ensureLenses") ? response.getAsJsonObject().get("lenses") : response;
       // The same request and result through the synchronous client and its asynchronous form.
       for (boolean async : new boolean[] {false, true}) {
@@ -1179,6 +1179,7 @@ class ContractTest {
       JsonArray moderateCalls = new JsonArray();
       Options mockOptions = new Options();
       if (options.has("moderate")) mockOptions.moderate(recordingModerate(options.getAsJsonObject("moderate"), moderateCalls));
+      if (options.has("completeProcessing")) mockOptions.completeProcessing(options.get("completeProcessing").getAsBoolean());
       MockCalmLensServerClient mock;
       if (options.has("defaultProject")) {
         // Built without a client builder, so without a project ID; retries stay off.

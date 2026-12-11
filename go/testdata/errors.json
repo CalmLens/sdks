@@ -231,7 +231,7 @@
     }
   },
   {
-    "code": "signed-url/original-not-granted",
+    "code": "signed-url/not-granted",
     "status": 403,
     "kind": "permission-denied",
     "operation": "assets.retrieve",
@@ -242,24 +242,24 @@
       "status": 403,
       "headers": {
         "content-type": "application/json",
-        "x-request-id": "req-signed-url-original-not-granted"
+        "x-request-id": "req-signed-url-not-granted"
       },
       "body": {
-        "code": "signed-url/original-not-granted",
-        "message": "This signed asset URL doesn't grant the original file. Sign a URL for the original resource.",
-        "requestId": "req-signed-url-original-not-granted",
+        "code": "signed-url/not-granted",
+        "message": "This signed asset URL doesn't grant what the request asks for: the original file needs a URL signed for the original resource, and a URL signed for a lens serves only that lens's rendered and preview images, without overlays of its own. Sign a URL for what you serve.",
+        "requestId": "req-signed-url-not-granted",
         "details": {
-          "reason": "signed_url_original_not_granted"
+          "reason": "signed_url_not_granted"
         }
       }
     },
     "expected": {
-      "code": "signed-url/original-not-granted",
+      "code": "signed-url/not-granted",
       "status": 403,
-      "requestId": "req-signed-url-original-not-granted",
+      "requestId": "req-signed-url-not-granted",
       "retryAfter": null,
       "details": {
-        "reason": "signed_url_original_not_granted"
+        "reason": "signed_url_not_granted"
       }
     }
   },
@@ -2410,6 +2410,39 @@
     }
   },
   {
+    "code": "asset/version-not-restorable",
+    "status": 409,
+    "kind": "conflict",
+    "operation": "assets.retrieve",
+    "args": {
+      "assetId": "asset-1"
+    },
+    "response": {
+      "status": 409,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "req-asset-version-not-restorable"
+      },
+      "body": {
+        "code": "asset/version-not-restorable",
+        "message": "This asset can't be made the current version: details.reason is `not-a-version` (it never replaced or was replaced by another), `trashed` (restore it first), `not-approved` (its decision doesn't deliver it to everyone) or `content-removed`.",
+        "requestId": "req-asset-version-not-restorable",
+        "details": {
+          "reason": "asset_version_not_restorable"
+        }
+      }
+    },
+    "expected": {
+      "code": "asset/version-not-restorable",
+      "status": 409,
+      "requestId": "req-asset-version-not-restorable",
+      "retryAfter": null,
+      "details": {
+        "reason": "asset_version_not_restorable"
+      }
+    }
+  },
+  {
     "code": "asset/external-id-taken",
     "status": 409,
     "kind": "conflict",
@@ -3052,7 +3085,7 @@
       },
       "body": {
         "code": "site/origin-not-allowed",
-        "message": "This page's origin isn't one of the site's origins. Add it to the site in the portal.",
+        "message": "This page's origin isn't one of the site's origins, or the request came from an app and the site doesn't accept apps. Add the origin, or turn on native apps, in the site's settings.",
         "requestId": "req-site-origin-not-allowed",
         "details": {
           "reason": "site_origin_not_allowed"
@@ -3264,6 +3297,39 @@
       "retryAfter": null,
       "details": {
         "reason": "comment_parent_not_found"
+      }
+    }
+  },
+  {
+    "code": "comment/edit-refused",
+    "status": 422,
+    "kind": "unprocessable-entity",
+    "operation": "assets.retrieve",
+    "args": {
+      "assetId": "asset-1"
+    },
+    "response": {
+      "status": 422,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "req-comment-edit-refused"
+      },
+      "body": {
+        "code": "comment/edit-refused",
+        "message": "Moderation refused this edit, so the comment keeps its earlier text. `details.categories` lists the categories it broke.",
+        "requestId": "req-comment-edit-refused",
+        "details": {
+          "reason": "comment_edit_refused"
+        }
+      }
+    },
+    "expected": {
+      "code": "comment/edit-refused",
+      "status": 422,
+      "requestId": "req-comment-edit-refused",
+      "retryAfter": null,
+      "details": {
+        "reason": "comment_edit_refused"
       }
     }
   },

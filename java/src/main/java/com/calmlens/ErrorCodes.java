@@ -217,6 +217,8 @@ public final class ErrorCodes {
   public static final String COMMENT_NOT_FOUND = "comment/not-found";
   /** {@code comment/not-own} (HTTP 403). */
   public static final String COMMENT_NOT_OWN = "comment/not-own";
+  /** {@code comment/edit-refused} (HTTP 422). */
+  public static final String COMMENT_EDIT_REFUSED = "comment/edit-refused";
   /** {@code comment/parent-not-found} (HTTP 422). */
   public static final String COMMENT_PARENT_NOT_FOUND = "comment/parent-not-found";
   /** {@code comment/rate-limited} (HTTP 429). */
@@ -455,6 +457,7 @@ public final class ErrorCodes {
       Map.entry(COMMENT_THREAD_CLOSED, 409),
       Map.entry(COMMENT_NOT_FOUND, 404),
       Map.entry(COMMENT_NOT_OWN, 403),
+      Map.entry(COMMENT_EDIT_REFUSED, 422),
       Map.entry(COMMENT_PARENT_NOT_FOUND, 422),
       Map.entry(COMMENT_RATE_LIMITED, 429),
       Map.entry(COMMENTER_SESSION_REQUIRED, 401),

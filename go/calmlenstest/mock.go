@@ -137,6 +137,11 @@ type Options struct {
 	// ProcessingOptions.RetainContent. Moderate runs while the mock answers a
 	// request, so it must not call the mock.
 	Moderate func(ModerationInput) *Decision
+	// CompleteProcessing finishes processing before answering each request: every asset whose
+	// upload is complete and which is still processing is decided as CompleteProcessing would
+	// with no decision. The upload's own response still says processing; the next request sees
+	// the decision.
+	CompleteProcessing bool
 	// CDNBaseURL defaults to https://mock.calmlens.invalid/v1. CDN.SignAssetURL signs URLs beneath
 	// it with APIKey, and the mock's CDN serves only grants that key signed.
 	CDNBaseURL string
@@ -643,6 +648,29 @@ func (m *MockServerClient) CompleteProcessing(assetID string, decision *Decision
 	}
 	m.settle(a, decision)
 	return m.toAsset(a)
+}
+
+// completeQueued finishes processing every uploaded asset still processing, as
+// CompleteProcessing would with no decision, for Options.CompleteProcessing. It decides them in
+// the order they were created.
+func (m *MockServerClient) completeQueued() error {
+	queued := []calmlens.JSON{}
+	for _, a := range m.DatabaseStorage.Assets {
+		if a["projectId"] == m.options.ProjectID &&
+			text(section(a, "classification")["status"]) == string(calmlens.ClassificationStatusProcessing) &&
+			text(section(a, "upload")["status"]) == string(calmlens.UploadStatusCompleted) {
+			queued = append(queued, a)
+		}
+	}
+	slices.SortFunc(queued, func(x, y calmlens.JSON) int {
+		return cmp.Or(cmp.Compare(number(x["createdAt"]), number(y["createdAt"])), cmp.Compare(text(x["id"]), text(y["id"])))
+	})
+	for _, a := range queued {
+		if err := m.moderateStored(a, TriggerComplete); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // toAsset is a stored asset as the client returns it, with its Sequence as it is now.
@@ -1436,6 +1464,11 @@ func (m *MockServerClient) roundTrip(req *http.Request, raw []byte) (*http.Respo
 func (m *MockServerClient) answer(req *http.Request, raw []byte) (*http.Response, error) {
 	if err := req.Context().Err(); err != nil {
 		return nil, err
+	}
+	if m.options.CompleteProcessing {
+		if err := m.completeQueued(); err != nil {
+			return nil, err
+		}
 	}
 	cdn := strings.HasPrefix(req.URL.String(), m.options.CDNBaseURL+"/")
 	prefix := m.basePath
@@ -2662,7 +2695,11 @@ func (m *MockServerClient) createAsset(headers http.Header, body calmlens.JSON, 
 		"externalId": externalID, "externalUrl": externalURL, "versionExternalId": versionExternalID,
 		"trashedAt": nil, "previousAssetId": nil, "replacedByAssetId": nil,
 		"type": kind, "metadata": orEmpty("metadata"), "authorId": orNull("authorId"), "context": used, "tags": orEmpty("tags"),
-		"autoTags": []any{}, "altText": nil, "visibility": visibility,
+		"autoTags": []any{}, "altText": nil, "autoTaggingStatus": nil, "visibility": visibility,
+	}
+	// Written when the asset is decided (withAutoTags).
+	if m.asksForAutoTagging(asJSON(processingOptions)) {
+		a["autoTaggingStatus"] = string(calmlens.AutoTaggingStatusPending)
 	}
 	m.processingOptions[id] = asJSON(processingOptions)
 	content := calmlens.JSON{
@@ -2916,11 +2953,18 @@ func (m *MockServerClient) decisionFor(a calmlens.JSON, trigger string, queued b
 // the API reads them, unless the decision supplies links), and a decided image reports OCR and person
 // and face detection when its upload turned them on: the findings the decision supplies (WithOCR,
 // WithLinkDetection, WithPersonDetection, WithFaceDetection), and no people or faces without
-// them. Like the API, a face has its ageRange only when the upload asked for age estimation.
+// them. Like the API, a face has its ageRange only when the upload asked for age estimation. An
+// asset that asks for automatic tagging is then tagged (withAutoTags).
 func (m *MockServerClient) decide(a calmlens.JSON, decision *Decision) {
 	if decision.status == OutcomePending {
 		return
 	}
+	m.decideWithFindings(a, decision)
+	withAutoTags(a)
+}
+
+// decideWithFindings applies a decision that isn't pending, with the findings decide describes.
+func (m *MockServerClient) decideWithFindings(a calmlens.JSON, decision *Decision) {
 	// Read before the outcome removes content kept only for processing.
 	image, hasImage := []byte(nil), false
 	if text(a["type"]) == string(calmlens.AssetTypeImage) {
@@ -2991,6 +3035,44 @@ func (m *MockServerClient) decide(a calmlens.JSON, decision *Decision) {
 		}
 		classification["faceDetection"] = calmlens.JSON{"status": string(calmlens.ResultEvaluated), "faces": faces}
 	}
+}
+
+// asksForAutoTagging is whether an upload asks for automatic tagging: by its own
+// features.autoTagging.enabled, else the project's autoTaggingEnabled setting.
+func (m *MockServerClient) asksForAutoTagging(processingOptions calmlens.JSON) bool {
+	if own, set := asJSON(asJSON(processingOptions["features"])["autoTagging"])["enabled"].(bool); set {
+		return own
+	}
+	enabled, _ := asJSON(m.projectSettings()["settings"])["autoTaggingEnabled"].(bool)
+	return enabled
+}
+
+// withAutoTags tags a decided asset like the API's automatic tagging, at once instead of in a
+// job: an asset waiting for it, which isn't extracted from another, gets the tags "mock" and its
+// type and alt text ("A mock description of <name>", unless it has some) when it is allowed,
+// limited or age-restricted, is a type tagging describes and keeps its content; otherwise its
+// tagging is skipped.
+func withAutoTags(a calmlens.JSON) {
+	if a["autoTaggingStatus"] != string(calmlens.AutoTaggingStatusPending) || a["parentId"] != nil {
+		return
+	}
+	kind := text(a["type"])
+	decision := section(section(a, "classification"), "moderation")["decision"]
+	taggable := slices.Contains([]string{
+		string(calmlens.AssetTypeImage), string(calmlens.AssetTypeAudio), string(calmlens.AssetTypeVideo),
+		string(calmlens.AssetTypePlaintextDocument), string(calmlens.AssetTypeMultimediaDocument),
+	}, kind) &&
+		(decision == OutcomeAllowed || decision == OutcomeLimited || decision == OutcomeAgeRestricted) &&
+		section(a, "content")["status"] == string(calmlens.ContentStatusStored)
+	if !taggable {
+		a["autoTaggingStatus"] = string(calmlens.AutoTaggingStatusSkipped)
+		return
+	}
+	a["autoTags"] = []any{"mock", kind}
+	if a["altText"] == nil {
+		a["altText"] = "A mock description of " + text(a["name"])
+	}
+	a["autoTaggingStatus"] = string(calmlens.AutoTaggingStatusDone)
 }
 
 // storedBytes is an asset's stored content, its parts in order, or false once it is removed.
@@ -3668,16 +3750,18 @@ func batchEdit(a calmlens.JSON, operation calmlens.AssetBatchOperation, body cal
 // deleteOrTrash deletes an asset like the API (deleteOrTrashAsset): into the project's trash,
 // with its child assets, recording asset.trashed; or for good, with its child assets and stored
 // content, recording asset.deleted with the asset as it was, when the project keeps no trash
-// (trashRetentionDays 0) or the asset is already in it.
-func (m *MockServerClient) deleteOrTrash(a calmlens.JSON, now int64, batchID string) {
+// (trashRetentionDays 0) or the asset is already in it. It returns the trashed asset, or nil once
+// it is deleted for good.
+func (m *MockServerClient) deleteOrTrash(a calmlens.JSON, now int64, batchID string) calmlens.JSON {
 	if a["trashedAt"] != nil || number(asJSON(m.projectSettings()["settings"])["trashRetentionDays"]) == 0 {
 		m.recordLifecycleEvent(string(calmlens.EventAssetDeleted), a, mockAPIKeyActor(), batchID)
 		m.deleteAssetTree(text(a["id"]))
 		m.unlinkDeletedVersion(a, now)
-		return
+		return nil
 	}
 	m.setTrashedAt(a, now, now)
 	m.recordLifecycleEvent(string(calmlens.EventAssetTrashed), a, mockAPIKeyActor(), batchID)
+	return a
 }
 
 // restoreTrashed brings a trashed asset back with its child assets, recording asset.restored.
@@ -3946,8 +4030,12 @@ func (m *MockServerClient) assetRoute(method, id, suffix string, body calmlens.J
 	switch {
 	case method == "GET" && suffix == "":
 	case method == "DELETE" && suffix == "":
-		m.deleteOrTrash(a, now, "")
-		return calmlens.JSON{}, nil
+		// Like the API: the asset in the trash, or null once it is deleted for good.
+		trashed := m.deleteOrTrash(a, now, "")
+		if trashed == nil {
+			return calmlens.JSON{"asset": nil}, nil
+		}
+		return calmlens.JSON{"asset": trashed}, nil
 	case method == "POST" && suffix == "restore":
 		if a["trashedAt"] == nil {
 			return nil, fail(calmlens.CodeAssetNotTrashed)

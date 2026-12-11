@@ -2197,11 +2197,12 @@ impl AssetsClient<'_> {
     /// nor listed but can be brought back with [`restore`](Self::restore), and is then deleted for
     /// good. Deleting an asset already in the trash, or in a project whose `trash_retention_days`
     /// is 0, deletes it for good at once. An asset extracted from another (one with a
-    /// `parent_id`) fails with `asset/child-not-deletable`: delete its parent instead.
-    pub async fn delete(&self, options: AssetId) -> Result<()> {
+    /// `parent_id`) fails with `asset/child-not-deletable`: delete its parent instead. Returns the
+    /// trashed asset, or `None` once it is deleted for good.
+    pub async fn delete(&self, options: AssetId) -> Result<DeleteAssetResult> {
         let path = format!("/assets/{}", id(&options.asset_id)?);
         self.0
-            .call_empty(
+            .call(
                 self.0
                     .prepare_for("assets.delete", Method::DELETE, &path, &[])?,
             )

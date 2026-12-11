@@ -192,6 +192,7 @@ type Scenario = {
     apiKeyGrants?: unknown[];
     maxRetries?: number;
     defaultProject?: true;
+    completeProcessing?: true;
   };
   steps: ScenarioStep[];
 };
@@ -473,24 +474,27 @@ describe("shared mock scenarios", () => {
         apiKey: createMockApiKey((scenario.mock.apiKeyGrants ?? []) as never),
         ...(!scenario.mock.defaultProject && { projectId: "project-1" }),
         ...(scenario.mock.maxRetries !== undefined && { maxRetries: scenario.mock.maxRetries }),
-        mockOptions: moderate && {
-          moderate: (input) => {
-            const { asset, content, trigger, queued } = input;
-            moderateCalls.push({
-              trigger,
-              queued,
-              assetId: asset.id,
-              name: asset.name,
-              text: content.text,
-              bytesBase64: content.bytes && Buffer.from(content.bytes).toString("base64"),
-            });
-            const spec =
-              moderate.byName?.[asset.name] ??
-              (trigger === "upload" ? (queued ? moderate.queued : moderate.analyzed) : undefined);
-            // Otherwise the mock's default: queued work stays pending until completeProcessing.
-            if (spec !== undefined) return buildDecision(spec);
-            return queued && trigger !== "complete" ? "pending" : "allowed";
-          },
+        mockOptions: {
+          ...(scenario.mock.completeProcessing && { completeProcessing: true }),
+          ...(moderate && {
+            moderate: (input: Parameters<testing.MockModerate>[0]) => {
+              const { asset, content, trigger, queued } = input;
+              moderateCalls.push({
+                trigger,
+                queued,
+                assetId: asset.id,
+                name: asset.name,
+                text: content.text,
+                bytesBase64: content.bytes && Buffer.from(content.bytes).toString("base64"),
+              });
+              const spec =
+                moderate.byName?.[asset.name] ??
+                (trigger === "upload" ? (queued ? moderate.queued : moderate.analyzed) : undefined);
+              // Otherwise the mock's default: queued work stays pending until completeProcessing.
+              if (spec !== undefined) return buildDecision(spec);
+              return queued && trigger !== "complete" ? "pending" : "allowed";
+            },
+          }),
         },
       });
       const saved: Record<string, unknown> = {};

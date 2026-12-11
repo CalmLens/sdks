@@ -260,13 +260,13 @@ module CalmLens
     # restored with {#restore}, and is then deleted for good. Deleting an asset already in the trash,
     # or in a project whose `trashRetentionDays` is 0, deletes it for good at once. An asset
     # extracted from another (one with a `parentId`) raises `asset/child-not-deletable`: delete its
-    # parent instead.
+    # parent instead. The result's `asset` is the asset in the trash, with `trashed_at` set, or `nil`
+    # once it is deleted for good.
     # @param asset_id [String]
-    # @return [nil]
+    # @return [DeleteAssetResult]
     def delete(asset_id, **options)
       call(with_ids(options, asset_id: asset_id), __method__) do |api, request|
-        request('DELETE', asset_path(api), request_options: request)
-        nil
+        build(DeleteAssetResult, request('DELETE', asset_path(api), request_options: request))
       end
     end
 
