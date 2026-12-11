@@ -139,6 +139,45 @@ jobs:
       - name: Verify
         run: mvn -B verify
         working-directory: java
+  # The Android views (java/android): the Java core checked against Android API 26, and the Compose
+  # views replaying the SDK contract's UI cases on Robolectric.
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+      - name: Android Tests
+        run: ./gradlew --no-daemon :core:check :calmlens-android:testDebugUnitTest :calmlens-android:lintRelease :calmlens-android:assembleRelease
+        working-directory: java/android
+  # The Swift package (Package.swift, swift/): the app client and the SwiftUI views, on macOS and in
+  # an iOS simulator.
+  swift:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v6
+      - name: Tests
+        run: swift test
+      - name: iOS Tests
+        run: |
+          device=$(xcrun simctl list devices available | grep -m1 -oE 'iPhone[^(]*\([0-9A-F-]{36}\)' | grep -oE '[0-9A-F-]{36}')
+          xcodebuild test -quiet -scheme CalmLens-Package -destination "platform=iOS Simulator,id=$device" CODE_SIGNING_ALLOWED=NO
+  react-native:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - name: Install
+        run: bun install --frozen-lockfile --ignore-scripts
+        working-directory: react-native
+      - name: Check
+        run: bun run check
+        working-directory: react-native
   rust:
     runs-on: ubuntu-latest
     strategy:
