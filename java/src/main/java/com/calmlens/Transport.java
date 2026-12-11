@@ -146,6 +146,21 @@ public interface Transport {
     }
 
     /**
+     * A body read from {@code open}, which returns a new stream over the same bytes each time, such
+     * as an Android content URI's {@code ContentResolver.openInputStream}. Like byte and file bodies,
+     * it can be retried and split into parts.
+     *
+     * @param open opens a new stream over the body; may throw {@link java.io.UncheckedIOException}
+     * @param length the exact number of bytes each stream supplies
+     * @return a body opened from {@code open} on every attempt
+     */
+    public static Body ofReopenable(Supplier<InputStream> open, long length) {
+      Objects.requireNonNull(open);
+      if (length < 0) throw new IllegalArgumentException("A reopenable body needs its length");
+      return new Body(length, null, null, open, true);
+    }
+
+    /**
      * {@code head}, then {@code body}, then {@code tail}, streamed as {@code body} is read: an
      * upload form around its file. Its length is known when {@code body}'s is, and it can be sent
      * again when {@code body} can.
@@ -170,14 +185,20 @@ public interface Transport {
      * The {@code length} bytes from {@code offset} of a replayable body, read again from its source
      * on every attempt: a part of an upload sent in parts.
      */
-    Body slice(long offset, long length) {
+    public Body slice(long offset, long length) {
       if (bytes != null) return ofBytes(java.util.Arrays.copyOfRange(bytes, (int) offset, (int) (offset + length)));
-      if (file == null) throw new IllegalStateException("Only byte and file bodies can be split");
-      Path source = file;
+      if (file == null && !reopenable) throw new IllegalStateException("Only byte, file and reopenable bodies can be split");
+      Body whole = this;
       return new Body(length, null, null, () -> {
         try {
-          InputStream in = Files.newInputStream(source);
-          in.skipNBytes(offset);
+          InputStream in = whole.open();
+          // Skips by reading where skip() stops short, which streams may do.
+          for (long left = offset; left > 0; ) {
+            long skipped = in.skip(left);
+            if (skipped > 0) { left -= skipped; continue; }
+            if (in.read() < 0) throw new java.io.EOFException("The body ended before the part's offset");
+            left--;
+          }
           return new java.io.FilterInputStream(in) {
             private long left = length;
             @Override public int read() throws IOException {

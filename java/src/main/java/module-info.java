@@ -9,6 +9,7 @@ module com.calmlens {
   requires static transitive org.jspecify;
 
   exports com.calmlens;
+  exports com.calmlens.app;
   exports com.calmlens.exception;
   exports com.calmlens.models;
   exports com.calmlens.params;

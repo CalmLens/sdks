@@ -1,0 +1,268 @@
+package com.calmlens.app;
+
+import com.calmlens.Transport;
+import com.calmlens.exception.CalmLensException;
+import com.calmlens.internal.CdnUrls;
+import com.google.gson.JsonObject;
+
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * A site's comments, as an app reads and writes them for its signed-in reader. Apps sign readers
+ * in with a commenter token their server signs ({@code commenterTokens.sign}): the site needs
+ * native apps turned on and token sign-in on. It never holds an API key. Every method blocks, so
+ * call it off the main thread, and throws {@link CalmLensException} on failure, with the API's
+ * code, such as {@code comment-thread/closed}.
+ *
+ * <pre>{@code
+ * CalmLensCommentsClient comments = CalmLensCommentsClient.builder("site_…").build();
+ * comments.signIn(myServer.fetchCommenterToken());
+ * CommentPage page = comments.list("article-1842", null, null);
+ * comments.post("article-1842", null, "Great piece!");
+ * }</pre>
+ */
+public final class CalmLensCommentsClient {
+  /** Threads counted in one request, as the API allows. */
+  public static final int COUNTS_MAX_THREADS = 50;
+
+  private final String siteId;
+  private final String base;
+  private final AppConnection connection;
+  private final HumanCheck humanCheck;
+  private volatile String session;
+  private volatile HumanPass humanPass;
+
+  private CalmLensCommentsClient(Builder b) {
+    if (b.siteId == null || b.siteId.isBlank()) throw AppConnection.config("siteId is required");
+    this.siteId = b.siteId;
+    this.connection = new AppConnection(b.baseUrl, b.transport, b.timeout, b.maxRetries, b.sleeper);
+    // The widget paths start with the API's /v1, which the base URL already has.
+    this.base = "/comment-sites/" + CdnUrls.encodeComponent(siteId);
+    this.humanCheck = b.humanCheck;
+    this.session = b.session;
+  }
+
+  /**
+   * @param siteId the site whose comments to read and write
+   * @return a builder
+   */
+  public static Builder builder(String siteId) { return new Builder(siteId); }
+
+  /** @return the site */
+  public String siteId() { return siteId; }
+
+  /** @return the API base URL */
+  public String baseUrl() { return connection.baseUrl; }
+
+  /** @return whether a reader is signed in */
+  public boolean isSignedIn() { return session != null; }
+
+  /** @return the session token, to keep in secure storage, or null */
+  public String session() { return session; }
+
+  /**
+   * Uses a session kept from an earlier {@link #signIn}, or null to sign out locally.
+   *
+   * @param value the session token
+   */
+  public void setSession(String value) { session = value; humanPass = null; }
+
+  @Override public String toString() { return "CalmLensCommentsClient[siteId=" + siteId + ", baseUrl=" + connection.baseUrl + "]"; }
+
+  private Map<String, String> sessionHeaders() {
+    String current = session;
+    return current == null ? Map.of() : Map.of("Authorization", "Bearer " + current);
+  }
+
+  private static String query(List<String[]> params) {
+    StringBuilder out = new StringBuilder();
+    for (String[] param : params) {
+      out.append(out.length() == 0 ? '?' : '&').append(CdnUrls.encodeComponent(param[0])).append('=').append(CdnUrls.encodeComponent(param[1]));
+    }
+    return out.toString();
+  }
+
+  private static String requireText(String value, String name) {
+    if (value == null || value.isBlank()) throw AppConnection.argument(name + " is required");
+    return value;
+  }
+
+  /**
+   * Signs a reader in with a commenter token your server signed for its signed-in user.
+   *
+   * @param commenterToken the token ({@code clct_…})
+   * @return the session; {@link #session()} now holds it
+   */
+  public CommenterSession signIn(String commenterToken) {
+    JsonObject body = new JsonObject();
+    body.addProperty("token", requireText(commenterToken, "commenterToken"));
+    CommenterSession signedIn = CommenterSession.from(connection.json("POST", base + "/sessions/sso", body, Map.of(), false));
+    setSession(signedIn.session());
+    return signedIn;
+  }
+
+  /** Forgets the session on this device. */
+  public void signOut() { setSession(null); }
+
+  /**
+   * A page of a thread's comments, or of one comment's replies.
+   *
+   * @param thread the thread's key, such as your article's ID
+   * @param sort {@code newest}, {@code oldest} or {@code top}, or null for the site's default
+   * @param cursor the previous page's {@code nextCursor}, or null for the first page
+   * @param parentId a comment whose replies to list, or null for the thread
+   * @return the page
+   */
+  public CommentPage list(String thread, String sort, String cursor, String parentId) {
+    List<String[]> params = new ArrayList<>();
+    params.add(new String[] {"thread", requireText(thread, "thread")});
+    if (sort != null) params.add(new String[] {"sort", sort});
+    if (cursor != null) params.add(new String[] {"cursor", cursor});
+    if (parentId != null) params.add(new String[] {"parentId", parentId});
+    return CommentPage.from(connection.json("GET", base + "/comments" + query(params), null, sessionHeaders(), true));
+  }
+
+  /** The first page of a thread, in the site's order. @param thread the thread's key @return the page */
+  public CommentPage list(String thread) { return list(thread, null, null, null); }
+
+  /**
+   * Posts a comment, or a reply with {@code parentId}. When the site asks for its human check, the
+   * client runs it, gets a pass and posts again.
+   *
+   * @param thread the thread's key; its first comment creates it
+   * @param parentId the comment to reply to, or null
+   * @param body the text
+   * @return the comment with its status: {@code published}, {@code limited}, {@code pending}, or
+   *     {@code removed} when moderation refused it
+   */
+  public Comment post(String thread, String parentId, String body) {
+    JsonObject payload = new JsonObject();
+    JsonObject threadJson = new JsonObject();
+    threadJson.addProperty("key", requireText(thread, "thread"));
+    payload.add("thread", threadJson);
+    if (parentId != null) payload.addProperty("parentId", parentId);
+    payload.addProperty("body", requireText(body, "body"));
+    try {
+      return Comment.from(connection.json("POST", base + "/comments", payload, postHeaders(), false));
+    } catch (CalmLensException refusal) {
+      if (humanCheck == null || !CalmLensAppClient.HUMAN_CHECK_REQUIRED.equals(refusal.getCode())) throw refusal;
+      HumanCheck.Required required = new HumanCheck.Required(
+          String.valueOf(refusal.getDetails().getOrDefault("mode", "invisible")),
+          String.valueOf(refusal.getDetails().getOrDefault("action", "comment-post")));
+      humanPass = CalmLensAppClient.exchange(humanCheck, required, refusal, base + "/human-check", sessionHeaders(), connection);
+      return Comment.from(connection.json("POST", base + "/comments", payload, postHeaders(), false));
+    }
+  }
+
+  private Map<String, String> postHeaders() {
+    Map<String, String> headers = new LinkedHashMap<>(sessionHeaders());
+    HumanPass pass = humanPass;
+    if (pass != null && pass.expiresAt() > System.currentTimeMillis()) headers.put(CalmLensAppClient.HUMAN_PASS_HEADER, pass.pass());
+    return headers;
+  }
+
+  private String commentPath(String commentId) { return base + "/comments/" + CdnUrls.id(commentId); }
+
+  /** Edits the reader's own comment. @param commentId the comment @param body the new text @return the comment */
+  public Comment edit(String commentId, String body) {
+    JsonObject payload = new JsonObject();
+    payload.addProperty("body", requireText(body, "body"));
+    return Comment.from(connection.json("PATCH", commentPath(commentId), payload, sessionHeaders(), false));
+  }
+
+  /** Deletes the reader's own comment. @param commentId the comment */
+  public void delete(String commentId) { connection.json("DELETE", commentPath(commentId), null, sessionHeaders(), true); }
+
+  /**
+   * Likes or unlikes a comment.
+   *
+   * @param commentId the comment
+   * @param liked whether the reader likes it
+   * @return the comment's likes now
+   */
+  public long setLiked(String commentId, boolean liked) {
+    JsonObject data = connection.json(liked ? "PUT" : "DELETE", commentPath(commentId) + "/like", null, sessionHeaders(), true);
+    return JsonValues.number(data, "likes", 0);
+  }
+
+  /** Asks a moderator to look at a comment. @param commentId the comment @param reason why, or null */
+  public void report(String commentId, String reason) {
+    JsonObject payload = new JsonObject();
+    if (reason != null && !reason.isBlank()) payload.addProperty("reason", reason);
+    connection.json("POST", commentPath(commentId) + "/reports", payload, sessionHeaders(), false);
+  }
+
+  /**
+   * Comment counts by thread key, for a list of articles. Threads nobody has commented on count 0.
+   *
+   * @param threads the threads' keys
+   * @return each thread's count
+   */
+  public Map<String, Long> count(List<String> threads) {
+    List<String> keys = new ArrayList<>(new LinkedHashSet<>(threads));
+    Map<String, Long> counts = new LinkedHashMap<>();
+    for (String key : keys) counts.put(key, 0L);
+    for (int start = 0; start < keys.size(); start += COUNTS_MAX_THREADS) {
+      List<String[]> params = new ArrayList<>();
+      for (String key : keys.subList(start, Math.min(keys.size(), start + COUNTS_MAX_THREADS))) params.add(new String[] {"thread", key});
+      JsonObject result = JsonValues.object(connection.json("GET", base + "/comment-counts" + query(params), null, Map.of(), true), "counts");
+      if (result != null) for (String key : result.keySet()) counts.put(key, result.get(key).getAsLong());
+    }
+    return counts;
+  }
+
+  /** @return the signed-in reader */
+  public Commenter me() { return Commenter.from(connection.json("GET", base + "/me", null, sessionHeaders(), true)); }
+
+  /** Erases the signed-in reader: their comments become deleted placeholders, and they are signed out. */
+  public void deleteMe() {
+    connection.json("DELETE", base + "/me", null, sessionHeaders(), true);
+    setSession(null);
+  }
+
+  /** Builds a {@link CalmLensCommentsClient}. */
+  public static final class Builder {
+    private final String siteId;
+    private String baseUrl;
+    private Transport transport;
+    private Duration timeout = Duration.ofSeconds(30);
+    private int maxRetries = 2;
+    private HumanCheck humanCheck;
+    private String session;
+    private AppConnection.Sleeper sleeper;
+
+    private Builder(String siteId) { this.siteId = siteId; }
+
+    /** @param value the API base URL; defaults to {@code https://api.calmlens.com/v1} @return this builder */
+    public Builder baseUrl(String value) { this.baseUrl = value; return this; }
+
+    /** @param value the transport; see {@link CalmLensAppClient.Builder#transport} @return this builder */
+    public Builder transport(Transport value) { this.transport = value; return this; }
+
+    /** @param value time allowed for each response; 30 seconds by default @return this builder */
+    public Builder timeout(Duration value) { this.timeout = value; return this; }
+
+    /** @param value retries of failed requests that are safe to repeat, 0 to 10; 2 by default @return this builder */
+    public Builder maxRetries(int value) {
+      if (value < 0 || value > 10) throw AppConnection.config("maxRetries must be between 0 and 10");
+      this.maxRetries = value;
+      return this;
+    }
+
+    /** @param value runs the site's human check before posting, when the site asks for it @return this builder */
+    public Builder humanCheck(HumanCheck value) { this.humanCheck = value; return this; }
+
+    /** @param value a session kept from an earlier sign-in @return this builder */
+    public Builder session(String value) { this.session = value; return this; }
+
+    Builder sleeper(AppConnection.Sleeper value) { this.sleeper = value; return this; }
+
+    /** @return the client */
+    public CalmLensCommentsClient build() { return new CalmLensCommentsClient(this); }
+  }
+}

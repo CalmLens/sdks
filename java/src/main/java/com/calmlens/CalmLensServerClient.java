@@ -5,6 +5,8 @@ import com.calmlens.internal.ClientAccess.TransformProblems;
 import com.calmlens.internal.ClientAccess.TransformSelector;
 import com.calmlens.internal.Attempts;
 import com.calmlens.internal.ErrorTags;
+import com.calmlens.internal.CdnUrls;
+import com.calmlens.internal.JdkHttpTransport;
 import com.calmlens.internal.Json;
 import com.calmlens.internal.Sleeper;
 import com.calmlens.internal.Timeouts;
@@ -100,17 +102,20 @@ public final class CalmLensServerClient implements AutoCloseable {
    * ({@link CdnService#getAssetInfo(String)}).
    */
   public static final List<String> CDN_RESOURCES = List.of("original", "rendered", "preview", "placeholder", "hls", "clip", "captions", "embed", "info");
-  /** Where each resource is served beneath an asset URL. */
-  private static final Map<String, String> CDN_RESOURCE_PATHS = Map.of(
-      "original", "original",
-      "rendered", "rendered",
-      "preview", "preview",
-      "placeholder", "placeholder",
-      "hls", "hls/index.m3u8",
-      "clip", "clip",
-      "captions", "captions.vtt",
-      "embed", "embed",
-      "info", "info");
+  // CDN URL building lives in CdnUrls, which CalmLensAppClient shares.
+  private static String id(String value) { return CdnUrls.id(value); }
+  static String encodeComponent(String value) { return CdnUrls.encodeComponent(value); }
+  static String serializeTransform(ImageTransformOptions transform) { return CdnUrls.serializeTransform(transform); }
+  private static String assetSegment(JsonObject o) { return CdnUrls.assetSegment(o); }
+  private static String viewerClaimsQuery(JsonElement claims) { return CdnUrls.viewerClaimsQuery(claims); }
+  private static String resourceOf(JsonObject o) { return CdnUrls.resourceOf(o); }
+  private static String appendAssetLocation(String assetUrl, JsonObject o, Object transform) { return CdnUrls.appendAssetLocation(assetUrl, o, transform); }
+  private static final Pattern TRANSFORM_OPTION_NAME = CdnUrls.TRANSFORM_OPTION_NAME;
+  private static final Set<String> TRANSFORM_COLOUR_KEYS = CdnUrls.TRANSFORM_COLOUR_KEYS;
+  private static final Pattern HEX_COLOUR = CdnUrls.HEX_COLOUR;
+  private static final Pattern TRANSFORM_INDEX_PART = CdnUrls.TRANSFORM_INDEX_PART;
+  private static String transformColourKey(String key) { return CdnUrls.transformColourKey(key); }
+
   /**
    * The asset URL of a path: an asset URL ({@code …/assets/{projectId}/{asset}}) as it is, and a
    * resource URL beneath one, such as a URL signed for {@code original}, cut back to the asset URL
@@ -122,9 +127,6 @@ public final class CalmLensServerClient implements AutoCloseable {
     int assets = parts.lastIndexOf("assets");
     return assets >= 3 && parts.size() > assets + 3 ? String.join("/", parts.subList(0, assets + 3)) : trimmed;
   }
-
-  /** The asset segment prefix that names an asset by its external ID. */
-  private static final String EXTERNAL_ID_SEGMENT_PREFIX = "ext:";
 
   /** Header carrying {@code v1=<hex>} HMAC-SHA256 signatures (comma-separated during secret rotation). */
   public static final String WEBHOOK_SIGNATURE_HEADER = "x-calmlens-signature";
@@ -479,7 +481,7 @@ public final class CalmLensServerClient implements AutoCloseable {
       this.ownedHttpClient = http == null
           ? HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NEVER).connectTimeout(options.connectTimeout).build()
           : null;
-      this.transport = new HttpClientTransport(http != null ? http : ownedHttpClient);
+      this.transport = new JdkHttpTransport(http != null ? http : ownedHttpClient);
     }
   }
 
@@ -975,81 +977,6 @@ public final class CalmLensServerClient implements AutoCloseable {
     return out;
   }
 
-  /**
-   * Encodes an identifier as one path segment. "." and ".." are rejected because URL resolution
-   * treats them as relative segments, which would reach another route.
-   */
-  private static String id(String value) {
-    if (value == null || value.isEmpty()) throw argument("Identifier is required");
-    if (value.equals(".") || value.equals("..")) throw argument("Identifier cannot be \".\" or \"..\"");
-    return encodeComponent(value);
-  }
-
-  /** Percent-encodes UTF-8 like JavaScript's {@code encodeURIComponent}: all but {@code A-Z a-z 0-9 - _ . ! ~ * ' ( )}. */
-  static String encodeComponent(String value) {
-    StringBuilder out = new StringBuilder();
-    for (byte b : value.getBytes(StandardCharsets.UTF_8)) {
-      int c = b & 0xff;
-      if (c < 0x80 && (Character.isLetterOrDigit(c) || "-_.!~*'()".indexOf(c) >= 0)) out.append((char) c);
-      else out.append(String.format("%%%02X", c));
-    }
-    return out.toString();
-  }
-
-  /** Encodes a checked CDN transform selector string like JavaScript's encodeURI, keeping its separators. */
-  private static String transformPath(String value) {
-    StringBuilder out = new StringBuilder();
-    for (byte b : transformSelector(value).getBytes(StandardCharsets.UTF_8)) {
-      int c = b & 0xff;
-      if (c < 0x80 && (Character.isLetterOrDigit(c) || "-_.!~*'();/:@&=+$,".indexOf(c) >= 0)) out.append((char) c);
-      else out.append(String.format("%%%02X", c));
-    }
-    return out.toString();
-  }
-
-  private static final Pattern TRANSFORM_OPTION_NAME = Pattern.compile("^[a-z][a-zA-Z0-9]*$");
-  /** Options that hold colours, written as hex without {@code #} in a selector. */
-  // <generated: image-transform-colours>
-  // Generated by packages/sdk-contract/generate.ts from IMAGE_TRANSFORM_OPTIONS_SCHEMA; do not edit.
-  // Options that hold colours, written as hex without `#` in a selector.
-  private static final Set<String> TRANSFORM_COLOUR_KEYS = Set.of("background", "border.color", "trim.border.color", "overlays.*.color", "overlays.*.background");
-  // </generated: image-transform-colours>
-  private static final Pattern HEX_COLOUR = Pattern.compile("^#((?:[0-9a-fA-F]{3}){1,2}|(?:[0-9a-fA-F]{4}){1,2})$");
-  /** A list item's index in a selector key ({@code overlays.0.asset}): no leading zeros. */
-  private static final Pattern TRANSFORM_INDEX_PART = Pattern.compile("^(?:0|[1-9][0-9]{0,2})$");
-
-  /** The key as {@code TRANSFORM_COLOUR_KEYS} writes it: a list item's index as {@code *}. */
-  private static String transformColourKey(String key) {
-    String[] parts = key.split("\\.", -1);
-    for (int i = 0; i < parts.length; i++) if (TRANSFORM_INDEX_PART.matcher(parts[i]).matches()) parts[i] = "*";
-    return String.join(".", parts);
-  }
-
-  /** The selector the API accepts: a string checked and as given, or structured options serialized. */
-  private static String transformSelector(Object transform) {
-    if (transform == null) return null;
-    if (transform instanceof ImageTransformOptions options) return serializeTransform(options);
-    String text = (String) transform;
-    // A transform is one path segment of options: it must not add a segment, lens, query or fragment.
-    if (text.contains("/") || text.contains("?") || text.contains("#") || text.contains("..") || text.startsWith("@"))
-      throw argument("Transform cannot contain \"/\", \"..\", \"?\" or \"#\", or start with \"@\"");
-    return text;
-  }
-
-  /**
-   * Serializes structured transform options as a CDN selector, such as {@code fit=cover,width=640}.
-   * Option keys are sorted so equal transforms share a URL, nested keys are dotted
-   * ({@code border.color}), a list's items are written in order under their index
-   * ({@code overlays.0.asset}), hex colours are written without {@code #} and values are percent-encoded.
-   */
-  static String serializeTransform(ImageTransformOptions transform) {
-    Map<?, ?> options = transformOptions(transform);
-    List<String> pairs = new ArrayList<>();
-    for (String key : sortedKeys(options, "")) appendTransformOption(pairs, key, options.get(key));
-    if (pairs.isEmpty()) throw argument("A transform needs at least one option");
-    return String.join(",", pairs);
-  }
-
   /** The image transform options' schema, read once from {@link TransformSchema#JSON}. */
   private static final JsonObject TRANSFORM_OPTIONS_SCHEMA = JsonParser.parseString(TransformSchema.JSON).getAsJsonObject();
 
@@ -1235,93 +1162,6 @@ public final class CalmLensServerClient implements AutoCloseable {
     } catch (java.nio.charset.CharacterCodingException malformed) {
       throw fail;
     }
-  }
-
-  /** Returns the options as nested maps of their wire values, or an empty map for none. */
-  private static Map<?, ?> transformOptions(ImageTransformOptions options) {
-    if (options == null) return Map.of();
-    try {
-      return Json.GSON.fromJson(Json.GSON.toJsonTree(options), new TypeToken<Map<String, Object>>() {}.getType());
-    } catch (IllegalArgumentException nonFinite) {
-      throw argument("Transform numbers must be finite");
-    }
-  }
-
-  private static List<String> sortedKeys(Map<?, ?> map, String prefix) {
-    List<String> keys = new ArrayList<>();
-    for (Object key : map.keySet()) {
-      if (!(key instanceof String text) || !TRANSFORM_OPTION_NAME.matcher(text).matches())
-        throw argument("Transform option \"" + prefix + key + "\" is not a valid name");
-      keys.add(text);
-    }
-    keys.sort(null);
-    return keys;
-  }
-
-  private static void appendTransformOption(List<String> pairs, String key, Object value) {
-    if (value == null) return;
-    if (value instanceof Map<?, ?> map) {
-      for (String child : sortedKeys(map, key + ".")) appendTransformOption(pairs, key + "." + child, map.get(child));
-      return;
-    }
-    if (value instanceof List<?> items) {
-      // A list's items keep their order, each under its index.
-      for (int index = 0; index < items.size(); index++) {
-        if (!(items.get(index) instanceof Map<?, ?> item))
-          throw argument("Item " + index + " of transform option \"" + key + "\" must be a map");
-        int count = pairs.size();
-        appendTransformOption(pairs, key + "." + index, item);
-        if (pairs.size() == count) throw argument("Item " + index + " of transform option \"" + key + "\" has no options");
-      }
-      return;
-    }
-    String text;
-    if (value instanceof String string) {
-      Matcher hex = TRANSFORM_COLOUR_KEYS.contains(transformColourKey(key)) ? HEX_COLOUR.matcher(string) : null;
-      text = hex != null && hex.matches() ? hex.group(1).toLowerCase(Locale.ROOT) : string;
-    }
-    else if (value instanceof Boolean bool) text = bool.toString();
-    else if (value instanceof Number number && finite(number)) text = jsNumber(number);
-    else throw argument("Transform option \"" + key + "\" must be a string, number, boolean, map or list");
-    pairs.add(key + "=" + encodeTransformComponent(text));
-  }
-
-  private static boolean finite(Number number) {
-    return !(number instanceof Double || number instanceof Float) || Double.isFinite(number.doubleValue());
-  }
-
-  /** Formats a number as JavaScript's {@code String(n)} does. */
-  private static String jsNumber(Number number) {
-    if (number instanceof Long || number instanceof Integer || number instanceof Short || number instanceof Byte
-        || number instanceof java.math.BigInteger) return number.toString();
-    double value = number.doubleValue();
-    if (!Double.isFinite(value)) throw argument("Transform numbers must be finite");
-    if (value == 0) return "0";
-    java.math.BigDecimal decimal = new java.math.BigDecimal(Double.toString(Math.abs(value))).stripTrailingZeros();
-    String digits = decimal.unscaledValue().toString();
-    int k = digits.length();
-    int n = k - decimal.scale();
-    StringBuilder out = new StringBuilder(value < 0 ? "-" : "");
-    if (k <= n && n <= 21) out.append(digits).append("0".repeat(n - k));
-    else if (0 < n && n <= 21) out.append(digits, 0, n).append('.').append(digits, n, k);
-    else if (-6 < n && n <= 0) out.append("0.").append("0".repeat(-n)).append(digits);
-    else {
-      out.append(digits.charAt(0));
-      if (k > 1) out.append('.').append(digits, 1, k);
-      out.append('e').append(n - 1 >= 0 ? "+" : "-").append(Math.abs(n - 1));
-    }
-    return out.toString();
-  }
-
-  /** Percent-encodes UTF-8 bytes except RFC 3986 unreserved characters ({@code A-Z a-z 0-9 - . _ ~}). */
-  private static String encodeTransformComponent(String value) {
-    StringBuilder out = new StringBuilder();
-    for (byte b : value.getBytes(StandardCharsets.UTF_8)) {
-      int c = b & 0xff;
-      if (c < 0x80 && (Character.isLetterOrDigit(c) || "-._~".indexOf(c) >= 0)) out.append((char) c);
-      else out.append(String.format("%%%02X", c));
-    }
-    return out.toString();
   }
 
   private String project(String path) { return "/projects/" + id(projectId) + "/" + path; }
@@ -2278,70 +2118,6 @@ public final class CalmLensServerClient implements AutoCloseable {
 
 
 
-
-
-  /**
-   * The asset segment of an asset URL: the path-encoded asset ID, or {@code ext:} and the
-   * URL-encoded external ID. Exactly one of them must be given.
-   */
-  private static String assetSegment(JsonObject o) {
-    boolean byId = o.has("assetId") && !o.get("assetId").isJsonNull();
-    boolean byExternalId = o.has("externalId") && !o.get("externalId").isJsonNull();
-    if (byId == byExternalId) throw argument("Pass either assetId or externalId");
-    if (byId) return id(o.get("assetId").getAsString());
-    String externalId = o.get("externalId").getAsString();
-    if (externalId.isEmpty()) throw argument("externalId is required");
-    return EXTERNAL_ID_SEGMENT_PREFIX + encodeComponent(externalId);
-  }
-
-  /**
-   * The {@code ?viewerClaims=} query of a URL with these claims, or an empty string for the
-   * defaults: no region and no age confirmation are left out, so default URLs stay cacheable. The
-   * claims are an object of only a viewer country {@code region} and a boolean {@code ageConfirmed}.
-   */
-  private static String viewerClaimsQuery(JsonElement claims) {
-    if (claims == null || claims.isJsonNull()) return "";
-    if (!claims.isJsonObject()) throw argument("viewerClaims must be an object");
-    JsonObject given = claims.getAsJsonObject();
-    for (String key : given.keySet())
-      if (!key.equals("region") && !key.equals("ageConfirmed")) throw argument("viewerClaims has only region and ageConfirmed, not " + key);
-    JsonElement region = given.get("region"), ageConfirmed = given.get("ageConfirmed");
-    JsonObject sent = new JsonObject();
-    if (region != null && !region.isJsonNull()) {
-      if (!(region.isJsonPrimitive() && region.getAsJsonPrimitive().isString()))
-        throw argument("viewerClaims.region must be a string, such as DE");
-      sent.add("region", region);
-    }
-    if (ageConfirmed != null && !ageConfirmed.isJsonNull()) {
-      if (!(ageConfirmed.isJsonPrimitive() && ageConfirmed.getAsJsonPrimitive().isBoolean())) throw argument("viewerClaims.ageConfirmed must be a boolean");
-      if (ageConfirmed.getAsBoolean()) sent.addProperty("ageConfirmed", true);
-    }
-    return sent.isEmpty() ? "" : "?viewerClaims=" + encodeComponent(Json.write(sent));
-  }
-
-  /** The resource of a location: the one given, or {@code rendered}. */
-  private static String resourceOf(JsonObject o) {
-    return str(o, "resource", "rendered");
-  }
-
-  /**
-   * Appends a resource ({@code rendered} unless one is given), its {@code @lens} and transform
-   * selector, and the viewer claims to an asset URL, public or signed.
-   */
-  private static String appendAssetLocation(String assetUrl, JsonObject o, Object transform) {
-    String resource = resourceOf(o);
-    String lens = str(o, "lens", null);
-    // A resource this SDK doesn't know is sent as one path segment, for the CDN to judge.
-    String path = CDN_RESOURCE_PATHS.getOrDefault(resource, id(resource));
-    String url = assetUrl + "/" + path;
-    List<String> selector = new ArrayList<>();
-    if (lens != null) selector.add("@" + id(lens));
-    if (transform instanceof String text) { if (!text.isEmpty()) selector.add(transformPath(text)); }
-    // Serialized options are already path-safe: unreserved characters, escapes, "=", "," and ".".
-    else if (transform != null) selector.add(transformSelector(transform));
-    if (!selector.isEmpty()) url += "/" + String.join(",", selector);
-    return url + viewerClaimsQuery(o.get("viewerClaims"));
-  }
 
 
   // ------------------------------------------------------------------ Lenses
@@ -5275,35 +5051,5 @@ public final class CalmLensServerClient implements AutoCloseable {
     for (JsonElement fact : list)
       if (!(fact instanceof JsonObject item) || !isString(item.get("key")) || !item.has("value") || !optionalString(item, "url", false)) return false;
     return true;
-  }
-
-  // ------------------------------------------------------------------ Default transport
-
-  /** Sends requests with {@link HttpClient}, streaming bodies from memory, files or streams. */
-  private static final class HttpClientTransport implements Transport {
-    private final HttpClient http;
-
-    HttpClientTransport(HttpClient http) { this.http = http; }
-
-    @Override public Response send(Request request) throws IOException, InterruptedException {
-      HttpRequest.Builder builder = HttpRequest.newBuilder(request.uri());
-      if (request.timeout() != null) builder.timeout(request.timeout());
-      request.headers().forEach(builder::header);
-      Body body = request.body();
-      HttpRequest.BodyPublisher publisher;
-      if (body == null) publisher = HttpRequest.BodyPublishers.noBody();
-      else if (body.bytes() != null) publisher = HttpRequest.BodyPublishers.ofByteArray(body.bytes());
-      else if (body.file() != null) publisher = HttpRequest.BodyPublishers.ofFile(body.file());
-      else {
-        HttpRequest.BodyPublisher stream = HttpRequest.BodyPublishers.ofInputStream(() -> {
-          try { return body.open(); } catch (IOException e) { throw new UncheckedIOException(e); }
-        });
-        // A stream of unknown length is sent chunked; an empty one has no body.
-        publisher = body.length() < 0 ? stream : body.length() == 0 ? HttpRequest.BodyPublishers.noBody()
-            : HttpRequest.BodyPublishers.fromPublisher(stream, body.length());
-      }
-      HttpResponse<InputStream> response = http.send(builder.method(request.method(), publisher).build(), HttpResponse.BodyHandlers.ofInputStream());
-      return new Response(response.statusCode(), response.headers().map(), response.body());
-    }
   }
 }
