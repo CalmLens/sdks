@@ -131,6 +131,11 @@ public final class ErrorCodes {
   public static final String ASSET_NOT_AVAILABLE = "asset/not-available";
   /** {@code asset/child-not-deletable} (HTTP 409). */
   public static final String ASSET_CHILD_NOT_DELETABLE = "asset/child-not-deletable";
+  /**
+   * {@code asset/child-not-movable} (HTTP 409): the asset was extracted from another, so it moves
+   * only with that asset.
+   */
+  public static final String ASSET_CHILD_NOT_MOVABLE = "asset/child-not-movable";
   /** {@code project/not-found} (HTTP 404). */
   public static final String PROJECT_NOT_FOUND = "project/not-found";
   /** {@code asset/review-changed} (HTTP 409). */
@@ -427,6 +432,7 @@ public final class ErrorCodes {
       Map.entry(ASSET_NOT_FOUND, 404),
       Map.entry(ASSET_NOT_AVAILABLE, 403),
       Map.entry(ASSET_CHILD_NOT_DELETABLE, 409),
+      Map.entry(ASSET_CHILD_NOT_MOVABLE, 409),
       Map.entry(PROJECT_NOT_FOUND, 404),
       Map.entry(ASSET_REVIEW_CHANGED, 409),
       Map.entry(ASSET_REVIEW_NOTE_REQUIRED, 400),

@@ -2254,8 +2254,9 @@ final class MockApi {
   /**
    * POST /projects/:id/assets/batch: validated like the API's schema (each operation takes the one
    * argument it needs and no other), then every asset must exist, a {@code delete} or {@code
-   * restore} can't name a child asset ({@code asset/child-not-deletable}) and a {@code move} needs
-   * one of the project's folders ({@code folder/not-found}) before anything changes. The operation
+   * restore} can't name a child asset ({@code asset/child-not-deletable}) and a {@code move} can't
+   * name one ({@code asset/child-not-movable}) and needs one of the project's folders ({@code
+   * folder/not-found}) before anything changes. The operation
    * is applied at once, in request order, instead of in the background: {@code delete} trashes or
    * deletes each asset as {@code assets.delete} does; {@code restore} restores each trashed one
    * and skips the rest; {@code remove-content} removes the content; the edits record no event.
@@ -2313,6 +2314,7 @@ final class MockApi {
       // A child is part of its parent's one decision: deleted and restored only with it.
       if ((operation.equals("delete") || operation.equals("restore")) && str(asset, "parentId") != null)
         throw new Failure(ErrorCodes.ASSET_CHILD_NOT_DELETABLE);
+      if (operation.equals("move") && str(asset, "parentId") != null) throw new Failure(ErrorCodes.ASSET_CHILD_NOT_MOVABLE);
       assets.add(asset);
     }
     String batchId = createId("batch");
@@ -2324,7 +2326,9 @@ final class MockApi {
           if (isTrashed(asset) && externalIdHolder(str(asset, "externalId"), str(asset, "id")) == null) restoreTrashed(asset, batchId);
         }
         case "remove-content" -> removeContent(asset, now, API_KEY_ACTOR, batchId, "requested");
-        default -> { if (batchEdit(asset, operation, tags, target, metadata)) asset.addProperty("updatedAt", now); }
+        // Its children move with it.
+        case "move" -> moveWithChildren(asset, target, now);
+        default -> { if (batchEdit(asset, operation, tags, metadata)) asset.addProperty("updatedAt", now); }
       }
     }
     JsonObject queued = new JsonObject();
@@ -2336,12 +2340,12 @@ final class MockApi {
 
   /**
    * Applies a batch edit as the API does (editedValues): tags added (trimmed, each once, after the
-   * asset's own) or removed keep the asset's others, a move sets the folder, and metadata items
-   * are set by ID, a null value removing one.
+   * asset's own) or removed keep the asset's others, and metadata items are set by ID, a null value
+   * removing one.
    *
    * @return whether the asset changed
    */
-  private static boolean batchEdit(JsonObject asset, String operation, JsonElement tags, String folderId, JsonElement metadata) {
+  private static boolean batchEdit(JsonObject asset, String operation, JsonElement tags, JsonElement metadata) {
     List<String> current = new ArrayList<>();
     if (asset.get("tags") instanceof JsonArray list) list.forEach(tag -> current.add(tag.getAsString()));
     switch (operation) {
@@ -2363,10 +2367,6 @@ final class MockApi {
         asset.add("tags", kept);
         return true;
       }
-      case "move":
-        if (Objects.equals(str(asset, "folderId"), folderId)) return false;
-        asset.add("folderId", nullable(folderId));
-        return true;
       case "update-metadata": {
         Map<String, JsonElement> items = new LinkedHashMap<>();
         if (asset.get("metadata") instanceof JsonArray list) list.forEach(item -> items.put(str(item.getAsJsonObject(), "id"), item));
@@ -2418,6 +2418,16 @@ final class MockApi {
       JsonObject each = storage.assets.get(id);
       if (each == null) continue;
       each.add("trashedAt", trashedAt == null ? JsonNull.INSTANCE : new JsonPrimitive(trashedAt));
+      each.addProperty("updatedAt", now);
+    }
+  }
+
+  /** Files the asset and every asset extracted from it, at any depth, in {@code folderId}. */
+  private void moveWithChildren(JsonObject asset, String folderId, long now) {
+    for (String id : treeIds(str(asset, "id"))) {
+      JsonObject each = storage.assets.get(id);
+      if (each == null) continue;
+      each.add("folderId", nullable(folderId));
       each.addProperty("updatedAt", now);
     }
   }
@@ -3023,10 +3033,11 @@ final class MockApi {
       case "GET versions": return listVersions(asset, q);
       case "POST review-requests": return requestReview(asset, body, now);
       case "POST move": {
+        // Like the API, a child asset stays in its parent's folder, moving only with it.
+        if (str(asset, "parentId") != null) throw new Failure(ErrorCodes.ASSET_CHILD_NOT_MOVABLE);
         String folderId = str(body, "folderId");
         if (folderId != null) folder(folderId);
-        asset.add("folderId", nullable(folderId));
-        asset.addProperty("updatedAt", now);
+        moveWithChildren(asset, folderId, now);
         return asset;
       }
       case "POST part": uploadPart(asset, q, raw, now); return asset;

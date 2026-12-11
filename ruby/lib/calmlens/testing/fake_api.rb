@@ -1109,8 +1109,9 @@ module CalmLens
       # POST /projects/:id/assets/batch: like the API, every ID must be an asset ID
       # (`validation/invalid-format` at `assetIds.<index>`), each operation takes the one argument it
       # needs and no other, a `move` names a folder of the project (`folder/not-found`), every asset
-      # must exist (`asset/not-found`) and `delete` and `restore` can't name a child asset
-      # (`asset/child-not-deletable`) before anything happens. The operation then runs at once, in
+      # must exist (`asset/not-found`), `delete` and `restore` can't name a child asset
+      # (`asset/child-not-deletable`) and `move` can't either (`asset/child-not-movable`) before
+      # anything happens. The operation then runs at once, in
       # request order, rather than in the background: `delete` trashes or deletes each asset as
       # DELETE /assets/:id does; `restore` restores each trashed asset; `remove-content` removes the
       # content like DELETE /assets/:id/content; `add-tags`, `remove-tags`, `move` and
@@ -1136,6 +1137,7 @@ module CalmLens
           require_grant!('assets:trash', item['folderId']) if operation == 'restore' || item['trashedAt']
           # A child is part of its parent's one decision: deleted and restored only with it.
           fail!(ErrorCodes::ASSET_CHILD_NOT_DELETABLE) if %w[delete restore].include?(operation) && item['parentId']
+          fail!(ErrorCodes::ASSET_CHILD_NOT_MOVABLE) if operation == 'move' && item['parentId']
           item
         end
         batch_id = @create_id.call('batch')
@@ -1160,6 +1162,8 @@ module CalmLens
         when 'restore'
           restore_trashed(item, batch_id) if item['trashedAt'] && !external_id_holder(item['externalId'], item['id'])
         when 'remove-content' then remove_content(item, batch_id)
+        # Its children move with it.
+        when 'move' then move_with_children(item, json['folderId'])
         else
           edited = batch_edited_values(item, operation, json)
           touch(item.merge!(edited)) if edited
@@ -1205,8 +1209,6 @@ module CalmLens
           removing = json['tags'].map(&:strip)
           kept = tags.reject { |tag| removing.include?(tag) }
           kept.size == tags.size ? nil : { 'tags' => kept }
-        when 'move'
-          item['folderId'] == json['folderId'] ? nil : { 'folderId' => json['folderId'] }
         when 'update-metadata'
           items = (item['metadata'] || []).to_h { |entry| [entry['id'], entry] }
           json['metadata'].each do |entry|
@@ -1253,6 +1255,13 @@ module CalmLens
       def set_trashed_at(item, trashed_at)
         now = @now.call
         tree_ids(item).each { |id| @state.assets[id].merge!('trashedAt' => trashed_at, 'updatedAt' => now) }
+      end
+
+      # Files the asset and every asset extracted from it, at any depth, in `folder_id`. Returns the asset.
+      def move_with_children(item, folder_id)
+        now = @now.call
+        tree_ids(item).each { |id| @state.assets[id].merge!('folderId' => folder_id, 'updatedAt' => now) }
+        item
       end
 
       # The IDs of an asset and its descendants: its child assets, theirs, and so on.
@@ -2495,8 +2504,10 @@ module CalmLens
         in ['POST', 'decision'] then decide_request(item, json)
         in ['POST', 'review-requests'] then request_review(item, json)
         in ['POST', 'move']
+          # Like the API, a child asset stays in its parent's folder, moving only with it.
+          fail!(ErrorCodes::ASSET_CHILD_NOT_MOVABLE) if item['parentId']
           check_folder(json['folderId']) if json['folderId']
-          touch(item.merge!('folderId' => json['folderId']))
+          move_with_children(item, json['folderId'])
         in ['POST', 'part'] then part(item, query, body)
         else route_not_found!(method, parts)
         end

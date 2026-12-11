@@ -585,6 +585,11 @@ const PUBLIC_ERROR_CODES = {
 		defaultMessage: "This asset was extracted from another asset (its `parentId`), so it can't be deleted on its own. Delete the asset it was extracted from instead, which deletes it too.",
 		status: 409
 	}),
+	ASSET_CHILD_NOT_MOVABLE: new ErrorCode({
+		id: "asset/child-not-movable",
+		defaultMessage: "This asset was extracted from another asset (its `parentId`), so it always stays in that asset's folder. Move the asset it was extracted from instead, which moves it too.",
+		status: 409
+	}),
 	ASSET_REVIEW_CHANGED: new ErrorCode({
 		id: "asset/review-changed",
 		defaultMessage: "The asset changed during review. Refresh and review the current decision.",

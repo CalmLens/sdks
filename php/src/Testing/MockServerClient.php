@@ -1627,11 +1627,15 @@ final class MockServerClient
             case 'POST review-requests':
                 return $this->requestReview($asset, $json);
             case 'POST move':
+                // Like the API, a child asset stays in its parent's folder, moving only with it.
+                if (($asset['parentId'] ?? null) !== null) {
+                    self::fail(ErrorCodes::ASSET_CHILD_NOT_MOVABLE);
+                }
                 $folderId = $json['folderId'] ?? null;
                 if ($folderId !== null) {
                     $this->folder($folderId);
                 }
-                return $this->assets[$id] = $this->touch(['folderId' => $folderId] + $asset);
+                return $this->moveWithChildren($asset, $folderId);
             case 'POST part':
                 return $this->uploadPart($asset, $query, $body);
         }
@@ -2849,7 +2853,8 @@ final class MockServerClient
     /**
      * POST /projects/:id/assets/batch. Checks every asset like the API (an ID that is not an
      * asset ID is `validation/invalid-format`, an unknown one `asset/not-found`, a child asset named
-     * by `delete` or `restore` `asset/child-not-deletable`, and each refuses the whole batch), and
+     * by `delete` or `restore` `asset/child-not-deletable` and by `move` `asset/child-not-movable`,
+     * and each refuses the whole batch), and
      * each operation's own argument (`tags`, `folderId` or `metadata`, refusing the others), then
      * answers 202 and applies the operation at once, in request order, instead of in the
      * background: `delete` trashes or deletes each asset as DELETE /assets/:id does; `restore`
@@ -2908,6 +2913,9 @@ final class MockServerClient
             if (in_array($operation, [Assets::BATCH_DELETE, Assets::BATCH_RESTORE], true) && ($asset['parentId'] ?? null) !== null) {
                 self::fail(ErrorCodes::ASSET_CHILD_NOT_DELETABLE);
             }
+            if ($operation === Assets::BATCH_MOVE && ($asset['parentId'] ?? null) !== null) {
+                self::fail(ErrorCodes::ASSET_CHILD_NOT_MOVABLE);
+            }
             $assets[] = $asset;
         }
         $batchId = ($this->createId)('batch');
@@ -2926,6 +2934,10 @@ final class MockServerClient
                     break;
                 case Assets::BATCH_REMOVE_CONTENT:
                     $this->requestedRemoval($asset, $batchId);
+                    break;
+                case Assets::BATCH_MOVE:
+                    // Its children move with it.
+                    $this->moveWithChildren($asset, $json['folderId']);
                     break;
                 default:
                     $edited = self::batchEditedValues($asset, $operation, $json);
@@ -3005,8 +3017,6 @@ final class MockServerClient
                 $removing = array_map('trim', $json['tags']);
                 $kept = array_values(array_filter($tags, fn (string $tag): bool => !in_array($tag, $removing, true)));
                 return count($kept) === count($tags) ? null : ['tags' => $kept];
-            case Assets::BATCH_MOVE:
-                return ($asset['folderId'] ?? null) === $json['folderId'] ? null : ['folderId' => $json['folderId']];
             default:
                 $items = [];
                 foreach ($asset['metadata'] ?? [] as $item) {
@@ -3058,6 +3068,15 @@ final class MockServerClient
             $this->assets[$id] = $this->touch(['trashedAt' => $trashedAt] + $this->assets[$id]);
         }
         return $this->assets[$asset['id']] = $this->touch(['trashedAt' => $trashedAt] + $asset);
+    }
+
+    /** Files the asset and every asset extracted from it, at any depth, in `$folderId`. */
+    private function moveWithChildren(array $asset, ?string $folderId): array
+    {
+        foreach ($this->descendantIds($asset['id']) as $id) {
+            $this->assets[$id] = $this->touch(['folderId' => $folderId] + $this->assets[$id]);
+        }
+        return $this->assets[$asset['id']] = $this->touch(['folderId' => $folderId] + $asset);
     }
 
     /**

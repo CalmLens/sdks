@@ -3626,8 +3626,8 @@ func checkBatchArguments(body calmlens.JSON) error {
 
 // batchAssets checks the batch like the API (1 to 500 asset IDs, a known operation with the one
 // argument it needs, a move's folder in the project, and every asset in the project, a child
-// asset named to delete or restore refused with asset/child-not-deletable; each refuses the whole
-// batch), then applies it at once, in request order, instead of in the background: delete trashes
+// asset named to delete or restore refused with asset/child-not-deletable and to move with
+// asset/child-not-movable; each refuses the whole batch), then applies it at once, in request order, instead of in the background: delete trashes
 // or deletes each asset as DELETE /assets/:id does; restore restores each trashed asset;
 // remove-content removes the content like DELETE /assets/:id/content; add-tags, remove-tags, move
 // and update-metadata edit each asset and record no event. Each event carries the batch's batch-id
@@ -3703,6 +3703,9 @@ func (m *MockServerClient) batchAssets(body calmlens.JSON, now int64) (any, erro
 		if (operation == calmlens.AssetBatchOperationDelete || operation == calmlens.AssetBatchOperationRestore) && a["parentId"] != nil {
 			return nil, fail(calmlens.CodeAssetChildNotDeletable)
 		}
+		if operation == calmlens.AssetBatchOperationMove && a["parentId"] != nil {
+			return nil, fail(calmlens.CodeAssetChildNotMovable)
+		}
 		assets = append(assets, a)
 	}
 	batchID := m.options.CreateID("batch")
@@ -3717,6 +3720,9 @@ func (m *MockServerClient) batchAssets(body calmlens.JSON, now int64) (any, erro
 			}
 		case calmlens.AssetBatchOperationRemoveContent:
 			m.requestContentRemoval(a, now, batchID)
+		case calmlens.AssetBatchOperationMove:
+			// Its children move with it.
+			m.moveWithChildren(a, body["folderId"], now)
 		default:
 			if batchEdit(a, operation, body) {
 				a["updatedAt"] = now
@@ -3758,11 +3764,6 @@ func batchEdit(a calmlens.JSON, operation calmlens.AssetBatchOperation, body cal
 			return false
 		}
 		a["tags"] = kept
-	case calmlens.AssetBatchOperationMove:
-		if a["folderId"] == body["folderId"] {
-			return false
-		}
-		a["folderId"] = body["folderId"]
 	case calmlens.AssetBatchOperationUpdateMetadata:
 		items, _ := a["metadata"].([]any)
 		updated := slices.Clone(items)
@@ -3810,8 +3811,8 @@ func (m *MockServerClient) restoreTrashed(a calmlens.JSON, now int64, batchID st
 	m.recordLifecycleEvent(string(calmlens.EventAssetRestored), a, mockAPIKeyActor(), batchID)
 }
 
-// setTrashedAt sets trashedAt on the asset and its descendants, as the API's trash does.
-func (m *MockServerClient) setTrashedAt(a calmlens.JSON, trashedAt any, now int64) {
+// assetTree is the IDs of the asset and its descendants: its child assets, theirs, and so on.
+func (m *MockServerClient) assetTree(a calmlens.JSON) map[any]bool {
 	tree := map[any]bool{a["id"]: true}
 	for added := true; added; {
 		added = false
@@ -3822,7 +3823,22 @@ func (m *MockServerClient) setTrashedAt(a calmlens.JSON, trashedAt any, now int6
 			}
 		}
 	}
-	for id := range tree {
+	return tree
+}
+
+// moveWithChildren files the asset and every asset extracted from it, at any depth, in folder.
+func (m *MockServerClient) moveWithChildren(a calmlens.JSON, folder any, now int64) {
+	for id := range m.assetTree(a) {
+		if stored := m.DatabaseStorage.Assets[text(id)]; stored != nil {
+			stored["folderId"], stored["updatedAt"] = folder, now
+		}
+	}
+	a["folderId"], a["updatedAt"] = folder, now
+}
+
+// setTrashedAt sets trashedAt on the asset and its descendants, as the API's trash does.
+func (m *MockServerClient) setTrashedAt(a calmlens.JSON, trashedAt any, now int64) {
+	for id := range m.assetTree(a) {
 		if stored := m.DatabaseStorage.Assets[text(id)]; stored != nil {
 			stored["trashedAt"], stored["updatedAt"] = trashedAt, now
 		}
@@ -4163,13 +4179,16 @@ func (m *MockServerClient) assetRoute(method, id, suffix string, body calmlens.J
 			return nil, err
 		}
 	case method == "POST" && suffix == "move":
+		// Like the API, a child asset stays in its parent's folder, moving only with it.
+		if a["parentId"] != nil {
+			return nil, fail(calmlens.CodeAssetChildNotMovable)
+		}
 		if folder := text(body["folderId"]); folder != "" {
 			if _, err = m.folder(folder); err != nil {
 				return nil, err
 			}
 		}
-		a["folderId"] = body["folderId"]
-		a["updatedAt"] = now
+		m.moveWithChildren(a, body["folderId"], now)
 	case method == "POST" && suffix == "part":
 		if err := m.uploadPart(a, id, q, raw, now); err != nil {
 			return nil, err

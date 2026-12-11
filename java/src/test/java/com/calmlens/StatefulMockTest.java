@@ -624,6 +624,34 @@ class StatefulMockTest {
     assertEquals(Optional.empty(), mock.client().assets().retrieve(asset.getId()).getFolderId());
   }
 
+  /** A child asset moves with its parent, at any depth, and is never moved on its own, by move or a batch, which then changes nothing. */
+  @Test void childAssetsMoveWithTheirParentAndNeverOnTheirOwn() {
+    MockCalmLensServerClient mock = new MockCalmLensServerClient(deterministic());
+    Folder folder = mock.client().folders().create(FolderCreateParams.builder().setName("Pages").build());
+    String parent = mock.client().assets().classify(kept("page.png").build()).getId();
+    String child = mock.client().assets().classify(kept("extracted.png").build()).getId();
+    String grandchild = mock.client().assets().classify(kept("nested.png").build()).getId();
+    // The mock extracts no children itself, so these are linked as the pipeline would link them.
+    mock.withStorage(storage -> {
+      storage.assets.get(child).addProperty("parentId", parent);
+      storage.assets.get(grandchild).addProperty("parentId", child);
+    });
+    java.util.function.Supplier<List<Optional<String>>> folders = () -> java.util.stream.Stream.of(parent, child, grandchild)
+        .map(id -> mock.client().assets().retrieve(id).getFolderId()).toList();
+    Asset moved = mock.client().assets().move(parent, AssetMoveParams.builder().setFolderId(folder.getId()).build());
+    assertEquals(Optional.of(folder.getId()), moved.getFolderId());
+    assertEquals(java.util.Collections.nCopies(3, Optional.of(folder.getId())), folders.get());
+    assertEquals(ErrorCodes.ASSET_CHILD_NOT_MOVABLE, assertThrows(ConflictException.class,
+        () -> mock.client().assets().move(child, AssetMoveParams.builder().clearFolderId().build())).getCode());
+    assertEquals(ErrorCodes.ASSET_CHILD_NOT_MOVABLE, assertThrows(ConflictException.class,
+        () -> mock.client().assets().batch(AssetBatchParams.builder().setAssetIds(List.of(parent, child))
+            .setOperation(AssetBatchOperation.MOVE).clearFolderId().build())).getCode());
+    assertEquals(java.util.Collections.nCopies(3, Optional.of(folder.getId())), folders.get());
+    mock.client().assets().batch(AssetBatchParams.builder().setAssetIds(List.of(parent))
+        .setOperation(AssetBatchOperation.MOVE).clearFolderId().build());
+    assertEquals(java.util.Collections.nCopies(3, Optional.<String>empty()), folders.get());
+  }
+
   /** The client sends the types as one comma-separated value, and none when the list is empty. */
   @Test void eventTypesAreSentAsOneCommaSeparatedValue() {
     MockCalmLensServerClient mock = new MockCalmLensServerClient(deterministic());

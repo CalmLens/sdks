@@ -1620,13 +1620,12 @@ fn check_batch_tags(sent: Option<&Value>) -> Outcome<Vec<String>> {
     Ok(trimmed)
 }
 /// Applies a batch edit to `asset` as the API does (editedValues): tags added or removed keep the
-/// asset's others, a move sets the folder, and metadata items are set by ID, a `null` value
-/// removing one. Returns whether anything changed.
+/// asset's others, and metadata items are set by ID, a `null` value removing one. Returns whether
+/// anything changed.
 fn batch_edit(
     asset: &mut Value,
     operation: &str,
     tags: &[String],
-    folder_id: &Option<String>,
     metadata: Option<&[Value]>,
 ) -> bool {
     let current: Vec<String> = asset["tags"]
@@ -1651,12 +1650,6 @@ fn batch_edit(
             let kept: Vec<&String> = current.iter().filter(|tag| !tags.contains(tag)).collect();
             let changed = kept.len() != current.len();
             asset["tags"] = json!(kept);
-            changed
-        }
-        "move" => {
-            let folder = folder_id.as_deref().map_or(Value::Null, Value::from);
-            let changed = asset["folderId"] != folder;
-            asset["folderId"] = folder;
             changed
         }
         "update-metadata" => {
@@ -2382,8 +2375,32 @@ impl Backend {
     /// Sets `trashedAt` on the asset and its child assets, theirs and so on, as the API's trash
     /// does. Returns the asset as stored.
     fn set_trashed_at(&mut self, asset: &Value, trashed_at: Value, now: u64) -> Value {
-        let root = text(&asset["id"]).to_owned();
-        let mut ids = vec![root.clone()];
+        let ids = self.asset_tree(asset);
+        for id in &ids {
+            if let Some(stored) = self.storage.assets.get_mut(id) {
+                stored["trashedAt"] = trashed_at.clone();
+                stored["updatedAt"] = now.into();
+            }
+        }
+        self.storage.assets[&ids[0]].clone()
+    }
+
+    /// Files the asset and every asset extracted from it, at any depth, in `folder`. Returns the
+    /// asset as stored.
+    fn move_with_children(&mut self, asset: &Value, folder: Value, now: u64) -> Value {
+        let ids = self.asset_tree(asset);
+        for id in &ids {
+            if let Some(stored) = self.storage.assets.get_mut(id) {
+                stored["folderId"] = folder.clone();
+                stored["updatedAt"] = now.into();
+            }
+        }
+        self.storage.assets[&ids[0]].clone()
+    }
+
+    /// The IDs of the asset, first, and its child assets, theirs and so on.
+    fn asset_tree(&self, asset: &Value) -> Vec<String> {
+        let mut ids = vec![text(&asset["id"]).to_owned()];
         let mut index = 0;
         while index < ids.len() {
             let parent = ids[index].clone();
@@ -2394,13 +2411,7 @@ impl Backend {
             }
             index += 1;
         }
-        for id in &ids {
-            if let Some(stored) = self.storage.assets.get_mut(id) {
-                stored["trashedAt"] = trashed_at.clone();
-                stored["updatedAt"] = now.into();
-            }
-        }
-        self.storage.assets[&root].clone()
+        ids
     }
 
     /// The `externalId` and `versionExternalId` an upload is stored with, as the API resolves
@@ -2627,7 +2638,7 @@ impl Backend {
     /// the one argument it takes: `tags` for `add-tags` and `remove-tags`, `folderId` for `move`,
     /// `metadata` for `update-metadata`, and no other), the target folder of a `move` and every
     /// asset are checked before anything changes (a child asset named to `delete` or `restore` is
-    /// `asset/child-not-deletable`), then the operation is applied at once, in request order,
+    /// `asset/child-not-deletable` and to `move` `asset/child-not-movable`), then the operation is applied at once, in request order,
     /// instead of in the background, and the response names the batch. `delete` trashes or
     /// deletes each asset as `assets.delete` does, `restore` restores each trashed one and skips
     /// the others, and `remove-content` removes the content; each event they record carries the
@@ -2745,6 +2756,12 @@ impl Backend {
                     "Child assets are deleted and restored with the asset they were extracted from",
                 ));
             }
+            if operation == "move" && !asset["parentId"].is_null() {
+                return Err(fail(
+                    ErrorCode::AssetChildNotMovable,
+                    "Child assets move with the asset they were extracted from",
+                ));
+            }
             assets.push(asset.clone());
         }
         let batch_id = self.create_id("batch");
@@ -2766,8 +2783,13 @@ impl Backend {
                 "remove-content" => {
                     self.remove_content(asset, now, Some(&batch_id));
                 }
+                "move" => {
+                    // Its children move with it.
+                    let folder = folder_id.as_deref().map_or(Value::Null, Value::from);
+                    self.move_with_children(&asset, folder, now);
+                }
                 edit => {
-                    if batch_edit(&mut asset, edit, &tags, &folder_id, metadata.as_deref()) {
+                    if batch_edit(&mut asset, edit, &tags, metadata.as_deref()) {
                         asset["updatedAt"] = now.into();
                         self.storage
                             .assets
@@ -5150,12 +5172,18 @@ impl Backend {
                 return self.moderate_stored(asset, MockModerationTrigger::Retry, None, now);
             }
             ("POST", "move") => {
+                // Like the API, a child asset stays in its parent's folder, moving only with it.
+                if !asset["parentId"].is_null() {
+                    return Err(fail(
+                        ErrorCode::AssetChildNotMovable,
+                        "Child assets move with the asset they were extracted from",
+                    ));
+                }
                 let folder = body.get("folderId").cloned().unwrap_or(Value::Null);
                 if let Some(folder) = folder.as_str() {
                     self.folder(folder)?;
                 }
-                asset["folderId"] = folder;
-                asset["updatedAt"] = now.into();
+                return Ok(self.move_with_children(&asset, folder, now));
             }
             ("PATCH", "") => {
                 // An externalId stays unique in the project; `null` clears a field.

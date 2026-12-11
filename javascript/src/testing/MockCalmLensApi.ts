@@ -4838,11 +4838,26 @@ export class MockCalmLensApi {
 
   private async moveAsset(assetId: string, body: Record<string, unknown>): Promise<Asset> {
     const asset = await this.findOwnAsset(assetId);
+    // Like the API, a child asset stays in its parent's folder, moving only with it.
+    if (asset.parentId) throw fail(API_ERROR_CODES.ASSET_CHILD_NOT_MOVABLE);
     const folderId = (body.folderId as string | null | undefined) ?? null;
     if (folderId !== null && !(await this.resolveFolder(folderId))) {
       throw fail(API_ERROR_CODES.FOLDER_NOT_FOUND);
     }
-    return this.databaseStorage.updateAsset({ ...asset, folderId, updatedAt: this.now() });
+    return this.moveWithChildren(asset, folderId);
+  }
+
+  /** Files an asset and every asset extracted from it, a generation at a time, in `folderId`. */
+  private async moveWithChildren(asset: Asset, folderId: string | null): Promise<Asset> {
+    const assets = await this.databaseStorage.listAssets(this.projectId);
+    const updatedAt = this.now();
+    for (let parents = new Set([asset.id]); parents.size; ) {
+      const children = assets.filter((other) => other.parentId && parents.has(other.parentId));
+      for (const child of children)
+        await this.databaseStorage.updateAsset({ ...child, folderId, updatedAt });
+      parents = new Set(children.map((child) => child.id));
+    }
+    return this.databaseStorage.updateAsset({ ...asset, folderId, updatedAt });
   }
 
   private async retryAsset(assetId: string): Promise<Asset> {
@@ -4867,7 +4882,8 @@ export class MockCalmLensApi {
   /**
    * Checks the request and every asset like the API (an ID that is not an asset ID is
    * `validation/invalid-format`, an unknown one `asset/not-found`, a child asset named to
-   * `delete` or `restore` `asset/child-not-deletable`, a `move` to an unknown folder
+   * `delete` or `restore` `asset/child-not-deletable` and to `move` `asset/child-not-movable`, a
+   * `move` to an unknown folder
    * `folder/not-found`, and each refuses the whole batch), then applies the operation at once
    * instead of in the background: `delete` trashes or deletes each asset as `assets.delete` does;
    * `restore` restores each trashed asset; `remove-content` removes the content like
@@ -4910,6 +4926,8 @@ export class MockCalmLensApi {
       // A child is part of its parent's one decision: deleted and restored only with it.
       if ((operation === "delete" || operation === "restore") && asset.parentId)
         throw fail(API_ERROR_CODES.ASSET_CHILD_NOT_DELETABLE);
+      if (operation === "move" && asset.parentId)
+        throw fail(API_ERROR_CODES.ASSET_CHILD_NOT_MOVABLE);
       assets.push(asset);
     }
     const batchId = this.createId("batch");
@@ -4925,6 +4943,10 @@ export class MockCalmLensApi {
           break;
         case "remove-content":
           await this.removeContent(asset, batchId);
+          break;
+        case "move":
+          // Its children move with it.
+          await this.moveWithChildren(asset, (folderId as string | null | undefined) ?? null);
           break;
         default: {
           const edited = batchEditedValues(asset, operation as string, {

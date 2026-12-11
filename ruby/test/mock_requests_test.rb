@@ -28,6 +28,26 @@ class MockRequestsTest < Minitest::Test
     assert_nil mock.assets.retrieve(child['id']).classification.moderation.pending_review
   end
 
+  def test_child_assets_move_with_their_parent_and_never_on_their_own
+    mock = CalmLens::MockServerClient.new
+    folder = mock.folders.create(name: 'Pages')['id']
+    ids = %w[page extracted nested].map { |name| mock.assets.create(name: name, content: { plain_text: name })['id'] }
+    # The mock extracts no children itself, so these are linked as the pipeline would link them.
+    mock.state.assets[ids[1]]['parentId'] = ids[0]
+    mock.state.assets[ids[2]]['parentId'] = ids[1]
+    folders = -> { ids.map { |id| mock.assets.retrieve(id)['folderId'] } }
+    assert_equal folder, mock.assets.move(ids[0], folder_id: folder)['folderId']
+    assert_equal [folder] * 3, folders.call
+    error = assert_raises(CalmLens::ConflictError) { mock.assets.move(ids[1], folder_id: nil) }
+    assert_equal ['asset/child-not-movable', 409], [error.code, error.status]
+    # The whole batch is refused, so the parent named before the child stays where it is.
+    error = assert_raises(CalmLens::ConflictError) { mock.assets.batch(asset_ids: ids.take(2), operation: 'move', folder_id: nil) }
+    assert_equal 'asset/child-not-movable', error.code
+    assert_equal [folder] * 3, folders.call
+    mock.assets.batch(asset_ids: ids.take(1), operation: 'move', folder_id: nil)
+    assert_equal [nil] * 3, folders.call
+  end
+
   def test_serve_url_needs_an_absolute_url_and_a_content_type
     mock = CalmLens::MockServerClient.new(api_key: DOWNLOAD)
     [['/photo', 'image/png'], ['https://example.test/photo', ' ']].each do |url, type|

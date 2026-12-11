@@ -2219,3 +2219,40 @@ func TestMockTrashFollowsAssetsTrashGrants(t *testing.T) {
 		t.Fatal("a test's own control reaches a trashed asset:", err)
 	}
 }
+
+func TestMockMovesChildAssetsWithTheirParentAndNeverOnTheirOwn(t *testing.T) {
+	c, _ := NewServerClient(Options{})
+	ctx := context.Background()
+	folder, _ := c.Folders.Create(ctx, calmlens.CreateFolderOptions{Name: "Pages"})
+	create := func(name string) string {
+		a, err := c.Assets.Create(ctx, calmlens.SubmitAssetOptions{Name: name, Content: &calmlens.Content{Type: "text/plain", PlainText: calmlens.Ptr(name)}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return a.ID
+	}
+	parent, child, grandchild := create("page"), create("extracted"), create("nested")
+	// The mock extracts no children itself, so these are linked as the pipeline would link them.
+	c.DatabaseStorage.Assets[child]["parentId"] = parent
+	c.DatabaseStorage.Assets[grandchild]["parentId"] = child
+	folders := func() []any {
+		return []any{c.DatabaseStorage.Assets[parent]["folderId"], c.DatabaseStorage.Assets[child]["folderId"], c.DatabaseStorage.Assets[grandchild]["folderId"]}
+	}
+	moved, err := c.Assets.Move(ctx, calmlens.MoveAssetOptions{AssetID: parent, FolderID: &folder.ID})
+	if err != nil || moved.FolderID == nil || *moved.FolderID != folder.ID || !reflect.DeepEqual(folders(), []any{folder.ID, folder.ID, folder.ID}) {
+		t.Fatal(folders(), err)
+	}
+	var apiErr *calmlens.Error
+	_, err = c.Assets.Move(ctx, calmlens.MoveAssetOptions{AssetID: child})
+	if !errors.As(err, &apiErr) || apiErr.Status != 409 || apiErr.Code != calmlens.CodeAssetChildNotMovable {
+		t.Fatal(err)
+	}
+	// The whole batch is refused, so the parent named before the child stays where it is.
+	_, err = c.Assets.Batch(ctx, calmlens.BatchAssetsOptions{AssetIDs: []string{parent, child}, Operation: calmlens.AssetBatchOperationMove, FolderID: calmlens.Null[string]()})
+	if !errors.As(err, &apiErr) || apiErr.Code != calmlens.CodeAssetChildNotMovable || !reflect.DeepEqual(folders(), []any{folder.ID, folder.ID, folder.ID}) {
+		t.Fatal(folders(), err)
+	}
+	if _, err = c.Assets.Batch(ctx, calmlens.BatchAssetsOptions{AssetIDs: []string{parent}, Operation: calmlens.AssetBatchOperationMove, FolderID: calmlens.Null[string]()}); err != nil || !reflect.DeepEqual(folders(), []any{nil, nil, nil}) {
+		t.Fatal(folders(), err)
+	}
+}

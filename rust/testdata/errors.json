@@ -1981,6 +1981,39 @@
     }
   },
   {
+    "code": "asset/child-not-movable",
+    "status": 409,
+    "kind": "conflict",
+    "operation": "assets.retrieve",
+    "args": {
+      "assetId": "asset-1"
+    },
+    "response": {
+      "status": 409,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "req-asset-child-not-movable"
+      },
+      "body": {
+        "code": "asset/child-not-movable",
+        "message": "This asset was extracted from another asset (its `parentId`), so it always stays in that asset's folder. Move the asset it was extracted from instead, which moves it too.",
+        "requestId": "req-asset-child-not-movable",
+        "details": {
+          "reason": "asset_child_not_movable"
+        }
+      }
+    },
+    "expected": {
+      "code": "asset/child-not-movable",
+      "status": 409,
+      "requestId": "req-asset-child-not-movable",
+      "retryAfter": null,
+      "details": {
+        "reason": "asset_child_not_movable"
+      }
+    }
+  },
+  {
     "code": "asset/review-changed",
     "status": 409,
     "kind": "conflict",

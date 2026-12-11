@@ -62,6 +62,7 @@ export const API_ERROR_CODES = {
   ASSET_NOT_AVAILABLE: "asset/not-available",
   PROJECT_NOT_FOUND: "project/not-found",
   ASSET_CHILD_NOT_DELETABLE: "asset/child-not-deletable",
+  ASSET_CHILD_NOT_MOVABLE: "asset/child-not-movable",
   ASSET_REVIEW_CHANGED: "asset/review-changed",
   ASSET_REVIEW_NOTE_REQUIRED: "asset/review-note-required",
   ASSET_UPDATE_FAILED: "asset/update-failed",
@@ -414,6 +415,10 @@ export const API_ERROR_DEFINITIONS: Record<ApiErrorCode, ApiErrorDefinition> = {
   "asset/child-not-deletable": {
     status: 409,
     message: "This asset was extracted from another asset (its `parentId`), so it can't be deleted on its own. Delete the asset it was extracted from instead, which deletes it too.",
+  },
+  "asset/child-not-movable": {
+    status: 409,
+    message: "This asset was extracted from another asset (its `parentId`), so it always stays in that asset's folder. Move the asset it was extracted from instead, which moves it too.",
   },
   "asset/review-changed": {
     status: 409,

@@ -528,6 +528,65 @@ async fn list_filters_orders_and_pages_with_cursors() {
     assert_eq!(error.code(), &ErrorCode::FolderNotEmpty);
 }
 
+/// A child asset moves with its parent, at any depth, and is never moved on its own, by
+/// `move_asset` or a batch, which then changes nothing.
+#[tokio::test]
+async fn child_assets_move_with_their_parent_and_never_on_their_own() {
+    let mock = MockServerClient::in_memory(options()).unwrap();
+    let folder = mock
+        .folders()
+        .create(CreateFolder::new("Pages"))
+        .await
+        .unwrap();
+    let mut ids = Vec::new();
+    for name in ["page", "extracted", "nested"] {
+        ids.push(mock.assets().create(named(name)).await.unwrap().id);
+    }
+    // The mock extracts no children itself, so these are linked as the pipeline would link them.
+    mock.with_storage(|storage| {
+        storage.assets.get_mut(&ids[1]).unwrap()["parentId"] = json!(ids[0]);
+        storage.assets.get_mut(&ids[2]).unwrap()["parentId"] = json!(ids[1]);
+    });
+    let folders = || {
+        mock.with_storage(|storage| {
+            ids.iter()
+                .map(|id| storage.assets[id]["folderId"].clone())
+                .collect::<Vec<_>>()
+        })
+    };
+    let moved = mock
+        .assets()
+        .move_asset(MoveAsset::new(ids[0].clone()).folder_id(folder.id.clone()))
+        .await
+        .unwrap();
+    assert_eq!(moved.folder_id.as_deref(), Some(folder.id.as_str()));
+    assert_eq!(folders(), vec![json!(folder.id); 3]);
+    let error = mock
+        .assets()
+        .move_asset(MoveAsset::new(ids[1].clone()))
+        .await
+        .unwrap_err();
+    assert_eq!(error.code(), &ErrorCode::AssetChildNotMovable);
+    let error = mock
+        .assets()
+        .batch(
+            BatchAssets::new(
+                vec![ids[0].clone(), ids[1].clone()],
+                AssetBatchOperation::Move,
+            )
+            .clear_folder_id(),
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(error.code(), &ErrorCode::AssetChildNotMovable);
+    assert_eq!(folders(), vec![json!(folder.id); 3]);
+    mock.assets()
+        .batch(BatchAssets::new(vec![ids[0].clone()], AssetBatchOperation::Move).clear_folder_id())
+        .await
+        .unwrap();
+    assert_eq!(folders(), vec![json!(null); 3]);
+}
+
 #[tokio::test]
 async fn update_patches_and_search_matches_keywords() {
     let mock = MockServerClient::in_memory(options()).unwrap();

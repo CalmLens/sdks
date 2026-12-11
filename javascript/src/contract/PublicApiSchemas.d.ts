@@ -4718,11 +4718,6 @@ type PatchLensBody = zod.infer<typeof PATCH_LENS_BODY_SCHEMA>;
 declare const PATCH_ASSET_BODY_SCHEMA: zod.ZodObject<{
   externalId: zod.ZodOptional<zod.ZodOptional<zod.ZodNullable<zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>>>>;
   externalUrl: zod.ZodOptional<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
-  metadata: zod.ZodOptional<zod.ZodOptional<zod.ZodNullable<zod.ZodArray<zod.ZodObject<{
-    id: zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>;
-    value: zod.ZodJSONSchema;
-  }, zod.core.$strip>>>>>;
-  tags: zod.ZodOptional<zod.ZodOptional<zod.ZodNullable<zod.ZodArray<zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>>>>>;
   autoTags: zod.ZodOptional<zod.ZodOptional<zod.ZodNullable<zod.ZodArray<zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>>>>>;
   altText: zod.ZodOptional<zod.ZodOptional<zod.ZodNullable<zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>>>>;
   visibility: zod.ZodOptional<zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
@@ -4730,6 +4725,11 @@ declare const PATCH_ASSET_BODY_SCHEMA: zod.ZodObject<{
     public: "public";
   }>>>>;
   name: zod.ZodOptional<zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>>;
+  metadata: zod.ZodOptional<zod.ZodOptional<zod.ZodNullable<zod.ZodArray<zod.ZodObject<{
+    id: zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>;
+    value: zod.ZodJSONSchema;
+  }, zod.core.$strip>>>>>;
+  tags: zod.ZodOptional<zod.ZodOptional<zod.ZodNullable<zod.ZodArray<zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>>>>>;
 }, zod.core.$strip>;
 type PatchAssetBody = zod.infer<typeof PATCH_ASSET_BODY_SCHEMA>;
 declare const LIST_ASSET_VERSIONS_QUERY_SCHEMA: zod.ZodObject<{

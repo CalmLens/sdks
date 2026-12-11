@@ -664,6 +664,29 @@ class MockTests(unittest.TestCase):
                 c.assets.retrieve(asset_id=gone)
             self.assertEqual(raised.exception.code, error_codes.ASSET_NOT_FOUND)
 
+    def test_child_assets_move_with_their_parent_and_never_on_their_own(self):
+        c = self.client
+        folder = c.folders.create(name="Pages")["id"]
+        parent = c.text.classify(text="page")
+        child = c.text.classify(text="extracted")
+        grandchild = c.text.classify(text="nested")
+        # The mock extracts no children itself, so these are linked as the pipeline would link them.
+        c.database_storage.assets[child.id]["parentId"] = parent.id
+        c.database_storage.assets[grandchild.id]["parentId"] = child.id
+        self.assertEqual(c.assets.move(asset_id=parent.id, folder_id=folder).folder_id, folder)
+        self.assertEqual([c.assets.retrieve(asset_id=a.id).folder_id for a in (child, grandchild)], [folder, folder])
+        with self.assertRaises(CalmLensAPIError) as raised:
+            c.assets.move(asset_id=child.id, folder_id=None)
+        self.assertEqual(raised.exception.code, error_codes.ASSET_CHILD_NOT_MOVABLE)
+        with self.assertRaises(CalmLensAPIError) as raised:
+            c.assets.batch(asset_ids=[parent.id, child.id], operation="move", folder_id=None)
+        self.assertEqual(raised.exception.code, error_codes.ASSET_CHILD_NOT_MOVABLE)
+        # The refused batch changed nothing, not even the parent named before the child.
+        self.assertEqual(c.assets.retrieve(asset_id=parent.id).folder_id, folder)
+        c.assets.batch(asset_ids=[parent.id], operation="move", folder_id=None)
+        self.assertEqual([c.assets.retrieve(asset_id=a.id).folder_id for a in (parent, child, grandchild)],
+                         [None, None, None])
+
     def test_find_similar_finds_nothing_and_refuses_what_the_api_refuses(self):
         c = self.client
         asset = c.assets.classify(name="a", content={"plainText": "a", "type": "text/plain"})

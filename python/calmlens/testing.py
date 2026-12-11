@@ -1501,8 +1501,6 @@ def _batch_edited_values(asset: Mapping[str, Any], operation: str, body: Mapping
         removing = {tag.strip() for tag in body["tags"]}
         kept = [tag for tag in tags if tag not in removing]
         return None if len(kept) == len(tags) else {"tags": kept}
-    if operation == "move":
-        return None if asset.get("folderId") == body["folderId"] else {"folderId": body["folderId"]}
     if operation == "update-metadata":
         items = {item["id"]: item for item in asset.get("metadata") or []}
         for item in body["metadata"]:
@@ -3863,9 +3861,12 @@ class MockCalmLensServerClient(CalmLensServerClient):
         if suffix == "review-requests":
             return self._request_review(asset, note, reporter_id, now)
         if suffix == "move":
+            # Like the API, a child asset stays in its parent's folder, moving only with it.
+            if asset.get("parentId"):
+                raise _Failure(error_codes.ASSET_CHILD_NOT_MOVABLE)
             if body["folderId"]:
                 self._folder(body["folderId"])
-            asset["folderId"] = body["folderId"]
+            self._move_with_children(asset, body["folderId"], now)
         elif suffix == "part":
             self._upload_part(asset, query, raw, now)
             return asset
@@ -3899,7 +3900,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
         """``POST /projects/:id/assets/batch``: the schema needs 1 to 500 asset IDs, a known operation
         and the one argument it takes (``tags``, ``folderId`` or ``metadata``), and every asset must
         exist before anything changes (a child asset named to ``delete`` or ``restore`` is
-        ``asset/child-not-deletable``, a ``move`` to an unknown folder ``folder/not-found``). The mock
+        ``asset/child-not-deletable`` and to ``move`` ``asset/child-not-movable``, a ``move`` to an
+        unknown folder ``folder/not-found``). The mock
         then applies the operation at once, in request order, instead of in the background:
         ``delete`` trashes or deletes each asset as ``assets.delete`` does; ``restore`` restores each
         trashed asset; ``remove-content`` removes the content like ``remove_content``; ``add-tags``,
@@ -3941,6 +3943,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
             # A child is part of its parent's one decision: deleted and restored only with it.
             if operation in ("delete", "restore") and asset.get("parentId"):
                 raise _Failure(error_codes.ASSET_CHILD_NOT_DELETABLE)
+            if operation == "move" and asset.get("parentId"):
+                raise _Failure(error_codes.ASSET_CHILD_NOT_MOVABLE)
             assets.append(asset)
         batch_id = self.create_id("batch")
         for asset in assets:
@@ -3953,6 +3957,9 @@ class MockCalmLensServerClient(CalmLensServerClient):
                     self._restore_trashed(asset, batch_id)
             elif operation == "remove-content":
                 self._remove_content(asset, now, batch_id)
+            elif operation == "move":
+                # Its children move with it.
+                self._move_with_children(asset, body["folderId"], now)
             else:
                 edited = _batch_edited_values(asset, operation, body)
                 if edited is not None:
@@ -3992,6 +3999,11 @@ class MockCalmLensServerClient(CalmLensServerClient):
             stored = self.database_storage.assets.get(asset_id)
             if stored is not None:
                 stored.update(trashedAt=trashed_at, updatedAt=now)
+
+    def _move_with_children(self, asset: dict[str, Any], folder_id: str | None, now: int) -> None:
+        """File the asset and every asset extracted from it, at any depth, in ``folder_id``."""
+        for asset_id in [asset["id"], *self._descendant_ids(asset)]:
+            self.database_storage.assets[asset_id].update(folderId=folder_id, updatedAt=now)
 
     def _descendant_ids(self, asset: Mapping[str, Any]) -> list[str]:
         """The IDs of the asset's descendants: its child assets, theirs, and so on."""

@@ -401,6 +401,35 @@ describe("MockCalmLensServerClient", () => {
     expect(children.items[0]?.name).toBe("child");
   });
 
+  it("moves child assets with their parent, and refuses moving a child on its own", async () => {
+    const databaseStorage = new InMemoryMockDatabaseStorage();
+    const client = createClient({ databaseStorage });
+    const folder = await client.folders.create({ name: "Pages" });
+    const parent = await client.assets.create({ name: "parent", url: "https://example.com" });
+    const child = await databaseStorage.createAsset({
+      ...parent,
+      id: "asset_aaaaaaaaaaaaaaaaaaaa",
+      name: "page 1",
+      parentId: parent.id,
+    });
+
+    const moved = await client.assets.move({ assetId: parent.id, folderId: folder.id });
+    expect(moved.folderId).toBe(folder.id);
+    const [stored] = (await client.assets.listChildren({ assetId: parent.id })).items;
+    expect(stored?.folderId).toBe(folder.id);
+
+    const alone = await client.assets.move({ assetId: child.id, folderId: null }).catch((e) => e);
+    expect(alone.code).toBe(PUBLIC_ERROR_CODES.ASSET_CHILD_NOT_MOVABLE.getId());
+    const batch = await client.assets
+      .batch({ operation: "move", folderId: null, assetIds: [child.id] })
+      .catch((e) => e);
+    expect(batch.code).toBe(PUBLIC_ERROR_CODES.ASSET_CHILD_NOT_MOVABLE.getId());
+
+    await client.assets.batch({ operation: "move", folderId: null, assetIds: [parent.id] });
+    const [back] = (await client.assets.listChildren({ assetId: parent.id })).items;
+    expect(back?.folderId).toBeNull();
+  });
+
   it("signs asset URLs its CDN serves without the API key until they expire", async () => {
     let now = 1_700_000_000_000;
     const sharingKey = createMockApiKey([

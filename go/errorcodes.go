@@ -125,6 +125,8 @@ const (
 	CodeProjectNotFound ErrorCode = "project/not-found"
 	// CodeAssetChildNotDeletable is returned with HTTP 409.
 	CodeAssetChildNotDeletable ErrorCode = "asset/child-not-deletable"
+	// CodeAssetChildNotMovable is returned with HTTP 409.
+	CodeAssetChildNotMovable ErrorCode = "asset/child-not-movable"
 	// CodeAssetReviewChanged is returned with HTTP 409.
 	CodeAssetReviewChanged ErrorCode = "asset/review-changed"
 	// CodeAssetReviewNoteRequired is returned with HTTP 400.
@@ -392,6 +394,7 @@ var publicErrorStatuses = map[ErrorCode]int{
 	CodeAssetNotAvailable:                 403,
 	CodeProjectNotFound:                   404,
 	CodeAssetChildNotDeletable:            409,
+	CodeAssetChildNotMovable:              409,
 	CodeAssetReviewChanged:                409,
 	CodeAssetReviewNoteRequired:           400,
 	CodeAssetUpdateFailed:                 500,

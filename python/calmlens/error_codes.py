@@ -60,6 +60,7 @@ ASSET_NOT_FOUND = "asset/not-found"
 ASSET_NOT_AVAILABLE = "asset/not-available"
 PROJECT_NOT_FOUND = "project/not-found"
 ASSET_CHILD_NOT_DELETABLE = "asset/child-not-deletable"
+ASSET_CHILD_NOT_MOVABLE = "asset/child-not-movable"
 ASSET_REVIEW_CHANGED = "asset/review-changed"
 ASSET_REVIEW_NOTE_REQUIRED = "asset/review-note-required"
 ASSET_UPDATE_FAILED = "asset/update-failed"
@@ -237,6 +238,7 @@ STATUS_BY_CODE: dict[str, int] = {
     "asset/not-available": 403,
     "project/not-found": 404,
     "asset/child-not-deletable": 409,
+    "asset/child-not-movable": 409,
     "asset/review-changed": 409,
     "asset/review-note-required": 400,
     "asset/update-failed": 500,

@@ -306,6 +306,32 @@ final class MockServerClientTest extends TestCase
             $client->events->list(['assetId' => $parent->id, 'since' => 0, 'types' => ['asset.trashed', 'asset.restored']])->items));
     }
 
+    public function testChildAssetsMoveWithTheirParentAndNeverOnTheirOwn(): void
+    {
+        $mock = new MockServerClient();
+        $client = $mock->client();
+        $folder = $client->folders->create(['name' => 'Pages']);
+        $parent = self::image($mock);
+        $childId = 'asset_' . str_repeat('c', 20);
+        $grandchildId = 'asset_' . str_repeat('g', 20);
+        // The mock extracts no children itself, so these are linked as the pipeline would link them.
+        $mock->assets[$childId] = ['id' => $childId, 'parentId' => $parent->id, 'externalId' => null] + $parent->toArray();
+        $mock->assets[$grandchildId] = ['id' => $grandchildId, 'parentId' => $childId, 'externalId' => null] + $parent->toArray();
+        $folders = fn () => array_map(fn (string $id) => $client->assets->retrieve(['assetId' => $id])->folderId,
+            [$parent->id, $childId, $grandchildId]);
+
+        self::assertSame($folder['id'], $client->assets->move(['assetId' => $parent->id, 'folderId' => $folder['id']])->folderId);
+        self::assertSame(array_fill(0, 3, $folder['id']), $folders());
+        self::assertSame(ErrorCodes::ASSET_CHILD_NOT_MOVABLE, self::code(fn () => $client->assets->move(['assetId' => $childId, 'folderId' => null])));
+        // The whole batch is refused, so the parent named before the child stays where it is.
+        self::assertSame(ErrorCodes::ASSET_CHILD_NOT_MOVABLE, self::code(fn () => $client->assets->batch(
+            ['assetIds' => [$parent->id, $childId], 'operation' => Assets::BATCH_MOVE, 'folderId' => null])));
+        self::assertSame(array_fill(0, 3, $folder['id']), $folders());
+
+        $client->assets->batch(['assetIds' => [$parent->id], 'operation' => Assets::BATCH_MOVE, 'folderId' => null]);
+        self::assertSame([null, null, null], $folders());
+    }
+
     public function testDeletingAMiddleVersionForGoodKeepsTheVersionChainWhole(): void
     {
         $mock = new MockServerClient();
