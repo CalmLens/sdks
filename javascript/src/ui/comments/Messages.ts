@@ -49,6 +49,8 @@ export interface CommentsMessages {
   limitedNote: string;
   /** Shown when moderation refused a comment just posted. */
   refused: string;
+  /** An edit moderation refused: the comment keeps its earlier text. */
+  editRefused: string;
   removedPlaceholder: string;
   deletedPlaceholder: string;
   posted: string;
@@ -132,6 +134,8 @@ export const DEFAULT_COMMENTS_MESSAGES: CommentsMessages = {
   pendingNote: "Only you can see this until it has been checked.",
   limitedNote: "Your comment is shown, but lower down.",
   refused: "Your comment wasn't posted because it may break the community guidelines.",
+  editRefused:
+    "Your edit wasn't saved because it may break the community guidelines. Your comment keeps its earlier text.",
   removedPlaceholder: "This comment was removed.",
   deletedPlaceholder: "This comment was deleted.",
   posted: "Your comment was posted.",

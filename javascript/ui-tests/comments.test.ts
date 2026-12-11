@@ -50,6 +50,7 @@ const messages = {
   pendingNote: "msg:pending-note",
   limitedNote: "msg:limited-note",
   refused: "msg:refused",
+  editRefused: "msg:edit-refused",
   posted: "msg:posted",
   closed: "msg:closed",
   account: "msg:account",
@@ -714,6 +715,27 @@ describe("<calmlens-comments>", () => {
       fireEvent.click(within(confirm).getByRole("button", { name: "msg:delete" }));
       await waitFor(() => expect(articles(element)).toEqual([]));
       expect(api.find("DELETE /comments/cmt_mine")).toHaveLength(1);
+    });
+
+    it("keeps the comment's text and the open edit when moderation refuses an edit", async () => {
+      const api = serve({
+        "GET /comments": () => page([comment("cmt_mine", { own: true, body: "Kind words" })]),
+        "PATCH /comments/cmt_mine": () => refuse("comment/edit-refused", 422),
+      });
+      const element = mountElement(api);
+      fireEvent.click(await within(element).findByRole("button", { name: "msg:edit" }));
+      const field = await within(element).findByRole("textbox", { name: "msg:edit" });
+      fireEvent.input(field, { target: { value: "Unkind words" } });
+      fireEvent.click(within(element).getByRole("button", { name: "msg:save" }));
+      expect((await within(element).findByRole("alert")).textContent).toBe("msg:edit-refused");
+      expect(within(element).getByRole("textbox", { name: "msg:edit" })).toHaveProperty(
+        "value",
+        "Unkind words",
+      );
+      fireEvent.keyDown(within(element).getByRole("textbox", { name: "msg:edit" }), {
+        key: "Escape",
+      });
+      await within(element).findByText("Kind words");
     });
 
     it("likes and unlikes a comment", async () => {

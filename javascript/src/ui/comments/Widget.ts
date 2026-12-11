@@ -789,19 +789,22 @@ class CommentsWidgetView implements CommentsWidget {
     this.#render();
     try {
       const updated = await this.#api.editComment(comment.id, body);
-      if (updated.status === "removed") {
-        this.#errors.set(key, this.#messages.refused);
-        this.#focusAfterRender = `error:${key}`;
-      } else {
-        Object.assign(comment, { ...updated, replies: comment.replies });
-        this.#drafts.delete(key);
-        this.#editing = undefined;
-        this.#focusAfterRender = `comment:${comment.id}`;
-        this.#announce(this.#messages.updated);
-      }
+      Object.assign(comment, { ...updated, replies: comment.replies });
+      this.#drafts.delete(key);
+      this.#editing = undefined;
+      this.#focusAfterRender = `comment:${comment.id}`;
+      this.#announce(this.#messages.updated);
     } catch (error) {
       this.#handleSessionError(error);
-      this.#errors.set(key, commentsErrorMessage(this.#messages, codeOf(error)));
+      // A refused edit keeps the draft open, so the reader can change it.
+      const code = codeOf(error);
+      this.#errors.set(
+        key,
+        code === "comment/edit-refused"
+          ? this.#messages.editRefused
+          : commentsErrorMessage(this.#messages, code),
+      );
+      this.#focusAfterRender = `error:${key}`;
     }
     this.#busy.delete(key);
     this.#render();
