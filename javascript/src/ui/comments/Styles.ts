@@ -58,14 +58,37 @@ export const COMMENTS_STYLES = `
 .calmlens-comments__notice p { margin: 0; }
 .calmlens-comments__account { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .calmlens-comments__signed-in { font-weight: 500; }
-.calmlens-comments__account-menu { margin-inline-start: auto; }
-.calmlens-comments__account-menu summary {
-  cursor: pointer; font-size: 0.875em; padding-block: 4px; padding-inline: 8px; border-radius: 8px;
+.calmlens-comments__account-menu { position: relative; margin-inline-start: auto; }
+.calmlens-comments__account-toggle {
+  display: inline-flex; align-items: center; gap: 6px; font: inherit; font-size: 0.875em; font-weight: 500;
+  margin: 0; padding-block: 4px; padding-inline: 10px; min-block-size: 32px; cursor: pointer; color: inherit;
+  background: var(--calmlens-surface); border: 1px solid var(--calmlens-border); border-radius: 8px;
 }
+.calmlens-comments__account-toggle::after {
+  content: ""; inline-size: 0.45em; block-size: 0.45em; margin-block-start: -0.2em;
+  border-inline-end: 1.5px solid currentColor; border-block-end: 1.5px solid currentColor; transform: rotate(45deg);
+}
+.calmlens-comments__account-toggle[aria-expanded="true"]::after { margin-block-start: 0.2em; transform: rotate(225deg); }
+.calmlens-comments__account-toggle:hover { background: color-mix(in srgb, var(--calmlens-accent) 8%, var(--calmlens-surface)); }
+/* The panel drops down over the thread instead of pushing it down, so it needs an opaque ground:
+   the widget's surface over the site theme's background, or the system's for its colour scheme. */
 .calmlens-comments__account-actions {
-  display: grid; gap: 4px; justify-items: start; margin-block-start: 8px; padding: 8px;
-  border: 1px solid var(--calmlens-border); border-radius: var(--calmlens-radius); background: var(--calmlens-surface);
+  position: absolute; inset-block-start: calc(100% + 6px); inset-inline-end: 0; z-index: 10;
+  display: grid; gap: 4px; justify-items: stretch; min-inline-size: 240px; max-inline-size: min(320px, 90vw); padding: 8px;
+  border: 1px solid var(--calmlens-border); border-radius: var(--calmlens-radius);
+  background: linear-gradient(var(--calmlens-surface), var(--calmlens-surface)), var(--calmlens-site-background, Canvas);
+  color: inherit;
+  box-shadow: 0 8px 24px color-mix(in srgb, CanvasText 16%, transparent);
 }
+/* The picture uploader in the account menu takes the widget's colours, a page's own overrides
+   included, rather than drawing the site theme's ground inside the panel. */
+.calmlens-comments .calmlens-uploader, .calmlens-comments .calmlens-uploader[data-color-scheme] {
+  --calmlens-accent: inherit; --calmlens-accent-text: inherit; --calmlens-radius: inherit;
+  --calmlens-border: inherit; --calmlens-surface: inherit; --calmlens-muted: inherit;
+  --calmlens-danger: inherit; --calmlens-focus-ring: inherit; --calmlens-background: transparent;
+  padding: 0; color: inherit; background: none; font-family: inherit;
+}
+.calmlens-comments__account-actions > .calmlens-comments__action { justify-content: flex-start; text-align: start; }
 .calmlens-comments__sign-in, .calmlens-comments__composer { display: grid; gap: 8px; }
 .calmlens-comments__sign-in p { margin: 0; }
 /* The human check takes no space unless Cloudflare needs the reader to interact. */
@@ -117,7 +140,12 @@ export const COMMENTS_STYLES = `
 .calmlens-comments__action[aria-pressed="true"] { color: var(--calmlens-link); }
 .calmlens-comments__action[data-tone="danger"] { color: var(--calmlens-danger); }
 .calmlens-comments__action:disabled { cursor: not-allowed; border-style: dashed; border-color: var(--calmlens-border); color: var(--calmlens-muted); }
-.calmlens-comments__action:focus-visible, .calmlens-comments__account-menu summary:focus-visible,
+/* Every control in the widget, the site's own fields and links included, gets the theme's ring; at
+   zero specificity, so the rules below and a page's own styles still win. */
+:where(.calmlens-comments) :where(:focus-visible) {
+  outline: var(--calmlens-focus-width) solid var(--calmlens-focus-ring); outline-offset: var(--calmlens-focus-offset);
+}
+.calmlens-comments__action:focus-visible, .calmlens-comments__account-toggle:focus-visible,
 .calmlens-comments__select:focus-visible, .calmlens-comments__input:focus-visible, .calmlens-comments__field input:focus-visible {
   outline: var(--calmlens-focus-width) solid var(--calmlens-focus-ring); outline-offset: var(--calmlens-focus-offset);
 }

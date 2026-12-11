@@ -750,6 +750,35 @@ describe("<calmlens-comments>", () => {
     });
   });
 
+  it("opens the account menu as a dropdown that Escape and an outside click close", async () => {
+    localStorage.setItem(`calmlens-comments:${SITE}`, JSON.stringify(session()));
+    const api = serve({ "GET /comments": () => page([]) });
+    const element = mountElement(api);
+    const toggle = await within(element).findByRole("button", { name: "msg:account" });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    expect(within(element).queryByRole("button", { name: "msg:sign-out" })).toBeNull();
+
+    fireEvent.click(toggle);
+    const opened = within(element).getByRole("button", { name: "msg:account" });
+    expect(opened.getAttribute("aria-expanded")).toBe("true");
+    const panel = document.getElementById(opened.getAttribute("aria-controls")!)!;
+    expect(within(panel).getByRole("button", { name: "msg:sign-out" })).toBeTruthy();
+
+    fireEvent.keyDown(within(panel).getByRole("button", { name: "msg:download" }), {
+      key: "Escape",
+    });
+    const closed = within(element).getByRole("button", { name: "msg:account" });
+    expect(closed.getAttribute("aria-expanded")).toBe("false");
+    expect(document.activeElement).toBe(closed);
+    expect(within(element).queryByRole("button", { name: "msg:sign-out" })).toBeNull();
+
+    fireEvent.click(closed);
+    fireEvent.pointerDown(document.body);
+    expect(
+      within(element).getByRole("button", { name: "msg:account" }).getAttribute("aria-expanded"),
+    ).toBe("false");
+  });
+
   describe("the commenter's picture", () => {
     const UPLOADER = "upl_4Kd8Rw2Np6Tq9Xb3Mc7V";
     const PICTURE = "https://cdn.calmlens.com/v1/assets/proj_1/ast_pic/rendered/@avatar";

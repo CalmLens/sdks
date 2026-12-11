@@ -193,6 +193,7 @@ class CommentsWidgetView implements CommentsWidget {
   readonly #ids = {
     heading: nextId("heading"),
     live: nextId("live"),
+    accountMenu: nextId("account-menu"),
   };
   #announcer!: HTMLElement;
   #content!: HTMLElement;
@@ -213,7 +214,35 @@ class CommentsWidgetView implements CommentsWidget {
       "aria-live": "polite",
     });
     root.replaceChildren(this.#content, this.#announcer);
+    root.addEventListener("keydown", this.#onKeyDown);
+    root.ownerDocument.addEventListener("pointerdown", this.#onPointerDown);
     this.update(options);
+  }
+
+  /** Escape closes the account menu and returns focus to its button. */
+  readonly #onKeyDown = (event: KeyboardEvent) => {
+    if (event.key !== "Escape" || !this.#accountOpen) return;
+    event.preventDefault();
+    this.#closeAccountMenu(true);
+  };
+
+  /** A click outside the account menu closes it. */
+  readonly #onPointerDown = (event: PointerEvent) => {
+    if (!this.#accountOpen) return;
+    const inside = event
+      .composedPath()
+      .some(
+        (node) =>
+          node instanceof Element && node.classList.contains("calmlens-comments__account-menu"),
+      );
+    if (!inside) this.#closeAccountMenu(false);
+  };
+
+  #closeAccountMenu(returnFocus: boolean) {
+    this.#accountOpen = false;
+    this.#confirmingAccountDelete = false;
+    if (returnFocus) this.#focusAfterRender = "account";
+    this.#render();
   }
 
   update(options: CommentsWidgetOptions): void {
@@ -244,6 +273,8 @@ class CommentsWidgetView implements CommentsWidget {
 
   destroy(): void {
     this.#destroyed = true;
+    this.#root.removeEventListener("keydown", this.#onKeyDown);
+    this.#root.ownerDocument.removeEventListener("pointerdown", this.#onPointerDown);
     clearTimeout(this.#avatarPoll);
     this.#load?.abort();
     this.#disconnect();
@@ -1079,60 +1110,81 @@ class CommentsWidgetView implements CommentsWidget {
       const commenter = this.#session.commenter;
       const confirming = this.#confirmingAccountDelete;
       const busy = this.#busy.has("account");
-      const details = el("details", { class: "calmlens-comments__account-menu" }, [
-        el("summary", { "data-focus": "account" }, [m.account]),
-        el("div", { class: "calmlens-comments__account-actions" }, [
-          this.#renderAvatarSettings(commenter),
-          button(m.downloadData, () => void this.#downloadData(), {
-            disabled: busy,
-            "data-focus": "download",
-          }),
-          confirming
-            ? el(
-                "div",
-                {
-                  class: "calmlens-comments__confirm",
-                  role: "group",
-                  "aria-label": m.deleteAccount,
-                },
-                [
-                  el("p", {}, [m.deleteAccountConfirm]),
-                  button(m.deleteAccount, () => void this.#deleteAccount(), {
-                    "data-tone": "danger",
-                    "data-focus": "delete-account-confirm",
-                    disabled: busy,
-                  }),
-                  button(m.cancel, () => {
-                    this.#confirmingAccountDelete = false;
-                    this.#focusAfterRender = "delete-account";
-                    this.#render();
-                  }),
-                ],
-              )
-            : button(
-                m.deleteAccount,
-                () => {
-                  this.#confirmingAccountDelete = true;
-                  this.#focusAfterRender = "delete-account-confirm";
-                  this.#render();
-                },
-                { "data-tone": "danger", "data-focus": "delete-account" },
-              ),
-          button(m.signOut, () => this.#signOut(), { "data-focus": "sign-out" }),
-          this.#renderError("account"),
-        ]),
-      ]);
-      // A render keeps the menu open while the reader uses it.
-      details.open = this.#accountOpen;
-      details.addEventListener("toggle", () => {
-        this.#accountOpen = details.open;
+      const open = this.#accountOpen;
+      // A disclosure button and a panel that drops down over the thread, rather than a menu:
+      // the panel holds the avatar uploader and a confirmation as well as actions.
+      const toggle = el(
+        "button",
+        {
+          type: "button",
+          class: "calmlens-comments__account-toggle",
+          "aria-expanded": open ? "true" : "false",
+          "aria-controls": this.#ids.accountMenu,
+          "data-focus": "account",
+        },
+        [m.account],
+      );
+      toggle.addEventListener("click", () => {
+        if (this.#accountOpen) this.#closeAccountMenu(true);
+        else {
+          this.#accountOpen = true;
+          this.#focusAfterRender = "account";
+          this.#render();
+        }
       });
+      const menu = el("div", { class: "calmlens-comments__account-menu" }, [
+        toggle,
+        el(
+          "div",
+          { class: "calmlens-comments__account-actions", id: this.#ids.accountMenu, hidden: !open },
+          [
+            this.#renderAvatarSettings(commenter),
+            button(m.downloadData, () => void this.#downloadData(), {
+              disabled: busy,
+              "data-focus": "download",
+            }),
+            confirming
+              ? el(
+                  "div",
+                  {
+                    class: "calmlens-comments__confirm",
+                    role: "group",
+                    "aria-label": m.deleteAccount,
+                  },
+                  [
+                    el("p", {}, [m.deleteAccountConfirm]),
+                    button(m.deleteAccount, () => void this.#deleteAccount(), {
+                      "data-tone": "danger",
+                      "data-focus": "delete-account-confirm",
+                      disabled: busy,
+                    }),
+                    button(m.cancel, () => {
+                      this.#confirmingAccountDelete = false;
+                      this.#focusAfterRender = "delete-account";
+                      this.#render();
+                    }),
+                  ],
+                )
+              : button(
+                  m.deleteAccount,
+                  () => {
+                    this.#confirmingAccountDelete = true;
+                    this.#focusAfterRender = "delete-account-confirm";
+                    this.#render();
+                  },
+                  { "data-tone": "danger", "data-focus": "delete-account" },
+                ),
+            button(m.signOut, () => this.#signOut(), { "data-focus": "sign-out" }),
+            this.#renderError("account"),
+          ],
+        ),
+      ]);
       return el("div", { class: "calmlens-comments__account" }, [
         this.#renderAvatar({ name: commenter.name, avatarUrl: commenter.avatar?.url ?? null }),
         el("span", { class: "calmlens-comments__signed-in" }, [
           formatCommentsMessage(m.signedInAs, { name: commenter.name }),
         ]),
-        details,
+        menu,
       ]);
     }
     const busy = this.#busy.has("sign-in");
