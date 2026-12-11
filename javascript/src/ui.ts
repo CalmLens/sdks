@@ -10,6 +10,8 @@ export {
 } from "./ui/AssetViewerMount";
 export * from "./ui/Core";
 export * from "./ui/comments";
+export type { HlsLoader, PdfLoaders } from "./ui/MediaLibraries";
+export { enableHls, enablePdf } from "./ui/MediaLibraries";
 export { MediaStreamPlayer } from "./ui/MediaStream";
 export * from "./ui/picker";
 export * from "./ui/SiteTheme";

@@ -125,6 +125,22 @@ function checkProductionEntries(targetDir) {
   }
 }
 
+// The media components play streams and show PDFs through libraries the app registers
+// (`enableHls`, `enablePdf`), so apps bundle the SDK without those optional peers installed.
+const OPTIONAL_PEER_IMPORT =
+  /(?:import\(|require\(|from)\s*["'](?:hls\.js|pdfjs-dist)(?:\/[^"']*)?["']/;
+
+function checkNoOptionalPeerImports(targetDir) {
+  const buildDir = path.join(__dirname, "..", targetDir);
+  for (const file of fs.readdirSync(buildDir, { recursive: true })) {
+    if (!/\.[cm]?js$/.test(file)) continue;
+    const source = fs.readFileSync(path.join(buildDir, file), "utf8");
+    if (OPTIONAL_PEER_IMPORT.test(source)) {
+      throw new Error(`${targetDir}/${file} must not import hls.js or pdfjs-dist`);
+    }
+  }
+}
+
 function runMockClientSanityCheck(targetDir) {
   if (targetDir !== "cjs") {
     return;
@@ -190,6 +206,8 @@ copySvelteComponents();
 writeStylesheet();
 checkProductionEntries("esm");
 checkProductionEntries("cjs");
+checkNoOptionalPeerImports("esm");
+checkNoOptionalPeerImports("cjs");
 Promise.resolve(runMockClientSanityCheck("cjs")).catch((error) => {
   console.error(error);
   process.exit(1);

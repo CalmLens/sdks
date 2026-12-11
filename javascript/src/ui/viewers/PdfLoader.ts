@@ -1,5 +1,5 @@
-/// <reference path="./pdfjs.d.ts" />
 import type { PDFDocumentProxy } from "pdfjs-dist";
+import { getPdfLoaders, warnMissingLibrary } from "../MediaLibraries";
 import type { PdfAssetOptions } from "./ViewerAsset";
 
 export type PdfJs = typeof import("pdfjs-dist");
@@ -8,18 +8,23 @@ export type PdfDocument = PDFDocumentProxy;
 let loading: Promise<PdfJs> | undefined;
 
 /**
- * Loads pdf.js, the first time a document viewer needs it: never at import, so pages without
- * documents never download it. With `workerSrc`, pdf.js reads documents in a worker loaded from
- * your app; otherwise its worker module is imported too and reads them on the main thread.
+ * Loads the pdf.js the app registered with `enablePdf`, the first time a document viewer needs
+ * it: never at import, so pages without documents never download it. With `workerSrc`, pdf.js
+ * reads documents in a worker loaded from your app; otherwise the registered worker module is
+ * loaded too and reads them on the main thread. Fails when the app registered no pdf.js.
  */
 export const loadPdfJs = (options: PdfAssetOptions = {}): Promise<PdfJs> => {
+  const loaders = getPdfLoaders();
+  if (!loaders) {
+    warnMissingLibrary("pdf");
+    return Promise.reject(new Error("pdf.js isn't registered: call enablePdf first."));
+  }
   loading ??= (async () => {
-    const pdfjs = await import("pdfjs-dist");
+    const pdfjs = (await loaders.pdfjs()) as PdfJs;
     if (options.workerSrc) pdfjs.GlobalWorkerOptions.workerSrc = options.workerSrc;
-    else {
+    else if (loaders.worker) {
       // pdf.js reads documents on the main thread through the worker module it finds here.
-      const worker = await import("pdfjs-dist/build/pdf.worker.min.mjs");
-      (globalThis as { pdfjsWorker?: unknown }).pdfjsWorker = worker;
+      (globalThis as { pdfjsWorker?: unknown }).pdfjsWorker = await loaders.worker();
     }
     return pdfjs;
   })().catch((error) => {

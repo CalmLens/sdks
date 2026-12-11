@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, mock } from "bun:test";
 import { fireEvent, waitFor, within } from "@testing-library/dom";
-import type { ViewerAsset } from "../src/ui";
+import { enablePdf, type ViewerAsset } from "../src/ui";
 import { type MountedViewer, VIEWER_BINDINGS } from "./viewer-bindings";
 
 const PROJECT_ID = "proj_8fK2mQx7Lp4NvB3tRz9Y";
@@ -120,6 +120,43 @@ afterAll(() => {
   HTMLCanvasElement.prototype.getContext = getContext;
 });
 
+// pdf.js is an optional peer the app registers, so the SDK bundles without it. This runs before
+// any test registers it.
+describe("document viewer without pdf.js registered", () => {
+  it("links to the PDF and tells the developer to register pdf.js", async () => {
+    const warn = mock(() => {});
+    const consoleWarn = console.warn;
+    console.warn = warn;
+    try {
+      for (const binding of VIEWER_BINDINGS) {
+        const fetched = serve(() => new Response("unused"));
+        mounted = binding.mount("document", {
+          asset: asset({
+            type: "multimedia-document",
+            content: { rendered: { kind: "pdf", width: null, height: null }, preview: null },
+          }),
+          label: "Report",
+          messages,
+        });
+        const view = within(mounted.container);
+        await waitFor(() =>
+          expect(view.getByRole("status").textContent).toContain(messages.documentFailed),
+        );
+        expect(view.getByRole("link", { name: messages.openDocument }).getAttribute("href")).toBe(
+          publicUrl("rendered"),
+        );
+        // The document itself is never downloaded without pdf.js to read it.
+        expect(fetched).toEqual([]);
+        mounted.unmount();
+        mounted = undefined;
+      }
+      expect(warn).toHaveBeenCalledTimes(1);
+    } finally {
+      console.warn = consoleWarn;
+    }
+  });
+});
+
 describe.each(VIEWER_BINDINGS)("$name asset viewers", (binding) => {
   describe("text", () => {
     const hostile = `Line one\n<img src=x onerror="window.__viewerInjected = true"><script>window.__viewerInjected = true</script>\n<b>not bold</b>`;
@@ -221,6 +258,12 @@ describe.each(VIEWER_BINDINGS)("$name asset viewers", (binding) => {
   });
 
   describe("document", () => {
+    beforeAll(() => {
+      enablePdf({
+        pdfjs: () => import("pdfjs-dist"),
+        worker: () => import("pdfjs-dist/build/pdf.worker.min.mjs"),
+      });
+    });
     const bytes = makePdf(["Hello one", "Hello two", "Hello three"]);
     // pdf.js takes over the buffers it reads, so each response gets its own copy.
     const pdf = () => new Response(bytes.slice());

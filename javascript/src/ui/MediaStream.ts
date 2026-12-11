@@ -1,5 +1,6 @@
 import type Hls from "hls.js";
 import type { AssetView } from "./Asset";
+import { getHlsLoader, warnMissingLibrary } from "./MediaLibraries";
 
 /** The MIME type of an HLS playlist, which Safari and iOS play natively. */
 const HLS_MIME_TYPE = "application/vnd.apple.mpegurl";
@@ -9,10 +10,17 @@ const hasMediaSource = () =>
   typeof window !== "undefined" && ("MediaSource" in window || "ManagedMediaSource" in window);
 
 /**
- * Loads hls.js's light build, which plays HLS without subtitles or DRM, only when a stream is to
- * play through Media Source Extensions.
+ * Loads the hls.js the app registered with `enableHls`, only when a stream is to play through
+ * Media Source Extensions; `undefined` when it registered none.
  */
-const loadHls = async (): Promise<typeof Hls> => (await import("hls.js/light")).default;
+const loadHls = async (): Promise<typeof Hls | undefined> => {
+  const load = getHlsLoader();
+  if (!load) {
+    warnMissingLibrary("hls");
+    return undefined;
+  }
+  return (await load()).default as typeof Hls;
+};
 
 /** The stream URL each element last fell back from, so it keeps playing the file afterwards. */
 const failedStreams = new WeakMap<HTMLMediaElement, string>();
@@ -99,7 +107,7 @@ const play = (
   } else if (hasMediaSource()) {
     loadHls().then((HlsPlayer) => {
       if (stopped || !playback.streaming) return;
-      if (!HlsPlayer.isSupported()) return playback.fallBack();
+      if (!HlsPlayer?.isSupported()) return playback.fallBack();
       const player = new HlsPlayer();
       hls = player;
       let refreshing = false;

@@ -1,6 +1,6 @@
-import { afterEach, describe, expect, it, mock } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it, mock } from "bun:test";
 import { fireEvent, waitFor, within } from "@testing-library/dom";
-import type { PickedAsset, PickerPage } from "../src/ui";
+import { enableHls, type PickedAsset, type PickerPage } from "../src/ui";
 import { MEDIA_BINDINGS, type Mounted } from "./media-bindings";
 
 const ASSET = "https://cdn.calmlens.com/v1/assets/proj_1/ast_1";
@@ -127,6 +127,65 @@ describe.each(MEDIA_BINDINGS)("CalmLensImage ($name)", (binding) => {
     mounted = binding.mount("image", { src: ASSET, alt: "", placeholder: "none" });
     const image = mounted.container.querySelector("img")!;
     expect(image.style.getPropertyValue("--calmlens-placeholder")).toBe("");
+  });
+});
+
+// hls.js is an optional peer the app registers, so the SDK bundles without it.
+describe("CalmLensVideo with hls.js", () => {
+  const canPlayType = HTMLMediaElement.prototype.canPlayType;
+  const consoleWarn = console.warn;
+  beforeEach(() => {
+    // A browser that plays streams only through Media Source Extensions.
+    HTMLMediaElement.prototype.canPlayType = () => "";
+    (window as { MediaSource?: unknown }).MediaSource = class {};
+  });
+  afterEach(() => {
+    HTMLMediaElement.prototype.canPlayType = canPlayType;
+    delete (window as { MediaSource?: unknown }).MediaSource;
+    console.warn = consoleWarn;
+  });
+
+  it("plays the rendered file, and tells the developer, until hls.js is registered", async () => {
+    const warn = mock(() => {});
+    console.warn = warn;
+    for (const binding of MEDIA_BINDINGS) {
+      mounted = binding.mount("video", { src: ASSET });
+      const video = mounted.container.querySelector("video")!;
+      await waitFor(() => expect(video.getAttribute("src")).toBe(`${ASSET}/rendered`));
+      mounted.unmount();
+      mounted = undefined;
+    }
+    expect(warn).toHaveBeenCalledTimes(1);
+  });
+
+  it("plays the stream through the hls.js the app registers", async () => {
+    const loaded: { stream: string; media: HTMLMediaElement }[] = [];
+    class FakeHls {
+      static Events = { ERROR: "hlsError" };
+      static isSupported = () => true;
+      #stream = "";
+      on() {}
+      loadSource(stream: string) {
+        this.#stream = stream;
+      }
+      attachMedia(media: HTMLMediaElement) {
+        loaded.push({ stream: this.#stream, media });
+      }
+      stopLoad() {}
+      destroy() {}
+    }
+    enableHls(async () => ({ default: FakeHls }));
+    for (const binding of MEDIA_BINDINGS) {
+      loaded.length = 0;
+      mounted = binding.mount("video", { src: ASSET });
+      const video = mounted.container.querySelector("video")!;
+      await waitFor(() =>
+        expect(loaded).toEqual([{ stream: `${ASSET}/hls/index.m3u8`, media: video }]),
+      );
+      expect(video.hasAttribute("src")).toBe(false);
+      mounted.unmount();
+      mounted = undefined;
+    }
   });
 });
 
