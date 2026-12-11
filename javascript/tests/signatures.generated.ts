@@ -262,6 +262,10 @@ export function checkSignatures(client: CalmLensServerClient): void {
   // @ts-expect-error authors.deleteAvatar requires authorId
   void client.authors.deleteAvatar({});
   void client.authors.deleteAvatar({"authorId":"example"});
+  void client.authors.endSessions({"authorId":"example"});
+  // @ts-expect-error authors.endSessions requires authorId
+  void client.authors.endSessions({});
+  void client.authors.endSessions({"authorId":"example"});
   void client.sites.list({});
   void client.sites.list({"cursor":"example"});
   void client.sites.list({"pageSize":1});
@@ -613,6 +617,13 @@ export function checkSignatures(client: CalmLensServerClient): void {
   void client.events.list({"cursor":"123_abc","pageSize":100,"types":["author.signal-detected"]});
   void client.events.list({"cursor":"123_abc","pageSize":100,"types":["author.profile-changed"]});
   void client.events.list({"cursor":"123_abc","pageSize":100,"types":["author.deleted"]});
+  void client.events.list({"cursor":"123_abc","pageSize":100,"types":["comment.posted"]});
+  void client.events.list({"cursor":"123_abc","pageSize":100,"types":["comment.removed"]});
+  void client.events.list({"cursor":"123_abc","pageSize":100,"types":["comment.restored"]});
+  void client.events.list({"cursor":"123_abc","pageSize":100,"types":["comment.featured"]});
+  void client.events.list({"cursor":"123_abc","pageSize":100,"types":["comment-thread.closed"]});
+  void client.events.list({"cursor":"123_abc","pageSize":100,"types":["comment-thread.reopened"]});
+  void client.events.list({"cursor":"123_abc","pageSize":100,"types":["comment-site.import-completed"]});
   void client.events.list({"cursor":"123_abc","pageSize":100,"types":["project.member-joined"]});
   void client.events.list({"cursor":"123_abc","pageSize":100,"types":["project.member-removed"]});
   void client.events.list({"cursor":"123_abc","pageSize":100,"types":["project.member-left"]});

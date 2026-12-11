@@ -307,6 +307,7 @@ module CalmLens
     def list_signals: (String author_id, ?request_options: request_options) -> AuthorSignalList
     def export: (String author_id, ?request_options: request_options) -> AuthorExport
     def delete_avatar: (String author_id, ?request_options: request_options) -> Author
+    def end_sessions: (String author_id, ?request_options: request_options) -> nil
   end
 
   class Sites < Resource
@@ -400,7 +401,7 @@ module CalmLens
     SIGNING_CONTEXT: String
     DEFAULT_TTL_SECONDS: Integer
     private def initialize: (untyped session, String api_key) -> void
-    def sign: (uploader_id: String, ?external_id: String, ?expires_in: Integer, ?request_options: request_options) -> SignedUploadToken
+    def sign: (uploader_id: String, ?external_id: String, ?author_id: String, ?expires_in: Integer, ?request_options: request_options) -> SignedUploadToken
   end
 
   class CommenterTokens < Resource

@@ -391,13 +391,13 @@ class MockApiKeyGrant(TypedDict):
 
 def sign_upload_token(api_key: str, *, now: int, nonce: str,
                       uploader_id: str = _UNSET, external_id: str = _UNSET,
-                      expires_in: int = _UNSET) -> SignedUploadToken:
+                      author_id: str = _UNSET, expires_in: int = _UNSET) -> SignedUploadToken:
     """Sign an upload token like ``client.upload_tokens.sign``, with the same validation, at a
     fixed ``now`` (milliseconds since the epoch) with a fixed ``nonce``, so the token is the
     same every time, for comparing with known tokens in tests. Options are the same keyword
     arguments as ``upload_tokens.sign``."""
     merged = _merge("uploadTokens.sign", uploader_id=uploader_id, external_id=external_id,
-                    expires_in=expires_in)
+                    author_id=author_id, expires_in=expires_in)
     return _sign_upload_token(api_key, merged, now, nonce)
 
 
@@ -953,7 +953,7 @@ _OPERATIONS = frozenset({
     "assets.batch", "text.classify", "cdn.serve", "cdn.getAssetInfo", "events.list",
     "events.pages", "events.retrieveAsset", "folders.list", "folders.iterate", "folders.retrieve", "folders.create", "folders.update",
     "folders.delete", "folders.move", "authors.list", "authors.retrieve", "authors.update", "authors.listSignals",
-    "authors.delete", "authors.export", "authors.deleteAvatar",
+    "authors.delete", "authors.export", "authors.deleteAvatar", "authors.endSessions",
     "hashLists.list", "hashLists.iterate", "hashLists.retrieve", "hashLists.create",
     "hashLists.update", "hashLists.delete", "hashLists.listEntries", "hashLists.iterateEntries", "hashLists.addEntry",
     "hashLists.removeEntry", "sites.list", "sites.iterate", "sites.create", "sites.retrieve", "sites.update",
@@ -2128,7 +2128,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
         your server does with uploads it never makes itself (its ``asset.*`` events, webhooks or
         lookups). ``upload_token`` is a token from ``upload_tokens.sign``: like the API, an uploader
         with ``access: "token"`` needs one, each token uploads one asset, and the asset takes the
-        token's external ID. The uploader's folder, visibility, processing options, accepted types and
+        token's external ID and author ID. The uploader's folder, visibility, processing options, accepted types and
         size limit apply. It arrives as a file, as browsers send them: ``content`` as a string is a
         ``text/plain`` file unless ``content_type`` says otherwise. ``wait=False`` queues it, as ``?wait=false`` does. Raises the API's errors,
         such as ``uploader/token-required`` or ``upload-token/used``."""
@@ -2160,6 +2160,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
         options: dict[str, Any] = {"name": name, "uploaderId": uploader_id}
         if claims is not None and claims.get("x") is not None:
             options["externalId"] = claims["x"]
+        if claims is not None and claims.get("a") is not None:
+            options["authorId"] = claims["a"]
         # The upload form a browser sends: the options part, then the file.
         boundary = f"calmlens-mock-{uuid.uuid4().hex}"
         form = (f'--{boundary}\r\nContent-Disposition: form-data; name="options"\r\n'
@@ -2590,7 +2592,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 return ["domains.list", "domains.iterate"] if method == "GET" else ["domains.create"]
             if len(parts) == 5 and parts[2] == "authors":
                 return {"signals": ["authors.listSignals"], "export": ["authors.export"],
-                        "avatar": ["authors.deleteAvatar"]}.get(parts[4], [])
+                        "avatar": ["authors.deleteAvatar"],
+                        "sessions": ["authors.endSessions"]}.get(parts[4], [])
             if len(parts) == 4 and parts[2] == "authors":
                 return ["authors." + {"GET": "retrieve", "PATCH": "update", "DELETE": "delete"}.get(method, "")]
             if route == "policy":
@@ -2925,6 +2928,10 @@ class MockCalmLensServerClient(CalmLensServerClient):
             if len(parts) == 3 and parts[2] == "avatar" and method == "DELETE":
                 # The mock keeps no pictures, so there is none to remove.
                 return self._author_view(self._author(parts[1]))
+            if len(parts) == 3 and parts[2] == "sessions" and method == "DELETE":
+                # The mock keeps no comments sessions, so there is none to end.
+                self._author(parts[1])
+                return {}
             if len(parts) > 2 or method not in ("GET", "PATCH", "DELETE"):
                 raise _Failure(error_codes.REQUEST_ROUTE_NOT_FOUND, f"No route for {method} /{'/'.join(parts)}")
             if method == "GET":

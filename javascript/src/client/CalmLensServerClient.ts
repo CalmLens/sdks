@@ -1532,6 +1532,24 @@ export default class CalmLensServerClient {
           `${authorPath(authorId)}/avatar`,
         );
       },
+
+      /**
+       * Signs a reader of hosted Comments out everywhere, such as when they sign out of your site
+       * or their account is suspended: every comments session they hold ends at once, and they can
+       * sign in again. An author who isn't a reader has no sessions, so nothing changes.
+       */
+      endSessions: async (
+        options: AuthorIdOptions,
+        requestOptions?: RequestOptions,
+      ): Promise<void> => {
+        const { authorId } = checked("authors.endSessions", options);
+        await this.#send(
+          "authors.endSessions",
+          requestOptions,
+          "DELETE",
+          `${authorPath(authorId)}/sessions`,
+        );
+      },
     };
   }
 

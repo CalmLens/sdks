@@ -1377,11 +1377,12 @@ describe("MockCalmLensAppClient", () => {
     ).toBe("upload/unsupported-type");
   });
 
-  it("gives an upload the external ID its token was signed for, as the API does", async () => {
+  it("gives an upload the external ID and author its token was signed for, as the API does", async () => {
     const server = new MockCalmLensAppClient({ uploaderId: PRESET }).server;
     const { token } = await server.uploadTokens.sign({
       uploaderId: PRESET,
       externalId: "post-1",
+      authorId: "user-7",
     });
     const app = new MockCalmLensAppClient({
       uploaderId: PRESET,
@@ -1389,7 +1390,10 @@ describe("MockCalmLensAppClient", () => {
       mockOptions: { server },
     });
     const upload = await app.assets.create({ name: "a.png", content: photo });
-    expect((await server.assets.retrieve({ assetId: upload.id })).externalId).toBe("post-1");
+    expect(await server.assets.retrieve({ assetId: upload.id })).toMatchObject({
+      externalId: "post-1",
+      authorId: "user-7",
+    });
     // A token without one leaves the upload without an external ID.
     const { token: plain } = await server.uploadTokens.sign({ uploaderId: PRESET });
     const unnamed = await new MockCalmLensAppClient({

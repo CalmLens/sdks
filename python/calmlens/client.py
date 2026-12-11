@@ -1810,10 +1810,15 @@ def _sign_upload_token(api_key: str, options: Mapping[str, Any], now: int, nonce
     external = options.get("externalId")
     if "externalId" in options and (not isinstance(external, str) or not external):
         raise _invalid("externalId must be a non-empty string")
+    author = options.get("authorId")
+    if "authorId" in options and (not isinstance(author, str) or not author):
+        raise _invalid("authorId must be a non-empty string")
     expires_at = now + ttl * 1000
     claims: dict[str, Any] = {"v": 1, "u": uploader_id, "k": _key_prefix(api_key), "e": expires_at, "n": nonce}
     if external is not None:
         claims["x"] = external
+    if author is not None:
+        claims["a"] = author
     return SignedUploadToken({"token": _signed_claims("clut_", _UPLOAD_TOKEN_CONTEXT, api_key, claims),
                               "expiresAt": expires_at})
 
@@ -1840,16 +1845,19 @@ class UploadTokens:
     def __init__(self, client: CalmLensServerClient):
         self._c = client
 
-    def sign(self, *, uploader_id: str = _UNSET,
-             external_id: str = _UNSET, expires_in: int = _UNSET, options: RequestOptions | None = None) -> SignedUploadToken:
+    def sign(self, *, uploader_id: str = _UNSET, external_id: str = _UNSET,
+             author_id: str = _UNSET, expires_in: int = _UNSET,
+             options: RequestOptions | None = None) -> SignedUploadToken:
         """Sign an upload token with the client's API key. Makes no request.
 
         The token lets one browser upload through ``uploader_id`` until it expires
         (``expires_in`` seconds, 1 to 3600, default 600). ``external_id`` becomes the external
-        ID of the uploaded asset. Returns ``{"token": ..., "expiresAt": <ms since epoch>}``.
+        ID of the uploaded asset. ``author_id``, your ID for the person uploading, becomes its
+        ``author_id``, so moderation counts it towards their strikes; the browser can't name another
+        author. Returns ``{"token": ..., "expiresAt": <ms since epoch>}``.
         """
         merged = _merge("uploadTokens.sign", uploader_id=uploader_id, external_id=external_id,
-                        expires_in=expires_in)
+                        author_id=author_id, expires_in=expires_in)
         return _sign_upload_token(self._c.api_key, merged, int(time.time() * 1000), str(uuid.uuid4()))
 
 
@@ -2754,6 +2762,13 @@ class Authors:
         sign-in token comes back only when the token brings a new ``avatar_url``."""
         merged = _merge("authors.deleteAvatar", author_id=author_id)
         return _load(Author, self._c._request("DELETE", self._path(merged.get("authorId")) + "/avatar"))
+
+    def end_sessions(self, *, author_id: str, options: RequestOptions | None = None) -> None:
+        """Sign a reader of hosted Comments out everywhere, such as when they sign out of your site
+        or their account is suspended: every comments session they hold ends at once, and they can
+        sign in again. An author who isn't a reader has no sessions, so nothing changes."""
+        merged = _merge("authors.endSessions", author_id=author_id)
+        self._c._request("DELETE", self._path(merged.get("authorId")) + "/sessions")
 
 
 def _without(merged: Mapping[str, Any], key: str) -> dict[str, Any]:

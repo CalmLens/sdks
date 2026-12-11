@@ -476,6 +476,8 @@ func invoke(t *testing.T, ctx context.Context, c *ServerClient, operation string
 		return one(c.Authors.Export(ctx, into[AuthorIDOptions](t, args)))
 	case "authors.deleteAvatar":
 		return one(c.Authors.DeleteAvatar(ctx, into[AuthorIDOptions](t, args)))
+	case "authors.endSessions":
+		return fixtureCall{}, c.Authors.EndSessions(ctx, into[AuthorIDOptions](t, args))
 	case "sites.list":
 		return one(c.Sites.List(ctx, into[ListSitesOptions](t, args)))
 	case "sites.iterate":
@@ -821,7 +823,7 @@ func TestRequestFixtures(t *testing.T) {
 			switch {
 			case len(fixture.Result) > 0:
 				want = fixture.Result
-			case strings.HasSuffix(fixture.Operation, ".delete"), fixture.Operation == "hashLists.removeEntry":
+			case strings.HasSuffix(fixture.Operation, ".delete"), fixture.Operation == "hashLists.removeEntry", fixture.Operation == "authors.endSessions":
 				want = json.RawMessage("null")
 			case fixture.Operation == "ensureLenses":
 				var response struct{ Lenses json.RawMessage }

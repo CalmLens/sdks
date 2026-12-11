@@ -2022,9 +2022,12 @@ public final class CalmLensServerClient implements AutoCloseable {
     if (ttl < 1) throw argument("expiresIn must be a whole number of seconds, at least 1");
     String externalId = options.getExternalId().orElse(null);
     if (externalId != null && externalId.isEmpty()) throw argument("externalId must be a non-empty string");
+    String authorId = options.getAuthorId().orElse(null);
+    if (authorId != null && authorId.isEmpty()) throw argument("authorId must be a non-empty string");
     long expiresAt = now + ttl * 1000L;
     String claims = "{\"v\":1,\"u\":" + jsonString(uploaderId) + ",\"k\":" + jsonString(uploadTokenKeyPrefix(apiKey)) + ",\"e\":" + expiresAt
-        + ",\"n\":" + jsonString(nonce) + (externalId == null ? "" : ",\"x\":" + jsonString(externalId)) + "}";
+        + ",\"n\":" + jsonString(nonce) + (externalId == null ? "" : ",\"x\":" + jsonString(externalId))
+        + (authorId == null ? "" : ",\"a\":" + jsonString(authorId)) + "}";
     String body = Base64.getUrlEncoder().withoutPadding().encodeToString(claims.getBytes(StandardCharsets.UTF_8));
     JsonObject token = new JsonObject();
     token.addProperty("token", "clut_" + body + "." + keySignature(apiKey, "calmlens-upload-token:v1:" + body));
@@ -2752,7 +2755,9 @@ public final class CalmLensServerClient implements AutoCloseable {
     /**
      * Signs a single-use upload token with this client's API key. Makes no request.
      *
-     * @param params the uploader, optional external ID and lifetime ({@code expiresIn}, 1 to 3600 seconds, default 600)
+     * @param params the uploader, optional external ID, author ID and lifetime ({@code expiresIn}, 1 to 3600 seconds,
+     *     default 600). The uploaded asset gets the author ID, so moderation counts it towards that
+     *     person's strikes, and the browser can't name another author.
      * @return the token and when it expires
      */
     public SignedUploadToken sign(UploadTokenSignParams params) {
@@ -3017,6 +3022,28 @@ public final class CalmLensServerClient implements AutoCloseable {
     public Author deleteAvatar(String authorId, @Nullable RequestOptions requestOptions) {
       CalmLensServerClient c = with(requestOptions, "authors.deleteAvatar");
       return c.decode(c.json("DELETE", path(authorId) + "/avatar", null, null), Author.class);
+    }
+
+    /**
+     * Signs a reader of hosted Comments out everywhere, such as when they sign out of your site or
+     * their account is suspended: every comments session they hold ends at once, and they can sign
+     * in again. An author who isn't a reader has no sessions, so nothing changes.
+     *
+     * @param authorId the reader's author ID
+     */
+    public void endSessions(String authorId) { endSessions(authorId, null); }
+
+    /**
+     * Signs a reader of hosted Comments out everywhere, such as when they sign out of your site or
+     * their account is suspended: every comments session they hold ends at once, and they can sign
+     * in again. An author who isn't a reader has no sessions, so nothing changes.
+     *
+     * @param authorId the reader's author ID
+     * @param requestOptions deadlines, retries, headers and an idempotency key for this call
+     */
+    public void endSessions(String authorId, @Nullable RequestOptions requestOptions) {
+      CalmLensServerClient c = with(requestOptions, "authors.endSessions");
+      success(c.json("DELETE", path(authorId) + "/sessions", null, null));
     }
   }
 

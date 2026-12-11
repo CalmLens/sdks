@@ -26,10 +26,16 @@ final class UploadTokenSigner
         if (array_key_exists('externalId', $options) && (!is_string($options['externalId']) || $options['externalId'] === '')) {
             Values::invalid('externalId must be non-empty');
         }
+        if (array_key_exists('authorId', $options) && (!is_string($options['authorId']) || $options['authorId'] === '')) {
+            Values::invalid('authorId must be non-empty');
+        }
         $expiresAt = $now + $ttl * 1000;
         $claims = ['v' => 1, 'u' => $uploaderId, 'k' => substr($apiKey, 0, str_starts_with($apiKey, 'clsk_') ? 13 : 8), 'e' => $expiresAt, 'n' => $nonce];
         if (isset($options['externalId'])) {
             $claims['x'] = $options['externalId'];
+        }
+        if (isset($options['authorId'])) {
+            $claims['a'] = $options['authorId'];
         }
         // As JSON.stringify writes it: raw UTF-8, with `/` unescaped.
         $body = rtrim(strtr(base64_encode(Values::json($claims)), '+/', '-_'), '=');

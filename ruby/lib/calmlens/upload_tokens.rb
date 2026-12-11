@@ -25,6 +25,9 @@ module CalmLens
     # Signs a single-use token. Hand it to the browser as its bearer token; give each upload its own.
     # @option options [String] :uploader_id the uploader the token may upload through
     # @option options [String] :external_id the external ID the uploaded asset gets (not empty)
+    # @option options [String] :author_id your ID for the person uploading (not empty): the uploaded
+    #   asset gets it as its `author_id`, so moderation counts it towards their strikes, and the
+    #   browser can't name another author
     # @option options [Integer] :expires_in lifetime in seconds, 1 to 3600 (default 600)
     # @return [SignedUploadToken] `token` and `expires_at` (milliseconds since the Unix epoch)
     def sign(**options)
@@ -46,9 +49,15 @@ module CalmLens
         raise Internal.invalid('externalId must be a non-empty string')
       end
 
+      author_id = api['authorId']
+      if api.key?('authorId') && !(author_id.is_a?(String) && !author_id.empty?)
+        raise Internal.invalid('authorId must be a non-empty string')
+      end
+
       expires_at = now + (ttl * 1000)
       claims = { 'v' => 1, 'u' => uploader_id, 'k' => key_prefix(api_key), 'e' => expires_at, 'n' => nonce }
       claims['x'] = external_id if external_id
+      claims['a'] = author_id if author_id
       SignedUploadToken.new({ 'token' => seal(api_key, TOKEN_PREFIX, SIGNING_CONTEXT, claims), 'expiresAt' => expires_at })
     end
 

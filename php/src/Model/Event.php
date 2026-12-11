@@ -56,6 +56,13 @@ final class Event extends CalmLensObject
     public const TYPE_AUTHOR_SIGNAL_DETECTED = 'author.signal-detected';
     public const TYPE_AUTHOR_PROFILE_CHANGED = 'author.profile-changed';
     public const TYPE_AUTHOR_DELETED = 'author.deleted';
+    public const TYPE_COMMENT_POSTED = 'comment.posted';
+    public const TYPE_COMMENT_REMOVED = 'comment.removed';
+    public const TYPE_COMMENT_RESTORED = 'comment.restored';
+    public const TYPE_COMMENT_FEATURED = 'comment.featured';
+    public const TYPE_COMMENT_THREAD_CLOSED = 'comment-thread.closed';
+    public const TYPE_COMMENT_THREAD_REOPENED = 'comment-thread.reopened';
+    public const TYPE_COMMENT_SITE_IMPORT_COMPLETED = 'comment-site.import-completed';
     public const TYPE_PROJECT_MEMBER_JOINED = 'project.member-joined';
     public const TYPE_PROJECT_MEMBER_REMOVED = 'project.member-removed';
     public const TYPE_PROJECT_MEMBER_LEFT = 'project.member-left';

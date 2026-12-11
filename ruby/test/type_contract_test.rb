@@ -145,7 +145,7 @@ class TypeContractTest < Minitest::Test
   # and the fixture's `result` when it isn't the response body.
   def result(fixture)
     case fixture['operation']
-    when /\.(delete|removeEntry)\z/ then nil
+    when /\.(delete|removeEntry|endSessions)\z/ then nil
     when 'ensureLenses' then fixture['response']['lenses']
     else fixture.fetch('result', fixture['response'])
     end

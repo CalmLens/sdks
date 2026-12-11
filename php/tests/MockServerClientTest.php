@@ -1284,13 +1284,13 @@ final class MockServerClientTest extends TestCase
         $site = $client->sites->create(['name' => 'App', 'origins' => ['https://app.example']]);
         $preset = $client->uploaders->ensure(['uploaders' => [['key' => 'avatars', 'siteId' => $site['id'], 'name' => 'Avatars',
             'folderId' => $folder['id']]]])['uploaders'][0];
-        $token = $client->uploadTokens->sign(['uploaderId' => $preset['id'], 'externalId' => 'avatar-1'])['token'];
+        $token = $client->uploadTokens->sign(['uploaderId' => $preset['id'], 'externalId' => 'avatar-1', 'authorId' => 'user-7'])['token'];
         $photo = ['name' => 'me.png', 'data' => 'png-bytes', 'type' => 'image/png', 'origin' => 'https://app.example'];
         $sent = count($mock->requests());
         $start = $client->events->list()['nextCursor'];
         $asset = $mock->receiveBrowserUpload($preset['id'], $photo + ['token' => $token]);
-        self::assertSame([$preset['id'], $site['id'], 'avatar-1', $folder['id']],
-            [$asset['uploaderId'], $asset['siteId'], $asset['externalId'], $asset['folderId']]);
+        self::assertSame([$preset['id'], $site['id'], 'avatar-1', 'user-7', $folder['id']],
+            [$asset['uploaderId'], $asset['siteId'], $asset['externalId'], $asset['authorId'], $asset['folderId']]);
         // The server sees it like any upload: stored, with its event, and not one of the client's requests.
         self::assertSame($sent + 1, count($mock->requests()));
         self::assertSame($asset['id'], $client->assets->retrieveByExternalId(['externalId' => 'avatar-1'])['id']);

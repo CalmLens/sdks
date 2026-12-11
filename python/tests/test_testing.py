@@ -1027,12 +1027,13 @@ class MockProjectConfigurationTests(unittest.TestCase):
         with self.assertRaises(CalmLensAPIError) as raised:
             self.client.receive_uploader_upload(preset["id"], b"\x89PNG", name="a.png", content_type="image/png")
         self.assertEqual(raised.exception.code, error_codes.UPLOADER_TOKEN_REQUIRED)
-        token = self.client.upload_tokens.sign(uploader_id=preset["id"], external_id="user-7")["token"]
+        token = self.client.upload_tokens.sign(uploader_id=preset["id"], external_id="user-7",
+                                               author_id="author-7")["token"]
         asset = self.client.receive_uploader_upload(preset["id"], b"\x89PNG", name="a.png", content_type="image/png",
                                                   upload_token=token)
         stored = self.client.assets.retrieve_by_external_id(external_id="user-7")
-        self.assertEqual((stored["id"], stored["uploaderId"], stored["visibility"], stored["type"]),
-                         (asset["id"], preset["id"], "public", "image"))
+        self.assertEqual((stored["id"], stored["uploaderId"], stored["visibility"], stored["type"], stored["authorId"]),
+                         (asset["id"], preset["id"], "public", "image", "author-7"))
         with self.assertRaises(CalmLensAPIError) as raised:
             self.client.receive_uploader_upload(preset["id"], b"\x89PNG", name="b.png", content_type="image/png",
                                               upload_token=token)

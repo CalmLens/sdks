@@ -172,7 +172,7 @@ final class MockServerClient
         'assets.uploadPart', 'assets.move', 'assets.retry', 'assets.decide', 'assets.requestReview', 'assets.removeContent', 'assets.delete',
         'assets.restore', 'assets.listVersions', 'assets.eachVersion', 'assets.batch', 'text.classify', 'cdn.serve', 'cdn.getAssetInfo', 'events.list', 'events.retrieveAsset', 'folders.list', 'folders.each',
         'folders.retrieve', 'folders.create', 'folders.update', 'folders.delete', 'folders.move', 'authors.list',
-        'authors.retrieve', 'authors.listSignals', 'authors.update', 'authors.delete', 'authors.export', 'authors.deleteAvatar', 'sites.list', 'sites.each', 'sites.create', 'sites.retrieve',
+        'authors.retrieve', 'authors.listSignals', 'authors.update', 'authors.delete', 'authors.export', 'authors.deleteAvatar', 'authors.endSessions', 'sites.list', 'sites.each', 'sites.create', 'sites.retrieve',
         'sites.update', 'sites.delete', 'sites.listAssets', 'sites.listAuthors', 'sites.listUploaders', 'sites.importComments', 'domains.list', 'domains.each', 'domains.create', 'domains.retrieve',
         'domains.update', 'domains.delete', 'commentThreads.list', 'commentThreads.each', 'commentThreads.retrieve',
         'commentThreads.update', 'comments.list', 'comments.each', 'comments.retrieve', 'comments.update', 'hashLists.list', 'hashLists.each',
@@ -418,7 +418,7 @@ final class MockServerClient
      * must accept the page's `origin` (a site without origins accepts any), its `token` must be one
      * this client's API key signed for the uploader (`uploadTokens->sign`) and still good, and an
      * uploader that needs a token refuses an upload without one. Each token uploads one asset,
-     * under the external ID it was signed for. The asset then goes through the uploader (its
+     * under the external ID and author ID it was signed for. The asset then goes through the uploader (its
      * site, folder, visibility, content types, size and
      * processing options) and is processed like any upload, with its `asset.uploaded` event. It
      * isn't one of `requests()`. A refused upload throws the API's error, such as
@@ -451,6 +451,9 @@ final class MockServerClient
         $options = ['name' => $upload['name'], 'uploaderId' => $uploaderId, 'contentType' => $upload['type']];
         if (is_string($claims['x'] ?? null)) {
             $options['externalId'] = $claims['x'];
+        }
+        if (is_string($claims['a'] ?? null)) {
+            $options['authorId'] = $claims['a'];
         }
         if ($nonce !== null) {
             $this->usedUploadTokens[$nonce] = true;
@@ -946,7 +949,7 @@ final class MockServerClient
                 return $name === null ? [] : ["authors.$name"];
             }
             if (($parts[2] ?? null) === 'authors' && count($parts) === 5) {
-                $name = ['GET export' => 'export', 'DELETE avatar' => 'deleteAvatar'][$method . ' ' . $parts[4]] ?? null;
+                $name = ['GET export' => 'export', 'DELETE avatar' => 'deleteAvatar', 'DELETE sessions' => 'endSessions'][$method . ' ' . $parts[4]] ?? null;
                 if ($name !== null) {
                     return ["authors.$name"];
                 }
@@ -1362,6 +1365,11 @@ final class MockServerClient
             if (($parts[2] ?? null) === 'authors' && count($parts) === 5 && $method === 'DELETE' && $parts[4] === 'avatar') {
                 // The mock keeps no pictures, so there is none to remove.
                 return $this->toAuthor($this->author($parts[3]));
+            }
+            if (($parts[2] ?? null) === 'authors' && count($parts) === 5 && $method === 'DELETE' && $parts[4] === 'sessions') {
+                // The mock keeps no comments sessions, so there is none to end.
+                $this->author($parts[3]);
+                return null;
             }
             if (self::isAuthorSignalsRoute($method, $parts)) {
                 // Like the API; the mock records no signals, so a known author has none.

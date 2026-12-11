@@ -543,7 +543,7 @@ impl MockServerClient {
     /// [`MockUploaderUpload::upload_token`]: a token for another uploader, or one that is malformed
     /// or signed with another key, fails with `upload-token/invalid`, an expired one with
     /// `upload-token/expired`, and one that already uploaded an asset with `upload-token/used`.
-    /// A token's external ID is the asset's. An upload that fails leaves its token unused. Like
+    /// A token's external ID and author ID are the asset's. An upload that fails leaves its token unused. Like
     /// CalmLens, the upload waits for its decision unless [`MockUploaderUpload::queue`] is set. The
     /// asset is returned as the project's API returns it.
     ///
@@ -558,7 +558,7 @@ impl MockServerClient {
                 "uploader_id, name and content_type are required",
             ));
         }
-        let (token_external_id, nonce) = self.backend(|backend| {
+        let (token_external_id, token_author_id, nonce) = self.backend(|backend| {
             backend.check_uploader_upload(&upload.uploader_id, upload.upload_token.as_deref())
         })?;
         let mut options = crate::models::SubmitAsset::new(
@@ -569,7 +569,7 @@ impl MockServerClient {
         if let Some(external_id) = token_external_id.or(upload.external_id) {
             options = options.external_id(external_id);
         }
-        if let Some(author_id) = upload.author_id {
+        if let Some(author_id) = token_author_id.or(upload.author_id) {
             options = options.author_id(author_id);
         }
         let asset = if upload.queue {

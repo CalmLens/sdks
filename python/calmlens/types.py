@@ -169,7 +169,10 @@ KnownEventType = Literal["asset.uploaded", "asset.classified", "asset.region-res
                          "asset.content-removed", "asset.retried",
                          "asset.review-requested", "asset.reported", "asset.review-completed", "asset.hash-matched",
                          "usage.free-uploads-exhausted", "usage.uploads-paused", "uploader.daily-limit-reached",
-                         "author.status-changed", "author.signal-detected", "author.profile-changed", "author.deleted", "project.member-joined", "project.member-removed", "project.member-left",
+                         "author.status-changed", "author.signal-detected", "author.profile-changed", "author.deleted",
+                         "comment.posted", "comment.removed", "comment.restored", "comment.featured",
+                         "comment-thread.closed", "comment-thread.reopened", "comment-site.import-completed",
+                         "project.member-joined", "project.member-removed", "project.member-left",
                          "project.member-role-changed", "project.invitation-sent", "project.transferred",
                          "api-key.created", "api-key.revoked", "api-key.deleted", "connector.disabled"]
 #: Event types. New types may be added; ignore ones you don't handle.
@@ -192,7 +195,8 @@ EventFactKey = Union[Literal[
     "key-id", "key-name", "created-by-name", "revoked-by-name", "deleted-by-name", "connector-id",
     "connector-name", "connector-type", "consecutive-failures", "last-error", "author-id", "status-until",
     "strikes", "signal", "outcome", "asset-id", "replaced-by-asset-id", "changes", "source", "name", "avatar-url",
-    "deleted-by", "test",
+    "deleted-by", "thread-id", "thread-key", "comment-id", "parent-id", "removed-by", "imported", "skipped",
+    "failed", "test",
 ], str]
 #: A registered fact value: text, an integer count, a time in epoch milliseconds (such as
 #: ``resumes-at``), a boolean, a list of values (such as ``flagged-categories``) or ``None``.

@@ -984,6 +984,8 @@ func runStep(t *testing.T, ctx context.Context, m *MockServerClient, operation s
 		result, err = m.Authors.Export(ctx, decode[calmlens.AuthorIDOptions](t, args))
 	case "authors.deleteAvatar":
 		result, err = m.Authors.DeleteAvatar(ctx, decode[calmlens.AuthorIDOptions](t, args))
+	case "authors.endSessions":
+		err = m.Authors.EndSessions(ctx, decode[calmlens.AuthorIDOptions](t, args))
 	case "sites.list":
 		result, err = m.Sites.List(ctx, decode[calmlens.ListSitesOptions](t, args))
 	case "sites.iterate":

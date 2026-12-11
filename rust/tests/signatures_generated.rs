@@ -164,6 +164,7 @@ fn public_signatures(client: &ServerClient) {
     check(|options| async move { client.authors().delete(options).await }, r###"{"authorId":"example"}"###, |options| { let _ = &options.author_id; });
     check(|options| async move { client.authors().export(options).await }, r###"{"authorId":"example"}"###, |options| { let _ = &options.author_id; });
     check(|options| async move { client.authors().delete_avatar(options).await }, r###"{"authorId":"example"}"###, |options| { let _ = &options.author_id; });
+    check(|options| async move { client.authors().end_sessions(options).await }, r###"{"authorId":"example"}"###, |options| { let _ = &options.author_id; });
     check(|options| async move { client.sites().list(options).await }, r###"{"cursor":"example"}"###, |options| { let _ = &options.cursor; });
     check(|options| async move { client.sites().list(options).await }, r###"{"pageSize":1}"###, |options| { let _ = &options.page_size; });
     check(|options| async move { client.sites().create(options).await }, r###"{"name":"example","origins":["https://dailybugle.example"]}"###, |options| { let _ = &options.name; });
@@ -369,6 +370,13 @@ fn public_signatures(client: &ServerClient) {
     check(|options| async move { client.events().list(options).await }, r###"{"cursor":"123_abc","pageSize":100,"types":["author.signal-detected"]}"###, |options| { let _ = &options.types; });
     check(|options| async move { client.events().list(options).await }, r###"{"cursor":"123_abc","pageSize":100,"types":["author.profile-changed"]}"###, |options| { let _ = &options.types; });
     check(|options| async move { client.events().list(options).await }, r###"{"cursor":"123_abc","pageSize":100,"types":["author.deleted"]}"###, |options| { let _ = &options.types; });
+    check(|options| async move { client.events().list(options).await }, r###"{"cursor":"123_abc","pageSize":100,"types":["comment.posted"]}"###, |options| { let _ = &options.types; });
+    check(|options| async move { client.events().list(options).await }, r###"{"cursor":"123_abc","pageSize":100,"types":["comment.removed"]}"###, |options| { let _ = &options.types; });
+    check(|options| async move { client.events().list(options).await }, r###"{"cursor":"123_abc","pageSize":100,"types":["comment.restored"]}"###, |options| { let _ = &options.types; });
+    check(|options| async move { client.events().list(options).await }, r###"{"cursor":"123_abc","pageSize":100,"types":["comment.featured"]}"###, |options| { let _ = &options.types; });
+    check(|options| async move { client.events().list(options).await }, r###"{"cursor":"123_abc","pageSize":100,"types":["comment-thread.closed"]}"###, |options| { let _ = &options.types; });
+    check(|options| async move { client.events().list(options).await }, r###"{"cursor":"123_abc","pageSize":100,"types":["comment-thread.reopened"]}"###, |options| { let _ = &options.types; });
+    check(|options| async move { client.events().list(options).await }, r###"{"cursor":"123_abc","pageSize":100,"types":["comment-site.import-completed"]}"###, |options| { let _ = &options.types; });
     check(|options| async move { client.events().list(options).await }, r###"{"cursor":"123_abc","pageSize":100,"types":["project.member-joined"]}"###, |options| { let _ = &options.types; });
     check(|options| async move { client.events().list(options).await }, r###"{"cursor":"123_abc","pageSize":100,"types":["project.member-removed"]}"###, |options| { let _ = &options.types; });
     check(|options| async move { client.events().list(options).await }, r###"{"cursor":"123_abc","pageSize":100,"types":["project.member-left"]}"###, |options| { let _ = &options.types; });

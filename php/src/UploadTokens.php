@@ -21,10 +21,12 @@ final class UploadTokens
     public function __debugInfo(): array { return ['apiKey' => '[REDACTED]']; }
 
     /**
-     * Signs a token locally for `uploaderId`, optionally with an `externalId` and an
+     * Signs a token locally for `uploaderId`, optionally with an `externalId`, an `authorId` and an
      * `expiresIn` lifetime in seconds (1 to 3600, default 600). `expiresAt` is Unix milliseconds.
+     * `authorId` is your ID for the person uploading: the uploaded asset gets it, so moderation
+     * counts it towards their strikes, and the browser can't name another author.
      *
-     * @param array{uploaderId: string, externalId?: string, expiresIn?: int} $params
+     * @param array{uploaderId: string, externalId?: string, authorId?: string, expiresIn?: int} $params
      */
     public function sign(array $params): UploadToken
     {

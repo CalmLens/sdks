@@ -8,12 +8,14 @@ import org.jspecify.annotations.Nullable;
 public final class UploadTokenSignParams extends ApiParams {
   @Required private final @Nullable String uploaderId;
   private final @Nullable String externalId;
+  private final @Nullable String authorId;
   private final @Nullable Integer expiresIn;
 
   private UploadTokenSignParams(Builder builder) {
     super(builder);
     this.uploaderId = builder.uploaderId;
     this.externalId = builder.externalId;
+    this.authorId = builder.authorId;
     this.expiresIn = builder.expiresIn;
   }
 
@@ -26,6 +28,13 @@ public final class UploadTokenSignParams extends ApiParams {
   /** @return the external ID the uploaded asset gets; must not be empty; empty when unset */
   public java.util.Optional<String> getExternalId() { return java.util.Optional.ofNullable(externalId); }
 
+  /**
+   * @return your ID for the person uploading, which the uploaded asset gets as its author ID, so
+   *     moderation counts it towards their strikes and the browser can't name another author; must
+   *     not be empty; empty when unset
+   */
+  public java.util.Optional<String> getAuthorId() { return java.util.Optional.ofNullable(authorId); }
+
   /** @return the lifetime in seconds, from 1 to 3600 (default 600); empty when unset */
   public java.util.Optional<Integer> getExpiresIn() { return java.util.Optional.ofNullable(expiresIn); }
 
@@ -33,6 +42,7 @@ public final class UploadTokenSignParams extends ApiParams {
   public static final class Builder extends ApiParams.Builder<Builder> {
     private @Nullable String uploaderId;
     private @Nullable String externalId;
+    private @Nullable String authorId;
     private @Nullable Integer expiresIn;
 
     private Builder() {}
@@ -48,6 +58,13 @@ public final class UploadTokenSignParams extends ApiParams {
      * @return this builder
      */
     public Builder setExternalId(@Nullable String value) { this.externalId = value; return this; }
+
+    /**
+     * @param value your ID for the person uploading, which the uploaded asset gets as its author
+     *     ID; must not be empty; null unsets it
+     * @return this builder
+     */
+    public Builder setAuthorId(@Nullable String value) { this.authorId = value; return this; }
 
     /**
      * @param value the lifetime in seconds, from 1 to 3600 (default 600); null unsets it

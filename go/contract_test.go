@@ -532,13 +532,14 @@ func TestRetryableAndLocalFollowTheCodeAndStatus(t *testing.T) {
 type tokenOptions struct {
 	UploaderID string   `json:"uploaderId"`
 	ExternalID *string  `json:"externalId"`
+	AuthorID   *string  `json:"authorId"`
 	ExpiresIn  *float64 `json:"expiresIn"`
 }
 
 // typed converts fixture token options. reason names a lifetime Go's int field cannot express:
 // a fraction, or 0, which means the default lifetime.
 func (o tokenOptions) typed() (options SignUploadTokenOptions, reason string) {
-	options = SignUploadTokenOptions{UploaderID: o.UploaderID, ExternalID: o.ExternalID}
+	options = SignUploadTokenOptions{UploaderID: o.UploaderID, ExternalID: o.ExternalID, AuthorID: o.AuthorID}
 	if o.ExpiresIn != nil {
 		switch seconds := *o.ExpiresIn; {
 		case seconds != float64(int(seconds)):

@@ -388,7 +388,7 @@ module CalmLens
 
       # An upload through an uploader as a browser sends it, like the API's uploader upload route:
       # the uploader, then the token, then the upload, which arrives as a file. A token is used once
-      # its upload is stored, and the asset takes the token's external ID.
+      # its upload is stored, and the asset takes the token's external ID and author ID.
       def receive_uploader_upload(uploader_id, data, name, type, token, queue)
         uploader = @uploaders.values.find { |item| item['id'] == uploader_id }
         fail!(ErrorCodes::UPLOADER_NOT_FOUND) unless uploader
@@ -397,6 +397,7 @@ module CalmLens
         fail!(ErrorCodes::UPLOADER_TOKEN_REQUIRED) if uploader['access'] == 'token' && claims.nil?
         fields = { 'name' => name, 'uploaderId' => uploader_id, 'contentType' => type }
         fields['externalId'] = claims['x'] if claims&.key?('x')
+        fields['authorId'] = claims['a'] if claims&.key?('a')
         asset = create_whole(apply_uploader(fields, data), data, queue)
         @used_upload_tokens << claims['n'] if claims
         deep_copy(asset)
@@ -973,6 +974,8 @@ module CalmLens
         in ['GET', ['authors', String => author_id, 'export']] then export_author(author_id)
         # The mock keeps no pictures, so there is none to remove.
         in ['DELETE', ['authors', String => author_id, 'avatar']] then show_author(find_author(author_id))
+        # The mock keeps no comments sessions, so there is none to end.
+        in ['DELETE', ['authors', String => author_id, 'sessions']] then find_author(author_id) && {}
         in ['GET', ['sites']] then list_sites(query)
         in ['POST', ['sites']] then create_site(json)
         in ['GET', ['domains']] then list_domains(query)

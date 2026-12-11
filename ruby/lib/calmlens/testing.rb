@@ -89,7 +89,7 @@ module CalmLens
                               create classify upload_part move retry decide request_review wait_for_decision remove_content delete
                               restore batch],
                    folders: %i[list retrieve create update delete move],
-                   authors: %i[list retrieve update delete list_signals export delete_avatar],
+                   authors: %i[list retrieve update delete list_signals export delete_avatar end_sessions],
                    sites: %i[list create retrieve update delete list_assets list_authors list_uploaders import_comments],
                    domains: %i[list create retrieve update delete],
                    comment_threads: %i[list retrieve update],

@@ -593,6 +593,11 @@ export interface SignUploadTokenOptions {
   uploaderId: string;
   /** Your ID for the upload, such as the draft post it belongs to. The asset gets it. */
   externalId?: string;
+  /**
+   * Your ID for the person uploading. The asset gets it as its `authorId`, so moderation counts
+   * it towards their strikes; the browser can't name another author.
+   */
+  authorId?: string;
   /** How long the token can start an upload, from 1 second to 1 hour. Defaults to 10 minutes. */
   expiresIn?: number;
 }

@@ -139,7 +139,9 @@ describe("request fixtures", () => {
       const expected =
         returned !== undefined
           ? returned
-          : operation.endsWith(".delete") || operation === "hashLists.removeEntry"
+          : operation.endsWith(".delete") ||
+              operation === "hashLists.removeEntry" ||
+              operation === "authors.endSessions"
             ? undefined
             : operation === "ensureLenses"
               ? (response as { lenses: Json }).lenses

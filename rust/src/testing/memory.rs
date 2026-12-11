@@ -164,7 +164,7 @@ pub(super) struct QueuedFailure {
 /// reports them (`assets.create`, `assets.uploadPart`, `ensureLenses`), and as every SDK's mock
 /// names them, plus the helpers that send their requests (`assets.waitForDecision`,
 /// `assets.iterate`).
-pub(super) const OPERATIONS: [&str; 108] = [
+pub(super) const OPERATIONS: [&str; 109] = [
     "assets.create",
     "assets.classify",
     "text.classify",
@@ -205,6 +205,7 @@ pub(super) const OPERATIONS: [&str; 108] = [
     "authors.delete",
     "authors.export",
     "authors.deleteAvatar",
+    "authors.endSessions",
     "sites.list",
     "sites.iterate",
     "sites.create",
@@ -2911,6 +2912,12 @@ impl Backend {
                     {
                         let index = self.author_index(&route[1])?;
                         Ok(self.author_json(&self.storage.authors[index]))
+                    }
+                    // The mock keeps no comments sessions, so there is none to end.
+                    ("DELETE", _) if matches!(route, [authors, _, sessions] if authors == "authors" && sessions == "sessions") =>
+                    {
+                        self.author_index(&route[1])?;
+                        Ok(json!({}))
                     }
                     (_, _) if matches!(route, [authors, _] if authors == "authors") => {
                         self.author_route(method, &route[1], body, now)
@@ -5701,6 +5708,7 @@ impl Backend {
             ("DELETE", ["projects", _, "authors", _]) => "authors.delete",
             ("GET", ["projects", _, "authors", _, "export"]) => "authors.export",
             ("DELETE", ["projects", _, "authors", _, "avatar"]) => "authors.deleteAvatar",
+            ("DELETE", ["projects", _, "authors", _, "sessions"]) => "authors.endSessions",
             ("GET", ["projects", _, "sites"]) => "sites.list",
             ("POST", ["projects", _, "sites"]) => "sites.create",
             ("GET", ["sites", _]) => "sites.retrieve",

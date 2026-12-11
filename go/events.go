@@ -33,6 +33,13 @@ const (
 	EventAuthorSignalDetected      EventType = "author.signal-detected"
 	EventAuthorProfileChanged      EventType = "author.profile-changed"
 	EventAuthorDeleted             EventType = "author.deleted"
+	EventCommentPosted             EventType = "comment.posted"
+	EventCommentRemoved            EventType = "comment.removed"
+	EventCommentRestored           EventType = "comment.restored"
+	EventCommentFeatured           EventType = "comment.featured"
+	EventCommentThreadClosed       EventType = "comment-thread.closed"
+	EventCommentThreadReopened     EventType = "comment-thread.reopened"
+	EventCommentSiteImportComplete EventType = "comment-site.import-completed"
 	EventUsageFreeUploadsExhausted EventType = "usage.free-uploads-exhausted"
 	EventUsageUploadsPaused        EventType = "usage.uploads-paused"
 	EventUploaderDailyLimitReached EventType = "uploader.daily-limit-reached"
@@ -137,6 +144,14 @@ const (
 	FactName                     EventFactKey = "name"
 	FactAvatarURL                EventFactKey = "avatar-url"
 	FactDeletedBy                EventFactKey = "deleted-by"
+	FactThreadID                 EventFactKey = "thread-id"
+	FactThreadKey                EventFactKey = "thread-key"
+	FactCommentID                EventFactKey = "comment-id"
+	FactParentID                 EventFactKey = "parent-id"
+	FactRemovedBy                EventFactKey = "removed-by"
+	FactImported                 EventFactKey = "imported"
+	FactSkipped                  EventFactKey = "skipped"
+	FactFailed                   EventFactKey = "failed"
 	FactTest                     EventFactKey = "test"
 )
 
@@ -400,6 +415,40 @@ type AuthorDeletedFacts struct {
 	AuthorID  string  `json:"author-id"`
 	SiteID    *string `json:"site-id"`
 	DeletedBy string  `json:"deleted-by"`
+}
+
+// CommentFacts are the facts of EventCommentPosted, EventCommentRemoved, EventCommentRestored
+// and EventCommentFeatured: the comment, its thread (ThreadKey is your key for the page) and the
+// author ID of the reader who wrote it. ParentID, on comment.posted, is the comment it replies
+// to, nil for a top-level comment. Status, on comment.posted and comment.restored, is the
+// comment's status ("published", "limited", "pending" or "removed"). RemovedBy, on
+// comment.removed, is "moderation" or "moderator".
+type CommentFacts struct {
+	SiteID    string  `json:"site-id"`
+	ThreadID  string  `json:"thread-id"`
+	ThreadKey string  `json:"thread-key"`
+	CommentID string  `json:"comment-id"`
+	AuthorID  string  `json:"author-id"`
+	ParentID  *string `json:"parent-id,omitempty"`
+	Status    string  `json:"status,omitempty"`
+	RemovedBy string  `json:"removed-by,omitempty"`
+}
+
+// CommentThreadFacts are the facts of EventCommentThreadClosed and EventCommentThreadReopened.
+type CommentThreadFacts struct {
+	SiteID    string `json:"site-id"`
+	ThreadID  string `json:"thread-id"`
+	ThreadKey string `json:"thread-key"`
+}
+
+// CommentSiteImportCompletedFacts are the facts of EventCommentSiteImportComplete, sent when a
+// batch of comments imported into a site finished: how many were imported, skipped as imported
+// before, or failed.
+type CommentSiteImportCompletedFacts struct {
+	SiteID   string `json:"site-id"`
+	Imported int64  `json:"imported"`
+	Skipped  int64  `json:"skipped"`
+	Failed   int64  `json:"failed"`
 }
 
 // AssetRemovedFacts are the facts of EventAssetDeleted, EventAssetContentRemoved,

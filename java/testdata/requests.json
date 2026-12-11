@@ -4877,6 +4877,19 @@
     }
   },
   {
+    "operation": "authors.endSessions",
+    "options": {
+      "authorId": "cmtr-1"
+    },
+    "request": {
+      "method": "DELETE",
+      "path": "/v1/projects/project-1/authors/cmtr-1/sessions",
+      "query": {},
+      "body": null
+    },
+    "response": {}
+  },
+  {
     "operation": "sites.list",
     "options": {},
     "request": {
@@ -140393,7 +140406,7 @@
       "nextCursor": "example",
       "hasMore": true,
       "excludedTypes": [
-        "project.member-joined"
+        "comment.posted"
       ]
     },
     "fullModel": true
@@ -140428,6 +140441,363 @@
           "description": "example",
           "resource": {
             "kind": "asset",
+            "id": "example",
+            "externalId": "example",
+            "sequence": 1
+          },
+          "facts": [
+            {
+              "key": "site-id",
+              "value": "site_7Wb3Xm9Rk2Lq4Vt8Np6C"
+            }
+          ],
+          "createdAt": 1767225600000
+        }
+      ],
+      "nextCursor": "example",
+      "hasMore": true,
+      "excludedTypes": [
+        "comment.removed"
+      ]
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "events.list",
+    "options": {
+      "cursor": "123_abc",
+      "pageSize": 100
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/events",
+      "query": {
+        "cursor": "123_abc",
+        "pageSize": "100"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "evt_7Lm3Xq8Rk2Vt9Wb4Np5C",
+          "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+          "actor": {
+            "type": "system",
+            "id": "example"
+          },
+          "type": "asset.uploaded",
+          "severity": "high",
+          "title": "example",
+          "description": "example",
+          "resource": {
+            "kind": "member",
+            "id": "example",
+            "externalId": "example",
+            "sequence": 1
+          },
+          "facts": [
+            {
+              "key": "site-id",
+              "value": "site_7Wb3Xm9Rk2Lq4Vt8Np6C"
+            }
+          ],
+          "createdAt": 1767225600000
+        }
+      ],
+      "nextCursor": "example",
+      "hasMore": true,
+      "excludedTypes": [
+        "comment.restored"
+      ]
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "events.list",
+    "options": {
+      "cursor": "123_abc",
+      "pageSize": 100
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/events",
+      "query": {
+        "cursor": "123_abc",
+        "pageSize": "100"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "evt_7Lm3Xq8Rk2Vt9Wb4Np5C",
+          "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+          "actor": {
+            "type": "user",
+            "id": "example"
+          },
+          "type": "asset.uploaded",
+          "severity": "low",
+          "title": "example",
+          "description": "example",
+          "resource": {
+            "kind": "api-key",
+            "id": "example",
+            "externalId": "example",
+            "sequence": 1
+          },
+          "facts": [
+            {
+              "key": "site-id",
+              "value": "site_7Wb3Xm9Rk2Lq4Vt8Np6C"
+            }
+          ],
+          "createdAt": 1767225600000
+        }
+      ],
+      "nextCursor": "example",
+      "hasMore": true,
+      "excludedTypes": [
+        "comment.featured"
+      ]
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "events.list",
+    "options": {
+      "cursor": "123_abc",
+      "pageSize": 100
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/events",
+      "query": {
+        "cursor": "123_abc",
+        "pageSize": "100"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "evt_7Lm3Xq8Rk2Vt9Wb4Np5C",
+          "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+          "actor": {
+            "type": "api-key",
+            "id": "example"
+          },
+          "type": "asset.uploaded",
+          "severity": "high",
+          "title": "example",
+          "description": "example",
+          "resource": {
+            "kind": "asset",
+            "id": "example",
+            "externalId": "example",
+            "sequence": 1
+          },
+          "facts": [
+            {
+              "key": "site-id",
+              "value": "site_7Wb3Xm9Rk2Lq4Vt8Np6C"
+            }
+          ],
+          "createdAt": 1767225600000
+        }
+      ],
+      "nextCursor": "example",
+      "hasMore": true,
+      "excludedTypes": [
+        "comment-thread.closed"
+      ]
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "events.list",
+    "options": {
+      "cursor": "123_abc",
+      "pageSize": 100
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/events",
+      "query": {
+        "cursor": "123_abc",
+        "pageSize": "100"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "evt_7Lm3Xq8Rk2Vt9Wb4Np5C",
+          "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+          "actor": {
+            "type": "automated",
+            "id": "example"
+          },
+          "type": "asset.uploaded",
+          "severity": "low",
+          "title": "example",
+          "description": "example",
+          "resource": {
+            "kind": "member",
+            "id": "example",
+            "externalId": "example",
+            "sequence": 1
+          },
+          "facts": [
+            {
+              "key": "site-id",
+              "value": "site_7Wb3Xm9Rk2Lq4Vt8Np6C"
+            }
+          ],
+          "createdAt": 1767225600000
+        }
+      ],
+      "nextCursor": "example",
+      "hasMore": true,
+      "excludedTypes": [
+        "comment-thread.reopened"
+      ]
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "events.list",
+    "options": {
+      "cursor": "123_abc",
+      "pageSize": 100
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/events",
+      "query": {
+        "cursor": "123_abc",
+        "pageSize": "100"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "evt_7Lm3Xq8Rk2Vt9Wb4Np5C",
+          "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+          "actor": {
+            "type": "system",
+            "id": "example"
+          },
+          "type": "asset.uploaded",
+          "severity": "high",
+          "title": "example",
+          "description": "example",
+          "resource": {
+            "kind": "api-key",
+            "id": "example",
+            "externalId": "example",
+            "sequence": 1
+          },
+          "facts": [
+            {
+              "key": "site-id",
+              "value": "site_7Wb3Xm9Rk2Lq4Vt8Np6C"
+            }
+          ],
+          "createdAt": 1767225600000
+        }
+      ],
+      "nextCursor": "example",
+      "hasMore": true,
+      "excludedTypes": [
+        "comment-site.import-completed"
+      ]
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "events.list",
+    "options": {
+      "cursor": "123_abc",
+      "pageSize": 100
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/events",
+      "query": {
+        "cursor": "123_abc",
+        "pageSize": "100"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "evt_7Lm3Xq8Rk2Vt9Wb4Np5C",
+          "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+          "actor": {
+            "type": "user",
+            "id": "example"
+          },
+          "type": "asset.uploaded",
+          "severity": "low",
+          "title": "example",
+          "description": "example",
+          "resource": {
+            "kind": "asset",
+            "id": "example",
+            "externalId": "example",
+            "sequence": 1
+          },
+          "facts": [
+            {
+              "key": "site-id",
+              "value": "site_7Wb3Xm9Rk2Lq4Vt8Np6C"
+            }
+          ],
+          "createdAt": 1767225600000
+        }
+      ],
+      "nextCursor": "example",
+      "hasMore": true,
+      "excludedTypes": [
+        "project.member-joined"
+      ]
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "events.list",
+    "options": {
+      "cursor": "123_abc",
+      "pageSize": 100
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/events",
+      "query": {
+        "cursor": "123_abc",
+        "pageSize": "100"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "evt_7Lm3Xq8Rk2Vt9Wb4Np5C",
+          "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+          "actor": {
+            "type": "api-key",
+            "id": "example"
+          },
+          "type": "asset.uploaded",
+          "severity": "high",
+          "title": "example",
+          "description": "example",
+          "resource": {
+            "kind": "member",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -140470,15 +140840,15 @@
           "id": "evt_7Lm3Xq8Rk2Vt9Wb4Np5C",
           "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
           "actor": {
-            "type": "system",
+            "type": "automated",
             "id": "example"
           },
           "type": "asset.uploaded",
-          "severity": "high",
+          "severity": "low",
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "member",
+            "kind": "api-key",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -140521,15 +140891,15 @@
           "id": "evt_7Lm3Xq8Rk2Vt9Wb4Np5C",
           "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
           "actor": {
-            "type": "user",
+            "type": "system",
             "id": "example"
           },
           "type": "asset.uploaded",
-          "severity": "low",
+          "severity": "high",
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "api-key",
+            "kind": "asset",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -140572,15 +140942,15 @@
           "id": "evt_7Lm3Xq8Rk2Vt9Wb4Np5C",
           "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
           "actor": {
-            "type": "api-key",
+            "type": "user",
             "id": "example"
           },
           "type": "asset.uploaded",
-          "severity": "high",
+          "severity": "low",
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "asset",
+            "kind": "member",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -140623,15 +140993,15 @@
           "id": "evt_7Lm3Xq8Rk2Vt9Wb4Np5C",
           "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
           "actor": {
-            "type": "automated",
+            "type": "api-key",
             "id": "example"
           },
           "type": "asset.uploaded",
-          "severity": "low",
+          "severity": "high",
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "member",
+            "kind": "api-key",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -140674,15 +141044,15 @@
           "id": "evt_7Lm3Xq8Rk2Vt9Wb4Np5C",
           "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
           "actor": {
-            "type": "system",
+            "type": "automated",
             "id": "example"
           },
           "type": "asset.uploaded",
-          "severity": "high",
+          "severity": "low",
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "api-key",
+            "kind": "asset",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -140725,15 +141095,15 @@
           "id": "evt_7Lm3Xq8Rk2Vt9Wb4Np5C",
           "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
           "actor": {
-            "type": "user",
+            "type": "system",
             "id": "example"
           },
           "type": "asset.uploaded",
-          "severity": "low",
+          "severity": "high",
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "asset",
+            "kind": "member",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -140776,15 +141146,15 @@
           "id": "evt_7Lm3Xq8Rk2Vt9Wb4Np5C",
           "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
           "actor": {
-            "type": "api-key",
+            "type": "user",
             "id": "example"
           },
           "type": "asset.uploaded",
-          "severity": "high",
+          "severity": "low",
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "member",
+            "kind": "api-key",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -140827,15 +141197,15 @@
           "id": "evt_7Lm3Xq8Rk2Vt9Wb4Np5C",
           "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
           "actor": {
-            "type": "automated",
+            "type": "api-key",
             "id": "example"
           },
           "type": "asset.uploaded",
-          "severity": "low",
+          "severity": "high",
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "api-key",
+            "kind": "asset",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -155893,6 +156263,42 @@
     }
   },
   {
+    "operation": "authors.endSessions",
+    "options": {
+      "authorId": "example"
+    },
+    "request": {
+      "method": "DELETE",
+      "path": "/v1/projects/project-1/authors/example/sessions",
+      "query": {},
+      "body": null
+    },
+    "response": {},
+    "inputContract": {
+      "minimal": true,
+      "requiredKeys": [
+        "authorId"
+      ]
+    }
+  },
+  {
+    "operation": "authors.endSessions",
+    "options": {
+      "authorId": "example"
+    },
+    "request": {
+      "method": "DELETE",
+      "path": "/v1/projects/project-1/authors/example/sessions",
+      "query": {},
+      "body": null
+    },
+    "response": {},
+    "inputContract": {
+      "field": "authorId",
+      "location": "params"
+    }
+  },
+  {
     "operation": "sites.list",
     "options": {},
     "request": {
@@ -170665,6 +171071,216 @@
         "cursor": "123_abc",
         "pageSize": "100",
         "types": "author.deleted"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [],
+      "nextCursor": "123_abc",
+      "hasMore": false,
+      "excludedTypes": []
+    },
+    "inputContract": {
+      "field": "types",
+      "location": "query"
+    }
+  },
+  {
+    "operation": "events.list",
+    "options": {
+      "cursor": "123_abc",
+      "pageSize": 100,
+      "types": [
+        "comment.posted"
+      ]
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/events",
+      "query": {
+        "cursor": "123_abc",
+        "pageSize": "100",
+        "types": "comment.posted"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [],
+      "nextCursor": "123_abc",
+      "hasMore": false,
+      "excludedTypes": []
+    },
+    "inputContract": {
+      "field": "types",
+      "location": "query"
+    }
+  },
+  {
+    "operation": "events.list",
+    "options": {
+      "cursor": "123_abc",
+      "pageSize": 100,
+      "types": [
+        "comment.removed"
+      ]
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/events",
+      "query": {
+        "cursor": "123_abc",
+        "pageSize": "100",
+        "types": "comment.removed"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [],
+      "nextCursor": "123_abc",
+      "hasMore": false,
+      "excludedTypes": []
+    },
+    "inputContract": {
+      "field": "types",
+      "location": "query"
+    }
+  },
+  {
+    "operation": "events.list",
+    "options": {
+      "cursor": "123_abc",
+      "pageSize": 100,
+      "types": [
+        "comment.restored"
+      ]
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/events",
+      "query": {
+        "cursor": "123_abc",
+        "pageSize": "100",
+        "types": "comment.restored"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [],
+      "nextCursor": "123_abc",
+      "hasMore": false,
+      "excludedTypes": []
+    },
+    "inputContract": {
+      "field": "types",
+      "location": "query"
+    }
+  },
+  {
+    "operation": "events.list",
+    "options": {
+      "cursor": "123_abc",
+      "pageSize": 100,
+      "types": [
+        "comment.featured"
+      ]
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/events",
+      "query": {
+        "cursor": "123_abc",
+        "pageSize": "100",
+        "types": "comment.featured"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [],
+      "nextCursor": "123_abc",
+      "hasMore": false,
+      "excludedTypes": []
+    },
+    "inputContract": {
+      "field": "types",
+      "location": "query"
+    }
+  },
+  {
+    "operation": "events.list",
+    "options": {
+      "cursor": "123_abc",
+      "pageSize": 100,
+      "types": [
+        "comment-thread.closed"
+      ]
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/events",
+      "query": {
+        "cursor": "123_abc",
+        "pageSize": "100",
+        "types": "comment-thread.closed"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [],
+      "nextCursor": "123_abc",
+      "hasMore": false,
+      "excludedTypes": []
+    },
+    "inputContract": {
+      "field": "types",
+      "location": "query"
+    }
+  },
+  {
+    "operation": "events.list",
+    "options": {
+      "cursor": "123_abc",
+      "pageSize": 100,
+      "types": [
+        "comment-thread.reopened"
+      ]
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/events",
+      "query": {
+        "cursor": "123_abc",
+        "pageSize": "100",
+        "types": "comment-thread.reopened"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [],
+      "nextCursor": "123_abc",
+      "hasMore": false,
+      "excludedTypes": []
+    },
+    "inputContract": {
+      "field": "types",
+      "location": "query"
+    }
+  },
+  {
+    "operation": "events.list",
+    "options": {
+      "cursor": "123_abc",
+      "pageSize": 100,
+      "types": [
+        "comment-site.import-completed"
+      ]
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/events",
+      "query": {
+        "cursor": "123_abc",
+        "pageSize": "100",
+        "types": "comment-site.import-completed"
       },
       "body": null
     },

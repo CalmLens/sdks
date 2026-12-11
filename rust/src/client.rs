@@ -2518,6 +2518,18 @@ impl AuthorsClient<'_> {
             )
             .await
     }
+    /// Signs a reader of hosted Comments out everywhere, such as when they sign out of your site
+    /// or their account is suspended: every comments session they hold ends at once, and they
+    /// can sign in again. An author who isn't a reader has no sessions, so nothing changes.
+    pub async fn end_sessions(&self, options: AuthorId) -> Result<()> {
+        let path = format!("{}/sessions", self.path(&options.author_id)?);
+        self.0
+            .call_empty(
+                self.0
+                    .prepare_for("authors.endSessions", Method::DELETE, &path, &[])?,
+            )
+            .await
+    }
 }
 
 /// Site operations. Get it from [`ServerClient::sites`].
@@ -3617,6 +3629,9 @@ pub(crate) fn sign_upload_token(
     if options.external_id.as_deref() == Some("") {
         return Err(invalid_argument("externalId must be a non-empty string"));
     }
+    if options.author_id.as_deref() == Some("") {
+        return Err(invalid_argument("authorId must be a non-empty string"));
+    }
     let prefix_length = if api_key.starts_with("clsk_") { 13 } else { 8 };
     let prefix: String = api_key.chars().take(prefix_length).collect();
     let expires_at = now + u64::from(ttl) * 1000;
@@ -3632,6 +3647,8 @@ pub(crate) fn sign_upload_token(
         n: &'a str,
         #[serde(skip_serializing_if = "Option::is_none")]
         x: Option<&'a str>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        a: Option<&'a str>,
     }
     let claims = Claims {
         v: 1,
@@ -3640,6 +3657,7 @@ pub(crate) fn sign_upload_token(
         e: expires_at,
         n: nonce,
         x: options.external_id.as_deref(),
+        a: options.author_id.as_deref(),
     };
     let body = base64::engine::general_purpose::URL_SAFE_NO_PAD
         .encode(serde_json::to_vec(&claims).map_err(|e| invalid_argument(e.to_string()))?);

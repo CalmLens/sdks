@@ -83,6 +83,18 @@ module CalmLens
       end
     end
 
+    # Signs a reader of hosted Comments out everywhere, such as when they sign out of your site or
+    # their account is suspended: every comments session they hold ends at once, and they can sign
+    # in again. An author who isn't a reader has no sessions, so nothing changes.
+    # @param author_id [String]
+    # @return [nil]
+    def end_sessions(author_id, **options)
+      call(with_ids(options, author_id: author_id), __method__) do |api, request|
+        request('DELETE', "#{author_path(api)}/sessions", request_options: request)
+        nil
+      end
+    end
+
     # Lists the bot and spam signals CalmLens recorded on the author, newest first: posting faster
     # than a person could, or the same content again and again, with what each did. Signals never
     # change an upload's decision.

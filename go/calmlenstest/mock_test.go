@@ -1783,7 +1783,7 @@ func TestMockReceivesUploaderUploads(t *testing.T) {
 		}
 		return sdkErr.Code
 	}
-	token, err := c.UploadTokens.Sign(ctx, calmlens.SignUploadTokenOptions{UploaderID: avatar, ExternalID: calmlens.Ptr("user-42")})
+	token, err := c.UploadTokens.Sign(ctx, calmlens.SignUploadTokenOptions{UploaderID: avatar, ExternalID: calmlens.Ptr("user-42"), AuthorID: calmlens.Ptr("author-42")})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1816,7 +1816,7 @@ func TestMockReceivesUploaderUploads(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if asset.ExternalID == nil || *asset.ExternalID != "user-42" || asset.Visibility != calmlens.VisibilityPublic || asset.UploaderID == nil || *asset.UploaderID != avatar {
+	if asset.ExternalID == nil || *asset.ExternalID != "user-42" || asset.AuthorID == nil || *asset.AuthorID != "author-42" || asset.Visibility != calmlens.VisibilityPublic || asset.UploaderID == nil || *asset.UploaderID != avatar {
 		t.Fatalf("uploaded %+v", asset)
 	}
 	if _, err = c.ReceiveUploaderUpload(ctx, png); code(err) != calmlens.CodeUploadTokenUsed {

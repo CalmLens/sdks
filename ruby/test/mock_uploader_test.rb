@@ -41,10 +41,11 @@ class MockUploaderTest < Minitest::Test
     png = "\x89PNG".b
     error = assert_raises(CalmLens::APIError) { mock.receive_uploader_upload(uploader['id'], png, name: 'a.png', content_type: 'image/png') }
     assert_equal CalmLens::ErrorCodes::UPLOADER_TOKEN_REQUIRED, error.code
-    token = mock.upload_tokens.sign(uploader_id: uploader['id'], external_id: 'user-7')['token']
+    token = mock.upload_tokens.sign(uploader_id: uploader['id'], external_id: 'user-7', author_id: 'author-7')['token']
     asset = mock.receive_uploader_upload(uploader['id'], png, name: 'a.png', content_type: 'image/png', upload_token: token)
     stored = mock.assets.retrieve_by_external_id('user-7')
-    assert_equal [asset['id'], uploader['id'], 'public', 'image'], stored.to_h.values_at('id', 'uploaderId', 'visibility', 'type')
+    assert_equal [asset['id'], uploader['id'], 'public', 'image', 'author-7'],
+                 stored.to_h.values_at('id', 'uploaderId', 'visibility', 'type', 'authorId')
     error = assert_raises(CalmLens::APIError) do
       mock.receive_uploader_upload(uploader['id'], png, name: 'b.png', content_type: 'image/png', upload_token: token)
     end

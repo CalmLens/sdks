@@ -283,6 +283,10 @@ class AsyncAuthors:
         """Like :meth:`calmlens.client.Authors.delete_avatar`, awaitable."""
         return await _run(lambda: self._sync.delete_avatar(author_id=author_id, options=options))
 
+    async def end_sessions(self, *, author_id: str, options: RequestOptions | None = None) -> None:
+        """Like :meth:`calmlens.client.Authors.end_sessions`, awaitable."""
+        return await _run(lambda: self._sync.end_sessions(author_id=author_id, options=options))
+
 
 class AsyncHashLists:
     """``client.hash_lists`` of :class:`AsyncCalmLensServerClient`: :class:`calmlens.client.HashLists`, awaitable."""
@@ -337,9 +341,9 @@ class AsyncUploadTokens:
     def __init__(self, sync: _client.UploadTokens):
         self._sync = sync
 
-    def sign(self, *, uploader_id: str = _UNSET, external_id: str = _UNSET, expires_in: int = _UNSET, options: RequestOptions | None = None) -> SignedUploadToken:
+    def sign(self, *, uploader_id: str = _UNSET, external_id: str = _UNSET, author_id: str = _UNSET, expires_in: int = _UNSET, options: RequestOptions | None = None) -> SignedUploadToken:
         """:meth:`calmlens.client.UploadTokens.sign`; it sends nothing, so it isn't awaited."""
-        return self._sync.sign(uploader_id=uploader_id, external_id=external_id, expires_in=expires_in, options=options)
+        return self._sync.sign(uploader_id=uploader_id, external_id=external_id, author_id=author_id, expires_in=expires_in, options=options)
 
 
 class AsyncCommenterTokens:

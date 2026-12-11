@@ -1613,6 +1613,8 @@ func operationsOf(method string, parts []string, q url.Values, body calmlens.JSO
 			return []string{"authors.export"}
 		case len(parts) == 5 && parts[2] == "authors" && parts[4] == "avatar":
 			return []string{"authors.deleteAvatar"}
+		case len(parts) == 5 && parts[2] == "authors" && parts[4] == "sessions":
+			return []string{"authors.endSessions"}
 		case len(parts) == 4 && parts[2] == "authors" && method == "GET":
 			return []string{"authors.retrieve"}
 		case len(parts) == 4 && parts[2] == "authors" && method == "PATCH":
@@ -1810,7 +1812,7 @@ var mockOperations = []string{
 	"assets.batch", "text.classify", "cdn.serve", "cdn.getAssetInfo",
 	"events.list", "events.pages", "events.retrieveAsset", "folders.list", "folders.iterate", "folders.retrieve",
 	"folders.create", "folders.update", "folders.delete", "folders.move", "authors.list",
-	"authors.retrieve", "authors.update", "authors.delete", "authors.listSignals", "authors.export", "authors.deleteAvatar", "sites.list", "sites.iterate",
+	"authors.retrieve", "authors.update", "authors.delete", "authors.listSignals", "authors.export", "authors.deleteAvatar", "authors.endSessions", "sites.list", "sites.iterate",
 	"sites.create", "sites.retrieve", "sites.update", "sites.delete", "sites.importComments",
 	"sites.listAssets", "sites.listAuthors", "sites.listUploaders",
 	"domains.list", "domains.iterate", "domains.create", "domains.retrieve", "domains.update", "domains.delete",
@@ -2113,6 +2115,12 @@ func (m *MockServerClient) dispatch(method string, parts []string, q url.Values,
 				return nil, err
 			}
 			return m.toAuthor(author, m.authorStrikes()), nil
+		case len(parts) == 5 && parts[2] == "authors" && parts[4] == "sessions" && method == "DELETE":
+			// The mock keeps no comments sessions, so there is none to end.
+			if _, err := m.findAuthor(parts[3]); err != nil {
+				return nil, err
+			}
+			return calmlens.JSON{}, nil
 		case route == "hash-lists" && method == "GET":
 			return m.listHashLists(q)
 		case route == "hash-lists" && method == "POST":

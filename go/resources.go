@@ -721,6 +721,21 @@ func (s *AuthorsService) DeleteAvatar(ctx context.Context, options AuthorIDOptio
 	return &result, nil
 }
 
+// EndSessions signs a reader of hosted Comments out everywhere, such as when they sign out of
+// your site or their account is suspended: every comments session they hold ends at once, and
+// they can sign in again. An author who isn't a reader has no sessions, so nothing changes.
+func (s *AuthorsService) EndSessions(ctx context.Context, options AuthorIDOptions) error {
+	ctx, paramsErr := withCall(ctx, "authors.endSessions", options.Params)
+	if paramsErr != nil {
+		return paramsErr
+	}
+	authorID, err := segment(options.AuthorID)
+	if err != nil {
+		return err
+	}
+	return s.c.request(ctx, "DELETE", s.c.project("authors/"+authorID+"/sessions"), nil, nil, nil)
+}
+
 func (s *AuthorsService) authorRequest(ctx context.Context, method, id string, body any) (*Author, error) {
 	authorID, err := segment(id)
 	if err != nil {

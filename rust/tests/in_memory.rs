@@ -2120,7 +2120,11 @@ async fn receives_browser_uploads_through_an_uploader() {
     assert_eq!(error.code(), &ErrorCode::UploadTokenInvalid);
     let token = mock
         .upload_tokens()
-        .sign(SignUploadToken::new(&avatar).external_id("user-42"))
+        .sign(
+            SignUploadToken::new(&avatar)
+                .external_id("user-42")
+                .author_id("author-42"),
+        )
         .unwrap();
     let with_token = png.upload_token(token.token);
     let asset = mock
@@ -2130,12 +2134,14 @@ async fn receives_browser_uploads_through_an_uploader() {
     assert_eq!(
         (
             asset.external_id.as_deref(),
+            asset.author_id.as_deref(),
             &asset.visibility,
             asset.uploader_id.as_deref(),
             asset.site_id.as_deref()
         ),
         (
             Some("user-42"),
+            Some("author-42"),
             &Visibility::Public,
             Some(avatar.as_str()),
             Some(site.as_str())

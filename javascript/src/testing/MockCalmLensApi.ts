@@ -194,6 +194,7 @@ const MOCK_OPERATIONS = [
   "authors.delete",
   "authors.export",
   "authors.deleteAvatar",
+  "authors.endSessions",
   "hashLists.list",
   "hashLists.retrieve",
   "hashLists.create",
@@ -1511,6 +1512,8 @@ const operationsOf = (request: MockRequest): MockCalmLensOperation[] => {
       return ["authors.export"];
     if (segments[2] === "authors" && segments[4] === "avatar" && segments.length === 5)
       return ["authors.deleteAvatar"];
+    if (segments[2] === "authors" && segments[4] === "sessions" && segments.length === 5)
+      return ["authors.endSessions"];
     if (segments[2] === "authors" && segments.length === 4) {
       return method === "GET"
         ? ["authors.retrieve"]
@@ -2660,6 +2663,11 @@ export class MockCalmLensApi {
         // The mock keeps no pictures, so there is none to remove.
         if (itemAction === "avatar" && method === "DELETE")
           return [200, await this.toAuthor(this.findAuthor(itemId))];
+        // The mock keeps no comments sessions, so there is none to end.
+        if (itemAction === "sessions" && method === "DELETE") {
+          this.findAuthor(itemId);
+          return [200, {}];
+        }
       }
       if (
         collection === "assets" &&
@@ -5911,8 +5919,13 @@ export class MockCalmLensApi {
         details: { field: "externalId" },
       });
     }
+    // Like the API, a browser upload's author is the one its token was signed for.
+    const tokenAuthorId = claims?.a;
+    if (fields.authorId && fields.authorId !== tokenAuthorId) {
+      throw fail(API_ERROR_CODES.UPLOADER_FIELD_NOT_ALLOWED, { details: { field: "authorId" } });
+    }
     // Like the API, a browser can't set the fields its server sets.
-    for (const field of ["metadata", "tags", "authorId", "context", "processingOptions"] as const) {
+    for (const field of ["metadata", "tags", "context", "processingOptions"] as const) {
       if (fields[field] !== undefined && fields[field] !== null) {
         throw fail(API_ERROR_CODES.UPLOADER_FIELD_NOT_ALLOWED, { details: { field } });
       }
@@ -5947,6 +5960,7 @@ export class MockCalmLensApi {
       {
         ...fields,
         externalId: tokenExternalId,
+        authorId: tokenAuthorId,
         uploaderId,
         siteId: site?.id,
         visibility: uploader.visibility ?? "public",

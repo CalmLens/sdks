@@ -145,12 +145,12 @@ impl Backend {
     /// Checks a browser upload through uploader `uploader_id` before it is created, as the API does:
     /// the uploader must exist, and one whose access is `token` (or any upload sending a token)
     /// needs `token`, signed with the mock's key for this uploader, unexpired and unused. Returns
-    /// the external ID the token sets and its nonce.
+    /// the external ID and author ID the token sets and its nonce.
     pub(crate) fn check_uploader_upload(
         &self,
         uploader_id: &str,
         token: Option<&str>,
-    ) -> crate::Result<(Option<String>, Option<String>)> {
+    ) -> crate::Result<(Option<String>, Option<String>, Option<String>)> {
         let error = |code: ErrorCode| {
             let status = code.http_status().map_or(400, |status| status.as_u16());
             crate::Error::new(code.clone(), code.as_str()).with_http_status(status)
@@ -162,7 +162,7 @@ impl Backend {
             .find(|uploader| uploader["id"] == uploader_id)
             .ok_or_else(|| error(ErrorCode::UploaderNotFound))?;
         if token.is_none() && uploader["access"] != "token" {
-            return Ok((None, None));
+            return Ok((None, None, None));
         }
         let claims = read_upload_token(token.unwrap_or(""), &self.options.api_key)
             .filter(|claims| {
@@ -200,7 +200,8 @@ impl Backend {
             return Err(error(ErrorCode::UploadTokenUsed));
         }
         let external_id = claims["x"].as_str().map(str::to_owned);
-        Ok((external_id, Some(nonce)))
+        let author_id = claims["a"].as_str().map(str::to_owned);
+        Ok((external_id, author_id, Some(nonce)))
     }
 
     /// An API-key upload through an uploader, as the API applies it: the uploader gives the site,

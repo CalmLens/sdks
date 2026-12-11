@@ -2602,6 +2602,345 @@
       "isTest": true
     },
     {
+      "name": "every event type: comment.posted",
+      "body": "{\"id\":\"evt_commentpostedxxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"comment.posted\",\"severity\":\"low\",\"title\":\"New comment on article-1842\",\"description\":\"Readers can see it.\",\"resource\":null,\"facts\":[{\"key\":\"site-id\",\"value\":\"site_7Wb3Xm9Rk2Lq4Vt8Np6C\"},{\"key\":\"thread-id\",\"value\":\"cthr_4Np8Xm2Rk7Lq9Vt3Wb5C\"},{\"key\":\"thread-key\",\"value\":\"article-1842\"},{\"key\":\"comment-id\",\"value\":\"cmt_9Vt2Xm7Rk4Lq3Wb8Np6C\"},{\"key\":\"author-id\",\"value\":\"cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C\"},{\"key\":\"parent-id\",\"value\":null},{\"key\":\"status\",\"value\":\"published\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "secret": "key",
+      "timestamp": "1700000000",
+      "signature": "v1=48702e11b1f4248421f9eadfda0c520f1013e654363142e62bd118243375946a",
+      "now": 1700000000,
+      "expected": {
+        "id": "evt_commentpostedxxxxxxx",
+        "projectId": "project-1",
+        "actor": {
+          "type": "automated",
+          "id": null
+        },
+        "type": "comment.posted",
+        "severity": "low",
+        "title": "New comment on article-1842",
+        "description": "Readers can see it.",
+        "resource": null,
+        "facts": [
+          {
+            "key": "site-id",
+            "value": "site_7Wb3Xm9Rk2Lq4Vt8Np6C"
+          },
+          {
+            "key": "thread-id",
+            "value": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C"
+          },
+          {
+            "key": "thread-key",
+            "value": "article-1842"
+          },
+          {
+            "key": "comment-id",
+            "value": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C"
+          },
+          {
+            "key": "author-id",
+            "value": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C"
+          },
+          {
+            "key": "parent-id",
+            "value": null
+          },
+          {
+            "key": "status",
+            "value": "published"
+          },
+          {
+            "key": "test",
+            "value": true
+          }
+        ],
+        "createdAt": 1700000000000
+      },
+      "isTest": true
+    },
+    {
+      "name": "every event type: comment.removed",
+      "body": "{\"id\":\"evt_commentremovedxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"comment.removed\",\"severity\":\"low\",\"title\":\"Comment removed on article-1842\",\"description\":\"A member or API key took it down.\",\"resource\":null,\"facts\":[{\"key\":\"site-id\",\"value\":\"site_7Wb3Xm9Rk2Lq4Vt8Np6C\"},{\"key\":\"thread-id\",\"value\":\"cthr_4Np8Xm2Rk7Lq9Vt3Wb5C\"},{\"key\":\"thread-key\",\"value\":\"article-1842\"},{\"key\":\"comment-id\",\"value\":\"cmt_9Vt2Xm7Rk4Lq3Wb8Np6C\"},{\"key\":\"author-id\",\"value\":\"cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C\"},{\"key\":\"removed-by\",\"value\":\"moderator\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "secret": "key",
+      "timestamp": "1700000000",
+      "signature": "v1=03d8ba5c14000c49081c460f6cd4853c4f515fa37dcb310cff853ab63059994e",
+      "now": 1700000000,
+      "expected": {
+        "id": "evt_commentremovedxxxxxx",
+        "projectId": "project-1",
+        "actor": {
+          "type": "automated",
+          "id": null
+        },
+        "type": "comment.removed",
+        "severity": "low",
+        "title": "Comment removed on article-1842",
+        "description": "A member or API key took it down.",
+        "resource": null,
+        "facts": [
+          {
+            "key": "site-id",
+            "value": "site_7Wb3Xm9Rk2Lq4Vt8Np6C"
+          },
+          {
+            "key": "thread-id",
+            "value": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C"
+          },
+          {
+            "key": "thread-key",
+            "value": "article-1842"
+          },
+          {
+            "key": "comment-id",
+            "value": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C"
+          },
+          {
+            "key": "author-id",
+            "value": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C"
+          },
+          {
+            "key": "removed-by",
+            "value": "moderator"
+          },
+          {
+            "key": "test",
+            "value": true
+          }
+        ],
+        "createdAt": 1700000000000
+      },
+      "isTest": true
+    },
+    {
+      "name": "every event type: comment.restored",
+      "body": "{\"id\":\"evt_commentrestoredxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"comment.restored\",\"severity\":\"low\",\"title\":\"Comment restored on article-1842\",\"description\":\"It's back, with the status its moderation decision gives it.\",\"resource\":null,\"facts\":[{\"key\":\"site-id\",\"value\":\"site_7Wb3Xm9Rk2Lq4Vt8Np6C\"},{\"key\":\"thread-id\",\"value\":\"cthr_4Np8Xm2Rk7Lq9Vt3Wb5C\"},{\"key\":\"thread-key\",\"value\":\"article-1842\"},{\"key\":\"comment-id\",\"value\":\"cmt_9Vt2Xm7Rk4Lq3Wb8Np6C\"},{\"key\":\"author-id\",\"value\":\"cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C\"},{\"key\":\"status\",\"value\":\"published\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "secret": "key",
+      "timestamp": "1700000000",
+      "signature": "v1=e27aaf97d8b2b7639551f0c406be4e79779e6a7e12af08ed94aceed35e712d81",
+      "now": 1700000000,
+      "expected": {
+        "id": "evt_commentrestoredxxxxx",
+        "projectId": "project-1",
+        "actor": {
+          "type": "automated",
+          "id": null
+        },
+        "type": "comment.restored",
+        "severity": "low",
+        "title": "Comment restored on article-1842",
+        "description": "It's back, with the status its moderation decision gives it.",
+        "resource": null,
+        "facts": [
+          {
+            "key": "site-id",
+            "value": "site_7Wb3Xm9Rk2Lq4Vt8Np6C"
+          },
+          {
+            "key": "thread-id",
+            "value": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C"
+          },
+          {
+            "key": "thread-key",
+            "value": "article-1842"
+          },
+          {
+            "key": "comment-id",
+            "value": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C"
+          },
+          {
+            "key": "author-id",
+            "value": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C"
+          },
+          {
+            "key": "status",
+            "value": "published"
+          },
+          {
+            "key": "test",
+            "value": true
+          }
+        ],
+        "createdAt": 1700000000000
+      },
+      "isTest": true
+    },
+    {
+      "name": "every event type: comment.featured",
+      "body": "{\"id\":\"evt_commentfeaturedxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"comment.featured\",\"severity\":\"low\",\"title\":\"Comment featured on article-1842\",\"description\":\"It shows first in its thread.\",\"resource\":null,\"facts\":[{\"key\":\"site-id\",\"value\":\"site_7Wb3Xm9Rk2Lq4Vt8Np6C\"},{\"key\":\"thread-id\",\"value\":\"cthr_4Np8Xm2Rk7Lq9Vt3Wb5C\"},{\"key\":\"thread-key\",\"value\":\"article-1842\"},{\"key\":\"comment-id\",\"value\":\"cmt_9Vt2Xm7Rk4Lq3Wb8Np6C\"},{\"key\":\"author-id\",\"value\":\"cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "secret": "key",
+      "timestamp": "1700000000",
+      "signature": "v1=f8817ed165e9a7b7c09f8211caf484587dd192dddcd003b5b7fa13f4401b8266",
+      "now": 1700000000,
+      "expected": {
+        "id": "evt_commentfeaturedxxxxx",
+        "projectId": "project-1",
+        "actor": {
+          "type": "automated",
+          "id": null
+        },
+        "type": "comment.featured",
+        "severity": "low",
+        "title": "Comment featured on article-1842",
+        "description": "It shows first in its thread.",
+        "resource": null,
+        "facts": [
+          {
+            "key": "site-id",
+            "value": "site_7Wb3Xm9Rk2Lq4Vt8Np6C"
+          },
+          {
+            "key": "thread-id",
+            "value": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C"
+          },
+          {
+            "key": "thread-key",
+            "value": "article-1842"
+          },
+          {
+            "key": "comment-id",
+            "value": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C"
+          },
+          {
+            "key": "author-id",
+            "value": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C"
+          },
+          {
+            "key": "test",
+            "value": true
+          }
+        ],
+        "createdAt": 1700000000000
+      },
+      "isTest": true
+    },
+    {
+      "name": "every event type: comment-thread.closed",
+      "body": "{\"id\":\"evt_commentthreadclosedx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"comment-thread.closed\",\"severity\":\"low\",\"title\":\"Thread article-1842 closed\",\"description\":\"Readers still see its comments but can't post.\",\"resource\":null,\"facts\":[{\"key\":\"site-id\",\"value\":\"site_7Wb3Xm9Rk2Lq4Vt8Np6C\"},{\"key\":\"thread-id\",\"value\":\"cthr_4Np8Xm2Rk7Lq9Vt3Wb5C\"},{\"key\":\"thread-key\",\"value\":\"article-1842\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "secret": "key",
+      "timestamp": "1700000000",
+      "signature": "v1=42b38dee3fa36c7c4d038a69711a40d977ab08ebb7a765b101cee6c57d7b38ce",
+      "now": 1700000000,
+      "expected": {
+        "id": "evt_commentthreadclosedx",
+        "projectId": "project-1",
+        "actor": {
+          "type": "automated",
+          "id": null
+        },
+        "type": "comment-thread.closed",
+        "severity": "low",
+        "title": "Thread article-1842 closed",
+        "description": "Readers still see its comments but can't post.",
+        "resource": null,
+        "facts": [
+          {
+            "key": "site-id",
+            "value": "site_7Wb3Xm9Rk2Lq4Vt8Np6C"
+          },
+          {
+            "key": "thread-id",
+            "value": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C"
+          },
+          {
+            "key": "thread-key",
+            "value": "article-1842"
+          },
+          {
+            "key": "test",
+            "value": true
+          }
+        ],
+        "createdAt": 1700000000000
+      },
+      "isTest": true
+    },
+    {
+      "name": "every event type: comment-thread.reopened",
+      "body": "{\"id\":\"evt_commentthreadreopene\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"comment-thread.reopened\",\"severity\":\"low\",\"title\":\"Thread article-1842 reopened\",\"description\":\"Readers can post in it again.\",\"resource\":null,\"facts\":[{\"key\":\"site-id\",\"value\":\"site_7Wb3Xm9Rk2Lq4Vt8Np6C\"},{\"key\":\"thread-id\",\"value\":\"cthr_4Np8Xm2Rk7Lq9Vt3Wb5C\"},{\"key\":\"thread-key\",\"value\":\"article-1842\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "secret": "key",
+      "timestamp": "1700000000",
+      "signature": "v1=7500a2dc803042124ccb8e924a2c1062023284752c87368f1b5e3e0a91e04e13",
+      "now": 1700000000,
+      "expected": {
+        "id": "evt_commentthreadreopene",
+        "projectId": "project-1",
+        "actor": {
+          "type": "automated",
+          "id": null
+        },
+        "type": "comment-thread.reopened",
+        "severity": "low",
+        "title": "Thread article-1842 reopened",
+        "description": "Readers can post in it again.",
+        "resource": null,
+        "facts": [
+          {
+            "key": "site-id",
+            "value": "site_7Wb3Xm9Rk2Lq4Vt8Np6C"
+          },
+          {
+            "key": "thread-id",
+            "value": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C"
+          },
+          {
+            "key": "thread-key",
+            "value": "article-1842"
+          },
+          {
+            "key": "test",
+            "value": true
+          }
+        ],
+        "createdAt": 1700000000000
+      },
+      "isTest": true
+    },
+    {
+      "name": "every event type: comment-site.import-completed",
+      "body": "{\"id\":\"evt_commentsiteimportcom\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"comment-site.import-completed\",\"severity\":\"low\",\"title\":\"Comment import finished\",\"description\":\"Imported: 498. Skipped: 2. Failed: 0.\",\"resource\":null,\"facts\":[{\"key\":\"site-id\",\"value\":\"site_7Wb3Xm9Rk2Lq4Vt8Np6C\"},{\"key\":\"imported\",\"value\":498},{\"key\":\"skipped\",\"value\":2},{\"key\":\"failed\",\"value\":0},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "secret": "key",
+      "timestamp": "1700000000",
+      "signature": "v1=50db82d56460e5e7a21fd480afc975292fab540cbd5a73b24a86c7efd4c26de0",
+      "now": 1700000000,
+      "expected": {
+        "id": "evt_commentsiteimportcom",
+        "projectId": "project-1",
+        "actor": {
+          "type": "automated",
+          "id": null
+        },
+        "type": "comment-site.import-completed",
+        "severity": "low",
+        "title": "Comment import finished",
+        "description": "Imported: 498. Skipped: 2. Failed: 0.",
+        "resource": null,
+        "facts": [
+          {
+            "key": "site-id",
+            "value": "site_7Wb3Xm9Rk2Lq4Vt8Np6C"
+          },
+          {
+            "key": "imported",
+            "value": 498
+          },
+          {
+            "key": "skipped",
+            "value": 2
+          },
+          {
+            "key": "failed",
+            "value": 0
+          },
+          {
+            "key": "test",
+            "value": true
+          }
+        ],
+        "createdAt": 1700000000000
+      },
+      "isTest": true
+    },
+    {
       "name": "every event type: project.member-joined",
       "body": "{\"id\":\"evt_projectmemberjoinedx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"user\",\"id\":\"user_4Rk9Xm2Lq7Vt3Wb8Np6C\"},\"type\":\"project.member-joined\",\"severity\":\"low\",\"title\":\"alex@example.com joined the project\",\"description\":\"Joined with the editor role.\",\"resource\":null,\"facts\":[{\"key\":\"member-user-id\",\"value\":\"user_7Tq2Wm9Lk4Xr8Vb3Np6C\"},{\"key\":\"member-name\",\"value\":\"alex@example.com\"},{\"key\":\"role\",\"value\":\"editor\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",

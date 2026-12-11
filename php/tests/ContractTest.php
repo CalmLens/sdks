@@ -169,7 +169,8 @@ final class ContractTest extends TestCase
         return match (true) {
             // What the method returns when it isn't the response body.
             array_key_exists('result', $fixture) => $fixture['result'],
-            str_ends_with($fixture['operation'], '.delete'), $fixture['operation'] === 'hashLists.removeEntry' => null,
+            str_ends_with($fixture['operation'], '.delete'), $fixture['operation'] === 'hashLists.removeEntry',
+            $fixture['operation'] === 'authors.endSessions' => null,
             $fixture['operation'] === 'ensureLenses' => $fixture['response']['lenses'],
             default => $fixture['response'],
         };

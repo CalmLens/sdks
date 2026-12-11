@@ -124,7 +124,7 @@ class ContractTest {
       if (fixture.has("inputContract")) Fixtures.assertSignature(client, operation, fixture.getAsJsonObject("options"));
       // A fixture's result is what the method returns when it isn't the response body.
       JsonElement response = fixture.has("result") ? fixture.get("result") : fixture.get("response");
-      JsonElement expected = operation.endsWith(".delete") || operation.equals("hashLists.removeEntry") ? JsonNull.INSTANCE
+      JsonElement expected = operation.endsWith(".delete") || operation.equals("hashLists.removeEntry") || operation.equals("authors.endSessions") ? JsonNull.INSTANCE
           : operation.equals("ensureLenses") ? response.getAsJsonObject().get("lenses") : response;
       // The same request and result through the synchronous client and its asynchronous form.
       for (boolean async : new boolean[] {false, true}) {
@@ -421,6 +421,7 @@ class ContractTest {
   private static UploadTokenSignParams tokenOptions(JsonObject options) {
     UploadTokenSignParams.Builder typed = UploadTokenSignParams.builder().setUploaderId(options.get("uploaderId").getAsString());
     if (options.has("externalId")) typed.setExternalId(options.get("externalId").getAsString());
+    if (options.has("authorId")) typed.setAuthorId(options.get("authorId").getAsString());
     if (options.has("expiresIn")) typed.setExpiresIn(options.get("expiresIn").getAsInt());
     return typed.build();
   }
@@ -606,11 +607,12 @@ class ContractTest {
         String secret = java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(c.get("apiKey").getAsString().getBytes(StandardCharsets.UTF_8)));
         try {
           JsonElement claims = JsonParser.parseString(new String(java.util.Base64.getUrlDecoder().decode(body), StandardCharsets.UTF_8));
-          // Version 1 claims: the preset, key prefix, integer expiry and nonce, and an optional external ID.
+          // Version 1 claims: the preset, key prefix, integer expiry and nonce, and an optional external ID and author ID.
           boolean wellFormed = claims instanceof JsonObject decoded && decoded.get("v") instanceof JsonPrimitive v && v.isNumber() && v.getAsDouble() == 1
               && decoded.get("u") instanceof JsonPrimitive u && u.isString() && decoded.get("k") instanceof JsonPrimitive k && k.isString()
               && decoded.get("e") instanceof JsonPrimitive e && e.isNumber() && e.getAsDouble() == Math.floor(e.getAsDouble())
-              && decoded.get("n") instanceof JsonPrimitive n && n.isString() && (!decoded.has("x") || decoded.get("x") instanceof JsonPrimitive x && x.isString());
+              && decoded.get("n") instanceof JsonPrimitive n && n.isString() && (!decoded.has("x") || decoded.get("x") instanceof JsonPrimitive x && x.isString())
+              && (!decoded.has("a") || decoded.get("a") instanceof JsonPrimitive a && a.isString());
           verified = wellFormed && signature.equals(hmacHex(secret, context + body));
         } catch (RuntimeException malformed) {
           verified = false;

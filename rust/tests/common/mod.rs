@@ -204,6 +204,7 @@ fn invoke_operation<'a>(
         "authors.delete" => call!(client.authors().delete(input(options)?)),
         "authors.export" => call!(client.authors().export(input(options)?)),
         "authors.deleteAvatar" => call!(client.authors().delete_avatar(input(options)?)),
+        "authors.endSessions" => call!(client.authors().end_sessions(input(options)?)),
         "hashLists.list" => call!(client.hash_lists().list(input(options)?)),
         "hashLists.retrieve" => call!(client.hash_lists().retrieve(input(options)?)),
         "hashLists.create" => call!(client.hash_lists().create(input(options)?)),

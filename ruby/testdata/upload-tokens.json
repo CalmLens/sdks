@@ -56,6 +56,60 @@
       }
     },
     {
+      "name": "author ID and external ID",
+      "apiKey": "clsk_use_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHabcdef",
+      "options": {
+        "uploaderId": "upl_4Lk8Qw2Xm9Rt5Vb3Nc7P",
+        "externalId": "post-42",
+        "authorId": "user-7"
+      },
+      "now": 1700000000000,
+      "nonce": "00000000-0000-4000-8000-000000000001",
+      "expected": {
+        "token": "clut_eyJ2IjoxLCJ1IjoidXBsXzRMazhRdzJYbTlSdDVWYjNOYzdQIiwiayI6ImNsc2tfdXNlX2FiY2QiLCJlIjoxNzAwMDAwNjAwMDAwLCJuIjoiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwieCI6InBvc3QtNDIiLCJhIjoidXNlci03In0.ccaff06d5ef086449d15fe6d96593f65e456c9bd95e9ca1c69e688df87462ff9",
+        "expiresAt": 1700000600000,
+        "claims": {
+          "v": 1,
+          "u": "upl_4Lk8Qw2Xm9Rt5Vb3Nc7P",
+          "k": "clsk_use_abcd",
+          "e": 1700000600000,
+          "n": "00000000-0000-4000-8000-000000000001",
+          "x": "post-42",
+          "a": "user-7"
+        },
+        "body": "eyJ2IjoxLCJ1IjoidXBsXzRMazhRdzJYbTlSdDVWYjNOYzdQIiwiayI6ImNsc2tfdXNlX2FiY2QiLCJlIjoxNzAwMDAwNjAwMDAwLCJuIjoiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwieCI6InBvc3QtNDIiLCJhIjoidXNlci03In0",
+        "bodyJson": "{\"v\":1,\"u\":\"upl_4Lk8Qw2Xm9Rt5Vb3Nc7P\",\"k\":\"clsk_use_abcd\",\"e\":1700000600000,\"n\":\"00000000-0000-4000-8000-000000000001\",\"x\":\"post-42\",\"a\":\"user-7\"}",
+        "signingSecret": "0f0cf99015b87fb626aac8b5174a54ffa8b571f61419a1e692d59022105218d1",
+        "signature": "ccaff06d5ef086449d15fe6d96593f65e456c9bd95e9ca1c69e688df87462ff9"
+      }
+    },
+    {
+      "name": "author ID alone",
+      "apiKey": "clsk_use_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHabcdef",
+      "options": {
+        "uploaderId": "upl_4Lk8Qw2Xm9Rt5Vb3Nc7P",
+        "authorId": "usér/7 🌍"
+      },
+      "now": 1700000000000,
+      "nonce": "00000000-0000-4000-8000-000000000001",
+      "expected": {
+        "token": "clut_eyJ2IjoxLCJ1IjoidXBsXzRMazhRdzJYbTlSdDVWYjNOYzdQIiwiayI6ImNsc2tfdXNlX2FiY2QiLCJlIjoxNzAwMDAwNjAwMDAwLCJuIjoiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwiYSI6InVzw6lyLzcg8J-MjSJ9.0141d24d3ad13e9a3d2db6d6008319cc8df007c8ae7ebab06c192336984f8267",
+        "expiresAt": 1700000600000,
+        "claims": {
+          "v": 1,
+          "u": "upl_4Lk8Qw2Xm9Rt5Vb3Nc7P",
+          "k": "clsk_use_abcd",
+          "e": 1700000600000,
+          "n": "00000000-0000-4000-8000-000000000001",
+          "a": "usér/7 🌍"
+        },
+        "body": "eyJ2IjoxLCJ1IjoidXBsXzRMazhRdzJYbTlSdDVWYjNOYzdQIiwiayI6ImNsc2tfdXNlX2FiY2QiLCJlIjoxNzAwMDAwNjAwMDAwLCJuIjoiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwiYSI6InVzw6lyLzcg8J-MjSJ9",
+        "bodyJson": "{\"v\":1,\"u\":\"upl_4Lk8Qw2Xm9Rt5Vb3Nc7P\",\"k\":\"clsk_use_abcd\",\"e\":1700000600000,\"n\":\"00000000-0000-4000-8000-000000000001\",\"a\":\"usér/7 🌍\"}",
+        "signingSecret": "0f0cf99015b87fb626aac8b5174a54ffa8b571f61419a1e692d59022105218d1",
+        "signature": "0141d24d3ad13e9a3d2db6d6008319cc8df007c8ae7ebab06c192336984f8267"
+      }
+    },
+    {
       "name": "shortest lifetime",
       "apiKey": "clsk_use_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHabcdef",
       "options": {
@@ -263,6 +317,15 @@
       "options": {
         "uploaderId": "upl_4Lk8Qw2Xm9Rt5Vb3Nc7P",
         "externalId": ""
+      },
+      "error": "sdk/invalid-argument"
+    },
+    {
+      "name": "empty author ID",
+      "apiKey": "clsk_use_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHabcdef",
+      "options": {
+        "uploaderId": "upl_4Lk8Qw2Xm9Rt5Vb3Nc7P",
+        "authorId": ""
       },
       "error": "sdk/invalid-argument"
     },

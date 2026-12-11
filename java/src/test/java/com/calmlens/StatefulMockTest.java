@@ -792,13 +792,14 @@ class StatefulMockTest {
     Site site = site(mock, "https://app.example");
     Uploader preset = mock.client().uploaders().ensure(List.of(UploaderParams.builder().setKey("avatars").setName("Avatars")
         .setSiteId(site.getId()).setFolderId(folder.getId()).build())).getUploaders().get(0);
-    String token = mock.client().uploadTokens().sign(UploadTokenSignParams.builder().setUploaderId(preset.getId()).setExternalId("avatar-1").build()).getToken();
+    String token = mock.client().uploadTokens().sign(UploadTokenSignParams.builder().setUploaderId(preset.getId()).setExternalId("avatar-1").setAuthorId("user-7").build()).getToken();
     MockCalmLensServerClient.BrowserUpload photo = MockCalmLensServerClient.BrowserUpload.of("me.png", PNG, "image/png").withOrigin("https://app.example");
 
     String start = mock.client().events().list().getNextCursor();
     Asset asset = mock.receiveBrowserUpload(preset.getId(), photo.withToken(token));
     assertEquals(Optional.of(preset.getId()), asset.getUploaderId());
     assertEquals(Optional.of("avatar-1"), asset.getExternalId());
+    assertEquals(Optional.of("user-7"), asset.getAuthorId());
     assertEquals(Optional.of(folder.getId()), asset.getFolderId());
     assertEquals(Optional.of(site.getId()), asset.getSiteId());
     // The server sees it like any upload: stored and processed.

@@ -136,6 +136,20 @@ final class Authors extends Resource
         return $this->model(Author::class, $this->session->request('DELETE', $path, options: $request));
     }
 
+    /**
+     * Signs a reader of hosted Comments out everywhere, such as when they sign out of your site or
+     * their account is suspended: every comments session they hold ends at once, and they can sign
+     * in again. An author who isn't a reader has no sessions, so nothing changes.
+     *
+     * @param array{authorId: string} $params
+     * @param RequestOptions $requestOptions
+     */
+    public function endSessions(array $params, array $requestOptions = []): void
+    {
+        [$api, $request] = $this->split($params, __FUNCTION__, $requestOptions);
+        $this->session->request('DELETE', $this->authorPath($api) . '/sessions', options: $request);
+    }
+
     /** `/projects/:projectId/authors/:authorId`, taking `authorId` out of the params to send. */
     private function authorPath(array &$api): string
     {

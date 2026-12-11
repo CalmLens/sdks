@@ -4630,6 +4630,28 @@
           }
         },
         {
+          "operation": "authors.endSessions",
+          "args": {
+            "authorId": "user/42 é"
+          },
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "authors.retrieve",
+          "args": {
+            "authorId": "user/42 é"
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "status": "banned",
+              "revision": 3
+            }
+          }
+        },
+        {
           "operation": "authors.delete",
           "args": {
             "authorId": "user/42 é"
@@ -4680,6 +4702,19 @@
         },
         {
           "operation": "authors.delete",
+          "args": {
+            "authorId": "user/42 é"
+          },
+          "expect": {
+            "error": {
+              "code": "author/not-found",
+              "status": 404,
+              "kind": "not-found"
+            }
+          }
+        },
+        {
+          "operation": "authors.endSessions",
           "args": {
             "authorId": "user/42 é"
           },
@@ -5854,6 +5889,31 @@
             "result": {
               "profile.name": "Priya",
               "profile.avatar": null
+            }
+          }
+        },
+        {
+          "operation": "authors.endSessions",
+          "args": {
+            "authorId": {
+              "$ref": "authors.items.1.authorId"
+            }
+          },
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "authors.retrieve",
+          "args": {
+            "authorId": {
+              "$ref": "authors.items.1.authorId"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "profile.name": "Priya"
             }
           }
         },
@@ -18790,6 +18850,13 @@
           "args": {
             "failure": "transport-error",
             "operation": "authors.deleteAvatar"
+          }
+        },
+        {
+          "operation": "mock.failNext",
+          "args": {
+            "failure": "transport-error",
+            "operation": "authors.endSessions"
           }
         },
         {

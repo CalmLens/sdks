@@ -142,6 +142,7 @@ exported = client.authors.export(reader.author_id)
 [exported.author.profile&.name, exported.comments.map(&:thread_key), exported.likes.map(&:comment_id)]
 avatar = client.authors.delete_avatar(reader.author_id).profile&.avatar
 [avatar.asset_id, avatar.source, avatar.status, avatar.url] if avatar
+client.authors.end_sessions(reader.author_id)
 client.authors.delete(reader.author_id)
 domain = client.domains.create(hostname: 'images.dailybugle.example', site_id: site.id, cloudinary_paths: true)
 domain.dns_record.value
@@ -215,7 +216,7 @@ commenter_token = client.commenter_tokens.sign(site_id: 'site_1', expires_in_sec
                                                user: { id: 'user-42', name: 'Priya', avatar_url: 'https://example.com/42.png' })
 commenter_token.expires_at
 CalmLens::MockServerClient.sign_commenter_token('clsk_test', { site_id: 'site_1', user: { id: 'u', name: 'P' } }, now: 0).token
-token = client.upload_tokens.sign(uploader_id: 'upl_1', external_id: 'post-42', expires_in: 120).token
+token = client.upload_tokens.sign(uploader_id: 'upl_1', external_id: 'post-42', author_id: 'user-42', expires_in: 120).token
 
 url = client.cdn.get_asset_url(asset_id: 'post-1', resource: 'preview', lens: lens.identifier, viewer_claims: { age_confirmed: true })
 renditions = asset.content.hls&.renditions&.map { |rendition| [rendition.kind, rendition.bandwidth] }

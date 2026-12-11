@@ -28,6 +28,10 @@ type SignUploadTokenOptions struct {
 	UploaderID string
 	// ExternalID becomes the external ID of the uploaded asset when set (must not be empty).
 	ExternalID *string
+	// AuthorID is your ID for the person uploading (must not be empty). The uploaded asset gets it
+	// as its author ID, so moderation counts it towards their strikes, and the browser can't name
+	// another author.
+	AuthorID *string
 	// ExpiresIn is the token's lifetime in seconds, at least 1; the API accepts up to 3600. Zero
 	// means 600.
 	ExpiresIn int
@@ -47,6 +51,7 @@ type uploadTokenClaims struct {
 	E int64  `json:"e"`
 	N string `json:"n"`
 	X string `json:"x,omitempty"`
+	A string `json:"a,omitempty"`
 }
 
 // Sign signs a single-use token with the client's API key. A browser can use it as the
@@ -86,6 +91,9 @@ func signUploadToken(apiKey string, options SignUploadTokenOptions, now time.Tim
 	if options.ExternalID != nil && *options.ExternalID == "" {
 		return nil, invalid(CodeSDKInvalidArgument, "ExternalID must be a non-empty string")
 	}
+	if options.AuthorID != nil && *options.AuthorID == "" {
+		return nil, invalid(CodeSDKInvalidArgument, "AuthorID must be a non-empty string")
+	}
 	prefixLength := 8
 	if strings.HasPrefix(apiKey, "clsk_") {
 		prefixLength = 13
@@ -97,6 +105,9 @@ func signUploadToken(apiKey string, options SignUploadTokenOptions, now time.Tim
 	claims := uploadTokenClaims{V: 1, U: options.UploaderID, K: apiKey[:prefixLength], E: expiresAt, N: nonce}
 	if options.ExternalID != nil {
 		claims.X = *options.ExternalID
+	}
+	if options.AuthorID != nil {
+		claims.A = *options.AuthorID
 	}
 	// Encoded as JSON.stringify writes it: raw UTF-8, and no escaping of <, > or &.
 	encoded, err := encodeJSON(claims)

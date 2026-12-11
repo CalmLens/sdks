@@ -603,6 +603,20 @@ string_enum! {
         AuthorProfileChanged = "author.profile-changed",
         /// `author.deleted`.
         AuthorDeleted = "author.deleted",
+        /// `comment.posted`: a reader posted a comment or reply on hosted Comments.
+        CommentPosted = "comment.posted",
+        /// `comment.removed`.
+        CommentRemoved = "comment.removed",
+        /// `comment.restored`.
+        CommentRestored = "comment.restored",
+        /// `comment.featured`.
+        CommentFeatured = "comment.featured",
+        /// `comment-thread.closed`.
+        CommentThreadClosed = "comment-thread.closed",
+        /// `comment-thread.reopened`.
+        CommentThreadReopened = "comment-thread.reopened",
+        /// `comment-site.import-completed`: a batch of imported comments finished.
+        CommentSiteImportCompleted = "comment-site.import-completed",
         /// `project.member-joined`.
         ProjectMemberJoined = "project.member-joined",
         /// `project.member-removed`.
@@ -5307,6 +5321,22 @@ string_enum! {
         AvatarUrl = "avatar-url",
         /// The `deleted-by` fact.
         DeletedBy = "deleted-by",
+        /// The `thread-id` fact.
+        ThreadId = "thread-id",
+        /// The `thread-key` fact.
+        ThreadKey = "thread-key",
+        /// The `comment-id` fact.
+        CommentId = "comment-id",
+        /// The `parent-id` fact.
+        ParentId = "parent-id",
+        /// The `removed-by` fact.
+        RemovedBy = "removed-by",
+        /// The `imported` fact.
+        Imported = "imported",
+        /// The `skipped` fact.
+        Skipped = "skipped",
+        /// The `failed` fact.
+        Failed = "failed",
     }
 }
 
@@ -7311,6 +7341,11 @@ pub struct SignUploadToken {
     /// The external ID the uploaded asset gets. Must not be empty.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub external_id: Option<String>,
+    /// Your ID for the person uploading. The uploaded asset gets it as its author ID, so
+    /// moderation counts it towards their strikes, and the browser can't name another author.
+    /// Must not be empty.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub author_id: Option<String>,
     /// The token's lifetime in seconds, from 1 to 3600. Defaults to 600.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub expires_in: Option<u32>,
@@ -7322,6 +7357,7 @@ impl SignUploadToken {
         Self {
             uploader_id: Default::default(),
             external_id: Default::default(),
+            author_id: Default::default(),
             expires_in: Default::default(),
         }
     }
@@ -7330,6 +7366,13 @@ impl SignUploadToken {
     /// The external ID the uploaded asset gets. Must not be empty.
     pub fn external_id(mut self, value: impl Into<String>) -> Self {
         self.external_id = Some(value.into());
+        self
+    }
+    /// Your ID for the person uploading. The uploaded asset gets it as its author ID, so
+    /// moderation counts it towards their strikes, and the browser can't name another author.
+    /// Must not be empty.
+    pub fn author_id(mut self, value: impl Into<String>) -> Self {
+        self.author_id = Some(value.into());
         self
     }
     /// The token's lifetime in seconds, from 1 to 3600. Defaults to 600.

@@ -302,7 +302,7 @@ final class MockApi {
       "assets.delete", "assets.batch", "text.classify", "cdn.serve", "cdn.getAssetInfo", "events.list", "events.pages", "events.retrieveAsset",
       "folders.list", "folders.iterate", "folders.retrieve", "folders.create", "folders.update", "folders.delete", "folders.move",
       "authors.list", "authors.retrieve", "authors.listSignals", "authors.update", "authors.delete", "authors.export",
-      "authors.deleteAvatar",
+      "authors.deleteAvatar", "authors.endSessions",
       "sites.list", "sites.iterate", "sites.retrieve", "sites.create", "sites.update", "sites.delete", "sites.importComments",
       "sites.listAssets", "sites.listAuthors", "sites.listUploaders",
       "domains.list", "domains.iterate", "domains.create", "domains.retrieve", "domains.update", "domains.delete",
@@ -366,6 +366,8 @@ final class MockApi {
         return Set.of("authors.export");
       if (parts.size() == 5 && parts.get(2).equals("authors") && parts.get(4).equals("avatar") && method.equals("DELETE"))
         return Set.of("authors.deleteAvatar");
+      if (parts.size() == 5 && parts.get(2).equals("authors") && parts.get(4).equals("sessions") && method.equals("DELETE"))
+        return Set.of("authors.endSessions");
       if (parts.size() == 4 && parts.get(2).equals("authors")) {
         return switch (method) {
           case "GET" -> Set.of("authors.retrieve");
@@ -788,6 +790,11 @@ final class MockApi {
       // The mock keeps no pictures, so there is none to remove.
       if (parts.size() == 5 && parts.get(2).equals("authors") && parts.get(4).equals("avatar") && method.equals("DELETE"))
         return toAuthor(author(parts.get(3)), true);
+      // The mock keeps no comments sessions, so there is none to end.
+      if (parts.size() == 5 && parts.get(2).equals("authors") && parts.get(4).equals("sessions") && method.equals("DELETE")) {
+        author(parts.get(3));
+        return new JsonObject();
+      }
       if (parts.size() == 4 && parts.get(2).equals("authors")) {
         switch (method) {
           case "GET": return toAuthor(author(parts.get(3)), true);
@@ -1038,6 +1045,7 @@ final class MockApi {
     fields.addProperty("name", name);
     fields.addProperty("uploaderId", uploaderId);
     if (claims != null && str(claims, "x") != null) fields.addProperty("externalId", str(claims, "x"));
+    if (claims != null && str(claims, "a") != null) fields.addProperty("authorId", str(claims, "a"));
     JsonObject query = new JsonObject();
     query.addProperty("wait", !queue);
     query.addProperty("contentType", contentType);

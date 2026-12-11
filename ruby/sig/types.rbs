@@ -396,6 +396,8 @@ module CalmLens
   type sign_upload_token_options = {
     uploader_id: String,
     ?external_id: String,
+    # Your ID for the person uploading: the uploaded asset gets it as its `author_id`.
+    ?author_id: String,
     # Seconds the token can start an upload, 1 to 3600; 600 by default.
     ?expires_in: Integer,
     ?request_options: request_options

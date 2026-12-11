@@ -570,6 +570,20 @@
       }
     },
     {
+      "id": "authors.endSessions",
+      "kind": "method",
+      "description": "Sign a reader of hosted Comments out everywhere, such as when they sign out of your site or their account is suspended. Every comments session they hold ends at once; they can sign in again. An author who isn't a reader has no sessions, so nothing changes.",
+      "names": {
+        "javascript": "authors.endSessions",
+        "python": "authors.end_sessions",
+        "go": "Authors.EndSessions",
+        "rust": "authors().end_sessions",
+        "java": "authors().endSessions",
+        "ruby": "authors.end_sessions",
+        "php": "authors->endSessions"
+      }
+    },
+    {
       "id": "sites.list",
       "kind": "method",
       "description": "Get a page of the project's sites, newest first",

@@ -130,7 +130,7 @@ fn expected_result(fixture: &Value) -> Value {
     }
     match fixture["operation"].as_str().unwrap() {
         "ensureLenses" => fixture["response"]["lenses"].clone(),
-        "hashLists.removeEntry" => Value::Null,
+        "hashLists.removeEntry" | "authors.endSessions" => Value::Null,
         operation if operation.ends_with(".delete") => Value::Null,
         _ => fixture["response"].clone(),
     }
@@ -1119,7 +1119,8 @@ async fn upload_token_verification_contracts() {
                         && text("k")
                         && claims.get("e").is_some_and(|e| e.is_u64())
                         && text("n")
-                        && claims.get("x").is_none_or(Value::is_string);
+                        && claims.get("x").is_none_or(Value::is_string)
+                        && claims.get("a").is_none_or(Value::is_string);
                     well_formed && signature == hmac_hex(&secret, &format!("{context}{body}"))
                 },
             );
@@ -1978,6 +1979,7 @@ fn references() -> BTreeSet<&'static str> {
         "authors().delete" => ServerClient::authors, AuthorsClient::delete;
         "authors().export" => ServerClient::authors, AuthorsClient::export;
         "authors().delete_avatar" => ServerClient::authors, AuthorsClient::delete_avatar;
+        "authors().end_sessions" => ServerClient::authors, AuthorsClient::end_sessions;
         "sites().list" => ServerClient::sites, SitesClient::list;
         "sites().iterate" => ServerClient::sites, SitesClient::iterate;
         "sites().create" => ServerClient::sites, SitesClient::create;

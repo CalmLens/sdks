@@ -31,7 +31,7 @@ type UploaderUpload struct {
 	Bytes []byte
 	// ExternalID is the asset's external ID. A token signed with an ExternalID sets it instead.
 	ExternalID *string
-	// AuthorID is who wrote the content.
+	// AuthorID is who wrote the content. A token signed with an AuthorID sets it instead.
 	AuthorID *string
 	// Queue returns as soon as the upload is stored, with its decision pending, as an upload sent
 	// with ?wait=false does. Without it the upload waits for its decision, as in CalmLens.
@@ -67,7 +67,7 @@ func (m *MockServerClient) ReceiveUploaderUpload(ctx context.Context, upload Upl
 	if uploader == nil {
 		return nil, mockError(calmlens.CodeUploaderNotFound)
 	}
-	externalID, nonce := upload.ExternalID, ""
+	externalID, authorID, nonce := upload.ExternalID, upload.AuthorID, ""
 	if upload.UploadToken != "" || uploader["access"] == string(calmlens.UploaderAccessToken) {
 		claims, err := m.readUploadToken(upload.UploadToken, upload.UploaderID)
 		if err != nil {
@@ -75,6 +75,9 @@ func (m *MockServerClient) ReceiveUploaderUpload(ctx context.Context, upload Upl
 		}
 		if claims.X != "" {
 			externalID = &claims.X
+		}
+		if claims.A != "" {
+			authorID = &claims.A
 		}
 		nonce = claims.N
 		m.uploaderTokens.Lock()
@@ -86,7 +89,7 @@ func (m *MockServerClient) ReceiveUploaderUpload(ctx context.Context, upload Upl
 	}
 	options := calmlens.SubmitAssetOptions{
 		Name: upload.Name, Content: &calmlens.Content{Type: upload.ContentType, Bytes: upload.Bytes},
-		UploaderID: &upload.UploaderID, ExternalID: externalID, AuthorID: upload.AuthorID,
+		UploaderID: &upload.UploaderID, ExternalID: externalID, AuthorID: authorID,
 	}
 	submit := m.Assets.Classify
 	if upload.Queue {
@@ -117,6 +120,7 @@ type uploadTokenClaims struct {
 	E int64  `json:"e"`
 	N string `json:"n"`
 	X string `json:"x"`
+	A string `json:"a"`
 }
 
 // readUploadToken checks a token as the API does: signed with the mock's key, for this uploader and

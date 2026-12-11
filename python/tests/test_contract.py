@@ -305,7 +305,7 @@ class RequestTests(unittest.TestCase):
                                   "body": body}, fixture["request"])
                 # A fixture's ``result`` is what the method returns when it isn't the body: deletes and
                 # removeEntry return nothing, ensureLenses the lenses and everything else the body.
-                returns_nothing = fixture["operation"].endswith(".delete") or fixture["operation"] == "hashLists.removeEntry"
+                returns_nothing = fixture["operation"].endswith(".delete") or fixture["operation"] in ("hashLists.removeEntry", "authors.endSessions")
                 expected = (fixture["result"] if "result" in fixture else None if returns_nothing
                             else fixture["response"]["lenses"] if fixture["operation"] == "ensureLenses"
                             else fixture["response"])
