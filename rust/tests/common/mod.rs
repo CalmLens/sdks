@@ -80,8 +80,28 @@ pub fn iterator(
     }
 }
 
-/// Runs `operation` through the client. The calls are boxed and split in two matches: a debug
-/// build's frame for one match over every operation overflows the test thread's stack.
+/// One operation's call, boxed with its future.
+pub type Call<'a> = futures_util::future::LocalBoxFuture<'a, calmlens::Result<Value>>;
+
+/// Boxes the future `make` returns. Each arm's future, up to about 30 KiB, is built in this
+/// function's own frame, one at a time, rather than all in the frame of the match that chooses it.
+pub fn boxed<'a, F: std::future::Future<Output = calmlens::Result<Value>> + 'a>(
+    make: impl FnOnce() -> F,
+) -> Call<'a> {
+    Box::pin(make())
+}
+
+/// Awaits the client's `future` and returns its output as JSON, as a boxed call (`boxed`).
+macro_rules! call {
+    ($future:expr) => {
+        boxed(move || async move { output($future.await) })
+    };
+}
+
+/// Runs `operation` through the client. Every arm returns a boxed call (`boxed`): awaiting the
+/// client's futures in the arms directly gave a debug build's frame for the match a slot for
+/// every operation's future (about 1 MiB on macOS, more on Linux), which with the callers' frames
+/// overflowed the test thread's 2 MiB stack.
 pub async fn invoke(
     client: &calmlens::ServerClient,
     operation: &str,
@@ -89,157 +109,155 @@ pub async fn invoke(
 ) -> calmlens::Result<Value> {
     match operation.split_once('.').map(|(resource, _)| resource) {
         Some("sites" | "domains" | "commentThreads" | "comments" | "commenters") => {
-            Box::pin(invoke_comments(client, operation, options)).await
+            invoke_comments(client, operation, options).await
         }
-        _ => Box::pin(invoke_operation(client, operation, options)).await,
+        _ => invoke_operation(client, operation, options).await,
     }
 }
 
-/// The CalmLens Comments operations, apart so neither match's frame grows too large.
-async fn invoke_comments(
-    client: &calmlens::ServerClient,
-    operation: &str,
+/// The CalmLens Comments operations.
+fn invoke_comments<'a>(
+    client: &'a calmlens::ServerClient,
+    operation: &'a str,
     options: Value,
-) -> calmlens::Result<Value> {
+) -> Call<'a> {
     match operation {
-        "sites.list" => output(client.sites().list(input(options)?).await),
-        "sites.create" => output(client.sites().create(input(options)?).await),
-        "sites.retrieve" => output(client.sites().retrieve(input(options)?).await),
-        "sites.update" => output(client.sites().update(input(options)?).await),
-        "sites.delete" => output(client.sites().delete(input(options)?).await),
-        "sites.importComments" => output(client.sites().import_comments(input(options)?).await),
-        "domains.list" => output(client.domains().list(input(options)?).await),
-        "domains.create" => output(client.domains().create(input(options)?).await),
-        "domains.retrieve" => output(client.domains().retrieve(input(options)?).await),
-        "domains.update" => output(client.domains().update(input(options)?).await),
-        "domains.delete" => output(client.domains().delete(input(options)?).await),
-        "sites.listAssets" => output(client.sites().list_assets(input(options)?).await),
-        "sites.listAuthors" => output(client.sites().list_authors(input(options)?).await),
-        "sites.listUploaders" => output(client.sites().list_uploaders(input(options)?).await),
-        "commentThreads.list" => output(client.comment_threads().list(input(options)?).await),
-        "commentThreads.retrieve" => {
-            output(client.comment_threads().retrieve(input(options)?).await)
-        }
-        "commentThreads.update" => output(client.comment_threads().update(input(options)?).await),
-        "comments.list" => output(client.comments().list(input(options)?).await),
-        "comments.retrieve" => output(client.comments().retrieve(input(options)?).await),
-        "comments.update" => output(client.comments().update(input(options)?).await),
-        "commenters.list" => output(client.commenters().list(input(options)?).await),
-        "commenters.retrieve" => output(client.commenters().retrieve(input(options)?).await),
-        "commenters.export" => output(client.commenters().export(input(options)?).await),
-        "commenters.delete" => output(client.commenters().delete(input(options)?).await),
-        "commenters.deleteAvatar" => {
-            output(client.commenters().delete_avatar(input(options)?).await)
-        }
-        _ => Err(calmlens::Error::new(
-            "sdk/unsupported-operation",
-            format!("Unsupported adapter operation: {operation}"),
-        )),
+        "sites.list" => call!(client.sites().list(input(options)?)),
+        "sites.create" => call!(client.sites().create(input(options)?)),
+        "sites.retrieve" => call!(client.sites().retrieve(input(options)?)),
+        "sites.update" => call!(client.sites().update(input(options)?)),
+        "sites.delete" => call!(client.sites().delete(input(options)?)),
+        "sites.importComments" => call!(client.sites().import_comments(input(options)?)),
+        "domains.list" => call!(client.domains().list(input(options)?)),
+        "domains.create" => call!(client.domains().create(input(options)?)),
+        "domains.retrieve" => call!(client.domains().retrieve(input(options)?)),
+        "domains.update" => call!(client.domains().update(input(options)?)),
+        "domains.delete" => call!(client.domains().delete(input(options)?)),
+        "sites.listAssets" => call!(client.sites().list_assets(input(options)?)),
+        "sites.listAuthors" => call!(client.sites().list_authors(input(options)?)),
+        "sites.listUploaders" => call!(client.sites().list_uploaders(input(options)?)),
+        "commentThreads.list" => call!(client.comment_threads().list(input(options)?)),
+        "commentThreads.retrieve" => call!(client.comment_threads().retrieve(input(options)?)),
+        "commentThreads.update" => call!(client.comment_threads().update(input(options)?)),
+        "comments.list" => call!(client.comments().list(input(options)?)),
+        "comments.retrieve" => call!(client.comments().retrieve(input(options)?)),
+        "comments.update" => call!(client.comments().update(input(options)?)),
+        "commenters.list" => call!(client.commenters().list(input(options)?)),
+        "commenters.retrieve" => call!(client.commenters().retrieve(input(options)?)),
+        "commenters.export" => call!(client.commenters().export(input(options)?)),
+        "commenters.delete" => call!(client.commenters().delete(input(options)?)),
+        "commenters.deleteAvatar" => call!(client.commenters().delete_avatar(input(options)?)),
+        _ => boxed(move || async move {
+            Err(calmlens::Error::new(
+                "sdk/unsupported-operation",
+                format!("Unsupported adapter operation: {operation}"),
+            ))
+        }),
     }
 }
 
-async fn invoke_operation(
-    client: &calmlens::ServerClient,
-    operation: &str,
+fn invoke_operation<'a>(
+    client: &'a calmlens::ServerClient,
+    operation: &'a str,
     options: Value,
-) -> calmlens::Result<Value> {
+) -> Call<'a> {
     match operation {
-        "text.classify" => output(client.text().classify(input(options)?).await),
-        "assets.create" => output(client.assets().create(input(options)?).await),
-        "assets.classify" => output(client.assets().classify(input(options)?).await),
-        "assets.search" => output(client.assets().search(input(options)?).await),
-        "assets.list" => output(client.assets().list(input(options)?).await),
-        "assets.retrieve" => output(client.assets().retrieve(input(options)?).await),
-        "assets.retrieveByExternalId" => output(
-            client
-                .assets()
-                .retrieve_by_external_id(input(options)?)
-                .await,
-        ),
-        "assets.requestReview" => output(client.assets().request_review(input(options)?).await),
-        "assets.update" => output(client.assets().update(input(options)?).await),
-        "assets.retry" => output(client.assets().retry(input(options)?).await),
-        "assets.decide" => output(client.assets().decide(input(options)?).await),
-        "assets.removeContent" => output(client.assets().remove_content(input(options)?).await),
-        "assets.delete" => output(client.assets().delete(input(options)?).await),
-        "assets.restore" => output(client.assets().restore(input(options)?).await),
-        "assets.move" => output(client.assets().move_asset(input(options)?).await),
-        "assets.batch" => output(client.assets().batch(input(options)?).await),
-        "assets.listChildren" => output(client.assets().list_children(input(options)?).await),
-        "assets.listVersions" => output(client.assets().list_versions(input(options)?).await),
-        "assets.findSimilar" => output(client.assets().find_similar(input(options)?).await),
-        "assets.listTimeline" => output(client.assets().list_timeline(input(options)?).await),
-        "assets.uploadPart" => output(client.assets().upload_part(input(options)?).await),
-        "cdn.signAssetUrl" => output(client.cdn().sign_asset_url(input(options)?)),
-        "cdn.getAssetUrl" => output(client.cdn().get_asset_url(&input(options)?)),
-        "cdn.getAssetInfo" => {
+        "text.classify" => call!(client.text().classify(input(options)?)),
+        "assets.create" => call!(client.assets().create(input(options)?)),
+        "assets.classify" => call!(client.assets().classify(input(options)?)),
+        "assets.search" => call!(client.assets().search(input(options)?)),
+        "assets.list" => call!(client.assets().list(input(options)?)),
+        "assets.retrieve" => call!(client.assets().retrieve(input(options)?)),
+        "assets.retrieveByExternalId" => {
+            call!(client.assets().retrieve_by_external_id(input(options)?))
+        }
+        "assets.requestReview" => call!(client.assets().request_review(input(options)?)),
+        "assets.update" => call!(client.assets().update(input(options)?)),
+        "assets.retry" => call!(client.assets().retry(input(options)?)),
+        "assets.decide" => call!(client.assets().decide(input(options)?)),
+        "assets.removeContent" => call!(client.assets().remove_content(input(options)?)),
+        "assets.delete" => call!(client.assets().delete(input(options)?)),
+        "assets.restore" => call!(client.assets().restore(input(options)?)),
+        "assets.move" => call!(client.assets().move_asset(input(options)?)),
+        "assets.batch" => call!(client.assets().batch(input(options)?)),
+        "assets.listChildren" => call!(client.assets().list_children(input(options)?)),
+        "assets.listVersions" => call!(client.assets().list_versions(input(options)?)),
+        "assets.findSimilar" => call!(client.assets().find_similar(input(options)?)),
+        "assets.listTimeline" => call!(client.assets().list_timeline(input(options)?)),
+        "assets.uploadPart" => call!(client.assets().upload_part(input(options)?)),
+        "cdn.signAssetUrl" => {
+            boxed(move || async move { output(client.cdn().sign_asset_url(input(options)?)) })
+        }
+        "cdn.getAssetUrl" => {
+            boxed(move || async move { output(client.cdn().get_asset_url(&input(options)?)) })
+        }
+        "cdn.getAssetInfo" => boxed(move || async move {
             let url = options["url"].as_str().unwrap_or_default().to_owned();
             let mut info = options;
             if let Some(info) = info.as_object_mut() {
                 info.remove("url");
             }
             output(client.cdn().get_asset_info(&url, input(info)?).await)
+        }),
+        "folders.list" => call!(client.folders().list(input(options)?)),
+        "folders.create" => call!(client.folders().create(input(options)?)),
+        "folders.retrieve" => call!(client.folders().retrieve(input(options)?)),
+        "folders.update" => call!(client.folders().update(input(options)?)),
+        "folders.move" => call!(client.folders().move_folder(input(options)?)),
+        "folders.delete" => call!(client.folders().delete(input(options)?)),
+        "authors.list" => call!(client.authors().list(input(options)?)),
+        "authors.retrieve" => call!(client.authors().retrieve(input(options)?)),
+        "authors.update" => call!(client.authors().update(input(options)?)),
+        "authors.listSignals" => call!(client.authors().list_signals(input(options)?)),
+        "authors.delete" => call!(client.authors().delete(input(options)?)),
+        "hashLists.list" => call!(client.hash_lists().list(input(options)?)),
+        "hashLists.retrieve" => call!(client.hash_lists().retrieve(input(options)?)),
+        "hashLists.create" => call!(client.hash_lists().create(input(options)?)),
+        "hashLists.update" => call!(client.hash_lists().update(input(options)?)),
+        "hashLists.delete" => call!(client.hash_lists().delete(input(options)?)),
+        "hashLists.listEntries" => call!(client.hash_lists().list_entries(input(options)?)),
+        "hashLists.addEntry" => call!(client.hash_lists().add_entry(input(options)?)),
+        "hashLists.removeEntry" => call!(client.hash_lists().remove_entry(input(options)?)),
+        "policies.list" => call!(client.policies().list(input(options)?)),
+        "policies.retrieve" => call!(client.policies().retrieve(input(options)?)),
+        "policies.create" => call!(client.policies().create(input(options)?)),
+        "policies.update" => call!(client.policies().update(input(options)?)),
+        "policies.reset" => call!(client.policies().reset(input(options)?)),
+        "policies.upgrade" => call!(client.policies().upgrade(input(options)?)),
+        "policies.setAutomaticUpdates" => {
+            call!(client.policies().set_automatic_updates(input(options)?))
         }
-        "folders.list" => output(client.folders().list(input(options)?).await),
-        "folders.create" => output(client.folders().create(input(options)?).await),
-        "folders.retrieve" => output(client.folders().retrieve(input(options)?).await),
-        "folders.update" => output(client.folders().update(input(options)?).await),
-        "folders.move" => output(client.folders().move_folder(input(options)?).await),
-        "folders.delete" => output(client.folders().delete(input(options)?).await),
-        "authors.list" => output(client.authors().list(input(options)?).await),
-        "authors.retrieve" => output(client.authors().retrieve(input(options)?).await),
-        "authors.update" => output(client.authors().update(input(options)?).await),
-        "authors.listSignals" => output(client.authors().list_signals(input(options)?).await),
-        "authors.delete" => output(client.authors().delete(input(options)?).await),
-        "hashLists.list" => output(client.hash_lists().list(input(options)?).await),
-        "hashLists.retrieve" => output(client.hash_lists().retrieve(input(options)?).await),
-        "hashLists.create" => output(client.hash_lists().create(input(options)?).await),
-        "hashLists.update" => output(client.hash_lists().update(input(options)?).await),
-        "hashLists.delete" => output(client.hash_lists().delete(input(options)?).await),
-        "hashLists.listEntries" => output(client.hash_lists().list_entries(input(options)?).await),
-        "hashLists.addEntry" => output(client.hash_lists().add_entry(input(options)?).await),
-        "hashLists.removeEntry" => output(client.hash_lists().remove_entry(input(options)?).await),
-        "policies.list" => output(client.policies().list(input(options)?).await),
-        "policies.retrieve" => output(client.policies().retrieve(input(options)?).await),
-        "policies.create" => output(client.policies().create(input(options)?).await),
-        "policies.update" => output(client.policies().update(input(options)?).await),
-        "policies.reset" => output(client.policies().reset(input(options)?).await),
-        "policies.upgrade" => output(client.policies().upgrade(input(options)?).await),
-        "policies.setAutomaticUpdates" => output(
-            client
-                .policies()
-                .set_automatic_updates(input(options)?)
-                .await,
-        ),
-        "policies.delete" => output(client.policies().delete(input(options)?).await),
-        "policies.retrieveAssigned" => output(client.policies().retrieve_assigned().await),
-        "policies.assign" => output(client.policies().assign(input(options)?).await),
-        "lenses.list" => output(client.lenses().list(input(options)?).await),
-        "lenses.create" => output(client.lenses().create(input(options)?).await),
-        "lenses.retrieve" => output(client.lenses().retrieve(input(options)?).await),
-        "lenses.update" => output(client.lenses().update(input(options)?).await),
-        "lenses.delete" => output(client.lenses().delete(input(options)?).await),
-        "uploaders.list" => output(client.uploaders().list(input(options)?).await),
-        "uploaders.ensure" => output(client.uploaders().ensure(input(options)?).await),
-        "uploaders.delete" => output(client.uploaders().delete(input(options)?).await),
-        "projectSettings.get" => output(client.project_settings().get().await),
-        "projectSettings.update" => output(client.project_settings().update(input(options)?).await),
-        "projectSettings.patch" => output(client.project_settings().patch(input(options)?).await),
-        "metadataFields.list" => output(client.metadata_fields().list().await),
-        "metadataFields.ensure" => output(client.metadata_fields().ensure(input(options)?).await),
-        "metadataFields.delete" => output(client.metadata_fields().delete(input(options)?).await),
-        "events.list" => output(client.events().list(input(options)?).await),
-        "ensureLenses" => output(client.ensure_lenses(input(options)?).await),
-        "cdn.serve" => {
+        "policies.delete" => call!(client.policies().delete(input(options)?)),
+        "policies.retrieveAssigned" => call!(client.policies().retrieve_assigned()),
+        "policies.assign" => call!(client.policies().assign(input(options)?)),
+        "lenses.list" => call!(client.lenses().list(input(options)?)),
+        "lenses.create" => call!(client.lenses().create(input(options)?)),
+        "lenses.retrieve" => call!(client.lenses().retrieve(input(options)?)),
+        "lenses.update" => call!(client.lenses().update(input(options)?)),
+        "lenses.delete" => call!(client.lenses().delete(input(options)?)),
+        "uploaders.list" => call!(client.uploaders().list(input(options)?)),
+        "uploaders.ensure" => call!(client.uploaders().ensure(input(options)?)),
+        "uploaders.delete" => call!(client.uploaders().delete(input(options)?)),
+        "projectSettings.get" => call!(client.project_settings().get()),
+        "projectSettings.update" => call!(client.project_settings().update(input(options)?)),
+        "projectSettings.patch" => call!(client.project_settings().patch(input(options)?)),
+        "metadataFields.list" => call!(client.metadata_fields().list()),
+        "metadataFields.ensure" => call!(client.metadata_fields().ensure(input(options)?)),
+        "metadataFields.delete" => call!(client.metadata_fields().delete(input(options)?)),
+        "events.list" => call!(client.events().list(input(options)?)),
+        "ensureLenses" => call!(client.ensure_lenses(input(options)?)),
+        "cdn.serve" => boxed(move || async move {
             let response = client.cdn().serve(input(options)?).await?;
             let status = response.status().as_u16();
             let body = response.text().await?;
             Ok(serde_json::json!({"status": status, "body": body}))
-        }
-        _ => Err(calmlens::Error::new(
-            "sdk/unsupported-operation",
-            format!("Unsupported adapter operation: {operation}"),
-        )),
+        }),
+        _ => boxed(move || async move {
+            Err(calmlens::Error::new(
+                "sdk/unsupported-operation",
+                format!("Unsupported adapter operation: {operation}"),
+            ))
+        }),
     }
 }
 

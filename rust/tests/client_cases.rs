@@ -10,8 +10,8 @@ use calmlens::models::*;
 use calmlens::testing::{MockResponse, MockServerClient};
 use calmlens::{AttemptEvent, Error, RequestOptions, ServerClient};
 use common::{
-    check_kind, compare_typed, error_json, fixture, input, invoke, iterator, request_options,
-    whole_numbers,
+    boxed, check_kind, compare_typed, error_json, fixture, input, invoke, iterator,
+    request_options, whole_numbers, Call,
 };
 use futures_util::StreamExt;
 use serde_json::{json, Map, Value};
@@ -227,87 +227,87 @@ async fn run(
     last: &mut Option<Value>,
     stop_after: Option<usize>,
 ) -> Outcome {
-    let result: calmlens::Result<Value> = async {
-        Ok(match operation {
-            "request" => {
-                let mut path = args["path"].as_str().unwrap().to_owned();
-                let mut client = client.clone();
-                if let Some(query) = args["query"].as_object() {
-                    let mut encoded = reqwest::Url::parse("http://query.invalid/").unwrap();
-                    encoded.query_pairs_mut().extend_pairs(
-                        query
-                            .iter()
-                            .map(|(key, value)| (key, value.as_str().unwrap())),
-                    );
-                    path = format!("{path}?{}", encoded.query().unwrap_or_default());
+    // Each operation's call is boxed (`boxed`), so its future isn't built in this function's
+    // frame beside every other operation's: see `invoke`.
+    let call: Call = match operation {
+        "request" => boxed(move || async move {
+            let mut path = args["path"].as_str().unwrap().to_owned();
+            let mut client = client.clone();
+            if let Some(query) = args["query"].as_object() {
+                let mut encoded = reqwest::Url::parse("http://query.invalid/").unwrap();
+                encoded.query_pairs_mut().extend_pairs(
+                    query
+                        .iter()
+                        .map(|(key, value)| (key, value.as_str().unwrap())),
+                );
+                path = format!("{path}?{}", encoded.query().unwrap_or_default());
+            }
+            if let Some(headers) = args["headers"].as_object() {
+                let mut options = RequestOptions::new();
+                for (name, value) in headers {
+                    options = options.header(name, value.as_str().unwrap());
                 }
-                if let Some(headers) = args["headers"].as_object() {
-                    let mut options = RequestOptions::new();
-                    for (name, value) in headers {
-                        options = options.header(name, value.as_str().unwrap());
-                    }
-                    client = client.with_options(options);
-                }
-                let method =
-                    http::Method::from_bytes(args["method"].as_str().unwrap().as_bytes()).unwrap();
-                let body = args.get("body").filter(|body| !body.is_null());
-                client.request(method, &path, body).await?
+                client = client.with_options(options);
             }
-            "assets.retrieve" => {
-                let asset = client.assets().retrieve(input(args.clone())?).await?;
-                *last = Some(last_response_json(asset.last_response()));
-                serde_json::to_value(asset).unwrap()
+            let method =
+                http::Method::from_bytes(args["method"].as_str().unwrap().as_bytes()).unwrap();
+            let body = args.get("body").filter(|body| !body.is_null());
+            client.request(method, &path, body).await
+        }),
+        "assets.retrieve" => boxed(move || async move {
+            let asset = client.assets().retrieve(input(args.clone())?).await?;
+            *last = Some(last_response_json(asset.last_response()));
+            Ok(serde_json::to_value(asset).unwrap())
+        }),
+        "assets.create" | "assets.classify" => boxed(move || async move {
+            let field = if args.get("part").is_some() {
+                "part"
+            } else {
+                "content"
+            };
+            let (mut options, content): (SubmitAsset, _) = with_content(args, field, false)?;
+            if field == "part" {
+                options.part = content;
+            } else {
+                options.content = content;
             }
-            "assets.create" | "assets.classify" => {
-                let field = if args.get("part").is_some() {
-                    "part"
-                } else {
-                    "content"
-                };
-                let (mut options, content): (SubmitAsset, _) = with_content(args, field, false)?;
-                if field == "part" {
-                    options.part = content;
-                } else {
-                    options.content = content;
-                }
-                let asset = if operation == "assets.create" {
-                    client.assets().create(options).await?
-                } else {
-                    client.assets().classify(options).await?
-                };
-                *last = Some(last_response_json(asset.last_response()));
-                serde_json::to_value(asset).unwrap()
+            let asset = if operation == "assets.create" {
+                client.assets().create(options).await?
+            } else {
+                client.assets().classify(options).await?
+            };
+            *last = Some(last_response_json(asset.last_response()));
+            Ok(serde_json::to_value(asset).unwrap())
+        }),
+        "assets.uploadPart" => boxed(move || async move {
+            let (mut options, part): (UploadPart, _) = with_content(args, "part", true)?;
+            options.part = part.unwrap();
+            Ok(serde_json::to_value(client.assets().upload_part(options).await?).unwrap())
+        }),
+        "ensureLens" => boxed(move || async move {
+            Ok(serde_json::to_value(client.ensure_lens(input(args.clone())?).await?).unwrap())
+        }),
+        "assets.waitForDecision" => boxed(move || async move {
+            let mut options = WaitForDecision::new(args["assetId"].as_str().unwrap());
+            if let Some(timeout) = args["timeoutMs"].as_u64() {
+                options = options.timeout(Duration::from_millis(timeout));
             }
-            "assets.uploadPart" => {
-                let (mut options, part): (UploadPart, _) = with_content(args, "part", true)?;
-                options.part = part.unwrap();
-                serde_json::to_value(client.assets().upload_part(options).await?).unwrap()
-            }
-            "ensureLens" => {
-                serde_json::to_value(client.ensure_lens(input(args.clone())?).await?).unwrap()
-            }
-            "assets.waitForDecision" => {
-                let mut options = WaitForDecision::new(args["assetId"].as_str().unwrap());
-                if let Some(timeout) = args["timeoutMs"].as_u64() {
-                    options = options.timeout(Duration::from_millis(timeout));
-                }
-                serde_json::to_value(client.assets().wait_for_decision(options).await?).unwrap()
-            }
-            "cdn.serve" => {
-                let response = client.cdn().serve(input(args.clone())?).await?;
-                let status = response.status().as_u16();
-                let headers: Map<String, Value> = response
-                    .headers()
-                    .iter()
-                    .map(|(name, value)| (name.to_string(), json!(value.to_str().unwrap())))
-                    .collect();
-                let body = response.bytes().await?;
-                json!({"status": status, "headers": headers, "bodyBase64": STANDARD.encode(body)})
-            }
-            _ => invoke(client, operation, args.clone()).await?,
-        })
-    }
-    .await;
+            Ok(serde_json::to_value(client.assets().wait_for_decision(options).await?).unwrap())
+        }),
+        "cdn.serve" => boxed(move || async move {
+            let response = client.cdn().serve(input(args.clone())?).await?;
+            let status = response.status().as_u16();
+            let headers: Map<String, Value> = response
+                .headers()
+                .iter()
+                .map(|(name, value)| (name.to_string(), json!(value.to_str().unwrap())))
+                .collect();
+            let body = response.bytes().await?;
+            Ok(json!({"status": status, "headers": headers, "bodyBase64": STANDARD.encode(body)}))
+        }),
+        _ => Box::pin(invoke(client, operation, args.clone())),
+    };
+    let result = call.await;
     match iterator(client, operation, args.clone()) {
         Some(Ok(stream)) => collect(stream, stop_after).await,
         Some(Err(error)) => Outcome::Failed(error, None),
@@ -534,6 +534,13 @@ fn not_applicable(id: &str) -> Option<String> {
         .map(str::to_owned)
 }
 
+fn boxed_case<'a>(
+    file: &'a Value,
+    case: &'a Value,
+) -> futures_util::future::LocalBoxFuture<'a, ()> {
+    Box::pin(replay(file, case))
+}
+
 async fn replay(file: &Value, case: &Value) {
     let name = case["name"].as_str().unwrap();
     let overrides = case["client"].as_object().cloned().unwrap_or_default();
@@ -658,7 +665,8 @@ async fn client_cases() {
             println!("skipped, not applicable to Rust: {name}: {reason}");
             continue;
         }
-        let run = futures_util::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(replay(
+        // Boxed, so the case's future isn't held in this test's frame (see `invoke`).
+        let run = futures_util::FutureExt::catch_unwind(std::panic::AssertUnwindSafe(boxed_case(
             &file, case,
         )));
         if run.await.is_err() {
