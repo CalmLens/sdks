@@ -139,7 +139,7 @@ jobs:
       - name: Verify
         run: mvn -B verify
         working-directory: java
-  # The Android views (java/android): the Java core checked against Android API 26, and the Compose
+  # The Android views (java/android): the Java SDK (calmlens-sdk) checked against Android API 26, and the Compose
   # views replaying the SDK contract's UI cases on Robolectric.
   android:
     runs-on: ubuntu-latest
@@ -151,7 +151,7 @@ jobs:
           java-version: "17"
           cache: gradle
       - name: Android Tests
-        run: ./gradlew --no-daemon :core:check :calmlens-android:testDebugUnitTest :calmlens-android:lintRelease :calmlens-android:assembleRelease
+        run: ./gradlew --no-daemon :calmlens-sdk:check :calmlens-android:testDebugUnitTest :calmlens-android:lintRelease :calmlens-android:assembleRelease
         working-directory: java/android
   # The Swift package (Package.swift, swift/): the app client and the SwiftUI views, on macOS and in
   # an iOS simulator.

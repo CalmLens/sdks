@@ -8,7 +8,8 @@
     "rust",
     "java",
     "go",
-    "php"
+    "php",
+    "swift"
   ],
   "devDependencies": {
     "@biomejs/biome": "^2.5.15",

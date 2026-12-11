@@ -78,6 +78,10 @@
       "name": "@calmlens/sdk-rust",
       "version": "0.48.1",
     },
+    "swift": {
+      "name": "@calmlens/sdk-swift",
+      "version": "0.48.1",
+    },
   },
   "packages": {
     "@babel/code-frame": ["@babel/code-frame@7.29.7", "", { "dependencies": { "@babel/helper-validator-identifier": "^7.29.7", "js-tokens": "^4.0.0", "picocolors": "^1.1.1" } }, "sha512-Aup7aUOfpbAUg2ROOJN6Iw5f9DMBlzu0mIkm/malLQFN/YQgO48wCj0Kxa3sEHJvPVFg7siR+qRInwXd2qhQKw=="],
@@ -149,6 +153,8 @@
     "@calmlens/sdk-ruby": ["@calmlens/sdk-ruby@workspace:ruby"],
 
     "@calmlens/sdk-rust": ["@calmlens/sdk-rust@workspace:rust"],
+
+    "@calmlens/sdk-swift": ["@calmlens/sdk-swift@workspace:swift"],
 
     "@changesets/apply-release-plan": ["@changesets/apply-release-plan@8.1.1", "", { "dependencies": { "@changesets/config": "^4.0.1", "@changesets/format": "^0.1.2", "@changesets/git": "^4.0.1", "@changesets/should-skip-package": "^1.0.0", "@changesets/types": "^7.0.0", "import-meta-resolve": "^4.2.0", "jsonc-parser": "^3.3.1", "semver": "^7.8.1" } }, "sha512-nk2Hbq3M9NeHMdaIRBDvawKrQJzXB9sGyBUE5yWnIKtvdcNCPj75zBekJYr0gTT2ecJH3eFeTrc8eisPImcv0Q=="],
 

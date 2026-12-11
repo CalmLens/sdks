@@ -16,7 +16,9 @@ dependencyResolutionManagement {
 
 rootProject.name = "calmlens-android-build"
 
-// The Java SDK, built from its own sources so the Android library and its tests use this checkout's
-// core. Published builds depend on com.calmlens:calmlens-sdk at the same version instead.
-include(":core")
+// The Java SDK, built from its own sources (core/) so the Android library and its tests use this
+// checkout's core. The project is named for the Java SDK's artifact, so the published AAR's pom
+// depends on com.calmlens:calmlens-sdk at the same version.
+include(":calmlens-sdk")
+project(":calmlens-sdk").projectDir = file("core")
 include(":calmlens-android")

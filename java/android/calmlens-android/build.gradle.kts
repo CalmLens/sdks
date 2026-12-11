@@ -55,7 +55,7 @@ kotlin {
 }
 
 dependencies {
-  api(project(":core"))
+  api(project(":calmlens-sdk"))
 
   val composeBom = platform("androidx.compose:compose-bom:2026.06.01")
   implementation(composeBom)

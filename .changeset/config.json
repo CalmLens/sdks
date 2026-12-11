@@ -10,7 +10,8 @@
       "@calmlens/sdk-rust",
       "@calmlens/sdk-java",
       "@calmlens/sdk-go",
-      "@calmlens/sdk-php"
+      "@calmlens/sdk-php",
+      "@calmlens/sdk-swift"
     ]
   ],
   "linked": [],

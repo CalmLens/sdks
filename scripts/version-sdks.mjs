@@ -4,7 +4,17 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { assertSurfaces } from "./check-surface.mjs";
 
-export const languages = ["javascript", "python", "ruby", "rust", "java", "go", "php"];
+export const languages = [
+  "javascript",
+  "python",
+  "ruby",
+  "rust",
+  "java",
+  "go",
+  "php",
+  "swift",
+  "react-native",
+];
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 export const manifests = {
   php: ["php/src/Version.php", /^(\s*public const VERSION = ')[^']+(';)/m],
@@ -13,6 +23,7 @@ export const manifests = {
   rust: ["rust/Cargo.toml", /^(version\s*=\s*")[^"]+("\s*)$/m],
   java: ["java/pom.xml", /(<artifactId>calmlens-sdk<\/artifactId><version>)[^<]+(<\/version>)/],
   go: ["go/version.go", /^(const Version = ")[^"]+(")/m],
+  swift: ["swift/Sources/CalmLens/Version.swift", /^(public let calmLensVersion = ")[^"]+(")/m],
 };
 const cargoLock = /(\[\[package\]\]\nname = "calmlens"\nversion = ")[^"]+(")/;
 /**
@@ -50,6 +61,13 @@ export const companions = {
       "examples/marketplace-listing-java/pom.xml",
       /(<calmlens\.sdk\.version>)[^<]+(<\/calmlens\.sdk\.version>)/,
       "The Java example's default dependency disagrees with the SDK version",
+    ],
+    // The React Native package isn't a workspace (it would bring Expo into every install): it takes
+    // the Java SDK's version, since its Android views are com.calmlens:calmlens-android of that release.
+    [
+      "react-native/package.json",
+      /^( {2}"version": ")[^"]+(")/m,
+      "The React Native package's version disagrees with the Android SDK it uses",
     ],
   ],
 };

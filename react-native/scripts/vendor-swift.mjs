@@ -9,4 +9,5 @@ const sources = resolve(root, "../swift/Sources");
 const vendor = resolve(root, "ios/vendor");
 rmSync(vendor, { recursive: true, force: true });
 mkdirSync(vendor, { recursive: true });
-for (const target of ["CalmLens", "CalmLensUI"]) cpSync(resolve(sources, target), resolve(vendor, target), { recursive: true });
+for (const target of ["CalmLens", "CalmLensUI"])
+  cpSync(resolve(sources, target), resolve(vendor, target), { recursive: true });

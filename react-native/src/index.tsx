@@ -92,10 +92,20 @@ export interface CalmLensAssetProps {
 type Event<T> = NativeSyntheticEvent<T>;
 
 const CalmLens = requireNativeModule<{
-  resolveUploadToken(requestId: string, token: string | null, message: string | null): Promise<void>;
+  resolveUploadToken(
+    requestId: string,
+    token: string | null,
+    message: string | null,
+  ): Promise<void>;
 }>("CalmLens");
-const NativeComments = requireNativeView<Record<string, unknown>>("CalmLens", "CalmLensCommentsView");
-const NativeUploader = requireNativeView<Record<string, unknown>>("CalmLens", "CalmLensUploaderView");
+const NativeComments = requireNativeView<Record<string, unknown>>(
+  "CalmLens",
+  "CalmLensCommentsView",
+);
+const NativeUploader = requireNativeView<Record<string, unknown>>(
+  "CalmLens",
+  "CalmLensUploaderView",
+);
 const NativeAsset = requireNativeView<Record<string, unknown>>("CalmLens", "CalmLensAssetView");
 
 /**
@@ -103,7 +113,12 @@ const NativeAsset = requireNativeView<Record<string, unknown>>("CalmLens", "Calm
  * readers, and the site's human check when it asks for one. It grows to fit its comments, so put
  * it in a `ScrollView`.
  */
-export function CalmLensComments({ commenterToken, onCommentPosted, style, ...props }: CalmLensCommentsProps): ReactNode {
+export function CalmLensComments({
+  commenterToken,
+  onCommentPosted,
+  style,
+  ...props
+}: CalmLensCommentsProps): ReactNode {
   const token = useCommenterToken(commenterToken);
   return (
     <NativeComments
@@ -140,7 +155,13 @@ function useCommenterToken(token: CalmLensCommentsProps["commenterToken"]): stri
  * decision when the uploader reveals decisions, else that it was submitted. Runs the uploader's
  * human check when it asks for one.
  */
-export function CalmLensUploader({ uploadTokens, onUploaded, onRejected, style, ...props }: CalmLensUploaderProps): ReactNode {
+export function CalmLensUploader({
+  uploadTokens,
+  onUploaded,
+  onRejected,
+  style,
+  ...props
+}: CalmLensUploaderProps): ReactNode {
   return (
     <NativeUploader
       {...props}
@@ -149,7 +170,12 @@ export function CalmLensUploader({ uploadTokens, onUploaded, onRejected, style, 
         const { requestId } = event.nativeEvent;
         uploadTokens?.().then(
           (token) => CalmLens.resolveUploadToken(requestId, token, null),
-          (error: unknown) => CalmLens.resolveUploadToken(requestId, null, error instanceof Error ? error.message : String(error)),
+          (error: unknown) =>
+            CalmLens.resolveUploadToken(
+              requestId,
+              null,
+              error instanceof Error ? error.message : String(error),
+            ),
         );
       }}
       onUploaded={(event: Event<UploadedFile>) => onUploaded?.(event.nativeEvent)}
@@ -164,7 +190,13 @@ export function CalmLensUploader({ uploadTokens, onUploaded, onRejected, style, 
  * documents and other files with a button that opens them. Age-restricted content stays behind its
  * notice until the viewer reveals it; content the CDN refuses shows the unavailable notice.
  */
-export function CalmLensAsset({ viewerClaims, transform, onOpen, style, ...props }: CalmLensAssetProps): ReactNode {
+export function CalmLensAsset({
+  viewerClaims,
+  transform,
+  onOpen,
+  style,
+  ...props
+}: CalmLensAssetProps): ReactNode {
   return (
     <NativeAsset
       {...props}
