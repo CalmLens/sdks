@@ -112,7 +112,7 @@ jobs:
           'k', projectId: 'p' })"
 
           node -e "const { CalmLensAppClient } = require('@calmlens/sdk/app');
-          new CalmLensAppClient({ uploadPresetId: 'u' })"
+          new CalmLensAppClient({ uploaderId: 'u' })"
 
           node --input-type=module -e "const { CalmLensServerClient } = await
           import('@calmlens/sdk/server'); new CalmLensServerClient({ apiKey:
