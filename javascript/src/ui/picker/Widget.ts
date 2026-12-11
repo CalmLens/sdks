@@ -122,6 +122,10 @@ const pathOf = (folder: string): PickerFolder[] => {
 
 let nextPickerId = 0;
 
+/** Placeholder tiles while the first page loads, and while a further page does. */
+const PLACEHOLDERS = 8;
+const PLACEHOLDERS_MORE = 4;
+
 class Picker implements MediaPicker {
   readonly #root: HTMLElement;
   #options: MediaPickerOptions;
@@ -147,6 +151,8 @@ class Picker implements MediaPicker {
   readonly #path: HTMLOListElement;
   readonly #folderList: HTMLUListElement;
   readonly #grid: HTMLDivElement;
+  /** Tiles standing in for the files while a page loads, in the grid's columns. */
+  readonly #placeholders: HTMLDivElement;
   readonly #status: HTMLParagraphElement;
   readonly #retry: HTMLButtonElement;
   readonly #more: HTMLButtonElement;
@@ -182,6 +188,12 @@ class Picker implements MediaPicker {
       id: `${this.#id}-grid`,
     });
     this.#grid.addEventListener("keydown", (event) => this.#onGridKey(event));
+    this.#placeholders = el("div", {
+      class: "calmlens-picker__grid",
+      "data-placeholder": "",
+      "aria-hidden": "true",
+      hidden: true,
+    });
     this.#status = el("p", { class: "calmlens-picker__status", role: "status" });
     this.#retry = el("button", { type: "button", class: "calmlens-button", hidden: true });
     this.#retry.addEventListener("click", () => void this.#load());
@@ -208,6 +220,7 @@ class Picker implements MediaPicker {
       el("nav", { class: "calmlens-picker__path" }, [this.#path]),
       this.#folderList,
       this.#grid,
+      this.#placeholders,
       el("div", { class: "calmlens-picker__more" }, [this.#status, this.#retry, this.#more]),
       el("div", { class: "calmlens-picker__footer" }, [this.#count, this.#cancel, this.#confirm]),
     );
@@ -414,6 +427,18 @@ class Picker implements MediaPicker {
     this.#retry.hidden = !error;
     this.#retry.textContent = m.retry;
     this.#more.hidden = this.#loading || Boolean(error) || !this.#cursor;
+    // A first page fills the space of a few rows of tiles, a further one adds a row after the grid.
+    this.#placeholders.hidden = !this.#loading;
+    this.#placeholders.replaceChildren(
+      ...Array.from(
+        { length: this.#loading ? (this.#items.length ? PLACEHOLDERS_MORE : PLACEHOLDERS) : 0 },
+        () =>
+          el("div", { class: "calmlens-picker__item" }, [
+            el("span", { class: "calmlens-picker__thumb" }),
+            el("span", { class: "calmlens-picker__name" }, ["\u00a0"]),
+          ]),
+      ),
+    );
     this.#more.textContent = m.pickerLoadMore;
     this.#renderFooter();
   }

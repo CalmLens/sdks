@@ -53,6 +53,11 @@ export const MEDIA_STYLES = `
 .calmlens-picker__check svg { width: 14px; height: 14px; stroke-width: 3; }
 .calmlens-picker__item[aria-selected="true"] .calmlens-picker__check { display: grid; }
 .calmlens-picker__name { font-size: 0.8125em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Placeholder tiles while a page loads: the tiles' own box, with a bar for the name. */
+.calmlens-picker__grid[data-placeholder] .calmlens-picker__item { cursor: default; border-color: var(--calmlens-border); }
+.calmlens-picker__grid[data-placeholder] .calmlens-picker__name {
+  inline-size: 70%; border-radius: 999px; background: var(--calmlens-border);
+}
 .calmlens-picker__more { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: center; }
 .calmlens-picker__status { margin: 0; color: var(--calmlens-muted); font-size: 0.875em; }
 .calmlens-picker__footer { display: flex; gap: 8px; align-items: center; justify-content: flex-end; flex-wrap: wrap; }

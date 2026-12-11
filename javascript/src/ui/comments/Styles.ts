@@ -129,6 +129,39 @@ export const COMMENTS_STYLES = `
 }
 .calmlens-comment__body { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; }
 .calmlens-comment__note { margin: 0; font-size: 0.875em; color: var(--calmlens-muted); }
+/* While a thread loads: its layout in grey shapes, so nothing moves when it arrives. The widget made
+   again for a thread it showed before keeps that thread's height. */
+.calmlens-comments__content[data-reserved] { block-size: var(--calmlens-comments-reserved); overflow: clip; }
+.calmlens-comments__skeleton { display: grid; gap: 16px; }
+.calmlens-comments__bone {
+  display: block; flex: none; inline-size: 100%; block-size: 0.875em; margin-block: 0.34em; border-radius: 999px;
+  background: var(--calmlens-border);
+}
+.calmlens-comments__bone[data-shape="avatar"] { inline-size: 32px; block-size: 32px; margin: 0; border-radius: 50%; }
+.calmlens-comments__bone[data-shape="name"] { inline-size: 8em; }
+.calmlens-comments__bone[data-shape="text"] { inline-size: 12em; max-inline-size: 50%; }
+.calmlens-comments__bone[data-shape="toggle"] {
+  inline-size: 7em; block-size: 32px; margin: 0; margin-inline-start: auto; border-radius: var(--calmlens-control-radius);
+}
+.calmlens-comments__bone[data-shape="last-line"] { inline-size: 60%; }
+.calmlens-comment[data-skeleton] { gap: 0; }
+.calmlens-comment[data-skeleton] .calmlens-comment__header { margin-block-end: 6px; }
+.calmlens-comments__input[data-skeleton] { display: block; block-size: calc(4.5em + 22px); }
+.calmlens-button[data-skeleton] { display: inline-block; inline-size: 5em; border-color: transparent; background: var(--calmlens-border); }
+.calmlens-comments__more-replies > [data-skeleton] { margin-block-end: 8px; }
+@media (prefers-reduced-motion: no-preference) {
+  .calmlens-comments__bone, .calmlens-button[data-skeleton] {
+    background: linear-gradient(90deg, transparent 35%, color-mix(in srgb, var(--calmlens-surface) 70%, transparent) 50%, transparent 65%)
+      var(--calmlens-border);
+    background-size: 300% 100%;
+    animation: calmlens-comments-shimmer 1.6s linear infinite;
+  }
+}
+@keyframes calmlens-comments-shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
+/* Comment counts (fillCommentCounts): digits of one width, and an empty element keeps room for a
+   count such as "12 comments" (ten figure spaces) until it's filled. */
+:where([data-calmlens-comment-count]) { font-variant-numeric: tabular-nums; }
+:where([data-calmlens-comment-count]:empty)::before { content: "\\2007\\2007\\2007\\2007\\2007\\2007\\2007\\2007\\2007\\2007"; }
 .calmlens-comments__avatar {
   display: inline-grid; place-items: center; inline-size: 32px; block-size: 32px; flex: none; border-radius: 50%;
   object-fit: cover; font-weight: 600; font-size: 0.875rem;

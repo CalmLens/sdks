@@ -35,6 +35,8 @@ const messages = {
   "turnstile/failed": "msg:turnstile-failed",
   "commenter/restricted": "msg:restricted",
   poweredBy: "msg:powered-by",
+  loading: "msg:loading",
+  sortOldest: "msg:sort-oldest",
 };
 
 const comment = (id: string, overrides: Partial<WidgetComment> = {}): WidgetComment => ({
@@ -126,7 +128,7 @@ const serve = (routes: Record<string, (sent: Sent) => unknown>) => {
     sent.push(request);
     const route = routes[`${request.method} ${request.path}`];
     if (!route) return new Response(JSON.stringify({ code: "test/no-route" }), { status: 404 });
-    const result = route(request);
+    const result = await route(request);
     if (result instanceof Response) return result;
     return new Response(JSON.stringify(result ?? {}), { status: 200 });
   });
@@ -187,7 +189,53 @@ const fakeWebView = () => {
 const write = (view: ReturnType<typeof within>, label: string, text: string) =>
   fireEvent.change(view.getByLabelText(label), { target: { value: text } });
 
+/** A response the test sends when it calls `release`. */
+const held = <T>(value: T) => {
+  let release!: () => void;
+  const released = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const respond = async () => {
+    await released;
+    return value;
+  };
+  return { respond, release };
+};
+
 describe("React Native CalmLensComments", () => {
+  it("says the thread is loading until the thread replaces it", async () => {
+    const first = held(page([comment("cmt_1")]));
+    const view = mountComments(serve({ "GET /comments": first.respond }));
+    const status = await view.findByRole("status", { name: "msg:loading" });
+    expect(view.queryAllByRole("button")).toEqual([]);
+
+    first.release();
+    await view.findByRole("article", { name: "Ada" });
+    expect(status.isConnected).toBe(false);
+    expect(view.queryByRole("status", { name: "msg:loading" })).toBeNull();
+  });
+
+  it("keeps the comments shown while the thread loads in another order", async () => {
+    const reordered = held(
+      page([comment("cmt_2", { author: { id: "cmtr_b", name: "Bo", avatarUrl: null } })]),
+    );
+    const api = serve({
+      "GET /comments": ({ query }) =>
+        query.get("sort") === "oldest" ? reordered.respond() : page([comment("cmt_1")]),
+    });
+    const view = mountComments(api);
+    await view.findByRole("article", { name: "Ada" });
+
+    fireEvent.click(view.getByRole("button", { name: "msg:sort-oldest" }));
+    await waitFor(() => expect(api.find("GET /comments")).toHaveLength(2));
+    // Still the first order's comment, not an emptied thread.
+    view.getByRole("article", { name: "Ada" });
+    expect(view.queryByRole("status", { name: "msg:loading" })).toBeNull();
+
+    reordered.release();
+    await view.findByRole("article", { name: "Bo" });
+  });
+
   it("signs the reader out on the server too, then reloads the thread signed out", async () => {
     const api = serve({
       "POST /sessions/sso": () => session(),

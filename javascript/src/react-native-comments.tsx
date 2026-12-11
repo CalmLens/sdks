@@ -249,9 +249,41 @@ const createStyles = (theme: CalmLensTheme) =>
     disabledButtonText: { color: theme.muted },
     humanCheck: { height: 0, overflow: "hidden" },
     humanCheckShown: { height: 72 },
+    // While the thread loads: its layout in plain shapes of the theme's border colour.
+    skeleton: { gap: 16 },
+    bone: { height: 12, borderRadius: 6, backgroundColor: theme.border },
+    skeletonHeading: { width: 120, height: 18, marginVertical: 2 },
+    skeletonText: { width: 160, maxWidth: "50%" },
+    skeletonName: { width: 96 },
+    skeletonLine: { width: "100%", marginVertical: 4 },
+    skeletonLastLine: { width: "60%", marginVertical: 4 },
+    skeletonButton: { width: 72, height: 34, borderRadius: 8 },
+    skeletonInput: { minHeight: 72, borderRadius: theme.radius, backgroundColor: theme.surface },
+    skeletonComment: {
+      gap: 6,
+      padding: 10,
+      borderRadius: theme.radius,
+      backgroundColor: theme.surface,
+    },
   });
 
 type Styles = ReturnType<typeof createStyles>;
+
+/** A comment as it loads: avatar, name and lines of text, hidden from assistive tech. */
+const SkeletonComment = ({ lines, styles }: { lines: number; styles: Styles }) => (
+  <View aria-hidden style={styles.skeletonComment}>
+    <View style={styles.author}>
+      <View style={[styles.avatar, styles.bone, { borderRadius: 14 }]} />
+      <View style={[styles.bone, styles.skeletonName]} />
+    </View>
+    {Array.from({ length: lines }, (_, index) => (
+      <View
+        key={index}
+        style={[styles.bone, index === lines - 1 ? styles.skeletonLastLine : styles.skeletonLine]}
+      />
+    ))}
+  </View>
+);
 
 const Button = ({
   label,
@@ -637,10 +669,11 @@ export function CalmLensComments(props: CalmLensCommentsProps): ReactNode {
       setReplyCursors((current) => ({ ...current, [comment.id]: page.nextCursor }));
     });
 
+  // A new order keeps the comments shown until it arrives, rather than emptying the thread.
   const changeSort = (next: CommentSort) => {
     setSort(next);
-    setState("loading");
-    void load(next);
+    setFlag(setBusy, "sort", true);
+    void load(next).finally(() => setFlag(setBusy, "sort", undefined));
   };
 
   const signedIn = commenter !== null;
@@ -824,7 +857,8 @@ export function CalmLensComments(props: CalmLensCommentsProps): ReactNode {
         </View>
         {replies.length ? <View style={styles.replies}>{replies.map(renderComment)}</View> : null}
         {(cursor === undefined && remaining > 0) || cursor ? (
-          <View>
+          <View style={styles.composer}>
+            {busy[`replies:${comment.id}`] ? <SkeletonComment lines={1} styles={styles} /> : null}
             <Button
               label={
                 remaining > 1
@@ -852,7 +886,24 @@ export function CalmLensComments(props: CalmLensCommentsProps): ReactNode {
 
   return (
     <View role="region" aria-label={title} style={[styles.root, props.style]}>
-      {state === "loading" ? <Text style={styles.note}>{messages.loading}</Text> : null}
+      {state === "loading" ? (
+        // The loaded thread's layout, so nothing moves when it arrives.
+        <View role="status" aria-label={messages.loading} aria-busy style={styles.skeleton}>
+          <View aria-hidden style={[styles.bone, styles.skeletonHeading]} />
+          {signedIn || props.getToken ? (
+            <View aria-hidden style={styles.composer}>
+              <View style={styles.skeletonInput} />
+              <View style={[styles.bone, styles.skeletonButton]} />
+            </View>
+          ) : (
+            <View aria-hidden style={styles.row}>
+              <View style={[styles.bone, styles.skeletonText]} />
+              <View style={[styles.bone, styles.skeletonButton]} />
+            </View>
+          )}
+          <SkeletonComment lines={1} styles={styles} />
+        </View>
+      ) : null}
       {state === "disabled" ? <Text style={styles.note}>{messages.disabled}</Text> : null}
       {state === "error" ? (
         <View style={styles.row}>
@@ -945,7 +996,8 @@ export function CalmLensComments(props: CalmLensCommentsProps): ReactNode {
           {comments.length === 0 ? <Text style={styles.note}>{messages.empty}</Text> : null}
           <View style={styles.list}>{comments.map(renderComment)}</View>
           {nextCursor ? (
-            <View>
+            <View style={styles.composer}>
+              {busy.more ? <SkeletonComment lines={2} styles={styles} /> : null}
               <Button
                 label={messages.loadMore}
                 plain

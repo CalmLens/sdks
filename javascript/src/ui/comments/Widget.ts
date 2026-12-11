@@ -123,6 +123,30 @@ const el = <K extends keyof HTMLElementTagNameMap>(
   return node;
 };
 
+/** A grey shape standing in for text or a control while the thread loads. */
+const bone = (shape: string, attributes: Record<string, string> = {}) =>
+  el("span", { class: "calmlens-comments__bone", "data-shape": shape, ...attributes });
+
+/**
+ * A comment as it loads: an avatar circle, the author's name and `lines` lines of text, in the
+ * real comment's box. Hidden from assistive tech: the loading status speaks for it.
+ */
+const skeletonComment = (lines: number) =>
+  el("div", { class: "calmlens-comment", "data-skeleton": true, "aria-hidden": "true" }, [
+    el("div", { class: "calmlens-comment__header" }, [bone("avatar"), bone("name")]),
+    ...Array.from({ length: lines }, (_, index) =>
+      bone(index === lines - 1 ? "last-line" : "line"),
+    ),
+  ]);
+
+/**
+ * How tall each thread's widget last was in this page, by site and thread, so the widget made
+ * again for a thread (such as on returning to a tab) reserves the same space while it loads.
+ */
+const threadHeights = new Map<string, number>();
+const heightKey = (options: CommentsWidgetOptions) =>
+  JSON.stringify([options.baseUrl, options.site, options.thread]);
+
 const button = (
   label: string,
   onClick: () => void,
@@ -217,6 +241,10 @@ class CommentsWidgetView implements CommentsWidget {
   };
   #announcer!: HTMLElement;
   #content!: HTMLElement;
+  /** The height the loading thread keeps, from its last visit or the thread shown before it. */
+  #reserved?: number;
+  /** Notes each loaded thread's height (an element being removed has none, so not at the end). */
+  #sizes?: ResizeObserver;
   /** An element to focus after the next render, by its `data-focus` key. */
   #focusAfterRender?: string;
 
@@ -234,6 +262,14 @@ class CommentsWidgetView implements CommentsWidget {
       "aria-live": "polite",
     });
     root.replaceChildren(this.#content, this.#announcer);
+    if (typeof ResizeObserver !== "undefined") {
+      this.#sizes = new ResizeObserver(([entry]) => {
+        const height =
+          entry?.borderBoxSize?.[0]?.blockSize ?? this.#content.getBoundingClientRect().height;
+        if (this.#state === "loaded" && height) threadHeights.set(heightKey(this.#options), height);
+      });
+      this.#sizes.observe(this.#content);
+    }
     root.addEventListener("keydown", this.#onKeyDown);
     root.ownerDocument.addEventListener("pointerdown", this.#onPointerDown);
     this.update(options);
@@ -271,7 +307,10 @@ class CommentsWidgetView implements CommentsWidget {
     this.#messages = resolveCommentsMessages(options.messages);
     const key = JSON.stringify([options.site, options.thread, options.baseUrl, options.sort]);
     if (key !== this.#key) {
+      // The thread shown so far keeps its height for the next one, until that one has loaded.
+      const shown = previous && threadHeights.get(heightKey(previous));
       this.#key = key;
+      this.#reserved = threadHeights.get(heightKey(options)) ?? shown;
       const siteChanged = previous?.site !== options.site || previous?.baseUrl !== options.baseUrl;
       if (siteChanged) {
         this.#api = new CommentsApi({
@@ -297,6 +336,7 @@ class CommentsWidgetView implements CommentsWidget {
 
   destroy(): void {
     this.#destroyed = true;
+    this.#sizes?.disconnect();
     this.#root.removeEventListener("keydown", this.#onKeyDown);
     this.#root.ownerDocument.removeEventListener("pointerdown", this.#onPointerDown);
     clearTimeout(this.#avatarPoll);
@@ -355,6 +395,7 @@ class CommentsWidgetView implements CommentsWidget {
         this.#options.onLoadError?.(failure);
       }
     }
+    this.#reserved = undefined;
     this.#render();
   }
 
@@ -1134,6 +1175,15 @@ class CommentsWidgetView implements CommentsWidget {
     const m = this.#messages;
     this.#root.dataset.state = this.#state;
     this.#root.setAttribute("aria-busy", String(this.#state === "loading"));
+    const reserved =
+      this.#state === "loading" && !this.#comments.length ? this.#reserved : undefined;
+    if (reserved) {
+      this.#content.dataset.reserved = "";
+      this.#content.style.setProperty("--calmlens-comments-reserved", `${reserved}px`);
+    } else {
+      delete this.#content.dataset.reserved;
+      this.#content.style.removeProperty("--calmlens-comments-reserved");
+    }
     const count = this.#thread?.commentCount ?? 0;
     const heading = el(
       "h2",
@@ -1171,7 +1221,7 @@ class CommentsWidgetView implements CommentsWidget {
         ]),
       );
     } else if (this.#state === "loading" && !this.#comments.length) {
-      children.push(el("p", { class: "calmlens-comments__notice" }, [m.loading]));
+      children.push(this.#renderSkeleton());
     } else {
       children.push(this.#renderAccount());
       if (this.#thread?.status === "closed") {
@@ -1187,6 +1237,8 @@ class CommentsWidgetView implements CommentsWidget {
         children.push(el("p", { class: "calmlens-comments__empty" }, [m.empty]));
       }
       if (this.#nextCursor) {
+        // The next page's place, while it loads.
+        if (this.#busy.has("more")) children.push(skeletonComment(2));
         children.push(
           el("div", { class: "calmlens-comments__more" }, [
             button(m.loadMore, () => void this.#loadMore(), {
@@ -1246,6 +1298,39 @@ class CommentsWidgetView implements CommentsWidget {
         container.append(this.#humanCheck.frame);
       }
     }
+  }
+
+  /**
+   * The thread as it loads, in the loaded widget's layout: the reader's account row, the comment
+   * box when they're signed in, and a comment. One status names it for assistive tech.
+   */
+  #renderSkeleton() {
+    const account = this.#session
+      ? [bone("avatar"), bone("text"), bone("toggle")]
+      : [bone("text"), el("span", { class: "calmlens-button", "data-skeleton": true }, [" "])];
+    return el(
+      "div",
+      {
+        class: "calmlens-comments__skeleton",
+        role: "status",
+        "aria-label": this.#messages.loading,
+      },
+      [
+        el("span", { class: "calmlens-comments__sr" }, [this.#messages.loading]),
+        el("div", { class: "calmlens-comments__account", "aria-hidden": "true" }, account),
+        this.#session &&
+          el("div", { class: "calmlens-comments__composer", "aria-hidden": "true" }, [
+            el("span", { class: "calmlens-comments__input", "data-skeleton": true }),
+            el("div", { class: "calmlens-comments__buttons" }, [
+              el("span", { class: "calmlens-button", "data-skeleton": true }, [" "]),
+            ]),
+          ]),
+        // One comment: between an empty thread's height and a short one's, so either moves little.
+        el("div", { class: "calmlens-comments__list", "aria-hidden": "true" }, [
+          skeletonComment(1),
+        ]),
+      ],
+    );
   }
 
   /** Whether focusing `key` moves the reader somewhere new (scrolling it into view). */
@@ -1741,6 +1826,7 @@ class CommentsWidgetView implements CommentsWidget {
       const key = `replies:${comment.id}`;
       item.append(
         el("div", { class: "calmlens-comments__more-replies" }, [
+          this.#busy.has(key) && skeletonComment(1),
           button(
             remaining > 1
               ? formatCommentsMessage(m.moreReplies, { count: remaining })

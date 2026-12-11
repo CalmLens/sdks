@@ -41,9 +41,11 @@ export const CALMLENS_STYLES = `
 }
 .calmlens-uploader > [hidden],
 .calmlens-uploader .calmlens-upload [hidden] { display: none; }
+/* A set line height, not the font's own, so the site theme's font arriving after the dropzone is
+   drawn doesn't change its height. */
 .calmlens-dropzone {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px;
-  padding: 40px 24px; text-align: center;
+  padding: 40px 24px; text-align: center; line-height: 1.25;
   border: 1.5px dashed var(--calmlens-border); border-radius: var(--calmlens-radius);
   background: var(--calmlens-surface); cursor: pointer;
   transition: border-color 200ms ease-in-out, background-color 200ms ease-in-out;

@@ -49,6 +49,7 @@ const messages = {
   moreReplies: "msg:more-replies {count}",
   moreRepliesOne: "msg:more-replies-one",
   newCommentsOne: "msg:new-comments-one",
+  loading: "msg:loading",
   loadMore: "msg:load-more",
   sort: "msg:sort",
   pendingNote: "msg:pending-note",
@@ -57,8 +58,8 @@ const messages = {
   editRefused: "msg:edit-refused",
   posted: "msg:posted",
   closed: "msg:closed",
-  account: "msg:account",
   poweredBy: "msg:powered-by",
+  account: "msg:account",
   downloadData: "msg:download",
   deleteAccount: "msg:delete-account",
   deleteAccountConfirm: "msg:delete-account-confirm",
@@ -167,7 +168,7 @@ const serve = (routes: Record<string, (sent: Sent) => unknown>) => {
     sent.push(request);
     const route = routes[`${request.method} ${request.path}`];
     if (!route) return new Response(JSON.stringify({ code: "test/no-route" }), { status: 404 });
-    const result = route(request);
+    const result = await route(request);
     if (result instanceof Response) return result;
     return new Response(JSON.stringify(result ?? {}), { status: 200 });
   });
@@ -242,7 +243,65 @@ const articles = (container: HTMLElement) =>
     .queryAllByRole("article")
     .map((article) => article.getAttribute("data-comment-id"));
 
+/** A response the test sends when it calls `release`. */
+const held = <T>(value: T) => {
+  let release!: () => void;
+  const released = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const respond = async () => {
+    await released;
+    return value;
+  };
+  return { respond, release };
+};
+
 describe("<calmlens-comments>", () => {
+  it("says the thread is loading, with nothing to act on, until the thread replaces it", async () => {
+    const first = held(page([comment("cmt_1")]));
+    const element = mountElement(serve({ "GET /comments": first.respond }));
+    const status = await within(element).findByRole("status", { name: "msg:loading" });
+    expect(element.getAttribute("aria-busy")).toBe("true");
+    expect(within(element).queryAllByRole("button")).toEqual([]);
+    expect(within(element).queryAllByRole("article")).toEqual([]);
+
+    first.release();
+    await waitFor(() => expect(articles(element)).toEqual(["cmt_1"]));
+    expect(status.isConnected).toBe(false);
+    expect(within(element).queryByRole("status", { name: "msg:loading" })).toBeNull();
+    expect(element.getAttribute("aria-busy")).toBe("false");
+  });
+
+  it("says another thread is loading while it switches to it, then shows that thread", async () => {
+    const next = held(page([comment("cmt_9")]));
+    const element = mountElement(
+      serve({
+        "GET /comments": ({ query }) =>
+          query.get("thread") === "article-9" ? next.respond() : page([comment("cmt_1")]),
+      }),
+    );
+    await waitFor(() => expect(articles(element)).toEqual(["cmt_1"]));
+
+    element.setAttribute("thread", "article-9");
+    await within(element).findByRole("status", { name: "msg:loading" });
+    expect(articles(element)).toEqual([]);
+
+    next.release();
+    await waitFor(() => expect(articles(element)).toEqual(["cmt_9"]));
+    expect(within(element).queryByRole("status", { name: "msg:loading" })).toBeNull();
+  });
+
+  it("keeps the comment box out of reach while a signed-in reader's thread loads", async () => {
+    localStorage.setItem(`calmlens-comments:${SITE}`, JSON.stringify(session()));
+    const first = held(page([]));
+    const element = mountElement(serve({ "GET /comments": first.respond }));
+    await within(element).findByRole("status", { name: "msg:loading" });
+    expect(within(element).queryAllByRole("textbox")).toEqual([]);
+
+    first.release();
+    await within(element).findByRole("textbox", { name: "msg:composer" });
+  });
+
   it("loads the thread with its first replies, then more replies and more comments", async () => {
     const api = serve({
       "GET /comments": ({ query }) =>
@@ -279,7 +338,7 @@ describe("<calmlens-comments>", () => {
   });
 
   it("tells the page and its console why the thread couldn't load", async () => {
-    const warn = mock(() => {});
+    const warn = mock((..._messages: unknown[]) => {});
     const original = console.warn;
     console.warn = warn;
     try {
