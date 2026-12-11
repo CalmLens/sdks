@@ -21,9 +21,11 @@ import type {
   AssetSearchQuery,
   AssetSearchResult as SharedAssetSearchResult,
 } from "../contract/AssetSearch.js";
-import type { Author, AuthorSignal, AuthorUpdateBody } from "../contract/Author.js";
+import type { Author, AuthorExport, AuthorSignal, AuthorUpdateBody } from "../contract/Author.js";
 import type { ASSET_RESOURCE_PATHS } from "../contract/CdnUtils.js";
 import type {
+  AuthorAvatar,
+  AuthorProfile,
   Comment,
   Commenter,
   CommenterExport,
@@ -83,7 +85,6 @@ import type {
   GetAuthorSignalsResponse,
   GetAuthorsQuery,
   GetAuthorsResponse,
-  GetCommentersResponse,
   GetCommentsResponse,
   GetCommentThreadsResponse,
   GetEventsQuery,
@@ -876,7 +877,7 @@ export interface FolderIdOptions {
 export interface MoveFolderOptions extends FolderIdOptions {
   parentId: string | null;
 }
-export type { Author };
+export type { Author, AuthorAvatar, AuthorExport, AuthorProfile };
 /**
  * `authors.list` options: a page of the project's authors, most recently seen first unless `sort`
  * says otherwise. `status` matches the stored status, so check each author's `status`.
@@ -941,19 +942,14 @@ export type UpdateCommentThreadOptions = PatchCommentThreadBody & CommentThreadI
 export type { Comment, CommentStatus };
 /** `comments.list` options: a page of a site's comments in any status, newest first. */
 export type ListCommentsOptions = CursorListOptions &
-  SiteIdOptions & { threadId?: string; commenterId?: string; status?: CommentStatus };
+  SiteIdOptions & { threadId?: string; authorId?: string; status?: CommentStatus };
 export type CommentPage = GetCommentsResponse;
 export interface CommentIdOptions {
   commentId: string;
 }
 export type UpdateCommentOptions = PatchCommentBody & CommentIdOptions;
+/** The signed-in reader as the comments widget sees them, and what its export gives them. */
 export type { Commenter, CommenterExport };
-/** `commenters.list` options: a page of a site's commenters, newest first. */
-export type ListCommentersOptions = CursorListOptions & SiteIdOptions;
-export type CommenterPage = GetCommentersResponse;
-export interface CommenterIdOptions {
-  commenterId: string;
-}
 /** Your server's signed-in user, as CalmLens Comments shows them. */
 export interface CommenterTokenUser {
   /** Your user's ID: the same ID signs in as the same commenter. */

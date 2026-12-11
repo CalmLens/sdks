@@ -2689,7 +2689,7 @@
       },
       "body": {
         "code": "author/not-found",
-        "message": "Author not found. CalmLens keeps a record of an author once an upload names them in `authorId`.",
+        "message": "Author not found. CalmLens keeps a record of an author once an upload names them in `authorId`, or once a reader signs in to comment.",
         "requestId": "req-author-not-found",
         "details": {
           "reason": "author_not_found"
@@ -3533,39 +3533,6 @@
     }
   },
   {
-    "code": "commenter/not-found",
-    "status": 404,
-    "kind": "not-found",
-    "operation": "assets.retrieve",
-    "args": {
-      "assetId": "asset-1"
-    },
-    "response": {
-      "status": 404,
-      "headers": {
-        "content-type": "application/json",
-        "x-request-id": "req-commenter-not-found"
-      },
-      "body": {
-        "code": "commenter/not-found",
-        "message": "Commenter not found.",
-        "requestId": "req-commenter-not-found",
-        "details": {
-          "reason": "commenter_not_found"
-        }
-      }
-    },
-    "expected": {
-      "code": "commenter/not-found",
-      "status": 404,
-      "requestId": "req-commenter-not-found",
-      "retryAfter": null,
-      "details": {
-        "reason": "commenter_not_found"
-      }
-    }
-  },
-  {
     "code": "commenter-avatar/uploads-disabled",
     "status": 403,
     "kind": "permission-denied",
@@ -3581,7 +3548,7 @@
       },
       "body": {
         "code": "commenter-avatar/uploads-disabled",
-        "message": "This site doesn't let commenters upload a picture.",
+        "message": "This site doesn't let readers upload a picture.",
         "requestId": "req-commenter-avatar-uploads-disabled",
         "details": {
           "reason": "commenter_avatar_uploads_disabled"
@@ -3599,7 +3566,7 @@
     }
   },
   {
-    "code": "commenter-avatar/changed",
+    "code": "author-avatar/changed",
     "status": 409,
     "kind": "conflict",
     "operation": "assets.retrieve",
@@ -3610,24 +3577,24 @@
       "status": 409,
       "headers": {
         "content-type": "application/json",
-        "x-request-id": "req-commenter-avatar-changed"
+        "x-request-id": "req-author-avatar-changed"
       },
       "body": {
-        "code": "commenter-avatar/changed",
-        "message": "Your picture changed in the meantime. Reload and try again.",
-        "requestId": "req-commenter-avatar-changed",
+        "code": "author-avatar/changed",
+        "message": "The picture changed in the meantime. Reload and try again.",
+        "requestId": "req-author-avatar-changed",
         "details": {
-          "reason": "commenter_avatar_changed"
+          "reason": "author_avatar_changed"
         }
       }
     },
     "expected": {
-      "code": "commenter-avatar/changed",
+      "code": "author-avatar/changed",
       "status": 409,
-      "requestId": "req-commenter-avatar-changed",
+      "requestId": "req-author-avatar-changed",
       "retryAfter": null,
       "details": {
-        "reason": "commenter_avatar_changed"
+        "reason": "author_avatar_changed"
       }
     }
   },

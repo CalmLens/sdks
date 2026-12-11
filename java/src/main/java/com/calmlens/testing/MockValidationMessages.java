@@ -45,7 +45,7 @@ final class MockValidationMessages {
       "Invalid option: expected one of \"active\"|\"watched\"|\"suspended\"|\"banned\"",
       "Invalid option: expected one of \"allow\"|\"deny\"",
       "Invalid option: expected one of \"allow\"|\"limit\"|\"age-restrict\"|\"block\"|\"purge\"",
-      "Invalid option: expected one of \"asset.uploaded\"|\"asset.classified\"|\"asset.region-restricted\"|\"asset.allowed\"|\"asset.limited\"|\"asset.age-restricted\"|\"asset.blocked\"|\"asset.purged\"|\"asset.failed\"|\"asset.progress-updated\"|\"asset.media-ready\"|\"asset.tagged\"|\"asset.deleted\"|\"asset.content-removed\"|\"asset.trashed\"|\"asset.restored\"|\"asset.replaced\"|\"asset.retried\"|\"asset.review-requested\"|\"asset.reported\"|\"asset.review-completed\"|\"asset.hash-matched\"|\"usage.free-uploads-exhausted\"|\"usage.uploads-paused\"|\"uploader.daily-limit-reached\"|\"author.status-changed\"|\"author.signal-detected\"|\"project.member-joined\"|\"project.member-removed\"|\"project.member-left\"|\"project.member-role-changed\"|\"project.invitation-sent\"|\"project.transferred\"|\"api-key.created\"|\"api-key.revoked\"|\"api-key.deleted\"|\"connector.disabled\"",
+      "Invalid option: expected one of \"asset.uploaded\"|\"asset.classified\"|\"asset.region-restricted\"|\"asset.allowed\"|\"asset.limited\"|\"asset.age-restricted\"|\"asset.blocked\"|\"asset.purged\"|\"asset.failed\"|\"asset.progress-updated\"|\"asset.media-ready\"|\"asset.tagged\"|\"asset.deleted\"|\"asset.content-removed\"|\"asset.trashed\"|\"asset.restored\"|\"asset.replaced\"|\"asset.retried\"|\"asset.review-requested\"|\"asset.reported\"|\"asset.review-completed\"|\"asset.hash-matched\"|\"usage.free-uploads-exhausted\"|\"usage.uploads-paused\"|\"uploader.daily-limit-reached\"|\"author.status-changed\"|\"author.signal-detected\"|\"author.profile-changed\"|\"author.deleted\"|\"project.member-joined\"|\"project.member-removed\"|\"project.member-left\"|\"project.member-role-changed\"|\"project.invitation-sent\"|\"project.transferred\"|\"api-key.created\"|\"api-key.revoked\"|\"api-key.deleted\"|\"connector.disabled\"",
       "Invalid option: expected one of \"auto\"|\"light\"|\"dark\"",
       "Invalid option: expected one of \"delete\"|\"restore\"|\"remove-content\"|\"add-tags\"|\"remove-tags\"|\"move\"|\"update-metadata\"",
       "Invalid option: expected one of \"flag\"|\"block\"",
@@ -448,16 +448,9 @@ final class MockValidationMessages {
       index.put("commentThreads.update url validation/invalid-format", 108);
       index.put("commentThreads.update url validation/invalid-type", 18);
       index.put("commentThreads.update url validation/too-big", 85);
-      index.put("commenters.list  validation/unknown-field", 102);
-      index.put("commenters.list cursor validation/invalid-type", 18);
-      index.put("commenters.list cursor validation/too-big", 95);
-      index.put("commenters.list cursor validation/too-small", 101);
-      index.put("commenters.list pageSize validation/invalid-type", 20);
-      index.put("commenters.list pageSize validation/too-big", 71);
-      index.put("commenters.list pageSize validation/too-small", 100);
       index.put("comments.list  validation/unknown-field", 102);
-      index.put("comments.list commenterId validation/invalid-format", 48);
-      index.put("comments.list commenterId validation/invalid-type", 18);
+      index.put("comments.list authorId validation/invalid-format", 48);
+      index.put("comments.list authorId validation/invalid-type", 18);
       index.put("comments.list cursor validation/invalid-type", 18);
       index.put("comments.list cursor validation/too-big", 95);
       index.put("comments.list cursor validation/too-small", 101);
@@ -561,11 +554,6 @@ final class MockValidationMessages {
       index.put("hashLists.addEntry assetId validation/invalid-type", 18);
       index.put("hashLists.addEntry hash validation/invalid-format", 104);
       index.put("hashLists.addEntry hash validation/invalid-type", 18);
-    }
-  }
-
-  private static final class Keys1 {
-    static void add(Map<String, Integer> index) {
       index.put("hashLists.addEntry label validation/invalid-type", 18);
       index.put("hashLists.addEntry label validation/invalid-value", 96);
       index.put("hashLists.addEntry quality validation/invalid-type", 20);
@@ -573,6 +561,11 @@ final class MockValidationMessages {
       index.put("hashLists.addEntry quality validation/too-small", 99);
       index.put("hashLists.create  validation/invalid-type", 16);
       index.put("hashLists.create action validation/invalid-value", 27);
+    }
+  }
+
+  private static final class Keys1 {
+    static void add(Map<String, Integer> index) {
       index.put("hashLists.create description validation/invalid-type", 18);
       index.put("hashLists.create description validation/invalid-value", 96);
       index.put("hashLists.create name validation/invalid-type", 18);
@@ -966,11 +959,6 @@ final class MockValidationMessages {
       index.put("policies.create settings.categorySettings.spam.restrictions.*.when.* validation/invalid-value", 40);
       index.put("policies.create settings.categorySettings.violence validation/invalid-type", 16);
       index.put("policies.create settings.categorySettings.violence validation/unknown-field", 102);
-    }
-  }
-
-  private static final class Keys2 {
-    static void add(Map<String, Integer> index) {
       index.put("policies.create settings.categorySettings.violence.action validation/invalid-value", 23);
       index.put("policies.create settings.categorySettings.violence.allowances validation/invalid-type", 13);
       index.put("policies.create settings.categorySettings.violence.allowances validation/too-big", 68);
@@ -978,6 +966,11 @@ final class MockValidationMessages {
       index.put("policies.create settings.categorySettings.violence.allowances.* validation/unknown-field", 102);
       index.put("policies.create settings.categorySettings.violence.allowances.*.action validation/invalid-value", 23);
       index.put("policies.create settings.categorySettings.violence.allowances.*.name validation/invalid-type", 18);
+    }
+  }
+
+  private static final class Keys2 {
+    static void add(Map<String, Integer> index) {
       index.put("policies.create settings.categorySettings.violence.allowances.*.name validation/too-big", 94);
       index.put("policies.create settings.categorySettings.violence.allowances.*.name validation/too-small", 101);
       index.put("policies.create settings.categorySettings.violence.allowances.*.unless validation/invalid-type", 13);
@@ -1371,11 +1364,6 @@ final class MockValidationMessages {
       index.put("sites.update  validation/unknown-field", 102);
       index.put("sites.update comments validation/invalid-type", 16);
       index.put("sites.update comments validation/unknown-field", 102);
-    }
-  }
-
-  private static final class Keys3 {
-    static void add(Map<String, Integer> index) {
       index.put("sites.update comments.avatarUploads validation/invalid-type", 14);
       index.put("sites.update comments.closeAfterDays validation/invalid-type", 20);
       index.put("sites.update comments.closeAfterDays validation/too-big", 78);
@@ -1383,6 +1371,11 @@ final class MockValidationMessages {
       index.put("sites.update comments.enabled validation/invalid-type", 14);
       index.put("sites.update comments.newCommenterComments validation/invalid-type", 20);
       index.put("sites.update comments.newCommenterComments validation/too-big", 79);
+    }
+  }
+
+  private static final class Keys3 {
+    static void add(Map<String, Integer> index) {
       index.put("sites.update comments.newCommenterComments validation/too-small", 100);
       index.put("sites.update comments.premoderation validation/invalid-value", 33);
       index.put("sites.update comments.reactions validation/invalid-type", 14);

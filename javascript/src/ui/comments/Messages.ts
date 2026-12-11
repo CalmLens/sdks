@@ -86,6 +86,8 @@ export interface CommentsMessages {
   avatarUpdated: string;
   deleteAccount: string;
   deleteAccountConfirm: string;
+  /** The delete confirmation for a reader signed in through the site's own sign-in. */
+  deleteAccountConfirmSso: string;
   accountDeleted: string;
   failed: string;
   [errorCode: string]: string;
@@ -159,6 +161,8 @@ export const DEFAULT_COMMENTS_MESSAGES: CommentsMessages = {
   deleteAccount: "Delete my account",
   deleteAccountConfirm:
     "Delete your account? Your comments will be removed and this can't be undone.",
+  deleteAccountConfirmSso:
+    "Delete your comments profile? Your comments and profile will be erased, and this can't be undone. You'll stay signed in to this site, and commenting again starts a new, empty profile.",
   accountDeleted: "Your account was deleted.",
   failed: "Something went wrong. Please try again.",
   "comment-thread/closed": "This thread is closed to new comments.",

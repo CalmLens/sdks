@@ -119,9 +119,8 @@ final class ErrorCodes
     public const COMMENTER_SIGN_IN_DISABLED = 'commenter/sign-in-disabled';
     public const COMMENTER_EMAIL_CODE_INVALID = 'commenter/email-code-invalid';
     public const COMMENTER_RESTRICTED = 'commenter/restricted';
-    public const COMMENTER_NOT_FOUND = 'commenter/not-found';
     public const COMMENTER_AVATAR_UPLOADS_DISABLED = 'commenter-avatar/uploads-disabled';
-    public const COMMENTER_AVATAR_CHANGED = 'commenter-avatar/changed';
+    public const AUTHOR_AVATAR_CHANGED = 'author-avatar/changed';
     public const HASH_LIST_NOT_FOUND = 'hash-list/not-found';
     public const HASH_LIST_ENTRY_NOT_FOUND = 'hash-list-entry/not-found';
     public const HASH_LIST_LIMIT_REACHED = 'hash-list/limit-reached';
@@ -278,9 +277,8 @@ final class ErrorCodes
         'commenter/sign-in-disabled' => 403,
         'commenter/email-code-invalid' => 400,
         'commenter/restricted' => 403,
-        'commenter/not-found' => 404,
         'commenter-avatar/uploads-disabled' => 403,
-        'commenter-avatar/changed' => 409,
+        'author-avatar/changed' => 409,
         'hash-list/not-found' => 404,
         'hash-list-entry/not-found' => 404,
         'hash-list/limit-reached' => 409,

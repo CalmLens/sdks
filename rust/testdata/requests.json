@@ -4590,7 +4590,8 @@
           "lastStrikeAt": 1759990000000,
           "firstSeenAt": 1750000000000,
           "lastSeenAt": 1760000000000,
-          "revision": 4
+          "revision": 4,
+          "profile": null
         }
       ],
       "hasMore": false,
@@ -4626,7 +4627,8 @@
           "lastStrikeAt": 1759990000000,
           "firstSeenAt": 1750000000000,
           "lastSeenAt": 1760000000000,
-          "revision": 4
+          "revision": 4,
+          "profile": null
         }
       ],
       "hasMore": false,
@@ -4668,7 +4670,8 @@
           "lastStrikeAt": 1759990000000,
           "firstSeenAt": 1750000000000,
           "lastSeenAt": 1760000000000,
-          "revision": 4
+          "revision": 4,
+          "profile": null
         }
       ],
       "hasMore": false,
@@ -4700,7 +4703,8 @@
       "lastStrikeAt": 1759990000000,
       "firstSeenAt": 1750000000000,
       "lastSeenAt": 1760000000000,
-      "revision": 4
+      "revision": 4,
+      "profile": null
     }
   },
   {
@@ -4737,7 +4741,8 @@
       "lastStrikeAt": 1759990000000,
       "firstSeenAt": 1750000000000,
       "lastSeenAt": 1760000000000,
-      "revision": 4
+      "revision": 4,
+      "profile": null
     }
   },
   {
@@ -4775,6 +4780,101 @@
       "body": null
     },
     "response": {}
+  },
+  {
+    "operation": "authors.export",
+    "options": {
+      "authorId": "cmtr-1"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/authors/cmtr-1/export",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "author": {
+        "authorId": "cmtr-1",
+        "status": "active",
+        "statusUntil": null,
+        "statusReason": null,
+        "statusActor": null,
+        "statusChangedAt": null,
+        "strikes": 0,
+        "lastStrikeAt": null,
+        "firstSeenAt": 1750000000000,
+        "lastSeenAt": 1760000000000,
+        "revision": 4,
+        "profile": {
+          "siteId": "site-1",
+          "externalId": "user-42",
+          "name": "Priya",
+          "avatar": {
+            "assetId": "asset-7",
+            "source": "sso",
+            "status": "allowed",
+            "url": "https://cdn.calmlens.com/v1/assets/proj-1/asset-7/rendered/@avatar"
+          },
+          "email": "priya@example.com",
+          "replyEmails": true,
+          "publishedComments": 5,
+          "createdAt": 1750000000000
+        }
+      },
+      "comments": [
+        {
+          "id": "cmt-2",
+          "threadKey": "article-1842",
+          "threadUrl": "https://dailybugle.example/1842",
+          "parentId": "cmt-1",
+          "body": "Great piece.",
+          "status": "published",
+          "createdAt": 1760000100000,
+          "editedAt": null
+        }
+      ],
+      "likes": [
+        {
+          "commentId": "cmt-1",
+          "createdAt": 1760000200000
+        }
+      ]
+    }
+  },
+  {
+    "operation": "authors.deleteAvatar",
+    "options": {
+      "authorId": "cmtr-1"
+    },
+    "request": {
+      "method": "DELETE",
+      "path": "/v1/projects/project-1/authors/cmtr-1/avatar",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "authorId": "cmtr-1",
+      "status": "active",
+      "statusUntil": null,
+      "statusReason": null,
+      "statusActor": null,
+      "statusChangedAt": null,
+      "strikes": 0,
+      "lastStrikeAt": null,
+      "firstSeenAt": 1750000000000,
+      "lastSeenAt": 1760000000000,
+      "revision": 4,
+      "profile": {
+        "siteId": "site-1",
+        "externalId": "user-42",
+        "name": "Priya",
+        "avatar": null,
+        "email": "priya@example.com",
+        "replyEmails": true,
+        "publishedComments": 5,
+        "createdAt": 1750000000000
+      }
+    }
   },
   {
     "operation": "sites.list",
@@ -5352,6 +5452,7 @@
           "firstSeenAt": 1750000000000,
           "lastSeenAt": 1760000000000,
           "revision": 4,
+          "profile": null,
           "site": {
             "siteId": "site-1",
             "strikes": 1,
@@ -5901,7 +6002,7 @@
     "options": {
       "siteId": "site-1",
       "threadId": "thread-1",
-      "commenterId": "cmtr-1",
+      "authorId": "cmtr-1",
       "status": "pending",
       "pageSize": 20
     },
@@ -5910,7 +6011,7 @@
       "path": "/v1/sites/site-1/comments",
       "query": {
         "threadId": "thread-1",
-        "commenterId": "cmtr-1",
+        "authorId": "cmtr-1",
         "status": "pending",
         "pageSize": "20"
       },
@@ -6016,196 +6117,6 @@
       "source": "posted",
       "createdAt": 1760000100000,
       "editedAt": null
-    }
-  },
-  {
-    "operation": "commenters.list",
-    "options": {
-      "siteId": "site-1"
-    },
-    "request": {
-      "method": "GET",
-      "path": "/v1/sites/site-1/commenters",
-      "query": {},
-      "body": null
-    },
-    "response": {
-      "items": [
-        {
-          "id": "cmtr-1",
-          "siteId": "site-1",
-          "externalId": "user-42",
-          "name": "Priya",
-          "avatar": {
-            "assetId": "asset-7",
-            "source": "sso",
-            "status": "allowed",
-            "url": "https://cdn.calmlens.com/v1/assets/proj-1/asset-7/rendered/@avatar"
-          },
-          "email": "priya@example.com",
-          "replyEmails": true,
-          "publishedComments": 5,
-          "createdAt": 1750000000000,
-          "lastSeenAt": 1760000000000
-        }
-      ],
-      "hasMore": false,
-      "nextCursor": null
-    }
-  },
-  {
-    "operation": "commenters.list",
-    "options": {
-      "siteId": "site-1",
-      "cursor": "opaque+/cursor=",
-      "pageSize": 20
-    },
-    "request": {
-      "method": "GET",
-      "path": "/v1/sites/site-1/commenters",
-      "query": {
-        "cursor": "opaque+/cursor=",
-        "pageSize": "20"
-      },
-      "body": null
-    },
-    "response": {
-      "items": [
-        {
-          "id": "cmtr-1",
-          "siteId": "site-1",
-          "externalId": "user-42",
-          "name": "Priya",
-          "avatar": {
-            "assetId": "asset-7",
-            "source": "sso",
-            "status": "allowed",
-            "url": "https://cdn.calmlens.com/v1/assets/proj-1/asset-7/rendered/@avatar"
-          },
-          "email": "priya@example.com",
-          "replyEmails": true,
-          "publishedComments": 5,
-          "createdAt": 1750000000000,
-          "lastSeenAt": 1760000000000
-        }
-      ],
-      "hasMore": false,
-      "nextCursor": null
-    }
-  },
-  {
-    "operation": "commenters.retrieve",
-    "options": {
-      "commenterId": "commenter-1"
-    },
-    "request": {
-      "method": "GET",
-      "path": "/v1/commenters/commenter-1",
-      "query": {},
-      "body": null
-    },
-    "response": {
-      "id": "cmtr-1",
-      "siteId": "site-1",
-      "externalId": "user-42",
-      "name": "Priya",
-      "avatar": {
-        "assetId": "asset-7",
-        "source": "sso",
-        "status": "allowed",
-        "url": "https://cdn.calmlens.com/v1/assets/proj-1/asset-7/rendered/@avatar"
-      },
-      "email": "priya@example.com",
-      "replyEmails": true,
-      "publishedComments": 5,
-      "createdAt": 1750000000000,
-      "lastSeenAt": 1760000000000
-    }
-  },
-  {
-    "operation": "commenters.export",
-    "options": {
-      "commenterId": "commenter-1"
-    },
-    "request": {
-      "method": "GET",
-      "path": "/v1/commenters/commenter-1/export",
-      "query": {},
-      "body": null
-    },
-    "response": {
-      "commenter": {
-        "id": "cmtr-1",
-        "siteId": "site-1",
-        "externalId": "user-42",
-        "name": "Priya",
-        "avatar": {
-          "assetId": "asset-7",
-          "source": "sso",
-          "status": "allowed",
-          "url": "https://cdn.calmlens.com/v1/assets/proj-1/asset-7/rendered/@avatar"
-        },
-        "email": "priya@example.com",
-        "replyEmails": true,
-        "publishedComments": 5,
-        "createdAt": 1750000000000,
-        "lastSeenAt": 1760000000000
-      },
-      "comments": [
-        {
-          "id": "cmt-2",
-          "threadKey": "article-1842",
-          "threadUrl": "https://dailybugle.example/1842",
-          "parentId": "cmt-1",
-          "body": "Great piece.",
-          "status": "published",
-          "createdAt": 1760000100000,
-          "editedAt": null
-        }
-      ],
-      "likes": [
-        {
-          "commentId": "cmt-1",
-          "createdAt": 1760000200000
-        }
-      ]
-    }
-  },
-  {
-    "operation": "commenters.delete",
-    "options": {
-      "commenterId": "commenter-1"
-    },
-    "request": {
-      "method": "DELETE",
-      "path": "/v1/commenters/commenter-1",
-      "query": {},
-      "body": null
-    },
-    "response": {}
-  },
-  {
-    "operation": "commenters.deleteAvatar",
-    "options": {
-      "commenterId": "commenter-1"
-    },
-    "request": {
-      "method": "DELETE",
-      "path": "/v1/commenters/commenter-1/avatar",
-      "query": {},
-      "body": null
-    },
-    "response": {
-      "id": "cmtr-1",
-      "siteId": "site-1",
-      "externalId": "user-42",
-      "name": "Priya",
-      "avatar": null,
-      "email": "priya@example.com",
-      "replyEmails": true,
-      "publishedComments": 5,
-      "createdAt": 1750000000000,
-      "lastSeenAt": 1760000000000
     }
   },
   {
@@ -115708,6 +115619,21 @@
             "strikes": 1,
             "firstSeenAt": 1,
             "lastSeenAt": 1
+          },
+          "profile": {
+            "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+            "externalId": "example",
+            "name": "example",
+            "avatar": {
+              "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+              "source": "upload",
+              "status": "pending",
+              "url": "example"
+            },
+            "email": "example",
+            "replyEmails": true,
+            "publishedComments": 1,
+            "createdAt": 1
           }
         }
       ],
@@ -115747,6 +115673,21 @@
             "strikes": 1,
             "firstSeenAt": 1,
             "lastSeenAt": 1
+          },
+          "profile": {
+            "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+            "externalId": "example",
+            "name": "example",
+            "avatar": {
+              "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+              "source": "sso",
+              "status": "allowed",
+              "url": "example"
+            },
+            "email": "example",
+            "replyEmails": true,
+            "publishedComments": 1,
+            "createdAt": 1
           }
         }
       ],
@@ -115786,6 +115727,21 @@
             "strikes": 1,
             "firstSeenAt": 1,
             "lastSeenAt": 1
+          },
+          "profile": {
+            "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+            "externalId": "example",
+            "name": "example",
+            "avatar": {
+              "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+              "source": "upload",
+              "status": "blocked",
+              "url": "example"
+            },
+            "email": "example",
+            "replyEmails": true,
+            "publishedComments": 1,
+            "createdAt": 1
           }
         }
       ],
@@ -115825,6 +115781,21 @@
             "strikes": 1,
             "firstSeenAt": 1,
             "lastSeenAt": 1
+          },
+          "profile": {
+            "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+            "externalId": "example",
+            "name": "example",
+            "avatar": {
+              "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+              "source": "sso",
+              "status": "pending",
+              "url": "example"
+            },
+            "email": "example",
+            "replyEmails": true,
+            "publishedComments": 1,
+            "createdAt": 1
           }
         }
       ],
@@ -115864,6 +115835,21 @@
         "strikes": 1,
         "firstSeenAt": 1,
         "lastSeenAt": 1
+      },
+      "profile": {
+        "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+        "externalId": "example",
+        "name": "example",
+        "avatar": {
+          "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+          "source": "upload",
+          "status": "pending",
+          "url": "example"
+        },
+        "email": "example",
+        "replyEmails": true,
+        "publishedComments": 1,
+        "createdAt": 1
       }
     },
     "fullModel": true
@@ -115899,6 +115885,21 @@
         "strikes": 1,
         "firstSeenAt": 1,
         "lastSeenAt": 1
+      },
+      "profile": {
+        "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+        "externalId": "example",
+        "name": "example",
+        "avatar": {
+          "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+          "source": "sso",
+          "status": "allowed",
+          "url": "example"
+        },
+        "email": "example",
+        "replyEmails": true,
+        "publishedComments": 1,
+        "createdAt": 1
       }
     },
     "fullModel": true
@@ -115934,6 +115935,21 @@
         "strikes": 1,
         "firstSeenAt": 1,
         "lastSeenAt": 1
+      },
+      "profile": {
+        "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+        "externalId": "example",
+        "name": "example",
+        "avatar": {
+          "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+          "source": "upload",
+          "status": "blocked",
+          "url": "example"
+        },
+        "email": "example",
+        "replyEmails": true,
+        "publishedComments": 1,
+        "createdAt": 1
       }
     },
     "fullModel": true
@@ -115969,6 +115985,21 @@
         "strikes": 1,
         "firstSeenAt": 1,
         "lastSeenAt": 1
+      },
+      "profile": {
+        "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+        "externalId": "example",
+        "name": "example",
+        "avatar": {
+          "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+          "source": "sso",
+          "status": "pending",
+          "url": "example"
+        },
+        "email": "example",
+        "replyEmails": true,
+        "publishedComments": 1,
+        "createdAt": 1
       }
     },
     "fullModel": true
@@ -116013,6 +116044,21 @@
         "strikes": 1,
         "firstSeenAt": 1,
         "lastSeenAt": 1
+      },
+      "profile": {
+        "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+        "externalId": "example",
+        "name": "example",
+        "avatar": {
+          "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+          "source": "upload",
+          "status": "pending",
+          "url": "example"
+        },
+        "email": "example",
+        "replyEmails": true,
+        "publishedComments": 1,
+        "createdAt": 1
       }
     },
     "fullModel": true
@@ -116057,6 +116103,21 @@
         "strikes": 1,
         "firstSeenAt": 1,
         "lastSeenAt": 1
+      },
+      "profile": {
+        "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+        "externalId": "example",
+        "name": "example",
+        "avatar": {
+          "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+          "source": "sso",
+          "status": "allowed",
+          "url": "example"
+        },
+        "email": "example",
+        "replyEmails": true,
+        "publishedComments": 1,
+        "createdAt": 1
       }
     },
     "fullModel": true
@@ -116101,6 +116162,21 @@
         "strikes": 1,
         "firstSeenAt": 1,
         "lastSeenAt": 1
+      },
+      "profile": {
+        "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+        "externalId": "example",
+        "name": "example",
+        "avatar": {
+          "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+          "source": "upload",
+          "status": "blocked",
+          "url": "example"
+        },
+        "email": "example",
+        "replyEmails": true,
+        "publishedComments": 1,
+        "createdAt": 1
       }
     },
     "fullModel": true
@@ -116145,6 +116221,21 @@
         "strikes": 1,
         "firstSeenAt": 1,
         "lastSeenAt": 1
+      },
+      "profile": {
+        "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+        "externalId": "example",
+        "name": "example",
+        "avatar": {
+          "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+          "source": "sso",
+          "status": "pending",
+          "url": "example"
+        },
+        "email": "example",
+        "replyEmails": true,
+        "publishedComments": 1,
+        "createdAt": 1
       }
     },
     "fullModel": true
@@ -116218,6 +116309,556 @@
           "createdAt": 1
         }
       ]
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "authors.export",
+    "options": {
+      "authorId": "cmtr-1"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/authors/cmtr-1/export",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "author": {
+        "authorId": "example",
+        "status": "active",
+        "statusUntil": 1,
+        "statusReason": "example",
+        "statusActor": {
+          "type": "user",
+          "id": "example"
+        },
+        "statusChangedAt": 1,
+        "strikes": 1,
+        "lastStrikeAt": 1,
+        "firstSeenAt": 1,
+        "lastSeenAt": 1,
+        "revision": 1,
+        "site": {
+          "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+          "strikes": 1,
+          "firstSeenAt": 1,
+          "lastSeenAt": 1
+        },
+        "profile": {
+          "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+          "externalId": "example",
+          "name": "example",
+          "avatar": {
+            "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+            "source": "upload",
+            "status": "pending",
+            "url": "example"
+          },
+          "email": "example",
+          "replyEmails": true,
+          "publishedComments": 1,
+          "createdAt": 1
+        }
+      },
+      "comments": [
+        {
+          "id": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+          "threadKey": "example",
+          "threadUrl": "example",
+          "parentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+          "body": "example",
+          "status": "published",
+          "createdAt": 1,
+          "editedAt": 1
+        }
+      ],
+      "likes": [
+        {
+          "commentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+          "createdAt": 1
+        }
+      ]
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "authors.export",
+    "options": {
+      "authorId": "cmtr-1"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/authors/cmtr-1/export",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "author": {
+        "authorId": "example",
+        "status": "watched",
+        "statusUntil": 1,
+        "statusReason": "example",
+        "statusActor": {
+          "type": "api-key",
+          "id": "example"
+        },
+        "statusChangedAt": 1,
+        "strikes": 1,
+        "lastStrikeAt": 1,
+        "firstSeenAt": 1,
+        "lastSeenAt": 1,
+        "revision": 1,
+        "site": {
+          "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+          "strikes": 1,
+          "firstSeenAt": 1,
+          "lastSeenAt": 1
+        },
+        "profile": {
+          "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+          "externalId": "example",
+          "name": "example",
+          "avatar": {
+            "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+            "source": "sso",
+            "status": "allowed",
+            "url": "example"
+          },
+          "email": "example",
+          "replyEmails": true,
+          "publishedComments": 1,
+          "createdAt": 1
+        }
+      },
+      "comments": [
+        {
+          "id": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+          "threadKey": "example",
+          "threadUrl": "example",
+          "parentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+          "body": "example",
+          "status": "limited",
+          "createdAt": 1,
+          "editedAt": 1
+        }
+      ],
+      "likes": [
+        {
+          "commentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+          "createdAt": 1
+        }
+      ]
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "authors.export",
+    "options": {
+      "authorId": "cmtr-1"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/authors/cmtr-1/export",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "author": {
+        "authorId": "example",
+        "status": "suspended",
+        "statusUntil": 1,
+        "statusReason": "example",
+        "statusActor": {
+          "type": "automated",
+          "id": "example"
+        },
+        "statusChangedAt": 1,
+        "strikes": 1,
+        "lastStrikeAt": 1,
+        "firstSeenAt": 1,
+        "lastSeenAt": 1,
+        "revision": 1,
+        "site": {
+          "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+          "strikes": 1,
+          "firstSeenAt": 1,
+          "lastSeenAt": 1
+        },
+        "profile": {
+          "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+          "externalId": "example",
+          "name": "example",
+          "avatar": {
+            "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+            "source": "upload",
+            "status": "blocked",
+            "url": "example"
+          },
+          "email": "example",
+          "replyEmails": true,
+          "publishedComments": 1,
+          "createdAt": 1
+        }
+      },
+      "comments": [
+        {
+          "id": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+          "threadKey": "example",
+          "threadUrl": "example",
+          "parentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+          "body": "example",
+          "status": "pending",
+          "createdAt": 1,
+          "editedAt": 1
+        }
+      ],
+      "likes": [
+        {
+          "commentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+          "createdAt": 1
+        }
+      ]
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "authors.export",
+    "options": {
+      "authorId": "cmtr-1"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/authors/cmtr-1/export",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "author": {
+        "authorId": "example",
+        "status": "banned",
+        "statusUntil": 1,
+        "statusReason": "example",
+        "statusActor": {
+          "type": "system",
+          "id": "example"
+        },
+        "statusChangedAt": 1,
+        "strikes": 1,
+        "lastStrikeAt": 1,
+        "firstSeenAt": 1,
+        "lastSeenAt": 1,
+        "revision": 1,
+        "site": {
+          "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+          "strikes": 1,
+          "firstSeenAt": 1,
+          "lastSeenAt": 1
+        },
+        "profile": {
+          "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+          "externalId": "example",
+          "name": "example",
+          "avatar": {
+            "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+            "source": "sso",
+            "status": "pending",
+            "url": "example"
+          },
+          "email": "example",
+          "replyEmails": true,
+          "publishedComments": 1,
+          "createdAt": 1
+        }
+      },
+      "comments": [
+        {
+          "id": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+          "threadKey": "example",
+          "threadUrl": "example",
+          "parentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+          "body": "example",
+          "status": "removed",
+          "createdAt": 1,
+          "editedAt": 1
+        }
+      ],
+      "likes": [
+        {
+          "commentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+          "createdAt": 1
+        }
+      ]
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "authors.export",
+    "options": {
+      "authorId": "cmtr-1"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/authors/cmtr-1/export",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "author": {
+        "authorId": "example",
+        "status": "active",
+        "statusUntil": 1,
+        "statusReason": "example",
+        "statusActor": {
+          "type": "user",
+          "id": "example"
+        },
+        "statusChangedAt": 1,
+        "strikes": 1,
+        "lastStrikeAt": 1,
+        "firstSeenAt": 1,
+        "lastSeenAt": 1,
+        "revision": 1,
+        "site": {
+          "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+          "strikes": 1,
+          "firstSeenAt": 1,
+          "lastSeenAt": 1
+        },
+        "profile": {
+          "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+          "externalId": "example",
+          "name": "example",
+          "avatar": {
+            "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+            "source": "upload",
+            "status": "allowed",
+            "url": "example"
+          },
+          "email": "example",
+          "replyEmails": true,
+          "publishedComments": 1,
+          "createdAt": 1
+        }
+      },
+      "comments": [
+        {
+          "id": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+          "threadKey": "example",
+          "threadUrl": "example",
+          "parentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+          "body": "example",
+          "status": "deleted",
+          "createdAt": 1,
+          "editedAt": 1
+        }
+      ],
+      "likes": [
+        {
+          "commentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+          "createdAt": 1
+        }
+      ]
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "authors.deleteAvatar",
+    "options": {
+      "authorId": "cmtr-1"
+    },
+    "request": {
+      "method": "DELETE",
+      "path": "/v1/projects/project-1/authors/cmtr-1/avatar",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "authorId": "example",
+      "status": "active",
+      "statusUntil": 1,
+      "statusReason": "example",
+      "statusActor": {
+        "type": "user",
+        "id": "example"
+      },
+      "statusChangedAt": 1,
+      "strikes": 1,
+      "lastStrikeAt": 1,
+      "firstSeenAt": 1,
+      "lastSeenAt": 1,
+      "revision": 1,
+      "site": {
+        "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+        "strikes": 1,
+        "firstSeenAt": 1,
+        "lastSeenAt": 1
+      },
+      "profile": {
+        "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+        "externalId": "example",
+        "name": "example",
+        "avatar": {
+          "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+          "source": "upload",
+          "status": "pending",
+          "url": "example"
+        },
+        "email": "example",
+        "replyEmails": true,
+        "publishedComments": 1,
+        "createdAt": 1
+      }
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "authors.deleteAvatar",
+    "options": {
+      "authorId": "cmtr-1"
+    },
+    "request": {
+      "method": "DELETE",
+      "path": "/v1/projects/project-1/authors/cmtr-1/avatar",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "authorId": "example",
+      "status": "watched",
+      "statusUntil": 1,
+      "statusReason": "example",
+      "statusActor": {
+        "type": "api-key",
+        "id": "example"
+      },
+      "statusChangedAt": 1,
+      "strikes": 1,
+      "lastStrikeAt": 1,
+      "firstSeenAt": 1,
+      "lastSeenAt": 1,
+      "revision": 1,
+      "site": {
+        "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+        "strikes": 1,
+        "firstSeenAt": 1,
+        "lastSeenAt": 1
+      },
+      "profile": {
+        "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+        "externalId": "example",
+        "name": "example",
+        "avatar": {
+          "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+          "source": "sso",
+          "status": "allowed",
+          "url": "example"
+        },
+        "email": "example",
+        "replyEmails": true,
+        "publishedComments": 1,
+        "createdAt": 1
+      }
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "authors.deleteAvatar",
+    "options": {
+      "authorId": "cmtr-1"
+    },
+    "request": {
+      "method": "DELETE",
+      "path": "/v1/projects/project-1/authors/cmtr-1/avatar",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "authorId": "example",
+      "status": "suspended",
+      "statusUntil": 1,
+      "statusReason": "example",
+      "statusActor": {
+        "type": "automated",
+        "id": "example"
+      },
+      "statusChangedAt": 1,
+      "strikes": 1,
+      "lastStrikeAt": 1,
+      "firstSeenAt": 1,
+      "lastSeenAt": 1,
+      "revision": 1,
+      "site": {
+        "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+        "strikes": 1,
+        "firstSeenAt": 1,
+        "lastSeenAt": 1
+      },
+      "profile": {
+        "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+        "externalId": "example",
+        "name": "example",
+        "avatar": {
+          "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+          "source": "upload",
+          "status": "blocked",
+          "url": "example"
+        },
+        "email": "example",
+        "replyEmails": true,
+        "publishedComments": 1,
+        "createdAt": 1
+      }
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "authors.deleteAvatar",
+    "options": {
+      "authorId": "cmtr-1"
+    },
+    "request": {
+      "method": "DELETE",
+      "path": "/v1/projects/project-1/authors/cmtr-1/avatar",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "authorId": "example",
+      "status": "banned",
+      "statusUntil": 1,
+      "statusReason": "example",
+      "statusActor": {
+        "type": "system",
+        "id": "example"
+      },
+      "statusChangedAt": 1,
+      "strikes": 1,
+      "lastStrikeAt": 1,
+      "firstSeenAt": 1,
+      "lastSeenAt": 1,
+      "revision": 1,
+      "site": {
+        "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+        "strikes": 1,
+        "firstSeenAt": 1,
+        "lastSeenAt": 1
+      },
+      "profile": {
+        "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+        "externalId": "example",
+        "name": "example",
+        "avatar": {
+          "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+          "source": "sso",
+          "status": "pending",
+          "url": "example"
+        },
+        "email": "example",
+        "replyEmails": true,
+        "publishedComments": 1,
+        "createdAt": 1
+      }
     },
     "fullModel": true
   },
@@ -123095,6 +123736,21 @@
             "strikes": 1,
             "firstSeenAt": 1,
             "lastSeenAt": 1
+          },
+          "profile": {
+            "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+            "externalId": "example",
+            "name": "example",
+            "avatar": {
+              "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+              "source": "upload",
+              "status": "pending",
+              "url": "example"
+            },
+            "email": "example",
+            "replyEmails": true,
+            "publishedComments": 1,
+            "createdAt": 1
           }
         }
       ],
@@ -123141,6 +123797,21 @@
             "strikes": 1,
             "firstSeenAt": 1,
             "lastSeenAt": 1
+          },
+          "profile": {
+            "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+            "externalId": "example",
+            "name": "example",
+            "avatar": {
+              "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+              "source": "sso",
+              "status": "allowed",
+              "url": "example"
+            },
+            "email": "example",
+            "replyEmails": true,
+            "publishedComments": 1,
+            "createdAt": 1
           }
         }
       ],
@@ -123187,6 +123858,21 @@
             "strikes": 1,
             "firstSeenAt": 1,
             "lastSeenAt": 1
+          },
+          "profile": {
+            "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+            "externalId": "example",
+            "name": "example",
+            "avatar": {
+              "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+              "source": "upload",
+              "status": "blocked",
+              "url": "example"
+            },
+            "email": "example",
+            "replyEmails": true,
+            "publishedComments": 1,
+            "createdAt": 1
           }
         }
       ],
@@ -123233,6 +123919,21 @@
             "strikes": 1,
             "firstSeenAt": 1,
             "lastSeenAt": 1
+          },
+          "profile": {
+            "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+            "externalId": "example",
+            "name": "example",
+            "avatar": {
+              "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+              "source": "sso",
+              "status": "pending",
+              "url": "example"
+            },
+            "email": "example",
+            "replyEmails": true,
+            "publishedComments": 1,
+            "createdAt": 1
           }
         }
       ],
@@ -124884,544 +125585,6 @@
       "source": "posted",
       "createdAt": 1,
       "editedAt": 1
-    },
-    "fullModel": true
-  },
-  {
-    "operation": "commenters.list",
-    "options": {
-      "siteId": "site-1"
-    },
-    "request": {
-      "method": "GET",
-      "path": "/v1/sites/site-1/commenters",
-      "query": {},
-      "body": null
-    },
-    "response": {
-      "items": [
-        {
-          "id": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C",
-          "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
-          "externalId": "example",
-          "name": "example",
-          "avatar": {
-            "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-            "source": "upload",
-            "status": "pending",
-            "url": "example"
-          },
-          "email": "example",
-          "replyEmails": true,
-          "publishedComments": 1,
-          "createdAt": 1,
-          "lastSeenAt": 1
-        }
-      ],
-      "nextCursor": "example",
-      "hasMore": true
-    },
-    "fullModel": true
-  },
-  {
-    "operation": "commenters.list",
-    "options": {
-      "siteId": "site-1"
-    },
-    "request": {
-      "method": "GET",
-      "path": "/v1/sites/site-1/commenters",
-      "query": {},
-      "body": null
-    },
-    "response": {
-      "items": [
-        {
-          "id": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C",
-          "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
-          "externalId": "example",
-          "name": "example",
-          "avatar": {
-            "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-            "source": "sso",
-            "status": "allowed",
-            "url": "example"
-          },
-          "email": "example",
-          "replyEmails": true,
-          "publishedComments": 1,
-          "createdAt": 1,
-          "lastSeenAt": 1
-        }
-      ],
-      "nextCursor": "example",
-      "hasMore": true
-    },
-    "fullModel": true
-  },
-  {
-    "operation": "commenters.list",
-    "options": {
-      "siteId": "site-1"
-    },
-    "request": {
-      "method": "GET",
-      "path": "/v1/sites/site-1/commenters",
-      "query": {},
-      "body": null
-    },
-    "response": {
-      "items": [
-        {
-          "id": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C",
-          "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
-          "externalId": "example",
-          "name": "example",
-          "avatar": {
-            "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-            "source": "upload",
-            "status": "blocked",
-            "url": "example"
-          },
-          "email": "example",
-          "replyEmails": true,
-          "publishedComments": 1,
-          "createdAt": 1,
-          "lastSeenAt": 1
-        }
-      ],
-      "nextCursor": "example",
-      "hasMore": true
-    },
-    "fullModel": true
-  },
-  {
-    "operation": "commenters.retrieve",
-    "options": {
-      "commenterId": "commenter-1"
-    },
-    "request": {
-      "method": "GET",
-      "path": "/v1/commenters/commenter-1",
-      "query": {},
-      "body": null
-    },
-    "response": {
-      "id": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C",
-      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
-      "externalId": "example",
-      "name": "example",
-      "avatar": {
-        "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-        "source": "upload",
-        "status": "pending",
-        "url": "example"
-      },
-      "email": "example",
-      "replyEmails": true,
-      "publishedComments": 1,
-      "createdAt": 1,
-      "lastSeenAt": 1
-    },
-    "fullModel": true
-  },
-  {
-    "operation": "commenters.retrieve",
-    "options": {
-      "commenterId": "commenter-1"
-    },
-    "request": {
-      "method": "GET",
-      "path": "/v1/commenters/commenter-1",
-      "query": {},
-      "body": null
-    },
-    "response": {
-      "id": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C",
-      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
-      "externalId": "example",
-      "name": "example",
-      "avatar": {
-        "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-        "source": "sso",
-        "status": "allowed",
-        "url": "example"
-      },
-      "email": "example",
-      "replyEmails": true,
-      "publishedComments": 1,
-      "createdAt": 1,
-      "lastSeenAt": 1
-    },
-    "fullModel": true
-  },
-  {
-    "operation": "commenters.retrieve",
-    "options": {
-      "commenterId": "commenter-1"
-    },
-    "request": {
-      "method": "GET",
-      "path": "/v1/commenters/commenter-1",
-      "query": {},
-      "body": null
-    },
-    "response": {
-      "id": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C",
-      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
-      "externalId": "example",
-      "name": "example",
-      "avatar": {
-        "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-        "source": "upload",
-        "status": "blocked",
-        "url": "example"
-      },
-      "email": "example",
-      "replyEmails": true,
-      "publishedComments": 1,
-      "createdAt": 1,
-      "lastSeenAt": 1
-    },
-    "fullModel": true
-  },
-  {
-    "operation": "commenters.export",
-    "options": {
-      "commenterId": "commenter-1"
-    },
-    "request": {
-      "method": "GET",
-      "path": "/v1/commenters/commenter-1/export",
-      "query": {},
-      "body": null
-    },
-    "response": {
-      "commenter": {
-        "id": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C",
-        "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
-        "externalId": "example",
-        "name": "example",
-        "avatar": {
-          "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-          "source": "upload",
-          "status": "pending",
-          "url": "example"
-        },
-        "email": "example",
-        "replyEmails": true,
-        "publishedComments": 1,
-        "createdAt": 1,
-        "lastSeenAt": 1
-      },
-      "comments": [
-        {
-          "id": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
-          "threadKey": "example",
-          "threadUrl": "example",
-          "parentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
-          "body": "example",
-          "status": "published",
-          "createdAt": 1,
-          "editedAt": 1
-        }
-      ],
-      "likes": [
-        {
-          "commentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
-          "createdAt": 1
-        }
-      ]
-    },
-    "fullModel": true
-  },
-  {
-    "operation": "commenters.export",
-    "options": {
-      "commenterId": "commenter-1"
-    },
-    "request": {
-      "method": "GET",
-      "path": "/v1/commenters/commenter-1/export",
-      "query": {},
-      "body": null
-    },
-    "response": {
-      "commenter": {
-        "id": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C",
-        "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
-        "externalId": "example",
-        "name": "example",
-        "avatar": {
-          "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-          "source": "sso",
-          "status": "allowed",
-          "url": "example"
-        },
-        "email": "example",
-        "replyEmails": true,
-        "publishedComments": 1,
-        "createdAt": 1,
-        "lastSeenAt": 1
-      },
-      "comments": [
-        {
-          "id": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
-          "threadKey": "example",
-          "threadUrl": "example",
-          "parentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
-          "body": "example",
-          "status": "limited",
-          "createdAt": 1,
-          "editedAt": 1
-        }
-      ],
-      "likes": [
-        {
-          "commentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
-          "createdAt": 1
-        }
-      ]
-    },
-    "fullModel": true
-  },
-  {
-    "operation": "commenters.export",
-    "options": {
-      "commenterId": "commenter-1"
-    },
-    "request": {
-      "method": "GET",
-      "path": "/v1/commenters/commenter-1/export",
-      "query": {},
-      "body": null
-    },
-    "response": {
-      "commenter": {
-        "id": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C",
-        "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
-        "externalId": "example",
-        "name": "example",
-        "avatar": {
-          "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-          "source": "upload",
-          "status": "blocked",
-          "url": "example"
-        },
-        "email": "example",
-        "replyEmails": true,
-        "publishedComments": 1,
-        "createdAt": 1,
-        "lastSeenAt": 1
-      },
-      "comments": [
-        {
-          "id": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
-          "threadKey": "example",
-          "threadUrl": "example",
-          "parentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
-          "body": "example",
-          "status": "pending",
-          "createdAt": 1,
-          "editedAt": 1
-        }
-      ],
-      "likes": [
-        {
-          "commentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
-          "createdAt": 1
-        }
-      ]
-    },
-    "fullModel": true
-  },
-  {
-    "operation": "commenters.export",
-    "options": {
-      "commenterId": "commenter-1"
-    },
-    "request": {
-      "method": "GET",
-      "path": "/v1/commenters/commenter-1/export",
-      "query": {},
-      "body": null
-    },
-    "response": {
-      "commenter": {
-        "id": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C",
-        "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
-        "externalId": "example",
-        "name": "example",
-        "avatar": {
-          "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-          "source": "sso",
-          "status": "pending",
-          "url": "example"
-        },
-        "email": "example",
-        "replyEmails": true,
-        "publishedComments": 1,
-        "createdAt": 1,
-        "lastSeenAt": 1
-      },
-      "comments": [
-        {
-          "id": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
-          "threadKey": "example",
-          "threadUrl": "example",
-          "parentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
-          "body": "example",
-          "status": "removed",
-          "createdAt": 1,
-          "editedAt": 1
-        }
-      ],
-      "likes": [
-        {
-          "commentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
-          "createdAt": 1
-        }
-      ]
-    },
-    "fullModel": true
-  },
-  {
-    "operation": "commenters.export",
-    "options": {
-      "commenterId": "commenter-1"
-    },
-    "request": {
-      "method": "GET",
-      "path": "/v1/commenters/commenter-1/export",
-      "query": {},
-      "body": null
-    },
-    "response": {
-      "commenter": {
-        "id": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C",
-        "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
-        "externalId": "example",
-        "name": "example",
-        "avatar": {
-          "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-          "source": "upload",
-          "status": "allowed",
-          "url": "example"
-        },
-        "email": "example",
-        "replyEmails": true,
-        "publishedComments": 1,
-        "createdAt": 1,
-        "lastSeenAt": 1
-      },
-      "comments": [
-        {
-          "id": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
-          "threadKey": "example",
-          "threadUrl": "example",
-          "parentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
-          "body": "example",
-          "status": "deleted",
-          "createdAt": 1,
-          "editedAt": 1
-        }
-      ],
-      "likes": [
-        {
-          "commentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
-          "createdAt": 1
-        }
-      ]
-    },
-    "fullModel": true
-  },
-  {
-    "operation": "commenters.deleteAvatar",
-    "options": {
-      "commenterId": "commenter-1"
-    },
-    "request": {
-      "method": "DELETE",
-      "path": "/v1/commenters/commenter-1/avatar",
-      "query": {},
-      "body": null
-    },
-    "response": {
-      "id": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C",
-      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
-      "externalId": "example",
-      "name": "example",
-      "avatar": {
-        "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-        "source": "upload",
-        "status": "pending",
-        "url": "example"
-      },
-      "email": "example",
-      "replyEmails": true,
-      "publishedComments": 1,
-      "createdAt": 1,
-      "lastSeenAt": 1
-    },
-    "fullModel": true
-  },
-  {
-    "operation": "commenters.deleteAvatar",
-    "options": {
-      "commenterId": "commenter-1"
-    },
-    "request": {
-      "method": "DELETE",
-      "path": "/v1/commenters/commenter-1/avatar",
-      "query": {},
-      "body": null
-    },
-    "response": {
-      "id": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C",
-      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
-      "externalId": "example",
-      "name": "example",
-      "avatar": {
-        "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-        "source": "sso",
-        "status": "allowed",
-        "url": "example"
-      },
-      "email": "example",
-      "replyEmails": true,
-      "publishedComments": 1,
-      "createdAt": 1,
-      "lastSeenAt": 1
-    },
-    "fullModel": true
-  },
-  {
-    "operation": "commenters.deleteAvatar",
-    "options": {
-      "commenterId": "commenter-1"
-    },
-    "request": {
-      "method": "DELETE",
-      "path": "/v1/commenters/commenter-1/avatar",
-      "query": {},
-      "body": null
-    },
-    "response": {
-      "id": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C",
-      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
-      "externalId": "example",
-      "name": "example",
-      "avatar": {
-        "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
-        "source": "upload",
-        "status": "blocked",
-        "url": "example"
-      },
-      "email": "example",
-      "replyEmails": true,
-      "publishedComments": 1,
-      "createdAt": 1,
-      "lastSeenAt": 1
     },
     "fullModel": true
   },
@@ -140110,7 +140273,7 @@
       "nextCursor": "example",
       "hasMore": true,
       "excludedTypes": [
-        "project.member-joined"
+        "author.profile-changed"
       ]
     },
     "fullModel": true
@@ -140145,6 +140308,108 @@
           "description": "example",
           "resource": {
             "kind": "member",
+            "id": "example",
+            "externalId": "example",
+            "sequence": 1
+          },
+          "facts": [
+            {
+              "key": "site-id",
+              "value": "site_7Wb3Xm9Rk2Lq4Vt8Np6C"
+            }
+          ],
+          "createdAt": 1767225600000
+        }
+      ],
+      "nextCursor": "example",
+      "hasMore": true,
+      "excludedTypes": [
+        "author.deleted"
+      ]
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "events.list",
+    "options": {
+      "cursor": "123_abc",
+      "pageSize": 100
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/events",
+      "query": {
+        "cursor": "123_abc",
+        "pageSize": "100"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "evt_7Lm3Xq8Rk2Vt9Wb4Np5C",
+          "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+          "actor": {
+            "type": "api-key",
+            "id": "example"
+          },
+          "type": "asset.uploaded",
+          "severity": "high",
+          "title": "example",
+          "description": "example",
+          "resource": {
+            "kind": "api-key",
+            "id": "example",
+            "externalId": "example",
+            "sequence": 1
+          },
+          "facts": [
+            {
+              "key": "site-id",
+              "value": "site_7Wb3Xm9Rk2Lq4Vt8Np6C"
+            }
+          ],
+          "createdAt": 1767225600000
+        }
+      ],
+      "nextCursor": "example",
+      "hasMore": true,
+      "excludedTypes": [
+        "project.member-joined"
+      ]
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "events.list",
+    "options": {
+      "cursor": "123_abc",
+      "pageSize": 100
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/events",
+      "query": {
+        "cursor": "123_abc",
+        "pageSize": "100"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "evt_7Lm3Xq8Rk2Vt9Wb4Np5C",
+          "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+          "actor": {
+            "type": "automated",
+            "id": "example"
+          },
+          "type": "asset.uploaded",
+          "severity": "low",
+          "title": "example",
+          "description": "example",
+          "resource": {
+            "kind": "asset",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -140187,7 +140452,7 @@
           "id": "evt_7Lm3Xq8Rk2Vt9Wb4Np5C",
           "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
           "actor": {
-            "type": "api-key",
+            "type": "system",
             "id": "example"
           },
           "type": "asset.uploaded",
@@ -140195,7 +140460,7 @@
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "api-key",
+            "kind": "member",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -140238,108 +140503,6 @@
           "id": "evt_7Lm3Xq8Rk2Vt9Wb4Np5C",
           "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
           "actor": {
-            "type": "automated",
-            "id": "example"
-          },
-          "type": "asset.uploaded",
-          "severity": "low",
-          "title": "example",
-          "description": "example",
-          "resource": {
-            "kind": "asset",
-            "id": "example",
-            "externalId": "example",
-            "sequence": 1
-          },
-          "facts": [
-            {
-              "key": "site-id",
-              "value": "site_7Wb3Xm9Rk2Lq4Vt8Np6C"
-            }
-          ],
-          "createdAt": 1767225600000
-        }
-      ],
-      "nextCursor": "example",
-      "hasMore": true,
-      "excludedTypes": [
-        "project.member-role-changed"
-      ]
-    },
-    "fullModel": true
-  },
-  {
-    "operation": "events.list",
-    "options": {
-      "cursor": "123_abc",
-      "pageSize": 100
-    },
-    "request": {
-      "method": "GET",
-      "path": "/v1/projects/project-1/events",
-      "query": {
-        "cursor": "123_abc",
-        "pageSize": "100"
-      },
-      "body": null
-    },
-    "response": {
-      "items": [
-        {
-          "id": "evt_7Lm3Xq8Rk2Vt9Wb4Np5C",
-          "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
-          "actor": {
-            "type": "system",
-            "id": "example"
-          },
-          "type": "asset.uploaded",
-          "severity": "high",
-          "title": "example",
-          "description": "example",
-          "resource": {
-            "kind": "member",
-            "id": "example",
-            "externalId": "example",
-            "sequence": 1
-          },
-          "facts": [
-            {
-              "key": "site-id",
-              "value": "site_7Wb3Xm9Rk2Lq4Vt8Np6C"
-            }
-          ],
-          "createdAt": 1767225600000
-        }
-      ],
-      "nextCursor": "example",
-      "hasMore": true,
-      "excludedTypes": [
-        "project.invitation-sent"
-      ]
-    },
-    "fullModel": true
-  },
-  {
-    "operation": "events.list",
-    "options": {
-      "cursor": "123_abc",
-      "pageSize": 100
-    },
-    "request": {
-      "method": "GET",
-      "path": "/v1/projects/project-1/events",
-      "query": {
-        "cursor": "123_abc",
-        "pageSize": "100"
-      },
-      "body": null
-    },
-    "response": {
-      "items": [
-        {
-          "id": "evt_7Lm3Xq8Rk2Vt9Wb4Np5C",
-          "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
-          "actor": {
             "type": "user",
             "id": "example"
           },
@@ -140365,7 +140528,7 @@
       "nextCursor": "example",
       "hasMore": true,
       "excludedTypes": [
-        "project.transferred"
+        "project.member-role-changed"
       ]
     },
     "fullModel": true
@@ -140416,7 +140579,7 @@
       "nextCursor": "example",
       "hasMore": true,
       "excludedTypes": [
-        "api-key.created"
+        "project.invitation-sent"
       ]
     },
     "fullModel": true
@@ -140467,7 +140630,7 @@
       "nextCursor": "example",
       "hasMore": true,
       "excludedTypes": [
-        "api-key.revoked"
+        "project.transferred"
       ]
     },
     "fullModel": true
@@ -140518,7 +140681,7 @@
       "nextCursor": "example",
       "hasMore": true,
       "excludedTypes": [
-        "api-key.deleted"
+        "api-key.created"
       ]
     },
     "fullModel": true
@@ -140553,6 +140716,108 @@
           "description": "example",
           "resource": {
             "kind": "asset",
+            "id": "example",
+            "externalId": "example",
+            "sequence": 1
+          },
+          "facts": [
+            {
+              "key": "site-id",
+              "value": "site_7Wb3Xm9Rk2Lq4Vt8Np6C"
+            }
+          ],
+          "createdAt": 1767225600000
+        }
+      ],
+      "nextCursor": "example",
+      "hasMore": true,
+      "excludedTypes": [
+        "api-key.revoked"
+      ]
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "events.list",
+    "options": {
+      "cursor": "123_abc",
+      "pageSize": 100
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/events",
+      "query": {
+        "cursor": "123_abc",
+        "pageSize": "100"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "evt_7Lm3Xq8Rk2Vt9Wb4Np5C",
+          "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+          "actor": {
+            "type": "api-key",
+            "id": "example"
+          },
+          "type": "asset.uploaded",
+          "severity": "high",
+          "title": "example",
+          "description": "example",
+          "resource": {
+            "kind": "member",
+            "id": "example",
+            "externalId": "example",
+            "sequence": 1
+          },
+          "facts": [
+            {
+              "key": "site-id",
+              "value": "site_7Wb3Xm9Rk2Lq4Vt8Np6C"
+            }
+          ],
+          "createdAt": 1767225600000
+        }
+      ],
+      "nextCursor": "example",
+      "hasMore": true,
+      "excludedTypes": [
+        "api-key.deleted"
+      ]
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "events.list",
+    "options": {
+      "cursor": "123_abc",
+      "pageSize": 100
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/events",
+      "query": {
+        "cursor": "123_abc",
+        "pageSize": "100"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "evt_7Lm3Xq8Rk2Vt9Wb4Np5C",
+          "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+          "actor": {
+            "type": "automated",
+            "id": "example"
+          },
+          "type": "asset.uploaded",
+          "severity": "low",
+          "title": "example",
+          "description": "example",
+          "resource": {
+            "kind": "api-key",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -154524,7 +154789,8 @@
           "lastStrikeAt": 1759990000000,
           "firstSeenAt": 1750000000000,
           "lastSeenAt": 1760000000000,
-          "revision": 4
+          "revision": 4,
+          "profile": null
         }
       ],
       "hasMore": false,
@@ -154564,7 +154830,8 @@
           "lastStrikeAt": 1759990000000,
           "firstSeenAt": 1750000000000,
           "lastSeenAt": 1760000000000,
-          "revision": 4
+          "revision": 4,
+          "profile": null
         }
       ],
       "hasMore": false,
@@ -154604,7 +154871,8 @@
           "lastStrikeAt": 1759990000000,
           "firstSeenAt": 1750000000000,
           "lastSeenAt": 1760000000000,
-          "revision": 4
+          "revision": 4,
+          "profile": null
         }
       ],
       "hasMore": false,
@@ -154644,7 +154912,8 @@
           "lastStrikeAt": 1759990000000,
           "firstSeenAt": 1750000000000,
           "lastSeenAt": 1760000000000,
-          "revision": 4
+          "revision": 4,
+          "profile": null
         }
       ],
       "hasMore": false,
@@ -154684,7 +154953,8 @@
           "lastStrikeAt": 1759990000000,
           "firstSeenAt": 1750000000000,
           "lastSeenAt": 1760000000000,
-          "revision": 4
+          "revision": 4,
+          "profile": null
         }
       ],
       "hasMore": false,
@@ -154724,7 +154994,8 @@
           "lastStrikeAt": 1759990000000,
           "firstSeenAt": 1750000000000,
           "lastSeenAt": 1760000000000,
-          "revision": 4
+          "revision": 4,
+          "profile": null
         }
       ],
       "hasMore": false,
@@ -154764,7 +155035,8 @@
           "lastStrikeAt": 1759990000000,
           "firstSeenAt": 1750000000000,
           "lastSeenAt": 1760000000000,
-          "revision": 4
+          "revision": 4,
+          "profile": null
         }
       ],
       "hasMore": false,
@@ -154804,7 +155076,8 @@
           "lastStrikeAt": 1759990000000,
           "firstSeenAt": 1750000000000,
           "lastSeenAt": 1760000000000,
-          "revision": 4
+          "revision": 4,
+          "profile": null
         }
       ],
       "hasMore": false,
@@ -154844,7 +155117,8 @@
           "lastStrikeAt": 1759990000000,
           "firstSeenAt": 1750000000000,
           "lastSeenAt": 1760000000000,
-          "revision": 4
+          "revision": 4,
+          "profile": null
         }
       ],
       "hasMore": false,
@@ -154880,7 +155154,8 @@
       "lastStrikeAt": 1759990000000,
       "firstSeenAt": 1750000000000,
       "lastSeenAt": 1760000000000,
-      "revision": 4
+      "revision": 4,
+      "profile": null
     },
     "inputContract": {
       "minimal": true,
@@ -154914,7 +155189,8 @@
       "lastStrikeAt": 1759990000000,
       "firstSeenAt": 1750000000000,
       "lastSeenAt": 1760000000000,
-      "revision": 4
+      "revision": 4,
+      "profile": null
     },
     "inputContract": {
       "field": "authorId",
@@ -154949,7 +155225,8 @@
       "lastStrikeAt": 1759990000000,
       "firstSeenAt": 1750000000000,
       "lastSeenAt": 1760000000000,
-      "revision": 4
+      "revision": 4,
+      "profile": null
     },
     "inputContract": {
       "minimal": true,
@@ -154993,7 +155270,8 @@
       "lastStrikeAt": 1759990000000,
       "firstSeenAt": 1750000000000,
       "lastSeenAt": 1760000000000,
-      "revision": 4
+      "revision": 4,
+      "profile": null
     },
     "inputContract": {
       "field": "authorId",
@@ -155034,7 +155312,8 @@
       "lastStrikeAt": 1759990000000,
       "firstSeenAt": 1750000000000,
       "lastSeenAt": 1760000000000,
-      "revision": 4
+      "revision": 4,
+      "profile": null
     },
     "inputContract": {
       "field": "status",
@@ -155075,7 +155354,8 @@
       "lastStrikeAt": 1759990000000,
       "firstSeenAt": 1750000000000,
       "lastSeenAt": 1760000000000,
-      "revision": 4
+      "revision": 4,
+      "profile": null
     },
     "inputContract": {
       "field": "status",
@@ -155116,7 +155396,8 @@
       "lastStrikeAt": 1759990000000,
       "firstSeenAt": 1750000000000,
       "lastSeenAt": 1760000000000,
-      "revision": 4
+      "revision": 4,
+      "profile": null
     },
     "inputContract": {
       "field": "status",
@@ -155157,7 +155438,8 @@
       "lastStrikeAt": 1759990000000,
       "firstSeenAt": 1750000000000,
       "lastSeenAt": 1760000000000,
-      "revision": 4
+      "revision": 4,
+      "profile": null
     },
     "inputContract": {
       "field": "status",
@@ -155198,7 +155480,8 @@
       "lastStrikeAt": 1759990000000,
       "firstSeenAt": 1750000000000,
       "lastSeenAt": 1760000000000,
-      "revision": 4
+      "revision": 4,
+      "profile": null
     },
     "inputContract": {
       "field": "statusUntil",
@@ -155239,7 +155522,8 @@
       "lastStrikeAt": 1759990000000,
       "firstSeenAt": 1750000000000,
       "lastSeenAt": 1760000000000,
-      "revision": 4
+      "revision": 4,
+      "profile": null
     },
     "inputContract": {
       "field": "reason",
@@ -155280,7 +155564,8 @@
       "lastStrikeAt": 1759990000000,
       "firstSeenAt": 1750000000000,
       "lastSeenAt": 1760000000000,
-      "revision": 4
+      "revision": 4,
+      "profile": null
     },
     "inputContract": {
       "field": "revision",
@@ -155374,6 +155659,216 @@
       "body": null
     },
     "response": {},
+    "inputContract": {
+      "field": "authorId",
+      "location": "params"
+    }
+  },
+  {
+    "operation": "authors.export",
+    "options": {
+      "authorId": "example"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/authors/example/export",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "author": {
+        "authorId": "cmtr-1",
+        "status": "active",
+        "statusUntil": null,
+        "statusReason": null,
+        "statusActor": null,
+        "statusChangedAt": null,
+        "strikes": 0,
+        "lastStrikeAt": null,
+        "firstSeenAt": 1750000000000,
+        "lastSeenAt": 1760000000000,
+        "revision": 4,
+        "profile": {
+          "siteId": "site-1",
+          "externalId": "user-42",
+          "name": "Priya",
+          "avatar": {
+            "assetId": "asset-7",
+            "source": "sso",
+            "status": "allowed",
+            "url": "https://cdn.calmlens.com/v1/assets/proj-1/asset-7/rendered/@avatar"
+          },
+          "email": "priya@example.com",
+          "replyEmails": true,
+          "publishedComments": 5,
+          "createdAt": 1750000000000
+        }
+      },
+      "comments": [
+        {
+          "id": "cmt-2",
+          "threadKey": "article-1842",
+          "threadUrl": "https://dailybugle.example/1842",
+          "parentId": "cmt-1",
+          "body": "Great piece.",
+          "status": "published",
+          "createdAt": 1760000100000,
+          "editedAt": null
+        }
+      ],
+      "likes": [
+        {
+          "commentId": "cmt-1",
+          "createdAt": 1760000200000
+        }
+      ]
+    },
+    "inputContract": {
+      "minimal": true,
+      "requiredKeys": [
+        "authorId"
+      ]
+    }
+  },
+  {
+    "operation": "authors.export",
+    "options": {
+      "authorId": "example"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/authors/example/export",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "author": {
+        "authorId": "cmtr-1",
+        "status": "active",
+        "statusUntil": null,
+        "statusReason": null,
+        "statusActor": null,
+        "statusChangedAt": null,
+        "strikes": 0,
+        "lastStrikeAt": null,
+        "firstSeenAt": 1750000000000,
+        "lastSeenAt": 1760000000000,
+        "revision": 4,
+        "profile": {
+          "siteId": "site-1",
+          "externalId": "user-42",
+          "name": "Priya",
+          "avatar": {
+            "assetId": "asset-7",
+            "source": "sso",
+            "status": "allowed",
+            "url": "https://cdn.calmlens.com/v1/assets/proj-1/asset-7/rendered/@avatar"
+          },
+          "email": "priya@example.com",
+          "replyEmails": true,
+          "publishedComments": 5,
+          "createdAt": 1750000000000
+        }
+      },
+      "comments": [
+        {
+          "id": "cmt-2",
+          "threadKey": "article-1842",
+          "threadUrl": "https://dailybugle.example/1842",
+          "parentId": "cmt-1",
+          "body": "Great piece.",
+          "status": "published",
+          "createdAt": 1760000100000,
+          "editedAt": null
+        }
+      ],
+      "likes": [
+        {
+          "commentId": "cmt-1",
+          "createdAt": 1760000200000
+        }
+      ]
+    },
+    "inputContract": {
+      "field": "authorId",
+      "location": "params"
+    }
+  },
+  {
+    "operation": "authors.deleteAvatar",
+    "options": {
+      "authorId": "example"
+    },
+    "request": {
+      "method": "DELETE",
+      "path": "/v1/projects/project-1/authors/example/avatar",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "authorId": "cmtr-1",
+      "status": "active",
+      "statusUntil": null,
+      "statusReason": null,
+      "statusActor": null,
+      "statusChangedAt": null,
+      "strikes": 0,
+      "lastStrikeAt": null,
+      "firstSeenAt": 1750000000000,
+      "lastSeenAt": 1760000000000,
+      "revision": 4,
+      "profile": {
+        "siteId": "site-1",
+        "externalId": "user-42",
+        "name": "Priya",
+        "avatar": null,
+        "email": "priya@example.com",
+        "replyEmails": true,
+        "publishedComments": 5,
+        "createdAt": 1750000000000
+      }
+    },
+    "inputContract": {
+      "minimal": true,
+      "requiredKeys": [
+        "authorId"
+      ]
+    }
+  },
+  {
+    "operation": "authors.deleteAvatar",
+    "options": {
+      "authorId": "example"
+    },
+    "request": {
+      "method": "DELETE",
+      "path": "/v1/projects/project-1/authors/example/avatar",
+      "query": {},
+      "body": null
+    },
+    "response": {
+      "authorId": "cmtr-1",
+      "status": "active",
+      "statusUntil": null,
+      "statusReason": null,
+      "statusActor": null,
+      "statusChangedAt": null,
+      "strikes": 0,
+      "lastStrikeAt": null,
+      "firstSeenAt": 1750000000000,
+      "lastSeenAt": 1760000000000,
+      "revision": 4,
+      "profile": {
+        "siteId": "site-1",
+        "externalId": "user-42",
+        "name": "Priya",
+        "avatar": null,
+        "email": "priya@example.com",
+        "replyEmails": true,
+        "publishedComments": 5,
+        "createdAt": 1750000000000
+      }
+    },
     "inputContract": {
       "field": "authorId",
       "location": "params"
@@ -158538,6 +159033,7 @@
           "firstSeenAt": 1750000000000,
           "lastSeenAt": 1760000000000,
           "revision": 4,
+          "profile": null,
           "site": {
             "siteId": "site-1",
             "strikes": 1,
@@ -158589,6 +159085,7 @@
           "firstSeenAt": 1750000000000,
           "lastSeenAt": 1760000000000,
           "revision": 4,
+          "profile": null,
           "site": {
             "siteId": "site-1",
             "strikes": 1,
@@ -158640,6 +159137,7 @@
           "firstSeenAt": 1750000000000,
           "lastSeenAt": 1760000000000,
           "revision": 4,
+          "profile": null,
           "site": {
             "siteId": "site-1",
             "strikes": 1,
@@ -158691,6 +159189,7 @@
           "firstSeenAt": 1750000000000,
           "lastSeenAt": 1760000000000,
           "revision": 4,
+          "profile": null,
           "site": {
             "siteId": "site-1",
             "strikes": 1,
@@ -158740,6 +159239,7 @@
           "firstSeenAt": 1750000000000,
           "lastSeenAt": 1760000000000,
           "revision": 4,
+          "profile": null,
           "site": {
             "siteId": "site-1",
             "strikes": 1,
@@ -158789,6 +159289,7 @@
           "firstSeenAt": 1750000000000,
           "lastSeenAt": 1760000000000,
           "revision": 4,
+          "profile": null,
           "site": {
             "siteId": "site-1",
             "strikes": 1,
@@ -158838,6 +159339,7 @@
           "firstSeenAt": 1750000000000,
           "lastSeenAt": 1760000000000,
           "revision": 4,
+          "profile": null,
           "site": {
             "siteId": "site-1",
             "strikes": 1,
@@ -158887,6 +159389,7 @@
           "firstSeenAt": 1750000000000,
           "lastSeenAt": 1760000000000,
           "revision": 4,
+          "profile": null,
           "site": {
             "siteId": "site-1",
             "strikes": 1,
@@ -158936,6 +159439,7 @@
           "firstSeenAt": 1750000000000,
           "lastSeenAt": 1760000000000,
           "revision": 4,
+          "profile": null,
           "site": {
             "siteId": "site-1",
             "strikes": 1,
@@ -161119,13 +161623,13 @@
     "operation": "comments.list",
     "options": {
       "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
-      "commenterId": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C"
+      "authorId": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C"
     },
     "request": {
       "method": "GET",
       "path": "/v1/sites/site_7Wb3Xm9Rk2Lq4Vt8Np6C/comments",
       "query": {
-        "commenterId": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C"
+        "authorId": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C"
       },
       "body": null
     },
@@ -161158,7 +161662,7 @@
       "nextCursor": null
     },
     "inputContract": {
-      "field": "commenterId",
+      "field": "authorId",
       "location": "query"
     }
   },
@@ -161685,440 +162189,6 @@
     "inputContract": {
       "field": "status",
       "location": "body"
-    }
-  },
-  {
-    "operation": "commenters.list",
-    "options": {
-      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C"
-    },
-    "request": {
-      "method": "GET",
-      "path": "/v1/sites/site_7Wb3Xm9Rk2Lq4Vt8Np6C/commenters",
-      "query": {},
-      "body": null
-    },
-    "response": {
-      "items": [
-        {
-          "id": "cmtr-1",
-          "siteId": "site-1",
-          "externalId": "user-42",
-          "name": "Priya",
-          "avatar": {
-            "assetId": "asset-7",
-            "source": "sso",
-            "status": "allowed",
-            "url": "https://cdn.calmlens.com/v1/assets/proj-1/asset-7/rendered/@avatar"
-          },
-          "email": "priya@example.com",
-          "replyEmails": true,
-          "publishedComments": 5,
-          "createdAt": 1750000000000,
-          "lastSeenAt": 1760000000000
-        }
-      ],
-      "hasMore": false,
-      "nextCursor": null
-    },
-    "inputContract": {
-      "minimal": true,
-      "requiredKeys": [
-        "siteId"
-      ]
-    }
-  },
-  {
-    "operation": "commenters.list",
-    "options": {
-      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C"
-    },
-    "request": {
-      "method": "GET",
-      "path": "/v1/sites/site_7Wb3Xm9Rk2Lq4Vt8Np6C/commenters",
-      "query": {},
-      "body": null
-    },
-    "response": {
-      "items": [
-        {
-          "id": "cmtr-1",
-          "siteId": "site-1",
-          "externalId": "user-42",
-          "name": "Priya",
-          "avatar": {
-            "assetId": "asset-7",
-            "source": "sso",
-            "status": "allowed",
-            "url": "https://cdn.calmlens.com/v1/assets/proj-1/asset-7/rendered/@avatar"
-          },
-          "email": "priya@example.com",
-          "replyEmails": true,
-          "publishedComments": 5,
-          "createdAt": 1750000000000,
-          "lastSeenAt": 1760000000000
-        }
-      ],
-      "hasMore": false,
-      "nextCursor": null
-    },
-    "inputContract": {
-      "field": "siteId",
-      "location": "params"
-    }
-  },
-  {
-    "operation": "commenters.list",
-    "options": {
-      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
-      "cursor": "example"
-    },
-    "request": {
-      "method": "GET",
-      "path": "/v1/sites/site_7Wb3Xm9Rk2Lq4Vt8Np6C/commenters",
-      "query": {
-        "cursor": "example"
-      },
-      "body": null
-    },
-    "response": {
-      "items": [
-        {
-          "id": "cmtr-1",
-          "siteId": "site-1",
-          "externalId": "user-42",
-          "name": "Priya",
-          "avatar": {
-            "assetId": "asset-7",
-            "source": "sso",
-            "status": "allowed",
-            "url": "https://cdn.calmlens.com/v1/assets/proj-1/asset-7/rendered/@avatar"
-          },
-          "email": "priya@example.com",
-          "replyEmails": true,
-          "publishedComments": 5,
-          "createdAt": 1750000000000,
-          "lastSeenAt": 1760000000000
-        }
-      ],
-      "hasMore": false,
-      "nextCursor": null
-    },
-    "inputContract": {
-      "field": "cursor",
-      "location": "query"
-    }
-  },
-  {
-    "operation": "commenters.list",
-    "options": {
-      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
-      "pageSize": 1
-    },
-    "request": {
-      "method": "GET",
-      "path": "/v1/sites/site_7Wb3Xm9Rk2Lq4Vt8Np6C/commenters",
-      "query": {
-        "pageSize": "1"
-      },
-      "body": null
-    },
-    "response": {
-      "items": [
-        {
-          "id": "cmtr-1",
-          "siteId": "site-1",
-          "externalId": "user-42",
-          "name": "Priya",
-          "avatar": {
-            "assetId": "asset-7",
-            "source": "sso",
-            "status": "allowed",
-            "url": "https://cdn.calmlens.com/v1/assets/proj-1/asset-7/rendered/@avatar"
-          },
-          "email": "priya@example.com",
-          "replyEmails": true,
-          "publishedComments": 5,
-          "createdAt": 1750000000000,
-          "lastSeenAt": 1760000000000
-        }
-      ],
-      "hasMore": false,
-      "nextCursor": null
-    },
-    "inputContract": {
-      "field": "pageSize",
-      "location": "query"
-    }
-  },
-  {
-    "operation": "commenters.retrieve",
-    "options": {
-      "commenterId": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C"
-    },
-    "request": {
-      "method": "GET",
-      "path": "/v1/commenters/cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C",
-      "query": {},
-      "body": null
-    },
-    "response": {
-      "id": "cmtr-1",
-      "siteId": "site-1",
-      "externalId": "user-42",
-      "name": "Priya",
-      "avatar": {
-        "assetId": "asset-7",
-        "source": "sso",
-        "status": "allowed",
-        "url": "https://cdn.calmlens.com/v1/assets/proj-1/asset-7/rendered/@avatar"
-      },
-      "email": "priya@example.com",
-      "replyEmails": true,
-      "publishedComments": 5,
-      "createdAt": 1750000000000,
-      "lastSeenAt": 1760000000000
-    },
-    "inputContract": {
-      "minimal": true,
-      "requiredKeys": [
-        "commenterId"
-      ]
-    }
-  },
-  {
-    "operation": "commenters.retrieve",
-    "options": {
-      "commenterId": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C"
-    },
-    "request": {
-      "method": "GET",
-      "path": "/v1/commenters/cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C",
-      "query": {},
-      "body": null
-    },
-    "response": {
-      "id": "cmtr-1",
-      "siteId": "site-1",
-      "externalId": "user-42",
-      "name": "Priya",
-      "avatar": {
-        "assetId": "asset-7",
-        "source": "sso",
-        "status": "allowed",
-        "url": "https://cdn.calmlens.com/v1/assets/proj-1/asset-7/rendered/@avatar"
-      },
-      "email": "priya@example.com",
-      "replyEmails": true,
-      "publishedComments": 5,
-      "createdAt": 1750000000000,
-      "lastSeenAt": 1760000000000
-    },
-    "inputContract": {
-      "field": "commenterId",
-      "location": "params"
-    }
-  },
-  {
-    "operation": "commenters.export",
-    "options": {
-      "commenterId": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C"
-    },
-    "request": {
-      "method": "GET",
-      "path": "/v1/commenters/cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C/export",
-      "query": {},
-      "body": null
-    },
-    "response": {
-      "commenter": {
-        "id": "cmtr-1",
-        "siteId": "site-1",
-        "externalId": "user-42",
-        "name": "Priya",
-        "avatar": {
-          "assetId": "asset-7",
-          "source": "sso",
-          "status": "allowed",
-          "url": "https://cdn.calmlens.com/v1/assets/proj-1/asset-7/rendered/@avatar"
-        },
-        "email": "priya@example.com",
-        "replyEmails": true,
-        "publishedComments": 5,
-        "createdAt": 1750000000000,
-        "lastSeenAt": 1760000000000
-      },
-      "comments": [
-        {
-          "id": "cmt-2",
-          "threadKey": "article-1842",
-          "threadUrl": "https://dailybugle.example/1842",
-          "parentId": "cmt-1",
-          "body": "Great piece.",
-          "status": "published",
-          "createdAt": 1760000100000,
-          "editedAt": null
-        }
-      ],
-      "likes": [
-        {
-          "commentId": "cmt-1",
-          "createdAt": 1760000200000
-        }
-      ]
-    },
-    "inputContract": {
-      "minimal": true,
-      "requiredKeys": [
-        "commenterId"
-      ]
-    }
-  },
-  {
-    "operation": "commenters.export",
-    "options": {
-      "commenterId": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C"
-    },
-    "request": {
-      "method": "GET",
-      "path": "/v1/commenters/cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C/export",
-      "query": {},
-      "body": null
-    },
-    "response": {
-      "commenter": {
-        "id": "cmtr-1",
-        "siteId": "site-1",
-        "externalId": "user-42",
-        "name": "Priya",
-        "avatar": {
-          "assetId": "asset-7",
-          "source": "sso",
-          "status": "allowed",
-          "url": "https://cdn.calmlens.com/v1/assets/proj-1/asset-7/rendered/@avatar"
-        },
-        "email": "priya@example.com",
-        "replyEmails": true,
-        "publishedComments": 5,
-        "createdAt": 1750000000000,
-        "lastSeenAt": 1760000000000
-      },
-      "comments": [
-        {
-          "id": "cmt-2",
-          "threadKey": "article-1842",
-          "threadUrl": "https://dailybugle.example/1842",
-          "parentId": "cmt-1",
-          "body": "Great piece.",
-          "status": "published",
-          "createdAt": 1760000100000,
-          "editedAt": null
-        }
-      ],
-      "likes": [
-        {
-          "commentId": "cmt-1",
-          "createdAt": 1760000200000
-        }
-      ]
-    },
-    "inputContract": {
-      "field": "commenterId",
-      "location": "params"
-    }
-  },
-  {
-    "operation": "commenters.delete",
-    "options": {
-      "commenterId": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C"
-    },
-    "request": {
-      "method": "DELETE",
-      "path": "/v1/commenters/cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C",
-      "query": {},
-      "body": null
-    },
-    "response": {},
-    "inputContract": {
-      "minimal": true,
-      "requiredKeys": [
-        "commenterId"
-      ]
-    }
-  },
-  {
-    "operation": "commenters.delete",
-    "options": {
-      "commenterId": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C"
-    },
-    "request": {
-      "method": "DELETE",
-      "path": "/v1/commenters/cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C",
-      "query": {},
-      "body": null
-    },
-    "response": {},
-    "inputContract": {
-      "field": "commenterId",
-      "location": "params"
-    }
-  },
-  {
-    "operation": "commenters.deleteAvatar",
-    "options": {
-      "commenterId": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C"
-    },
-    "request": {
-      "method": "DELETE",
-      "path": "/v1/commenters/cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C/avatar",
-      "query": {},
-      "body": null
-    },
-    "response": {
-      "id": "cmtr-1",
-      "siteId": "site-1",
-      "externalId": "user-42",
-      "name": "Priya",
-      "avatar": null,
-      "email": "priya@example.com",
-      "replyEmails": true,
-      "publishedComments": 5,
-      "createdAt": 1750000000000,
-      "lastSeenAt": 1760000000000
-    },
-    "inputContract": {
-      "minimal": true,
-      "requiredKeys": [
-        "commenterId"
-      ]
-    }
-  },
-  {
-    "operation": "commenters.deleteAvatar",
-    "options": {
-      "commenterId": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C"
-    },
-    "request": {
-      "method": "DELETE",
-      "path": "/v1/commenters/cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C/avatar",
-      "query": {},
-      "body": null
-    },
-    "response": {
-      "id": "cmtr-1",
-      "siteId": "site-1",
-      "externalId": "user-42",
-      "name": "Priya",
-      "avatar": null,
-      "email": "priya@example.com",
-      "replyEmails": true,
-      "publishedComments": 5,
-      "createdAt": 1750000000000,
-      "lastSeenAt": 1760000000000
-    },
-    "inputContract": {
-      "field": "commenterId",
-      "location": "params"
     }
   },
   {
@@ -170345,6 +170415,66 @@
         "cursor": "123_abc",
         "pageSize": "100",
         "types": "author.signal-detected"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [],
+      "nextCursor": "123_abc",
+      "hasMore": false,
+      "excludedTypes": []
+    },
+    "inputContract": {
+      "field": "types",
+      "location": "query"
+    }
+  },
+  {
+    "operation": "events.list",
+    "options": {
+      "cursor": "123_abc",
+      "pageSize": 100,
+      "types": [
+        "author.profile-changed"
+      ]
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/events",
+      "query": {
+        "cursor": "123_abc",
+        "pageSize": "100",
+        "types": "author.profile-changed"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [],
+      "nextCursor": "123_abc",
+      "hasMore": false,
+      "excludedTypes": []
+    },
+    "inputContract": {
+      "field": "types",
+      "location": "query"
+    }
+  },
+  {
+    "operation": "events.list",
+    "options": {
+      "cursor": "123_abc",
+      "pageSize": 100,
+      "types": [
+        "author.deleted"
+      ]
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/events",
+      "query": {
+        "cursor": "123_abc",
+        "pageSize": "100",
+        "types": "author.deleted"
       },
       "body": null
     },

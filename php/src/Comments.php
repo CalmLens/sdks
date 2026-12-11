@@ -18,11 +18,11 @@ final class Comments extends Resource
 
     /**
      * One page of the site `siteId`'s comments, newest first, optionally only those of a thread
-     * (`threadId`), a commenter (`commenterId`) or a `status`. Pass the page's `nextCursor` as
+     * (`threadId`), an author (`authorId`, a reader's `cmtr_` ID) or a `status`. Pass the page's `nextCursor` as
      * `cursor` and a `pageSize` (1 to 100, 50 by default).
      *
      * @param array{
-     *     siteId: string, cursor?: string, pageSize?: int, threadId?: string, commenterId?: string, status?: CommentStatus,
+     *     siteId: string, cursor?: string, pageSize?: int, threadId?: string, authorId?: string, status?: CommentStatus,
      * } $params
      * @param RequestOptions $requestOptions
      * @return Collection<Comment>
@@ -39,7 +39,7 @@ final class Comments extends Resource
      * Yields every comment of the site `siteId`, fetching pages as needed.
      *
      * @param array{
-     *     siteId: string, cursor?: string, pageSize?: int, threadId?: string, commenterId?: string, status?: CommentStatus,
+     *     siteId: string, cursor?: string, pageSize?: int, threadId?: string, authorId?: string, status?: CommentStatus,
      * } $params
      * @param RequestOptions $requestOptions
      * @return \Generator<int, Comment>

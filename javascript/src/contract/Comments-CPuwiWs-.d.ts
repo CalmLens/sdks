@@ -88,6 +88,47 @@ declare const COMMENT_THREAD_SCHEMA: zod.ZodObject<{
 type CommentThread = zod.infer<typeof COMMENT_THREAD_SCHEMA>;
 /** The largest picture a commenter may upload, in bytes. */
 declare const COMMENTER_AVATAR_MAX_BYTES: number;
+declare const AUTHOR_AVATAR_SCHEMA: zod.ZodObject<{
+  assetId: zod.ZodString;
+  source: zod.ZodEnum<{
+    sso: "sso";
+    upload: "upload";
+  }>;
+  status: zod.ZodEnum<{
+    allowed: "allowed";
+    blocked: "blocked";
+    pending: "pending";
+  }>;
+  url: zod.ZodNullable<zod.ZodString>;
+}, zod.core.$strip>;
+type AuthorAvatar = zod.infer<typeof AUTHOR_AVATAR_SCHEMA>;
+/**
+ * The profile hosted Comments keeps for an author who reads and comments on a site: their display
+ * name, picture and reply-email setting. Authors that only your uploads name have none.
+ */
+declare const AUTHOR_PROFILE_SCHEMA: zod.ZodObject<{
+  siteId: zod.ZodString;
+  externalId: zod.ZodNullable<zod.ZodString>;
+  name: zod.ZodString;
+  avatar: zod.ZodNullable<zod.ZodObject<{
+    assetId: zod.ZodString;
+    source: zod.ZodEnum<{
+      sso: "sso";
+      upload: "upload";
+    }>;
+    status: zod.ZodEnum<{
+      allowed: "allowed";
+      blocked: "blocked";
+      pending: "pending";
+    }>;
+    url: zod.ZodNullable<zod.ZodString>;
+  }, zod.core.$strip>>;
+  email: zod.ZodNullable<zod.ZodString>;
+  replyEmails: zod.ZodBoolean;
+  publishedComments: zod.ZodNumber;
+  createdAt: zod.ZodNumber;
+}, zod.core.$strip>;
+type AuthorProfile = zod.infer<typeof AUTHOR_PROFILE_SCHEMA>;
 declare const COMMENTER_SCHEMA: zod.ZodObject<{
   id: zod.ZodString;
   siteId: zod.ZodString;
@@ -328,6 +369,7 @@ declare const COMMENT_IMPORT_RESULT_SCHEMA: zod.ZodObject<{
   }, zod.core.$strip>>;
 }, zod.core.$strip>;
 type CommentImportResult = zod.infer<typeof COMMENT_IMPORT_RESULT_SCHEMA>;
+/** What the widget's own export gives a reader. */
 declare const COMMENTER_EXPORT_SCHEMA: zod.ZodObject<{
   commenter: zod.ZodObject<{
     id: zod.ZodString;
@@ -375,4 +417,4 @@ declare const COMMENTER_EXPORT_SCHEMA: zod.ZodObject<{
   }, zod.core.$strip>>;
 }, zod.core.$strip>;
 type CommenterExport = zod.infer<typeof COMMENTER_EXPORT_SCHEMA>;
-export { PatchCommentBody as C, WidgetCommentPage as E, DEFAULT_COMMENT_SETTINGS as S, WidgetComment as T, CommentThread as _, COMMENT_MAX_DEPTH as a, CommenterExport as b, COMMENT_STATUSES as c, CommentImportBody as d, CommentImportLine as f, CommentStatus as g, CommentSort as h, COMMENT_IMPORT_MAX_LINES as i, COMMENT_THREAD_KEY_MAX_LENGTH as l, CommentSettings as m, COMMENTER_NAME_MAX_LENGTH as n, COMMENT_REPORT_REASON_MAX_LENGTH as o, CommentImportResult as p, COMMENT_BODY_MAX_LENGTH as r, COMMENT_SORTS as s, COMMENTER_AVATAR_MAX_BYTES as t, Comment as u, CommentThreadStatus as v, PatchCommentThreadBody as w, CommenterSession as x, Commenter as y };
+export { CommenterSession as C, WidgetComment as D, PatchCommentThreadBody as E, WidgetCommentPage as O, CommenterExport as S, PatchCommentBody as T, CommentSort as _, COMMENT_BODY_MAX_LENGTH as a, CommentThreadStatus as b, COMMENT_REPORT_REASON_MAX_LENGTH as c, COMMENT_THREAD_KEY_MAX_LENGTH as d, Comment as f, CommentSettings as g, CommentImportResult as h, COMMENTER_NAME_MAX_LENGTH as i, COMMENT_SORTS as l, CommentImportLine as m, AuthorProfile as n, COMMENT_IMPORT_MAX_LINES as o, CommentImportBody as p, COMMENTER_AVATAR_MAX_BYTES as r, COMMENT_MAX_DEPTH as s, AuthorAvatar as t, COMMENT_STATUSES as u, CommentStatus as v, DEFAULT_COMMENT_SETTINGS as w, Commenter as x, CommentThread as y };

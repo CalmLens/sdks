@@ -47,8 +47,6 @@ module CalmLens
     attr_reader :comment_threads
     # @return [Comments]
     attr_reader :comments
-    # @return [Commenters]
-    attr_reader :commenters
     # @return [HashLists]
     attr_reader :hash_lists
     # @return [Policies]
@@ -274,7 +272,6 @@ module CalmLens
       @domains = Domains.new(@session)
       @comment_threads = CommentThreads.new(@session)
       @comments = Comments.new(@session)
-      @commenters = Commenters.new(@session)
       @hash_lists = HashLists.new(@session)
       @policies = Policies.new(@session)
       @text = Text.new(@session, @assets)

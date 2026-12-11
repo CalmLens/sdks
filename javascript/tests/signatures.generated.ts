@@ -254,6 +254,14 @@ export function checkSignatures(client: CalmLensServerClient): void {
   // @ts-expect-error authors.delete requires authorId
   void client.authors.delete({});
   void client.authors.delete({"authorId":"example"});
+  void client.authors.export({"authorId":"example"});
+  // @ts-expect-error authors.export requires authorId
+  void client.authors.export({});
+  void client.authors.export({"authorId":"example"});
+  void client.authors.deleteAvatar({"authorId":"example"});
+  // @ts-expect-error authors.deleteAvatar requires authorId
+  void client.authors.deleteAvatar({});
+  void client.authors.deleteAvatar({"authorId":"example"});
   void client.sites.list({});
   void client.sites.list({"cursor":"example"});
   void client.sites.list({"pageSize":1});
@@ -391,7 +399,7 @@ export function checkSignatures(client: CalmLensServerClient): void {
   void client.comments.list({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C","cursor":"example"});
   void client.comments.list({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C","pageSize":1});
   void client.comments.list({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C","threadId":"cthr_4Np8Xm2Rk7Lq9Vt3Wb5C"});
-  void client.comments.list({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C","commenterId":"cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C"});
+  void client.comments.list({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C","authorId":"cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C"});
   void client.comments.list({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C","status":"published"});
   void client.comments.list({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C","status":"limited"});
   void client.comments.list({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C","status":"pending"});
@@ -408,28 +416,6 @@ export function checkSignatures(client: CalmLensServerClient): void {
   void client.comments.update({"commentId":"cmt_9Vt2Xm7Rk4Lq3Wb8Np6C","featured":true,"status":"removed"});
   void client.comments.update({"commentId":"cmt_9Vt2Xm7Rk4Lq3Wb8Np6C","featured":true,"status":"removed"});
   void client.comments.update({"commentId":"cmt_9Vt2Xm7Rk4Lq3Wb8Np6C","featured":true,"status":"published"});
-  void client.commenters.list({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C"});
-  // @ts-expect-error commenters.list requires siteId
-  void client.commenters.list({});
-  void client.commenters.list({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C"});
-  void client.commenters.list({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C","cursor":"example"});
-  void client.commenters.list({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C","pageSize":1});
-  void client.commenters.retrieve({"commenterId":"cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C"});
-  // @ts-expect-error commenters.retrieve requires commenterId
-  void client.commenters.retrieve({});
-  void client.commenters.retrieve({"commenterId":"cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C"});
-  void client.commenters.export({"commenterId":"cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C"});
-  // @ts-expect-error commenters.export requires commenterId
-  void client.commenters.export({});
-  void client.commenters.export({"commenterId":"cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C"});
-  void client.commenters.delete({"commenterId":"cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C"});
-  // @ts-expect-error commenters.delete requires commenterId
-  void client.commenters.delete({});
-  void client.commenters.delete({"commenterId":"cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C"});
-  void client.commenters.deleteAvatar({"commenterId":"cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C"});
-  // @ts-expect-error commenters.deleteAvatar requires commenterId
-  void client.commenters.deleteAvatar({});
-  void client.commenters.deleteAvatar({"commenterId":"cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C"});
   void client.hashLists.list({});
   void client.hashLists.list({"cursor":"example"});
   void client.hashLists.list({"pageSize":1});
@@ -623,6 +609,8 @@ export function checkSignatures(client: CalmLensServerClient): void {
   void client.events.list({"cursor":"123_abc","pageSize":100,"types":["uploader.daily-limit-reached"]});
   void client.events.list({"cursor":"123_abc","pageSize":100,"types":["author.status-changed"]});
   void client.events.list({"cursor":"123_abc","pageSize":100,"types":["author.signal-detected"]});
+  void client.events.list({"cursor":"123_abc","pageSize":100,"types":["author.profile-changed"]});
+  void client.events.list({"cursor":"123_abc","pageSize":100,"types":["author.deleted"]});
   void client.events.list({"cursor":"123_abc","pageSize":100,"types":["project.member-joined"]});
   void client.events.list({"cursor":"123_abc","pageSize":100,"types":["project.member-removed"]});
   void client.events.list({"cursor":"123_abc","pageSize":100,"types":["project.member-left"]});

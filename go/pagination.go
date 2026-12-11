@@ -376,15 +376,3 @@ func (s *CommentsService) ListAll(options ListCommentsOptions) *Iterator[Comment
 		return page.Items, cursorOf(page.NextCursor), page.HasMore, nil
 	})
 }
-
-// ListAll iterates over every commenter of options.SiteID, starting at options.Cursor.
-func (s *CommentersService) ListAll(options ListCommentersOptions) *Iterator[Commenter] {
-	return newIterator(options.Cursor, func(ctx context.Context, cursor string) ([]Commenter, string, bool, error) {
-		options.Cursor = cursor
-		page, err := s.List(ctx, options)
-		if err != nil {
-			return nil, "", false, err
-		}
-		return page.Items, cursorOf(page.NextCursor), page.HasMore, nil
-	})
-}

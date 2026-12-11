@@ -32,6 +32,8 @@ public enum EventType implements ApiEnum {
   UPLOADER_DAILY_LIMIT_REACHED("uploader.daily-limit-reached"),
   AUTHOR_STATUS_CHANGED("author.status-changed"),
   AUTHOR_SIGNAL_DETECTED("author.signal-detected"),
+  AUTHOR_PROFILE_CHANGED("author.profile-changed"),
+  AUTHOR_DELETED("author.deleted"),
   API_KEY_CREATED("api-key.created"),
   API_KEY_DELETED("api-key.deleted"),
   API_KEY_REVOKED("api-key.revoked"),

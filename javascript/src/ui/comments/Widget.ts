@@ -15,7 +15,6 @@ import { applySiteTheme } from "../SiteTheme";
 import type { UploadController, UploadControllerOptions } from "../UploadController";
 import {
   type Commenter,
-  type CommenterSession,
   type CommentLiveMessage,
   type CommentSort,
   CommentsApi,
@@ -32,7 +31,7 @@ import {
   formatCommentsMessage,
   resolveCommentsMessages,
 } from "./Messages";
-import { readCommenterSession, writeCommenterSession } from "./Session";
+import { readCommenterSession, type SavedCommenterSession, writeCommenterSession } from "./Session";
 
 export type CommentsThread = WidgetCommentPage["thread"];
 
@@ -167,7 +166,7 @@ class CommentsWidgetView implements CommentsWidget {
   #messages = resolveCommentsMessages();
   #api!: CommentsApi;
   #key?: string;
-  #session?: CommenterSession;
+  #session?: SavedCommenterSession;
   #thread?: CommentsThread;
   #comments: WidgetComment[] = [];
   #nextCursor: string | null = null;
@@ -195,6 +194,8 @@ class CommentsWidgetView implements CommentsWidget {
   #load?: AbortController;
   #destroyed = false;
   #tokenTried?: string;
+  /** The reader signed out or deleted their account here: only Sign in signs them in again. */
+  #stayedOut = false;
   readonly #ids = {
     heading: nextId("heading"),
     live: nextId("live"),
@@ -271,7 +272,10 @@ class CommentsWidgetView implements CommentsWidget {
       void this.#reload();
       return;
     }
-    if (options.token !== previous?.token) void this.#trySingleSignOn();
+    // A `getToken` set after the widget was made, such as the element's property set from script
+    // before the element was defined, tries the sign-in it missed.
+    if (options.token !== previous?.token || (options.getToken && !previous?.getToken))
+      void this.#trySingleSignOn();
     if (Boolean(options.live ?? true) !== Boolean(previous?.live ?? true)) this.#connect();
     this.#render();
   }
@@ -521,21 +525,50 @@ class CommentsWidgetView implements CommentsWidget {
   async #trySingleSignOn() {
     const { token, getToken } = this.#options;
     try {
-      const source = token ?? (getToken && !this.#session ? await getToken() : undefined);
+      // A reader signed in through the site asks for a fresh token too, to see whether the site's
+      // sign-in changed their name or picture.
+      const signedInThroughSite = Boolean(this.#session?.commenter.externalId);
+      const source =
+        token ??
+        (getToken && (this.#session ? signedInThroughSite : !this.#stayedOut)
+          ? await getToken()
+          : undefined);
       if (!source || source === this.#tokenTried) return;
-      // A saved session for the same user stays; another user's token replaces it.
       const claims = decodeCommenterToken(source)?.claims;
-      if (this.#session && claims && this.#session.commenter.externalId === claims.u) return;
+      const fromToken = claims && { name: claims.n, avatarUrl: claims.a ?? null };
       this.#tokenTried = source;
-      this.#setSession(await this.#api.signInWithToken(source));
+      // A saved session for the same user stays, following the token's name and picture in the
+      // background; another user's token replaces it.
+      if (this.#session && claims && this.#session.commenter.externalId === claims.u) {
+        const known = this.#session.token;
+        if (known?.name !== fromToken?.name || known?.avatarUrl !== fromToken?.avatarUrl)
+          void this.#syncProfile(source, fromToken);
+        return;
+      }
+      this.#setSession({ ...(await this.#api.signInWithToken(source)), token: fromToken });
     } catch (error) {
       this.#errors.set("sign-in", commentsErrorMessage(this.#messages, codeOf(error)));
     }
     this.#render();
   }
 
-  #setSession(session: CommenterSession | undefined) {
+  /** Refreshes the reader's profile from a newer token; a failure keeps the profile they have. */
+  async #syncProfile(token: string, fromToken: SavedCommenterSession["token"]) {
+    try {
+      const commenter = await this.#api.syncProfile(token);
+      if (!this.#session || this.#session.commenter.id !== commenter.id) return;
+      this.#session = { ...this.#session, token: fromToken };
+      this.#updateCommenter(commenter);
+      this.#render();
+    } catch (error) {
+      this.#handleSessionError(error);
+      this.#render();
+    }
+  }
+
+  #setSession(session: SavedCommenterSession | undefined) {
     this.#session = session;
+    if (session) this.#stayedOut = false;
     this.#api.session = session?.session;
     // A pass belongs to the commenter it was issued to.
     this.#api.humanPass = undefined;
@@ -561,8 +594,12 @@ class CommentsWidgetView implements CommentsWidget {
       const token = await this.#options.getToken();
       if (token) {
         this.#tokenTried = token;
+        const claims = decodeCommenterToken(token)?.claims;
         try {
-          this.#setSession(await this.#api.signInWithToken(token));
+          this.#setSession({
+            ...(await this.#api.signInWithToken(token)),
+            token: claims && { name: claims.n, avatarUrl: claims.a ?? null },
+          });
         } catch (error) {
           this.#errors.set("sign-in", commentsErrorMessage(this.#messages, codeOf(error)));
         }
@@ -625,6 +662,7 @@ class CommentsWidgetView implements CommentsWidget {
   }
 
   #signOut() {
+    this.#stayedOut = true;
     this.#setSession(undefined);
     // Their own pending comments are no longer theirs to see.
     void this.#reload();
@@ -840,6 +878,7 @@ class CommentsWidgetView implements CommentsWidget {
     try {
       await this.#api.deleteMe();
       this.#confirmingAccountDelete = false;
+      this.#stayedOut = true;
       this.#setSession(undefined);
       this.#announce(this.#messages.accountDeleted);
       await this.#reload();
@@ -1199,7 +1238,11 @@ class CommentsWidgetView implements CommentsWidget {
                     "aria-label": m.deleteAccount,
                   },
                   [
-                    el("p", {}, [m.deleteAccountConfirm]),
+                    el("p", {}, [
+                      this.#session?.commenter.externalId
+                        ? m.deleteAccountConfirmSso
+                        : m.deleteAccountConfirm,
+                    ]),
                     button(m.deleteAccount, () => void this.#deleteAccount(), {
                       "data-tone": "danger",
                       "data-focus": "delete-account-confirm",

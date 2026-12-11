@@ -103,7 +103,7 @@ final class Sites extends Resource
     }
 
     /**
-     * Deletes a site with its comment threads, comments and commenters. Their uploads stay.
+     * Deletes a site with its comment threads, comments and readers' profiles. Uploads and authors stay.
      *
      * @param array{siteId: string} $params
      * @param RequestOptions $requestOptions

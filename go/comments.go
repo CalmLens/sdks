@@ -527,7 +527,7 @@ const (
 	CommentSourceImported CommentSource = "imported"
 )
 
-// CommentAuthor is the commenter who wrote a comment: ID is their commenter ID, and Name is
+// CommentAuthor is the reader who wrote a comment: ID is their author ID, and Name is
 // empty once they have been erased.
 type CommentAuthor struct {
 	responseJSON
@@ -573,16 +573,16 @@ type CommentPage struct {
 }
 
 // ListCommentsOptions selects a page of a site's comments in any status, newest first. ThreadID,
-// CommenterID and Status keep only matching comments; Cursor and PageSize work as in
+// AuthorID (a reader's author ID) and Status keep only matching comments; Cursor and PageSize work as in
 // ListSitesOptions.
 type ListCommentsOptions struct {
-	SiteID      string        `json:"siteId"`
-	Cursor      string        `json:"cursor,omitempty"`
-	PageSize    int           `json:"pageSize,omitempty"`
-	ThreadID    string        `json:"threadId,omitempty"`
-	CommenterID string        `json:"commenterId,omitempty"`
-	Status      CommentStatus `json:"status,omitempty"`
-	Params      `json:"-"`
+	SiteID   string        `json:"siteId"`
+	Cursor   string        `json:"cursor,omitempty"`
+	PageSize int           `json:"pageSize,omitempty"`
+	ThreadID string        `json:"threadId,omitempty"`
+	AuthorID string        `json:"authorId,omitempty"`
+	Status   CommentStatus `json:"status,omitempty"`
+	Params   `json:"-"`
 }
 
 // CommentIDOptions identifies a comment.
@@ -611,118 +611,6 @@ func (o UpdateCommentOptions) MarshalJSON() ([]byte, error) {
 		body["status"] = *o.Status
 	}
 	return json.Marshal(body)
-}
-
-// ---- Commenters -----------------------------------------------------------------------------
-
-// CommenterAvatarSource is where a commenter's profile picture came from.
-type CommenterAvatarSource string
-
-// Commenter avatar sources.
-const (
-	// CommenterAvatarSourceUpload is a picture the commenter uploaded.
-	CommenterAvatarSourceUpload CommenterAvatarSource = "upload"
-	// CommenterAvatarSourceSSO is a picture imported from your commenter token's AvatarURL.
-	CommenterAvatarSourceSSO CommenterAvatarSource = "sso"
-)
-
-// CommenterAvatarStatus is whether readers see a commenter's profile picture.
-type CommenterAvatarStatus string
-
-// Commenter avatar statuses.
-const (
-	// CommenterAvatarStatusPending is a picture still being checked.
-	CommenterAvatarStatusPending CommenterAvatarStatus = "pending"
-	// CommenterAvatarStatusAllowed is a picture readers see.
-	CommenterAvatarStatusAllowed CommenterAvatarStatus = "allowed"
-	// CommenterAvatarStatusBlocked is a picture readers don't see.
-	CommenterAvatarStatusBlocked CommenterAvatarStatus = "blocked"
-)
-
-// CommenterAvatar is a commenter's profile picture.
-type CommenterAvatar struct {
-	responseJSON
-	// AssetID is the picture's upload, through the site's avatar uploader.
-	AssetID string                `json:"assetId"`
-	Source  CommenterAvatarSource `json:"source"`
-	Status  CommenterAvatarStatus `json:"status"`
-	// URL is its CDN URL, when its status is allowed.
-	URL *string `json:"url"`
-}
-
-// Commenter is a person who comments on a site. Their ID is also their authorId in Authors.
-type Commenter struct {
-	responseJSON
-	ID     string `json:"id"`
-	SiteID string `json:"siteId"`
-	// ExternalID is your user's ID for a commenter signed in with a commenter token, nil
-	// otherwise.
-	ExternalID *string `json:"externalId"`
-	Name       string  `json:"name"`
-	// Avatar is their profile picture, nil when they have none.
-	Avatar      *CommenterAvatar `json:"avatar"`
-	Email       *string          `json:"email"`
-	ReplyEmails bool             `json:"replyEmails"`
-	// PublishedComments counts their comments readers can see.
-	PublishedComments int   `json:"publishedComments"`
-	CreatedAt         int64 `json:"createdAt"`
-	LastSeenAt        int64 `json:"lastSeenAt"`
-	APIResource
-}
-
-// CommenterPage is one page of a site's commenters.
-type CommenterPage struct {
-	responseJSON
-	Items      []Commenter `json:"items"`
-	HasMore    bool        `json:"hasMore"`
-	NextCursor *string     `json:"nextCursor"`
-	APIResource
-}
-
-// ListCommentersOptions selects a page of a site's commenters, newest first. Cursor and
-// PageSize work as in ListSitesOptions.
-type ListCommentersOptions struct {
-	SiteID   string `json:"siteId"`
-	Cursor   string `json:"cursor,omitempty"`
-	PageSize int    `json:"pageSize,omitempty"`
-	Params   `json:"-"`
-}
-
-// CommenterIDOptions identifies a commenter.
-type CommenterIDOptions struct {
-	CommenterID string
-	Params      `json:"-"`
-}
-
-// CommenterExportComment is one of an exported commenter's comments, with its thread's key and
-// URL.
-type CommenterExportComment struct {
-	responseJSON
-	ID        string        `json:"id"`
-	ThreadKey string        `json:"threadKey"`
-	ThreadURL *string       `json:"threadUrl"`
-	ParentID  *string       `json:"parentId"`
-	Body      string        `json:"body"`
-	Status    CommentStatus `json:"status"`
-	CreatedAt int64         `json:"createdAt"`
-	EditedAt  *int64        `json:"editedAt"`
-}
-
-// CommenterExportLike is a comment an exported commenter liked, and when.
-type CommenterExportLike struct {
-	responseJSON
-	CommentID string `json:"commentId"`
-	CreatedAt int64  `json:"createdAt"`
-}
-
-// CommenterExport is everything CalmLens Comments holds about a commenter: their profile, their
-// comments (oldest first) and their likes.
-type CommenterExport struct {
-	responseJSON
-	Commenter Commenter                `json:"commenter"`
-	Comments  []CommenterExportComment `json:"comments"`
-	Likes     []CommenterExportLike    `json:"likes"`
-	APIResource
 }
 
 // ---- Services -------------------------------------------------------------------------------
@@ -781,8 +669,8 @@ func (s *SitesService) Update(ctx context.Context, options UpdateSiteOptions) (*
 	return s.siteRequest(ctx, "PATCH", options.SiteID, options)
 }
 
-// Delete deletes a site with its threads, comments and commenters. Their uploads stay in the
-// project.
+// Delete deletes a site with its threads, comments and readers' profiles. The comments' uploads
+// and the readers' author records stay in the project.
 func (s *SitesService) Delete(ctx context.Context, options SiteIDOptions) error {
 	ctx, paramsErr := withCall(ctx, "sites.delete", options.Params)
 	if paramsErr != nil {
@@ -996,89 +884,4 @@ func (s *CommentsService) commentRequest(ctx context.Context, method, id string,
 		return nil, err
 	}
 	return &result, nil
-}
-
-// CommentersService manages the people who comment on a site. A commenter's ID is also their
-// authorId in Authors, which holds their strikes and status.
-type CommentersService struct{ c *ServerClient }
-
-// List returns one page of a site's commenters, newest first. Use ListAll to iterate over every
-// page.
-func (s *CommentersService) List(ctx context.Context, options ListCommentersOptions) (*CommenterPage, error) {
-	ctx, paramsErr := withCall(ctx, "commenters.list", options.Params)
-	if paramsErr != nil {
-		return nil, paramsErr
-	}
-	var result CommenterPage
-	if err := s.c.siteListRequest(ctx, options.SiteID, "/commenters", options, &result); err != nil {
-		return nil, err
-	}
-	return &result, nil
-}
-
-// Retrieve returns a commenter.
-func (s *CommentersService) Retrieve(ctx context.Context, options CommenterIDOptions) (*Commenter, error) {
-	ctx, paramsErr := withCall(ctx, "commenters.retrieve", options.Params)
-	if paramsErr != nil {
-		return nil, paramsErr
-	}
-	path, err := resourcePath("commenters", options.CommenterID, "")
-	if err != nil {
-		return nil, err
-	}
-	var result Commenter
-	if err = s.c.request(ctx, "GET", path, nil, nil, &result); err != nil {
-		return nil, err
-	}
-	return &result, nil
-}
-
-// Export returns everything CalmLens Comments holds about a commenter: their profile, comments
-// and likes, such as for a data access request.
-func (s *CommentersService) Export(ctx context.Context, options CommenterIDOptions) (*CommenterExport, error) {
-	ctx, paramsErr := withCall(ctx, "commenters.export", options.Params)
-	if paramsErr != nil {
-		return nil, paramsErr
-	}
-	path, err := resourcePath("commenters", options.CommenterID, "/export")
-	if err != nil {
-		return nil, err
-	}
-	var result CommenterExport
-	if err = s.c.request(ctx, "GET", path, nil, nil, &result); err != nil {
-		return nil, err
-	}
-	return &result, nil
-}
-
-// DeleteAvatar removes a commenter's profile picture, so readers see their initial. A picture
-// from your commenter token comes back only when the token brings a new AvatarURL.
-func (s *CommentersService) DeleteAvatar(ctx context.Context, options CommenterIDOptions) (*Commenter, error) {
-	ctx, paramsErr := withCall(ctx, "commenters.deleteAvatar", options.Params)
-	if paramsErr != nil {
-		return nil, paramsErr
-	}
-	path, err := resourcePath("commenters", options.CommenterID, "/avatar")
-	if err != nil {
-		return nil, err
-	}
-	var result Commenter
-	if err = s.c.request(ctx, "DELETE", path, nil, nil, &result); err != nil {
-		return nil, err
-	}
-	return &result, nil
-}
-
-// Delete erases a commenter: their profile, likes and author record are deleted, and their
-// comments become deleted placeholders, so replies to them keep their place.
-func (s *CommentersService) Delete(ctx context.Context, options CommenterIDOptions) error {
-	ctx, paramsErr := withCall(ctx, "commenters.delete", options.Params)
-	if paramsErr != nil {
-		return paramsErr
-	}
-	path, err := resourcePath("commenters", options.CommenterID, "")
-	if err != nil {
-		return err
-	}
-	return s.c.request(ctx, "DELETE", path, nil, nil, nil)
 }

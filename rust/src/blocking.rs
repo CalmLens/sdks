@@ -210,10 +210,6 @@ impl ServerClient {
     pub fn comments(&self) -> CommentsClient<'_> {
         CommentsClient(self)
     }
-    /// Commenter operations. See [`crate::CommentersClient`].
-    pub fn commenters(&self) -> CommentersClient<'_> {
-        CommentersClient(self)
-    }
     /// Hash list operations.
     pub fn hash_lists(&self) -> HashListsClient<'_> {
         HashListsClient(self)
@@ -409,6 +405,10 @@ blocking_methods!(AuthorsClient => authors {
     fn list_signals(options: AuthorId) -> Result<AuthorSignalList>;
     /// See [`crate::AuthorsClient::delete`].
     fn delete(options: AuthorId) -> Result<()>;
+    /// See [`crate::AuthorsClient::export`].
+    fn export(options: AuthorId) -> Result<AuthorExport>;
+    /// See [`crate::AuthorsClient::delete_avatar`].
+    fn delete_avatar(options: AuthorId) -> Result<Author>;
 });
 
 /// Site operations. See [`crate::SitesClient`].
@@ -499,29 +499,6 @@ impl CommentsClient<'_> {
     /// Every comment of a site from `options.cursor` on, fetching pages as the iterator is read.
     pub fn iterate(&self, options: ListComments) -> Iter<Result<Comment>> {
         self.0.iter(self.0.client.comments().iterate(options))
-    }
-}
-
-/// Commenter operations. See [`crate::CommentersClient`].
-#[derive(Debug, Clone, Copy)]
-pub struct CommentersClient<'a>(&'a ServerClient);
-blocking_methods!(CommentersClient => commenters {
-    /// See [`crate::CommentersClient::list`].
-    fn list(options: ListCommenters) -> Result<CommenterPage>;
-    /// See [`crate::CommentersClient::retrieve`].
-    fn retrieve(options: CommenterId) -> Result<Commenter>;
-    /// See [`crate::CommentersClient::export`].
-    fn export(options: CommenterId) -> Result<CommenterExport>;
-    /// See [`crate::CommentersClient::delete`].
-    fn delete(options: CommenterId) -> Result<()>;
-    /// See [`crate::CommentersClient::delete_avatar`].
-    fn delete_avatar(options: CommenterId) -> Result<Commenter>;
-});
-impl CommentersClient<'_> {
-    /// Every commenter of a site from `options.cursor` on, fetching pages as the iterator is
-    /// read.
-    pub fn iterate(&self, options: ListCommenters) -> Iter<Result<Commenter>> {
-        self.0.iter(self.0.client.commenters().iterate(options))
     }
 }
 

@@ -460,7 +460,7 @@
     {
       "id": "authors.list",
       "kind": "method",
-      "description": "Get a page of the project's authors: every `authorId` its uploads have named, with their strikes and status",
+      "description": "Get a page of the project's authors: every `authorId` its uploads have named and every reader who signed in to comment, with their strikes, status and, for readers, their profile",
       "names": {
         "javascript": "authors.list",
         "python": "authors.list",
@@ -474,7 +474,7 @@
     {
       "id": "authors.retrieve",
       "kind": "method",
-      "description": "Get an author by the `authorId` your uploads name",
+      "description": "Get an author by the `authorId` your uploads name, or a reader by the author ID hosted Comments gave them, with their profile",
       "names": {
         "javascript": "authors.retrieve",
         "python": "authors.retrieve",
@@ -502,7 +502,7 @@
     {
       "id": "authors.delete",
       "kind": "method",
-      "description": "Delete an author's record and strikes, such as when the person asks to be forgotten. Their assets stay: list them with the `authorId` filter and delete them with a batch operation. A later upload naming the author starts a new record.",
+      "description": "Delete an author's record and strikes, such as when the person asks to be forgotten. Their assets stay: list them with the `authorId` filter and delete them with a batch operation. A later upload naming the author starts a new record. For a reader of hosted Comments it erases them: their profile, picture and likes are deleted, their comments become deleted placeholders so replies keep their place, and their sessions end. Records an `author.deleted` event.",
       "names": {
         "javascript": "authors.delete",
         "python": "authors.delete",
@@ -539,6 +539,34 @@
         "java": "sites().listAuthors",
         "ruby": "sites.list_authors",
         "php": "sites->listAuthors"
+      }
+    },
+    {
+      "id": "authors.export",
+      "kind": "method",
+      "description": "Get everything CalmLens holds about an author: their record and profile, and their comments and likes on hosted Comments, such as for a data access request",
+      "names": {
+        "javascript": "authors.export",
+        "python": "authors.export",
+        "go": "Authors.Export",
+        "rust": "authors().export",
+        "java": "authors().export",
+        "ruby": "authors.export",
+        "php": "authors->export"
+      }
+    },
+    {
+      "id": "authors.deleteAvatar",
+      "kind": "method",
+      "description": "Remove a reader's profile picture, so readers see their initial. Its upload is deleted, or for a blocked picture only its content is removed, so the strike stays. A picture imported from your sign-in token comes back only when the token brings a new URL. Records an `author.profile-changed` event.",
+      "names": {
+        "javascript": "authors.deleteAvatar",
+        "python": "authors.delete_avatar",
+        "go": "Authors.DeleteAvatar",
+        "rust": "authors().delete_avatar",
+        "java": "authors().deleteAvatar",
+        "ruby": "authors.delete_avatar",
+        "php": "authors->deleteAvatar"
       }
     },
     {
@@ -600,7 +628,7 @@
     {
       "id": "sites.delete",
       "kind": "method",
-      "description": "Delete a site with its comment threads, comments and commenters. The comments' uploads stay in the project.",
+      "description": "Delete a site with its comment threads, comments and readers' profiles. The comments' uploads and the readers' author records stay in the project.",
       "names": {
         "javascript": "sites.delete",
         "python": "sites.delete",
@@ -693,76 +721,6 @@
         "java": "comments().update",
         "ruby": "comments.update",
         "php": "comments->update"
-      }
-    },
-    {
-      "id": "commenters.list",
-      "kind": "method",
-      "description": "Get a page of a site's commenters, newest first. Their strikes and status are on their author record (`authorId` is the commenter ID).",
-      "names": {
-        "javascript": "commenters.list",
-        "python": "commenters.list",
-        "go": "Commenters.List",
-        "rust": "commenters().list",
-        "java": "commenters().list",
-        "ruby": "commenters.list",
-        "php": "commenters->list"
-      }
-    },
-    {
-      "id": "commenters.retrieve",
-      "kind": "method",
-      "description": "Get a commenter by ID",
-      "names": {
-        "javascript": "commenters.retrieve",
-        "python": "commenters.retrieve",
-        "go": "Commenters.Retrieve",
-        "rust": "commenters().retrieve",
-        "java": "commenters().retrieve",
-        "ruby": "commenters.retrieve",
-        "php": "commenters->retrieve"
-      }
-    },
-    {
-      "id": "commenters.export",
-      "kind": "method",
-      "description": "Get everything CalmLens Comments holds about a commenter: their profile, comments and likes, such as for a data access request",
-      "names": {
-        "javascript": "commenters.export",
-        "python": "commenters.export",
-        "go": "Commenters.Export",
-        "rust": "commenters().export",
-        "java": "commenters().export",
-        "ruby": "commenters.export",
-        "php": "commenters->export"
-      }
-    },
-    {
-      "id": "commenters.delete",
-      "kind": "method",
-      "description": "Erase a commenter: their profile, likes and author record are deleted, and their comments become deleted placeholders, so replies to them keep their place. Their sessions end.",
-      "names": {
-        "javascript": "commenters.delete",
-        "python": "commenters.delete",
-        "go": "Commenters.Delete",
-        "rust": "commenters().delete",
-        "java": "commenters().delete",
-        "ruby": "commenters.delete",
-        "php": "commenters->delete"
-      }
-    },
-    {
-      "id": "commenters.deleteAvatar",
-      "kind": "method",
-      "description": "Remove a commenter's profile picture, so readers see their initial. Its upload is deleted, or for a blocked picture only its content is removed, so the strike stays. A picture imported from your sign-in token comes back only when the token brings a new URL.",
-      "names": {
-        "javascript": "commenters.deleteAvatar",
-        "python": "commenters.delete_avatar",
-        "go": "Commenters.DeleteAvatar",
-        "rust": "commenters().delete_avatar",
-        "java": "commenters().deleteAvatar",
-        "ruby": "commenters.delete_avatar",
-        "php": "commenters->deleteAvatar"
       }
     },
     {
@@ -1561,20 +1519,6 @@
         "java": "comments().iterate",
         "ruby": "comments.list",
         "php": "comments->each"
-      }
-    },
-    {
-      "id": "commenters.iterate",
-      "kind": "method",
-      "description": "Iterates every commenter of a site across pages.",
-      "names": {
-        "javascript": "commenters.list",
-        "python": "commenters.iter",
-        "go": "Commenters.ListAll",
-        "rust": "commenters().iterate",
-        "java": "commenters().iterate",
-        "ruby": "commenters.list",
-        "php": "commenters->each"
       }
     },
     {
@@ -3388,13 +3332,6 @@
       "kind": "permission-denied"
     },
     {
-      "code": "commenter/not-found",
-      "status": 404,
-      "retryable": false,
-      "local": false,
-      "kind": "not-found"
-    },
-    {
       "code": "commenter-avatar/uploads-disabled",
       "status": 403,
       "retryable": false,
@@ -3402,7 +3339,7 @@
       "kind": "permission-denied"
     },
     {
-      "code": "commenter-avatar/changed",
+      "code": "author-avatar/changed",
       "status": 409,
       "retryable": false,
       "local": false,

@@ -1,4 +1,4 @@
-//! Sites, comment threads, comments and commenters in the in-memory API, as the API keeps them
+//! Sites, comment threads, comments and readers in the in-memory API, as the API keeps them
 //! (CommentModel.ts). Comments come only from imports: the mock has no comments widget. Counts
 //! (`commentCount`, `replyCount`, `publishedComments`) are counted when read; a comment counts
 //! when readers can see it (`published` or `limited`). Imports ignore `classify`, keep each line's
@@ -78,7 +78,7 @@ const COMMENT_SORTS: [&str; 3] = ["newest", "oldest", "top"];
 const COMMENT_STATUSES: [&str; 5] = ["published", "limited", "pending", "removed", "deleted"];
 const THREAD_STATUSES: [&str; 2] = ["open", "closed"];
 
-/// The mock's sites, threads, comments and commenters, oldest first. Threads keep their stored
+/// The mock's sites, threads, comments and readers, oldest first. Threads keep their stored
 /// fields (no `commentCount`); comments keep `commenterId`, `importId` and `updatedAt`;
 /// commenters keep their `subject`, `sso:<user ID>`.
 #[derive(Default)]
@@ -556,13 +556,6 @@ impl Backend {
             .position(|comment| comment["id"] == comment_id)
             .ok_or_else(|| fail(ErrorCode::CommentNotFound, "Comment not found"))
     }
-    fn commenter_index(&self, commenter_id: &str) -> Outcome<usize> {
-        self.comments
-            .commenters
-            .iter()
-            .position(|commenter| commenter["id"] == commenter_id)
-            .ok_or_else(|| fail(ErrorCode::CommenterNotFound, "Commenter not found"))
-    }
 
     /// A page size from a list query that takes only `cursor`, `pageSize` and `filters`.
     pub(super) fn cursor_page_size(
@@ -709,7 +702,6 @@ impl Backend {
             ("POST", "comment-imports") => self.import_comments(site_id, body),
             ("GET", "comment-threads") => self.list_comment_threads(site_id, q),
             ("GET", "comments") => self.list_comments(site_id, q),
-            ("GET", "commenters") => self.list_commenters(site_id, q),
             _ => Err(unknown_route()),
         }
     }
@@ -771,7 +763,8 @@ impl Backend {
     /// `POST /sites/:siteId/comment-imports`, line by line in order, like CommentServerApi.ts: a
     /// line imported before is skipped; otherwise its thread is found by key (or created), and a
     /// reply whose parent isn't imported in that thread fails with `comment/parent-not-found`.
-    /// Each source author is the site's commenter for their ID, as if they had signed in with it.
+    /// Each source author is a reader of the site for their ID, as if they had signed in with
+    /// it, and so an author.
     fn import_comments(&mut self, site_id: &str, body: Map<String, Value>) -> Outcome<Value> {
         reject_unknown_keys(&body, "", &["comments", "classify"])?;
         let lines = check_import_lines(body.get("comments"))?;
@@ -879,9 +872,9 @@ impl Backend {
         index
     }
 
-    /// The ID of the site's commenter for an imported author, by `sso:<author ID>`: created on
-    /// first use, else their name is replaced, their email when the line has one,
-    /// and `lastSeenAt` rises.
+    /// The ID of the site's reader for an imported author, by `sso:<author ID>`: created on
+    /// first use, with an author record seen at the line's `createdAt`, else their name is
+    /// replaced, their email when the line has one, and `lastSeenAt` rises.
     fn import_commenter(&mut self, site_id: &str, line: &ImportLine) -> Value {
         let subject = format!("sso:{}", line.author_id);
         let name = if line.name.is_empty() {
@@ -912,6 +905,7 @@ impl Backend {
             "createdAt": line.created_at,
             "lastSeenAt": line.created_at,
         }));
+        self.touch_author(&id, u64::try_from(line.created_at).unwrap_or_default());
         id.into()
     }
 
@@ -1056,10 +1050,9 @@ impl Backend {
         })
     }
 
-    /// `GET /sites/:siteId/comments`: newest first, in any status, by thread, commenter or
-    /// status.
+    /// `GET /sites/:siteId/comments`: newest first, in any status, by thread, author or status.
     fn list_comments(&self, site_id: &str, q: &HashMap<String, String>) -> Outcome<Value> {
-        let size = Self::cursor_page_size(q, &["threadId", "commenterId", "status"])?;
+        let size = Self::cursor_page_size(q, &["threadId", "authorId", "status"])?;
         let thread_id = q.get("threadId");
         if thread_id.is_some_and(|id| !is_id(id, "cthr")) {
             return Err(query_validation(
@@ -1068,12 +1061,12 @@ impl Backend {
                 thread_id,
             ));
         }
-        let commenter_id = q.get("commenterId");
-        if commenter_id.is_some_and(|id| !is_id(id, "cmtr")) {
+        let author_id = q.get("authorId");
+        if author_id.is_some_and(|id| !is_id(id, "cmtr")) {
             return Err(query_validation(
                 IssueCode::InvalidFormat,
-                "commenterId",
-                commenter_id,
+                "authorId",
+                author_id,
             ));
         }
         let status = q.get("status");
@@ -1091,7 +1084,7 @@ impl Backend {
             .filter(|comment| {
                 comment["siteId"] == site_id
                     && matches(&comment["threadId"], thread_id)
-                    && matches(&comment["commenterId"], commenter_id)
+                    && matches(&comment["commenterId"], author_id)
                     && matches(&comment["status"], status)
             })
             .collect();
@@ -1101,7 +1094,7 @@ impl Backend {
         let scope = format!(
             "comments:{site_id}:{}:{}:{}",
             part(thread_id),
-            part(commenter_id),
+            part(author_id),
             part(status)
         );
         self.newest_first_page(comments, q, &scope, size, Self::comment_json)
@@ -1163,100 +1156,85 @@ impl Backend {
         Ok(self.comment_json(&comment))
     }
 
-    /// The commenter as the API returns it, with their visible comments counted.
-    fn commenter_json(&self, commenter: &Value) -> Value {
+    /// The profile hosted Comments keeps for a reader, whose author ID is their reader ID, as
+    /// the API returns it with their visible comments counted; `null` for an author only uploads
+    /// name.
+    pub(super) fn author_profile(&self, author_id: &str) -> Value {
+        let Some(reader) = self
+            .comments
+            .commenters
+            .iter()
+            .find(|reader| reader["id"] == author_id)
+        else {
+            return Value::Null;
+        };
         let published = self
             .comments
             .comments
             .iter()
-            .filter(|comment| {
-                comment["commenterId"] == commenter["id"] && is_visible(&comment["status"])
-            })
+            .filter(|comment| comment["commenterId"] == author_id && is_visible(&comment["status"]))
             .count();
-        let external_id = commenter["subject"]
+        let external_id = reader["subject"]
             .as_str()
             .and_then(|subject| subject.strip_prefix("sso:"))
             .map_or(Value::Null, Value::from);
         json!({
-            "id": commenter["id"],
-            "siteId": commenter["siteId"],
+            "siteId": reader["siteId"],
             "externalId": external_id,
-            "name": commenter["name"],
-            "avatar": commenter["avatar"],
-            "email": commenter["email"],
-            "replyEmails": commenter["replyEmails"],
+            "name": reader["name"],
+            // The mock imports and moderates no pictures.
+            "avatar": null,
+            "email": reader["email"],
+            "replyEmails": reader["replyEmails"],
             "publishedComments": published,
-            "createdAt": commenter["createdAt"],
-            "lastSeenAt": commenter["lastSeenAt"],
+            "createdAt": reader["createdAt"],
         })
     }
 
-    /// `GET /sites/:siteId/commenters`: newest first.
-    fn list_commenters(&self, site_id: &str, q: &HashMap<String, String>) -> Outcome<Value> {
-        let size = Self::cursor_page_size(q, &[])?;
-        self.site_index(site_id)?;
-        let commenters = self
-            .comments
+    /// When the reader `author_id` of site `site_id` signed in or was imported, if they are one.
+    pub(super) fn site_reader_created_at(
+        &self,
+        author_id: Option<&str>,
+        site_id: &str,
+    ) -> Option<u64> {
+        let author_id = author_id?;
+        self.comments
             .commenters
             .iter()
-            .filter(|commenter| commenter["siteId"] == site_id)
-            .collect();
-        let scope = format!("commenters:{site_id}");
-        self.newest_first_page(commenters, q, &scope, size, Self::commenter_json)
+            .find(|reader| reader["id"] == author_id && reader["siteId"] == site_id)
+            .and_then(|reader| reader["createdAt"].as_u64())
     }
 
-    /// `/commenters/:commenterId`, its export and its avatar.
-    pub(super) fn commenter_route(
-        &mut self,
-        method: &str,
-        commenter_id: &str,
-        suffix: &str,
-        now: u64,
-    ) -> Outcome<Value> {
-        match (method, suffix) {
-            ("GET", "") => {
-                let index = self.commenter_index(commenter_id)?;
-                Ok(self.commenter_json(&self.comments.commenters[index]))
+    /// Erases the reader `author_id`, if they are one, as deleting their author does: their
+    /// profile goes and their comments become deleted placeholders with no text.
+    pub(super) fn erase_reader(&mut self, author_id: &str, now: u64) {
+        let before = self.comments.commenters.len();
+        self.comments
+            .commenters
+            .retain(|reader| reader["id"] != author_id);
+        if self.comments.commenters.len() == before {
+            return;
+        }
+        for comment in &mut self.comments.comments {
+            if comment["commenterId"] != author_id || comment["status"] == "deleted" {
+                continue;
             }
-            ("GET", "export") => self.export_commenter(commenter_id),
-            ("DELETE", "avatar") => {
-                let index = self.commenter_index(commenter_id)?;
-                self.comments.commenters[index]["avatar"] = Value::Null;
-                Ok(self.commenter_json(&self.comments.commenters[index]))
-            }
-            ("DELETE", "") => {
-                let index = self.commenter_index(commenter_id)?;
-                self.comments.commenters.remove(index);
-                let project = self.options.project_id.clone();
-                self.storage.authors.retain(|author| {
-                    !(author["projectId"] == project.as_str() && author["id"] == commenter_id)
-                });
-                for comment in &mut self.comments.comments {
-                    if comment["commenterId"] != commenter_id || comment["status"] == "deleted" {
-                        continue;
-                    }
-                    comment["status"] = "deleted".into();
-                    comment["body"] = "".into();
-                    comment["removedBy"] = Value::Null;
-                    comment["updatedAt"] = now.into();
-                }
-                Ok(json!({}))
-            }
-            _ => Err(unknown_route()),
+            comment["status"] = "deleted".into();
+            comment["body"] = "".into();
+            comment["removedBy"] = Value::Null;
+            comment["updatedAt"] = now.into();
         }
     }
 
-    /// `GET /commenters/:commenterId/export`: their profile and comments but deleted ones,
-    /// oldest first.
-    fn export_commenter(&self, commenter_id: &str) -> Outcome<Value> {
-        let commenter = &self.comments.commenters[self.commenter_index(commenter_id)?];
+    /// `GET /projects/:projectId/authors/:authorId/export`: the author with their profile, and a
+    /// reader's comments but deleted ones, oldest first. The mock records no likes.
+    pub(super) fn export_author(&self, author_id: &str) -> Outcome<Value> {
+        let author = self.author_json(&self.storage.authors[self.author_index(author_id)?]);
         let mut comments: Vec<&Value> = self
             .comments
             .comments
             .iter()
-            .filter(|comment| {
-                comment["commenterId"] == commenter_id && comment["status"] != "deleted"
-            })
+            .filter(|comment| comment["commenterId"] == author_id && comment["status"] != "deleted")
             .collect();
         comments.sort_by(|a, b| {
             let created = |comment: &Value| comment["createdAt"].as_i64().unwrap_or_default();
@@ -1284,10 +1262,6 @@ impl Backend {
                 })
             })
             .collect();
-        Ok(json!({
-            "commenter": self.commenter_json(commenter),
-            "comments": comments,
-            "likes": [],
-        }))
+        Ok(json!({ "author": author, "comments": comments, "likes": [] }))
     }
 }

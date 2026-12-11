@@ -195,7 +195,6 @@ public final class CalmLensServerClient implements AutoCloseable {
   private final CustomDomainService domains = new CustomDomainService();
   private final CommentThreadService commentThreads = new CommentThreadService();
   private final CommentService comments = new CommentService();
-  private final CommenterService commenters = new CommenterService();
   private final CommenterTokenService commenterTokens = new CommenterTokenService();
   private final HashListService hashLists = new HashListService();
   private final PolicyService policies = new PolicyService();
@@ -213,7 +212,7 @@ public final class CalmLensServerClient implements AutoCloseable {
   public TextService text() { return text; }
   /** @return folders */
   public FolderService folders() { return folders; }
-  /** @return the project's authors: each {@code authorId} its uploads name, with strikes and a status */
+  /** @return the project's authors: each {@code authorId} its uploads name, and each reader of hosted Comments, with strikes and a status */
   public AuthorService authors() { return authors; }
   /** @return the project's sites: the websites and apps it serves, with their CalmLens Comments settings */
   public SiteService sites() { return sites; }
@@ -223,8 +222,6 @@ public final class CalmLensServerClient implements AutoCloseable {
   public CommentThreadService commentThreads() { return commentThreads; }
   /** @return a site's comments, in any status, for moderators */
   public CommentService comments() { return comments; }
-  /** @return the people who comment on a site */
-  public CommenterService commenters() { return commenters; }
   /** @return commenter token signing for CalmLens Comments, done locally */
   public CommenterTokenService commenterTokens() { return commenterTokens; }
   /** @return hash lists that image uploads are compared with */
@@ -3184,12 +3181,13 @@ public final class CalmLensServerClient implements AutoCloseable {
       return c.decode(c.json("PATCH", path(authorId), null, encode(required(params))), Author.class);
     }
 
-    /** Deletes the author's record and strikes; their assets stay. @param authorId the {@code authorId} your uploads name */
+    /** Deletes the author's record and strikes; their assets stay. A reader of hosted Comments is erased: their profile, picture and likes go, and their comments read as deleted. @param authorId the {@code authorId} your uploads name */
     public void delete(String authorId) { delete(authorId, null); }
 
     /**
      * Deletes the author's record and strikes; their assets stay. A later upload naming the author
-     * starts a new record.
+     * starts a new record. A reader of hosted Comments is erased: their profile, picture and likes
+     * go, and their comments become deleted placeholders, so replies keep their place.
      *
      * @param authorId the {@code authorId} your uploads name
      * @param requestOptions deadlines, retries, headers and an idempotency key for this call
@@ -3197,6 +3195,50 @@ public final class CalmLensServerClient implements AutoCloseable {
     public void delete(String authorId, @Nullable RequestOptions requestOptions) {
       CalmLensServerClient c = with(requestOptions, "authors.delete");
       success(c.json("DELETE", path(authorId), null, null));
+    }
+
+    /**
+     * Everything CalmLens holds about the author: their record and profile, and a reader's
+     * comments and likes, such as for a data access request.
+     *
+     * @param authorId the author
+     * @return the author with their comments and likes
+     */
+    public AuthorExport export(String authorId) { return export(authorId, null); }
+
+    /**
+     * Everything CalmLens holds about the author: their record and profile, and a reader's
+     * comments and likes, such as for a data access request.
+     *
+     * @param authorId the author
+     * @param requestOptions deadlines, retries and headers for this call
+     * @return the author with their comments and likes
+     */
+    public AuthorExport export(String authorId, @Nullable RequestOptions requestOptions) {
+      CalmLensServerClient c = with(requestOptions, "authors.export");
+      return c.decode(c.json("GET", path(authorId) + "/export", null, null), AuthorExport.class);
+    }
+
+    /**
+     * Removes a reader's profile picture, so readers see their initial. A picture from your
+     * commenter token comes back only when the token brings a new {@code avatarUrl}.
+     *
+     * @param authorId the reader's author ID
+     * @return the author, without their picture
+     */
+    public Author deleteAvatar(String authorId) { return deleteAvatar(authorId, null); }
+
+    /**
+     * Removes a reader's profile picture, so readers see their initial. A picture from your
+     * commenter token comes back only when the token brings a new {@code avatarUrl}.
+     *
+     * @param authorId the reader's author ID
+     * @param requestOptions deadlines, retries, headers and an idempotency key for this call
+     * @return the author, without their picture
+     */
+    public Author deleteAvatar(String authorId, @Nullable RequestOptions requestOptions) {
+      CalmLensServerClient c = with(requestOptions, "authors.deleteAvatar");
+      return c.decode(c.json("DELETE", path(authorId) + "/avatar", null, null), Author.class);
     }
   }
 
@@ -3264,11 +3306,11 @@ public final class CalmLensServerClient implements AutoCloseable {
       return c.decode(c.json("GET", sitePath(siteId, "assets"), encode(params), null), AssetPage.class);
     }
 
-    /** @param siteId the site @return the first page of the authors with uploads on the site, most recently seen first */
+    /** @param siteId the site @return the first page of the authors with uploads or a reader profile on the site, most recently seen first */
     public AuthorPage listAuthors(String siteId) { return listAuthors(siteId, null, null); }
 
     /**
-     * Lists one page of the authors with uploads on one site, each with its {@link Author#getSite()}
+     * Lists one page of the authors with uploads or a reader profile on one site, each with its {@link Author#getSite()}
      * counts. An author's status and strikes stay project-wide, so a ban applies on every site.
      *
      * @param siteId the site
@@ -3345,11 +3387,11 @@ public final class CalmLensServerClient implements AutoCloseable {
       return c.decode(c.json("PATCH", "/sites/" + id(siteId), null, encode(required(params))), Site.class);
     }
 
-    /** Deletes a site with its comment threads, comments and commenters. The comments' uploads stay in the project. @param siteId the site */
+    /** Deletes a site with its comment threads, comments and readers' profiles. The comments' uploads and the authors stay in the project. @param siteId the site */
     public void delete(String siteId) { delete(siteId, null); }
 
     /**
-     * Deletes a site with its comment threads, comments and commenters. The comments' uploads stay in the project.
+     * Deletes a site with its comment threads, comments and readers' profiles. The comments' uploads and the authors stay in the project.
      *
      * @param siteId the site
      * @param requestOptions deadlines, retries, headers and an idempotency key for this call
@@ -3550,12 +3592,12 @@ public final class CalmLensServerClient implements AutoCloseable {
     /** @param siteId the site @return the first page of the site's comments, newest first */
     public CommentPage list(String siteId) { return list(siteId, null, null); }
 
-    /** @param siteId the site @param params cursor, page size, thread, commenter and status, or null @return one page of the site's comments, newest first */
+    /** @param siteId the site @param params cursor, page size, thread, author and status, or null @return one page of the site's comments, newest first */
     public CommentPage list(String siteId, @Nullable CommentListParams params) { return list(siteId, params, null); }
 
     /**
      * @param siteId the site
-     * @param params cursor, page size, thread, commenter and status, or null
+     * @param params cursor, page size, thread, author and status, or null
      * @param requestOptions deadlines, retries and headers for this call
      * @return one page of the site's comments, newest first
      */
@@ -3564,12 +3606,12 @@ public final class CalmLensServerClient implements AutoCloseable {
       return c.decode(c.json("GET", "/sites/" + id(siteId) + "/comments", encode(params), null), CommentPage.class);
     }
 
-    /** @param siteId the site @param params page size, thread, commenter and status, or null @return a lazy iterable over every comment of the site */
+    /** @param siteId the site @param params page size, thread, author and status, or null @return a lazy iterable over every comment of the site */
     public AutoPager<Comment> iterate(String siteId, @Nullable CommentListParams params) { return iterate(siteId, params, null); }
 
     /**
      * @param siteId the site
-     * @param params page size, thread, commenter and status, or null
+     * @param params page size, thread, author and status, or null
      * @param requestOptions deadlines, retries and headers for each page's request
      * @return a lazy iterable over every comment of the site
      */
@@ -3605,108 +3647,6 @@ public final class CalmLensServerClient implements AutoCloseable {
     public Comment update(String commentId, CommentUpdateParams params, @Nullable RequestOptions requestOptions) {
       CalmLensServerClient c = with(requestOptions, "comments.update");
       return c.decode(c.json("PATCH", "/comments/" + id(commentId), null, encode(required(params))), Comment.class);
-    }
-  }
-
-  /**
-   * The people who comment on a site. A commenter's ID is also their {@code authorId} in {@link CalmLensServerClient#authors()}, which holds their strikes and status. Reached through {@link CalmLensServerClient#commenters()}.
-   */
-  public final class CommenterService {
-    private CommenterService() {}
-
-    /** @param siteId the site @return the first page of the site's commenters, newest first */
-    public CommenterPage list(String siteId) { return list(siteId, null, null); }
-
-    /** @param siteId the site @param params cursor and page size, or null @return one page of the site's commenters, newest first */
-    public CommenterPage list(String siteId, @Nullable CommenterListParams params) { return list(siteId, params, null); }
-
-    /**
-     * @param siteId the site
-     * @param params cursor and page size, or null
-     * @param requestOptions deadlines, retries and headers for this call
-     * @return one page of the site's commenters, newest first
-     */
-    public CommenterPage list(String siteId, @Nullable CommenterListParams params, @Nullable RequestOptions requestOptions) {
-      CalmLensServerClient c = with(requestOptions, "commenters.list");
-      return c.decode(c.json("GET", "/sites/" + id(siteId) + "/commenters", encode(params), null), CommenterPage.class);
-    }
-
-    /** @param siteId the site @param params page size, or null @return a lazy iterable over every commenter of the site */
-    public AutoPager<Commenter> iterate(String siteId, @Nullable CommenterListParams params) { return iterate(siteId, params, null); }
-
-    /**
-     * @param siteId the site
-     * @param params page size, or null
-     * @param requestOptions deadlines, retries and headers for each page's request
-     * @return a lazy iterable over every commenter of the site
-     */
-    public AutoPager<Commenter> iterate(String siteId, @Nullable CommenterListParams params, @Nullable RequestOptions requestOptions) {
-      CalmLensServerClient c = with(requestOptions, "commenters.iterate");
-      JsonObject o = encode(params);
-      String path = "/sites/" + id(siteId) + "/commenters";
-      return pages(o, cursor -> c.page(path, o, cursor, CommenterPage.class));
-    }
-
-    /** @param commenterId the commenter @return the commenter */
-    public Commenter retrieve(String commenterId) { return retrieve(commenterId, null); }
-
-    /**
-     * @param commenterId the commenter
-     * @param requestOptions deadlines, retries and headers for this call
-     * @return the commenter
-     */
-    public Commenter retrieve(String commenterId, @Nullable RequestOptions requestOptions) {
-      CalmLensServerClient c = with(requestOptions, "commenters.retrieve");
-      return c.decode(c.json("GET", "/commenters/" + id(commenterId), null, null), Commenter.class);
-    }
-
-    /** @param commenterId the commenter @return everything CalmLens Comments holds about the commenter: their profile, comments and likes */
-    public CommenterExport export(String commenterId) { return export(commenterId, null); }
-
-    /**
-     * @param commenterId the commenter
-     * @param requestOptions deadlines, retries and headers for this call
-     * @return everything CalmLens Comments holds about the commenter: their profile, comments and likes
-     */
-    public CommenterExport export(String commenterId, @Nullable RequestOptions requestOptions) {
-      CalmLensServerClient c = with(requestOptions, "commenters.export");
-      return c.decode(c.json("GET", "/commenters/" + id(commenterId) + "/export", null, null), CommenterExport.class);
-    }
-
-    /** Erases a commenter: their profile, likes and author record are deleted, and their comments become deleted placeholders, so replies keep their place. Their sessions end. @param commenterId the commenter */
-    public void delete(String commenterId) { delete(commenterId, null); }
-
-    /**
-     * Erases a commenter: their profile, likes and author record are deleted, and their comments become deleted placeholders, so replies keep their place. Their sessions end.
-     *
-     * @param commenterId the commenter
-     * @param requestOptions deadlines, retries, headers and an idempotency key for this call
-     */
-    public void delete(String commenterId, @Nullable RequestOptions requestOptions) {
-      CalmLensServerClient c = with(requestOptions, "commenters.delete");
-      success(c.json("DELETE", "/commenters/" + id(commenterId), null, null));
-    }
-
-    /**
-     * Removes a commenter's profile picture, so readers see their initial. A picture from your
-     * commenter token comes back only when the token brings a new {@code avatarUrl}.
-     *
-     * @param commenterId the commenter
-     * @return the commenter, without their picture
-     */
-    public Commenter deleteAvatar(String commenterId) { return deleteAvatar(commenterId, null); }
-
-    /**
-     * Removes a commenter's profile picture, so readers see their initial. A picture from your
-     * commenter token comes back only when the token brings a new {@code avatarUrl}.
-     *
-     * @param commenterId the commenter
-     * @param requestOptions deadlines, retries, headers and an idempotency key for this call
-     * @return the commenter, without their picture
-     */
-    public Commenter deleteAvatar(String commenterId, @Nullable RequestOptions requestOptions) {
-      CalmLensServerClient c = with(requestOptions, "commenters.deleteAvatar");
-      return c.decode(c.json("DELETE", "/commenters/" + id(commenterId) + "/avatar", null, null), Commenter.class);
     }
   }
 

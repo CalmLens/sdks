@@ -42,6 +42,7 @@ import type {
   AssetVersionsPage,
   AssignPolicyOptions,
   Author,
+  AuthorExport,
   AuthorIdOptions,
   AuthorPage,
   AuthorSignalList,
@@ -52,10 +53,6 @@ import type {
   CdnServeOptions,
   ClassifyTextOptions,
   Comment,
-  Commenter,
-  CommenterExport,
-  CommenterIdOptions,
-  CommenterPage,
   CommentIdOptions,
   CommentImportResult,
   CommentPage,
@@ -99,7 +96,6 @@ import type {
   ListAssetTimelineOptions,
   ListAssetVersionsOptions,
   ListAuthorsOptions,
-  ListCommentersOptions,
   ListCommentsOptions,
   ListCommentThreadsOptions,
   ListCustomDomainsOptions,
@@ -1213,7 +1209,7 @@ export default class CalmLensServerClient {
         return this.#send("sites.update", requestOptions, "PATCH", sitePath(siteId), { body });
       },
 
-      /** Deletes a site with its threads, comments and commenters. Their uploads stay. */
+      /** Deletes a site with its threads, comments and readers' profiles. Uploads and authors stay. */
       delete: async (options: SiteIdOptions, requestOptions?: RequestOptions): Promise<void> => {
         const { siteId } = checked("sites.delete", options);
         await this.#send("sites.delete", requestOptions, "DELETE", sitePath(siteId));
@@ -1434,81 +1430,12 @@ export default class CalmLensServerClient {
     };
   }
 
-  /** The people who comment on a site; a commenter's ID is also their `authorId` in Authors. */
-  get commenters() {
-    const commenterPath = (commenterId: unknown) =>
-      `/commenters/${requireId(commenterId, "Commenter ID")}`;
-    return {
-      /** Lists a site's commenters, newest first. */
-      list: (
-        options: ListCommentersOptions,
-        requestOptions?: RequestOptions,
-      ): ListPromise<CommenterPage> =>
-        this.#paginate("commenters.list", options, requestOptions, ({ siteId, ...query }) =>
-          this.#send(
-            "commenters.list",
-            requestOptions,
-            "GET",
-            `/sites/${requireId(siteId, "Site ID")}/commenters`,
-            { query },
-          ),
-        ),
-
-      retrieve: async (
-        options: CommenterIdOptions,
-        requestOptions?: RequestOptions,
-      ): Promise<CalmLensResponse<Commenter>> => {
-        const { commenterId } = checked("commenters.retrieve", options);
-        return this.#send("commenters.retrieve", requestOptions, "GET", commenterPath(commenterId));
-      },
-
-      /** Everything CalmLens holds about a commenter: their details, comments and likes. */
-      export: async (
-        options: CommenterIdOptions,
-        requestOptions?: RequestOptions,
-      ): Promise<CalmLensResponse<CommenterExport>> => {
-        const { commenterId } = checked("commenters.export", options);
-        return this.#send(
-          "commenters.export",
-          requestOptions,
-          "GET",
-          `${commenterPath(commenterId)}/export`,
-        );
-      },
-
-      /** Erases a commenter: their details go, and their comments read as deleted. */
-      delete: async (
-        options: CommenterIdOptions,
-        requestOptions?: RequestOptions,
-      ): Promise<void> => {
-        const { commenterId } = checked("commenters.delete", options);
-        await this.#send("commenters.delete", requestOptions, "DELETE", commenterPath(commenterId));
-      },
-
-      /**
-       * Removes a commenter's profile picture, so readers see their initial. A picture from your
-       * sign-in token comes back only when the token brings a new `avatarUrl`.
-       */
-      deleteAvatar: async (
-        options: CommenterIdOptions,
-        requestOptions?: RequestOptions,
-      ): Promise<CalmLensResponse<Commenter>> => {
-        const { commenterId } = checked("commenters.deleteAvatar", options);
-        return this.#send(
-          "commenters.deleteAvatar",
-          requestOptions,
-          "DELETE",
-          `${commenterPath(commenterId)}/avatar`,
-        );
-      },
-    };
-  }
-
   /**
    * Authors are the project's record of each `authorId` its uploads name: when CalmLens first and
    * last saw them, their strikes (uploads whose current decision blocks or purges them) and a
    * status. Refuse new content from `suspended` and `banned` authors in your app; a `watched`
-   * author's uploads are held for review.
+   * author's uploads are held for review. A reader of hosted Comments is an author too, with a
+   * `profile`: their display name, picture and reply-email setting.
    */
   get authors() {
     const authorPath = (authorId: unknown) =>
@@ -1563,10 +1490,47 @@ export default class CalmLensServerClient {
           `${authorPath(authorId)}/signals`,
         );
       },
-      /** Deletes the author's record and strikes. Their assets stay. */
+      /**
+       * Deletes the author's record and strikes. Their assets stay. A reader of hosted Comments is
+       * erased: their profile, picture and likes go, and their comments read as deleted.
+       */
       delete: async (options: AuthorIdOptions, requestOptions?: RequestOptions): Promise<void> => {
         const { authorId } = checked("authors.delete", options);
         await this.#send("authors.delete", requestOptions, "DELETE", authorPath(authorId));
+      },
+
+      /**
+       * Everything CalmLens holds about the author: their record and profile, and a reader's
+       * comments and likes, such as for a data access request.
+       */
+      export: async (
+        options: AuthorIdOptions,
+        requestOptions?: RequestOptions,
+      ): Promise<CalmLensResponse<AuthorExport>> => {
+        const { authorId } = checked("authors.export", options);
+        return this.#send(
+          "authors.export",
+          requestOptions,
+          "GET",
+          `${authorPath(authorId)}/export`,
+        );
+      },
+
+      /**
+       * Removes a reader's profile picture, so readers see their initial. A picture from your
+       * sign-in token comes back only when the token brings a new `avatarUrl`.
+       */
+      deleteAvatar: async (
+        options: AuthorIdOptions,
+        requestOptions?: RequestOptions,
+      ): Promise<CalmLensResponse<Author>> => {
+        const { authorId } = checked("authors.deleteAvatar", options);
+        return this.#send(
+          "authors.deleteAvatar",
+          requestOptions,
+          "DELETE",
+          `${authorPath(authorId)}/avatar`,
+        );
       },
     };
   }

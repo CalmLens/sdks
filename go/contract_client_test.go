@@ -472,6 +472,10 @@ func invoke(t *testing.T, ctx context.Context, c *ServerClient, operation string
 		return fixtureCall{}, c.Authors.Delete(ctx, into[AuthorIDOptions](t, args))
 	case "authors.listSignals":
 		return one(c.Authors.ListSignals(ctx, into[AuthorIDOptions](t, args)))
+	case "authors.export":
+		return one(c.Authors.Export(ctx, into[AuthorIDOptions](t, args)))
+	case "authors.deleteAvatar":
+		return one(c.Authors.DeleteAvatar(ctx, into[AuthorIDOptions](t, args)))
 	case "sites.list":
 		return one(c.Sites.List(ctx, into[ListSitesOptions](t, args)))
 	case "sites.iterate":
@@ -520,18 +524,6 @@ func invoke(t *testing.T, ctx context.Context, c *ServerClient, operation string
 		return one(c.Comments.Retrieve(ctx, into[CommentIDOptions](t, args)))
 	case "comments.update":
 		return one(c.Comments.Update(ctx, into[UpdateCommentOptions](t, args)))
-	case "commenters.list":
-		return one(c.Commenters.List(ctx, into[ListCommentersOptions](t, args)))
-	case "commenters.iterate":
-		return collect(ctx, c.Commenters.ListAll(into[ListCommentersOptions](t, args)))
-	case "commenters.retrieve":
-		return one(c.Commenters.Retrieve(ctx, into[CommenterIDOptions](t, args)))
-	case "commenters.export":
-		return one(c.Commenters.Export(ctx, into[CommenterIDOptions](t, args)))
-	case "commenters.delete":
-		return fixtureCall{}, c.Commenters.Delete(ctx, into[CommenterIDOptions](t, args))
-	case "commenters.deleteAvatar":
-		return one(c.Commenters.DeleteAvatar(ctx, into[CommenterIDOptions](t, args)))
 	case "hashLists.list":
 		return one(c.HashLists.List(ctx, into[ListHashListsOptions](t, args)))
 	case "hashLists.retrieve":

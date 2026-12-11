@@ -164,7 +164,7 @@ pub(super) struct QueuedFailure {
 /// reports them (`assets.create`, `assets.uploadPart`, `ensureLenses`), and as every SDK's mock
 /// names them, plus the helpers that send their requests (`assets.waitForDecision`,
 /// `assets.iterate`).
-pub(super) const OPERATIONS: [&str; 112] = [
+pub(super) const OPERATIONS: [&str; 108] = [
     "assets.create",
     "assets.classify",
     "text.classify",
@@ -203,6 +203,8 @@ pub(super) const OPERATIONS: [&str; 112] = [
     "authors.update",
     "authors.listSignals",
     "authors.delete",
+    "authors.export",
+    "authors.deleteAvatar",
     "sites.list",
     "sites.iterate",
     "sites.create",
@@ -227,12 +229,6 @@ pub(super) const OPERATIONS: [&str; 112] = [
     "comments.iterate",
     "comments.retrieve",
     "comments.update",
-    "commenters.list",
-    "commenters.iterate",
-    "commenters.retrieve",
-    "commenters.export",
-    "commenters.delete",
-    "commenters.deleteAvatar",
     "hashLists.list",
     "hashLists.iterate",
     "hashLists.retrieve",
@@ -1123,7 +1119,7 @@ pub(super) struct Backend {
     lenses: HashMap<String, Value>,
     replays: HashMap<String, (String, MockResponse)>,
     policies: policies::Policies,
-    /// Sites, comment threads, comments and commenters.
+    /// Sites, comment threads, comments and readers.
     comments: comments::Comments,
     /// Custom domains.
     domains: domains::Domains,
@@ -2907,6 +2903,15 @@ impl Backend {
                     ("GET", _) if matches!(route, [authors, _, signals] if authors == "authors" && signals == "signals") => {
                         self.list_author_signals(&route[1])
                     }
+                    ("GET", _) if matches!(route, [authors, _, export] if authors == "authors" && export == "export") => {
+                        self.export_author(&route[1])
+                    }
+                    // The mock keeps no pictures, so there is none to remove.
+                    ("DELETE", _) if matches!(route, [authors, _, avatar] if authors == "authors" && avatar == "avatar") =>
+                    {
+                        let index = self.author_index(&route[1])?;
+                        Ok(self.author_json(&self.storage.authors[index]))
+                    }
                     (_, _) if matches!(route, [authors, _] if authors == "authors") => {
                         self.author_route(method, &route[1], body, now)
                     }
@@ -2986,9 +2991,6 @@ impl Backend {
             [scope, id] if scope == "domains" => self.domain_route(method, id, body, now),
             [scope, id] if scope == "comment-threads" => self.thread_route(method, id, body),
             [scope, id] if scope == "comments" => self.comment_route(method, id, body, now),
-            [scope, id, suffix @ ..] if scope == "commenters" => {
-                self.commenter_route(method, id, &suffix.join("/"), now)
-            }
             [scope, id] if scope == "uploaders" && method == "DELETE" => self.delete_uploader(id),
             [scope, id, suffix @ ..] if scope == "hash-lists" => {
                 self.hash_list_route(method, id, &suffix.join("/"), body, q, now)
@@ -4017,10 +4019,12 @@ impl Backend {
             "firstSeenAt": author["createdAt"],
             "lastSeenAt": author["lastSeenAt"],
             "revision": author["revision"],
+            "profile": self.author_profile(author["authorId"].as_str().unwrap_or_default()),
         })
     }
     /// An author's uploads on site `site_id`, as the API keeps them: their current strikes there
-    /// and when their uploads there were first and last seen; `None` without any.
+    /// and when their uploads there were first and last seen, merged with a reader's profile on
+    /// the site (seen at its `createdAt`); `None` without either.
     fn author_site_activity(&self, author: &Value, site_id: &str) -> Option<Value> {
         let mut activity: Option<(u64, u64, u64)> = None;
         for asset in self.storage.assets.values() {
@@ -4036,6 +4040,12 @@ impl Backend {
             let strike = u64::from(decision == "blocked" || decision == "purged");
             let (strikes, first, last) = activity.unwrap_or((0, at, at));
             activity = Some((strikes + strike, first.min(at), last.max(at)));
+        }
+        // A reader is seen on their site from their first sign-in or import, as
+        // AuthorModel.ensure records it.
+        if let Some(at) = self.site_reader_created_at(author["authorId"].as_str(), site_id) {
+            let (strikes, first, last) = activity.unwrap_or((0, at, at));
+            activity = Some((strikes, first.min(at), last.max(at)));
         }
         activity.map(|(strikes, first, last)| {
             json!({
@@ -4108,8 +4118,8 @@ impl Backend {
     }
     /// `GET /projects/:projectId/authors`: most recently seen first unless `sort` says
     /// otherwise, filtered by stored `status`, 50 to a page. With `siteId` (or a site route's
-    /// `site`), only the authors with uploads on the site, ordered by and with their `site`
-    /// activity there.
+    /// `site`), only the authors with uploads or a reader's profile on the site, ordered by and
+    /// with their `site` activity there.
     fn list_authors(&self, q: &HashMap<String, String>, site: Option<&String>) -> Outcome<Value> {
         let status = q.get("status");
         if status.is_some_and(|status| !AUTHOR_STATUSES.contains(&status.as_str())) {
@@ -4181,6 +4191,7 @@ impl Backend {
             "DELETE" => {
                 let index = self.author_index(author_id)?;
                 self.storage.authors.remove(index);
+                self.erase_reader(author_id, now);
                 Ok(json!({}))
             }
             _ => Err(unknown_route()),
@@ -5688,6 +5699,8 @@ impl Backend {
             ("PATCH", ["projects", _, "authors", _]) => "authors.update",
             ("GET", ["projects", _, "authors", _, "signals"]) => "authors.listSignals",
             ("DELETE", ["projects", _, "authors", _]) => "authors.delete",
+            ("GET", ["projects", _, "authors", _, "export"]) => "authors.export",
+            ("DELETE", ["projects", _, "authors", _, "avatar"]) => "authors.deleteAvatar",
             ("GET", ["projects", _, "sites"]) => "sites.list",
             ("POST", ["projects", _, "sites"]) => "sites.create",
             ("GET", ["sites", _]) => "sites.retrieve",
@@ -5704,15 +5717,10 @@ impl Backend {
             ("DELETE", ["domains", _]) => "domains.delete",
             ("GET", ["sites", _, "comment-threads"]) => "commentThreads.list",
             ("GET", ["sites", _, "comments"]) => "comments.list",
-            ("GET", ["sites", _, "commenters"]) => "commenters.list",
             ("GET", ["comment-threads", _]) => "commentThreads.retrieve",
             ("PATCH", ["comment-threads", _]) => "commentThreads.update",
             ("GET", ["comments", _]) => "comments.retrieve",
             ("PATCH", ["comments", _]) => "comments.update",
-            ("GET", ["commenters", _]) => "commenters.retrieve",
-            ("GET", ["commenters", _, "export"]) => "commenters.export",
-            ("DELETE", ["commenters", _]) => "commenters.delete",
-            ("DELETE", ["commenters", _, "avatar"]) => "commenters.deleteAvatar",
             ("GET", ["projects", _, "hash-lists"]) => "hashLists.list",
             ("POST", ["projects", _, "hash-lists"]) => "hashLists.create",
             ("GET", ["hash-lists", _]) => "hashLists.retrieve",
@@ -5771,7 +5779,6 @@ fn covers(target: &str, operation: &str) -> bool {
                 | ("domains.iterate", "domains.list")
                 | ("commentThreads.iterate", "commentThreads.list")
                 | ("comments.iterate", "comments.list")
-                | ("commenters.iterate", "commenters.list")
                 | ("hashLists.iterate", "hashLists.list")
                 | ("hashLists.iterateEntries", "hashLists.listEntries")
                 | ("policies.iterate", "policies.list")

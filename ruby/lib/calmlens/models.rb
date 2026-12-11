@@ -9,7 +9,10 @@ module CalmLens
   class AssetSearchResult < ItemList; end
   class AssetTimelinePage < Page; end
   class Author < Model; end
+  class AuthorAvatar < Model; end
+  class AuthorExport < Model; end
   class AuthorPage < Page; end
+  class AuthorProfile < Model; end
   class AuthorSignal < Model; end
   class AuthorSignalList < ItemList; end
   class CategoryPolicyScore < Model; end
@@ -24,9 +27,6 @@ module CalmLens
   class CommentSettings < Model; end
   class CommentThread < Model; end
   class CommentThreadPage < Page; end
-  class Commenter < Model; end
-  class CommenterExport < Model; end
-  class CommenterPage < Page; end
   class CustomDomain < Model; end
   class CustomDomainPage < Page; end
   class Event < Model; end
@@ -63,6 +63,8 @@ module CalmLens
   class Asset::Upload < Model; end
   class AssetSearchResult::Item < Model; end
   class Author::Site < Model; end
+  class AuthorExport::Comment < Model; end
+  class AuthorExport::Like < Model; end
   class CategoryPolicyScore::Source < Model; end
   class Classification::FaceDetection < Model; end
   class Classification::LinkDetection < Model; end
@@ -72,9 +74,6 @@ module CalmLens
   class Comment::Author < Model; end
   class CommentImportResult::Failed < Model; end
   class CommentSettings::SignIn < Model; end
-  class Commenter::Avatar < Model; end
-  class CommenterExport::Comment < Model; end
-  class CommenterExport::Like < Model; end
   class CustomDomain::DnsRecord < Model; end
   class Event::Actor < Model; end
   class Event::Fact < Model; end
@@ -196,13 +195,38 @@ module CalmLens
     first_seen_at: ["firstSeenAt", nil],
     last_seen_at: ["lastSeenAt", nil],
     revision: ["revision", nil],
-    site: ["site", [:model, "CalmLens::Author::Site"]]
+    site: ["site", [:model, "CalmLens::Author::Site"]],
+    profile: ["profile", [:model, "CalmLens::AuthorProfile"]]
+  )
+
+  AuthorAvatar.declare(
+    asset_id: ["assetId", nil],
+    source: ["source", nil],
+    status: ["status", nil],
+    url: ["url", nil]
+  )
+
+  AuthorExport.declare(
+    author: ["author", [:model, "CalmLens::Author"]],
+    comments: ["comments", [:array, [:model, "CalmLens::AuthorExport::Comment"]]],
+    likes: ["likes", [:array, [:model, "CalmLens::AuthorExport::Like"]]]
   )
 
   AuthorPage.declare(
     items: ["items", [:array, [:model, "CalmLens::Author"]]],
     next_cursor: ["nextCursor", nil],
     has_more: ["hasMore", nil]
+  )
+
+  AuthorProfile.declare(
+    site_id: ["siteId", nil],
+    external_id: ["externalId", nil],
+    name: ["name", nil],
+    avatar: ["avatar", [:model, "CalmLens::AuthorAvatar"]],
+    email: ["email", nil],
+    reply_emails: ["replyEmails", nil],
+    published_comments: ["publishedComments", nil],
+    created_at: ["createdAt", nil]
   )
 
   AuthorSignal.declare(
@@ -336,31 +360,6 @@ module CalmLens
 
   CommentThreadPage.declare(
     items: ["items", [:array, [:model, "CalmLens::CommentThread"]]],
-    next_cursor: ["nextCursor", nil],
-    has_more: ["hasMore", nil]
-  )
-
-  Commenter.declare(
-    id: ["id", nil],
-    site_id: ["siteId", nil],
-    external_id: ["externalId", nil],
-    name: ["name", nil],
-    avatar: ["avatar", [:model, "CalmLens::Commenter::Avatar"]],
-    email: ["email", nil],
-    reply_emails: ["replyEmails", nil],
-    published_comments: ["publishedComments", nil],
-    created_at: ["createdAt", nil],
-    last_seen_at: ["lastSeenAt", nil]
-  )
-
-  CommenterExport.declare(
-    commenter: ["commenter", [:model, "CalmLens::Commenter"]],
-    comments: ["comments", [:array, [:model, "CalmLens::CommenterExport::Comment"]]],
-    likes: ["likes", [:array, [:model, "CalmLens::CommenterExport::Like"]]]
-  )
-
-  CommenterPage.declare(
-    items: ["items", [:array, [:model, "CalmLens::Commenter"]]],
     next_cursor: ["nextCursor", nil],
     has_more: ["hasMore", nil]
   )
@@ -670,6 +669,22 @@ module CalmLens
     last_seen_at: ["lastSeenAt", nil]
   )
 
+  AuthorExport::Comment.declare(
+    id: ["id", nil],
+    thread_key: ["threadKey", nil],
+    thread_url: ["threadUrl", nil],
+    parent_id: ["parentId", nil],
+    body: ["body", nil],
+    status: ["status", nil],
+    created_at: ["createdAt", nil],
+    edited_at: ["editedAt", nil]
+  )
+
+  AuthorExport::Like.declare(
+    comment_id: ["commentId", nil],
+    created_at: ["createdAt", nil]
+  )
+
   CategoryPolicyScore::Source.declare(
     kind: ["kind", nil],
     indexes: ["indexes", [:array, nil]],
@@ -720,29 +735,6 @@ module CalmLens
   CommentSettings::SignIn.declare(
     sso: ["sso", nil],
     email: ["email", nil]
-  )
-
-  Commenter::Avatar.declare(
-    asset_id: ["assetId", nil],
-    source: ["source", nil],
-    status: ["status", nil],
-    url: ["url", nil]
-  )
-
-  CommenterExport::Comment.declare(
-    id: ["id", nil],
-    thread_key: ["threadKey", nil],
-    thread_url: ["threadUrl", nil],
-    parent_id: ["parentId", nil],
-    body: ["body", nil],
-    status: ["status", nil],
-    created_at: ["createdAt", nil],
-    edited_at: ["editedAt", nil]
-  )
-
-  CommenterExport::Like.declare(
-    comment_id: ["commentId", nil],
-    created_at: ["createdAt", nil]
   )
 
   CustomDomain::DnsRecord.declare(

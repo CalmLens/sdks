@@ -47,7 +47,7 @@ module CalmLens
     # @!attribute comment_threads [Hash{String => Hash}] comment threads by ID, without their counts.
     # @!attribute comments [Hash{String => Hash}] comments by ID, with their `commenterId` and the
     #   source `importId` of an imported one.
-    # @!attribute commenters [Hash{String => Hash}] commenters by ID, with their `subject`,
+    # @!attribute commenters [Hash{String => Hash}] Comments readers (author profiles) by ID, with their `subject`,
     #   `sso:<user ID>` (an import's source author ID).
     State = Struct.new(:assets, :folders, :content, :events, :lenses, :uploads, :idempotency, :authors, :hash_lists,
                        :hash_list_entries, :sites, :domains, :comment_threads, :comments, :commenters, keyword_init: true)
@@ -928,7 +928,6 @@ module CalmLens
                when 'domains' then domain(method, parts, json)
                when 'comment-threads' then comment_thread(method, parts, json)
                when 'comments' then comment(method, parts, json)
-               when 'commenters' then commenter(method, parts)
                when 'policies' then policies(method, parts, query, json)
                when 'lenses' then lens(method, parts, json)
                when 'uploaders' then uploader(method, parts)
@@ -971,6 +970,9 @@ module CalmLens
         in ['GET', ['authors']] then list_authors(query)
         in [_, ['authors', String => author_id]] then author(method, author_id, json)
         in ['GET', ['authors', String => author_id, 'signals']] then author_signals(author_id)
+        in ['GET', ['authors', String => author_id, 'export']] then export_author(author_id)
+        # The mock keeps no pictures, so there is none to remove.
+        in ['DELETE', ['authors', String => author_id, 'avatar']] then show_author(find_author(author_id))
         in ['GET', ['sites']] then list_sites(query)
         in ['POST', ['sites']] then create_site(json)
         in ['GET', ['domains']] then list_domains(query)
@@ -2679,8 +2681,11 @@ module CalmLens
       # Records the author an upload names, or that it was seen again.
       def touch_author(asset)
         author_id, seen_at = asset.values_at('authorId', 'createdAt')
-        return unless author_id
+        record_author(author_id, seen_at) if author_id
+      end
 
+      # Records an author first seen at `seen_at`, or that one was seen again then.
+      def record_author(author_id, seen_at)
         stored = @state.authors[author_id]
         return stored['lastSeenAt'] = [stored['lastSeenAt'], seen_at].max if stored
 
@@ -2714,11 +2719,56 @@ module CalmLens
           'statusActor' => ended ? nil : stored['statusActor'],
           'statusChangedAt' => ended ? until_time : stored['statusChangedAt'],
           'strikes' => stored['strikes'], 'lastStrikeAt' => stored['lastStrikeAt'], 'firstSeenAt' => stored['createdAt'],
-          'lastSeenAt' => stored['lastSeenAt'], 'revision' => stored['revision'] }
+          'lastSeenAt' => stored['lastSeenAt'], 'revision' => stored['revision'], 'profile' => author_profile(stored['authorId']) }
+      end
+
+      # The profile hosted Comments keeps for a reader, whose author ID is their commenter ID, or nil
+      # for an author only uploads name. The mock imports and moderates no pictures.
+      def author_profile(author_id)
+        commenter = @state.commenters[author_id]
+        return nil unless commenter
+
+        published = @state.comments.each_value.count { |comment| comment['commenterId'] == author_id && visible_comment?(comment) }
+        subject = commenter['subject']
+        { 'siteId' => commenter['siteId'], 'externalId' => subject.start_with?('sso:') ? subject.delete_prefix('sso:') : nil,
+          'name' => commenter['name'], 'avatar' => nil, 'email' => commenter['email'],
+          'replyEmails' => commenter['replyEmails'], 'publishedComments' => published, 'createdAt' => commenter['createdAt'] }
+      end
+
+      # `GET /projects/:projectId/authors/:authorId/export`: the author, and a reader's comments other
+      # than deleted ones, oldest first. The mock records no likes.
+      def export_author(author_id)
+        author = show_author(find_author(author_id))
+        comments = @state.comments.values.select { |comment| comment['commenterId'] == author_id && comment['status'] != 'deleted' }
+        comments = comments.sort_by { |comment| [comment['createdAt'], comment['id']] }
+        { 'author' => author,
+          'comments' => comments.map do |comment|
+            thread = @state.comment_threads[comment['threadId']]
+            { 'id' => comment['id'], 'threadKey' => thread ? thread['key'] : '', 'threadUrl' => thread&.fetch('url'),
+              'parentId' => comment['parentId'], 'body' => comment['body'], 'status' => comment['status'],
+              'createdAt' => comment['createdAt'], 'editedAt' => comment['editedAt'] }
+          end,
+          'likes' => [] }
+      end
+
+      # `DELETE /projects/:projectId/authors/:authorId`: the author goes, and a reader is erased with
+      # them: their profile goes and their comments become deleted placeholders with no text.
+      def delete_author(author_id)
+        find_author(author_id)
+        @state.authors.delete(author_id)
+        return {} unless @state.commenters.delete(author_id)
+
+        now = @now.call
+        @state.comments.each_value do |comment|
+          next if comment['commenterId'] != author_id || comment['status'] == 'deleted'
+
+          comment.merge!('status' => 'deleted', 'body' => '', 'removedBy' => nil, 'updatedAt' => now)
+        end
+        {}
       end
 
       # `GET /projects/:projectId/authors`: most recently seen first unless `sort` says otherwise,
-      # filtered by stored `status`. With `siteId`, only authors with uploads on the site, each with
+      # filtered by stored `status`. With `siteId`, only authors with uploads or a profile on the site, each with
       # its `site` counts: like the API, those counts order the page, while each author's status and
       # strikes stay project-wide.
       def list_authors(query)
@@ -2744,8 +2794,23 @@ module CalmLens
       end
 
       # Each author's uploads on a site, counted from the project's uploads since the author's record
-      # began: `siteId`, `strikes` (decided blocked or purged), `firstSeenAt` and `lastSeenAt`.
+      # began: `siteId`, `strikes` (decided blocked or purged), `firstSeenAt` and `lastSeenAt`. A
+      # reader of the site is seen there from their first sign-in or import, as AuthorModel.ensure
+      # records it.
       def site_author_activity(site_id)
+        activity = upload_author_activity(site_id)
+        @state.commenters.each_value do |commenter|
+          next unless commenter['siteId'] == site_id && @state.authors.key?(commenter['id'])
+
+          seen_at = commenter['createdAt']
+          site = activity[commenter['id']] ||= { 'siteId' => site_id, 'strikes' => 0, 'firstSeenAt' => seen_at, 'lastSeenAt' => seen_at }
+          site['firstSeenAt'] = [site['firstSeenAt'], seen_at].min
+          site['lastSeenAt'] = [site['lastSeenAt'], seen_at].max
+        end
+        activity
+      end
+
+      def upload_author_activity(site_id)
         project_assets.each_with_object({}) do |item, activity|
           stored = item['authorId'] && @state.authors[item['authorId']]
           next unless stored && item['parentId'].nil? && item['siteId'] == site_id && item['createdAt'] >= stored['createdAt']
@@ -2762,10 +2827,7 @@ module CalmLens
         case method
         when 'GET' then show_author(find_author(author_id))
         when 'PATCH' then update_author(author_id, json)
-        when 'DELETE'
-          find_author(author_id)
-          @state.authors.delete(author_id)
-          {}
+        when 'DELETE' then delete_author(author_id)
         else route_not_found!(method, ['projects', @project_id, 'authors', author_id])
         end
       end
@@ -2842,7 +2904,6 @@ module CalmLens
       def find_site(site_id) = @state.sites[site_id] || fail!(ErrorCodes::SITE_NOT_FOUND)
       def find_comment_thread(thread_id) = @state.comment_threads[thread_id] || fail!(ErrorCodes::COMMENT_THREAD_NOT_FOUND)
       def find_comment(comment_id) = @state.comments[comment_id] || fail!(ErrorCodes::COMMENT_NOT_FOUND)
-      def find_commenter(commenter_id) = @state.commenters[commenter_id] || fail!(ErrorCodes::COMMENTER_NOT_FOUND)
 
       def boolean?(value) = [true, false].include?(value)
 
@@ -3004,7 +3065,7 @@ module CalmLens
                  'defaultFolderId' => default_folder, 'humanCheck' => json.fetch('humanCheck', 'invisible'),
                  'comments' => resolve_comment_settings(comments),
                  'theme' => DEFAULT_SITE_THEME.merge(theme || {}),
-                 # The mock makes no avatar uploader: its commenters never have pictures.
+                 # The mock makes no avatar uploader: its readers never have pictures.
                  'avatarUploaderId' => nil,
                  'createdAt' => now, 'updatedAt' => now, 'revision' => 1 }
         @state.sites[site['id']] = site
@@ -3020,7 +3081,6 @@ module CalmLens
         in ['POST', ['comment-imports']] then import_comments(site_id, json)
         in ['GET', ['comment-threads']] then list_comment_threads(site_id, query)
         in ['GET', ['comments']] then list_comments(site_id, query)
-        in ['GET', ['commenters']] then list_commenters(site_id, query)
         else route_not_found!(method, parts)
         end
       end
@@ -3056,7 +3116,8 @@ module CalmLens
         check_folder(folder_id)['id']
       end
 
-      # `DELETE /sites/:siteId`: its threads, comments and commenters go with it.
+      # `DELETE /sites/:siteId`: its threads, comments and readers' profiles go with it; their author
+      # records stay.
       def delete_site(site_id)
         find_site(site_id)
         @state.sites.delete(site_id)
@@ -3221,7 +3282,7 @@ module CalmLens
       # `POST /sites/:siteId/comment-imports`, line by line in order, like CommentServerApi.ts: a line
       # imported before is skipped; otherwise its thread is found by key (or created), and a reply
       # whose parent isn't imported in that thread fails with `comment/parent-not-found`. Each source
-      # author is the site's commenter for their ID, as if they had signed in with it.
+      # author is a reader of the site for their ID, as if they had signed in with it, and so an author.
       def import_comments(site_id, json)
         invalid!('validation/invalid-type', '', json) unless json.is_a?(Hash)
         reject_unknown_keys(json, '', %w[comments classify])
@@ -3292,6 +3353,8 @@ module CalmLens
                       'avatar' => nil, 'email' => author['email'], 'replyEmails' => true,
                       'createdAt' => seen_at, 'lastSeenAt' => seen_at }
         @state.commenters[commenter['id']] = commenter
+        record_author(commenter['id'], seen_at)
+        commenter
       end
 
       # A thread as the API returns it, with its visible comments counted. `lastCommentAt` is stored:
@@ -3352,21 +3415,19 @@ module CalmLens
           'source' => comment['source'], 'createdAt' => comment['createdAt'], 'editedAt' => comment['editedAt'] }
       end
 
-      # `GET /sites/:siteId/comments`: newest first, in any status, by thread, commenter or status.
+      # `GET /sites/:siteId/comments`: newest first, in any status, by thread, author or status.
       def list_comments(site_id, query)
-        check_list_query(query, %w[threadId commenterId status])
-        thread_id, commenter_id, status = query.values_at('threadId', 'commenterId', 'status')
+        check_list_query(query, %w[threadId authorId status])
+        thread_id, author_id, status = query.values_at('threadId', 'authorId', 'status')
         invalid!('validation/invalid-format', 'threadId', thread_id) unless thread_id.nil? || thread_id.match?(/\Acthr_[0-9A-Za-z]{20}\z/)
-        unless commenter_id.nil? || commenter_id.match?(/\Acmtr_[0-9A-Za-z]{20}\z/)
-          invalid!('validation/invalid-format', 'commenterId', commenter_id)
-        end
+        invalid!('validation/invalid-format', 'authorId', author_id) unless author_id.nil? || author_id.match?(/\Acmtr_[0-9A-Za-z]{20}\z/)
         check_enum(status, 'status', COMMENT_STATUSES) unless status.nil?
         find_site(site_id)
         comments = @state.comments.values.select do |comment|
           comment['siteId'] == site_id && (thread_id.nil? || comment['threadId'] == thread_id) &&
-            (commenter_id.nil? || comment['commenterId'] == commenter_id) && (status.nil? || comment['status'] == status)
+            (author_id.nil? || comment['commenterId'] == author_id) && (status.nil? || comment['status'] == status)
         end
-        result = page(comments, query, "comments:#{site_id}:#{thread_id}:#{commenter_id}:#{status}")
+        result = page(comments, query, "comments:#{site_id}:#{thread_id}:#{author_id}:#{status}")
         result.merge('items' => result['items'].map { |comment| show_comment(comment) })
       end
 
@@ -3395,72 +3456,6 @@ module CalmLens
         end
         comment['updatedAt'] = @now.call
         show_comment(comment)
-      end
-
-      # A commenter as the API returns it, with their visible comments counted.
-      def show_commenter(commenter)
-        published = @state.comments.each_value.count { |comment| comment['commenterId'] == commenter['id'] && visible_comment?(comment) }
-        subject = commenter['subject']
-        { 'id' => commenter['id'], 'siteId' => commenter['siteId'],
-          'externalId' => subject.start_with?('sso:') ? subject.delete_prefix('sso:') : nil, 'name' => commenter['name'],
-          'avatar' => commenter['avatar'], 'email' => commenter['email'], 'replyEmails' => commenter['replyEmails'],
-          'publishedComments' => published, 'createdAt' => commenter['createdAt'], 'lastSeenAt' => commenter['lastSeenAt'] }
-      end
-
-      # `GET /sites/:siteId/commenters`: newest first.
-      def list_commenters(site_id, query)
-        check_list_query(query)
-        find_site(site_id)
-        result = page(@state.commenters.values.select { |item| item['siteId'] == site_id }, query, "commenters:#{site_id}")
-        result.merge('items' => result['items'].map { |commenter| show_commenter(commenter) })
-      end
-
-      def commenter(method, parts)
-        case [method, parts[2..]]
-        in ['GET', []] then show_commenter(find_commenter(parts[1]))
-        in ['GET', ['export']] then export_commenter(parts[1])
-        in ['DELETE', []] then delete_commenter(parts[1])
-        in ['DELETE', ['avatar']] then delete_commenter_avatar(parts[1])
-        else route_not_found!(method, parts)
-        end
-      end
-
-      # `DELETE /commenters/:commenterId/avatar`: the commenter's picture goes.
-      def delete_commenter_avatar(commenter_id)
-        commenter = find_commenter(commenter_id)
-        commenter['avatar'] = nil
-        show_commenter(commenter)
-      end
-
-      # `GET /commenters/:commenterId/export`: their profile and comments other than deleted ones,
-      # oldest first.
-      def export_commenter(commenter_id)
-        commenter = find_commenter(commenter_id)
-        comments = @state.comments.values.select { |comment| comment['commenterId'] == commenter_id && comment['status'] != 'deleted' }
-        comments = comments.sort_by { |comment| [comment['createdAt'], comment['id']] }
-        { 'commenter' => show_commenter(commenter),
-          'comments' => comments.map do |comment|
-            thread = @state.comment_threads[comment['threadId']]
-            { 'id' => comment['id'], 'threadKey' => thread ? thread['key'] : '', 'threadUrl' => thread&.fetch('url'),
-              'parentId' => comment['parentId'], 'body' => comment['body'], 'status' => comment['status'],
-              'createdAt' => comment['createdAt'], 'editedAt' => comment['editedAt'] }
-          end,
-          'likes' => [] }
-      end
-
-      # `DELETE /commenters/:commenterId`: the commenter and their author record go, and their
-      # comments become deleted placeholders with no text.
-      def delete_commenter(commenter_id)
-        find_commenter(commenter_id)
-        @state.commenters.delete(commenter_id)
-        @state.authors.delete(commenter_id)
-        now = @now.call
-        @state.comments.each_value do |comment|
-          next if comment['commenterId'] != commenter_id || comment['status'] == 'deleted'
-
-          comment.merge!('status' => 'deleted', 'body' => '', 'removedBy' => nil, 'updatedAt' => now)
-        end
-        {}
       end
 
       # Hash lists and their entries. Uploads are not compared with them.

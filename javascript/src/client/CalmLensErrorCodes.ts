@@ -109,9 +109,8 @@ export const API_ERROR_CODES = {
   COMMENTER_SIGN_IN_DISABLED: "commenter/sign-in-disabled",
   COMMENTER_EMAIL_CODE_INVALID: "commenter/email-code-invalid",
   COMMENTER_RESTRICTED: "commenter/restricted",
-  COMMENTER_NOT_FOUND: "commenter/not-found",
   COMMENTER_AVATAR_UPLOADS_DISABLED: "commenter-avatar/uploads-disabled",
-  COMMENTER_AVATAR_CHANGED: "commenter-avatar/changed",
+  AUTHOR_AVATAR_CHANGED: "author-avatar/changed",
   HASH_LIST_NOT_FOUND: "hash-list/not-found",
   HASH_LIST_ENTRY_NOT_FOUND: "hash-list-entry/not-found",
   HASH_LIST_LIMIT_REACHED: "hash-list/limit-reached",
@@ -495,7 +494,7 @@ export const API_ERROR_DEFINITIONS: Record<ApiErrorCode, ApiErrorDefinition> = {
   },
   "author/not-found": {
     status: 404,
-    message: "Author not found. CalmLens keeps a record of an author once an upload names them in `authorId`.",
+    message: "Author not found. CalmLens keeps a record of an author once an upload names them in `authorId`, or once a reader signs in to comment.",
   },
   "author/changed": {
     status: 409,
@@ -597,17 +596,13 @@ export const API_ERROR_DEFINITIONS: Record<ApiErrorCode, ApiErrorDefinition> = {
     status: 403,
     message: "You can't comment on this site right now.",
   },
-  "commenter/not-found": {
-    status: 404,
-    message: "Commenter not found.",
-  },
   "commenter-avatar/uploads-disabled": {
     status: 403,
-    message: "This site doesn't let commenters upload a picture.",
+    message: "This site doesn't let readers upload a picture.",
   },
-  "commenter-avatar/changed": {
+  "author-avatar/changed": {
     status: 409,
-    message: "Your picture changed in the meantime. Reload and try again.",
+    message: "The picture changed in the meantime. Reload and try again.",
   },
   "hash-list/not-found": {
     status: 404,

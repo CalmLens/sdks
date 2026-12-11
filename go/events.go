@@ -31,6 +31,8 @@ const (
 	EventAssetReviewCompleted      EventType = "asset.review-completed"
 	EventAuthorStatusChanged       EventType = "author.status-changed"
 	EventAuthorSignalDetected      EventType = "author.signal-detected"
+	EventAuthorProfileChanged      EventType = "author.profile-changed"
+	EventAuthorDeleted             EventType = "author.deleted"
 	EventUsageFreeUploadsExhausted EventType = "usage.free-uploads-exhausted"
 	EventUsageUploadsPaused        EventType = "usage.uploads-paused"
 	EventUploaderDailyLimitReached EventType = "uploader.daily-limit-reached"
@@ -130,6 +132,11 @@ const (
 	FactSignal                   EventFactKey = "signal"
 	FactOutcome                  EventFactKey = "outcome"
 	FactAssetID                  EventFactKey = "asset-id"
+	FactChanges                  EventFactKey = "changes"
+	FactSource                   EventFactKey = "source"
+	FactName                     EventFactKey = "name"
+	FactAvatarURL                EventFactKey = "avatar-url"
+	FactDeletedBy                EventFactKey = "deleted-by"
 	FactTest                     EventFactKey = "test"
 )
 
@@ -372,6 +379,27 @@ type AuthorSignalDetectedFacts struct {
 	Reason   string              `json:"reason"`
 	Outcome  AuthorSignalOutcome `json:"outcome"`
 	AssetID  string              `json:"asset-id"`
+}
+
+// AuthorProfileChangedFacts are the facts of EventAuthorProfileChanged, sent when a reader's name or picture
+// changed. Changes lists what changed ("name", "avatar"); Source is what changed it
+// ("sign-in", "reader" or "project"); Name and AvatarURL are the profile after the change.
+type AuthorProfileChangedFacts struct {
+	AuthorID  string   `json:"author-id"`
+	SiteID    string   `json:"site-id"`
+	Changes   []string `json:"changes"`
+	Source    string   `json:"source"`
+	Name      string   `json:"name"`
+	AvatarURL *string  `json:"avatar-url"`
+}
+
+// AuthorDeletedFacts are the facts of EventAuthorDeleted, sent when an author was deleted, with
+// a reader's profile and comments. SiteID is the reader's site, nil for an author only uploads
+// name; DeletedBy is "reader" or "project".
+type AuthorDeletedFacts struct {
+	AuthorID  string  `json:"author-id"`
+	SiteID    *string `json:"site-id"`
+	DeletedBy string  `json:"deleted-by"`
 }
 
 // AssetRemovedFacts are the facts of EventAssetDeleted, EventAssetContentRemoved,

@@ -137,8 +137,23 @@ func (m *Author) UnmarshalJSON(data []byte) error {
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
 }
 
+func (m *AuthorAvatar) UnmarshalJSON(data []byte) error {
+	type plain AuthorAvatar
+	return decodeModel(data, (*plain)(m), &m.responseJSON)
+}
+
+func (m *AuthorExport) UnmarshalJSON(data []byte) error {
+	type plain AuthorExport
+	return decodeModel(data, (*plain)(m), &m.responseJSON)
+}
+
 func (m *AuthorPage) UnmarshalJSON(data []byte) error {
 	type plain AuthorPage
+	return decodeModel(data, (*plain)(m), &m.responseJSON)
+}
+
+func (m *AuthorProfile) UnmarshalJSON(data []byte) error {
+	type plain AuthorProfile
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
 }
 
@@ -237,6 +252,16 @@ func (m *CommentSignIn) UnmarshalJSON(data []byte) error {
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
 }
 
+func (m *ExportedComment) UnmarshalJSON(data []byte) error {
+	type plain ExportedComment
+	return decodeModel(data, (*plain)(m), &m.responseJSON)
+}
+
+func (m *ExportedLike) UnmarshalJSON(data []byte) error {
+	type plain ExportedLike
+	return decodeModel(data, (*plain)(m), &m.responseJSON)
+}
+
 func (m *SiteTheme) UnmarshalJSON(data []byte) error {
 	type plain SiteTheme
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
@@ -249,36 +274,6 @@ func (m *CommentThread) UnmarshalJSON(data []byte) error {
 
 func (m *CommentThreadPage) UnmarshalJSON(data []byte) error {
 	type plain CommentThreadPage
-	return decodeModel(data, (*plain)(m), &m.responseJSON)
-}
-
-func (m *CommenterAvatar) UnmarshalJSON(data []byte) error {
-	type plain CommenterAvatar
-	return decodeModel(data, (*plain)(m), &m.responseJSON)
-}
-
-func (m *Commenter) UnmarshalJSON(data []byte) error {
-	type plain Commenter
-	return decodeModel(data, (*plain)(m), &m.responseJSON)
-}
-
-func (m *CommenterExport) UnmarshalJSON(data []byte) error {
-	type plain CommenterExport
-	return decodeModel(data, (*plain)(m), &m.responseJSON)
-}
-
-func (m *CommenterExportComment) UnmarshalJSON(data []byte) error {
-	type plain CommenterExportComment
-	return decodeModel(data, (*plain)(m), &m.responseJSON)
-}
-
-func (m *CommenterExportLike) UnmarshalJSON(data []byte) error {
-	type plain CommenterExportLike
-	return decodeModel(data, (*plain)(m), &m.responseJSON)
-}
-
-func (m *CommenterPage) UnmarshalJSON(data []byte) error {
-	type plain CommenterPage
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
 }
 
@@ -673,7 +668,13 @@ func (m AutoTaggingFeatureOptions) String() string { return showModel(m) }
 
 func (m Author) String() string { return showModel(m) }
 
+func (m AuthorAvatar) String() string { return showModel(m) }
+
+func (m AuthorExport) String() string { return showModel(m) }
+
 func (m AuthorPage) String() string { return showModel(m) }
+
+func (m AuthorProfile) String() string { return showModel(m) }
 
 func (m AuthorSignal) String() string { return showModel(m) }
 
@@ -713,23 +714,15 @@ func (m CommentSettings) String() string { return showModel(m) }
 
 func (m CommentSignIn) String() string { return showModel(m) }
 
+func (m ExportedComment) String() string { return showModel(m) }
+
+func (m ExportedLike) String() string { return showModel(m) }
+
 func (m SiteTheme) String() string { return showModel(m) }
 
 func (m CommentThread) String() string { return showModel(m) }
 
 func (m CommentThreadPage) String() string { return showModel(m) }
-
-func (m CommenterAvatar) String() string { return showModel(m) }
-
-func (m Commenter) String() string { return showModel(m) }
-
-func (m CommenterExport) String() string { return showModel(m) }
-
-func (m CommenterExportComment) String() string { return showModel(m) }
-
-func (m CommenterExportLike) String() string { return showModel(m) }
-
-func (m CommenterPage) String() string { return showModel(m) }
 
 func (m CustomDomain) String() string { return showModel(m) }
 

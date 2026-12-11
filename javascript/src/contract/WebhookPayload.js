@@ -3,9 +3,10 @@ import { t as docPropertyInfo } from "./DocMetaTypes-Cu9F_Rmr.js";
 import { n as idField, o as primaryIdField, t as EXAMPLE_IDS } from "./Ids-DoIzlNM3.js";
 import { t as lazySchema } from "./LazySchema-BKMpWIaF.js";
 import { t as msg } from "./Messages-CAx0COI8.js";
+import "./Comments-BHDfetFw.js";
 import { t as CLASSIFICATION_CATEGORIES } from "./ModerationCategories-CRBcFHLU.js";
 import { t as hmacSha256Hex } from "./CryptoUtils-BLCa-oZe.js";
-import "./SharedConstants-CaKnY4P4.js";
+import "./SharedConstants-CH8DiJ5i.js";
 import { r as MODERATION_QUALIFIERS } from "./TestRegionalActions-CVAuq1Iz.js";
 import { t as JURISDICTION_SCHEMA } from "./Jurisdiction-CNOTHhYA.js";
 import { n as saneStringField, r as updatedAtField, t as createdAtField } from "./ZodUtils-DdEMz_Cc.js";
@@ -330,7 +331,9 @@ const MODERATION_AUTHOR_ID_SCHEMA = /* @__PURE__ */ lazySchema(() => zod.string(
 * - `suspended`: until `statusUntil`; the project's app should refuse their new content.
 * - `banned`: until a member reinstates them; the project's app should refuse their new content.
 *
-* Author IDs stay opaque: an author record holds no name or contact details.
+* Author IDs stay opaque: an author record holds no name or contact details of its own. Only hosted
+* Comments gives an author a `profile` (their display name, picture and reply-email setting), for
+* the readers who sign in to comment; authors that only your uploads name never have one.
 */
 const AUTHOR_STATUSES = [
 	"active",
@@ -1500,6 +1503,108 @@ const AUTHOR_SIGNAL_DETECTED = defineEventType({
 		assetId: EXAMPLE_IDS.asset
 	}
 });
+const AUTHOR_PROFILE_CHANGE_LABELS = {
+	name: msg("Name"),
+	avatar: msg("Picture")
+};
+const AUTHOR_PROFILE_SOURCE_LABELS = {
+	"sign-in": msg("Site sign-in"),
+	reader: msg("Reader"),
+	project: msg("Project")
+};
+const readerSiteIdField = field(() => idField("site"), {
+	label: msg("Site"),
+	description: "ID of the site the reader comments on.",
+	display: "code"
+});
+const AUTHOR_PROFILE_CHANGED = defineEventType({
+	id: "author.profile-changed",
+	name: msg("Author profile updated"),
+	description: msg("A reader's profile on hosted Comments changed: their display name or picture, from your site's sign-in, from the reader, or from the project."),
+	category: "moderation",
+	severity: "low",
+	notify: false,
+	permission: "authors:read",
+	enabled: true,
+	fields: {
+		authorId: field(() => MODERATION_AUTHOR_ID_SCHEMA, {
+			label: msg("Author"),
+			description: "The reader's author ID.",
+			display: "code"
+		}),
+		siteId: readerSiteIdField,
+		changes: field(() => zod.array(zod.enum(["name", "avatar"])), {
+			label: msg("Changed"),
+			description: "What changed: `name`, `avatar`, or both.",
+			display: "list",
+			valueLabels: AUTHOR_PROFILE_CHANGE_LABELS
+		}),
+		source: field(() => zod.enum([
+			"sign-in",
+			"reader",
+			"project"
+		]), {
+			label: msg("Source"),
+			description: "Where the change came from: `sign-in` for your site's sign-in token, `reader` for the reader in the widget, `project` for a member or API key.",
+			display: "enum",
+			valueLabels: AUTHOR_PROFILE_SOURCE_LABELS
+		}),
+		name: field(() => zod.string(), {
+			label: msg("Name"),
+			description: "The reader's display name now.",
+			display: "text"
+		}),
+		avatarUrl: field(() => zod.string().nullable(), {
+			label: msg("Picture"),
+			description: "The CDN URL of the reader's picture now, or null when they have none or it is still being checked.",
+			display: "text"
+		})
+	},
+	example: {
+		authorId: EXAMPLE_IDS.cmtr,
+		siteId: EXAMPLE_IDS.site,
+		changes: ["name"],
+		source: "sign-in",
+		name: "Priya",
+		avatarUrl: null
+	}
+});
+const AUTHOR_DELETED = defineEventType({
+	id: "author.deleted",
+	name: msg("Author deleted"),
+	description: msg("An author was deleted: a reader erased their own account in the comments widget, or a member or API key deleted the author."),
+	category: "moderation",
+	severity: "low",
+	notify: false,
+	permission: "authors:read",
+	enabled: true,
+	fields: {
+		authorId: field(() => MODERATION_AUTHOR_ID_SCHEMA, {
+			label: msg("Author"),
+			description: "The author ID your uploads named, or the reader's author ID.",
+			display: "code"
+		}),
+		siteId: field(() => idField("site").nullable(), {
+			label: msg("Site"),
+			description: "ID of the site a reader commented on, or null for an author without a profile.",
+			display: "code"
+		}),
+		deletedBy: field(() => zod.enum(["reader", "project"]), {
+			label: msg("Deleted by"),
+			description: "`reader` when the reader erased their own account in the widget, `project` for a member or API key.",
+			display: "enum",
+			valueLabels: {
+				reader: msg("Reader"),
+				project: msg("Project")
+			}
+		})
+	},
+	example: {
+		authorId: "user-123",
+		siteId: null,
+		deletedBy: "project"
+	}
+});
 const PROJECT_MEMBER_REMOVED = defineEventType({
 	id: "project.member-removed",
 	name: msg("Member removed"),
@@ -1840,6 +1945,8 @@ const EVENT_TYPE_INFO = {
 	"uploader.daily-limit-reached": UPLOADER_DAILY_LIMIT_REACHED,
 	"author.status-changed": AUTHOR_STATUS_CHANGED,
 	"author.signal-detected": AUTHOR_SIGNAL_DETECTED,
+	"author.profile-changed": AUTHOR_PROFILE_CHANGED,
+	"author.deleted": AUTHOR_DELETED,
 	"project.member-joined": PROJECT_MEMBER_JOINED,
 	"project.member-removed": PROJECT_MEMBER_REMOVED,
 	"project.member-left": PROJECT_MEMBER_LEFT,

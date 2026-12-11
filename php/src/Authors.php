@@ -6,13 +6,15 @@ namespace CalmLens;
 
 use CalmLens\Internal\Values;
 use CalmLens\Model\Author;
+use CalmLens\Model\AuthorExport;
 use CalmLens\Model\AuthorSignalList;
 
 /**
  * Authors are the project's record of each `authorId` its uploads name: when CalmLens first and
  * last saw them, their strikes (uploads whose current decision blocks or purges them) and a
  * status. Refuse new content from `suspended` and `banned` authors in your app; a `watched`
- * author's uploads are held for review.
+ * author's uploads are held for review. A reader of hosted Comments is an author too, with a
+ * `profile`: their display name, picture and reply-email setting.
  *
  * @phpstan-import-type RequestOptions from Types
  */
@@ -25,7 +27,7 @@ final class Authors extends Resource
      * `createdAt`, `strikes` and `id`, descending when prefixed with `-`) says otherwise. `status`
      * matches the stored status, so check each author's `status`. Pass the page's `nextCursor` as
      * `cursor` and a `pageSize` (1 to 100, 50 by default). `siteId` keeps the authors seen on that
-     * site.
+     * site, its readers included.
      *
      * @param array{
      *     cursor?: string, pageSize?: int, status?: 'active'|'watched'|'suspended'|'banned', sort?: string,
@@ -76,7 +78,8 @@ final class Authors extends Resource
 
     /**
      * Deletes the author's record and strikes. Their assets stay; a later upload naming the author
-     * starts a new record.
+     * starts a new record. A reader of hosted Comments is erased: their profile, picture and likes
+     * go, and their comments read as deleted.
      *
      * @param array{authorId: string} $params
      * @param RequestOptions $requestOptions
@@ -101,6 +104,36 @@ final class Authors extends Resource
         [$api, $request] = $this->split($params, __FUNCTION__, $requestOptions);
         $path = $this->authorPath($api) . '/signals';
         return $this->model(AuthorSignalList::class, $this->session->request('GET', $path, options: $request));
+    }
+
+    /**
+     * Everything CalmLens holds about the author: their record and profile, and a reader's comments
+     * and likes, such as for a data access request.
+     *
+     * @param array{authorId: string} $params
+     * @param RequestOptions $requestOptions
+     * @return AuthorExport
+     */
+    public function export(array $params, array $requestOptions = []): AuthorExport
+    {
+        [$api, $request] = $this->split($params, __FUNCTION__, $requestOptions);
+        $path = $this->authorPath($api) . '/export';
+        return $this->model(AuthorExport::class, $this->session->request('GET', $path, options: $request));
+    }
+
+    /**
+     * Removes a reader's profile picture, so readers see their initial. A picture from your
+     * commenter token comes back only when the token brings a new `avatarUrl`.
+     *
+     * @param array{authorId: string} $params
+     * @param RequestOptions $requestOptions
+     * @return Author
+     */
+    public function deleteAvatar(array $params, array $requestOptions = []): Author
+    {
+        [$api, $request] = $this->split($params, __FUNCTION__, $requestOptions);
+        $path = $this->authorPath($api) . '/avatar';
+        return $this->model(Author::class, $this->session->request('DELETE', $path, options: $request));
     }
 
     /** `/projects/:projectId/authors/:authorId`, taking `authorId` out of the params to send. */

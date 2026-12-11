@@ -14,9 +14,9 @@ use calmlens::testing::{
 };
 use calmlens::{
     AssetsClient, AuthorsClient, CdnClient, CommentThreadsClient, CommenterTokensClient,
-    CommentersClient, CommentsClient, DomainsClient, ErrorCode, EventsClient, FoldersClient,
-    HashListsClient, LensesClient, MetadataFieldsClient, PoliciesClient, ProjectSettingsClient,
-    ServerClient, SitesClient, TextClient, UploadTokensClient, UploadersClient,
+    CommentsClient, DomainsClient, ErrorCode, EventsClient, FoldersClient, HashListsClient,
+    LensesClient, MetadataFieldsClient, PoliciesClient, ProjectSettingsClient, ServerClient,
+    SitesClient, TextClient, UploadTokensClient, UploadersClient,
 };
 use common::{compare_typed, fixture, input, invoke, iterator, typed, whole_numbers};
 use futures_util::FutureExt;
@@ -1976,6 +1976,8 @@ fn references() -> BTreeSet<&'static str> {
         "authors().update" => ServerClient::authors, AuthorsClient::update;
         "authors().list_signals" => ServerClient::authors, AuthorsClient::list_signals;
         "authors().delete" => ServerClient::authors, AuthorsClient::delete;
+        "authors().export" => ServerClient::authors, AuthorsClient::export;
+        "authors().delete_avatar" => ServerClient::authors, AuthorsClient::delete_avatar;
         "sites().list" => ServerClient::sites, SitesClient::list;
         "sites().iterate" => ServerClient::sites, SitesClient::iterate;
         "sites().create" => ServerClient::sites, SitesClient::create;
@@ -2000,12 +2002,6 @@ fn references() -> BTreeSet<&'static str> {
         "comments().iterate" => ServerClient::comments, CommentsClient::iterate;
         "comments().retrieve" => ServerClient::comments, CommentsClient::retrieve;
         "comments().update" => ServerClient::comments, CommentsClient::update;
-        "commenters().list" => ServerClient::commenters, CommentersClient::list;
-        "commenters().iterate" => ServerClient::commenters, CommentersClient::iterate;
-        "commenters().retrieve" => ServerClient::commenters, CommentersClient::retrieve;
-        "commenters().export" => ServerClient::commenters, CommentersClient::export;
-        "commenters().delete" => ServerClient::commenters, CommentersClient::delete;
-        "commenters().delete_avatar" => ServerClient::commenters, CommentersClient::delete_avatar;
         "commenter_tokens().sign" => ServerClient::commenter_tokens, CommenterTokensClient::sign;
         "testing::sign_commenter_token" => testing::sign_commenter_token;
         "hash_lists().list" => ServerClient::hash_lists, HashListsClient::list;

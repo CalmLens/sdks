@@ -55,6 +55,8 @@ const messages = {
   account: "msg:account",
   downloadData: "msg:download",
   deleteAccount: "msg:delete-account",
+  deleteAccountConfirm: "msg:delete-account-confirm",
+  deleteAccountConfirmSso: "msg:delete-account-confirm-sso",
   signOut: "msg:sign-out",
   signedInAs: "msg:signed-in {name}",
   deletedPlaceholder: "msg:deleted-placeholder",
@@ -131,8 +133,8 @@ const session = (name = "Grace", externalId: string | null = "user-1"): Commente
 
 /** A commenter token for `user`: the widget reads its user ID to tell users apart. */
 const EXPIRES = Date.now() + 3_600_000;
-const token = (user: string) =>
-  `clct_${btoa(JSON.stringify({ v: 1, s: SITE, k: "clsk_x", e: EXPIRES, u: user, n: user })).replaceAll("=", "")}.${"a".repeat(64)}`;
+const token = (user: string, profile: { n?: string; a?: string } = {}) =>
+  `clct_${btoa(JSON.stringify({ v: 1, s: SITE, k: "clsk_x", e: EXPIRES, u: user, n: user, ...profile })).replaceAll("=", "")}.${"a".repeat(64)}`;
 
 interface Sent {
   method: string;
@@ -309,6 +311,66 @@ describe("<calmlens-comments>", () => {
     const element = mountElement(api, { token: token("user-2") });
     await within(element).findByText("msg:signed-in Linus");
     expect(api.find("POST /sessions/sso")).toHaveLength(1);
+  });
+
+  it("follows the site's sign-in when it changes the reader's name or picture, keeping the session", async () => {
+    const renamed = token("user-1", { n: "Grace Hopper", a: "https://example.com/grace.png" });
+    const first = serve({
+      "POST /sessions/sso": () => session("Grace"),
+      "GET /comments": () => page([]),
+    });
+    const element = mountElement(first, { token: token("user-1", { n: "Grace" }) });
+    await within(element).findByText("msg:signed-in Grace");
+    element.remove();
+
+    // The same token on another page: nothing to refresh.
+    const same = serve({ "GET /comments": () => page([]) });
+    const unchanged = mountElement(same, { token: token("user-1", { n: "Grace" }) });
+    await within(unchanged).findByText("msg:signed-in Grace");
+    expect(same.find("POST /me/sso-profile")).toHaveLength(0);
+    unchanged.remove();
+
+    // The site's sign-in now has a new name and picture: the profile follows in the background.
+    const api = serve({
+      "POST /me/sso-profile": () => session("Grace Hopper").commenter,
+      "GET /comments": () => page([]),
+    });
+    const next = mountElement(api, { token: renamed });
+    await within(next).findByText("msg:signed-in Grace Hopper");
+    expect(api.find("POST /me/sso-profile")[0]?.body).toEqual({ token: renamed });
+    expect(api.find("POST /me/sso-profile")[0]?.headers.authorization).toBe("Bearer sess_Grace");
+    expect(api.find("POST /sessions/sso")).toHaveLength(0);
+    next.remove();
+
+    // Once followed, the same token isn't sent again.
+    const after = serve({ "GET /comments": () => page([]) });
+    const later = mountElement(after, { token: renamed });
+    await within(later).findByText("msg:signed-in Grace Hopper");
+    expect(after.find("POST /me/sso-profile")).toHaveLength(0);
+  });
+
+  it("follows the site's sign-in through a getToken set after the widget was made", async () => {
+    const first = serve({
+      "POST /sessions/sso": () => session("Grace"),
+      "GET /comments": () => page([]),
+    });
+    const element = mountElement(first, { token: token("user-1", { n: "Grace" }) });
+    await within(element).findByText("msg:signed-in Grace");
+    element.remove();
+
+    // A page that sets getToken from script once the element is already showing, as happens
+    // when the property is set before the element is defined.
+    const renamed = token("user-1", { n: "Grace Hopper" });
+    const api = serve({
+      "POST /me/sso-profile": () => session("Grace Hopper").commenter,
+      "GET /comments": () => page([]),
+    });
+    const next = mountElement(api);
+    await within(next).findByText("msg:signed-in Grace");
+    Object.assign(next, { getToken: async () => renamed });
+    await within(next).findByText("msg:signed-in Grace Hopper");
+    expect(api.find("POST /me/sso-profile")[0]?.body).toEqual({ token: renamed });
+    expect(api.find("POST /sessions/sso")).toHaveLength(0);
   });
 
   it("asks getToken for a token when the reader presses Sign in", async () => {
@@ -729,14 +791,20 @@ describe("<calmlens-comments>", () => {
         "GET /comments": () => page([]),
         "GET /me/export": () => exported,
         "DELETE /me": () => ({}),
+        "POST /me/sso-profile": () => session().commenter,
+        "POST /sessions/sso": () => session(),
       });
+      // The page can still sign the reader in: deleting their account mustn't sign them back in.
+      const getToken = mock(async () =>
+        token("user-1", { n: `Grace ${getToken.mock.calls.length}` }),
+      );
       const created: Blob[] = [];
       const createObjectURL = URL.createObjectURL;
       URL.createObjectURL = (blob: Blob) => {
         created.push(blob);
         return "blob:export";
       };
-      const element = mountElement(api);
+      const element = mountElement(api, {}, { getToken });
       fireEvent.click(await within(element).findByText("msg:account"));
       fireEvent.click(within(element).getByRole("button", { name: "msg:download" }));
       await waitFor(() => expect(created).toHaveLength(1));
@@ -746,10 +814,17 @@ describe("<calmlens-comments>", () => {
       fireEvent.click(within(element).getByRole("button", { name: "msg:delete-account" }));
       expect(api.find("DELETE /me")).toHaveLength(0);
       const confirm = within(element).getByRole("group", { name: "msg:delete-account" });
+      // The reader signed in through the site, so the confirmation says they stay signed in there.
+      expect(within(confirm).getByText("msg:delete-account-confirm-sso")).toBeTruthy();
       fireEvent.click(within(confirm).getByRole("button", { name: "msg:delete-account" }));
       await within(element).findByRole("button", { name: "msg:sign-in" });
       expect(api.find("DELETE /me")).toHaveLength(1);
       expect(localStorage.getItem(`calmlens-comments:${SITE}`)).toBeNull();
+      expect(api.find("POST /sessions/sso")).toHaveLength(0);
+      // Pressing Sign in signs them in again, as a new profile.
+      fireEvent.click(within(element).getByRole("button", { name: "msg:sign-in" }));
+      await within(element).findByRole("textbox", { name: "msg:composer" });
+      expect(api.find("POST /sessions/sso")).toHaveLength(1);
     });
   });
 

@@ -608,7 +608,8 @@ func (s *TextService) Classify(ctx context.Context, options ClassifyTextOptions)
 // AuthorsService manages the project's authors: its record of each authorId its uploads name,
 // with when CalmLens first and last saw them, their strikes (uploads whose current decision
 // blocks or purges them) and a status. Refuse new content from suspended and banned authors in
-// your app; a watched author's uploads are held for review.
+// your app; a watched author's uploads are held for review. A reader of hosted Comments is an
+// author too, with a Profile: their display name, picture and reply-email setting.
 type AuthorsService struct{ c *ServerClient }
 
 // List returns one page of the project's authors, most recently seen first unless options.Sort
@@ -629,7 +630,8 @@ func (s *AuthorsService) List(ctx context.Context, options ListAuthorsOptions) (
 	return &result, nil
 }
 
-// Retrieve returns an author by the authorId the project's uploads name.
+// Retrieve returns an author by the authorId the project's uploads name, or a reader by the
+// author ID hosted Comments gave them, with their profile.
 func (s *AuthorsService) Retrieve(ctx context.Context, options AuthorIDOptions) (*Author, error) {
 	ctx, paramsErr := withCall(ctx, "authors.retrieve", options.Params)
 	if paramsErr != nil {
@@ -649,7 +651,8 @@ func (s *AuthorsService) Update(ctx context.Context, options UpdateAuthorOptions
 }
 
 // Delete deletes an author's record and strikes. Their assets stay; a later upload naming the
-// author starts a new record.
+// author starts a new record. A reader of hosted Comments is erased: their profile, picture and
+// likes go, and their comments become deleted placeholders, so replies keep their place.
 func (s *AuthorsService) Delete(ctx context.Context, options AuthorIDOptions) error {
 	ctx, paramsErr := withCall(ctx, "authors.delete", options.Params)
 	if paramsErr != nil {
@@ -676,6 +679,43 @@ func (s *AuthorsService) ListSignals(ctx context.Context, options AuthorIDOption
 	}
 	var result AuthorSignalList
 	if err = s.c.request(ctx, "GET", s.c.project("authors/"+authorID+"/signals"), nil, nil, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
+// Export returns everything CalmLens holds about the author: their record and profile, and a
+// reader's comments and likes, such as for a data access request.
+func (s *AuthorsService) Export(ctx context.Context, options AuthorIDOptions) (*AuthorExport, error) {
+	ctx, paramsErr := withCall(ctx, "authors.export", options.Params)
+	if paramsErr != nil {
+		return nil, paramsErr
+	}
+	authorID, err := segment(options.AuthorID)
+	if err != nil {
+		return nil, err
+	}
+	var result AuthorExport
+	if err = s.c.request(ctx, "GET", s.c.project("authors/"+authorID+"/export"), nil, nil, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
+// DeleteAvatar removes a reader's profile picture, so readers see their initial, and returns
+// the author. A picture from your commenter token comes back only when the token brings a new
+// AvatarURL.
+func (s *AuthorsService) DeleteAvatar(ctx context.Context, options AuthorIDOptions) (*Author, error) {
+	ctx, paramsErr := withCall(ctx, "authors.deleteAvatar", options.Params)
+	if paramsErr != nil {
+		return nil, paramsErr
+	}
+	authorID, err := segment(options.AuthorID)
+	if err != nil {
+		return nil, err
+	}
+	var result Author
+	if err = s.c.request(ctx, "DELETE", s.c.project("authors/"+authorID+"/avatar"), nil, nil, &result); err != nil {
 		return nil, err
 	}
 	return &result, nil

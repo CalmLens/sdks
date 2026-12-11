@@ -7,9 +7,9 @@ import java.time.Instant;
 import java.util.Optional;
 
 /**
- * One of a commenter's comments, in their export.
+ * One of a reader's comments, in their author export.
  */
-public final class CommenterExportComment extends CalmLensObject {
+public final class ExportedComment extends CalmLensObject {
   @Required private String id;
   @Required private String threadKey;
   private String threadUrl;
@@ -19,7 +19,7 @@ public final class CommenterExportComment extends CalmLensObject {
   @Required @JsonAdapter(EpochMillis.class) private Instant createdAt;
   @JsonAdapter(EpochMillis.class) private Instant editedAt;
 
-  private CommenterExportComment() {}
+  private ExportedComment() {}
 
   /** @return comment ID */
   public String getId() { return required(id, "id"); }

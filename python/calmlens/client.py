@@ -49,8 +49,8 @@ from .types import (IMAGE_TRANSFORM_COLOUR_KEYS, Asset, AssetBatchOperation, Ass
                     BatchAssetsResponse, KnownEventType, KnownPolicyPresetId, MetadataItem, ModerationContext,
                     PartContent, ProcessingOptions, SearchMode, ServeInit, SignedAssetUrl, SignedUploadToken,
                     HashList, HashListAction, HashListEntry, HashListEntryPage, HashListPage, Policy, PolicyPage,
-                    Author, AuthorPage, AuthorSignalList, AuthorStatus, HumanCheckMode,
-                    Comment, Commenter, CommenterExport, CommenterPage, CommenterTokenUser, CommentImportLineParams,
+                    Author, AuthorExport, AuthorPage, AuthorSignalList, AuthorStatus, HumanCheckMode,
+                    Comment, CommenterTokenUser, CommentImportLineParams,
                     CommentImportResult, CommentPage, CommentPremoderation, CommentSettingsParams, CommentStatus, SiteThemeParams,
                     CommentThread, CommentThreadPage, CommentThreadStatus, SignedCommenterToken, Site, SitePage,
                     CustomDomain, CustomDomainPage,
@@ -1485,7 +1485,7 @@ class CalmLensServerClient:
         self.upload_tokens, self.authors = UploadTokens(self), Authors(self)
         self.commenter_tokens, self.sites = CommenterTokens(self), Sites(self)
         self.domains = Domains(self)
-        self.comment_threads, self.comments, self.commenters = CommentThreads(self), Comments(self), Commenters(self)
+        self.comment_threads, self.comments = CommentThreads(self), Comments(self)
         self.policies, self.lenses = Policies(self), Lenses(self)
         self.uploaders, self.project_settings = Uploaders(self), ProjectSettings(self)
         self.metadata_fields = MetadataFields(self)
@@ -2691,7 +2691,8 @@ class Authors:
     """``client.authors``: the project's record of each ``authorId`` its uploads name, with when
     CalmLens first and last saw them, their strikes (uploads whose current decision blocks or purges
     them) and a status. Refuse new content from ``suspended`` and ``banned`` authors in your app; a
-    ``watched`` author's uploads are held for review."""
+    ``watched`` author's uploads are held for review. A reader of hosted Comments is an author too,
+    with a ``profile``: their display name, picture and reply-email setting."""
 
     def __init__(self, client: CalmLensServerClient):
         self._c = client
@@ -2705,8 +2706,8 @@ class Authors:
         """One page of the project's authors, most recently seen first unless ``sort``
         (comma-separated ``lastSeenAt``, ``createdAt``, ``strikes`` and ``id``, descending when
         prefixed with ``-``) says otherwise. ``status`` matches the stored status, so check each
-        author's ``status``. ``site_id`` keeps to authors with uploads on that site, each with its
-        ``site`` counts. Pass the previous page's ``nextCursor`` as ``cursor`` for the next."""
+        author's ``status``. ``site_id`` keeps to authors with uploads or a reader's profile on that
+        site, each with its ``site`` counts. Pass the previous page's ``nextCursor`` as ``cursor`` for the next."""
         merged = _merge("authors.list", cursor=cursor, page_size=page_size, status=status, sort=sort, site_id=site_id)
         query = merged
         return _page(AuthorPage, lambda cursor: self._c._request("GET", self._c._project("authors"), query=_at_cursor(query, cursor)),
@@ -2737,9 +2738,22 @@ class Authors:
 
     def delete(self, *, author_id: str, options: RequestOptions | None = None) -> None:
         """Delete the author's record and strikes. Their assets stay; a later upload naming the
-        author starts a new record."""
+        author starts a new record. A reader of hosted Comments is erased: their profile, picture
+        and likes go, and their comments read as deleted."""
         merged = _merge("authors.delete", author_id=author_id)
         self._c._request("DELETE", self._path(merged.get("authorId")))
+
+    def export(self, *, author_id: str, options: RequestOptions | None = None) -> AuthorExport:
+        """Everything CalmLens holds about the author: their record and profile, and a reader's
+        comments and likes, such as for a data access request."""
+        merged = _merge("authors.export", author_id=author_id)
+        return _load(AuthorExport, self._c._request("GET", self._path(merged.get("authorId")) + "/export"))
+
+    def delete_avatar(self, *, author_id: str, options: RequestOptions | None = None) -> Author:
+        """Remove a reader's profile picture, so readers see their initial. A picture from your
+        sign-in token comes back only when the token brings a new ``avatar_url``."""
+        merged = _merge("authors.deleteAvatar", author_id=author_id)
+        return _load(Author, self._c._request("DELETE", self._path(merged.get("authorId")) + "/avatar"))
 
 
 def _without(merged: Mapping[str, Any], key: str) -> dict[str, Any]:
@@ -2805,7 +2819,7 @@ class Sites:
         return _load(Site, self._c._request("PATCH", self._path(merged.get("siteId")), body=_without(merged, "siteId")))
 
     def delete(self, *, site_id: str, options: RequestOptions | None = None) -> None:
-        """Delete a site with its threads, comments and commenters. Their uploads stay."""
+        """Delete a site with its threads, comments and readers' profiles. Uploads and authors stay."""
         merged = _merge("sites.delete", site_id=site_id)
         self._c._request("DELETE", self._path(merged.get("siteId")))
 
@@ -2967,23 +2981,23 @@ class Comments:
         return "/comments/" + _id(comment_id, "commentId")
 
     def list(self, *, site_id: str, cursor: str = _UNSET, page_size: int = _UNSET, thread_id: str = _UNSET,
-             commenter_id: str = _UNSET, status: CommentStatus = _UNSET,
+             author_id: str = _UNSET, status: CommentStatus = _UNSET,
              options: RequestOptions | None = None) -> CommentPage:
-        """One page of a site's comments in any status, newest first, by thread, commenter or
+        """One page of a site's comments in any status, newest first, by thread, author or
         status; pass the previous page's ``nextCursor`` as ``cursor`` for the next."""
         merged = _merge("comments.list", site_id=site_id, cursor=cursor, page_size=page_size, thread_id=thread_id,
-                        commenter_id=commenter_id, status=status)
+                        author_id=author_id, status=status)
         path = Sites._path(merged.get("siteId")) + "/comments"
         query = _without(merged, "siteId")
         return _page(CommentPage, lambda cursor: self._c._request("GET", path, query=_at_cursor(query, cursor)),
                      query.get("cursor"))
 
-    def iter(self, *, site_id: str, page_size: int = _UNSET, thread_id: str = _UNSET, commenter_id: str = _UNSET,
+    def iter(self, *, site_id: str, page_size: int = _UNSET, thread_id: str = _UNSET, author_id: str = _UNSET,
              status: CommentStatus = _UNSET, options: RequestOptions | None = None) -> Iterator[Comment]:
         """Yield every comment of a site, requesting pages lazily."""
         _id(site_id, "siteId")
         return _lazy(lambda: self.list(site_id=site_id, page_size=page_size, thread_id=thread_id,
-                                       commenter_id=commenter_id, status=status).auto_paging_iter())
+                                       author_id=author_id, status=status).auto_paging_iter())
 
     def retrieve(self, *, comment_id: str, options: RequestOptions | None = None) -> Comment:
         """Fetch a comment by ID."""
@@ -2997,56 +3011,6 @@ class Comments:
         merged = _merge("comments.update", comment_id=comment_id, featured=featured, status=status)
         return _load(Comment, self._c._request("PATCH", self._path(merged.get("commentId")),
                                                body=_without(merged, "commentId")))
-
-
-@_resource("commenters")
-class Commenters:
-    """``client.commenters``: the people who comment on a site. A commenter's ID is also their
-    ``authorId`` in :attr:`~CalmLensServerClient.authors`."""
-
-    def __init__(self, client: CalmLensServerClient):
-        self._c = client
-
-    @staticmethod
-    def _path(commenter_id: object) -> str:
-        return "/commenters/" + _id(commenter_id, "commenterId")
-
-    def list(self, *, site_id: str, cursor: str = _UNSET, page_size: int = _UNSET,
-             options: RequestOptions | None = None) -> CommenterPage:
-        """One page of a site's commenters, newest first; pass the previous page's ``nextCursor``
-        as ``cursor`` for the next."""
-        merged = _merge("commenters.list", site_id=site_id, cursor=cursor, page_size=page_size)
-        path = Sites._path(merged.get("siteId")) + "/commenters"
-        query = _without(merged, "siteId")
-        return _page(CommenterPage, lambda cursor: self._c._request("GET", path, query=_at_cursor(query, cursor)),
-                     query.get("cursor"))
-
-    def iter(self, *, site_id: str, page_size: int = _UNSET,
-             options: RequestOptions | None = None) -> Iterator[Commenter]:
-        """Yield every commenter of a site, requesting pages lazily."""
-        _id(site_id, "siteId")
-        return _lazy(lambda: self.list(site_id=site_id, page_size=page_size).auto_paging_iter())
-
-    def retrieve(self, *, commenter_id: str, options: RequestOptions | None = None) -> Commenter:
-        """Fetch a commenter by ID."""
-        merged = _merge("commenters.retrieve", commenter_id=commenter_id)
-        return _load(Commenter, self._c._request("GET", self._path(merged.get("commenterId"))))
-
-    def export(self, *, commenter_id: str, options: RequestOptions | None = None) -> CommenterExport:
-        """Everything CalmLens holds about a commenter: their details, comments and likes."""
-        merged = _merge("commenters.export", commenter_id=commenter_id)
-        return _load(CommenterExport, self._c._request("GET", self._path(merged.get("commenterId")) + "/export"))
-
-    def delete(self, *, commenter_id: str, options: RequestOptions | None = None) -> None:
-        """Erase a commenter: their details go, and their comments read as deleted."""
-        merged = _merge("commenters.delete", commenter_id=commenter_id)
-        self._c._request("DELETE", self._path(merged.get("commenterId")))
-
-    def delete_avatar(self, *, commenter_id: str, options: RequestOptions | None = None) -> Commenter:
-        """Remove a commenter's profile picture, so readers see their initial. A picture from your
-        sign-in token comes back only when the token brings a new ``avatar_url``."""
-        merged = _merge("commenters.deleteAvatar", commenter_id=commenter_id)
-        return _load(Commenter, self._c._request("DELETE", self._path(merged.get("commenterId")) + "/avatar"))
 
 
 @_resource("hashLists")

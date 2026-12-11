@@ -162,7 +162,7 @@ error_codes! {
     LensIdentifierTaken = "lens/identifier-taken", 409;
     /// `lens/identifier-reserved` (HTTP 409): The identifier belongs to a built-in lens (thumbnail, sm, md, lg, xl or 2xl). Give the lens another identifier.
     LensIdentifierReserved = "lens/identifier-reserved", 409;
-    /// `author/not-found` (HTTP 404): Author not found. CalmLens keeps a record of an author once an upload names them in `authorId`.
+    /// `author/not-found` (HTTP 404): Author not found. CalmLens keeps a record of an author once an upload names them in `authorId`, or once a reader signs in to comment.
     AuthorNotFound = "author/not-found", 404;
     /// `author/changed` (HTTP 409): The author changed after you read it. Read the author again and retry with its new `revision`.
     AuthorChanged = "author/changed", 409;
@@ -214,12 +214,10 @@ error_codes! {
     CommenterEmailCodeInvalid = "commenter/email-code-invalid", 400;
     /// `commenter/restricted` (HTTP 403): You can't comment on this site right now.
     CommenterRestricted = "commenter/restricted", 403;
-    /// `commenter/not-found` (HTTP 404): Commenter not found.
-    CommenterNotFound = "commenter/not-found", 404;
-    /// `commenter-avatar/uploads-disabled` (HTTP 403): This site doesn't let commenters upload a picture.
+    /// `commenter-avatar/uploads-disabled` (HTTP 403): This site doesn't let readers upload a picture.
     CommenterAvatarUploadsDisabled = "commenter-avatar/uploads-disabled", 403;
-    /// `commenter-avatar/changed` (HTTP 409): Your picture changed in the meantime. Reload and try again.
-    CommenterAvatarChanged = "commenter-avatar/changed", 409;
+    /// `author-avatar/changed` (HTTP 409): The picture changed in the meantime. Reload and try again.
+    AuthorAvatarChanged = "author-avatar/changed", 409;
     /// `hash-list/not-found` (HTTP 404): Hash list not found. Check the list ID in the portal.
     HashListNotFound = "hash-list/not-found", 404;
     /// `hash-list-entry/not-found` (HTTP 404): Hash list entry not found.

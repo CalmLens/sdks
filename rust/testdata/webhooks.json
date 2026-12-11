@@ -2506,6 +2506,102 @@
       "isTest": true
     },
     {
+      "name": "every event type: author.profile-changed",
+      "body": "{\"id\":\"evt_authorprofilechanged\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"author.profile-changed\",\"severity\":\"low\",\"title\":\"Priya updated their profile\",\"description\":\"Their name or picture changed on your site, and their comments profile followed.\",\"resource\":null,\"facts\":[{\"key\":\"author-id\",\"value\":\"cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C\"},{\"key\":\"site-id\",\"value\":\"site_7Wb3Xm9Rk2Lq4Vt8Np6C\"},{\"key\":\"changes\",\"value\":[\"name\"]},{\"key\":\"source\",\"value\":\"sign-in\"},{\"key\":\"name\",\"value\":\"Priya\"},{\"key\":\"avatar-url\",\"value\":null},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "secret": "key",
+      "timestamp": "1700000000",
+      "signature": "v1=dcf057fc145425d3f28c15a8e80de42e706539e60ecd1259c6b8f4aaac7c3647",
+      "now": 1700000000,
+      "expected": {
+        "id": "evt_authorprofilechanged",
+        "projectId": "project-1",
+        "actor": {
+          "type": "automated",
+          "id": null
+        },
+        "type": "author.profile-changed",
+        "severity": "low",
+        "title": "Priya updated their profile",
+        "description": "Their name or picture changed on your site, and their comments profile followed.",
+        "resource": null,
+        "facts": [
+          {
+            "key": "author-id",
+            "value": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C"
+          },
+          {
+            "key": "site-id",
+            "value": "site_7Wb3Xm9Rk2Lq4Vt8Np6C"
+          },
+          {
+            "key": "changes",
+            "value": [
+              "name"
+            ]
+          },
+          {
+            "key": "source",
+            "value": "sign-in"
+          },
+          {
+            "key": "name",
+            "value": "Priya"
+          },
+          {
+            "key": "avatar-url",
+            "value": null
+          },
+          {
+            "key": "test",
+            "value": true
+          }
+        ],
+        "createdAt": 1700000000000
+      },
+      "isTest": true
+    },
+    {
+      "name": "every event type: author.deleted",
+      "body": "{\"id\":\"evt_authordeletedxxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"author.deleted\",\"severity\":\"low\",\"title\":\"Author user-123 deleted\",\"description\":\"Their record and strikes were deleted, with a reader's profile, likes and comments.\",\"resource\":null,\"facts\":[{\"key\":\"author-id\",\"value\":\"user-123\"},{\"key\":\"site-id\",\"value\":null},{\"key\":\"deleted-by\",\"value\":\"project\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "secret": "key",
+      "timestamp": "1700000000",
+      "signature": "v1=780fb5b4e1853ead1a4b49dbc2edd58b931a1648c92732c913dddce16489659c",
+      "now": 1700000000,
+      "expected": {
+        "id": "evt_authordeletedxxxxxxx",
+        "projectId": "project-1",
+        "actor": {
+          "type": "automated",
+          "id": null
+        },
+        "type": "author.deleted",
+        "severity": "low",
+        "title": "Author user-123 deleted",
+        "description": "Their record and strikes were deleted, with a reader's profile, likes and comments.",
+        "resource": null,
+        "facts": [
+          {
+            "key": "author-id",
+            "value": "user-123"
+          },
+          {
+            "key": "site-id",
+            "value": null
+          },
+          {
+            "key": "deleted-by",
+            "value": "project"
+          },
+          {
+            "key": "test",
+            "value": true
+          }
+        ],
+        "createdAt": 1700000000000
+      },
+      "isTest": true
+    },
+    {
       "name": "every event type: project.member-joined",
       "body": "{\"id\":\"evt_projectmemberjoinedx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"user\",\"id\":\"user_4Rk9Xm2Lq7Vt3Wb8Np6C\"},\"type\":\"project.member-joined\",\"severity\":\"low\",\"title\":\"alex@example.com joined the project\",\"description\":\"Joined with the editor role.\",\"resource\":null,\"facts\":[{\"key\":\"member-user-id\",\"value\":\"user_7Tq2Wm9Lk4Xr8Vb3Np6C\"},{\"key\":\"member-name\",\"value\":\"alex@example.com\"},{\"key\":\"role\",\"value\":\"editor\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",

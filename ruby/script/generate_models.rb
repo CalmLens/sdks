@@ -30,12 +30,11 @@ module CalmLens
       'lenses.list' => 'LensPage', 'lenses.create' => 'Lens',
       'events.list' => 'EventPage',
       'authors.list' => 'AuthorPage', 'authors.retrieve' => 'Author', 'authors.listSignals' => 'AuthorSignalList',
+      'authors.export' => 'AuthorExport', 'authors.deleteAvatar' => 'Author',
       'sites.list' => 'SitePage', 'sites.retrieve' => 'Site', 'sites.importComments' => 'CommentImportResult',
       'domains.list' => 'CustomDomainPage', 'domains.retrieve' => 'CustomDomain',
       'commentThreads.list' => 'CommentThreadPage', 'commentThreads.retrieve' => 'CommentThread',
       'comments.list' => 'CommentPage', 'comments.retrieve' => 'Comment',
-      'commenters.list' => 'CommenterPage', 'commenters.retrieve' => 'Commenter', 'commenters.export' => 'CommenterExport',
-      'commenters.deleteAvatar' => 'Commenter',
       'hashLists.list' => 'HashListPage', 'hashLists.retrieve' => 'HashList',
       'hashLists.listEntries' => 'HashListEntryPage', 'hashLists.addEntry' => 'HashListEntry',
       'policies.list' => 'PolicyPage', 'policies.retrieve' => 'Policy',
@@ -49,6 +48,8 @@ module CalmLens
       'AssetTimelinePage.items' => 'MediaSegment',
       'SimilarAssets.items' => 'SimilarAsset',
       'AuthorSignalList.items' => 'AuthorSignal',
+      'Author.profile' => 'AuthorProfile',
+      'AuthorProfile.avatar' => 'AuthorAvatar',
       'Asset.classification' => 'Classification',
       'Classification.moderation' => 'Moderation',
       'Moderation::Automated.categories' => 'CategoryPolicyScore',
@@ -72,7 +73,8 @@ module CalmLens
     ENUMS = {
       'sexual-pornographic-media' => 'moderation_qualifier',
       'asset.uploaded' => 'event_type',
-      'site-id' => 'event_fact_key'
+      'site-id' => 'event_fact_key',
+      'sexual' => 'event_fact_list_item'
     }.freeze
     LONG_ENUM = 10
 

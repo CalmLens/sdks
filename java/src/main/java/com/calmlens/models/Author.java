@@ -8,7 +8,8 @@ import java.util.Optional;
 
 /**
  * The project's record of an {@code authorId} its uploads name: when CalmLens first and last saw
- * them, their strikes and their status.
+ * them, their strikes and their status. A reader of hosted Comments is an author too, with a
+ * {@link #getProfile() profile}.
  */
 public final class Author extends CalmLensObject {
   @Required private String authorId;
@@ -23,6 +24,7 @@ public final class Author extends CalmLensObject {
   @Required @JsonAdapter(EpochMillis.class) private Instant lastSeenAt;
   @Required private Integer revision;
   private AuthorSiteActivity site;
+  private AuthorProfile profile;
 
   private Author() {}
 
@@ -64,4 +66,10 @@ public final class Author extends CalmLensObject {
    *     and strikes above stay project-wide; empty otherwise
    */
   public Optional<AuthorSiteActivity> getSite() { return Optional.ofNullable(site); }
+
+  /**
+   * @return the reader's profile on hosted Comments: their display name, picture and reply-email
+   *     setting; empty for an author only uploads name
+   */
+  public Optional<AuthorProfile> getProfile() { return Optional.ofNullable(profile); }
 }

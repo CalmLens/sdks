@@ -8,7 +8,7 @@ public final class CommentListParams extends ApiParams {
   private final @Nullable String cursor;
   private final @Nullable Integer pageSize;
   private final @Nullable String threadId;
-  private final @Nullable String commenterId;
+  private final @Nullable String authorId;
   private final @Nullable CommentStatus status;
 
   private CommentListParams(Builder builder) {
@@ -16,7 +16,7 @@ public final class CommentListParams extends ApiParams {
     this.cursor = builder.cursor;
     this.pageSize = builder.pageSize;
     this.threadId = builder.threadId;
-    this.commenterId = builder.commenterId;
+    this.authorId = builder.authorId;
     this.status = builder.status;
   }
 
@@ -32,8 +32,8 @@ public final class CommentListParams extends ApiParams {
   /** @return only comments in this thread; empty when unset */
   public java.util.Optional<String> getThreadId() { return java.util.Optional.ofNullable(threadId); }
 
-  /** @return only comments by this commenter; empty when unset */
-  public java.util.Optional<String> getCommenterId() { return java.util.Optional.ofNullable(commenterId); }
+  /** @return only comments by this author, a reader's {@code cmtr_} ID; empty when unset */
+  public java.util.Optional<String> getAuthorId() { return java.util.Optional.ofNullable(authorId); }
 
   /** @return only comments with this status; empty when unset */
   public java.util.Optional<CommentStatus> getStatus() { return java.util.Optional.ofNullable(status); }
@@ -43,7 +43,7 @@ public final class CommentListParams extends ApiParams {
     private @Nullable String cursor;
     private @Nullable Integer pageSize;
     private @Nullable String threadId;
-    private @Nullable String commenterId;
+    private @Nullable String authorId;
     private @Nullable CommentStatus status;
 
     private Builder() {}
@@ -67,10 +67,10 @@ public final class CommentListParams extends ApiParams {
     public Builder setThreadId(@Nullable String value) { this.threadId = value; return this; }
 
     /**
-     * @param value only comments by this commenter; null unsets it
+     * @param value only comments by this author, a reader's {@code cmtr_} ID; null unsets it
      * @return this builder
      */
-    public Builder setCommenterId(@Nullable String value) { this.commenterId = value; return this; }
+    public Builder setAuthorId(@Nullable String value) { this.authorId = value; return this; }
 
     /**
      * @param value only comments with this status; null unsets it

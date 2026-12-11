@@ -4,7 +4,9 @@ module CalmLens
   # Authors are the project's record of each `author_id` its uploads name: when CalmLens first and
   # last saw them, their strikes (uploads whose current decision blocks or purges them) and a
   # status. Refuse new content from `suspended` and `banned` authors in your app; a `watched`
-  # author's uploads are held for review. Reach it through {ServerClient#authors}.
+  # author's uploads are held for review. A reader of hosted Comments is an author too, with a
+  # `profile`: their display name, picture and reply-email setting. Reach it through
+  # {ServerClient#authors}.
   class Authors < Resource
     # The prefix of this resource's operations in Internal::OPTION_KEYS.
     OPERATIONS = 'authors'
@@ -16,8 +18,8 @@ module CalmLens
     #   stored status, so check each author's `status`
     # @option options [String] :sort `lastSeenAt`, `createdAt`, `strikes` and `id`, at most two,
     #   comma-separated, descending when prefixed with `-`; `-lastSeenAt` by default
-    # @option options [String] :site_id only authors with uploads on this site, each with its `site`
-    #   counts; status and strikes stay project-wide
+    # @option options [String] :site_id only authors with uploads on this site or a profile there,
+    #   each with its `site` counts; status and strikes stay project-wide
     # @return [AuthorPage] {Page#auto_paging_each} fetches the rest.
     def list(**options)
       call(options, __method__) do |api, request|
@@ -50,13 +52,34 @@ module CalmLens
     end
 
     # Deletes the author's record and strikes. Their assets stay, and a later upload naming the
-    # author starts a new record.
+    # author starts a new record. A reader of hosted Comments is erased: their profile, picture and
+    # likes go, and their comments read as deleted.
     # @param author_id [String]
     # @return [nil]
     def delete(author_id, **options)
       call(with_ids(options, author_id: author_id), __method__) do |api, request|
         request('DELETE', author_path(api), request_options: request)
         nil
+      end
+    end
+
+    # Everything CalmLens holds about the author: their record and profile, and a reader's comments
+    # and likes, such as for a data access request.
+    # @param author_id [String]
+    # @return [AuthorExport]
+    def export(author_id, **options)
+      call(with_ids(options, author_id: author_id), __method__) do |api, request|
+        build(AuthorExport, request('GET', "#{author_path(api)}/export", request_options: request))
+      end
+    end
+
+    # Removes a reader's profile picture, so readers see their initial. A picture from your sign-in
+    # token comes back only when the token brings a new `avatar_url`.
+    # @param author_id [String]
+    # @return [Author]
+    def delete_avatar(author_id, **options)
+      call(with_ids(options, author_id: author_id), __method__) do |api, request|
+        build(Author, request('DELETE', "#{author_path(api)}/avatar", request_options: request))
       end
     end
 

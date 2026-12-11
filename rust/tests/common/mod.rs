@@ -60,9 +60,6 @@ pub fn iterator(
             stream(input(options).map(|o| values(client.comment_threads().iterate(o))))
         }
         "comments.iterate" => stream(input(options).map(|o| values(client.comments().iterate(o)))),
-        "commenters.iterate" => {
-            stream(input(options).map(|o| values(client.commenters().iterate(o))))
-        }
         "hashLists.iterate" => {
             stream(input(options).map(|o| values(client.hash_lists().iterate(o))))
         }
@@ -108,7 +105,7 @@ pub async fn invoke(
     options: Value,
 ) -> calmlens::Result<Value> {
     match operation.split_once('.').map(|(resource, _)| resource) {
-        Some("sites" | "domains" | "commentThreads" | "comments" | "commenters") => {
+        Some("sites" | "domains" | "commentThreads" | "comments") => {
             invoke_comments(client, operation, options).await
         }
         _ => invoke_operation(client, operation, options).await,
@@ -142,11 +139,6 @@ fn invoke_comments<'a>(
         "comments.list" => call!(client.comments().list(input(options)?)),
         "comments.retrieve" => call!(client.comments().retrieve(input(options)?)),
         "comments.update" => call!(client.comments().update(input(options)?)),
-        "commenters.list" => call!(client.commenters().list(input(options)?)),
-        "commenters.retrieve" => call!(client.commenters().retrieve(input(options)?)),
-        "commenters.export" => call!(client.commenters().export(input(options)?)),
-        "commenters.delete" => call!(client.commenters().delete(input(options)?)),
-        "commenters.deleteAvatar" => call!(client.commenters().delete_avatar(input(options)?)),
         _ => boxed(move || async move {
             Err(calmlens::Error::new(
                 "sdk/unsupported-operation",
@@ -210,6 +202,8 @@ fn invoke_operation<'a>(
         "authors.update" => call!(client.authors().update(input(options)?)),
         "authors.listSignals" => call!(client.authors().list_signals(input(options)?)),
         "authors.delete" => call!(client.authors().delete(input(options)?)),
+        "authors.export" => call!(client.authors().export(input(options)?)),
+        "authors.deleteAvatar" => call!(client.authors().delete_avatar(input(options)?)),
         "hashLists.list" => call!(client.hash_lists().list(input(options)?)),
         "hashLists.retrieve" => call!(client.hash_lists().retrieve(input(options)?)),
         "hashLists.create" => call!(client.hash_lists().create(input(options)?)),

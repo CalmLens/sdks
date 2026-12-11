@@ -107,9 +107,8 @@ export declare const PUBLIC_ERROR_CODES: {
   readonly COMMENTER_SIGN_IN_DISABLED: RequestErrorCode;
   readonly COMMENTER_EMAIL_CODE_INVALID: RequestErrorCode;
   readonly COMMENTER_RESTRICTED: RequestErrorCode;
-  readonly COMMENTER_NOT_FOUND: RequestErrorCode;
   readonly COMMENTER_AVATAR_UPLOADS_DISABLED: RequestErrorCode;
-  readonly COMMENTER_AVATAR_CHANGED: RequestErrorCode;
+  readonly AUTHOR_AVATAR_CHANGED: RequestErrorCode;
   readonly HASH_LIST_NOT_FOUND: RequestErrorCode;
   readonly HASH_LIST_ENTRY_NOT_FOUND: RequestErrorCode;
   readonly HASH_LIST_LIMIT_REACHED: RequestErrorCode;

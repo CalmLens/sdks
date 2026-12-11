@@ -74,7 +74,6 @@ module CalmLens
         'POST sites/*/comment-imports' => 'sites.importComments',
         'GET sites/*/comment-threads' => 'commentThreads.list',
         'GET sites/*/comments' => 'comments.list',
-        'GET sites/*/commenters' => 'commenters.list',
         'PATCH comment-threads/*' => 'commentThreads.update',
         'PATCH comments/*' => 'comments.update'
       }.freeze

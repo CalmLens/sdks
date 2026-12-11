@@ -1,5 +1,5 @@
 import "./AssetModerationDecision-FHfrXwfG.js";
-import { i as EventFacts, s as EventType } from "./EventCatalog-DnRFBTG1.js";
+import { i as EventFacts, s as EventType } from "./EventCatalog-nb6xrGgy.js";
 import * as zod from "zod";
 declare const ACTOR_SCHEMA: zod.ZodObject<{
   type: zod.ZodEnum<{
@@ -65,6 +65,8 @@ declare const EVENT_SCHEMA: zod.ZodObject<{
     "asset.tagged": "asset.tagged";
     "asset.trashed": "asset.trashed";
     "asset.uploaded": "asset.uploaded";
+    "author.deleted": "author.deleted";
+    "author.profile-changed": "author.profile-changed";
     "author.signal-detected": "author.signal-detected";
     "author.status-changed": "author.status-changed";
     "connector.disabled": "connector.disabled";
@@ -140,6 +142,8 @@ declare const PUBLIC_EVENT_SCHEMA: zod.ZodObject<{
     "asset.tagged": "asset.tagged";
     "asset.trashed": "asset.trashed";
     "asset.uploaded": "asset.uploaded";
+    "author.deleted": "author.deleted";
+    "author.profile-changed": "author.profile-changed";
     "author.signal-detected": "author.signal-detected";
     "author.status-changed": "author.status-changed";
     "connector.disabled": "connector.disabled";

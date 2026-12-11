@@ -11,7 +11,7 @@ module CalmLens
     # @option options [String] :cursor the previous page's `next_cursor`
     # @option options [Integer] :page_size 1 to 100, default 50
     # @option options [String] :thread_id one thread's comments
-    # @option options [String] :commenter_id one commenter's comments
+    # @option options [String] :author_id one reader's comments, by their author ID (`cmtr_…`)
     # @option options [String] :status `published`, `limited`, `pending`, `removed` or `deleted`
     # @return [CommentPage] {Page#auto_paging_each} fetches the rest.
     def list(site_id, **options)

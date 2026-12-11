@@ -172,11 +172,10 @@ final class MockServerClient
         'assets.uploadPart', 'assets.move', 'assets.retry', 'assets.decide', 'assets.requestReview', 'assets.removeContent', 'assets.delete',
         'assets.restore', 'assets.listVersions', 'assets.eachVersion', 'assets.batch', 'text.classify', 'cdn.serve', 'cdn.getAssetInfo', 'events.list', 'events.retrieveAsset', 'folders.list', 'folders.each',
         'folders.retrieve', 'folders.create', 'folders.update', 'folders.delete', 'folders.move', 'authors.list',
-        'authors.retrieve', 'authors.listSignals', 'authors.update', 'authors.delete', 'sites.list', 'sites.each', 'sites.create', 'sites.retrieve',
+        'authors.retrieve', 'authors.listSignals', 'authors.update', 'authors.delete', 'authors.export', 'authors.deleteAvatar', 'sites.list', 'sites.each', 'sites.create', 'sites.retrieve',
         'sites.update', 'sites.delete', 'sites.listAssets', 'sites.listAuthors', 'sites.listUploaders', 'sites.importComments', 'domains.list', 'domains.each', 'domains.create', 'domains.retrieve',
         'domains.update', 'domains.delete', 'commentThreads.list', 'commentThreads.each', 'commentThreads.retrieve',
-        'commentThreads.update', 'comments.list', 'comments.each', 'comments.retrieve', 'comments.update', 'commenters.list',
-        'commenters.each', 'commenters.retrieve', 'commenters.export', 'commenters.delete', 'commenters.deleteAvatar', 'hashLists.list', 'hashLists.each',
+        'commentThreads.update', 'comments.list', 'comments.each', 'comments.retrieve', 'comments.update', 'hashLists.list', 'hashLists.each',
         'hashLists.retrieve', 'hashLists.create', 'hashLists.update', 'hashLists.delete', 'hashLists.listEntries', 'hashLists.eachEntry',
         'hashLists.addEntry', 'hashLists.removeEntry', 'policies.list', 'policies.each', 'policies.retrieve', 'policies.create',
         'policies.update', 'policies.reset', 'policies.upgrade', 'policies.setAutomaticUpdates', 'policies.delete',
@@ -228,8 +227,9 @@ final class MockServerClient
      */
     public array $comments = [];
     /**
-     * @var array<string, array> Commenters by ID, oldest first: the API's fields but `externalId`
-     *   and `publishedComments`, with `subject` (`sso:<your user's ID>`).
+     * @var array<string, array> Readers of hosted Comments by their author ID (`cmtr_…`), oldest
+     *   first: their profile's fields but `externalId` and `publishedComments`, with `id`,
+     *   `subject` (`sso:<your user's ID>`) and `lastSeenAt`. Each also has an author record.
      */
     public array $commenters = [];
     /** @var array<string, array> Hash lists by ID, oldest first. */
@@ -945,6 +945,12 @@ final class MockServerClient
                 $name = ['GET' => 'retrieve', 'PATCH' => 'update', 'DELETE' => 'delete'][$method] ?? null;
                 return $name === null ? [] : ["authors.$name"];
             }
+            if (($parts[2] ?? null) === 'authors' && count($parts) === 5) {
+                $name = ['GET export' => 'export', 'DELETE avatar' => 'deleteAvatar'][$method . ' ' . $parts[4]] ?? null;
+                if ($name !== null) {
+                    return ["authors.$name"];
+                }
+            }
             if (self::isAuthorSignalsRoute($method, $parts)) {
                 return ['authors.listSignals'];
             }
@@ -1013,15 +1019,13 @@ final class MockServerClient
         if ($resource === 'hash-list-entries' && isset($parts[1])) {
             return $method === 'DELETE' && $suffix === '' ? ['hashLists.removeEntry'] : [];
         }
-        if (in_array($resource, ['sites', 'comment-threads', 'comments', 'commenters'], true) && isset($parts[1]) && count($parts) <= 3) {
+        if (in_array($resource, ['sites', 'comment-threads', 'comments'], true) && isset($parts[1]) && count($parts) <= 3) {
             $name = match ($resource) {
                 'sites' => ['GET ' => ['sites.retrieve'], 'PATCH ' => ['sites.update'], 'DELETE ' => ['sites.delete'],
                     'POST comment-imports' => ['sites.importComments'], 'GET comment-threads' => ['commentThreads.list', 'commentThreads.each'],
-                    'GET comments' => ['comments.list', 'comments.each'], 'GET commenters' => ['commenters.list', 'commenters.each']],
+                    'GET comments' => ['comments.list', 'comments.each']],
                 'comment-threads' => ['GET ' => ['commentThreads.retrieve'], 'PATCH ' => ['commentThreads.update']],
-                'comments' => ['GET ' => ['comments.retrieve'], 'PATCH ' => ['comments.update']],
-                default => ['GET ' => ['commenters.retrieve'], 'GET export' => ['commenters.export'], 'DELETE ' => ['commenters.delete'],
-                    'DELETE avatar' => ['commenters.deleteAvatar']],
+                default => ['GET ' => ['comments.retrieve'], 'PATCH ' => ['comments.update']],
             };
             return $name[$method . ' ' . $suffix] ?? [];
         }
@@ -1352,6 +1356,13 @@ final class MockServerClient
             if (($parts[2] ?? null) === 'authors' && count($parts) === 4) {
                 return $this->authorRoute($method, $parts[3], $json);
             }
+            if (($parts[2] ?? null) === 'authors' && count($parts) === 5 && $method === 'GET' && $parts[4] === 'export') {
+                return $this->exportAuthor($parts[3]);
+            }
+            if (($parts[2] ?? null) === 'authors' && count($parts) === 5 && $method === 'DELETE' && $parts[4] === 'avatar') {
+                // The mock keeps no pictures, so there is none to remove.
+                return $this->toAuthor($this->author($parts[3]));
+            }
             if (self::isAuthorSignalsRoute($method, $parts)) {
                 // Like the API; the mock records no signals, so a known author has none.
                 $this->author($parts[3]);
@@ -1430,9 +1441,6 @@ final class MockServerClient
         }
         if (($parts[0] ?? null) === 'comments' && isset($parts[1]) && !isset($parts[2])) {
             return $this->commentRoute($method, $parts[1], $json);
-        }
-        if (($parts[0] ?? null) === 'commenters' && isset($parts[1]) && count($parts) <= 3) {
-            return $this->commenterRoute($method, $parts[1], $parts[2] ?? '');
         }
         if (($parts[0] ?? null) === 'hash-list-entries' && isset($parts[1]) && !isset($parts[2]) && $method === 'DELETE') {
             if (!isset($this->hashListEntries[$parts[1]])) {
@@ -3752,13 +3760,53 @@ final class MockServerClient
             'statusActor' => $ended ? null : $author['statusActor'],
             'statusChangedAt' => $ended ? $author['statusUntil'] : $author['statusChangedAt'],
             ...$this->strikes($author), 'firstSeenAt' => $author['createdAt'], 'lastSeenAt' => $author['lastSeenAt'],
-            'revision' => $author['revision']];
+            'revision' => $author['revision'], 'profile' => $this->profile($author['authorId'])];
+    }
+
+    /**
+     * The profile hosted Comments keeps for a reader, whose author ID is their commenter ID, with
+     * their visible comments counted, or null for an author only uploads name.
+     */
+    private function profile(string $authorId): ?array
+    {
+        $commenter = $this->commenters[$authorId] ?? null;
+        if ($commenter === null) {
+            return null;
+        }
+        $published = 0;
+        foreach ($this->comments as $comment) {
+            if ($comment['commenterId'] === $authorId && self::isVisibleStatus($comment['status'])) {
+                $published++;
+            }
+        }
+        return ['siteId' => $commenter['siteId'],
+            'externalId' => str_starts_with($commenter['subject'], 'sso:') ? substr($commenter['subject'], 4) : null,
+            // The mock imports and moderates no pictures.
+            'name' => $commenter['name'], 'avatar' => null, 'email' => $commenter['email'],
+            'replyEmails' => $commenter['replyEmails'], 'publishedComments' => $published, 'createdAt' => $commenter['createdAt']];
+    }
+
+    /**
+     * `GET /projects/:projectId/authors/:authorId/export`: the author, and a reader's comments but
+     * deleted ones, oldest first. The mock records no likes.
+     */
+    private function exportAuthor(string $authorId): array
+    {
+        $author = $this->toAuthor($this->author($authorId));
+        $comments = array_values(array_filter($this->comments, fn (array $comment) => $comment['commenterId'] === $authorId
+            && $comment['status'] !== 'deleted'));
+        usort($comments, fn (array $a, array $b) => [$a['createdAt'], $a['id']] <=> [$b['createdAt'], $b['id']]);
+        return ['author' => $author, 'comments' => array_map(fn (array $comment) => [
+            'id' => $comment['id'], 'threadKey' => $this->commentThreads[$comment['threadId']]['key'] ?? '',
+            'threadUrl' => $this->commentThreads[$comment['threadId']]['url'] ?? null, 'parentId' => $comment['parentId'],
+            'body' => $comment['body'], 'status' => $comment['status'], 'createdAt' => $comment['createdAt'],
+            'editedAt' => $comment['editedAt']], $comments), 'likes' => []];
     }
 
     /**
      * `GET /projects/:projectId/authors`: most recently seen first unless `sort` (`lastSeenAt`,
      * `createdAt`, `strikes` and `id`) says otherwise, filtered by stored `status`. With `siteId`,
-     * only the authors with uploads from the site, each with its `site` counts: like the API, those
+     * only the authors with uploads from the site or a profile there, each with its `site` counts: like the API, those
      * counts order the page, while each author's status and strikes stay project-wide.
      */
     private function listAuthors(array $query): array
@@ -3788,8 +3836,8 @@ final class MockServerClient
     }
 
     /**
-     * Each author's uploads from a site since the author's record began: when they were first and
-     * last seen there, and their strikes there.
+     * Each author's uploads from a site since the author's record began, and the site's readers:
+     * when they were first and last seen there, and their strikes there.
      *
      * @return array<string, array{siteId: string, strikes: int, firstSeenAt: int, lastSeenAt: int}>
      */
@@ -3811,6 +3859,17 @@ final class MockServerClient
             }
             $activity[$author['authorId']] = $seen;
         }
+        // A reader is seen on their site from their first sign-in or import.
+        foreach ($this->commenters as $commenter) {
+            if ($commenter['siteId'] !== $siteId || !isset($this->authors[$commenter['id']])) {
+                continue;
+            }
+            $seen = $activity[$commenter['id']] ?? ['siteId' => $siteId, 'strikes' => 0, 'firstSeenAt' => $commenter['createdAt'],
+                'lastSeenAt' => $commenter['createdAt']];
+            $seen['firstSeenAt'] = min($seen['firstSeenAt'], $commenter['createdAt']);
+            $seen['lastSeenAt'] = max($seen['lastSeenAt'], $commenter['createdAt']);
+            $activity[$commenter['id']] = $seen;
+        }
         return $activity;
     }
 
@@ -3820,7 +3879,10 @@ final class MockServerClient
         return $method === 'GET' && count($parts) === 5 && $parts[2] === 'authors' && $parts[4] === 'signals';
     }
 
-    /** GET, PATCH and DELETE /projects/:projectId/authors/:authorId, like the API. */
+    /**
+     * GET, PATCH and DELETE /projects/:projectId/authors/:authorId, like the API. Deleting a reader
+     * erases them: their profile goes and their comments become deleted placeholders with no text.
+     */
     private function authorRoute(string $method, string $authorId, array $json): ?array
     {
         switch ($method) {
@@ -3831,6 +3893,16 @@ final class MockServerClient
             case 'DELETE':
                 $this->author($authorId);
                 unset($this->authors[$authorId]);
+                if (!isset($this->commenters[$authorId])) {
+                    return null;
+                }
+                unset($this->commenters[$authorId]);
+                $now = ($this->now)();
+                foreach ($this->comments as $id => $comment) {
+                    if ($comment['commenterId'] === $authorId && $comment['status'] !== 'deleted') {
+                        $this->comments[$id] = ['status' => 'deleted', 'body' => '', 'removedBy' => null, 'updatedAt' => $now] + $comment;
+                    }
+                }
                 return null;
         }
         throw new \LogicException("MockServerClient does not emulate $method on an author; enqueue a response for it");
@@ -4245,11 +4317,6 @@ final class MockServerClient
         return $this->comments[$commentId] ?? self::fail(ErrorCodes::COMMENT_NOT_FOUND, null, 'Comment not found.');
     }
 
-    private function commenter(string $commenterId): array
-    {
-        return $this->commenters[$commenterId] ?? self::fail(ErrorCodes::COMMENTER_NOT_FOUND, null, 'Commenter not found.');
-    }
-
     /**
      * Checks a list query that takes only `cursor`, `pageSize` and `$filters`: any other key is
      * `validation/unknown-field`, then the page size is checked.
@@ -4281,7 +4348,7 @@ final class MockServerClient
         $site = ['id' => ($this->createId)('site'), 'projectId' => $this->projectId, 'name' => $name, 'origins' => $origins,
             'defaultFolderId' => $folderId, 'humanCheck' => $humanCheck, 'comments' => self::resolveCommentSettings($comments),
             'theme' => array_replace(self::DEFAULT_SITE_THEME, $theme ?? []),
-            // The mock makes no avatar uploader: its commenters never have pictures.
+            // The mock makes no avatar uploader: its readers never have pictures.
             'avatarUploaderId' => null, 'createdAt' => $now, 'updatedAt' => $now, 'revision' => 1];
         // Like the API, a new site is 201 Created.
         $this->status = 201;
@@ -4334,13 +4401,6 @@ final class MockServerClient
                 return $this->listCommentThreads($siteId, $query);
             case 'GET comments':
                 return $this->listComments($siteId, $query);
-            case 'GET commenters':
-                self::checkCursorQuery($query);
-                $this->site($siteId);
-                $page = $this->page(array_filter($this->commenters, fn (array $commenter) => $commenter['siteId'] === $siteId), $query,
-                    "commenters:$siteId");
-                $page['items'] = array_map(fn (array $commenter) => $this->toCommenter($commenter), $page['items']);
-                return $page;
         }
         throw new \LogicException("MockServerClient does not emulate $method $suffix for a site; enqueue a response for it");
     }
@@ -4519,7 +4579,7 @@ final class MockServerClient
      * `POST /sites/:siteId/comment-imports`, line by line in order, like the API: a line imported
      * before is skipped; otherwise its thread is found by key (or created), and a reply whose
      * parent isn't imported in that thread fails with `comment/parent-not-found`. Each source
-     * author is the site's commenter for their ID, as if they had signed in with it.
+     * author is a reader of the site for their ID, as if they had signed in with it, and so an author.
      */
     private function importComments(string $siteId, array $json): array
     {
@@ -4613,8 +4673,8 @@ final class MockServerClient
         }
         $id = ($this->createId)('cmtr');
         $this->commenters[$id] = ['id' => $id, 'siteId' => $siteId, 'subject' => $subject, 'name' => $name,
-            'avatar' => null, 'email' => $author['email'], 'replyEmails' => true, 'createdAt' => $seenAt,
-            'lastSeenAt' => $seenAt];
+            'email' => $author['email'], 'replyEmails' => true, 'createdAt' => $seenAt, 'lastSeenAt' => $seenAt];
+        $this->touchAuthor($id, $seenAt);
         return $id;
     }
 
@@ -4705,18 +4765,18 @@ final class MockServerClient
             'createdAt' => $comment['createdAt'], 'editedAt' => $comment['editedAt']];
     }
 
-    /** `GET /sites/:siteId/comments`: newest first, in any status, by thread, commenter or status. */
+    /** `GET /sites/:siteId/comments`: newest first, in any status, by thread, author or status. */
     private function listComments(string $siteId, array $query): array
     {
-        self::checkCursorQuery($query, ['threadId', 'commenterId', 'status']);
+        self::checkCursorQuery($query, ['threadId', 'authorId', 'status']);
         $threadId = $query['threadId'] ?? null;
-        $commenterId = $query['commenterId'] ?? null;
+        $authorId = $query['authorId'] ?? null;
         $status = $query['status'] ?? null;
         if ($threadId !== null && (!is_string($threadId) || !preg_match('/^cthr_[0-9A-Za-z]{20}$/D', $threadId))) {
             self::invalid(ErrorCodes::VALIDATION_INVALID_FORMAT, 'threadId', $threadId);
         }
-        if ($commenterId !== null && (!is_string($commenterId) || !preg_match('/^cmtr_[0-9A-Za-z]{20}$/D', $commenterId))) {
-            self::invalid(ErrorCodes::VALIDATION_INVALID_FORMAT, 'commenterId', $commenterId);
+        if ($authorId !== null && (!is_string($authorId) || !preg_match('/^cmtr_[0-9A-Za-z]{20}$/D', $authorId))) {
+            self::invalid(ErrorCodes::VALIDATION_INVALID_FORMAT, 'authorId', $authorId);
         }
         if ($status !== null) {
             self::checkEnum($status, 'status', self::COMMENT_STATUSES);
@@ -4724,9 +4784,9 @@ final class MockServerClient
         $this->site($siteId);
         $comments = array_filter($this->comments, fn (array $comment) => $comment['siteId'] === $siteId
             && ($threadId === null || $comment['threadId'] === $threadId)
-            && ($commenterId === null || $comment['commenterId'] === $commenterId)
+            && ($authorId === null || $comment['commenterId'] === $authorId)
             && ($status === null || $comment['status'] === $status));
-        $page = $this->page($comments, $query, "comments:$siteId:" . ($threadId ?? '') . ':' . ($commenterId ?? '') . ':' . ($status ?? ''));
+        $page = $this->page($comments, $query, "comments:$siteId:" . ($threadId ?? '') . ':' . ($authorId ?? '') . ':' . ($status ?? ''));
         $page['items'] = array_map(fn (array $comment) => $this->toComment($comment), $page['items']);
         return $page;
     }
@@ -4759,59 +4819,6 @@ final class MockServerClient
         }
         $comment['updatedAt'] = ($this->now)();
         return $this->toComment($this->comments[$commentId] = $comment);
-    }
-
-    /** The commenter as the API returns it, with their visible comments counted. */
-    private function toCommenter(array $commenter): array
-    {
-        $published = 0;
-        foreach ($this->comments as $comment) {
-            if ($comment['commenterId'] === $commenter['id'] && self::isVisibleStatus($comment['status'])) {
-                $published++;
-            }
-        }
-        return ['id' => $commenter['id'], 'siteId' => $commenter['siteId'],
-            'externalId' => str_starts_with($commenter['subject'], 'sso:') ? substr($commenter['subject'], 4) : null,
-            'name' => $commenter['name'], 'avatar' => $commenter['avatar'], 'email' => $commenter['email'],
-            'replyEmails' => $commenter['replyEmails'], 'publishedComments' => $published, 'createdAt' => $commenter['createdAt'],
-            'lastSeenAt' => $commenter['lastSeenAt']];
-    }
-
-    /**
-     * GET and DELETE /commenters/:commenterId, its export (without deleted comments) and DELETE its avatar, like the API. Deleting a commenter
-     * deletes their author record, and their comments become deleted placeholders with no text.
-     */
-    private function commenterRoute(string $method, string $commenterId, string $suffix): ?array
-    {
-        switch ($method . ' ' . $suffix) {
-            case 'GET ':
-                return $this->toCommenter($this->commenter($commenterId));
-            case 'GET export':
-                $commenter = $this->commenter($commenterId);
-                $comments = array_values(array_filter($this->comments, fn (array $comment) => $comment['commenterId'] === $commenterId
-                    && $comment['status'] !== 'deleted'));
-                usort($comments, fn (array $a, array $b) => [$a['createdAt'], $a['id']] <=> [$b['createdAt'], $b['id']]);
-                return ['commenter' => $this->toCommenter($commenter), 'comments' => array_map(fn (array $comment) => [
-                    'id' => $comment['id'], 'threadKey' => $this->commentThreads[$comment['threadId']]['key'] ?? '',
-                    'threadUrl' => $this->commentThreads[$comment['threadId']]['url'] ?? null, 'parentId' => $comment['parentId'],
-                    'body' => $comment['body'], 'status' => $comment['status'], 'createdAt' => $comment['createdAt'],
-                    'editedAt' => $comment['editedAt']], $comments), 'likes' => []];
-            case 'DELETE ':
-                $this->commenter($commenterId);
-                unset($this->commenters[$commenterId], $this->authors[$commenterId]);
-                $now = ($this->now)();
-                foreach ($this->comments as $id => $comment) {
-                    if ($comment['commenterId'] === $commenterId && $comment['status'] !== 'deleted') {
-                        $this->comments[$id] = ['status' => 'deleted', 'body' => '', 'removedBy' => null, 'updatedAt' => $now] + $comment;
-                    }
-                }
-                return null;
-            case 'DELETE avatar':
-                $this->commenter($commenterId);
-                $this->commenters[$commenterId]['avatar'] = null;
-                return $this->toCommenter($this->commenters[$commenterId]);
-        }
-        throw new \LogicException("MockServerClient does not emulate $method $suffix for a commenter; enqueue a response for it");
     }
 
     /** GET, PATCH and DELETE /hash-lists/:id and its entries, like the API. Deleting a list deletes its entries. */

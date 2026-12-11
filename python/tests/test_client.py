@@ -980,7 +980,7 @@ class AsyncClientTests(unittest.TestCase):
         sync = CalmLensServerClient(api_key="k", project_id="p")
         async_client = calmlens.AsyncCalmLensServerClient.from_client(sync)
         namespaces = ["assets", "folders", "hash_lists", "authors", "upload_tokens", "commenter_tokens", "sites",
-                      "comment_threads", "comments", "commenters", "policies", "lenses", "uploaders",
+                      "comment_threads", "comments", "policies", "lenses", "uploaders",
                       "project_settings", "metadata_fields", "text", "events", "cdn"]
         pairs = [(sync, async_client, name) for name in ("ensure_lens", "ensure_lenses", "request")]
         for namespace in namespaces:

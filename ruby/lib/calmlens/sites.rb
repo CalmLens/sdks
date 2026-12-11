@@ -65,7 +65,7 @@ module CalmLens
       end
     end
 
-    # Deletes a site with its threads, comments and commenters. Their uploads stay.
+    # Deletes a site with its threads, comments and readers' profiles. Uploads and authors stay.
     # @param site_id [String]
     # @return [nil]
     def delete(site_id, **options)

@@ -1669,6 +1669,91 @@ type Author struct {
 	// Site is the author's uploads on one site, present when the list is filtered by site.
 	// Status and Strikes above stay project-wide.
 	Site *AuthorSiteActivity `json:"site,omitempty"`
+	// Profile is a reader's hosted Comments profile, nil for an author only uploads name.
+	Profile *AuthorProfile `json:"profile"`
+	APIResource
+}
+
+// AuthorProfile is the profile hosted Comments keeps for a reader: their display name, picture
+// and reply-email setting.
+type AuthorProfile struct {
+	responseJSON
+	// SiteID is the site the reader comments on.
+	SiteID string `json:"siteId"`
+	// ExternalID is your user's ID for a reader signed in with a commenter token, nil otherwise.
+	ExternalID *string `json:"externalId"`
+	Name       string  `json:"name"`
+	// Avatar is their profile picture, nil when they have none.
+	Avatar      *AuthorAvatar `json:"avatar"`
+	Email       *string       `json:"email"`
+	ReplyEmails bool          `json:"replyEmails"`
+	// PublishedComments counts their comments readers can see.
+	PublishedComments int   `json:"publishedComments"`
+	CreatedAt         int64 `json:"createdAt"`
+}
+
+// AuthorAvatarSource is where a reader's profile picture came from.
+type AuthorAvatarSource string
+
+// Author avatar sources.
+const (
+	// AuthorAvatarSourceUpload is a picture the reader uploaded.
+	AuthorAvatarSourceUpload AuthorAvatarSource = "upload"
+	// AuthorAvatarSourceSSO is a picture imported from your commenter token's AvatarURL.
+	AuthorAvatarSourceSSO AuthorAvatarSource = "sso"
+)
+
+// AuthorAvatarStatus is whether readers see a profile picture.
+type AuthorAvatarStatus string
+
+// Author avatar statuses.
+const (
+	// AuthorAvatarStatusPending is a picture still being checked.
+	AuthorAvatarStatusPending AuthorAvatarStatus = "pending"
+	// AuthorAvatarStatusAllowed is a picture readers see.
+	AuthorAvatarStatusAllowed AuthorAvatarStatus = "allowed"
+	// AuthorAvatarStatusBlocked is a picture readers don't see.
+	AuthorAvatarStatusBlocked AuthorAvatarStatus = "blocked"
+)
+
+// AuthorAvatar is a reader's profile picture.
+type AuthorAvatar struct {
+	responseJSON
+	// AssetID is the picture's upload, through the site's avatar uploader.
+	AssetID string             `json:"assetId"`
+	Source  AuthorAvatarSource `json:"source"`
+	Status  AuthorAvatarStatus `json:"status"`
+	// URL is its CDN URL, when its status is allowed.
+	URL *string `json:"url"`
+}
+
+// ExportedComment is one of an exported author's comments, with its thread's key and URL.
+type ExportedComment struct {
+	responseJSON
+	ID        string        `json:"id"`
+	ThreadKey string        `json:"threadKey"`
+	ThreadURL *string       `json:"threadUrl"`
+	ParentID  *string       `json:"parentId"`
+	Body      string        `json:"body"`
+	Status    CommentStatus `json:"status"`
+	CreatedAt int64         `json:"createdAt"`
+	EditedAt  *int64        `json:"editedAt"`
+}
+
+// ExportedLike is a comment an exported author liked, and when.
+type ExportedLike struct {
+	responseJSON
+	CommentID string `json:"commentId"`
+	CreatedAt int64  `json:"createdAt"`
+}
+
+// AuthorExport is everything CalmLens holds about an author: their record and profile, and a
+// reader's comments (oldest first) and likes.
+type AuthorExport struct {
+	responseJSON
+	Author   Author            `json:"author"`
+	Comments []ExportedComment `json:"comments"`
+	Likes    []ExportedLike    `json:"likes"`
 	APIResource
 }
 

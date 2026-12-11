@@ -7,7 +7,7 @@ namespace CalmLens\Model;
 use CalmLens\CalmLensObject;
 
 /**
- * One of an exported commenter's comments, with its thread's key and URL.
+ * One of an exported author's comments, with its thread's key and URL.
  *
  * @property-read string $id
  * @property-read string $threadKey
@@ -18,6 +18,6 @@ use CalmLens\CalmLensObject;
  * @property-read int $createdAt
  * @property-read null|int $editedAt
  */
-final class CommenterExportComment extends CalmLensObject
+final class ExportedComment extends CalmLensObject
 {
 }

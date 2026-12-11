@@ -709,7 +709,8 @@ impl ServerClient {
     pub fn folders(&self) -> FoldersClient<'_> {
         FoldersClient(self)
     }
-    /// Author operations: the project's record of each `author_id` its uploads name.
+    /// Author operations: the project's record of each `author_id` its uploads name and of each
+    /// reader of hosted Comments, with their profile.
     pub fn authors(&self) -> AuthorsClient<'_> {
         AuthorsClient(self)
     }
@@ -729,10 +730,6 @@ impl ServerClient {
     /// A site's comments, in any status, for moderators.
     pub fn comments(&self) -> CommentsClient<'_> {
         CommentsClient(self)
-    }
-    /// The people who comment on a site.
-    pub fn commenters(&self) -> CommentersClient<'_> {
-        CommentersClient(self)
     }
     /// Hash list operations.
     pub fn hash_lists(&self) -> HashListsClient<'_> {
@@ -2422,7 +2419,9 @@ impl FoldersClient<'_> {
 ///
 /// Authors are the project's record of each `author_id` its uploads name: when CalmLens first and
 /// last saw them, their strikes (uploads whose current decision blocks or purges them) and a
-/// status. Refuse new content from `suspended` and `banned` authors in your app.
+/// status. Refuse new content from `suspended` and `banned` authors in your app. A reader of
+/// hosted Comments is an author too, with a `profile`: their display name, picture and
+/// reply-email setting.
 #[derive(Debug, Clone, Copy)]
 pub struct AuthorsClient<'a>(&'a ServerClient);
 impl AuthorsClient<'_> {
@@ -2431,7 +2430,8 @@ impl AuthorsClient<'_> {
     }
     /// One page of the project's authors, most recently seen first unless `sort` says
     /// otherwise. `status` matches the stored status, so check each author's `status`; `site_id`
-    /// keeps the authors with uploads on that site, each with its `site` counts. Pass the
+    /// keeps the authors with uploads or a reader's profile on that site, each with its `site`
+    /// counts. Pass the
     /// page's `next_cursor` as `cursor` for the next page.
     pub async fn list(&self, options: ListAuthors) -> Result<AuthorPage> {
         let mut query = Query::default();
@@ -2483,13 +2483,38 @@ impl AuthorsClient<'_> {
             .await
     }
     /// Deletes the author's record and strikes. Their assets stay; a later upload naming the
-    /// author starts a new record.
+    /// author starts a new record. A reader of hosted Comments is erased: their profile,
+    /// picture and likes go, and their comments read as deleted. Records an `author.deleted`
+    /// event.
     pub async fn delete(&self, options: AuthorId) -> Result<()> {
         let path = self.path(&options.author_id)?;
         self.0
             .call_empty(
                 self.0
                     .prepare_for("authors.delete", Method::DELETE, &path, &[])?,
+            )
+            .await
+    }
+    /// Everything CalmLens holds about the author: their record and profile, and a reader's
+    /// comments (oldest first) and likes, such as for a data access request.
+    pub async fn export(&self, options: AuthorId) -> Result<AuthorExport> {
+        let path = format!("{}/export", self.path(&options.author_id)?);
+        self.0
+            .call(
+                self.0
+                    .prepare_for("authors.export", Method::GET, &path, &[])?,
+            )
+            .await
+    }
+    /// Removes a reader's profile picture, so readers see their initial. A picture from your
+    /// commenter token comes back only when the token brings a new `avatar_url`. Records an
+    /// `author.profile-changed` event.
+    pub async fn delete_avatar(&self, options: AuthorId) -> Result<Author> {
+        let path = format!("{}/avatar", self.path(&options.author_id)?);
+        self.0
+            .call(
+                self.0
+                    .prepare_for("authors.deleteAvatar", Method::DELETE, &path, &[])?,
             )
             .await
     }
@@ -2576,8 +2601,8 @@ impl SitesClient<'_> {
             .json(&options)?;
         self.0.call(request).await
     }
-    /// Deletes a site with its comment threads, comments and commenters. The comments' uploads
-    /// stay in the project.
+    /// Deletes a site with its comment threads, comments and readers' profiles. The comments'
+    /// uploads and the readers' author records stay in the project.
     pub async fn delete(&self, options: SiteId) -> Result<()> {
         let path = Self::path(&options.site_id)?;
         self.0
@@ -2821,7 +2846,7 @@ impl CommentsClient<'_> {
         query.opt("cursor", options.cursor.as_ref());
         query.opt("pageSize", options.page_size);
         query.opt("threadId", options.thread_id.as_ref());
-        query.opt("commenterId", options.commenter_id.as_ref());
+        query.opt("authorId", options.author_id.as_ref());
         query.opt("status", options.status.as_ref());
         let request = self
             .0
@@ -2871,96 +2896,6 @@ impl CommentsClient<'_> {
             .prepare_for("comments.update", Method::PATCH, &path, &[])?
             .json(&options)?;
         self.0.call(request).await
-    }
-}
-
-/// Commenter operations. Get it from [`ServerClient::commenters`].
-///
-/// The people who comment on a site. A commenter's ID is also their `author_id` in
-/// [`AuthorsClient`], which holds their strikes and status.
-#[derive(Debug, Clone, Copy)]
-pub struct CommentersClient<'a>(&'a ServerClient);
-impl CommentersClient<'_> {
-    fn path(commenter_id: &str) -> Result<String> {
-        Ok(format!("/commenters/{}", id(commenter_id)?))
-    }
-    /// One page of a site's commenters, newest first. Pass the page's `next_cursor` as
-    /// `cursor` for the next page.
-    pub async fn list(&self, options: ListCommenters) -> Result<CommenterPage> {
-        let path = format!("{}/commenters", SitesClient::path(&options.site_id)?);
-        let mut query = Query::default();
-        query.opt("cursor", options.cursor.as_ref());
-        query.opt("pageSize", options.page_size);
-        let request = self
-            .0
-            .prepare_for("commenters.list", Method::GET, &path, &query.0)?;
-        self.0.call(request).await
-    }
-    /// Every commenter of a site from `options.cursor` on, ending and failing like
-    /// [`AssetsClient::iterate`].
-    pub fn iterate(&self, options: ListCommenters) -> BoxStream<'static, Result<Commenter>> {
-        let client = self.0.clone();
-        paginate(
-            options,
-            |options| options.cursor.clone(),
-            move |options| {
-                let client = client.clone();
-                async move {
-                    let page = client.commenters().list(options.clone()).await?;
-                    let next =
-                        next_cursor(&page.items, page.has_more, &page.next_cursor).map(|cursor| {
-                            ListCommenters {
-                                cursor: Some(cursor),
-                                ..options
-                            }
-                        });
-                    Ok((page.items, next))
-                }
-            },
-        )
-    }
-    /// Retrieves a commenter.
-    pub async fn retrieve(&self, options: CommenterId) -> Result<Commenter> {
-        let path = Self::path(&options.commenter_id)?;
-        self.0
-            .call(
-                self.0
-                    .prepare_for("commenters.retrieve", Method::GET, &path, &[])?,
-            )
-            .await
-    }
-    /// Everything CalmLens Comments holds about a commenter: their profile, comments and
-    /// likes, such as for a data access request.
-    pub async fn export(&self, options: CommenterId) -> Result<CommenterExport> {
-        let path = format!("{}/export", Self::path(&options.commenter_id)?);
-        self.0
-            .call(
-                self.0
-                    .prepare_for("commenters.export", Method::GET, &path, &[])?,
-            )
-            .await
-    }
-    /// Erases a commenter: their profile, likes and author record are deleted, and their
-    /// comments become deleted placeholders, so replies keep their place.
-    pub async fn delete(&self, options: CommenterId) -> Result<()> {
-        let path = Self::path(&options.commenter_id)?;
-        self.0
-            .call_empty(
-                self.0
-                    .prepare_for("commenters.delete", Method::DELETE, &path, &[])?,
-            )
-            .await
-    }
-    /// Removes a commenter's profile picture, so readers see their initial. A picture from
-    /// your commenter token comes back only when the token brings a new `avatar_url`.
-    pub async fn delete_avatar(&self, options: CommenterId) -> Result<Commenter> {
-        let path = format!("{}/avatar", Self::path(&options.commenter_id)?);
-        self.0
-            .call(
-                self.0
-                    .prepare_for("commenters.deleteAvatar", Method::DELETE, &path, &[])?,
-            )
-            .await
     }
 }
 

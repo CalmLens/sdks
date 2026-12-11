@@ -5448,7 +5448,7 @@
       ]
     },
     {
-      "name": "imported comments make threads and commenters that can be moderated and erased",
+      "name": "imported comments make threads and authors with profiles that can be moderated and erased",
       "mock": {},
       "steps": [
         {
@@ -5777,47 +5777,58 @@
           }
         },
         {
-          "operation": "commenters.list",
+          "operation": "authors.list",
           "args": {
             "siteId": {
               "$ref": "site.id"
             }
           },
-          "save": "commenters",
+          "save": "authors",
           "expect": {
             "httpStatus": 200,
             "result": {
               "items.length": 3,
-              "items.0.id": {
+              "items.0.authorId": {
                 "$ref": "comments.items.1.author.id"
               },
-              "items.0.name": "Sam",
-              "items.1.id": {
+              "items.0.profile.name": "Sam",
+              "items.1.authorId": {
                 "$ref": "comments.items.2.author.id"
               },
-              "items.1.name": "Priya",
-              "items.1.email": "priya@example.com",
-              "items.1.externalId": "u-7",
-              "items.1.replyEmails": true,
-              "items.1.createdAt": 1765000000000,
-              "items.1.lastSeenAt": 1765000003000,
-              "items.1.publishedComments": 1
+              "items.1.status": "active",
+              "items.1.strikes": 0,
+              "items.1.firstSeenAt": 1765000000000,
+              "items.1.site.siteId": {
+                "$ref": "site.id"
+              },
+              "items.1.profile.siteId": {
+                "$ref": "site.id"
+              },
+              "items.1.profile.name": "Priya",
+              "items.1.profile.email": "priya@example.com",
+              "items.1.profile.externalId": "u-7",
+              "items.1.profile.avatar": null,
+              "items.1.profile.replyEmails": true,
+              "items.1.profile.createdAt": 1765000000000,
+              "items.1.profile.publishedComments": 1,
+              "items.2.profile.name": "Reader"
             }
           }
         },
         {
-          "operation": "commenters.export",
+          "operation": "authors.export",
           "args": {
-            "commenterId": {
-              "$ref": "commenters.items.1.id"
+            "authorId": {
+              "$ref": "authors.items.1.authorId"
             }
           },
           "expect": {
             "httpStatus": 200,
             "result": {
-              "commenter.id": {
-                "$ref": "commenters.items.1.id"
+              "author.authorId": {
+                "$ref": "authors.items.1.authorId"
               },
+              "author.profile.name": "Priya",
               "comments.length": 2,
               "comments.0.id": {
                 "$ref": "comments.items.2.id"
@@ -5828,6 +5839,21 @@
               "comments.1.threadKey": "article-9",
               "comments.1.status": "removed",
               "likes": []
+            }
+          }
+        },
+        {
+          "operation": "authors.deleteAvatar",
+          "args": {
+            "authorId": {
+              "$ref": "authors.items.1.authorId"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "profile.name": "Priya",
+              "profile.avatar": null
             }
           }
         },
@@ -5871,10 +5897,10 @@
           }
         },
         {
-          "operation": "commenters.delete",
+          "operation": "authors.delete",
           "args": {
-            "commenterId": {
-              "$ref": "commenters.items.1.id"
+            "authorId": {
+              "$ref": "authors.items.1.authorId"
             }
           },
           "expect": {
@@ -5882,15 +5908,15 @@
           }
         },
         {
-          "operation": "commenters.retrieve",
+          "operation": "authors.retrieve",
           "args": {
-            "commenterId": {
-              "$ref": "commenters.items.1.id"
+            "authorId": {
+              "$ref": "authors.items.1.authorId"
             }
           },
           "expect": {
             "error": {
-              "code": "commenter/not-found",
+              "code": "author/not-found",
               "status": 404,
               "kind": "not-found"
             }
@@ -5927,17 +5953,17 @@
           }
         },
         {
-          "operation": "commenters.retrieve",
+          "operation": "authors.retrieve",
           "args": {
-            "commenterId": {
-              "$ref": "commenters.items.0.id"
+            "authorId": {
+              "$ref": "authors.items.0.authorId"
             }
           },
           "expect": {
             "httpStatus": 200,
             "result": {
-              "name": "Sam",
-              "publishedComments": 1
+              "profile.name": "Sam",
+              "profile.publishedComments": 1
             }
           }
         },
@@ -5983,17 +6009,19 @@
           }
         },
         {
-          "operation": "commenters.retrieve",
+          "operation": "authors.retrieve",
           "args": {
-            "commenterId": {
-              "$ref": "commenters.items.0.id"
+            "authorId": {
+              "$ref": "authors.items.0.authorId"
             }
           },
           "expect": {
-            "error": {
-              "code": "commenter/not-found",
-              "status": 404,
-              "kind": "not-found"
+            "httpStatus": 200,
+            "result": {
+              "authorId": {
+                "$ref": "authors.items.0.authorId"
+              },
+              "profile": null
             }
           }
         },
@@ -18754,6 +18782,20 @@
           "operation": "mock.failNext",
           "args": {
             "failure": "transport-error",
+            "operation": "authors.export"
+          }
+        },
+        {
+          "operation": "mock.failNext",
+          "args": {
+            "failure": "transport-error",
+            "operation": "authors.deleteAvatar"
+          }
+        },
+        {
+          "operation": "mock.failNext",
+          "args": {
+            "failure": "transport-error",
             "operation": "sites.list"
           }
         },
@@ -18825,41 +18867,6 @@
           "args": {
             "failure": "transport-error",
             "operation": "comments.update"
-          }
-        },
-        {
-          "operation": "mock.failNext",
-          "args": {
-            "failure": "transport-error",
-            "operation": "commenters.list"
-          }
-        },
-        {
-          "operation": "mock.failNext",
-          "args": {
-            "failure": "transport-error",
-            "operation": "commenters.retrieve"
-          }
-        },
-        {
-          "operation": "mock.failNext",
-          "args": {
-            "failure": "transport-error",
-            "operation": "commenters.export"
-          }
-        },
-        {
-          "operation": "mock.failNext",
-          "args": {
-            "failure": "transport-error",
-            "operation": "commenters.delete"
-          }
-        },
-        {
-          "operation": "mock.failNext",
-          "args": {
-            "failure": "transport-error",
-            "operation": "commenters.deleteAvatar"
           }
         },
         {

@@ -599,6 +599,10 @@ string_enum! {
         AuthorStatusChanged = "author.status-changed",
         /// `author.signal-detected`.
         AuthorSignalDetected = "author.signal-detected",
+        /// `author.profile-changed`: a reader's name or picture changed.
+        AuthorProfileChanged = "author.profile-changed",
+        /// `author.deleted`.
+        AuthorDeleted = "author.deleted",
         /// `project.member-joined`.
         ProjectMemberJoined = "project.member-joined",
         /// `project.member-removed`.
@@ -5293,6 +5297,16 @@ string_enum! {
         Outcome = "outcome",
         /// The `asset-id` fact.
         AssetId = "asset-id",
+        /// The `changes` fact.
+        Changes = "changes",
+        /// The `source` fact.
+        Source = "source",
+        /// The `name` fact.
+        Name = "name",
+        /// The `avatar-url` fact.
+        AvatarUrl = "avatar-url",
+        /// The `deleted-by` fact.
+        DeletedBy = "deleted-by",
     }
 }
 
@@ -7705,6 +7719,10 @@ pub struct Author {
     /// strikes above stay project-wide.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub site: Option<AuthorSiteActivity>,
+    /// The profile hosted Comments keeps for a reader, or None for an author only uploads
+    /// name.
+    #[serde(default)]
+    pub profile: Option<AuthorProfile>,
     /// Fields this SDK version does not know.
     #[serde(flatten, deserialize_with = "extra_fields::<Author, _>")]
     pub extra: HashMap<String, Value>,
@@ -7757,6 +7775,150 @@ pub struct AuthorSiteActivity {
     /// Fields this SDK version does not know.
     #[serde(flatten, deserialize_with = "extra_fields::<AuthorSiteActivity, _>")]
     pub extra: HashMap<String, Value>,
+}
+
+string_enum! {
+    /// Where a reader's profile picture came from.
+    AuthorAvatarSource {
+        /// The reader uploaded it.
+        Upload = "upload",
+        /// Imported from your commenter token's `avatar_url`.
+        Sso = "sso",
+    }
+}
+
+string_enum! {
+    /// Whether readers see a reader's profile picture.
+    AuthorAvatarStatus {
+        /// Still being checked.
+        Pending = "pending",
+        /// Readers see it.
+        Allowed = "allowed",
+        /// Readers don't see it.
+        Blocked = "blocked",
+    }
+}
+
+/// A reader's profile picture.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct AuthorAvatar {
+    /// The picture's upload, through the site's avatar uploader.
+    pub asset_id: String,
+    /// Where it came from.
+    pub source: AuthorAvatarSource,
+    /// Whether readers see it.
+    pub status: AuthorAvatarStatus,
+    /// Its CDN URL, when its status is `Allowed`.
+    #[serde(default)]
+    pub url: Option<String>,
+}
+
+/// The profile hosted Comments keeps for a reader: their display name, picture and
+/// reply-email setting.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct AuthorProfile {
+    /// The site they comment on.
+    pub site_id: String,
+    /// Your user's ID for a reader who signed in with a commenter token, else None.
+    #[serde(default)]
+    pub external_id: Option<String>,
+    /// The name readers see.
+    pub name: String,
+    /// Their profile picture, or None when they have none.
+    #[serde(default)]
+    pub avatar: Option<AuthorAvatar>,
+    /// The email address, or None.
+    #[serde(default)]
+    pub email: Option<String>,
+    /// Whether they get an email when someone replies.
+    pub reply_emails: bool,
+    /// Their comments readers can see.
+    pub published_comments: u64,
+    /// When they first signed in or were imported, in milliseconds since the Unix epoch.
+    pub created_at: u64,
+}
+
+/// One of an author's comments in their export.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct ExportedComment {
+    /// The comment ID.
+    pub id: String,
+    /// Its thread's key.
+    pub thread_key: String,
+    /// Its thread's URL, or None.
+    #[serde(default)]
+    pub thread_url: Option<String>,
+    /// The comment it replies to, or None.
+    #[serde(default)]
+    pub parent_id: Option<String>,
+    /// The text.
+    pub body: String,
+    /// The status.
+    pub status: CommentStatus,
+    /// Milliseconds since the Unix epoch.
+    pub created_at: u64,
+    /// When it was last edited, in milliseconds since the Unix epoch, or None.
+    #[serde(default)]
+    pub edited_at: Option<u64>,
+}
+
+/// A comment an author liked, in their export.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct ExportedLike {
+    /// The comment ID.
+    pub comment_id: String,
+    /// When they liked it, in milliseconds since the Unix epoch.
+    pub created_at: u64,
+}
+
+/// Everything CalmLens holds about an author: their record and profile, and a reader's
+/// comments (oldest first) and likes.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct AuthorExport {
+    /// The author, with their profile.
+    pub author: Author,
+    /// A reader's comments, oldest first.
+    #[serde(default)]
+    pub comments: Vec<ExportedComment>,
+    /// The comments a reader liked.
+    #[serde(default)]
+    pub likes: Vec<ExportedLike>,
+    /// Fields this SDK version does not know.
+    #[serde(flatten, deserialize_with = "extra_fields::<AuthorExport, _>")]
+    pub extra: HashMap<String, Value>,
+    /// The HTTP response this came from, read with `last_response()`.
+    #[serde(skip)]
+    pub(crate) last_response: ResponseSlot,
 }
 
 /// A page of a project's authors, most recently seen first.
@@ -8902,7 +9064,7 @@ pub struct CustomDomainPage {
     pub(crate) last_response: ResponseSlot,
 }
 
-responded_models!(CustomDomain, CustomDomainPage);
+responded_models!(CustomDomain, CustomDomainPage, AuthorExport);
 
 /// Options for one page of a project's custom domains, newest first.
 #[cfg_attr(
@@ -9680,9 +9842,9 @@ pub struct ListComments {
     /// Only comments in this thread.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub thread_id: Option<String>,
-    /// Only this commenter's comments.
+    /// Only this author's comments: a reader's author ID (`cmtr_…`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub commenter_id: Option<String>,
+    pub author_id: Option<String>,
     /// Only comments with this status.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub status: Option<CommentStatus>,
@@ -9695,7 +9857,7 @@ impl ListComments {
             cursor: None,
             page_size: None,
             thread_id: None,
-            commenter_id: None,
+            author_id: None,
             status: None,
         }
     }
@@ -9714,9 +9876,9 @@ impl ListComments {
         self.thread_id = Some(value.into());
         self
     }
-    /// Only this commenter's comments.
-    pub fn commenter_id(mut self, value: impl Into<String>) -> Self {
-        self.commenter_id = Some(value.into());
+    /// Only this author's comments: a reader's author ID (`cmtr_…`).
+    pub fn author_id(mut self, value: impl Into<String>) -> Self {
+        self.author_id = Some(value.into());
         self
     }
     /// Only comments with this status.
@@ -9803,260 +9965,6 @@ impl UpdateComment {
     }
 }
 
-string_enum! {
-    /// Where a commenter's profile picture came from.
-    CommenterAvatarSource {
-        /// The commenter uploaded it.
-        Upload = "upload",
-        /// Imported from your commenter token's `avatar_url`.
-        Sso = "sso",
-    }
-}
-
-string_enum! {
-    /// Whether readers see a commenter's profile picture.
-    CommenterAvatarStatus {
-        /// Still being checked.
-        Pending = "pending",
-        /// Readers see it.
-        Allowed = "allowed",
-        /// Readers don't see it.
-        Blocked = "blocked",
-    }
-}
-
-/// A commenter's profile picture.
-#[cfg_attr(
-    feature = "strict-contract",
-    macro_rules_attribute::macro_rules_derive(described)
-)]
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-#[non_exhaustive]
-pub struct CommenterAvatar {
-    /// The picture's upload, through the site's avatar uploader.
-    pub asset_id: String,
-    /// Where it came from.
-    pub source: CommenterAvatarSource,
-    /// Whether readers see it.
-    pub status: CommenterAvatarStatus,
-    /// Its CDN URL, when its status is `Allowed`.
-    #[serde(default)]
-    pub url: Option<String>,
-}
-
-/// Someone who comments on a site. Their ID is also their `author_id` in
-/// [`AuthorsClient`](crate::AuthorsClient), which holds their strikes and status.
-#[cfg_attr(
-    feature = "strict-contract",
-    macro_rules_attribute::macro_rules_derive(described)
-)]
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-#[non_exhaustive]
-pub struct Commenter {
-    /// The commenter ID.
-    pub id: String,
-    /// The site.
-    pub site_id: String,
-    /// Your user's ID for a commenter who signed in with a commenter token, else None.
-    #[serde(default)]
-    pub external_id: Option<String>,
-    /// The name readers see.
-    pub name: String,
-    /// Their profile picture, or None when they have none.
-    #[serde(default)]
-    pub avatar: Option<CommenterAvatar>,
-    /// The email address, or None.
-    #[serde(default)]
-    pub email: Option<String>,
-    /// Whether they get an email when someone replies.
-    pub reply_emails: bool,
-    /// Their comments readers can see.
-    pub published_comments: u64,
-    /// Milliseconds since the Unix epoch.
-    pub created_at: u64,
-    /// When they were last seen, in milliseconds since the Unix epoch.
-    pub last_seen_at: u64,
-    /// Fields this SDK version does not know.
-    #[serde(flatten, deserialize_with = "extra_fields::<Commenter, _>")]
-    pub extra: HashMap<String, Value>,
-    /// The HTTP response this came from, read with `last_response()`.
-    #[serde(skip)]
-    pub(crate) last_response: ResponseSlot,
-}
-
-/// A page of a site's commenters, newest first.
-#[cfg_attr(
-    feature = "strict-contract",
-    macro_rules_attribute::macro_rules_derive(described)
-)]
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-#[non_exhaustive]
-pub struct CommenterPage {
-    /// The commenters on this page.
-    #[serde(default)]
-    pub items: Vec<Commenter>,
-    /// The cursor for the next page, or None.
-    #[serde(default)]
-    pub next_cursor: Option<String>,
-    /// Whether another page follows.
-    pub has_more: bool,
-    /// Fields this SDK version does not know.
-    #[serde(flatten, deserialize_with = "extra_fields::<CommenterPage, _>")]
-    pub extra: HashMap<String, Value>,
-    /// The HTTP response this came from, read with `last_response()`.
-    #[serde(skip)]
-    pub(crate) last_response: ResponseSlot,
-}
-
-/// Options for one page of a site's commenters, newest first.
-#[cfg_attr(
-    feature = "strict-contract",
-    macro_rules_attribute::macro_rules_derive(described)
-)]
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-#[non_exhaustive]
-pub struct ListCommenters {
-    /// The site.
-    pub site_id: String,
-    /// The previous page's `next_cursor`; omit for the first page.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub cursor: Option<String>,
-    /// Commenters per page, 1 to 100 (the API's default is 50).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub page_size: Option<u32>,
-}
-impl ListCommenters {
-    /// The first page of site `site_id`'s commenters; set the rest with the methods below.
-    pub fn new(site_id: impl Into<String>) -> Self {
-        Self {
-            site_id: site_id.into(),
-            cursor: None,
-            page_size: None,
-        }
-    }
-    /// The previous page's `next_cursor`; omit for the first page.
-    pub fn cursor(mut self, value: impl Into<String>) -> Self {
-        self.cursor = Some(value.into());
-        self
-    }
-    /// Commenters per page, 1 to 100 (the API's default is 50).
-    pub fn page_size(mut self, value: u32) -> Self {
-        self.page_size = Some(value);
-        self
-    }
-}
-
-/// Identifies a commenter.
-#[cfg_attr(
-    feature = "strict-contract",
-    macro_rules_attribute::macro_rules_derive(described)
-)]
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-#[non_exhaustive]
-pub struct CommenterId {
-    /// The commenter ID.
-    pub commenter_id: String,
-}
-impl CommenterId {
-    /// Identifies commenter `commenter_id`.
-    pub fn new(commenter_id: impl Into<String>) -> Self {
-        Self {
-            commenter_id: commenter_id.into(),
-        }
-    }
-}
-impl From<&str> for CommenterId {
-    fn from(value: &str) -> Self {
-        Self::new(value)
-    }
-}
-impl From<String> for CommenterId {
-    fn from(value: String) -> Self {
-        Self::new(value)
-    }
-}
-impl From<&String> for CommenterId {
-    fn from(value: &String) -> Self {
-        Self::new(value)
-    }
-}
-
-/// One of a commenter's comments in their export.
-#[cfg_attr(
-    feature = "strict-contract",
-    macro_rules_attribute::macro_rules_derive(described)
-)]
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-#[non_exhaustive]
-pub struct CommenterExportComment {
-    /// The comment ID.
-    pub id: String,
-    /// Its thread's key.
-    pub thread_key: String,
-    /// Its thread's URL, or None.
-    #[serde(default)]
-    pub thread_url: Option<String>,
-    /// The comment it replies to, or None.
-    #[serde(default)]
-    pub parent_id: Option<String>,
-    /// The text.
-    pub body: String,
-    /// The status.
-    pub status: CommentStatus,
-    /// Milliseconds since the Unix epoch.
-    pub created_at: u64,
-    /// When it was last edited, in milliseconds since the Unix epoch, or None.
-    #[serde(default)]
-    pub edited_at: Option<u64>,
-}
-
-/// A comment a commenter liked, in their export.
-#[cfg_attr(
-    feature = "strict-contract",
-    macro_rules_attribute::macro_rules_derive(described)
-)]
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-#[non_exhaustive]
-pub struct CommenterExportLike {
-    /// The comment ID.
-    pub comment_id: String,
-    /// When they liked it, in milliseconds since the Unix epoch.
-    pub created_at: u64,
-}
-
-/// Everything CalmLens Comments holds about a commenter: their profile, comments (oldest
-/// first) and likes.
-#[cfg_attr(
-    feature = "strict-contract",
-    macro_rules_attribute::macro_rules_derive(described)
-)]
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-#[non_exhaustive]
-pub struct CommenterExport {
-    /// The commenter.
-    pub commenter: Commenter,
-    /// Their comments, oldest first.
-    #[serde(default)]
-    pub comments: Vec<CommenterExportComment>,
-    /// The comments they liked.
-    #[serde(default)]
-    pub likes: Vec<CommenterExportLike>,
-    /// Fields this SDK version does not know.
-    #[serde(flatten, deserialize_with = "extra_fields::<CommenterExport, _>")]
-    pub extra: HashMap<String, Value>,
-    /// The HTTP response this came from, read with `last_response()`.
-    #[serde(skip)]
-    pub(crate) last_response: ResponseSlot,
-}
-
 responded_models!(
     Site,
     SitePage,
@@ -10065,9 +9973,6 @@ responded_models!(
     CommentThreadPage,
     Comment,
     CommentPage,
-    Commenter,
-    CommenterPage,
-    CommenterExport,
 );
 
 /// Your server's signed-in user, as CalmLens Comments shows them.

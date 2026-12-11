@@ -4,6 +4,14 @@
 
 import type { CommenterSession } from "./Api";
 
+/**
+ * A saved session, with the name and picture of the sign-in token it was made from, so the widget
+ * can tell when the site's sign-in changed them.
+ */
+export type SavedCommenterSession = CommenterSession & {
+  token?: { name: string; avatarUrl: string | null };
+};
+
 const storageKey = (siteId: string) => `calmlens-comments:${siteId}`;
 
 const storage = (): Storage | undefined => {
@@ -18,11 +26,11 @@ const storage = (): Storage | undefined => {
 export const readCommenterSession = (
   siteId: string,
   now = Date.now(),
-): CommenterSession | undefined => {
+): SavedCommenterSession | undefined => {
   try {
     const raw = storage()?.getItem(storageKey(siteId));
     if (!raw) return undefined;
-    const session = JSON.parse(raw) as CommenterSession;
+    const session = JSON.parse(raw) as SavedCommenterSession;
     if (typeof session?.session !== "string" || typeof session.expiresAt !== "number") {
       return undefined;
     }
@@ -33,7 +41,10 @@ export const readCommenterSession = (
 };
 
 /** Saves the site's session, or forgets it with `undefined`. */
-export const writeCommenterSession = (siteId: string, session: CommenterSession | undefined) => {
+export const writeCommenterSession = (
+  siteId: string,
+  session: SavedCommenterSession | undefined,
+) => {
   try {
     if (session) storage()?.setItem(storageKey(siteId), JSON.stringify(session));
     else storage()?.removeItem(storageKey(siteId));

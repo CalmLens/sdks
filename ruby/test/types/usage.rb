@@ -131,11 +131,17 @@ client.comment_threads.update(thread.id, status: 'closed', premoderation: nil, t
 comment = client.comments.list(site.id, status: 'published').auto_paging_each.first
 client.comments.update(comment.id, featured: true, status: 'removed').removed_by if comment
 client.comments.retrieve('cmt_1').author.name
-commenter = client.commenters.retrieve('cmtr_1')
-client.commenters.export(commenter.id).comments.map(&:thread_key)
-client.commenters.list(site.id).map(&:published_comments)
-client.commenters.delete_avatar(commenter.id).avatar&.then { |avatar| [avatar.asset_id, avatar.source, avatar.status, avatar.url] }
-client.commenters.delete(commenter.id)
+client.comments.list(site.id, author_id: 'cmtr_1').map(&:body)
+reader = client.authors.retrieve('cmtr_1')
+reader.profile&.then do |profile|
+  [profile.site_id, profile.external_id, profile.name, profile.email, profile.reply_emails, profile.published_comments,
+   profile.created_at]
+end
+exported = client.authors.export(reader.author_id)
+[exported.author.profile&.name, exported.comments.map(&:thread_key), exported.likes.map(&:comment_id)]
+avatar = client.authors.delete_avatar(reader.author_id).profile&.avatar
+[avatar.asset_id, avatar.source, avatar.status, avatar.url] if avatar
+client.authors.delete(reader.author_id)
 domain = client.domains.create(hostname: 'images.dailybugle.example', site_id: site.id, cloudinary_paths: true)
 domain.dns_record.value
 client.domains.update(domain.id, site_id: nil, cloudinary_paths: false).status

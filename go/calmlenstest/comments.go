@@ -469,14 +469,6 @@ func (m *MockServerClient) findComment(id string) (calmlens.JSON, error) {
 	return comment, nil
 }
 
-func (m *MockServerClient) findCommenter(id string) (calmlens.JSON, error) {
-	commenter := m.DatabaseStorage.Commenters[id]
-	if commenter == nil || m.DatabaseStorage.Sites[text(commenter["siteId"])] == nil {
-		return nil, fail(calmlens.CodeCommenterNotFound)
-	}
-	return commenter, nil
-}
-
 // listSites pages the project's sites, newest first.
 func (m *MockServerClient) listSites(q url.Values) (any, error) {
 	size, err := cursorPageQuery(q)
@@ -575,8 +567,6 @@ func (m *MockServerClient) siteRoute(method, id, suffix string, body calmlens.JS
 		return m.listCommentThreads(id, q)
 	case method == "GET" && suffix == "comments":
 		return m.listComments(id, q)
-	case method == "GET" && suffix == "commenters":
-		return m.listCommenters(id, q)
 	}
 	return nil, errUnknownRoute
 }
@@ -648,7 +638,8 @@ func (m *MockServerClient) updateSite(id string, body calmlens.JSON, now int64) 
 	return site, nil
 }
 
-// deleteSite deletes a site with its threads, comments and commenters.
+// deleteSite deletes a site with its threads, comments and readers' profiles (commenters); their
+// author records stay.
 func (m *MockServerClient) deleteSite(id string) (any, error) {
 	if _, err := m.findSite(id); err != nil {
 		return nil, err
@@ -663,7 +654,8 @@ func (m *MockServerClient) deleteSite(id string) (any, error) {
 // importComments imports lines like the API (CommentServerApi.ts), in order: a line imported
 // before is skipped; otherwise its thread is found by key (or created); a reply whose parent
 // isn't imported in that thread fails with comment/parent-not-found; and its author is found
-// (or created) as the site's commenter "sso:<author ID>".
+// (or created) as the site's commenter "sso:<author ID>", a reader with an author record of the
+// same ID.
 func (m *MockServerClient) importComments(siteID string, body calmlens.JSON, now int64) (any, error) {
 	if err := rejectUnknownKeys(body, "", []string{"comments", "classify"}); err != nil {
 		return nil, err
@@ -757,8 +749,8 @@ func (m *MockServerClient) importThread(siteID string, line importLine) calmlens
 }
 
 // importCommenter is the site's commenter for the line's author, by "sso:<author ID>": created on
-// first use, else their name is replaced, their email when the line has one, and
-// lastSeenAt rises.
+// first use, with an author record of the same ID first and last seen at the line's createdAt,
+// else their name is replaced, their email when the line has one, and lastSeenAt rises.
 func (m *MockServerClient) importCommenter(siteID string, line importLine) calmlens.JSON {
 	subject := "sso:" + line.authorID
 	name := cmp.Or(line.name, "Reader")
@@ -777,6 +769,7 @@ func (m *MockServerClient) importCommenter(siteID string, line importLine) calml
 		"email": line.email, "replyEmails": true, "createdAt": line.createdAt, "lastSeenAt": line.createdAt,
 	}
 	m.DatabaseStorage.Commenters[text(commenter["id"])] = commenter
+	m.touchAuthor(text(commenter["id"]), line.createdAt)
 	return commenter
 }
 
@@ -911,19 +904,19 @@ func (m *MockServerClient) toComment(comment calmlens.JSON) calmlens.JSON {
 	return view
 }
 
-// listComments pages a site's comments in any status, newest first, by thread, commenter and
+// listComments pages a site's comments in any status, newest first, by thread, author and
 // status.
 func (m *MockServerClient) listComments(siteID string, q url.Values) (any, error) {
-	size, err := cursorPageQuery(q, "threadId", "commenterId", "status")
+	size, err := cursorPageQuery(q, "threadId", "authorId", "status")
 	if err != nil {
 		return nil, err
 	}
-	threadID, commenterID, status := q.Get("threadId"), q.Get("commenterId"), q.Get("status")
+	threadID, authorID, status := q.Get("threadId"), q.Get("authorId"), q.Get("status")
 	if q.Has("threadId") && !commentThreadID.MatchString(threadID) {
 		return nil, validation("validation/invalid-format", "threadId", threadID)
 	}
-	if q.Has("commenterId") && !commenterIDValue.MatchString(commenterID) {
-		return nil, validation("validation/invalid-format", "commenterId", commenterID)
+	if q.Has("authorId") && !commenterIDValue.MatchString(authorID) {
+		return nil, validation("validation/invalid-format", "authorId", authorID)
 	}
 	if q.Has("status") && !contains(commentStatuses, status) {
 		return nil, validation("validation/invalid-value", "status", status)
@@ -934,11 +927,11 @@ func (m *MockServerClient) listComments(siteID string, q url.Values) (any, error
 	items := []calmlens.JSON{}
 	for _, comment := range m.DatabaseStorage.Comments {
 		if comment["siteId"] == siteID && (!q.Has("threadId") || comment["threadId"] == threadID) &&
-			(!q.Has("commenterId") || comment["commenterId"] == commenterID) && (!q.Has("status") || comment["status"] == status) {
+			(!q.Has("authorId") || comment["commenterId"] == authorID) && (!q.Has("status") || comment["status"] == status) {
 			items = append(items, comment)
 		}
 	}
-	page, err := keysetPage(items, newestFirstOrdering, q.Get("cursor"), "comments:"+siteID+":"+threadID+":"+commenterID+":"+status, size)
+	page, err := keysetPage(items, newestFirstOrdering, q.Get("cursor"), "comments:"+siteID+":"+threadID+":"+authorID+":"+status, size)
 	if err != nil {
 		return nil, err
 	}
@@ -993,11 +986,17 @@ func (m *MockServerClient) updateComment(id string, body calmlens.JSON, now int6
 	return m.toComment(comment), nil
 }
 
-// toCommenter is the commenter as the API returns it, with their visible comments counted.
-func (m *MockServerClient) toCommenter(commenter calmlens.JSON) calmlens.JSON {
+// authorProfile is the profile hosted Comments keeps for the reader whose commenter ID is
+// authorID, with their visible comments counted, or nil for an author only uploads name. The mock
+// imports and moderates no pictures, so avatar is always null.
+func (m *MockServerClient) authorProfile(authorID string) any {
+	commenter := m.DatabaseStorage.Commenters[authorID]
+	if commenter == nil {
+		return nil
+	}
 	published := 0
 	for _, comment := range m.DatabaseStorage.Comments {
-		if comment["commenterId"] == commenter["id"] && isVisibleComment(comment) {
+		if comment["commenterId"] == authorID && isVisibleComment(comment) {
 			published++
 		}
 	}
@@ -1005,69 +1004,43 @@ func (m *MockServerClient) toCommenter(commenter calmlens.JSON) calmlens.JSON {
 	if subject, ok := strings.CutPrefix(text(commenter["subject"]), "sso:"); ok {
 		externalID = subject
 	}
-	view := calmlens.JSON{"externalId": externalID, "publishedComments": published}
-	for _, key := range []string{"id", "siteId", "name", "avatar", "email", "replyEmails", "createdAt", "lastSeenAt"} {
-		view[key] = commenter[key]
+	return calmlens.JSON{
+		"siteId": commenter["siteId"], "externalId": externalID, "name": commenter["name"], "avatar": nil,
+		"email": commenter["email"], "replyEmails": commenter["replyEmails"], "publishedComments": published,
+		"createdAt": commenter["createdAt"],
 	}
-	return view
 }
 
-// listCommenters pages a site's commenters, newest first.
-func (m *MockServerClient) listCommenters(siteID string, q url.Values) (any, error) {
-	size, err := cursorPageQuery(q)
-	if err != nil {
-		return nil, err
-	}
-	if _, err = m.findSite(siteID); err != nil {
-		return nil, err
-	}
-	items := []calmlens.JSON{}
-	for _, commenter := range m.DatabaseStorage.Commenters {
-		if commenter["siteId"] == siteID {
-			items = append(items, commenter)
+// readerSiteActivity adds each reader of the site who has an author record to activity, as the
+// API records them from their first sign-in or import: seen at their createdAt, merged with
+// their uploads there.
+func (m *MockServerClient) readerSiteActivity(siteID string, activity map[string]calmlens.JSON) {
+	for id, commenter := range m.DatabaseStorage.Commenters {
+		key := m.authorKey(id)
+		if commenter["siteId"] != siteID || m.DatabaseStorage.Authors[key] == nil {
+			continue
 		}
+		at := int64(number(commenter["createdAt"]))
+		site := activity[key]
+		if site == nil {
+			activity[key] = calmlens.JSON{"siteId": siteID, "strikes": 0, "firstSeenAt": at, "lastSeenAt": at}
+			continue
+		}
+		site["firstSeenAt"] = min(site["firstSeenAt"].(int64), at)
+		site["lastSeenAt"] = max(site["lastSeenAt"].(int64), at)
 	}
-	page, err := keysetPage(items, newestFirstOrdering, q.Get("cursor"), "commenters:"+siteID, size)
-	if err != nil {
-		return nil, err
-	}
-	page["items"] = mapItems(page, m.toCommenter)
-	return page, nil
 }
 
-func (m *MockServerClient) commenterRoute(method, id, suffix string, now int64) (any, error) {
-	switch {
-	case method == "GET" && suffix == "":
-		commenter, err := m.findCommenter(id)
-		if err != nil {
-			return nil, err
-		}
-		return m.toCommenter(commenter), nil
-	case method == "GET" && suffix == "export":
-		return m.exportCommenter(id)
-	case method == "DELETE" && suffix == "":
-		return m.deleteCommenter(id, now)
-	case method == "DELETE" && suffix == "avatar":
-		commenter, err := m.findCommenter(id)
-		if err != nil {
-			return nil, err
-		}
-		commenter["avatar"] = nil
-		return m.toCommenter(commenter), nil
-	}
-	return nil, errUnknownRoute
-}
-
-// exportCommenter is the commenter's profile and their comments other than deleted ones, oldest
-// first.
-func (m *MockServerClient) exportCommenter(id string) (any, error) {
-	commenter, err := m.findCommenter(id)
+// exportAuthor is the author with their profile, and a reader's comments other than deleted
+// ones, oldest first. The mock records no likes.
+func (m *MockServerClient) exportAuthor(authorID string) (any, error) {
+	author, err := m.findAuthor(authorID)
 	if err != nil {
 		return nil, err
 	}
 	own := []calmlens.JSON{}
 	for _, comment := range m.DatabaseStorage.Comments {
-		if comment["commenterId"] == id && comment["status"] != "deleted" {
+		if comment["commenterId"] == authorID && comment["status"] != "deleted" {
 			own = append(own, comment)
 		}
 	}
@@ -1082,19 +1055,22 @@ func (m *MockServerClient) exportCommenter(id string) (any, error) {
 			"body": comment["body"], "status": comment["status"], "createdAt": comment["createdAt"], "editedAt": comment["editedAt"],
 		}
 	}
-	return calmlens.JSON{"commenter": m.toCommenter(commenter), "comments": comments, "likes": []any{}}, nil
+	return calmlens.JSON{"author": m.toAuthor(author, m.authorStrikes()), "comments": comments, "likes": []any{}}, nil
 }
 
-// deleteCommenter erases a commenter: they and their author record go, and their comments
-// become deleted placeholders with no text.
-func (m *MockServerClient) deleteCommenter(id string, now int64) (any, error) {
-	if _, err := m.findCommenter(id); err != nil {
+// deleteAuthor deletes the author, and erases a reader with the same ID: their profile goes and
+// their comments become deleted placeholders with no text.
+func (m *MockServerClient) deleteAuthor(authorID string, now int64) (any, error) {
+	if _, err := m.findAuthor(authorID); err != nil {
 		return nil, err
 	}
-	delete(m.DatabaseStorage.Commenters, id)
-	delete(m.DatabaseStorage.Authors, m.authorKey(id))
+	delete(m.DatabaseStorage.Authors, m.authorKey(authorID))
+	if m.DatabaseStorage.Commenters[authorID] == nil {
+		return calmlens.JSON{}, nil
+	}
+	delete(m.DatabaseStorage.Commenters, authorID)
 	for _, comment := range m.DatabaseStorage.Comments {
-		if comment["commenterId"] == id && comment["status"] != "deleted" {
+		if comment["commenterId"] == authorID && comment["status"] != "deleted" {
 			comment["status"], comment["body"], comment["removedBy"], comment["updatedAt"] = "deleted", "", nil, now
 		}
 	}

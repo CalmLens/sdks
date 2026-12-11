@@ -107,9 +107,8 @@ COMMENTER_TOKEN_EXPIRED = "commenter/token-expired"
 COMMENTER_SIGN_IN_DISABLED = "commenter/sign-in-disabled"
 COMMENTER_EMAIL_CODE_INVALID = "commenter/email-code-invalid"
 COMMENTER_RESTRICTED = "commenter/restricted"
-COMMENTER_NOT_FOUND = "commenter/not-found"
 COMMENTER_AVATAR_UPLOADS_DISABLED = "commenter-avatar/uploads-disabled"
-COMMENTER_AVATAR_CHANGED = "commenter-avatar/changed"
+AUTHOR_AVATAR_CHANGED = "author-avatar/changed"
 HASH_LIST_NOT_FOUND = "hash-list/not-found"
 HASH_LIST_ENTRY_NOT_FOUND = "hash-list-entry/not-found"
 HASH_LIST_LIMIT_REACHED = "hash-list/limit-reached"
@@ -278,9 +277,8 @@ STATUS_BY_CODE: dict[str, int] = {
     "commenter/sign-in-disabled": 403,
     "commenter/email-code-invalid": 400,
     "commenter/restricted": 403,
-    "commenter/not-found": 404,
     "commenter-avatar/uploads-disabled": 403,
-    "commenter-avatar/changed": 409,
+    "author-avatar/changed": 409,
     "hash-list/not-found": 404,
     "hash-list-entry/not-found": 404,
     "hash-list/limit-reached": 409,

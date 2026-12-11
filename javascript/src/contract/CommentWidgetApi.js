@@ -43,6 +43,12 @@ const commentWidgetPaths = (siteId) => {
 		* erases the commenter (their comments become deleted placeholders) and ends their sessions.
 		*/
 		me: `${base}/me`,
+		/**
+		* POST `{ token }` (session) → `Commenter`: refreshes the signed-in reader's name and picture
+		* from a newer sign-in token for the same user, keeping the session. Refused with
+		* `commenter/token-invalid` for another user's token.
+		*/
+		ssoProfile: `${base}/me/sso-profile`,
 		/** GET (session) → `CommenterExport`. */
 		meExport: `${base}/me/export`,
 		/**

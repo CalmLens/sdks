@@ -1484,6 +1484,32 @@ final class MockServerClientTest extends TestCase
             ['name' => 'me.png', 'data' => 'png-bytes', 'type' => 'image/png'])));
     }
 
+    /** `comments.list` takes a reader's author ID, and the mock fails the author export and avatar calls by their own names. */
+    public function testCommentsFilterByAuthorAndReaderCallsFailByName(): void
+    {
+        $mock = new MockServerClient();
+        $client = $mock->client();
+        $site = $client->sites->create(['name' => 'Bugle', 'origins' => []]);
+        $client->sites->importComments(['siteId' => $site['id'], 'comments' => [
+            ['id' => 'c-1', 'thread' => ['key' => 'a'], 'author' => ['id' => 'u-1', 'name' => 'Priya'], 'body' => 'One', 'createdAt' => 1765000000000],
+            ['id' => 'c-2', 'thread' => ['key' => 'a'], 'author' => ['id' => 'u-2', 'name' => 'Sam'], 'body' => 'Two', 'createdAt' => 1765000001000],
+            ['id' => 'c-3', 'thread' => ['key' => 'a'], 'author' => ['id' => 'u-1', 'name' => 'Priya'], 'body' => 'Three', 'createdAt' => 1765000002000],
+        ]]);
+        $all = $client->comments->list(['siteId' => $site['id']])->items;
+        $priya = $all[0]['author']['id'];
+        self::assertSame(['Three', 'One'], array_map(fn ($comment) => $comment['body'], $client->comments->list(['siteId' => $site['id'], 'authorId' => $priya])->items));
+        $error = self::error(fn () => $client->comments->list(['siteId' => $site['id'], 'authorId' => 'u-1']));
+        self::assertSame([ErrorCodes::VALIDATION_INVALID_REQUEST, [['path' => 'authorId', 'code' => ErrorCodes::VALIDATION_INVALID_FORMAT]]],
+            [$error->errorCode, array_map(fn ($found) => ['path' => $found['path'], 'code' => $found['code']], $error->details['issues'])]);
+
+        $mock->failNextRequest(new CalmLensException(ErrorCodes::SERVER_INTERNAL_ERROR, 'Down', 500), 'authors.deleteAvatar');
+        $mock->failNextRequest(new CalmLensException(ErrorCodes::AUTHOR_NOT_FOUND, 'Gone', 404), 'authors.export');
+        self::assertSame('Priya', $client->authors->retrieve(['authorId' => $priya])['profile']['name']);
+        self::assertSame(ErrorCodes::AUTHOR_NOT_FOUND, self::code(fn () => $client->authors->export(['authorId' => $priya])));
+        self::assertSame(ErrorCodes::SERVER_INTERNAL_ERROR, self::code(fn () => $client->authors->deleteAvatar(['authorId' => $priya], ['maxRetries' => 0])));
+        self::assertSame(['One', 'Three'], array_map(fn ($comment) => $comment['body'], $client->authors->export(['authorId' => $priya])->comments));
+    }
+
     /** A site's lists hold only what came from it, and an uploader belongs to one of the project's sites. */
     public function testASitesListsHoldOnlyItsUploadersAssetsAndAuthors(): void
     {

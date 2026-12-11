@@ -7,11 +7,11 @@ namespace CalmLens\Model;
 use CalmLens\CalmLensObject;
 
 /**
- * A comment an exported commenter liked, and when.
+ * A comment an exported author liked, and when.
  *
  * @property-read string $commentId
  * @property-read int $createdAt
  */
-final class CommenterExportLike extends CalmLensObject
+final class ExportedLike extends CalmLensObject
 {
 }

@@ -1048,6 +1048,22 @@ type T_shared_58 = {
   url?: string;
 };
 type T_shared_61 = { siteId: string; strikes: number; firstSeenAt: number; lastSeenAt: number };
+type T_shared_63 = {
+  assetId: string;
+  source: "upload" | "sso";
+  status: "pending" | "allowed" | "blocked";
+  url: string | null;
+};
+type T_shared_62 = {
+  siteId: string;
+  externalId: string | null;
+  name: string;
+  avatar: T_shared_63 | null;
+  email: string | null;
+  replyEmails: boolean;
+  publishedComments: number;
+  createdAt: number;
+};
 type T_shared_60 = {
   authorId: string;
   status: "active" | "watched" | "suspended" | "banned";
@@ -1061,9 +1077,10 @@ type T_shared_60 = {
   lastSeenAt: number;
   revision: number;
   site?: T_shared_61;
+  profile?: T_shared_62 | null;
 };
 type T_shared_59 = { items: T_shared_60[]; nextCursor: string | null; hasMore: boolean };
-type T_shared_63 = {
+type T_shared_65 = {
   enabled: boolean;
   signIn: { sso: boolean; email: boolean };
   premoderation: "off" | "new-commenters" | "all";
@@ -1074,7 +1091,7 @@ type T_shared_63 = {
   avatarUploads: boolean;
   closeAfterDays: number | null;
 };
-type T_shared_64 = {
+type T_shared_66 = {
   colorScheme: "auto" | "light" | "dark";
   primary: string | null;
   background: string | null;
@@ -1082,7 +1099,7 @@ type T_shared_64 = {
   radius: number | null;
   fontFamily: string | null;
 };
-type T_shared_62 = {
+type T_shared_64 = {
   id: string;
   projectId: string;
   name: string;
@@ -1090,13 +1107,13 @@ type T_shared_62 = {
   defaultFolderId?: string | null;
   humanCheck: "off" | "invisible" | "always";
   avatarUploaderId: string | null;
-  comments: T_shared_63;
-  theme: T_shared_64;
+  comments: T_shared_65;
+  theme: T_shared_66;
   createdAt: number;
   updatedAt?: number;
   revision: number;
 };
-type T_shared_65 = {
+type T_shared_67 = {
   enabled?: boolean;
   signIn?: { sso: boolean; email: boolean };
   premoderation?: "off" | "new-commenters" | "all";
@@ -1107,7 +1124,7 @@ type T_shared_65 = {
   avatarUploads?: boolean;
   closeAfterDays?: number | null;
 };
-type T_shared_66 = {
+type T_shared_68 = {
   colorScheme?: "auto" | "light" | "dark";
   primary?: string | null;
   background?: string | null;
@@ -1115,7 +1132,7 @@ type T_shared_66 = {
   radius?: number | null;
   fontFamily?: string | null;
 };
-type T_shared_67 = {
+type T_shared_69 = {
   id: string;
   projectId: string;
   siteId: string;
@@ -1129,7 +1146,7 @@ type T_shared_67 = {
   lastCommentAt: number | null;
   revision: number;
 };
-type T_shared_68 = {
+type T_shared_70 = {
   id: string;
   siteId: string;
   threadId: string;
@@ -1146,24 +1163,6 @@ type T_shared_68 = {
   source: "posted" | "imported";
   createdAt: number;
   editedAt: number | null;
-};
-type T_shared_70 = {
-  assetId: string;
-  source: "upload" | "sso";
-  status: "pending" | "allowed" | "blocked";
-  url: string | null;
-};
-type T_shared_69 = {
-  id: string;
-  siteId: string;
-  externalId: string | null;
-  name: string;
-  avatar: T_shared_70 | null;
-  email: string | null;
-  replyEmails: boolean;
-  publishedComments: number;
-  createdAt: number;
-  lastSeenAt: number;
 };
 type T_shared_71 = {
   id: string;
@@ -2474,6 +2473,8 @@ export function checkTypes(): void {
           | "uploader.daily-limit-reached"
           | "author.status-changed"
           | "author.signal-detected"
+          | "author.profile-changed"
+          | "author.deleted"
           | "project.member-joined"
           | "project.member-removed"
           | "project.member-left"
@@ -3111,6 +3112,43 @@ export function checkTypes(): void {
               id: string;
               projectId: string;
               actor: { type: "user" | "api-key" | "automated" | "system"; id: string | null };
+              type: "author.profile-changed";
+              severity: "low" | "high";
+              title: string;
+              description?: string | null;
+              resource: T_shared_53 | null;
+              facts: (
+                | { key: "author-id"; value: string; url?: string }
+                | { key: "site-id"; value: string; url?: string }
+                | { key: "changes"; value: ("name" | "avatar")[]; url?: string }
+                | { key: "source"; value: "sign-in" | "reader" | "project"; url?: string }
+                | { key: "name"; value: string; url?: string }
+                | { key: "avatar-url"; value: string | null; url?: string }
+                | { key: "test"; value: boolean; url?: string }
+              )[];
+              createdAt: number;
+            }
+          | {
+              id: string;
+              projectId: string;
+              actor: { type: "user" | "api-key" | "automated" | "system"; id: string | null };
+              type: "author.deleted";
+              severity: "low" | "high";
+              title: string;
+              description?: string | null;
+              resource: T_shared_53 | null;
+              facts: (
+                | { key: "author-id"; value: string; url?: string }
+                | { key: "site-id"; value: string | null; url?: string }
+                | { key: "deleted-by"; value: "reader" | "project"; url?: string }
+                | { key: "test"; value: boolean; url?: string }
+              )[];
+              createdAt: number;
+            }
+          | {
+              id: string;
+              projectId: string;
+              actor: { type: "user" | "api-key" | "automated" | "system"; id: string | null };
               type: "project.member-joined";
               severity: "low" | "high";
               title: string;
@@ -3327,6 +3365,8 @@ export function checkTypes(): void {
           | "uploader.daily-limit-reached"
           | "author.status-changed"
           | "author.signal-detected"
+          | "author.profile-changed"
+          | "author.deleted"
           | "project.member-joined"
           | "project.member-removed"
           | "project.member-left"
@@ -3447,6 +3487,47 @@ export function checkTypes(): void {
   >();
   noMismatches<
     InputDifferences<
+      Options<CalmLensServerClient["authors"]["export"]>,
+      { authorId: string },
+      "authors.export options $"
+    >
+  >();
+  noMismatches<
+    Differences<
+      Result<CalmLensServerClient["authors"]["export"]>,
+      {
+        author: T_shared_60;
+        comments: {
+          id: string;
+          threadKey: string;
+          threadUrl: string | null;
+          parentId: string | null;
+          body: string;
+          status: "published" | "limited" | "pending" | "removed" | "deleted";
+          createdAt: number;
+          editedAt: number | null;
+        }[];
+        likes: { commentId: string; createdAt: number }[];
+      },
+      "authors.export result $"
+    >
+  >();
+  noMismatches<
+    InputDifferences<
+      Options<CalmLensServerClient["authors"]["deleteAvatar"]>,
+      { authorId: string },
+      "authors.deleteAvatar options $"
+    >
+  >();
+  noMismatches<
+    Differences<
+      Result<CalmLensServerClient["authors"]["deleteAvatar"]>,
+      T_shared_60,
+      "authors.deleteAvatar result $"
+    >
+  >();
+  noMismatches<
+    InputDifferences<
       Options<CalmLensServerClient["sites"]["list"]>,
       { cursor?: string; pageSize?: number },
       "sites.list options $"
@@ -3455,7 +3536,7 @@ export function checkTypes(): void {
   noMismatches<
     Differences<
       Result<CalmLensServerClient["sites"]["list"]>,
-      { items: T_shared_62[]; nextCursor: string | null; hasMore: boolean },
+      { items: T_shared_64[]; nextCursor: string | null; hasMore: boolean },
       "sites.list result $"
     >
   >();
@@ -3467,8 +3548,8 @@ export function checkTypes(): void {
         origins: string[];
         defaultFolderId?: string | null;
         humanCheck?: "off" | "invisible" | "always";
-        comments?: T_shared_65;
-        theme?: T_shared_66;
+        comments?: T_shared_67;
+        theme?: T_shared_68;
       },
       "sites.create options $"
     >
@@ -3476,7 +3557,7 @@ export function checkTypes(): void {
   noMismatches<
     Differences<
       Result<CalmLensServerClient["sites"]["create"]>,
-      T_shared_62,
+      T_shared_64,
       "sites.create result $"
     >
   >();
@@ -3490,7 +3571,7 @@ export function checkTypes(): void {
   noMismatches<
     Differences<
       Result<CalmLensServerClient["sites"]["retrieve"]>,
-      T_shared_62,
+      T_shared_64,
       "sites.retrieve result $"
     >
   >();
@@ -3503,8 +3584,8 @@ export function checkTypes(): void {
         origins?: string[];
         defaultFolderId?: string | null;
         humanCheck?: "off" | "invisible" | "always";
-        comments?: T_shared_65;
-        theme?: T_shared_66;
+        comments?: T_shared_67;
+        theme?: T_shared_68;
         revision?: number;
       },
       "sites.update options $"
@@ -3513,7 +3594,7 @@ export function checkTypes(): void {
   noMismatches<
     Differences<
       Result<CalmLensServerClient["sites"]["update"]>,
-      T_shared_62,
+      T_shared_64,
       "sites.update result $"
     >
   >();
@@ -3540,7 +3621,7 @@ export function checkTypes(): void {
   noMismatches<
     Differences<
       Result<CalmLensServerClient["commentThreads"]["list"]>,
-      { items: T_shared_67[]; nextCursor: string | null; hasMore: boolean },
+      { items: T_shared_69[]; nextCursor: string | null; hasMore: boolean },
       "commentThreads.list result $"
     >
   >();
@@ -3554,7 +3635,7 @@ export function checkTypes(): void {
   noMismatches<
     Differences<
       Result<CalmLensServerClient["commentThreads"]["retrieve"]>,
-      T_shared_67,
+      T_shared_69,
       "commentThreads.retrieve result $"
     >
   >();
@@ -3574,7 +3655,7 @@ export function checkTypes(): void {
   noMismatches<
     Differences<
       Result<CalmLensServerClient["commentThreads"]["update"]>,
-      T_shared_67,
+      T_shared_69,
       "commentThreads.update result $"
     >
   >();
@@ -3586,7 +3667,7 @@ export function checkTypes(): void {
         cursor?: string;
         pageSize?: number;
         threadId?: string;
-        commenterId?: string;
+        authorId?: string;
         status?: "published" | "limited" | "pending" | "removed" | "deleted";
       },
       "comments.list options $"
@@ -3595,7 +3676,7 @@ export function checkTypes(): void {
   noMismatches<
     Differences<
       Result<CalmLensServerClient["comments"]["list"]>,
-      { items: T_shared_68[]; nextCursor: string | null; hasMore: boolean },
+      { items: T_shared_70[]; nextCursor: string | null; hasMore: boolean },
       "comments.list result $"
     >
   >();
@@ -3609,7 +3690,7 @@ export function checkTypes(): void {
   noMismatches<
     Differences<
       Result<CalmLensServerClient["comments"]["retrieve"]>,
-      T_shared_68,
+      T_shared_70,
       "comments.retrieve result $"
     >
   >();
@@ -3623,84 +3704,8 @@ export function checkTypes(): void {
   noMismatches<
     Differences<
       Result<CalmLensServerClient["comments"]["update"]>,
-      T_shared_68,
+      T_shared_70,
       "comments.update result $"
-    >
-  >();
-  noMismatches<
-    InputDifferences<
-      Options<CalmLensServerClient["commenters"]["list"]>,
-      { siteId: string; cursor?: string; pageSize?: number },
-      "commenters.list options $"
-    >
-  >();
-  noMismatches<
-    Differences<
-      Result<CalmLensServerClient["commenters"]["list"]>,
-      { items: T_shared_69[]; nextCursor: string | null; hasMore: boolean },
-      "commenters.list result $"
-    >
-  >();
-  noMismatches<
-    InputDifferences<
-      Options<CalmLensServerClient["commenters"]["retrieve"]>,
-      { commenterId: string },
-      "commenters.retrieve options $"
-    >
-  >();
-  noMismatches<
-    Differences<
-      Result<CalmLensServerClient["commenters"]["retrieve"]>,
-      T_shared_69,
-      "commenters.retrieve result $"
-    >
-  >();
-  noMismatches<
-    InputDifferences<
-      Options<CalmLensServerClient["commenters"]["export"]>,
-      { commenterId: string },
-      "commenters.export options $"
-    >
-  >();
-  noMismatches<
-    Differences<
-      Result<CalmLensServerClient["commenters"]["export"]>,
-      {
-        commenter: T_shared_69;
-        comments: {
-          id: string;
-          threadKey: string;
-          threadUrl: string | null;
-          parentId: string | null;
-          body: string;
-          status: "published" | "limited" | "pending" | "removed" | "deleted";
-          createdAt: number;
-          editedAt: number | null;
-        }[];
-        likes: { commentId: string; createdAt: number }[];
-      },
-      "commenters.export result $"
-    >
-  >();
-  noMismatches<
-    InputDifferences<
-      Options<CalmLensServerClient["commenters"]["delete"]>,
-      { commenterId: string },
-      "commenters.delete options $"
-    >
-  >();
-  noMismatches<
-    InputDifferences<
-      Options<CalmLensServerClient["commenters"]["deleteAvatar"]>,
-      { commenterId: string },
-      "commenters.deleteAvatar options $"
-    >
-  >();
-  noMismatches<
-    Differences<
-      Result<CalmLensServerClient["commenters"]["deleteAvatar"]>,
-      T_shared_69,
-      "commenters.deleteAvatar result $"
     >
   >();
   noMismatches<

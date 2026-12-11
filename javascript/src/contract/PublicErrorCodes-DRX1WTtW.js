@@ -692,7 +692,7 @@ const PUBLIC_ERROR_CODES = {
 	}),
 	AUTHOR_NOT_FOUND: new ErrorCode({
 		id: "author/not-found",
-		defaultMessage: "Author not found. CalmLens keeps a record of an author once an upload names them in `authorId`.",
+		defaultMessage: "Author not found. CalmLens keeps a record of an author once an upload names them in `authorId`, or once a reader signs in to comment.",
 		status: 404
 	}),
 	AUTHOR_CHANGED: new ErrorCode({
@@ -820,19 +820,14 @@ const PUBLIC_ERROR_CODES = {
 		defaultMessage: "You can't comment on this site right now.",
 		status: 403
 	}),
-	COMMENTER_NOT_FOUND: new ErrorCode({
-		id: "commenter/not-found",
-		defaultMessage: "Commenter not found.",
-		status: 404
-	}),
 	COMMENTER_AVATAR_UPLOADS_DISABLED: new ErrorCode({
 		id: "commenter-avatar/uploads-disabled",
-		defaultMessage: "This site doesn't let commenters upload a picture.",
+		defaultMessage: "This site doesn't let readers upload a picture.",
 		status: 403
 	}),
-	COMMENTER_AVATAR_CHANGED: new ErrorCode({
-		id: "commenter-avatar/changed",
-		defaultMessage: "Your picture changed in the meantime. Reload and try again.",
+	AUTHOR_AVATAR_CHANGED: new ErrorCode({
+		id: "author-avatar/changed",
+		defaultMessage: "The picture changed in the meantime. Reload and try again.",
 		status: 409
 	}),
 	HASH_LIST_NOT_FOUND: new ErrorCode({

@@ -6,13 +6,13 @@ import com.google.gson.annotations.JsonAdapter;
 import java.time.Instant;
 
 /**
- * A comment a commenter liked, in their export.
+ * A comment a reader liked, in their author export.
  */
-public final class CommenterExportLike extends CalmLensObject {
+public final class ExportedLike extends CalmLensObject {
   @Required private String commentId;
   @Required @JsonAdapter(EpochMillis.class) private Instant createdAt;
 
-  private CommenterExportLike() {}
+  private ExportedLike() {}
 
   /** @return the comment they liked */
   public String getCommentId() { return required(commentId, "commentId"); }

@@ -162,6 +162,8 @@ fn public_signatures(client: &ServerClient) {
     check(|options| async move { client.authors().update(options).await }, r###"{"authorId":"example","status":"suspended","statusUntil":1767225600000,"reason":"Spam","revision":1}"###, |options| { let _ = &options.revision; });
     check(|options| async move { client.authors().list_signals(options).await }, r###"{"authorId":"example"}"###, |options| { let _ = &options.author_id; });
     check(|options| async move { client.authors().delete(options).await }, r###"{"authorId":"example"}"###, |options| { let _ = &options.author_id; });
+    check(|options| async move { client.authors().export(options).await }, r###"{"authorId":"example"}"###, |options| { let _ = &options.author_id; });
+    check(|options| async move { client.authors().delete_avatar(options).await }, r###"{"authorId":"example"}"###, |options| { let _ = &options.author_id; });
     check(|options| async move { client.sites().list(options).await }, r###"{"cursor":"example"}"###, |options| { let _ = &options.cursor; });
     check(|options| async move { client.sites().list(options).await }, r###"{"pageSize":1}"###, |options| { let _ = &options.page_size; });
     check(|options| async move { client.sites().create(options).await }, r###"{"name":"example","origins":["https://dailybugle.example"]}"###, |options| { let _ = &options.name; });
@@ -245,7 +247,7 @@ fn public_signatures(client: &ServerClient) {
     check(|options| async move { client.comments().list(options).await }, r###"{"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C","cursor":"example"}"###, |options| { let _ = &options.cursor; });
     check(|options| async move { client.comments().list(options).await }, r###"{"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C","pageSize":1}"###, |options| { let _ = &options.page_size; });
     check(|options| async move { client.comments().list(options).await }, r###"{"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C","threadId":"cthr_4Np8Xm2Rk7Lq9Vt3Wb5C"}"###, |options| { let _ = &options.thread_id; });
-    check(|options| async move { client.comments().list(options).await }, r###"{"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C","commenterId":"cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C"}"###, |options| { let _ = &options.commenter_id; });
+    check(|options| async move { client.comments().list(options).await }, r###"{"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C","authorId":"cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C"}"###, |options| { let _ = &options.author_id; });
     check(|options| async move { client.comments().list(options).await }, r###"{"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C","status":"published"}"###, |options| { let _ = &options.status; });
     check(|options| async move { client.comments().list(options).await }, r###"{"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C","status":"limited"}"###, |options| { let _ = &options.status; });
     check(|options| async move { client.comments().list(options).await }, r###"{"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C","status":"pending"}"###, |options| { let _ = &options.status; });
@@ -256,13 +258,6 @@ fn public_signatures(client: &ServerClient) {
     check(|options| async move { client.comments().update(options).await }, r###"{"commentId":"cmt_9Vt2Xm7Rk4Lq3Wb8Np6C","featured":true,"status":"removed"}"###, |options| { let _ = &options.featured; });
     check(|options| async move { client.comments().update(options).await }, r###"{"commentId":"cmt_9Vt2Xm7Rk4Lq3Wb8Np6C","featured":true,"status":"removed"}"###, |options| { let _ = &options.status; });
     check(|options| async move { client.comments().update(options).await }, r###"{"commentId":"cmt_9Vt2Xm7Rk4Lq3Wb8Np6C","featured":true,"status":"published"}"###, |options| { let _ = &options.status; });
-    check(|options| async move { client.commenters().list(options).await }, r###"{"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C"}"###, |options| { let _ = &options.site_id; });
-    check(|options| async move { client.commenters().list(options).await }, r###"{"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C","cursor":"example"}"###, |options| { let _ = &options.cursor; });
-    check(|options| async move { client.commenters().list(options).await }, r###"{"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C","pageSize":1}"###, |options| { let _ = &options.page_size; });
-    check(|options| async move { client.commenters().retrieve(options).await }, r###"{"commenterId":"cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C"}"###, |options| { let _ = &options.commenter_id; });
-    check(|options| async move { client.commenters().export(options).await }, r###"{"commenterId":"cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C"}"###, |options| { let _ = &options.commenter_id; });
-    check(|options| async move { client.commenters().delete(options).await }, r###"{"commenterId":"cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C"}"###, |options| { let _ = &options.commenter_id; });
-    check(|options| async move { client.commenters().delete_avatar(options).await }, r###"{"commenterId":"cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C"}"###, |options| { let _ = &options.commenter_id; });
     check(|options| async move { client.hash_lists().list(options).await }, r###"{"cursor":"example"}"###, |options| { let _ = &options.cursor; });
     check(|options| async move { client.hash_lists().list(options).await }, r###"{"pageSize":1}"###, |options| { let _ = &options.page_size; });
     check(|options| async move { client.hash_lists().list(options).await }, r###"{"sort":"createdAt"}"###, |options| { let _ = &options.sort; });
@@ -370,6 +365,8 @@ fn public_signatures(client: &ServerClient) {
     check(|options| async move { client.events().list(options).await }, r###"{"cursor":"123_abc","pageSize":100,"types":["uploader.daily-limit-reached"]}"###, |options| { let _ = &options.types; });
     check(|options| async move { client.events().list(options).await }, r###"{"cursor":"123_abc","pageSize":100,"types":["author.status-changed"]}"###, |options| { let _ = &options.types; });
     check(|options| async move { client.events().list(options).await }, r###"{"cursor":"123_abc","pageSize":100,"types":["author.signal-detected"]}"###, |options| { let _ = &options.types; });
+    check(|options| async move { client.events().list(options).await }, r###"{"cursor":"123_abc","pageSize":100,"types":["author.profile-changed"]}"###, |options| { let _ = &options.types; });
+    check(|options| async move { client.events().list(options).await }, r###"{"cursor":"123_abc","pageSize":100,"types":["author.deleted"]}"###, |options| { let _ = &options.types; });
     check(|options| async move { client.events().list(options).await }, r###"{"cursor":"123_abc","pageSize":100,"types":["project.member-joined"]}"###, |options| { let _ = &options.types; });
     check(|options| async move { client.events().list(options).await }, r###"{"cursor":"123_abc","pageSize":100,"types":["project.member-removed"]}"###, |options| { let _ = &options.types; });
     check(|options| async move { client.events().list(options).await }, r###"{"cursor":"123_abc","pageSize":100,"types":["project.member-left"]}"###, |options| { let _ = &options.types; });

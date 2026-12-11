@@ -169,8 +169,6 @@ type ServerClient struct {
 	CommentThreads *CommentThreadsService
 	// Comments moderates a site's comments.
 	Comments *CommentsService
-	// Commenters manages the people who comment on a site.
-	Commenters *CommentersService
 	// CommenterTokens signs commenter tokens for CalmLens Comments, locally.
 	CommenterTokens *CommenterTokensService
 
@@ -301,7 +299,7 @@ func (c *ServerClient) services() {
 	c.Folders, c.Events, c.CDN = &FoldersService{c}, &EventsService{c}, &CDNService{c}
 	c.UploadTokens, c.HashLists, c.Policies = &UploadTokensService{c}, &HashListsService{c}, &PoliciesService{c}
 	c.Lenses, c.Authors = &LensesService{c}, &AuthorsService{c}
-	c.Sites, c.CommentThreads, c.Comments, c.Commenters = &SitesService{c}, &CommentThreadsService{c}, &CommentsService{c}, &CommentersService{c}
+	c.Sites, c.CommentThreads, c.Comments = &SitesService{c}, &CommentThreadsService{c}, &CommentsService{c}
 	c.CommenterTokens, c.Domains = &CommenterTokensService{c}, &DomainsService{c}
 	c.Uploaders, c.ProjectSettings, c.MetadataFields = &UploadersService{c}, &ProjectSettingsService{c}, &MetadataFieldsService{c}
 }

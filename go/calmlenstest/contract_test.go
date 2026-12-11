@@ -980,6 +980,10 @@ func runStep(t *testing.T, ctx context.Context, m *MockServerClient, operation s
 		err = m.Authors.Delete(ctx, decode[calmlens.AuthorIDOptions](t, args))
 	case "authors.listSignals":
 		result, err = m.Authors.ListSignals(ctx, decode[calmlens.AuthorIDOptions](t, args))
+	case "authors.export":
+		result, err = m.Authors.Export(ctx, decode[calmlens.AuthorIDOptions](t, args))
+	case "authors.deleteAvatar":
+		result, err = m.Authors.DeleteAvatar(ctx, decode[calmlens.AuthorIDOptions](t, args))
 	case "sites.list":
 		result, err = m.Sites.List(ctx, decode[calmlens.ListSitesOptions](t, args))
 	case "sites.iterate":
@@ -1022,18 +1026,6 @@ func runStep(t *testing.T, ctx context.Context, m *MockServerClient, operation s
 		result, err = m.Comments.Retrieve(ctx, decode[calmlens.CommentIDOptions](t, args))
 	case "comments.update":
 		result, err = m.Comments.Update(ctx, decode[calmlens.UpdateCommentOptions](t, args))
-	case "commenters.list":
-		result, err = m.Commenters.List(ctx, decode[calmlens.ListCommentersOptions](t, args))
-	case "commenters.iterate":
-		result, err = collect(ctx, m.Commenters.ListAll(decode[calmlens.ListCommentersOptions](t, args)))
-	case "commenters.retrieve":
-		result, err = m.Commenters.Retrieve(ctx, decode[calmlens.CommenterIDOptions](t, args))
-	case "commenters.export":
-		result, err = m.Commenters.Export(ctx, decode[calmlens.CommenterIDOptions](t, args))
-	case "commenters.delete":
-		err = m.Commenters.Delete(ctx, decode[calmlens.CommenterIDOptions](t, args))
-	case "commenters.deleteAvatar":
-		result, err = m.Commenters.DeleteAvatar(ctx, decode[calmlens.CommenterIDOptions](t, args))
 	case "hashLists.list":
 		result, err = m.HashLists.List(ctx, decode[calmlens.ListHashListsOptions](t, args))
 	case "hashLists.retrieve":

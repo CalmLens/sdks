@@ -42,7 +42,6 @@ final class ServerClient
     public readonly Domains $domains;
     public readonly CommentThreads $commentThreads;
     public readonly Comments $comments;
-    public readonly Commenters $commenters;
     public readonly HashLists $hashLists;
     public readonly Policies $policies;
     public readonly Lenses $lenses;
@@ -130,7 +129,6 @@ final class ServerClient
         $this->domains = new Domains($this->session);
         $this->commentThreads = new CommentThreads($this->session);
         $this->comments = new Comments($this->session);
-        $this->commenters = new Commenters($this->session);
         $this->hashLists = new HashLists($this->session);
         $this->policies = new Policies($this->session);
         $this->lenses = new Lenses($this->session);

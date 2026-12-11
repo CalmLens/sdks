@@ -952,7 +952,7 @@ _OPERATIONS = frozenset({
     "assets.batch", "text.classify", "cdn.serve", "cdn.getAssetInfo", "events.list",
     "events.pages", "events.retrieveAsset", "folders.list", "folders.iterate", "folders.retrieve", "folders.create", "folders.update",
     "folders.delete", "folders.move", "authors.list", "authors.retrieve", "authors.update", "authors.listSignals",
-    "authors.delete",
+    "authors.delete", "authors.export", "authors.deleteAvatar",
     "hashLists.list", "hashLists.iterate", "hashLists.retrieve", "hashLists.create",
     "hashLists.update", "hashLists.delete", "hashLists.listEntries", "hashLists.iterateEntries", "hashLists.addEntry",
     "hashLists.removeEntry", "sites.list", "sites.iterate", "sites.create", "sites.retrieve", "sites.update",
@@ -960,8 +960,6 @@ _OPERATIONS = frozenset({
     "domains.list", "domains.iterate", "domains.create", "domains.retrieve", "domains.update", "domains.delete",
     "commentThreads.list", "commentThreads.iterate", "commentThreads.retrieve",
     "commentThreads.update", "comments.list", "comments.iterate", "comments.retrieve", "comments.update",
-    "commenters.list", "commenters.iterate", "commenters.retrieve", "commenters.export", "commenters.delete",
-    "commenters.deleteAvatar",
     "policies.list", "policies.iterate", "policies.retrieve", "policies.create",
     "policies.update", "policies.reset", "policies.upgrade", "policies.setAutomaticUpdates", "policies.delete",
     "policies.retrieveAssigned", "policies.assign", "lenses.list", "lenses.iterate", "lenses.create",
@@ -2589,8 +2587,9 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 return ["sites.list" + parts[4].capitalize()]
             if route == "domains":
                 return ["domains.list", "domains.iterate"] if method == "GET" else ["domains.create"]
-            if len(parts) == 5 and parts[2] == "authors" and parts[4] == "signals":
-                return ["authors.listSignals"]
+            if len(parts) == 5 and parts[2] == "authors":
+                return {"signals": ["authors.listSignals"], "export": ["authors.export"],
+                        "avatar": ["authors.deleteAvatar"]}.get(parts[4], [])
             if len(parts) == 4 and parts[2] == "authors":
                 return ["authors." + {"GET": "retrieve", "PATCH": "update", "DELETE": "delete"}.get(method, "")]
             if route == "policy":
@@ -2645,7 +2644,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
         if resource == "hash-list-entries":
             return ["hashLists.removeEntry"]
         if resource == "sites":
-            lists = {"comment-threads": "commentThreads", "comments": "comments", "commenters": "commenters"}
+            lists = {"comment-threads": "commentThreads", "comments": "comments"}
             if suffix in lists:
                 return [f"{lists[suffix]}.list", f"{lists[suffix]}.iterate"]
             if suffix == "comment-imports":
@@ -2654,10 +2653,6 @@ class MockCalmLensServerClient(CalmLensServerClient):
         if resource in ("comment-threads", "comments"):
             kind = "commentThreads" if resource == "comment-threads" else "comments"
             return [] if suffix else [f"{kind}." + by_method.get(method, "")]
-        if resource == "commenters":
-            if suffix:
-                return {"export": ["commenters.export"], "avatar": ["commenters.deleteAvatar"]}.get(suffix, [])
-            return ["commenters." + by_method.get(method, "")]
         if resource != "assets":
             return []
         if not suffix:
@@ -2849,7 +2844,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
             return self._dispatch_asset(method, identifier, suffix, query, body, raw)
         if resource == "hash-lists":
             return self._dispatch_hash_list(method, identifier, suffix, query, body)
-        if resource in ("sites", "comment-threads", "comments", "commenters"):
+        if resource in ("sites", "comment-threads", "comments"):
             return self._dispatch_comments(method, parts, query, body)
         if resource == "domains":
             if suffix or method not in ("GET", "PATCH", "DELETE"):
@@ -2924,14 +2919,18 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 # The mock records no bot or spam signals: a known author has none.
                 self._author(parts[1])
                 return {"items": []}
+            if len(parts) == 3 and parts[2] == "export" and method == "GET":
+                return self._export_author(parts[1])
+            if len(parts) == 3 and parts[2] == "avatar" and method == "DELETE":
+                # The mock keeps no pictures, so there is none to remove.
+                return self._author_view(self._author(parts[1]))
             if len(parts) > 2 or method not in ("GET", "PATCH", "DELETE"):
                 raise _Failure(error_codes.REQUEST_ROUTE_NOT_FOUND, f"No route for {method} /{'/'.join(parts)}")
             if method == "GET":
                 return self._author_view(self._author(parts[1]))
             if method == "PATCH":
                 return self._update_author(parts[1], body)
-            self._author(parts[1])
-            del self._project_authors()[parts[1]]
+            self._delete_author(parts[1])
             return None
         if resource == "sites" and len(parts) == 1:
             return self._list_sites(query) if method == "GET" else self._create_site(body)
@@ -3993,12 +3992,6 @@ class MockCalmLensServerClient(CalmLensServerClient):
             raise _Failure(error_codes.COMMENT_NOT_FOUND)
         return comment
 
-    def _commenter(self, commenter_id: str) -> dict[str, Any]:
-        commenter = self._commenters.get(commenter_id)
-        if commenter is None:
-            raise _Failure(error_codes.COMMENTER_NOT_FOUND)
-        return commenter
-
     @staticmethod
     def _cursor_page_query(query: Mapping[str, Any], filters: tuple[str, ...] = ()) -> None:
         """Refuse a list query the schema refuses: keys other than ``cursor``, ``pageSize`` and
@@ -4009,7 +4002,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
         _bounded_int(query.get("pageSize", _DEFAULT_PAGE_SIZE), "pageSize", _MAX_PAGE_SIZE)
 
     def _dispatch_comments(self, method: str, parts: list[str], query: dict[str, Any], body: dict[str, Any]) -> Any:
-        """The routes under ``/sites/:siteId``, ``/comment-threads``, ``/comments`` and ``/commenters``."""
+        """The routes under ``/sites/:siteId``, ``/comment-threads`` and ``/comments``."""
         resource, identifier, rest = parts[0], parts[1], parts[2:]
         route = f"{method} {resource}/{'/'.join(rest)}"
         if route == "GET sites/":
@@ -4024,8 +4017,6 @@ class MockCalmLensServerClient(CalmLensServerClient):
             return self._list_comment_threads(identifier, query)
         if route == "GET sites/comments":
             return self._list_comments(identifier, query)
-        if route == "GET sites/commenters":
-            return self._list_commenters(identifier, query)
         if route == "GET comment-threads/":
             return self._comment_thread_view(self._comment_thread(identifier))
         if route == "PATCH comment-threads/":
@@ -4034,14 +4025,6 @@ class MockCalmLensServerClient(CalmLensServerClient):
             return self._comment_view(self._comment(identifier))
         if route == "PATCH comments/":
             return self._update_comment(identifier, body)
-        if route == "GET commenters/":
-            return self._commenter_view(self._commenter(identifier))
-        if route == "GET commenters/export":
-            return self._export_commenter(identifier)
-        if route == "DELETE commenters/":
-            return self._delete_commenter(identifier)
-        if route == "DELETE commenters/avatar":
-            return self._delete_commenter_avatar(identifier)
         raise _Failure(error_codes.REQUEST_ROUTE_NOT_FOUND, f"No route for {method} /{'/'.join(parts)}")
 
     def _list_sites(self, query: dict[str, Any]) -> dict[str, Any]:
@@ -4111,7 +4094,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
         return cast(str, self._folder(folder_id)["id"])
 
     def _delete_site(self, site_id: str) -> None:
-        """``DELETE /sites/:siteId``: its threads, comments and commenters go with it."""
+        """``DELETE /sites/:siteId``: its threads, comments and readers' profiles go with it; their
+        author records stay."""
         self._site(site_id)
         del self._sites[site_id]
         for records in (self._comment_threads, self._comments, self._commenters):
@@ -4202,7 +4186,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
         """``POST /sites/:siteId/comment-imports``, line by line in order, like CommentServerApi.ts:
         a line imported before is skipped; otherwise its thread is found by key (or created), and a
         reply whose parent isn't imported in that thread fails with ``comment/parent-not-found``.
-        Each source author is the site's commenter for their ID, as if they had signed in with it."""
+        Each source author is a reader of the site for their ID, as if they had signed in with it,
+        and so an author."""
         _reject_unknown_keys(body, "", ("comments", "classify"))
         lines = _check_import_lines(body.get("comments", _ABSENT))
         if "classify" in body and not isinstance(body["classify"], bool):
@@ -4268,6 +4253,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
                      "avatar": None, "email": author["email"], "replyEmails": True,
                      "createdAt": seen_at, "lastSeenAt": seen_at}
         self._commenters[commenter["id"]] = commenter
+        self._touch_author(commenter["id"], seen_at)
         return commenter
 
     def _comment_thread_view(self, thread: Mapping[str, Any]) -> dict[str, Any]:
@@ -4320,22 +4306,22 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 "source": comment["source"], "createdAt": comment["createdAt"], "editedAt": comment["editedAt"]}
 
     def _list_comments(self, site_id: str, query: dict[str, Any]) -> dict[str, Any]:
-        """``GET /sites/:siteId/comments``: newest first, in any status, by thread, commenter or status."""
-        self._cursor_page_query(query, ("threadId", "commenterId", "status"))
-        thread_id, commenter_id, status = query.get("threadId"), query.get("commenterId"), query.get("status")
+        """``GET /sites/:siteId/comments``: newest first, in any status, by thread, author or status."""
+        self._cursor_page_query(query, ("threadId", "authorId", "status"))
+        thread_id, author_id, status = query.get("threadId"), query.get("authorId"), query.get("status")
         if thread_id is not None and not _THREAD_ID.fullmatch(str(thread_id)):
             raise _invalid_field("validation/invalid-format", "threadId", thread_id)
-        if commenter_id is not None and not _COMMENTER_ID.fullmatch(str(commenter_id)):
-            raise _invalid_field("validation/invalid-format", "commenterId", commenter_id)
+        if author_id is not None and not _COMMENTER_ID.fullmatch(str(author_id)):
+            raise _invalid_field("validation/invalid-format", "authorId", author_id)
         if status is not None:
             _check_enum(status, "status", _COMMENT_STATUSES)
         self._site(site_id)
         comments = [comment for comment in self._comments.values() if comment["siteId"] == site_id
                     and (thread_id is None or comment["threadId"] == thread_id)
-                    and (commenter_id is None or comment["commenterId"] == commenter_id)
+                    and (author_id is None or comment["commenterId"] == author_id)
                     and (status is None or comment["status"] == status)]
         page = self._page(comments, query,
-                          f"comments:{site_id}:{thread_id or ''}:{commenter_id or ''}:{status or ''}")
+                          f"comments:{site_id}:{thread_id or ''}:{author_id or ''}:{status or ''}")
         page["items"] = [self._comment_view(comment) for comment in page["items"]]
         return page
 
@@ -4358,31 +4344,27 @@ class MockCalmLensServerClient(CalmLensServerClient):
         comment["updatedAt"] = self.now()
         return self._comment_view(comment)
 
-    def _commenter_view(self, commenter: Mapping[str, Any]) -> dict[str, Any]:
+    def _profile_of(self, author_id: str) -> dict[str, Any] | None:
+        """The profile hosted Comments keeps for a reader, whose author ID is their commenter ID, or
+        ``None`` for an author only uploads name."""
+        commenter = self._commenters.get(author_id)
+        if commenter is None:
+            return None
         published = sum(1 for comment in self._comments.values()
                         if comment["commenterId"] == commenter["id"] and _is_visible_comment(comment))
         subject = commenter["subject"]
-        return {"id": commenter["id"], "siteId": commenter["siteId"],
-                "externalId": subject[4:] if subject.startswith("sso:") else None, "name": commenter["name"],
-                "avatar": commenter["avatar"], "email": commenter["email"],
+        # The mock imports and moderates no pictures.
+        return {"siteId": commenter["siteId"], "externalId": subject[4:] if subject.startswith("sso:") else None,
+                "name": commenter["name"], "avatar": None, "email": commenter["email"],
                 "replyEmails": commenter["replyEmails"], "publishedComments": published,
-                "createdAt": commenter["createdAt"], "lastSeenAt": commenter["lastSeenAt"]}
+                "createdAt": commenter["createdAt"]}
 
-    def _list_commenters(self, site_id: str, query: dict[str, Any]) -> dict[str, Any]:
-        """``GET /sites/:siteId/commenters``: newest first."""
-        self._cursor_page_query(query)
-        self._site(site_id)
-        commenters = [commenter for commenter in self._commenters.values() if commenter["siteId"] == site_id]
-        page = self._page(commenters, query, f"commenters:{site_id}")
-        page["items"] = [self._commenter_view(commenter) for commenter in page["items"]]
-        return page
-
-    def _export_commenter(self, commenter_id: str) -> dict[str, Any]:
-        """``GET /commenters/:commenterId/export``: their profile and comments (but deleted ones),
-        oldest first."""
-        commenter = self._commenter(commenter_id)
+    def _export_author(self, author_id: str) -> dict[str, Any]:
+        """``GET /projects/:projectId/authors/:authorId/export``: the author, and a reader's
+        comments but deleted ones, oldest first. The mock records no likes."""
+        author = self._author_view(self._author(author_id))
         comments = sorted((comment for comment in self._comments.values()
-                           if comment["commenterId"] == commenter_id and comment["status"] != "deleted"),
+                           if comment["commenterId"] == author_id and comment["status"] != "deleted"),
                           key=lambda comment: (comment["createdAt"], comment["id"]))
         exported = []
         for comment in comments:
@@ -4391,23 +4373,19 @@ class MockCalmLensServerClient(CalmLensServerClient):
                              "threadUrl": thread["url"] if thread else None, "parentId": comment["parentId"],
                              "body": comment["body"], "status": comment["status"],
                              "createdAt": comment["createdAt"], "editedAt": comment["editedAt"]})
-        return {"commenter": self._commenter_view(commenter), "comments": exported, "likes": []}
+        return {"author": author, "comments": exported, "likes": []}
 
-    def _delete_commenter_avatar(self, commenter_id: str) -> dict[str, Any]:
-        """``DELETE /commenters/:commenterId/avatar``: the commenter's picture goes."""
-        commenter = self._commenter(commenter_id)
-        commenter["avatar"] = None
-        return self._commenter_view(commenter)
-
-    def _delete_commenter(self, commenter_id: str) -> None:
-        """``DELETE /commenters/:commenterId``: the commenter and their author record go, and their
-        comments become deleted placeholders with no text."""
-        self._commenter(commenter_id)
-        del self._commenters[commenter_id]
-        self._project_authors().pop(commenter_id, None)
+    def _delete_author(self, author_id: str) -> None:
+        """``DELETE /projects/:projectId/authors/:authorId``: the author goes, and a reader is
+        erased with them: their profile goes and their comments become deleted placeholders with
+        no text."""
+        self._author(author_id)
+        del self._project_authors()[author_id]
+        if self._commenters.pop(author_id, None) is None:
+            return
         now = self.now()
         for comment in self._comments.values():
-            if comment["commenterId"] == commenter_id and comment["status"] != "deleted":
+            if comment["commenterId"] == author_id and comment["status"] != "deleted":
                 comment.update(status="deleted", body="", removedBy=None, updatedAt=now)
 
     # Hash lists: kept in memory for the mock's lifetime. Uploads aren't matched against them.
@@ -4462,13 +4440,14 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 "statusActor": None if ended else copy.deepcopy(author["statusActor"]),
                 "statusChangedAt": author["statusUntil"] if ended else author["statusChangedAt"],
                 "strikes": author["strikes"], "lastStrikeAt": author["lastStrikeAt"],
-                "firstSeenAt": author["createdAt"], "lastSeenAt": author["lastSeenAt"], "revision": author["revision"]}
+                "firstSeenAt": author["createdAt"], "lastSeenAt": author["lastSeenAt"], "revision": author["revision"],
+                "profile": self._profile_of(author["authorId"])}
 
     def _list_authors(self, query: dict[str, Any], site_id: str | None = None) -> dict[str, Any]:
         """``GET /projects/:projectId/authors``: most recently seen first unless ``sort`` says
         otherwise, filtered by stored ``status``. With ``siteId`` (or a site's list, ``site_id``),
-        only authors with uploads on the site, each with its ``site`` counts: like the API, those
-        counts and the site's ``lastSeenAt``, ``createdAt`` and ``strikes`` order the page, while
+        only authors with uploads or a reader's profile on the site, each with its ``site`` counts:
+        like the API, those counts and the site's ``lastSeenAt``, ``createdAt`` and ``strikes`` order the page, while
         each author's status and strikes stay project-wide."""
         status = query.get("status")
         if status is not None and status not in _AUTHOR_STATUSES:
@@ -4492,7 +4471,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
 
     def _site_author_activity(self, site_id: str) -> dict[str, dict[str, Any]]:
         """Each author's uploads on a site, counted from the project's uploads since the author's
-        record began: the public ``site`` counts and the values the site's list sorts by."""
+        record began, and each reader of the site: the public ``site`` counts and the values the
+        site's list sorts by."""
         authors = self._project_authors()
         activity: dict[str, dict[str, Any]] = {}
         for asset in self._project_assets():
@@ -4507,6 +4487,16 @@ class MockCalmLensServerClient(CalmLensServerClient):
             site["lastSeenAt"] = max(site["lastSeenAt"], asset["createdAt"])
             if asset["classification"]["moderation"]["decision"] in ("blocked", "purged"):
                 site["strikes"] += 1
+        # A reader is seen on their site from their first sign-in or import, as AuthorModel.ensure
+        # records it.
+        for commenter in self._commenters.values():
+            if commenter["siteId"] != site_id or commenter["id"] not in authors:
+                continue
+            site = activity.setdefault(commenter["id"], {"siteId": site_id, "strikes": 0,
+                                                        "firstSeenAt": commenter["createdAt"],
+                                                        "lastSeenAt": commenter["createdAt"]})
+            site["firstSeenAt"] = min(site["firstSeenAt"], commenter["createdAt"])
+            site["lastSeenAt"] = max(site["lastSeenAt"], commenter["createdAt"])
         return {author_id: {"site": site, "row": {"strikes": site["strikes"], "createdAt": site["firstSeenAt"],
                                                   "lastSeenAt": site["lastSeenAt"]}}
                 for author_id, site in activity.items()}

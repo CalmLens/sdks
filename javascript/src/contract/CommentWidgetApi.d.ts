@@ -1,4 +1,4 @@
-import { T as WidgetComment } from "./Comments-ooyCIDEI.js";
+import { D as WidgetComment } from "./Comments-CPuwiWs-.js";
 /** The header the email sign-in's Turnstile token travels in. */
 export declare const COMMENT_WIDGET_TURNSTILE_HEADER = "x-turnstile-token";
 export declare const commentWidgetPaths: (siteId: string) => {
@@ -40,6 +40,12 @@ export declare const commentWidgetPaths: (siteId: string) => {
    * erases the commenter (their comments become deleted placeholders) and ends their sessions.
    */
   me: string;
+  /**
+   * POST `{ token }` (session) → `Commenter`: refreshes the signed-in reader's name and picture
+   * from a newer sign-in token for the same user, keeping the session. Refused with
+   * `commenter/token-invalid` for another user's token.
+   */
+  ssoProfile: string;
   /** GET (session) → `CommenterExport`. */
   meExport: string;
   /**

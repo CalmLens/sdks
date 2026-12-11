@@ -56,9 +56,9 @@ __all__ = [
     "SemanticStatus", "ServeInit", "SignedAssetUrl", "StoredExtractedText", "SignedUploadToken", "Visibility",
     "WebhookEventPayload", "TextRegion", "DetectedQrCode", "DetectedLink", "EvaluatedLinkDetectionResult", "LinkDetectionResult",
     "ProvenanceSignal", "EvaluatedAiGeneratedDetectionResult", "AiGeneratedDetectionResult", "LinkDetectionFeatureOptions", "AiGeneratedDetectionFeatureOptions", "HashMatch", "HashListAction", "HashList", "HashListEntry",
-    "HashListPage", "HashListEntryPage", "AuthorStatus", "AuthorSiteActivity", "Author", "AuthorPage", "UploadAuthor",
+    "HashListPage", "HashListEntryPage", "AuthorStatus", "AuthorSiteActivity", "AuthorAvatar", "AuthorProfile", "Author", "AuthorPage", "UploadAuthor",
     "AuthorSignalKind", "AuthorSignalOutcome", "AuthorSignal", "AuthorSignalList", "HumanCheckMode",
-    "CommentPremoderation", "CommentSort", "CommentThreadStatus", "CommentStatus", "CommentImportStatus", "SiteColorScheme", "SiteTheme", "CommentSignIn", "CommentSettings", "Site", "SitePage", "CustomDomainStatus", "CustomDomainDnsRecord", "CustomDomain", "CustomDomainPage", "CommentSignInParams", "SiteThemeParams", "CommentSettingsParams", "CommentImportThreadParams", "CommentImportAuthorParams", "CommentImportLineParams", "CommentImportFailure", "CommentImportResult", "CommentThread", "CommentThreadPage", "CommentAuthor", "Comment", "CommentPage", "CommenterAvatar", "Commenter", "CommenterPage", "CommenterExportComment", "CommenterExportLike", "CommenterExport", "CommenterTokenUser", "SignedCommenterToken", "PolicyPresetId", "CategoryPolicySettings", "CategorySettings", "PolicySettings",
+    "CommentPremoderation", "CommentSort", "CommentThreadStatus", "CommentStatus", "CommentImportStatus", "SiteColorScheme", "SiteTheme", "CommentSignIn", "CommentSettings", "Site", "SitePage", "CustomDomainStatus", "CustomDomainDnsRecord", "CustomDomain", "CustomDomainPage", "CommentSignInParams", "SiteThemeParams", "CommentSettingsParams", "CommentImportThreadParams", "CommentImportAuthorParams", "CommentImportLineParams", "CommentImportFailure", "CommentImportResult", "CommentThread", "CommentThreadPage", "CommentAuthor", "Comment", "CommentPage", "ExportedComment", "ExportedLike", "AuthorExport", "CommenterTokenUser", "SignedCommenterToken", "PolicyPresetId", "CategoryPolicySettings", "CategorySettings", "PolicySettings",
     "PolicyPresetMode", "PolicyPreset", "Policy", "PolicyPage", "LensPage", "EvaluatedOcrResult",
     "CategoryPolicySettingsPatch", "CategorySettingsPatch", "PolicySettingsPatch", "HumanReviewSettingsPatch",
     "PublicProjectSettingsPatch",
@@ -169,7 +169,7 @@ KnownEventType = Literal["asset.uploaded", "asset.classified", "asset.region-res
                          "asset.content-removed", "asset.retried",
                          "asset.review-requested", "asset.reported", "asset.review-completed", "asset.hash-matched",
                          "usage.free-uploads-exhausted", "usage.uploads-paused", "uploader.daily-limit-reached",
-                         "author.status-changed", "author.signal-detected", "project.member-joined", "project.member-removed", "project.member-left",
+                         "author.status-changed", "author.signal-detected", "author.profile-changed", "author.deleted", "project.member-joined", "project.member-removed", "project.member-left",
                          "project.member-role-changed", "project.invitation-sent", "project.transferred",
                          "api-key.created", "api-key.revoked", "api-key.deleted", "connector.disabled"]
 #: Event types. New types may be added; ignore ones you don't handle.
@@ -191,7 +191,8 @@ EventFactKey = Union[Literal[
     "previous-organisation-name", "organisation-name", "method", "api-keys-revoked", "connectors-paused",
     "key-id", "key-name", "created-by-name", "revoked-by-name", "deleted-by-name", "connector-id",
     "connector-name", "connector-type", "consecutive-failures", "last-error", "author-id", "status-until",
-    "strikes", "signal", "outcome", "asset-id", "replaced-by-asset-id", "test",
+    "strikes", "signal", "outcome", "asset-id", "replaced-by-asset-id", "changes", "source", "name", "avatar-url",
+    "deleted-by", "test",
 ], str]
 #: A registered fact value: text, an integer count, a time in epoch milliseconds (such as
 #: ``resumes-at``), a boolean, a list of values (such as ``flagged-categories``) or ``None``.
@@ -1693,9 +1694,37 @@ class AuthorSiteActivity(CalmLensObject):
     last_seen_at: int
 
 
+class AuthorAvatar(CalmLensObject):
+    """A reader's profile picture."""
+    #: The picture's upload, through the site's avatar uploader.
+    asset_id: str
+    #: ``upload`` when the reader uploaded it, ``sso`` when it was imported from your sign-in
+    #: token's ``avatar_url``.
+    source: Union[Literal["upload", "sso"], str]
+    #: ``pending`` while it is checked, ``allowed`` once readers see it, ``blocked`` when they don't.
+    status: Union[Literal["pending", "allowed", "blocked"], str]
+    #: Its CDN URL, when its status is ``allowed``.
+    url: Optional[str]
+
+
+class AuthorProfile(CalmLensObject):
+    """The profile hosted Comments keeps for an author who reads and comments on a site: their
+    display name, picture and reply-email setting."""
+    site_id: str
+    #: Your user's ID when they signed in with a commenter token.
+    external_id: Optional[str]
+    name: str
+    #: Their profile picture, or ``None`` when they have none.
+    avatar: Optional[AuthorAvatar]
+    email: Optional[str]
+    reply_emails: bool
+    published_comments: int
+    created_at: int
+
+
 class Author(CalmLensObject):
-    """The project's record of an ``authorId`` its uploads name: when CalmLens first and last saw
-    them, their strikes and their status."""
+    """The project's record of an ``authorId`` its uploads name, or of a reader of hosted Comments:
+    when CalmLens first and last saw them, their strikes and their status."""
     #: The ``authorId`` your uploads name.
     author_id: str
     status: Union[AuthorStatus, str]
@@ -1718,6 +1747,8 @@ class Author(CalmLensObject):
     #: The author's uploads on one site, present when the list is filtered by site. ``status`` and
     #: ``strikes`` above stay project-wide.
     site: Optional[AuthorSiteActivity]
+    #: A reader's hosted Comments profile; ``None`` for an author only uploads name.
+    profile: Optional[AuthorProfile]
 
 
 class AuthorPage(ListObject[Author]):
@@ -1969,7 +2000,7 @@ class CommentThreadPage(ListObject[CommentThread]):
 
 
 class CommentAuthor(CalmLensObject):
-    """A comment's commenter, as readers see them; ``name`` is empty once they are erased."""
+    """A comment's author, as readers see them; ``name`` is empty once they are erased."""
     id: str
     name: str
     avatar_url: Optional[str]
@@ -2004,43 +2035,8 @@ class CommentPage(ListObject[Comment]):
     next_cursor: Optional[str]
 
 
-class CommenterAvatar(CalmLensObject):
-    """A commenter's profile picture."""
-    #: The picture's upload, through the site's avatar uploader.
-    asset_id: str
-    #: ``upload`` when the commenter uploaded it, ``sso`` when it was imported from your sign-in
-    #: token's ``avatar_url``.
-    source: Union[Literal["upload", "sso"], str]
-    #: ``pending`` while it is checked, ``allowed`` once readers see it, ``blocked`` when they don't.
-    status: Union[Literal["pending", "allowed", "blocked"], str]
-    #: Its CDN URL, when its status is ``allowed``.
-    url: Optional[str]
-
-
-class Commenter(CalmLensObject):
-    """A person who comments on a site. Their ID is also their ``authorId`` in Authors."""
-    id: str
-    site_id: str
-    #: Your user's ID when they signed in with a commenter token.
-    external_id: Optional[str]
-    name: str
-    #: Their profile picture, or ``None`` when they have none.
-    avatar: Optional[CommenterAvatar]
-    email: Optional[str]
-    reply_emails: bool
-    published_comments: int
-    created_at: int
-    last_seen_at: int
-
-
-class CommenterPage(ListObject[Commenter]):
-    """One page of a site's commenters, newest first."""
-    items: List[Commenter]
-    has_more: bool
-    next_cursor: Optional[str]
-
-
-class CommenterExportComment(CalmLensObject):
+class ExportedComment(CalmLensObject):
+    """One of a reader's comments in :class:`AuthorExport`."""
     id: str
     thread_key: str
     thread_url: Optional[str]
@@ -2051,17 +2047,19 @@ class CommenterExportComment(CalmLensObject):
     edited_at: Optional[int]
 
 
-class CommenterExportLike(CalmLensObject):
+class ExportedLike(CalmLensObject):
+    """A like a reader gave, in :class:`AuthorExport`."""
     comment_id: str
     created_at: int
 
 
-class CommenterExport(CalmLensObject):
-    """Everything CalmLens Comments holds about a commenter."""
-    commenter: Commenter
-    #: Their comments, oldest first.
-    comments: List[CommenterExportComment]
-    likes: List[CommenterExportLike]
+class AuthorExport(CalmLensObject):
+    """Everything CalmLens holds about an author: their record and profile, and a reader's comments
+    and likes."""
+    author: Author
+    #: A reader's comments, oldest first.
+    comments: List[ExportedComment]
+    likes: List[ExportedLike]
 
 
 class _CommenterTokenUserRequired(TypedDict):

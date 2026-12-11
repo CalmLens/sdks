@@ -207,7 +207,6 @@ module CalmLens
     attr_reader domains: Domains
     attr_reader comment_threads: CommentThreads
     attr_reader comments: Comments
-    attr_reader commenters: Commenters
     attr_reader hash_lists: HashLists
     attr_reader policies: Policies
     attr_reader text: Text
@@ -306,6 +305,8 @@ module CalmLens
     def update: (String author_id, status: author_status, ?status_until: Integer?, ?reason: String?, ?revision: Integer, ?request_options: request_options) -> Author
     def delete: (String author_id, ?request_options: request_options) -> nil
     def list_signals: (String author_id, ?request_options: request_options) -> AuthorSignalList
+    def export: (String author_id, ?request_options: request_options) -> AuthorExport
+    def delete_avatar: (String author_id, ?request_options: request_options) -> Author
   end
 
   class Sites < Resource
@@ -335,17 +336,9 @@ module CalmLens
   end
 
   class Comments < Resource
-    def list: (String site_id, ?cursor: String, ?page_size: Integer, ?thread_id: String, ?commenter_id: String, ?status: comment_status, ?request_options: request_options) -> CommentPage
+    def list: (String site_id, ?cursor: String, ?page_size: Integer, ?thread_id: String, ?author_id: String, ?status: comment_status, ?request_options: request_options) -> CommentPage
     def retrieve: (String comment_id, ?request_options: request_options) -> Comment
     def update: (String comment_id, ?featured: bool, ?status: "removed" | "published", ?request_options: request_options) -> Comment
-  end
-
-  class Commenters < Resource
-    def list: (String site_id, ?cursor: String, ?page_size: Integer, ?request_options: request_options) -> CommenterPage
-    def retrieve: (String commenter_id, ?request_options: request_options) -> Commenter
-    def export: (String commenter_id, ?request_options: request_options) -> CommenterExport
-    def delete: (String commenter_id, ?request_options: request_options) -> nil
-    def delete_avatar: (String commenter_id, ?request_options: request_options) -> Commenter
   end
 
   class HashLists < Resource

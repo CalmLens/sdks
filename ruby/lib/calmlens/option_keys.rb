@@ -37,6 +37,8 @@ module CalmLens
       'assets.update' => %w[altText assetId autoTags externalId externalUrl metadata name tags visibility].freeze,
       'assets.uploadPart' => %w[assetId part wait].freeze,
       'authors.delete' => %w[authorId].freeze,
+      'authors.deleteAvatar' => %w[authorId].freeze,
+      'authors.export' => %w[authorId].freeze,
       'authors.list' => %w[cursor pageSize siteId sort status].freeze,
       'authors.listSignals' => %w[authorId].freeze,
       'authors.retrieve' => %w[authorId].freeze,
@@ -44,12 +46,7 @@ module CalmLens
       'cdn.signAssetUrl' => %w[
         assetId expiresIn externalId lens projectId resource resource transform viewerClaims
       ].freeze,
-      'commenters.delete' => %w[commenterId].freeze,
-      'commenters.deleteAvatar' => %w[commenterId].freeze,
-      'commenters.export' => %w[commenterId].freeze,
-      'commenters.list' => %w[cursor pageSize siteId].freeze,
-      'commenters.retrieve' => %w[commenterId].freeze,
-      'comments.list' => %w[commenterId cursor pageSize siteId status threadId].freeze,
+      'comments.list' => %w[authorId cursor pageSize siteId status threadId].freeze,
       'comments.retrieve' => %w[commentId].freeze,
       'comments.update' => %w[commentId featured status].freeze,
       'commentThreads.list' => %w[cursor key pageSize siteId status].freeze,

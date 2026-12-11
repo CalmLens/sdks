@@ -5704,6 +5704,8 @@
                   "uploader.daily-limit-reached",
                   "author.status-changed",
                   "author.signal-detected",
+                  "author.profile-changed",
+                  "author.deleted",
                   "project.member-joined",
                   "project.member-removed",
                   "project.member-left",
@@ -11413,6 +11415,428 @@
                     },
                     "type": {
                       "type": "string",
+                      "const": "author.profile-changed"
+                    },
+                    "severity": {
+                      "type": "string",
+                      "enum": [
+                        "low",
+                        "high"
+                      ]
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "description": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "resource": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/definitions/shared.53"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "facts": {
+                      "type": "array",
+                      "items": {
+                        "oneOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string",
+                                "const": "author-id"
+                              },
+                              "value": {
+                                "type": "string"
+                              },
+                              "url": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "value"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string",
+                                "const": "site-id"
+                              },
+                              "value": {
+                                "type": "string"
+                              },
+                              "url": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "value"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string",
+                                "const": "changes"
+                              },
+                              "value": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string",
+                                  "enum": [
+                                    "name",
+                                    "avatar"
+                                  ]
+                                }
+                              },
+                              "url": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "value"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string",
+                                "const": "source"
+                              },
+                              "value": {
+                                "type": "string",
+                                "enum": [
+                                  "sign-in",
+                                  "reader",
+                                  "project"
+                                ]
+                              },
+                              "url": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "value"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string",
+                                "const": "name"
+                              },
+                              "value": {
+                                "type": "string"
+                              },
+                              "url": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "value"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string",
+                                "const": "avatar-url"
+                              },
+                              "value": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "url": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "value"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string",
+                                "const": "test"
+                              },
+                              "value": {
+                                "type": "boolean"
+                              },
+                              "url": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "value"
+                            ],
+                            "additionalProperties": false
+                          }
+                        ]
+                      }
+                    },
+                    "createdAt": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "projectId",
+                    "actor",
+                    "type",
+                    "severity",
+                    "title",
+                    "resource",
+                    "facts",
+                    "createdAt"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "projectId": {
+                      "type": "string"
+                    },
+                    "actor": {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "enum": [
+                            "user",
+                            "api-key",
+                            "automated",
+                            "system"
+                          ]
+                        },
+                        "id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "id"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "type": {
+                      "type": "string",
+                      "const": "author.deleted"
+                    },
+                    "severity": {
+                      "type": "string",
+                      "enum": [
+                        "low",
+                        "high"
+                      ]
+                    },
+                    "title": {
+                      "type": "string"
+                    },
+                    "description": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "resource": {
+                      "anyOf": [
+                        {
+                          "$ref": "#/definitions/shared.53"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
+                    "facts": {
+                      "type": "array",
+                      "items": {
+                        "oneOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string",
+                                "const": "author-id"
+                              },
+                              "value": {
+                                "type": "string"
+                              },
+                              "url": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "value"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string",
+                                "const": "site-id"
+                              },
+                              "value": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "url": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "value"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string",
+                                "const": "deleted-by"
+                              },
+                              "value": {
+                                "type": "string",
+                                "enum": [
+                                  "reader",
+                                  "project"
+                                ]
+                              },
+                              "url": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "value"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string",
+                                "const": "test"
+                              },
+                              "value": {
+                                "type": "boolean"
+                              },
+                              "url": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "value"
+                            ],
+                            "additionalProperties": false
+                          }
+                        ]
+                      }
+                    },
+                    "createdAt": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "projectId",
+                    "actor",
+                    "type",
+                    "severity",
+                    "title",
+                    "resource",
+                    "facts",
+                    "createdAt"
+                  ],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "projectId": {
+                      "type": "string"
+                    },
+                    "actor": {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "enum": [
+                            "user",
+                            "api-key",
+                            "automated",
+                            "system"
+                          ]
+                        },
+                        "id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "id"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "type": {
+                      "type": "string",
                       "const": "project.member-joined"
                     },
                     "severity": {
@@ -13210,6 +13634,8 @@
                 "uploader.daily-limit-reached",
                 "author.status-changed",
                 "author.signal-detected",
+                "author.profile-changed",
+                "author.deleted",
                 "project.member-joined",
                 "project.member-removed",
                 "project.member-left",
@@ -13561,6 +13987,163 @@
       }
     },
     {
+      "id": "authors.export",
+      "method": "GET",
+      "names": {
+        "javascript": "authors.export",
+        "python": "authors.export",
+        "go": "Authors.Export",
+        "rust": "authors().export",
+        "java": "authors().export",
+        "ruby": "authors.export",
+        "php": "authors->export"
+      },
+      "options": {
+        "properties": {
+          "authorId": {
+            "location": "params",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "authorId"
+        ],
+        "clientOptions": []
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "author": {
+            "$ref": "#/definitions/shared.60"
+          },
+          "comments": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "threadKey": {
+                  "type": "string"
+                },
+                "threadUrl": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "parentId": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "body": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "published",
+                    "limited",
+                    "pending",
+                    "removed",
+                    "deleted"
+                  ]
+                },
+                "createdAt": {
+                  "type": "integer"
+                },
+                "editedAt": {
+                  "anyOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "threadKey",
+                "threadUrl",
+                "parentId",
+                "body",
+                "status",
+                "createdAt",
+                "editedAt"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "likes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "commentId": {
+                  "type": "string"
+                },
+                "createdAt": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "commentId",
+                "createdAt"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "author",
+          "comments",
+          "likes"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "authors.deleteAvatar",
+      "method": "DELETE",
+      "names": {
+        "javascript": "authors.deleteAvatar",
+        "python": "authors.delete_avatar",
+        "go": "Authors.DeleteAvatar",
+        "rust": "authors().delete_avatar",
+        "java": "authors().deleteAvatar",
+        "ruby": "authors.delete_avatar",
+        "php": "authors->deleteAvatar"
+      },
+      "options": {
+        "properties": {
+          "authorId": {
+            "location": "params",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "authorId"
+        ],
+        "clientOptions": []
+      },
+      "result": {
+        "$ref": "#/definitions/shared.60"
+      }
+    },
+    {
       "id": "sites.list",
       "method": "GET",
       "names": {
@@ -13596,7 +14179,7 @@
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/definitions/shared.62"
+              "$ref": "#/definitions/shared.64"
             }
           },
           "nextCursor": {
@@ -13673,13 +14256,13 @@
           "comments": {
             "location": "body",
             "schema": {
-              "$ref": "#/definitions/shared.65"
+              "$ref": "#/definitions/shared.67"
             }
           },
           "theme": {
             "location": "body",
             "schema": {
-              "$ref": "#/definitions/shared.66"
+              "$ref": "#/definitions/shared.68"
             }
           }
         },
@@ -13690,7 +14273,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.62"
+        "$ref": "#/definitions/shared.64"
       }
     },
     {
@@ -13720,7 +14303,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.62"
+        "$ref": "#/definitions/shared.64"
       }
     },
     {
@@ -13785,13 +14368,13 @@
           "comments": {
             "location": "body",
             "schema": {
-              "$ref": "#/definitions/shared.65"
+              "$ref": "#/definitions/shared.67"
             }
           },
           "theme": {
             "location": "body",
             "schema": {
-              "$ref": "#/definitions/shared.66"
+              "$ref": "#/definitions/shared.68"
             }
           },
           "revision": {
@@ -13807,7 +14390,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.62"
+        "$ref": "#/definitions/shared.64"
       }
     },
     {
@@ -13898,7 +14481,7 @@
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/definitions/shared.67"
+              "$ref": "#/definitions/shared.69"
             }
           },
           "nextCursor": {
@@ -13946,7 +14529,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.67"
+        "$ref": "#/definitions/shared.69"
       }
     },
     {
@@ -14030,7 +14613,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.67"
+        "$ref": "#/definitions/shared.69"
       }
     },
     {
@@ -14071,7 +14654,7 @@
               "type": "string"
             }
           },
-          "commenterId": {
+          "authorId": {
             "location": "query",
             "schema": {
               "type": "string"
@@ -14102,7 +14685,7 @@
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/definitions/shared.68"
+              "$ref": "#/definitions/shared.70"
             }
           },
           "nextCursor": {
@@ -14150,7 +14733,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.68"
+        "$ref": "#/definitions/shared.70"
       }
     },
     {
@@ -14196,287 +14779,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.68"
-      }
-    },
-    {
-      "id": "commenters.list",
-      "method": "GET",
-      "names": {
-        "javascript": "commenters.list",
-        "python": "commenters.list",
-        "go": "Commenters.List",
-        "rust": "commenters().list",
-        "java": "commenters().list",
-        "ruby": "commenters.list",
-        "php": "commenters->list"
-      },
-      "options": {
-        "properties": {
-          "siteId": {
-            "location": "params",
-            "schema": {
-              "type": "string"
-            }
-          },
-          "cursor": {
-            "location": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          "pageSize": {
-            "location": "query",
-            "schema": {
-              "type": "integer"
-            }
-          }
-        },
-        "required": [
-          "siteId"
-        ],
-        "clientOptions": []
-      },
-      "result": {
-        "type": "object",
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/definitions/shared.69"
-            }
-          },
-          "nextCursor": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "hasMore": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "items",
-          "nextCursor",
-          "hasMore"
-        ],
-        "additionalProperties": false
-      }
-    },
-    {
-      "id": "commenters.retrieve",
-      "method": "GET",
-      "names": {
-        "javascript": "commenters.retrieve",
-        "python": "commenters.retrieve",
-        "go": "Commenters.Retrieve",
-        "rust": "commenters().retrieve",
-        "java": "commenters().retrieve",
-        "ruby": "commenters.retrieve",
-        "php": "commenters->retrieve"
-      },
-      "options": {
-        "properties": {
-          "commenterId": {
-            "location": "params",
-            "schema": {
-              "type": "string"
-            }
-          }
-        },
-        "required": [
-          "commenterId"
-        ],
-        "clientOptions": []
-      },
-      "result": {
-        "$ref": "#/definitions/shared.69"
-      }
-    },
-    {
-      "id": "commenters.export",
-      "method": "GET",
-      "names": {
-        "javascript": "commenters.export",
-        "python": "commenters.export",
-        "go": "Commenters.Export",
-        "rust": "commenters().export",
-        "java": "commenters().export",
-        "ruby": "commenters.export",
-        "php": "commenters->export"
-      },
-      "options": {
-        "properties": {
-          "commenterId": {
-            "location": "params",
-            "schema": {
-              "type": "string"
-            }
-          }
-        },
-        "required": [
-          "commenterId"
-        ],
-        "clientOptions": []
-      },
-      "result": {
-        "type": "object",
-        "properties": {
-          "commenter": {
-            "$ref": "#/definitions/shared.69"
-          },
-          "comments": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "id": {
-                  "type": "string"
-                },
-                "threadKey": {
-                  "type": "string"
-                },
-                "threadUrl": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                },
-                "parentId": {
-                  "anyOf": [
-                    {
-                      "type": "string"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                },
-                "body": {
-                  "type": "string"
-                },
-                "status": {
-                  "type": "string",
-                  "enum": [
-                    "published",
-                    "limited",
-                    "pending",
-                    "removed",
-                    "deleted"
-                  ]
-                },
-                "createdAt": {
-                  "type": "integer"
-                },
-                "editedAt": {
-                  "anyOf": [
-                    {
-                      "type": "integer"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                }
-              },
-              "required": [
-                "id",
-                "threadKey",
-                "threadUrl",
-                "parentId",
-                "body",
-                "status",
-                "createdAt",
-                "editedAt"
-              ],
-              "additionalProperties": false
-            }
-          },
-          "likes": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "commentId": {
-                  "type": "string"
-                },
-                "createdAt": {
-                  "type": "integer"
-                }
-              },
-              "required": [
-                "commentId",
-                "createdAt"
-              ],
-              "additionalProperties": false
-            }
-          }
-        },
-        "required": [
-          "commenter",
-          "comments",
-          "likes"
-        ],
-        "additionalProperties": false
-      }
-    },
-    {
-      "id": "commenters.delete",
-      "method": "DELETE",
-      "names": {
-        "javascript": "commenters.delete",
-        "python": "commenters.delete",
-        "go": "Commenters.Delete",
-        "rust": "commenters().delete",
-        "java": "commenters().delete",
-        "ruby": "commenters.delete",
-        "php": "commenters->delete"
-      },
-      "options": {
-        "properties": {
-          "commenterId": {
-            "location": "params",
-            "schema": {
-              "type": "string"
-            }
-          }
-        },
-        "required": [
-          "commenterId"
-        ],
-        "clientOptions": []
-      },
-      "result": null
-    },
-    {
-      "id": "commenters.deleteAvatar",
-      "method": "DELETE",
-      "names": {
-        "javascript": "commenters.deleteAvatar",
-        "python": "commenters.delete_avatar",
-        "go": "Commenters.DeleteAvatar",
-        "rust": "commenters().delete_avatar",
-        "java": "commenters().deleteAvatar",
-        "ruby": "commenters.delete_avatar",
-        "php": "commenters->deleteAvatar"
-      },
-      "options": {
-        "properties": {
-          "commenterId": {
-            "location": "params",
-            "schema": {
-              "type": "string"
-            }
-          }
-        },
-        "required": [
-          "commenterId"
-        ],
-        "clientOptions": []
-      },
-      "result": {
-        "$ref": "#/definitions/shared.69"
+        "$ref": "#/definitions/shared.70"
       }
     },
     {
@@ -20721,6 +21024,95 @@
       ],
       "additionalProperties": false
     },
+    "shared.63": {
+      "type": "object",
+      "properties": {
+        "assetId": {
+          "type": "string"
+        },
+        "source": {
+          "type": "string",
+          "enum": [
+            "upload",
+            "sso"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "pending",
+            "allowed",
+            "blocked"
+          ]
+        },
+        "url": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "assetId",
+        "source",
+        "status",
+        "url"
+      ],
+      "additionalProperties": false
+    },
+    "shared.62": {
+      "type": "object",
+      "properties": {
+        "siteId": {
+          "type": "string"
+        },
+        "externalId": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "name": {
+          "type": "string"
+        },
+        "avatar": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/shared.63"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "email": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "replyEmails": {
+          "type": "boolean"
+        },
+        "publishedComments": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "integer"
+        }
+      },
+      "required": [
+        "siteId",
+        "externalId",
+        "name",
+        "avatar",
+        "email",
+        "replyEmails",
+        "publishedComments",
+        "createdAt"
+      ],
+      "additionalProperties": false
+    },
     "shared.60": {
       "type": "object",
       "properties": {
@@ -20818,6 +21210,16 @@
         },
         "site": {
           "$ref": "#/definitions/shared.61"
+        },
+        "profile": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/shared.62"
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
@@ -20861,7 +21263,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.63": {
+    "shared.65": {
       "type": "object",
       "properties": {
         "enabled": {
@@ -20935,7 +21337,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.64": {
+    "shared.66": {
       "type": "object",
       "properties": {
         "colorScheme": {
@@ -21007,7 +21409,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.62": {
+    "shared.64": {
       "type": "object",
       "properties": {
         "id": {
@@ -21054,10 +21456,10 @@
           ]
         },
         "comments": {
-          "$ref": "#/definitions/shared.63"
+          "$ref": "#/definitions/shared.65"
         },
         "theme": {
-          "$ref": "#/definitions/shared.64"
+          "$ref": "#/definitions/shared.66"
         },
         "createdAt": {
           "type": "integer"
@@ -21083,7 +21485,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.65": {
+    "shared.67": {
       "type": "object",
       "properties": {
         "enabled": {
@@ -21146,7 +21548,7 @@
       },
       "additionalProperties": false
     },
-    "shared.66": {
+    "shared.68": {
       "type": "object",
       "properties": {
         "colorScheme": {
@@ -21210,7 +21612,7 @@
       },
       "additionalProperties": false
     },
-    "shared.67": {
+    "shared.69": {
       "type": "object",
       "properties": {
         "id": {
@@ -21303,7 +21705,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.68": {
+    "shared.70": {
       "type": "object",
       "properties": {
         "id": {
@@ -21435,103 +21837,6 @@
         "source",
         "createdAt",
         "editedAt"
-      ],
-      "additionalProperties": false
-    },
-    "shared.70": {
-      "type": "object",
-      "properties": {
-        "assetId": {
-          "type": "string"
-        },
-        "source": {
-          "type": "string",
-          "enum": [
-            "upload",
-            "sso"
-          ]
-        },
-        "status": {
-          "type": "string",
-          "enum": [
-            "pending",
-            "allowed",
-            "blocked"
-          ]
-        },
-        "url": {
-          "type": [
-            "string",
-            "null"
-          ]
-        }
-      },
-      "required": [
-        "assetId",
-        "source",
-        "status",
-        "url"
-      ],
-      "additionalProperties": false
-    },
-    "shared.69": {
-      "type": "object",
-      "properties": {
-        "id": {
-          "type": "string"
-        },
-        "siteId": {
-          "type": "string"
-        },
-        "externalId": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "name": {
-          "type": "string"
-        },
-        "avatar": {
-          "anyOf": [
-            {
-              "$ref": "#/definitions/shared.70"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "email": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "replyEmails": {
-          "type": "boolean"
-        },
-        "publishedComments": {
-          "type": "integer"
-        },
-        "createdAt": {
-          "type": "integer"
-        },
-        "lastSeenAt": {
-          "type": "integer"
-        }
-      },
-      "required": [
-        "id",
-        "siteId",
-        "externalId",
-        "name",
-        "avatar",
-        "email",
-        "replyEmails",
-        "publishedComments",
-        "createdAt",
-        "lastSeenAt"
       ],
       "additionalProperties": false
     },

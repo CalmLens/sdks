@@ -134,6 +134,15 @@ const FIRST_PARTY_COOKIES = {
 		providerName: "CalmLens",
 		isPrefix: true
 	},
+	PORTAL_SELECTED_SITE: {
+		name: "CL_portalSelectedSite",
+		description: "Remembers which of a project's sites the portal shows",
+		expirationDescription: "1 year",
+		expirationMs: YEAR_MS,
+		type: "functional",
+		providerName: "CalmLens",
+		isPrefix: true
+	},
 	PORTAL_GUIDANCE_HIDDEN: {
 		name: "CL_portalGuidanceHidden",
 		description: "Remembers whether you hid next-step tips for a project",

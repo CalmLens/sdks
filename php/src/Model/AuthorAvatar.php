@@ -7,7 +7,7 @@ namespace CalmLens\Model;
 use CalmLens\CalmLensObject;
 
 /**
- * A commenter's profile picture: its upload (`assetId`, through the site's avatar uploader), where
+ * A reader's profile picture: its upload (`assetId`, through the site's avatar uploader), where
  * it came from, whether readers see it, and its CDN `url` once its status is `allowed`.
  *
  * @property-read string $assetId
@@ -15,9 +15,9 @@ use CalmLens\CalmLensObject;
  * @property-read self::STATUS_* $status
  * @property-read null|string $url
  */
-final class CommenterAvatar extends CalmLensObject
+final class AuthorAvatar extends CalmLensObject
 {
-    /** The commenter uploaded it. */
+    /** The reader uploaded it. */
     public const SOURCE_UPLOAD = 'upload';
     /** Imported from your commenter token's `avatarUrl`. */
     public const SOURCE_SSO = 'sso';

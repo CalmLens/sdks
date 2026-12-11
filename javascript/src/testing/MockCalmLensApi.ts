@@ -9,11 +9,10 @@ import type {
   AssetReviewRequest,
   AssetType,
   Author,
+  AuthorExport,
   AuthorPage,
+  AuthorProfile,
   Comment,
-  Commenter,
-  CommenterExport,
-  CommenterPage,
   CommentImportResult,
   CommentPage,
   CommentStatus,
@@ -189,15 +188,12 @@ const MOCK_OPERATIONS = [
   "comments.list",
   "comments.retrieve",
   "comments.update",
-  "commenters.list",
-  "commenters.retrieve",
-  "commenters.export",
-  "commenters.delete",
-  "commenters.deleteAvatar",
   "authors.retrieve",
   "authors.update",
   "authors.listSignals",
   "authors.delete",
+  "authors.export",
+  "authors.deleteAvatar",
   "hashLists.list",
   "hashLists.retrieve",
   "hashLists.create",
@@ -1503,6 +1499,10 @@ const operationsOf = (request: MockRequest): MockCalmLensOperation[] => {
     if (segments[2] === "authors" && segments[4] === "signals" && segments.length === 5) {
       return ["authors.listSignals"];
     }
+    if (segments[2] === "authors" && segments[4] === "export" && segments.length === 5)
+      return ["authors.export"];
+    if (segments[2] === "authors" && segments[4] === "avatar" && segments.length === 5)
+      return ["authors.deleteAvatar"];
     if (segments[2] === "authors" && segments.length === 4) {
       return method === "GET"
         ? ["authors.retrieve"]
@@ -1583,8 +1583,6 @@ const operationsOf = (request: MockRequest): MockCalmLensOperation[] => {
         return ["commentThreads.list"];
       case "comments":
         return ["comments.list"];
-      case "commenters":
-        return ["commenters.list"];
     }
     return [];
   }
@@ -1592,11 +1590,6 @@ const operationsOf = (request: MockRequest): MockCalmLensOperation[] => {
     return method === "GET" ? ["commentThreads.retrieve"] : ["commentThreads.update"];
   if (root === "comments" && id !== undefined)
     return method === "GET" ? ["comments.retrieve"] : ["comments.update"];
-  if (root === "commenters" && id !== undefined) {
-    if (action === "export") return ["commenters.export"];
-    if (action === "avatar") return ["commenters.deleteAvatar"];
-    return method === "GET" ? ["commenters.retrieve"] : ["commenters.delete"];
-  }
   if (root !== "assets" || id === undefined) return [];
   switch (action) {
     case undefined:
@@ -2650,10 +2643,15 @@ export class MockCalmLensApi {
           case "PATCH":
             return [200, await this.updateAuthor(itemId, this.json(request))];
           case "DELETE":
-            this.findAuthor(itemId);
-            this.authors.delete(itemId);
-            return [200, {}];
+            return [200, this.deleteAuthor(itemId)];
         }
+      }
+      if (collection === "authors" && itemId !== undefined && more.length === 0) {
+        if (itemAction === "export" && method === "GET")
+          return [200, await this.exportAuthor(itemId)];
+        // The mock keeps no pictures, so there is none to remove.
+        if (itemAction === "avatar" && method === "DELETE")
+          return [200, await this.toAuthor(this.findAuthor(itemId))];
       }
       if (
         collection === "assets" &&
@@ -2787,8 +2785,6 @@ export class MockCalmLensApi {
           return [200, this.listCommentThreads(id, request.query)];
         case "GET comments":
           return [200, this.listComments(id, request.query)];
-        case "GET commenters":
-          return [200, this.listCommenters(id, request.query)];
       }
     }
     if (root === "comment-threads" && id !== undefined && !action) {
@@ -2798,18 +2794,6 @@ export class MockCalmLensApi {
     if (root === "comments" && id !== undefined && !action) {
       if (method === "GET") return [200, this.toComment(this.findComment(id))];
       if (method === "PATCH") return [200, this.updateComment(id, this.json(request))];
-    }
-    if (root === "commenters" && id !== undefined && rest.length === 0) {
-      switch (`${method} ${action ?? ""}`) {
-        case "GET ":
-          return [200, this.toCommenter(this.findCommenter(id))];
-        case "GET export":
-          return [200, this.exportCommenter(id)];
-        case "DELETE ":
-          return [200, this.deleteCommenter(id)];
-        case "DELETE avatar":
-          return [200, this.toCommenter(this.findCommenter(id))];
-      }
     }
     if (root === "hash-list-entries" && id !== undefined && method === "DELETE" && !action) {
       if (!this.hashListEntries.delete(id)) throw fail(API_ERROR_CODES.HASH_LIST_ENTRY_NOT_FOUND);
@@ -3078,7 +3062,73 @@ export class MockCalmLensApi {
       firstSeenAt: author.createdAt,
       lastSeenAt: author.lastSeenAt,
       revision: author.revision,
+      profile: this.profileOf(author.authorId),
     };
+  }
+
+  /**
+   * The profile hosted Comments keeps for a reader, whose author ID is their commenter ID, or
+   * `null` for an author only uploads name.
+   */
+  private profileOf(authorId: string): AuthorProfile | null {
+    const commenter = this.commenters.get(authorId);
+    if (!commenter) return null;
+    let publishedComments = 0;
+    for (const comment of this.comments.values())
+      if (comment.commenterId === commenter.id && isVisibleStatus(comment.status))
+        publishedComments += 1;
+    return {
+      siteId: commenter.siteId,
+      externalId: commenter.subject.startsWith("sso:") ? commenter.subject.slice(4) : null,
+      name: commenter.name,
+      // The mock imports and moderates no pictures.
+      avatar: null,
+      email: commenter.email,
+      replyEmails: commenter.replyEmails,
+      publishedComments,
+      createdAt: commenter.createdAt,
+    };
+  }
+
+  /**
+   * `GET /projects/:projectId/authors/:authorId/export`: the author, and a reader's comments but
+   * deleted ones, oldest first. The mock records no likes.
+   */
+  private async exportAuthor(authorId: string): Promise<AuthorExport> {
+    const author = await this.toAuthor(this.findAuthor(authorId));
+    const comments = [...this.comments.values()]
+      .filter((comment) => comment.commenterId === authorId && comment.status !== "deleted")
+      .sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id))
+      .map((comment) => {
+        const thread = this.commentThreads.get(comment.threadId);
+        return {
+          id: comment.id,
+          threadKey: thread?.key ?? "",
+          threadUrl: thread?.url ?? null,
+          parentId: comment.parentId,
+          body: comment.body,
+          status: comment.status,
+          createdAt: comment.createdAt,
+          editedAt: comment.editedAt,
+        };
+      });
+    return { author, comments, likes: [] };
+  }
+
+  /**
+   * `DELETE /projects/:projectId/authors/:authorId`: the author goes, and a reader is erased with
+   * them: their profile goes and their comments become deleted placeholders with no text.
+   */
+  private deleteAuthor(authorId: string): Record<string, never> {
+    this.findAuthor(authorId);
+    this.authors.delete(authorId);
+    if (!this.commenters.delete(authorId)) return {};
+    const now = this.now();
+    for (const comment of this.comments.values()) {
+      if (comment.commenterId !== authorId || comment.status === "deleted") continue;
+      Object.assign(comment, { status: "deleted", body: "", removedBy: null, updatedAt: now });
+    }
+    return {};
   }
 
   /**
@@ -3102,13 +3152,27 @@ export class MockCalmLensApi {
       if (decision === "blocked" || decision === "purged") seen.strikes += 1;
       activity.set(asset.authorId, seen);
     }
+    // A reader is seen on their site from their first sign-in or import, as AuthorModel.ensure
+    // records it.
+    for (const commenter of this.commenters.values()) {
+      if (commenter.siteId !== siteId || !this.authors.has(commenter.id)) continue;
+      const seen = activity.get(commenter.id) ?? {
+        siteId,
+        strikes: 0,
+        firstSeenAt: commenter.createdAt,
+        lastSeenAt: commenter.createdAt,
+      };
+      seen.firstSeenAt = Math.min(seen.firstSeenAt, commenter.createdAt);
+      seen.lastSeenAt = Math.max(seen.lastSeenAt, commenter.createdAt);
+      activity.set(commenter.id, seen);
+    }
     return activity;
   }
 
   /**
    * `GET /projects/:projectId/authors`: most recently seen first unless `sort` says otherwise,
    * filtered by stored `status`. With `siteId` (or the site of `/sites/:siteId/authors`), only
-   * the authors with uploads on the site, ordered by and with their `site` activity there.
+   * the authors with uploads on the site or a profile there, ordered by and with their `site` activity there.
    */
   private async listAuthors(query: URLSearchParams, siteParam?: string): Promise<AuthorPage> {
     const status = query.get("status");
@@ -3258,12 +3322,6 @@ export class MockCalmLensApi {
     return comment;
   }
 
-  private findCommenter(commenterId: string): MockCommenter {
-    const commenter = this.commenters.get(commenterId);
-    if (!commenter) throw fail(API_ERROR_CODES.COMMENTER_NOT_FOUND);
-    return commenter;
-  }
-
   /** A page of a list whose query takes only `cursor` and `pageSize` and `filters`. */
   private cursorPageQuery(query: URLSearchParams, filters: readonly string[] = []) {
     const unknown = [...query.keys()].find(
@@ -3362,7 +3420,10 @@ export class MockCalmLensApi {
     return updated;
   }
 
-  /** `DELETE /sites/:siteId`: its uploaders, threads, comments and commenters go with it. */
+  /**
+   * `DELETE /sites/:siteId`: its uploaders, threads, comments and readers' profiles go with it;
+   * their author records stay.
+   */
   private deleteSite(siteId: string): Record<string, never> {
     this.findSite(siteId);
     this.sites.delete(siteId);
@@ -3477,7 +3538,7 @@ export class MockCalmLensApi {
    * `POST /sites/:siteId/comment-imports`, line by line in order, like CommentServerApi.ts: a line
    * imported before is skipped; otherwise its thread is found by key (or created), and a reply
    * whose parent isn't imported in that thread fails with `comment/parent-not-found`. Each source
-   * author is the site's commenter for their ID, as if they had signed in with it.
+   * author is a reader of the site for their ID, as if they had signed in with it, and so an author.
    */
   private importComments(siteId: string, body: Record<string, unknown>): CommentImportResult {
     rejectUnknownKeys(body, "", ["comments", "classify"]);
@@ -3594,6 +3655,7 @@ export class MockCalmLensApi {
       lastSeenAt: seenAt,
     };
     this.commenters.set(commenter.id, commenter);
+    this.touchAuthor(commenter.id, seenAt);
     return commenter;
   }
 
@@ -3677,27 +3739,27 @@ export class MockCalmLensApi {
     };
   }
 
-  /** `GET /sites/:siteId/comments`: newest first, in any status, by thread, commenter or status. */
+  /** `GET /sites/:siteId/comments`: newest first, in any status, by thread, author or status. */
   private listComments(siteId: string, query: URLSearchParams): CommentPage {
-    const page = this.cursorPageQuery(query, ["threadId", "commenterId", "status"]);
+    const page = this.cursorPageQuery(query, ["threadId", "authorId", "status"]);
     const threadId = query.get("threadId");
-    const commenterId = query.get("commenterId");
+    const authorId = query.get("authorId");
     const status = query.get("status");
     if (threadId !== null && !isId(threadId, "cthr"))
       throw invalidField("validation/invalid-format", "threadId", threadId);
-    if (commenterId !== null && !isId(commenterId, "cmtr"))
-      throw invalidField("validation/invalid-format", "commenterId", commenterId);
+    if (authorId !== null && !isId(authorId, "cmtr"))
+      throw invalidField("validation/invalid-format", "authorId", authorId);
     if (status !== null) checkEnum(status, "status", COMMENT_STATUSES);
     this.findSite(siteId);
     const comments = [...this.comments.values()].filter(
       (comment) =>
         comment.siteId === siteId &&
         (threadId === null || comment.threadId === threadId) &&
-        (commenterId === null || comment.commenterId === commenterId) &&
+        (authorId === null || comment.commenterId === authorId) &&
         (status === null || comment.status === status),
     );
     const result = createPage(comments, page, {
-      scope: `comments:${siteId}:${threadId ?? ""}:${commenterId ?? ""}:${status ?? ""}`,
+      scope: `comments:${siteId}:${threadId ?? ""}:${authorId ?? ""}:${status ?? ""}`,
       fail: this.pageFailure,
     });
     return { ...result, items: result.items.map((comment) => this.toComment(comment)) };
@@ -3724,75 +3786,6 @@ export class MockCalmLensApi {
     }
     comment.updatedAt = this.now();
     return this.toComment(comment);
-  }
-
-  private toCommenter(commenter: MockCommenter): Commenter {
-    let publishedComments = 0;
-    for (const comment of this.comments.values())
-      if (comment.commenterId === commenter.id && isVisibleStatus(comment.status))
-        publishedComments += 1;
-    return {
-      id: commenter.id,
-      siteId: commenter.siteId,
-      externalId: commenter.subject.startsWith("sso:") ? commenter.subject.slice(4) : null,
-      name: commenter.name,
-      avatar: null,
-      email: commenter.email,
-      replyEmails: commenter.replyEmails,
-      publishedComments,
-      createdAt: commenter.createdAt,
-      lastSeenAt: commenter.lastSeenAt,
-    };
-  }
-
-  /** `GET /sites/:siteId/commenters`: newest first. */
-  private listCommenters(siteId: string, query: URLSearchParams): CommenterPage {
-    const page = this.cursorPageQuery(query);
-    this.findSite(siteId);
-    const result = createPage(
-      [...this.commenters.values()].filter((commenter) => commenter.siteId === siteId),
-      page,
-      { scope: `commenters:${siteId}`, fail: this.pageFailure },
-    );
-    return { ...result, items: result.items.map((commenter) => this.toCommenter(commenter)) };
-  }
-
-  /** `GET /commenters/:commenterId/export`: their profile and comments but deleted ones, oldest first. */
-  private exportCommenter(commenterId: string): CommenterExport {
-    const commenter = this.findCommenter(commenterId);
-    const comments = [...this.comments.values()]
-      .filter((comment) => comment.commenterId === commenterId && comment.status !== "deleted")
-      .sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id))
-      .map((comment) => {
-        const thread = this.commentThreads.get(comment.threadId);
-        return {
-          id: comment.id,
-          threadKey: thread?.key ?? "",
-          threadUrl: thread?.url ?? null,
-          parentId: comment.parentId,
-          body: comment.body,
-          status: comment.status,
-          createdAt: comment.createdAt,
-          editedAt: comment.editedAt,
-        };
-      });
-    return { commenter: this.toCommenter(commenter), comments, likes: [] };
-  }
-
-  /**
-   * `DELETE /commenters/:commenterId`: the commenter and their author record go, and their
-   * comments become deleted placeholders with no text.
-   */
-  private deleteCommenter(commenterId: string): Record<string, never> {
-    this.findCommenter(commenterId);
-    this.commenters.delete(commenterId);
-    this.authors.delete(commenterId);
-    const now = this.now();
-    for (const comment of this.comments.values()) {
-      if (comment.commenterId !== commenterId || comment.status === "deleted") continue;
-      Object.assign(comment, { status: "deleted", body: "", removedBy: null, updatedAt: now });
-    }
-    return {};
   }
 
   // ---- Hash lists --------------------------------------------------------------------------

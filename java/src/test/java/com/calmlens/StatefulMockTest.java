@@ -943,6 +943,51 @@ class StatefulMockTest {
     assertEquals(Optional.empty(), mock.client().authors().list().getItems().get(0).getSite());
   }
 
+  /**
+   * An imported reader is an author with a typed profile: listed by comments' {@code authorId},
+   * exported with their comments, and erased by {@code authors().delete}, sync and async.
+   */
+  @Test void readersAreAuthorsWithProfiles() throws Exception {
+    MockCalmLensServerClient mock = new MockCalmLensServerClient(deterministic());
+    Site site = site(mock);
+    java.time.Instant postedAt = java.time.Instant.ofEpochMilli(1_600_000_000_000L);
+    CommentImportLineParams.Builder line = CommentImportLineParams.builder().setThread(CommentImportThreadParams.builder().setKey("post-1").setUrl("https://example.com/post-1").build())
+        .setAuthor(CommentImportAuthorParams.builder().setId("user-7").setName("Ada").setEmail("ada@example.com").build());
+    mock.client().sites().importComments(site.getId(), CommentImportParams.builder().setComments(List.of(
+        line.setId("c1").setBody("First").setCreatedAt(postedAt).build(),
+        line.setId("c2").setBody("Second").setCreatedAt(postedAt.plusSeconds(60)).build())).build());
+    Comment comment = mock.client().comments().list(site.getId()).getItems().get(0);
+    String authorId = comment.getAuthor().getId();
+    assertEquals(List.of("Second", "First"), mock.client().comments().list(site.getId(), CommentListParams.builder().setAuthorId(authorId).build()).getItems().stream().map(Comment::getBody).toList());
+    assertEquals(List.of(), mock.client().comments().list(site.getId(), CommentListParams.builder().setAuthorId("cmtr_00000000000000000099").build()).getItems());
+
+    Author author = mock.client().authors().retrieve(authorId);
+    AuthorProfile profile = author.getProfile().orElseThrow();
+    assertEquals(List.of(site.getId(), Optional.of("user-7"), "Ada", Optional.of("ada@example.com"), 2, postedAt, Optional.empty()),
+        List.of(profile.getSiteId(), profile.getExternalId(), profile.getName(), profile.getEmail(), profile.getPublishedComments(), profile.getCreatedAt(), profile.getAvatar()));
+    assertEquals(postedAt, author.getFirstSeenAt());
+    assertEquals(List.of(authorId), mock.client().sites().listAuthors(site.getId()).getItems().stream().map(Author::getAuthorId).toList());
+
+    AuthorExport export = mock.client().async().authors().export(authorId).get();
+    assertEquals(authorId, export.getAuthor().getAuthorId());
+    assertEquals(List.of("First", "Second"), export.getComments().stream().map(ExportedComment::getBody).toList());
+    assertEquals(Optional.of("https://example.com/post-1"), export.getComments().get(0).getThreadUrl());
+    assertEquals(List.of(), export.getLikes());
+    assertEquals(Optional.empty(), mock.client().authors().deleteAvatar(authorId).getProfile().orElseThrow().getAvatar());
+
+    mock.client().authors().delete(authorId);
+    assertEquals(ErrorCodes.AUTHOR_NOT_FOUND, assertThrows(CalmLensException.class, () -> mock.client().authors().export(authorId)).getCode());
+    for (Comment erased : mock.client().comments().list(site.getId()).getItems())
+      assertEquals(List.of(CommentStatus.DELETED, ""), List.of(erased.getStatus(), erased.getBody()));
+  }
+
+  /** An author only uploads name has no profile. */
+  @Test void uploadAuthorsHaveNoProfile() {
+    MockCalmLensServerClient mock = new MockCalmLensServerClient(deterministic());
+    mock.client().assets().create(kept("a.png").setAuthorId("user-1").build());
+    assertEquals(Optional.empty(), mock.client().authors().retrieve("user-1").getProfile());
+  }
+
   /** Like the API, plain text content without a type is text/plain, from the client and in a raw JSON body. */
   @Test void plainTextWithoutATypeIsTextPlain() {
     MockCalmLensServerClient mock = new MockCalmLensServerClient(deterministic());

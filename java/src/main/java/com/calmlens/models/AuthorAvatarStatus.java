@@ -1,10 +1,10 @@
 package com.calmlens.models;
 
 /**
- * Whether readers see a commenter's profile picture. A value this SDK version doesn't know decodes
+ * Whether readers see a reader's profile picture. A value this SDK version doesn't know decodes
  * as {@link #UNKNOWN}; the model's {@link CalmLensObject#getRawJsonObject()} still has it.
  */
-public enum CommenterAvatarStatus implements ApiEnum {
+public enum AuthorAvatarStatus implements ApiEnum {
   /** Still being checked. */
   PENDING("pending"),
   /** Readers see it. */
@@ -16,7 +16,7 @@ public enum CommenterAvatarStatus implements ApiEnum {
 
   private final String value;
 
-  CommenterAvatarStatus(String value) { this.value = value; }
+  AuthorAvatarStatus(String value) { this.value = value; }
 
   /** @return the API value, or null for {@link #UNKNOWN} */
   @Override public String getValue() { return value; }
@@ -25,5 +25,5 @@ public enum CommenterAvatarStatus implements ApiEnum {
    * @param value an API value, such as {@code "allowed"}
    * @return the matching constant, or {@link #UNKNOWN}
    */
-  public static CommenterAvatarStatus fromValue(String value) { return ApiEnum.fromValue(CommenterAvatarStatus.class, value); }
+  public static AuthorAvatarStatus fromValue(String value) { return ApiEnum.fromValue(AuthorAvatarStatus.class, value); }
 }

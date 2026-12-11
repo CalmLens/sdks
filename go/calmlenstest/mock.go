@@ -64,7 +64,7 @@ type StoredContent struct {
 }
 
 // InMemoryDatabaseStorage holds assets, folders, authors, hash lists, hash list entries, sites,
-// comment threads, comments and commenters as API-shaped JSON maps. An asset's
+// comment threads, comments and commenters (readers' profiles) as API-shaped JSON maps. An asset's
 // processing, moderation and content objects are nested calmlens.JSON maps, so a test can change
 // them in place, such as
 // db.Assets[id]["classification"].(calmlens.JSON)["moderation"].(calmlens.JSON)["decision"] = "blocked".
@@ -78,9 +78,10 @@ type InMemoryDatabaseStorage struct {
 	HashLists       map[string]calmlens.JSON
 	HashListEntries map[string]calmlens.JSON
 	// Sites, CommentThreads, Comments and Commenters are keyed by ID. A thread's commentCount, a
-	// comment's author and replyCount and a commenter's publishedComments and externalId are
-	// derived when the mock reads them. A comment also holds commenterId, importId (its source ID
-	// in an import) and updatedAt; a commenter holds subject ("sso:<user ID>").
+	// comment's author and replyCount and an author's profile (from the commenter with the
+	// author's ID) are derived when the mock reads them. A comment also holds commenterId,
+	// importId (its source ID in an import) and updatedAt; a commenter holds subject
+	// ("sso:<user ID>").
 	Sites          map[string]calmlens.JSON
 	CommentThreads map[string]calmlens.JSON
 	Comments       map[string]calmlens.JSON
@@ -1608,6 +1609,10 @@ func operationsOf(method string, parts []string, q url.Values, body calmlens.JSO
 			return []string{"authors.list"}
 		case len(parts) == 5 && parts[2] == "authors" && parts[4] == "signals":
 			return []string{"authors.listSignals"}
+		case len(parts) == 5 && parts[2] == "authors" && parts[4] == "export":
+			return []string{"authors.export"}
+		case len(parts) == 5 && parts[2] == "authors" && parts[4] == "avatar":
+			return []string{"authors.deleteAvatar"}
 		case len(parts) == 4 && parts[2] == "authors" && method == "GET":
 			return []string{"authors.retrieve"}
 		case len(parts) == 4 && parts[2] == "authors" && method == "PATCH":
@@ -1736,8 +1741,6 @@ func operationsOf(method string, parts []string, q url.Values, body calmlens.JSO
 		return []string{"commentThreads.list", "commentThreads.iterate"}
 	case parts[0] == "sites" && suffix == "comments":
 		return []string{"comments.list", "comments.iterate"}
-	case parts[0] == "sites" && suffix == "commenters":
-		return []string{"commenters.list", "commenters.iterate"}
 	case parts[0] == "sites":
 		return nil
 	case parts[0] == "comment-threads" && method == "GET":
@@ -1748,14 +1751,6 @@ func operationsOf(method string, parts []string, q url.Values, body calmlens.JSO
 		return []string{"comments.retrieve"}
 	case parts[0] == "comments":
 		return []string{"comments.update"}
-	case parts[0] == "commenters" && suffix == "export":
-		return []string{"commenters.export"}
-	case parts[0] == "commenters" && suffix == "avatar":
-		return []string{"commenters.deleteAvatar"}
-	case parts[0] == "commenters" && method == "GET":
-		return []string{"commenters.retrieve"}
-	case parts[0] == "commenters":
-		return []string{"commenters.delete"}
 	}
 	if parts[0] == "folders" {
 		switch {
@@ -1815,13 +1810,13 @@ var mockOperations = []string{
 	"assets.batch", "text.classify", "cdn.serve", "cdn.getAssetInfo",
 	"events.list", "events.pages", "events.retrieveAsset", "folders.list", "folders.iterate", "folders.retrieve",
 	"folders.create", "folders.update", "folders.delete", "folders.move", "authors.list",
-	"authors.retrieve", "authors.update", "authors.delete", "authors.listSignals", "sites.list", "sites.iterate",
+	"authors.retrieve", "authors.update", "authors.delete", "authors.listSignals", "authors.export", "authors.deleteAvatar", "sites.list", "sites.iterate",
 	"sites.create", "sites.retrieve", "sites.update", "sites.delete", "sites.importComments",
 	"sites.listAssets", "sites.listAuthors", "sites.listUploaders",
 	"domains.list", "domains.iterate", "domains.create", "domains.retrieve", "domains.update", "domains.delete",
 	"commentThreads.list", "commentThreads.iterate", "commentThreads.retrieve", "commentThreads.update",
-	"comments.list", "comments.iterate", "comments.retrieve", "comments.update", "commenters.list",
-	"commenters.iterate", "commenters.retrieve", "commenters.export", "commenters.delete", "commenters.deleteAvatar", "hashLists.list",
+	"comments.list", "comments.iterate", "comments.retrieve", "comments.update",
+	"hashLists.list",
 	"hashLists.iterate", "hashLists.retrieve", "hashLists.create", "hashLists.update",
 	"hashLists.delete", "hashLists.listEntries", "hashLists.iterateEntries", "hashLists.addEntry",
 	"hashLists.removeEntry", "policies.list", "policies.iterate", "policies.retrieve",
@@ -2106,9 +2101,18 @@ func (m *MockServerClient) dispatch(method string, parts []string, q url.Values,
 		case route == "authors" && method == "GET":
 			return m.listAuthors(q)
 		case len(parts) == 4 && parts[2] == "authors":
-			return m.authorRoute(method, parts[3], body)
+			return m.authorRoute(method, parts[3], body, now)
 		case len(parts) == 5 && parts[2] == "authors" && parts[4] == "signals" && method == "GET":
 			return m.listAuthorSignals(parts[3])
+		case len(parts) == 5 && parts[2] == "authors" && parts[4] == "export" && method == "GET":
+			return m.exportAuthor(parts[3])
+		case len(parts) == 5 && parts[2] == "authors" && parts[4] == "avatar" && method == "DELETE":
+			// The mock keeps no pictures, so there is none to remove.
+			author, err := m.findAuthor(parts[3])
+			if err != nil {
+				return nil, err
+			}
+			return m.toAuthor(author, m.authorStrikes()), nil
 		case route == "hash-lists" && method == "GET":
 			return m.listHashLists(q)
 		case route == "hash-lists" && method == "POST":
@@ -2165,8 +2169,6 @@ func (m *MockServerClient) dispatch(method string, parts []string, q url.Values,
 		return m.commentThreadRoute(method, id, suffix, body)
 	case "comments":
 		return m.commentRoute(method, id, suffix, body, now)
-	case "commenters":
-		return m.commenterRoute(method, id, suffix, now)
 	case "hash-list-entries":
 		entry := m.DatabaseStorage.HashListEntries[id]
 		if method != "DELETE" || suffix != "" {
@@ -5049,6 +5051,7 @@ func (m *MockServerClient) toAuthor(author calmlens.JSON, strikes map[string][2]
 		"statusReason": author["statusReason"], "statusActor": author["statusActor"],
 		"statusChangedAt": author["statusChangedAt"], "strikes": counted[0], "lastStrikeAt": lastStrikeAt,
 		"firstSeenAt": author["createdAt"], "lastSeenAt": author["lastSeenAt"], "revision": author["revision"],
+		"profile": m.authorProfile(text(author["authorId"])),
 	}
 	if until, ok := asNumber(author["statusUntil"]); ok && until <= float64(m.options.Now()) {
 		view["status"] = string(calmlens.AuthorStatusActive)
@@ -5058,8 +5061,9 @@ func (m *MockServerClient) toAuthor(author calmlens.JSON, strikes map[string][2]
 	return view
 }
 
-// authorSiteActivity is each author's uploads on one site, by author key: strikes counted as
-// authorStrikes counts them, and when the first and latest uploads were seen.
+// authorSiteActivity is each author's activity on one site, by author key: strikes counted as
+// authorStrikes counts them, and when the first and latest uploads were seen, merged with the
+// site's readers (readerSiteActivity).
 func (m *MockServerClient) authorSiteActivity(siteID string) map[string]calmlens.JSON {
 	activity := map[string]calmlens.JSON{}
 	for _, a := range m.DatabaseStorage.Assets {
@@ -5081,12 +5085,13 @@ func (m *MockServerClient) authorSiteActivity(siteID string) map[string]calmlens
 			site["strikes"] = site["strikes"].(int) + 1
 		}
 	}
+	m.readerSiteActivity(siteID, activity)
 	return activity
 }
 
 // listAuthors pages the project's authors, most recently seen first unless sort says otherwise,
-// filtered by stored status, and with siteId only those with uploads on the site, each with its
-// site activity.
+// filtered by stored status, and with siteId only those with uploads or a reader's profile on the
+// site, each with its site activity.
 func (m *MockServerClient) listAuthors(q url.Values) (any, error) {
 	siteID := q.Get("siteId")
 	var siteActivity map[string]calmlens.JSON
@@ -5137,7 +5142,7 @@ func (m *MockServerClient) listAuthors(q url.Values) (any, error) {
 	return page, nil
 }
 
-func (m *MockServerClient) authorRoute(method, authorID string, body calmlens.JSON) (any, error) {
+func (m *MockServerClient) authorRoute(method, authorID string, body calmlens.JSON, now int64) (any, error) {
 	switch method {
 	case "GET":
 		author, err := m.findAuthor(authorID)
@@ -5148,11 +5153,7 @@ func (m *MockServerClient) authorRoute(method, authorID string, body calmlens.JS
 	case "PATCH":
 		return m.updateAuthor(authorID, body)
 	case "DELETE":
-		if _, err := m.findAuthor(authorID); err != nil {
-			return nil, err
-		}
-		delete(m.DatabaseStorage.Authors, m.authorKey(authorID))
-		return calmlens.JSON{}, nil
+		return m.deleteAuthor(authorID, now)
 	}
 	return nil, errUnknownRoute
 }

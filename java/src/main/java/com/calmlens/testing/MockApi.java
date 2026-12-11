@@ -301,14 +301,13 @@ final class MockApi {
       "assets.retrieveByExternalId", "assets.removeContent", "assets.restore", "assets.listVersions", "assets.iterateVersions",
       "assets.delete", "assets.batch", "text.classify", "cdn.serve", "cdn.getAssetInfo", "events.list", "events.pages", "events.retrieveAsset",
       "folders.list", "folders.iterate", "folders.retrieve", "folders.create", "folders.update", "folders.delete", "folders.move",
-      "authors.list", "authors.retrieve", "authors.listSignals", "authors.update", "authors.delete",
+      "authors.list", "authors.retrieve", "authors.listSignals", "authors.update", "authors.delete", "authors.export",
+      "authors.deleteAvatar",
       "sites.list", "sites.iterate", "sites.retrieve", "sites.create", "sites.update", "sites.delete", "sites.importComments",
       "sites.listAssets", "sites.listAuthors", "sites.listUploaders",
       "domains.list", "domains.iterate", "domains.create", "domains.retrieve", "domains.update", "domains.delete",
       "commentThreads.list", "commentThreads.iterate", "commentThreads.retrieve", "commentThreads.update",
       "comments.list", "comments.iterate", "comments.retrieve", "comments.update",
-      "commenters.list", "commenters.iterate", "commenters.retrieve", "commenters.export", "commenters.delete",
-      "commenters.deleteAvatar",
       "hashLists.list", "hashLists.iterate", "hashLists.retrieve", "hashLists.create", "hashLists.update", "hashLists.delete",
       "hashLists.listEntries", "hashLists.iterateEntries", "hashLists.addEntry", "hashLists.removeEntry",
       "policies.list", "policies.iterate", "policies.retrieve", "policies.create", "policies.update", "policies.reset",
@@ -363,6 +362,10 @@ final class MockApi {
         return Set.of("metadataFields.delete");
       if (parts.size() == 5 && parts.get(2).equals("authors") && parts.get(4).equals("signals") && method.equals("GET"))
         return Set.of("authors.listSignals");
+      if (parts.size() == 5 && parts.get(2).equals("authors") && parts.get(4).equals("export") && method.equals("GET"))
+        return Set.of("authors.export");
+      if (parts.size() == 5 && parts.get(2).equals("authors") && parts.get(4).equals("avatar") && method.equals("DELETE"))
+        return Set.of("authors.deleteAvatar");
       if (parts.size() == 4 && parts.get(2).equals("authors")) {
         return switch (method) {
           case "GET" -> Set.of("authors.retrieve");
@@ -463,15 +466,10 @@ final class MockApi {
       case "sites POST comment-imports" -> Set.of("sites.importComments");
       case "sites GET comment-threads" -> Set.of("commentThreads.list", "commentThreads.iterate");
       case "sites GET comments" -> Set.of("comments.list", "comments.iterate");
-      case "sites GET commenters" -> Set.of("commenters.list", "commenters.iterate");
       case "comment-threads GET " -> Set.of("commentThreads.retrieve");
       case "comment-threads PATCH " -> Set.of("commentThreads.update");
       case "comments GET " -> Set.of("comments.retrieve");
       case "comments PATCH " -> Set.of("comments.update");
-      case "commenters GET " -> Set.of("commenters.retrieve");
-      case "commenters GET export" -> Set.of("commenters.export");
-      case "commenters DELETE " -> Set.of("commenters.delete");
-      case "commenters DELETE avatar" -> Set.of("commenters.deleteAvatar");
       default -> Set.of();
     };
   }
@@ -785,13 +783,17 @@ final class MockApi {
         signals.add("items", new JsonArray());
         return signals;
       }
+      if (parts.size() == 5 && parts.get(2).equals("authors") && parts.get(4).equals("export") && method.equals("GET"))
+        return exportAuthor(parts.get(3));
+      // The mock keeps no pictures, so there is none to remove.
+      if (parts.size() == 5 && parts.get(2).equals("authors") && parts.get(4).equals("avatar") && method.equals("DELETE"))
+        return toAuthor(author(parts.get(3)), true);
       if (parts.size() == 4 && parts.get(2).equals("authors")) {
         switch (method) {
           case "GET": return toAuthor(author(parts.get(3)), true);
           case "PATCH": return updateAuthor(parts.get(3), body, now);
           case "DELETE": {
-            author(parts.get(3));
-            projectAuthors().remove(parts.get(3));
+            deleteAuthor(parts.get(3), now);
             return null;
           }
           default: break;
@@ -813,7 +815,7 @@ final class MockApi {
       if (parts.get(0).equals("hash-lists")) return hashListRoute(method, parts.get(1), suffix, q, body, now);
       if (parts.get(0).equals("sites")) return siteRoute(method, parts.get(1), suffix, q, body, now);
       if (parts.get(0).equals("domains") && parts.size() == 2) return domainRoute(method, parts.get(1), body, now);
-      if (List.of("comment-threads", "comments", "commenters").contains(parts.get(0))) return commentRoute(parts.get(0), method, parts.get(1), suffix, body, now);
+      if (List.of("comment-threads", "comments").contains(parts.get(0))) return commentRoute(parts.get(0), method, parts.get(1), suffix, body, now);
       if (parts.get(0).equals("policies")) return policyRoute(method, parts.get(1), suffix, body, now);
       if (parts.get(0).equals("lenses") && parts.size() == 2) return lensRoute(method, parts.get(1), body);
       if (parts.get(0).equals("uploaders") && parts.size() == 2 && method.equals("DELETE")) return deleteUploader(parts.get(1));
@@ -3499,7 +3501,73 @@ final class MockApi {
     view.add("firstSeenAt", author.get("createdAt"));
     view.add("lastSeenAt", author.get("lastSeenAt"));
     view.add("revision", author.get("revision"));
+    view.add("profile", profileOf(str(author, "authorId")));
     return view;
+  }
+
+  /**
+   * The profile hosted Comments keeps for a reader, whose author ID is their commenter ID, or
+   * JSON null for an author only uploads name.
+   */
+  private JsonElement profileOf(String authorId) {
+    JsonObject commenter = storage.commenters.get(authorId);
+    if (commenter == null) return JsonNull.INSTANCE;
+    long published = storage.comments.values().stream()
+        .filter(comment -> authorId.equals(str(comment, "commenterId")) && isVisibleStatus(str(comment, "status"))).count();
+    String subject = str(commenter, "subject");
+    JsonObject profile = new JsonObject();
+    profile.add("siteId", commenter.get("siteId"));
+    profile.add("externalId", subject.startsWith("sso:") ? new JsonPrimitive(subject.substring(4)) : JsonNull.INSTANCE);
+    profile.add("name", commenter.get("name"));
+    // The mock imports and moderates no pictures.
+    profile.add("avatar", JsonNull.INSTANCE);
+    for (String key : List.of("email", "replyEmails")) profile.add(key, commenter.get(key));
+    profile.addProperty("publishedComments", published);
+    profile.add("createdAt", commenter.get("createdAt"));
+    return profile;
+  }
+
+  /**
+   * GET /projects/:projectId/authors/:authorId/export: the author, and a reader's comments other
+   * than deleted ones, oldest first. The mock records no likes.
+   */
+  private JsonObject exportAuthor(String authorId) throws Failure {
+    JsonObject author = toAuthor(author(authorId), true);
+    JsonArray comments = new JsonArray();
+    storage.comments.values().stream()
+        .filter(comment -> authorId.equals(str(comment, "commenterId")) && !"deleted".equals(str(comment, "status")))
+        .sorted(Comparator.<JsonObject>comparingLong(comment -> comment.get("createdAt").getAsLong()).thenComparing(comment -> str(comment, "id")))
+        .forEach(comment -> {
+          JsonObject thread = storage.commentThreads.get(str(comment, "threadId"));
+          JsonObject item = new JsonObject();
+          item.add("id", comment.get("id"));
+          item.addProperty("threadKey", thread == null ? "" : str(thread, "key"));
+          item.add("threadUrl", thread == null ? JsonNull.INSTANCE : thread.get("url"));
+          for (String key : List.of("parentId", "body", "status", "createdAt", "editedAt")) item.add(key, comment.get(key));
+          comments.add(item);
+        });
+    JsonObject export = new JsonObject();
+    export.add("author", author);
+    export.add("comments", comments);
+    export.add("likes", new JsonArray());
+    return export;
+  }
+
+  /**
+   * DELETE /projects/:projectId/authors/:authorId: the author goes, and a reader is erased with
+   * them: their profile goes and their comments become deleted placeholders with no text.
+   */
+  private void deleteAuthor(String authorId, long now) throws Failure {
+    author(authorId);
+    projectAuthors().remove(authorId);
+    if (storage.commenters.remove(authorId) == null) return;
+    for (JsonObject comment : storage.comments.values()) {
+      if (!authorId.equals(str(comment, "commenterId")) || "deleted".equals(str(comment, "status"))) continue;
+      comment.addProperty("status", "deleted");
+      comment.addProperty("body", "");
+      comment.add("removedBy", JsonNull.INSTANCE);
+      comment.addProperty("updatedAt", now);
+    }
   }
 
   /**
@@ -3565,6 +3633,22 @@ final class MockApi {
       row.addProperty("lastSeenAt", Math.max(row.get("lastSeenAt").getAsLong(), seenAt));
       String decision = str(asset.getAsJsonObject("classification").getAsJsonObject("moderation"), "decision");
       if ("blocked".equals(decision) || "purged".equals(decision)) row.addProperty("strikes", row.get("strikes").getAsInt() + 1);
+    }
+    // A reader is seen on their site from their first sign-in or import, as AuthorModel.ensure records it.
+    for (JsonObject commenter : storage.commenters.values()) {
+      String authorId = str(commenter, "id");
+      if (!siteId.equals(str(commenter, "siteId")) || !projectAuthors().containsKey(authorId)) continue;
+      long seenAt = commenter.get("createdAt").getAsLong();
+      JsonObject row = rows.computeIfAbsent(authorId, id -> {
+        JsonObject created = new JsonObject();
+        created.addProperty("id", id);
+        created.addProperty("strikes", 0);
+        created.addProperty("createdAt", seenAt);
+        created.addProperty("lastSeenAt", seenAt);
+        return created;
+      });
+      row.addProperty("createdAt", Math.min(row.get("createdAt").getAsLong(), seenAt));
+      row.addProperty("lastSeenAt", Math.max(row.get("lastSeenAt").getAsLong(), seenAt));
     }
     return rows;
   }
@@ -4037,13 +4121,6 @@ final class MockApi {
     return comment;
   }
 
-  private JsonObject commenter(String commenterId) throws Failure {
-    JsonObject commenter = storage.commenters.get(commenterId);
-    if (commenter == null || !storage.sites.containsKey(str(commenter, "siteId")) || !projectId.equals(str(storage.sites.get(str(commenter, "siteId")), "projectId")))
-      throw new Failure(ErrorCodes.COMMENTER_NOT_FOUND, "Commenter not found");
-    return commenter;
-  }
-
   /** Refuses a list's query keys other than {@code cursor}, {@code pageSize} and {@code filters}, and a page size out of range. */
   private static void checkCursorQuery(JsonObject q, List<String> filters) throws Failure {
     for (String key : q.keySet())
@@ -4126,7 +4203,7 @@ final class MockApi {
     return site;
   }
 
-  /** DELETE /sites/:siteId: its threads, comments and commenters go with it. */
+  /** DELETE /sites/:siteId: its threads, comments and readers' profiles go with it; their author records stay. */
   private void deleteSite(String siteId) throws Failure {
     site(siteId);
     storage.sites.remove(siteId);
@@ -4138,7 +4215,7 @@ final class MockApi {
    * POST /sites/:siteId/comment-imports, line by line in order, like CommentServerApi.ts: a line
    * imported before is skipped; otherwise its thread is found by key (or created), a reply whose
    * parent wasn't imported into that thread fails with {@code comment/parent-not-found}, and its
-   * author is found (or created) as the site's commenter {@code sso:<author ID>}.
+   * author is found (or created) as the site's reader {@code sso:<author ID>}, and so an author.
    */
   private JsonObject importComments(String siteId, JsonObject body, long now) throws Failure {
     rejectUnknownKeys(body, "", List.of("comments", "classify"));
@@ -4252,6 +4329,7 @@ final class MockApi {
     commenter.addProperty("createdAt", line.createdAt());
     commenter.addProperty("lastSeenAt", line.createdAt());
     storage.commenters.put(str(commenter, "id"), commenter);
+    touchAuthor(str(commenter, "id"), line.createdAt());
     return commenter;
   }
 
@@ -4323,20 +4401,20 @@ final class MockApi {
 
   private static final Pattern THREAD_ID = Pattern.compile("cthr_[0-9A-Za-z]{20}"), COMMENTER_ID = Pattern.compile("cmtr_[0-9A-Za-z]{20}");
 
-  /** GET /sites/:siteId/comments: newest first, in any status, by thread, commenter or status. */
+  /** GET /sites/:siteId/comments: newest first, in any status, by thread, author or status. */
   private JsonObject listComments(String siteId, JsonObject q) throws Failure {
-    checkCursorQuery(q, List.of("threadId", "commenterId", "status"));
-    String threadId = str(q, "threadId"), commenterId = str(q, "commenterId"), status = str(q, "status");
+    checkCursorQuery(q, List.of("threadId", "authorId", "status"));
+    String threadId = str(q, "threadId"), authorId = str(q, "authorId"), status = str(q, "status");
     if (threadId != null && !THREAD_ID.matcher(threadId).matches()) throw Failure.validation(ErrorCodes.VALIDATION_INVALID_FORMAT, "threadId", q.get("threadId"));
-    if (commenterId != null && !COMMENTER_ID.matcher(commenterId).matches()) throw Failure.validation(ErrorCodes.VALIDATION_INVALID_FORMAT, "commenterId", q.get("commenterId"));
+    if (authorId != null && !COMMENTER_ID.matcher(authorId).matches()) throw Failure.validation(ErrorCodes.VALIDATION_INVALID_FORMAT, "authorId", q.get("authorId"));
     if (status != null) checkEnum(q.get("status"), "status", COMMENT_STATUSES);
     site(siteId);
     List<JsonObject> comments = storage.comments.values().stream()
         .filter(comment -> siteId.equals(str(comment, "siteId")) && (threadId == null || threadId.equals(str(comment, "threadId")))
-            && (commenterId == null || commenterId.equals(str(comment, "commenterId"))) && (status == null || status.equals(str(comment, "status"))))
+            && (authorId == null || authorId.equals(str(comment, "commenterId"))) && (status == null || status.equals(str(comment, "status"))))
         .collect(Collectors.toList());
     return newestFirst(comments, q, "comments:" + siteId + ":" + Objects.requireNonNullElse(threadId, "") + ":"
-        + Objects.requireNonNullElse(commenterId, "") + ":" + Objects.requireNonNullElse(status, ""), this::toComment);
+        + Objects.requireNonNullElse(authorId, "") + ":" + Objects.requireNonNullElse(status, ""), this::toComment);
   }
 
   /**
@@ -4363,67 +4441,6 @@ final class MockApi {
     return toComment(comment);
   }
 
-  /** A commenter as the API returns it, with their comments that readers can see counted. */
-  private JsonObject toCommenter(JsonObject commenter) {
-    long published = storage.comments.values().stream()
-        .filter(comment -> str(commenter, "id").equals(str(comment, "commenterId")) && isVisibleStatus(str(comment, "status"))).count();
-    String subject = str(commenter, "subject");
-    JsonObject view = new JsonObject();
-    view.add("id", commenter.get("id"));
-    view.add("siteId", commenter.get("siteId"));
-    view.add("externalId", subject.startsWith("sso:") ? new JsonPrimitive(subject.substring(4)) : JsonNull.INSTANCE);
-    for (String key : List.of("name", "avatar", "email", "replyEmails")) view.add(key, commenter.get(key));
-    view.addProperty("publishedComments", published);
-    view.add("createdAt", commenter.get("createdAt"));
-    view.add("lastSeenAt", commenter.get("lastSeenAt"));
-    return view;
-  }
-
-  /** GET /sites/:siteId/commenters: newest first. */
-  private JsonObject listCommenters(String siteId, JsonObject q) throws Failure {
-    checkCursorQuery(q, List.of());
-    site(siteId);
-    List<JsonObject> commenters = storage.commenters.values().stream().filter(c -> siteId.equals(str(c, "siteId"))).collect(Collectors.toList());
-    return newestFirst(commenters, q, "commenters:" + siteId, this::toCommenter);
-  }
-
-  /** GET /commenters/:commenterId/export: their profile and their comments other than deleted ones, oldest first. */
-  private JsonObject exportCommenter(String commenterId) throws Failure {
-    JsonObject commenter = commenter(commenterId);
-    JsonArray comments = new JsonArray();
-    storage.comments.values().stream()
-        .filter(comment -> commenterId.equals(str(comment, "commenterId")) && !"deleted".equals(str(comment, "status")))
-        .sorted(Comparator.<JsonObject>comparingLong(comment -> comment.get("createdAt").getAsLong()).thenComparing(comment -> str(comment, "id")))
-        .forEach(comment -> {
-          JsonObject thread = storage.commentThreads.get(str(comment, "threadId"));
-          JsonObject item = new JsonObject();
-          item.add("id", comment.get("id"));
-          item.addProperty("threadKey", thread == null ? "" : str(thread, "key"));
-          item.add("threadUrl", thread == null ? JsonNull.INSTANCE : thread.get("url"));
-          for (String key : List.of("parentId", "body", "status", "createdAt", "editedAt")) item.add(key, comment.get(key));
-          comments.add(item);
-        });
-    JsonObject export = new JsonObject();
-    export.add("commenter", toCommenter(commenter));
-    export.add("comments", comments);
-    export.add("likes", new JsonArray());
-    return export;
-  }
-
-  /** DELETE /commenters/:commenterId: the commenter and their author record go, and their comments become deleted placeholders with no text. */
-  private void deleteCommenter(String commenterId, long now) throws Failure {
-    commenter(commenterId);
-    storage.commenters.remove(commenterId);
-    projectAuthors().remove(commenterId);
-    for (JsonObject comment : storage.comments.values()) {
-      if (!commenterId.equals(str(comment, "commenterId")) || "deleted".equals(str(comment, "status"))) continue;
-      comment.addProperty("status", "deleted");
-      comment.addProperty("body", "");
-      comment.add("removedBy", JsonNull.INSTANCE);
-      comment.addProperty("updatedAt", now);
-    }
-  }
-
   private JsonElement siteRoute(String method, String id, String suffix, JsonObject q, JsonObject body, long now) throws Failure, IOException {
     switch (method + " " + suffix) {
       case "GET ": return site(id);
@@ -4432,7 +4449,6 @@ final class MockApi {
       case "POST comment-imports": return importComments(id, body, now);
       case "GET comment-threads": return listCommentThreads(id, q);
       case "GET comments": return listComments(id, q);
-      case "GET commenters": return listCommenters(id, q);
       default: throw unsupported(method, "/sites/" + id + "/" + suffix);
     }
   }
@@ -4443,14 +4459,6 @@ final class MockApi {
       case "comment-threads PATCH ": return updateCommentThread(id, body);
       case "comments GET ": return toComment(comment(id));
       case "comments PATCH ": return updateComment(id, body, now);
-      case "commenters GET ": return toCommenter(commenter(id));
-      case "commenters GET export": return exportCommenter(id);
-      case "commenters DELETE ": deleteCommenter(id, now); return null;
-      case "commenters DELETE avatar": {
-        JsonObject commenter = commenter(id);
-        commenter.add("avatar", JsonNull.INSTANCE);
-        return toCommenter(commenter);
-      }
       default: throw unsupported(method, "/" + root + "/" + id + "/" + suffix);
     }
   }

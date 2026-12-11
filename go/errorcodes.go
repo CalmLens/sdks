@@ -219,12 +219,10 @@ const (
 	CodeCommenterEmailCodeInvalid ErrorCode = "commenter/email-code-invalid"
 	// CodeCommenterRestricted is returned with HTTP 403.
 	CodeCommenterRestricted ErrorCode = "commenter/restricted"
-	// CodeCommenterNotFound is returned with HTTP 404.
-	CodeCommenterNotFound ErrorCode = "commenter/not-found"
 	// CodeCommenterAvatarUploadsDisabled is returned with HTTP 403.
 	CodeCommenterAvatarUploadsDisabled ErrorCode = "commenter-avatar/uploads-disabled"
-	// CodeCommenterAvatarChanged is returned with HTTP 409.
-	CodeCommenterAvatarChanged ErrorCode = "commenter-avatar/changed"
+	// CodeAuthorAvatarChanged is returned with HTTP 409.
+	CodeAuthorAvatarChanged ErrorCode = "author-avatar/changed"
 	// CodeHashListNotFound is returned with HTTP 404.
 	CodeHashListNotFound ErrorCode = "hash-list/not-found"
 	// CodeHashListEntryNotFound is returned with HTTP 404.
@@ -427,9 +425,8 @@ var publicErrorStatuses = map[ErrorCode]int{
 	CodeCommenterSignInDisabled:           403,
 	CodeCommenterEmailCodeInvalid:         400,
 	CodeCommenterRestricted:               403,
-	CodeCommenterNotFound:                 404,
 	CodeCommenterAvatarUploadsDisabled:    403,
-	CodeCommenterAvatarChanged:            409,
+	CodeAuthorAvatarChanged:               409,
 	CodeHashListNotFound:                  404,
 	CodeHashListEntryNotFound:             404,
 	CodeHashListLimitReached:              409,

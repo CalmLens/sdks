@@ -2803,6 +2803,151 @@ declare const EVENT_TYPE_INFO: {
       assetId: zod.ZodString;
     }, zod.core.$strip>;
   };
+  readonly "author.profile-changed": {
+    id: "author.profile-changed";
+    name: string;
+    description: string;
+    category: EventCategory;
+    severity: EventSeverity;
+    /** Whether the in-app connector (notification bell) subscribes to the type by default. */
+    notify: boolean;
+    /**
+     * The project-wide permission needed to see events of this type (portal feed, public events
+     * feed) and to subscribe a connector to it.
+     */
+    permission: PermissionAction;
+    /** Types of unreleased features are left out of the published contract until enabled. */
+    enabled?: boolean;
+    /**
+     * The kind of resource other than an asset that events of this type are about: each is numbered
+     * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
+     */
+    resource?: undefined;
+    fields: {
+      authorId: EventFieldDefinition<zod.ZodString>;
+      siteId: EventFieldDefinition<zod.ZodString>;
+      changes: EventFieldDefinition<zod.ZodArray<zod.ZodEnum<{
+        avatar: "avatar";
+        name: "name";
+      }>>>;
+      source: EventFieldDefinition<zod.ZodEnum<{
+        project: "project";
+        reader: "reader";
+        "sign-in": "sign-in";
+      }>>;
+      name: EventFieldDefinition<zod.ZodString>;
+      avatarUrl: EventFieldDefinition<zod.ZodNullable<zod.ZodString>>;
+    };
+    /** Example data, used for synthetic test sends (`createSampleEvent`). */
+    example: NoInfer<{
+      authorId: string;
+      siteId: string;
+      changes: ("avatar" | "name")[];
+      source: "project" | "reader" | "sign-in";
+      name: string;
+      avatarUrl: string | null;
+    }>;
+    factInfo: {
+      label: string;
+      description: string;
+      display: EventFieldDisplay;
+      /** Kept in the data but left out of rendered messages (usually an ID shown by another field). */
+      hidden?: boolean;
+      /**
+       * Personal or account-level data that stays in the portal. Webhook, Slack and email deliveries,
+       * and the public events feed, leave the fact out and word the title and description without it.
+       */
+      inAppOnly?: boolean;
+      /**
+       * A person's name: `actor` names the event's `actor`, `member` the member in the `member-user-id`
+       * fact. Deleting their account removes it from the events that name them.
+       */
+      names?: "actor" | "member";
+      /** Display names for `enum` and `list` values that don't read well humanized. */
+      valueLabels?: Readonly<Record<string, string>>;
+      schema: zod.ZodType<unknown, unknown, zod.core.$ZodTypeInternals<unknown, unknown>>;
+      key: string;
+    }[];
+    values: zod.ZodObject<{
+      authorId: zod.ZodString;
+      siteId: zod.ZodString;
+      changes: zod.ZodArray<zod.ZodEnum<{
+        avatar: "avatar";
+        name: "name";
+      }>>;
+      source: zod.ZodEnum<{
+        project: "project";
+        reader: "reader";
+        "sign-in": "sign-in";
+      }>;
+      name: zod.ZodString;
+      avatarUrl: zod.ZodNullable<zod.ZodString>;
+    }, zod.core.$strip>;
+  };
+  readonly "author.deleted": {
+    id: "author.deleted";
+    name: string;
+    description: string;
+    category: EventCategory;
+    severity: EventSeverity;
+    /** Whether the in-app connector (notification bell) subscribes to the type by default. */
+    notify: boolean;
+    /**
+     * The project-wide permission needed to see events of this type (portal feed, public events
+     * feed) and to subscribe a connector to it.
+     */
+    permission: PermissionAction;
+    /** Types of unreleased features are left out of the published contract until enabled. */
+    enabled?: boolean;
+    /**
+     * The kind of resource other than an asset that events of this type are about: each is numbered
+     * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
+     */
+    resource?: undefined;
+    fields: {
+      authorId: EventFieldDefinition<zod.ZodString>;
+      siteId: EventFieldDefinition<zod.ZodNullable<zod.ZodString>>;
+      deletedBy: EventFieldDefinition<zod.ZodEnum<{
+        project: "project";
+        reader: "reader";
+      }>>;
+    };
+    /** Example data, used for synthetic test sends (`createSampleEvent`). */
+    example: NoInfer<{
+      authorId: string;
+      siteId: string | null;
+      deletedBy: "project" | "reader";
+    }>;
+    factInfo: {
+      label: string;
+      description: string;
+      display: EventFieldDisplay;
+      /** Kept in the data but left out of rendered messages (usually an ID shown by another field). */
+      hidden?: boolean;
+      /**
+       * Personal or account-level data that stays in the portal. Webhook, Slack and email deliveries,
+       * and the public events feed, leave the fact out and word the title and description without it.
+       */
+      inAppOnly?: boolean;
+      /**
+       * A person's name: `actor` names the event's `actor`, `member` the member in the `member-user-id`
+       * fact. Deleting their account removes it from the events that name them.
+       */
+      names?: "actor" | "member";
+      /** Display names for `enum` and `list` values that don't read well humanized. */
+      valueLabels?: Readonly<Record<string, string>>;
+      schema: zod.ZodType<unknown, unknown, zod.core.$ZodTypeInternals<unknown, unknown>>;
+      key: string;
+    }[];
+    values: zod.ZodObject<{
+      authorId: zod.ZodString;
+      siteId: zod.ZodNullable<zod.ZodString>;
+      deletedBy: zod.ZodEnum<{
+        project: "project";
+        reader: "reader";
+      }>;
+    }, zod.core.$strip>;
+  };
   readonly "project.member-joined": {
     id: "project.member-joined";
     name: string;

@@ -54,6 +54,8 @@ final class Event extends CalmLensObject
     public const TYPE_UPLOADER_DAILY_LIMIT_REACHED = 'uploader.daily-limit-reached';
     public const TYPE_AUTHOR_STATUS_CHANGED = 'author.status-changed';
     public const TYPE_AUTHOR_SIGNAL_DETECTED = 'author.signal-detected';
+    public const TYPE_AUTHOR_PROFILE_CHANGED = 'author.profile-changed';
+    public const TYPE_AUTHOR_DELETED = 'author.deleted';
     public const TYPE_PROJECT_MEMBER_JOINED = 'project.member-joined';
     public const TYPE_PROJECT_MEMBER_REMOVED = 'project.member-removed';
     public const TYPE_PROJECT_MEMBER_LEFT = 'project.member-left';

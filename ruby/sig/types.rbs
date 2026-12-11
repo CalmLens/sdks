@@ -351,7 +351,7 @@ module CalmLens
   # A registered fact's value: text, an enum value, a count or a time in milliseconds (such as
   # `resumes-at`), a list of enum values (such as `flagged-categories`), or null.
   # Test sends carry `{ "key" => "test", "value" => true }`.
-  type event_fact_value = String | Integer | bool | Array[classification_category] | nil
+  type event_fact_value = String | Integer | bool | Array[event_fact_list_item] | nil
                       | "moderation-status" | "automated-status" | "region" | "rule" | "status" | "reviewer-name" | "note"
                       | "child-asset" | "child-status" | "previous-status" | "failure-reason" | "completed-sections"
                       | "total-sections" | "batch-id" | "review-reason" | "uncertain-categories" | "review-id" | "decision"

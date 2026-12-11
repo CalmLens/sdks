@@ -224,6 +224,14 @@ export class CommentsApi {
     return this.#request("POST", this.paths.ssoSession, { body: { token } });
   }
 
+  /**
+   * Updates the signed-in reader's name and picture from a newer sign-in token for the same user,
+   * keeping the session.
+   */
+  syncProfile(token: string): Promise<Commenter> {
+    return this.#request("POST", this.paths.ssoProfile, { body: { token }, session: true });
+  }
+
   sendEmailCode(email: string, turnstileToken?: string): Promise<void> {
     return this.#request("POST", this.paths.emailCode, {
       body: { email },
