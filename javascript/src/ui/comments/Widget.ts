@@ -1626,9 +1626,9 @@ class CommentsWidgetView implements CommentsWidget {
         el("span", { class: "calmlens-comments__sr" }, [this.#messages.loading]),
         el("div", { class: "calmlens-comments__account", "aria-hidden": "true" }, account),
         this.#session &&
-          el("div", { class: "calmlens-comments__composer", "aria-hidden": "true" }, [
+          el("div", { class: "calmlens-comments__box", "aria-hidden": "true" }, [
             el("span", { class: "calmlens-comments__input", "data-skeleton": true }),
-            el("div", { class: "calmlens-comments__buttons" }, [
+            el("div", { class: "calmlens-comments__footer" }, [
               el("span", { class: "calmlens-button", "data-skeleton": true }, [" "]),
             ]),
           ]),
@@ -1906,24 +1906,28 @@ class CommentsWidgetView implements CommentsWidget {
       this.#prepareHumanCheck(key);
     });
     const form = el("form", { class: "calmlens-comments__composer", "aria-label": label }, [
-      textarea,
-      this.#renderAttachmentPicker(key),
-      el("div", { class: "calmlens-comments__buttons" }, [
-        el(
-          "button",
-          {
-            type: "submit",
-            class: "calmlens-button",
-            disabled: busy,
-            "aria-busy": busy ? "true" : undefined,
-          },
-          [busy ? m.posting : m.post],
-        ),
-        parent &&
-          button(m.cancel, () => this.#closeForms(parent), {
-            class: "calmlens-button",
-            "data-variant": "outline",
-          }),
+      el("div", { class: "calmlens-comments__box" }, [
+        textarea,
+        el("div", { class: "calmlens-comments__footer" }, [
+          this.#renderAttachmentPicker(key),
+          el("div", { class: "calmlens-comments__buttons" }, [
+            parent &&
+              button(m.cancel, () => this.#closeForms(parent), {
+                class: "calmlens-button",
+                "data-variant": "outline",
+              }),
+            el(
+              "button",
+              {
+                type: "submit",
+                class: "calmlens-button",
+                disabled: busy,
+                "aria-busy": busy ? "true" : undefined,
+              },
+              [busy ? m.posting : m.post],
+            ),
+          ]),
+        ]),
       ]),
       this.#renderError(key),
       // The post check, when the reader has it to answer: its frame floats over the space.

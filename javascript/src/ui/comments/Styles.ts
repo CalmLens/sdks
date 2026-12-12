@@ -50,7 +50,7 @@ export const COMMENTS_STYLES = `
 .calmlens-comments__title { margin: 0; font-size: 1.25em; font-weight: 600; }
 .calmlens-comments__title:focus { outline: none; }
 .calmlens-comments__sort { display: inline-flex; align-items: center; gap: 8px; font-size: 0.875em; }
-.calmlens-comments__select, .calmlens-comments__field input, .calmlens-comments__input {
+.calmlens-comments__select, .calmlens-comments__field input, .calmlens-comments__input, .calmlens-comments__box {
   font: inherit; color: inherit; background: var(--calmlens-surface);
   border: 1px solid var(--calmlens-border); border-radius: var(--calmlens-control-radius);
 }
@@ -107,6 +107,26 @@ export const COMMENTS_STYLES = `
   inline-size: 100%; min-block-size: 3em; padding-block: 10px; padding-inline: 12px; resize: vertical; line-height: 1.5;
 }
 .calmlens-comments__buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+/* Keep actions in flow so a longer posting label or a wrapped reply toolbar grows the box. */
+.calmlens-comments__box { min-inline-size: 0; }
+.calmlens-comments__box > .calmlens-comments__input {
+  display: block; border: 0; background: transparent;
+  field-sizing: content; min-block-size: calc(2lh + 20px); max-block-size: 14lh;
+}
+@supports (field-sizing: content) {
+  .calmlens-comments__box > .calmlens-comments__input { resize: none; }
+}
+.calmlens-comments__box:has(> .calmlens-comments__input:focus-visible) > .calmlens-comments__input { outline: none; }
+.calmlens-comments__box:has(> .calmlens-comments__input:focus-visible) {
+  outline: var(--calmlens-focus-width) solid var(--calmlens-focus-ring); outline-offset: var(--calmlens-focus-offset);
+}
+.calmlens-comments__footer {
+  display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: flex-end; gap: 8px;
+  padding: 8px; padding-block-start: 0;
+}
+.calmlens-comments__footer .calmlens-comments__buttons { justify-content: flex-end; min-inline-size: 0; }
+.calmlens-comments__footer .calmlens-comments__attachments { margin-inline-end: auto; min-inline-size: 0; }
+.calmlens-comments__footer .calmlens-button { max-inline-size: 100%; white-space: normal; overflow-wrap: anywhere; }
 .calmlens-comments__attachments { display: grid; gap: 8px; justify-items: start; }
 .calmlens-comments__attachment-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
 .calmlens-comments__attachment {
