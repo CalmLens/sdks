@@ -1,0 +1,62 @@
+{
+  "name": "@calmlens/strapi-plugin",
+  "version": "0.48.1",
+  "description": "CalmLens moderation for Strapi 5: moderates content before it's published, applies reviewers' later decisions, and stores Media Library files in CalmLens.",
+  "license": "MIT",
+  "homepage": "https://calmlens.com/docs/integrations/strapi",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/CalmLens/sdks.git",
+    "directory": "strapi"
+  },
+  "keywords": [
+    "strapi",
+    "strapi-plugin",
+    "calmlens",
+    "content-moderation",
+    "upload-provider"
+  ],
+  "strapi": {
+    "kind": "plugin",
+    "name": "calmlens",
+    "displayName": "CalmLens",
+    "description": "Content moderation with CalmLens"
+  },
+  "exports": {
+    "./strapi-server": {
+      "types": "./dist/server/index.d.ts",
+      "default": "./dist/server/index.js"
+    },
+    "./upload-provider": {
+      "types": "./dist/provider/index.d.ts",
+      "default": "./dist/provider/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist",
+    "LICENSE",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "rm -rf dist && tsc --project tsconfig.build.json",
+    "check": "tsc --noEmit && biome check .",
+    "test": "bun test",
+    "prepack": "bun run build"
+  },
+  "dependencies": {
+    "calmlens": ">=0.49.0 <1"
+  },
+  "peerDependencies": {
+    "@strapi/strapi": "^5.0.0"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.5.15",
+    "@types/bun": "^1.3.0",
+    "@types/node": "^24.0.0",
+    "typescript": "~6.0.3"
+  }
+}
