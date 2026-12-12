@@ -1,0 +1,54 @@
+import assert from "node:assert/strict";
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+import {
+  cmsVersion,
+  INTEGRATIONS,
+  packedFiles,
+  packIntegrations,
+} from "./pack-cms-integrations.mjs";
+
+const source = fileURLToPath(new URL("../", import.meta.url));
+
+/** A root with the JavaScript SDK's and each integration's package.json. */
+const manifests = () => {
+  const root = mkdtempSync(join(tmpdir(), "calmlens-cms-test-"));
+  for (const name of ["javascript", ...INTEGRATIONS]) {
+    mkdirSync(join(root, name));
+    cpSync(join(source, name, "package.json"), join(root, name, "package.json"));
+  }
+  return root;
+};
+
+test("an integration on another version than the JavaScript SDK, or another tag, stops the release", () => {
+  const root = manifests();
+  try {
+    const version = cmsVersion(root);
+    assert.throws(() => packIntegrations(root, join(root, "out"), "cms/v9.9.9"), /doesn't name/);
+    writeFileSync(
+      join(root, "sanity/package.json"),
+      JSON.stringify({ name: "@calmlens/sanity", version: `${version}0` }),
+    );
+    assert.throws(() => cmsVersion(root), /sanity\/package\.json disagrees/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+for (const name of INTEGRATIONS)
+  test(`${name}'s package holds only its build, bin, theme files and documents`, () => {
+    const files = packedFiles(join(source, name));
+    assert.ok(files.includes("package.json"));
+    assert.ok(files.includes("README.md"));
+    assert.deepEqual(
+      files.filter(
+        (file) =>
+          !/^(dist|bin|theme)\//.test(file) &&
+          !["package.json", "README.md", "LICENSE"].includes(file),
+      ),
+      [],
+    );
+  });

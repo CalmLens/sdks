@@ -1,0 +1,98 @@
+name: Release Drupal module
+
+# The CalmLens Drupal module (drupal/) is released with the PHP SDK and takes its version
+# (scripts/version-sdks.mjs keeps calmlens.info.yml on it). Each release is a `drupal/v<version>`
+# GitHub release in this repository with calmlens-drupal-<version>.zip, which
+# scripts/build-drupal-module.mjs builds: the module's runtime files and composer.json in a
+# calmlens/ folder, without tests, tooling or vendor packages.
+#
+# When a merged release plan includes PHP and its commit's SDK Tests and SDK examples runs have
+# passed, the tag job tags `drupal/v<version>` and dispatches this workflow on that tag. It runs
+# again whenever one of those checks completes on main. A manual run on a branch only builds the zip.
+on:
+  push:
+    branches: [main]
+    paths: [".changeset/release.json"]
+  workflow_run:
+    workflows: ["SDK Tests", "SDK examples"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch: {}
+
+concurrency:
+  group: calmlens-drupal-release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  tag:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: node scripts/release-tag.mjs php drupal/v release-drupal.yml --after-checks
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  build:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          # Main's history, to find the push that checked the release (release-checks.mjs).
+          fetch-depth: 0
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Require passed SDK Tests and SDK examples runs
+        if: startsWith(github.ref, 'refs/tags/drupal/v')
+        run: node scripts/release-checks.mjs "$GITHUB_SHA"
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Build the module zip
+        id: module
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            node scripts/build-drupal-module.mjs "$RUNNER_TEMP/dist" "$GITHUB_REF_NAME"
+          else
+            node scripts/build-drupal-module.mjs "$RUNNER_TEMP/dist"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: drupal-module
+          path: ${{ steps.module.outputs.zip }}
+      - name: Publish the GitHub release
+        if: startsWith(github.ref, 'refs/tags/drupal/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.module.outputs.version }}
+          ZIP: ${{ steps.module.outputs.zip }}
+        run: |
+          # The PHP SDK changelog's section for this version, without its heading.
+          awk -v heading="## $VERSION" '$0 == heading { found = 1; next } found && /^## / { exit } found' \
+            php/CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          {
+            echo "Download calmlens-drupal-$VERSION.zip below and unpack it into modules/contrib, then run composer require calmlens/sdk. See https://calmlens.com/docs/integrations/drupal."
+            echo
+            echo "Released with the CalmLens PHP SDK $VERSION:"
+            cat "$RUNNER_TEMP/notes.md"
+          } > "$RUNNER_TEMP/release.md"
+          if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            # Not the repository's latest release, which stays the SDKs'.
+            gh release create "$GITHUB_REF_NAME" --verify-tag --latest=false \
+              --title "CalmLens for Drupal $VERSION" --notes-file "$RUNNER_TEMP/release.md"
+          fi
+          gh release upload "$GITHUB_REF_NAME" "$ZIP" --clobber

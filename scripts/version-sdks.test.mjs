@@ -42,6 +42,15 @@ test("version synchronization updates every native SDK without changing dependen
       join(source, "examples/marketplace-listing-java/pom.xml"),
       join(root, "examples/marketplace-listing-java/pom.xml"),
     );
+    mkdirSync(join(root, "javascript"), { recursive: true });
+    writeFileSync(join(root, "javascript/package.json"), JSON.stringify({ version: "2.3.4" }));
+    for (const file of [
+      ...["strapi", "ghost", "sanity", "contentful"].map((name) => `${name}/package.json`),
+      "drupal/calmlens.info.yml",
+    ]) {
+      mkdirSync(join(root, file, ".."), { recursive: true });
+      cpSync(join(source, file), join(root, file));
+    }
     assert.throws(() => syncVersions(root, true), /disagrees/);
     mkdirSync(join(root, "examples/media-library-rust"), { recursive: true });
     cpSync(
@@ -97,6 +106,16 @@ test("version synchronization updates every native SDK without changing dependen
     assert.match(
       readFileSync(join(root, "java/pom.xml"), "utf8"),
       /<artifactId>gson<\/artifactId><version>2.11.0<\/version>/,
+    );
+    for (const name of ["strapi", "ghost", "sanity", "contentful"])
+      assert.equal(
+        JSON.parse(readFileSync(join(root, name, "package.json"), "utf8")).version,
+        "2.3.4",
+        name,
+      );
+    assert.match(
+      readFileSync(join(root, "drupal/calmlens.info.yml"), "utf8"),
+      /^version: '1\.2\.3'$/m,
     );
     syncVersions(root, true);
   } finally {

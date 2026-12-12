@@ -418,3 +418,49 @@ jobs:
         run: bun run check
       - name: Tests
         run: bun run test
+  # The CMS integrations (Strapi, Ghost, Sanity, Contentful): standalone Bun packages that use the
+  # published calmlens package.
+  cms:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        package: [strapi, ghost, sanity, contentful]
+    defaults:
+      run:
+        working-directory: ${{ matrix.package }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - name: Install
+        run: bun install --frozen-lockfile
+      - name: Check
+        run: bun run check
+      - name: Tests
+        run: bun run test
+      - name: Build
+        run: bun run build
+  # The Drupal module, on the published calmlens/sdk package and Drupal core.
+  drupal:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: drupal
+    steps:
+      - uses: actions/checkout@v6
+      - uses: shivammathur/setup-php@v2
+        with:
+          # Patched for PHP2Shell (CVE-2026-109618, CVE-2026-109619).
+          php-version: "8.5.12"
+          tools: composer:v2
+          extensions: mbstring, gd, pdo_sqlite
+          coverage: none
+      - name: Validate
+        run: composer validate --strict
+      - name: Install
+        run: composer install --no-interaction --prefer-dist
+      - name: Check
+        run: composer check
+      - name: Tests
+        run: composer test

@@ -1,0 +1,95 @@
+name: Release CMS integrations
+
+# The CMS integrations (strapi/, ghost/, sanity/, contentful/) are released with the JavaScript SDK
+# and take its version (scripts/version-sdks.mjs keeps their package.json files on it). Each release
+# is a `cms/v<version>` GitHub release in this repository with each integration's npm package
+# tarball, which scripts/pack-cms-integrations.mjs installs, builds and packs. They aren't published
+# to npm.
+#
+# When a merged release plan includes JavaScript and its commit's SDK Tests and SDK examples runs
+# have passed, the tag job tags `cms/v<version>` and dispatches this workflow on that tag. It runs
+# again whenever one of those checks completes on main. A manual run on a branch only packs them.
+on:
+  push:
+    branches: [main]
+    paths: [".changeset/release.json"]
+  workflow_run:
+    workflows: ["SDK Tests", "SDK examples"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch: {}
+
+concurrency:
+  group: calmlens-cms-release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  tag:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: node scripts/release-tag.mjs javascript cms/v release-cms.yml --after-checks
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  build:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          # Main's history, to find the push that checked the release (release-checks.mjs).
+          fetch-depth: 0
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - name: Require passed SDK Tests and SDK examples runs
+        if: startsWith(github.ref, 'refs/tags/cms/v')
+        run: node scripts/release-checks.mjs "$GITHUB_SHA"
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Pack the integrations
+        id: packages
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            node scripts/pack-cms-integrations.mjs "$RUNNER_TEMP/dist" "$GITHUB_REF_NAME"
+          else
+            node scripts/pack-cms-integrations.mjs "$RUNNER_TEMP/dist"
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cms-integrations
+          path: ${{ runner.temp }}/dist/*.tgz
+      - name: Publish the GitHub release
+        if: startsWith(github.ref, 'refs/tags/cms/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.packages.outputs.version }}
+        run: |
+          {
+            echo "CalmLens integrations for Strapi, Ghost, Sanity and Contentful, released with the CalmLens JavaScript SDK $VERSION."
+            echo "Install a package below with npm install <file>.tgz. Setup: https://calmlens.com/docs/integrations"
+          } > "$RUNNER_TEMP/release.md"
+          if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            # Not the repository's latest release, which stays the SDKs'.
+            gh release create "$GITHUB_REF_NAME" --verify-tag --latest=false \
+              --title "CalmLens CMS integrations $VERSION" --notes-file "$RUNNER_TEMP/release.md"
+          fi
+          gh release upload "$GITHUB_REF_NAME" "$RUNNER_TEMP"/dist/*.tgz --clobber

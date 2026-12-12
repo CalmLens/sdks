@@ -31,6 +31,13 @@ const cargoLock = /(\[\[package\]\]\nname = "calmlens"\nversion = ")[^"]+(")/;
  * SDK version before versioning, and `--check` reports the message when it does not.
  */
 export const companions = {
+  // The CMS integrations (strapi/, ghost/, sanity/, contentful/) are released with the JavaScript
+  // SDK, as npm package tarballs on a `cms/v<version>` GitHub release (release-cms.yml).
+  javascript: ["strapi", "ghost", "sanity", "contentful"].map((name) => [
+    `${name}/package.json`,
+    /^( {2}"version": ")[^"]+(")/m,
+    `The ${name} integration's version disagrees with the JavaScript SDK version`,
+  ]),
   // The WordPress plugin (wordpress/) is released with the PHP SDK, as a zip on its own
   // `wordpress/v<version>` GitHub release (release-wordpress.yml).
   php: [
@@ -66,20 +73,12 @@ export const companions = {
       /^(Stable tag:\s+)\S+()$/m,
       "The WordPress plugin's readme.txt stable tag disagrees with the PHP SDK version",
     ],
+    // The Drupal module (drupal/) is released with the PHP SDK, as a zip on its own
+    // `drupal/v<version>` GitHub release (release-drupal.yml).
     [
-      "wordpress/calmlens-comments.php",
-      /^( \* Version:\s+)\S+()$/m,
-      "The WordPress plugin's header disagrees with the PHP SDK version",
-    ],
-    [
-      "wordpress/calmlens-comments.php",
-      /^(define\('CALMLENS_COMMENTS_VERSION', ')[^']+('\);)$/m,
-      "The WordPress plugin's version constant disagrees with the PHP SDK version",
-    ],
-    [
-      "wordpress/readme.txt",
-      /^(Stable tag:\s+)\S+()$/m,
-      "The WordPress plugin's readme.txt stable tag disagrees with the PHP SDK version",
+      "drupal/calmlens.info.yml",
+      /^(version: ')[^']+(')$/m,
+      "The Drupal module's version disagrees with the PHP SDK version",
     ],
   ],
   rust: [
@@ -178,6 +177,18 @@ export function syncVersions(directory, check = false) {
       if (check && contents !== next) throw new Error(disagreement);
       if (!check) writeFileSync(companionPath, next);
     }
+  }
+  // JavaScript's package.json, which Changesets versions, is its only manifest: just its
+  // companions follow it.
+  const { version: javascript } = JSON.parse(
+    readFileSync(resolve(directory, "javascript", "package.json")),
+  );
+  for (const [companion, pattern, disagreement] of companions.javascript) {
+    const path = resolve(directory, companion);
+    const contents = readFileSync(path, "utf8");
+    const next = replaceVersion(contents, pattern, javascript);
+    if (check && contents !== next) throw new Error(disagreement);
+    if (!check) writeFileSync(path, next);
   }
 }
 const versions = () =>
