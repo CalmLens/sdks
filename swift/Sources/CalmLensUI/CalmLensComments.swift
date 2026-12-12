@@ -4,6 +4,7 @@
   import CalmLens
 #endif
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// A comment thread for a site with native apps on: the thread's comments and replies, likes,
 /// edits, reports, a composer for signed-in readers, and the site's human check when it asks for
@@ -61,6 +62,7 @@ public struct CalmLensComments: View {
       if usesWebCheck { CalmLensHumanCheckHost(webCheck) }
       CommentsContent(model: model, messages: messages, imageLoader: imageLoader, onCommentPosted: onCommentPosted)
     }
+    .siteStyle(model.thread?.theme)
     .task(id: commenterToken) { await model.run(commenterToken, live: live) }
   }
 }
@@ -96,6 +98,13 @@ struct CommentsContent: View {
       .font(.headline)
       .foregroundStyle(style.text)
       .accessibilityIdentifier("comments.count")
+    Picker(messages["sort"], selection: Binding(get: { model.order ?? thread.sort }, set: { order in
+      Task { await model.sort(by: order) }
+    })) {
+      Text(messages["sortNewest"]).tag("newest")
+      Text(messages["sortOldest"]).tag("oldest")
+      Text(messages["sortTop"]).tag("top")
+    }.pickerStyle(.menu).disabled(model.busy).accessibilityIdentifier("comments.sort")
     if !thread.isOpen {
       Text(messages["closed"]).accessibilityIdentifier("comments.closed")
     } else if model.signedIn && model.restriction != nil {
@@ -130,24 +139,29 @@ struct CommentsContent: View {
   }
 
   @ViewBuilder private var composer: some View {
-    TextField(messages["composerLabel"], text: $model.draft, prompt: Text(messages["composerPlaceholder"]), axis: .vertical)
-      .lineLimit(2...)
-      .textFieldStyle(.roundedBorder)
-      .focused($composerFocused)
-      .accessibilityIdentifier("comments.composer")
-    Button(model.busy ? messages["posting"] : messages["post"]) {
-      Task {
-        guard let posted = await model.post() else { return }
-        // Posted: the keyboard goes away. A refused comment's text stays to change.
-        if posted.status != "removed" { composerFocused = false }
-        onCommentPosted(posted)
+    CommentBox(model: model, messages: messages, parent: nil) {
+      TextField(messages["composerLabel"], text: $model.draft, prompt: Text(messages["composerPlaceholder"]), axis: .vertical)
+        .lineLimit(2...)
+        .textFieldStyle(.plain)
+        .focused($composerFocused)
+        .accessibilityIdentifier("comments.composer")
+      HStack {
+        Spacer()
+        Button(model.busy ? messages["posting"] : messages["post"]) {
+          Task {
+            guard let posted = await model.post() else { return }
+            // Posted: the keyboard goes away. A refused comment's text stays to change.
+            if posted.status != "removed" { composerFocused = false }
+            onCommentPosted(posted)
+          }
+        }
+        .buttonStyle(.borderedProminent)
+        .tint(style.accent)
+        .foregroundStyle(style.accentText)
+        .disabled(model.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || model.busy)
+        .accessibilityIdentifier("comments.post")
       }
     }
-    .buttonStyle(.borderedProminent)
-    .tint(style.accent)
-    .foregroundStyle(style.accentText)
-    .disabled(model.draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || model.busy)
-    .accessibilityIdentifier("comments.post")
   }
 }
 
@@ -282,15 +296,55 @@ struct CommentRow: View {
   }
 
   @ViewBuilder private var replyComposer: some View {
-    TextField("", text: $model.replyDraft, prompt: Text(messages["replyPlaceholder"]), axis: .vertical)
-      .textFieldStyle(.roundedBorder)
-      .accessibilityIdentifier("comment.\(id).reply-input")
-    HStack {
-      Button(messages["post"]) { Task { if let posted = await model.postReply(id) { onCommentPosted(posted) } } }
-        .disabled(model.replyDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || model.busy)
-        .accessibilityIdentifier("comment.\(id).reply-post")
-      Button(messages["cancel"]) { model.replyingTo = nil }
+    CommentBox(model: model, messages: messages, parent: id) {
+      TextField("", text: $model.replyDraft, prompt: Text(messages["replyPlaceholder"]), axis: .vertical)
+        .textFieldStyle(.plain)
+        .accessibilityIdentifier("comment.\(id).reply-input")
+      HStack {
+        Spacer()
+        Button(messages["cancel"]) { model.replyingTo = nil }
+        Button(messages["post"]) { Task { if let posted = await model.postReply(id) { onCommentPosted(posted) } } }
+          .disabled(model.replyDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || model.busy)
+          .accessibilityIdentifier("comment.\(id).reply-post")
+          .buttonStyle(.borderedProminent)
+          .tint(style.accent)
+      }
     }
+  }
+}
+
+private struct CommentBox<Content: View>: View {
+  @ObservedObject var model: CommentsModel
+  let messages: CalmLensMessages
+  let parent: String?
+  @ViewBuilder let content: () -> Content
+  @Environment(\.calmLensStyle) private var style
+  @State private var picking = false
+
+  var body: some View {
+    let files = Binding(get: { model.files[parent, default: []] }, set: { model.files[parent] = $0 })
+    VStack(alignment: .leading, spacing: 6) {
+      if model.thread?.attachmentUploaderId != nil {
+        ForEach(files.wrappedValue.indices, id: \.self) { index in
+          let name = files.wrappedValue[index].lastPathComponent
+          Button { files.wrappedValue.remove(at: index) } label: {
+            Label(name, systemImage: "xmark.circle").lineLimit(1)
+          }.accessibilityLabel(messages.format("attachmentRemove", ["name": name]))
+        }
+        Button { picking = true } label: { Label(messages["attach"], systemImage: "paperclip") }
+          .disabled(files.wrappedValue.count >= 4)
+          .fileImporter(isPresented: $picking, allowedContentTypes: [.image, .movie], allowsMultipleSelection: true) { result in
+            guard case .success(let urls) = result else { return }
+            guard urls.count + files.wrappedValue.count <= 4 else { model.error = "comment-attachments/too-many"; return }
+            files.wrappedValue += urls
+          }
+      }
+      content()
+    }
+    .disabled(model.busy)
+    .padding(10)
+    .background(style.surface, in: RoundedRectangle(cornerRadius: style.radius))
+    .overlay(RoundedRectangle(cornerRadius: style.radius).stroke(style.border).allowsHitTesting(false))
   }
 }
 
@@ -304,6 +358,8 @@ final class CommentsModel: ObservableObject {
   @Published var nextCursor: String?
   @Published var loadFailed = false
   @Published var signedIn = false
+  @Published var files: [String?: [URL]] = [:]
+  @Published var order: String?
   @Published var draft = ""
   @Published var replyDraft = ""
   @Published var editDraft = ""
@@ -403,7 +459,7 @@ final class CommentsModel: ObservableObject {
         $0.replies.append(comment)
         if Self.isVisible(comment) { $0.replyCount += 1 }
       }
-    } else if thread?.sort == "oldest" {
+    } else if (order ?? thread?.sort) == "oldest" {
       if nextCursor == nil { comments.append(comment) }
     } else {
       comments.insert(comment, at: 0)
@@ -450,6 +506,16 @@ final class CommentsModel: ObservableObject {
   }
 
   func load(_ commenterToken: String?) async {
+    if self.commenterToken != commenterToken {
+      signedIn = false
+      draft = ""
+      replyDraft = ""
+      files.removeAll()
+      replyingTo = nil
+      comments.removeAll()
+      thread = nil
+      await client?.setSession(nil)
+    }
     self.commenterToken = commenterToken
     loadFailed = false
     guard let client else {
@@ -459,7 +525,7 @@ final class CommentsModel: ObservableObject {
     do {
       if let commenterToken, await !client.isSignedIn { try await client.signIn(commenterToken: commenterToken) }
       signedIn = await client.isSignedIn
-      let page = try await client.list(thread: threadKey)
+      let page = try await client.list(thread: threadKey, sort: order)
       thread = page.thread
       comments = page.comments
       nextCursor = page.nextCursor
@@ -469,18 +535,51 @@ final class CommentsModel: ObservableObject {
     }
   }
 
+  func sort(by value: String) async {
+    guard !busy else { return }
+    busy = true
+    defer { busy = false }
+    guard let page = await attempt({ try await $0.list(thread: threadKey, sort: value) }) else { return }
+    order = value
+    thread = page.thread
+    comments = page.comments
+    nextCursor = page.nextCursor
+    restriction = page.restriction
+  }
+
   func loadMore() async {
-    guard let cursor = nextCursor, let page = await attempt({ try await $0.list(thread: threadKey, cursor: cursor) }) else { return }
+    guard !busy else { return }
+    busy = true
+    defer { busy = false }
+    guard let cursor = nextCursor, let page = await attempt({ try await $0.list(thread: threadKey, sort: order, cursor: cursor) }) else { return }
     thread = page.thread
     comments += page.comments.filter { added in !comments.contains { $0.id == added.id } }
     nextCursor = page.nextCursor
   }
 
+  private func submit(_ body: String, parent: String?) async -> Comment? {
+    guard !busy else { return nil }
+    busy = true
+    defer { busy = false }
+    let urls = files[parent, default: []]
+    let scoped = urls.filter { $0.startAccessingSecurityScopedResource() }
+    defer { scoped.forEach { $0.stopAccessingSecurityScopedResource() } }
+    let reader = commenterToken
+    let posted = await attempt { client in
+      let uploads = try urls.map { url in
+        let type = try url.resourceValues(forKeys: [.contentTypeKey]).contentType
+        return try AppUpload.file(url, contentType: type?.preferredMIMEType ?? "application/octet-stream")
+      }
+      return try await client.post(thread: threadKey, parentId: parent, body: body, attachments: uploads)
+    }
+    guard reader == commenterToken else { return nil }
+    if let posted, posted.status != "removed" { files[parent] = nil }
+    return posted
+  }
+
   func post() async -> Comment? {
     let body = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-    busy = true
-    let posted = await attempt { try await $0.post(thread: threadKey, body: body) }
-    busy = false
+    let posted = await submit(body, parent: nil)
     guard let posted else { return nil }
     if posted.status == "removed" {
       // Refused: the text stays in the box so the reader can change it, and nobody sees it.
@@ -509,9 +608,7 @@ final class CommentsModel: ObservableObject {
 
   func postReply(_ parentId: String) async -> Comment? {
     let body = replyDraft.trimmingCharacters(in: .whitespacesAndNewlines)
-    busy = true
-    let posted = await attempt { try await $0.post(thread: threadKey, parentId: parentId, body: body) }
-    busy = false
+    let posted = await submit(body, parent: parentId)
     guard let posted else { return nil }
     if posted.status == "removed" {
       error = "refused"

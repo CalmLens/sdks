@@ -78,3 +78,34 @@ struct CommentAttachmentsTests {
     #expect(liveComment.attachments.map(\.assetId) == ["asset_live"])
   }
 }
+
+private actor BundleTransport: CalmLensTransport {
+  var requests: [HTTPRequest] = []
+  func send(_ request: HTTPRequest) async throws -> HTTPResponse {
+    requests.append(request)
+    let body: String
+    switch request.url.lastPathComponent {
+    case "comment-attachments": body = #"{"bundleId":"b_1","uploaderId":"upl_attach","tokens":["first","second"]}"#
+    case "assets": body = #"{"id":"ast_1","name":"file","upload":{"status":"completed"},"classification":{"status":"pending"}}"#
+    default: body = #"{"id":"cmt_1","author":{"id":"cmtr_1","name":"Reader"},"body":"Look","status":"published","createdAt":1}"#
+    }
+    return HTTPResponse(status: 201, headers: ["Content-Type": "application/json"], body: Data(body.utf8))
+  }
+}
+
+@Test func uploadsBeforePostingAnAttachedReply() async throws {
+  let transport = BundleTransport()
+  let client = try CalmLensCommentsClient(siteId: "site_1", session: "reader", transport: transport)
+  let reply = try await client.post(thread: "news", parentId: "cmt_parent", body: "Look", attachments: [
+    .data(Data([1]), name: "cat.jpg", contentType: "image/jpeg"),
+    .data(Data([2]), name: "dog.mp4", contentType: "video/mp4"),
+  ])
+  #expect(reply.id == "cmt_1")
+  let requests = await transport.requests
+  #expect(requests.map { $0.url.lastPathComponent } == ["comment-attachments", "assets", "assets", "comments"])
+  #expect(requests.map { $0.headers["Authorization"] } == ["Bearer reader", "Bearer first", "Bearer second", "Bearer reader"])
+  let data = try #require(requests.last?.body)
+  let posted = try #require(JSONSerialization.jsonObject(with: data) as? [String: Any])
+  #expect(posted["bundleId"] as? String == "b_1")
+  #expect(posted["parentId"] as? String == "cmt_parent")
+}

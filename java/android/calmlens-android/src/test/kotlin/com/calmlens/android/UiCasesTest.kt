@@ -266,6 +266,7 @@ class UiCasesTest(private val name: String) {
 
   /** Answers each request with the case's next exchange, after checking it is the one expected. */
   private class Script(case: JsonObject) : Transport {
+    private val themePath = case.getAsJsonObject("props")?.get("uploaderId")?.asString?.let { "/v1/uploaders/$it/theme" }
     private val exchanges = case.getAsJsonArray("exchanges").map { it.asJsonObject }
     val expected = exchanges.size
     @Volatile var index = 0
@@ -284,6 +285,10 @@ class UiCasesTest(private val name: String) {
     }
 
     private fun answer(request: Transport.Request): Transport.Response {
+      // A theme fetch runs independently of the upload exchanges.
+      if (request.method() == "GET" && request.uri().rawPath == themePath) {
+        return Transport.Response(200, mapOf("content-type" to listOf("application/json")), """{"theme":{"colorScheme":"auto"}}""".toByteArray())
+      }
       if (index >= exchanges.size) fail("Request ${index + 1} wasn't expected: ${request.method()} ${request.uri()}")
       val exchange = exchanges[index++]
       val want = exchange.getAsJsonObject("request")

@@ -1,5 +1,6 @@
 package com.calmlens.android
 
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.material3.ButtonColors
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -68,3 +69,27 @@ public data class CalmLensStyle(
 /** The style of the CalmLens views inside it. */
 public val LocalCalmLensStyle: androidx.compose.runtime.ProvidableCompositionLocal<CalmLensStyle> =
   staticCompositionLocalOf { CalmLensStyle() }
+
+@Composable
+internal fun SiteStyle(theme: com.calmlens.app.UploaderTheme?, content: @Composable () -> Unit) {
+  // Keep picker and input identity stable while the site theme loads.
+  val site = theme ?: com.calmlens.app.UploaderTheme.DEFAULT
+  val app = LocalCalmLensStyle.current
+  fun color(value: String?): Color? = value?.let { runCatching { Color(android.graphics.Color.parseColor(it)) }.getOrNull() }
+  val scheme = when (site.colorScheme()) {
+    "dark" -> androidx.compose.material3.darkColorScheme()
+    "light" -> androidx.compose.material3.lightColorScheme()
+    else -> MaterialTheme.colorScheme
+  }
+  val accent = app.accent ?: color(site.primary())
+  val style = app.copy(
+    accent = accent,
+    accentText = app.accentText ?: accent?.let { if (it.luminance() > 0.179f) Color.Black else Color.White },
+    background = app.background ?: color(site.background()) ?: scheme.background,
+    surface = app.surface ?: color(site.surface()),
+    radius = if (app.radius == 12.dp) site.radius()?.dp ?: app.radius else app.radius,
+  )
+  MaterialTheme(colorScheme = scheme) {
+    androidx.compose.runtime.CompositionLocalProvider(LocalCalmLensStyle provides style, content = content)
+  }
+}

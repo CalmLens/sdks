@@ -1,3 +1,4 @@
+import { subscribeToComments } from "./Live";
 // The comments widget's core: a thread's comments, the comment box, sign-in, likes, reports,
 // edits, live updates and the commenter's own account, rendered into an element it owns the
 // children of. `<calmlens-comments>` and the React, Vue and Svelte components mount it.
@@ -158,9 +159,6 @@ type DraftKey = "root" | `reply:${string}` | `edit:${string}` | `report:${string
 
 type SignInStep = { step: "idle" } | { step: "email" } | { step: "code"; email: string };
 
-/** Ends a WebSocket reconnect's back-off at this many milliseconds. */
-const LIVE_MAX_DELAY_MS = 30_000;
-
 const isVisible = (comment: WidgetComment) =>
   comment.status === "published" || comment.status === "limited";
 
@@ -220,9 +218,7 @@ class CommentsWidgetView implements CommentsWidget {
   /** The comment box the post check is for, and whether the reader has it to answer now. */
   #postCheckKey: DraftKey = "root";
   #postCheckShown = false;
-  #socket?: WebSocket;
-  #socketDelay = 1000;
-  #socketTimer?: ReturnType<typeof setTimeout>;
+  #unsubscribe?: () => void;
   #load?: AbortController;
   #destroyed = false;
   #tokenTried?: string;
@@ -495,36 +491,16 @@ class CommentsWidgetView implements CommentsWidget {
     if (this.#destroyed || !(this.#options.live ?? true) || !Socket || this.#state !== "loaded") {
       return;
     }
-    let socket: WebSocket;
-    try {
-      socket = new Socket(this.#api.liveUrl(this.#options.thread));
-    } catch {
-      return;
-    }
-    this.#socket = socket;
-    socket.addEventListener("open", () => {
-      this.#socketDelay = 1000;
-    });
-    socket.addEventListener("message", (event: MessageEvent) => {
-      try {
-        this.#receive(JSON.parse(String(event.data)) as CommentLiveMessage);
-      } catch {
-        // A message this version doesn't understand.
-      }
-    });
-    socket.addEventListener("close", () => {
-      if (this.#socket !== socket || this.#destroyed) return;
-      this.#socket = undefined;
-      this.#socketTimer = setTimeout(() => this.#connect(), this.#socketDelay);
-      this.#socketDelay = Math.min(this.#socketDelay * 2, LIVE_MAX_DELAY_MS);
-    });
+    this.#unsubscribe = subscribeToComments(
+      this.#api.liveUrl(this.#options.thread),
+      Socket,
+      (message) => this.#receive(message),
+    );
   }
 
   #disconnect() {
-    clearTimeout(this.#socketTimer);
-    const socket = this.#socket;
-    this.#socket = undefined;
-    socket?.close();
+    this.#unsubscribe?.();
+    this.#unsubscribe = undefined;
   }
 
   #receive(message: CommentLiveMessage) {

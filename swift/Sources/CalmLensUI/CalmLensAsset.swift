@@ -146,6 +146,8 @@ struct AssetContent: View {
   @Environment(\.openURL) private var openURL
   @Environment(\.calmLensStyle) private var style
 
+  @State private var originalText: String?
+
   private var view: AssetView {
     var resolved = options
     resolved.viewerClaims = model.claims
@@ -155,6 +157,7 @@ struct AssetContent: View {
 
   var body: some View {
     let view = view
+    let extracted = model.shownInfo?["content"]?["extractedText"]?["content"]?.string
     let description = alt ?? model.info?["altText"]?.string ?? ""
     ZStack {
       switch view.kind {
@@ -184,6 +187,24 @@ struct AssetContent: View {
             .padding(8)
             .accessibilityIdentifier("asset.open")
         }
+      case "document" where onOpen == nil:
+        if let url = view.src.flatMap(URL.init(string:)) { CalmLensDocumentViewer(url: url, messages: messages).id(url) }
+      case "text":
+        Group {
+          if let text = extracted ?? originalText { CalmLensTextViewer(text: text) }
+          else { ProgressView() }
+        }.task(id: model.src) {
+          originalText = nil
+          guard extracted == nil else { return }
+          do {
+            let result = try await model.fetchText()
+            try Task.checkCancellation()
+            originalText = result
+            model.loaded()
+          } catch { if !Task.isCancelled { await model.resourceFailed() } }
+        }
+      case "spreadsheet" where extracted != nil:
+        CalmLensSpreadsheetViewer(text: extracted ?? "").id(model.src)
       case "video" where player != nil, "audio" where player != nil:
         if let source = mediaSource(view, description), let player { player(source).id(source.id) }
       default:
@@ -362,6 +383,10 @@ final class AssetModel: ObservableObject {
 
   /// A resource loaded: a later failure may refresh the asset URL again.
   func loaded() { refreshing = false }
+
+  func fetchText() async throws -> String {
+    try await AssetView.fetchText(src: src, viewerClaims: claims, transport: transport)
+  }
 
   /// The app's player failed: a stream gives way to the file, a file is a failed resource.
   func mediaFailed(_ playback: MediaPlayback?, stream: String?) async {

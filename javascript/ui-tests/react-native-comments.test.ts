@@ -8,6 +8,7 @@ import {
   type CalmLensCommentsProps,
   type HumanCheckWebViewProps,
 } from "../src/react-native";
+import { MockCalmLensAppClient } from "../src/testing";
 import type { CommenterSession, WidgetComment, WidgetCommentPage } from "../src/ui";
 
 // CalmLens Comments in a React Native app, rendered through react-native-web.
@@ -163,6 +164,7 @@ const mountComments = (
     root.render(
       createElement(CalmLensComments, {
         site: SITE,
+        live: false,
         thread: THREAD,
         fetch: api.fetch,
         messages,
@@ -505,4 +507,77 @@ describe("React Native CalmLensComments", () => {
       window.open = original;
     }
   });
+});
+
+it("uploads only the files kept in a native draft and posts the resulting bundle", async () => {
+  const data = page([]);
+  data.thread.settings.attachmentUploaderId = "upl_attachments";
+  const api = serve({
+    "POST /sessions/sso": () => session(),
+    "GET /comments": () => data,
+    "POST /comment-attachments": () => ({
+      uploaderId: "upl_attachments",
+      bundleId: "bundle_1",
+      tokens: ["tok_1", "tok_2"],
+    }),
+    "POST /comments": () => comment("cmt_uploaded", { own: true }),
+  });
+  const tokens: string[] = [];
+  const view = mountComments(api, {
+    getToken: () => "clct_token",
+    pick: async () => [
+      new File(["img"], "cat.png", { type: "image/png" }),
+      new File(["vid"], "dog.mp4", { type: "video/mp4" }),
+    ],
+    createUploadClient: (options) => {
+      tokens.push(String(options.token));
+      return new MockCalmLensAppClient({
+        ...options,
+        mockOptions: { moderate: () => "allowed", uploader: { access: "token" } },
+      });
+    },
+  });
+  fireEvent.click(await view.findByRole("button", { name: messages.attach }));
+  fireEvent.click(await view.findByRole("button", { name: /cat.png/ }));
+  write(view, messages.composerLabel, "My dog");
+  fireEvent.click(view.getByRole("button", { name: messages.post }));
+  await waitFor(() =>
+    expect(api.find("POST /comments").map((req) => req.body)).toEqual([
+      { thread: { key: THREAD }, body: "My dog", bundleId: "bundle_1" },
+    ]),
+  );
+  expect(tokens).toEqual(["tok_1"]);
+  expect(api.find("POST /comment-attachments")[0]?.headers.authorization).toBe("Bearer sess_grace");
+});
+
+it("updates and removes live native comments and closes the connection on unmount", async () => {
+  let socket: EventTarget | undefined;
+  let closed = false;
+  class Connection extends EventTarget {
+    constructor() {
+      super();
+      socket = this;
+    }
+    close() {
+      closed = true;
+    }
+  }
+  const api = serve({ "GET /comments": () => page([]) });
+  const view = mountComments(api, {
+    live: true,
+    WebSocket: Connection as unknown as typeof WebSocket,
+  });
+  await waitFor(() => expect(socket).toBeInstanceOf(Connection));
+  const send = (data: unknown) =>
+    socket?.dispatchEvent(new MessageEvent("message", { data: JSON.stringify(data) }));
+  send({ type: "comment", comment: comment("fresh") });
+  await view.findByText("body of fresh");
+  send({ type: "comment", comment: comment("fresh", { body: "changed" }) });
+  await view.findByText("changed");
+  expect(view.getAllByRole("article")).toHaveLength(1);
+  send({ type: "removed", commentId: "fresh" });
+  await waitFor(() => expect(view.queryByText("changed")).toBeNull());
+  cleanup?.();
+  cleanup = undefined;
+  expect(closed).toBe(true);
 });

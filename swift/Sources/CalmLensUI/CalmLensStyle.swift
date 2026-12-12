@@ -1,6 +1,9 @@
 #if canImport(SwiftUI)
 // SwiftUI views, for Apple platforms only: the package builds on Linux for its server products.
 import SwiftUI
+#if canImport(CalmLens)
+import CalmLens
+#endif
 
 /// The views' colours and corner radius, the same settings as the JavaScript components' theme.
 /// Anything left out keeps the system's colour, so the views follow light and dark mode:
@@ -78,5 +81,42 @@ extension EnvironmentValues {
 extension View {
   /// Styles the CalmLens views inside this view.
   public func calmLensStyle(_ style: CalmLensStyle) -> some View { environment(\.calmLensStyle, ResolvedStyle(style: style)) }
+}
+
+private struct SiteStyle: ViewModifier {
+  @Environment(\.calmLensStyle) private var current
+  @Environment(\.colorScheme) private var system
+  let theme: CalmLensTheme?
+
+  func body(content: Content) -> some View {
+    let site = theme ?? .default
+    let scheme: ColorScheme = site.colorScheme == "dark" ? .dark : site.colorScheme == "light" ? .light : system
+    content.calmLensStyle(merged(site)).environment(\.colorScheme, scheme)
+  }
+
+  private func merged(_ site: CalmLensTheme) -> CalmLensStyle {
+    func colour(_ hex: String?) -> Color? {
+      guard let hex, hex.count == 7, let rgb = Int(hex.dropFirst(), radix: 16) else { return nil }
+      return Color(red: Double(rgb >> 16) / 255, green: Double((rgb >> 8) & 255) / 255, blue: Double(rgb & 255) / 255)
+    }
+    var result = current.style
+    if result.accent == nil, let accent = colour(site.primary), let hex = site.primary, let rgb = Int(hex.dropFirst(), radix: 16) {
+      result.accent = accent
+      func linear(_ channel: Int) -> Double {
+        let value = Double(channel & 255) / 255
+        return value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
+      }
+      let luminance = 0.2126 * linear(rgb >> 16) + 0.7152 * linear(rgb >> 8) + 0.0722 * linear(rgb)
+      result.accentText = result.accentText ?? (luminance > 0.179 ? .black : .white)
+    }
+    result.background = result.background ?? colour(site.background)
+    result.surface = result.surface ?? colour(site.surface)
+    if result.radius == 12, let radius = site.radius { result.radius = CGFloat(radius) }
+    return result
+  }
+}
+
+extension View {
+  func siteStyle(_ theme: CalmLensTheme?) -> some View { modifier(SiteStyle(theme: theme)) }
 }
 #endif

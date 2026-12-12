@@ -391,61 +391,52 @@ for (const binding of BINDINGS) {
       expect(await linkTarget(link)).toBe("https://example.com/post");
     });
 
-    it.skipIf(!binding.showsViewers)(
-      "shows a text asset's text, escaped, read from its original file",
-      async () => {
-        mounted = binding.mountAsset({
-          src: SRC,
-          info: info("plaintext-document", {}),
-          alt: ALT,
-          messages,
-        });
+    it("shows a text asset's text, escaped, read from its original file", async () => {
+      mounted = binding.mountAsset({
+        src: SRC,
+        info: info("plaintext-document", {}),
+        alt: ALT,
+        messages,
+      });
 
-        expect((await view().findByText("hello <b>world</b>")).textContent).toBe(
-          "hello <b>world</b>",
-        );
-        expect(requests).toEqual([`${SRC}/original`]);
-      },
-    );
+      expect((await view().findByText("hello <b>world</b>")).textContent).toBe(
+        "hello <b>world</b>",
+      );
+      expect(requests).toEqual([`${SRC}/original`]);
+    });
 
-    it.skipIf(!binding.showsViewers)(
-      "shows the notice when the CDN refuses a text asset's file",
-      async () => {
-        textFor = () => Response.json({ code: "asset/not-available" }, { status: 403 });
-        mounted = binding.mountAsset({
-          src: SRC,
-          info: info("plaintext-document", {}),
-          alt: ALT,
-          messages,
-        });
+    it("shows the notice when the CDN refuses a text asset's file", async () => {
+      textFor = () => Response.json({ code: "asset/not-available" }, { status: 403 });
+      mounted = binding.mountAsset({
+        src: SRC,
+        info: info("plaintext-document", {}),
+        alt: ALT,
+        messages,
+      });
 
-        expect((await view().findByText(messages.unavailable)).textContent).toBe(
-          messages.unavailable,
-        );
-      },
-    );
+      expect((await view().findByText(messages.unavailable)).textContent).toBe(
+        messages.unavailable,
+      );
+    });
 
-    it.skipIf(!binding.showsViewers)(
-      "shows a spreadsheet's sheets from the text it is given",
-      async () => {
-        mounted = binding.mountAsset({
-          src: SRC,
-          info: info("multimedia-document", {
-            format: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-          }),
-          spreadsheet: {
-            getText: async () => '# Sheet "Scores"\nRow 1: A=Name | B=Score\nRow 2: A=Ada | B=10\n',
-          },
-          alt: ALT,
-          messages,
-        });
+    it("shows a spreadsheet's sheets from the text it is given", async () => {
+      mounted = binding.mountAsset({
+        src: SRC,
+        info: info("multimedia-document", {
+          format: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        }),
+        spreadsheet: {
+          getText: async () => '# Sheet "Scores"\nRow 1: A=Name | B=Score\nRow 2: A=Ada | B=10\n',
+        },
+        alt: ALT,
+        messages,
+      });
 
-        expect((await view().findByRole("cell", { name: "Ada" })).textContent).toBe("Ada");
-        expect(requests).toEqual([]);
-      },
-    );
+      expect((await view().findByRole("cell", { name: "Ada" })).textContent).toBe("Ada");
+      expect(requests).toEqual([]);
+    });
 
-    it.skipIf(binding.showsViewers)(
+    it.skipIf(binding.showsPdf)(
       "offers to open a document it doesn't show, from its first page's still",
       async () => {
         mounted = binding.mountAsset({

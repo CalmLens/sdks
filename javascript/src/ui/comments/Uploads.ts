@@ -5,22 +5,27 @@ import {
   COMMENT_ATTACHMENTS_MAX,
   COMMENTER_AVATAR_MAX_BYTES,
 } from "../../contract/Comments";
-import { createUploadController, type UploadControllerOptions } from "../UploadController";
+import {
+  createUploadController,
+  type UploadControllerOptions,
+  type UploadFile,
+} from "../UploadController";
 import type { CommentsApi } from "./Api";
 import type { CommentsWidgetOptions } from "./Widget";
 
-const uploadOptions = ({ baseUrl, cdnBaseUrl, createUploadClient }: CommentsWidgetOptions) => ({
+type UploadOptions = Pick<CommentsWidgetOptions, "baseUrl" | "cdnBaseUrl" | "createUploadClient">;
+const uploadOptions = ({ baseUrl, cdnBaseUrl, createUploadClient }: UploadOptions) => ({
   baseUrl,
   cdnBaseUrl,
   createClient: createUploadClient,
 });
 
-export function createAttachmentQueue(
-  options: CommentsWidgetOptions,
+export function createAttachmentQueue<F extends UploadFile = File>(
+  options: UploadOptions,
   started: Awaited<ReturnType<CommentsApi["startAttachments"]>>,
 ) {
   const tokens = [...started.tokens];
-  return createUploadController<File>({
+  return createUploadController<F>({
     uploaderId: started.uploaderId,
     accept: "image/*,video/*",
     maxFileSize: COMMENT_ATTACHMENT_MAX_BYTES,

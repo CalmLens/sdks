@@ -164,12 +164,32 @@ public final class CalmLensCommentsClient {
    *     {@code removed} when moderation refused it
    */
   public Comment post(String thread, String parentId, String body) {
+    return post(thread, parentId, body, List.of());
+  }
+
+  /** Posts a comment or reply with up to four images or videos, decided together. */
+  public Comment post(String thread, String parentId, String body, List<AppUpload> attachments) {
     JsonObject payload = new JsonObject();
     JsonObject threadJson = new JsonObject();
     threadJson.addProperty("key", requireText(thread, "thread"));
     payload.add("thread", threadJson);
     if (parentId != null) payload.addProperty("parentId", parentId);
     payload.addProperty("body", requireText(body, "body"));
+    if (!attachments.isEmpty()) {
+      if (attachments.size() > 4 || attachments.stream().anyMatch(file -> file.size() > 50 * 1024 * 1024
+          || !(file.contentType().startsWith("image/") || file.contentType().startsWith("video/")))) {
+        throw new IllegalArgumentException("Invalid comment attachments");
+      }
+      JsonObject started = connection.json("POST", base + "/comment-attachments", null, sessionHeaders(), false);
+      var tokens = started.getAsJsonArray("tokens");
+      String uploader = started.get("uploaderId").getAsString();
+      if (tokens.size() < attachments.size()) throw new IllegalArgumentException("Incomplete attachment session");
+      for (int i = 0; i < attachments.size(); i++) {
+        CalmLensAppClient.builder(uploader).baseUrl(connection.baseUrl).transport(connection.transport)
+            .humanCheck(humanCheck).uploadToken(tokens.get(i).getAsString()).build().create(attachments.get(i));
+      }
+      payload.addProperty("bundleId", started.get("bundleId").getAsString());
+    }
     try {
       return Comment.from(connection.json("POST", base + "/comments", payload, postHeaders(), false));
     } catch (CalmLensException refusal) {

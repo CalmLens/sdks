@@ -232,6 +232,19 @@ public struct AssetView: Sendable, Equatable {
     return .object(info)
   }
 
+  /// Reads a plain text asset's original file with the same viewer claims as its display info.
+  public static func fetchText(src: String, viewerClaims: ViewerClaims? = nil, transport: (any CalmLensTransport)? = nil) async throws -> String {
+    let connection = try Connection(baseURL: assetURL(of: src), transport: transport, timeout: 30, maxRetries: 0, retryBaseDelay: 0)
+    let address = try CdnUrls.appendAssetLocation(connection.baseURL, resource: "original", viewerClaims: viewerClaims ?? claimsOf(src))
+    guard let url = URL(string: address) else { throw CalmLensError.argument("Invalid text URL") }
+    let response = try await connection.transport.send(HTTPRequest(method: "GET", url: url,
+      headers: ["User-Agent": Connection.userAgent], body: nil, timeout: 30))
+    guard response.status == 200, response.body.count <= Connection.maxResponseBytes else {
+      throw CalmLensError.invalidResponse("Could not load text", status: response.status)
+    }
+    return String(decoding: response.body, as: UTF8.self)
+  }
+
   /// The view as the SDK contract writes it, for tests.
   public var json: JSONValue {
     var o: [String: JSONValue] = ["kind": .string(kind)]

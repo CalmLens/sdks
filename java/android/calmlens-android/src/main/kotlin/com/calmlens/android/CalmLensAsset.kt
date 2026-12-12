@@ -158,6 +158,29 @@ internal fun AssetContent(
     } catch (_: ActivityNotFoundException) {
     }
   }
+  val extracted = state.shownInfo?.get("content")?.takeIf { it.isJsonObject }?.asJsonObject
+    ?.get("extractedText")?.takeIf { it.isJsonObject }?.asJsonObject?.get("content")?.takeIf { it.isJsonPrimitive }?.asString
+  when {
+    view.kind() == "text" -> {
+      var text by remember(state.src, state.claims, extracted) { mutableStateOf(extracted) }
+      LaunchedEffect(state.src, state.claims, extracted) {
+        if (extracted == null) {
+          try {
+            text = state.fetchText()
+            state.loaded()
+          } catch (failure: Exception) {
+            if (failure is kotlinx.coroutines.CancellationException) throw failure
+            state.resourceFailed()
+          }
+        }
+      }
+      text?.let { CalmLensTextViewer(it, modifier) } ?: androidx.compose.material3.CircularProgressIndicator()
+      return
+    }
+    view.kind() == "spreadsheet" && extracted != null -> return CalmLensSpreadsheetViewer(extracted, modifier)
+    view.kind() == "document" && onOpen == null && view.src() != null ->
+      return CalmLensDocumentViewer(view.src(), modifier, messages = messages)
+  }
   val ratio = view.width()?.let { width -> view.height()?.takeIf { it > 0 }?.let { width.toFloat() / it } }
   val shape = RoundedCornerShape(style.radius)
   Box(
@@ -278,6 +301,12 @@ internal class AssetState(
       val override = availability ?: return shown
       return shown.deepCopy().apply { addProperty("availability", override) }
     }
+
+  suspend fun fetchText(): String {
+    val url = src
+    val viewer = claims
+    return withContext(Dispatchers.IO) { AssetView.fetchText(url, viewer, transport) }
+  }
 
   private suspend fun fetch(): JsonObject = withContext(Dispatchers.IO) { AssetView.fetchInfo(src, claims, transport) }
 

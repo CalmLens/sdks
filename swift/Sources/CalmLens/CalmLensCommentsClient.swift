@@ -103,10 +103,28 @@ public actor CalmLensCommentsClient {
 
   /// Posts a comment, or a reply with `parentId`. Its status is `published`, `limited`, `pending`,
   /// or `removed` when moderation refused it.
-  public func post(thread: String, parentId: String? = nil, body: String) async throws -> Comment {
+  public func post(thread: String, parentId: String? = nil, body: String, attachments: [AppUpload] = []) async throws -> Comment {
     var payload: [String: JSONValue] = ["thread": ["key": .string(try Self.requireText(thread, "thread"))]]
     if let parentId { payload["parentId"] = .string(parentId) }
     payload["body"] = .string(try Self.requireText(body, "body"))
+    let reader = session
+    if !attachments.isEmpty {
+      guard attachments.count <= 4, attachments.allSatisfy({
+        $0.size <= 50 * 1024 * 1024 && ($0.contentType.hasPrefix("image/") || $0.contentType.hasPrefix("video/"))
+      }) else { throw CalmLensError.argument("Invalid comment attachments") }
+      let started = try await connection.json("POST", base + "/comment-attachments", headers: sessionHeaders, retryable: false)
+      guard let bundle = started["bundleId"]?.string, let uploader = started["uploaderId"]?.string,
+        let tokens = started["tokens"]?.array, tokens.count >= attachments.count
+      else { throw CalmLensError.argument("Invalid attachment session") }
+      for (file, token) in zip(attachments, tokens) {
+        guard let value = token.string else { throw CalmLensError.argument("Invalid attachment token") }
+        let client = try CalmLensAppClient(uploaderId: uploader, uploadToken: value, baseURL: connection.baseURL,
+          humanCheck: humanCheck, transport: connection.transport)
+        _ = try await client.create(file)
+      }
+      guard reader == session else { throw CancellationError() }
+      payload["bundleId"] = .string(bundle)
+    }
     do {
       return try Comment(try await connection.json("POST", base + "/comments", body: .object(payload), headers: postHeaders, retryable: false))
     } catch let refusal as CalmLensError {

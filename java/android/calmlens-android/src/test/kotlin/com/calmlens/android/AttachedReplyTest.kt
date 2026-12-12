@@ -1,0 +1,34 @@
+package com.calmlens.android
+
+import com.calmlens.Transport
+import com.calmlens.app.AppUpload
+import com.calmlens.app.CalmLensCommentsClient
+import com.google.gson.JsonParser
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class AttachedReplyTest {
+  @Test fun usesOneTokenPerFileBeforePostingAnAttachedReply() {
+    val requests = mutableListOf<Transport.Request>()
+    val transport = Transport { request ->
+      requests.add(request)
+      val response = when (request.uri().path.substringAfterLast('/')) {
+        "comment-attachments" -> """{"bundleId":"b_1","uploaderId":"upl_attach","tokens":["first","second"]}"""
+        "assets" -> """{"id":"ast_1","name":"file","upload":{"status":"completed"},"classification":{"status":"pending"}}"""
+        else -> """{"id":"cmt_1","author":{"id":"cmtr_1","name":"Reader"},"body":"Look","status":"published","createdAt":1}"""
+      }
+      Transport.Response(201, mapOf("content-type" to listOf("application/json")), response.toByteArray())
+    }
+    val client = CalmLensCommentsClient.builder("site_1").session("reader").transport(transport).build()
+    val reply = client.post("news", "cmt_parent", "Look", listOf(
+      AppUpload.ofBytes("cat.jpg", "image/jpeg", byteArrayOf(1)),
+      AppUpload.ofBytes("dog.mp4", "video/mp4", byteArrayOf(2)),
+    ))
+    assertEquals("cmt_1", reply.id())
+    assertEquals(listOf("comment-attachments", "assets", "assets", "comments"), requests.map { it.uri().path.substringAfterLast('/') })
+    assertEquals(listOf("Bearer reader", "Bearer first", "Bearer second", "Bearer reader"), requests.map { it.headers()["Authorization"] })
+    val posted = JsonParser.parseString(String(requests.last().body().bytes())).asJsonObject
+    assertEquals("b_1", posted["bundleId"].asString)
+    assertEquals("cmt_parent", posted["parentId"].asString)
+  }
+}

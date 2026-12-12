@@ -130,6 +130,8 @@ public struct CalmLensUploader: View {
         }
       }
     }
+    .siteStyle(model.siteTheme)
+    .task { await model.loadTheme() }
     .fileImporter(isPresented: $importing, allowedContentTypes: accept, allowsMultipleSelection: multiple) { result in
       if case .success(let urls) = result { model.add(urls.map { PickedFile(url: $0) }) }
     }
@@ -247,6 +249,8 @@ final class UploaderModel: ObservableObject {
   static let firstCheckDelay: TimeInterval = 1
   static let decisionTimeout: TimeInterval = 120
 
+  @Published var siteTheme: CalmLensTheme?
+  func loadTheme() async { siteTheme = try? await client?.getTheme() }
   private let client: CalmLensAppClient?
   private let onUploaded: (UploadResult) -> Void
   private let onRejected: (UploadResult) -> Void

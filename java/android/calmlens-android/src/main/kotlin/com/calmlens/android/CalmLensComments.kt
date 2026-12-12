@@ -1,5 +1,14 @@
 package com.calmlens.android
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material3.Surface
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import com.calmlens.app.AppUpload
 import android.content.ActivityNotFoundException
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -110,7 +119,7 @@ public fun CalmLensComments(
   onCommentPosted: (Comment) -> Unit = {},
 ) {
   val webCheck = remember(cdnBaseUrl, siteId) { WebViewHumanCheck(cdnBaseUrl, siteId) }
-  val client = remember(siteId, baseUrl, transport, humanCheck) {
+  val client = remember(siteId, baseUrl, transport, humanCheck, commenterToken) {
     CalmLensCommentsClient.builder(siteId).baseUrl(baseUrl).transport(transport).humanCheck(humanCheck ?: webCheck).build()
   }
   val state = remember(client, thread) { CommentsState(client, thread) }
@@ -121,21 +130,23 @@ public fun CalmLensComments(
     if (live) state.listen(liveTransport ?: OkHttpLiveTransport)
   }
 
-  val style = LocalCalmLensStyle.current
-  Column(
-    modifier.fillMaxWidth().background(style.background ?: Color.Transparent).padding(16.dp),
-    verticalArrangement = Arrangement.spacedBy(12.dp),
-  ) {
-    if (humanCheck == null) HumanCheckHost(webCheck)
-    when {
-      state.loadFailed -> {
-        Text(messages["loadFailed"], Modifier.testTag("comments.load-failed"))
-        TextButton(onClick = { scope.launch { state.load(commenterToken) } }, Modifier.testTag("comments.retry")) {
-          Text(messages["retry"])
+  SiteStyle(state.thread?.theme()) {
+    val style = LocalCalmLensStyle.current
+    Column(
+      modifier.fillMaxWidth().background(style.background ?: Color.Transparent).padding(16.dp),
+      verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+      if (humanCheck == null) HumanCheckHost(webCheck)
+      when {
+        state.loadFailed -> {
+          Text(messages["loadFailed"], Modifier.testTag("comments.load-failed"))
+          TextButton(onClick = { scope.launch { state.load(commenterToken) } }, Modifier.testTag("comments.retry")) {
+            Text(messages["retry"])
+          }
         }
+        state.thread == null -> Text(messages["loading"], Modifier.testTag("comments.loading"))
+        else -> Loaded(state, messages, scope, imageLoader, onCommentPosted)
       }
-      state.thread == null -> Text(messages["loading"], Modifier.testTag("comments.loading"))
-      else -> Loaded(state, messages, scope, imageLoader, onCommentPosted)
     }
   }
 }
@@ -151,6 +162,19 @@ private fun Loaded(
   val thread = state.thread ?: return
   val style = LocalCalmLensStyle.current
   val count = thread.commentCount()
+  var expanded by remember { mutableStateOf(false) }
+  val orders = mapOf("newest" to messages["sortNewest"], "oldest" to messages["sortOldest"], "top" to messages["sortTop"])
+  Box {
+    TextButton(onClick = { expanded = true }, enabled = !state.busy, modifier = Modifier.testTag("comments.sort")) {
+      Text(messages["sort"] + " " + orders[state.order ?: thread.sort()])
+    }
+    DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+      for ((order, label) in orders) DropdownMenuItem(text = { Text(label) }, onClick = {
+        expanded = false
+        scope.launch { state.sort(order) }
+      })
+    }
+  }
   Text(
     if (count == 1L) messages["commentCountOne"] else messages.format("commentCount", "count" to count),
     Modifier.testTag("comments.count"),
@@ -197,29 +221,60 @@ internal fun formatTime(millis: Long): String = DateFormat.getDateTimeInstance(D
 private const val BRANDING_URL = "https://calmlens.com/comments"
 
 @Composable
-private fun Composer(state: CommentsState, messages: CalmLensMessages, scope: CoroutineScope, onCommentPosted: (Comment) -> Unit) {
+private fun Composer(state: CommentsState, messages: CalmLensMessages, scope: CoroutineScope,
+  onCommentPosted: (Comment) -> Unit, parent: String? = null) {
   val focus = LocalFocusManager.current
-  OutlinedTextField(
-    value = state.draft,
-    onValueChange = { state.draft = it },
-    modifier = Modifier.fillMaxWidth().testTag("comments.composer"),
-    label = { Text(messages["composerLabel"]) },
-    placeholder = { Text(messages["composerPlaceholder"]) },
-    minLines = 2,
-  )
-  Button(
-    onClick = {
-      scope.launch {
-        val posted = state.post() ?: return@launch
-        // Posted: the keyboard goes away. A refused comment's text stays to change.
-        if (posted.status() != "removed") focus.clearFocus()
-        onCommentPosted(posted)
+  val context = LocalContext.current
+  val style = LocalCalmLensStyle.current
+  val files = state.files[parent].orEmpty()
+  val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+    if (files.size + uris.size > 4) state.error = "comment-attachments/too-many"
+    else if (uris.isNotEmpty()) {
+      try {
+        val picked = uris.map { PickedFile.fromUri(context, it) }
+        if (picked.any { it.size > 50 * 1024 * 1024 }) state.error = "file/too-large"
+        else if (picked.any { !it.contentType.startsWith("image/") && !it.contentType.startsWith("video/") }) state.error = "file/type"
+        else state.files[parent] = files + picked
+      } catch (_: Exception) { state.error = "upload/failed" }
+    }
+  }
+  val text = if (parent == null) state.draft else state.replyDraft
+  Surface(shape = RoundedCornerShape(style.radius), color = style.surface ?: MaterialTheme.colorScheme.surfaceVariant) {
+    Column(Modifier.fillMaxWidth().padding(8.dp)) {
+      OutlinedTextField(
+        value = text,
+        onValueChange = { if (parent == null) state.draft = it else state.replyDraft = it },
+        modifier = Modifier.fillMaxWidth().testTag(if (parent == null) "comments.composer" else "comment.$parent.reply-input"),
+        placeholder = { Text(messages[if (parent == null) "composerPlaceholder" else "replyPlaceholder"]) },
+        enabled = !state.busy, minLines = 2,
+      )
+      files.forEachIndexed { index, file ->
+        TextButton(enabled = !state.busy, onClick = { state.files[parent] = files.filterIndexed { i, _ -> i != index } }) {
+          Text(messages.format("attachmentRemove", "name" to file.name))
+        }
       }
-    },
-    enabled = state.draft.isNotBlank() && !state.busy,
-    modifier = Modifier.testTag("comments.post"),
-    colors = LocalCalmLensStyle.current.buttonColors(),
-  ) { Text(if (state.busy) messages["posting"] else messages["post"]) }
+      FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+        if (state.thread?.attachmentUploaderId() != null) {
+          TextButton(enabled = !state.busy && files.size < 4, onClick = { picker.launch(arrayOf("image/*", "video/*")) }) {
+            Text(messages["attach"])
+          }
+        }
+        if (parent != null) TextButton(enabled = !state.busy, onClick = { state.replyingTo = null }) { Text(messages["cancel"]) }
+        Button(
+          onClick = {
+            scope.launch {
+              val posted = (if (parent == null) state.post() else state.postReply(parent)) ?: return@launch
+              if (posted.status() != "removed") focus.clearFocus()
+              onCommentPosted(posted)
+            }
+          },
+          enabled = text.isNotBlank() && !state.busy,
+          modifier = Modifier.testTag(if (parent == null) "comments.post" else "comment.$parent.reply-post"),
+          colors = style.buttonColors(),
+        ) { Text(if (state.busy) messages["posting"] else messages["post"]) }
+      }
+    }
+  }
 }
 
 @Composable
@@ -301,22 +356,7 @@ private fun CommentItem(
       }
     }
     if (state.reported.contains(id)) Text(messages["reported"], Modifier.testTag("comment.$id.reported"))
-    if (state.replyingTo == id) {
-      OutlinedTextField(
-        state.replyDraft,
-        { state.replyDraft = it },
-        Modifier.fillMaxWidth().testTag("comment.$id.reply-input"),
-        placeholder = { Text(messages["replyPlaceholder"]) },
-      )
-      Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Button(
-          onClick = { scope.launch { state.postReply(id)?.let(onCommentPosted) } },
-          enabled = state.replyDraft.isNotBlank() && !state.busy,
-          modifier = Modifier.testTag("comment.$id.reply-post"),
-        ) { Text(messages["post"]) }
-        TextButton(onClick = { state.replyingTo = null }) { Text(messages["cancel"]) }
-      }
-    }
+    if (state.replyingTo == id) Composer(state, messages, scope, onCommentPosted, id)
     for (reply in comment.replies()) CommentItem(reply, state, thread, messages, scope, imageLoader, onCommentPosted)
   }
 }
@@ -378,6 +418,8 @@ internal class CommentsState(private val client: CalmLensCommentsClient, private
   var nextCursor by mutableStateOf<String?>(null)
   var loadFailed by mutableStateOf(false)
   var signedIn by mutableStateOf(false)
+  var order by mutableStateOf<String?>(null)
+  val files = mutableStateMapOf<String?, List<PickedFile>>()
   var draft by mutableStateOf("")
   var replyDraft by mutableStateOf("")
   var editDraft by mutableStateOf("")
@@ -411,7 +453,7 @@ internal class CommentsState(private val client: CalmLensCommentsClient, private
     try {
       if (commenterToken != null && !client.isSignedIn()) io { client.signIn(commenterToken) }
       signedIn = client.isSignedIn()
-      val page = io { client.list(threadKey) }
+      val page = io { client.list(threadKey, order, null, null) }
       thread = page.thread()
       comments.clear()
       comments.addAll(page.comments())
@@ -422,9 +464,44 @@ internal class CommentsState(private val client: CalmLensCommentsClient, private
     }
   }
 
+  suspend fun sort(value: String) {
+    if (busy) return
+    busy = true
+    try {
+      val page = attempt { client.list(threadKey, value, null, null) } ?: return
+      order = value
+      thread = page.thread()
+      comments.clear()
+      comments.addAll(page.comments())
+      nextCursor = page.nextCursor()
+      restriction = page.restriction()
+    } finally { busy = false }
+  }
+
+  private suspend fun submit(parent: String?, body: String): Comment? {
+    if (busy) return null
+    busy = true
+    try {
+      val uploads = files[parent].orEmpty().map { file ->
+        AppUpload.ofReopenable(file.name, file.contentType, file.size) { file.open() }
+      }
+      val result = attempt { client.post(threadKey, parent, body, uploads) }
+      if (result != null && result.status() != "removed") files.remove(parent)
+      return result
+    } catch (failure: kotlinx.coroutines.CancellationException) {
+      throw failure
+    } catch (_: Exception) {
+      error = "upload/failed"
+      return null
+    } finally { busy = false }
+  }
+
   suspend fun loadMore() {
+    if (busy) return
     val cursor = nextCursor ?: return
-    val page = attempt { client.list(threadKey, null, cursor, null) } ?: return
+    val requestedOrder = order
+    val page = attempt { client.list(threadKey, requestedOrder, cursor, null) } ?: return
+    if (requestedOrder != order || cursor != nextCursor) return
     thread = page.thread()
     comments.addAll(page.comments().filter { added -> comments.none { it.id() == added.id() } })
     nextCursor = page.nextCursor()
@@ -432,9 +509,7 @@ internal class CommentsState(private val client: CalmLensCommentsClient, private
 
   suspend fun post(): Comment? {
     val body = draft.trim()
-    busy = true
-    val posted = attempt { client.post(threadKey, null, body) }
-    busy = false
+    val posted = submit(null, body)
     if (posted == null) return null
     if (posted.status() == "removed") {
       // Refused: the text stays in the box so the reader can change it, and nobody sees it.
@@ -448,9 +523,7 @@ internal class CommentsState(private val client: CalmLensCommentsClient, private
 
   suspend fun postReply(parentId: String): Comment? {
     val body = replyDraft.trim()
-    busy = true
-    val posted = attempt { client.post(threadKey, parentId, body) }
-    busy = false
+    val posted = submit(parentId, body)
     if (posted == null) return null
     if (posted.status() == "removed") {
       error = "refused"
@@ -557,7 +630,7 @@ internal class CommentsState(private val client: CalmLensCommentsClient, private
     when {
       parentId != null ->
         replace(parentId) { it.withReplies(it.replies() + comment, it.replyCount() + if (isVisible(comment)) 1 else 0) }
-      thread?.sort() == "oldest" -> if (nextCursor == null) comments.add(comment)
+      (order ?: thread?.sort()) == "oldest" -> if (nextCursor == null) comments.add(comment)
       else -> comments.add(0, comment)
     }
   }

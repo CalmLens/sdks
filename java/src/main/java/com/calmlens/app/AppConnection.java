@@ -160,7 +160,7 @@ final class AppConnection {
     }
   }
 
-  private static String read(InputStream in) throws IOException {
+  static String read(InputStream in) throws IOException {
     ByteArrayOutputStream out = new ByteArrayOutputStream();
     byte[] buffer = new byte[16 * 1024];
     for (int read; (read = in.read(buffer)) >= 0; ) {

@@ -1,3 +1,4 @@
+import { subscribeToComments } from "./ui/comments/Live";
 // CalmLens Comments in a React Native app: `CalmLensComments` shows a thread with the comments
 // widget's API client, messages and rules, drawn with React Native's own views and no native modules.
 // Apps send no `Origin`, so the site must turn on `nativeApps`; readers sign in with a commenter
@@ -23,8 +24,13 @@ import {
   View,
   type ViewStyle,
 } from "react-native";
-import { COMMENT_BODY_MAX_LENGTH, COMMENT_MAX_DEPTH } from "./contract/Comments";
+import {
+  COMMENT_ATTACHMENTS_MAX,
+  COMMENT_BODY_MAX_LENGTH,
+  COMMENT_MAX_DEPTH,
+} from "./contract/Comments";
 import { type HumanCheckRequiredDetails, humanCheckAppearance } from "./contract/HumanCheck";
+import { useNativeTheme } from "./NativeTheme";
 import {
   COMMENTS_BRANDING_URL,
   type Commenter,
@@ -43,7 +49,8 @@ import {
   formatCommentsMessage,
   resolveCommentsMessages,
 } from "./ui/comments/Messages";
-import { type CalmLensTheme, resolveTheme } from "./ui/Theme";
+import type { CalmLensTheme } from "./ui/Theme";
+import type { UploadControllerOptions, UploadFile } from "./ui/UploadController";
 
 /** What the human check needs from your WebView: `react-native-webview`'s `WebView` fits. */
 export interface HumanCheckWebViewProps {
@@ -65,6 +72,11 @@ export type NativeCommenterTokenSource = () =>
   | Promise<string | null | undefined>;
 
 export interface CalmLensCommentsProps {
+  live?: boolean;
+  WebSocket?: typeof WebSocket;
+  /** Opens the app's image/video picker for comment and reply attachments. */
+  pick?: import("./react-native").PickFiles;
+  createUploadClient?: UploadControllerOptions<UploadFile>["createClient"];
   icons?: import("./react-native").NativeWidgetIcons;
   /** The site's ID, `site_…`. Its `nativeApps` setting must be on. */
   site: string;
@@ -194,6 +206,21 @@ const createStyles = (theme: CalmLensTheme) =>
     error: { fontSize: 14, color: theme.danger },
     account: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
     composer: { gap: 8 },
+    box: {
+      gap: 8,
+      padding: 10,
+      borderWidth: 1,
+      borderRadius: theme.radius,
+      borderColor: theme.border,
+      backgroundColor: theme.surface,
+    },
+    actions: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: 8,
+      justifyContent: "flex-end",
+      alignItems: "center",
+    },
     input: {
       minHeight: 72,
       padding: 10,
@@ -400,14 +427,12 @@ export function CalmLensComments(props: CalmLensCommentsProps): ReactNode {
   const [check, setCheck] = useState<RunningCheck>();
   const passing = useRef<Promise<void> | undefined>(undefined);
 
-  const theme = useMemo(
-    () =>
-      resolveTheme({
-        ...(info?.settings.theme.primary ? { accent: info.settings.theme.primary } : {}),
-        ...props.theme,
-      }),
-    [info?.settings.theme.primary, props.theme],
-  );
+  const theme = useNativeTheme(info?.settings.theme, props.theme);
+  const [files, setFiles] = useState<Record<string, readonly UploadFile[]>>({});
+  useEffect(() => {
+    setFiles({});
+    setDrafts({});
+  }, [site, thread]);
   const styles = useMemo(() => createStyles(theme), [theme]);
 
   const setFlag = <T,>(
@@ -434,7 +459,11 @@ export function CalmLensComments(props: CalmLensCommentsProps): ReactNode {
       // A pass belongs to the commenter it was issued to.
       api.humanPass = undefined;
       // Another reader's restriction is unknown until the thread loads again.
-      if (next?.id !== commenterId.current) setRestriction(null);
+      if (next?.id !== commenterId.current) {
+        setRestriction(null);
+        setFiles({});
+        setDrafts({});
+      }
       commenterId.current = next?.id;
       setCommenter(next);
       propsRef.current.onSessionChange?.(next);
@@ -586,9 +615,46 @@ export function CalmLensComments(props: CalmLensCommentsProps): ReactNode {
     const body = (drafts[key] ?? "").trim();
     if (!body) return;
     return run(key, async () => {
+      const selected = files[key];
+      let bundleId: string | undefined;
+      if (selected?.length) {
+        const reader = api.session;
+        const started = await api.startAttachments();
+        const { createAttachmentQueue } = await import("./ui/comments/Uploads");
+        const queue = createAttachmentQueue<UploadFile>(props, started);
+        try {
+          queue.addFiles(selected);
+          await new Promise<void>((resolve, reject) => {
+            const stop = queue.subscribe(({ items }) => {
+              if (items.some((item) => item.stage !== "complete" && item.stage !== "failed"))
+                return;
+              queueMicrotask(() => stop());
+              const failed = items.find((item) => item.stage === "failed");
+              if (failed || items.length !== selected.length)
+                reject(
+                  new CommentsApiError(
+                    failed?.errorCode ?? "upload/failed",
+                    "Attachment upload failed",
+                  ),
+                );
+              else resolve();
+            });
+          });
+          if (
+            api.session !== reader ||
+            propsRef.current.thread !== thread ||
+            propsRef.current.site !== site
+          )
+            return;
+          bundleId = started.bundleId;
+        } finally {
+          queue.clear();
+        }
+      }
       const send = () =>
         api.postComment({
           thread: threadDetails(propsRef.current),
+          ...(bundleId ? { bundleId } : {}),
           ...(parent ? { parentId: parent.id } : {}),
           body,
         });
@@ -612,9 +678,17 @@ export function CalmLensComments(props: CalmLensCommentsProps): ReactNode {
         setFlag(setErrors, key, messages.refused);
         return;
       }
+      setFlag(setFiles, key, undefined);
       setFlag(setDrafts, key, undefined);
       if (comment.status === "pending") setFlag(setNotes, comment.id, messages.pendingNote);
       if (comment.status === "limited") setFlag(setNotes, comment.id, messages.limitedNote);
+      if (liveIds.current.delete(comment.id)) {
+        if (parent) setOpen(undefined);
+        setComments((current) =>
+          updateIn(current, comment.id, (found) => ({ ...comment, replies: found.replies })),
+        );
+        return;
+      }
       if (parent) {
         setOpen(undefined);
         setComments((current) =>
@@ -625,7 +699,9 @@ export function CalmLensComments(props: CalmLensCommentsProps): ReactNode {
           })),
         );
       } else {
-        setComments((current) => [comment, ...current]);
+        setComments((current) =>
+          activeSort === "oldest" ? [...current, comment] : [comment, ...current],
+        );
       }
       if (isVisible(comment)) changeCount(1);
     });
@@ -721,6 +797,63 @@ export function CalmLensComments(props: CalmLensCommentsProps): ReactNode {
   // A suspended or banned reader can't post or reply.
   const threadOpen = info?.status === "open" && !(signedIn && restriction);
   const activeSort = sort ?? info?.settings.sort ?? "newest";
+  const liveIds = useRef(new Set<string>());
+  const pagination = useRef({ activeSort, nextCursor });
+  pagination.current = { activeSort, nextCursor };
+  useEffect(() => {
+    liveIds.current.clear();
+    const Socket = props.WebSocket ?? globalThis.WebSocket;
+    if (state !== "loaded" || props.live === false || !Socket) return;
+    return subscribeToComments(api.liveUrl(thread), Socket, (message) => {
+      if (message.type === "count") {
+        setInfo((previous) =>
+          previous ? { ...previous, commentCount: message.commentCount } : previous,
+        );
+        propsRef.current.onCountChange?.(message.commentCount);
+      } else if (message.type === "thread") {
+        setInfo((previous) => (previous ? { ...previous, status: message.status } : previous));
+      } else if (message.type === "removed") {
+        setComments((current) =>
+          updateIn(current, message.commentId, (found) => ({
+            ...found,
+            status: "removed",
+            body: null,
+            attachments: [],
+          })),
+        );
+      } else if (message.type === "comment") {
+        const arrived = message.comment;
+        const own = arrived.author.id === commenterId.current;
+        const { activeSort, nextCursor } = pagination.current;
+        if (
+          own &&
+          isVisible(arrived) &&
+          !(activeSort === "oldest" && nextCursor && !arrived.parentId)
+        )
+          liveIds.current.add(arrived.id);
+        setComments((current) => {
+          let exists = false;
+          const updated = updateIn(current, arrived.id, (found) => {
+            exists = true;
+            return { ...arrived, own: found.own, liked: found.liked, replies: found.replies };
+          });
+          if (exists || !isVisible(arrived)) return updated;
+          const comment = { ...arrived, own };
+          if (arrived.parentId)
+            return updateIn(current, arrived.parentId, (parent) => ({
+              ...parent,
+              replies: [...(parent.replies ?? []), comment],
+              replyCount: parent.replyCount + 1,
+            }));
+          return activeSort === "oldest"
+            ? nextCursor
+              ? current
+              : [...current, comment]
+            : [comment, ...current];
+        });
+      }
+    });
+  }, [api, thread, state, props.live, props.WebSocket]);
 
   const draftInput = (key: string, label: string, placeholder: string) => (
     <TextInput
@@ -731,7 +864,16 @@ export function CalmLensComments(props: CalmLensCommentsProps): ReactNode {
       maxLength={COMMENT_BODY_MAX_LENGTH}
       value={drafts[key] ?? ""}
       onChangeText={(text) => setFlag(setDrafts, key, text)}
-      style={styles.input}
+      editable={!busy[key]}
+      scrollEnabled={false}
+      style={[
+        styles.input,
+        (key === "new" || key.startsWith("reply:")) && {
+          borderWidth: 0,
+          padding: 0,
+          backgroundColor: "transparent",
+        },
+      ]}
     />
   );
 
@@ -741,6 +883,74 @@ export function CalmLensComments(props: CalmLensCommentsProps): ReactNode {
         {errors[key]}
       </Text>
     ) : null;
+
+  const composer = (parent?: WidgetComment) => {
+    const key = parent ? `reply:${parent.id}` : "new";
+    const selected = files[key] ?? [];
+    const pick = props.pick;
+    return (
+      <View style={styles.box}>
+        {draftInput(
+          key,
+          parent
+            ? formatCommentsMessage(messages.replyTo, { name: parent.author.name })
+            : messages.composerLabel,
+          parent ? messages.replyPlaceholder : messages.composerPlaceholder,
+        )}
+        {selected.map((file, index) => (
+          <Button
+            key={index}
+            label={formatCommentsMessage(messages.attachmentRemove, { name: file.name })}
+            plain
+            disabled={busy[key]}
+            styles={styles}
+            onPress={() =>
+              setFlag(
+                setFiles,
+                key,
+                selected.filter((_, i) => i !== index),
+              )
+            }
+          />
+        ))}
+        <View style={styles.actions}>
+          {pick && info?.settings.attachmentUploaderId && (
+            <Button
+              plain
+              styles={styles}
+              label={messages.attach}
+              disabled={busy[key] || selected.length >= COMMENT_ATTACHMENTS_MAX}
+              onPress={() =>
+                void run(key, async () => {
+                  const picked = await pick({ multiple: true, accept: "image/*,video/*" });
+                  if (!picked?.length) return;
+                  if (picked.length + selected.length > COMMENT_ATTACHMENTS_MAX)
+                    throw new CommentsApiError("comment-attachments/too-many", "Too many files");
+                  setFlag(setFiles, key, [...selected, ...picked]);
+                })
+              }
+            />
+          )}
+          {parent && (
+            <Button
+              label={messages.cancel}
+              plain
+              onPress={() => setOpen(undefined)}
+              disabled={busy[key]}
+              styles={styles}
+            />
+          )}
+          <Button
+            label={busy[key] ? messages.posting : messages.post}
+            onPress={() => void post(parent)}
+            disabled={busy[key] || !drafts[key]?.trim()}
+            styles={styles}
+          />
+        </View>
+        {errorOf(key)}
+      </View>
+    );
+  };
 
   const renderComment = (comment: WidgetComment, index: number): ReactNode => {
     const replies = comment.replies ?? [];
@@ -902,32 +1112,7 @@ export function CalmLensComments(props: CalmLensCommentsProps): ReactNode {
               {errorOf(`report:${comment.id}`)}
             </View>
           ) : null}
-          {open?.kind === "reply" && open.id === comment.id && signedIn ? (
-            <View style={styles.composer}>
-              {draftInput(
-                `reply:${comment.id}`,
-                formatCommentsMessage(messages.replyTo, { name: comment.author.name }),
-                messages.replyPlaceholder,
-              )}
-              <View style={styles.row}>
-                <Button
-                  label={busy[`reply:${comment.id}`] ? messages.posting : messages.post}
-                  onPress={() => void post(comment)}
-                  disabled={
-                    busy[`reply:${comment.id}`] || !(drafts[`reply:${comment.id}`] ?? "").trim()
-                  }
-                  styles={styles}
-                />
-                <Button
-                  label={messages.cancel}
-                  plain
-                  onPress={() => setOpen(undefined)}
-                  styles={styles}
-                />
-              </View>
-              {errorOf(`reply:${comment.id}`)}
-            </View>
-          ) : null}
+          {open?.kind === "reply" && open.id === comment.id && signedIn ? composer(comment) : null}
         </View>
         {replies.length ? <View style={styles.replies}>{replies.map(renderComment)}</View> : null}
         {(cursor === undefined && remaining > 0) || cursor ? (
@@ -1030,18 +1215,7 @@ export function CalmLensComments(props: CalmLensCommentsProps): ReactNode {
           ) : !threadOpen ? (
             <Text style={styles.note}>{messages.closed}</Text>
           ) : signedIn ? (
-            <View style={styles.composer}>
-              {draftInput("new", messages.composerLabel, messages.composerPlaceholder)}
-              <View style={styles.row}>
-                <Button
-                  label={busy.new ? messages.posting : messages.post}
-                  onPress={() => void post()}
-                  disabled={busy.new || !(drafts.new ?? "").trim()}
-                  styles={styles}
-                />
-              </View>
-              {errorOf("new")}
-            </View>
+            composer()
           ) : (
             <View style={styles.row}>
               <Text style={styles.note}>{messages.signInPrompt}</Text>

@@ -207,6 +207,18 @@ public record AssetView(String kind, String src, List<Source> sources, Integer w
     return info;
   }
 
+  /** Reads a plain text asset's original file with the same viewer claims as its display info. */
+  public static String fetchText(String src, ViewerClaims claims, Transport transport) throws java.io.IOException, InterruptedException {
+    String address = url(assetUrlOf(src), "original", null, null, claims == null ? claimsOf(src) : claims.toJson());
+    AppConnection connection = new AppConnection(address, transport, Duration.ofSeconds(30), 0, null);
+    var request = new Transport.Request("GET", java.net.URI.create(address),
+        Map.of("User-Agent", AppConnection.USER_AGENT), null, connection.timeout);
+    try (var response = connection.transport.send(request)) {
+      if (response.status() != 200) throw new java.io.IOException("Could not load text");
+      return AppConnection.read(response.body());
+    }
+  }
+
   /** @return the view as the SDK contract writes it, for tests */
   public JsonObject toJson() { return Json.GSON.toJsonTree(this).getAsJsonObject(); }
 

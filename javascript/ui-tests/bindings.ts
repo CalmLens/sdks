@@ -39,8 +39,8 @@ export type Binding = {
   rendersHtmlImages: boolean;
   /** Whether video and audio play in the component's own player. */
   playsMedia: boolean;
-  /** Whether documents, text and spreadsheets show in the page through their viewers. */
-  showsViewers: boolean;
+  /** Whether a PDF opens inline without an app-provided player. */
+  showsPdf: boolean;
 };
 
 /** Picks files with the uploader's file input, as the browser's picker does. */
@@ -62,7 +62,7 @@ const HTML = {
   takesCameraAndTheme: true,
   rendersHtmlImages: true,
   playsMedia: true,
-  showsViewers: true,
+  showsPdf: true,
 };
 
 /**
@@ -291,7 +291,7 @@ export const BINDINGS: Binding[] = [
     takesCameraAndTheme: false,
     rendersHtmlImages: false,
     playsMedia: false,
-    showsViewers: false,
+    showsPdf: false,
     mountUploader: (props) => {
       const container = containerFor();
       const picked = { files: [] as File[] };

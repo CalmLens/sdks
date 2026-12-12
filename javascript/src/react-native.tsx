@@ -16,6 +16,18 @@ import {
   View,
   type ViewStyle,
 } from "react-native";
+import { useNativeTheme } from "./NativeTheme";
+import {
+  CalmLensDocumentViewer,
+  CalmLensSpreadsheetViewer,
+  CalmLensTextViewer,
+  type DocumentRenderer,
+} from "./NativeViewers";
+
+export * from "./NativeMedia";
+export * from "./NativePicker";
+export * from "./NativeViewers";
+
 import { appendAssetLocation, assetUrlOf } from "./client/CalmLensCdn";
 import {
   type AssetOptions,
@@ -39,6 +51,7 @@ import type { AssetDisplayOptions, AssetEventHandlers, UploaderProps } from "./u
 import { useOwnController, useUploadSnapshot } from "./ui/ReactUpload";
 import { type CalmLensTheme, resolveTheme } from "./ui/Theme";
 import type { UploadFile, UploadItem } from "./ui/UploadController";
+import { fetchViewerText, ViewerUrls } from "./ui/viewers/ViewerUrls";
 
 export {
   CalmLensComments,
@@ -364,10 +377,24 @@ export function CalmLensUploader<F extends UploadFile = UploadFile>({
   const upload = useUploadSnapshot(external ?? own);
   const { accept, multiple = false } = upload.controller.options;
   const messages = useMemo(() => resolveMessages(overrides), [overrides]);
-  const styles = useMemo(
-    () => createUploaderStyles(resolveTheme(themeOverrides)),
-    [themeOverrides],
-  );
+  const [siteTheme, setSiteTheme] = useState<import("./ui/ThemeColors").ThemeInput>();
+  const controller = upload.controller;
+  const uploaderId = controller.options.uploaderId;
+  useEffect(() => {
+    let current = true;
+    setSiteTheme(undefined);
+    controller.loadTheme().then(
+      (result) => {
+        if (current) setSiteTheme(result?.theme);
+      },
+      () => {},
+    );
+    return () => {
+      current = false;
+    };
+  }, [controller, uploaderId]);
+  const theme = useNativeTheme(siteTheme, themeOverrides);
+  const styles = useMemo(() => createUploaderStyles(theme), [theme]);
   const view = describeUploader(upload, upload.controller.options, messages);
 
   const openPicker = async () => {
@@ -430,6 +457,7 @@ export interface MediaPlayerSource {
    * `expo-video`'s `contentType: "hls"`.
    */
   streaming: boolean;
+  captions?: { src: string; language?: string; label?: string };
   /** The preview still, if the asset has one: a video's poster or an audio waveform. */
   poster?: string;
   /** Audio's waveform peaks from 0 to 1, for drawing its progress. */
@@ -455,7 +483,7 @@ export interface MediaPlayerSource {
   onTimeUpdate?: (currentTime: number) => void;
 }
 
-export type CalmLensAssetProps = Omit<AssetOptions, "document" | "spreadsheet" | "icons"> &
+export type CalmLensAssetProps = Omit<AssetOptions, "document" | "icons"> &
   Omit<AssetDisplayOptions, "lazy" | "fetchPriority"> &
   AssetEventHandlers &
   ThemeOptions & {
@@ -464,6 +492,9 @@ export type CalmLensAssetProps = Omit<AssetOptions, "document" | "spreadsheet" |
      * Without it, video and audio show their preview still with a button that opens the file in
      * the device's player.
      */
+    renderDocument?: DocumentRenderer;
+    document?: { initialPage?: number };
+    text?: string;
     renderPlayer?: (source: MediaPlayerSource) => ReactNode;
     /** Replaces the unavailable notice. */
     renderUnavailable?: () => ReactNode;
@@ -634,6 +665,7 @@ export function CalmLensAsset(props: CalmLensAssetProps) {
           kind: view.kind,
           src: streaming && view.stream ? view.stream : view.src,
           streaming,
+          captions: view.kind === "video" ? view.captions : undefined,
           poster: view.kind === "video" ? view.poster : view.waveformUrl,
           peaks: view.kind === "audio" ? view.peaks : undefined,
           alt,
@@ -659,6 +691,31 @@ export function CalmLensAsset(props: CalmLensAssetProps) {
         })
       : undefined;
 
+  const extracted = state.info?.content?.extractedText;
+  const inlineText = props.text ?? (extracted?.type === "string" ? extracted.content : undefined);
+  if ((view.kind === "text" || view.kind === "spreadsheet") && state.src && state.info) {
+    return (
+      <AssetText
+        key={JSON.stringify([state.src, view.kind, viewerClaims])}
+        src={state.src}
+        asset={state.info}
+        spreadsheet={view.kind === "spreadsheet"}
+        inlineText={inlineText}
+        options={props}
+        theme={theme}
+        unavailable={messages.unavailable}
+      />
+    );
+  }
+  if (view.kind === "document" && props.renderDocument)
+    return (
+      <CalmLensDocumentViewer
+        initialPage={props.document?.initialPage}
+        src={view.src}
+        renderDocument={props.renderDocument}
+        theme={theme}
+      />
+    );
   return (
     <View
       onLayout={(event: LayoutChangeEvent) => {
@@ -780,5 +837,71 @@ export function CalmLensAsset(props: CalmLensAssetProps) {
           </View>
         ))}
     </View>
+  );
+}
+
+/** Share resource URL selection and signed URL refresh with the web viewers. */
+function AssetText({
+  src,
+  asset,
+  spreadsheet,
+  inlineText,
+  options,
+  theme,
+  unavailable,
+}: {
+  src: string;
+  asset: import("./ui/viewers/ViewerAsset").ViewerAsset;
+  spreadsheet: boolean;
+  inlineText?: string;
+  options: CalmLensAssetProps;
+  theme: CalmLensTheme;
+  unavailable: string;
+}) {
+  const getText = spreadsheet ? options.spreadsheet?.getText : undefined;
+  const [content, setContent] = useState<string | null | undefined>(inlineText);
+  const latest = useRef(options);
+  latest.current = options;
+  useEffect(() => {
+    if (inlineText !== undefined) {
+      setContent(inlineText);
+      return;
+    }
+    const controller = new AbortController();
+    const read = async () => {
+      if (getText) return getText();
+      if (spreadsheet) throw new Error("Missing spreadsheet text");
+      const { viewerClaims, onExpired } = latest.current;
+      const urls = new ViewerUrls({ src, asset, viewerClaims, onExpired });
+      return fetchViewerText(urls, "original", controller.signal);
+    };
+    setContent(undefined);
+    read().then(
+      (value) => {
+        if (controller.signal.aborted) return;
+        setContent(value);
+        latest.current.onLoad?.();
+      },
+      () => {
+        if (controller.signal.aborted) return;
+        setContent(null);
+        latest.current.onError?.();
+      },
+    );
+    return () => controller.abort();
+  }, [asset, src, spreadsheet, inlineText, getText]);
+  if (content === null)
+    return (
+      options.renderUnavailable?.() ?? <Text style={{ color: theme.text }}>{unavailable}</Text>
+    );
+  if (content === undefined) return <View aria-busy />;
+  return spreadsheet ? (
+    <CalmLensSpreadsheetViewer
+      text={content}
+      theme={theme}
+      pageSize={options.spreadsheet?.pageSize}
+    />
+  ) : (
+    <CalmLensTextViewer text={content} theme={theme} />
   );
 }

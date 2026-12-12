@@ -52,7 +52,7 @@ struct AcceptedTypes {
   }
 
   /// The sources among `sources` that can add one of these types on this device.
-  func available(_ sources: [CalmLensFileSource]) -> [CalmLensFileSource] {
+  @MainActor func available(_ sources: [CalmLensFileSource]) -> [CalmLensFileSource] {
     sources.filter { source in
       switch source {
       case .files: true

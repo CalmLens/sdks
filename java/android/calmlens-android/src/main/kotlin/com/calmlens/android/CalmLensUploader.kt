@@ -164,27 +164,33 @@ public fun CalmLensUploader(
   val state = remember(client) { UploaderState(client) }
   val scope = rememberCoroutineScope()
 
-  val style = LocalCalmLensStyle.current
-  Column(modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-    if (humanCheck == null) HumanCheckHost(webCheck)
-    Box(
-      Modifier.fillMaxWidth()
-        .background(style.surfaceColor(), RoundedCornerShape(style.radius))
-        .border(1.dp, style.borderColor(), RoundedCornerShape(style.radius))
-        .padding(16.dp),
-      contentAlignment = Alignment.Center,
-    ) {
-      Button(
-        onClick = {
-          scope.launch {
-            for (file in picker.pick(CalmLensFileSource.FILES, multiple, accept)) state.add(file, scope, onUploaded, onRejected, onFailed)
-          }
-        },
-        modifier = Modifier.testTag("uploader.choose"),
-        colors = style.buttonColors(),
-      ) { Text(if (multiple) messages["chooseFiles"] else messages["chooseFile"]) }
+  var theme by remember(client) { mutableStateOf<com.calmlens.app.UploaderTheme?>(null) }
+  androidx.compose.runtime.LaunchedEffect(client) {
+    theme = withContext(Dispatchers.IO) { runCatching { client.getTheme() }.getOrNull() }
+  }
+  SiteStyle(theme) {
+    val style = LocalCalmLensStyle.current
+    Column(modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+      if (humanCheck == null) HumanCheckHost(webCheck)
+      Box(
+        Modifier.fillMaxWidth()
+          .background(style.surfaceColor(), RoundedCornerShape(style.radius))
+          .border(1.dp, style.borderColor(), RoundedCornerShape(style.radius))
+          .padding(16.dp),
+        contentAlignment = Alignment.Center,
+      ) {
+        Button(
+          onClick = {
+            scope.launch {
+              for (file in picker.pick(CalmLensFileSource.FILES, multiple, accept)) state.add(file, scope, onUploaded, onRejected, onFailed)
+            }
+          },
+          modifier = Modifier.testTag("uploader.choose"),
+          colors = style.buttonColors(),
+        ) { Text(if (multiple) messages["chooseFiles"] else messages["chooseFile"]) }
+      }
+      for (item in state.items) UploadRow(item, state, messages, scope, onUploaded, onRejected, onFailed)
     }
-    for (item in state.items) UploadRow(item, state, messages, scope, onUploaded, onRejected, onFailed)
   }
 }
 
