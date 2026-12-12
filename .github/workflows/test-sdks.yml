@@ -372,3 +372,23 @@ jobs:
         run: python -m unittest discover -s tests -v
       - name: Type-check (mypy --strict)
         run: python -m mypy
+  # The live-stream chat bots (Twitch, YouTube Live, Kick) and the core they share, on chat-kit.
+  live-chat:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        package: [live-chat, twitch, youtube-live, kick]
+    defaults:
+      run:
+        working-directory: ${{ matrix.package }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - name: Install
+        run: bun install --frozen-lockfile
+      - name: Check
+        run: bun run check
+      - name: Tests
+        run: bun run test
