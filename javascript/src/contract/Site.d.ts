@@ -1,2 +1,2 @@
-import { a as SiteUpdateBody, i as SiteCreateBody, n as SITE_ORIGINS_MAX, o as resolveCommentSettings, r as Site, t as SITES_MAX_PER_PROJECT } from "./Site-CU1tNfFn.js";
+import { a as SiteUpdateBody, i as SiteCreateBody, n as SITE_ORIGINS_MAX, o as resolveCommentSettings, r as Site, t as SITES_MAX_PER_PROJECT } from "./Site-mZsa4P-c.js";
 export { SITES_MAX_PER_PROJECT, SITE_ORIGINS_MAX, type Site, type SiteCreateBody, type SiteUpdateBody, resolveCommentSettings };
