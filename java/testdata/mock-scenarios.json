@@ -4357,7 +4357,13 @@
           },
           "save": "first",
           "expect": {
-            "httpStatus": 200
+            "httpStatus": 200,
+            "result": {
+              "author": {
+                "status": "active",
+                "statusUntil": null
+              }
+            }
           }
         },
         {
@@ -4551,6 +4557,22 @@
             "result": {
               "items.length": 1,
               "items.0.authorId": "user/42 é"
+            }
+          }
+        },
+        {
+          "operation": "text.classify",
+          "args": {
+            "text": "Posted while suspended",
+            "authorId": "user/42 é"
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "author": {
+                "status": "suspended",
+                "statusUntil": 4102444800000
+              }
             }
           }
         },
@@ -7750,6 +7772,119 @@
               "items.0.matchedFields": [
                 "name"
               ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "keyword search matches auto tags and alt text, and names and tags by the start of a word",
+      "mock": {},
+      "steps": [
+        {
+          "operation": "assets.classify",
+          "args": {
+            "name": "Harbour view.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "tags": [
+              "sea-front"
+            ],
+            "processingOptions": {
+              "features": {
+                "autoTagging": {
+                  "enabled": true
+                }
+              }
+            }
+          },
+          "save": "harbour",
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "autoTags": [
+                "mock",
+                "image"
+              ]
+            }
+          }
+        },
+        {
+          "operation": "assets.search",
+          "args": {
+            "query": "mock"
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 1,
+              "items.0.asset.id": {
+                "$ref": "harbour.id"
+              },
+              "items.0.score": 450,
+              "items.0.matchedFields": [
+                "autoTags",
+                "altText"
+              ]
+            }
+          }
+        },
+        {
+          "operation": "assets.search",
+          "args": {
+            "query": "descr"
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 1,
+              "items.0.score": 100,
+              "items.0.matchedFields": [
+                "altText"
+              ]
+            }
+          }
+        },
+        {
+          "operation": "assets.search",
+          "args": {
+            "query": "view"
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 1,
+              "items.0.score": 600
+            }
+          }
+        },
+        {
+          "operation": "assets.search",
+          "args": {
+            "query": "front"
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 1,
+              "items.0.score": 500,
+              "items.0.matchedFields": [
+                "tags"
+              ]
+            }
+          }
+        },
+        {
+          "operation": "assets.search",
+          "args": {
+            "query": "arbour"
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 0
             }
           }
         }

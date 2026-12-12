@@ -2098,18 +2098,38 @@ final class MockServerClient
             $asset['content'] = array_replace($asset['content'], self::rendering($asset, false));
         }
         $this->assets[$asset['id']] = $asset;
+        // Like the API (UploadAuthor.ts), the response reports the author's status as the upload
+        // arrived: `active` for an author not seen before, and once a status's `statusUntil` passes.
+        // It is never stored on the asset.
+        $author = null;
         if (is_string($asset['authorId']) && $asset['authorId'] !== '') {
+            $author = $this->uploadAuthor($asset['authorId']);
             $this->touchAuthor($asset['authorId'], $now);
         }
+        $withAuthor = fn (array $response) => $author === null ? $response : $response + ['author' => $author];
         $this->processingOptions[$asset['id']] = $processing;
         if ($bytes !== null) {
             $this->content[$asset['id']] = ['type' => $mime, 'bytes' => $bytes];
         }
         if (!$final) {
             $this->uploads[$asset['id']] = ['queue' => $queue, 'total' => $total];
-            return $asset;
+            return $withAuthor($asset);
         }
-        return $this->finish($asset, $queue);
+        return $withAuthor($this->finish($asset, $queue));
+    }
+
+    /**
+     * The status an upload's response reports for its author (UploadAuthor.ts, `statusOf`).
+     *
+     * @return array{status: string, statusUntil: int|null}
+     */
+    private function uploadAuthor(string $authorId): array
+    {
+        $author = $this->authors[$authorId] ?? null;
+        if ($author === null || ($author['statusUntil'] !== null && $author['statusUntil'] <= ($this->now)())) {
+            return ['status' => 'active', 'statusUntil' => null];
+        }
+        return ['status' => $author['status'], 'statusUntil' => $author['statusUntil']];
     }
 
     /**
@@ -3721,15 +3741,17 @@ final class MockServerClient
 
     /**
      * Keyword search fields, in the order matches are reported, and where each value sits in the
-     * asset. `content.extractedText`, the asset's retained text, comes last.
+     * asset. `content.extractedText`, the asset's retained text, comes last. The API leaves
+     * autoTags and altText out while the content is withheld, as the asset's own fields are then.
      */
     private const SEARCH_FIELDS = ['name' => ['name'], 'id' => ['id'], 'externalId' => ['externalId'],
-        'tags' => ['tags'], 'type' => ['type'], 'content.format' => ['content', 'format'],
+        'tags' => ['tags'], 'autoTags' => ['autoTags'], 'altText' => ['altText'], 'type' => ['type'], 'content.format' => ['content', 'format'],
         'content.extension' => ['content', 'extension'], 'classification.moderation.decision' => ['classification', 'moderation', 'decision']];
 
     /**
      * Keyword search like the API: every whitespace-separated token (case-insensitive, at most 8
-     * distinct) must appear in some field. Results rank by the API's score, then newest first;
+     * distinct) must match some field (name, tags, autoTags and altText at the start of a word,
+     * the others anywhere), including the asset's retained text. Results rank by the API's score, then newest first;
      * the mock has no semantic index.
      */
     private function search(array $query): array
@@ -3767,14 +3789,14 @@ final class MockServerClient
                 $values[$field] = strtolower(implode(' ', array_map('strval', is_array($value) ? $value : ($value === null ? [] : [$value]))));
             }
             $values['content.extractedText'] = mb_strtolower($this->retainedText($asset), 'UTF-8');
-            $contains = fn (string $value) => array_filter($tokens, fn ($token) => str_contains($value, $token)) !== [];
+            $matches = fn (string $field, string $value) => array_filter($tokens, fn ($token) => self::matchesField($field, $value, $token)) !== [];
             foreach ($tokens as $token) {
-                if (array_filter($values, fn ($value) => str_contains($value, $token)) === []) {
+                if (array_filter($values, fn ($value, $field) => self::matchesField($field, $value, $token), ARRAY_FILTER_USE_BOTH) === []) {
                     continue 2;
                 }
             }
             $items[] = ['asset' => $asset, 'score' => self::searchScore($values, $normalized),
-                'matchedFields' => array_keys(array_filter($values, $contains))];
+                'matchedFields' => array_keys(array_filter($values, fn ($value, $field) => $matches($field, $value), ARRAY_FILTER_USE_BOTH))];
         }
         usort($items, fn ($a, $b) => [$b['score'], $b['asset']['createdAt']] <=> [$a['score'], $a['asset']['createdAt']]);
         return ['query' => $text, 'items' => array_slice($items, 0, $limit), 'semanticStatus' => 'disabled'];
@@ -3791,10 +3813,31 @@ final class MockServerClient
             str_starts_with($id, $query) => 800,
             str_starts_with($externalId, $query) => 750,
             str_starts_with($name, $query) => 700,
-            str_contains($name, $query) => 600,
-            str_contains($values['tags'], $query) => 500,
+            self::startsWord($name, $query) => 600,
+            self::startsWord($values['tags'], $query) => 500,
+            self::startsWord($values['autoTags'], $query) => 450,
             default => 100,
         };
+    }
+
+    /** The fields a token matches only at the start of a word, like the API's (AssetSearch.ts). */
+    private const WORD_SEARCH_FIELDS = ['name', 'tags', 'autoTags', 'altText'];
+
+    /** Whether `$token` matches the field: at the start of a word of a word field, anywhere in others. */
+    private static function matchesField(string $field, string $value, string $token): bool
+    {
+        return in_array($field, self::WORD_SEARCH_FIELDS, true) ? self::startsWord($value, $token) : str_contains($value, $token);
+    }
+
+    /** Whether `$token` starts a word of `$value`: at its start, or after a space, `-`, `_`, `.`, `/` or `"`. */
+    private static function startsWord(string $value, string $token): bool
+    {
+        for ($index = strpos($value, $token); $index !== false; $index = strpos($value, $token, $index + 1)) {
+            if ($index === 0 || str_contains(' -_./"', $value[$index - 1])) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private function folder(mixed $id): array

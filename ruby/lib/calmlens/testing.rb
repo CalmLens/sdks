@@ -34,7 +34,8 @@ module CalmLens
   # time: a pending asset times out at once.
   # Filters join comparisons with `;` (and), which binds tighter than `,` (or), and group them with
   # `( … )`; list cursors resume after the last item returned. {Assets#search} is the API's keyword
-  # search: every query word (case-insensitive, up to 8) must appear in a searchable field, which
+  # search: every query word (case-insensitive, up to 8) must match a searchable field (the name,
+  # tags, automatic tags and alt text at the start of a word, the others anywhere), which
   # includes a text asset's own words (or OCR text) while its content is stored, and results carry
   # the API's `score` and `matchedFields`, ranked by score and then newest first.
   #

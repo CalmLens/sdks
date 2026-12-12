@@ -4142,6 +4142,27 @@ impl Backend {
     // a deleted author's earlier uploads don't count again; `lastStrikeAt` is the latest such
     // upload's `updatedAt`. The mock has no author rule, and a watched author's uploads aren't held.
 
+    /// The status an upload's response reports for its author at `now` (UploadAuthor.ts,
+    /// `statusOf`): `active` for an author not seen before or whose `statusUntil` has passed.
+    fn upload_author(&self, author_id: &str, now: u64) -> Value {
+        let project = self.options.project_id.as_str();
+        let stored = self
+            .storage
+            .authors
+            .iter()
+            .find(|author| author["projectId"] == project && author["id"] == author_id);
+        match stored {
+            Some(author)
+                if author["statusUntil"]
+                    .as_u64()
+                    .is_none_or(|until| until > now) =>
+            {
+                json!({"status": author["status"], "statusUntil": author["statusUntil"]})
+            }
+            _ => json!({"status": "active", "statusUntil": null}),
+        }
+    }
+
     /// Records that an upload named `author_id` at `seen_at`: a new author, or a later
     /// `lastSeenAt`.
     fn touch_author(&mut self, author_id: &str, seen_at: u64) {
@@ -5002,9 +5023,22 @@ impl Backend {
         asset["externalId"] = external_id;
         asset["versionExternalId"] = version_external_id;
         always_set(&mut asset);
-        if let Some(author_id) = asset["authorId"].as_str().filter(|id| !id.is_empty()) {
-            self.touch_author(author_id, now);
-        }
+        // Like the API (UploadAuthor.ts), the response reports the author's status as the upload
+        // arrived: `active` for an author not seen before, and once a status's `statusUntil` passes.
+        let author = match asset["authorId"].as_str().filter(|id| !id.is_empty()) {
+            Some(author_id) => {
+                let author = self.upload_author(author_id, now);
+                self.touch_author(author_id, now);
+                Some(author)
+            }
+            None => None,
+        };
+        let with_author = |mut response: Value| {
+            if let Some(author) = &author {
+                response["author"] = author.clone();
+            }
+            response
+        };
         if let Some(context) = context {
             asset["context"] = context;
         }
@@ -5029,9 +5063,12 @@ impl Backend {
                 let rendering = mock_rendering(&asset, false);
                 set_rendering(section(&mut asset, "content"), rendering);
             }
-            return self.finish_upload(asset, queue, now).inspect_err(|_| {
-                self.storage.content.remove(&id);
-            });
+            return self
+                .finish_upload(asset, queue, now)
+                .map(with_author)
+                .inspect_err(|_| {
+                    self.storage.content.remove(&id);
+                });
         }
         self.uploads.insert(
             id.clone(),
@@ -5041,7 +5078,7 @@ impl Backend {
             },
         );
         self.storage.assets.insert(id, asset.clone());
-        Ok(asset)
+        Ok(with_author(asset))
     }
 
     /// Like the API: `asset/duplicate-external-id` when another asset of the project than
@@ -5316,8 +5353,9 @@ impl Backend {
     }
 
     /// Keyword search like the API: every whitespace-separated query token (case-insensitive, at
-    /// most 8 distinct) must appear in some searchable field. Results rank by the API's keyword
-    /// score, then newest first. Semantic search is not simulated.
+    /// most 8 distinct) must match some searchable field: name, tags, autoTags and altText at the
+    /// start of a word, the others anywhere. Results rank by the API's keyword score, then newest
+    /// first. Semantic search is not simulated.
     fn search(&self, q: &HashMap<String, String>) -> Outcome<Value> {
         // Like the API's query schema: a trimmed query of 1 to 200 characters, 1 to 20 results.
         let Some(sent) = q.get("query") else {
@@ -5356,19 +5394,25 @@ impl Backend {
                 }
                 .to_lowercase()
             });
-            if !tokens
-                .iter()
-                .all(|token| values.iter().any(|value| value.contains(token)))
-            {
+            if !tokens.iter().all(|token| {
+                SEARCH_FIELDS
+                    .iter()
+                    .zip(&values)
+                    .any(|(field, value)| matches_search_field(field, value, token))
+            }) {
                 continue;
             }
             let fields: Vec<&str> = SEARCH_FIELDS
                 .iter()
                 .zip(&values)
-                .filter(|(_, value)| tokens.iter().any(|token| value.contains(token)))
+                .filter(|(field, value)| {
+                    tokens
+                        .iter()
+                        .any(|token| matches_search_field(field, value, token))
+                })
                 .map(|(field, _)| *field)
                 .collect();
-            let [name, id, external_id, tags, ..] = &values;
+            let [name, id, external_id, tags, auto_tags, ..] = &values;
             let score = if *id == normalized {
                 1000
             } else if *external_id == normalized {
@@ -5381,10 +5425,12 @@ impl Backend {
                 750
             } else if name.starts_with(&normalized) {
                 700
-            } else if name.contains(&normalized) {
+            } else if starts_word(name, &normalized) {
                 600
-            } else if tags.contains(&normalized) {
+            } else if starts_word(tags, &normalized) {
                 500
+            } else if starts_word(auto_tags, &normalized) {
+                450
             } else {
                 100
             };
@@ -6095,11 +6141,14 @@ fn is_active_content_type(content_type: &str) -> bool {
 }
 
 /// Keyword search fields, in the order matches are reported.
-const SEARCH_FIELDS: [&str; 9] = [
+const SEARCH_FIELDS: [&str; 11] = [
     "name",
     "id",
     "externalId",
     "tags",
+    // The API leaves these out while the content is withheld, as the asset's own fields are then.
+    "autoTags",
+    "altText",
     "type",
     "content.format",
     "content.extension",
@@ -6108,6 +6157,29 @@ const SEARCH_FIELDS: [&str; 9] = [
 ];
 /// The most distinct query tokens a keyword search uses.
 const SEARCH_TOKENS: usize = 8;
+/// The fields a search token matches only at the start of a word, like the API's (AssetSearch.ts).
+const SEARCH_WORD_FIELDS: [&str; 4] = ["name", "tags", "autoTags", "altText"];
+
+/// Whether `token` starts a word of `value`: at its start, or after a space, `-`, `_`, `.`, `/`
+/// or `"`.
+fn starts_word(value: &str, token: &str) -> bool {
+    value.match_indices(token).any(|(index, _)| {
+        value[..index]
+            .chars()
+            .next_back()
+            .is_none_or(|before| " -_./\"".contains(before))
+    })
+}
+
+/// Whether a search `token` matches `field`: at the start of a word of a word field, anywhere in
+/// the others.
+fn matches_search_field(field: &str, value: &str, token: &str) -> bool {
+    if SEARCH_WORD_FIELDS.contains(&field) {
+        starts_word(value, token)
+    } else {
+        value.contains(token)
+    }
+}
 
 /// Whether an asset's content was purged, like the API: a reviewer purged it, or it was removed
 /// by policy or disposed of.

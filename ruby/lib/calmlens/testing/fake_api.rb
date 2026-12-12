@@ -63,10 +63,14 @@ module CalmLens
       # Keyword search fields, in the order matches are reported, and where each value sits in the
       # asset; `content.extractedText` follows them, from the asset's retained text.
       SEARCH_FIELDS = { 'name' => %w[name], 'id' => %w[id], 'externalId' => %w[externalId],
-                        'tags' => %w[tags], 'type' => %w[type],
+                        'tags' => %w[tags], 'autoTags' => %w[autoTags], 'altText' => %w[altText], 'type' => %w[type],
                         'content.format' => %w[content format], 'content.extension' => %w[content extension],
                         'classification.moderation.decision' => %w[classification moderation decision] }.freeze
       MAX_SEARCH_TOKENS = 8
+      # The fields a token matches only at the start of a word, like the API's (AssetSearch.ts).
+      SEARCH_WORD_FIELDS = %w[name tags autoTags altText].freeze
+      # The characters after which a word starts, besides the value's start.
+      SEARCH_WORD_BREAKS = ' -_./"'
       # The widths unsigned delivery URLs may ask for when a project lists none, as the API defaults them.
       DEFAULT_UNSIGNED_TRANSFORM_WIDTHS = [320, 640, 960, 1280, 1920, 2560].freeze
       # The project settings' author rules and signals by default (Author.ts, DEFAULT_AUTHOR_RULES and
@@ -1748,8 +1752,9 @@ module CalmLens
       end
 
       # Keyword search like the API: every whitespace-separated token (case-insensitive, at most 8
-      # distinct) must appear in some field, including the asset's own text while its content is
-      # stored. Results rank by the API's score, then newest first.
+      # distinct) must match some field (name, tags, autoTags and altText at the start of a word,
+      # the others anywhere), including the asset's own text while its content is stored. Results
+      # rank by the API's score, then newest first.
       def search(query)
         text = MockValidation.at(query, 'query')
         invalid!('validation/invalid-type', 'query', text) unless text.is_a?(String)
@@ -1771,9 +1776,9 @@ module CalmLens
             [field, Array(value).join(' ').downcase]
           end
           values['content.extractedText'] = retained_text(item).downcase
-          next unless tokens.all? { |token| values.each_value.any? { |value| value.include?(token) } }
+          next unless tokens.all? { |token| values.any? { |field, value| search_match?(field, value, token) } }
 
-          fields = values.filter_map { |field, value| field if tokens.any? { |token| value.include?(token) } }
+          fields = values.filter_map { |field, value| field if tokens.any? { |token| search_match?(field, value, token) } }
           { 'asset' => item, 'score' => search_score(values, normalized), 'matchedFields' => fields }
         end
         items = items.each_with_index.sort_by { |result, index| [-result['score'], -result['asset']['createdAt'].to_i, index] }
@@ -1790,10 +1795,27 @@ module CalmLens
         elsif id.start_with?(query) then 800
         elsif external_id.start_with?(query) then 750
         elsif name.start_with?(query) then 700
-        elsif name.include?(query) then 600
-        elsif values['tags'].include?(query) then 500
+        elsif starts_word?(name, query) then 600
+        elsif starts_word?(values['tags'], query) then 500
+        elsif starts_word?(values['autoTags'], query) then 450
         else 100
         end
+      end
+
+      # Whether `token` matches the field: at the start of a word of a word field, anywhere in others.
+      def search_match?(field, value, token)
+        SEARCH_WORD_FIELDS.include?(field) ? starts_word?(value, token) : value.include?(token)
+      end
+
+      # Whether `token` starts a word of `value`: at its start, or after one of {SEARCH_WORD_BREAKS}.
+      def starts_word?(value, token)
+        index = value.index(token)
+        while index
+          return true if index.zero? || SEARCH_WORD_BREAKS.include?(value[index - 1])
+
+          index = value.index(token, index + 1)
+        end
+        false
       end
 
       def kind(mime, url)
@@ -1851,13 +1873,26 @@ module CalmLens
                   'sequence' => 0,
                   **sections(now: now, open: open, keep: keep, format: mime, size: data&.bytesize) }
         @state.assets[asset['id']] = asset
-        touch_author(asset)
+        author = touch_author(asset)
         @processing_options[asset['id']] = processing
         if data
           @state.content[asset['id']] = { 'type' => mime, 'parts' => { 1 => data } }
           asset['content'].merge!(rendering(asset, false)) unless open
         end
-        open ? asset : upload_completed(asset, queue, data)
+        response = open ? asset : upload_completed(asset, queue, data)
+        author ? response.merge('author' => author) : response
+      end
+
+      # The status an upload's own response (never the stored asset) reports for its author, like
+      # the API's (UploadAuthor.ts, `statusOf`): `active` for an author not seen before, and once a
+      # status's `statusUntil` has passed.
+      def upload_author(author_id)
+        stored = @state.authors[author_id]
+        if stored.nil? || (stored['statusUntil'] && stored['statusUntil'] <= @now.call)
+          return { 'status' => 'active', 'statusUntil' => nil }
+        end
+
+        { 'status' => stored['status'], 'statusUntil' => stored['statusUntil'] }
       end
 
       def sections(now:, open:, keep:, format:, size:)
@@ -2872,10 +2907,13 @@ module CalmLens
       # began, so a deleted author's earlier uploads don't count again; `lastStrikeAt` is the latest
       # such upload's `updatedAt`. The mock has no author rule, and a watched author's uploads aren't held.
 
-      # Records the author an upload names, or that it was seen again.
+      # Records the author an upload names, or that it was seen again, and returns their status as
+      # the upload arrived ({#upload_author}), read before recording them, or nil without an author.
       def touch_author(asset)
         author_id, seen_at = asset.values_at('authorId', 'createdAt')
-        record_author(author_id, seen_at) if author_id
+        return unless author_id
+
+        upload_author(author_id).tap { record_author(author_id, seen_at) }
       end
 
       # Records an author first seen at `seen_at`, or that one was seen again then.

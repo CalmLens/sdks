@@ -402,6 +402,9 @@ const searchFieldValues = (asset: Asset, extractedText: string): Array<[SearchFi
   ["id", asset.id],
   ["externalId", asset.externalId ?? ""],
   ["tags", asset.tags?.join(" ") ?? ""],
+  // The API leaves these out while the content is withheld, as the asset's own fields are then.
+  ["autoTags", asset.autoTags?.join(" ") ?? ""],
+  ["altText", asset.altText ?? ""],
   ["type", asset.type],
   ["content.format", asset.content?.format ?? ""],
   ["content.extension", asset.content?.extension ?? ""],
@@ -420,14 +423,30 @@ const keywordScore = (values: Map<SearchField, string>, query: string): number =
   if (id.startsWith(query)) return 800;
   if (externalId.startsWith(query)) return 750;
   if (name.startsWith(query)) return 700;
-  if (name.includes(query)) return 600;
-  if (values.get("tags")!.includes(query)) return 500;
+  if (startsWord(name, query)) return 600;
+  if (startsWord(values.get("tags")!, query)) return 500;
+  if (startsWord(values.get("autoTags")!, query)) return 450;
   return 100;
 };
 
+/** The fields a token matches only at the start of a word, like the API's (AssetSearch.ts). */
+const WORD_FIELDS: ReadonlySet<SearchField> = new Set(["name", "tags", "autoTags", "altText"]);
+
+/** Whether `token` starts a word of `value`: at its start, or after a space, `-`, `_`, `.`, `/` or `"`. */
+const startsWord = (value: string, token: string): boolean => {
+  for (let index = value.indexOf(token); index >= 0; index = value.indexOf(token, index + 1))
+    if (index === 0 || ' -_./"'.includes(value[index - 1]!)) return true;
+  return false;
+};
+
+/** Whether `token` matches the field: at the start of a word of a word field, anywhere in others. */
+const matchesField = (field: SearchField, value: string, token: string): boolean =>
+  WORD_FIELDS.has(field) ? startsWord(value, token) : value.includes(token);
+
 /**
  * Keyword search as the API runs it: every whitespace-separated token (case-insensitive, at
- * most 8) must appear in some searchable field, including the asset's retained text, which
+ * most 8) must match some searchable field (name, tags, autoTags and altText at the start of a
+ * word, the others anywhere), including the asset's retained text, which
  * `extractedTexts` maps by asset ID. Results are ranked by the API's score, then newest first.
  */
 export const searchAssets = (
@@ -444,13 +463,15 @@ export const searchAssets = (
       const fields = searchFieldValues(asset, extractedTexts.get(asset.id) ?? "").map(
         ([field, value]) => [field, value.toLowerCase()] as [SearchField, string],
       );
-      const matches = tokens.every((token) => fields.some(([, value]) => value.includes(token)));
+      const matches = tokens.every((token) =>
+        fields.some(([field, value]) => matchesField(field, value, token)),
+      );
       return {
         asset,
         matches,
         score: keywordScore(new Map(fields), normalized),
         matchedFields: fields
-          .filter(([, value]) => tokens.some((token) => value.includes(token)))
+          .filter(([field, value]) => tokens.some((token) => matchesField(field, value, token)))
           .map(([field]) => field),
       };
     })

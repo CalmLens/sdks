@@ -825,11 +825,33 @@ def _keyword_score(values: Mapping[str, str], query: str) -> int:
         return 750
     if name.startswith(query):
         return 700
-    if query in name:
+    if _starts_word(name, query):
         return 600
-    if query in values["tags"]:
+    if _starts_word(values["tags"], query):
         return 500
+    if _starts_word(values["autoTags"], query):
+        return 450
     return 100
+
+
+#: The fields a token matches only at the start of a word, like the API's (AssetSearch.ts).
+_WORD_FIELDS = frozenset(("name", "tags", "autoTags", "altText"))
+
+
+def _starts_word(value: str, token: str) -> bool:
+    """Whether ``token`` starts a word of ``value``: at its start, or after a space, ``-``, ``_``,
+    ``.``, ``/`` or ``"``."""
+    index = value.find(token)
+    while index >= 0:
+        if index == 0 or value[index - 1] in ' -_./"':
+            return True
+        index = value.find(token, index + 1)
+    return False
+
+
+def _matches_field(field: str, value: str, token: str) -> bool:
+    """Whether ``token`` matches the field: at the start of a word of a word field, anywhere in others."""
+    return _starts_word(value, token) if field in _WORD_FIELDS else token in value
 
 
 def _monotonic_clock() -> Callable[[], int]:
@@ -1961,7 +1983,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
     raises ``sdk/timeout`` at once for one that stays ``queued`` or ``processing``.
 
     ``assets.search`` is the API's keyword search: every whitespace-separated word (at most 8,
-    case-insensitive) must appear in a searchable field, and results carry the API's keyword
+    case-insensitive) must match a searchable field (``name``, ``tags``, ``autoTags`` and ``altText`` at the
+    start of a word, the others anywhere), and results carry the API's keyword
     ``score`` and ``matchedFields``, ranked by score and then newest first. Asset list filters take
     the API's fields and operators, with ``( … )`` groups and ``;`` binding tighter than ``,``, and
     refuse others with ``filter/invalid``; list cursors resume after the last
@@ -3295,13 +3318,19 @@ class MockCalmLensServerClient(CalmLensServerClient):
                                "linkDetection": None},
         }
         self._processing_options[asset["id"]] = processing_options
+        # Like the API (UploadAuthor.ts), the response reports the author's status as the upload
+        # arrived: ``active`` for an author not seen before, and once a status's ``statusUntil`` passes.
+        author = self._upload_author(asset["authorId"]) if asset["authorId"] else None
+
+        def with_author(response: dict[str, Any]) -> dict[str, Any]:
+            return {**response, "author": author} if author is not None else response
         if asset["authorId"]:
             self._touch_author(asset["authorId"], now)
         if not final:
             self._uploads[asset["id"]] = {"queue": queue, "total": total}
             self.database_storage.assets[asset["id"]] = asset
             self.image_storage.content[asset["id"]] = {"type": mime, "parts": {1: content or b""}}
-            return asset
+            return with_author(asset)
         if content is not None:
             asset["content"].update(_mock_rendering(asset, False))
         # Like the API: moderated as uploaded, then stored and recorded as uploaded and decided.
@@ -3314,7 +3343,14 @@ class MockCalmLensServerClient(CalmLensServerClient):
         self._record_uploaded(asset)
         self._record_processing_events(asset, decision)
         self._settle_version(asset)
-        return asset
+        return with_author(asset)
+
+    def _upload_author(self, author_id: str) -> dict[str, Any]:
+        """The status an upload's response reports for its author (UploadAuthor.ts, ``statusOf``)."""
+        author = self._project_authors().get(author_id)
+        if author is None or (author["statusUntil"] is not None and author["statusUntil"] <= self.now()):
+            return {"status": "active", "statusUntil": None}
+        return {"status": author["status"], "statusUntil": author["statusUntil"]}
 
     def _apply_uploader(self, options: dict[str, Any], size: int | None) -> dict[str, Any]:
         """An API-key upload through an uploader, as the API applies it: the uploader gives the folder and
@@ -5320,6 +5356,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
             fields = {
                 "name": asset.get("name"), "id": asset.get("id"), "externalId": asset.get("externalId"),
                 "tags": " ".join(asset.get("tags") or []),
+                # The API leaves these out while the content is withheld, as the asset's own fields are then.
+                "autoTags": " ".join(asset.get("autoTags") or []), "altText": asset.get("altText"),
                 "type": asset.get("type"), "content.format": content.get("format"),
                 "content.extension": content.get("extension"),
                 # The API searches the stored moderation status, which is ``pending`` until a decision.
@@ -5327,9 +5365,10 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 "content.extractedText": self._retained_text(asset),
             }
             values = {name: str(value or "").lower() for name, value in fields.items()}
-            if not all(any(token in value for value in values.values()) for token in tokens):
+            if not all(any(_matches_field(name, value, token) for name, value in values.items()) for token in tokens):
                 continue
-            matched = [name for name, value in values.items() if any(token in value for token in tokens)]
+            matched = [name for name, value in values.items()
+                       if any(_matches_field(name, value, token) for token in tokens)]
             items.append({"asset": asset, "score": _keyword_score(values, normalized), "matchedFields": matched})
         items.sort(key=lambda item: (-item["score"], -item["asset"]["createdAt"]))
         return {"query": text, "items": items[:limit], "semanticStatus": "disabled"}

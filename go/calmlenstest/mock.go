@@ -2764,13 +2764,26 @@ func (m *MockServerClient) createAsset(headers http.Header, body calmlens.JSON, 
 		content["sizeInBytes"] = len(raw)
 		m.ImageStorage.Content[id] = &StoredContent{Type: mime, Parts: map[int][]byte{1: raw}}
 	}
+	// Like the API (UploadAuthor.ts), the response reports the author's status as the upload
+	// arrived: active for an author not seen before, and once a status's statusUntil passes. It is
+	// never stored on the asset.
+	var author calmlens.JSON
+	withAuthor := func(response calmlens.JSON) calmlens.JSON {
+		if author == nil {
+			return response
+		}
+		copied := maps.Clone(response)
+		copied["author"] = author
+		return copied
+	}
 	if authorID := text(a["authorId"]); authorID != "" {
+		author = m.uploadAuthor(authorID)
 		m.touchAuthor(authorID, now)
 	}
 	if open {
 		m.uploads[id] = &upload{queue: queue, totalSize: total, mime: mime}
 		m.DatabaseStorage.Assets[id] = a
-		return a, nil
+		return withAuthor(a), nil
 	}
 	var stored []byte
 	if options["url"] == nil || fetched {
@@ -2786,7 +2799,21 @@ func (m *MockServerClient) createAsset(headers http.Header, body calmlens.JSON, 
 	m.recordUploaded(a)
 	m.recordProcessingEvents(a, decision)
 	m.settleVersion(a)
-	return a, nil
+	return withAuthor(a), nil
+}
+
+// uploadAuthor is the status an upload's response reports for its author (UploadAuthor.ts,
+// statusOf), read before the upload records the author: active for an author not seen before or
+// whose statusUntil has passed, else the stored status and statusUntil.
+func (m *MockServerClient) uploadAuthor(authorID string) calmlens.JSON {
+	author := m.DatabaseStorage.Authors[m.authorKey(authorID)]
+	if author == nil {
+		return calmlens.JSON{"status": string(calmlens.AuthorStatusActive), "statusUntil": nil}
+	}
+	if until, ok := asNumber(author["statusUntil"]); ok && until <= float64(m.options.Now()) {
+		return calmlens.JSON{"status": string(calmlens.AuthorStatusActive), "statusUntil": nil}
+	}
+	return calmlens.JSON{"status": author["status"], "statusUntil": author["statusUntil"]}
 }
 
 // Like the API, the most of a reply's earlier posts CalmLens uses: the most recent 10 within
@@ -4632,13 +4659,14 @@ func keysetPage(items []calmlens.JSON, ordering []sortRule, encoded, scope strin
 const maxSearchTokens = 8
 
 // searchFields are the keyword fields the API searches, in the order it reports matches.
-var searchFields = []string{"name", "id", "externalId", "tags", "type", "content.format", "content.extension", "classification.moderation.decision", "content.extractedText"}
+var searchFields = []string{"name", "id", "externalId", "tags", "autoTags", "altText", "type", "content.format", "content.extension", "classification.moderation.decision", "content.extractedText"}
 
 // search runs keyword search as the API does: the trimmed, lowercased query is split on
-// whitespace into at most 8 distinct words, and an asset matches when every word appears in
-// one of searchFields; content.extractedText is the asset's retained text (searchableText).
-// Results are ranked by the API's score for the whole query (exact ID,
-// external ID or name first, then prefixes, then name and tag substrings), then newest first.
+// whitespace into at most 8 distinct words, and an asset matches when every word matches one of
+// searchFields (name, tags, autoTags and altText at the start of a word, the others anywhere,
+// as matchesField says); content.extractedText is the asset's retained text (searchableText).
+// Results are ranked by the API's score for the whole query (exact ID, external ID or name
+// first, then prefixes, then the start of a word of the name, tags or autoTags), then newest first.
 // Semantic search is not simulated, so semanticStatus is "disabled".
 func (m *MockServerClient) search(q url.Values) (any, error) {
 	// Like the API's query schema: a trimmed query of 1 to 200 characters, 1 to 20 results.
@@ -4684,7 +4712,7 @@ func (m *MockServerClient) search(q url.Values) (any, error) {
 			if field == "content.extractedText" {
 				value = m.searchableText(a)
 			}
-			if field == "tags" {
+			if field == "tags" || field == "autoTags" {
 				tags := []string{}
 				if list, ok := value.([]any); ok {
 					for _, tag := range list {
@@ -4698,7 +4726,7 @@ func (m *MockServerClient) search(q url.Values) (any, error) {
 		fields := []string{}
 		for _, field := range searchFields {
 			for _, token := range tokens {
-				if strings.Contains(values[field], token) {
+				if matchesField(field, values[field], token) {
 					fields = append(fields, field)
 					break
 				}
@@ -4708,7 +4736,7 @@ func (m *MockServerClient) search(q url.Values) (any, error) {
 		for _, token := range tokens {
 			found := false
 			for _, field := range searchFields {
-				if strings.Contains(values[field], token) {
+				if matchesField(field, values[field], token) {
 					found = true
 					break
 				}
@@ -4771,12 +4799,44 @@ func searchScore(values map[string]string, query string) float64 {
 		return 750
 	case strings.HasPrefix(name, query):
 		return 700
-	case strings.Contains(name, query):
+	case startsWord(name, query):
 		return 600
-	case strings.Contains(values["tags"], query):
+	case startsWord(values["tags"], query):
 		return 500
+	case startsWord(values["autoTags"], query):
+		return 450
 	}
 	return 100
+}
+
+// wordSearchFields are the fields a search token matches only at the start of a word, like the
+// API's (AssetSearch.ts).
+var wordSearchFields = []string{"name", "tags", "autoTags", "altText"}
+
+// startsWord reports whether token starts a word of value: at its start, or right after a space,
+// -, _, ., / or ".
+func startsWord(value, token string) bool {
+	for offset := 0; offset <= len(value); {
+		index := strings.Index(value[offset:], token)
+		if index < 0 {
+			return false
+		}
+		index += offset
+		if index == 0 || strings.ContainsRune(` -_./"`, rune(value[index-1])) {
+			return true
+		}
+		offset = index + 1
+	}
+	return false
+}
+
+// matchesField reports whether token matches a search field's lowercased value: at the start of
+// a word of the wordSearchFields, anywhere in the others.
+func matchesField(field, value, token string) bool {
+	if contains(wordSearchFields, field) {
+		return startsWord(value, token)
+	}
+	return strings.Contains(value, token)
 }
 
 func contains(values []string, value string) bool {

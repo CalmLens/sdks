@@ -1128,7 +1128,41 @@ final class MockApi {
     return claims;
   }
 
+  /**
+   * An upload, answered like the API's: the stored asset, plus (when it names an author) the
+   * author's status as the upload arrived (UploadAuthor.ts), which only the upload's response
+   * carries.
+   */
   private JsonObject createAsset(String upload, JsonObject q, JsonObject body, byte[] raw, long now) throws Failure {
+    // Read before the upload creates or touches the author's record.
+    String authorId = str(body, "authorId");
+    JsonObject author = authorId == null ? null : uploadAuthor(authorId, now);
+    JsonObject asset = storeUpload(upload, q, body, raw, now);
+    if (author == null || str(asset, "authorId") == null) return asset;
+    JsonObject response = asset.deepCopy();
+    response.add("author", author);
+    return response;
+  }
+
+  /**
+   * The status an upload's response reports for its author (UploadAuthor.ts, {@code statusOf}):
+   * {@code active} for an author not seen before, and once a status's {@code statusUntil} passes.
+   */
+  private JsonObject uploadAuthor(String authorId, long now) {
+    JsonObject stored = projectAuthors().get(authorId);
+    JsonObject author = new JsonObject();
+    JsonElement until = stored == null ? JsonNull.INSTANCE : stored.get("statusUntil");
+    if (stored == null || until != null && !until.isJsonNull() && until.getAsLong() <= now) {
+      author.addProperty("status", "active");
+      author.add("statusUntil", JsonNull.INSTANCE);
+    } else {
+      author.add("status", stored.get("status").deepCopy());
+      author.add("statusUntil", until == null ? JsonNull.INSTANCE : until.deepCopy());
+    }
+    return author;
+  }
+
+  private JsonObject storeUpload(String upload, JsonObject q, JsonObject body, byte[] raw, long now) throws Failure {
     // X-CalmLens-Upload picks the mode: absent is a JSON body (plain text or a URL), "content" an
     // upload form with the content and "part" one with the first part of a multipart upload. The
     // asset's fields come from the JSON body or the form's options; the form's transport values
@@ -3364,14 +3398,20 @@ final class MockApi {
     return page;
   }
 
-  /** Keyword search fields, in the order matches are reported. */
-  private static final List<String> SEARCH_FIELDS = List.of("name", "id", "externalId", "tags", "type",
+  /**
+   * Keyword search fields, in the order matches are reported. The API leaves autoTags and altText
+   * out while the content is withheld, as the asset's own fields are then.
+   */
+  private static final List<String> SEARCH_FIELDS = List.of("name", "id", "externalId", "tags", "autoTags", "altText", "type",
       "content.format", "content.extension", "classification.moderation.decision", "content.extractedText");
+  /** The fields a token matches only at the start of a word, like the API's (AssetSearch.ts). */
+  private static final Set<String> WORD_SEARCH_FIELDS = Set.of("name", "tags", "autoTags", "altText");
   private static final int MAX_SEARCH_TOKENS = 8, MAX_SEARCH_PAGE_SIZE = 20, MAX_SEARCH_QUERY_LENGTH = 200;
 
   /**
    * Keyword search like the API: every whitespace-separated token (case-insensitive, at most 8
-   * distinct) must appear in some field. Results rank by the API's score, then newest first.
+   * distinct) must match some field: name, tags, autoTags and altText at the start of a word, the
+   * others anywhere. Results rank by the API's score, then newest first.
    */
   private JsonObject search(JsonObject q) throws Failure {
     // Like the API's query schema: a trimmed query of 1 to 200 characters, 1 to 20 results.
@@ -3399,9 +3439,9 @@ final class MockApi {
         else if (value != null && value.isJsonPrimitive()) texts.add(value.getAsString());
         values.put(field, String.join(" ", texts).toLowerCase(Locale.ROOT));
       }
-      if (!tokens.stream().allMatch(token -> values.values().stream().anyMatch(value -> value.contains(token)))) continue;
+      if (!tokens.stream().allMatch(token -> values.entrySet().stream().anyMatch(entry -> matchesField(entry.getKey(), entry.getValue(), token)))) continue;
       JsonArray matched = new JsonArray();
-      values.forEach((field, value) -> { if (tokens.stream().anyMatch(value::contains)) matched.add(field); });
+      values.forEach((field, value) -> { if (tokens.stream().anyMatch(token -> matchesField(field, value, token))) matched.add(field); });
       JsonObject item = new JsonObject();
       item.add("asset", asset);
       item.addProperty("score", searchScore(values, normalized));
@@ -3439,9 +3479,22 @@ final class MockApi {
     if (id.startsWith(query)) return 800;
     if (externalId.startsWith(query)) return 750;
     if (name.startsWith(query)) return 700;
-    if (name.contains(query)) return 600;
-    if (values.get("tags").contains(query)) return 500;
+    if (startsWord(name, query)) return 600;
+    if (startsWord(values.get("tags"), query)) return 500;
+    if (startsWord(values.get("autoTags"), query)) return 450;
     return 100;
+  }
+
+  /** Whether {@code token} matches the field: at the start of a word of a word field, anywhere in others. */
+  private static boolean matchesField(String field, String value, String token) {
+    return WORD_SEARCH_FIELDS.contains(field) ? startsWord(value, token) : value.contains(token);
+  }
+
+  /** Whether {@code token} starts a word of {@code value}: at its start, or after a space, {@code -}, {@code _}, {@code .}, {@code /} or {@code "}. */
+  private static boolean startsWord(String value, String token) {
+    for (int index = value.indexOf(token); index >= 0; index = value.indexOf(token, index + 1))
+      if (index == 0 || " -_./\"".indexOf(value.charAt(index - 1)) >= 0) return true;
+    return false;
   }
 
   // ------------------------------------------------------------------ Folders, lenses and events

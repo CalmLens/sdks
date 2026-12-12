@@ -5383,8 +5383,12 @@ export class MockCalmLensApi {
       await this.imageStorage.putContent(id, { uint8Array: bytes, type: contentType ?? "" });
     }
 
+    // Like the API (UploadAuthor.ts), the response reports the author's status as the upload
+    // arrived: `active` for an author not seen before, and once a status's `statusUntil` passes.
+    const author = asset.authorId ? this.uploadAuthor(asset.authorId) : undefined;
+    const withAuthor = (response: Asset): Asset => (author ? { ...response, author } : response);
     if (asset.authorId) this.touchAuthor(asset.authorId, now);
-    if (isOpenUpload) return this.databaseStorage.createAsset(asset);
+    if (isOpenUpload) return withAuthor(await this.databaseStorage.createAsset(asset));
     if (hasContent) asset.content = { ...asset.content, ...mockRendering(asset, false) };
     const decision = await this.decisionFor(asset, "upload", queue, hasContent ? bytes : null);
     const stored = await this.recordQueued(
@@ -5395,7 +5399,15 @@ export class MockCalmLensApi {
     this.recordUploaded(asset);
     this.recordProcessingEvents(stored, decision);
     this.recordReportJoinedQueue(stored);
-    return this.settleVersion(stored);
+    return withAuthor(await this.settleVersion(stored));
+  }
+
+  /** The status an upload's response reports for its author (UploadAuthor.ts, `statusOf`). */
+  private uploadAuthor(authorId: string): { status: Author["status"]; statusUntil: number | null } {
+    const author = this.authors.get(authorId);
+    if (!author || (author.statusUntil !== null && author.statusUntil <= this.now()))
+      return { status: "active", statusUntil: null };
+    return { status: author.status, statusUntil: author.statusUntil };
   }
 
   /**
