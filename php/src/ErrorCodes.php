@@ -19,6 +19,7 @@ final class ErrorCodes
     public const ASSET_REGIONAL_EVIDENCE_REQUIRED = 'asset/regional-evidence-required';
     public const SIGNED_URL_EXPIRED = 'signed-url/expired';
     public const SIGNED_URL_INVALID = 'signed-url/invalid';
+    public const SIGNED_URL_SIGNER_CANNOT_SHARE = 'signed-url/signer-cannot-share';
     public const SIGNED_URL_NOT_GRANTED = 'signed-url/not-granted';
     public const VALIDATION_INVALID_REQUEST = 'validation/invalid-request';
     public const VALIDATION_INVALID_TYPE = 'validation/invalid-type';
@@ -101,6 +102,8 @@ final class ErrorCodes
     public const AUTHOR_STATUS_UNTIL_INVALID = 'author/status-until-invalid';
     public const SITE_NOT_FOUND = 'site/not-found';
     public const HUMAN_CHECK_REQUIRED = 'human-check/required';
+    public const TURNSTILE_FAILED = 'turnstile/failed';
+    public const TURNSTILE_UNAVAILABLE = 'turnstile/unavailable';
     public const SITE_CHANGED = 'site/changed';
     public const CUSTOM_DOMAIN_NOT_FOUND = 'custom-domain/not-found';
     public const CUSTOM_DOMAIN_HOSTNAME_TAKEN = 'custom-domain/hostname-taken';
@@ -125,6 +128,7 @@ final class ErrorCodes
     public const COMMENTER_SESSION_INVALID = 'commenter/session-invalid';
     public const COMMENTER_TOKEN_INVALID = 'commenter/token-invalid';
     public const COMMENTER_TOKEN_EXPIRED = 'commenter/token-expired';
+    public const COMMENTER_ERASED = 'commenter/erased';
     public const COMMENTER_SIGN_IN_DISABLED = 'commenter/sign-in-disabled';
     public const COMMENTER_EMAIL_CODE_INVALID = 'commenter/email-code-invalid';
     public const COMMENTER_RESTRICTED = 'commenter/restricted';
@@ -186,6 +190,7 @@ final class ErrorCodes
         'asset/regional-evidence-required' => 403,
         'signed-url/expired' => 403,
         'signed-url/invalid' => 403,
+        'signed-url/signer-cannot-share' => 403,
         'signed-url/not-granted' => 403,
         'validation/invalid-request' => 400,
         'validation/invalid-type' => 400,
@@ -268,6 +273,8 @@ final class ErrorCodes
         'author/status-until-invalid' => 422,
         'site/not-found' => 404,
         'human-check/required' => 403,
+        'turnstile/failed' => 403,
+        'turnstile/unavailable' => 503,
         'site/changed' => 409,
         'custom-domain/not-found' => 404,
         'custom-domain/hostname-taken' => 409,
@@ -286,12 +293,13 @@ final class ErrorCodes
         'comment/not-own' => 403,
         'comment/parent-not-found' => 422,
         'comment/edit-refused' => 422,
-        'comment/rate-limited' => 429,
         'comment/removed-by-moderation' => 409,
+        'comment/rate-limited' => 429,
         'commenter/session-required' => 401,
         'commenter/session-invalid' => 401,
         'commenter/token-invalid' => 401,
         'commenter/token-expired' => 401,
+        'commenter/erased' => 409,
         'commenter/sign-in-disabled' => 403,
         'commenter/email-code-invalid' => 400,
         'commenter/restricted' => 403,

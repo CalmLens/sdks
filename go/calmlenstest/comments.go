@@ -2,6 +2,8 @@ package calmlenstest
 
 import (
 	"cmp"
+	"crypto/sha256"
+	"encoding/hex"
 	"maps"
 	"net/url"
 	"regexp"
@@ -326,7 +328,7 @@ func checkSiteTheme(value any, path string) (calmlens.JSON, error) {
 type importLine struct {
 	id, parentID, key, body, status string
 	url, title                      any
-	authorID, name                  string
+	authorID, name                  string // authorID is empty for an author with only an email
 	email                           any
 	createdAt                       int64
 }
@@ -398,8 +400,10 @@ func checkImportLines(value any, now int64) ([]importLine, error) {
 		if err = rejectUnknownKeys(author, path+".author", []string{"id", "name", "email"}); err != nil {
 			return nil, err
 		}
-		if result.authorID, err = checkSourceID(field(author, "id"), path+".author.id"); err != nil {
-			return nil, err
+		if id := author["id"]; id != nil {
+			if result.authorID, err = checkSourceID(id, path+".author.id"); err != nil {
+				return nil, err
+			}
 		}
 		if result.name, err = checkString(field(author, "name"), path+".author.name", 0, commenterNameMaxLength); err != nil {
 			return nil, err
@@ -414,6 +418,9 @@ func checkImportLines(value any, now int64) ([]importLine, error) {
 				return nil, validation("validation/invalid-format", path+".author.email", lowered)
 			}
 			result.email = lowered
+		}
+		if result.authorID == "" && result.email == nil {
+			return nil, validation("validation/invalid-value", path+".author.id", author)
 		}
 		body, isText := line["body"].(string)
 		if !isText {
@@ -684,8 +691,8 @@ func (m *MockServerClient) deleteSite(id string) (any, error) {
 // before is skipped, or with update corrected (importedCommentChange); a line with no text is a
 // deleted placeholder; otherwise its thread is found by key (or created); a reply whose parent
 // isn't imported in that thread fails with comment/parent-not-found; and its author is found
-// (or created) as the site's commenter "sso:<author ID>", a reader with an author record of the
-// same ID.
+// (or created) as the site's commenter "sso:<author ID>", or "email:<SHA-256 of the email>" for an
+// author with no ID, a reader with an author record of the same ID.
 func (m *MockServerClient) importComments(siteID string, body calmlens.JSON, now int64) (any, error) {
 	if err := rejectUnknownKeys(body, "", []string{"comments", "classify", "update"}); err != nil {
 		return nil, err
@@ -826,11 +833,15 @@ func (m *MockServerClient) importThread(siteID string, line importLine) calmlens
 	return thread
 }
 
-// importCommenter is the site's commenter for the line's author, by "sso:<author ID>": created on
-// first use, with an author record of the same ID first and last seen at the line's createdAt,
+// importCommenter is the site's commenter for the line's author, by "sso:<author ID>", or
+// "email:<lowercase hex SHA-256 of the email>" for an author with no ID: created on first use, with an author record of the same ID first and last seen at the line's createdAt,
 // else their name is replaced, their email when the line has one, and lastSeenAt rises.
 func (m *MockServerClient) importCommenter(siteID string, line importLine) calmlens.JSON {
 	subject := "sso:" + line.authorID
+	if line.authorID == "" {
+		digest := sha256.Sum256([]byte(line.email.(string)))
+		subject = "email:" + hex.EncodeToString(digest[:])
+	}
 	name := cmp.Or(line.name, "Reader")
 	for _, commenter := range m.DatabaseStorage.Commenters {
 		if commenter["siteId"] == siteID && commenter["subject"] == subject {

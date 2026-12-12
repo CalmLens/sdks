@@ -7,6 +7,7 @@ VIEWER_REGION_REQUIRED = "viewer/region-required"
 ASSET_REGIONAL_EVIDENCE_REQUIRED = "asset/regional-evidence-required"
 SIGNED_URL_EXPIRED = "signed-url/expired"
 SIGNED_URL_INVALID = "signed-url/invalid"
+SIGNED_URL_SIGNER_CANNOT_SHARE = "signed-url/signer-cannot-share"
 SIGNED_URL_NOT_GRANTED = "signed-url/not-granted"
 VALIDATION_INVALID_REQUEST = "validation/invalid-request"
 VALIDATION_INVALID_TYPE = "validation/invalid-type"
@@ -89,6 +90,8 @@ AUTHOR_CHANGED = "author/changed"
 AUTHOR_STATUS_UNTIL_INVALID = "author/status-until-invalid"
 SITE_NOT_FOUND = "site/not-found"
 HUMAN_CHECK_REQUIRED = "human-check/required"
+TURNSTILE_FAILED = "turnstile/failed"
+TURNSTILE_UNAVAILABLE = "turnstile/unavailable"
 SITE_CHANGED = "site/changed"
 CUSTOM_DOMAIN_NOT_FOUND = "custom-domain/not-found"
 CUSTOM_DOMAIN_HOSTNAME_TAKEN = "custom-domain/hostname-taken"
@@ -113,6 +116,7 @@ COMMENTER_SESSION_REQUIRED = "commenter/session-required"
 COMMENTER_SESSION_INVALID = "commenter/session-invalid"
 COMMENTER_TOKEN_INVALID = "commenter/token-invalid"
 COMMENTER_TOKEN_EXPIRED = "commenter/token-expired"
+COMMENTER_ERASED = "commenter/erased"
 COMMENTER_SIGN_IN_DISABLED = "commenter/sign-in-disabled"
 COMMENTER_EMAIL_CODE_INVALID = "commenter/email-code-invalid"
 COMMENTER_RESTRICTED = "commenter/restricted"
@@ -186,6 +190,7 @@ STATUS_BY_CODE: dict[str, int] = {
     "asset/regional-evidence-required": 403,
     "signed-url/expired": 403,
     "signed-url/invalid": 403,
+    "signed-url/signer-cannot-share": 403,
     "signed-url/not-granted": 403,
     "validation/invalid-request": 400,
     "validation/invalid-type": 400,
@@ -268,6 +273,8 @@ STATUS_BY_CODE: dict[str, int] = {
     "author/status-until-invalid": 422,
     "site/not-found": 404,
     "human-check/required": 403,
+    "turnstile/failed": 403,
+    "turnstile/unavailable": 503,
     "site/changed": 409,
     "custom-domain/not-found": 404,
     "custom-domain/hostname-taken": 409,
@@ -286,12 +293,13 @@ STATUS_BY_CODE: dict[str, int] = {
     "comment/not-own": 403,
     "comment/parent-not-found": 422,
     "comment/edit-refused": 422,
-    "comment/rate-limited": 429,
     "comment/removed-by-moderation": 409,
+    "comment/rate-limited": 429,
     "commenter/session-required": 401,
     "commenter/session-invalid": 401,
     "commenter/token-invalid": 401,
     "commenter/token-expired": 401,
+    "commenter/erased": 409,
     "commenter/sign-in-disabled": 403,
     "commenter/email-code-invalid": 400,
     "commenter/restricted": 403,

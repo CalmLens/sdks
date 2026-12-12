@@ -30,7 +30,7 @@ module CalmLens
       'lenses.list' => 'LensPage', 'lenses.create' => 'Lens',
       'events.list' => 'EventPage',
       'authors.list' => 'AuthorPage', 'authors.retrieve' => 'Author', 'authors.listSignals' => 'AuthorSignalList',
-      'authors.export' => 'AuthorExport', 'authors.deleteAvatar' => 'Author',
+      'authors.export' => 'AuthorExport', 'authors.deleteAvatar' => 'Author', 'authors.updateProfile' => 'Author',
       'sites.list' => 'SitePage', 'sites.retrieve' => 'Site', 'sites.importComments' => 'CommentImportResult',
       'sites.createPickerToken' => 'PickerToken',
       'domains.list' => 'CustomDomainPage', 'domains.retrieve' => 'CustomDomain',

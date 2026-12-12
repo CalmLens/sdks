@@ -69,8 +69,8 @@ use Psr\Log\LoggerInterface;
  * as a browser would. Like the CDN, a grant counts only when the client's API key signed it for the
  * mock's project, it hasn't expired (by the mock's clock, which the client signs by) and isn't
  * more than 24 hours and a minute ahead (403 `signed-url/invalid` or `signed-url/expired`), and
- * the key may share the asset's folder (`assets:share`, checked after the asset is found; the
- * default key may share any asset). A private asset's placeholder and
+ * the key may share the asset's folder (`assets:share`, checked after the asset is found, else 403
+ * `signed-url/signer-cannot-share`; the default key may share any asset). A private asset's placeholder and
  * `info` also require a grant or download permission; a public asset's placeholder is served whatever its decision. Otherwise a safety hold refuses every resource, the placeholder
  * included, with 403 `asset/not-available`. Then it checks delivery: blocked, purged and failed
  * assets, and assets still uploading, return 403 `asset/not-available`. Then access: an age-restricted asset requested without
@@ -175,7 +175,7 @@ final class MockServerClient
         'assets.uploadPart', 'assets.move', 'assets.retry', 'assets.decide', 'assets.requestReview', 'assets.removeContent', 'assets.delete',
         'assets.restore', 'assets.rollback', 'assets.listVersions', 'assets.eachVersion', 'assets.batch', 'text.classify', 'cdn.serve', 'cdn.getAssetInfo', 'events.list', 'events.retrieveAsset', 'folders.list', 'folders.each',
         'folders.retrieve', 'folders.create', 'folders.update', 'folders.delete', 'folders.move', 'authors.list',
-        'authors.retrieve', 'authors.listSignals', 'authors.update', 'authors.delete', 'authors.export', 'authors.deleteAvatar', 'authors.endSessions', 'sites.list', 'sites.each', 'sites.create', 'sites.retrieve',
+        'authors.retrieve', 'authors.listSignals', 'authors.update', 'authors.delete', 'authors.export', 'authors.deleteAvatar', 'authors.updateProfile', 'authors.endSessions', 'sites.list', 'sites.each', 'sites.create', 'sites.retrieve',
         'sites.update', 'sites.delete', 'sites.listAssets', 'sites.listAuthors', 'sites.listUploaders', 'sites.createPickerToken', 'sites.importComments', 'domains.list', 'domains.each', 'domains.create', 'domains.retrieve',
         'domains.update', 'domains.delete', 'commentThreads.list', 'commentThreads.each', 'commentThreads.retrieve',
         'commentThreads.update', 'comments.list', 'comments.each', 'comments.retrieve', 'comments.update', 'hashLists.list', 'hashLists.each',
@@ -234,7 +234,8 @@ final class MockServerClient
     /**
      * @var array<string, array> Readers of hosted Comments by their author ID (`cmtr_…`), oldest
      *   first: their profile's fields but `externalId` and `publishedComments`, with `id`,
-     *   `subject` (`sso:<your user's ID>`) and `lastSeenAt`. Each also has an author record.
+     *   `subject` (`sso:<your user's ID>`, or `email:<SHA-256 of the email>` for an imported author
+     *   with only an email) and `lastSeenAt`. Each also has an author record.
      */
     public array $commenters = [];
     /** @var array<string, array> Hash lists by ID, oldest first. */
@@ -1030,7 +1031,7 @@ final class MockServerClient
                 return $name === null ? [] : ["authors.$name"];
             }
             if (($parts[2] ?? null) === 'authors' && count($parts) === 5) {
-                $name = ['GET export' => 'export', 'DELETE avatar' => 'deleteAvatar', 'DELETE sessions' => 'endSessions'][$method . ' ' . $parts[4]] ?? null;
+                $name = ['GET export' => 'export', 'DELETE avatar' => 'deleteAvatar', 'PATCH profile' => 'updateProfile', 'DELETE sessions' => 'endSessions'][$method . ' ' . $parts[4]] ?? null;
                 if ($name !== null) {
                     return ["authors.$name"];
                 }
@@ -1449,6 +1450,9 @@ final class MockServerClient
             if (($parts[2] ?? null) === 'authors' && count($parts) === 5 && $method === 'DELETE' && $parts[4] === 'avatar') {
                 // The mock keeps no pictures, so there is none to remove.
                 return $this->toAuthor($this->author($parts[3]));
+            }
+            if (($parts[2] ?? null) === 'authors' && count($parts) === 5 && $method === 'PATCH' && $parts[4] === 'profile') {
+                return $this->updateAuthorProfile($parts[3], $json);
             }
             if (($parts[2] ?? null) === 'authors' && count($parts) === 5 && $method === 'DELETE' && $parts[4] === 'sessions') {
                 // The mock keeps no comments sessions, so there is none to end.
@@ -4133,19 +4137,74 @@ final class MockServerClient
         if ($siteId !== null) {
             $this->site($siteId);
         }
+        $externalId = isset($query['externalId']) ? (string) $query['externalId'] : null;
+        if ($externalId === '') {
+            self::invalid(ErrorCodes::VALIDATION_TOO_SMALL, 'externalId', $externalId);
+        }
+        if ($externalId !== null && strlen(mb_convert_encoding($externalId, 'UTF-16LE', 'UTF-8')) / 2 > 300) {
+            self::invalid(ErrorCodes::VALIDATION_TOO_BIG, 'externalId', $externalId);
+        }
+        $email = isset($query['email']) ? strtolower(trim((string) $query['email'])) : null;
+        if ($email !== null && !preg_match('/^[^\s@]+@[^\s@]+\.[^\s@]+$/D', $email)) {
+            self::invalid(ErrorCodes::VALIDATION_INVALID_FORMAT, 'email', $email);
+        }
+        if ($email !== null && strlen($email) > 320) {
+            self::invalid(ErrorCodes::VALIDATION_TOO_BIG, 'email', $email);
+        }
+        unset($query['externalId'], $query['email']);
         $activity = $siteId === null ? [] : $this->siteAuthorActivity($siteId);
         $authors = array_filter($this->authors, fn (array $author) => ($status === null || $author['status'] === $status)
-            && ($siteId === null || isset($activity[$author['authorId']])));
+            && ($siteId === null || isset($activity[$author['authorId']]))
+            && $this->authorMatches((string) $author['authorId'], $externalId, $email));
         $authors = array_map(fn (array $author) => $this->strikes($author) + $author, $authors);
         // The site's own counts order its list.
         $rows = array_map(fn (array $author) => $siteId === null ? $author : ['strikes' => $activity[$author['authorId']]['strikes'],
             'createdAt' => $activity[$author['authorId']]['firstSeenAt'], 'lastSeenAt' => $activity[$author['authorId']]['lastSeenAt']] + $author,
             $authors);
-        $page = $this->page($rows, $query, Values::json(['authors', $this->projectId, $status ?? '', $siteId ?? '']),
+        $page = $this->page($rows, $query, Values::json(['authors', $this->projectId, $status ?? '', $siteId ?? '', $externalId ?? '', $email ?? '']),
             [['field' => 'lastSeenAt', 'direction' => 'desc']], ['lastSeenAt', 'createdAt', 'strikes', 'id']);
         $page['items'] = array_map(fn (array $row) => $this->toAuthor($this->authors[$row['authorId']])
             + ($siteId === null ? [] : ['site' => $activity[$row['authorId']]]), $page['items']);
         return $page;
+    }
+
+    /**
+     * The list's `externalId` and `email` filters: readers match by their profile (both when both
+     * are given), and with `externalId` alone so does the author your uploads name with it.
+     */
+    private function authorMatches(string $authorId, ?string $externalId, ?string $email): bool
+    {
+        if ($externalId === null && $email === null) {
+            return true;
+        }
+        $profile = $this->profile($authorId);
+        if ($profile !== null && ($externalId === null || $profile['externalId'] === $externalId)
+            && ($email === null || $profile['email'] === $email)) {
+            return true;
+        }
+        return $email === null && $authorId === $externalId;
+    }
+
+    /**
+     * `PATCH /projects/:projectId/authors/:authorId/profile`: sets a reader's `replyEmails`. An
+     * author without a profile (one only uploads name) is `author/not-found`.
+     */
+    private function updateAuthorProfile(string $authorId, array $json): array
+    {
+        foreach (array_keys($json) as $key) {
+            if ($key !== 'replyEmails') {
+                self::unknownField('', (string) $key);
+            }
+        }
+        if (!is_bool($json['replyEmails'] ?? null)) {
+            self::invalidMember(ErrorCodes::VALIDATION_INVALID_TYPE, '', $json, 'replyEmails');
+        }
+        $author = $this->author($authorId);
+        if (!isset($this->commenters[$authorId])) {
+            self::fail(ErrorCodes::AUTHOR_NOT_FOUND, null, 'Author not found.');
+        }
+        $this->commenters[$authorId]['replyEmails'] = $json['replyEmails'];
+        return $this->toAuthor($author);
     }
 
     /**
@@ -4584,7 +4643,7 @@ final class MockServerClient
             $title = array_key_exists('title', $thread) ? self::checkThreadTitle($thread['title'], "$path.thread.title") : null;
             $author = self::checkObject(self::member($line, 'author'), "$path.author");
             self::rejectUnknownKeys($author, "$path.author", ['id', 'name', 'email']);
-            $authorId = self::checkSourceId(self::member($author, 'id'), "$path.author.id");
+            $authorId = ($author['id'] ?? null) === null ? null : self::checkSourceId($author['id'], "$path.author.id");
             $name = self::checkString(self::member($author, 'name'), "$path.author.name", 0, self::COMMENTER_NAME_MAX_LENGTH);
             $email = null;
             if (($author['email'] ?? null) !== null) {
@@ -4592,6 +4651,12 @@ final class MockServerClient
                 if (!preg_match('/^[^\s@]+@[^\s@]+\.[^\s@]+$/D', $email)) {
                     self::invalid(ErrorCodes::VALIDATION_INVALID_FORMAT, "$path.author.email", $email);
                 }
+            }
+            // A guest known only by their email address belongs to whoever signs in with it.
+            if ($authorId === null && $email === null) {
+                array_key_exists('id', $author)
+                    ? self::invalid(ErrorCodes::VALIDATION_INVALID_VALUE, "$path.author.id", $author['id'])
+                    : self::invalid(ErrorCodes::VALIDATION_INVALID_VALUE, "$path.author.id");
             }
             $body = self::member($line, 'body');
             if (!is_string($body)) {
@@ -5116,13 +5181,14 @@ final class MockServerClient
     }
 
     /**
-     * The ID of the site's commenter for an imported author, by `sso:<author ID>`: created on first
+     * The ID of the site's commenter for an imported author, by `sso:<author ID>`, or
+     * `email:<lowercase hex SHA-256 of the email>` for an author with no ID: created on first
      * use (named "Reader" without a name), else their name is replaced, their email
      * when the line has one, and `lastSeenAt` rises.
      */
     private function importCommenter(string $siteId, array $author, int $seenAt): string
     {
-        $subject = 'sso:' . $author['id'];
+        $subject = $author['id'] !== null ? 'sso:' . $author['id'] : 'email:' . hash('sha256', (string) $author['email']);
         $name = $author['name'] === '' ? 'Reader' : $author['name'];
         foreach ($this->commenters as $id => $candidate) {
             if ($candidate['siteId'] === $siteId && $candidate['subject'] === $subject) {
@@ -6084,7 +6150,7 @@ final class MockServerClient
         }
         // Like the CDN, a grant counts only while its key may share the asset's folder.
         if ($grant !== null && !$this->canShare($asset['folderId'] ?? null)) {
-            return $invalidGrant();
+            return $this->json(403, ['code' => ErrorCodes::SIGNED_URL_SIGNER_CANNOT_SHARE, 'message' => "The API key that signed this URL can't share the asset"]);
         }
         // Like the CDN: the original only with an original grant, and under a lens's grant only that
         // lens's rendered and preview images, without overlays of the URL's own.

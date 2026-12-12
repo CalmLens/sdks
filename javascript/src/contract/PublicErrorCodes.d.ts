@@ -7,6 +7,7 @@ export declare const PUBLIC_ERROR_CODES: {
   readonly ASSET_REGIONAL_EVIDENCE_REQUIRED: RequestErrorCode;
   readonly SIGNED_URL_EXPIRED: RequestErrorCode;
   readonly SIGNED_URL_INVALID: RequestErrorCode;
+  readonly SIGNED_URL_SIGNER_CANNOT_SHARE: RequestErrorCode;
   readonly SIGNED_URL_NOT_GRANTED: RequestErrorCode;
   readonly VALIDATION_INVALID_REQUEST: RequestErrorCode;
   readonly VALIDATION_INVALID_TYPE: RequestErrorCode;
@@ -89,6 +90,8 @@ export declare const PUBLIC_ERROR_CODES: {
   readonly AUTHOR_STATUS_UNTIL_INVALID: RequestErrorCode;
   readonly SITE_NOT_FOUND: RequestErrorCode;
   readonly HUMAN_CHECK_REQUIRED: RequestErrorCode;
+  readonly TURNSTILE_FAILED: RequestErrorCode;
+  readonly TURNSTILE_UNAVAILABLE: RequestErrorCode;
   readonly SITE_CHANGED: RequestErrorCode;
   readonly CUSTOM_DOMAIN_NOT_FOUND: RequestErrorCode;
   readonly CUSTOM_DOMAIN_HOSTNAME_TAKEN: RequestErrorCode;
@@ -107,11 +110,13 @@ export declare const PUBLIC_ERROR_CODES: {
   readonly COMMENT_NOT_OWN: RequestErrorCode;
   readonly COMMENT_PARENT_NOT_FOUND: RequestErrorCode;
   readonly COMMENT_EDIT_REFUSED: RequestErrorCode;
+  readonly COMMENT_REMOVED_BY_MODERATION: RequestErrorCode;
   readonly COMMENT_RATE_LIMITED: RequestErrorCode;
   readonly COMMENTER_SESSION_REQUIRED: RequestErrorCode;
   readonly COMMENTER_SESSION_INVALID: RequestErrorCode;
   readonly COMMENTER_TOKEN_INVALID: RequestErrorCode;
   readonly COMMENTER_TOKEN_EXPIRED: RequestErrorCode;
+  readonly COMMENTER_ERASED: RequestErrorCode;
   readonly COMMENTER_SIGN_IN_DISABLED: RequestErrorCode;
   readonly COMMENTER_EMAIL_CODE_INVALID: RequestErrorCode;
   readonly COMMENTER_RESTRICTED: RequestErrorCode;

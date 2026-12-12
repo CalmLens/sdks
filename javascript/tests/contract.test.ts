@@ -987,6 +987,40 @@ describe("commenter token signing", () => {
       expect(await code(testing.signCommenterToken(apiKey, options, { now: 0 }))).toBe(error);
     });
   }
+
+  const user = { id: "user-1", name: "Priya" };
+  const signed = (options: server.SignCommenterTokenOptions) =>
+    testing.signCommenterToken("clsk_test_key", options, { now: 0 }).then(
+      ({ expiresAt }) => expiresAt,
+      (failure: CalmLensError) => failure.code,
+    );
+
+  test("refuses a lifetime over an hour rather than shortening it", async () => {
+    expect(await signed({ siteId: "site-1", user, expiresInSeconds: 3600 })).toBe(3_600_000);
+    expect(await signed({ siteId: "site-1", user, expiresInSeconds: 3601 })).toBe(
+      "sdk/invalid-argument",
+    );
+    expect(await signed({ siteId: "site-1", user, expiresInSeconds: 7200 })).toBe(
+      "sdk/invalid-argument",
+    );
+  });
+
+  test("refuses an email that isn't an email address", async () => {
+    for (const email of [
+      "priya",
+      "priya@",
+      "@example.com",
+      "pri ya@example.com",
+      "a@b@c",
+      `${"a".repeat(310)}@example.com`,
+    ])
+      expect(await signed({ siteId: "site-1", user: { ...user, email } })).toBe(
+        "sdk/invalid-argument",
+      );
+    expect(await signed({ siteId: "site-1", user: { ...user, email: "priya@example.com" } })).toBe(
+      600_000,
+    );
+  });
 });
 
 // Signed asset URLs: testdata/signed-asset-urls.json, written by

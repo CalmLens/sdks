@@ -1648,6 +1648,8 @@ func operationsOf(method string, parts []string, q url.Values, body calmlens.JSO
 			return []string{"authors.export"}
 		case len(parts) == 5 && parts[2] == "authors" && parts[4] == "avatar":
 			return []string{"authors.deleteAvatar"}
+		case len(parts) == 5 && parts[2] == "authors" && parts[4] == "profile":
+			return []string{"authors.updateProfile"}
 		case len(parts) == 5 && parts[2] == "authors" && parts[4] == "sessions":
 			return []string{"authors.endSessions"}
 		case len(parts) == 4 && parts[2] == "authors" && method == "GET":
@@ -1851,7 +1853,7 @@ var mockOperations = []string{
 	"assets.batch", "text.classify", "cdn.serve", "cdn.getAssetInfo",
 	"events.list", "events.pages", "events.retrieveAsset", "folders.list", "folders.iterate", "folders.retrieve",
 	"folders.create", "folders.update", "folders.delete", "folders.move", "authors.list",
-	"authors.retrieve", "authors.update", "authors.delete", "authors.listSignals", "authors.export", "authors.deleteAvatar", "authors.endSessions", "sites.list", "sites.iterate",
+	"authors.retrieve", "authors.update", "authors.delete", "authors.listSignals", "authors.export", "authors.deleteAvatar", "authors.updateProfile", "authors.endSessions", "sites.list", "sites.iterate",
 	"sites.create", "sites.retrieve", "sites.update", "sites.delete", "sites.createPickerToken", "sites.importComments",
 	"sites.listAssets", "sites.listAuthors", "sites.listUploaders",
 	"domains.list", "domains.iterate", "domains.create", "domains.retrieve", "domains.update", "domains.delete",
@@ -2180,6 +2182,8 @@ func (m *MockServerClient) dispatch(method string, parts []string, q url.Values,
 				return nil, err
 			}
 			return m.toAuthor(author, m.authorStrikes()), nil
+		case len(parts) == 5 && parts[2] == "authors" && parts[4] == "profile" && method == "PATCH":
+			return m.updateAuthorProfile(parts[3], body)
 		case len(parts) == 5 && parts[2] == "authors" && parts[4] == "sessions" && method == "DELETE":
 			// The mock keeps no comments sessions, so there is none to end.
 			if _, err := m.findAuthor(parts[3]); err != nil {
@@ -5099,7 +5103,7 @@ func (m *MockServerClient) serve(req *http.Request, parts, escaped []string, hea
 	// Like the CDN, a grant is honoured only while the key that signed it may share the asset. The
 	// mock's default key carries no grants and stands for full access, as everywhere else in the mock.
 	if grant != nil && len(m.grants) > 0 && !m.keyAllows(text(asset["folderId"]), m.options.APIKey, "assets:share") {
-		return errorBody(http.StatusForbidden, calmlens.CodeSignedURLInvalid, "The signed asset URL's grant is invalid")
+		return errorBody(http.StatusForbidden, calmlens.CodeSignedURLSignerCannotShare, "The API key that signed this URL can't share the asset")
 	}
 	// Like the CDN (isGrantScopeCovering): the original only with an original grant, and under a
 	// lens's grant only that lens's rendered and preview images, without overlays of the URL's own.
@@ -5567,10 +5571,26 @@ func (m *MockServerClient) listAuthors(q url.Values) (any, error) {
 	if err != nil {
 		return nil, err
 	}
+	externalID, email := q.Get("externalId"), strings.ToLower(strings.TrimSpace(q.Get("email")))
+	if q.Has("externalId") && externalID == "" {
+		return nil, validation("validation/too-small", "externalId", externalID)
+	}
+	if utf16Length(externalID) > 300 {
+		return nil, validation("validation/too-big", "externalId", externalID)
+	}
+	if q.Has("email") && !emailAddress.MatchString(email) {
+		return nil, validation("validation/invalid-format", "email", email)
+	}
+	if utf16Length(email) > 320 {
+		return nil, validation("validation/too-big", "email", email)
+	}
 	strikes := m.authorStrikes()
 	items := []calmlens.JSON{}
 	for _, author := range m.DatabaseStorage.Authors {
 		if siteActivity != nil && siteActivity[m.authorKey(text(author["authorId"]))] == nil {
+			continue
+		}
+		if (q.Has("externalId") || q.Has("email")) && !m.authorMatches(text(author["authorId"]), q.Has("externalId"), externalID, q.Has("email"), email) {
 			continue
 		}
 		if author["projectId"] == m.options.ProjectID && (!q.Has("status") || author["status"] == status) {
@@ -5580,7 +5600,7 @@ func (m *MockServerClient) listAuthors(q url.Values) (any, error) {
 			items = append(items, item)
 		}
 	}
-	page, err := keysetPage(items, ordering, q.Get("cursor"), "authors:"+m.options.ProjectID+":"+status+":"+siteID, size)
+	page, err := keysetPage(items, ordering, q.Get("cursor"), "authors:"+m.options.ProjectID+":"+status+":"+siteID+":"+externalID+":"+email, size)
 	if err != nil {
 		return nil, err
 	}
@@ -5594,6 +5614,38 @@ func (m *MockServerClient) listAuthors(q url.Values) (any, error) {
 	}
 	page["items"] = views
 	return page, nil
+}
+
+// authorMatches is the externalId and email filters of listAuthors: readers by their profile (both
+// when both are given), and with externalId alone also the author your uploads name with it.
+func (m *MockServerClient) authorMatches(authorID string, byExternalID bool, externalID string, byEmail bool, email string) bool {
+	if profile, ok := m.authorProfile(authorID).(calmlens.JSON); ok &&
+		(!byExternalID || profile["externalId"] == externalID) && (!byEmail || profile["email"] == email) {
+		return true
+	}
+	return !byEmail && authorID == externalID
+}
+
+// updateAuthorProfile answers PATCH /authors/:authorId/profile: it sets a reader's replyEmails. An
+// author without a profile (one only uploads name) is author/not-found.
+func (m *MockServerClient) updateAuthorProfile(authorID string, body calmlens.JSON) (any, error) {
+	if err := rejectUnknownKeys(body, "", []string{"replyEmails"}); err != nil {
+		return nil, err
+	}
+	replyEmails, ok := body["replyEmails"].(bool)
+	if !ok {
+		return nil, validation("validation/invalid-type", "replyEmails", field(body, "replyEmails"))
+	}
+	author, err := m.findAuthor(authorID)
+	if err != nil {
+		return nil, err
+	}
+	commenter := m.DatabaseStorage.Commenters[authorID]
+	if commenter == nil {
+		return nil, fail(calmlens.CodeAuthorNotFound)
+	}
+	commenter["replyEmails"] = replyEmails
+	return m.toAuthor(author, m.authorStrikes()), nil
 }
 
 func (m *MockServerClient) authorRoute(method, authorID string, body calmlens.JSON, now int64) (any, error) {

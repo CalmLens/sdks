@@ -101,6 +101,7 @@ import type {
   GetUploadersResponse,
   ListAssetVersionsQuery,
   PatchAssetBody,
+  PatchAuthorProfileBody,
   PatchFolderBody,
   PatchHashListBody,
   PatchLensBody,
@@ -916,6 +917,8 @@ export interface AuthorIdOptions {
 }
 /** Send the author's `revision` you last read to refuse the update if it changed since. */
 export type UpdateAuthorOptions = AuthorUpdateBody & AuthorIdOptions;
+/** `authors.updateProfile` options: the reader's reply-email setting. */
+export type UpdateAuthorProfileOptions = PatchAuthorProfileBody & AuthorIdOptions;
 export type { AuthorSignal };
 /** The bot and spam signals recorded on an author, newest first. */
 export type AuthorSignalList = GetAuthorSignalsResponse;

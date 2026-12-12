@@ -206,6 +206,7 @@ const MOCK_OPERATIONS = [
   "authors.delete",
   "authors.export",
   "authors.deleteAvatar",
+  "authors.updateProfile",
   "authors.endSessions",
   "hashLists.list",
   "hashLists.retrieve",
@@ -1605,6 +1606,8 @@ const operationsOf = (request: MockRequest): MockCalmLensOperation[] => {
       return ["authors.export"];
     if (segments[2] === "authors" && segments[4] === "avatar" && segments.length === 5)
       return ["authors.deleteAvatar"];
+    if (segments[2] === "authors" && segments[4] === "profile" && segments.length === 5)
+      return ["authors.updateProfile"];
     if (segments[2] === "authors" && segments[4] === "sessions" && segments.length === 5)
       return ["authors.endSessions"];
     if (segments[2] === "authors" && segments.length === 4) {
@@ -2799,6 +2802,8 @@ export class MockCalmLensApi {
         // The mock keeps no pictures, so there is none to remove.
         if (itemAction === "avatar" && method === "DELETE")
           return [200, await this.toAuthor(this.findAuthor(itemId))];
+        if (itemAction === "profile" && method === "PATCH")
+          return [200, await this.updateAuthorProfile(itemId, this.json(request))];
         // The mock keeps no comments sessions, so there is none to end.
         if (itemAction === "sessions" && method === "DELETE") {
           this.findAuthor(itemId);
@@ -3337,6 +3342,30 @@ export class MockCalmLensApi {
     const siteId = siteParam ?? query.get("siteId");
     if (siteParam === undefined && siteId !== null && !isId(siteId, "site"))
       throw invalidField("validation/invalid-format", "siteId", siteId);
+    const externalId = query.get("externalId");
+    if (externalId !== null && externalId.length < 1)
+      throw invalidField("validation/too-small", "externalId", externalId);
+    if (externalId !== null && externalId.length > 300)
+      throw invalidField("validation/too-big", "externalId", externalId);
+    const email = query.get("email")?.trim().toLowerCase() ?? null;
+    if (email !== null && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
+      throw invalidField("validation/invalid-format", "email", email);
+    if (email !== null && email.length > 320)
+      throw invalidField("validation/too-big", "email", email);
+    // `externalId` and `email` match readers by their profile (both when both are given), and
+    // `externalId` alone also the author your uploads name with it.
+    const matches = (author: MockAuthor) => {
+      if (externalId === null && email === null) return true;
+      const profile = this.profileOf(author.authorId);
+      if (
+        profile !== null &&
+        (externalId === null || profile.externalId === externalId) &&
+        (email === null || profile.email === email)
+      )
+        return true;
+      return email === null && author.authorId === externalId;
+    };
+    const filterKey = `${externalId ?? ""}:${email ?? ""}`;
     const pageQuery = {
       ...this.pageQuery(query, ["lastSeenAt", "createdAt", "strikes", "id"]),
     };
@@ -3347,6 +3376,7 @@ export class MockCalmLensApi {
       const rows = [...activity].flatMap(([authorId, site]) => {
         const author = this.authors.get(authorId)!;
         if (status !== null && author.status !== status) return [];
+        if (!matches(author)) return [];
         return [
           {
             id: authorId,
@@ -3359,7 +3389,7 @@ export class MockCalmLensApi {
         ];
       });
       const page = createPage(rows, pageQuery, {
-        scope: `authors:${this.projectId}:${siteId}:${status ?? ""}`,
+        scope: `authors:${this.projectId}:${siteId}:${status ?? ""}:${filterKey}`,
         fail: this.pageFailure,
         defaultSort: [{ field: "lastSeenAt", direction: "desc" }],
       });
@@ -3374,10 +3404,12 @@ export class MockCalmLensApi {
       };
     }
     const page = createPage(
-      [...this.authors.values()].filter((author) => status === null || author.status === status),
+      [...this.authors.values()].filter(
+        (author) => (status === null || author.status === status) && matches(author),
+      ),
       pageQuery,
       {
-        scope: `authors:${this.projectId}:${status ?? ""}`,
+        scope: `authors:${this.projectId}:${status ?? ""}:${filterKey}`,
         fail: this.pageFailure,
         defaultSort: [{ field: "lastSeenAt", direction: "desc" }],
       },
@@ -3446,6 +3478,25 @@ export class MockCalmLensApi {
       } as MockEventInput);
     }
     return this.toAuthor(author, true);
+  }
+
+  /**
+   * `PATCH /projects/:projectId/authors/:authorId/profile`: sets a reader's `replyEmails`. An
+   * author without a profile (one only uploads name) is `author/not-found`.
+   */
+  private async updateAuthorProfile(
+    authorId: string,
+    body: Record<string, unknown>,
+  ): Promise<Author> {
+    const unknown = Object.keys(body).find((key) => key !== "replyEmails");
+    if (unknown !== undefined) throw invalidField("validation/unknown-field", "", body, unknown);
+    if (typeof body.replyEmails !== "boolean")
+      throw invalidField("validation/invalid-type", "replyEmails", body.replyEmails);
+    const author = this.findAuthor(authorId);
+    const commenter = this.commenters.get(authorId);
+    if (!commenter) throw fail(API_ERROR_CODES.AUTHOR_NOT_FOUND);
+    commenter.replyEmails = body.replyEmails;
+    return this.toAuthor(author);
   }
 
   // ---- Sites and comments --------------------------------------------------------------------
@@ -7149,7 +7200,10 @@ export class MockCalmLensApi {
     ) {
       return this.jsonResponse(
         403,
-        { code: "signed-url/invalid", message: "The signed asset URL's grant is invalid" },
+        {
+          code: "signed-url/signer-cannot-share",
+          message: "The API key that signed this URL can't share the asset",
+        },
         url,
       );
     }

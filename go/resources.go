@@ -758,6 +758,26 @@ func (s *AuthorsService) DeleteAvatar(ctx context.Context, options AuthorIDOptio
 	return &result, nil
 }
 
+// UpdateProfile turns a reader's reply emails on or off, such as from your site's own
+// notification settings, and returns the author. Turn them on only with the reader's consent. Only
+// readers of hosted Comments have a profile; another author is author/not-found. It records an
+// author.profile-changed event when the setting changes.
+func (s *AuthorsService) UpdateProfile(ctx context.Context, options UpdateAuthorProfileOptions) (*Author, error) {
+	ctx, paramsErr := withCall(ctx, "authors.updateProfile", options.Params)
+	if paramsErr != nil {
+		return nil, paramsErr
+	}
+	authorID, err := segment(options.AuthorID)
+	if err != nil {
+		return nil, err
+	}
+	var result Author
+	if err = s.c.request(ctx, "PATCH", s.c.project("authors/"+authorID+"/profile"), nil, options, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
 // EndSessions signs a reader of hosted Comments out everywhere, such as when they sign out of
 // your site or their account is suspended: every comments session they hold ends at once, and
 // they can sign in again. An author who isn't a reader has no sessions, so nothing changes.

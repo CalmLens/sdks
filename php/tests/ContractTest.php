@@ -950,6 +950,39 @@ final class ContractTest extends TestCase
         self::assertSame($claims['e'], $live['expiresAt']);
     }
 
+    public function testCommenterTokenLifetimeOverAnHourIsRefused(): void
+    {
+        $user = ['id' => 'user-1', 'name' => 'Priya'];
+        $signed = MockServerClient::signCommenterToken('clsk_test_key', ['siteId' => 'site-1', 'user' => $user, 'expiresInSeconds' => 3600], 0);
+        self::assertSame(3_600_000, $signed['expiresAt']);
+        foreach ([3601, 7200] as $ttl) {
+            $options = ['siteId' => 'site-1', 'user' => $user, 'expiresInSeconds' => $ttl];
+            foreach ([fn () => (new ServerClient('clsk_test_key', 'project-1'))->commenterTokens->sign($options),
+                fn () => MockServerClient::signCommenterToken('clsk_test_key', $options, 0)] as $sign) {
+                try {
+                    $sign();
+                    self::fail("Signed a lifetime of $ttl seconds");
+                } catch (CalmLensException $error) {
+                    self::assertSame('sdk/invalid-argument', $error->errorCode);
+                }
+            }
+        }
+    }
+
+    public function testCommenterTokenEmailMustBeAnEmailAddress(): void
+    {
+        foreach (['priya', 'priya@', '@example.com', 'pri ya@example.com', 'a@b@c', str_repeat('a', 310) . '@example.com'] as $email) {
+            try {
+                MockServerClient::signCommenterToken('clsk_test_key', ['siteId' => 'site-1', 'user' => ['id' => 'user-1', 'name' => 'Priya', 'email' => $email]], 0);
+                self::fail("Signed the email $email");
+            } catch (CalmLensException $error) {
+                self::assertSame('sdk/invalid-argument', $error->errorCode, $email);
+            }
+        }
+        $signed = MockServerClient::signCommenterToken('clsk_test_key', ['siteId' => 'site-1', 'user' => ['id' => 'user-1', 'name' => 'Priya', 'email' => 'priya@example.com']], 0);
+        self::assertSame(600_000, $signed['expiresAt']);
+    }
+
     public function testCommenterTokenDefaultsMatchTheFixture(): void
     {
         $fixture = self::fixtures('commenter-tokens');

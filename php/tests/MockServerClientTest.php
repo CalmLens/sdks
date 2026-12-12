@@ -139,14 +139,14 @@ final class MockServerClientTest extends TestCase
         $expired = $mock->fetchCdn($signed['url']);
         self::assertSame([403, ErrorCodes::SIGNED_URL_EXPIRED], [$expired->getStatusCode(), json_decode((string) $expired->getBody(), true)['code']]);
         $now = 1000;
-        // A grant another key signed, or one whose key may no longer share the asset, is refused.
+        // A grant another key signed is invalid, and one whose key may no longer share the asset is refused.
         $other = MockServerClient::signAssetUrl('another-key', strstr($signed['url'], '/assets/', true), $asset['projectId'],
             ['assetId' => $asset['id'], 'resource' => 'original'], $now);
         $refused = $mock->fetchCdn($other['url']);
         self::assertSame([403, ErrorCodes::SIGNED_URL_INVALID], [$refused->getStatusCode(), json_decode((string) $refused->getBody(), true)['code']]);
         $mock->setApiKeyGrants([['actions' => ['assets:download'], 'folderId' => null, 'includeSubfolders' => true]]);
         $unshared = $mock->fetchCdn($signed['url']);
-        self::assertSame([403, ErrorCodes::SIGNED_URL_INVALID], [$unshared->getStatusCode(), json_decode((string) $unshared->getBody(), true)['code']]);
+        self::assertSame([403, ErrorCodes::SIGNED_URL_SIGNER_CANNOT_SHARE], [$unshared->getStatusCode(), json_decode((string) $unshared->getBody(), true)['code']]);
     }
 
     /** Only a URL signed for the original serves it, and each URL ends in its resource. */
@@ -1639,6 +1639,23 @@ final class MockServerClientTest extends TestCase
             'origin' => 'https://anywhere.example'])['uploaderId']);
         self::assertSame(ErrorCodes::UPLOADER_NOT_FOUND, self::code(fn () => $mock->receiveBrowserUpload('upl_00000000000000000000',
             ['name' => 'me.png', 'data' => 'png-bytes', 'type' => 'image/png'])));
+    }
+
+    /** An imported guest with only an email is the reader of that email, and an author needs an id or an email. */
+    public function testAnImportedGuestWithOnlyAnEmailIsAReaderByThatEmail(): void
+    {
+        $mock = new MockServerClient();
+        $client = $mock->client();
+        $site = $client->sites->create(['name' => 'Bugle', 'origins' => []]);
+        $line = ['id' => 'c-1', 'thread' => ['key' => 'a'], 'author' => ['name' => 'Guest', 'email' => 'Guest@Example.com'],
+            'body' => 'Hello', 'createdAt' => 1765000000000];
+        self::assertSame(1, $client->sites->importComments(['siteId' => $site['id'], 'comments' => [$line]])['imported']);
+        self::assertSame(['email:' . hash('sha256', 'guest@example.com')],
+            array_values(array_map(fn (array $commenter) => $commenter['subject'], $mock->commenters)));
+        $error = self::error(fn () => $client->sites->importComments(['siteId' => $site['id'],
+            'comments' => [['author' => ['name' => 'Nobody'], 'id' => 'c-2'] + $line]]));
+        self::assertSame([['path' => 'comments.0.author.id', 'code' => ErrorCodes::VALIDATION_INVALID_VALUE]],
+            array_map(fn ($found) => ['path' => $found['path'], 'code' => $found['code']], $error->details['issues']));
     }
 
     /** `comments.list` takes a reader's author ID, and the mock fails the author export and avatar calls by their own names. */

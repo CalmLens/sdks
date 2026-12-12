@@ -4652,6 +4652,46 @@
           }
         },
         {
+          "operation": "authors.updateProfile",
+          "args": {
+            "authorId": "user/42 é",
+            "replyEmails": false
+          },
+          "expect": {
+            "error": {
+              "code": "author/not-found",
+              "status": 404,
+              "kind": "not-found"
+            }
+          }
+        },
+        {
+          "operation": "authors.list",
+          "args": {
+            "externalId": "user/42 é"
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 1,
+              "items.0.authorId": "user/42 é"
+            }
+          }
+        },
+        {
+          "operation": "authors.list",
+          "args": {
+            "externalId": "user/42 é",
+            "email": "priya@example.com"
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 0
+            }
+          }
+        },
+        {
           "operation": "authors.endSessions",
           "args": {
             "authorId": "user/42 é"
@@ -5589,6 +5629,7 @@
             "httpStatus": 200,
             "result": {
               "imported": 3,
+              "updated": 0,
               "skipped": 0,
               "failed": [
                 {
@@ -5637,6 +5678,7 @@
             "httpStatus": 200,
             "result": {
               "imported": 1,
+              "updated": 0,
               "skipped": 1,
               "failed": []
             }
@@ -5902,6 +5944,64 @@
           }
         },
         {
+          "operation": "authors.list",
+          "args": {
+            "externalId": "u-7"
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 1,
+              "items.0.profile.name": "Priya"
+            }
+          }
+        },
+        {
+          "operation": "authors.list",
+          "args": {
+            "email": "Priya@Example.com"
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 1,
+              "items.0.profile.name": "Priya"
+            }
+          }
+        },
+        {
+          "operation": "authors.list",
+          "args": {
+            "siteId": {
+              "$ref": "site.id"
+            },
+            "externalId": "u-7",
+            "email": "sam@example.com"
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 0
+            }
+          }
+        },
+        {
+          "operation": "authors.updateProfile",
+          "args": {
+            "authorId": {
+              "$ref": "authors.items.1.authorId"
+            },
+            "replyEmails": false
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "profile.name": "Priya",
+              "profile.replyEmails": false
+            }
+          }
+        },
+        {
           "operation": "authors.deleteAvatar",
           "args": {
             "authorId": {
@@ -5937,7 +6037,8 @@
           "expect": {
             "httpStatus": 200,
             "result": {
-              "profile.name": "Priya"
+              "profile.name": "Priya",
+              "profile.replyEmails": false
             }
           }
         },
@@ -6161,12 +6262,12 @@
             "error": {
               "code": "validation/invalid-request",
               "status": 400,
-              "message": "origins.0: Use an origin such as https://example.com, without a path",
+              "message": "origins.0: Use an origin: a scheme and host with an optional port, such as https://example.com, with no path or wildcard subdomain",
               "details": {
                 "issues": [
                   {
                     "path": "origins.0",
-                    "message": "Use an origin such as https://example.com, without a path",
+                    "message": "Use an origin: a scheme and host with an optional port, such as https://example.com, with no path or wildcard subdomain",
                     "code": "validation/invalid-format"
                   }
                 ]
@@ -6194,12 +6295,12 @@
             "error": {
               "code": "validation/invalid-request",
               "status": 400,
-              "message": "origins.0: Use an origin such as https://example.com, without a path",
+              "message": "origins.0: Use an origin: a scheme and host with an optional port, such as https://example.com, with no path or wildcard subdomain",
               "details": {
                 "issues": [
                   {
                     "path": "origins.0",
-                    "message": "Use an origin such as https://example.com, without a path",
+                    "message": "Use an origin: a scheme and host with an optional port, such as https://example.com, with no path or wildcard subdomain",
                     "code": "validation/invalid-format"
                   }
                 ]
@@ -6295,6 +6396,407 @@
                 ]
               },
               "kind": "bad-request"
+            }
+          }
+        },
+        {
+          "operation": "sites.importComments",
+          "args": {
+            "siteId": {
+              "$ref": "site.id"
+            },
+            "comments": [
+              {
+                "id": "x",
+                "thread": {
+                  "key": "t"
+                },
+                "author": {
+                  "id": "u",
+                  "name": "A"
+                },
+                "body": "Hi",
+                "createdAt": 1765000000
+              }
+            ]
+          },
+          "expect": {
+            "error": {
+              "code": "validation/invalid-request",
+              "status": 400,
+              "message": "comments.0.createdAt: Must be in milliseconds since the Unix epoch, from 1990 on",
+              "details": {
+                "issues": [
+                  {
+                    "path": "comments.0.createdAt",
+                    "message": "Must be in milliseconds since the Unix epoch, from 1990 on",
+                    "code": "validation/too-small"
+                  }
+                ]
+              },
+              "kind": "bad-request"
+            }
+          }
+        },
+        {
+          "operation": "sites.importComments",
+          "args": {
+            "siteId": {
+              "$ref": "site.id"
+            },
+            "comments": [
+              {
+                "id": "x",
+                "thread": {
+                  "key": "t"
+                },
+                "author": {
+                  "name": "A"
+                },
+                "body": "Hi",
+                "createdAt": 1765000000000
+              }
+            ]
+          },
+          "expect": {
+            "error": {
+              "code": "validation/invalid-request",
+              "status": 400,
+              "message": "comments.0.author.id: Give the author's id, their email, or both",
+              "details": {
+                "issues": [
+                  {
+                    "path": "comments.0.author.id",
+                    "message": "Give the author's id, their email, or both",
+                    "code": "validation/invalid-value"
+                  }
+                ]
+              },
+              "kind": "bad-request"
+            }
+          }
+        },
+        {
+          "operation": "sites.importComments",
+          "args": {
+            "siteId": {
+              "$ref": "site.id"
+            },
+            "comments": [
+              {
+                "id": "guest",
+                "thread": {
+                  "key": "t"
+                },
+                "author": {
+                  "name": "G",
+                  "email": "g@example.com"
+                },
+                "body": "Hi",
+                "createdAt": 1765000000000
+              }
+            ]
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "imported": 1,
+              "updated": 0,
+              "skipped": 0,
+              "failed": []
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "an import with update corrects comments imported before but never brings one back",
+      "mock": {},
+      "steps": [
+        {
+          "operation": "sites.create",
+          "args": {
+            "name": "Site",
+            "origins": []
+          },
+          "save": "site",
+          "expect": {
+            "httpStatus": 201
+          }
+        },
+        {
+          "operation": "sites.importComments",
+          "args": {
+            "siteId": {
+              "$ref": "site.id"
+            },
+            "comments": [
+              {
+                "id": "a",
+                "thread": {
+                  "key": "t"
+                },
+                "author": {
+                  "id": "u",
+                  "name": "A"
+                },
+                "body": "First",
+                "createdAt": 1765000000000
+              },
+              {
+                "id": "b",
+                "thread": {
+                  "key": "t"
+                },
+                "author": {
+                  "id": "u",
+                  "name": "A"
+                },
+                "body": "Second",
+                "createdAt": 1765000001000
+              },
+              {
+                "id": "c",
+                "thread": {
+                  "key": "t"
+                },
+                "author": {
+                  "id": "u",
+                  "name": "A"
+                },
+                "body": "Third",
+                "createdAt": 1765000002000,
+                "status": "removed"
+              }
+            ]
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "imported": 3,
+              "updated": 0,
+              "skipped": 0,
+              "failed": []
+            }
+          }
+        },
+        {
+          "operation": "sites.importComments",
+          "args": {
+            "siteId": {
+              "$ref": "site.id"
+            },
+            "update": true,
+            "comments": [
+              {
+                "id": "a",
+                "thread": {
+                  "key": "t"
+                },
+                "author": {
+                  "id": "u",
+                  "name": "A"
+                },
+                "body": "First",
+                "createdAt": 1765000000000,
+                "status": "removed"
+              },
+              {
+                "id": "b",
+                "thread": {
+                  "key": "t"
+                },
+                "author": {
+                  "id": "u",
+                  "name": "A"
+                },
+                "body": "Second",
+                "createdAt": 1765000000000,
+                "status": "deleted"
+              },
+              {
+                "id": "c",
+                "thread": {
+                  "key": "t"
+                },
+                "author": {
+                  "id": "u",
+                  "name": "A"
+                },
+                "body": "Third, edited",
+                "createdAt": 1765000000000,
+                "status": "published"
+              },
+              {
+                "id": "d",
+                "thread": {
+                  "key": "t"
+                },
+                "author": {
+                  "id": "u",
+                  "name": "A"
+                },
+                "body": "Fourth",
+                "createdAt": 1765000003000
+              }
+            ]
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "imported": 1,
+              "updated": 3,
+              "skipped": 0,
+              "failed": []
+            }
+          }
+        },
+        {
+          "operation": "comments.list",
+          "args": {
+            "siteId": {
+              "$ref": "site.id"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 4,
+              "items.0.body": "Fourth",
+              "items.0.status": "published",
+              "items.1.body": "Third, edited",
+              "items.1.status": "removed",
+              "items.2.body": "",
+              "items.2.status": "deleted",
+              "items.3.body": "First",
+              "items.3.status": "removed",
+              "items.3.removedBy": "moderator"
+            }
+          }
+        },
+        {
+          "operation": "commentThreads.list",
+          "args": {
+            "siteId": {
+              "$ref": "site.id"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 1,
+              "items.0.commentCount": 1
+            }
+          }
+        },
+        {
+          "operation": "sites.importComments",
+          "args": {
+            "siteId": {
+              "$ref": "site.id"
+            },
+            "update": true,
+            "comments": [
+              {
+                "id": "b",
+                "thread": {
+                  "key": "t"
+                },
+                "author": {
+                  "id": "u",
+                  "name": "A"
+                },
+                "body": "Second",
+                "createdAt": 1765000000000
+              }
+            ]
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "imported": 0,
+              "updated": 0,
+              "skipped": 1,
+              "failed": []
+            }
+          }
+        },
+        {
+          "operation": "sites.importComments",
+          "args": {
+            "siteId": {
+              "$ref": "site.id"
+            },
+            "comments": [
+              {
+                "id": "a",
+                "thread": {
+                  "key": "t"
+                },
+                "author": {
+                  "id": "u",
+                  "name": "A"
+                },
+                "body": "Changed",
+                "createdAt": 1765000000000
+              }
+            ]
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "imported": 0,
+              "updated": 0,
+              "skipped": 1,
+              "failed": []
+            }
+          }
+        },
+        {
+          "operation": "sites.importComments",
+          "args": {
+            "siteId": {
+              "$ref": "site.id"
+            },
+            "comments": [
+              {
+                "id": "e",
+                "thread": {
+                  "key": "t"
+                },
+                "author": {
+                  "id": "u",
+                  "name": "A"
+                },
+                "body": "  ",
+                "createdAt": 1765000000000
+              }
+            ]
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "imported": 1,
+              "updated": 0,
+              "skipped": 0,
+              "failed": []
+            }
+          }
+        },
+        {
+          "operation": "comments.list",
+          "args": {
+            "siteId": {
+              "$ref": "site.id"
+            },
+            "status": "deleted"
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 2,
+              "items.0.body": "",
+              "items.1.body": ""
             }
           }
         }
@@ -7376,7 +7878,8 @@
           "args": {
             "assetId": {
               "$ref": "filed.id"
-            }
+            },
+            "permanent": true
           },
           "expect": {
             "httpStatus": 200
@@ -9747,6 +10250,22 @@
             }
           },
           "expect": {
+            "error": {
+              "code": "asset/not-found",
+              "status": 404,
+              "kind": "not-found"
+            }
+          }
+        },
+        {
+          "operation": "assets.delete",
+          "args": {
+            "assetId": {
+              "$ref": "kept.id"
+            },
+            "permanent": true
+          },
+          "expect": {
             "httpStatus": 200,
             "result": {
               "asset": null
@@ -9758,7 +10277,8 @@
           "args": {
             "assetId": {
               "$ref": "kept.id"
-            }
+            },
+            "permanent": true
           },
           "expect": {
             "error": {
@@ -10112,6 +10632,27 @@
               }
             ],
             "operation": "delete"
+          },
+          "expect": {
+            "error": {
+              "code": "asset/not-found",
+              "status": 404,
+              "kind": "not-found"
+            }
+          }
+        },
+        {
+          "operation": "assets.batch",
+          "args": {
+            "assetIds": [
+              {
+                "$ref": "a.id"
+              },
+              {
+                "$ref": "b.id"
+              }
+            ],
+            "operation": "delete-permanently"
           },
           "save": "purge",
           "expect": {
@@ -10759,6 +11300,38 @@
           },
           "expect": {
             "error": {
+              "code": "asset/not-found",
+              "status": 404,
+              "kind": "not-found"
+            }
+          }
+        },
+        {
+          "operation": "assets.delete",
+          "args": {
+            "assetId": {
+              "$ref": "binned.id"
+            },
+            "permanent": true
+          },
+          "expect": {
+            "error": {
+              "code": "auth/permission-denied",
+              "status": 403,
+              "kind": "permission-denied"
+            }
+          }
+        },
+        {
+          "operation": "assets.delete",
+          "args": {
+            "assetId": {
+              "$ref": "live.id"
+            },
+            "permanent": true
+          },
+          "expect": {
+            "error": {
               "code": "auth/permission-denied",
               "status": 403,
               "kind": "permission-denied"
@@ -10774,6 +11347,24 @@
               }
             ],
             "operation": "restore"
+          },
+          "expect": {
+            "error": {
+              "code": "auth/permission-denied",
+              "status": 403,
+              "kind": "permission-denied"
+            }
+          }
+        },
+        {
+          "operation": "assets.batch",
+          "args": {
+            "assetIds": [
+              {
+                "$ref": "live.id"
+              }
+            ],
+            "operation": "delete-permanently"
           },
           "expect": {
             "error": {
@@ -16345,6 +16936,198 @@
       ]
     },
     {
+      "name": "the auto-tag batch describes assets in place and autoTaggingStatus filters the list",
+      "mock": {
+        "moderate": {
+          "byName": {
+            "blocked.png": "blocked"
+          }
+        }
+      },
+      "steps": [
+        {
+          "operation": "assets.classify",
+          "args": {
+            "name": "plain.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            }
+          },
+          "save": "plain",
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "assets.classify",
+          "args": {
+            "name": "tagged.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "processingOptions": {
+              "features": {
+                "autoTagging": {
+                  "enabled": true
+                }
+              }
+            }
+          },
+          "save": "tagged",
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "assets.classify",
+          "args": {
+            "name": "blocked.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            }
+          },
+          "save": "blocked",
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "assets.update",
+          "args": {
+            "assetId": {
+              "$ref": "tagged.id"
+            },
+            "altText": "Edited"
+          },
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "assets.list",
+          "args": {
+            "filter": "autoTaggingStatus==null"
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 2
+            }
+          }
+        },
+        {
+          "operation": "assets.list",
+          "args": {
+            "filter": "autoTaggingStatus==done"
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 1,
+              "items.0.id": {
+                "$ref": "tagged.id"
+              }
+            }
+          }
+        },
+        {
+          "operation": "assets.batch",
+          "args": {
+            "assetIds": [
+              {
+                "$ref": "plain.id"
+              },
+              {
+                "$ref": "tagged.id"
+              },
+              {
+                "$ref": "blocked.id"
+              }
+            ],
+            "operation": "auto-tag"
+          },
+          "expect": {
+            "httpStatus": 202,
+            "result": {
+              "batchId": {
+                "$id": "batch"
+              },
+              "status": "queued",
+              "assetCount": 3
+            }
+          }
+        },
+        {
+          "operation": "assets.retrieve",
+          "args": {
+            "assetId": {
+              "$ref": "plain.id"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "id": {
+                "$ref": "plain.id"
+              },
+              "autoTaggingStatus": "done",
+              "autoTags": [
+                "mock",
+                "image"
+              ],
+              "altText": "A mock description of plain.png",
+              "classification.moderation.decision": "allowed"
+            }
+          }
+        },
+        {
+          "operation": "assets.retrieve",
+          "args": {
+            "assetId": {
+              "$ref": "tagged.id"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "autoTaggingStatus": "done",
+              "altText": "Edited"
+            }
+          }
+        },
+        {
+          "operation": "assets.list",
+          "args": {
+            "filter": "autoTaggingStatus==skipped"
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 1,
+              "items.0.id": {
+                "$ref": "blocked.id"
+              }
+            }
+          }
+        },
+        {
+          "operation": "assets.list",
+          "args": {
+            "filter": "autoTaggingStatus==null"
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 0
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "the completeProcessing option decides queued uploads before the next request",
       "mock": {
         "completeProcessing": true
@@ -18293,7 +19076,7 @@
           "expect": {
             "cdn": {
               "status": 403,
-              "code": "signed-url/invalid"
+              "code": "signed-url/signer-cannot-share"
             }
           }
         }
@@ -20209,6 +20992,13 @@
           "args": {
             "failure": "transport-error",
             "operation": "authors.deleteAvatar"
+          }
+        },
+        {
+          "operation": "mock.failNext",
+          "args": {
+            "failure": "transport-error",
+            "operation": "authors.updateProfile"
           }
         },
         {

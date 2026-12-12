@@ -9,6 +9,7 @@ export const API_ERROR_CODES = {
   ASSET_REGIONAL_EVIDENCE_REQUIRED: "asset/regional-evidence-required",
   SIGNED_URL_EXPIRED: "signed-url/expired",
   SIGNED_URL_INVALID: "signed-url/invalid",
+  SIGNED_URL_SIGNER_CANNOT_SHARE: "signed-url/signer-cannot-share",
   SIGNED_URL_NOT_GRANTED: "signed-url/not-granted",
   VALIDATION_INVALID_REQUEST: "validation/invalid-request",
   VALIDATION_INVALID_TYPE: "validation/invalid-type",
@@ -91,6 +92,8 @@ export const API_ERROR_CODES = {
   AUTHOR_STATUS_UNTIL_INVALID: "author/status-until-invalid",
   SITE_NOT_FOUND: "site/not-found",
   HUMAN_CHECK_REQUIRED: "human-check/required",
+  TURNSTILE_FAILED: "turnstile/failed",
+  TURNSTILE_UNAVAILABLE: "turnstile/unavailable",
   SITE_CHANGED: "site/changed",
   CUSTOM_DOMAIN_NOT_FOUND: "custom-domain/not-found",
   CUSTOM_DOMAIN_HOSTNAME_TAKEN: "custom-domain/hostname-taken",
@@ -115,6 +118,7 @@ export const API_ERROR_CODES = {
   COMMENTER_SESSION_INVALID: "commenter/session-invalid",
   COMMENTER_TOKEN_INVALID: "commenter/token-invalid",
   COMMENTER_TOKEN_EXPIRED: "commenter/token-expired",
+  COMMENTER_ERASED: "commenter/erased",
   COMMENTER_SIGN_IN_DISABLED: "commenter/sign-in-disabled",
   COMMENTER_EMAIL_CODE_INVALID: "commenter/email-code-invalid",
   COMMENTER_RESTRICTED: "commenter/restricted",
@@ -204,6 +208,10 @@ export const API_ERROR_DEFINITIONS: Record<ApiErrorCode, ApiErrorDefinition> = {
   "signed-url/invalid": {
     status: 403,
     message: "The signed asset URL's grant wasn't signed for this project, or was changed after signing. Use the URL as created, adding only resources, selectors and viewer claims.",
+  },
+  "signed-url/signer-cannot-share": {
+    status: 403,
+    message: "The API key that signed this URL can't share the asset: serving a signed URL needs the signing key's `assets:share` permission in the asset's folder. Sign it with a key that has that permission.",
   },
   "signed-url/not-granted": {
     status: 403,
@@ -533,6 +541,14 @@ export const API_ERROR_DEFINITIONS: Record<ApiErrorCode, ApiErrorDefinition> = {
     status: 403,
     message: "This site checks visitors are people before they comment or upload. Run the human check for `details.action`, exchange its token for a pass and retry with the pass.",
   },
+  "turnstile/failed": {
+    status: 403,
+    message: "The human check's token is missing, invalid, expired, already used or for another action. Run the check again and send its new token in the `x-turnstile-token` header.",
+  },
+  "turnstile/unavailable": {
+    status: 503,
+    message: "The human check can't be verified right now. Retry shortly.",
+  },
   "site/changed": {
     status: 409,
     message: "The site changed after you read it. Read it again and retry with its new `revision`.",
@@ -605,11 +621,11 @@ export const API_ERROR_DEFINITIONS: Record<ApiErrorCode, ApiErrorDefinition> = {
     status: 422,
     message: "Moderation refused this edit, so the comment keeps its earlier text. `details.categories` lists the categories it broke.",
   },
-  "comment/rate-limited": {
   "comment/removed-by-moderation": {
     status: 409,
     message: "Moderation removed this comment, so its status follows its upload's decision. Allow the upload (`details.assetId`) with a reviewer decision to bring the comment back.",
   },
+  "comment/rate-limited": {
     status: 429,
     message: "You're commenting too quickly. Wait a minute and try again.",
   },
@@ -628,6 +644,10 @@ export const API_ERROR_DEFINITIONS: Record<ApiErrorCode, ApiErrorDefinition> = {
   "commenter/token-expired": {
     status: 401,
     message: "The commenter token has expired. Sign a new one.",
+  },
+  "commenter/erased": {
+    status: 409,
+    message: "This reader's profile on the site was deleted, so a silent sign-in doesn't bring it back. Sign them in when they ask to.",
   },
   "commenter/sign-in-disabled": {
     status: 403,

@@ -207,35 +207,6 @@
         "signingSecret": "0f0cf99015b87fb626aac8b5174a54ffa8b571f61419a1e692d59022105218d1",
         "signature": "42f27e5cb068f6d0b3024e3b16bfa232beb55a6c930afa1246f5614229391d45"
       }
-    },
-    {
-      "name": "lifetime over an hour is signed for an hour",
-      "apiKey": "clsk_use_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHabcdef",
-      "options": {
-        "siteId": "site_00000000000000000001",
-        "user": {
-          "id": "user-42",
-          "name": "Priya"
-        },
-        "expiresInSeconds": 86400
-      },
-      "now": 1700000000000,
-      "expected": {
-        "token": "clct_eyJ2IjoxLCJzIjoic2l0ZV8wMDAwMDAwMDAwMDAwMDAwMDAwMSIsImsiOiJjbHNrX3VzZV9hYmNkIiwiZSI6MTcwMDAwMzYwMDAwMCwidSI6InVzZXItNDIiLCJuIjoiUHJpeWEifQ.42f27e5cb068f6d0b3024e3b16bfa232beb55a6c930afa1246f5614229391d45",
-        "expiresAt": 1700003600000,
-        "claims": {
-          "v": 1,
-          "s": "site_00000000000000000001",
-          "k": "clsk_use_abcd",
-          "e": 1700003600000,
-          "u": "user-42",
-          "n": "Priya"
-        },
-        "body": "eyJ2IjoxLCJzIjoic2l0ZV8wMDAwMDAwMDAwMDAwMDAwMDAwMSIsImsiOiJjbHNrX3VzZV9hYmNkIiwiZSI6MTcwMDAwMzYwMDAwMCwidSI6InVzZXItNDIiLCJuIjoiUHJpeWEifQ",
-        "bodyJson": "{\"v\":1,\"s\":\"site_00000000000000000001\",\"k\":\"clsk_use_abcd\",\"e\":1700003600000,\"u\":\"user-42\",\"n\":\"Priya\"}",
-        "signingSecret": "0f0cf99015b87fb626aac8b5174a54ffa8b571f61419a1e692d59022105218d1",
-        "signature": "42f27e5cb068f6d0b3024e3b16bfa232beb55a6c930afa1246f5614229391d45"
-      }
     }
   ],
   "rejections": [
@@ -275,6 +246,32 @@
           "name": "P"
         },
         "expiresInSeconds": 1.5
+      },
+      "error": "sdk/invalid-argument"
+    },
+    {
+      "name": "lifetime over an hour",
+      "apiKey": "clsk_use_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHabcdef",
+      "options": {
+        "siteId": "site_00000000000000000001",
+        "user": {
+          "id": "u",
+          "name": "P"
+        },
+        "expiresInSeconds": 3601
+      },
+      "error": "sdk/invalid-argument"
+    },
+    {
+      "name": "email that isn't an email address",
+      "apiKey": "clsk_use_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHabcdef",
+      "options": {
+        "siteId": "site_00000000000000000001",
+        "user": {
+          "id": "u",
+          "name": "P",
+          "email": "priya at example.com"
+        }
       },
       "error": "sdk/invalid-argument"
     },

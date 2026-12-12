@@ -215,6 +215,7 @@ export type {
   TypedEvent,
   UpdateAssetOptions,
   UpdateAuthorOptions,
+  UpdateAuthorProfileOptions,
   UpdateCommentOptions,
   UpdateCommentThreadOptions,
   UpdateCustomDomainOptions,

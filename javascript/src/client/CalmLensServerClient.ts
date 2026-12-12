@@ -144,6 +144,7 @@ import type {
   SubmitAssetOptions,
   UpdateAssetOptions,
   UpdateAuthorOptions,
+  UpdateAuthorProfileOptions,
   UpdateCommentOptions,
   UpdateCommentThreadOptions,
   UpdateCustomDomainOptions,
@@ -1578,6 +1579,25 @@ export default class CalmLensServerClient {
           requestOptions,
           "DELETE",
           `${authorPath(authorId)}/avatar`,
+        );
+      },
+
+      /**
+       * Turns a reader's reply emails on or off, such as from your site's own notification
+       * settings. Turn them on only with the reader's consent. Only readers of hosted Comments have
+       * a profile.
+       */
+      updateProfile: async (
+        options: UpdateAuthorProfileOptions,
+        requestOptions?: RequestOptions,
+      ): Promise<CalmLensResponse<Author>> => {
+        const { authorId, ...body } = checked("authors.updateProfile", options);
+        return this.#send(
+          "authors.updateProfile",
+          requestOptions,
+          "PATCH",
+          `${authorPath(authorId)}/profile`,
+          { body },
         );
       },
 

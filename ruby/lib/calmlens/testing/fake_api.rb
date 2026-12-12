@@ -48,7 +48,8 @@ module CalmLens
     # @!attribute comments [Hash{String => Hash}] comments by ID, with their `commenterId` and the
     #   source `importId` of an imported one.
     # @!attribute commenters [Hash{String => Hash}] Comments readers (author profiles) by ID, with their `subject`,
-    #   `sso:<user ID>` (an import's source author ID).
+    #   `sso:<user ID>` (an import's source author ID) or `email:<SHA-256 of the email>` (an import's
+    #   author with only an email).
     State = Struct.new(:assets, :folders, :content, :events, :lenses, :uploads, :idempotency, :authors, :hash_lists,
                        :hash_list_entries, :sites, :domains, :comment_threads, :comments, :commenters, keyword_init: true)
 
@@ -1048,6 +1049,7 @@ module CalmLens
         in ['GET', ['authors', String => author_id, 'export']] then export_author(author_id)
         # The mock keeps no pictures, so there is none to remove.
         in ['DELETE', ['authors', String => author_id, 'avatar']] then show_author(find_author(author_id))
+        in ['PATCH', ['authors', String => author_id, 'profile']] then update_author_profile(author_id, json)
         # The mock keeps no comments sessions, so there is none to end.
         in ['DELETE', ['authors', String => author_id, 'sessions']] then find_author(author_id) && {}
         in ['GET', ['sites']] then list_sites(query)
@@ -3071,21 +3073,64 @@ module CalmLens
         invalid!('validation/invalid-value', 'status', status) unless status.nil? || AUTHOR_STATUSES.include?(status)
         site_id = query['siteId']
         find_site(site_id) if site_id
+        external_id, email = author_filters(query)
         count_strikes
         activity = site_id ? site_author_activity(site_id) : {}
-        items = @state.authors.values.select { |stored| status.nil? || stored['status'] == status }
+        items = @state.authors.values.select do |stored|
+          (status.nil? || stored['status'] == status) && author_matches?(stored['authorId'], external_id, email)
+        end
         if site_id
           items = items.filter_map do |stored|
             site = activity[stored['authorId']]
             site && stored.merge('strikes' => site['strikes'], 'createdAt' => site['firstSeenAt'], 'lastSeenAt' => site['lastSeenAt'])
           end
         end
-        result = page(items, query, "authors:#{@project_id}:#{status}:#{site_id}",
+        result = page(items, query, "authors:#{@project_id}:#{status}:#{site_id}:#{external_id}:#{email}",
                       fields: %w[lastSeenAt createdAt strikes id], default: { 'field' => 'lastSeenAt', 'direction' => 'desc' })
         result.merge('items' => result['items'].map do |row|
           shown = show_author(@state.authors[row['authorId']], counted: true)
           site_id ? shown.merge('site' => activity[row['authorId']]) : shown
         end)
+      end
+
+      # The list's `externalId` and `email` filters, checked as the API's query schema does; the email
+      # is trimmed and lowercased.
+      def author_filters(query)
+        external_id = query['externalId']
+        invalid!('validation/too-small', 'externalId', external_id) if external_id && js_length(external_id) < 1
+        invalid!('validation/too-big', 'externalId', external_id) if external_id && js_length(external_id) > 300
+        email = query['email']&.strip&.downcase
+        invalid!('validation/invalid-format', 'email', email) if email && !email.match?(/\A[^\s@]+@[^\s@]+\.[^\s@]+\z/)
+        invalid!('validation/too-big', 'email', email) if email && js_length(email) > 320
+        [external_id, email]
+      end
+
+      # Readers match the filters by their profile (both when both are given), and with `externalId`
+      # alone so does the author your uploads name with it.
+      def author_matches?(author_id, external_id, email)
+        return true if external_id.nil? && email.nil?
+
+        profile = author_profile(author_id)
+        return true if profile && (external_id.nil? || profile['externalId'] == external_id) &&
+                       (email.nil? || profile['email'] == email)
+
+        email.nil? && author_id == external_id
+      end
+
+      # `PATCH /projects/:projectId/authors/:authorId/profile`: sets a reader's `replyEmails`. An
+      # author without a profile (one only uploads name) is `author/not-found`.
+      def update_author_profile(author_id, json)
+        json = {} unless json.is_a?(Hash)
+        unknown = json.keys.find { |key| key != 'replyEmails' }
+        invalid!('validation/unknown-field', '', json, key: unknown) if unknown
+        reply_emails = json.fetch('replyEmails', MockValidation::ABSENT)
+        invalid!('validation/invalid-type', 'replyEmails', reply_emails) unless [true, false].include?(reply_emails)
+        stored = find_author(author_id)
+        commenter = @state.commenters[author_id]
+        fail!(ErrorCodes::AUTHOR_NOT_FOUND) unless commenter
+
+        commenter['replyEmails'] = reply_emails
+        show_author(stored)
       end
 
       # Each author's uploads on a site, counted from the project's uploads since the author's record
@@ -3616,13 +3661,15 @@ module CalmLens
       def check_import_author(value, path)
         author = check_object(value, path)
         reject_unknown_keys(author, path, %w[id name email])
-        id = check_source_id(MockValidation.at(author, 'id'), "#{path}.id")
+        id = author['id'].nil? ? nil : check_source_id(author['id'], "#{path}.id")
         name = check_text(MockValidation.at(author, 'name'), "#{path}.name", 0, COMMENTER_NAME_MAX_LENGTH)
         email = nil
         unless author['email'].nil?
           email = check_text(author['email'], "#{path}.email", 0, 320).downcase
           invalid!('validation/invalid-format', "#{path}.email", email) unless email.match?(/\A[^\s@]+@[^\s@]+\.[^\s@]+\z/)
         end
+        # A guest known only by their email address belongs to whoever signs in with it.
+        invalid!('validation/invalid-value', "#{path}.id", MockValidation.at(author, 'id')) if id.nil? && email.nil?
         { 'id' => id, 'name' => name, 'email' => email }
       end
 
@@ -3712,10 +3759,11 @@ module CalmLens
         thread
       end
 
-      # The site's commenter for an imported author, by `sso:<author ID>`: created on first use, else
-      # their name is replaced, their email when the line has one, and `lastSeenAt` rises.
+      # The site's commenter for an imported author, by `sso:<author ID>`, or
+      # `email:<lowercase hex SHA-256 of the email>` for an author with no ID: created on first use,
+      # else their name is replaced, their email when the line has one, and `lastSeenAt` rises.
       def import_commenter(site_id, author, seen_at)
-        subject = "sso:#{author['id']}"
+        subject = author['id'] ? "sso:#{author['id']}" : "email:#{Digest::SHA256.hexdigest(author['email'])}"
         name = author['name'].empty? ? 'Reader' : author['name']
         existing = @state.commenters.each_value.find { |item| item['siteId'] == site_id && item['subject'] == subject }
         if existing
@@ -4041,7 +4089,7 @@ module CalmLens
         # Like the CDN, a grant works only while its key may share the asset's folder. The mock's
         # default key has no grants and may share every asset, as a server integration's key can.
         if grant && !@grants.empty? && !permits?('assets:share', item['folderId'])
-          return error(ErrorCodes::SIGNED_URL_INVALID, "The signed asset URL's grant is invalid", status: 403)
+          return error(ErrorCodes::SIGNED_URL_SIGNER_CANNOT_SHARE, "The API key that signed this URL can't share the asset", status: 403)
         end
 
         refused = refuse_viewer(item, resource, grant, headers, lens, options)

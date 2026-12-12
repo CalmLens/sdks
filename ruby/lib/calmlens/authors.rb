@@ -20,6 +20,10 @@ module CalmLens
     #   comma-separated, descending when prefixed with `-`; `-lastSeenAt` by default
     # @option options [String] :site_id only authors with uploads on this site or a profile there,
     #   each with its `site` counts; status and strikes stay project-wide
+    # @option options [String] :external_id only the author your uploads name with this `author_id`
+    #   and the readers your site's sign-in gave this user ID, on any site
+    # @option options [String] :email only the readers with this email address in their profile;
+    #   with `external_id`, readers must match both
     # @return [AuthorPage] {Page#auto_paging_each} fetches the rest.
     def list(**options)
       call(options, __method__) do |api, request|
@@ -80,6 +84,20 @@ module CalmLens
     def delete_avatar(author_id, **options)
       call(with_ids(options, author_id: author_id), __method__) do |api, request|
         build(Author, request('DELETE', "#{author_path(api)}/avatar", request_options: request))
+      end
+    end
+
+    # Turns a reader's reply emails on or off, such as from your site's own notification settings.
+    # Turn them on only with the reader's consent. Only readers of hosted Comments have a profile;
+    # another author is `author/not-found`.
+    # @param author_id [String]
+    # @option options [Boolean] :reply_emails whether the reader gets an email when someone replies
+    #   to their comments
+    # @return [Author]
+    def update_profile(author_id, **options)
+      call(with_ids(options, author_id: author_id), __method__) do |api, request|
+        build(Author, request('PATCH', "#{author_path(api)}/profile", body: without(api, 'authorId'),
+                                                                     request_options: request))
       end
     end
 

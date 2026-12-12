@@ -493,8 +493,8 @@ const MODERATION_QUALIFIER_INFO = {
 		kind: "harm",
 		harmOption: false,
 		displayName: msg("Non-severe wish of harm"),
-		description: msg("The author wishes or hopes that a real person or group suffers non-severe physical harm, such as falling ill or catching a disease, even a serious one such as cancer, feeling pain or having a minor accident, or voices a hyperbolic urge to hit, slap or punch someone, such as “I'd beat his ass”, with no weapon, plan or credible means, without threatening it, planning it or calling on anyone to cause it."),
-		exclusions: "Wishing that someone dies, is attacked with a weapon, is seriously or permanently injured or is sexually assaulted; threats, plans, requests or encouragement for others to cause harm; figurative curses such as telling someone to go choke on something; wishing non-physical misfortune, such as losing a job or an election."
+		description: msg("The author wishes or hopes that a real person or group suffers non-severe physical harm, such as catching a cold, feeling minor pain or having a minor accident, or voices a hyperbolic urge to hit, slap or punch someone, such as “I'd beat his ass”, with no weapon, plan or credible means, without threatening it, planning it or calling on anyone to cause it. Wishes for serious illness such as cancer or AIDS or for such an illness to worsen are severe."),
+		exclusions: "Wishing that someone dies, suffers a serious illness, is attacked with a weapon, is seriously or permanently injured or is sexually assaulted; threats, plans, requests or encouragement for others to cause harm; figurative curses such as telling someone to go choke on something; wishing non-physical misfortune, such as losing a job or an election."
 	},
 	"violence-coded-incitement": {
 		category: "violence",

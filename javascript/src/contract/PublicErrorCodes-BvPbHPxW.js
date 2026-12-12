@@ -320,6 +320,11 @@ const PUBLIC_ERROR_CODES = {
 		defaultMessage: "The signed asset URL's grant wasn't signed for this project, or was changed after signing. Use the URL as created, adding only resources, selectors and viewer claims.",
 		status: 403
 	}),
+	SIGNED_URL_SIGNER_CANNOT_SHARE: new ErrorCode({
+		id: "signed-url/signer-cannot-share",
+		defaultMessage: "The API key that signed this URL can't share the asset: serving a signed URL needs the signing key's `assets:share` permission in the asset's folder. Sign it with a key that has that permission.",
+		status: 403
+	}),
 	SIGNED_URL_NOT_GRANTED: new ErrorCode({
 		id: "signed-url/not-granted",
 		defaultMessage: "This signed asset URL doesn't grant what the request asks for: the original file needs a URL signed for the original resource, and a URL signed for a lens serves only that lens's rendered and preview images, without overlays of its own. Sign a URL for what you serve.",
@@ -730,6 +735,16 @@ const PUBLIC_ERROR_CODES = {
 		defaultMessage: "This site checks visitors are people before they comment or upload. Run the human check for `details.action`, exchange its token for a pass and retry with the pass.",
 		status: 403
 	}),
+	TURNSTILE_FAILED: new ErrorCode({
+		id: "turnstile/failed",
+		defaultMessage: "The human check's token is missing, invalid, expired, already used or for another action. Run the check again and send its new token in the `x-turnstile-token` header.",
+		status: 403
+	}),
+	TURNSTILE_UNAVAILABLE: new ErrorCode({
+		id: "turnstile/unavailable",
+		defaultMessage: "The human check can't be verified right now. Retry shortly.",
+		status: 503
+	}),
 	SITE_CHANGED: new ErrorCode({
 		id: "site/changed",
 		defaultMessage: "The site changed after you read it. Read it again and retry with its new `revision`.",
@@ -820,6 +835,11 @@ const PUBLIC_ERROR_CODES = {
 		defaultMessage: "Moderation refused this edit, so the comment keeps its earlier text. `details.categories` lists the categories it broke.",
 		status: 422
 	}),
+	COMMENT_REMOVED_BY_MODERATION: new ErrorCode({
+		id: "comment/removed-by-moderation",
+		defaultMessage: "Moderation removed this comment, so its status follows its upload's decision. Allow the upload (`details.assetId`) with a reviewer decision to bring the comment back.",
+		status: 409
+	}),
 	COMMENT_RATE_LIMITED: new ErrorCode({
 		id: "comment/rate-limited",
 		defaultMessage: "You're commenting too quickly. Wait a minute and try again.",
@@ -844,6 +864,11 @@ const PUBLIC_ERROR_CODES = {
 		id: "commenter/token-expired",
 		defaultMessage: "The commenter token has expired. Sign a new one.",
 		status: 401
+	}),
+	COMMENTER_ERASED: new ErrorCode({
+		id: "commenter/erased",
+		defaultMessage: "This reader's profile on the site was deleted, so a silent sign-in doesn't bring it back. Sign them in when they ask to.",
+		status: 409
 	}),
 	COMMENTER_SIGN_IN_DISABLED: new ErrorCode({
 		id: "commenter/sign-in-disabled",

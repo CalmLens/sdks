@@ -11,10 +11,12 @@ module CalmLens
     TOKEN_PREFIX = 'clct_'
     SIGNING_CONTEXT = 'calmlens-commenter-token:v1:'
     DEFAULT_TTL_SECONDS = 600
-    # A longer lifetime signs for this long, as CalmLens does.
+    # The longest lifetime; a longer one is refused, as CalmLens refuses it.
     MAX_TTL_SECONDS = 3600
     # The longest user ID, in UTF-16 code units as the API counts them.
     MAX_USER_ID_LENGTH = 256
+    # The longest email address.
+    MAX_EMAIL_LENGTH = 320
 
     # @api private
     def initialize(session, api_key)
@@ -29,8 +31,8 @@ module CalmLens
     #   picture's URL and an email address for reply emails. CalmLens imports the picture once per
     #   URL, moderates it and serves it from its CDN; a picture the commenter uploaded themselves
     #   takes precedence
-    # @option options [Integer] :expires_in_seconds how long the token can sign in, 1 or more
-    #   (default 600); a lifetime over an hour signs for an hour
+    # @option options [Integer] :expires_in_seconds how long the token can sign in, 1 to 3600
+    #   (default 600)
     # @return [SignedCommenterToken] `token` and `expires_at` (milliseconds since the Unix epoch)
     def sign(**options)
       call(options, __method__) { CommenterTokens.sign_at(@api_key, options, now: (Time.now.to_f * 1000).to_i) }
@@ -52,11 +54,15 @@ module CalmLens
       raise Internal.invalid('user.name must be a string') unless name.is_a?(String)
 
       ttl = api.fetch('expiresInSeconds', DEFAULT_TTL_SECONDS)
-      raise Internal.invalid('expiresInSeconds must be a whole number of seconds, at least 1') unless ttl.is_a?(Integer) && ttl >= 1
+      unless ttl.is_a?(Integer) && ttl.between?(1, MAX_TTL_SECONDS)
+        raise Internal.invalid("expiresInSeconds must be a whole number of seconds, 1 to #{MAX_TTL_SECONDS}")
+      end
 
       avatar_url = optional_text(user['avatarUrl'], 'user.avatarUrl')
       email = optional_text(user['email'], 'user.email')
-      expires_at = now + ([ttl, MAX_TTL_SECONDS].min * 1000)
+      raise Internal.invalid('user.email must be an email address') if email && !email_address?(email)
+
+      expires_at = now + (ttl * 1000)
       claims = { 'v' => 1, 's' => site_id, 'k' => UploadTokens.key_prefix(api_key), 'e' => expires_at, 'u' => user_id, 'n' => name }
       claims['a'] = avatar_url if avatar_url
       claims['m'] = email if email
@@ -72,6 +78,10 @@ module CalmLens
 
       value
     end
+
+    # One `@` with text either side, no whitespace, at most 320 characters.
+    # @api private
+    def self.email_address?(text) = text.length <= MAX_EMAIL_LENGTH && text.match?(/\A[^\s@]+@[^\s@]+\z/)
 
     # @api private
     def self.utf16_length(text) = text.encode(Encoding::UTF_16LE).bytesize / 2

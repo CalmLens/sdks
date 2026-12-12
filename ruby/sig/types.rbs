@@ -330,7 +330,8 @@ module CalmLens
     id: String,
     ?parent_id: String?,
     thread: { key: String, ?url: String?, ?title: String? },
-    author: { id: String, name: String, ?email: String? },
+    # `id`, `email` or both: an author with only an email belongs to whoever signs in with it.
+    author: { ?id: String?, name: String, ?email: String? },
     body: String,
     # When it was posted, in milliseconds since the Unix epoch.
     created_at: Integer,

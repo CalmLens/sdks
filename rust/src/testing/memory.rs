@@ -164,7 +164,7 @@ pub(super) struct QueuedFailure {
 /// reports them (`assets.create`, `assets.uploadPart`, `ensureLenses`), and as every SDK's mock
 /// names them, plus the helpers that send their requests (`assets.waitForDecision`,
 /// `assets.iterate`).
-pub(super) const OPERATIONS: [&str; 111] = [
+pub(super) const OPERATIONS: [&str; 112] = [
     "assets.create",
     "assets.classify",
     "text.classify",
@@ -206,6 +206,7 @@ pub(super) const OPERATIONS: [&str; 111] = [
     "authors.delete",
     "authors.export",
     "authors.deleteAvatar",
+    "authors.updateProfile",
     "authors.endSessions",
     "sites.list",
     "sites.iterate",
@@ -678,6 +679,20 @@ fn validation_for(
 }
 /// A query parameter the API's schema refuses, with its value as the API's query schema reads it:
 /// a numeric string is a number, but it stays the string sent when the field refuses its type.
+/// Whether `text` is an email address as the API's schema reads one: no whitespace, one `@`,
+/// and a dot with text either side in the domain.
+fn is_email_address(text: &str) -> bool {
+    let Some((local, domain)) = text.split_once('@') else {
+        return false;
+    };
+    !local.is_empty()
+        && !text.chars().any(char::is_whitespace)
+        && !domain.contains('@')
+        && domain
+            .char_indices()
+            .any(|(at, c)| c == '.' && at > 0 && at + 1 < domain.len())
+}
+
 fn query_validation(code: IssueCode, path: &str, value: Option<&String>) -> Failure {
     let read = value.map(|value| match code {
         IssueCode::InvalidType => Value::String(value.clone()),
@@ -3134,6 +3149,9 @@ impl Backend {
                         let index = self.author_index(&route[1])?;
                         Ok(self.author_json(&self.storage.authors[index]))
                     }
+                    ("PATCH", _) if matches!(route, [authors, _, profile] if authors == "authors" && profile == "profile") => {
+                        self.update_author_profile(&route[1], body)
+                    }
                     // The mock keeps no comments sessions, so there is none to end.
                     ("DELETE", _) if matches!(route, [authors, _, sessions] if authors == "authors" && sessions == "sessions") =>
                     {
@@ -4457,6 +4475,52 @@ impl Backend {
             return Err(query_validation(IssueCode::InvalidValue, "status", status));
         }
         let site_id = self.site_filter(q, site)?;
+        let external_id = q.get("externalId");
+        if external_id.is_some_and(|id| id.is_empty()) {
+            return Err(query_validation(
+                IssueCode::TooSmall,
+                "externalId",
+                external_id,
+            ));
+        }
+        if external_id.is_some_and(|id| id.encode_utf16().count() > 300) {
+            return Err(query_validation(
+                IssueCode::TooBig,
+                "externalId",
+                external_id,
+            ));
+        }
+        let email = q.get("email").map(|email| email.trim().to_lowercase());
+        if email.as_ref().is_some_and(|email| !is_email_address(email)) {
+            return Err(query_validation(
+                IssueCode::InvalidFormat,
+                "email",
+                email.as_ref(),
+            ));
+        }
+        if email
+            .as_ref()
+            .is_some_and(|email| email.encode_utf16().count() > 320)
+        {
+            return Err(query_validation(IssueCode::TooBig, "email", email.as_ref()));
+        }
+        // Readers match `externalId` and `email` by their profile (both when both are given), and
+        // with `externalId` alone so does the author your uploads name with it.
+        let matches = |author_id: &str| {
+            if external_id.is_none() && email.is_none() {
+                return true;
+            }
+            let profile = self.author_profile(author_id);
+            if !profile.is_null()
+                && external_id.is_none_or(|id| profile["externalId"] == id.as_str())
+                && email
+                    .as_ref()
+                    .is_none_or(|email| profile["email"] == email.as_str())
+            {
+                return true;
+            }
+            email.is_none() && external_id.is_some_and(|id| id == author_id)
+        };
         let size = bounded(q.get("pageSize"), 50, 1, 100, "pageSize")?;
         let mut ordering = parse_sort(q, &["lastSeenAt", "createdAt", "strikes", "id"], 2)?
             .filter(|sort| !sort.is_empty())
@@ -4473,6 +4537,7 @@ impl Backend {
             .filter(|author| {
                 author["projectId"] == project
                     && status.is_none_or(|status| author["status"] == status.as_str())
+                    && matches(author["authorId"].as_str().unwrap_or_default())
             })
             .filter_map(|author| {
                 let mut sortable = author.clone();
@@ -4489,9 +4554,11 @@ impl Backend {
             })
             .collect();
         let scope = format!(
-            "authors:{project}:{}:{}",
+            "authors:{project}:{}:{}:{}:{}",
             site_id.map(String::as_str).unwrap_or_default(),
-            status.map(String::as_str).unwrap_or_default()
+            status.map(String::as_str).unwrap_or_default(),
+            external_id.map(String::as_str).unwrap_or_default(),
+            email.as_deref().unwrap_or_default()
         );
         let mut page = keyset_page(
             authors.iter().collect(),
@@ -4527,6 +4594,29 @@ impl Backend {
             }
             _ => Err(unknown_route()),
         }
+    }
+    /// `PATCH /projects/:projectId/authors/:authorId/profile`: sets a reader's `replyEmails`. An
+    /// author without a profile (one only uploads name) is `author/not-found`.
+    fn update_author_profile(
+        &mut self,
+        author_id: &str,
+        body: Map<String, Value>,
+    ) -> Outcome<Value> {
+        if let Some(unknown) = body.keys().find(|key| key.as_str() != "replyEmails") {
+            return Err(unknown_field("", unknown));
+        }
+        let Some(reply_emails) = body.get("replyEmails").and_then(Value::as_bool) else {
+            return Err(validation(
+                IssueCode::InvalidType,
+                "replyEmails",
+                body.get("replyEmails"),
+            ));
+        };
+        let index = self.author_index(author_id)?;
+        if !self.set_reply_emails(author_id, reply_emails) {
+            return Err(fail(ErrorCode::AuthorNotFound, "Author not found"));
+        }
+        Ok(self.author_json(&self.storage.authors[index]))
     }
     /// `GET /projects/:projectId/authors/:authorId/signals`: the mock records no bot or spam
     /// signals, so a known author's list is empty.
@@ -5722,9 +5812,9 @@ impl Backend {
             )
         {
             return custom(
-                ErrorCode::SignedUrlInvalid.as_str(),
+                ErrorCode::SignedUrlSignerCannotShare.as_str(),
                 403,
-                "The signed asset URL's grant is invalid",
+                "The API key that signed this URL can't share the asset",
             )
             .response();
         }
@@ -6137,6 +6227,7 @@ impl Backend {
             ("DELETE", ["projects", _, "authors", _]) => "authors.delete",
             ("GET", ["projects", _, "authors", _, "export"]) => "authors.export",
             ("DELETE", ["projects", _, "authors", _, "avatar"]) => "authors.deleteAvatar",
+            ("PATCH", ["projects", _, "authors", _, "profile"]) => "authors.updateProfile",
             ("DELETE", ["projects", _, "authors", _, "sessions"]) => "authors.endSessions",
             ("GET", ["projects", _, "sites"]) => "sites.list",
             ("POST", ["projects", _, "sites"]) => "sites.create",

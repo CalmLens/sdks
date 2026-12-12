@@ -323,12 +323,14 @@ type ListSiteAssetsOptions struct {
 // ListSiteAuthorsOptions selects a page of the authors with uploads on one site. The other
 // fields work as in ListAuthorsOptions.
 type ListSiteAuthorsOptions struct {
-	SiteID   string       `json:"siteId"`
-	Cursor   string       `json:"cursor,omitempty"`
-	PageSize int          `json:"pageSize,omitempty"`
-	Status   AuthorStatus `json:"status,omitempty"`
-	Sort     string       `json:"sort,omitempty"`
-	Params   `json:"-"`
+	SiteID     string       `json:"siteId"`
+	Cursor     string       `json:"cursor,omitempty"`
+	PageSize   int          `json:"pageSize,omitempty"`
+	Status     AuthorStatus `json:"status,omitempty"`
+	Sort       string       `json:"sort,omitempty"`
+	ExternalID string       `json:"externalId,omitempty"`
+	Email      string       `json:"email,omitempty"`
+	Params     `json:"-"`
 }
 
 // ListSiteUploadersOptions selects a page of one site's uploaders. The other fields work as in
@@ -359,17 +361,23 @@ func (o CommentImportThread) MarshalJSON() ([]byte, error) {
 	return json.Marshal(body)
 }
 
-// CommentImportAuthor is an imported comment's author, by their ID in the other comment system:
-// each ID becomes one commenter of the site.
+// CommentImportAuthor is an imported comment's author. ID is the author's user ID on your site,
+// the user.id your commenter tokens give: their comments then belong to the reader who signs in
+// with that account. Leave it empty for a guest with an email address, whose comments then belong
+// to the reader who signs in with that address by email code. Email is their email address, for
+// reply emails; required without an ID.
 type CommentImportAuthor struct {
-	ID    string        `json:"id"`
+	ID    string        `json:"id,omitempty"`
 	Name  string        `json:"name"`
 	Email Patch[string] `json:"email"`
 }
 
-// MarshalJSON encodes ID, Name and the fields that are set.
+// MarshalJSON encodes Name, ID when it isn't empty and the fields that are set.
 func (o CommentImportAuthor) MarshalJSON() ([]byte, error) {
-	body := map[string]any{"id": o.ID, "name": o.Name}
+	body := map[string]any{"name": o.Name}
+	if o.ID != "" {
+		body["id"] = o.ID
+	}
 	o.Email.put(body, "email")
 	return json.Marshal(body)
 }

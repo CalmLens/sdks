@@ -1025,6 +1025,32 @@ class StatefulMockTest {
       assertEquals(List.of(CommentStatus.DELETED, ""), List.of(erased.getStatus(), erased.getBody()));
   }
 
+  /**
+   * An imported author with no ID is the reader {@code email:<SHA-256 of their email>}, and an
+   * author with neither an ID nor an email is refused.
+   */
+  @Test void importedGuestsAreReadersByEmail() throws Exception {
+    MockCalmLensServerClient mock = new MockCalmLensServerClient(deterministic());
+    Site site = site(mock);
+    CommentImportLineParams.Builder line = CommentImportLineParams.builder().setId("c1").setBody("Hi")
+        .setThread(CommentImportThreadParams.builder().setKey("post-1").build()).setCreatedAt(java.time.Instant.ofEpochMilli(1_600_000_000_000L));
+    mock.client().sites().importComments(site.getId(), CommentImportParams.builder().setComments(List.of(
+        line.setAuthor(CommentImportAuthorParams.builder().setName("Guest").setEmail("Guest@Example.com").build()).build())).build());
+    String expected = "email:" + java.util.HexFormat.of().formatHex(
+        java.security.MessageDigest.getInstance("SHA-256").digest("guest@example.com".getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+    mock.withStorage(storage -> assertEquals(List.of(expected),
+        storage.commenters.values().stream().map(commenter -> commenter.get("subject").getAsString()).toList()));
+    String authorId = mock.client().comments().list(site.getId()).getItems().get(0).getAuthor().getId();
+    AuthorProfile profile = mock.client().authors().retrieve(authorId).getProfile().orElseThrow();
+    assertEquals(List.of(Optional.empty(), Optional.of("guest@example.com")), List.of(profile.getExternalId(), profile.getEmail()));
+
+    CalmLensException refused = assertThrows(CalmLensException.class, () -> mock.client().sites().importComments(site.getId(), CommentImportParams.builder()
+        .setComments(List.of(line.setId("c2").setAuthor(CommentImportAuthorParams.builder().setName("Nobody").build()).build())).build()));
+    assertEquals(ErrorCodes.VALIDATION_INVALID_REQUEST, refused.getCode());
+    assertEquals(List.of(List.of("comments.0.author.id", "validation/invalid-value")), ((List<?>) refused.getDetails().get("issues")).stream()
+        .map(issue -> List.of(((java.util.Map<?, ?>) issue).get("path"), ((java.util.Map<?, ?>) issue).get("code"))).toList());
+  }
+
   /** An author only uploads name has no profile. */
   @Test void uploadAuthorsHaveNoProfile() {
     MockCalmLensServerClient mock = new MockCalmLensServerClient(deterministic());

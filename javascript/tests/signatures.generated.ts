@@ -163,6 +163,7 @@ export function checkSignatures(client: CalmLensServerClient): void {
   // @ts-expect-error assets.delete requires assetId
   void client.assets.delete({});
   void client.assets.delete({"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4"});
+  void client.assets.delete({"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4","permanent":true});
   void client.assets.restore({"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4"});
   // @ts-expect-error assets.restore requires assetId
   void client.assets.restore({});
@@ -185,12 +186,14 @@ export function checkSignatures(client: CalmLensServerClient): void {
   void client.assets.batch({"assetIds":["asset-1","a/b?c#d"]});
   void client.assets.batch({"assetIds":["asset_e5Gm2Rk8XqT3wLp9VbN4"],"operation":"remove-content"});
   void client.assets.batch({"assetIds":["asset-1","a/b?c#d"],"operation":"delete"});
+  void client.assets.batch({"assetIds":["asset-1","a/b?c#d"],"operation":"delete-permanently"});
   void client.assets.batch({"assetIds":["asset-1","a/b?c#d"],"operation":"restore"});
   void client.assets.batch({"assetIds":["asset-1","a/b?c#d"],"operation":"remove-content"});
   void client.assets.batch({"assetIds":["asset-1","a/b?c#d"],"operation":"add-tags"});
   void client.assets.batch({"assetIds":["asset-1","a/b?c#d"],"operation":"remove-tags"});
   void client.assets.batch({"assetIds":["asset-1","a/b?c#d"],"operation":"move"});
   void client.assets.batch({"assetIds":["asset-1","a/b?c#d"],"operation":"update-metadata"});
+  void client.assets.batch({"assetIds":["asset-1","a/b?c#d"],"operation":"auto-tag"});
   void client.assets.batch({"assetIds":["asset-1","a/b?c#d"],"operation":"remove-content","tags":["example"]});
   void client.assets.batch({"assetIds":["asset-1","a/b?c#d"],"operation":"remove-content","folderId":"fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P"});
   void client.assets.batch({"assetIds":["asset-1","a/b?c#d"],"operation":"remove-content","metadata":[{"id":"example","value":{"example":"example"}}]});
@@ -233,6 +236,8 @@ export function checkSignatures(client: CalmLensServerClient): void {
   void client.authors.list({"status":"watched"});
   void client.authors.list({"status":"suspended"});
   void client.authors.list({"status":"banned"});
+  void client.authors.list({"externalId":"example"});
+  void client.authors.list({"email":"person@example.com"});
   void client.authors.list({"sort":"createdAt"});
   void client.authors.retrieve({"authorId":"example"});
   // @ts-expect-error authors.retrieve requires authorId
@@ -267,6 +272,13 @@ export function checkSignatures(client: CalmLensServerClient): void {
   // @ts-expect-error authors.deleteAvatar requires authorId
   void client.authors.deleteAvatar({});
   void client.authors.deleteAvatar({"authorId":"example"});
+  void client.authors.updateProfile({"authorId":"example","replyEmails":false});
+  // @ts-expect-error authors.updateProfile requires authorId
+  void client.authors.updateProfile({"replyEmails":false});
+  // @ts-expect-error authors.updateProfile requires replyEmails
+  void client.authors.updateProfile({"authorId":"example"});
+  void client.authors.updateProfile({"authorId":"example","replyEmails":false});
+  void client.authors.updateProfile({"authorId":"example","replyEmails":true});
   void client.authors.endSessions({"authorId":"example"});
   // @ts-expect-error authors.endSessions requires authorId
   void client.authors.endSessions({});
@@ -345,6 +357,8 @@ export function checkSignatures(client: CalmLensServerClient): void {
   void client.sites.listAuthors({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C","status":"watched","sort":"-strikes"});
   void client.sites.listAuthors({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C","status":"suspended","sort":"-strikes"});
   void client.sites.listAuthors({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C","status":"banned","sort":"-strikes"});
+  void client.sites.listAuthors({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C","status":"banned","sort":"-strikes","externalId":"example"});
+  void client.sites.listAuthors({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C","status":"banned","sort":"-strikes","email":"person@example.com"});
   void client.sites.listAuthors({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C","status":"banned","sort":"createdAt"});
   void client.sites.listUploaders({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C"});
   // @ts-expect-error sites.listUploaders requires siteId
@@ -358,11 +372,12 @@ export function checkSignatures(client: CalmLensServerClient): void {
   void client.sites.importComments({"comments":[{"id":"c-1","thread":{"key":"article-1842","url":"https://dailybugle.example/1842","title":"News"},"author":{"id":"u-7","name":"Priya","email":"priya@example.com"},"body":"Great piece.","createdAt":1765000000000},{"id":"c-2","parentId":"c-1","thread":{"key":"article-1842"},"author":{"id":"u-8","name":"Sam"},"body":"Agreed.","createdAt":1765000100000,"status":"removed"}]});
   // @ts-expect-error sites.importComments requires comments
   void client.sites.importComments({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C"});
-  void client.sites.importComments({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C","comments":[{"id":"c-1","thread":{"key":"article-1842","url":"https://dailybugle.example/1842","title":"News"},"author":{"id":"u-7","name":"Priya","email":"priya@example.com"},"body":"Great piece.","createdAt":1765000000000},{"id":"c-2","parentId":"c-1","thread":{"key":"article-1842"},"author":{"id":"u-8","name":"Sam"},"body":"Agreed.","createdAt":1765000100000,"status":"removed"}],"classify":true});
-  void client.sites.importComments({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C","comments":[{"id":"example","parentId":"example","thread":{"key":"example","url":"https://example.com","title":"example"},"author":{"id":"example","name":"example","email":"person@example.com"},"body":"example","createdAt":1,"status":"published"}],"classify":true});
-  void client.sites.importComments({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C","comments":[{"id":"example","parentId":"example","thread":{"key":"example","url":"https://example.com","title":"example"},"author":{"id":"example","name":"example","email":"person@example.com"},"body":"example","createdAt":1,"status":"removed"}],"classify":true});
-  void client.sites.importComments({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C","comments":[{"id":"example","parentId":"example","thread":{"key":"example","url":"https://example.com","title":"example"},"author":{"id":"example","name":"example","email":"person@example.com"},"body":"example","createdAt":1,"status":"deleted"}],"classify":true});
-  void client.sites.importComments({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C","comments":[{"id":"c-1","thread":{"key":"article-1842","url":"https://dailybugle.example/1842","title":"News"},"author":{"id":"u-7","name":"Priya","email":"priya@example.com"},"body":"Great piece.","createdAt":1765000000000},{"id":"c-2","parentId":"c-1","thread":{"key":"article-1842"},"author":{"id":"u-8","name":"Sam"},"body":"Agreed.","createdAt":1765000100000,"status":"removed"}],"classify":true});
+  void client.sites.importComments({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C","comments":[{"id":"c-1","thread":{"key":"article-1842","url":"https://dailybugle.example/1842","title":"News"},"author":{"id":"u-7","name":"Priya","email":"priya@example.com"},"body":"Great piece.","createdAt":1765000000000},{"id":"c-2","parentId":"c-1","thread":{"key":"article-1842"},"author":{"id":"u-8","name":"Sam"},"body":"Agreed.","createdAt":1765000100000,"status":"removed"}],"classify":true,"update":true});
+  void client.sites.importComments({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C","comments":[{"id":"example","parentId":"example","thread":{"key":"example","url":"https://example.com","title":"example"},"author":{"id":"example","name":"example","email":"person@example.com"},"body":"example","createdAt":631152000000,"status":"published"}],"classify":true,"update":true});
+  void client.sites.importComments({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C","comments":[{"id":"example","parentId":"example","thread":{"key":"example","url":"https://example.com","title":"example"},"author":{"id":"example","name":"example","email":"person@example.com"},"body":"example","createdAt":631152000000,"status":"removed"}],"classify":true,"update":true});
+  void client.sites.importComments({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C","comments":[{"id":"example","parentId":"example","thread":{"key":"example","url":"https://example.com","title":"example"},"author":{"id":"example","name":"example","email":"person@example.com"},"body":"example","createdAt":631152000000,"status":"deleted"}],"classify":true,"update":true});
+  void client.sites.importComments({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C","comments":[{"id":"c-1","thread":{"key":"article-1842","url":"https://dailybugle.example/1842","title":"News"},"author":{"id":"u-7","name":"Priya","email":"priya@example.com"},"body":"Great piece.","createdAt":1765000000000},{"id":"c-2","parentId":"c-1","thread":{"key":"article-1842"},"author":{"id":"u-8","name":"Sam"},"body":"Agreed.","createdAt":1765000100000,"status":"removed"}],"classify":true,"update":true});
+  void client.sites.importComments({"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C","comments":[{"id":"c-1","thread":{"key":"article-1842","url":"https://dailybugle.example/1842","title":"News"},"author":{"id":"u-7","name":"Priya","email":"priya@example.com"},"body":"Great piece.","createdAt":1765000000000},{"id":"c-2","parentId":"c-1","thread":{"key":"article-1842"},"author":{"id":"u-8","name":"Sam"},"body":"Agreed.","createdAt":1765000100000,"status":"removed"}],"classify":true,"update":true});
   void client.domains.list({});
   void client.domains.list({"cursor":"example"});
   void client.domains.list({"pageSize":1});
@@ -630,6 +645,8 @@ export function checkSignatures(client: CalmLensServerClient): void {
   void client.events.list({"cursor":"123_abc","pageSize":100,"types":["author.profile-changed"]});
   void client.events.list({"cursor":"123_abc","pageSize":100,"types":["author.deleted"]});
   void client.events.list({"cursor":"123_abc","pageSize":100,"types":["comment.posted"]});
+  void client.events.list({"cursor":"123_abc","pageSize":100,"types":["comment.published"]});
+  void client.events.list({"cursor":"123_abc","pageSize":100,"types":["comment.deleted"]});
   void client.events.list({"cursor":"123_abc","pageSize":100,"types":["comment.removed"]});
   void client.events.list({"cursor":"123_abc","pageSize":100,"types":["comment.restored"]});
   void client.events.list({"cursor":"123_abc","pageSize":100,"types":["comment.featured"]});

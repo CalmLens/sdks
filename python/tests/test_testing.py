@@ -1011,6 +1011,19 @@ class MockProjectConfigurationTests(unittest.TestCase):
         self.assertEqual((replaced["id"], replaced["revision"]), (first["id"], 2))
         self.assertEqual((replaced["visibility"], replaced["maxSizeInBytes"]), ("private", None))
 
+    def test_an_imported_guest_with_only_an_email_is_a_reader_by_that_email(self) -> None:
+        line = {"id": "c1", "thread": {"key": "post-1"}, "body": "Hello", "created_at": 1_700_000_000_000,
+                "author": {"name": "Guest", "email": "Guest@Example.com"}}
+        self.assertEqual(self.client.sites.import_comments(site_id=self.site, comments=[line])["imported"], 1)
+        readers = self.client.authors.list(email="guest@example.com")["items"]
+        self.assertEqual([(reader["profile"]["name"], reader["profile"]["externalId"]) for reader in readers],
+                         [("Guest", None)])
+        with self.assertRaises(CalmLensAPIError) as raised:
+            self.client.sites.import_comments(site_id=self.site, comments=[
+                {**line, "id": "c2", "author": {"name": "Nobody"}}])
+        self.assertEqual([(issue["path"], issue["code"]) for issue in raised.exception.details["issues"]],
+                         [("comments.0.author.id", "validation/invalid-value")])
+
     def test_an_uploader_must_belong_to_one_of_the_projects_sites(self) -> None:
         with self.assertRaises(CalmLensAPIError) as raised:
             self.client.uploaders.ensure(uploaders=[{"key": "avatars", "siteId": "site_missing", "name": "Avatars"}])

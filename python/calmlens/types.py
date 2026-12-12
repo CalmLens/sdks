@@ -173,7 +173,8 @@ KnownEventType = Literal["asset.uploaded", "asset.classified", "asset.region-res
                          "asset.review-requested", "asset.reported", "asset.review-completed", "asset.hash-matched",
                          "usage.free-uploads-exhausted", "usage.uploads-paused", "uploader.daily-limit-reached",
                          "author.status-changed", "author.signal-detected", "author.profile-changed", "author.deleted",
-                         "comment.posted", "comment.removed", "comment.restored", "comment.featured",
+                         "comment.posted", "comment.published", "comment.deleted", "comment.removed",
+                         "comment.restored", "comment.featured",
                          "comment-thread.closed", "comment-thread.reopened", "comment-site.import-completed",
                          "project.member-joined", "project.member-removed", "project.member-left",
                          "project.member-role-changed", "project.invitation-sent", "project.transferred",
@@ -198,7 +199,7 @@ EventFactKey = Union[Literal[
     "key-id", "key-name", "created-by-name", "revoked-by-name", "deleted-by-name", "connector-id",
     "connector-name", "connector-type", "consecutive-failures", "last-error", "author-id", "status-until",
     "strikes", "signal", "outcome", "asset-id", "replaced-by-asset-id", "changes", "source", "name", "avatar-url",
-    "deleted-by", "thread-id", "thread-key", "comment-id", "parent-id", "removed-by", "imported", "skipped",
+    "reply-emails", "deleted-by", "thread-id", "thread-key", "comment-id", "parent-id", "comment-count", "removed-by", "imported", "skipped",
     "failed", "test",
 ], str]
 #: A registered fact value: text, an integer count, a time in epoch milliseconds (such as
@@ -1965,12 +1966,17 @@ class CommentImportThreadParams(_CommentImportThreadRequired, total=False):
 
 
 class _CommentImportAuthorRequired(TypedDict):
-    #: The author's ID in the source system: one commenter per ID.
-    id: str
     name: str
 
 
 class CommentImportAuthorParams(_CommentImportAuthorRequired, total=False):
+    """An imported comment's author: their ``id``, their ``email``, or both."""
+    #: The author's user ID on your site, the ``user.id`` your commenter tokens give: their
+    #: comments then belong to the reader who signs in with that account. Leave it out for a guest
+    #: with an email address, whose comments then belong to the reader who signs in with that
+    #: address by email code.
+    id: Optional[str]
+    #: Their email address, for reply emails; required without an ``id``.
     email: Optional[str]
 
 

@@ -27,11 +27,13 @@ final class Authors extends Resource
      * `createdAt`, `strikes` and `id`, descending when prefixed with `-`) says otherwise. `status`
      * matches the stored status, so check each author's `status`. Pass the page's `nextCursor` as
      * `cursor` and a `pageSize` (1 to 100, 50 by default). `siteId` keeps the authors seen on that
-     * site, its readers included.
+     * site, its readers included. `externalId` keeps the author your uploads name with that
+     * `authorId` and the readers your site's sign-in gave that user ID, on any site; `email` the
+     * readers with that email address in their profile. With both, readers must match both.
      *
      * @param array{
      *     cursor?: string, pageSize?: int, status?: 'active'|'watched'|'suspended'|'banned', sort?: string,
-     *     siteId?: string,
+     *     siteId?: string, externalId?: string, email?: string,
      * } $params
      * @param RequestOptions $requestOptions
      * @return Collection<Author>
@@ -134,6 +136,22 @@ final class Authors extends Resource
         [$api, $request] = $this->split($params, __FUNCTION__, $requestOptions);
         $path = $this->authorPath($api) . '/avatar';
         return $this->model(Author::class, $this->session->request('DELETE', $path, options: $request));
+    }
+
+    /**
+     * Turns a reader's reply emails on or off, such as from your site's own notification settings.
+     * Turn them on only with the reader's consent. Only readers of hosted Comments have a profile;
+     * another author is `author/not-found`.
+     *
+     * @param array{authorId: string, replyEmails: bool} $params
+     * @param RequestOptions $requestOptions
+     * @return Author
+     */
+    public function updateProfile(array $params, array $requestOptions = []): Author
+    {
+        [$api, $request] = $this->split($params, __FUNCTION__, $requestOptions);
+        $path = $this->authorPath($api) . '/profile';
+        return $this->model(Author::class, $this->session->request('PATCH', $path, body: (object) $api, options: $request));
     }
 
     /**

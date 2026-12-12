@@ -29,6 +29,7 @@ final class AssetFilters
         'tags' => ['kind' => 'list', 'nullable' => false, 'operators' => ['=in=', '=out=']],
         'autoTags' => ['kind' => 'list', 'nullable' => false, 'operators' => ['=in=', '=out=']],
         'altText' => ['kind' => 'text', 'nullable' => true, 'operators' => ['==', '!=', '>', '>=', '<', '<=', '=in=', '=out=']],
+        'autoTaggingStatus' => ['kind' => 'text', 'nullable' => true, 'operators' => ['==', '!=', '>', '>=', '<', '<=', '=in=', '=out=']],
         'visibility' => ['kind' => 'text', 'nullable' => true, 'operators' => ['==', '!=', '>', '>=', '<', '<=', '=in=', '=out=']],
         'upload.status' => ['kind' => 'text', 'nullable' => false, 'operators' => ['==', '!=', '>', '>=', '<', '<=', '=in=', '=out=']],
         'upload.updatedAt' => ['kind' => 'number', 'nullable' => true, 'operators' => ['==', '!=', '>', '>=', '<', '<=', '=in=', '=out=']],

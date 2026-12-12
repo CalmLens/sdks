@@ -1,4 +1,4 @@
-import "./Asset-DWeOp0Oo.js";
+import "./Asset-CaTZMnJ3.js";
 import * as zod from "zod";
 /**
  * CalmLens Comments: hosted comment threads for a site's pages. Every comment (and each edit) is an
@@ -337,7 +337,7 @@ declare const COMMENT_IMPORT_LINE_SCHEMA: zod.ZodObject<{
     title: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
   }, zod.core.$strict>;
   author: zod.ZodObject<{
-    id: zod.ZodString;
+    id: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     name: zod.ZodString;
     email: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
   }, zod.core.$strict>;
@@ -360,7 +360,7 @@ declare const COMMENT_IMPORT_BODY_SCHEMA: zod.ZodObject<{
       title: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     }, zod.core.$strict>;
     author: zod.ZodObject<{
-      id: zod.ZodString;
+      id: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
       name: zod.ZodString;
       email: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     }, zod.core.$strict>;
@@ -372,11 +372,13 @@ declare const COMMENT_IMPORT_BODY_SCHEMA: zod.ZodObject<{
       removed: "removed";
     }>>;
   }, zod.core.$strict>>;
+  update: zod.ZodOptional<zod.ZodBoolean>;
   classify: zod.ZodOptional<zod.ZodBoolean>;
 }, zod.core.$strict>;
 type CommentImportBody = zod.infer<typeof COMMENT_IMPORT_BODY_SCHEMA>;
 declare const COMMENT_IMPORT_RESULT_SCHEMA: zod.ZodObject<{
   imported: zod.ZodNumber;
+  updated: zod.ZodNumber;
   skipped: zod.ZodNumber;
   failed: zod.ZodArray<zod.ZodObject<{
     id: zod.ZodString;

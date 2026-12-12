@@ -87,6 +87,12 @@ pub(crate) const ASSET_FILTER_FIELDS: &[(&str, &str, bool, &[&str])] = &[
         &["==", "!=", ">", ">=", "<", "<=", "=in=", "=out="],
     ),
     (
+        "autoTaggingStatus",
+        "text",
+        true,
+        &["==", "!=", ">", ">=", "<", "<=", "=in=", "=out="],
+    ),
+    (
         "visibility",
         "text",
         true,

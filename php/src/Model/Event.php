@@ -57,6 +57,8 @@ final class Event extends CalmLensObject
     public const TYPE_AUTHOR_PROFILE_CHANGED = 'author.profile-changed';
     public const TYPE_AUTHOR_DELETED = 'author.deleted';
     public const TYPE_COMMENT_POSTED = 'comment.posted';
+    public const TYPE_COMMENT_PUBLISHED = 'comment.published';
+    public const TYPE_COMMENT_DELETED = 'comment.deleted';
     public const TYPE_COMMENT_REMOVED = 'comment.removed';
     public const TYPE_COMMENT_RESTORED = 'comment.restored';
     public const TYPE_COMMENT_FEATURED = 'comment.featured';

@@ -1,16 +1,16 @@
 import { n as metaStore } from "./esm-EXxDXn3p.js";
 import { t as docPropertyInfo } from "./DocMetaTypes-Cu9F_Rmr.js";
-import { n as idField, o as primaryIdField, t as EXAMPLE_IDS } from "./Ids-DoIzlNM3.js";
+import { n as idField, o as primaryIdField, t as EXAMPLE_IDS } from "./Ids-il9p2JQC.js";
 import { t as lazySchema } from "./LazySchema-BKMpWIaF.js";
 import { t as msg } from "./Messages-CAx0COI8.js";
-import "./Comments-ovFM1Vxy.js";
+import "./Comments-CtAxAEXv.js";
 import { t as CLASSIFICATION_CATEGORIES } from "./ModerationCategories-CRBcFHLU.js";
 import { t as hmacSha256Hex } from "./CryptoUtils-BLCa-oZe.js";
 import "./SharedConstants-CH8DiJ5i.js";
-import { r as MODERATION_QUALIFIERS } from "./TestRegionalActions-CVAuq1Iz.js";
+import { r as MODERATION_QUALIFIERS } from "./TestRegionalActions-tKrOtma2.js";
 import { t as JURISDICTION_SCHEMA } from "./Jurisdiction-CNOTHhYA.js";
-import { n as saneStringField, r as updatedAtField, t as createdAtField } from "./ZodUtils-DdEMz_Cc.js";
-import { t as ACCESS_ROLE_SCHEMA } from "./Permissions-CoUIQqRO.js";
+import { n as saneStringField, r as updatedAtField, t as createdAtField } from "./ZodUtils-V_ZIPt0d.js";
+import { t as ACCESS_ROLE_SCHEMA } from "./Permissions-ijYvuj7a.js";
 import "./ModerationContextLimits-Dk5YDtLQ.js";
 import * as zod from "zod";
 // packages/shared/src/Actor.ts
@@ -432,6 +432,27 @@ const PRESENTATION_MIME_TYPES = [
 	"application/vnd.oasis.opendocument.presentation"
 ];
 [...SPREADSHEET_MIME_TYPES, ...PRESENTATION_MIME_TYPES];
+// packages/shared/src/Connection.ts
+/**
+* The chat platforms CalmLens hosts a bot for (docs/hosted-bots.md). Each slug is also the
+* integration's (`sdks/<slug>`, `/docs/integrations/<slug>`, `<SLUG>_INTEGRATION_READY`).
+*/
+const CONNECTION_PLATFORMS = [
+	"discord",
+	"twitch",
+	"youtube-live",
+	"kick",
+	"telegram"
+];
+const CONNECTION_PLATFORM_SCHEMA = /* @__PURE__ */ lazySchema(() => zod.enum(CONNECTION_PLATFORMS));
+/** Why a connection needs attention. */
+const CONNECTION_STATUS_REASONS = [
+	"bot-removed",
+	"missing-permissions",
+	"token-revoked",
+	"api-key-revoked"
+];
+const CONNECTION_STATUS_REASON_SCHEMA = /* @__PURE__ */ lazySchema(() => zod.enum(CONNECTION_STATUS_REASONS));
 // packages/shared/src/ConnectorType.ts
 /** Where a connector delivers events. Kept apart from `Connector.ts`, which the event catalog can't import. */
 const CONNECTOR_TYPE_SCHEMA = /* @__PURE__ */ lazySchema(() => zod.enum([
@@ -444,7 +465,7 @@ const CONNECTOR_TYPE_SCHEMA = /* @__PURE__ */ lazySchema(() => zod.enum([
 const PROJECT_MEMBER_ROLE_SCHEMA = /* @__PURE__ */ lazySchema(() => zod.enum([...ACCESS_ROLE_SCHEMA.options, "reviewer"]));
 // packages/shared/src/EventCatalog.ts
 const EVENT_SEVERITY_SCHEMA = /* @__PURE__ */ lazySchema(() => zod.enum(["low", "high"]));
-msg("Assets"), msg("Moderation"), msg("Usage"), msg("Team"), msg("API keys"), msg("Connectors");
+msg("Assets"), msg("Moderation"), msg("Usage"), msg("Team"), msg("API keys"), msg("Connectors"), msg("Integrations");
 const ASSET_TYPE_LABELS = {
 	image: msg("Image"),
 	video: msg("Video"),
@@ -964,6 +985,138 @@ const CONNECTOR_DISABLED = defineEventType({
 		connectorType: "webhook",
 		consecutiveFailures: 10,
 		lastError: "HTTP 500 Internal Server Error"
+	}
+});
+const CONNECTION_PLATFORM_LABELS = {
+	discord: msg("Discord"),
+	twitch: msg("Twitch"),
+	"youtube-live": msg("YouTube Live"),
+	kick: msg("Kick"),
+	telegram: msg("Telegram")
+};
+/** The facts every connection event carries. */
+const connectionFields = {
+	connectionId: field(() => idField("cnx"), {
+		label: msg("Connection ID"),
+		description: "ID of the connection.",
+		display: "code",
+		hidden: true
+	}),
+	platform: field(() => CONNECTION_PLATFORM_SCHEMA, {
+		label: msg("Platform"),
+		description: "The platform, such as `discord`.",
+		display: "enum",
+		valueLabels: CONNECTION_PLATFORM_LABELS
+	}),
+	connectionName: field(() => zod.string(), {
+		label: msg("Connected to"),
+		description: "The server or channel's name on the platform.",
+		display: "text"
+	})
+};
+const connectionExample = {
+	connectionId: EXAMPLE_IDS.cnx,
+	platform: "discord",
+	connectionName: "Example community"
+};
+const CONNECTION_CONNECTED = defineEventType({
+	id: "connection.connected",
+	name: msg("Integration connected"),
+	description: msg("CalmLens's bot was added to a server or channel, which it now moderates."),
+	category: "integrations",
+	severity: "low",
+	notify: true,
+	permission: "connectors:read",
+	enabled: false,
+	fields: connectionFields,
+	example: connectionExample
+});
+const CONNECTION_DISCONNECTED_REASON_LABELS = {
+	disconnected: msg("Disconnected"),
+	"bot-removed": msg("Bot removed"),
+	"missing-permissions": msg("Missing permissions"),
+	"token-revoked": msg("Access revoked"),
+	"api-key-revoked": msg("API key revoked")
+};
+const CONNECTION_DISCONNECTED = defineEventType({
+	id: "connection.disconnected",
+	name: msg("Integration disconnected"),
+	description: msg("CalmLens's bot stopped moderating a server or channel: someone disconnected it, removed the bot or revoked its access."),
+	category: "integrations",
+	severity: "high",
+	notify: true,
+	permission: "connectors:read",
+	enabled: false,
+	fields: {
+		...connectionFields,
+		reason: field(() => zod.union([zod.literal("disconnected"), CONNECTION_STATUS_REASON_SCHEMA]), {
+			label: msg("Reason"),
+			description: "Why: `disconnected` (from the portal), `bot-removed`, `missing-permissions`, `token-revoked` or `api-key-revoked`.",
+			display: "enum",
+			valueLabels: CONNECTION_DISCONNECTED_REASON_LABELS
+		})
+	},
+	example: {
+		...connectionExample,
+		reason: "bot-removed"
+	}
+});
+const CONNECTION_ACTIONS = ["message-deleted", "member-timed-out"];
+const CONNECTION_ACTION_TAKEN = defineEventType({
+	id: "connection.action-taken",
+	name: msg("Integration took action"),
+	description: msg("CalmLens's bot removed a message your policy doesn't allow, and timed out its author when that's on."),
+	category: "integrations",
+	severity: "low",
+	notify: false,
+	permission: "connectors:read",
+	enabled: false,
+	fields: {
+		...connectionFields,
+		actions: field(() => zod.array(zod.enum(CONNECTION_ACTIONS)), {
+			label: msg("Actions"),
+			description: "What the bot did: `message-deleted`, and `member-timed-out` when it timed out the author.",
+			display: "list",
+			valueLabels: {
+				"message-deleted": msg("Message deleted"),
+				"member-timed-out": msg("Member timed out")
+			}
+		}),
+		channelId: field(() => zod.string(), {
+			label: msg("Channel ID"),
+			description: "The platform's ID for the channel the message was posted in.",
+			display: "code"
+		}),
+		threadId: field(() => zod.string().nullable(), {
+			label: msg("Thread ID"),
+			description: "The platform's ID for the thread, or `null` when the message wasn't in one.",
+			display: "code"
+		}),
+		authorId: field(() => zod.string(), {
+			label: msg("Author ID"),
+			description: "The platform's ID for the message's author, also its CalmLens author ID.",
+			display: "code"
+		}),
+		messageUrl: field(() => zod.string().nullable(), {
+			label: msg("Message link"),
+			description: "A link to where the message was, or `null` when the platform has none.",
+			display: "text",
+			hidden: true
+		}),
+		timedOutUntil: field(() => zod.number().int().nullable(), {
+			label: msg("Timed out until"),
+			description: "When the author's timeout ends, in milliseconds since the Unix epoch, or `null` when they weren't timed out.",
+			display: "date"
+		})
+	},
+	example: {
+		...connectionExample,
+		actions: ["message-deleted", "member-timed-out"],
+		channelId: "1150000000000000001",
+		threadId: null,
+		authorId: "1150000000000000002",
+		messageUrl: "https://discord.com/channels/1150000000000000000/1150000000000000001/1150000000000000003",
+		timedOutUntil: 17672256e5
 	}
 });
 /** Project roles a member can hold; reviewers only exist while the human review beta is on. */
@@ -1505,7 +1658,8 @@ const AUTHOR_SIGNAL_DETECTED = defineEventType({
 });
 const AUTHOR_PROFILE_CHANGE_LABELS = {
 	name: msg("Name"),
-	avatar: msg("Picture")
+	avatar: msg("Picture"),
+	"reply-emails": msg("Reply emails")
 };
 const AUTHOR_PROFILE_SOURCE_LABELS = {
 	"sign-in": msg("Site sign-in"),
@@ -1520,7 +1674,7 @@ const readerSiteIdField = field(() => idField("site"), {
 const AUTHOR_PROFILE_CHANGED = defineEventType({
 	id: "author.profile-changed",
 	name: msg("Author profile updated"),
-	description: msg("A reader's profile on hosted Comments changed: their display name or picture, from your site's sign-in, from the reader, or from the project."),
+	description: msg("A reader's profile on hosted Comments changed: their display name, picture or reply-email setting, from your site's sign-in, from the reader, or from the project."),
 	category: "moderation",
 	severity: "low",
 	notify: false,
@@ -1533,9 +1687,13 @@ const AUTHOR_PROFILE_CHANGED = defineEventType({
 			display: "code"
 		}),
 		siteId: readerSiteIdField,
-		changes: field(() => zod.array(zod.enum(["name", "avatar"])), {
+		changes: field(() => zod.array(zod.enum([
+			"name",
+			"avatar",
+			"reply-emails"
+		])), {
 			label: msg("Changed"),
-			description: "What changed: `name`, `avatar`, or both.",
+			description: "What changed: any of `name`, `avatar` and `reply-emails`.",
 			display: "list",
 			valueLabels: AUTHOR_PROFILE_CHANGE_LABELS
 		}),
@@ -1545,7 +1703,7 @@ const AUTHOR_PROFILE_CHANGED = defineEventType({
 			"project"
 		]), {
 			label: msg("Source"),
-			description: "Where the change came from: `sign-in` for your site's sign-in token, `reader` for the reader in the widget, `project` for a member or API key.",
+			description: "Where the change came from: `sign-in` for your site's sign-in token, `reader` for the reader in the widget or a reply email's unsubscribe link, `project` for a member or API key.",
 			display: "enum",
 			valueLabels: AUTHOR_PROFILE_SOURCE_LABELS
 		}),
@@ -1558,6 +1716,11 @@ const AUTHOR_PROFILE_CHANGED = defineEventType({
 			label: msg("Picture"),
 			description: "The CDN URL of the reader's picture now, or null when they have none or it is still being checked.",
 			display: "text"
+		}),
+		replyEmails: field(() => zod.boolean(), {
+			label: msg("Reply emails"),
+			description: "Whether the reader gets reply emails now.",
+			display: "enum"
 		})
 	},
 	example: {
@@ -1566,7 +1729,8 @@ const AUTHOR_PROFILE_CHANGED = defineEventType({
 		changes: ["name"],
 		source: "sign-in",
 		name: "Priya",
-		avatarUrl: null
+		avatarUrl: null,
+		replyEmails: true
 	}
 });
 const AUTHOR_DELETED = defineEventType({
@@ -1654,6 +1818,11 @@ const commentFields = {
 	commentId: commentIdField,
 	authorId: commentAuthorIdField
 };
+const commentCountField = field(() => zod.number().int().nonnegative(), {
+	label: msg("Comment count"),
+	description: "The thread's comment count after this change: its published and limited comments and their replies, as readers see it.",
+	display: "number"
+});
 const commentExample = {
 	siteId: EXAMPLE_IDS.site,
 	threadId: EXAMPLE_IDS.cthr,
@@ -1677,12 +1846,52 @@ const COMMENT_POSTED = defineEventType({
 			description: "ID of the comment it replies to, or null for a top-level comment.",
 			display: "code"
 		}),
-		status: commentStatusField("`published` or `limited` when readers see it, `pending` while it waits for review, `removed` when moderation refused it.")
+		status: commentStatusField("`published` or `limited` when readers see it, `pending` while it waits for review, `removed` when moderation refused it."),
+		commentCount: commentCountField
 	},
 	example: {
 		...commentExample,
 		parentId: null,
-		status: "published"
+		status: "published",
+		commentCount: 12
+	}
+});
+const COMMENT_PUBLISHED = defineEventType({
+	id: "comment.published",
+	name: msg("Comment published"),
+	description: msg("A comment held for review was published: a reviewer or its moderation decision allowed it, so readers see it now."),
+	category: "moderation",
+	severity: "low",
+	notify: false,
+	permission: "comments:read",
+	enabled: true,
+	fields: {
+		...commentFields,
+		status: commentStatusField("`published`, or `limited` when readers see it with a limit."),
+		commentCount: commentCountField
+	},
+	example: {
+		...commentExample,
+		status: "published",
+		commentCount: 12
+	}
+});
+const COMMENT_DELETED = defineEventType({
+	id: "comment.deleted",
+	name: msg("Comment deleted"),
+	description: msg("A reader deleted their own comment in the widget. A comment with replies stays as a deleted placeholder."),
+	category: "moderation",
+	severity: "low",
+	notify: false,
+	permission: "comments:read",
+	enabled: true,
+	fields: {
+		...commentFields,
+		commentCount: commentCountField
+	},
+	example: {
+		...commentExample,
+		commentCount: 11
 	}
 });
 const COMMENT_REMOVED = defineEventType({
@@ -1704,11 +1913,13 @@ const COMMENT_REMOVED = defineEventType({
 				moderation: msg("Moderation"),
 				moderator: msg("Moderator")
 			}
-		})
+		}),
+		commentCount: commentCountField
 	},
 	example: {
 		...commentExample,
-		removedBy: "moderator"
+		removedBy: "moderator",
+		commentCount: 11
 	}
 });
 const COMMENT_RESTORED = defineEventType({
@@ -1722,11 +1933,13 @@ const COMMENT_RESTORED = defineEventType({
 	enabled: true,
 	fields: {
 		...commentFields,
-		status: commentStatusField("The comment's status now.")
+		status: commentStatusField("The comment's status now."),
+		commentCount: commentCountField
 	},
 	example: {
 		...commentExample,
-		status: "published"
+		status: "published",
+		commentCount: 12
 	}
 });
 const COMMENT_FEATURED = defineEventType({
@@ -2152,6 +2365,8 @@ const EVENT_TYPE_INFO = {
 	"author.profile-changed": AUTHOR_PROFILE_CHANGED,
 	"author.deleted": AUTHOR_DELETED,
 	"comment.posted": COMMENT_POSTED,
+	"comment.published": COMMENT_PUBLISHED,
+	"comment.deleted": COMMENT_DELETED,
 	"comment.removed": COMMENT_REMOVED,
 	"comment.restored": COMMENT_RESTORED,
 	"comment.featured": COMMENT_FEATURED,
@@ -2168,6 +2383,9 @@ const EVENT_TYPE_INFO = {
 	"api-key.revoked": API_KEY_REVOKED,
 	"api-key.deleted": API_KEY_DELETED,
 	"connector.disabled": CONNECTOR_DISABLED,
+	"connection.connected": CONNECTION_CONNECTED,
+	"connection.disconnected": CONNECTION_DISCONNECTED,
+	"connection.action-taken": CONNECTION_ACTION_TAKEN,
 	"appeal.submitted": defineEventType({
 		id: "appeal.submitted",
 		name: msg("Appeal submitted"),

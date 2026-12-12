@@ -14,6 +14,8 @@ error_codes! {
     SignedUrlExpired = "signed-url/expired", 403;
     /// `signed-url/invalid` (HTTP 403): The signed asset URL's grant wasn't signed for this project, or was changed after signing. Use the URL as created, adding only resources, selectors and viewer claims.
     SignedUrlInvalid = "signed-url/invalid", 403;
+    /// `signed-url/signer-cannot-share` (HTTP 403): The API key that signed this URL can't share the asset: serving a signed URL needs the signing key's `assets:share` permission in the asset's folder. Sign it with a key that has that permission.
+    SignedUrlSignerCannotShare = "signed-url/signer-cannot-share", 403;
     /// `signed-url/not-granted` (HTTP 403): This signed asset URL doesn't grant what the request asks for: the original file needs a URL signed for the original resource, and a URL signed for a lens serves only that lens's rendered and preview images, without overlays of its own. Sign a URL for what you serve.
     SignedUrlNotGranted = "signed-url/not-granted", 403;
     /// `validation/invalid-request` (HTTP 400): The request's parameters, query or body are invalid. details.issues lists each problem, with its path and issue code.
@@ -178,6 +180,10 @@ error_codes! {
     SiteNotFound = "site/not-found", 404;
     /// `human-check/required` (HTTP 403): This site checks visitors are people before they comment or upload. Run the human check for `details.action`, exchange its token for a pass and retry with the pass.
     HumanCheckRequired = "human-check/required", 403;
+    /// `turnstile/failed` (HTTP 403): The human check's token is missing, invalid, expired, already used or for another action. Run the check again and send its new token in the `x-turnstile-token` header.
+    TurnstileFailed = "turnstile/failed", 403;
+    /// `turnstile/unavailable` (HTTP 503): The human check can't be verified right now. Retry shortly.
+    TurnstileUnavailable = "turnstile/unavailable", 503;
     /// `site/changed` (HTTP 409): The site changed after you read it. Read it again and retry with its new `revision`.
     SiteChanged = "site/changed", 409;
     /// `custom-domain/not-found` (HTTP 404): Custom domain not found. Check the domain ID in the portal.
@@ -226,6 +232,8 @@ error_codes! {
     CommenterTokenInvalid = "commenter/token-invalid", 401;
     /// `commenter/token-expired` (HTTP 401): The commenter token has expired. Sign a new one.
     CommenterTokenExpired = "commenter/token-expired", 401;
+    /// `commenter/erased` (HTTP 409): This reader's profile on the site was deleted, so a silent sign-in doesn't bring it back. Sign them in when they ask to.
+    CommenterErased = "commenter/erased", 409;
     /// `commenter/sign-in-disabled` (HTTP 403): This site doesn't let readers sign in this way.
     CommenterSignInDisabled = "commenter/sign-in-disabled", 403;
     /// `commenter/email-code-invalid` (HTTP 400): That code isn't right or has expired. Ask for a new one.

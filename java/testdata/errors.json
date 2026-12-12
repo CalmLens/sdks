@@ -231,6 +231,39 @@
     }
   },
   {
+    "code": "signed-url/signer-cannot-share",
+    "status": 403,
+    "kind": "permission-denied",
+    "operation": "assets.retrieve",
+    "args": {
+      "assetId": "asset-1"
+    },
+    "response": {
+      "status": 403,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "req-signed-url-signer-cannot-share"
+      },
+      "body": {
+        "code": "signed-url/signer-cannot-share",
+        "message": "The API key that signed this URL can't share the asset: serving a signed URL needs the signing key's `assets:share` permission in the asset's folder. Sign it with a key that has that permission.",
+        "requestId": "req-signed-url-signer-cannot-share",
+        "details": {
+          "reason": "signed_url_signer_cannot_share"
+        }
+      }
+    },
+    "expected": {
+      "code": "signed-url/signer-cannot-share",
+      "status": 403,
+      "requestId": "req-signed-url-signer-cannot-share",
+      "retryAfter": null,
+      "details": {
+        "reason": "signed_url_signer_cannot_share"
+      }
+    }
+  },
+  {
     "code": "signed-url/not-granted",
     "status": 403,
     "kind": "permission-denied",
@@ -2938,6 +2971,72 @@
     }
   },
   {
+    "code": "turnstile/failed",
+    "status": 403,
+    "kind": "permission-denied",
+    "operation": "assets.retrieve",
+    "args": {
+      "assetId": "asset-1"
+    },
+    "response": {
+      "status": 403,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "req-turnstile-failed"
+      },
+      "body": {
+        "code": "turnstile/failed",
+        "message": "The human check's token is missing, invalid, expired, already used or for another action. Run the check again and send its new token in the `x-turnstile-token` header.",
+        "requestId": "req-turnstile-failed",
+        "details": {
+          "reason": "turnstile_failed"
+        }
+      }
+    },
+    "expected": {
+      "code": "turnstile/failed",
+      "status": 403,
+      "requestId": "req-turnstile-failed",
+      "retryAfter": null,
+      "details": {
+        "reason": "turnstile_failed"
+      }
+    }
+  },
+  {
+    "code": "turnstile/unavailable",
+    "status": 503,
+    "kind": "server",
+    "operation": "assets.retrieve",
+    "args": {
+      "assetId": "asset-1"
+    },
+    "response": {
+      "status": 503,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "req-turnstile-unavailable"
+      },
+      "body": {
+        "code": "turnstile/unavailable",
+        "message": "The human check can't be verified right now. Retry shortly.",
+        "requestId": "req-turnstile-unavailable",
+        "details": {
+          "reason": "turnstile_unavailable"
+        }
+      }
+    },
+    "expected": {
+      "code": "turnstile/unavailable",
+      "status": 503,
+      "requestId": "req-turnstile-unavailable",
+      "retryAfter": null,
+      "details": {
+        "reason": "turnstile_unavailable"
+      }
+    }
+  },
+  {
     "code": "site/changed",
     "status": 409,
     "kind": "conflict",
@@ -3728,6 +3827,39 @@
       "retryAfter": null,
       "details": {
         "reason": "commenter_token_expired"
+      }
+    }
+  },
+  {
+    "code": "commenter/erased",
+    "status": 409,
+    "kind": "conflict",
+    "operation": "assets.retrieve",
+    "args": {
+      "assetId": "asset-1"
+    },
+    "response": {
+      "status": 409,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "req-commenter-erased"
+      },
+      "body": {
+        "code": "commenter/erased",
+        "message": "This reader's profile on the site was deleted, so a silent sign-in doesn't bring it back. Sign them in when they ask to.",
+        "requestId": "req-commenter-erased",
+        "details": {
+          "reason": "commenter_erased"
+        }
+      }
+    },
+    "expected": {
+      "code": "commenter/erased",
+      "status": 409,
+      "requestId": "req-commenter-erased",
+      "retryAfter": null,
+      "details": {
+        "reason": "commenter_erased"
       }
     }
   },

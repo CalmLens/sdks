@@ -35,6 +35,7 @@ final class MockAssetFilters {
           Map.entry("tags", new Field("list", false, List.of("=in=", "=out="))),
           Map.entry("autoTags", new Field("list", false, List.of("=in=", "=out="))),
           Map.entry("altText", new Field("text", true, List.of("==", "!=", ">", ">=", "<", "<=", "=in=", "=out="))),
+          Map.entry("autoTaggingStatus", new Field("text", true, List.of("==", "!=", ">", ">=", "<", "<=", "=in=", "=out="))),
           Map.entry("visibility", new Field("text", true, List.of("==", "!=", ">", ">=", "<", "<=", "=in=", "=out="))),
           Map.entry("upload.status", new Field("text", false, List.of("==", "!=", ">", ">=", "<", "<=", "=in=", "=out="))),
           Map.entry("upload.updatedAt", new Field("number", true, List.of("==", "!=", ">", ">=", "<", "<=", "=in=", "=out="))),

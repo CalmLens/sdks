@@ -2466,6 +2466,8 @@ impl AuthorsClient<'_> {
         query.opt("status", options.status.as_ref().map(AuthorStatus::as_str));
         query.opt("sort", options.sort.as_ref());
         query.opt("siteId", options.site_id.as_ref());
+        query.opt("externalId", options.external_id.as_ref());
+        query.opt("email", options.email.as_ref());
         let request = self.0.prepare_for(
             "authors.list",
             Method::GET,
@@ -2543,6 +2545,18 @@ impl AuthorsClient<'_> {
                     .prepare_for("authors.deleteAvatar", Method::DELETE, &path, &[])?,
             )
             .await
+    }
+    /// Turns a reader's reply emails on or off, such as from your site's own notification
+    /// settings. Turn them on only with the reader's consent. Only readers of hosted Comments
+    /// have a profile; another author fails with `author/not-found`. Records an
+    /// `author.profile-changed` event when the setting changes.
+    pub async fn update_profile(&self, options: UpdateAuthorProfile) -> Result<Author> {
+        let path = format!("{}/profile", self.path(&options.author_id)?);
+        let request = self
+            .0
+            .prepare_for("authors.updateProfile", Method::PATCH, &path, &[])?
+            .json(&options)?;
+        self.0.call(request).await
     }
     /// Signs a reader of hosted Comments out everywhere, such as when they sign out of your site
     /// or their account is suspended: every comments session they hold ends at once, and they
@@ -2667,6 +2681,8 @@ impl SitesClient<'_> {
         query.opt("pageSize", options.page_size);
         query.opt("status", options.status.as_ref().map(AuthorStatus::as_str));
         query.opt("sort", options.sort.as_ref());
+        query.opt("externalId", options.external_id.as_ref());
+        query.opt("email", options.email.as_ref());
         let request = self
             .0
             .prepare_for("sites.listAuthors", Method::GET, &path, &query.0)?;
@@ -3749,10 +3765,24 @@ impl CommenterTokensClient<'_> {
 
 /// A commenter token's lifetime when the options give none, in seconds.
 const DEFAULT_COMMENTER_TOKEN_SECONDS: u32 = 10 * 60;
-/// The longest lifetime a commenter token signs for, in seconds; longer ones sign for this.
+/// The longest lifetime a commenter token signs for, in seconds; longer ones are refused.
 const MAX_COMMENTER_TOKEN_SECONDS: u32 = 60 * 60;
 /// The longest user ID a commenter token takes, in UTF-16 code units as the API counts them.
 const COMMENTER_TOKEN_USER_ID_MAX_LENGTH: usize = 256;
+/// The longest email address a commenter token takes.
+const COMMENTER_TOKEN_EMAIL_MAX_LENGTH: usize = 320;
+
+/// Whether `text` is one `@` with text either side, no whitespace and at most 320 characters.
+fn is_email_address(text: &str) -> bool {
+    let Some((local, domain)) = text.split_once('@') else {
+        return false;
+    };
+    !local.is_empty()
+        && !domain.is_empty()
+        && !domain.contains('@')
+        && text.chars().count() <= COMMENTER_TOKEN_EMAIL_MAX_LENGTH
+        && !text.chars().any(char::is_whitespace)
+}
 
 /// Signs a commenter token for `api_key` at `now` (epoch milliseconds).
 pub(crate) fn sign_commenter_token(
@@ -3777,14 +3807,18 @@ pub(crate) fn sign_commenter_token(
     let ttl = options
         .expires_in_seconds
         .unwrap_or(DEFAULT_COMMENTER_TOKEN_SECONDS);
-    if ttl < 1 {
+    if !(1..=MAX_COMMENTER_TOKEN_SECONDS).contains(&ttl) {
         return Err(invalid_argument(
-            "expires_in_seconds must be a whole number of seconds, at least 1",
+            "expires_in_seconds must be a whole number of seconds, 1 to 3600",
         ));
+    }
+    let email = user.email.as_deref().filter(|email| !email.is_empty());
+    if email.is_some_and(|email| !is_email_address(email)) {
+        return Err(invalid_argument("user.email must be an email address"));
     }
     let prefix_length = if api_key.starts_with("clsk_") { 13 } else { 8 };
     let prefix: String = api_key.chars().take(prefix_length).collect();
-    let expires_at = now + u64::from(ttl.min(MAX_COMMENTER_TOKEN_SECONDS)) * 1000;
+    let expires_at = now + u64::from(ttl) * 1000;
     // Field order and escaping as JavaScript's JSON.stringify writes them, which serde_json
     // matches, as for upload tokens.
     #[derive(Serialize)]
@@ -3808,7 +3842,7 @@ pub(crate) fn sign_commenter_token(
         u: &user.id,
         n: &user.name,
         a: user.avatar_url.as_deref().filter(|url| !url.is_empty()),
-        m: user.email.as_deref().filter(|email| !email.is_empty()),
+        m: email,
     };
     let body = base64::engine::general_purpose::URL_SAFE_NO_PAD
         .encode(serde_json::to_vec(&claims).map_err(|e| invalid_argument(e.to_string()))?);

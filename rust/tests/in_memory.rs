@@ -2453,3 +2453,62 @@ async fn site_lists_hold_the_site_uploads_authors_and_uploaders() {
         ["photos"]
     );
 }
+
+/// An imported guest known only by their email address is the reader of that address, and an
+/// author needs an ID, an email address or both.
+#[tokio::test]
+async fn imports_a_guest_by_email_and_refuses_an_author_with_neither() {
+    let mock = MockServerClient::in_memory(MockOptions::new()).unwrap();
+    let site_id = site(&mock).await;
+    let line = |id: &str, author: CommentImportAuthor| {
+        CommentImportLine::new(
+            id,
+            CommentImportThread::new("post-1"),
+            author,
+            "Hello",
+            1_765_000_000_000,
+        )
+    };
+    let guest = CommentImportAuthor::guest("Guest", "Guest@Example.com");
+    let imported = mock
+        .sites()
+        .import_comments(ImportComments::new(
+            site_id.clone(),
+            vec![line("c1", guest)],
+        ))
+        .await
+        .unwrap();
+    assert_eq!(imported.imported, 1);
+    let readers = mock
+        .authors()
+        .list(ListAuthors::new().email("guest@example.com"))
+        .await
+        .unwrap();
+    let profiles: Vec<_> = readers
+        .items
+        .iter()
+        .map(|author| {
+            let profile = author.profile.as_ref().unwrap();
+            (profile.name.clone(), profile.external_id.clone())
+        })
+        .collect();
+    assert_eq!(profiles, vec![("Guest".to_owned(), None)]);
+
+    let mut nobody = CommentImportAuthor::guest("Nobody", "x@example.com");
+    nobody.email = Default::default();
+    let error = mock
+        .sites()
+        .import_comments(ImportComments::new(site_id, vec![line("c2", nobody)]))
+        .await
+        .unwrap_err();
+    assert_eq!(
+        (
+            &error.details()["issues"][0]["path"],
+            &error.details()["issues"][0]["code"]
+        ),
+        (
+            &json!("comments.0.author.id"),
+            &json!(ErrorCode::ValidationInvalidValue.as_str())
+        )
+    );
+}

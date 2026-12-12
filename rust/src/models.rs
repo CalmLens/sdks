@@ -620,6 +620,10 @@ string_enum! {
         AuthorDeleted = "author.deleted",
         /// `comment.posted`: a reader posted a comment or reply on hosted Comments.
         CommentPosted = "comment.posted",
+        /// `comment.published`: a comment held for review was published.
+        CommentPublished = "comment.published",
+        /// `comment.deleted`: a reader deleted their own comment.
+        CommentDeleted = "comment.deleted",
         /// `comment.removed`.
         CommentRemoved = "comment.removed",
         /// `comment.restored`.
@@ -5460,6 +5464,8 @@ string_enum! {
         Name = "name",
         /// The `avatar-url` fact.
         AvatarUrl = "avatar-url",
+        /// The `reply-emails` fact.
+        ReplyEmails = "reply-emails",
         /// The `deleted-by` fact.
         DeletedBy = "deleted-by",
         /// The `thread-id` fact.
@@ -5470,6 +5476,8 @@ string_enum! {
         CommentId = "comment-id",
         /// The `parent-id` fact.
         ParentId = "parent-id",
+        /// The `comment-count` fact.
+        CommentCount = "comment-count",
         /// The `removed-by` fact.
         RemovedBy = "removed-by",
         /// The `imported` fact.
@@ -8249,6 +8257,14 @@ pub struct ListAuthors {
     /// status stay project-wide.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub site_id: Option<String>,
+    /// Only the author your uploads name with this `author_id`, and the readers your site's
+    /// sign-in gave this user ID (their `profile.external_id`) on any site.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub external_id: Option<String>,
+    /// Only the readers with this email address in their profile, on any site. With
+    /// `external_id`, readers must match both.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub email: Option<String>,
 }
 impl ListAuthors {
     /// Options with nothing set; set them with the methods below.
@@ -8281,6 +8297,17 @@ impl ListAuthors {
         self.site_id = Some(value.into());
         self
     }
+    /// Only the author your uploads name with this `author_id`, and the readers your site's
+    /// sign-in gave this user ID, on any site.
+    pub fn external_id(mut self, value: impl Into<String>) -> Self {
+        self.external_id = Some(value.into());
+        self
+    }
+    /// Only the readers with this email address in their profile, on any site.
+    pub fn email(mut self, value: impl Into<String>) -> Self {
+        self.email = Some(value.into());
+        self
+    }
 }
 
 /// Options for one page of the authors with uploads on one site, each with its `site` counts.
@@ -8307,6 +8334,14 @@ pub struct ListSiteAuthors {
     /// each descending when prefixed with `-`. Most recently seen first by default.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sort: Option<String>,
+    /// Only the author your uploads name with this `author_id`, and the readers your site's
+    /// sign-in gave this user ID, on any site.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub external_id: Option<String>,
+    /// Only the readers with this email address in their profile, on any site. With
+    /// `external_id`, readers must match both.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub email: Option<String>,
 }
 impl ListSiteAuthors {
     /// The first page of site `site_id`'s authors; set the rest with the methods below.
@@ -8317,6 +8352,8 @@ impl ListSiteAuthors {
             page_size: None,
             status: None,
             sort: None,
+            external_id: None,
+            email: None,
         }
     }
     /// The previous page's `next_cursor`; omit for the first page.
@@ -8338,6 +8375,17 @@ impl ListSiteAuthors {
     /// each descending when prefixed with `-`.
     pub fn sort(mut self, value: impl Into<String>) -> Self {
         self.sort = Some(value.into());
+        self
+    }
+    /// Only the author your uploads name with this `author_id`, and the readers your site's
+    /// sign-in gave this user ID, on any site.
+    pub fn external_id(mut self, value: impl Into<String>) -> Self {
+        self.external_id = Some(value.into());
+        self
+    }
+    /// Only the readers with this email address in their profile, on any site.
+    pub fn email(mut self, value: impl Into<String>) -> Self {
+        self.email = Some(value.into());
         self
     }
 }
@@ -8454,6 +8502,31 @@ impl UpdateAuthor {
     pub fn revision(mut self, value: u64) -> Self {
         self.revision = Some(value);
         self
+    }
+}
+
+/// A reader's new reply-email setting. Turn reply emails on only with the reader's consent.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct UpdateAuthorProfile {
+    /// The reader's author ID.
+    #[serde(skip_serializing)]
+    pub author_id: String,
+    /// Whether the reader gets an email when someone replies to their comments.
+    pub reply_emails: bool,
+}
+impl UpdateAuthorProfile {
+    /// Sets reader `author_id`'s reply emails on or off.
+    pub fn new(author_id: impl Into<String>, reply_emails: bool) -> Self {
+        Self {
+            author_id: author_id.into(),
+            reply_emails,
+        }
     }
 }
 
@@ -9515,7 +9588,8 @@ impl CommentImportThread {
     }
 }
 
-/// The author of an imported comment, found or created as the site's commenter by `id`.
+/// The author of an imported comment, found or created as the site's commenter by `id`, or by
+/// `email` for an author without one.
 #[cfg_attr(
     feature = "strict-contract",
     macro_rules_attribute::macro_rules_derive(described)
@@ -9524,11 +9598,15 @@ impl CommentImportThread {
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct CommentImportAuthor {
-    /// The author's ID in the other comment system, 1 to 256 characters.
-    pub id: String,
+    /// The author's user ID on your site, 1 to 256 characters: the `user.id` your commenter
+    /// tokens give, so their comments belong to the reader who signs in with that account. `None`
+    /// for a guest with an email address, whose comments belong to the reader who signs in with
+    /// that address by email code.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
     /// The name readers see, up to 64 characters.
     pub name: String,
-    /// An email address.
+    /// Their email address, for reply emails; required without an `id`.
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
     pub email: Patch<String>,
 }
@@ -9536,9 +9614,18 @@ impl CommentImportAuthor {
     /// The author `id` named `name`; set the rest with the methods below.
     pub fn new(id: impl Into<String>, name: impl Into<String>) -> Self {
         Self {
-            id: id.into(),
+            id: Some(id.into()),
             name: name.into(),
             email: Patch::Missing,
+        }
+    }
+    /// A guest named `name` known only by their `email` address: their comments belong to the
+    /// reader who signs in with that address by email code.
+    pub fn guest(name: impl Into<String>, email: impl Into<String>) -> Self {
+        Self {
+            id: None,
+            name: name.into(),
+            email: Patch::Value(email.into()),
         }
     }
     /// An email address.
@@ -10348,8 +10435,7 @@ pub struct SignCommenterToken {
     pub site_id: String,
     /// The user.
     pub user: CommenterTokenUser,
-    /// How long the token can sign in, from 1 second; over an hour signs for an hour. Defaults
-    /// to 600 (10 minutes).
+    /// How long the token can sign in, from 1 to 3600 seconds. Defaults to 600 (10 minutes).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub expires_in_seconds: Option<u32>,
 }
@@ -10362,7 +10448,7 @@ impl SignCommenterToken {
             expires_in_seconds: None,
         }
     }
-    /// How long the token can sign in, from 1 second; over an hour signs for an hour.
+    /// How long the token can sign in, from 1 to 3600 seconds.
     pub fn expires_in_seconds(mut self, value: u32) -> Self {
         self.expires_in_seconds = Some(value);
         self

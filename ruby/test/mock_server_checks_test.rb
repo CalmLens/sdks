@@ -79,4 +79,18 @@ class MockServerChecksTest < Minitest::Test
     assert_equal ['upload-token/invalid', { 'maxExpiresInSeconds' => 3600 }], refused.values_at(0, 2)
     assert_empty mock.state.assets
   end
+
+  def test_an_imported_guest_with_only_an_email_is_a_reader_by_that_email
+    mock = CalmLens::MockServerClient.new
+    site = mock.sites.create(name: 'Site', origins: [])['id']
+    line = { id: 'c1', thread: { key: 'post-1' }, body: 'Hello', created_at: 1_700_000_000_000,
+             author: { name: 'Guest', email: 'Guest@Example.com' } }
+    assert_equal 1, mock.sites.import_comments(site, comments: [line])['imported']
+    assert_equal ["email:#{Digest::SHA256.hexdigest('guest@example.com')}"], mock.state.commenters.values.map { |item| item['subject'] }
+    error = assert_raises(CalmLens::APIError) do
+      mock.sites.import_comments(site, comments: [line.merge(id: 'c2', author: { name: 'Nobody' })])
+    end
+    assert_equal [['comments.0.author.id', 'validation/invalid-value']],
+                 error.details['issues'].map { |issue| issue.values_at('path', 'code') }
+  end
 end

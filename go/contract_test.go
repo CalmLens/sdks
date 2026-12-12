@@ -802,6 +802,34 @@ func TestCommenterTokenContract(t *testing.T) {
 	}
 }
 
+// A lifetime over an hour is refused rather than shortened, and an email must be an email address.
+func TestCommenterTokenLimits(t *testing.T) {
+	user := CommenterTokenUser{ID: "user-1", Name: "Priya"}
+	sign := func(user CommenterTokenUser, ttl int) (*SignedCommenterToken, error) {
+		return signCommenterToken("clsk_test_key", SignCommenterTokenOptions{SiteID: "site-1", User: user, ExpiresInSeconds: ttl}, time.UnixMilli(0))
+	}
+	if signed, err := sign(user, 3600); err != nil || signed.ExpiresAt != 3_600_000 {
+		t.Fatalf("an hour: %+v, %v", signed, err)
+	}
+	for _, ttl := range []int{3601, 7200} {
+		if _, err := sign(user, ttl); CodeOf(err) != CodeSDKInvalidArgument {
+			t.Errorf("%d seconds: %v, want %s", ttl, err, CodeSDKInvalidArgument)
+		}
+	}
+	for _, email := range []string{"priya", "priya@", "@example.com", "pri ya@example.com", "a@b@c", strings.Repeat("a", 310) + "@example.com"} {
+		withEmail := user
+		withEmail.Email = email
+		if _, err := sign(withEmail, 0); CodeOf(err) != CodeSDKInvalidArgument {
+			t.Errorf("email %q: %v, want %s", email, err, CodeSDKInvalidArgument)
+		}
+	}
+	withEmail := user
+	withEmail.Email = "priya@example.com"
+	if signed, err := sign(withEmail, 0); err != nil || signed.ExpiresAt != 600_000 {
+		t.Fatalf("an email address: %+v, %v", signed, err)
+	}
+}
+
 // The mock CDN reads list items (overlays.0.asset) into a list in index order, and refuses the
 // lists the CDN refuses.
 func TestParseTransformSelectorLists(t *testing.T) {

@@ -1921,10 +1921,19 @@ class UploadTokens:
 _COMMENTER_TOKEN_CONTEXT = "calmlens-commenter-token:v1:"
 #: ``commenter_tokens.sign``'s lifetime in seconds when ``expires_in_seconds`` is omitted: 10 minutes.
 DEFAULT_COMMENTER_TOKEN_EXPIRES_IN = 600
-#: The longest a commenter token signs in for: a longer lifetime signs for this long, as CalmLens does.
+#: The longest a commenter token signs in for: a longer lifetime is refused, as CalmLens refuses it.
 MAX_COMMENTER_TOKEN_EXPIRES_IN = 3600
 #: The longest user ID a commenter token takes.
 _COMMENTER_TOKEN_MAX_USER_ID_LENGTH = 256
+#: The longest email address a commenter token takes.
+_COMMENTER_TOKEN_MAX_EMAIL_LENGTH = 320
+
+
+def _is_email_address(text: str) -> bool:
+    """One ``@`` with text either side, no whitespace, at most 320 characters."""
+    local, at, domain = text.partition("@")
+    return (bool(at) and bool(local) and bool(domain) and "@" not in domain
+            and len(text) <= _COMMENTER_TOKEN_MAX_EMAIL_LENGTH and not any(c.isspace() for c in text))
 
 
 def _optional_text(value: object, name: str) -> str | None:
@@ -1951,11 +1960,13 @@ def _sign_commenter_token(api_key: str, options: Mapping[str, Any], now: int) ->
         raise _invalid(f"user['id'] must be a string of 1 to {_COMMENTER_TOKEN_MAX_USER_ID_LENGTH} characters")
     if not isinstance(name, str):
         raise _invalid("user['name'] must be a string")
-    if isinstance(ttl, bool) or not isinstance(ttl, int) or ttl < 1:
-        raise _invalid("expires_in_seconds must be a whole number of seconds, 1 or more")
+    if isinstance(ttl, bool) or not isinstance(ttl, int) or not 1 <= ttl <= MAX_COMMENTER_TOKEN_EXPIRES_IN:
+        raise _invalid(f"expires_in_seconds must be a whole number of seconds, 1 to {MAX_COMMENTER_TOKEN_EXPIRES_IN}")
     avatar_url = _optional_text(user.get("avatarUrl"), "user['avatar_url']")
     email = _optional_text(user.get("email"), "user['email']")
-    expires_at = now + min(ttl, MAX_COMMENTER_TOKEN_EXPIRES_IN) * 1000
+    if email is not None and not _is_email_address(email):
+        raise _invalid("user['email'] must be an email address")
+    expires_at = now + ttl * 1000
     claims: dict[str, Any] = {"v": 1, "s": site_id, "k": _key_prefix(api_key), "e": expires_at, "u": user_id,
                               "n": name}
     if avatar_url is not None:
@@ -1981,7 +1992,7 @@ class CommenterTokens:
 
         ``user`` is ``{"id": ..., "name": ..., "avatar_url": ..., "email": ...}`` (the avatar and
         email are optional): the same ``id`` signs in as the same commenter. The token signs in
-        for ``expires_in_seconds`` (default 600); a lifetime over an hour signs for an hour.
+        for ``expires_in_seconds``, 1 to 3600 (default 600); a longer lifetime is refused.
         Returns ``{"token": ..., "expiresAt": <ms since epoch>}``.
         """
         merged = _merge("commenterTokens.sign", site_id=site_id, user=user, expires_in_seconds=expires_in_seconds)
@@ -2799,13 +2810,18 @@ class Authors:
         return self._c._project("authors/" + _id(author_id, "authorId"))
 
     def list(self, *, cursor: str = _UNSET, page_size: int = _UNSET, status: AuthorStatus = _UNSET,
-             sort: str = _UNSET, site_id: str = _UNSET, options: RequestOptions | None = None) -> AuthorPage:
+             sort: str = _UNSET, site_id: str = _UNSET, external_id: str = _UNSET, email: str = _UNSET,
+             options: RequestOptions | None = None) -> AuthorPage:
         """One page of the project's authors, most recently seen first unless ``sort``
         (comma-separated ``lastSeenAt``, ``createdAt``, ``strikes`` and ``id``, descending when
         prefixed with ``-``) says otherwise. ``status`` matches the stored status, so check each
         author's ``status``. ``site_id`` keeps to authors with uploads or a reader's profile on that
-        site, each with its ``site`` counts. Pass the previous page's ``nextCursor`` as ``cursor`` for the next."""
-        merged = _merge("authors.list", cursor=cursor, page_size=page_size, status=status, sort=sort, site_id=site_id)
+        site, each with its ``site`` counts. ``external_id`` keeps to the author your uploads name with
+        that ``authorId`` and the readers your site's sign-in gave that user ID, on any site;
+        ``email`` to the readers with that email address in their profile. With both, readers must
+        match both. Pass the previous page's ``nextCursor`` as ``cursor`` for the next."""
+        merged = _merge("authors.list", cursor=cursor, page_size=page_size, status=status, sort=sort, site_id=site_id,
+                        external_id=external_id, email=email)
         query = merged
         return _page(AuthorPage, lambda cursor: self._c._request("GET", self._c._project("authors"), query=_at_cursor(query, cursor)),
                      query.get("cursor"))
@@ -2851,6 +2867,14 @@ class Authors:
         sign-in token comes back only when the token brings a new ``avatar_url``."""
         merged = _merge("authors.deleteAvatar", author_id=author_id)
         return _load(Author, self._c._request("DELETE", self._path(merged.get("authorId")) + "/avatar"))
+
+    def update_profile(self, *, author_id: str, reply_emails: bool, options: RequestOptions | None = None) -> Author:
+        """Turn a reader's reply emails on or off, such as from your site's own notification
+        settings. Turn them on only with the reader's consent. Only readers of hosted Comments have
+        a profile; another author is ``author/not-found``."""
+        merged = _merge("authors.updateProfile", author_id=author_id, reply_emails=reply_emails)
+        return _load(Author, self._c._request("PATCH", self._path(merged.get("authorId")) + "/profile",
+                                             body={k: v for k, v in merged.items() if k != "authorId"}))
 
     def end_sessions(self, *, author_id: str, options: RequestOptions | None = None) -> None:
         """Sign a reader of hosted Comments out everywhere, such as when they sign out of your site
@@ -2945,13 +2969,13 @@ class Sites:
                      query.get("cursor"))
 
     def list_authors(self, *, site_id: str, cursor: str = _UNSET, page_size: int = _UNSET,
-                     status: AuthorStatus = _UNSET, sort: str = _UNSET,
-                     options: RequestOptions | None = None) -> AuthorPage:
+                     status: AuthorStatus = _UNSET, sort: str = _UNSET, external_id: str = _UNSET,
+                     email: str = _UNSET, options: RequestOptions | None = None) -> AuthorPage:
         """One page of the authors with uploads on a site, each with its ``site`` counts. An
         author's status and strikes stay project-wide. Takes the same options as
         :meth:`Authors.list`."""
         merged = _merge("sites.listAuthors", site_id=site_id, cursor=cursor, page_size=page_size, status=status,
-                        sort=sort)
+                        sort=sort, external_id=external_id, email=email)
         path = self._c._project("sites/" + _id(merged.get("siteId"), "siteId") + "/authors")
         query = _without(merged, "siteId")
         return _page(AuthorPage, lambda cursor: self._c._request("GET", path, query=_at_cursor(query, cursor)),

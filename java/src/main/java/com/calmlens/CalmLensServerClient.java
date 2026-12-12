@@ -2039,7 +2039,7 @@ public final class CalmLensServerClient implements AutoCloseable {
 
   /** {@code commenterTokens.sign}'s lifetime when none is given, in seconds: 10 minutes. */
   public static final int DEFAULT_COMMENTER_TOKEN_EXPIRES_IN_SECONDS = 600;
-  /** The longest a commenter token signs in for, in seconds: a longer lifetime signs for an hour. */
+  /** The longest a commenter token signs in for, in seconds: a longer lifetime is refused. */
   public static final int MAX_COMMENTER_TOKEN_EXPIRES_IN_SECONDS = 3600;
 
   /**
@@ -2060,10 +2060,14 @@ public final class CalmLensServerClient implements AutoCloseable {
     String name = user.getName().orElse(null);
     if (name == null) throw argument("user.name must be a string");
     int ttl = options.getExpiresInSeconds().orElse(DEFAULT_COMMENTER_TOKEN_EXPIRES_IN_SECONDS);
-    if (ttl < 1) throw argument("expiresInSeconds must be a whole number of seconds, at least 1");
+    if (ttl < 1 || ttl > MAX_COMMENTER_TOKEN_EXPIRES_IN_SECONDS)
+      throw argument("expiresInSeconds must be a whole number of seconds, 1 to " + MAX_COMMENTER_TOKEN_EXPIRES_IN_SECONDS);
     String avatarUrl = user.getAvatarUrl().filter(value -> !value.isEmpty()).orElse(null);
     String email = user.getEmail().filter(value -> !value.isEmpty()).orElse(null);
-    long expiresAt = now + Math.min(ttl, MAX_COMMENTER_TOKEN_EXPIRES_IN_SECONDS) * 1000L;
+    // One @ with text either side, no whitespace, at most 320 characters.
+    if (email != null && (email.length() > 320 || !email.matches("[^\\s@]+@[^\\s@]+")))
+      throw argument("user.email must be an email address");
+    long expiresAt = now + ttl * 1000L;
     String claims = "{\"v\":1,\"s\":" + jsonString(siteId) + ",\"k\":" + jsonString(uploadTokenKeyPrefix(apiKey)) + ",\"e\":" + expiresAt
         + ",\"u\":" + jsonString(userId) + ",\"n\":" + jsonString(name) + (avatarUrl == null ? "" : ",\"a\":" + jsonString(avatarUrl))
         + (email == null ? "" : ",\"m\":" + jsonString(email)) + "}";
@@ -2953,7 +2957,7 @@ public final class CalmLensServerClient implements AutoCloseable {
     /** @return the first page of the project's authors, most recently seen first */
     public AuthorPage list() { return list(null, null); }
 
-    /** @param params cursor, page size, status and sort, or null @return one page of the project's authors, most recently seen first unless {@code sort} says otherwise */
+    /** @param params cursor, page size, status, sort, site and the externalId and email filters, or null @return one page of the project's authors, most recently seen first unless {@code sort} says otherwise */
     public AuthorPage list(@Nullable AuthorListParams params) { return list(params, null); }
 
     /**
@@ -3080,6 +3084,31 @@ public final class CalmLensServerClient implements AutoCloseable {
     public Author deleteAvatar(String authorId, @Nullable RequestOptions requestOptions) {
       CalmLensServerClient c = with(requestOptions, "authors.deleteAvatar");
       return c.decode(c.json("DELETE", path(authorId) + "/avatar", null, null), Author.class);
+    }
+
+    /**
+     * Turns a reader's reply emails on or off, such as from your site's own notification settings.
+     * Turn them on only with the reader's consent. Only readers of hosted Comments have a profile;
+     * another author is {@code author/not-found}.
+     *
+     * @param authorId the reader's author ID
+     * @param params the reader's reply-email setting
+     * @return the author, with their updated profile
+     */
+    public Author updateProfile(String authorId, AuthorProfileUpdateParams params) { return updateProfile(authorId, params, null); }
+
+    /**
+     * Turns a reader's reply emails on or off. Only readers of hosted Comments have a profile;
+     * another author is {@code author/not-found}.
+     *
+     * @param authorId the reader's author ID
+     * @param params the reader's reply-email setting
+     * @param requestOptions deadlines, retries, headers and an idempotency key for this call
+     * @return the author, with their updated profile
+     */
+    public Author updateProfile(String authorId, AuthorProfileUpdateParams params, @Nullable RequestOptions requestOptions) {
+      CalmLensServerClient c = with(requestOptions, "authors.updateProfile");
+      return c.decode(c.json("PATCH", path(authorId) + "/profile", null, encode(required(params))), Author.class);
     }
 
     /**
@@ -3561,7 +3590,7 @@ public final class CalmLensServerClient implements AutoCloseable {
      * Signs a commenter token for a user on a site with this client's API key. Makes no request.
      * Give the token to the comments widget on your page.
      *
-     * @param params the site, the user and the lifetime ({@code expiresInSeconds}, at least 1, default 600; over 3600 signs for an hour)
+     * @param params the site, the user and the lifetime ({@code expiresInSeconds}, 1 to 3600, default 600)
      * @return the token and when it expires
      */
     public SignedCommenterToken sign(CommenterTokenSignParams params) {

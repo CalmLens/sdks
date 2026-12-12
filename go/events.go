@@ -34,6 +34,8 @@ const (
 	EventAuthorProfileChanged      EventType = "author.profile-changed"
 	EventAuthorDeleted             EventType = "author.deleted"
 	EventCommentPosted             EventType = "comment.posted"
+	EventCommentPublished          EventType = "comment.published"
+	EventCommentDeleted            EventType = "comment.deleted"
 	EventCommentRemoved            EventType = "comment.removed"
 	EventCommentRestored           EventType = "comment.restored"
 	EventCommentFeatured           EventType = "comment.featured"
@@ -143,11 +145,13 @@ const (
 	FactSource                   EventFactKey = "source"
 	FactName                     EventFactKey = "name"
 	FactAvatarURL                EventFactKey = "avatar-url"
+	FactReplyEmails              EventFactKey = "reply-emails"
 	FactDeletedBy                EventFactKey = "deleted-by"
 	FactThreadID                 EventFactKey = "thread-id"
 	FactThreadKey                EventFactKey = "thread-key"
 	FactCommentID                EventFactKey = "comment-id"
 	FactParentID                 EventFactKey = "parent-id"
+	FactCommentCount             EventFactKey = "comment-count"
 	FactRemovedBy                EventFactKey = "removed-by"
 	FactImported                 EventFactKey = "imported"
 	FactSkipped                  EventFactKey = "skipped"
@@ -396,16 +400,18 @@ type AuthorSignalDetectedFacts struct {
 	AssetID  string              `json:"asset-id"`
 }
 
-// AuthorProfileChangedFacts are the facts of EventAuthorProfileChanged, sent when a reader's name or picture
-// changed. Changes lists what changed ("name", "avatar"); Source is what changed it
-// ("sign-in", "reader" or "project"); Name and AvatarURL are the profile after the change.
+// AuthorProfileChangedFacts are the facts of EventAuthorProfileChanged, sent when a reader's name,
+// picture or reply-email setting changed. Changes lists what changed ("name", "avatar",
+// "reply-emails"); Source is what changed it ("sign-in", "reader" or "project"); Name, AvatarURL
+// and ReplyEmails are the profile after the change.
 type AuthorProfileChangedFacts struct {
-	AuthorID  string   `json:"author-id"`
-	SiteID    string   `json:"site-id"`
-	Changes   []string `json:"changes"`
-	Source    string   `json:"source"`
-	Name      string   `json:"name"`
-	AvatarURL *string  `json:"avatar-url"`
+	AuthorID    string   `json:"author-id"`
+	SiteID      string   `json:"site-id"`
+	Changes     []string `json:"changes"`
+	Source      string   `json:"source"`
+	Name        string   `json:"name"`
+	AvatarURL   *string  `json:"avatar-url"`
+	ReplyEmails bool     `json:"reply-emails"`
 }
 
 // AuthorDeletedFacts are the facts of EventAuthorDeleted, sent when an author was deleted, with
@@ -417,12 +423,14 @@ type AuthorDeletedFacts struct {
 	DeletedBy string  `json:"deleted-by"`
 }
 
-// CommentFacts are the facts of EventCommentPosted, EventCommentRemoved, EventCommentRestored
-// and EventCommentFeatured: the comment, its thread (ThreadKey is your key for the page) and the
-// author ID of the reader who wrote it. ParentID, on comment.posted, is the comment it replies
-// to, nil for a top-level comment. Status, on comment.posted and comment.restored, is the
-// comment's status ("published", "limited", "pending" or "removed"). RemovedBy, on
-// comment.removed, is "moderation" or "moderator".
+// CommentFacts are the facts of EventCommentPosted, EventCommentPublished, EventCommentDeleted,
+// EventCommentRemoved, EventCommentRestored and EventCommentFeatured: the comment, its thread
+// (ThreadKey is your key for the page) and the author ID of the reader who wrote it. ParentID, on
+// comment.posted, is the comment it replies to, nil for a top-level comment. Status, on
+// comment.posted, comment.published and comment.restored, is the comment's status ("published",
+// "limited", "pending" or "removed"). RemovedBy, on comment.removed, is "moderation" or
+// "moderator". CommentCount, on every one but comment.featured, is the thread's comment count
+// after the change, as readers see it.
 type CommentFacts struct {
 	SiteID    string  `json:"site-id"`
 	ThreadID  string  `json:"thread-id"`
@@ -432,6 +440,8 @@ type CommentFacts struct {
 	ParentID  *string `json:"parent-id,omitempty"`
 	Status    string  `json:"status,omitempty"`
 	RemovedBy string  `json:"removed-by,omitempty"`
+	// CommentCount is nil on comment.featured, which doesn't change the count.
+	CommentCount *int64 `json:"comment-count,omitempty"`
 }
 
 // CommentThreadFacts are the facts of EventCommentThreadClosed and EventCommentThreadReopened.

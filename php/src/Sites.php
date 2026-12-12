@@ -137,12 +137,12 @@ final class Sites extends Resource
 
     /**
      * One page of the authors seen on the site `siteId`, with `authors->list`'s `cursor`,
-     * `pageSize`, `status` and `sort`. Each author's `site` gives their strikes there and when
+     * `pageSize`, `status`, `sort`, `externalId` and `email`. Each author's `site` gives their strikes there and when
      * they were first and last seen on it, which `sort` orders by.
      *
      * @param array{
      *     siteId: string, cursor?: string, pageSize?: int, status?: 'active'|'watched'|'suspended'|'banned',
-     *     sort?: string,
+     *     sort?: string, externalId?: string, email?: string,
      * } $params
      * @param RequestOptions $requestOptions
      * @return Collection<Author>

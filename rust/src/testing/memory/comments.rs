@@ -10,6 +10,7 @@ use super::{
 use crate::error::ErrorCode;
 use regex_lite::Regex;
 use serde_json::{json, Map, Value};
+use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
@@ -453,7 +454,8 @@ struct ImportLine {
     key: String,
     url: Value,
     title: Value,
-    author_id: String,
+    /// `None` for an author with only an email.
+    author_id: Option<String>,
     name: String,
     email: Value,
     body: String,
@@ -517,7 +519,10 @@ fn check_import_lines(value: Option<&Value>, now: i64) -> Outcome<Vec<ImportLine
         let author_path = at("author");
         let author = check_object(line.get("author"), &author_path)?;
         reject_unknown_keys(author, &author_path, &["id", "name", "email"])?;
-        let author_id = check_source_id(author.get("id"), &format!("{author_path}.id"))?;
+        let author_id = match author.get("id") {
+            None | Some(Value::Null) => None,
+            id => Some(check_source_id(id, &format!("{author_path}.id"))?),
+        };
         let name = check_string(
             author.get("name"),
             &format!("{author_path}.name"),
@@ -541,6 +546,14 @@ fn check_import_lines(value: Option<&Value>, now: i64) -> Outcome<Vec<ImportLine
                 email.into()
             }
         };
+        // A guest known only by their email address belongs to whoever signs in with it.
+        if author_id.is_none() && email.is_null() {
+            return Err(validation(
+                IssueCode::InvalidValue,
+                &format!("{author_path}.id"),
+                author.get("id"),
+            ));
+        }
         let Some(body) = line.get("body").and_then(Value::as_str) else {
             return Err(validation(
                 IssueCode::InvalidType,
@@ -1065,11 +1078,19 @@ impl Backend {
         index
     }
 
-    /// The ID of the site's reader for an imported author, by `sso:<author ID>`: created on
+    /// The ID of the site's reader for an imported author, by `sso:<author ID>`, or
+    /// `email:<lowercase hex SHA-256 of the email>` for an author with no ID: created on
     /// first use, with an author record seen at the line's `createdAt`, else their name is
     /// replaced, their email when the line has one, and `lastSeenAt` rises.
     fn import_commenter(&mut self, site_id: &str, line: &ImportLine) -> Value {
-        let subject = format!("sso:{}", line.author_id);
+        let subject = match &line.author_id {
+            Some(id) => format!("sso:{id}"),
+            None => {
+                let digest = Sha256::digest(line.email.as_str().unwrap_or_default().as_bytes());
+                let hex: String = digest.iter().map(|byte| format!("{byte:02x}")).collect();
+                format!("email:{hex}")
+            }
+        };
         let name = if line.name.is_empty() {
             DEFAULT_COMMENTER_NAME
         } else {
@@ -1382,6 +1403,20 @@ impl Backend {
             "publishedComments": published,
             "createdAt": reader["createdAt"],
         })
+    }
+
+    /// Sets the reader `author_id`'s `replyEmails`; false when the author isn't a reader.
+    pub(super) fn set_reply_emails(&mut self, author_id: &str, reply_emails: bool) -> bool {
+        let Some(reader) = self
+            .comments
+            .commenters
+            .iter_mut()
+            .find(|reader| reader["id"] == author_id)
+        else {
+            return false;
+        };
+        reader["replyEmails"] = reply_emails.into();
+        true
     }
 
     /// When the reader `author_id` of site `site_id` signed in or was imported, if they are one.

@@ -260,9 +260,9 @@ class AsyncAuthors:
     def __init__(self, sync: _client.Authors):
         self._sync = sync
 
-    async def list(self, *, cursor: str = _UNSET, page_size: int = _UNSET, status: AuthorStatus = _UNSET, sort: str = _UNSET, site_id: str = _UNSET, options: RequestOptions | None = None) -> AuthorPage:
+    async def list(self, *, cursor: str = _UNSET, page_size: int = _UNSET, status: AuthorStatus = _UNSET, sort: str = _UNSET, site_id: str = _UNSET, external_id: str = _UNSET, email: str = _UNSET, options: RequestOptions | None = None) -> AuthorPage:
         """Like :meth:`calmlens.client.Authors.list`, awaitable."""
-        return await _run(lambda: self._sync.list(cursor=cursor, page_size=page_size, status=status, sort=sort, site_id=site_id, options=options))
+        return await _run(lambda: self._sync.list(cursor=cursor, page_size=page_size, status=status, sort=sort, site_id=site_id, external_id=external_id, email=email, options=options))
 
     async def retrieve(self, *, author_id: str, options: RequestOptions | None = None) -> Author:
         """Like :meth:`calmlens.client.Authors.retrieve`, awaitable."""
@@ -287,6 +287,10 @@ class AsyncAuthors:
     async def delete_avatar(self, *, author_id: str, options: RequestOptions | None = None) -> Author:
         """Like :meth:`calmlens.client.Authors.delete_avatar`, awaitable."""
         return await _run(lambda: self._sync.delete_avatar(author_id=author_id, options=options))
+
+    async def update_profile(self, *, author_id: str, reply_emails: bool, options: RequestOptions | None = None) -> Author:
+        """Like :meth:`calmlens.client.Authors.update_profile`, awaitable."""
+        return await _run(lambda: self._sync.update_profile(author_id=author_id, reply_emails=reply_emails, options=options))
 
     async def end_sessions(self, *, author_id: str, options: RequestOptions | None = None) -> None:
         """Like :meth:`calmlens.client.Authors.end_sessions`, awaitable."""
@@ -396,9 +400,9 @@ class AsyncSites:
         """Like :meth:`calmlens.client.Sites.list_assets`, awaitable."""
         return await _run(lambda: self._sync.list_assets(site_id=site_id, cursor=cursor, page_size=page_size, sort=sort, filter=filter, uploader_id=uploader_id, trashed=trashed, options=options))
 
-    async def list_authors(self, *, site_id: str, cursor: str = _UNSET, page_size: int = _UNSET, status: AuthorStatus = _UNSET, sort: str = _UNSET, options: RequestOptions | None = None) -> AuthorPage:
+    async def list_authors(self, *, site_id: str, cursor: str = _UNSET, page_size: int = _UNSET, status: AuthorStatus = _UNSET, sort: str = _UNSET, external_id: str = _UNSET, email: str = _UNSET, options: RequestOptions | None = None) -> AuthorPage:
         """Like :meth:`calmlens.client.Sites.list_authors`, awaitable."""
-        return await _run(lambda: self._sync.list_authors(site_id=site_id, cursor=cursor, page_size=page_size, status=status, sort=sort, options=options))
+        return await _run(lambda: self._sync.list_authors(site_id=site_id, cursor=cursor, page_size=page_size, status=status, sort=sort, external_id=external_id, email=email, options=options))
 
     async def list_uploaders(self, *, site_id: str, cursor: str = _UNSET, page_size: int = _UNSET, sort: str = _UNSET, options: RequestOptions | None = None) -> UploaderPage:
         """Like :meth:`calmlens.client.Sites.list_uploaders`, awaitable."""

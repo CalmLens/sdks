@@ -1,4 +1,4 @@
-import "./Asset-DWeOp0Oo.js";
+import "./Asset-CaTZMnJ3.js";
 import * as zod from "zod";
 declare const PICKER_ASSET_KINDS: readonly ["image", "video", "audio", "document", "file"];
 /** What an asset is, for the picker's icon and filters. */

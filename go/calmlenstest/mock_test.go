@@ -2296,3 +2296,39 @@ func TestMockMovesChildAssetsWithTheirParentAndNeverOnTheirOwn(t *testing.T) {
 		t.Fatal(folders(), err)
 	}
 }
+
+func TestMockImportsAGuestByEmailAndRefusesAnAuthorWithNeither(t *testing.T) {
+	c, err := NewServerClient(Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	site, err := c.Sites.Create(ctx, calmlens.CreateSiteOptions{Name: "Blog", Origins: []string{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	line := calmlens.CommentImportLine{
+		ID: "c1", Thread: calmlens.CommentImportThread{Key: "post-1"}, Body: "Hello", CreatedAt: 1_700_000_000_000,
+		Author: calmlens.CommentImportAuthor{Name: "Guest", Email: calmlens.Set("Guest@Example.com")},
+	}
+	result, err := c.Sites.ImportComments(ctx, calmlens.ImportCommentsOptions{SiteID: site.ID, Comments: []calmlens.CommentImportLine{line}})
+	if err != nil || result.Imported != 1 {
+		t.Fatalf("import %+v %v", result, err)
+	}
+	digest := sha256.Sum256([]byte("guest@example.com"))
+	var subjects []any
+	for _, commenter := range c.DatabaseStorage.Commenters {
+		subjects = append(subjects, commenter["subject"])
+	}
+	if want := []any{"email:" + hex.EncodeToString(digest[:])}; !reflect.DeepEqual(subjects, want) {
+		t.Fatalf("commenter subjects %v, want %v", subjects, want)
+	}
+
+	line.ID, line.Author = "c2", calmlens.CommentImportAuthor{Name: "Nobody"}
+	_, err = c.Sites.ImportComments(ctx, calmlens.ImportCommentsOptions{SiteID: site.ID, Comments: []calmlens.CommentImportLine{line}})
+	var apiErr *calmlens.Error
+	if !errors.As(err, &apiErr) || apiErr.Code != calmlens.CodeValidationInvalidRequest ||
+		!reflect.DeepEqual(withoutIssueMessages(apiErr.Details), issue("validation/invalid-value", "comments.0.author.id")) {
+		t.Fatalf("an author with neither id nor email: %v", err)
+	}
+}

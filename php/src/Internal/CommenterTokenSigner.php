@@ -35,12 +35,16 @@ final class CommenterTokenSigner
             Values::invalid('user.name must be a string');
         }
         $ttl = $options['expiresInSeconds'] ?? CommenterTokens::DEFAULT_EXPIRES_IN;
-        if (!is_int($ttl) || $ttl < 1) {
-            Values::invalid('expiresInSeconds must be a whole number of seconds, at least 1');
+        if (!is_int($ttl) || $ttl < 1 || $ttl > CommenterTokens::MAX_EXPIRES_IN) {
+            Values::invalid('expiresInSeconds must be a whole number of seconds, 1 to ' . CommenterTokens::MAX_EXPIRES_IN);
         }
         $avatarUrl = self::optionalText($user, 'avatarUrl');
         $email = self::optionalText($user, 'email');
-        $expiresAt = $now + min($ttl, CommenterTokens::MAX_EXPIRES_IN) * 1000;
+        // One `@` with text either side, no whitespace, at most 320 characters.
+        if ($email !== null && (strlen($email) > 320 || preg_match('/^[^\s@]+@[^\s@]+$/uD', $email) !== 1)) {
+            Values::invalid('user.email must be an email address');
+        }
+        $expiresAt = $now + $ttl * 1000;
         $claims = ['v' => 1, 's' => $siteId, 'k' => substr($apiKey, 0, str_starts_with($apiKey, 'clsk_') ? 13 : 8), 'e' => $expiresAt,
             'u' => $id, 'n' => $user['name']];
         if ($avatarUrl !== null) {

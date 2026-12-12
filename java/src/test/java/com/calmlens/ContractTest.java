@@ -594,6 +594,31 @@ class ContractTest {
     });
   }
 
+  /** A lifetime over an hour is refused rather than shortened. */
+  @Test void commenterTokensRefuseALifetimeOverAnHour() {
+    CommenterTokenUser user = CommenterTokenUser.builder().setId("user-1").setName("Priya").build();
+    CommenterTokenSignParams.Builder params = CommenterTokenSignParams.builder().setSiteId("site-1").setUser(user);
+    assertEquals(3_600_000L, MockCalmLensServerClient.signCommenterToken("clsk_test_key", params.setExpiresInSeconds(3600).build(), 0).getExpiresAt());
+    CalmLensServerClient client = CalmLensServerClient.builder().apiKey("clsk_test_key").projectId("project-1").transport(request -> fail("Sent " + request.uri())).build();
+    for (int ttl : new int[] {3601, 7200}) {
+      CommenterTokenSignParams options = params.setExpiresInSeconds(ttl).build();
+      assertEquals("sdk/invalid-argument", assertThrows(CalmLensException.class, () -> client.commenterTokens().sign(options)).getCode());
+      assertEquals("sdk/invalid-argument", assertThrows(CalmLensException.class, () -> MockCalmLensServerClient.signCommenterToken("clsk_test_key", options, 0)).getCode());
+    }
+  }
+
+  /** A commenter's email must be an email address. */
+  @Test void commenterTokensRefuseAnEmailThatIsNotAnEmailAddress() {
+    for (String email : new String[] {"priya", "priya@", "@example.com", "pri ya@example.com", "a@b@c", "a".repeat(310) + "@example.com"}) {
+      CommenterTokenSignParams options = CommenterTokenSignParams.builder().setSiteId("site-1")
+          .setUser(CommenterTokenUser.builder().setId("user-1").setName("Priya").setEmail(email).build()).build();
+      assertEquals("sdk/invalid-argument", assertThrows(CalmLensException.class, () -> MockCalmLensServerClient.signCommenterToken("clsk_test_key", options, 0)).getCode(), email);
+    }
+    CommenterTokenSignParams options = CommenterTokenSignParams.builder().setSiteId("site-1")
+        .setUser(CommenterTokenUser.builder().setId("user-1").setName("Priya").setEmail("priya@example.com").build()).build();
+    assertEquals(600_000L, MockCalmLensServerClient.signCommenterToken("clsk_test_key", options, 0).getExpiresAt());
+  }
+
   /** The server's verification rules: a well-formed token decodes and its signature verifies with the key's hash. */
   @TestFactory Stream<DynamicTest> uploadTokensDecodeAndVerify() throws Exception {
     JsonObject fixture = Fixtures.read("upload-tokens.json").getAsJsonObject();

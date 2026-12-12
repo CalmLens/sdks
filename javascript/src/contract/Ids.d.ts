@@ -38,6 +38,7 @@ declare const ID_PREFIXES: {
   readonly commenter: "cmtr";
   readonly commentImport: "cimp";
   readonly customDomain: "dom";
+  readonly connection: "cnx";
 };
 type IdKind = keyof typeof ID_PREFIXES;
 type IdPrefix = (typeof ID_PREFIXES)[IdKind];

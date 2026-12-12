@@ -478,6 +478,8 @@ func invoke(t *testing.T, ctx context.Context, c *ServerClient, operation string
 		return one(c.Authors.Export(ctx, into[AuthorIDOptions](t, args)))
 	case "authors.deleteAvatar":
 		return one(c.Authors.DeleteAvatar(ctx, into[AuthorIDOptions](t, args)))
+	case "authors.updateProfile":
+		return one(c.Authors.UpdateProfile(ctx, into[UpdateAuthorProfileOptions](t, args)))
 	case "authors.endSessions":
 		return fixtureCall{}, c.Authors.EndSessions(ctx, into[AuthorIDOptions](t, args))
 	case "sites.list":

@@ -2078,7 +2078,7 @@ export function checkTypes(): void {
   noMismatches<
     InputDifferences<
       Options<CalmLensServerClient["assets"]["delete"]>,
-      { assetId: string },
+      { assetId: string; permanent?: boolean },
       "assets.delete options $"
     >
   >();
@@ -2489,12 +2489,14 @@ export function checkTypes(): void {
         assetIds: string[];
         operation:
           | "delete"
+          | "delete-permanently"
           | "restore"
           | "remove-content"
           | "add-tags"
           | "remove-tags"
           | "move"
-          | "update-metadata";
+          | "update-metadata"
+          | "auto-tag";
         tags?: string[];
         folderId?: string | null;
         metadata?: { id: string; value: T_assets_batch_metadata_0___schema0 }[];
@@ -2640,6 +2642,8 @@ export function checkTypes(): void {
           | "author.profile-changed"
           | "author.deleted"
           | "comment.posted"
+          | "comment.published"
+          | "comment.deleted"
           | "comment.removed"
           | "comment.restored"
           | "comment.featured"
@@ -3291,10 +3295,11 @@ export function checkTypes(): void {
               facts: (
                 | { key: "author-id"; value: string; url?: string }
                 | { key: "site-id"; value: string; url?: string }
-                | { key: "changes"; value: ("name" | "avatar")[]; url?: string }
+                | { key: "changes"; value: ("name" | "avatar" | "reply-emails")[]; url?: string }
                 | { key: "source"; value: "sign-in" | "reader" | "project"; url?: string }
                 | { key: "name"; value: string; url?: string }
                 | { key: "avatar-url"; value: string | null; url?: string }
+                | { key: "reply-emails"; value: boolean; url?: string }
                 | { key: "test"; value: boolean; url?: string }
               )[];
               createdAt: number;
@@ -3333,6 +3338,48 @@ export function checkTypes(): void {
                 | { key: "author-id"; value: string; url?: string }
                 | { key: "parent-id"; value: string | null; url?: string }
                 | T_shared_58
+                | { key: "comment-count"; value: number; url?: string }
+                | { key: "test"; value: boolean; url?: string }
+              )[];
+              createdAt: number;
+            }
+          | {
+              id: string;
+              projectId: string;
+              actor: { type: "user" | "api-key" | "automated" | "system"; id: string | null };
+              type: "comment.published";
+              severity: "low" | "high";
+              title: string;
+              description?: string | null;
+              resource: T_shared_53 | null;
+              facts: (
+                | { key: "site-id"; value: string; url?: string }
+                | { key: "thread-id"; value: string; url?: string }
+                | { key: "thread-key"; value: string; url?: string }
+                | { key: "comment-id"; value: string; url?: string }
+                | { key: "author-id"; value: string; url?: string }
+                | T_shared_58
+                | { key: "comment-count"; value: number; url?: string }
+                | { key: "test"; value: boolean; url?: string }
+              )[];
+              createdAt: number;
+            }
+          | {
+              id: string;
+              projectId: string;
+              actor: { type: "user" | "api-key" | "automated" | "system"; id: string | null };
+              type: "comment.deleted";
+              severity: "low" | "high";
+              title: string;
+              description?: string | null;
+              resource: T_shared_53 | null;
+              facts: (
+                | { key: "site-id"; value: string; url?: string }
+                | { key: "thread-id"; value: string; url?: string }
+                | { key: "thread-key"; value: string; url?: string }
+                | { key: "comment-id"; value: string; url?: string }
+                | { key: "author-id"; value: string; url?: string }
+                | { key: "comment-count"; value: number; url?: string }
                 | { key: "test"; value: boolean; url?: string }
               )[];
               createdAt: number;
@@ -3353,6 +3400,7 @@ export function checkTypes(): void {
                 | { key: "comment-id"; value: string; url?: string }
                 | { key: "author-id"; value: string; url?: string }
                 | { key: "removed-by"; value: "moderation" | "moderator"; url?: string }
+                | { key: "comment-count"; value: number; url?: string }
                 | { key: "test"; value: boolean; url?: string }
               )[];
               createdAt: number;
@@ -3373,6 +3421,7 @@ export function checkTypes(): void {
                 | { key: "comment-id"; value: string; url?: string }
                 | { key: "author-id"; value: string; url?: string }
                 | T_shared_58
+                | { key: "comment-count"; value: number; url?: string }
                 | { key: "test"; value: boolean; url?: string }
               )[];
               createdAt: number;
@@ -3671,6 +3720,8 @@ export function checkTypes(): void {
           | "author.profile-changed"
           | "author.deleted"
           | "comment.posted"
+          | "comment.published"
+          | "comment.deleted"
           | "comment.removed"
           | "comment.restored"
           | "comment.featured"
@@ -3700,6 +3751,8 @@ export function checkTypes(): void {
         pageSize?: number;
         siteId?: string;
         status?: "active" | "watched" | "suspended" | "banned";
+        externalId?: string;
+        email?: string;
         sort?: string;
       },
       "authors.list options $"
@@ -3783,6 +3836,8 @@ export function checkTypes(): void {
         cursor?: string;
         pageSize?: number;
         status?: "active" | "watched" | "suspended" | "banned";
+        externalId?: string;
+        email?: string;
         sort?: string;
       },
       "sites.listAuthors options $"
@@ -3834,6 +3889,20 @@ export function checkTypes(): void {
       Result<CalmLensServerClient["authors"]["deleteAvatar"]>,
       T_shared_61,
       "authors.deleteAvatar result $"
+    >
+  >();
+  noMismatches<
+    Differences<
+      Options<CalmLensServerClient["authors"]["updateProfile"]>,
+      { authorId: string; replyEmails: boolean },
+      "authors.updateProfile options $"
+    >
+  >();
+  noMismatches<
+    Differences<
+      Result<CalmLensServerClient["authors"]["updateProfile"]>,
+      T_shared_61,
+      "authors.updateProfile result $"
     >
   >();
   noMismatches<
@@ -4050,11 +4119,12 @@ export function checkTypes(): void {
           id: string;
           parentId?: string | null;
           thread: { key: string; url?: string | null; title?: string | null };
-          author: { id: string; name: string; email?: string | null };
+          author: { id?: string | null; name: string; email?: string | null };
           body: string;
           createdAt: number;
           status?: "published" | "removed" | "deleted";
         }[];
+        update?: boolean;
         classify?: boolean;
       },
       "sites.importComments options $"
@@ -4063,7 +4133,12 @@ export function checkTypes(): void {
   noMismatches<
     Differences<
       Result<CalmLensServerClient["sites"]["importComments"]>,
-      { imported: number; skipped: number; failed: { id: string; code: string }[] },
+      {
+        imported: number;
+        updated: number;
+        skipped: number;
+        failed: { id: string; code: string }[];
+      },
       "sites.importComments result $"
     >
   >();

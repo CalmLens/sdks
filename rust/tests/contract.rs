@@ -1093,6 +1093,43 @@ async fn commenter_token_rejection_contracts() {
     .await;
 }
 
+/// A lifetime over an hour is refused rather than shortened, and an email must be an email
+/// address.
+#[test]
+fn commenter_token_limits() {
+    let user = || CommenterTokenUser::new("user-1", "Priya");
+    let sign =
+        |options: SignCommenterToken| testing::sign_commenter_token("clsk_test_key", options, 0);
+    let hour = sign(SignCommenterToken::new("site-1", user()).expires_in_seconds(3600)).unwrap();
+    assert_eq!(hour.expires_at, 3_600_000);
+    let client = ServerClient::new("clsk_test_key", "project-1").unwrap();
+    for ttl in [3601, 7200] {
+        let options = SignCommenterToken::new("site-1", user()).expires_in_seconds(ttl);
+        let error = client.commenter_tokens().sign(options.clone()).unwrap_err();
+        assert_eq!(error.code().as_str(), "sdk/invalid-argument", "{ttl}");
+        let error = sign(options).unwrap_err();
+        assert_eq!(error.code().as_str(), "sdk/invalid-argument", "{ttl}");
+    }
+    let long = format!("{}@example.com", "a".repeat(310));
+    for email in [
+        "priya",
+        "priya@",
+        "@example.com",
+        "pri ya@example.com",
+        "a@b@c",
+        &long,
+    ] {
+        let error = sign(SignCommenterToken::new("site-1", user().email(email))).unwrap_err();
+        assert_eq!(error.code().as_str(), "sdk/invalid-argument", "{email}");
+    }
+    let signed = sign(SignCommenterToken::new(
+        "site-1",
+        user().email("priya@example.com"),
+    ))
+    .unwrap();
+    assert_eq!(signed.expires_at, 600_000);
+}
+
 /// The server's check that a token is well formed and its signature verifies with the key's
 /// hash; the Rust SDK signs tokens but never decodes them, so this documents the rules the
 /// tokens it signs must meet.
@@ -1982,6 +2019,7 @@ fn references() -> BTreeSet<&'static str> {
         "authors().delete" => ServerClient::authors, AuthorsClient::delete;
         "authors().export" => ServerClient::authors, AuthorsClient::export;
         "authors().delete_avatar" => ServerClient::authors, AuthorsClient::delete_avatar;
+        "authors().update_profile" => ServerClient::authors, AuthorsClient::update_profile;
         "authors().end_sessions" => ServerClient::authors, AuthorsClient::end_sessions;
         "sites().list" => ServerClient::sites, SitesClient::list;
         "sites().iterate" => ServerClient::sites, SitesClient::iterate;

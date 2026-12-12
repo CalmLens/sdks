@@ -2507,10 +2507,10 @@
     },
     {
       "name": "every event type: author.profile-changed",
-      "body": "{\"id\":\"evt_authorprofilechanged\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"author.profile-changed\",\"severity\":\"low\",\"title\":\"Priya updated their profile\",\"description\":\"Their name or picture changed on your site, and their comments profile followed.\",\"resource\":null,\"facts\":[{\"key\":\"author-id\",\"value\":\"cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C\"},{\"key\":\"site-id\",\"value\":\"site_7Wb3Xm9Rk2Lq4Vt8Np6C\"},{\"key\":\"changes\",\"value\":[\"name\"]},{\"key\":\"source\",\"value\":\"sign-in\"},{\"key\":\"name\",\"value\":\"Priya\"},{\"key\":\"avatar-url\",\"value\":null},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_authorprofilechanged\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"author.profile-changed\",\"severity\":\"low\",\"title\":\"Priya updated their profile\",\"description\":\"Their name or picture changed on your site, and their comments profile followed.\",\"resource\":null,\"facts\":[{\"key\":\"author-id\",\"value\":\"cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C\"},{\"key\":\"site-id\",\"value\":\"site_7Wb3Xm9Rk2Lq4Vt8Np6C\"},{\"key\":\"changes\",\"value\":[\"name\"]},{\"key\":\"source\",\"value\":\"sign-in\"},{\"key\":\"name\",\"value\":\"Priya\"},{\"key\":\"avatar-url\",\"value\":null},{\"key\":\"reply-emails\",\"value\":true},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=dcf057fc145425d3f28c15a8e80de42e706539e60ecd1259c6b8f4aaac7c3647",
+      "signature": "v1=11668916d176b390c039a66d76676fd9b1f2b4fdec7531cf0854bf1395d301e1",
       "now": 1700000000,
       "expected": {
         "id": "evt_authorprofilechanged",
@@ -2550,6 +2550,10 @@
           {
             "key": "avatar-url",
             "value": null
+          },
+          {
+            "key": "reply-emails",
+            "value": true
           },
           {
             "key": "test",
@@ -2603,10 +2607,10 @@
     },
     {
       "name": "every event type: comment.posted",
-      "body": "{\"id\":\"evt_commentpostedxxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"comment.posted\",\"severity\":\"low\",\"title\":\"New comment on article-1842\",\"description\":\"Readers can see it.\",\"resource\":null,\"facts\":[{\"key\":\"site-id\",\"value\":\"site_7Wb3Xm9Rk2Lq4Vt8Np6C\"},{\"key\":\"thread-id\",\"value\":\"cthr_4Np8Xm2Rk7Lq9Vt3Wb5C\"},{\"key\":\"thread-key\",\"value\":\"article-1842\"},{\"key\":\"comment-id\",\"value\":\"cmt_9Vt2Xm7Rk4Lq3Wb8Np6C\"},{\"key\":\"author-id\",\"value\":\"cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C\"},{\"key\":\"parent-id\",\"value\":null},{\"key\":\"status\",\"value\":\"published\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_commentpostedxxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"comment.posted\",\"severity\":\"low\",\"title\":\"New comment on article-1842\",\"description\":\"Readers can see it.\",\"resource\":null,\"facts\":[{\"key\":\"site-id\",\"value\":\"site_7Wb3Xm9Rk2Lq4Vt8Np6C\"},{\"key\":\"thread-id\",\"value\":\"cthr_4Np8Xm2Rk7Lq9Vt3Wb5C\"},{\"key\":\"thread-key\",\"value\":\"article-1842\"},{\"key\":\"comment-id\",\"value\":\"cmt_9Vt2Xm7Rk4Lq3Wb8Np6C\"},{\"key\":\"author-id\",\"value\":\"cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C\"},{\"key\":\"parent-id\",\"value\":null},{\"key\":\"status\",\"value\":\"published\"},{\"key\":\"comment-count\",\"value\":12},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=48702e11b1f4248421f9eadfda0c520f1013e654363142e62bd118243375946a",
+      "signature": "v1=9e59fa48dfa21895c48b39e01339719d2a516d95d8e33827b50d1881bea9f962",
       "now": 1700000000,
       "expected": {
         "id": "evt_commentpostedxxxxxxx",
@@ -2650,6 +2654,120 @@
             "value": "published"
           },
           {
+            "key": "comment-count",
+            "value": 12
+          },
+          {
+            "key": "test",
+            "value": true
+          }
+        ],
+        "createdAt": 1700000000000
+      },
+      "isTest": true
+    },
+    {
+      "name": "every event type: comment.published",
+      "body": "{\"id\":\"evt_commentpublishedxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"comment.published\",\"severity\":\"low\",\"title\":\"Comment published on article-1842\",\"description\":\"It was held for review, and readers see it now.\",\"resource\":null,\"facts\":[{\"key\":\"site-id\",\"value\":\"site_7Wb3Xm9Rk2Lq4Vt8Np6C\"},{\"key\":\"thread-id\",\"value\":\"cthr_4Np8Xm2Rk7Lq9Vt3Wb5C\"},{\"key\":\"thread-key\",\"value\":\"article-1842\"},{\"key\":\"comment-id\",\"value\":\"cmt_9Vt2Xm7Rk4Lq3Wb8Np6C\"},{\"key\":\"author-id\",\"value\":\"cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C\"},{\"key\":\"status\",\"value\":\"published\"},{\"key\":\"comment-count\",\"value\":12},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "secret": "key",
+      "timestamp": "1700000000",
+      "signature": "v1=2e97b144ef36204814dff69327ba090e79cc5ad75120fca5439cc674e2c54202",
+      "now": 1700000000,
+      "expected": {
+        "id": "evt_commentpublishedxxxx",
+        "projectId": "project-1",
+        "actor": {
+          "type": "automated",
+          "id": null
+        },
+        "type": "comment.published",
+        "severity": "low",
+        "title": "Comment published on article-1842",
+        "description": "It was held for review, and readers see it now.",
+        "resource": null,
+        "facts": [
+          {
+            "key": "site-id",
+            "value": "site_7Wb3Xm9Rk2Lq4Vt8Np6C"
+          },
+          {
+            "key": "thread-id",
+            "value": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C"
+          },
+          {
+            "key": "thread-key",
+            "value": "article-1842"
+          },
+          {
+            "key": "comment-id",
+            "value": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C"
+          },
+          {
+            "key": "author-id",
+            "value": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C"
+          },
+          {
+            "key": "status",
+            "value": "published"
+          },
+          {
+            "key": "comment-count",
+            "value": 12
+          },
+          {
+            "key": "test",
+            "value": true
+          }
+        ],
+        "createdAt": 1700000000000
+      },
+      "isTest": true
+    },
+    {
+      "name": "every event type: comment.deleted",
+      "body": "{\"id\":\"evt_commentdeletedxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"comment.deleted\",\"severity\":\"low\",\"title\":\"Comment deleted on article-1842\",\"description\":\"Its reader deleted it in the comments widget.\",\"resource\":null,\"facts\":[{\"key\":\"site-id\",\"value\":\"site_7Wb3Xm9Rk2Lq4Vt8Np6C\"},{\"key\":\"thread-id\",\"value\":\"cthr_4Np8Xm2Rk7Lq9Vt3Wb5C\"},{\"key\":\"thread-key\",\"value\":\"article-1842\"},{\"key\":\"comment-id\",\"value\":\"cmt_9Vt2Xm7Rk4Lq3Wb8Np6C\"},{\"key\":\"author-id\",\"value\":\"cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C\"},{\"key\":\"comment-count\",\"value\":11},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "secret": "key",
+      "timestamp": "1700000000",
+      "signature": "v1=4c0a3f56a05d9364a0073002ee6532d2e858bced6a0c5d6d033c83f854296bd4",
+      "now": 1700000000,
+      "expected": {
+        "id": "evt_commentdeletedxxxxxx",
+        "projectId": "project-1",
+        "actor": {
+          "type": "automated",
+          "id": null
+        },
+        "type": "comment.deleted",
+        "severity": "low",
+        "title": "Comment deleted on article-1842",
+        "description": "Its reader deleted it in the comments widget.",
+        "resource": null,
+        "facts": [
+          {
+            "key": "site-id",
+            "value": "site_7Wb3Xm9Rk2Lq4Vt8Np6C"
+          },
+          {
+            "key": "thread-id",
+            "value": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C"
+          },
+          {
+            "key": "thread-key",
+            "value": "article-1842"
+          },
+          {
+            "key": "comment-id",
+            "value": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C"
+          },
+          {
+            "key": "author-id",
+            "value": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C"
+          },
+          {
+            "key": "comment-count",
+            "value": 11
+          },
+          {
             "key": "test",
             "value": true
           }
@@ -2660,10 +2778,10 @@
     },
     {
       "name": "every event type: comment.removed",
-      "body": "{\"id\":\"evt_commentremovedxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"comment.removed\",\"severity\":\"low\",\"title\":\"Comment removed on article-1842\",\"description\":\"A member or API key took it down.\",\"resource\":null,\"facts\":[{\"key\":\"site-id\",\"value\":\"site_7Wb3Xm9Rk2Lq4Vt8Np6C\"},{\"key\":\"thread-id\",\"value\":\"cthr_4Np8Xm2Rk7Lq9Vt3Wb5C\"},{\"key\":\"thread-key\",\"value\":\"article-1842\"},{\"key\":\"comment-id\",\"value\":\"cmt_9Vt2Xm7Rk4Lq3Wb8Np6C\"},{\"key\":\"author-id\",\"value\":\"cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C\"},{\"key\":\"removed-by\",\"value\":\"moderator\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_commentremovedxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"comment.removed\",\"severity\":\"low\",\"title\":\"Comment removed on article-1842\",\"description\":\"A member or API key took it down.\",\"resource\":null,\"facts\":[{\"key\":\"site-id\",\"value\":\"site_7Wb3Xm9Rk2Lq4Vt8Np6C\"},{\"key\":\"thread-id\",\"value\":\"cthr_4Np8Xm2Rk7Lq9Vt3Wb5C\"},{\"key\":\"thread-key\",\"value\":\"article-1842\"},{\"key\":\"comment-id\",\"value\":\"cmt_9Vt2Xm7Rk4Lq3Wb8Np6C\"},{\"key\":\"author-id\",\"value\":\"cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C\"},{\"key\":\"removed-by\",\"value\":\"moderator\"},{\"key\":\"comment-count\",\"value\":11},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=03d8ba5c14000c49081c460f6cd4853c4f515fa37dcb310cff853ab63059994e",
+      "signature": "v1=9412f2283a1ff4ebbca1036ce6d72f52f50c45b5d745cfe49e535281c2553c87",
       "now": 1700000000,
       "expected": {
         "id": "evt_commentremovedxxxxxx",
@@ -2703,6 +2821,10 @@
             "value": "moderator"
           },
           {
+            "key": "comment-count",
+            "value": 11
+          },
+          {
             "key": "test",
             "value": true
           }
@@ -2713,10 +2835,10 @@
     },
     {
       "name": "every event type: comment.restored",
-      "body": "{\"id\":\"evt_commentrestoredxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"comment.restored\",\"severity\":\"low\",\"title\":\"Comment restored on article-1842\",\"description\":\"It's back, with the status its moderation decision gives it.\",\"resource\":null,\"facts\":[{\"key\":\"site-id\",\"value\":\"site_7Wb3Xm9Rk2Lq4Vt8Np6C\"},{\"key\":\"thread-id\",\"value\":\"cthr_4Np8Xm2Rk7Lq9Vt3Wb5C\"},{\"key\":\"thread-key\",\"value\":\"article-1842\"},{\"key\":\"comment-id\",\"value\":\"cmt_9Vt2Xm7Rk4Lq3Wb8Np6C\"},{\"key\":\"author-id\",\"value\":\"cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C\"},{\"key\":\"status\",\"value\":\"published\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_commentrestoredxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"comment.restored\",\"severity\":\"low\",\"title\":\"Comment restored on article-1842\",\"description\":\"It's back, with the status its moderation decision gives it.\",\"resource\":null,\"facts\":[{\"key\":\"site-id\",\"value\":\"site_7Wb3Xm9Rk2Lq4Vt8Np6C\"},{\"key\":\"thread-id\",\"value\":\"cthr_4Np8Xm2Rk7Lq9Vt3Wb5C\"},{\"key\":\"thread-key\",\"value\":\"article-1842\"},{\"key\":\"comment-id\",\"value\":\"cmt_9Vt2Xm7Rk4Lq3Wb8Np6C\"},{\"key\":\"author-id\",\"value\":\"cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C\"},{\"key\":\"status\",\"value\":\"published\"},{\"key\":\"comment-count\",\"value\":12},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=e27aaf97d8b2b7639551f0c406be4e79779e6a7e12af08ed94aceed35e712d81",
+      "signature": "v1=b80c6c21057ca38e9d92e7aa662063b442eff2eaf0193d1ffd0e81f4a5f44612",
       "now": 1700000000,
       "expected": {
         "id": "evt_commentrestoredxxxxx",
@@ -2754,6 +2876,10 @@
           {
             "key": "status",
             "value": "published"
+          },
+          {
+            "key": "comment-count",
+            "value": 12
           },
           {
             "key": "test",

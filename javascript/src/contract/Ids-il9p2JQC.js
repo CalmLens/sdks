@@ -134,7 +134,8 @@ const ID_PREFIXES = {
 	comment: "cmt",
 	commenter: "cmtr",
 	commentImport: "cimp",
-	customDomain: "dom"
+	customDomain: "dom",
+	connection: "cnx"
 };
 const ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
 const ID_BODY = `[0-9A-Za-z]{20}`;
@@ -209,7 +210,8 @@ const EXAMPLE_IDS = {
 	cmt: "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
 	cmtr: "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C",
 	cimp: "cimp_6Rk2Xm9Lq4Vt7Wb3Np8C",
-	dom: "dom_8Vt4Xm2Rk9Lq7Wb3Np5C"
+	dom: "dom_8Vt4Xm2Rk9Lq7Wb3Np5C",
+	cnx: "cnx_5Rk8Xm3Lq7Vt2Wb9Np4C"
 };
 /**
 * A string field holding an ID with `prefix`: a string schema with a pattern, so OpenAPI and the

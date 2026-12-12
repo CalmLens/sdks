@@ -74,7 +74,7 @@ import java.util.function.LongSupplier;
  * with the {@code assets:download} grant (see {@link #createMockApiKey}) or beneath a URL from
  * {@code cdn.signAssetUrl}. Its CDN accepts the URLs the client signs with its own API key, as the
  * CDN does: until they expire, while the key may share the asset ({@code assets:share}, which a key
- * without grants has, see {@link Grant#share()}), and the {@code original} resource only in a URL
+ * without grants has, see {@link Grant#share()}; else 403 {@code signed-url/signer-cannot-share}), and the {@code original} resource only in a URL
  * signed for it. It also finds assets by external ID ({@code ext:}) and serves the
  * {@code info} resource. {@link #fetchCdn} loads its CDN URLs as a browser would.
  *

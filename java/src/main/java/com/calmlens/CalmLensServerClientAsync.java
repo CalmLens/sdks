@@ -776,6 +776,20 @@ public final class CalmLensServerClientAsync {
     public CompletableFuture<Author> deleteAvatar(String authorId, @Nullable RequestOptions requestOptions) { return run(() -> sync.authors().deleteAvatar(authorId, requestOptions)); }
 
     /**
+     * {@link CalmLensServerClient.AuthorService#updateProfile(String, AuthorProfileUpdateParams)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<Author> updateProfile(String authorId, AuthorProfileUpdateParams params) { return run(() -> sync.authors().updateProfile(authorId, params)); }
+
+    /**
+     * {@link CalmLensServerClient.AuthorService#updateProfile(String, AuthorProfileUpdateParams, RequestOptions)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<Author> updateProfile(String authorId, AuthorProfileUpdateParams params, @Nullable RequestOptions requestOptions) { return run(() -> sync.authors().updateProfile(authorId, params, requestOptions)); }
+
+    /**
      * {@link CalmLensServerClient.AuthorService#endSessions(String)}, run on the async executor.
      *
      * @return completes when the call does, or with the exception it throws

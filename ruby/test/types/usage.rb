@@ -104,6 +104,7 @@ authors = client.authors.list(status: 'watched', sort: '-strikes', page_size: 20
 authors.map(&:strikes)
 client.authors.list.auto_paging_each.map(&:author_id)
 client.authors.list(site_id: 'site_1').map { |author| author.site&.last_seen_at }
+client.authors.list(external_id: 'user-42', email: 'priya@example.com').map(&:author_id)
 client.assets.search(query: 'cat', site_id: 'site_1', uploader_id: 'upl_1').map { |match| match.asset.uploader_id }
 record = client.authors.retrieve('user-42')
 client.authors.update(record.author_id, status: 'suspended', status_until: 1_767_225_600_000, reason: 'Spam',
@@ -146,6 +147,7 @@ exported = client.authors.export(reader.author_id)
 [exported.author.profile&.name, exported.comments.map(&:thread_key), exported.likes.map(&:comment_id)]
 avatar = client.authors.delete_avatar(reader.author_id).profile&.avatar
 [avatar.asset_id, avatar.source, avatar.status, avatar.url] if avatar
+client.authors.update_profile(reader.author_id, reply_emails: false).profile&.reply_emails
 client.authors.end_sessions(reader.author_id)
 client.authors.delete(reader.author_id)
 domain = client.domains.create(hostname: 'images.dailybugle.example', site_id: site.id, cloudinary_paths: true)

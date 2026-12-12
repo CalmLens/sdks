@@ -25,6 +25,11 @@ public final class ErrorCodes {
   /** {@code signed-url/invalid} (HTTP 403). */
   public static final String SIGNED_URL_INVALID = "signed-url/invalid";
   /**
+   * {@code signed-url/signer-cannot-share} (HTTP 403): the API key that signed the URL lacks
+   * {@code assets:share} for the asset.
+   */
+  public static final String SIGNED_URL_SIGNER_CANNOT_SHARE = "signed-url/signer-cannot-share";
+  /**
    * {@code signed-url/not-granted} (HTTP 403): the signed URL doesn't grant the resource asked for,
    * such as the original under a URL not signed for it, or another lens's image under a lens's URL.
    */
@@ -200,6 +205,10 @@ public final class ErrorCodes {
   public static final String SITE_NOT_FOUND = "site/not-found";
   /** {@code human-check/required} (HTTP 403). */
   public static final String HUMAN_CHECK_REQUIRED = "human-check/required";
+  /** {@code turnstile/failed} (HTTP 403). */
+  public static final String TURNSTILE_FAILED = "turnstile/failed";
+  /** {@code turnstile/unavailable} (HTTP 503). */
+  public static final String TURNSTILE_UNAVAILABLE = "turnstile/unavailable";
   /** {@code site/changed} (HTTP 409). */
   public static final String SITE_CHANGED = "site/changed";
   /** {@code custom-domain/not-found} (HTTP 404). */
@@ -248,6 +257,8 @@ public final class ErrorCodes {
   public static final String COMMENTER_TOKEN_INVALID = "commenter/token-invalid";
   /** {@code commenter/token-expired} (HTTP 401). */
   public static final String COMMENTER_TOKEN_EXPIRED = "commenter/token-expired";
+  /** {@code commenter/erased} (HTTP 409). */
+  public static final String COMMENTER_ERASED = "commenter/erased";
   /** {@code commenter/sign-in-disabled} (HTTP 403). */
   public static final String COMMENTER_SIGN_IN_DISABLED = "commenter/sign-in-disabled";
   /** {@code commenter/email-code-invalid} (HTTP 400). */
@@ -382,6 +393,7 @@ public final class ErrorCodes {
       Map.entry(ASSET_REGIONAL_EVIDENCE_REQUIRED, 403),
       Map.entry(SIGNED_URL_EXPIRED, 403),
       Map.entry(SIGNED_URL_INVALID, 403),
+      Map.entry(SIGNED_URL_SIGNER_CANNOT_SHARE, 403),
       Map.entry(SIGNED_URL_NOT_GRANTED, 403),
       Map.entry(VALIDATION_INVALID_REQUEST, 400),
       Map.entry(VALIDATION_INVALID_TYPE, 400),
@@ -464,6 +476,8 @@ public final class ErrorCodes {
       Map.entry(AUTHOR_STATUS_UNTIL_INVALID, 422),
       Map.entry(SITE_NOT_FOUND, 404),
       Map.entry(HUMAN_CHECK_REQUIRED, 403),
+      Map.entry(TURNSTILE_FAILED, 403),
+      Map.entry(TURNSTILE_UNAVAILABLE, 503),
       Map.entry(SITE_CHANGED, 409),
       Map.entry(CUSTOM_DOMAIN_NOT_FOUND, 404),
       Map.entry(CUSTOM_DOMAIN_HOSTNAME_TAKEN, 409),
@@ -488,6 +502,7 @@ public final class ErrorCodes {
       Map.entry(COMMENTER_SESSION_INVALID, 401),
       Map.entry(COMMENTER_TOKEN_INVALID, 401),
       Map.entry(COMMENTER_TOKEN_EXPIRED, 401),
+      Map.entry(COMMENTER_ERASED, 409),
       Map.entry(COMMENTER_SIGN_IN_DISABLED, 403),
       Map.entry(COMMENTER_EMAIL_CODE_INVALID, 400),
       Map.entry(COMMENTER_RESTRICTED, 403),

@@ -302,7 +302,7 @@ final class MockApi {
       "assets.delete", "assets.batch", "text.classify", "cdn.serve", "cdn.getAssetInfo", "events.list", "events.pages", "events.retrieveAsset",
       "folders.list", "folders.iterate", "folders.retrieve", "folders.create", "folders.update", "folders.delete", "folders.move",
       "authors.list", "authors.retrieve", "authors.listSignals", "authors.update", "authors.delete", "authors.export",
-      "authors.deleteAvatar", "authors.endSessions",
+      "authors.deleteAvatar", "authors.updateProfile", "authors.endSessions",
       "sites.list", "sites.iterate", "sites.retrieve", "sites.create", "sites.update", "sites.delete", "sites.createPickerToken", "sites.importComments",
       "sites.listAssets", "sites.listAuthors", "sites.listUploaders",
       "domains.list", "domains.iterate", "domains.create", "domains.retrieve", "domains.update", "domains.delete",
@@ -366,6 +366,8 @@ final class MockApi {
         return Set.of("authors.export");
       if (parts.size() == 5 && parts.get(2).equals("authors") && parts.get(4).equals("avatar") && method.equals("DELETE"))
         return Set.of("authors.deleteAvatar");
+      if (parts.size() == 5 && parts.get(2).equals("authors") && parts.get(4).equals("profile") && method.equals("PATCH"))
+        return Set.of("authors.updateProfile");
       if (parts.size() == 5 && parts.get(2).equals("authors") && parts.get(4).equals("sessions") && method.equals("DELETE"))
         return Set.of("authors.endSessions");
       if (parts.size() == 4 && parts.get(2).equals("authors")) {
@@ -853,6 +855,8 @@ final class MockApi {
       // The mock keeps no pictures, so there is none to remove.
       if (parts.size() == 5 && parts.get(2).equals("authors") && parts.get(4).equals("avatar") && method.equals("DELETE"))
         return toAuthor(author(parts.get(3)), true);
+      if (parts.size() == 5 && parts.get(2).equals("authors") && parts.get(4).equals("profile") && method.equals("PATCH"))
+        return updateAuthorProfile(parts.get(3), body);
       // The mock keeps no comments sessions, so there is none to end.
       if (parts.size() == 5 && parts.get(2).equals("authors") && parts.get(4).equals("sessions") && method.equals("DELETE")) {
         author(parts.get(3));
@@ -3915,10 +3919,19 @@ final class MockApi {
   private JsonObject listAuthors(JsonObject q, String siteId) throws Failure {
     String status = str(q, "status");
     if (status != null && !AUTHOR_STATUSES.contains(status)) throw Failure.validation(ErrorCodes.VALIDATION_INVALID_VALUE, "status", q.get("status"));
+    String externalId = str(q, "externalId");
+    if (externalId != null && externalId.isEmpty()) throw Failure.validation(ErrorCodes.VALIDATION_TOO_SMALL, "externalId", q.get("externalId"));
+    if (externalId != null && externalId.length() > 300) throw Failure.validation(ErrorCodes.VALIDATION_TOO_BIG, "externalId", q.get("externalId"));
+    String email = str(q, "email") == null ? null : str(q, "email").strip().toLowerCase(java.util.Locale.ROOT);
+    if (email != null && !EMAIL.matcher(email).matches()) throw Failure.validation(ErrorCodes.VALIDATION_INVALID_FORMAT, "email", new JsonPrimitive(email));
+    if (email != null && email.length() > 320) throw Failure.validation(ErrorCodes.VALIDATION_TOO_BIG, "email", new JsonPrimitive(email));
+    String filters = ":" + Objects.requireNonNullElse(externalId, "") + ":" + Objects.requireNonNullElse(email, "");
     countStrikes();
     if (siteId == null) {
-      List<JsonObject> items = projectAuthors().values().stream().filter(a -> status == null || status.equals(str(a, "status"))).collect(Collectors.toList());
-      JsonObject page = page(items, q, Json.write(new JsonPrimitive("authors:" + projectId + ":" + Objects.requireNonNullElse(status, ""))),
+      List<JsonObject> items = projectAuthors().values().stream()
+          .filter(a -> (status == null || status.equals(str(a, "status"))) && authorMatches(str(a, "authorId"), externalId, email))
+          .collect(Collectors.toList());
+      JsonObject page = page(items, q, Json.write(new JsonPrimitive("authors:" + projectId + ":" + Objects.requireNonNullElse(status, "") + filters)),
           clause("lastSeenAt", "desc"), List.of("lastSeenAt", "createdAt", "strikes", "id"));
       JsonArray views = new JsonArray();
       page.getAsJsonArray("items").forEach(item -> views.add(toAuthor(item.getAsJsonObject(), false)));
@@ -3927,8 +3940,9 @@ final class MockApi {
     }
     site(siteId);
     List<JsonObject> rows = new ArrayList<>(siteAuthorRows(siteId).values());
-    rows.removeIf(row -> status != null && !status.equals(str(projectAuthors().get(str(row, "id")), "status")));
-    JsonObject page = page(rows, q, Json.write(new JsonPrimitive("authors:" + projectId + ":" + siteId + ":" + Objects.requireNonNullElse(status, ""))),
+    rows.removeIf(row -> (status != null && !status.equals(str(projectAuthors().get(str(row, "id")), "status")))
+        || !authorMatches(str(row, "id"), externalId, email));
+    JsonObject page = page(rows, q, Json.write(new JsonPrimitive("authors:" + projectId + ":" + siteId + ":" + Objects.requireNonNullElse(status, "") + filters)),
         clause("lastSeenAt", "desc"), List.of("lastSeenAt", "createdAt", "strikes", "id"));
     JsonArray views = new JsonArray();
     page.getAsJsonArray("items").forEach(item -> {
@@ -3944,6 +3958,35 @@ final class MockApi {
     });
     page.add("items", views);
     return page;
+  }
+
+  /**
+   * The list's {@code externalId} and {@code email} filters: readers match by their profile (both
+   * when both are given), and with {@code externalId} alone so does the author your uploads name
+   * with it.
+   */
+  private boolean authorMatches(String authorId, String externalId, String email) {
+    if (externalId == null && email == null) return true;
+    if (profileOf(authorId) instanceof JsonObject profile
+        && (externalId == null || externalId.equals(str(profile, "externalId")))
+        && (email == null || email.equals(str(profile, "email")))) return true;
+    return email == null && authorId.equals(externalId);
+  }
+
+  /**
+   * PATCH /projects/:projectId/authors/:authorId/profile: sets a reader's {@code replyEmails}. An
+   * author without a profile (one only uploads name) is {@code author/not-found}.
+   */
+  private JsonObject updateAuthorProfile(String authorId, JsonObject body) throws Failure {
+    for (String key : body.keySet()) if (!key.equals("replyEmails")) throw Failure.unknownField("", key);
+    JsonElement replyEmails = body.get("replyEmails");
+    if (!(replyEmails instanceof JsonPrimitive value && value.isBoolean()))
+      throw Failure.validation("validation/invalid-type", "replyEmails", replyEmails);
+    JsonObject author = author(authorId);
+    JsonObject commenter = storage.commenters.get(authorId);
+    if (commenter == null) throw new Failure(ErrorCodes.AUTHOR_NOT_FOUND, "Author not found");
+    commenter.add("replyEmails", replyEmails);
+    return toAuthor(author, true);
   }
 
   /**
@@ -4395,7 +4438,7 @@ final class MockApi {
     return resolved;
   }
 
-  /** An import line as COMMENT_IMPORT_LINE_SCHEMA reads it. */
+  /** An import line as COMMENT_IMPORT_LINE_SCHEMA reads it: authorId is null for an author with only an email. */
   private record ImportLine(String id, String parentId, String threadKey, JsonElement threadUrl, JsonElement threadTitle,
       String authorId, String authorName, JsonElement authorEmail, String body, long createdAt, String status) {}
 
@@ -4428,7 +4471,7 @@ final class MockApi {
       JsonElement title = thread.has("title") ? checkThreadTitle(thread.get("title"), path + ".thread.title") : JsonNull.INSTANCE;
       JsonObject author = checkObject(line.get("author"), path + ".author");
       rejectUnknownKeys(author, path + ".author", List.of("id", "name", "email"));
-      String authorId = checkSourceId(author.get("id"), path + ".author.id");
+      String authorId = author.has("id") && !author.get("id").isJsonNull() ? checkSourceId(author.get("id"), path + ".author.id") : null;
       String name = checkString(author.get("name"), path + ".author.name", 0, COMMENTER_NAME_MAX_LENGTH);
       JsonElement email = JsonNull.INSTANCE;
       if (author.has("email") && !author.get("email").isJsonNull()) {
@@ -4436,6 +4479,7 @@ final class MockApi {
         if (!EMAIL.matcher(address).matches()) throw Failure.validation(ErrorCodes.VALIDATION_INVALID_FORMAT, path + ".author.email", new JsonPrimitive(address));
         email = new JsonPrimitive(address);
       }
+      if (authorId == null && email.isJsonNull()) throw Failure.validation("validation/invalid-value", path + ".author.id", author);
       JsonElement body = line.get("body");
       if (!isString(body)) throw Failure.validation("validation/invalid-type", path + ".body", body);
       if (body.getAsString().length() > COMMENT_BODY_MAX_LENGTH) throw Failure.validation("validation/too-big", path + ".body", body);
@@ -4630,7 +4674,8 @@ final class MockApi {
    * imported before is skipped, or with {@code update} corrected (importedCommentChange); a line
    * with no text is a deleted placeholder; otherwise its thread is found by key (or created), a reply whose
    * parent wasn't imported into that thread fails with {@code comment/parent-not-found}, and its
-   * author is found (or created) as the site's reader {@code sso:<author ID>}, and so an author.
+   * author is found (or created) as the site's reader {@code sso:<author ID>}, or {@code
+   * email:<SHA-256 of the email>} for an author with no ID, and so an author.
    */
   private JsonObject importComments(String siteId, JsonObject body, long now) throws Failure {
     rejectUnknownKeys(body, "", List.of("comments", "classify", "update"));
@@ -4745,13 +4790,23 @@ final class MockApi {
     return thread;
   }
 
+  /** The lowercase hex SHA-256 of the text's UTF-8 bytes. */
+  private static String sha256Hex(String text) {
+    try {
+      return java.util.HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8)));
+    } catch (NoSuchAlgorithmException impossible) {
+      throw new IllegalStateException(impossible);
+    }
+  }
+
   /**
-   * The site's commenter for an imported author, by {@code sso:<author ID>}: created on first use,
+   * The site's commenter for an imported author, by {@code sso:<author ID>}, or {@code
+   * email:<lowercase hex SHA-256 of the email>} for an author with no ID: created on first use,
    * else their name is replaced, their email when the line has one, and {@code
    * lastSeenAt} rises.
    */
   private JsonObject importCommenter(String siteId, ImportLine line) {
-    String subject = "sso:" + line.authorId();
+    String subject = line.authorId() != null ? "sso:" + line.authorId() : "email:" + sha256Hex(line.authorEmail().getAsString());
     String name = line.authorName().isEmpty() ? "Reader" : line.authorName();
     JsonObject existing = storage.commenters.values().stream()
         .filter(candidate -> siteId.equals(str(candidate, "siteId")) && subject.equals(str(candidate, "subject"))).findFirst().orElse(null);
@@ -5773,7 +5828,7 @@ final class MockApi {
     if (asset == null || isTrashed(asset)) return error(notFound);
     // Like the CDN, a grant counts only while its key may share the asset's folder.
     if (grant != null && !canShare(str(asset, "folderId")))
-      return error(new Failure(ErrorCodes.SIGNED_URL_INVALID, 403, "The signed asset URL's grant is invalid"));
+      return error(new Failure(ErrorCodes.SIGNED_URL_SIGNER_CANNOT_SHARE, 403, "The API key that signed this URL can't share the asset"));
     // Like the CDN: the original only with an original grant, and under a lens's grant only that
     // lens's rendered and preview images, without overlays of the URL's own.
     if (grant != null && !grant.covers(resource, selector))

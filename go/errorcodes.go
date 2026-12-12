@@ -19,6 +19,8 @@ const (
 	CodeSignedURLExpired ErrorCode = "signed-url/expired"
 	// CodeSignedURLInvalid is returned with HTTP 403.
 	CodeSignedURLInvalid ErrorCode = "signed-url/invalid"
+	// CodeSignedURLSignerCannotShare is returned with HTTP 403.
+	CodeSignedURLSignerCannotShare ErrorCode = "signed-url/signer-cannot-share"
 	// CodeSignedURLNotGranted is returned with HTTP 403.
 	CodeSignedURLNotGranted ErrorCode = "signed-url/not-granted"
 	// CodeValidationInvalidRequest is returned with HTTP 400.
@@ -183,6 +185,10 @@ const (
 	CodeSiteNotFound ErrorCode = "site/not-found"
 	// CodeHumanCheckRequired is returned with HTTP 403.
 	CodeHumanCheckRequired ErrorCode = "human-check/required"
+	// CodeTurnstileFailed is returned with HTTP 403.
+	CodeTurnstileFailed ErrorCode = "turnstile/failed"
+	// CodeTurnstileUnavailable is returned with HTTP 503.
+	CodeTurnstileUnavailable ErrorCode = "turnstile/unavailable"
 	// CodeSiteChanged is returned with HTTP 409.
 	CodeSiteChanged ErrorCode = "site/changed"
 	// CodeCustomDomainNotFound is returned with HTTP 404.
@@ -231,6 +237,8 @@ const (
 	CodeCommenterTokenInvalid ErrorCode = "commenter/token-invalid"
 	// CodeCommenterTokenExpired is returned with HTTP 401.
 	CodeCommenterTokenExpired ErrorCode = "commenter/token-expired"
+	// CodeCommenterErased is returned with HTTP 409.
+	CodeCommenterErased ErrorCode = "commenter/erased"
 	// CodeCommenterSignInDisabled is returned with HTTP 403.
 	CodeCommenterSignInDisabled ErrorCode = "commenter/sign-in-disabled"
 	// CodeCommenterEmailCodeInvalid is returned with HTTP 400.
@@ -343,6 +351,7 @@ var publicErrorStatuses = map[ErrorCode]int{
 	CodeAssetRegionalEvidenceRequired:     403,
 	CodeSignedURLExpired:                  403,
 	CodeSignedURLInvalid:                  403,
+	CodeSignedURLSignerCannotShare:        403,
 	CodeSignedURLNotGranted:               403,
 	CodeValidationInvalidRequest:          400,
 	CodeValidationInvalidType:             400,
@@ -425,6 +434,8 @@ var publicErrorStatuses = map[ErrorCode]int{
 	CodeAuthorStatusUntilInvalid:          422,
 	CodeSiteNotFound:                      404,
 	CodeHumanCheckRequired:                403,
+	CodeTurnstileFailed:                   403,
+	CodeTurnstileUnavailable:              503,
 	CodeSiteChanged:                       409,
 	CodeCustomDomainNotFound:              404,
 	CodeCustomDomainHostnameTaken:         409,
@@ -443,12 +454,13 @@ var publicErrorStatuses = map[ErrorCode]int{
 	CodeCommentNotOwn:                     403,
 	CodeCommentParentNotFound:             422,
 	CodeCommentEditRefused:                422,
+	CodeCommentRemovedByModeration:        409,
 	CodeCommentRateLimited:                429,
 	CodeCommenterSessionRequired:          401,
-	CodeCommentRemovedByModeration:        409,
 	CodeCommenterSessionInvalid:           401,
 	CodeCommenterTokenInvalid:             401,
 	CodeCommenterTokenExpired:             401,
+	CodeCommenterErased:                   409,
 	CodeCommenterSignInDisabled:           403,
 	CodeCommenterEmailCodeInvalid:         400,
 	CodeCommenterRestricted:               403,

@@ -1021,7 +1021,7 @@ _OPERATIONS = frozenset({
     "assets.rollback", "assets.batch", "text.classify", "cdn.serve", "cdn.getAssetInfo", "events.list",
     "events.pages", "events.retrieveAsset", "folders.list", "folders.iterate", "folders.retrieve", "folders.create", "folders.update",
     "folders.delete", "folders.move", "authors.list", "authors.retrieve", "authors.update", "authors.listSignals",
-    "authors.delete", "authors.export", "authors.deleteAvatar", "authors.endSessions",
+    "authors.delete", "authors.export", "authors.deleteAvatar", "authors.updateProfile", "authors.endSessions",
     "hashLists.list", "hashLists.iterate", "hashLists.retrieve", "hashLists.create",
     "hashLists.update", "hashLists.delete", "hashLists.listEntries", "hashLists.iterateEntries", "hashLists.addEntry",
     "hashLists.removeEntry", "sites.list", "sites.iterate", "sites.create", "sites.retrieve", "sites.update",
@@ -1958,13 +1958,16 @@ def _check_import_lines(lines: Any, now: int) -> list[dict[str, Any]]:
         title = _check_thread_title(thread["title"], f"{path}.thread.title") if "title" in thread else None
         author = _check_object(line.get("author", _ABSENT), f"{path}.author")
         _reject_unknown_keys(author, f"{path}.author", ("id", "name", "email"))
-        author_id = _check_source_id(author.get("id", _ABSENT), f"{path}.author.id")
+        author_id = None if author.get("id") is None else _check_source_id(author["id"], f"{path}.author.id")
         name = _check_string(author.get("name", _ABSENT), f"{path}.author.name", 0, _COMMENTER_NAME_MAX_LENGTH)
         email = None
         if author.get("email") is not None:
             email = _check_string(author["email"], f"{path}.author.email", 0, 320).lower()
             if not _EMAIL.fullmatch(email):
                 raise _invalid_field("validation/invalid-format", f"{path}.author.email", email)
+        # A guest known only by their email address belongs to whoever signs in with it.
+        if author_id is None and email is None:
+            raise _invalid_field("validation/invalid-value", f"{path}.author.id", author.get("id", _ABSENT))
         body = line.get("body", _ABSENT)
         if not isinstance(body, str):
             raise _invalid_field("validation/invalid-type", f"{path}.body", body)
@@ -2705,7 +2708,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 return ["domains.list", "domains.iterate"] if method == "GET" else ["domains.create"]
             if len(parts) == 5 and parts[2] == "authors":
                 return {"signals": ["authors.listSignals"], "export": ["authors.export"],
-                        "avatar": ["authors.deleteAvatar"],
+                        "avatar": ["authors.deleteAvatar"], "profile": ["authors.updateProfile"],
                         "sessions": ["authors.endSessions"]}.get(parts[4], [])
             if len(parts) == 4 and parts[2] == "authors":
                 return ["authors." + {"GET": "retrieve", "PATCH": "update", "DELETE": "delete"}.get(method, "")]
@@ -3066,6 +3069,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
             if len(parts) == 3 and parts[2] == "avatar" and method == "DELETE":
                 # The mock keeps no pictures, so there is none to remove.
                 return self._author_view(self._author(parts[1]))
+            if len(parts) == 3 and parts[2] == "profile" and method == "PATCH":
+                return self._update_author_profile(parts[1], body)
             if len(parts) == 3 and parts[2] == "sessions" and method == "DELETE":
                 # The mock keeps no comments sessions, so there is none to end.
                 self._author(parts[1])
@@ -4611,10 +4616,12 @@ class MockCalmLensServerClient(CalmLensServerClient):
         return thread
 
     def _import_commenter(self, site_id: str, author: Mapping[str, Any], seen_at: int) -> dict[str, Any]:
-        """The site's commenter for an imported author, by ``sso:<author ID>``: created on first
+        """The site's commenter for an imported author, by ``sso:<author ID>``, or
+        ``email:<lowercase hex SHA-256 of the email>`` for an author with no ID: created on first
         use, else their name is replaced, their email when the line has one, and
         ``lastSeenAt`` rises."""
-        subject = f"sso:{author['id']}"
+        subject = f"sso:{author['id']}" if author["id"] is not None \
+            else "email:" + hashlib.sha256(author["email"].encode()).hexdigest()
         name = author["name"] or "Reader"
         existing = next((candidate for candidate in self._commenters.values()
                          if candidate["siteId"] == site_id and candidate["subject"] == subject), None)
@@ -4829,13 +4836,37 @@ class MockCalmLensServerClient(CalmLensServerClient):
         site_id = site_id or query.get("siteId")
         if query.get("siteId"):
             self._site(query["siteId"])
+        external_id = query.get("externalId")
+        if external_id is not None and _js_length(external_id) < 1:
+            raise _invalid_field(error_codes.VALIDATION_TOO_SMALL, "externalId", external_id)
+        if external_id is not None and _js_length(external_id) > 300:
+            raise _invalid_field(error_codes.VALIDATION_TOO_BIG, "externalId", external_id)
+        email = query["email"].strip().lower() if query.get("email") is not None else None
+        if email is not None and not _EMAIL.fullmatch(email):
+            raise _invalid_field(error_codes.VALIDATION_INVALID_FORMAT, "email", email)
+        if email is not None and _js_length(email) > 320:
+            raise _invalid_field(error_codes.VALIDATION_TOO_BIG, "email", email)
+
+        def matches(author_id: str) -> bool:
+            # Readers match by their profile (both filters when both are given), and with
+            # externalId alone also the author your uploads name with it.
+            if external_id is None and email is None:
+                return True
+            profile = self._profile_of(author_id)
+            if profile is not None and (external_id is None or profile["externalId"] == external_id) \
+                    and (email is None or profile["email"] == email):
+                return True
+            return email is None and author_id == external_id
+
         self._count_strikes()
-        authors = [a for a in self._project_authors().values() if status is None or a["status"] == status]
+        authors = [a for a in self._project_authors().values()
+                   if (status is None or a["status"] == status) and matches(a["authorId"])]
         activity = self._site_author_activity(site_id) if site_id else {}
         rows = [{**a, **activity[a["authorId"]]["row"]} if site_id else a
                 for a in authors if not site_id or a["authorId"] in activity]
-        page_query = {k: v for k, v in query.items() if k != "siteId"}
-        page = self._page(rows, page_query, f"authors:{self.project_id}:{status or ''}:{site_id or ''}",
+        page_query = {k: v for k, v in query.items() if k not in ("siteId", "externalId", "email")}
+        page = self._page(rows, page_query,
+                          f"authors:{self.project_id}:{status or ''}:{site_id or ''}:{external_id or ''}:{email or ''}",
                           fields=("lastSeenAt", "createdAt", "strikes", "id"),
                           default=[{"field": "lastSeenAt", "direction": "desc"}])
         page["items"] = [{**self._author_view(self._project_authors()[row["authorId"]], counted=True),
@@ -4874,6 +4905,23 @@ class MockCalmLensServerClient(CalmLensServerClient):
         return {author_id: {"site": site, "row": {"strikes": site["strikes"], "createdAt": site["firstSeenAt"],
                                                   "lastSeenAt": site["lastSeenAt"]}}
                 for author_id, site in activity.items()}
+
+    def _update_author_profile(self, author_id: str, body: dict[str, Any]) -> dict[str, Any]:
+        """``PATCH /projects/:projectId/authors/:authorId/profile``: sets a reader's
+        ``replyEmails``. An author without a profile (one only uploads name) is
+        ``author/not-found``."""
+        unknown = next((key for key in body if key != "replyEmails"), None)
+        if unknown is not None:
+            raise _invalid_field(error_codes.VALIDATION_UNKNOWN_FIELD, "", body, unknown)
+        reply_emails = body.get("replyEmails", _ABSENT)
+        if not isinstance(reply_emails, bool):
+            raise _invalid_field(error_codes.VALIDATION_INVALID_TYPE, "replyEmails", reply_emails)
+        author = self._author(author_id)
+        commenter = self._commenters.get(author_id)
+        if commenter is None:
+            raise _Failure(error_codes.AUTHOR_NOT_FOUND)
+        commenter["replyEmails"] = reply_emails
+        return self._author_view(author)
 
     def _update_author(self, author_id: str, body: dict[str, Any]) -> dict[str, Any]:
         """``PATCH /projects/:projectId/authors/:authorId``, like AuthorApi.ts: the body is checked
@@ -5597,7 +5645,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
             # default key has no grants and may share every asset, as a server integration's key can.
             if grant is not None and self._grants and not self._permits("assets:share", asset.get("folderId")):
                 return self._failure_response(_Failure(
-                    error_codes.SIGNED_URL_INVALID, "The signed asset URL's grant is invalid", 403))
+                    error_codes.SIGNED_URL_SIGNER_CANNOT_SHARE, "The API key that signed this URL can't share the asset", 403))
             # Like the CDN (isGrantScopeCovering): the original only with an original grant, and under
             # a lens's grant only that lens's rendered and preview images, without overlays of the
             # URL's own.

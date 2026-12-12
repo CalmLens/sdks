@@ -77,6 +77,11 @@ export const MOCK_ASSET_FILTER_FIELDS: Readonly<
     nullable: true,
     operators: ["==", "!=", ">", ">=", "<", "<=", "=in=", "=out="],
   },
+  autoTaggingStatus: {
+    kind: "text",
+    nullable: true,
+    operators: ["==", "!=", ">", ">=", "<", "<=", "=in=", "=out="],
+  },
   visibility: {
     kind: "text",
     nullable: true,

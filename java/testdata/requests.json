@@ -4904,6 +4904,45 @@
   {
     "operation": "authors.list",
     "options": {
+      "externalId": "user-42",
+      "email": "priya@example.com"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/authors",
+      "query": {
+        "externalId": "user-42",
+        "email": "priya@example.com"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "authorId": "user-42",
+          "status": "suspended",
+          "statusUntil": 1767225600000,
+          "statusReason": "Spam",
+          "statusActor": {
+            "type": "api-key",
+            "id": "key-1"
+          },
+          "statusChangedAt": 1760000000000,
+          "strikes": 3,
+          "lastStrikeAt": 1759990000000,
+          "firstSeenAt": 1750000000000,
+          "lastSeenAt": 1760000000000,
+          "revision": 4,
+          "profile": null
+        }
+      ],
+      "hasMore": false,
+      "nextCursor": null
+    }
+  },
+  {
+    "operation": "authors.list",
+    "options": {
       "cursor": "opaque+/cursor=",
       "pageSize": 20,
       "status": "watched",
@@ -5137,6 +5176,49 @@
         "avatar": null,
         "email": "priya@example.com",
         "replyEmails": true,
+        "publishedComments": 5,
+        "createdAt": 1750000000000
+      }
+    }
+  },
+  {
+    "operation": "authors.updateProfile",
+    "options": {
+      "authorId": "cmtr-1",
+      "replyEmails": false
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/projects/project-1/authors/cmtr-1/profile",
+      "query": {},
+      "body": {
+        "replyEmails": false
+      }
+    },
+    "response": {
+      "authorId": "cmtr-1",
+      "status": "active",
+      "statusUntil": null,
+      "statusReason": null,
+      "statusActor": null,
+      "statusChangedAt": null,
+      "strikes": 0,
+      "lastStrikeAt": null,
+      "firstSeenAt": 1750000000000,
+      "lastSeenAt": 1760000000000,
+      "revision": 4,
+      "profile": {
+        "siteId": "site-1",
+        "externalId": "user-42",
+        "name": "Priya",
+        "avatar": {
+          "assetId": "asset-7",
+          "source": "sso",
+          "status": "allowed",
+          "url": "https://cdn.calmlens.com/v1/assets/proj-1/asset-7/rendered/@avatar"
+        },
+        "email": "priya@example.com",
+        "replyEmails": false,
         "publishedComments": 5,
         "createdAt": 1750000000000
       }
@@ -5877,7 +5959,8 @@
           "status": "removed"
         }
       ],
-      "classify": true
+      "classify": true,
+      "update": true
     },
     "request": {
       "method": "POST",
@@ -5915,11 +5998,13 @@
             "status": "removed"
           }
         ],
-        "classify": true
+        "classify": true,
+        "update": true
       }
     },
     "response": {
       "imported": 1,
+      "updated": 0,
       "skipped": 0,
       "failed": [
         {
@@ -129753,6 +129838,218 @@
     "fullModel": true
   },
   {
+    "operation": "authors.updateProfile",
+    "options": {
+      "authorId": "cmtr-1",
+      "replyEmails": false
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/projects/project-1/authors/cmtr-1/profile",
+      "query": {},
+      "body": {
+        "replyEmails": false
+      }
+    },
+    "response": {
+      "authorId": "example",
+      "status": "active",
+      "statusUntil": 1,
+      "statusReason": "example",
+      "statusActor": {
+        "type": "user",
+        "id": "example"
+      },
+      "statusChangedAt": 1,
+      "strikes": 1,
+      "lastStrikeAt": 1,
+      "firstSeenAt": 1,
+      "lastSeenAt": 1,
+      "revision": 1,
+      "site": {
+        "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+        "strikes": 1,
+        "firstSeenAt": 1,
+        "lastSeenAt": 1
+      },
+      "profile": {
+        "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+        "externalId": "example",
+        "name": "example",
+        "avatar": {
+          "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+          "source": "upload",
+          "status": "pending",
+          "url": "example"
+        },
+        "email": "example",
+        "replyEmails": true,
+        "publishedComments": 1,
+        "createdAt": 1
+      }
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "authors.updateProfile",
+    "options": {
+      "authorId": "cmtr-1",
+      "replyEmails": false
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/projects/project-1/authors/cmtr-1/profile",
+      "query": {},
+      "body": {
+        "replyEmails": false
+      }
+    },
+    "response": {
+      "authorId": "example",
+      "status": "watched",
+      "statusUntil": 1,
+      "statusReason": "example",
+      "statusActor": {
+        "type": "api-key",
+        "id": "example"
+      },
+      "statusChangedAt": 1,
+      "strikes": 1,
+      "lastStrikeAt": 1,
+      "firstSeenAt": 1,
+      "lastSeenAt": 1,
+      "revision": 1,
+      "site": {
+        "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+        "strikes": 1,
+        "firstSeenAt": 1,
+        "lastSeenAt": 1
+      },
+      "profile": {
+        "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+        "externalId": "example",
+        "name": "example",
+        "avatar": {
+          "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+          "source": "sso",
+          "status": "allowed",
+          "url": "example"
+        },
+        "email": "example",
+        "replyEmails": true,
+        "publishedComments": 1,
+        "createdAt": 1
+      }
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "authors.updateProfile",
+    "options": {
+      "authorId": "cmtr-1",
+      "replyEmails": false
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/projects/project-1/authors/cmtr-1/profile",
+      "query": {},
+      "body": {
+        "replyEmails": false
+      }
+    },
+    "response": {
+      "authorId": "example",
+      "status": "suspended",
+      "statusUntil": 1,
+      "statusReason": "example",
+      "statusActor": {
+        "type": "automated",
+        "id": "example"
+      },
+      "statusChangedAt": 1,
+      "strikes": 1,
+      "lastStrikeAt": 1,
+      "firstSeenAt": 1,
+      "lastSeenAt": 1,
+      "revision": 1,
+      "site": {
+        "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+        "strikes": 1,
+        "firstSeenAt": 1,
+        "lastSeenAt": 1
+      },
+      "profile": {
+        "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+        "externalId": "example",
+        "name": "example",
+        "avatar": {
+          "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+          "source": "upload",
+          "status": "blocked",
+          "url": "example"
+        },
+        "email": "example",
+        "replyEmails": true,
+        "publishedComments": 1,
+        "createdAt": 1
+      }
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "authors.updateProfile",
+    "options": {
+      "authorId": "cmtr-1",
+      "replyEmails": false
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/projects/project-1/authors/cmtr-1/profile",
+      "query": {},
+      "body": {
+        "replyEmails": false
+      }
+    },
+    "response": {
+      "authorId": "example",
+      "status": "banned",
+      "statusUntil": 1,
+      "statusReason": "example",
+      "statusActor": {
+        "type": "system",
+        "id": "example"
+      },
+      "statusChangedAt": 1,
+      "strikes": 1,
+      "lastStrikeAt": 1,
+      "firstSeenAt": 1,
+      "lastSeenAt": 1,
+      "revision": 1,
+      "site": {
+        "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+        "strikes": 1,
+        "firstSeenAt": 1,
+        "lastSeenAt": 1
+      },
+      "profile": {
+        "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+        "externalId": "example",
+        "name": "example",
+        "avatar": {
+          "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+          "source": "sso",
+          "status": "pending",
+          "url": "example"
+        },
+        "email": "example",
+        "replyEmails": true,
+        "publishedComments": 1,
+        "createdAt": 1
+      }
+    },
+    "fullModel": true
+  },
+  {
     "operation": "sites.list",
     "options": {},
     "request": {
@@ -137061,7 +137358,8 @@
           "status": "removed"
         }
       ],
-      "classify": true
+      "classify": true,
+      "update": true
     },
     "request": {
       "method": "POST",
@@ -137099,11 +137397,13 @@
             "status": "removed"
           }
         ],
-        "classify": true
+        "classify": true,
+        "update": true
       }
     },
     "response": {
       "imported": 1,
+      "updated": 1,
       "skipped": 1,
       "failed": [
         {
@@ -153642,7 +153942,7 @@
       "nextCursor": "example",
       "hasMore": true,
       "excludedTypes": [
-        "comment.removed"
+        "comment.published"
       ]
     },
     "fullModel": true
@@ -153677,6 +153977,108 @@
           "description": "example",
           "resource": {
             "kind": "member",
+            "id": "example",
+            "externalId": "example",
+            "sequence": 1
+          },
+          "facts": [
+            {
+              "key": "site-id",
+              "value": "site_7Wb3Xm9Rk2Lq4Vt8Np6C"
+            }
+          ],
+          "createdAt": 1767225600000
+        }
+      ],
+      "nextCursor": "example",
+      "hasMore": true,
+      "excludedTypes": [
+        "comment.deleted"
+      ]
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "events.list",
+    "options": {
+      "cursor": "123_abc",
+      "pageSize": 100
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/events",
+      "query": {
+        "cursor": "123_abc",
+        "pageSize": "100"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "evt_7Lm3Xq8Rk2Vt9Wb4Np5C",
+          "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+          "actor": {
+            "type": "user",
+            "id": "example"
+          },
+          "type": "asset.uploaded",
+          "severity": "low",
+          "title": "example",
+          "description": "example",
+          "resource": {
+            "kind": "api-key",
+            "id": "example",
+            "externalId": "example",
+            "sequence": 1
+          },
+          "facts": [
+            {
+              "key": "site-id",
+              "value": "site_7Wb3Xm9Rk2Lq4Vt8Np6C"
+            }
+          ],
+          "createdAt": 1767225600000
+        }
+      ],
+      "nextCursor": "example",
+      "hasMore": true,
+      "excludedTypes": [
+        "comment.removed"
+      ]
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "events.list",
+    "options": {
+      "cursor": "123_abc",
+      "pageSize": 100
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/events",
+      "query": {
+        "cursor": "123_abc",
+        "pageSize": "100"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "evt_7Lm3Xq8Rk2Vt9Wb4Np5C",
+          "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+          "actor": {
+            "type": "api-key",
+            "id": "example"
+          },
+          "type": "asset.uploaded",
+          "severity": "high",
+          "title": "example",
+          "description": "example",
+          "resource": {
+            "kind": "asset",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -153719,7 +154121,7 @@
           "id": "evt_7Lm3Xq8Rk2Vt9Wb4Np5C",
           "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
           "actor": {
-            "type": "user",
+            "type": "automated",
             "id": "example"
           },
           "type": "asset.uploaded",
@@ -153727,7 +154129,7 @@
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "api-key",
+            "kind": "member",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -153770,7 +154172,7 @@
           "id": "evt_7Lm3Xq8Rk2Vt9Wb4Np5C",
           "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
           "actor": {
-            "type": "api-key",
+            "type": "system",
             "id": "example"
           },
           "type": "asset.uploaded",
@@ -153778,7 +154180,7 @@
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "asset",
+            "kind": "api-key",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -153821,7 +154223,7 @@
           "id": "evt_7Lm3Xq8Rk2Vt9Wb4Np5C",
           "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
           "actor": {
-            "type": "automated",
+            "type": "user",
             "id": "example"
           },
           "type": "asset.uploaded",
@@ -153829,7 +154231,7 @@
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "member",
+            "kind": "asset",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -153872,7 +154274,7 @@
           "id": "evt_7Lm3Xq8Rk2Vt9Wb4Np5C",
           "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
           "actor": {
-            "type": "system",
+            "type": "api-key",
             "id": "example"
           },
           "type": "asset.uploaded",
@@ -153880,7 +154282,7 @@
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "api-key",
+            "kind": "member",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -153923,7 +154325,7 @@
           "id": "evt_7Lm3Xq8Rk2Vt9Wb4Np5C",
           "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
           "actor": {
-            "type": "user",
+            "type": "automated",
             "id": "example"
           },
           "type": "asset.uploaded",
@@ -153931,7 +154333,7 @@
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "asset",
+            "kind": "api-key",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -153974,7 +154376,7 @@
           "id": "evt_7Lm3Xq8Rk2Vt9Wb4Np5C",
           "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
           "actor": {
-            "type": "api-key",
+            "type": "system",
             "id": "example"
           },
           "type": "asset.uploaded",
@@ -153982,7 +154384,7 @@
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "member",
+            "kind": "asset",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -154025,7 +154427,7 @@
           "id": "evt_7Lm3Xq8Rk2Vt9Wb4Np5C",
           "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
           "actor": {
-            "type": "automated",
+            "type": "user",
             "id": "example"
           },
           "type": "asset.uploaded",
@@ -154033,7 +154435,7 @@
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "api-key",
+            "kind": "member",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -154076,108 +154478,6 @@
           "id": "evt_7Lm3Xq8Rk2Vt9Wb4Np5C",
           "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
           "actor": {
-            "type": "system",
-            "id": "example"
-          },
-          "type": "asset.uploaded",
-          "severity": "high",
-          "title": "example",
-          "description": "example",
-          "resource": {
-            "kind": "asset",
-            "id": "example",
-            "externalId": "example",
-            "sequence": 1
-          },
-          "facts": [
-            {
-              "key": "site-id",
-              "value": "site_7Wb3Xm9Rk2Lq4Vt8Np6C"
-            }
-          ],
-          "createdAt": 1767225600000
-        }
-      ],
-      "nextCursor": "example",
-      "hasMore": true,
-      "excludedTypes": [
-        "project.member-role-changed"
-      ]
-    },
-    "fullModel": true
-  },
-  {
-    "operation": "events.list",
-    "options": {
-      "cursor": "123_abc",
-      "pageSize": 100
-    },
-    "request": {
-      "method": "GET",
-      "path": "/v1/projects/project-1/events",
-      "query": {
-        "cursor": "123_abc",
-        "pageSize": "100"
-      },
-      "body": null
-    },
-    "response": {
-      "items": [
-        {
-          "id": "evt_7Lm3Xq8Rk2Vt9Wb4Np5C",
-          "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
-          "actor": {
-            "type": "user",
-            "id": "example"
-          },
-          "type": "asset.uploaded",
-          "severity": "low",
-          "title": "example",
-          "description": "example",
-          "resource": {
-            "kind": "member",
-            "id": "example",
-            "externalId": "example",
-            "sequence": 1
-          },
-          "facts": [
-            {
-              "key": "site-id",
-              "value": "site_7Wb3Xm9Rk2Lq4Vt8Np6C"
-            }
-          ],
-          "createdAt": 1767225600000
-        }
-      ],
-      "nextCursor": "example",
-      "hasMore": true,
-      "excludedTypes": [
-        "project.invitation-sent"
-      ]
-    },
-    "fullModel": true
-  },
-  {
-    "operation": "events.list",
-    "options": {
-      "cursor": "123_abc",
-      "pageSize": 100
-    },
-    "request": {
-      "method": "GET",
-      "path": "/v1/projects/project-1/events",
-      "query": {
-        "cursor": "123_abc",
-        "pageSize": "100"
-      },
-      "body": null
-    },
-    "response": {
-      "items": [
-        {
-          "id": "evt_7Lm3Xq8Rk2Vt9Wb4Np5C",
-          "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
-          "actor": {
             "type": "api-key",
             "id": "example"
           },
@@ -154203,7 +154503,7 @@
       "nextCursor": "example",
       "hasMore": true,
       "excludedTypes": [
-        "project.transferred"
+        "project.member-role-changed"
       ]
     },
     "fullModel": true
@@ -154254,7 +154554,7 @@
       "nextCursor": "example",
       "hasMore": true,
       "excludedTypes": [
-        "api-key.created"
+        "project.invitation-sent"
       ]
     },
     "fullModel": true
@@ -154305,7 +154605,7 @@
       "nextCursor": "example",
       "hasMore": true,
       "excludedTypes": [
-        "api-key.revoked"
+        "project.transferred"
       ]
     },
     "fullModel": true
@@ -154356,7 +154656,7 @@
       "nextCursor": "example",
       "hasMore": true,
       "excludedTypes": [
-        "api-key.deleted"
+        "api-key.created"
       ]
     },
     "fullModel": true
@@ -154407,6 +154707,108 @@
       "nextCursor": "example",
       "hasMore": true,
       "excludedTypes": [
+        "api-key.revoked"
+      ]
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "events.list",
+    "options": {
+      "cursor": "123_abc",
+      "pageSize": 100
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/events",
+      "query": {
+        "cursor": "123_abc",
+        "pageSize": "100"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "evt_7Lm3Xq8Rk2Vt9Wb4Np5C",
+          "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+          "actor": {
+            "type": "automated",
+            "id": "example"
+          },
+          "type": "asset.uploaded",
+          "severity": "low",
+          "title": "example",
+          "description": "example",
+          "resource": {
+            "kind": "member",
+            "id": "example",
+            "externalId": "example",
+            "sequence": 1
+          },
+          "facts": [
+            {
+              "key": "site-id",
+              "value": "site_7Wb3Xm9Rk2Lq4Vt8Np6C"
+            }
+          ],
+          "createdAt": 1767225600000
+        }
+      ],
+      "nextCursor": "example",
+      "hasMore": true,
+      "excludedTypes": [
+        "api-key.deleted"
+      ]
+    },
+    "fullModel": true
+  },
+  {
+    "operation": "events.list",
+    "options": {
+      "cursor": "123_abc",
+      "pageSize": 100
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/events",
+      "query": {
+        "cursor": "123_abc",
+        "pageSize": "100"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "id": "evt_7Lm3Xq8Rk2Vt9Wb4Np5C",
+          "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+          "actor": {
+            "type": "system",
+            "id": "example"
+          },
+          "type": "asset.uploaded",
+          "severity": "high",
+          "title": "example",
+          "description": "example",
+          "resource": {
+            "kind": "api-key",
+            "id": "example",
+            "externalId": "example",
+            "sequence": 1
+          },
+          "facts": [
+            {
+              "key": "site-id",
+              "value": "site_7Wb3Xm9Rk2Lq4Vt8Np6C"
+            }
+          ],
+          "createdAt": 1767225600000
+        }
+      ],
+      "nextCursor": "example",
+      "hasMore": true,
+      "excludedTypes": [
         "connector.disabled"
       ]
     },
@@ -154431,6 +154833,7 @@
           "description": "example",
           "type": "image",
           "active": true,
+          "transform": {},
           "createdAt": 1767225600000,
           "updatedAt": 1767225900000
         }
@@ -154459,6 +154862,7 @@
           "description": "example",
           "type": "video",
           "active": true,
+          "transform": {},
           "createdAt": 1767225600000,
           "updatedAt": 1767225900000
         }
@@ -154487,6 +154891,7 @@
           "description": "example",
           "type": "audio",
           "active": true,
+          "transform": {},
           "createdAt": 1767225600000,
           "updatedAt": 1767225900000
         }
@@ -154515,6 +154920,7 @@
           "description": "example",
           "type": "document",
           "active": true,
+          "transform": {},
           "createdAt": 1767225600000,
           "updatedAt": 1767225900000
         }
@@ -154543,6 +154949,7 @@
           "description": "example",
           "type": "website",
           "active": true,
+          "transform": {},
           "createdAt": 1767225600000,
           "updatedAt": 1767225900000
         }
@@ -154587,6 +154994,7 @@
       "description": "example",
       "type": "image",
       "active": true,
+      "transform": {},
       "createdAt": 1767225600000,
       "updatedAt": 1767225900000
     },
@@ -154627,6 +155035,7 @@
       "description": "example",
       "type": "video",
       "active": true,
+      "transform": {},
       "createdAt": 1767225600000,
       "updatedAt": 1767225900000
     },
@@ -154667,6 +155076,7 @@
       "description": "example",
       "type": "audio",
       "active": true,
+      "transform": {},
       "createdAt": 1767225600000,
       "updatedAt": 1767225900000
     },
@@ -154707,6 +155117,7 @@
       "description": "example",
       "type": "document",
       "active": true,
+      "transform": {},
       "createdAt": 1767225600000,
       "updatedAt": 1767225900000
     },
@@ -154747,6 +155158,7 @@
       "description": "example",
       "type": "website",
       "active": true,
+      "transform": {},
       "createdAt": 1767225600000,
       "updatedAt": 1767225900000
     },
@@ -154771,6 +155183,7 @@
       "description": "example",
       "type": "image",
       "active": true,
+      "transform": {},
       "createdAt": 1767225600000,
       "updatedAt": 1767225900000
     },
@@ -154795,6 +155208,7 @@
       "description": "example",
       "type": "video",
       "active": true,
+      "transform": {},
       "createdAt": 1767225600000,
       "updatedAt": 1767225900000
     },
@@ -154819,6 +155233,7 @@
       "description": "example",
       "type": "audio",
       "active": true,
+      "transform": {},
       "createdAt": 1767225600000,
       "updatedAt": 1767225900000
     },
@@ -154843,6 +155258,7 @@
       "description": "example",
       "type": "document",
       "active": true,
+      "transform": {},
       "createdAt": 1767225600000,
       "updatedAt": 1767225900000
     },
@@ -154867,6 +155283,7 @@
       "description": "example",
       "type": "website",
       "active": true,
+      "transform": {},
       "createdAt": 1767225600000,
       "updatedAt": 1767225900000
     },
@@ -154900,6 +155317,7 @@
       "description": "example",
       "type": "image",
       "active": true,
+      "transform": {},
       "createdAt": 1767225600000,
       "updatedAt": 1767225900000
     },
@@ -154933,6 +155351,7 @@
       "description": "example",
       "type": "video",
       "active": true,
+      "transform": {},
       "createdAt": 1767225600000,
       "updatedAt": 1767225900000
     },
@@ -154966,6 +155385,7 @@
       "description": "example",
       "type": "audio",
       "active": true,
+      "transform": {},
       "createdAt": 1767225600000,
       "updatedAt": 1767225900000
     },
@@ -154999,6 +155419,7 @@
       "description": "example",
       "type": "document",
       "active": true,
+      "transform": {},
       "createdAt": 1767225600000,
       "updatedAt": 1767225900000
     },
@@ -155032,6 +155453,7 @@
       "description": "example",
       "type": "website",
       "active": true,
+      "transform": {},
       "createdAt": 1767225600000,
       "updatedAt": 1767225900000
     },
@@ -167221,6 +167643,94 @@
     }
   },
   {
+    "operation": "assets.delete",
+    "options": {
+      "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+      "permanent": true
+    },
+    "request": {
+      "method": "DELETE",
+      "path": "/v1/assets/asset_e5Gm2Rk8XqT3wLp9VbN4",
+      "query": {
+        "permanent": "true"
+      },
+      "body": null
+    },
+    "response": {
+      "asset": {
+        "id": "asset-1",
+        "content": {
+          "status": "removed",
+          "removalReason": "retention",
+          "updatedAt": null,
+          "safetyHold": null,
+          "format": null,
+          "extension": null,
+          "sizeInBytes": null,
+          "checksums": null,
+          "width": null,
+          "height": null,
+          "durationSeconds": null,
+          "pageCount": null,
+          "perceptualHash": null,
+          "perceptualHashQuality": null,
+          "metadata": null,
+          "extractedText": null,
+          "rendered": null,
+          "hls": null,
+          "captions": null,
+          "preview": null
+        },
+        "upload": {
+          "status": "completed",
+          "updatedAt": null,
+          "partsReceived": null
+        },
+        "classification": {
+          "status": "completed",
+          "moderation": {
+            "decision": "allowed",
+            "flaggedCategories": [],
+            "regions": [],
+            "history": [],
+            "decidedBy": null,
+            "automated": null,
+            "review": null,
+            "pendingReview": null,
+            "raw": null,
+            "timeline": null
+          },
+          "failureReason": null,
+          "updatedAt": null,
+          "completedAt": null,
+          "progress": null,
+          "testInput": false,
+          "ocr": null,
+          "personDetection": null,
+          "faceDetection": null,
+          "linkDetection": null
+        },
+        "trashedAt": 1700000100000,
+        "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+        "createdAt": 0,
+        "type": "image",
+        "name": "example",
+        "parentPages": [],
+        "metadata": [],
+        "tags": [],
+        "autoTags": [],
+        "altText": null,
+        "autoTaggingStatus": null,
+        "visibility": "public",
+        "sequence": 0
+      }
+    },
+    "inputContract": {
+      "field": "permanent",
+      "location": "query"
+    }
+  },
+  {
     "operation": "assets.restore",
     "options": {
       "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4"
@@ -167911,6 +168421,37 @@
         "asset-1",
         "a/b?c#d"
       ],
+      "operation": "delete-permanently"
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/assets/batch",
+      "query": {},
+      "body": {
+        "assetIds": [
+          "asset-1",
+          "a/b?c#d"
+        ],
+        "operation": "delete-permanently"
+      }
+    },
+    "response": {
+      "batchId": "batch-1",
+      "status": "queued",
+      "assetCount": 2
+    },
+    "inputContract": {
+      "field": "operation",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "assets.batch",
+    "options": {
+      "assetIds": [
+        "asset-1",
+        "a/b?c#d"
+      ],
       "operation": "restore"
     },
     "request": {
@@ -168078,6 +168619,37 @@
           "a/b?c#d"
         ],
         "operation": "update-metadata"
+      }
+    },
+    "response": {
+      "batchId": "batch-1",
+      "status": "queued",
+      "assetCount": 2
+    },
+    "inputContract": {
+      "field": "operation",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "assets.batch",
+    "options": {
+      "assetIds": [
+        "asset-1",
+        "a/b?c#d"
+      ],
+      "operation": "auto-tag"
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/projects/project-1/assets/batch",
+      "query": {},
+      "body": {
+        "assetIds": [
+          "asset-1",
+          "a/b?c#d"
+        ],
+        "operation": "auto-tag"
       }
     },
     "response": {
@@ -169169,6 +169741,88 @@
   {
     "operation": "authors.list",
     "options": {
+      "externalId": "example"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/authors",
+      "query": {
+        "externalId": "example"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "authorId": "user-42",
+          "status": "suspended",
+          "statusUntil": 1767225600000,
+          "statusReason": "Spam",
+          "statusActor": {
+            "type": "api-key",
+            "id": "key-1"
+          },
+          "statusChangedAt": 1760000000000,
+          "strikes": 3,
+          "lastStrikeAt": 1759990000000,
+          "firstSeenAt": 1750000000000,
+          "lastSeenAt": 1760000000000,
+          "revision": 4,
+          "profile": null
+        }
+      ],
+      "hasMore": false,
+      "nextCursor": null
+    },
+    "inputContract": {
+      "field": "externalId",
+      "location": "query"
+    }
+  },
+  {
+    "operation": "authors.list",
+    "options": {
+      "email": "person@example.com"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/authors",
+      "query": {
+        "email": "person@example.com"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "authorId": "user-42",
+          "status": "suspended",
+          "statusUntil": 1767225600000,
+          "statusReason": "Spam",
+          "statusActor": {
+            "type": "api-key",
+            "id": "key-1"
+          },
+          "statusChangedAt": 1760000000000,
+          "strikes": 3,
+          "lastStrikeAt": 1759990000000,
+          "firstSeenAt": 1750000000000,
+          "lastSeenAt": 1760000000000,
+          "revision": 4,
+          "profile": null
+        }
+      ],
+      "hasMore": false,
+      "nextCursor": null
+    },
+    "inputContract": {
+      "field": "email",
+      "location": "query"
+    }
+  },
+  {
+    "operation": "authors.list",
+    "options": {
       "sort": "createdAt"
     },
     "request": {
@@ -169950,6 +170604,150 @@
     "inputContract": {
       "field": "authorId",
       "location": "params"
+    }
+  },
+  {
+    "operation": "authors.updateProfile",
+    "options": {
+      "authorId": "example",
+      "replyEmails": false
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/projects/project-1/authors/example/profile",
+      "query": {},
+      "body": {
+        "replyEmails": false
+      }
+    },
+    "response": {
+      "authorId": "cmtr-1",
+      "status": "active",
+      "statusUntil": null,
+      "statusReason": null,
+      "statusActor": null,
+      "statusChangedAt": null,
+      "strikes": 0,
+      "lastStrikeAt": null,
+      "firstSeenAt": 1750000000000,
+      "lastSeenAt": 1760000000000,
+      "revision": 4,
+      "profile": {
+        "siteId": "site-1",
+        "externalId": "user-42",
+        "name": "Priya",
+        "avatar": {
+          "assetId": "asset-7",
+          "source": "sso",
+          "status": "allowed",
+          "url": "https://cdn.calmlens.com/v1/assets/proj-1/asset-7/rendered/@avatar"
+        },
+        "email": "priya@example.com",
+        "replyEmails": false,
+        "publishedComments": 5,
+        "createdAt": 1750000000000
+      }
+    },
+    "inputContract": {
+      "minimal": true,
+      "requiredKeys": [
+        "authorId",
+        "replyEmails"
+      ]
+    }
+  },
+  {
+    "operation": "authors.updateProfile",
+    "options": {
+      "authorId": "example",
+      "replyEmails": false
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/projects/project-1/authors/example/profile",
+      "query": {},
+      "body": {
+        "replyEmails": false
+      }
+    },
+    "response": {
+      "authorId": "cmtr-1",
+      "status": "active",
+      "statusUntil": null,
+      "statusReason": null,
+      "statusActor": null,
+      "statusChangedAt": null,
+      "strikes": 0,
+      "lastStrikeAt": null,
+      "firstSeenAt": 1750000000000,
+      "lastSeenAt": 1760000000000,
+      "revision": 4,
+      "profile": {
+        "siteId": "site-1",
+        "externalId": "user-42",
+        "name": "Priya",
+        "avatar": {
+          "assetId": "asset-7",
+          "source": "sso",
+          "status": "allowed",
+          "url": "https://cdn.calmlens.com/v1/assets/proj-1/asset-7/rendered/@avatar"
+        },
+        "email": "priya@example.com",
+        "replyEmails": false,
+        "publishedComments": 5,
+        "createdAt": 1750000000000
+      }
+    },
+    "inputContract": {
+      "field": "authorId",
+      "location": "params"
+    }
+  },
+  {
+    "operation": "authors.updateProfile",
+    "options": {
+      "authorId": "example",
+      "replyEmails": true
+    },
+    "request": {
+      "method": "PATCH",
+      "path": "/v1/projects/project-1/authors/example/profile",
+      "query": {},
+      "body": {
+        "replyEmails": true
+      }
+    },
+    "response": {
+      "authorId": "cmtr-1",
+      "status": "active",
+      "statusUntil": null,
+      "statusReason": null,
+      "statusActor": null,
+      "statusChangedAt": null,
+      "strikes": 0,
+      "lastStrikeAt": null,
+      "firstSeenAt": 1750000000000,
+      "lastSeenAt": 1760000000000,
+      "revision": 4,
+      "profile": {
+        "siteId": "site-1",
+        "externalId": "user-42",
+        "name": "Priya",
+        "avatar": {
+          "assetId": "asset-7",
+          "source": "sso",
+          "status": "allowed",
+          "url": "https://cdn.calmlens.com/v1/assets/proj-1/asset-7/rendered/@avatar"
+        },
+        "email": "priya@example.com",
+        "replyEmails": false,
+        "publishedComments": 5,
+        "createdAt": 1750000000000
+      }
+    },
+    "inputContract": {
+      "field": "replyEmails",
+      "location": "body"
     }
   },
   {
@@ -173863,6 +174661,110 @@
     "options": {
       "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
       "status": "banned",
+      "sort": "-strikes",
+      "externalId": "example"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/sites/site_7Wb3Xm9Rk2Lq4Vt8Np6C/authors",
+      "query": {
+        "status": "banned",
+        "sort": "-strikes",
+        "externalId": "example"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "authorId": "user-42",
+          "status": "suspended",
+          "statusUntil": 1767225600000,
+          "statusReason": "Spam",
+          "statusActor": {
+            "type": "api-key",
+            "id": "key-1"
+          },
+          "statusChangedAt": 1760000000000,
+          "strikes": 3,
+          "lastStrikeAt": 1759990000000,
+          "firstSeenAt": 1750000000000,
+          "lastSeenAt": 1760000000000,
+          "revision": 4,
+          "profile": null,
+          "site": {
+            "siteId": "site-1",
+            "strikes": 1,
+            "firstSeenAt": 1755000000000,
+            "lastSeenAt": 1760000000000
+          }
+        }
+      ],
+      "hasMore": false,
+      "nextCursor": null
+    },
+    "inputContract": {
+      "field": "externalId",
+      "location": "query"
+    }
+  },
+  {
+    "operation": "sites.listAuthors",
+    "options": {
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "status": "banned",
+      "sort": "-strikes",
+      "email": "person@example.com"
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/sites/site_7Wb3Xm9Rk2Lq4Vt8Np6C/authors",
+      "query": {
+        "status": "banned",
+        "sort": "-strikes",
+        "email": "person@example.com"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [
+        {
+          "authorId": "user-42",
+          "status": "suspended",
+          "statusUntil": 1767225600000,
+          "statusReason": "Spam",
+          "statusActor": {
+            "type": "api-key",
+            "id": "key-1"
+          },
+          "statusChangedAt": 1760000000000,
+          "strikes": 3,
+          "lastStrikeAt": 1759990000000,
+          "firstSeenAt": 1750000000000,
+          "lastSeenAt": 1760000000000,
+          "revision": 4,
+          "profile": null,
+          "site": {
+            "siteId": "site-1",
+            "strikes": 1,
+            "firstSeenAt": 1755000000000,
+            "lastSeenAt": 1760000000000
+          }
+        }
+      ],
+      "hasMore": false,
+      "nextCursor": null
+    },
+    "inputContract": {
+      "field": "email",
+      "location": "query"
+    }
+  },
+  {
+    "operation": "sites.listAuthors",
+    "options": {
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "status": "banned",
       "sort": "createdAt"
     },
     "request": {
@@ -174232,6 +175134,7 @@
     },
     "response": {
       "imported": 1,
+      "updated": 0,
       "skipped": 0,
       "failed": [
         {
@@ -174283,7 +175186,8 @@
           "status": "removed"
         }
       ],
-      "classify": true
+      "classify": true,
+      "update": true
     },
     "request": {
       "method": "POST",
@@ -174321,11 +175225,13 @@
             "status": "removed"
           }
         ],
-        "classify": true
+        "classify": true,
+        "update": true
       }
     },
     "response": {
       "imported": 1,
+      "updated": 0,
       "skipped": 0,
       "failed": [
         {
@@ -174358,11 +175264,12 @@
             "email": "person@example.com"
           },
           "body": "example",
-          "createdAt": 1,
+          "createdAt": 631152000000,
           "status": "published"
         }
       ],
-      "classify": true
+      "classify": true,
+      "update": true
     },
     "request": {
       "method": "POST",
@@ -174384,15 +175291,17 @@
               "email": "person@example.com"
             },
             "body": "example",
-            "createdAt": 1,
+            "createdAt": 631152000000,
             "status": "published"
           }
         ],
-        "classify": true
+        "classify": true,
+        "update": true
       }
     },
     "response": {
       "imported": 1,
+      "updated": 0,
       "skipped": 0,
       "failed": [
         {
@@ -174425,11 +175334,12 @@
             "email": "person@example.com"
           },
           "body": "example",
-          "createdAt": 1,
+          "createdAt": 631152000000,
           "status": "removed"
         }
       ],
-      "classify": true
+      "classify": true,
+      "update": true
     },
     "request": {
       "method": "POST",
@@ -174451,15 +175361,17 @@
               "email": "person@example.com"
             },
             "body": "example",
-            "createdAt": 1,
+            "createdAt": 631152000000,
             "status": "removed"
           }
         ],
-        "classify": true
+        "classify": true,
+        "update": true
       }
     },
     "response": {
       "imported": 1,
+      "updated": 0,
       "skipped": 0,
       "failed": [
         {
@@ -174492,11 +175404,12 @@
             "email": "person@example.com"
           },
           "body": "example",
-          "createdAt": 1,
+          "createdAt": 631152000000,
           "status": "deleted"
         }
       ],
-      "classify": true
+      "classify": true,
+      "update": true
     },
     "request": {
       "method": "POST",
@@ -174518,15 +175431,17 @@
               "email": "person@example.com"
             },
             "body": "example",
-            "createdAt": 1,
+            "createdAt": 631152000000,
             "status": "deleted"
           }
         ],
-        "classify": true
+        "classify": true,
+        "update": true
       }
     },
     "response": {
       "imported": 1,
+      "updated": 0,
       "skipped": 0,
       "failed": [
         {
@@ -174575,7 +175490,8 @@
           "status": "removed"
         }
       ],
-      "classify": true
+      "classify": true,
+      "update": true
     },
     "request": {
       "method": "POST",
@@ -174613,11 +175529,107 @@
             "status": "removed"
           }
         ],
-        "classify": true
+        "classify": true,
+        "update": true
       }
     },
     "response": {
       "imported": 1,
+      "updated": 0,
+      "skipped": 0,
+      "failed": [
+        {
+          "id": "c-2",
+          "code": "comment/parent-not-found"
+        }
+      ]
+    },
+    "inputContract": {
+      "field": "update",
+      "location": "body"
+    }
+  },
+  {
+    "operation": "sites.importComments",
+    "options": {
+      "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C",
+      "comments": [
+        {
+          "id": "c-1",
+          "thread": {
+            "key": "article-1842",
+            "url": "https://dailybugle.example/1842",
+            "title": "News"
+          },
+          "author": {
+            "id": "u-7",
+            "name": "Priya",
+            "email": "priya@example.com"
+          },
+          "body": "Great piece.",
+          "createdAt": 1765000000000
+        },
+        {
+          "id": "c-2",
+          "parentId": "c-1",
+          "thread": {
+            "key": "article-1842"
+          },
+          "author": {
+            "id": "u-8",
+            "name": "Sam"
+          },
+          "body": "Agreed.",
+          "createdAt": 1765000100000,
+          "status": "removed"
+        }
+      ],
+      "classify": true,
+      "update": true
+    },
+    "request": {
+      "method": "POST",
+      "path": "/v1/sites/site_7Wb3Xm9Rk2Lq4Vt8Np6C/comment-imports",
+      "query": {},
+      "body": {
+        "comments": [
+          {
+            "id": "c-1",
+            "thread": {
+              "key": "article-1842",
+              "url": "https://dailybugle.example/1842",
+              "title": "News"
+            },
+            "author": {
+              "id": "u-7",
+              "name": "Priya",
+              "email": "priya@example.com"
+            },
+            "body": "Great piece.",
+            "createdAt": 1765000000000
+          },
+          {
+            "id": "c-2",
+            "parentId": "c-1",
+            "thread": {
+              "key": "article-1842"
+            },
+            "author": {
+              "id": "u-8",
+              "name": "Sam"
+            },
+            "body": "Agreed.",
+            "createdAt": 1765000100000,
+            "status": "removed"
+          }
+        ],
+        "classify": true,
+        "update": true
+      }
+    },
+    "response": {
+      "imported": 1,
+      "updated": 0,
       "skipped": 0,
       "failed": [
         {
@@ -185591,6 +186603,66 @@
         "cursor": "123_abc",
         "pageSize": "100",
         "types": "comment.posted"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [],
+      "nextCursor": "123_abc",
+      "hasMore": false,
+      "excludedTypes": []
+    },
+    "inputContract": {
+      "field": "types",
+      "location": "query"
+    }
+  },
+  {
+    "operation": "events.list",
+    "options": {
+      "cursor": "123_abc",
+      "pageSize": 100,
+      "types": [
+        "comment.published"
+      ]
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/events",
+      "query": {
+        "cursor": "123_abc",
+        "pageSize": "100",
+        "types": "comment.published"
+      },
+      "body": null
+    },
+    "response": {
+      "items": [],
+      "nextCursor": "123_abc",
+      "hasMore": false,
+      "excludedTypes": []
+    },
+    "inputContract": {
+      "field": "types",
+      "location": "query"
+    }
+  },
+  {
+    "operation": "events.list",
+    "options": {
+      "cursor": "123_abc",
+      "pageSize": 100,
+      "types": [
+        "comment.deleted"
+      ]
+    },
+    "request": {
+      "method": "GET",
+      "path": "/v1/projects/project-1/events",
+      "query": {
+        "cursor": "123_abc",
+        "pageSize": "100",
+        "types": "comment.deleted"
       },
       "body": null
     },

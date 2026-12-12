@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 	"unicode/utf16"
 
 	"calmlens.com/go/calmlens/internal/clock"
@@ -20,6 +21,7 @@ const (
 	commenterTokenDefaultTTLSeconds = 600
 	commenterTokenMaxTTLSeconds     = 3600
 	commenterUserIDMaxLength        = 256
+	commenterEmailMaxLength         = 320
 )
 
 // CommenterTokensService signs commenter tokens, with no request to CalmLens.
@@ -35,7 +37,7 @@ type CommenterTokenUser struct {
 	// URL, moderates it and serves it from its CDN; a picture the commenter uploaded themselves
 	// takes precedence.
 	AvatarURL string
-	// Email is an email address for reply emails; empty leaves it out.
+	// Email is an email address for reply emails, at most 320 characters; empty leaves it out.
 	Email string
 }
 
@@ -44,8 +46,8 @@ type SignCommenterTokenOptions struct {
 	// SiteID is the site the user comments on (required).
 	SiteID string
 	User   CommenterTokenUser
-	// ExpiresInSeconds is how long the token can sign in, at least 1; a lifetime over an hour
-	// signs for an hour, as CalmLens does. Zero means 600 (10 minutes).
+	// ExpiresInSeconds is how long the token can sign in, 1 to 3600 (an hour). Zero means 600
+	// (10 minutes).
 	ExpiresInSeconds int
 }
 
@@ -82,10 +84,12 @@ func signCommenterToken(apiKey string, options SignCommenterTokenOptions, now ti
 	if ttl == 0 {
 		ttl = commenterTokenDefaultTTLSeconds
 	}
-	if ttl < 1 {
-		return nil, invalid(CodeSDKInvalidArgument, "ExpiresInSeconds must be a whole number of seconds, at least 1 (0 for the default)")
+	if ttl < 1 || ttl > commenterTokenMaxTTLSeconds {
+		return nil, invalid(CodeSDKInvalidArgument, "ExpiresInSeconds must be a whole number of seconds, 1 to 3600 (0 for the default)")
 	}
-	ttl = min(ttl, commenterTokenMaxTTLSeconds)
+	if options.User.Email != "" && !isEmailAddress(options.User.Email) {
+		return nil, invalid(CodeSDKInvalidArgument, "User.Email must be an email address")
+	}
 	prefixLength := 8
 	if strings.HasPrefix(apiKey, "clsk_") {
 		prefixLength = 13
@@ -108,6 +112,14 @@ func signCommenterToken(apiKey string, options SignCommenterTokenOptions, now ti
 	mac := hmac.New(sha256.New, []byte(hex.EncodeToString(keyHash[:])))
 	mac.Write([]byte(commenterTokenSigningContext + body))
 	return &SignedCommenterToken{Token: commenterTokenPrefix + body + "." + hex.EncodeToString(mac.Sum(nil)), ExpiresAt: expiresAt}, nil
+}
+
+// isEmailAddress reports whether text is one "@" with text either side, no whitespace and at most
+// 320 characters.
+func isEmailAddress(text string) bool {
+	local, domain, found := strings.Cut(text, "@")
+	return found && local != "" && domain != "" && !strings.Contains(domain, "@") &&
+		len(text) <= commenterEmailMaxLength && !strings.ContainsFunc(text, unicode.IsSpace)
 }
 
 // jsonString quotes text as JavaScript's JSON.stringify does: only the quote, the backslash and

@@ -1877,6 +1877,12 @@ type ListAuthorsOptions struct {
 	Sort     string       `json:"sort,omitempty"`
 	// SiteID lists only the authors with uploads on this site, each with its Site counts.
 	SiteID string `json:"siteId,omitempty"`
+	// ExternalID lists only the author your uploads name with this authorId, and the readers your
+	// site's sign-in gave this user ID (their Profile.ExternalID) on any site.
+	ExternalID string `json:"externalId,omitempty"`
+	// Email lists only the readers with this email address in their profile, on any site. With
+	// ExternalID, readers must match both.
+	Email  string `json:"email,omitempty"`
 	Params `json:"-"`
 }
 
@@ -1911,6 +1917,19 @@ func (o UpdateAuthorOptions) MarshalJSON() ([]byte, error) {
 		body["revision"] = *o.Revision
 	}
 	return json.Marshal(body)
+}
+
+// UpdateAuthorProfileOptions changes a reader's profile: ReplyEmails is whether they get an email
+// when someone replies to their comments. Turn it on only with the reader's consent.
+type UpdateAuthorProfileOptions struct {
+	AuthorID    string `json:"authorId"`
+	ReplyEmails bool   `json:"replyEmails"`
+	Params      `json:"-"`
+}
+
+// MarshalJSON encodes the request body: ReplyEmails, without AuthorID.
+func (o UpdateAuthorProfileOptions) MarshalJSON() ([]byte, error) {
+	return json.Marshal(map[string]any{"replyEmails": o.ReplyEmails})
 }
 
 // HashListAction is what a match against a hash list does.

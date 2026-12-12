@@ -146,6 +146,7 @@ fn declared(client: &ServerClient, name: &str) -> Option<Declared> {
         "authors().delete" => op(|o| async move { c.authors().delete(o).await }),
         "authors().export" => op(|o| async move { c.authors().export(o).await }),
         "authors().delete_avatar" => op(|o| async move { c.authors().delete_avatar(o).await }),
+        "authors().update_profile" => op(|o| async move { c.authors().update_profile(o).await }),
         "authors().end_sessions" => op(|o| async move { c.authors().end_sessions(o).await }),
         "sites().list" => op(|o| async move { c.sites().list(o).await }),
         "sites().create" => op(|o| async move { c.sites().create(o).await }),

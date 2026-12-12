@@ -35,6 +35,8 @@ public enum EventType implements ApiEnum {
   AUTHOR_PROFILE_CHANGED("author.profile-changed"),
   AUTHOR_DELETED("author.deleted"),
   COMMENT_POSTED("comment.posted"),
+  COMMENT_PUBLISHED("comment.published"),
+  COMMENT_DELETED("comment.deleted"),
   COMMENT_REMOVED("comment.removed"),
   COMMENT_RESTORED("comment.restored"),
   COMMENT_FEATURED("comment.featured"),

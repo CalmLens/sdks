@@ -411,6 +411,8 @@ blocking_methods!(AuthorsClient => authors {
     fn export(options: AuthorId) -> Result<AuthorExport>;
     /// See [`crate::AuthorsClient::delete_avatar`].
     fn delete_avatar(options: AuthorId) -> Result<Author>;
+    /// See [`crate::AuthorsClient::update_profile`].
+    fn update_profile(options: UpdateAuthorProfile) -> Result<Author>;
     /// See [`crate::AuthorsClient::end_sessions`].
     fn end_sessions(options: AuthorId) -> Result<()>;
 });
