@@ -418,6 +418,9 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.4
+      - name: Build Local SDK
+        working-directory: .
+        run: bun install --frozen-lockfile --ignore-scripts && bun run --cwd javascript build
       - name: Install
         run: bun install --frozen-lockfile
       - name: Check
@@ -459,6 +462,9 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.4
+      - name: Build Local SDK
+        working-directory: .
+        run: bun install --frozen-lockfile --ignore-scripts && bun run --cwd javascript build
       - name: Install
         run: bun install --frozen-lockfile
       - name: Check

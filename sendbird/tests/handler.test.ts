@@ -1,6 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { hmacSha256Hex, Moderator } from "@calmlens/chat-kit";
-import { createMockApiKey, MockCalmLensServerClient } from "calmlens/testing";
+import {
+  createMockApiKey,
+  InMemoryMockDatabaseStorage,
+  MockCalmLensServerClient,
+} from "calmlens/testing";
 import { createHandler } from "../src/handler.ts";
 import { SendbirdApi } from "../src/SendbirdApi.ts";
 
@@ -15,10 +19,24 @@ interface SentRequest {
 }
 
 const setup = ({ muteSeconds = 0 } = {}) => {
+  const databaseStorage = new InMemoryMockDatabaseStorage();
   const calmlens = new MockCalmLensServerClient({
     apiKey: createMockApiKey(),
     mockOptions: {
-      moderate: ({ content }) => {
+      databaseStorage,
+      completeProcessing: true,
+      moderate: async ({ asset, content }) => {
+        if (asset.type === "bundle") {
+          const parts = (await databaseStorage.listAssets(asset.projectId)).filter(
+            (part) => part.parentId === asset.id,
+          );
+          if (parts.some((part) => part.classification.moderation.decision === null)) {
+            return "pending";
+          }
+          return parts.some((part) => part.classification.moderation.decision === "blocked")
+            ? "blocked"
+            : "allowed";
+        }
         const text = content.text ?? new TextDecoder().decode(content.bytes ?? new Uint8Array());
         return text.includes("forbidden") ? "blocked" : "allowed";
       },
@@ -148,7 +166,8 @@ describe("Sendbird webhook", () => {
 
     const download = requests.find((request) => request.url.startsWith("https://files."));
     expect(download?.headers.get("api-token")).toBeNull();
-    expect(calmlens.callsTo("assets.classify")).toHaveLength(1);
+    expect(calmlens.callsTo("assets.create")).toHaveLength(2);
+    expect(calmlens.callsTo("assets.completeBundle")).toHaveLength(1);
     expect(requests.some((request) => request.method === "DELETE")).toBe(true);
   });
 

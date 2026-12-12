@@ -13,7 +13,7 @@
   },
   "dependencies": {
     "@calmlens/chat-kit": "file:../chat-kit",
-    "calmlens": "^0.49.0"
+    "calmlens": "file:../javascript"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.5.15",

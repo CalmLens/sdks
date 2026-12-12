@@ -1,22 +1,55 @@
 import { describe, expect, test } from "bun:test";
-import { createMockApiKey, MockCalmLensServerClient } from "calmlens/testing";
-import { type ChatMessage, type ModerationClient, Moderator } from "../src/index.ts";
+import {
+  createMockApiKey,
+  InMemoryMockDatabaseStorage,
+  MockCalmLensServerClient,
+  mockDecision,
+} from "calmlens/testing";
+import { type ChatMessage, type Decision, type ModerationClient, Moderator } from "../src/index.ts";
 import type { ModeratorOptions } from "../src/Moderator.ts";
 
 const BLOCKED_WORD = "forbidden";
+const STRICTNESS: readonly Decision[] = [
+  "allowed",
+  "limited",
+  "age-restricted",
+  "blocked",
+  "purged",
+];
 
-const mockClient = () =>
-  new MockCalmLensServerClient({
+const mockClient = ({ completeProcessing = true }: { completeProcessing?: boolean } = {}) => {
+  const databaseStorage = new InMemoryMockDatabaseStorage();
+  return new MockCalmLensServerClient({
     apiKey: createMockApiKey(),
     mockOptions: {
-      moderate: ({ content }) => {
+      databaseStorage,
+      completeProcessing,
+      moderate: async ({ asset, content }) => {
+        if (asset.type === "bundle") {
+          const parts = (await databaseStorage.listAssets(asset.projectId)).filter(
+            (part) => part.parentId === asset.id,
+          );
+          const decisions = parts.map((part) => part.classification.moderation.decision);
+          if (decisions.some((decision) => decision === null)) return "pending";
+          const strictest = decisions.reduce<Decision>((worst, next) => {
+            const candidate = next as Decision;
+            return STRICTNESS.indexOf(candidate) > STRICTNESS.indexOf(worst) ? candidate : worst;
+          }, "allowed");
+          const decision = mockDecision(strictest);
+          if (parts.some((part) => part.classification.moderation.pendingReview !== null)) {
+            decision.pendingReview("sampled");
+          }
+          return decision;
+        }
         const text = content.text ?? new TextDecoder().decode(content.bytes ?? new Uint8Array());
+        if (text.includes("review")) return mockDecision("allowed").pendingReview("sampled");
         if (text.includes(BLOCKED_WORD)) return "blocked";
         if (text.includes("limit")) return "limited";
         return "allowed";
       },
     },
   });
+};
 
 const settings: ModeratorOptions["settings"] = {
   timeoutMs: 2_000,
@@ -56,7 +89,7 @@ describe("Moderator", () => {
     expect(removedLimited.action).toBe("remove");
   });
 
-  test("sends the author, external ID, message URL and kept text with each message", async () => {
+  test("sends text-only messages directly with text.classify and no bundle or extra wait", async () => {
     const client = mockClient();
     await moderator(client).moderate(
       message({ id: "42", authorId: "u-9", url: "https://chat.example/m/42" }),
@@ -69,6 +102,9 @@ describe("Moderator", () => {
       externalUrl: "https://chat.example/m/42",
       processingOptions: { retainContent: true },
     });
+    expect(client.callsTo("assets.create")).toHaveLength(0);
+    expect(client.callsTo("assets.completeBundle")).toHaveLength(0);
+    expect(client.callsTo("assets.waitForDecision")).toHaveLength(0);
   });
 
   test("sends a conversation's earlier delivered messages as context, most recent last", async () => {
@@ -104,11 +140,14 @@ describe("Moderator", () => {
     expect(bodies[1]?.processingOptions).toBeUndefined();
   });
 
-  test("checks images by URL or by their bytes, and takes the strictest decision", async () => {
+  test("bundles text and images (by URL or bytes) under one bundle decision", async () => {
     const client = mockClient();
     client.serveUrl("https://cdn.example/cat.png", { content: "a cat", type: "image/png" });
     const verdict = await moderator(client).moderate(
       message({
+        id: "m1",
+        authorId: "u-7",
+        url: "https://chat.example/m/m1",
         text: "look",
         images: [
           { id: "a1", name: "cat.png", url: "https://cdn.example/cat.png" },
@@ -121,15 +160,150 @@ describe("Moderator", () => {
       }),
     );
 
-    expect(verdict).toMatchObject({ action: "remove", decision: "blocked" });
-    expect(verdict.assetIds).toHaveLength(3);
-    const uploads = client
-      .callsTo("assets.classify")
-      .map((call) => call.body as Record<string, any>);
-    expect(uploads.map((body) => body.externalId ?? body.options?.externalId).sort()).toEqual([
-      "test:m1:a1",
-      "test:m1:a2",
+    expect(verdict).toMatchObject({ action: "remove", reason: "decision", decision: "blocked" });
+    expect(verdict.assetIds).toHaveLength(1);
+    const bundleId = verdict.assetIds[0]!;
+    expect(client.callsTo("text.classify")).toHaveLength(0);
+    expect(client.callsTo("assets.classify")).toHaveLength(0);
+
+    const bundle = await client.assets.retrieve({ assetId: bundleId });
+    expect(bundle).toMatchObject({
+      type: "bundle",
+      externalId: "test:m1",
+      externalUrl: "https://chat.example/m/m1",
+      authorId: "u-7",
+      bundle: { status: "completed" },
+    });
+    const children = await client.assets.listChildren({ assetId: bundleId });
+    expect(children.items).toHaveLength(3);
+    expect(children.items.map((part) => part.name).sort()).toEqual([
+      "cat.png",
+      "secret.png",
+      "text",
     ]);
+    expect(client.callsTo("assets.completeBundle")).toHaveLength(1);
+    expect(client.callsTo("assets.waitForDecision").length).toBeGreaterThanOrEqual(1);
+  });
+
+  test("bundles image-only messages with no text part", async () => {
+    const client = mockClient();
+    client.serveUrl("https://cdn.example/cat.png", { content: "a cat", type: "image/png" });
+    const verdict = await moderator(client).moderate(
+      message({
+        id: "img-only",
+        text: "   ",
+        images: [{ id: "a1", name: "cat.png", url: "https://cdn.example/cat.png" }],
+      }),
+    );
+
+    expect(verdict).toMatchObject({ action: "deliver", reason: "decision", decision: "allowed" });
+    expect(verdict.assetIds).toHaveLength(1);
+    expect(client.callsTo("text.classify")).toHaveLength(0);
+    expect(client.callsTo("assets.classify")).toHaveLength(0);
+    expect(client.callsTo("assets.completeBundle")).toHaveLength(1);
+    const children = await client.assets.listChildren({ assetId: verdict.assetIds[0]! });
+    expect(children.items.map((part) => part.name)).toEqual(["cat.png"]);
+  });
+
+  test("remembers a delivered bundle's text part as context for later messages", async () => {
+    const client = mockClient();
+    client.serveUrl("https://cdn.example/cat.png", { content: "a cat", type: "image/png" });
+    const chat = moderator(client);
+
+    const bundled = await chat.moderate(
+      message({
+        id: "m1",
+        text: "look at this cat",
+        images: [{ id: "a1", name: "cat.png", url: "https://cdn.example/cat.png" }],
+      }),
+    );
+    const children = await client.assets.listChildren({ assetId: bundled.assetIds[0]! });
+    const textPart = children.items.find((part) => part.type === "plaintext-document");
+    expect(textPart).toBeDefined();
+
+    await chat.moderate(message({ id: "m2", text: "cute" }));
+    const [reply] = client.callsTo("text.classify");
+    expect((reply?.body as Record<string, any> | undefined)?.context).toEqual({
+      items: [{ assetId: textPart!.id }],
+    });
+  });
+
+  test("propagates pendingReview from a bundle decision", async () => {
+    const client = mockClient();
+    client.serveUrl("https://cdn.example/review.png", { content: "review me", type: "image/png" });
+    const verdict = await moderator(client).moderate(
+      message({
+        id: "rev",
+        text: "check",
+        images: [{ id: "a1", name: "review.png", url: "https://cdn.example/review.png" }],
+      }),
+    );
+
+    expect(verdict).toMatchObject({
+      action: "deliver",
+      reason: "decision",
+      decision: "allowed",
+      pendingReview: true,
+    });
+  });
+
+  test("reuses a bundled message on duplicate delivery and moderates edits as a new bundle", async () => {
+    const client = mockClient();
+    client.serveUrl("https://cdn.example/cat.png", { content: "a cat", type: "image/png" });
+    const chat = moderator(client);
+
+    const first = await chat.moderate(
+      message({
+        id: "m-edit",
+        text: "hello",
+        images: [{ id: "a1", name: "cat.png", url: "https://cdn.example/cat.png" }],
+      }),
+    );
+    expect(first).toMatchObject({ action: "deliver", decision: "allowed" });
+
+    const duplicate = await chat.moderate(
+      message({
+        id: "m-edit",
+        text: "hello",
+        images: [{ id: "a1", name: "cat.png", url: "https://cdn.example/cat.png" }],
+      }),
+    );
+    expect(duplicate.assetIds).toEqual(first.assetIds);
+    expect(client.callsTo("assets.retrieveByExternalId")).toHaveLength(1);
+    expect(client.callsTo("assets.completeBundle")).toHaveLength(1);
+
+    const edited = await chat.moderate(
+      message({
+        id: "m-edit",
+        text: BLOCKED_WORD,
+        edited: true,
+        images: [{ id: "a1", name: "cat.png", url: "https://cdn.example/cat.png" }],
+      }),
+    );
+    expect(edited).toMatchObject({ action: "remove", reason: "decision", decision: "blocked" });
+    expect(edited.assetIds).not.toEqual(first.assetIds);
+  });
+
+  test("does not open a bundle when loading an image fails", async () => {
+    const client = mockClient();
+    const verdict = await moderator(client, { failureMode: "closed" }).moderate(
+      message({
+        id: "bad-load",
+        text: "hi",
+        images: [
+          {
+            id: "a1",
+            name: "broken.png",
+            load: async () => {
+              throw new Error("download failed");
+            },
+          },
+        ],
+      }),
+    );
+
+    expect(verdict).toMatchObject({ action: "remove", reason: "failure" });
+    expect(client.callsTo("assets.create")).toHaveLength(0);
   });
 
   test("skips images when image moderation is off", async () => {
@@ -141,28 +315,31 @@ describe("Moderator", () => {
     expect(client.calls).toHaveLength(0);
   });
 
-  test("removes a suspended author's message whatever its decision", async () => {
+  test("removes a suspended author's message whatever its decision, including bundles", async () => {
     const client = mockClient();
-    // The API answers an upload with its author's status; the SDK's mock leaves it out, so this
-    // adds it from the mock's author record.
-    const withAuthor: ModerationClient = {
-      text: {
-        classify: async (options, requestOptions) => {
-          const asset = await client.text.classify(options, requestOptions);
-          const author = await client.authors.retrieve({ authorId: options.authorId ?? "" });
-          return { ...asset, author: { status: author.status, statusUntil: author.statusUntil } };
-        },
-      },
-      assets: client.assets,
-    };
-    const chat = moderator(withAuthor);
+    client.serveUrl("https://cdn.example/cat.png", { content: "a cat", type: "image/png" });
+    const chat = moderator(client);
     await chat.moderate(message({ id: "1", authorId: "troll" }));
     const until = Date.now() + 3_600_000;
     await client.authors.update({ authorId: "troll", status: "suspended", statusUntil: until });
 
-    const verdict = await chat.moderate(message({ id: "2", authorId: "troll", text: "hi" }));
+    const textVerdict = await chat.moderate(message({ id: "2", authorId: "troll", text: "hi" }));
+    expect(textVerdict).toMatchObject({
+      action: "remove",
+      reason: "author",
+      decision: "allowed",
+      author: { status: "suspended", statusUntil: until },
+    });
 
-    expect(verdict).toMatchObject({
+    const bundleVerdict = await chat.moderate(
+      message({
+        id: "3",
+        authorId: "troll",
+        text: "hi",
+        images: [{ id: "a1", name: "cat.png", url: "https://cdn.example/cat.png" }],
+      }),
+    );
+    expect(bundleVerdict).toMatchObject({
       action: "remove",
       reason: "author",
       decision: "allowed",
@@ -194,6 +371,28 @@ describe("Moderator", () => {
     expect(closed).toMatchObject({ action: "remove", reason: "failure" });
   });
 
+  test("handles a bundle whose decision times out according to failureMode", async () => {
+    const client = mockClient({ completeProcessing: false });
+    client.serveUrl("https://cdn.example/cat.png", { content: "a cat", type: "image/png" });
+
+    const open = await moderator(client, { failureMode: "open", timeoutMs: 200 }).moderate(
+      message({
+        id: "slow-1",
+        images: [{ id: "a1", name: "cat.png", url: "https://cdn.example/cat.png" }],
+      }),
+    );
+    const closed = await moderator(client, { failureMode: "closed", timeoutMs: 200 }).moderate(
+      message({
+        id: "slow-2",
+        images: [{ id: "a1", name: "cat.png", url: "https://cdn.example/cat.png" }],
+      }),
+    );
+
+    expect(open).toMatchObject({ action: "deliver", reason: "failure" });
+    expect((open.error as { code?: string }).code).toBe("sdk/timeout");
+    expect(closed).toMatchObject({ action: "remove", reason: "failure" });
+  });
+
   test("gives up when the checks run past the timeout", async () => {
     // Never answers until the call's signal is aborted.
     const hanging = (_options: unknown, requestOptions?: { signal?: AbortSignal }) =>
@@ -204,7 +403,12 @@ describe("Moderator", () => {
       });
     const client = {
       text: { classify: hanging },
-      assets: { classify: hanging, retrieveByExternalId: hanging },
+      assets: {
+        create: hanging,
+        completeBundle: hanging,
+        waitForDecision: hanging,
+        retrieveByExternalId: hanging,
+      },
     } as unknown as ModerationClient;
 
     const started = performance.now();

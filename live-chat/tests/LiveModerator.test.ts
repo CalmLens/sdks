@@ -155,7 +155,9 @@ describe("LiveModerator", () => {
     const failingClient: ModerationClient = {
       text: { classify: async () => Promise.reject(new Error("CalmLens unreachable")) },
       assets: {
-        classify: async () => Promise.reject(new Error("unused")),
+        create: async () => Promise.reject(new Error("unused")),
+        completeBundle: async () => Promise.reject(new Error("unused")),
+        waitForDecision: async () => Promise.reject(new Error("unused")),
         retrieveByExternalId: async () => Promise.reject(new Error("unused")),
       },
     };

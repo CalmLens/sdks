@@ -1,6 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { Moderator } from "@calmlens/chat-kit";
-import { createMockApiKey, MockCalmLensServerClient } from "calmlens/testing";
+import {
+  createMockApiKey,
+  InMemoryMockDatabaseStorage,
+  MockCalmLensServerClient,
+} from "calmlens/testing";
 import { DiscordApi } from "../src/DiscordApi.ts";
 import { createDispatchHandler, type GatewayMessage } from "../src/handler.ts";
 
@@ -23,10 +27,24 @@ const setup = ({
   channels = {} as Record<string, { type: number; parent_id?: string }>,
   onRemoved = undefined as Parameters<typeof createDispatchHandler>[0]["onRemoved"],
 } = {}) => {
+  const databaseStorage = new InMemoryMockDatabaseStorage();
   const calmlens = new MockCalmLensServerClient({
     apiKey: createMockApiKey(),
     mockOptions: {
-      moderate: ({ content }) => {
+      databaseStorage,
+      completeProcessing: true,
+      moderate: async ({ asset, content }) => {
+        if (asset.type === "bundle") {
+          const parts = (await databaseStorage.listAssets(asset.projectId)).filter(
+            (part) => part.parentId === asset.id,
+          );
+          if (parts.some((part) => part.classification.moderation.decision === null)) {
+            return "pending";
+          }
+          return parts.some((part) => part.classification.moderation.decision === "blocked")
+            ? "blocked"
+            : "allowed";
+        }
         const text = content.text ?? new TextDecoder().decode(content.bytes ?? new Uint8Array());
         return text.includes("forbidden") ? "blocked" : "allowed";
       },
@@ -98,10 +116,15 @@ const create = (overrides: Partial<GatewayMessage> = {}) => ({
 });
 
 describe("Discord bot", () => {
-  test("deletes a blocked message and reports it, leaving allowed ones", async () => {
-    const { handle, requests } = setup();
+  test("deletes a blocked message and reports it, leaving allowed ones, without bundling text-only messages", async () => {
+    const { handle, calmlens, requests } = setup();
     await handle(create({ id: "ok" }));
     await handle(create({ id: "bad", content: "forbidden" }));
+
+    expect(calmlens.callsTo("text.classify")).toHaveLength(2);
+    expect(calmlens.callsTo("assets.create")).toHaveLength(0);
+    expect(calmlens.callsTo("assets.completeBundle")).toHaveLength(0);
+    expect(calmlens.callsTo("assets.waitForDecision")).toHaveLength(0);
 
     expect(requests.map((request) => `${request.method} ${request.path}`)).toEqual([
       "DELETE /channels/c1/messages/bad",
@@ -125,7 +148,7 @@ describe("Discord bot", () => {
     });
   });
 
-  test("checks image attachments by their URL and sends the message link", async () => {
+  test("bundles image attachments by their URL, ignores non-image files and sends the message link", async () => {
     const { handle, calmlens, requests } = setup();
     calmlens.serveUrl("https://cdn.discordapp.test/a.png?ex=1", {
       content: "forbidden",
@@ -151,10 +174,84 @@ describe("Discord bot", () => {
       }),
     );
 
-    const uploads = calmlens.callsTo("assets.classify");
-    expect(uploads).toHaveLength(1);
-    expect(JSON.stringify(uploads[0]?.body)).toContain("https://discord.com/channels/g1/c1/m1");
+    expect(calmlens.callsTo("assets.classify")).toHaveLength(0);
+    expect(calmlens.callsTo("text.classify")).toHaveLength(0);
+    expect(calmlens.callsTo("assets.completeBundle")).toHaveLength(1);
+    const bundle = await calmlens.assets.retrieveByExternalId({ externalId: "discord:m1" });
+    expect(bundle).toMatchObject({
+      type: "bundle",
+      externalUrl: "https://discord.com/channels/g1/c1/m1",
+    });
+    const children = await calmlens.assets.listChildren({ assetId: bundle.id });
+    expect(children.items.map((part) => part.name)).toEqual(["a.png"]);
     expect(requests[0]?.method).toBe("DELETE");
+  });
+
+  test("bundles text and image attachments together under one decision", async () => {
+    const { handle, calmlens, requests } = setup();
+    calmlens.serveUrl("https://cdn.discordapp.test/clean.png", {
+      content: "a sunset",
+      type: "image/png",
+    });
+    await handle(
+      create({
+        id: "combo",
+        content: "forbidden caption",
+        attachments: [
+          {
+            id: "a1",
+            filename: "clean.png",
+            url: "https://cdn.discordapp.test/clean.png",
+            content_type: "image/png",
+          },
+        ],
+      }),
+    );
+
+    expect(calmlens.callsTo("text.classify")).toHaveLength(0);
+    expect(calmlens.callsTo("assets.classify")).toHaveLength(0);
+    expect(calmlens.callsTo("assets.completeBundle")).toHaveLength(1);
+    const bundle = await calmlens.assets.retrieveByExternalId({ externalId: "discord:combo" });
+    const children = await calmlens.assets.listChildren({ assetId: bundle.id });
+    expect(children.items.map((part) => part.name).sort()).toEqual(["clean.png", "text"]);
+    expect(requests[0]).toMatchObject({
+      method: "DELETE",
+      path: "/channels/c1/messages/combo",
+    });
+  });
+
+  test("moderates edited messages that include image attachments as a fresh bundle", async () => {
+    const { handle, calmlens, requests } = setup();
+    calmlens.serveUrl("https://cdn.discordapp.test/clean.png", {
+      content: "a sunset",
+      type: "image/png",
+    });
+    const attachments = [
+      {
+        id: "a1",
+        filename: "clean.png",
+        url: "https://cdn.discordapp.test/clean.png",
+        content_type: "image/png",
+      },
+    ];
+    await handle(create({ id: "edited-img", content: "nice sunset", attachments }));
+    expect(requests).toHaveLength(0);
+
+    await handle({
+      t: "MESSAGE_UPDATE",
+      d: message({
+        id: "edited-img",
+        content: "forbidden",
+        edited_timestamp: "2026-12-12T12:00:00Z",
+        attachments,
+      }),
+    });
+
+    expect(calmlens.callsTo("assets.completeBundle")).toHaveLength(2);
+    expect(requests[0]).toMatchObject({
+      method: "DELETE",
+      path: "/channels/c1/messages/edited-img",
+    });
   });
 
   test("ignores bots, webhooks, direct messages, exempt roles and other servers", async () => {

@@ -8,7 +8,10 @@ import { DECISIONS, type Decision, type ModerationSettings } from "./Settings.ts
  */
 export interface ModerationClient {
   text: Pick<CalmLensServerClient["text"], "classify">;
-  assets: Pick<CalmLensServerClient["assets"], "classify" | "retrieveByExternalId">;
+  assets: Pick<
+    CalmLensServerClient["assets"],
+    "create" | "completeBundle" | "waitForDecision" | "retrieveByExternalId"
+  >;
 }
 
 /** An image in a chat message: a URL CalmLens can fetch, or a way to read its bytes. */
@@ -55,15 +58,15 @@ export interface Verdict {
   action: "deliver" | "remove";
   reason: "decision" | "author" | "failure" | "empty";
   /**
-   * The strictest decision of the message's parts, or `null` when a part has none. A decision
+   * CalmLens's decision for the message (or its bundle), or `null` when none landed. A decision
    * newer than this package is passed through, and removes the message.
    */
   decision: Decision | (string & {}) | null;
-  /** Whether CalmLens is waiting for a reviewer on any part. */
+  /** Whether CalmLens is waiting for a reviewer on the message or bundle. */
   pendingReview: boolean;
   /** The author's CalmLens status, when it isn't `active`. */
   author: { status: "watched" | "suspended" | "banned"; statusUntil: number | null } | null;
-  /** The CalmLens asset IDs of the message's parts, in the portal and review queue. */
+  /** The CalmLens asset IDs for the message (its text asset or bundle), in the portal and review queue. */
   assetIds: string[];
   /** The error, for `failure` verdicts caused by one. */
   error?: unknown;
@@ -82,12 +85,8 @@ export interface ModeratorOptions {
   conversations?: number;
 }
 
-const strictness = (decision: string | null): number => {
-  if (decision === null) return -1;
-  const index = DECISIONS.indexOf(decision as Decision);
-  // A decision this version doesn't know is treated as the strictest.
-  return index === -1 ? DECISIONS.length : index;
-};
+const isSettled = (asset: Asset): boolean =>
+  asset.classification.status === "completed" || asset.classification.status === "failed";
 
 const isCode = (error: unknown, code: string): boolean =>
   typeof error === "object" && error !== null && (error as { code?: unknown }).code === code;
@@ -131,89 +130,75 @@ export class Moderator {
       };
     }
 
+    const deadlineAt = Date.now() + timeoutMs;
     const signal = AbortSignal.timeout(timeoutMs);
     // The SDK's own deadline ends its retries in time; the signal also ends image downloads.
     const requestOptions = { signal, deadlineMs: timeoutMs };
     const context = this.#memory.context(message.conversationId);
+    const externalId = `${this.#prefix}${message.id}`;
     const common = {
       authorId: message.authorId,
       ...(context.length > 0 && { context: { items: context.map((assetId) => ({ assetId })) } }),
       ...(message.url && { externalUrl: message.url }),
-      ...(message.edited && { overwrite: true }),
       ...(this.#settings.uploaderId && { uploaderId: this.#settings.uploaderId }),
     };
-    const textExternalId = `${this.#prefix}${message.id}`;
 
-    let assets: Asset[];
+    let asset: Asset;
+    let memoryAssetId: string | undefined;
     try {
-      assets = await Promise.all([
-        ...(text
-          ? [
-              this.#submit(textExternalId, requestOptions, () =>
-                this.#client.text.classify(
-                  {
-                    ...common,
-                    text,
-                    externalId: textExternalId,
-                    // Later messages read this one as context, which needs its text kept.
-                    ...(this.#settings.contextMessages > 0 && {
-                      processingOptions: { retainContent: true },
-                    }),
-                  },
-                  requestOptions,
-                ),
-              ),
-            ]
-          : []),
-        ...images.map((image) => {
-          const externalId = `${this.#prefix}${message.id}:${image.id}`;
-          return this.#submit(externalId, requestOptions, async () => {
-            const source =
-              image.url !== undefined && image.load === undefined
-                ? { url: image.url }
-                : { content: await loadContent(image, signal) };
-            return this.#client.assets.classify(
-              { ...common, ...source, name: image.name, externalId },
-              requestOptions,
-            );
-          });
-        }),
-      ]);
+      if (images.length === 0) {
+        asset = await this.#submit(externalId, requestOptions, () =>
+          this.#client.text.classify(
+            {
+              ...common,
+              text,
+              externalId,
+              ...(message.edited && { overwrite: true }),
+              // Later messages read this one as context, which needs its text kept.
+              ...(this.#settings.contextMessages > 0 && {
+                processingOptions: { retainContent: true },
+              }),
+            },
+            requestOptions,
+          ),
+        );
+        memoryAssetId = asset.id;
+      } else {
+        ({ asset, memoryAssetId } = await this.#moderateBundle(
+          message,
+          text,
+          images,
+          common,
+          externalId,
+          deadlineAt,
+          signal,
+        ));
+      }
     } catch (error) {
       return this.#failure(error);
     }
 
-    const assetIds = assets.map((asset) => asset.id);
-    const decision = assets
-      .map((asset) => asset.classification.moderation.decision)
-      .reduce((strictest, next) => (strictness(next) > strictness(strictest) ? next : strictest));
-    const strictestDecision = assets.some(
-      (asset) => asset.classification.moderation.decision === null,
-    )
-      ? null
-      : decision;
-    const pendingReview = assets.some(
-      (asset) => asset.classification.moderation.pendingReview !== null,
-    );
-    const authorStatus = assets.find((asset) => asset.author)?.author;
+    const assetIds = [asset.id];
+    const decision = asset.classification.moderation.decision;
+    const pendingReview = asset.classification.moderation.pendingReview !== null;
+    const authorStatus = asset.author;
     const author =
       authorStatus && authorStatus.status !== "active"
         ? { status: authorStatus.status, statusUntil: authorStatus.statusUntil }
         : null;
-    const base = { decision: strictestDecision, pendingReview, author, assetIds };
+    const base = { decision, pendingReview, author, assetIds };
 
     if (author && (author.status === "suspended" || author.status === "banned")) {
       return { ...base, action: "remove", reason: "author" };
     }
-    if (strictestDecision === null) {
-      // Still being classified after the wait, such as a large image: the failure mode decides.
+    if (decision === null) {
+      // Still being classified after the wait, or failed: the failure mode decides.
       return { ...base, ...this.#failureAction() };
     }
-    if (this.#removes(strictestDecision)) {
+    if (this.#removes(decision)) {
       return { ...base, action: "remove", reason: "decision" };
     }
-    const textAsset = text ? assets[0] : undefined;
-    if (textAsset) this.#memory.remember(message.conversationId, textAsset.id);
+    if (memoryAssetId) this.#memory.remember(message.conversationId, memoryAssetId);
     return { ...base, action: "deliver", reason: "decision" };
   }
 
@@ -228,6 +213,109 @@ export class Moderator {
       (this.#settings.removeDecisions as ReadonlySet<string>).has(decision) ||
       !(DECISIONS as readonly string[]).includes(decision)
     );
+  }
+
+  /**
+   * Moderates a message with images (with or without text) as one CalmLens bundle, so all parts
+   * are checked together and decided as one unit.
+   */
+  async #moderateBundle(
+    message: ChatMessage,
+    text: string,
+    images: readonly ChatImage[],
+    common: {
+      authorId: string;
+      context?: { items: { assetId: string }[] };
+      externalUrl?: string;
+      uploaderId?: string;
+    },
+    externalId: string,
+    deadlineAt: number,
+    signal: AbortSignal,
+  ): Promise<{ asset: Asset; memoryAssetId?: string }> {
+    const remaining = () => Math.max(1, deadlineAt - Date.now());
+    const requestOptions = () => ({ signal, deadlineMs: remaining() });
+
+    // Load any caller-provided image bytes before opening the bundle, so a download failure
+    // doesn't leave an open bundle behind.
+    const imageSources = await Promise.all(
+      images.map(async (image) => ({
+        name: image.name,
+        source:
+          image.url !== undefined && image.load === undefined
+            ? { url: image.url }
+            : { content: await loadContent(image, signal) },
+      })),
+    );
+
+    let bundle: Asset;
+    let duplicate = false;
+    try {
+      bundle = await this.#client.assets.create(
+        {
+          ...common,
+          name: externalId,
+          type: "bundle",
+          // Bundles don't accept overwrite; edits create a fresh bundle instead of reusing the
+          // pre-edit external ID.
+          ...(!message.edited && { externalId }),
+        },
+        requestOptions(),
+      );
+    } catch (error) {
+      if (!isCode(error, "asset/duplicate-external-id")) throw error;
+      bundle = await this.#client.assets.retrieveByExternalId({ externalId }, requestOptions());
+      duplicate = true;
+    }
+
+    const author = bundle.author;
+    let textPartId: string | undefined;
+
+    if (!duplicate) {
+      const [textPart] = await Promise.all([
+        text
+          ? this.#client.assets.create(
+              {
+                name: "text",
+                parentId: bundle.id,
+                authorId: message.authorId,
+                content: { plainText: text, type: "text/plain" },
+                // Later messages read this part as context, which needs its text kept.
+                ...(this.#settings.contextMessages > 0 && {
+                  processingOptions: { retainContent: true },
+                }),
+              },
+              requestOptions(),
+            )
+          : Promise.resolve(undefined),
+        ...imageSources.map(({ name, source }) =>
+          this.#client.assets.create(
+            {
+              name,
+              parentId: bundle.id,
+              authorId: message.authorId,
+              ...source,
+            },
+            requestOptions(),
+          ),
+        ),
+      ]);
+      textPartId = textPart?.id;
+      bundle = await this.#client.assets.completeBundle({ assetId: bundle.id }, requestOptions());
+    }
+
+    const settled = isSettled(bundle)
+      ? bundle
+      : await this.#client.assets.waitForDecision(
+          { assetId: bundle.id, timeoutMs: remaining(), signal },
+          requestOptions(),
+        );
+
+    return {
+      // Only the upload response carries the author's status; keep it if waitForDecision omits it.
+      asset: settled.author || !author ? settled : { ...settled, author },
+      memoryAssetId: textPartId,
+    };
   }
 
   /**

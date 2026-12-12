@@ -15,7 +15,7 @@
     "@calmlens/chat-kit": "file:../chat-kit",
     "@discordjs/rest": "^2.6.3",
     "@discordjs/ws": "^2.0.4",
-    "calmlens": "^0.49.0",
+    "calmlens": "file:../javascript",
     "discord-api-types": "^0.38.63"
   },
   "devDependencies": {

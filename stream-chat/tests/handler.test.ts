@@ -1,7 +1,11 @@
 import { describe, expect, test } from "bun:test";
 import { gzipSync } from "node:zlib";
 import { hmacSha256Hex, Moderator } from "@calmlens/chat-kit";
-import { createMockApiKey, MockCalmLensServerClient } from "calmlens/testing";
+import {
+  createMockApiKey,
+  InMemoryMockDatabaseStorage,
+  MockCalmLensServerClient,
+} from "calmlens/testing";
 import { createHandler } from "../src/handler.ts";
 import { StreamApi } from "../src/StreamApi.ts";
 
@@ -16,10 +20,27 @@ interface StreamRequest {
 }
 
 const setup = ({ failureMode = "open" as "open" | "closed", flagUserId = "moderator" } = {}) => {
+  const databaseStorage = new InMemoryMockDatabaseStorage();
   const calmlens = new MockCalmLensServerClient({
     apiKey: createMockApiKey(),
     mockOptions: {
-      moderate: ({ content }) => {
+      databaseStorage,
+      completeProcessing: true,
+      moderate: async ({ asset, content }) => {
+        if (asset.type === "bundle") {
+          const parts = (await databaseStorage.listAssets(asset.projectId)).filter(
+            (part) => part.parentId === asset.id,
+          );
+          if (parts.some((part) => part.classification.moderation.decision === null)) {
+            return "pending";
+          }
+          if (parts.some((part) => part.classification.moderation.decision === "blocked")) {
+            return "blocked";
+          }
+          return parts.some((part) => part.classification.moderation.decision === "limited")
+            ? "limited"
+            : "allowed";
+        }
         const text = content.text ?? new TextDecoder().decode(content.bytes ?? new Uint8Array());
         if (text.includes("forbidden")) return "blocked";
         if (text.includes("borderline")) return "limited";
@@ -124,8 +145,11 @@ describe("Before Message Send hook", () => {
     );
 
     expect(((await response.json()) as any).message.type).toBe("error");
-    const [upload] = calmlens.callsTo("assets.classify");
-    expect(JSON.stringify(upload?.body)).toContain("https://cdn.stream.test/a.png");
+    const partUpload = calmlens
+      .callsTo("assets.create")
+      .find((call) => (call.body as { type?: string }).type !== "bundle");
+    expect(JSON.stringify(partUpload?.body)).toContain("https://cdn.stream.test/a.png");
+    expect(calmlens.callsTo("assets.completeBundle")).toHaveLength(1);
   });
 
   test("refuses a request with a wrong signature without checking it", async () => {
