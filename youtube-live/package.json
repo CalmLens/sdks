@@ -1,0 +1,25 @@
+{
+  "name": "@calmlens/youtube-live",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A self-hosted bot that moderates YouTube live chat with CalmLens: it polls the chat within the API quota and deletes messages, times out and bans through the YouTube Live Streaming API.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "start": "bun src/main.ts",
+    "authorize": "bun src/authorize.ts",
+    "check": "tsc --noEmit -p . && biome check .",
+    "check:fix": "tsc --noEmit -p . && biome check --write .",
+    "test": "bun test tests"
+  },
+  "dependencies": {
+    "@calmlens/chat-kit": "file:../chat-kit",
+    "@calmlens/live-chat": "file:../live-chat",
+    "calmlens": "^0.49.0"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.5.15",
+    "@types/bun": "^1.4.4",
+    "typescript": "5.9.3"
+  }
+}
