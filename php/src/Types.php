@@ -51,6 +51,7 @@ namespace CalmLens;
  *     |'project.member-joined'|'project.member-removed'
  *     |'project.member-left'|'project.member-role-changed'|'project.invitation-sent'|'project.transferred'
  *     |'api-key.created'|'api-key.revoked'|'api-key.deleted'|'connector.disabled'
+ *     |'connection.connected'|'connection.disconnected'|'connection.action-taken'
  * @phpstan-type PresetId 'general-community'|'children-platform'|'education-support'|'wholesome-community'
  * @phpstan-type MetadataFieldType 'string'|'number'|'boolean'|'date'|'url'
  * @phpstan-type MetadataFieldIcon 'tag'|'hash'|'user'|'folder'|'layers'|'photo'|'link'

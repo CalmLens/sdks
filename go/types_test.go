@@ -479,3 +479,25 @@ func TestModelsPrintTheirFieldsNotTheirJSON(t *testing.T) {
 		t.Fatalf("raw JSON changed: %s", detection.RawJSON())
 	}
 }
+
+func TestEventFactsDecodeConnectionEvents(t *testing.T) {
+	var page EventsPage
+	err := json.Unmarshal([]byte(`{"items":[
+		{"id":"a","type":"connection.action-taken","severity":"low","actor":{"type":"system","id":null},"facts":[{"key":"connection-id","value":"cnx_1"},{"key":"platform","value":"discord"},{"key":"connection-name","value":"Example"},{"key":"actions","value":["message-deleted","member-timed-out"]},{"key":"channel-id","value":"11"},{"key":"thread-id","value":null},{"key":"author-id","value":"12"},{"key":"message-url","value":null},{"key":"timed-out-until","value":1767225600000}]},
+		{"id":"d","type":"connection.disconnected","severity":"high","actor":{"type":"system","id":null},"facts":[{"key":"connection-id","value":"cnx_1"},{"key":"platform","value":"discord"},{"key":"connection-name","value":"Example"},{"key":"reason","value":"bot-removed"}]}],
+		"nextCursor":null,"hasMore":false}`), &page)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if page.Items[0].Type != EventConnectionActionTaken || page.Items[1].Type != EventConnectionDisconnected {
+		t.Fatalf("types %q %q", page.Items[0].Type, page.Items[1].Type)
+	}
+	var taken ConnectionActionTakenFacts
+	if err = page.Items[0].Facts.Decode(&taken); err != nil || len(taken.Actions) != 2 || taken.Actions[1] != "member-timed-out" || taken.ChannelID != "11" || taken.ThreadID != nil || taken.AuthorID != "12" || taken.TimedOutUntil == nil || *taken.TimedOutUntil != 1767225600000 {
+		t.Fatalf("taken %+v %v", taken, err)
+	}
+	var disconnected ConnectionFacts
+	if err = page.Items[1].Facts.Decode(&disconnected); err != nil || disconnected.ConnectionID != "cnx_1" || disconnected.Platform != "discord" || disconnected.Reason != "bot-removed" {
+		t.Fatalf("disconnected %+v %v", disconnected, err)
+	}
+}

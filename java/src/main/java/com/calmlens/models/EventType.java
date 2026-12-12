@@ -53,6 +53,9 @@ public enum EventType implements ApiEnum {
   PROJECT_MEMBER_ROLE_CHANGED("project.member-role-changed"),
   PROJECT_TRANSFERRED("project.transferred"),
   CONNECTOR_DISABLED("connector.disabled"),
+  CONNECTION_CONNECTED("connection.connected"),
+  CONNECTION_DISCONNECTED("connection.disconnected"),
+  CONNECTION_ACTION_TAKEN("connection.action-taken"),
   /** A value this SDK version doesn't know. It can't be sent. */
   UNKNOWN(null);
 

@@ -55,6 +55,9 @@ const (
 	EventAPIKeyRevoked             EventType = "api-key.revoked"
 	EventAPIKeyDeleted             EventType = "api-key.deleted"
 	EventConnectorDisabled         EventType = "connector.disabled"
+	EventConnectionConnected       EventType = "connection.connected"
+	EventConnectionDisconnected    EventType = "connection.disconnected"
+	EventConnectionActionTaken     EventType = "connection.action-taken"
 )
 
 // Severity is how much an event needs attention.
@@ -156,6 +159,13 @@ const (
 	FactImported                 EventFactKey = "imported"
 	FactSkipped                  EventFactKey = "skipped"
 	FactFailed                   EventFactKey = "failed"
+	FactConnectionID             EventFactKey = "connection-id"
+	FactPlatform                 EventFactKey = "platform"
+	FactConnectionName           EventFactKey = "connection-name"
+	FactActions                  EventFactKey = "actions"
+	FactChannelID                EventFactKey = "channel-id"
+	FactMessageURL               EventFactKey = "message-url"
+	FactTimedOutUntil            EventFactKey = "timed-out-until"
 	FactTest                     EventFactKey = "test"
 )
 
@@ -373,6 +383,34 @@ type ConnectorDisabledFacts struct {
 	ConnectorType       ConnectorType `json:"connector-type"`
 	ConsecutiveFailures int64         `json:"consecutive-failures"`
 	LastError           *string       `json:"last-error"`
+}
+
+// ConnectionFacts are the facts of EventConnectionConnected and EventConnectionDisconnected:
+// the connection, its platform (such as "discord") and the server or channel's name there.
+// Reason, on connection.disconnected, is "disconnected" (from the portal), "bot-removed",
+// "missing-permissions", "token-revoked" or "api-key-revoked".
+type ConnectionFacts struct {
+	ConnectionID   string `json:"connection-id"`
+	Platform       string `json:"platform"`
+	ConnectionName string `json:"connection-name"`
+	Reason         string `json:"reason,omitempty"`
+}
+
+// ConnectionActionTakenFacts are the facts of EventConnectionActionTaken, sent when CalmLens's
+// bot removed a message: Actions holds "message-deleted", and "member-timed-out" when it timed
+// out the author. ChannelID, ThreadID and AuthorID are the platform's IDs; ThreadID and
+// MessageURL are nil when there are none, and TimedOutUntil (unix milliseconds) is nil when the
+// author wasn't timed out.
+type ConnectionActionTakenFacts struct {
+	ConnectionID   string   `json:"connection-id"`
+	Platform       string   `json:"platform"`
+	ConnectionName string   `json:"connection-name"`
+	Actions        []string `json:"actions"`
+	ChannelID      string   `json:"channel-id"`
+	ThreadID       *string  `json:"thread-id"`
+	AuthorID       string   `json:"author-id"`
+	MessageURL     *string  `json:"message-url"`
+	TimedOutUntil  *int64   `json:"timed-out-until"`
 }
 
 // AuthorStatusChangedFacts are the facts of EventAuthorStatusChanged, sent when an author's

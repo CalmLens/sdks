@@ -75,6 +75,9 @@ final class Event extends CalmLensObject
     public const TYPE_API_KEY_REVOKED = 'api-key.revoked';
     public const TYPE_API_KEY_DELETED = 'api-key.deleted';
     public const TYPE_CONNECTOR_DISABLED = 'connector.disabled';
+    public const TYPE_CONNECTION_CONNECTED = 'connection.connected';
+    public const TYPE_CONNECTION_DISCONNECTED = 'connection.disconnected';
+    public const TYPE_CONNECTION_ACTION_TAKEN = 'connection.action-taken';
 
     protected const FIELDS = [
         'actor' => EventActor::class,

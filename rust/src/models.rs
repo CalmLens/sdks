@@ -656,6 +656,12 @@ string_enum! {
         ApiKeyDeleted = "api-key.deleted",
         /// `connector.disabled`.
         ConnectorDisabled = "connector.disabled",
+        /// `connection.connected`: CalmLens's bot was added to a server or channel.
+        ConnectionConnected = "connection.connected",
+        /// `connection.disconnected`: CalmLens's bot stopped moderating a server or channel.
+        ConnectionDisconnected = "connection.disconnected",
+        /// `connection.action-taken`: CalmLens's bot removed a message, and maybe timed out its author.
+        ConnectionActionTaken = "connection.action-taken",
     }
 }
 
@@ -5486,6 +5492,20 @@ string_enum! {
         Skipped = "skipped",
         /// The `failed` fact.
         Failed = "failed",
+        /// The `connection-id` fact.
+        ConnectionId = "connection-id",
+        /// The `platform` fact.
+        Platform = "platform",
+        /// The `connection-name` fact.
+        ConnectionName = "connection-name",
+        /// The `actions` fact.
+        Actions = "actions",
+        /// The `channel-id` fact.
+        ChannelId = "channel-id",
+        /// The `message-url` fact.
+        MessageUrl = "message-url",
+        /// The `timed-out-until` fact.
+        TimedOutUntil = "timed-out-until",
     }
 }
 

@@ -178,7 +178,8 @@ KnownEventType = Literal["asset.uploaded", "asset.classified", "asset.region-res
                          "comment-thread.closed", "comment-thread.reopened", "comment-site.import-completed",
                          "project.member-joined", "project.member-removed", "project.member-left",
                          "project.member-role-changed", "project.invitation-sent", "project.transferred",
-                         "api-key.created", "api-key.revoked", "api-key.deleted", "connector.disabled"]
+                         "api-key.created", "api-key.revoked", "api-key.deleted", "connector.disabled",
+                         "connection.connected", "connection.disconnected", "connection.action-taken"]
 #: Event types. New types may be added; ignore ones you don't handle.
 EventType = Union[KnownEventType, str]
 #: Default severity of an event type. New values may be added.
@@ -200,7 +201,8 @@ EventFactKey = Union[Literal[
     "connector-name", "connector-type", "consecutive-failures", "last-error", "author-id", "status-until",
     "strikes", "signal", "outcome", "asset-id", "replaced-by-asset-id", "changes", "source", "name", "avatar-url",
     "reply-emails", "deleted-by", "thread-id", "thread-key", "comment-id", "parent-id", "comment-count", "removed-by", "imported", "skipped",
-    "failed", "test",
+    "failed", "connection-id", "platform", "connection-name", "actions", "channel-id", "message-url",
+    "timed-out-until", "test",
 ], str]
 #: A registered fact value: text, an integer count, a time in epoch milliseconds (such as
 #: ``resumes-at``), a boolean, a list of values (such as ``flagged-categories``) or ``None``.

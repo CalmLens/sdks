@@ -73,4 +73,11 @@ final class EventFact extends CalmLensObject
     public const KEY_CONNECTOR_TYPE = 'connector-type';
     public const KEY_CONSECUTIVE_FAILURES = 'consecutive-failures';
     public const KEY_LAST_ERROR = 'last-error';
+    public const KEY_CONNECTION_ID = 'connection-id';
+    public const KEY_PLATFORM = 'platform';
+    public const KEY_CONNECTION_NAME = 'connection-name';
+    public const KEY_ACTIONS = 'actions';
+    public const KEY_CHANNEL_ID = 'channel-id';
+    public const KEY_MESSAGE_URL = 'message-url';
+    public const KEY_TIMED_OUT_UNTIL = 'timed-out-until';
 }
