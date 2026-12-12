@@ -9,7 +9,10 @@ const BLOCK = `
 ${MARK}
 allprojects {
   repositories {
-    maven { url = uri("\${rootDir}/../../../java/android/calmlens-android/build/release") }
+    exclusiveContent {
+      forRepository { maven { url = uri("\${rootDir}/../../../java/android/calmlens-android/build/release") } }
+      filter { includeGroup("com.calmlens") }
+    }
   }
   def calmLensVersion = new groovy.json.JsonSlurper()
     .parse(new File(rootDir, "../../../java/package.json")).version

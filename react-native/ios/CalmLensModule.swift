@@ -31,6 +31,7 @@ public final class CalmLensModule: Module {
 
     View(CalmLensCommentsView.self)
     View(CalmLensUploaderView.self)
+    View(CalmLensViewerView.self)
     View(CalmLensAssetView.self)
     View(CalmLensMediaPickerView.self)
   }
@@ -176,6 +177,37 @@ struct CalmLensUploaderView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
 
   private static func payload(_ result: UploadResult) -> [String: Any] {
     ["assetId": result.assetId, "decision": result.decision as Any, "name": result.file.name, "contentType": result.file.contentType]
+  }
+}
+
+final class CalmLensViewerProps: ExpoSwiftUI.ViewProps {
+  @Field var kind: String = ""
+  @Field var text: String = ""
+  @Field var pageSize: Int = 50
+  @Field var src: String = ""
+  @Field var theme: String?
+  @Field var messages: [String: String] = [:]
+}
+
+struct CalmLensViewerView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
+  @ObservedObject var props: CalmLensViewerProps
+
+  var body: some View {
+    Group {
+      switch props.kind {
+      case "text":
+        CalmLensTextViewer(text: props.text)
+      case "spreadsheet":
+        CalmLensSpreadsheetViewer(text: props.text, pageSize: props.pageSize)
+          .id(props.text).id(props.pageSize)
+      case "document":
+        if let url = URL(string: props.src), ["http", "https"].contains(url.scheme ?? "") {
+          CalmLensDocumentViewer(url: url, messages: CalmLensMessages.uploader.with(props.messages)).id(url)
+        }
+      default:
+        EmptyView()
+      }
+    }.calmLensStyle(style(props.theme))
   }
 }
 

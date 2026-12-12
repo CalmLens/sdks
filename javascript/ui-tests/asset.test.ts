@@ -70,27 +70,6 @@ const view = () => within(mounted?.container ?? document.body);
 const infoRequests = () => requests.filter((url) => new URL(url).pathname.endsWith("/info"));
 const settled = () => new Promise((resolve) => setTimeout(resolve, 30));
 
-/**
- * Where a link goes: its `href`, or, for React Native's links, which open with `Linking.openURL`
- * (react-native-web's `window.open`), the page pressing it opens.
- */
-const linkTarget = async (link: HTMLElement): Promise<string | null> => {
-  if (link.hasAttribute("href")) return link.getAttribute("href");
-  const opened: string[] = [];
-  const original = window.open;
-  window.open = ((target?: string | URL) => {
-    opened.push(String(target));
-    return null;
-  }) as typeof window.open;
-  try {
-    link.click();
-    await waitFor(() => expect(opened).toHaveLength(1));
-    return opened[0] ?? null;
-  } finally {
-    window.open = original;
-  }
-};
-
 for (const binding of BINDINGS) {
   describe(`${binding.name} CalmLensAsset`, () => {
     it("requests nothing before it has a src", async () => {
@@ -247,33 +226,30 @@ for (const binding of BINDINGS) {
       expect(still.getAttribute("src")).toBe(`${SRC}/preview/@card`);
     });
 
-    it.skipIf(!binding.rendersHtmlImages)(
-      "uses the document override before the generic file icon and treats it as data",
-      async () => {
-        const files = mock(() => "M1 2");
-        const documents = mock(
-          () => '"></path></svg><a href="https://example.org/">Injected</a><svg><path d="',
-        );
-        mounted = binding.mountAsset({
-          src: SRC,
-          info: info("multimedia-document", {}),
-          display: "preview",
-          alt: ALT,
-          icons: {
-            get file() {
-              return files();
-            },
-            get "file:documents"() {
-              return documents();
-            },
+    it("uses the document override before the generic file icon and treats it as data", async () => {
+      const files = mock(() => "M1 2");
+      const documents = mock(
+        () => '"></path></svg><a href="https://example.org/">Injected</a><svg><path d="',
+      );
+      mounted = binding.mountAsset({
+        src: SRC,
+        info: info("multimedia-document", {}),
+        display: "preview",
+        alt: ALT,
+        icons: {
+          get file() {
+            return files();
           },
-        });
-        await view().findByRole("img", { name: ALT });
-        expect(documents).toHaveBeenCalled();
-        expect(files).not.toHaveBeenCalled();
-        expect(view().queryByRole("link", { hidden: true })).toBeNull();
-      },
-    );
+          get "file:documents"() {
+            return documents();
+          },
+        },
+      });
+      await view().findByRole("img", { name: ALT });
+      expect(documents).toHaveBeenCalled();
+      expect(files).not.toHaveBeenCalled();
+      expect(view().queryByRole("link", { hidden: true })).toBeNull();
+    });
 
     it("shows a file icon for an asset with nothing to show", async () => {
       mounted = binding.mountAsset({
@@ -287,20 +263,17 @@ for (const binding of BINDINGS) {
       expect((await view().findByRole("img", { name: ALT })).getAttribute("src")).toBeNull();
     });
 
-    it.skipIf(!binding.playsMedia)(
-      "plays video from the rendered file with its poster",
-      async () => {
-        mounted = binding.mountAsset({ src: SRC, info: VIDEO, alt: ALT, messages });
-        const video = await view().findByLabelText(ALT);
+    it("plays video from the rendered file with its poster", async () => {
+      mounted = binding.mountAsset({ src: SRC, info: VIDEO, alt: ALT, messages });
+      const video = await view().findByLabelText(ALT);
 
-        expect(video.tagName).toBe("VIDEO");
-        expect(video.getAttribute("src")).toBe(`${SRC}/rendered`);
-        expect(video.getAttribute("poster")).toBe(`${SRC}/preview`);
-        expect(video.hasAttribute("controls")).toBe(true);
-      },
-    );
+      expect(video.tagName).toBe("VIDEO");
+      expect(video.getAttribute("src")).toBe(`${SRC}/rendered`);
+      expect(video.getAttribute("poster")).toBe(`${SRC}/preview`);
+      expect(video.hasAttribute("controls")).toBe(true);
+    });
 
-    it.skipIf(!binding.playsMedia)("shows a video's captions through a track", async () => {
+    it("shows a video's captions through a track", async () => {
       mounted = binding.mountAsset({
         src: SRC,
         info: { ...VIDEO, content: { ...VIDEO.content, captions: { language: "en" } } },
@@ -319,7 +292,7 @@ for (const binding of BINDINGS) {
       expect(video.getAttribute("crossorigin")).toBe("anonymous");
     });
 
-    it.skipIf(!binding.playsMedia)("adds no track to a video without captions", async () => {
+    it("adds no track to a video without captions", async () => {
       mounted = binding.mountAsset({
         src: SRC,
         info: { ...VIDEO, content: { ...VIDEO.content, captions: null } },
@@ -332,7 +305,7 @@ for (const binding of BINDINGS) {
       expect(video.hasAttribute("crossorigin")).toBe(false);
     });
 
-    it.skipIf(!binding.playsMedia)("plays audio from the rendered file", async () => {
+    it("plays audio from the rendered file", async () => {
       mounted = binding.mountAsset({ src: SRC, info: AUDIO, alt: ALT, messages });
       const audio = await view().findByLabelText(ALT);
 
@@ -340,37 +313,21 @@ for (const binding of BINDINGS) {
       expect(audio.getAttribute("src")).toBe(`${SRC}/rendered`);
     });
 
-    it.skipIf(!binding.playsMedia)(
-      "resumes a video beneath a fresh asset URL at its place after its URL expires",
-      async () => {
-        const onExpired = mock(async () => FRESH);
-        mounted = binding.mountAsset({ src: SRC, info: VIDEO, alt: ALT, messages, onExpired });
-        const video = (await view().findByLabelText(ALT)) as HTMLMediaElement;
-        video.currentTime = 12;
-        video.dispatchEvent(new Event("error"));
+    it("resumes a video beneath a fresh asset URL at its place after its URL expires", async () => {
+      const onExpired = mock(async () => FRESH);
+      mounted = binding.mountAsset({ src: SRC, info: VIDEO, alt: ALT, messages, onExpired });
+      const video = (await view().findByLabelText(ALT)) as HTMLMediaElement;
+      video.currentTime = 12;
+      video.dispatchEvent(new Event("error"));
 
-        await waitFor(() =>
-          expect(view().getByLabelText(ALT).getAttribute("src")).toBe(`${FRESH}/rendered`),
-        );
-        const fresh = view().getByLabelText(ALT) as HTMLMediaElement;
-        fresh.currentTime = 0;
-        fresh.dispatchEvent(new Event("loadedmetadata"));
-        expect(fresh.currentTime).toBe(12);
-      },
-    );
-
-    it.skipIf(binding.playsMedia)(
-      "offers to open video it has no player for, from its poster",
-      async () => {
-        mounted = binding.mountAsset({ src: SRC, info: VIDEO, alt: ALT, messages });
-
-        const link = await view().findByRole("link", { name: messages.play });
-        expect((await view().findByRole("img", { name: ALT })).getAttribute("src")).toBe(
-          `${SRC}/preview`,
-        );
-        expect(await linkTarget(link)).toBe(`${SRC}/rendered`);
-      },
-    );
+      await waitFor(() =>
+        expect(view().getByLabelText(ALT).getAttribute("src")).toBe(`${FRESH}/rendered`),
+      );
+      const fresh = view().getByLabelText(ALT) as HTMLMediaElement;
+      fresh.currentTime = 0;
+      fresh.dispatchEvent(new Event("loadedmetadata"));
+      expect(fresh.currentTime).toBe(12);
+    });
 
     it("links a website's screenshot to its page", async () => {
       mounted = binding.mountAsset({
@@ -388,7 +345,7 @@ for (const binding of BINDINGS) {
       expect((await view().findByRole("img", { name: ALT })).getAttribute("src")).toBe(
         `${SRC}/rendered`,
       );
-      expect(await linkTarget(link)).toBe("https://example.com/post");
+      expect(link.getAttribute("href")).toBe("https://example.com/post");
     });
 
     it("shows a text asset's text, escaped, read from its original file", async () => {
@@ -436,110 +393,83 @@ for (const binding of BINDINGS) {
       expect(requests).toEqual([]);
     });
 
-    it.skipIf(binding.showsPdf)(
-      "offers to open a document it doesn't show, from its first page's still",
-      async () => {
-        mounted = binding.mountAsset({
-          src: SRC,
-          info: info("multimedia-document", { rendered: { kind: "pdf" }, preview }),
-          alt: ALT,
-          messages,
-        });
+    it("keeps the placeholder in place to cross-fade when an image loads over the network", async () => {
+      let now = 1000;
+      const originalNow = performance.now;
+      performance.now = () => now;
+      try {
+        mounted = binding.mountAsset({ src: SRC, info: IMAGE, alt: ALT, messages });
+        const image = await view().findByRole("img", { name: ALT });
+        const root = mounted.container.querySelector("[data-state]")!;
+        expect(root.getAttribute("data-state")).toBe("loading");
+        expect(mounted.container.querySelector('img[aria-hidden="true"]')).not.toBeNull();
 
-        const link = await view().findByRole("link", { name: messages.open });
-        expect((await view().findByRole("img", { name: ALT })).getAttribute("src")).toBe(
-          `${SRC}/preview`,
-        );
-        expect(await linkTarget(link)).toBe(`${SRC}/rendered`);
-      },
-    );
+        now += 200;
+        await binding.settleImage(image, "load");
 
-    it.skipIf(!binding.playsMedia)(
-      "keeps the placeholder in place to cross-fade when an image loads over the network",
-      async () => {
-        let now = 1000;
-        const originalNow = performance.now;
-        performance.now = () => now;
-        try {
-          mounted = binding.mountAsset({ src: SRC, info: IMAGE, alt: ALT, messages });
-          const image = await view().findByRole("img", { name: ALT });
-          const root = mounted.container.querySelector("[data-state]")!;
-          expect(root.getAttribute("data-state")).toBe("loading");
-          expect(mounted.container.querySelector('img[aria-hidden="true"]')).not.toBeNull();
+        await waitFor(() => expect(root.getAttribute("data-state")).toBe("loaded"));
+        expect(root.hasAttribute("data-instant")).toBe(false);
+        expect(mounted.container.querySelector('img[aria-hidden="true"]')).not.toBeNull();
+      } finally {
+        performance.now = originalNow;
+      }
+    });
 
-          now += 200;
-          await binding.settleImage(image, "load");
+    it("shows a cached image immediately without fading when it loads from cache", async () => {
+      let now = 1000;
+      const originalNow = performance.now;
+      performance.now = () => now;
+      try {
+        mounted = binding.mountAsset({ src: SRC, info: IMAGE, alt: ALT, messages });
+        const image = await view().findByRole("img", { name: ALT });
+        const root = mounted.container.querySelector("[data-state]")!;
 
-          await waitFor(() => expect(root.getAttribute("data-state")).toBe("loaded"));
-          expect(root.hasAttribute("data-instant")).toBe(false);
-          expect(mounted.container.querySelector('img[aria-hidden="true"]')).not.toBeNull();
-        } finally {
-          performance.now = originalNow;
+        now += 10;
+        await binding.settleImage(image, "load");
+
+        await waitFor(() => expect(root.getAttribute("data-state")).toBe("loaded"));
+        expect(root.hasAttribute("data-instant")).toBe(true);
+        expect(mounted.container.querySelector('img[aria-hidden="true"]')).toBeNull();
+      } finally {
+        performance.now = originalNow;
+      }
+    });
+
+    it("shows an already-decoded image immediately on mount without waiting for a load event", async () => {
+      const completeDescriptor = Object.getOwnPropertyDescriptor(
+        HTMLImageElement.prototype,
+        "complete",
+      );
+      const widthDescriptor = Object.getOwnPropertyDescriptor(
+        HTMLImageElement.prototype,
+        "naturalWidth",
+      );
+      Object.defineProperty(HTMLImageElement.prototype, "complete", {
+        configurable: true,
+        get: () => true,
+      });
+      Object.defineProperty(HTMLImageElement.prototype, "naturalWidth", {
+        configurable: true,
+        get: () => 640,
+      });
+      try {
+        const onLoad = mock(() => {});
+        mounted = binding.mountAsset({ src: SRC, info: IMAGE, alt: ALT, messages, onLoad });
+        await view().findByRole("img", { name: ALT });
+        const root = mounted.container.querySelector("[data-state]")!;
+
+        await waitFor(() => expect(root.getAttribute("data-state")).toBe("loaded"));
+        expect(root.hasAttribute("data-instant")).toBe(true);
+        expect(mounted.container.querySelector('img[aria-hidden="true"]')).toBeNull();
+        expect(onLoad).toHaveBeenCalledTimes(1);
+      } finally {
+        if (completeDescriptor) {
+          Object.defineProperty(HTMLImageElement.prototype, "complete", completeDescriptor);
         }
-      },
-    );
-
-    it.skipIf(!binding.playsMedia)(
-      "shows a cached image immediately without fading when it loads from cache",
-      async () => {
-        let now = 1000;
-        const originalNow = performance.now;
-        performance.now = () => now;
-        try {
-          mounted = binding.mountAsset({ src: SRC, info: IMAGE, alt: ALT, messages });
-          const image = await view().findByRole("img", { name: ALT });
-          const root = mounted.container.querySelector("[data-state]")!;
-
-          now += 10;
-          await binding.settleImage(image, "load");
-
-          await waitFor(() => expect(root.getAttribute("data-state")).toBe("loaded"));
-          expect(root.hasAttribute("data-instant")).toBe(true);
-          expect(mounted.container.querySelector('img[aria-hidden="true"]')).toBeNull();
-        } finally {
-          performance.now = originalNow;
+        if (widthDescriptor) {
+          Object.defineProperty(HTMLImageElement.prototype, "naturalWidth", widthDescriptor);
         }
-      },
-    );
-
-    it.skipIf(!binding.playsMedia)(
-      "shows an already-decoded image immediately on mount without waiting for a load event",
-      async () => {
-        const completeDescriptor = Object.getOwnPropertyDescriptor(
-          HTMLImageElement.prototype,
-          "complete",
-        );
-        const widthDescriptor = Object.getOwnPropertyDescriptor(
-          HTMLImageElement.prototype,
-          "naturalWidth",
-        );
-        Object.defineProperty(HTMLImageElement.prototype, "complete", {
-          configurable: true,
-          get: () => true,
-        });
-        Object.defineProperty(HTMLImageElement.prototype, "naturalWidth", {
-          configurable: true,
-          get: () => 640,
-        });
-        try {
-          const onLoad = mock(() => {});
-          mounted = binding.mountAsset({ src: SRC, info: IMAGE, alt: ALT, messages, onLoad });
-          await view().findByRole("img", { name: ALT });
-          const root = mounted.container.querySelector("[data-state]")!;
-
-          await waitFor(() => expect(root.getAttribute("data-state")).toBe("loaded"));
-          expect(root.hasAttribute("data-instant")).toBe(true);
-          expect(mounted.container.querySelector('img[aria-hidden="true"]')).toBeNull();
-          expect(onLoad).toHaveBeenCalledTimes(1);
-        } finally {
-          if (completeDescriptor) {
-            Object.defineProperty(HTMLImageElement.prototype, "complete", completeDescriptor);
-          }
-          if (widthDescriptor) {
-            Object.defineProperty(HTMLImageElement.prototype, "naturalWidth", widthDescriptor);
-          }
-        }
-      },
-    );
+      }
+    });
   });
 }

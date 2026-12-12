@@ -7,7 +7,6 @@ import { flushSync as flushSvelte, mount as mountSvelte, unmount as unmountSvelt
 import { createApp, defineComponent, h } from "vue";
 import "../src/elements";
 import * as react from "../src/react";
-import * as native from "../src/react-native";
 import * as svelte from "../src/svelte/index.js";
 import type { AssetProps, CalmLensProvidedOptions } from "../src/ui";
 import type { UploaderProps } from "../src/ui/BrowserUpload";
@@ -25,22 +24,12 @@ export type Binding = {
     props: UploaderProps,
   ) => Mounted;
   mountAsset: (props: AssetProps) => Mounted;
-  /** Picks files the way the binding's users do: the file input, or the app's picker. */
+  /** Picks files through the binding’s file input. */
   pick: (mounted: Mounted, files: File[]) => void;
   /** Finishes loading an image the component shows, successfully or not. */
   settleImage: (image: HTMLElement, outcome: "load" | "error") => Promise<void>;
   /** Whether the binding checks for an image that loaded before it was mounted. */
   checksPreloadedImages: boolean;
-  /** Whether files can be dropped on the uploader. */
-  acceptsDrops: boolean;
-  /** Whether the uploader takes `camera` and a site's `theme` (the HTML bindings). */
-  takesCameraAndTheme: boolean;
-  /** Whether images get `srcset`, `sizes` and their intrinsic size, as HTML images do. */
-  rendersHtmlImages: boolean;
-  /** Whether video and audio play in the component's own player. */
-  playsMedia: boolean;
-  /** Whether a PDF opens inline without an app-provided player. */
-  showsPdf: boolean;
 };
 
 /** Picks files with the uploader's file input, as the browser's picker does. */
@@ -58,28 +47,7 @@ const settleHtmlImage = async (image: HTMLElement, outcome: "load" | "error") =>
 const HTML = {
   pick: pickWithInput,
   settleImage: settleHtmlImage,
-  acceptsDrops: true,
-  takesCameraAndTheme: true,
-  rendersHtmlImages: true,
-  playsMedia: true,
-  showsPdf: true,
 };
-
-/**
- * The images react-native-web loads, which it does with its own `Image` objects rather than the
- * `<img>` it renders, so a test settles them here.
- */
-const nativeImageLoads: HTMLImageElement[] = [];
-const BrowserImage = window.Image;
-window.Image = class extends BrowserImage {
-  constructor(width?: number, height?: number) {
-    super(width, height);
-    nativeImageLoads.push(this);
-  }
-} as typeof Image;
-
-/** The files the next press of a React Native uploader's pick button returns, by container. */
-const nativePicks = new WeakMap<HTMLElement, { files: File[] }>();
 
 const containerFor = () => document.body.appendChild(document.createElement("div"));
 const done = (container: HTMLElement, unmount: () => void): Mounted => ({
@@ -167,10 +135,6 @@ const assign = (
     else (element as unknown as Record<string, unknown>)[name] = value;
   }
 };
-
-/** The uploader props React Native takes: its camera is the app's `pick`, and its own `theme`. */
-const nativeProps = ({ camera: _camera, theme: _theme, icons: _icons, ...props }: UploaderProps) =>
-  props;
 
 export const BINDINGS: Binding[] = [
   {
@@ -282,66 +246,6 @@ export const BINDINGS: Binding[] = [
       assignAsset(element, props);
       container.append(element);
       return done(container, () => element.remove());
-    },
-  },
-  {
-    name: "React Native",
-    checksPreloadedImages: false,
-    acceptsDrops: false,
-    takesCameraAndTheme: false,
-    rendersHtmlImages: false,
-    playsMedia: false,
-    showsPdf: false,
-    mountUploader: (props) => {
-      const container = containerFor();
-      const picked = { files: [] as File[] };
-      nativePicks.set(container, picked);
-      const root = createRoot(container);
-      const pick = async () => picked.files.splice(0);
-      flushSync(() =>
-        root.render(createElement(native.CalmLensUploader<File>, { ...nativeProps(props), pick })),
-      );
-      return done(container, () => root.unmount());
-    },
-    mountProvidedUploader: (provided, props) => {
-      const container = containerFor();
-      const picked = { files: [] as File[] };
-      nativePicks.set(container, picked);
-      const root = createRoot(container);
-      const pick = async () => picked.files.splice(0);
-      flushSync(() =>
-        root.render(
-          createElement(
-            native.CalmLensProvider<File>,
-            provided,
-            createElement(native.CalmLensUploader<File>, { ...nativeProps(props), pick }),
-          ),
-        ),
-      );
-      return done(container, () => root.unmount());
-    },
-    mountAsset: (props) => {
-      const container = containerFor();
-      const root = createRoot(container);
-      flushSync(() =>
-        root.render(createElement(native.CalmLensAsset, { ...props, icons: undefined })),
-      );
-      return done(container, () => root.unmount());
-    },
-    pick: ({ container }, files) => {
-      const picked = nativePicks.get(container);
-      const button = container.querySelector<HTMLElement>(
-        `[data-testid="${native.CHOOSE_TEST_ID}"]`,
-      );
-      if (!picked || !button) throw new Error("The uploader has no pick button");
-      picked.files = files;
-      button.click();
-    },
-    settleImage: async (image, outcome) => {
-      const src = image.getAttribute("src");
-      const load = [...nativeImageLoads].reverse().find((candidate) => candidate.src === src);
-      if (!load) throw new Error(`Nothing is loading ${src}`);
-      (outcome === "load" ? load.onload : load.onerror)?.call(load, new Event(outcome));
     },
   },
 ];

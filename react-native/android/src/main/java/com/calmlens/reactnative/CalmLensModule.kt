@@ -12,6 +12,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.calmlens.android.CalmLensAsset
+import com.calmlens.android.CalmLensDocumentViewer
+import com.calmlens.android.CalmLensSpreadsheetViewer
+import com.calmlens.android.CalmLensTextViewer
 import com.calmlens.android.CalmLensComments
 import com.calmlens.android.CalmLensFilePicker
 import com.calmlens.android.CalmLensFileSource
@@ -69,6 +72,15 @@ data class CalmLensUploaderProps(
   val cdnBaseUrl: String? = null,
   val messages: Map<String, String> = emptyMap(),
   val theme: String? = null,
+) : ComposeProps
+
+data class CalmLensViewerProps(
+  val kind: String = "",
+  val text: String = "",
+  val pageSize: Int = 50,
+  val src: String = "",
+  val theme: String? = null,
+  val messages: Map<String, String> = emptyMap(),
 ) : ComposeProps
 
 data class CalmLensAssetProps(
@@ -208,6 +220,18 @@ class CalmLensModule : Module() {
               onRejected = { onRejected(payload(it)) },
             )
             }
+          }
+        }
+      }
+    }
+
+    View<CalmLensViewerProps>("CalmLensViewerView") {
+      Content { props ->
+        Styled(props.theme) {
+          when (props.kind) {
+            "text" -> CalmLensTextViewer(props.text)
+            "spreadsheet" -> CalmLensSpreadsheetViewer(props.text, pageSize = props.pageSize)
+            "document" -> CalmLensDocumentViewer(props.src, messages = CalmLensMessages.uploader.with(props.messages))
           }
         }
       }

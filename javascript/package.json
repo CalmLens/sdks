@@ -66,7 +66,6 @@
     "hls.js": "1.7.3",
     "json-schema-to-ts": "^3.1.1",
     "pdfjs-dist": "6.4.299",
-    "react-native": "0.86.3",
     "rimraf": "6.1.3",
     "rolldown": "1.2.15",
     "rolldown-plugin-dts": "0.28.8",
@@ -156,16 +155,16 @@
       },
       "default": "./esm/react.js"
     },
-    "./react-native": {
+    "./react-upload": {
       "import": {
-        "types": "./esm/react-native.d.ts",
-        "default": "./esm/react-native.js"
+        "types": "./esm/react-upload.d.ts",
+        "default": "./esm/react-upload.js"
       },
       "require": {
-        "types": "./cjs/react-native.d.ts",
-        "default": "./cjs/react-native.js"
+        "types": "./cjs/react-upload.d.ts",
+        "default": "./cjs/react-upload.js"
       },
-      "default": "./esm/react-native.js"
+      "default": "./esm/react-upload.js"
     },
     "./vue": {
       "import": {
@@ -226,7 +225,6 @@
     "hls.js": "^1.6.0",
     "pdfjs-dist": ">=5",
     "react": ">=19",
-    "react-native": ">=0.79",
     "svelte": ">=5",
     "vue": ">=3.3"
   },
@@ -238,9 +236,6 @@
       "optional": true
     },
     "react": {
-      "optional": true
-    },
-    "react-native": {
       "optional": true
     },
     "svelte": {

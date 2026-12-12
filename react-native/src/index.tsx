@@ -311,6 +311,7 @@ const nativeView = (name: string) => {
 };
 const NativeComments = nativeView("CalmLensCommentsView");
 const NativeUploader = nativeView("CalmLensUploaderView");
+const NativeViewer = nativeView("CalmLensViewerView");
 const NativeAsset = nativeView("CalmLensAssetView");
 const NativeMediaPicker = nativeView("CalmLensMediaPickerView");
 
@@ -506,5 +507,56 @@ export function CalmLensAsset({
         </View>
       )}
     </View>
+  );
+}
+
+type ViewerProps = {
+  theme?: CalmLensTheme;
+  style?: StyleProp<ViewStyle>;
+};
+
+export type CalmLensTextViewerProps = ViewerProps & { text: string };
+export type CalmLensSpreadsheetViewerProps = CalmLensTextViewerProps & { pageSize?: number };
+export type CalmLensDocumentViewerProps = ViewerProps & {
+  /** URL of the rendered PDF. */
+  src: string;
+  messages?: CalmLensMessageOverrides;
+};
+
+export function CalmLensTextViewer({ text, theme, style }: CalmLensTextViewerProps) {
+  return <NativeViewer kind="text" text={text} theme={themeProp(theme)} style={style} />;
+}
+
+export function CalmLensSpreadsheetViewer({
+  text,
+  pageSize,
+  theme,
+  style,
+}: CalmLensSpreadsheetViewerProps) {
+  return (
+    <NativeViewer
+      kind="spreadsheet"
+      text={text}
+      pageSize={pageSize}
+      theme={themeProp(theme)}
+      style={style}
+    />
+  );
+}
+
+export function CalmLensDocumentViewer({
+  src,
+  messages,
+  theme,
+  style,
+}: CalmLensDocumentViewerProps) {
+  return (
+    <NativeViewer
+      kind="document"
+      src={src}
+      messages={messages}
+      theme={themeProp(theme)}
+      style={style}
+    />
   );
 }

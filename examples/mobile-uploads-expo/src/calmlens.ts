@@ -1,5 +1,5 @@
 import { CALMLENS_ERROR_CODES, CalmLensError } from "calmlens/app";
-import type { UploadControllerOptions } from "calmlens/react-native";
+import type { UploadControllerOptions } from "calmlens/react-upload";
 import { File } from "expo-file-system";
 import * as ImagePicker from "expo-image-picker";
 import type { PickedPhoto } from "./uploads";

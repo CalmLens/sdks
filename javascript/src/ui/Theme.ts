@@ -2,7 +2,7 @@ import { DEFAULT_RADIUS, SCHEME_COLORS } from "./ThemeColors";
 
 /**
  * The components' colours and corner radius. The stylesheet uses them as its `--calmlens-*`
- * defaults, and the React Native components take them as `theme`.
+ * defaults.
  */
 export interface CalmLensTheme {
   accent: string;

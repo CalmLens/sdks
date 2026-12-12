@@ -1,5 +1,4 @@
-// The upload hooks shared by `calmlens/react` and `calmlens/react-native`. They hold no
-// DOM or native code, so both libraries render the same queue the same way.
+// The web uploader and custom React screens share this headless upload queue.
 
 import {
   createContext,

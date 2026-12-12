@@ -23,7 +23,7 @@ never holds an API key: a tiny token server signs a single-use upload token for 
   `POST /upload-token`. A real app checks who is signed in before signing, and can pass an
   `externalId` (such as a post ID) that the uploaded asset gets.
 - [`App.tsx`](App.tsx) runs the uploads with `useCalmLensUpload` from
-  `calmlens/react-native`, the same upload queue the SDK's `CalmLensUploader` is built on,
+  `calmlens/react-upload`
   and draws its own screens from the queue's items. The queue fetches a new token for each
   upload, sends the photo, and checks it with the same token until CalmLens decides. Photos are
   checked after they're stored, so the first answer is usually `pending`; the app shows
@@ -46,9 +46,7 @@ never holds an API key: a tiny token server signs a single-use upload token for 
   network errors and an unreachable token server. Trying again uploads the photo again only when
   the upload never finished; otherwise the queue checks the existing upload.
 
-For a ready-made pick button and file list instead of your own screens, render
-`CalmLensUploader` from `calmlens/react-native` with the same settings and a `pick`
-function, such as `pickPhoto` here.
+For a ready-made uploader, use `CalmLensUploader` from `@calmlens/react-native` in a development build. See the [native widget example](../native-app-expo).
 
 ## Age-restricted photos
 
@@ -78,7 +76,7 @@ digital ID (`ageRangeSource` `TIER_C` or `TIER_D`). Require that where the law a
 age.
 
 This app shows the photo from the phone itself. To show other people's uploads from the CDN, render
-`CalmLensAsset` from `calmlens/react-native` with the asset URL (`cdn.getAssetUrl({ assetId })`)
+`CalmLensAsset` from `@calmlens/react-native` with the asset URL (`cdn.getAssetUrl({ assetId })`)
 and, once the check passes, `viewerClaims={{ ageConfirmed: true }}`: the CDN refuses
 age-restricted assets without that claim, and the component shows its age notice instead. If
 CalmLens itself must refuse everyone your server hasn't approved, make the assets private and have
@@ -115,7 +113,7 @@ Then create an API key in **Developer → API Keys** that can create assets in t
 You need [Bun](https://bun.sh), Xcode with an iOS Simulator (or the Expo Go app on a phone) and
 this repo.
 
-This example links to `calmlens` in the repo: the React Native support it needs isn't in a
+This example links to `calmlens` in the repo: the headless React entry it needs isn't in a
 published release yet. Once it is, depend on the published `calmlens` instead of
 `file:../../javascript`. From the repo root:
 

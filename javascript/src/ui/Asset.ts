@@ -1,6 +1,6 @@
 // What `CalmLensAsset` shows, in every binding: the view for an asset URL and its display info,
 // and the session that fetches the info, refreshes an expired signed URL and follows the CDN's
-// refusals. Framework-free and DOM-free, so React Native uses it too.
+// refusals. Independent of both the framework and the DOM.
 
 import {
   appendAssetLocation,
@@ -119,7 +119,7 @@ export type AssetView =
       kind: "image";
       src: string;
       srcSet?: string;
-      /** One URL per width, smallest first, for apps that pick their own (React Native). */
+      /** One URL per width, smallest first, for apps that pick their own. */
       sources?: AssetImageSource[];
       width?: number;
       height?: number;
@@ -404,7 +404,7 @@ export const getAssetViewKey = (view: AssetView): string => {
 /**
  * The image URL to load for a box `displayWidth` pixels wide: the smallest width that covers it,
  * or the largest when none does. Without widths, or before the box is measured, the view's own
- * `src`. React Native, which has no `srcset`, calls this with its measured size.
+ * `src`. Apps without `srcset` pass their measured size.
  */
 export const pickAssetSource = (
   view: Extract<AssetView, { kind: "image" | "website" }>,
@@ -635,7 +635,7 @@ export class AssetSession {
     if (resume.playing) void media.play()?.catch(() => {});
   }
 
-  /** Where to resume a recovered player, once: React Native hands it to your player. */
+  /** Where to resume a recovered player, once. */
   takeResume(): MediaPlayback | undefined {
     const resume = this.#resume;
     this.#resume = undefined;

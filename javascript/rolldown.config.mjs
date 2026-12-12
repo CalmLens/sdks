@@ -28,7 +28,7 @@ const input = {
   "file-icons": "src/file-icons.ts",
   theme: "src/theme.ts",
   react: "src/react.tsx",
-  "react-native": "src/react-native.tsx",
+  "react-upload": "src/react-upload.ts",
   vue: "src/vue.ts",
   elements: "src/elements.ts",
   testing: "src/testing.ts",

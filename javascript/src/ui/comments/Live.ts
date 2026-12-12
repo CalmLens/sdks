@@ -1,6 +1,6 @@
 import type { CommentLiveMessage } from "./Api";
 
-/** One reconnecting subscription per mounted thread, on web and React Native. */
+/** One reconnecting subscription per mounted thread. */
 export function subscribeToComments(
   url: string,
   Socket: typeof WebSocket,

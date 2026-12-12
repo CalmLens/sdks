@@ -1,5 +1,5 @@
 // The framework-agnostic core of the upload widget and `CalmLensAsset`. `calmlens/react`,
-// `calmlens/react-native`, `calmlens/vue`, `calmlens/svelte` and `calmlens/elements` render it;
+// `calmlens/vue`, `calmlens/svelte` and `calmlens/elements` render it;
 // import it directly to build your own UI on the same upload queue, asset views and viewers.
 
 export type { MountedViewerKind } from "./ui/AssetViewerMount";

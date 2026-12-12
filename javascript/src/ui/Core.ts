@@ -1,4 +1,4 @@
-// The browser-independent core that every binding shares, React Native's included.
+// Core functionality shared by the web bindings.
 
 export type {
   AssetDisplay,

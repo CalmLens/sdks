@@ -75,12 +75,16 @@ const FORBIDDEN_MODULES = {
     /CryptoUtils\.ts$/,
   ],
 };
-const PEER_ENTRIES = new Set(["react", "react-native", "vue"]);
+const PEER_ENTRIES = new Set(["react", "react-upload", "vue"]);
 // The UI entries run in browsers too, so they carry no more than the app entry.
 for (const entry of ["ui", "react", "vue", "elements"])
   FORBIDDEN_MODULES[entry] = FORBIDDEN_MODULES.app;
-// Native players play HLS themselves, so React Native apps never bundle hls.js.
-FORBIDDEN_MODULES["react-native"] = [/MediaStream\.ts$/];
+// Custom upload screens only need the queue.
+FORBIDDEN_MODULES["react-upload"] = [
+  ...FORBIDDEN_MODULES.app,
+  /MediaStream\.ts$/,
+  /WidgetStyles\.ts$/,
+];
 
 /** The source modules bundled into an entry and every chunk it imports. */
 function bundledModules(buildDir, entryFile) {
