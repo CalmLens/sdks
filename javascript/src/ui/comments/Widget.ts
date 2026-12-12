@@ -1053,7 +1053,12 @@ class CommentsWidgetView implements CommentsWidget {
   /** Each comment box's attachments: the bundle they upload into and their upload queue. */
   #attachments = new Map<
     DraftKey,
-    { bundleId: string; controller: UploadController<File>; items: readonly UploadItem<File>[] }
+    {
+      bundleId: string;
+      limit: number;
+      controller: UploadController<File>;
+      items: readonly UploadItem<File>[];
+    }
   >();
 
   /** The comment box's attachments, starting its bundle with the first files. */
@@ -1065,6 +1070,7 @@ class CommentsWidgetView implements CommentsWidget {
     const controller = createAttachmentQueue(this.#options, started);
     const attachments = {
       bundleId: started.bundleId,
+      limit: started.tokens.length,
       controller,
       items: [] as readonly UploadItem<File>[],
     };
@@ -1085,7 +1091,7 @@ class CommentsWidgetView implements CommentsWidget {
     this.#render();
     try {
       const attachments = await this.#attachmentsFor(key);
-      const room = COMMENT_ATTACHMENTS_MAX - attachments.items.length;
+      const room = attachments.limit - attachments.items.length;
       if (files.length > room) {
         this.#errors.set(key, commentsErrorMessage(this.#messages, "comment-attachments/too-many"));
       }
@@ -1187,7 +1193,7 @@ class CommentsWidgetView implements CommentsWidget {
         ),
       uploading &&
         el("p", { class: "calmlens-comments__note", role: "status" }, [m.attachmentUploading]),
-      items.length < COMMENT_ATTACHMENTS_MAX &&
+      items.length < (this.#attachments.get(key)?.limit ?? COMMENT_ATTACHMENTS_MAX) &&
         button(createIcon("attach", this.#options.icons), () => input.click(), {
           class: "calmlens-comments__action calmlens-comments__attach",
           "aria-label": m.attach,

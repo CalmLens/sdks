@@ -1608,14 +1608,14 @@ describe("<calmlens-comments>", () => {
       });
     });
 
-    it("refuses more than 4 attachments with comment-attachments/too-many and shows comment-attachments/disabled", async () => {
+    it("enforces the site limit from the upload tokens and shows comment-attachments/disabled", async () => {
       localStorage.setItem(`calmlens-comments:${SITE}`, JSON.stringify(session()));
       const api = serve({
         "GET /comments": () => page([], null, [{}, { attachmentUploaderId: UPLOADER }]),
         "POST /comment-attachments": () => ({
           bundleId: "asset_bundle_full",
           uploaderId: UPLOADER,
-          tokens: ["t1", "t2", "t3", "t4"],
+          tokens: ["t1", "t2"],
           expiresAt: EXPIRES,
         }),
       });
@@ -1631,16 +1631,14 @@ describe("<calmlens-comments>", () => {
         },
       );
       await within(element).findByRole("form", { name: "msg:composer" });
-      const five = [1, 2, 3, 4, 5].map(
-        (n) => new File([`p${n}`], `p${n}.png`, { type: "image/png" }),
-      );
-      pickFiles(element, five);
+      const three = [1, 2, 3].map((n) => new File([`p${n}`], `p${n}.png`, { type: "image/png" }));
+      pickFiles(element, three);
 
       await within(element).findByText("msg:attachments-too-many");
       await waitFor(() =>
-        expect(element.querySelectorAll('li[data-stage="complete"]')).toHaveLength(4),
+        expect(element.querySelectorAll('li[data-stage="complete"]')).toHaveLength(2),
       );
-      expect(within(element).queryByText("p5.png")).toBeNull();
+      expect(within(element).queryByText("p3.png")).toBeNull();
       expect(within(element).queryByRole("button", { name: "msg:attach" })).toBeNull();
       element.remove();
 
