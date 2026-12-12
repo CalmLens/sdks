@@ -212,8 +212,8 @@ final class Plugin
         return new Importer(
             [WordPressComments::class, 'all'],
             [WordPressComments::class, 'importLines'],
-            static function (array $lines, bool $classify): array {
-                $result = Settings::api()->importComments(Settings::siteId(), $lines, $classify);
+            static function (array $lines, bool $classify, bool $update): array {
+                $result = Settings::api()->importComments(Settings::siteId(), $lines, $classify, $update);
                 // The posts' cached counts are from before their comments arrived.
                 self::counts()->forget(array_map(static fn (array $line) => (string) $line['thread']['key'], $lines));
                 return $result;

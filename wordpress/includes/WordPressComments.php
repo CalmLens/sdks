@@ -6,10 +6,10 @@ namespace CalmLens\WordPress;
 final class WordPressComments
 {
     /**
-     * Every comment (not pingbacks, trackbacks or notes), approved or not, so replies to an
-     * unapproved comment are left out like WordPress leaves them out.
+     * Every comment (not pingbacks, trackbacks or notes) with its status (`comment_approved`), so
+     * spam and replies to it are left out.
      *
-     * @return list<array{id: int, parent: int, approved: bool}>
+     * @return list<array{id: int, parent: int, status: string}>
      */
     public static function all(): array
     {
@@ -21,7 +21,7 @@ final class WordPressComments
         return array_map(static fn (array $row) => [
             'id' => (int) $row[0],
             'parent' => (int) $row[1],
-            'approved' => $row[2] === '1',
+            'status' => (string) $row[2],
         ], $rows ?: []);
     }
 
@@ -33,7 +33,8 @@ final class WordPressComments
     {
         $comments = get_comments([
             'comment__in' => $ids,
-            'status' => 'approve',
+            // Every status the import sends (ImportLine::status): approved, held and trashed.
+            'status' => ['approve', 'hold', 'trash', 'post-trashed'],
             'number' => 0,
             'no_found_rows' => true,
             'update_comment_meta_cache' => false,
@@ -60,6 +61,7 @@ final class WordPressComments
                 'authorEmail' => (string) $comment->comment_author_email,
                 'content' => (string) $comment->comment_content,
                 'createdAt' => self::createdAt($comment),
+                'status' => (string) $comment->comment_approved,
             ], [
                 'url' => (string) get_permalink($post),
                 'title' => (string) $post->post_title,

@@ -93,9 +93,14 @@ final class Admin
                 'failed' => __('Failed: %s', 'calmlens-comments'),
                 /* translators: 1: comments sent, 2: comments to send */
                 'progress' => __('Sent %1$d of %2$d comments…', 'calmlens-comments'),
-                /* translators: 1: imported, 2: skipped, 3: failed */
-                'done' => __('Done: imported %1$d, skipped %2$d imported before, %3$d failed.', 'calmlens-comments'),
+                /* translators: 1: imported, 2: updated, 3: skipped, 4: failed */
+                'done' => __('Done: imported %1$d, updated %2$d, skipped %3$d imported before, %4$d failed.', 'calmlens-comments'),
+                /* translators: 1: comments, 2: comment IDs */
+                'shortened' => __('Cut %1$d comments to the 5,000 characters a comment may have: %2$s', 'calmlens-comments'),
+                /* translators: %d: the attempt */
+                'retrying' => __('The batch didn\'t go through. Trying again (%d)…', 'calmlens-comments'),
                 'stopped' => __('The import stopped. Press Import comments to carry on from where it stopped.', 'calmlens-comments'),
+                'fix' => __('The import stopped. Fix that, then press Import comments to carry on from where it stopped.', 'calmlens-comments'),
             ],
         ]);
     }
@@ -139,16 +144,17 @@ final class Admin
             </p>
 
             <h2><?php esc_html_e('Import comments', 'calmlens-comments'); ?></h2>
-            <p><?php esc_html_e('Sends the approved comments on this site\'s public posts to CalmLens, 1,000 at a time. If it stops, press the button again to carry on. Comments imported before are skipped. You can also run wp calmlens-comments import.', 'calmlens-comments'); ?></p>
+            <p><?php esc_html_e('Sends the comments on this site\'s public posts to CalmLens, parents first: approved comments are published, held ones arrive removed for a moderator to restore, trashed ones as deleted placeholders, and spam is left out. A batch that doesn\'t go through is sent again in smaller batches; if the import stops, press the button again to carry on. Comments imported before are skipped. You can also run wp calmlens-comments import.', 'calmlens-comments'); ?></p>
             <p><label><input type="checkbox" id="calmlens-import-classify" /> <?php esc_html_e('Moderate each imported comment (billed as an upload)', 'calmlens-comments'); ?></label></p>
+            <p><label><input type="checkbox" id="calmlens-import-update" /> <?php esc_html_e('Apply edits, holds and trashing to comments imported before (a comment down in CalmLens stays down)', 'calmlens-comments'); ?></label></p>
             <p><label><input type="checkbox" id="calmlens-import-restart" /> <?php esc_html_e('Start from the first comment', 'calmlens-comments'); ?></label></p>
             <p>
                 <button type="button" class="button button-primary" id="calmlens-import" <?php disabled(!$hasKey || !Settings::hasSite()); ?>><?php esc_html_e('Import comments', 'calmlens-comments'); ?></button>
                 <span id="calmlens-import-result" role="status"><?php
                 if ($state !== null) {
                     echo esc_html($state['status'] === 'done'
-                        /* translators: 1: imported, 2: skipped, 3: failed */
-                        ? sprintf(__('Last import: imported %1$d, skipped %2$d imported before, %3$d failed.', 'calmlens-comments'), $state['imported'], $state['skipped'], $state['failed'])
+                        /* translators: 1: imported, 2: updated, 3: skipped, 4: failed */
+                        ? sprintf(__('Last import: imported %1$d, updated %2$d, skipped %3$d imported before, %4$d failed.', 'calmlens-comments'), $state['imported'], $state['updated'], $state['skipped'], $state['failed'])
                         /* translators: 1: comments sent, 2: comments to send */
                         : sprintf(__('Stopped after %1$d of %2$d comments.', 'calmlens-comments'), $state['offset'], $state['total']));
                 }
@@ -186,9 +192,9 @@ final class Admin
             $importer->restart();
         }
         try {
-            wp_send_json_success(Importer::summary($importer->runBatch(!empty($_POST['classify']))));
+            wp_send_json_success(Importer::summary($importer->runBatch(!empty($_POST['classify']), !empty($_POST['update']))));
         } catch (ApiException $error) {
-            wp_send_json_error(['code' => $error->errorCode, 'message' => $error->getMessage()]);
+            wp_send_json_error(['code' => $error->errorCode, 'message' => $error->getMessage(), 'retryable' => $error->isRetryable()]);
         }
     }
 }

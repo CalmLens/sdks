@@ -8,13 +8,13 @@ use PHPUnit\Framework\TestCase;
 
 final class ApiTest extends TestCase
 {
-    /** @var list<array{method: string, url: string, headers: array<string, string>, body: ?string}> */
+    /** @var list<array{method: string, url: string, headers: array<string, string>, body: ?string, timeout: int}> */
     private array $sent = [];
 
     private function api(int $status, string $body): Api
     {
-        return new Api('https://api.example/v1/', 'clsk_live_secret', function (string $method, string $url, array $headers, ?string $requestBody) use ($status, $body) {
-            $this->sent[] = ['method' => $method, 'url' => $url, 'headers' => $headers, 'body' => $requestBody];
+        return new Api('https://api.example/v1/', 'clsk_live_secret', function (string $method, string $url, array $headers, ?string $requestBody, int $timeout) use ($status, $body) {
+            $this->sent[] = ['method' => $method, 'url' => $url, 'headers' => $headers, 'body' => $requestBody, 'timeout' => $timeout];
             return ['status' => $status, 'body' => $body];
         });
     }
@@ -37,6 +37,23 @@ final class ApiTest extends TestCase
         self::assertSame(['POST', 'https://api.example/v1/sites/site_x/comment-imports'], [$this->sent[0]['method'], $this->sent[0]['url']]);
         self::assertSame('clsk_live_secret', $this->sent[0]['headers']['X-Api-Key']);
         self::assertSame(['comments' => [['id' => '1']], 'classify' => true], json_decode($this->sent[0]['body'], true));
+    }
+
+    public function testSendsUpdateAndGivesImportsLongerToAnswer(): void
+    {
+        $this->api(200, '{"imported":0,"updated":1,"skipped":0,"failed":[]}')->importComments('site_x', [['id' => '1']], false, true);
+
+        self::assertSame(['comments' => [['id' => '1']], 'update' => true], json_decode($this->sent[0]['body'], true));
+        self::assertSame(Api::IMPORT_TIMEOUT, $this->sent[0]['timeout']);
+    }
+
+    public function testOnlyTimeoutsThrottlingAndServerErrorsAreWorthRetrying(): void
+    {
+        self::assertTrue((new ApiException('network/failed', 'Timed out'))->isRetryable());
+        self::assertTrue((new ApiException('http/504', 'Gateway timeout', 504))->isRetryable());
+        self::assertTrue((new ApiException('rate-limit/exceeded', 'Slow down', 429))->isRetryable());
+        self::assertFalse((new ApiException('auth/invalid-key', 'Invalid key', 401))->isRetryable());
+        self::assertFalse((new ApiException('validation/too-big', 'Too big', 400))->isRetryable());
     }
 
     public function testRaisesTheApiErrorCode(): void

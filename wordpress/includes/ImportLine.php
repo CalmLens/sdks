@@ -9,10 +9,32 @@ final class ImportLine
     public const NAME_MAX_LENGTH = 64;
     public const TITLE_MAX_LENGTH = 300;
 
+    /** CalmLens's signed test inputs (`<!calmlens-test …>`), which look like markup but are text. */
+    private const TEST_CODE = '/<!calmlens-\s*test\s+[A-Za-z0-9_\s-]{33,16384}>/';
+    /** Elements that start a new block of text. */
+    private const BLOCK_TAG = '/<\/?(p|div|blockquote|pre|li|ul|ol|dl|dt|dd|h[1-6]|table|tr|section|article|figure|hr)\b[^>]*>/i';
+
     /**
-     * @param array{id: int, parent: int, postId: int, userId: int, authorName: string, authorEmail: string, content: string, createdAt: int} $comment
-     *        `content` is the comment's HTML as WordPress stores it; `createdAt` is in milliseconds.
+     * The import status of a WordPress comment status (`comment_approved`): approved comments are
+     * published, held ones removed (a moderator can restore them), trashed ones deleted. Spam is
+     * left out: null.
+     */
+    public static function status(string $approved): ?string
+    {
+        return match ($approved) {
+            '1', 'approve' => 'published',
+            '0', 'hold' => 'removed',
+            'trash', 'post-trashed' => 'deleted',
+            default => null,
+        };
+    }
+
+    /**
+     * @param array{id: int, parent: int, postId: int, userId: int, authorName: string, authorEmail: string, content: string, createdAt: int, status: string} $comment
+     *        `content` is the comment's HTML as WordPress stores it; `createdAt` is in milliseconds;
+     *        `status` is its `comment_approved`.
      * @param array{url: ?string, title: string} $post
+     * @return array<string, mixed> its line, with its whole text: a caller fits a text that `isTooLong`.
      */
     public static function build(array $comment, array $post): array
     {
@@ -37,8 +59,9 @@ final class ImportLine
             'parentId' => $comment['parent'] > 0 ? (string) $comment['parent'] : null,
             'thread' => $thread,
             'author' => $author,
-            'body' => self::truncate(self::text($comment['content']), self::BODY_MAX_LENGTH),
+            'body' => self::text($comment['content']),
             'createdAt' => $comment['createdAt'],
+            'status' => self::status($comment['status']) ?? 'removed',
         ];
     }
 
@@ -54,9 +77,17 @@ final class ImportLine
         return $email !== '' ? 'wp-guest-' . hash('sha256', strtolower($email)) : 'wp-comment-' . $commentId;
     }
 
-    /** A comment's HTML as plain text: links keep their address, paragraphs and breaks become lines. */
+    /**
+     * A comment's HTML as plain text: links keep their address, blocks (paragraphs, quotes, lists,
+     * code) become paragraphs, breaks become lines, other tags are dropped. Signed test inputs stay.
+     */
     public static function text(string $html): string
     {
+        $codes = [];
+        $html = preg_replace_callback(self::TEST_CODE, static function (array $match) use (&$codes): string {
+            $codes[] = $match[0];
+            return "\u{E000}" . (count($codes) - 1) . "\u{E000}";
+        }, $html) ?? $html;
         $html = preg_replace_callback(
             '/<a\s[^>]*href=(["\'])(https?:\/\/[^"\']+)\1[^>]*>(.*?)<\/a>/is',
             static function (array $match): string {
@@ -65,10 +96,22 @@ final class ImportLine
             },
             $html,
         ) ?? $html;
-        $html = preg_replace(['/<br\s*\/?>/i', '/<\/p>\s*/i'], ["\n", "\n\n"], $html) ?? $html;
+        $html = preg_replace(['/<br\s*\/?>/i', self::BLOCK_TAG], ["\n", "\n\n"], $html) ?? $html;
         $text = html_entity_decode(strip_tags($html), ENT_QUOTES | ENT_HTML5, 'UTF-8');
-        $text = preg_replace("/\r\n?/", "\n", $text) ?? $text;
+        $text = preg_replace_callback("/\u{E000}(\\d+)\u{E000}/u", static fn (array $match) => $codes[(int) $match[1]] ?? '', $text) ?? $text;
+        $text = preg_replace(["/\r\n?/", "/[ \t]+\n/", "/\n[ \t]+/"], ["\n", "\n", "\n"], $text) ?? $text;
         return trim(preg_replace("/\n{3,}/", "\n\n", $text) ?? $text);
+    }
+
+    /** Whether a text is longer than a comment may be, counted in UTF-16 code units as the API counts. */
+    public static function isTooLong(string $text): bool
+    {
+        return strlen($text) > self::BODY_MAX_LENGTH && self::utf16Length($text) > self::BODY_MAX_LENGTH;
+    }
+
+    private static function utf16Length(string $text): int
+    {
+        return intdiv(strlen(mb_convert_encoding($text, 'UTF-16LE', 'UTF-8')), 2);
     }
 
     /** Cuts `$value` to `$max` UTF-16 code units, as the API counts length, without splitting a character. */

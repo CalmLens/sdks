@@ -9,6 +9,15 @@ final class ApiException extends \RuntimeException
     {
         parent::__construct($message !== '' ? $message : $errorCode);
     }
+
+    /**
+     * Whether sending the same request again may succeed: a network failure or timeout, throttling
+     * or a server error. A refused key or request needs fixing first.
+     */
+    public function isRetryable(): bool
+    {
+        return $this->errorCode === 'network/failed' || in_array($this->status, [408, 429, 500, 502, 503, 504], true);
+    }
 }
 
 /**
@@ -21,11 +30,14 @@ final class Api
     /** The most thread keys one comment-counts request may ask for. */
     public const COUNTS_MAX_THREADS = 50;
 
-    /** @var callable(string, string, array<string, string>, ?string): array{status: int, body: string} */
+    /** How long an import request may take, in seconds: each batch is one request. */
+    public const IMPORT_TIMEOUT = 120;
+
+    /** @var callable(string, string, array<string, string>, ?string, int): array{status: int, body: string} */
     private $transport;
 
     /**
-     * @param callable(string $method, string $url, array<string, string> $headers, ?string $body): array{status: int, body: string} $transport
+     * @param callable(string $method, string $url, array<string, string> $headers, ?string $body, int $timeout): array{status: int, body: string} $transport
      */
     public function __construct(
         private readonly string $baseUrl,
@@ -42,18 +54,22 @@ final class Api
     }
 
     /**
-     * `POST /sites/:siteId/comment-imports`: imports up to 1,000 comments, parents first.
+     * `POST /sites/:siteId/comment-imports`: imports up to 1,000 comments, parents first. Comments
+     * imported before are skipped, or with `$update` take their text and status from the lines.
      *
      * @param list<array<string, mixed>> $comments
-     * @return array{imported: int, skipped: int, failed: list<array{id: string, code: string}>}
+     * @return array{imported: int, updated: int, skipped: int, failed: list<array{id: string, code: string}>}
      */
-    public function importComments(string $siteId, array $comments, bool $classify = false): array
+    public function importComments(string $siteId, array $comments, bool $classify = false, bool $update = false): array
     {
         $body = ['comments' => $comments];
         if ($classify) {
             $body['classify'] = true;
         }
-        return $this->request('POST', '/sites/' . rawurlencode($siteId) . '/comment-imports', $body);
+        if ($update) {
+            $body['update'] = true;
+        }
+        return $this->request('POST', '/sites/' . rawurlencode($siteId) . '/comment-imports', $body, timeout: self::IMPORT_TIMEOUT);
     }
 
     /**
@@ -80,7 +96,7 @@ final class Api
         return $counts;
     }
 
-    private function request(string $method, string $path, ?array $body = null, array $headers = [], bool $apiKey = true): array
+    private function request(string $method, string $path, ?array $body = null, array $headers = [], bool $apiKey = true, int $timeout = 30): array
     {
         $headers['Accept'] = 'application/json';
         if ($apiKey) {
@@ -94,6 +110,7 @@ final class Api
             rtrim($this->baseUrl, '/') . $path,
             $headers,
             $body === null ? null : json_encode($body, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_INVALID_UTF8_SUBSTITUTE | JSON_THROW_ON_ERROR),
+            $timeout,
         );
         $data = json_decode($response['body'], true);
         if ($response['status'] < 200 || $response['status'] >= 300) {
@@ -112,12 +129,12 @@ final class Api
     /** Sends requests with `wp_remote_request`. */
     public static function wordPressTransport(): callable
     {
-        return static function (string $method, string $url, array $headers, ?string $body): array {
+        return static function (string $method, string $url, array $headers, ?string $body, int $timeout = 30): array {
             $response = wp_remote_request($url, [
                 'method' => $method,
                 'headers' => $headers,
                 'body' => $body,
-                'timeout' => 30,
+                'timeout' => $timeout,
                 'user-agent' => 'calmlens-wordpress/' . CALMLENS_COMMENTS_VERSION . '; ' . home_url('/'),
             ]);
             if (is_wp_error($response)) {

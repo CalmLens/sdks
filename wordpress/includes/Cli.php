@@ -8,10 +8,14 @@ namespace CalmLens\WordPress;
 final class Cli
 {
     /**
-     * Sends the site's approved comments to CalmLens Comments, 1,000 at a time, parents first.
+     * Sends the site's comments to CalmLens Comments, parents first: approved comments are
+     * published, held ones arrive removed (a moderator can restore them), trashed ones as deleted
+     * placeholders; spam is left out.
      *
-     * An import that stops carries on from its last batch when run again. Comments imported before
-     * are skipped, so running it again after it finishes picks up comments posted since.
+     * Batches are 500 comments (50 when moderating). A batch that times out or meets a server
+     * error is sent again at half the size, a few times. An import that stops carries on from its
+     * last batch when run again. Comments imported before are skipped, so running it again after
+     * it finishes picks up comments posted since.
      *
      * ## OPTIONS
      *
@@ -19,8 +23,12 @@ final class Cli
      * : Start from the first comment instead of carrying on.
      *
      * [--classify]
-     * : Moderate each imported comment as an upload, billed as one. Without it, imported comments are
-     * published as they are.
+     * : Moderate each imported comment as an upload, billed as one. Without it, imported comments
+     * keep their status.
+     *
+     * [--update]
+     * : Apply comments' current text and status to those imported before (an edit, a comment since
+     * held or trashed). It never brings back a comment that is down in CalmLens.
      *
      * ## EXAMPLES
      *
@@ -43,6 +51,7 @@ final class Cli
             /* translators: %d: comments already sent */
             \WP_CLI::log(sprintf(__('Carrying on after %d comments.', 'calmlens-comments'), $state['offset']));
         }
+        $update = (bool) \WP_CLI\Utils\get_flag_value($assocArgs, 'update', false);
         try {
             $state = $importer->run(
                 (bool) \WP_CLI\Utils\get_flag_value($assocArgs, 'classify', false),
@@ -54,11 +63,15 @@ final class Cli
                         count($state['ids']),
                     ));
                 },
+                $update,
             );
         } catch (ApiException $error) {
             \WP_CLI::error(sprintf(
-                /* translators: 1: error code, 2: error message */
-                __('The import stopped (%1$s: %2$s). Run it again to carry on.', 'calmlens-comments'),
+                $error->isRetryable()
+                    /* translators: 1: error code, 2: error message */
+                    ? __('The import stopped (%1$s: %2$s). Run it again to carry on.', 'calmlens-comments')
+                    /* translators: 1: error code, 2: error message */
+                    : __('The import stopped (%1$s: %2$s). Fix that, then run it again to carry on.', 'calmlens-comments'),
                 $error->errorCode,
                 $error->getMessage(),
             ));
@@ -66,10 +79,19 @@ final class Cli
         foreach ($state['failures'] as $failure) {
             \WP_CLI::warning(sprintf('%s: %s', $failure['id'], $failure['code']));
         }
+        if ($state['shortened'] > 0) {
+            \WP_CLI::warning(sprintf(
+                /* translators: 1: comments, 2: comment IDs */
+                __('Cut %1$d comments to the 5,000 characters a comment may have: %2$s', 'calmlens-comments'),
+                $state['shortened'],
+                implode(', ', $state['shortenedIds']),
+            ));
+        }
         \WP_CLI::success(sprintf(
-            /* translators: 1: imported, 2: skipped, 3: failed */
-            __('Imported %1$d comments, skipped %2$d imported before, %3$d failed.', 'calmlens-comments'),
+            /* translators: 1: imported, 2: updated, 3: skipped, 4: failed */
+            __('Imported %1$d comments, updated %2$d, skipped %3$d already there, %4$d failed.', 'calmlens-comments'),
             $state['imported'],
+            $state['updated'],
             $state['skipped'],
             $state['failed'],
         ));

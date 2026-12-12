@@ -89,6 +89,7 @@ namespace {
             public string $comment_content = '';
             public string $comment_date = '0000-00-00 00:00:00';
             public string $comment_date_gmt = '0000-00-00 00:00:00';
+            public string $comment_approved = '1';
         }
     }
 
