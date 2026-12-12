@@ -1,0 +1,53 @@
+{
+  "name": "calmlens/forum-moderation",
+  "description": "The platform-free logic of the CalmLens forum add-ons for XenForo, phpBB and Flarum: decisions, post parts, CalmLens calls and webhooks",
+  "type": "library",
+  "license": "MIT",
+  "require": {
+    "php": "^8.2",
+    "ext-json": "*",
+    "calmlens/sdk": "*"
+  },
+  "require-dev": {
+    "guzzlehttp/guzzle": "^7.9 || ^8.0",
+    "phpstan/phpstan": "^2.1",
+    "phpunit/phpunit": "^11.5"
+  },
+  "repositories": [
+    {
+      "type": "path",
+      "url": "..",
+      "options": {
+        "symlink": false,
+        "versions": {
+          "calmlens/sdk": "0.0.0-dev"
+        }
+      }
+    }
+  ],
+  "minimum-stability": "dev",
+  "prefer-stable": true,
+  "autoload": {
+    "psr-4": {
+      "CalmLens\\Forum\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "CalmLens\\Forum\\Tests\\": "tests/"
+    }
+  },
+  "scripts": {
+    "test": "phpunit",
+    "check": [
+      "find src tests -name '*.php' -print0 | xargs -0 -n1 php -l > /dev/null",
+      "phpstan analyse --configuration=phpstan.neon --no-progress --memory-limit=1G"
+    ]
+  },
+  "config": {
+    "sort-packages": true,
+    "allow-plugins": {
+      "php-http/discovery": false
+    }
+  }
+}
