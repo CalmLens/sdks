@@ -17,19 +17,38 @@ export type { CommentImportLine, CommentImportResult };
 export const COMMENT_IMPORT_SOURCES = ["openweb", "disqus", "wordpress"] as const;
 export type CommentImportSource = (typeof COMMENT_IMPORT_SOURCES)[number];
 
-/** What a conversion produced, and what it left out and why. */
+/** What a conversion produced, and what it left out or changed and why. */
 export interface CommentConversion {
   lines: CommentImportLine[];
-  /** Entries that aren't comments (pingbacks, trackbacks) or lack an ID, thread or time. */
+  /**
+   * Entries that aren't comments (pingbacks, trackbacks), WordPress spam and replies to it, or
+   * entries without an ID, thread or time.
+   */
   skipped: number;
   /** Replies whose parent isn't in the export, imported as top-level comments. */
   orphans: number;
+  /** Comments with no text, imported as deleted placeholders so their replies keep their place. */
+  empty: number;
+  /**
+   * IDs of comments longer than the 5,000 characters a comment may have: cut to fit when the
+   * conversion was asked to `truncate`, else left whole, which the API refuses.
+   */
+  tooLong: string[];
+  /** What the export holds that the conversion couldn't read as intended, such as statuses. */
+  warnings: string[];
+}
+
+/** Options for a conversion. */
+export interface CommentConversionOptions {
+  /** Cut comments over 5,000 characters to fit, rather than leaving them for the caller to refuse. */
+  truncate?: boolean;
 }
 
 /** One export file's comments as it lists them, before they are ordered. */
 interface ExportLines {
   lines: CommentImportLine[];
   skipped: number;
+  warnings?: string[];
 }
 
 // ------ Text
@@ -56,20 +75,47 @@ export const decodeEntities = (text: string): string =>
     return ENTITIES[name.toLowerCase()] ?? match;
   });
 
-/** A comment's HTML as plain text: line breaks for breaks and paragraphs, tags dropped. */
-export const htmlToText = (html: string): string =>
-  decodeEntities(
+/** CalmLens's signed test inputs (`<!calmlens-test …>`), which look like markup but are text. */
+const TEST_CODE = /<!calmlens-\s*test\s+[A-Za-z0-9_\s-]{33,16384}>/g;
+/** Elements that start a new block of text. */
+const BLOCK_TAG =
+  /<\/?(p|div|blockquote|pre|li|ul|ol|dl|dt|dd|h[1-6]|table|tr|section|article|figure|hr)\b[^>]*>/gi;
+
+/**
+ * A comment's HTML as plain text: links keep their address, blocks (paragraphs, quotes, lists,
+ * code) become paragraphs, breaks become lines, other tags are dropped. Signed test inputs stay.
+ */
+export const htmlToText = (html: string): string => {
+  const codes: string[] = [];
+  const text = decodeEntities(
     html
+      .replace(TEST_CODE, (code) => `\u0000${codes.push(code) - 1}\u0000`)
+      .replace(
+        /<a\s[^>]*href=(["'])(https?:\/\/[^"']+)\1[^>]*>([\s\S]*?)<\/a>/gi,
+        (_, _quote: string, url: string, label: string) => {
+          const text = label.replace(/<[^>]*>/g, "").trim();
+          return !text || text === url ? url : `${text} (${url})`;
+        },
+      )
       .replace(/<br\s*\/?>/gi, "\n")
-      .replace(/<\/(p|div|blockquote|li|h[1-6])>/gi, "\n\n")
+      .replace(BLOCK_TAG, "\n\n")
       .replace(/<[^>]*>/g, ""),
-  )
+  );
+  return text
+    .replace(/\u0000(\d+)\u0000/g, (_, index: string) => codes[Number(index)] ?? "")
     .replace(/\r\n?/g, "\n")
     .replace(/[ \t]+\n/g, "\n")
+    .replace(/\n[ \t]+/g, "\n")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
+};
 
-const clip = (text: string, max: number) => [...text].slice(0, max).join("");
+/** Cuts `text` to `max` UTF-16 code units, as the API counts length, without splitting a character. */
+const clip = (text: string, max: number) => {
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max);
+  return /[\uD800-\uDBFF]$/.test(cut) ? cut.slice(0, -1) : cut;
+};
 
 const httpUrl = (value: string | undefined) => {
   const url = value?.trim();
@@ -125,7 +171,7 @@ const line = (fields: {
       name: clip(fields.authorName.trim(), COMMENTER_NAME_MAX_LENGTH),
       email: email(fields.authorEmail),
     },
-    body: clip(fields.body, COMMENT_BODY_MAX_LENGTH),
+    body: fields.body,
     createdAt: fields.createdAt,
     status: fields.status,
   };
@@ -178,7 +224,7 @@ export const orderParentsFirst = (lines: CommentImportLine[]): CommentConversion
     placed.add(entry.id);
     ordered.push(entry);
   }
-  return { lines: ordered, skipped: 0, orphans };
+  return { lines: ordered, skipped: 0, orphans, empty: 0, tooLong: [], warnings: [] };
 };
 
 // ------ CSV (OpenWeb)
@@ -235,14 +281,15 @@ const OPENWEB_COLUMNS = {
   email: ["email", "useremail", "authoremail"],
   body: ["content", "text", "message", "body", "commenttext", "messagetext"],
   createdAt: ["writtenat", "createdat", "created", "timestamp", "time", "date", "postedat"],
-  status: ["status", "state", "moderationstatus"],
+  status: ["messagestatus", "status", "state", "moderationstatus", "commentstatus"],
   deleted: ["deleted", "isdeleted"],
 } as const;
 
 const normalizeColumn = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, "");
 
-/** OpenWeb statuses that leave a comment out of view. */
-const OPENWEB_REMOVED = /reject|remov|spam|block|hidden|declin/i;
+/** OpenWeb statuses, by what they make of a comment. */
+const OPENWEB_PUBLISHED = /^(approved?|published|active|visible|live|ok)$/i;
+const OPENWEB_REMOVED = /reject|remov|spam|block|hidden|declin|pending|held|hold|flag/i;
 const OPENWEB_DELETED = /delet/i;
 
 /** OpenWeb's content is plain text, HTML, or a JSON list of `{ type, text }` parts. */
@@ -293,6 +340,12 @@ const readOpenWeb = (text: string): ExportLines => {
   }
   const lines: CommentImportLine[] = [];
   let skipped = 0;
+  const warnings: string[] = [];
+  if (columns.status === -1 && columns.deleted === -1)
+    warnings.push(
+      `The OpenWeb export has no status column (looked for ${OPENWEB_COLUMNS.status.join(", ")}), so every comment is imported as published.`,
+    );
+  const unknownStatuses = new Map<string, number>();
   for (const row of rows) {
     const cell = (field: keyof typeof OPENWEB_COLUMNS) =>
       columns[field] === -1 ? "" : (row[columns[field]] ?? "").trim();
@@ -330,8 +383,17 @@ const readOpenWeb = (text: string): ExportLines => {
               : "published",
       }),
     );
+    if (
+      status &&
+      !OPENWEB_PUBLISHED.test(status) &&
+      !OPENWEB_REMOVED.test(status) &&
+      !OPENWEB_DELETED.test(status)
+    )
+      unknownStatuses.set(status, (unknownStatuses.get(status) ?? 0) + 1);
   }
-  return { lines, skipped };
+  for (const [status, count] of unknownStatuses)
+    warnings.push(`Imported ${count} comments with the unknown status "${status}" as published.`);
+  return { lines, skipped, warnings };
 };
 
 // ------ XML (Disqus and WordPress)
@@ -448,14 +510,14 @@ const readDisqus = (xml: string): ExportLines => {
   return { lines, skipped };
 };
 
-/** WordPress's comment statuses: approved, held (`0`), spam and trash. */
+/** WordPress's comment statuses: approved, held (`0`) and trash. Spam is left out. */
 const WORDPRESS_STATUS: Record<string, CommentImportLine["status"]> = {
   "1": "published",
   approve: "published",
   "0": "removed",
   hold: "removed",
-  spam: "removed",
   trash: "deleted",
+  "post-trashed": "deleted",
 };
 
 /**
@@ -472,10 +534,14 @@ export const wordPressCommenterId = (userId: string, address: string, commentId:
     : `wp-comment-${commentId}`;
 };
 
-/** Reads a WordPress export's posts' comments, without pingbacks and trackbacks. */
+/**
+ * Reads a WordPress export's posts' comments, without pingbacks and trackbacks, and without spam
+ * and replies to it, as the CalmLens WordPress plugin imports them.
+ */
 const readWordPress = (xml: string): ExportLines => {
   const document = parseXml(xml);
   const lines: CommentImportLine[] = [];
+  const spam = new Set<string>();
   let skipped = 0;
   for (const item of descendants(document, "item")) {
     const postId = childText(item, "wp:post_id");
@@ -488,6 +554,10 @@ const readWordPress = (xml: string): ExportLines => {
         parseTime(childText(comment, "wp:comment_date"));
       if (!postId || !id || createdAt === undefined || (type && type !== "comment")) {
         skipped++;
+        continue;
+      }
+      if (childText(comment, "wp:comment_approved") === "spam") {
+        spam.add(id);
         continue;
       }
       const parent = childText(comment, "wp:comment_parent");
@@ -511,7 +581,18 @@ const readWordPress = (xml: string): ExportLines => {
       );
     }
   }
-  return { lines, skipped };
+  // Replies to spam, and their replies, go with it.
+  const byId = new Map(lines.map((entry) => [entry.id, entry]));
+  const leftOut = (entry: CommentImportLine, seen = new Set<string>()): boolean => {
+    const parent = entry.parentId;
+    if (!parent || seen.has(entry.id)) return false;
+    if (spam.has(parent)) return true;
+    seen.add(entry.id);
+    const parentLine = byId.get(parent);
+    return parentLine !== undefined && leftOut(parentLine, seen);
+  };
+  const kept = lines.filter((entry) => !leftOut(entry));
+  return { lines: kept, skipped: skipped + spam.size + lines.length - kept.length };
 };
 
 const READERS: Record<CommentImportSource, (text: string) => ExportLines> = {
@@ -521,15 +602,20 @@ const READERS: Record<CommentImportSource, (text: string) => ExportLines> = {
 };
 
 /** Converts an OpenWeb export (CSV), parents before replies. */
-export const convertOpenWeb = (text: string): CommentConversion =>
-  convertComments("openweb", [text]);
+export const convertOpenWeb = (
+  text: string,
+  options?: CommentConversionOptions,
+): CommentConversion => convertComments("openweb", [text], options);
 
 /** Converts a Disqus export (XML with `<thread>` and `<post>` elements), parents before replies. */
-export const convertDisqus = (xml: string): CommentConversion => convertComments("disqus", [xml]);
+export const convertDisqus = (xml: string, options?: CommentConversionOptions): CommentConversion =>
+  convertComments("disqus", [xml], options);
 
 /** Converts a WordPress export (WXR), parents before replies; pingbacks and trackbacks are skipped. */
-export const convertWordPress = (xml: string): CommentConversion =>
-  convertComments("wordpress", [xml]);
+export const convertWordPress = (
+  xml: string,
+  options?: CommentConversionOptions,
+): CommentConversion => convertComments("wordpress", [xml], options);
 
 /**
  * Converts each export file and merges them, such as OpenWeb's export windows, then orders them
@@ -538,6 +624,7 @@ export const convertWordPress = (xml: string): CommentConversion =>
 export const convertComments = (
   source: CommentImportSource,
   texts: string[],
+  options: CommentConversionOptions = {},
 ): CommentConversion => {
   const read = texts.map(READERS[source]);
   // One comment can be in two overlapping windows: the later file's copy wins.
@@ -545,11 +632,27 @@ export const convertComments = (
   for (const file of read) {
     for (const entry of file.lines) lines.set(entry.id, entry);
   }
+  let empty = 0;
+  const tooLong: string[] = [];
+  for (const entry of lines.values()) {
+    if (entry.status !== "deleted" && !entry.body.trim()) {
+      entry.status = "deleted";
+      entry.body = "";
+      empty++;
+    } else if (entry.status === "deleted") entry.body = "";
+    if (entry.body.length > COMMENT_BODY_MAX_LENGTH) {
+      tooLong.push(entry.id);
+      if (options.truncate) entry.body = clip(entry.body, COMMENT_BODY_MAX_LENGTH);
+    }
+  }
   const merged = orderParentsFirst([...lines.values()]);
   return {
     lines: merged.lines,
     skipped: read.reduce((total, file) => total + file.skipped, 0),
     orphans: merged.orphans,
+    empty,
+    tooLong,
+    warnings: [...new Set(read.flatMap((file) => file.warnings ?? []))],
   };
 };
 
@@ -564,7 +667,12 @@ interface ImportState {
   first: string | null;
   done: number;
   /** What every batch sent so far gave, across interrupted runs. */
-  totals: { imported: number; skipped: number; failed: CommentImportResult["failed"] };
+  totals: {
+    imported: number;
+    updated: number;
+    skipped: number;
+    failed: CommentImportResult["failed"];
+  };
 }
 
 export const importStatePath = (file: string) => `${file}.calmlens-import.json`;
@@ -573,10 +681,14 @@ export const importStatePath = (file: string) => `${file}.calmlens-import.json`;
 export type SendCommentBatch = (body: {
   comments: CommentImportLine[];
   classify?: boolean;
+  update?: boolean;
 }) => Promise<CommentImportResult>;
 
+/** Comments a batch sends when each is moderated: moderating 1,000 takes too long for one request. */
+export const CLASSIFY_BATCH_SIZE = 100;
+
 /**
- * Sends `lines` in batches of up to 1,000, saving progress after each to `statePath`. A run with
+ * Sends `lines` in batches of up to 1,000 (100 with `classify`), saving progress after each to `statePath`. A run with
  * the same site, source and lines resumes after the last batch sent; the state is removed once
  * every batch is in. Comments the site already has are skipped by the API, so resending a batch
  * is harmless. The totals and failures returned cover every batch, including those an earlier,
@@ -587,18 +699,20 @@ export const sendCommentImport = async (options: {
   from: CommentImportSource;
   lines: CommentImportLine[];
   classify?: boolean;
+  update?: boolean;
   statePath: string;
   send: SendCommentBatch;
   batchSize?: number;
   onBatch?: (progress: { done: number; total: number; result: CommentImportResult }) => void;
 }): Promise<{
   imported: number;
+  updated: number;
   skipped: number;
   failed: CommentImportResult["failed"];
   resumedAt: number;
 }> => {
   const batchSize = Math.min(
-    options.batchSize ?? COMMENT_IMPORT_MAX_LINES,
+    options.batchSize ?? (options.classify ? CLASSIFY_BATCH_SIZE : COMMENT_IMPORT_MAX_LINES),
     COMMENT_IMPORT_MAX_LINES,
   );
   const first = options.lines[0]?.id ?? null;
@@ -608,7 +722,7 @@ export const sendCommentImport = async (options: {
     lines: options.lines.length,
     first,
     done: 0,
-    totals: { imported: 0, skipped: 0, failed: [] },
+    totals: { imported: 0, updated: 0, skipped: 0, failed: [] },
   };
   try {
     const saved = JSON.parse(await readFile(options.statePath, "utf8")) as ImportState;
@@ -618,6 +732,7 @@ export const sendCommentImport = async (options: {
       saved.lines === state.lines &&
       saved.first === state.first &&
       Number.isInteger(saved.done) &&
+      Number.isInteger(saved.totals?.updated) &&
       Array.isArray(saved.totals?.failed)
     ) {
       state = saved;
@@ -631,12 +746,14 @@ export const sendCommentImport = async (options: {
     const result = await options.send({
       comments,
       ...(options.classify ? { classify: true } : {}),
+      ...(options.update ? { update: true } : {}),
     });
     state = {
       ...state,
       done: state.done + comments.length,
       totals: {
         imported: state.totals.imported + result.imported,
+        updated: state.totals.updated + result.updated,
         skipped: state.totals.skipped + result.skipped,
         failed: [...state.totals.failed, ...result.failed],
       },

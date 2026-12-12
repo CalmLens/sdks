@@ -129,6 +129,10 @@ module CalmLens
       COMMENT_BODY_MAX_LENGTH = 5_000
       # The most lines one comment import takes (COMMENT_IMPORT_MAX_LINES).
       COMMENT_IMPORT_MAX_LINES = 1_000
+      # The earliest time an imported comment may have, 1990 (COMMENT_IMPORT_EARLIEST_CREATED_AT), and
+      # how far ahead of the clock it may be (COMMENT_IMPORT_CLOCK_SKEW_MS).
+      COMMENT_IMPORT_EARLIEST_CREATED_AT = 631_152_000_000
+      COMMENT_IMPORT_CLOCK_SKEW_MS = 24 * 60 * 60 * 1000
       COMMENT_STATUSES = %w[published limited pending removed deleted].freeze
       COMMENT_PREMODERATIONS = %w[off new-commenters all].freeze
       # How a site checks visitors are people (HumanCheck.ts); `invisible` when a new site leaves it out.
@@ -3530,14 +3534,15 @@ module CalmLens
       end
 
       # An import's lines, as COMMENT_IMPORT_BODY_SCHEMA reads them: 1 to COMMENT_IMPORT_MAX_LINES.
-      def check_import_lines(lines)
+      def check_import_lines(lines, now)
         invalid!('validation/invalid-type', 'comments', lines) unless lines.is_a?(Array)
         invalid!('validation/too-small', 'comments', lines) if lines.empty?
         invalid!('validation/too-big', 'comments', lines) if lines.size > COMMENT_IMPORT_MAX_LINES
-        lines.each_with_index.map { |value, index| check_import_line(value, "comments.#{index}") }
+        lines.each_with_index.map { |value, index| check_import_line(value, "comments.#{index}", now) }
       end
 
-      def check_import_line(value, path)
+      # A line with no text is a deleted placeholder, whatever its status.
+      def check_import_line(value, path, now)
         line = check_object(value, path)
         reject_unknown_keys(line, path, %w[id parentId thread author body createdAt status])
         id = check_source_id(MockValidation.at(line, 'id'), "#{path}.id")
@@ -3549,8 +3554,11 @@ module CalmLens
         invalid!('validation/too-big', "#{path}.body", body) if js_length(body) > COMMENT_BODY_MAX_LENGTH
         created_at = MockValidation.at(line, 'createdAt')
         invalid!('validation/invalid-type', "#{path}.createdAt", created_at) unless whole_number?(created_at)
+        invalid!('validation/too-small', "#{path}.createdAt", created_at) if created_at < COMMENT_IMPORT_EARLIEST_CREATED_AT
+        invalid!('validation/invalid-value', "#{path}.createdAt", created_at) if created_at > now + COMMENT_IMPORT_CLOCK_SKEW_MS
         status = line.fetch('status', 'published')
         check_enum(status, "#{path}.status", %w[published removed deleted])
+        status = 'deleted' if body.match?(/\A[[:space:]\uFEFF]*\z/)
         { 'id' => id, 'parentId' => parent_id, 'thread' => thread, 'author' => author, 'body' => body,
           'createdAt' => created_at.to_i, 'status' => status }
       end
@@ -3576,18 +3584,28 @@ module CalmLens
       end
 
       # `POST /sites/:siteId/comment-imports`, line by line in order, like CommentServerApi.ts: a line
-      # imported before is skipped; otherwise its thread is found by key (or created), and a reply
+      # imported before is skipped, or with `update` corrected (importedCommentChange); a line with no
+      # text is a deleted placeholder; otherwise its thread is found by key (or created), and a reply
       # whose parent isn't imported in that thread fails with `comment/parent-not-found`. Each source
       # author is a reader of the site for their ID, as if they had signed in with it, and so an author.
       def import_comments(site_id, json)
         invalid!('validation/invalid-type', '', json) unless json.is_a?(Hash)
-        reject_unknown_keys(json, '', %w[comments classify])
-        lines = check_import_lines(MockValidation.at(json, 'comments'))
-        invalid!('validation/invalid-type', 'classify', json['classify']) if json.key?('classify') && !boolean?(json['classify'])
+        reject_unknown_keys(json, '', %w[comments classify update])
+        lines = check_import_lines(MockValidation.at(json, 'comments'), @now.call)
+        %w[classify update].each do |flag|
+          invalid!('validation/invalid-type', flag, json[flag]) if json.key?(flag) && !boolean?(json[flag])
+        end
         find_site(site_id)
-        result = { 'imported' => 0, 'skipped' => 0, 'failed' => [] }
+        result = { 'imported' => 0, 'updated' => 0, 'skipped' => 0, 'failed' => [] }
+        seen = Set.new
         lines.each do |line|
-          next result['skipped'] += 1 if imported_comment(site_id, line['id'])
+          first = seen.add?(line['id'])
+          existing = imported_comment(site_id, line['id'])
+          if existing
+            changed = json['update'] == true && first && update_imported_comment(existing, line)
+            result[changed ? 'updated' : 'skipped'] += 1
+            next
+          end
 
           thread = import_thread(site_id, line['thread'], line['createdAt'])
           parent = line['parentId'] && imported_comment(site_id, line['parentId'])
@@ -3599,6 +3617,24 @@ module CalmLens
           result['imported'] += 1
         end
         result
+      end
+
+      # Corrects a comment imported before from its line again, like importedCommentChange: the
+      # comment when it changed, else nil. An import takes a comment down or deletes it but never
+      # brings one back, and a deleted comment stays as it is.
+      def update_imported_comment(comment, line)
+        current = comment['status']
+        return nil if current == 'deleted'
+
+        status = %w[deleted removed].include?(line['status']) ? line['status'] : current
+        text = status == 'deleted' ? '' : line['body']
+        return nil if status == current && text == comment['body']
+
+        case status
+        when 'removed' then comment['removedBy'] ||= 'moderator'
+        when 'deleted' then comment['removedBy'] = nil
+        end
+        comment.merge!('status' => status, 'body' => text, 'updatedAt' => @now.call)
       end
 
       def import_comment(site_id, line, thread, parent)

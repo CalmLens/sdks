@@ -130,11 +130,14 @@ module CalmLens
     end
 
     # Imports up to 1,000 comments from another comment system, parents before their replies.
-    # Comments imported before are skipped, so a failed import can be sent again.
+    # Comments imported before are skipped, so a failed import can be sent again, or corrected with
+    # `update`, which applies their text and status again (an import never brings back a comment
+    # that is down).
     # @param site_id [String]
     # @option options [Array<Hash>] :comments `[{id:, parent_id:, thread: {key:, url:, title:},
     #   author: {id:, name:, email:}, body:, created_at:, status:}]`
     # @option options [Boolean] :classify
+    # @option options [Boolean] :update
     # @return [CommentImportResult]
     def import_comments(site_id, **options)
       call(with_ids(options, site_id: site_id), __method__) do |api, request|

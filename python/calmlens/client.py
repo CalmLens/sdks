@@ -2972,11 +2972,12 @@ class Sites:
             "POST", self._path(merged.get("siteId")) + "/picker-tokens", body=_without(merged, "siteId")))
 
     def import_comments(self, *, site_id: str, comments: List[CommentImportLineParams], classify: bool = _UNSET,
-                        options: RequestOptions | None = None) -> CommentImportResult:
+                        update: bool = _UNSET, options: RequestOptions | None = None) -> CommentImportResult:
         """Import up to 1,000 comments from another comment system, parents before their replies.
-        Comments imported before are skipped, so a failed import can be sent again. ``classify``
-        moderates each one as an upload, billed as one."""
-        merged = _merge("sites.importComments", site_id=site_id, comments=comments, classify=classify)
+        Comments imported before are skipped, so a failed import can be sent again, or corrected
+        with ``update``, which applies their text and status again (an import never brings back a
+        comment that is down). ``classify`` moderates each one as an upload, billed as one."""
+        merged = _merge("sites.importComments", site_id=site_id, comments=comments, classify=classify, update=update)
         return _load(CommentImportResult, self._c._request(
             "POST", self._path(merged.get("siteId")) + "/comment-imports", body=_without(merged, "siteId")))
 

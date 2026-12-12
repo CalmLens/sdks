@@ -74,8 +74,10 @@ const importStopped = async (error: unknown, statePath: string): Promise<never> 
     () => true,
     () => false,
   );
+  // A refused key or request needs fixing first; a timeout or outage only needs another run.
+  const retry = !(error instanceof CalmLensError) || error.isRetryable();
   return fail(
-    `Import stopped: ${describeError(error)}${saved ? `\nRun the same command again to carry on from ${statePath}.` : ""}`,
+    `Import stopped: ${describeError(error)}${saved ? `\n${retry ? "Run the same command again" : "Fix that, then run the same command again"} to carry on from ${statePath}.` : ""}`,
   );
 };
 
@@ -126,6 +128,8 @@ const main = async () => {
       site: { type: "string" },
       from: { type: "string" },
       classify: { type: "boolean" },
+      update: { type: "boolean" },
+      truncate: { type: "boolean" },
       folder: { type: "string" },
       concurrency: { type: "string" },
       help: { type: "boolean", short: "h" },
@@ -402,13 +406,28 @@ const main = async () => {
     }
     let conversion: ReturnType<typeof convertComments>;
     try {
-      conversion = convertComments(from, texts);
+      conversion = convertComments(from, texts, { truncate: Boolean(values.truncate) });
     } catch (error) {
       return fail(`Couldn't convert the export: ${describeError(error)}`);
     }
     say(
-      `Read ${conversion.lines.length} comments${conversion.skipped ? ` (left out ${conversion.skipped} that aren't comments or lack an ID, page or time)` : ""}${conversion.orphans ? `; ${conversion.orphans} replies to comments missing from the export become top-level comments` : ""}.\n`,
+      `Read ${conversion.lines.length} comments${conversion.skipped ? ` (left out ${conversion.skipped}: pingbacks, spam and replies to it, or entries without an ID, page or time)` : ""}${conversion.orphans ? `; ${conversion.orphans} replies to comments missing from the export become top-level comments` : ""}.\n`,
     );
+    for (const warning of conversion.warnings) say(`Warning: ${warning}\n`);
+    if (conversion.empty)
+      say(
+        `${conversion.empty} comments have no text: they become deleted placeholders, so their replies keep their place.\n`,
+      );
+    if (conversion.tooLong.length) {
+      const listed = conversion.tooLong.slice(0, 10).join(", ");
+      const more =
+        conversion.tooLong.length > 10 ? ` and ${conversion.tooLong.length - 10} more` : "";
+      if (!values.truncate)
+        return fail(
+          `${conversion.tooLong.length} comments are over the 5,000 characters a comment may have: ${listed}${more}. Shorten them in the export, or pass --truncate to cut them to 5,000. Nothing was sent.`,
+        );
+      say(`Cut ${conversion.tooLong.length} comments to 5,000 characters: ${listed}${more}.\n`);
+    }
     const statePath = importStatePath(files[0] as string);
     try {
       const result = await sendCommentImport({
@@ -416,6 +435,7 @@ const main = async () => {
         from,
         lines: conversion.lines,
         classify: Boolean(values.classify),
+        update: Boolean(values.update),
         statePath,
         send: async (body) =>
           (await client.request<CommentImportResult>(
@@ -428,10 +448,17 @@ const main = async () => {
       if (result.resumedAt) say(`Resumed after the first ${result.resumedAt} comments.\n`);
       for (const failure of result.failed) say(`Couldn't import ${failure.id}: ${failure.code}\n`);
       say(
-        `Imported ${result.imported}, skipped ${result.skipped} already there, ${result.failed.length} failed.\n`,
+        `Imported ${result.imported}, ${values.update ? `updated ${result.updated}, ` : ""}skipped ${result.skipped} already there, ${result.failed.length} failed.\n`,
       );
       if (json)
-        printJson({ ...result, read: conversion.lines.length, leftOut: conversion.skipped });
+        printJson({
+          ...result,
+          read: conversion.lines.length,
+          leftOut: conversion.skipped,
+          empty: conversion.empty,
+          truncated: values.truncate ? conversion.tooLong : [],
+          warnings: conversion.warnings,
+        });
       if (result.failed.length) process.exitCode = 1;
     } catch (error) {
       await importStopped(error, statePath);

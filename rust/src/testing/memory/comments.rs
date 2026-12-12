@@ -29,6 +29,10 @@ const COMMENTER_EMAIL_MAX_LENGTH: usize = 320;
 const COMMENT_BODY_MAX_LENGTH: usize = 5_000;
 /// The most comments one import takes (`COMMENT_IMPORT_MAX_LINES`).
 const COMMENT_IMPORT_MAX_LINES: usize = 1_000;
+/// The earliest time an imported comment may have, 1990 (`COMMENT_IMPORT_EARLIEST_CREATED_AT`).
+const COMMENT_IMPORT_EARLIEST_CREATED_AT: i64 = 631_152_000_000;
+/// How far ahead of the clock an imported comment's time may be (`COMMENT_IMPORT_CLOCK_SKEW_MS`).
+const COMMENT_IMPORT_CLOCK_SKEW_MS: i64 = 24 * 60 * 60 * 1000;
 /// The name an imported author without one gets, as the API gives it.
 const DEFAULT_COMMENTER_NAME: &str = "Reader";
 
@@ -457,8 +461,9 @@ struct ImportLine {
     status: String,
 }
 
-/// An import's lines, as COMMENT_IMPORT_BODY_SCHEMA reads them: 1 to 1,000.
-fn check_import_lines(value: Option<&Value>) -> Outcome<Vec<ImportLine>> {
+/// An import's lines, as COMMENT_IMPORT_BODY_SCHEMA reads them: 1 to 1,000. A line with no text
+/// is a deleted placeholder, whatever its status.
+fn check_import_lines(value: Option<&Value>, now: i64) -> Outcome<Vec<ImportLine>> {
     static EMAIL: OnceLock<Regex> = OnceLock::new();
     let Some(lines) = value.and_then(Value::as_array) else {
         return Err(validation(IssueCode::InvalidType, "comments", value));
@@ -554,6 +559,20 @@ fn check_import_lines(value: Option<&Value>) -> Outcome<Vec<ImportLine>> {
             ));
         }
         let created_at = line["createdAt"].as_f64().unwrap_or_default() as i64;
+        if created_at < COMMENT_IMPORT_EARLIEST_CREATED_AT {
+            return Err(validation(
+                IssueCode::TooSmall,
+                &at("createdAt"),
+                line.get("createdAt"),
+            ));
+        }
+        if created_at > now + COMMENT_IMPORT_CLOCK_SKEW_MS {
+            return Err(validation(
+                IssueCode::InvalidValue,
+                &at("createdAt"),
+                line.get("createdAt"),
+            ));
+        }
         let status = line.get("status").cloned().unwrap_or("published".into());
         check_enum(
             Some(&status),
@@ -571,10 +590,48 @@ fn check_import_lines(value: Option<&Value>) -> Outcome<Vec<ImportLine>> {
             email,
             body: body.to_owned(),
             created_at,
-            status: status.as_str().unwrap_or_default().to_owned(),
+            status: if body
+                .trim_matches(|c: char| c.is_whitespace() || c == '\u{feff}')
+                .is_empty()
+            {
+                "deleted".to_owned()
+            } else {
+                status.as_str().unwrap_or_default().to_owned()
+            },
         });
     }
     Ok(checked)
+}
+
+/// Corrects a comment imported before from its line again, like importedCommentChange, and says
+/// whether it changed: an import takes a comment down or deletes it but never brings one back,
+/// and a deleted comment stays as it is.
+fn update_imported_comment(comment: &mut Value, line: &ImportLine, now: u64) -> bool {
+    let current = comment["status"].as_str().unwrap_or_default().to_owned();
+    if current == "deleted" {
+        return false;
+    }
+    let status = match line.status.as_str() {
+        "deleted" | "removed" => line.status.clone(),
+        _ => current.clone(),
+    };
+    let body = if status == "deleted" {
+        ""
+    } else {
+        line.body.as_str()
+    };
+    if status == current && comment["body"] == body {
+        return false;
+    }
+    match status.as_str() {
+        "removed" if comment["removedBy"].is_null() => comment["removedBy"] = "moderator".into(),
+        "deleted" => comment["removedBy"] = Value::Null,
+        _ => {}
+    }
+    comment["status"] = status.into();
+    comment["body"] = body.into();
+    comment["updatedAt"] = now.into();
+    true
 }
 
 impl Backend {
@@ -884,25 +941,36 @@ impl Backend {
     }
 
     /// `POST /sites/:siteId/comment-imports`, line by line in order, like CommentServerApi.ts: a
-    /// line imported before is skipped; otherwise its thread is found by key (or created), and a
-    /// reply whose parent isn't imported in that thread fails with `comment/parent-not-found`.
+    /// line imported before is skipped, or with `update` corrected (importedCommentChange); a line
+    /// with no text is a deleted placeholder; otherwise its thread is found by key (or created),
+    /// and a reply whose parent isn't imported in that thread fails with
+    /// `comment/parent-not-found`.
     /// Each source author is a reader of the site for their ID, as if they had signed in with
     /// it, and so an author.
     fn import_comments(&mut self, site_id: &str, body: Map<String, Value>) -> Outcome<Value> {
-        reject_unknown_keys(&body, "", &["comments", "classify"])?;
-        let lines = check_import_lines(body.get("comments"))?;
-        if let Some(classify) = body.get("classify").filter(|flag| !flag.is_boolean()) {
-            return Err(validation(
-                IssueCode::InvalidType,
-                "classify",
-                Some(classify),
-            ));
+        reject_unknown_keys(&body, "", &["comments", "classify", "update"])?;
+        let lines = check_import_lines(body.get("comments"), self.now() as i64)?;
+        for flag in ["classify", "update"] {
+            if let Some(value) = body.get(flag).filter(|value| !value.is_boolean()) {
+                return Err(validation(IssueCode::InvalidType, flag, Some(value)));
+            }
         }
         self.site_index(site_id)?;
-        let (mut imported, mut skipped, mut failed) = (0, 0, Vec::new());
+        let update = body.get("update") == Some(&Value::Bool(true));
+        let (mut imported, mut updated, mut skipped, mut failed) = (0, 0, 0, Vec::new());
+        let mut seen = std::collections::HashSet::new();
         for line in lines {
-            if self.imported_comment(site_id, &line.id).is_some() {
-                skipped += 1;
+            let first = seen.insert(line.id.clone());
+            if let Some(index) = self.imported_comment(site_id, &line.id) {
+                let now = self.now();
+                if update
+                    && first
+                    && update_imported_comment(&mut self.comments.comments[index], &line, now)
+                {
+                    updated += 1;
+                } else {
+                    skipped += 1;
+                }
                 continue;
             }
             let thread = self.import_thread(site_id, &line);
@@ -956,7 +1024,9 @@ impl Backend {
             self.comments.comments.push(comment);
             imported += 1;
         }
-        Ok(json!({ "imported": imported, "skipped": skipped, "failed": failed }))
+        Ok(
+            json!({ "imported": imported, "updated": updated, "skipped": skipped, "failed": failed }),
+        )
     }
 
     /// The position of the site's thread for the line's key, created at the line's `createdAt`

@@ -189,9 +189,11 @@ final class Sites extends Resource
 
     /**
      * Imports up to 1,000 `comments` from another comment system, parents before their replies.
-     * Comments imported before are skipped, so a failed import can be sent again.
+     * Comments imported before are skipped, so a failed import can be sent again, or corrected with
+     * `update`, which applies their text and status again (an import never brings back a comment
+     * that is down).
      *
-     * @param array{siteId: string, comments: list<CommentImportLineParams>, classify?: bool} $params
+     * @param array{siteId: string, comments: list<CommentImportLineParams>, classify?: bool, update?: bool} $params
      * @param RequestOptions $requestOptions
      * @return CommentImportResult
      */

@@ -4147,6 +4147,8 @@ final class MockApi {
   private static final int SITES_MAX_PER_PROJECT = 50, SITE_ORIGINS_MAX = 20;
   /** The most lines an import takes (COMMENT_IMPORT_MAX_LINES). */
   private static final int COMMENT_IMPORT_MAX_LINES = 1_000;
+  /** The earliest time an imported comment may have, 1990 (COMMENT_IMPORT_EARLIEST_CREATED_AT), and how far ahead of the clock it may be (COMMENT_IMPORT_CLOCK_SKEW_MS). */
+  private static final long COMMENT_IMPORT_EARLIEST_CREATED_AT = 631_152_000_000L, COMMENT_IMPORT_CLOCK_SKEW_MS = 24L * 60 * 60 * 1000;
   /** The longest site origin, page URL, thread title, thread key, source ID, commenter name and comment body the API takes (Site.ts, Comments.ts). */
   private static final int SITE_ORIGIN_MAX_LENGTH = 253, HTTP_URL_MAX_LENGTH = 2048, THREAD_TITLE_MAX_LENGTH = 300,
       THREAD_KEY_MAX_LENGTH = 256, IMPORT_ID_MAX_LENGTH = 256, COMMENTER_NAME_MAX_LENGTH = 64, COMMENT_BODY_MAX_LENGTH = 5_000;
@@ -4372,7 +4374,7 @@ final class MockApi {
   }
 
   /** An import's lines, as COMMENT_IMPORT_BODY_SCHEMA reads them: 1 to 1,000. */
-  private static List<ImportLine> checkImportLines(JsonElement lines) throws Failure {
+  private static List<ImportLine> checkImportLines(JsonElement lines, long now) throws Failure {
     if (lines == null || !lines.isJsonArray()) throw Failure.validation("validation/invalid-type", "comments", lines);
     JsonArray items = lines.getAsJsonArray();
     if (items.isEmpty()) throw Failure.validation("validation/too-small", "comments", lines);
@@ -4405,10 +4407,16 @@ final class MockApi {
       if (body.getAsString().length() > COMMENT_BODY_MAX_LENGTH) throw Failure.validation("validation/too-big", path + ".body", body);
       JsonElement createdAt = line.get("createdAt");
       if (!(createdAt instanceof JsonPrimitive number && isWhole(number))) throw Failure.validation("validation/invalid-type", path + ".createdAt", createdAt);
+      java.math.BigDecimal time = createdAt.getAsBigDecimal();
+      if (time.compareTo(java.math.BigDecimal.valueOf(COMMENT_IMPORT_EARLIEST_CREATED_AT)) < 0)
+        throw Failure.validation("validation/too-small", path + ".createdAt", createdAt);
+      if (time.compareTo(java.math.BigDecimal.valueOf(now + COMMENT_IMPORT_CLOCK_SKEW_MS)) > 0)
+        throw Failure.validation("validation/invalid-value", path + ".createdAt", createdAt);
       JsonElement status = line.has("status") ? line.get("status") : new JsonPrimitive("published");
       checkEnum(status, path + ".status", List.of("published", "removed", "deleted"));
+      // A line with no text is a deleted placeholder, whatever its status.
       checked.add(new ImportLine(id, parentId, key, url, title, authorId, name, email, body.getAsString(),
-          createdAt.getAsLong(), status.getAsString()));
+          createdAt.getAsLong(), body.getAsString().strip().isEmpty() ? "deleted" : status.getAsString()));
     }
     return checked;
   }
@@ -4585,22 +4593,30 @@ final class MockApi {
 
   /**
    * POST /sites/:siteId/comment-imports, line by line in order, like CommentServerApi.ts: a line
-   * imported before is skipped; otherwise its thread is found by key (or created), a reply whose
+   * imported before is skipped, or with {@code update} corrected (importedCommentChange); a line
+   * with no text is a deleted placeholder; otherwise its thread is found by key (or created), a reply whose
    * parent wasn't imported into that thread fails with {@code comment/parent-not-found}, and its
    * author is found (or created) as the site's reader {@code sso:<author ID>}, and so an author.
    */
   private JsonObject importComments(String siteId, JsonObject body, long now) throws Failure {
-    rejectUnknownKeys(body, "", List.of("comments", "classify"));
-    List<ImportLine> lines = checkImportLines(body.get("comments"));
-    JsonElement classify = body.get("classify");
-    if (classify != null && !(classify.isJsonPrimitive() && classify.getAsJsonPrimitive().isBoolean()))
-      throw Failure.validation("validation/invalid-type", "classify", classify);
+    rejectUnknownKeys(body, "", List.of("comments", "classify", "update"));
+    List<ImportLine> lines = checkImportLines(body.get("comments"), now);
+    for (String flag : List.of("classify", "update")) {
+      JsonElement value = body.get(flag);
+      if (value != null && !(value.isJsonPrimitive() && value.getAsJsonPrimitive().isBoolean()))
+        throw Failure.validation("validation/invalid-type", flag, value);
+    }
     site(siteId);
-    int imported = 0, skipped = 0;
+    boolean update = body.has("update") && body.get("update").getAsBoolean();
+    int imported = 0, updated = 0, skipped = 0;
     JsonArray failed = new JsonArray();
+    java.util.Set<String> seen = new java.util.HashSet<>();
     for (ImportLine line : lines) {
-      if (importedComment(siteId, line.id()) != null) {
-        skipped++;
+      JsonObject existing = importedComment(siteId, line.id());
+      boolean first = seen.add(line.id());
+      if (existing != null) {
+        if (update && first && updateImportedComment(existing, line, now)) updated++;
+        else skipped++;
         continue;
       }
       JsonObject thread = importThread(siteId, line);
@@ -4639,9 +4655,30 @@ final class MockApi {
     }
     JsonObject result = new JsonObject();
     result.addProperty("imported", imported);
+    result.addProperty("updated", updated);
     result.addProperty("skipped", skipped);
     result.add("failed", failed);
     return result;
+  }
+
+  /**
+   * Corrects a comment imported before from its line again, like importedCommentChange, and says
+   * whether it changed: an import takes a comment down or deletes it but never brings one back,
+   * and a deleted comment stays as it is.
+   */
+  private static boolean updateImportedComment(JsonObject comment, ImportLine line, long now) {
+    String current = str(comment, "status");
+    if (current.equals("deleted")) return false;
+    String status = line.status().equals("deleted") || line.status().equals("removed") ? line.status() : current;
+    String text = status.equals("deleted") ? "" : line.body();
+    if (status.equals(current) && text.equals(str(comment, "body"))) return false;
+    if (status.equals("removed")) {
+      if (comment.get("removedBy").isJsonNull()) comment.addProperty("removedBy", "moderator");
+    } else if (status.equals("deleted")) comment.add("removedBy", JsonNull.INSTANCE);
+    comment.addProperty("status", status);
+    comment.addProperty("body", text);
+    comment.addProperty("updatedAt", now);
+    return true;
   }
 
   private JsonObject importedComment(String siteId, String importId) {

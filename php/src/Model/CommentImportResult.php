@@ -7,10 +7,11 @@ namespace CalmLens\Model;
 use CalmLens\CalmLensObject;
 
 /**
- * What an import did: how many comments it `imported`, how many it `skipped` as imported before,
- * and each comment that `failed`, by its source ID, with the error code.
+ * What an import did: how many comments it `imported`, how many imported before it `updated`
+ * (with `update`) or `skipped`, and each comment that `failed`, by its source ID, with the error code.
  *
  * @property-read int $imported
+ * @property-read int $updated
  * @property-read int $skipped
  * @property-read list<CommentImportFailure> $failed
  */

@@ -989,6 +989,10 @@ _IMPORT_ID_MAX_LENGTH = 256
 _COMMENTER_NAME_MAX_LENGTH = 64
 _COMMENT_BODY_MAX_LENGTH = 5_000
 _COMMENT_IMPORT_MAX_LINES = 1_000
+# The earliest time an imported comment may have, 1990 (COMMENT_IMPORT_EARLIEST_CREATED_AT), and how far
+# ahead of the clock it may be (COMMENT_IMPORT_CLOCK_SKEW_MS).
+_COMMENT_IMPORT_EARLIEST_CREATED_AT = 631_152_000_000
+_COMMENT_IMPORT_CLOCK_SKEW_MS = 24 * 60 * 60 * 1000
 _HEX_COLOR = re.compile(r"#[0-9a-fA-F]{6}")
 _EMAIL = re.compile(r"[^\s@]+@[^\s@]+\.[^\s@]+")
 _THREAD_ID = re.compile(r"cthr_[0-9A-Za-z]{20}")
@@ -1928,7 +1932,7 @@ def _check_source_id(value: Any, path: str) -> str:
     return value
 
 
-def _check_import_lines(lines: Any) -> list[dict[str, Any]]:
+def _check_import_lines(lines: Any, now: int) -> list[dict[str, Any]]:
     """An import's lines, as COMMENT_IMPORT_BODY_SCHEMA reads them: 1 to 1,000."""
     if not isinstance(lines, list):
         raise _invalid_field("validation/invalid-type", "comments", lines)
@@ -1966,9 +1970,16 @@ def _check_import_lines(lines: Any) -> list[dict[str, Any]]:
         created_at = line.get("createdAt", _ABSENT)
         if not _is_whole_number(created_at):
             raise _invalid_field("validation/invalid-type", f"{path}.createdAt", created_at)
+        if created_at < _COMMENT_IMPORT_EARLIEST_CREATED_AT:
+            raise _invalid_field("validation/too-small", f"{path}.createdAt", created_at)
+        if created_at > now + _COMMENT_IMPORT_CLOCK_SKEW_MS:
+            raise _invalid_field("validation/invalid-value", f"{path}.createdAt", created_at)
         status = line.get("status")
         status = "published" if status is None else status
         _check_enum(status, f"{path}.status", ("published", "removed", "deleted"))
+        # A line with no text is a deleted placeholder, whatever its status.
+        if not body.strip():
+            status = "deleted"
         checked.append({"id": line_id, "parentId": parent_id, "thread": {"key": key, "url": url, "title": title},
                         "author": {"id": author_id, "name": name, "email": email},
                         "body": body, "createdAt": int(created_at), "status": status})
@@ -4480,19 +4491,29 @@ class MockCalmLensServerClient(CalmLensServerClient):
 
     def _import_comments(self, site_id: str, body: dict[str, Any]) -> dict[str, Any]:
         """``POST /sites/:siteId/comment-imports``, line by line in order, like CommentServerApi.ts:
-        a line imported before is skipped; otherwise its thread is found by key (or created), and a
+        a line imported before is skipped, or with ``update`` corrected (importedCommentChange); a
+        line with no text is a deleted placeholder; otherwise its thread is found by key (or created), and a
         reply whose parent isn't imported in that thread fails with ``comment/parent-not-found``.
         Each source author is a reader of the site for their ID, as if they had signed in with it,
         and so an author."""
-        _reject_unknown_keys(body, "", ("comments", "classify"))
-        lines = _check_import_lines(body.get("comments", _ABSENT))
-        if "classify" in body and not isinstance(body["classify"], bool):
-            raise _invalid_field("validation/invalid-type", "classify", body["classify"])
+        _reject_unknown_keys(body, "", ("comments", "classify", "update"))
+        lines = _check_import_lines(body.get("comments", _ABSENT), self.now())
+        for flag in ("classify", "update"):
+            if flag in body and not isinstance(body[flag], bool):
+                raise _invalid_field("validation/invalid-type", flag, body[flag])
         self._site(site_id)
-        result: dict[str, Any] = {"imported": 0, "skipped": 0, "failed": []}
+        update = body.get("update") is True
+        result: dict[str, Any] = {"imported": 0, "updated": 0, "skipped": 0, "failed": []}
+        seen: set[str] = set()
         for line in lines:
-            if self._imported_comment(site_id, line["id"]) is not None:
-                result["skipped"] += 1
+            existing = self._imported_comment(site_id, line["id"])
+            first = line["id"] not in seen
+            seen.add(line["id"])
+            if existing is not None:
+                if update and first and self._update_imported_comment(existing, line):
+                    result["updated"] += 1
+                else:
+                    result["skipped"] += 1
                 continue
             thread = self._import_thread(site_id, line["thread"], line["createdAt"])
             parent = self._imported_comment(site_id, cast(str, line["parentId"])) if line["parentId"] else None
@@ -4511,6 +4532,24 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 thread["lastCommentAt"] = max(thread["lastCommentAt"] or 0, comment["createdAt"])
             result["imported"] += 1
         return result
+
+    def _update_imported_comment(self, comment: dict[str, Any], line: Mapping[str, Any]) -> bool:
+        """Corrects a comment imported before from its line again, like importedCommentChange, and
+        says whether it changed: an import takes a comment down or deletes it but never brings one
+        back, and a deleted comment stays as it is."""
+        current = comment["status"]
+        if current == "deleted":
+            return False
+        status = line["status"] if line["status"] in ("deleted", "removed") else current
+        text = "" if status == "deleted" else line["body"]
+        if status == current and text == comment["body"]:
+            return False
+        if status == "removed":
+            comment["removedBy"] = comment["removedBy"] or "moderator"
+        elif status == "deleted":
+            comment["removedBy"] = None
+        comment.update(status=status, body=text, updatedAt=self.now())
+        return True
 
     def _imported_comment(self, site_id: str, import_id: str) -> dict[str, Any] | None:
         return next((comment for comment in self._comments.values()

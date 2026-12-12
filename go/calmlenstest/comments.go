@@ -25,16 +25,20 @@ const (
 	siteOriginsMax     = 20
 	// The longest site origin, page URL, thread title, thread key, import ID, commenter name and
 	// comment body the API takes (Site.ts, Comments.ts), in UTF-16 code units.
-	siteOriginMaxLength     = 253
-	httpURLMaxLength        = 2048
-	threadTitleMaxLength    = 300
-	threadKeyMaxLength      = 256
-	importIDMaxLength       = 256
-	commenterNameMaxLength  = 64
-	commentBodyMaxLength    = 5000
-	commentImportMaxLines   = 1000
-	commenterEmailMaxLength = 320
-	themeFontMaxLength      = 100
+	siteOriginMaxLength    = 253
+	httpURLMaxLength       = 2048
+	threadTitleMaxLength   = 300
+	threadKeyMaxLength     = 256
+	importIDMaxLength      = 256
+	commenterNameMaxLength = 64
+	commentBodyMaxLength   = 5000
+	commentImportMaxLines  = 1000
+	// commentImportEarliestCreatedAt is the earliest time an imported comment may have (1990), and
+	// commentImportClockSkewMS how far ahead of the clock it may be (Comments.ts).
+	commentImportEarliestCreatedAt = 631152000000
+	commentImportClockSkewMS       = 24 * 60 * 60 * 1000
+	commenterEmailMaxLength        = 320
+	themeFontMaxLength             = 100
 )
 
 var (
@@ -342,7 +346,7 @@ func checkSourceID(value any, path string) (string, error) {
 
 // checkImportLines checks an import's lines, as COMMENT_IMPORT_BODY_SCHEMA reads them: 1 to
 // 1,000.
-func checkImportLines(value any) ([]importLine, error) {
+func checkImportLines(value any, now int64) ([]importLine, error) {
 	lines, ok := value.([]any)
 	switch {
 	case !ok:
@@ -423,6 +427,12 @@ func checkImportLines(value any) ([]importLine, error) {
 			return nil, validation("validation/invalid-type", path+".createdAt", field(line, "createdAt"))
 		}
 		result.createdAt = int64(line["createdAt"].(float64))
+		if result.createdAt < commentImportEarliestCreatedAt {
+			return nil, validation("validation/too-small", path+".createdAt", line["createdAt"])
+		}
+		if result.createdAt > now+commentImportClockSkewMS {
+			return nil, validation("validation/invalid-value", path+".createdAt", line["createdAt"])
+		}
 		status := any("published")
 		if value, ok := line["status"]; ok {
 			status = value
@@ -671,30 +681,45 @@ func (m *MockServerClient) deleteSite(id string) (any, error) {
 }
 
 // importComments imports lines like the API (CommentServerApi.ts), in order: a line imported
-// before is skipped; otherwise its thread is found by key (or created); a reply whose parent
+// before is skipped, or with update corrected (importedCommentChange); a line with no text is a
+// deleted placeholder; otherwise its thread is found by key (or created); a reply whose parent
 // isn't imported in that thread fails with comment/parent-not-found; and its author is found
 // (or created) as the site's commenter "sso:<author ID>", a reader with an author record of the
 // same ID.
 func (m *MockServerClient) importComments(siteID string, body calmlens.JSON, now int64) (any, error) {
-	if err := rejectUnknownKeys(body, "", []string{"comments", "classify"}); err != nil {
+	if err := rejectUnknownKeys(body, "", []string{"comments", "classify", "update"}); err != nil {
 		return nil, err
 	}
-	lines, err := checkImportLines(field(body, "comments"))
+	lines, err := checkImportLines(field(body, "comments"), now)
 	if err != nil {
 		return nil, err
 	}
-	if classify, ok := body["classify"]; ok {
-		if _, isBool := classify.(bool); !isBool {
-			return nil, validation("validation/invalid-type", "classify", classify)
+	for _, flag := range []string{"classify", "update"} {
+		if value, ok := body[flag]; ok {
+			if _, isBool := value.(bool); !isBool {
+				return nil, validation("validation/invalid-type", flag, value)
+			}
 		}
 	}
 	if _, err = m.findSite(siteID); err != nil {
 		return nil, err
 	}
-	imported, skipped, failed := 0, 0, []any{}
+	update := body["update"] == true
+	imported, updated, skipped, failed := 0, 0, 0, []any{}
+	seen := map[string]bool{}
 	for _, line := range lines {
-		if m.importedComment(siteID, line.id) != nil {
-			skipped++
+		if strings.TrimSpace(line.body) == "" {
+			line.status = "deleted"
+		}
+		existing := m.importedComment(siteID, line.id)
+		first := !seen[line.id]
+		seen[line.id] = true
+		if existing != nil {
+			if update && first && updateImportedComment(existing, line, now) {
+				updated++
+			} else {
+				skipped++
+			}
 			continue
 		}
 		thread := m.importThread(siteID, line)
@@ -728,7 +753,41 @@ func (m *MockServerClient) importComments(siteID string, body calmlens.JSON, now
 		}
 		imported++
 	}
-	return calmlens.JSON{"imported": imported, "skipped": skipped, "failed": failed}, nil
+	return calmlens.JSON{"imported": imported, "updated": updated, "skipped": skipped, "failed": failed}, nil
+}
+
+// updateImportedComment corrects a comment imported before from its line again, like the API's
+// importedCommentChange, and reports whether it changed: an import takes a comment down or deletes
+// it but never brings one back, and a deleted comment stays as it is.
+func updateImportedComment(comment calmlens.JSON, line importLine, now int64) bool {
+	current := text(comment["status"])
+	if current == "deleted" {
+		return false
+	}
+	status := current
+	switch {
+	case line.status == "deleted":
+		status = "deleted"
+	case line.status == "removed":
+		status = "removed"
+	}
+	body := line.body
+	if status == "deleted" {
+		body = ""
+	}
+	if status == current && body == text(comment["body"]) {
+		return false
+	}
+	switch status {
+	case "removed":
+		if comment["removedBy"] == nil {
+			comment["removedBy"] = "moderator"
+		}
+	case "deleted":
+		comment["removedBy"] = nil
+	}
+	comment["status"], comment["body"], comment["updatedAt"] = status, body, now
+	return true
 }
 
 // importedComment is the site's comment imported with source ID importID, or nil.

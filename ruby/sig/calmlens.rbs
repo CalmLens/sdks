@@ -321,7 +321,7 @@ module CalmLens
     def list_authors: (String site_id, ?cursor: String, ?page_size: Integer, ?status: author_status, ?sort: sort, ?request_options: request_options) -> AuthorPage
     def list_uploaders: (String site_id, ?cursor: String, ?page_size: Integer, ?sort: sort, ?request_options: request_options) -> UploaderPage
     def create_picker_token: (String site_id, ?expires_in_seconds: Integer, ?folder_id: String, ?accept: String, ?request_options: request_options) -> PickerToken
-    def import_comments: (String site_id, comments: Array[comment_import_line], ?classify: bool, ?request_options: request_options) -> CommentImportResult
+    def import_comments: (String site_id, comments: Array[comment_import_line], ?classify: bool, ?update: bool, ?request_options: request_options) -> CommentImportResult
   end
 
   class Domains < Resource

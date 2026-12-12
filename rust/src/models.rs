@@ -9550,6 +9550,10 @@ pub struct ImportComments {
     /// Whether to moderate the imported comments.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub classify: Option<bool>,
+    /// Whether to correct comments imported before from their lines again, rather than skip
+    /// them. An import never brings back a comment that is down.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub update: Option<bool>,
 }
 impl ImportComments {
     /// Imports `comments` into site `site_id`.
@@ -9558,11 +9562,18 @@ impl ImportComments {
             site_id: site_id.into(),
             comments,
             classify: None,
+            update: None,
         }
     }
     /// Whether to moderate the imported comments.
     pub fn classify(mut self, value: bool) -> Self {
         self.classify = Some(value);
+        self
+    }
+    /// Whether to correct comments imported before from their lines again, rather than skip
+    /// them. An import never brings back a comment that is down.
+    pub fn update(mut self, value: bool) -> Self {
+        self.update = Some(value);
         self
     }
 }
@@ -9593,6 +9604,8 @@ pub struct CommentImportFailure {
 pub struct CommentImportResult {
     /// Comments imported.
     pub imported: u64,
+    /// Comments imported before and corrected, with `update`.
+    pub updated: u64,
     /// Comments skipped because they were imported before.
     pub skipped: u64,
     /// Comments that failed.

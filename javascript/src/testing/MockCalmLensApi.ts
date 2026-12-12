@@ -1453,7 +1453,12 @@ const checkSourceId = (value: unknown, path: string): string => {
 };
 
 /** An import's lines, as COMMENT_IMPORT_BODY_SCHEMA reads them: 1 to 1,000. */
-const checkImportLines = (lines: unknown): MockImportLine[] => {
+/** The earliest time an imported comment may have (COMMENT_IMPORT_EARLIEST_CREATED_AT): 1990. */
+const COMMENT_IMPORT_EARLIEST_CREATED_AT = Date.UTC(1990, 0, 1);
+/** How far ahead of the clock an imported comment's time may be (COMMENT_IMPORT_CLOCK_SKEW_MS). */
+const COMMENT_IMPORT_CLOCK_SKEW_MS = 24 * 60 * 60 * 1000;
+
+const checkImportLines = (lines: unknown, now: number): MockImportLine[] => {
   if (!Array.isArray(lines)) throw invalidField("validation/invalid-type", "comments", lines);
   if (lines.length < 1) throw invalidField("validation/too-small", "comments", lines);
   if (lines.length > COMMENT_IMPORT_MAX_LINES)
@@ -1494,6 +1499,10 @@ const checkImportLines = (lines: unknown): MockImportLine[] => {
       throw invalidField("validation/too-big", `${path}.body`, line.body);
     if (!Number.isInteger(line.createdAt))
       throw invalidField("validation/invalid-type", `${path}.createdAt`, line.createdAt);
+    if ((line.createdAt as number) < COMMENT_IMPORT_EARLIEST_CREATED_AT)
+      throw invalidField("validation/too-small", `${path}.createdAt`, line.createdAt);
+    if ((line.createdAt as number) > now + COMMENT_IMPORT_CLOCK_SKEW_MS)
+      throw invalidField("validation/invalid-value", `${path}.createdAt`, line.createdAt);
     const status = line.status ?? "published";
     checkEnum(status, `${path}.status`, ["published", "removed", "deleted"]);
     return {
@@ -3724,19 +3733,54 @@ export class MockCalmLensApi {
 
   /**
    * `POST /sites/:siteId/comment-imports`, line by line in order, like CommentServerApi.ts: a line
-   * imported before is skipped; otherwise its thread is found by key (or created), and a reply
-   * whose parent isn't imported in that thread fails with `comment/parent-not-found`. Each source
-   * author is a reader of the site for their ID, as if they had signed in with it, and so an author.
+   * imported before is skipped, or with `update` corrected (importedCommentChange); otherwise its
+   * thread is found by key (or created), and a reply whose parent isn't imported in that thread
+   * fails with `comment/parent-not-found`. A line with no text is a deleted placeholder. Each
+   * source author is a reader of the site for their ID, as if they had signed in with it, and so
+   * an author.
    */
   private importComments(siteId: string, body: Record<string, unknown>): CommentImportResult {
-    rejectUnknownKeys(body, "", ["comments", "classify"]);
-    const lines = checkImportLines(body.comments);
-    if (body.classify !== undefined && typeof body.classify !== "boolean")
-      throw invalidField("validation/invalid-type", "classify", body.classify);
+    rejectUnknownKeys(body, "", ["comments", "classify", "update"]);
+    const lines = checkImportLines(body.comments, this.now());
+    for (const flag of ["classify", "update"] as const)
+      if (body[flag] !== undefined && typeof body[flag] !== "boolean")
+        throw invalidField("validation/invalid-type", flag, body[flag]);
     this.findSite(siteId);
-    const result: CommentImportResult = { imported: 0, skipped: 0, failed: [] };
+    const result: CommentImportResult = { imported: 0, updated: 0, skipped: 0, failed: [] };
+    const seen = new Set<string>();
     for (const line of lines) {
-      if (this.importedComment(siteId, line.id)) {
+      const status = line.body.trim() ? line.status : "deleted";
+      const existing = this.importedComment(siteId, line.id);
+      if (existing && body.update === true && !seen.has(line.id)) {
+        seen.add(line.id);
+        // Takes a comment down or deletes it, never brings one back; a deleted one stays deleted.
+        const next =
+          existing.status === "deleted"
+            ? "deleted"
+            : status === "deleted"
+              ? "deleted"
+              : status === "removed"
+                ? "removed"
+                : existing.status;
+        const text = next === "deleted" ? "" : line.body;
+        if (existing.status === "deleted" || (next === existing.status && text === existing.body)) {
+          result.skipped += 1;
+          continue;
+        }
+        existing.removedBy =
+          next === "removed"
+            ? (existing.removedBy ?? "moderator")
+            : next === "deleted"
+              ? null
+              : existing.removedBy;
+        existing.status = next;
+        existing.body = text;
+        existing.updatedAt = this.now();
+        result.updated += 1;
+        continue;
+      }
+      seen.add(line.id);
+      if (existing) {
         result.skipped += 1;
         continue;
       }
@@ -3754,9 +3798,9 @@ export class MockCalmLensApi {
         parentId: parent?.id ?? null,
         depth: parent ? parent.depth + 1 : 0,
         commenterId: commenter.id,
-        body: line.status === "deleted" ? "" : line.body,
-        status: line.status,
-        removedBy: line.status === "removed" ? "moderator" : null,
+        body: status === "deleted" ? "" : line.body,
+        status,
+        removedBy: status === "removed" ? "moderator" : null,
         featured: false,
         likes: 0,
         source: "imported",

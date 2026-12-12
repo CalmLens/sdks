@@ -329,6 +329,7 @@ module CalmLens
 
   CommentImportResult.declare(
     imported: ["imported", nil],
+    updated: ["updated", nil],
     skipped: ["skipped", nil],
     failed: ["failed", [:array, [:model, "CalmLens::CommentImportResult::Failed"]]]
   )

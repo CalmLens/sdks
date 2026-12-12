@@ -3275,14 +3275,14 @@ public final class CalmLensServerClient implements AutoCloseable {
       return c.decode(c.json("POST", "/sites/" + id(siteId) + "/picker-tokens", null, encode(params)), PickerToken.class);
     }
 
-    /** @param siteId the site @param params up to 1,000 comments, parents before their replies @return how many were imported and skipped, and which failed */
+    /** @param siteId the site @param params up to 1,000 comments, parents before their replies @return how many were imported, updated and skipped, and which failed */
     public CommentImportResult importComments(String siteId, CommentImportParams params) { return importComments(siteId, params, null); }
 
     /**
      * @param siteId the site
      * @param params up to 1,000 comments, parents before their replies
      * @param requestOptions deadlines, retries, headers and an idempotency key for this call
-     * @return how many were imported and skipped, and which failed
+     * @return how many were imported, updated and skipped, and which failed
      */
     public CommentImportResult importComments(String siteId, CommentImportParams params, @Nullable RequestOptions requestOptions) {
       CalmLensServerClient c = with(requestOptions, "sites.importComments");

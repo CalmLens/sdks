@@ -69,12 +69,15 @@ rest, spent outside CalmLens: a baseline for your network.`,
   },
   comments: {
     usage:
-      "calmlens comments import --site <siteId> --from openweb|disqus|wordpress <file>... [--classify]",
+      "calmlens comments import --site <siteId> --from openweb|disqus|wordpress <file>... [--classify] [--update] [--truncate]",
     description: `Import comments into a CalmLens Comments site from an OpenWeb export (CSV; give
 each export window's file), a Disqus export (XML) or a WordPress export (WXR),
-parents before replies, in batches of up to 1,000. Comments the site already
-has are skipped. Progress is saved beside the first file, so running the same
-command again after an interruption carries on where it stopped.`,
+parents before replies, in batches of up to 1,000 (100 with --classify).
+Comments the site already has are skipped, or corrected with --update. A
+comment over 5,000 characters stops the import before anything is sent, unless
+--truncate cuts it to fit; a comment with no text becomes a deleted placeholder.
+Progress is saved beside the first file, so running the same command again
+after an interruption carries on where it stopped.`,
   },
   media: {
     usage:
@@ -169,6 +172,17 @@ const OPTIONS: CliOption[] = [
     flag: "--classify",
     description:
       "Moderate each imported comment as an upload, billed as one (default: keep each comment's status)",
+    commands: ["comments"],
+  },
+  {
+    flag: "--update",
+    description:
+      "Apply the export's text and status to comments imported before (default: skip them). It never brings back a comment that is down",
+    commands: ["comments"],
+  },
+  {
+    flag: "--truncate",
+    description: "Cut comments over 5,000 characters to fit (default: stop and list them)",
     commands: ["comments"],
   },
   {

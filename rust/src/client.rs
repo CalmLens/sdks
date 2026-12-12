@@ -2684,7 +2684,7 @@ impl SitesClient<'_> {
     }
     /// Imports up to 1,000 comments from another comment system, with their threads, replies
     /// and authors, parents before their replies. Comments imported before are skipped, so a
-    /// failed import can be sent again.
+    /// failed import can be sent again, or corrected with `update`.
     pub async fn import_comments(&self, options: ImportComments) -> Result<CommentImportResult> {
         let path = format!("{}/comment-imports", Self::path(&options.site_id)?);
         let request = self

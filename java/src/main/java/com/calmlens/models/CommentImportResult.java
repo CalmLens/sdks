@@ -8,6 +8,7 @@ import java.util.List;
  */
 public final class CommentImportResult extends CalmLensObject {
   @Required private Integer imported;
+  @Required private Integer updated;
   @Required private Integer skipped;
   @Required private List<CommentImportFailure> failed;
 
@@ -15,6 +16,9 @@ public final class CommentImportResult extends CalmLensObject {
 
   /** @return comments imported */
   public int getImported() { return required(imported, "imported"); }
+
+  /** @return comments imported before, corrected with update */
+  public int getUpdated() { return required(updated, "updated"); }
 
   /** @return comments imported before, skipped */
   public int getSkipped() { return required(skipped, "skipped"); }

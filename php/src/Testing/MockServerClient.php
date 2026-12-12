@@ -4261,6 +4261,9 @@ final class MockServerClient
     private const COMMENT_BODY_MAX_LENGTH = 5000;
     /** The most lines an import takes, like the API's. */
     private const COMMENT_IMPORT_MAX_LINES = 1000;
+    /** The earliest time an imported comment may have (1990), and how far ahead of the clock it may be, like the API's. */
+    private const COMMENT_IMPORT_EARLIEST_CREATED_AT = 631152000000;
+    private const COMMENT_IMPORT_CLOCK_SKEW_MS = 24 * 60 * 60 * 1000;
     private const COMMENT_STATUSES = ['published', 'limited', 'pending', 'removed', 'deleted'];
     private const COMMENT_PREMODERATIONS = ['off', 'new-commenters', 'all'];
     private const COMMENT_SORTS = ['newest', 'oldest', 'top'];
@@ -4512,12 +4515,12 @@ final class MockServerClient
 
     /**
      * An import's lines, as the API's schema reads them: 1 to 1,000, each with its thread and
-     * author, its status `published` unless it says otherwise.
+     * author, its status `published` unless it says otherwise, and `deleted` when it has no text.
      *
      * @return list<array{id: string, parentId: ?string, thread: array{key: string, url: ?string, title: ?string},
      *     author: array{id: string, name: string, email: ?string}, body: string, createdAt: int, status: string}>
      */
-    private static function checkImportLines(mixed $lines): array
+    private static function checkImportLines(mixed $lines, int $now): array
     {
         if (!is_array($lines) || !array_is_list($lines)) {
             self::refuse('validation/invalid-type', 'comments', $lines);
@@ -4562,7 +4565,16 @@ final class MockServerClient
             if (!is_int($createdAt)) {
                 self::refuse('validation/invalid-type', "$path.createdAt", $createdAt);
             }
+            if ($createdAt < self::COMMENT_IMPORT_EARLIEST_CREATED_AT) {
+                self::invalid('validation/too-small', "$path.createdAt", $createdAt);
+            }
+            if ($createdAt > $now + self::COMMENT_IMPORT_CLOCK_SKEW_MS) {
+                self::invalid('validation/invalid-value', "$path.createdAt", $createdAt);
+            }
             $status = self::checkEnum($line['status'] ?? 'published', "$path.status", ['published', 'removed', 'deleted']);
+            if (preg_match('/^[\s\x{FEFF}]*$/Du', $body)) {
+                $status = 'deleted';
+            }
             $checked[] = ['id' => $id, 'parentId' => $parentId, 'thread' => ['key' => $key, 'url' => $url, 'title' => $title],
                 'author' => ['id' => $authorId, 'name' => $name, 'email' => $email],
                 'body' => $body, 'createdAt' => $createdAt, 'status' => $status];
@@ -4950,22 +4962,34 @@ final class MockServerClient
 
     /**
      * `POST /sites/:siteId/comment-imports`, line by line in order, like the API: a line imported
-     * before is skipped; otherwise its thread is found by key (or created), and a reply whose
+     * before is skipped, or with `update` corrected (importedCommentChange); a line with no text is
+     * a deleted placeholder; otherwise its thread is found by key (or created), and a reply whose
      * parent isn't imported in that thread fails with `comment/parent-not-found`. Each source
      * author is a reader of the site for their ID, as if they had signed in with it, and so an author.
      */
     private function importComments(string $siteId, array $json): array
     {
-        self::rejectUnknownKeys($json, '', ['comments', 'classify']);
-        $lines = self::checkImportLines(self::member($json, 'comments'));
-        if (array_key_exists('classify', $json) && !is_bool($json['classify'])) {
-            self::invalid('validation/invalid-type', 'classify', $json['classify']);
+        self::rejectUnknownKeys($json, '', ['comments', 'classify', 'update']);
+        $lines = self::checkImportLines(self::member($json, 'comments'), ($this->now)());
+        foreach (['classify', 'update'] as $flag) {
+            if (array_key_exists($flag, $json) && !is_bool($json[$flag])) {
+                self::invalid('validation/invalid-type', $flag, $json[$flag]);
+            }
         }
         $this->site($siteId);
-        $result = ['imported' => 0, 'skipped' => 0, 'failed' => []];
+        $update = ($json['update'] ?? null) === true;
+        $result = ['imported' => 0, 'updated' => 0, 'skipped' => 0, 'failed' => []];
+        $seen = [];
         foreach ($lines as $line) {
-            if ($this->importedComment($siteId, $line['id']) !== null) {
-                $result['skipped']++;
+            $first = !isset($seen[$line['id']]);
+            $seen[$line['id']] = true;
+            $existing = $this->importedComment($siteId, $line['id']);
+            if ($existing !== null) {
+                if ($update && $first && $this->updateImportedComment($existing, $line)) {
+                    $result['updated']++;
+                } else {
+                    $result['skipped']++;
+                }
                 continue;
             }
             $threadId = $this->importThread($siteId, $line['thread'], $line['createdAt']);
@@ -4988,6 +5012,31 @@ final class MockServerClient
             $result['imported']++;
         }
         return $result;
+    }
+
+    /**
+     * Corrects a comment imported before from its line again, like importedCommentChange, and says
+     * whether it changed: an import takes a comment down or deletes it but never brings one back,
+     * and a deleted comment stays as it is.
+     */
+    private function updateImportedComment(array $comment, array $line): bool
+    {
+        $current = $comment['status'];
+        if ($current === 'deleted') {
+            return false;
+        }
+        $status = in_array($line['status'], ['deleted', 'removed'], true) ? $line['status'] : $current;
+        $body = $status === 'deleted' ? '' : $line['body'];
+        if ($status === $current && $body === $comment['body']) {
+            return false;
+        }
+        $removedBy = match ($status) {
+            'removed' => $comment['removedBy'] ?? 'moderator',
+            'deleted' => null,
+            default => $comment['removedBy'],
+        };
+        $this->comments[$comment['id']] = ['status' => $status, 'body' => $body, 'removedBy' => $removedBy, 'updatedAt' => ($this->now)()] + $comment;
+        return true;
     }
 
     private function importedComment(string $siteId, string $importId): ?array

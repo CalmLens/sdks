@@ -188,6 +188,7 @@ module CalmLens
   end
   class CommentImportResult < Model
     def imported: () -> Integer
+    def updated: () -> Integer
     def skipped: () -> Integer
     def failed: () -> Array[CommentImportResult::Failed]
   end

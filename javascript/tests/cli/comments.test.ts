@@ -10,6 +10,7 @@ import {
   convertDisqus,
   convertOpenWeb,
   convertWordPress,
+  htmlToText,
   parseCsv,
   sendCommentImport,
   wordPressCommenterId,
@@ -219,6 +220,22 @@ describe("WordPress", () => {
       <wp:comment_parent>0</wp:comment_parent>
     </wp:comment>
     <wp:comment>
+      <wp:comment_id>12</wp:comment_id>
+      <wp:comment_author><![CDATA[Bot]]></wp:comment_author>
+      <wp:comment_date_gmt><![CDATA[2024-03-05 09:00:00]]></wp:comment_date_gmt>
+      <wp:comment_content><![CDATA[Agreed, buy]]></wp:comment_content>
+      <wp:comment_approved><![CDATA[1]]></wp:comment_approved>
+      <wp:comment_parent>10</wp:comment_parent>
+    </wp:comment>
+    <wp:comment>
+      <wp:comment_id>13</wp:comment_id>
+      <wp:comment_author><![CDATA[Held]]></wp:comment_author>
+      <wp:comment_date_gmt><![CDATA[2024-03-06 09:00:00]]></wp:comment_date_gmt>
+      <wp:comment_content><![CDATA[Waiting]]></wp:comment_content>
+      <wp:comment_approved><![CDATA[0]]></wp:comment_approved>
+      <wp:comment_parent>0</wp:comment_parent>
+    </wp:comment>
+    <wp:comment>
       <wp:comment_id>11</wp:comment_id>
       <wp:comment_author><![CDATA[Gone]]></wp:comment_author>
       <wp:comment_date_gmt><![CDATA[2024-03-04 09:00:00]]></wp:comment_date_gmt>
@@ -230,10 +247,11 @@ describe("WordPress", () => {
 </channel>
 </rss>`;
 
-  test("converts each post's comments, parents before replies, without pingbacks", () => {
+  test("converts each post's comments, parents before replies, without pingbacks or spam", () => {
     const { lines, skipped } = convertWordPress(wxr);
-    expect(ids(lines)).toEqual(["7", "8", "10", "11"]);
-    expect(skipped).toBe(1);
+    expect(ids(lines)).toEqual(["7", "8", "11", "13"]);
+    // The pingback, the spam and the reply to it.
+    expect(skipped).toBe(3);
     expect(lines[1]).toEqual({
       id: "8",
       parentId: "7",
@@ -248,8 +266,8 @@ describe("WordPress", () => {
       status: "published",
     });
     expect(lines[0]?.author.id).toBe("wp-user-1");
-    expect(lines[2]?.status).toBe("removed");
-    expect(lines[3]?.status).toBe("deleted");
+    expect(lines[2]?.status).toBe("deleted");
+    expect(lines[3]?.status).toBe("removed");
   });
 });
 
@@ -288,6 +306,7 @@ describe("sendCommentImport", () => {
     const sent: { first: string | undefined; size: number; classify?: boolean }[] = [];
     const ok = (count: number): CommentImportResult => ({
       imported: count,
+      updated: 0,
       skipped: 0,
       failed: [],
     });
@@ -298,13 +317,13 @@ describe("sendCommentImport", () => {
           site: "site_1",
           from: "openweb",
           lines,
-          classify: true,
           statePath,
-          send: async ({ comments, classify }) => {
+          send: async ({ comments }) => {
             if (sent.length === 1) throw new Error("connection reset");
-            sent.push({ first: comments[0]?.id, size: comments.length, classify });
+            sent.push({ first: comments[0]?.id, size: comments.length });
             return {
               imported: comments.length - 1,
+              updated: 0,
               skipped: 0,
               failed: [{ id: "c5", code: "comment/invalid" }],
             };
@@ -322,7 +341,12 @@ describe("sendCommentImport", () => {
         send: async ({ comments }) => {
           sent.push({ first: comments[0]?.id, size: comments.length });
           return comments[0]?.id === "c2000"
-            ? { imported: 499, skipped: 0, failed: [{ id: "c2499", code: "comment/invalid" }] }
+            ? {
+                imported: 499,
+                updated: 0,
+                skipped: 0,
+                failed: [{ id: "c2499", code: "comment/invalid" }],
+              }
             : ok(comments.length);
         },
       });
@@ -333,6 +357,7 @@ describe("sendCommentImport", () => {
       // The totals cover the interrupted run's batch too.
       expect(result).toEqual({
         imported: 2_498,
+        updated: 0,
         skipped: 0,
         failed: [
           { id: "c5", code: "comment/invalid" },
@@ -369,12 +394,101 @@ describe("sendCommentImport", () => {
         statePath,
         send: async ({ comments }) => {
           firsts.push(comments[0]?.id);
-          return { imported: comments.length, skipped: 0, failed: [] };
+          return { imported: comments.length, updated: 0, skipped: 0, failed: [] };
         },
       });
       expect(firsts).toEqual(["c0", "c1000", "c2000"]);
     } finally {
       await rm(directory, { recursive: true, force: true });
     }
+  });
+
+  test("sends 100 a batch when classifying, and update with each batch, counting updates", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "calmlens-import-"));
+    try {
+      const sent: { size: number; classify?: boolean; update?: boolean }[] = [];
+      const result = await sendCommentImport({
+        site: "site_1",
+        from: "openweb",
+        lines: lines.slice(0, 250),
+        classify: true,
+        update: true,
+        statePath: join(directory, "state.json"),
+        send: async ({ comments, classify, update }) => {
+          sent.push({ size: comments.length, classify, update });
+          return { imported: 0, updated: comments.length, skipped: 0, failed: [] };
+        },
+      });
+      expect(sent).toEqual([
+        { size: 100, classify: true, update: true },
+        { size: 100, classify: true, update: true },
+        { size: 50, classify: true, update: true },
+      ]);
+      expect(result.updated).toBe(250);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("conversion checks", () => {
+  const openWeb = (rows: string[], header = "MessageID,PostID,Content,WrittenAt,MessageStatus") =>
+    convertOpenWeb([header, ...rows].join("\n"));
+
+  test("reads OpenWeb's MessageStatus: rejected and spam are removed, deleted is deleted", () => {
+    const { lines, warnings } = openWeb([
+      "m1,p1,Fine,1700000000,approved",
+      "m2,p1,Rejected,1700000001,rejected",
+      "m3,p1,Spam,1700000002,spam",
+      "m4,p1,Gone,1700000003,deleted",
+    ]);
+    expect(lines.map((line) => [line.id, line.status, line.body])).toEqual([
+      ["m1", "published", "Fine"],
+      ["m2", "removed", "Rejected"],
+      ["m3", "removed", "Spam"],
+      ["m4", "deleted", ""],
+    ]);
+    expect(warnings).toEqual([]);
+  });
+
+  test("warns when an OpenWeb export has no status column, or a status it doesn't know", () => {
+    expect(openWeb(["m1,p1,Hi,1700000000"], "MessageID,PostID,Content,WrittenAt").warnings).toEqual(
+      [expect.stringContaining("no status column")],
+    );
+    const { lines, warnings } = openWeb(["m1,p1,Hi,1700000000,quarantined"]);
+    expect(lines[0]?.status).toBe("published");
+    expect(warnings).toEqual([expect.stringContaining('"quarantined"')]);
+  });
+
+  test("imports a comment with no text as a deleted placeholder that keeps its replies", () => {
+    const conversion = openWeb(
+      ["m1,p1,<p></p>,1700000000,approved", "m2,p1,Reply,1700000001,approved"],
+      "MessageID,PostID,Content,WrittenAt,MessageStatus",
+    );
+    expect(conversion.empty).toBe(1);
+    expect(conversion.lines[0]).toMatchObject({ id: "m1", status: "deleted", body: "" });
+  });
+
+  test("lists comments over 5,000 characters, cutting them only when asked", () => {
+    // An emoji is two UTF-16 code units, as the API counts length; a cut never splits one.
+    const long = `${"a".repeat(4_999)}😀tail`;
+    const csv = ["MessageID,PostID,Content,WrittenAt", `m1,p1,${long},1700000000`].join("\n");
+    const whole = convertOpenWeb(csv);
+    expect(whole.tooLong).toEqual(["m1"]);
+    expect(whole.lines[0]?.body).toBe(long);
+    const cut = convertOpenWeb(csv, { truncate: true });
+    expect(cut.tooLong).toEqual(["m1"]);
+    expect(cut.lines[0]?.body).toBe("a".repeat(4_999));
+  });
+
+  test("keeps blocks apart, links' addresses and CalmLens test inputs when reading HTML", () => {
+    const code = `<!calmlens-test ${"a".repeat(32)} ${"b".repeat(40)}>`;
+    expect(
+      htmlToText(
+        `See <a href="https://example.test/guide">the guide</a>.<blockquote>Oil sparingly.</blockquote><ul><li>One</li><li>Two</li></ul>`,
+      ),
+    ).toBe("See the guide (https://example.test/guide).\n\nOil sparingly.\n\nOne\n\nTwo");
+    expect(htmlToText(code)).toBe(code);
+    expect(htmlToText(`<p>${code}</p>`)).toBe(code);
   });
 });

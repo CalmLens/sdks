@@ -399,11 +399,13 @@ func (o CommentImportLine) MarshalJSON() ([]byte, error) {
 }
 
 // ImportCommentsOptions imports up to 1,000 comments into a site, parents before their
-// replies. Classify moderates the imported comments like new ones.
+// replies. Classify moderates the imported comments like new ones. Update corrects comments
+// imported before from their lines again, rather than skipping them.
 type ImportCommentsOptions struct {
 	SiteID   string              `json:"siteId"`
 	Comments []CommentImportLine `json:"comments"`
 	Classify *bool               `json:"classify,omitempty"`
+	Update   *bool               `json:"update,omitempty"`
 	Params   `json:"-"`
 }
 
@@ -436,13 +438,15 @@ type CommentImportFailure struct {
 	Code string `json:"code"`
 }
 
-// CommentImportResult counts an import's comments: Imported were added, Skipped were imported
-// before, and Failed couldn't be added.
+// CommentImportResult counts an import's comments: Imported were added, Updated were imported
+// before and corrected, Skipped were imported before (unchanged), and Failed couldn't be added.
 type CommentImportResult struct {
 	responseJSON
-	Imported int                    `json:"imported"`
-	Skipped  int                    `json:"skipped"`
-	Failed   []CommentImportFailure `json:"failed"`
+	Imported int `json:"imported"`
+	// Updated is how many comments imported before were corrected (with Update).
+	Updated int                    `json:"updated"`
+	Skipped int                    `json:"skipped"`
+	Failed  []CommentImportFailure `json:"failed"`
 	APIResource
 }
 
@@ -765,7 +769,8 @@ func (s *SitesService) ListUploaders(ctx context.Context, options ListSiteUpload
 }
 
 // ImportComments imports up to 1,000 comments from another comment system, parents before their
-// replies. Comments imported before are skipped, so a failed import can be sent again.
+// replies. Comments imported before are skipped, so a failed import can be sent again, or
+// corrected with Update.
 func (s *SitesService) ImportComments(ctx context.Context, options ImportCommentsOptions) (*CommentImportResult, error) {
 	ctx, paramsErr := withCall(ctx, "sites.importComments", options.Params)
 	if paramsErr != nil {
@@ -778,7 +783,8 @@ func (s *SitesService) ImportComments(ctx context.Context, options ImportComment
 	body := struct {
 		Comments []CommentImportLine `json:"comments"`
 		Classify *bool               `json:"classify,omitempty"`
-	}{options.Comments, options.Classify}
+		Update   *bool               `json:"update,omitempty"`
+	}{options.Comments, options.Classify, options.Update}
 	var result CommentImportResult
 	if err = s.c.request(ctx, "POST", path, nil, body, &result); err != nil {
 		return nil, err

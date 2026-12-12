@@ -2000,6 +2000,8 @@ class CommentImportFailure(CalmLensObject):
 
 class CommentImportResult(CalmLensObject):
     imported: int
+    #: Comments imported before, corrected with ``update``.
+    updated: int
     #: Comments imported before, skipped.
     skipped: int
     failed: List[CommentImportFailure]
