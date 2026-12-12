@@ -1,10 +1,11 @@
 <script lang="ts">
   // Mounts one of the shared asset viewers (preview) into its element; the named viewer
   // components wrap it.
-  import { onMount } from "svelte";
-  import { ASSET_VIEWERS, type AssetViewer, type AssetViewerName } from "../ui.js";
+  import { onMount, untrack } from "svelte";
+  import { ASSET_VIEWERS, type AssetViewer, type AssetViewerName, renderViewerPreview } from "../ui.js";
 
   let { kind, ...options }: { kind: AssetViewerName } & Record<string, unknown> = $props();
+  const preview = untrack(() => renderViewerPreview(kind, options as never));
   let root: HTMLElement | undefined = $state();
   let viewer: AssetViewer<never> | undefined;
 
@@ -21,5 +22,4 @@
   });
 </script>
 
-<!-- The viewer owns the element's children; Svelte renders none. -->
-<div bind:this={root} class="calmlens-viewer" data-kind={kind}></div>
+<div bind:this={root} class="calmlens-viewer" data-kind={kind}>{@html preview}</div>

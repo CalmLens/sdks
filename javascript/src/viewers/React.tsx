@@ -3,7 +3,8 @@
 // `CalmLensSpreadsheetViewer`. Each mounts the shared viewer from `calmlens/ui` into its element
 // once it is in the page.
 
-import { type CSSProperties, type HTMLAttributes, useEffect, useRef } from "react";
+import { type CSSProperties, type HTMLAttributes, useEffect, useRef, useState } from "react";
+import { renderViewerPreview } from "../ui/ServerPreview";
 import { CALMLENS_STYLES, CALMLENS_STYLES_ID } from "../ui/Styles";
 import {
   ASSET_VIEWERS,
@@ -40,6 +41,8 @@ function Viewer<K extends AssetViewerName>({
   const root = useRef<HTMLDivElement>(null);
   const viewer = useRef<AssetViewer<AssetViewerOptionsByKind[K]>>(undefined);
   const latest = useRef(options);
+  // Freeze the initial HTML. The mounted widget owns subsequent updates.
+  const [preview] = useState(() => renderViewerPreview(kind, options));
   latest.current = options;
 
   useEffect(() => {
@@ -60,10 +63,10 @@ function Viewer<K extends AssetViewerName>({
           {CALMLENS_STYLES}
         </style>
       )}
-      {/* The viewer owns the element's children; React renders none. */}
       <div
         {...attributes}
         ref={root}
+        dangerouslySetInnerHTML={{ __html: preview }}
         className={className ? `calmlens-viewer ${className}` : "calmlens-viewer"}
         data-kind={kind}
       />

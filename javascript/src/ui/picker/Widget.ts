@@ -12,12 +12,15 @@ import {
   PickerApiError,
   type PickerFetch,
   type PickerFolder,
+  type PickerPage,
   type PickerTokenSource,
 } from "./Api";
 
 export interface MediaPickerOptions {
   /** The site's ID, `site_…`, whose assets are listed. */
   site: string;
+  /** A first page already authorized for this reader, site, folder and filter. */
+  initialPage?: PickerPage;
   /** A picker token from your server (`sites.createPickerToken`). */
   token?: string;
   /** Returns a fresh picker token from your server, when there's no `token` and once it expires. */
@@ -53,6 +56,7 @@ export interface MediaPickerOptions {
 /** Every option the picker reads; the bindings pass anything else to the element. */
 export const MEDIA_PICKER_OPTION_NAMES = [
   "site",
+  "initialPage",
   "token",
   "getToken",
   "tokenUrl",
@@ -224,9 +228,13 @@ class Picker implements MediaPicker {
       el("div", { class: "calmlens-picker__more" }, [this.#status, this.#retry, this.#more]),
       el("div", { class: "calmlens-picker__footer" }, [this.#count, this.#cancel, this.#confirm]),
     );
-    this.#renderChrome();
     this.#applyTheme();
-    void this.#load();
+    if (options.initialPage) {
+      this.#items = [...options.initialPage.items];
+      this.#folders = [...options.initialPage.folders];
+      this.#cursor = options.initialPage.nextCursor;
+      this.#renderAll();
+    } else void this.#load();
   }
 
   #applyTheme() {

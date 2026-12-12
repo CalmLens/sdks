@@ -14,6 +14,7 @@ export type { HlsLoader, PdfLoaders } from "./ui/MediaLibraries";
 export { enableHls, enablePdf } from "./ui/MediaLibraries";
 export { MediaStreamPlayer } from "./ui/MediaStream";
 export * from "./ui/picker";
+export * from "./ui/ServerPreview";
 export * from "./ui/SiteTheme";
 export * from "./ui/ThemeColors";
 export * from "./ui/viewers";

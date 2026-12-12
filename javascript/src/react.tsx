@@ -1,4 +1,5 @@
 "use client";
+
 // React components for uploads and assets: `CalmLensUploader`, `CalmLensAsset` and the
 // `useCalmLensUpload` hook for your own upload UI. They also work in Preact through
 // `preact/compat`.
@@ -52,6 +53,7 @@ import {
   useCalmLensUpload as useSharedCalmLensUpload,
   useUploadSnapshot,
 } from "./ui/ReactUpload";
+import { renderViewerPreview } from "./ui/ServerPreview";
 import { CALMLENS_STYLES, CALMLENS_STYLES_ID } from "./ui/Styles";
 import type { UploadFile } from "./ui/UploadController";
 import { syncUploaderTheme, uploaderThemeKey } from "./ui/UploaderTheme";
@@ -714,6 +716,14 @@ export function CalmLensAsset(props: CalmLensAssetProps) {
             {messages.openDocument}
           </a>
         </>
+      )}
+      {!mounted && (view.kind === "text" || view.kind === "spreadsheet") && (
+        <div
+          className="calmlens-asset__viewer"
+          dangerouslySetInnerHTML={{
+            __html: renderViewerPreview(view.kind, getMountedViewerOptions(options, session)),
+          }}
+        />
       )}
       {/* The viewer owns this element's children; React renders none. */}
       {viewerKind && <div ref={viewerRoot} className="calmlens-asset__viewer" />}

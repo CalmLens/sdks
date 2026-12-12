@@ -2,6 +2,7 @@ import type { Component, Snippet } from "svelte";
 import type {
   AssetProps,
   CalmLensProvidedOptions,
+  CommentsInitialPage,
   CommentsWidgetOptions,
   CalmLensUpload as CoreCalmLensUpload,
   UploadControllerOptions as CoreUploadControllerOptions,
@@ -65,7 +66,9 @@ export declare const CalmLensAsset: Component<
  * server's commenter `token` or `getToken`, or by email), likes, reports, live updates and the
  * commenter's own account.
  */
-export declare const CalmLensComments: Component<CommentsWidgetOptions>;
+export declare const CalmLensComments: Component<
+  CommentsWidgetOptions & { initialPage?: CommentsInitialPage }
+>;
 
 /**
  * A responsive image for an asset URL: `srcset` at several widths through the CDN's transforms,

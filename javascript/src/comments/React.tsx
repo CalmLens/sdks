@@ -3,65 +3,14 @@
 // into its element once it is in the page.
 
 import { type CSSProperties, type HTMLAttributes, useEffect, useRef, useState } from "react";
-import {
-  COMMENTS_OPTION_NAMES,
-  type CommentsMessages,
-  formatCommentsMessage,
-  resolveCommentsMessages,
-} from "../ui/comments";
+import { COMMENTS_OPTION_NAMES, type CommentsMessages } from "../ui/comments";
 import {
   type CommentsWidget,
   type CommentsWidgetOptions,
   createCommentsWidget,
 } from "../ui/comments/Widget";
+import { type CommentsInitialPage, renderCommentsPreview } from "../ui/ServerPreview";
 import { CALMLENS_STYLES, CALMLENS_STYLES_ID } from "../ui/Styles";
-
-interface PublicComment {
-  id: string;
-  author: { name: string };
-  body: string | null;
-  status: string;
-  replies?: readonly PublicComment[];
-}
-
-/** A public first page, read without a commenter's session. */
-export interface CommentsInitialPage {
-  thread: { commentCount: number };
-  comments: readonly PublicComment[];
-}
-
-function commentList(comments: readonly PublicComment[], messages: CommentsMessages, depth = 0) {
-  return (
-    <ol className="calmlens-comments__list" data-depth={depth}>
-      {comments.map((comment) => {
-        const visible =
-          comment.body !== null && (comment.status === "published" || comment.status === "limited");
-        if (!visible && !comment.replies?.length) return null;
-        const author = visible
-          ? comment.author.name
-          : comment.status === "deleted"
-            ? messages.deletedPlaceholder
-            : messages.removedPlaceholder;
-        return (
-          <li key={comment.id}>
-            <article
-              className="calmlens-comment"
-              aria-label={author}
-              data-comment-id={comment.id}
-              data-status={comment.status}
-            >
-              <header className="calmlens-comment__header">
-                <span className="calmlens-comment__author">{author}</span>
-              </header>
-              {visible && <p className="calmlens-comment__body">{comment.body}</p>}
-            </article>
-            {comment.replies?.length ? commentList(comment.replies, messages, depth + 1) : null}
-          </li>
-        );
-      })}
-    </ol>
-  );
-}
 
 /** The public, read-only part of a thread. No browser or API access required. */
 export function CalmLensCommentsPreview({
@@ -73,24 +22,18 @@ export function CalmLensCommentsPreview({
   messages?: Partial<CommentsMessages>;
   unstyled?: boolean;
 }) {
-  const m = resolveCommentsMessages(messages);
-  const count = page.thread.commentCount;
   return (
-    <div className="calmlens-comments">
+    <>
       {!unstyled && (
         <style href={CALMLENS_STYLES_ID} precedence="calmlens">
           {CALMLENS_STYLES}
         </style>
       )}
-      <div className="calmlens-comments__content">
-        <div className="calmlens-comments__header">
-          <h2 className="calmlens-comments__title">
-            {count === 1 ? m.commentCountOne : formatCommentsMessage(m.commentCount, { count })}
-          </h2>
-        </div>
-        {commentList(page.comments, m)}
-      </div>
-    </div>
+      <div
+        className="calmlens-comments"
+        dangerouslySetInnerHTML={{ __html: renderCommentsPreview(page, messages) }}
+      />
+    </>
   );
 }
 

@@ -11,6 +11,7 @@ import {
   useEffect,
   useImperativeHandle,
   useRef,
+  useState,
   type VideoHTMLAttributes,
 } from "react";
 import {
@@ -26,6 +27,7 @@ import {
   type MediaPicker,
   type MediaPickerOptions,
 } from "../ui/picker/Widget";
+import { renderPickerPreview } from "../ui/ServerPreview";
 import { CALMLENS_STYLES, CALMLENS_STYLES_ID } from "../ui/Styles";
 import { getVideoView, type VideoOptions } from "../ui/Video";
 
@@ -215,6 +217,8 @@ export function CalmLensMediaPicker(props: CalmLensMediaPickerProps) {
   const root = useRef<HTMLDivElement>(null);
   const picker = useRef<MediaPicker>(undefined);
   const latest = useRef(options as unknown as MediaPickerOptions);
+  // Freeze the initial HTML. The mounted widget owns subsequent updates.
+  const [preview] = useState(() => renderPickerPreview(latest.current));
   latest.current = options as unknown as MediaPickerOptions;
 
   useEffect(() => {
@@ -230,10 +234,10 @@ export function CalmLensMediaPicker(props: CalmLensMediaPickerProps) {
   return (
     <>
       <Stylesheet unstyled={unstyled} />
-      {/* The picker owns the element's children; React renders none. */}
       <div
         {...attributes}
         ref={root}
+        dangerouslySetInnerHTML={{ __html: preview }}
         className={className ? `calmlens-picker ${className}` : "calmlens-picker"}
       />
     </>

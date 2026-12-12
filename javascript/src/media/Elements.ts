@@ -11,7 +11,7 @@ import {
 } from "../ui/Image";
 import { MediaStreamPlayer } from "../ui/MediaStream";
 import type { CalmLensMessages } from "../ui/Messages";
-import type { PickedAsset, PickerFetch, PickerTokenSource } from "../ui/picker/Api";
+import type { PickedAsset, PickerFetch, PickerPage, PickerTokenSource } from "../ui/picker/Api";
 import { createMediaPicker, type MediaPicker, type MediaPickerOptions } from "../ui/picker/Widget";
 import type { SiteTheme } from "../ui/SiteTheme";
 import { getVideoView } from "../ui/Video";
@@ -283,6 +283,8 @@ export class CalmLensMediaPickerElement extends BaseElement {
   ];
 
   #picker?: MediaPicker;
+  /** Set before connection. The first mount consumes this page. */
+  declare initialPage?: PickerPage;
   #getToken?: PickerTokenSource;
   #messages?: Partial<CalmLensMessages>;
   #theme?: SiteTheme | null;
@@ -331,6 +333,7 @@ export class CalmLensMediaPickerElement extends BaseElement {
       this.dispatchEvent(new CustomEvent(name, { detail, bubbles: true }));
     return {
       site: this.getAttribute("site") ?? "",
+      initialPage: this.initialPage,
       token: this.getAttribute("token") ?? undefined,
       tokenUrl: this.getAttribute("token-url") ?? undefined,
       getToken: this.#getToken,
@@ -365,7 +368,10 @@ export class CalmLensMediaPickerElement extends BaseElement {
   #update() {
     if (!this.isConnected || !this.getAttribute("site")) return;
     if (this.#picker) this.#picker.update(this.#options());
-    else this.#picker = createMediaPicker(this, this.#options());
+    else {
+      this.#picker = createMediaPicker(this, this.#options());
+      this.initialPage = undefined;
+    }
   }
 }
 

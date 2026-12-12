@@ -19,6 +19,7 @@
     isImageReady,
     isMountedViewerKind,
     MediaStreamPlayer,
+    renderViewerPreview,
     resolveMessages,
   } from "../ui.js";
   import Icon from "./Icon.svelte";
@@ -316,6 +317,8 @@
   {:else if viewerShown}
     <!-- The viewer owns this element's children; Svelte renders none. -->
     <div bind:this={viewerRoot} class="calmlens-asset__viewer"></div>
+  {:else if view.kind === "text" || view.kind === "spreadsheet"}
+    <div class="calmlens-asset__viewer">{@html renderViewerPreview(view.kind, getMountedViewerOptions(options, session))}</div>
   {:else if view.kind === "document"}
     {#if view.still}
       <img class="calmlens-asset__content" src={view.still} {alt} decoding="async" />

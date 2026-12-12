@@ -64,6 +64,7 @@ import {
   resolveMessages,
 } from "./ui/Messages";
 import { ASSET_FILE_ICON_SIZE } from "./ui/Props";
+import { renderViewerPreview } from "./ui/ServerPreview";
 import type { SiteTheme, SiteThemeFont } from "./ui/SiteTheme";
 import {
   type CalmLensProvidedOptions,
@@ -832,6 +833,15 @@ export const CalmLensAsset = defineComponent({
               },
               text.openDocument,
             ),
+          !mounted.value &&
+            (current.kind === "text" || current.kind === "spreadsheet") &&
+            h("div", {
+              class: "calmlens-asset__viewer",
+              innerHTML: renderViewerPreview(
+                current.kind,
+                getMountedViewerOptions(options.value, session),
+              ),
+            }),
           // The viewer owns this element's children; Vue renders none.
           viewerShown && h("div", { ref: viewerRoot, class: "calmlens-asset__viewer" }),
           current.kind === "file" &&

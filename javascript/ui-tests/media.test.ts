@@ -281,6 +281,25 @@ describe.each(MEDIA_BINDINGS)("CalmLensMediaPicker ($name)", (binding) => {
   const grid = (container: HTMLElement) =>
     within(container).getByRole("listbox", { name: messages.pickerFiles });
 
+  it("reuses a server page until the reader opens another folder", async () => {
+    const api = fakeApi({
+      "/products": { items: [asset("ast_shoe", "/products")], folders: [], nextCursor: null },
+    });
+    mounted = binding.mount("picker", {
+      site: SITE,
+      initialPage: TOP,
+      token: "pick_1",
+      messages,
+      fetch: api.fetch,
+    });
+    const { container } = mounted;
+    within(grid(container)).getByRole("option", { name: "ast_a.jpg" });
+    expect(api.requests).toHaveLength(0);
+    fireEvent.click(within(container).getByRole("button", { name: "products" }));
+    await within(container).findByRole("option", { name: "ast_shoe.jpg" });
+    expect(api.requests.map(({ url }) => url.searchParams.get("folder"))).toEqual(["/products"]);
+  });
+
   it("lists the site's assets and folders with the picker token", async () => {
     const api = fakeApi({ "/": TOP });
     mounted = binding.mount("picker", { site: SITE, token: "pick_1", messages, fetch: api.fetch });

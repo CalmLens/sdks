@@ -1,13 +1,29 @@
 <script lang="ts">
   // A page's comment thread: mounts the shared comments widget into its element.
-  import { onMount } from "svelte";
+  import { onMount, untrack } from "svelte";
   import {
+    type CommentsInitialPage,
     type CommentsWidget,
     type CommentsWidgetOptions,
     createCommentsWidget,
+    renderCommentsPreview,
   } from "../ui.js";
 
-  let options: CommentsWidgetOptions = $props();
+  let { initialPage, ...options }: CommentsWidgetOptions & { initialPage?: CommentsInitialPage } = $props();
+  const initial = untrack(() => ({
+    page: initialPage,
+    site: options.site,
+    thread: options.thread,
+    sort: options.sort,
+  }));
+  let loaded = $state(false);
+  const preview = $derived(
+    !loaded &&
+    initial.site === options.site &&
+    initial.thread === options.thread &&
+    initial.sort === options.sort &&
+    initial.page,
+  );
   let root: HTMLElement | undefined = $state();
   let widget: CommentsWidget | undefined;
 
@@ -16,7 +32,7 @@
     const next = { ...options };
     if (!root) return;
     if (widget) widget.update(next);
-    else widget = createCommentsWidget(root, next);
+    else widget = createCommentsWidget(root, next, () => { loaded = true; });
   });
   onMount(() => () => {
     widget?.destroy();
@@ -24,5 +40,7 @@
   });
 </script>
 
-<!-- The widget owns the element's children; Svelte renders none. -->
-<div bind:this={root} class="calmlens-comments"></div>
+{#if preview}
+  <div class="calmlens-comments">{@html renderCommentsPreview(preview, options.messages)}</div>
+{/if}
+<div bind:this={root} class="calmlens-comments" style:display={preview ? "none" : undefined}></div>

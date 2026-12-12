@@ -16,6 +16,7 @@ import {
   type CommentsWidgetOptions,
   createCommentsWidget,
 } from "../ui/comments/Widget";
+import { type CommentsInitialPage, renderCommentsPreview } from "../ui/ServerPreview";
 
 const optional = <T>(type: PropType<T>) => ({ type, default: undefined });
 
@@ -32,6 +33,7 @@ export const CalmLensComments = defineComponent({
     site: { type: String, required: true as const },
     /** Your identifier for the page, such as an article ID. */
     thread: { type: String, required: true as const },
+    initialPage: optional(Object as PropType<CommentsInitialPage>),
     url: optional(String),
     title: optional(String),
     token: optional(String),
@@ -56,6 +58,13 @@ export const CalmLensComments = defineComponent({
   },
   setup(props, { emit }) {
     const root = ref<HTMLElement>();
+    const initial = {
+      site: props.site,
+      thread: props.thread,
+      sort: props.sort,
+      page: props.initialPage,
+    };
+    const loaded = ref(false);
     let widget: CommentsWidget | undefined;
     const options = (): CommentsWidgetOptions => ({
       ...props,
@@ -66,7 +75,9 @@ export const CalmLensComments = defineComponent({
       onSignInRequest: () => emit("sign-in-request"),
     });
     onMounted(() => {
-      widget = createCommentsWidget(root.value!, options());
+      widget = createCommentsWidget(root.value!, options(), () => {
+        loaded.value = true;
+      });
     });
     // The thread loads again only when the site, thread or sort changed.
     watch(
@@ -77,7 +88,27 @@ export const CalmLensComments = defineComponent({
       widget?.destroy();
       widget = undefined;
     });
-    // The widget owns the element's children; Vue renders none.
-    return () => h("div", { ref: root, class: "calmlens-comments" });
+    return () => {
+      if (!initial.page) return h("div", { ref: root, class: "calmlens-comments" });
+      const page =
+        !loaded.value &&
+        props.site === initial.site &&
+        props.thread === initial.thread &&
+        props.sort === initial.sort &&
+        initial.page;
+      return h("div", [
+        page
+          ? h("div", {
+              class: "calmlens-comments",
+              innerHTML: renderCommentsPreview(page, props.messages),
+            })
+          : null,
+        h("div", {
+          ref: root,
+          class: "calmlens-comments",
+          style: page ? { display: "none" } : undefined,
+        }),
+      ]);
+    };
   },
 });

@@ -4,6 +4,7 @@
 
 import { defineComponent, h, onBeforeUnmount, onMounted, type PropType, ref, watch } from "vue";
 import type { ViewerClaims } from "../client/CalmLensTypes";
+import { renderViewerPreview } from "../ui/ServerPreview";
 import {
   ASSET_VIEWERS,
   type AssetViewer,
@@ -53,8 +54,8 @@ const viewer = <K extends AssetViewerName>(name: string, kind: K) =>
         mounted?.destroy();
         mounted = undefined;
       });
-      // The viewer owns the element's children; Vue renders none.
-      return () => h("div", { ref: root, class: "calmlens-viewer", "data-kind": kind });
+      const innerHTML = renderViewerPreview(kind, props);
+      return () => h("div", { ref: root, class: "calmlens-viewer", "data-kind": kind, innerHTML });
     },
   });
 

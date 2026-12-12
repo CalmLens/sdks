@@ -1,9 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
+import { within } from "@testing-library/dom";
 import { createElement } from "react";
+import { hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
+import { hydrate, unmount } from "svelte";
 import { createSSRApp, h } from "vue";
 import { renderToString as renderVue } from "vue/server-renderer";
 import * as react from "../src/react";
+import * as svelte from "../src/svelte/index.js";
 import type { ViewerAsset } from "../src/ui";
 import * as vue from "../src/vue";
 
@@ -87,3 +91,131 @@ for (const { name, render } of renderers) {
     });
   });
 }
+
+function serverRender(fixtures: Record<string, unknown>) {
+  const result = Bun.spawnSync({
+    cmd: [process.execPath, "run", "./server-render.ts"],
+    cwd: import.meta.dir,
+    stdin: Buffer.from(JSON.stringify(fixtures)),
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  if (result.exitCode) throw Error(result.stderr.toString());
+  return JSON.parse(result.stdout.toString());
+}
+
+it("renders public content across React, Vue, Svelte and plain HTML without browser APIs", () => {
+  const text = "<b>Public & readable</b>";
+  const asset = info("plaintext-document", { extractedText: { type: "string", content: text } });
+  const token = "private-credential";
+  const fixtures = {
+    CalmLensImage: { src: SRC, alt: "cat" },
+    CalmLensVideo: { src: SRC, stream: false },
+    CalmLensAsset: { src: SRC, info: asset },
+    CalmLensUploader: { uploaderId: "upload", token, messages: { chooseFile: "Browse" } },
+    CalmLensComments: {
+      site: "site",
+      thread: "thread",
+      token,
+      initialPage: {
+        thread: { commentCount: 1 },
+        comments: [
+          { id: "1", author: { name: "Ada" }, status: "published", body: text },
+          { id: "2", author: { name: "Ben" }, status: "pending", body: "unpublished" },
+        ],
+      },
+    },
+    CalmLensMediaPicker: {
+      site: "site",
+      token,
+      initialPage: { items: [{ name: text }], folders: [], nextCursor: null },
+    },
+    CalmLensTextViewer: { src: SRC, asset },
+    CalmLensDocumentViewer: { src: SRC, asset: DOCUMENT },
+    CalmLensSpreadsheetViewer: {
+      src: SRC,
+      asset,
+      text: '# Sheet "Orders"\nRow 1: A=Apples\nRow 2: A=Oranges',
+      pageSize: 1,
+    },
+  };
+  const output = serverRender(fixtures);
+  for (const name of Object.keys(fixtures)) {
+    expect(output[name]).toHaveLength(4);
+    for (const html of output[name]) {
+      expect(html).not.toContain(token);
+      const root = parse(html);
+      switch (name) {
+        case "CalmLensImage":
+          expect(root.querySelector("img")?.alt).toBe("cat");
+          break;
+        case "CalmLensVideo":
+          expect(root.querySelector("video")?.src).toContain(SRC);
+          break;
+        case "CalmLensUploader":
+          expect(root.textContent).toContain("Browse");
+          break;
+        case "CalmLensDocumentViewer":
+          expect(root.querySelector("a")?.href).toBe(`${SRC}/rendered`);
+          break;
+        case "CalmLensSpreadsheetViewer":
+          expect(root.textContent).toContain("Apples");
+          expect(root.textContent).not.toContain("Oranges");
+          break;
+        default:
+          expect(root.textContent, name).toContain(text);
+          expect(root.textContent).not.toContain("unpublished");
+      }
+    }
+  }
+});
+
+it("hydrates a paged spreadsheet and lets the reader advance without a request", async () => {
+  const props = {
+    src: SRC,
+    asset: info("spreadsheet", {}),
+    text: '# Sheet "Orders"\nRow 1: A=Apples\nRow 2: A=Oranges',
+    pageSize: 1,
+    messages: { nextRows: "msg:next-rows" },
+  };
+  const html = serverRender({ CalmLensSpreadsheetViewer: props }).CalmLensSpreadsheetViewer;
+  const errors: unknown[] = [];
+  const mounts = [
+    (target: HTMLElement) => {
+      const app = hydrateRoot(
+        target,
+        createElement(react.CalmLensSpreadsheetViewer, { ...props, unstyled: true }),
+        { onRecoverableError: (e) => errors.push(e) },
+      );
+      return () => app.unmount();
+    },
+    (target: HTMLElement) => {
+      const app = createSSRApp({ render: () => h(vue.CalmLensSpreadsheetViewer, props) });
+      app.mount(target);
+      return () => app.unmount();
+    },
+    (target: HTMLElement) => {
+      const component = hydrate(svelte.CalmLensSpreadsheetViewer, {
+        target,
+        props,
+        recover: false,
+      });
+      return () => unmount(component);
+    },
+  ];
+  for (const [index, mount] of mounts.entries()) {
+    const target = document.body.appendChild(parse(html[index]));
+    const clean = mount(target);
+    try {
+      const next = await within(target).findByRole("button", { name: props.messages.nextRows });
+      next.click();
+      expect(target.textContent).toContain("Oranges");
+      expect(target.textContent).not.toContain("Apples");
+    } finally {
+      await clean();
+      target.remove();
+    }
+  }
+  expect(errors).toEqual([]);
+  expect(requests).toBe(0);
+});

@@ -20,8 +20,9 @@ import {
 } from "../ui/Image";
 import { MediaStreamPlayer } from "../ui/MediaStream";
 import type { CalmLensMessages } from "../ui/Messages";
-import type { PickedAsset, PickerFetch, PickerTokenSource } from "../ui/picker/Api";
+import type { PickedAsset, PickerFetch, PickerPage, PickerTokenSource } from "../ui/picker/Api";
 import { createMediaPicker, type MediaPicker, type MediaPickerOptions } from "../ui/picker/Widget";
+import { renderPickerPreview } from "../ui/ServerPreview";
 import type { SiteTheme } from "../ui/SiteTheme";
 import { getVideoView } from "../ui/Video";
 
@@ -150,6 +151,7 @@ export const CalmLensMediaPicker = defineComponent({
   name: "CalmLensMediaPicker",
   props: {
     site: { type: String, required: true as const },
+    initialPage: optional(Object as PropType<PickerPage>),
     token: optional(String),
     getToken: optional(Function as PropType<PickerTokenSource>),
     tokenUrl: optional(String),
@@ -186,6 +188,7 @@ export const CalmLensMediaPicker = defineComponent({
       picker?.destroy();
       picker = undefined;
     });
-    return () => h("div", { ref: root, class: "calmlens-picker" });
+    const innerHTML = renderPickerPreview(props);
+    return () => h("div", { ref: root, class: "calmlens-picker", innerHTML });
   },
 });
