@@ -1027,7 +1027,7 @@ const CONNECTION_CONNECTED = defineEventType({
 	severity: "low",
 	notify: true,
 	permission: "connectors:read",
-	enabled: false,
+	enabled: true,
 	fields: connectionFields,
 	example: connectionExample
 });
@@ -1046,7 +1046,7 @@ const CONNECTION_DISCONNECTED = defineEventType({
 	severity: "high",
 	notify: true,
 	permission: "connectors:read",
-	enabled: false,
+	enabled: true,
 	fields: {
 		...connectionFields,
 		reason: field(() => zod.union([zod.literal("disconnected"), CONNECTION_STATUS_REASON_SCHEMA]), {
@@ -1070,7 +1070,7 @@ const CONNECTION_ACTION_TAKEN = defineEventType({
 	severity: "low",
 	notify: false,
 	permission: "connectors:read",
-	enabled: false,
+	enabled: true,
 	fields: {
 		...connectionFields,
 		actions: field(() => zod.array(zod.enum(CONNECTION_ACTIONS)), {

@@ -405,6 +405,9 @@ fn public_signatures(client: &ServerClient) {
     check(|options| async move { client.events().list(options).await }, r###"{"cursor":"123_abc","pageSize":100,"types":["api-key.revoked"]}"###, |options| { let _ = &options.types; });
     check(|options| async move { client.events().list(options).await }, r###"{"cursor":"123_abc","pageSize":100,"types":["api-key.deleted"]}"###, |options| { let _ = &options.types; });
     check(|options| async move { client.events().list(options).await }, r###"{"cursor":"123_abc","pageSize":100,"types":["connector.disabled"]}"###, |options| { let _ = &options.types; });
+    check(|options| async move { client.events().list(options).await }, r###"{"cursor":"123_abc","pageSize":100,"types":["connection.connected"]}"###, |options| { let _ = &options.types; });
+    check(|options| async move { client.events().list(options).await }, r###"{"cursor":"123_abc","pageSize":100,"types":["connection.disconnected"]}"###, |options| { let _ = &options.types; });
+    check(|options| async move { client.events().list(options).await }, r###"{"cursor":"123_abc","pageSize":100,"types":["connection.action-taken"]}"###, |options| { let _ = &options.types; });
     check(|options| async move { client.events().list(options).await }, r###"{"cursor":"123_abc","pageSize":100,"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4"}"###, |options| { let _ = &options.asset_id; });
     check(|options| async move { client.ensure_lenses(options).await }, r###"{"lenses":[{"identifier":"example","name":"example","description":"example","type":"image","active":true,"transform":{"width":640,"format":"webp"}}]}"###, |options| { let _ = &options.lenses; });
     check(|options| async move { client.ensure_lenses(options).await }, r###"{"lenses":[{"identifier":"example","name":"example","description":"example","type":"video","active":true,"transform":{"width":640,"format":"webp"}}]}"###, |options| { let _ = &options.lenses; });

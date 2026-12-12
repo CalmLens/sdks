@@ -3503,6 +3503,160 @@
         "createdAt": 1700000000000
       },
       "isTest": true
+    },
+    {
+      "name": "every event type: connection.connected",
+      "body": "{\"id\":\"evt_connectionconnectedx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"user\",\"id\":\"user_4Rk9Xm2Lq7Vt3Wb8Np6C\"},\"type\":\"connection.connected\",\"severity\":\"low\",\"title\":\"Integration connected\",\"description\":null,\"resource\":null,\"facts\":[{\"key\":\"connection-id\",\"value\":\"cnx_5Rk8Xm3Lq7Vt2Wb9Np4C\"},{\"key\":\"platform\",\"value\":\"discord\"},{\"key\":\"connection-name\",\"value\":\"Example community\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "secret": "key",
+      "timestamp": "1700000000",
+      "signature": "v1=feae016dac3993400984b0c9cad3330e89c270373725621eea53b3f893d8032f",
+      "now": 1700000000,
+      "expected": {
+        "id": "evt_connectionconnectedx",
+        "projectId": "project-1",
+        "actor": {
+          "type": "user",
+          "id": "user_4Rk9Xm2Lq7Vt3Wb8Np6C"
+        },
+        "type": "connection.connected",
+        "severity": "low",
+        "title": "Integration connected",
+        "description": null,
+        "resource": null,
+        "facts": [
+          {
+            "key": "connection-id",
+            "value": "cnx_5Rk8Xm3Lq7Vt2Wb9Np4C"
+          },
+          {
+            "key": "platform",
+            "value": "discord"
+          },
+          {
+            "key": "connection-name",
+            "value": "Example community"
+          },
+          {
+            "key": "test",
+            "value": true
+          }
+        ],
+        "createdAt": 1700000000000
+      },
+      "isTest": true
+    },
+    {
+      "name": "every event type: connection.disconnected",
+      "body": "{\"id\":\"evt_connectiondisconnect\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"user\",\"id\":\"user_4Rk9Xm2Lq7Vt3Wb8Np6C\"},\"type\":\"connection.disconnected\",\"severity\":\"high\",\"title\":\"Integration disconnected\",\"description\":null,\"resource\":null,\"facts\":[{\"key\":\"connection-id\",\"value\":\"cnx_5Rk8Xm3Lq7Vt2Wb9Np4C\"},{\"key\":\"platform\",\"value\":\"discord\"},{\"key\":\"connection-name\",\"value\":\"Example community\"},{\"key\":\"reason\",\"value\":\"bot-removed\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "secret": "key",
+      "timestamp": "1700000000",
+      "signature": "v1=371df6ac1015869b964ba77c7f4e84f6e03188e2763d426728ebe2fe207e26d5",
+      "now": 1700000000,
+      "expected": {
+        "id": "evt_connectiondisconnect",
+        "projectId": "project-1",
+        "actor": {
+          "type": "user",
+          "id": "user_4Rk9Xm2Lq7Vt3Wb8Np6C"
+        },
+        "type": "connection.disconnected",
+        "severity": "high",
+        "title": "Integration disconnected",
+        "description": null,
+        "resource": null,
+        "facts": [
+          {
+            "key": "connection-id",
+            "value": "cnx_5Rk8Xm3Lq7Vt2Wb9Np4C"
+          },
+          {
+            "key": "platform",
+            "value": "discord"
+          },
+          {
+            "key": "connection-name",
+            "value": "Example community"
+          },
+          {
+            "key": "reason",
+            "value": "bot-removed"
+          },
+          {
+            "key": "test",
+            "value": true
+          }
+        ],
+        "createdAt": 1700000000000
+      },
+      "isTest": true
+    },
+    {
+      "name": "every event type: connection.action-taken",
+      "body": "{\"id\":\"evt_connectionactiontake\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"user\",\"id\":\"user_4Rk9Xm2Lq7Vt3Wb8Np6C\"},\"type\":\"connection.action-taken\",\"severity\":\"low\",\"title\":\"Integration took action\",\"description\":null,\"resource\":null,\"facts\":[{\"key\":\"connection-id\",\"value\":\"cnx_5Rk8Xm3Lq7Vt2Wb9Np4C\"},{\"key\":\"platform\",\"value\":\"discord\"},{\"key\":\"connection-name\",\"value\":\"Example community\"},{\"key\":\"actions\",\"value\":[\"message-deleted\",\"member-timed-out\"]},{\"key\":\"channel-id\",\"value\":\"1150000000000000001\"},{\"key\":\"thread-id\",\"value\":null},{\"key\":\"author-id\",\"value\":\"1150000000000000002\"},{\"key\":\"message-url\",\"value\":\"https://discord.com/channels/1150000000000000000/1150000000000000001/1150000000000000003\"},{\"key\":\"timed-out-until\",\"value\":1767225600000},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "secret": "key",
+      "timestamp": "1700000000",
+      "signature": "v1=a2763f42ed1824f503147ffb0edee6ea035fe093a10f092ebda912803b2bf23c",
+      "now": 1700000000,
+      "expected": {
+        "id": "evt_connectionactiontake",
+        "projectId": "project-1",
+        "actor": {
+          "type": "user",
+          "id": "user_4Rk9Xm2Lq7Vt3Wb8Np6C"
+        },
+        "type": "connection.action-taken",
+        "severity": "low",
+        "title": "Integration took action",
+        "description": null,
+        "resource": null,
+        "facts": [
+          {
+            "key": "connection-id",
+            "value": "cnx_5Rk8Xm3Lq7Vt2Wb9Np4C"
+          },
+          {
+            "key": "platform",
+            "value": "discord"
+          },
+          {
+            "key": "connection-name",
+            "value": "Example community"
+          },
+          {
+            "key": "actions",
+            "value": [
+              "message-deleted",
+              "member-timed-out"
+            ]
+          },
+          {
+            "key": "channel-id",
+            "value": "1150000000000000001"
+          },
+          {
+            "key": "thread-id",
+            "value": null
+          },
+          {
+            "key": "author-id",
+            "value": "1150000000000000002"
+          },
+          {
+            "key": "message-url",
+            "value": "https://discord.com/channels/1150000000000000000/1150000000000000001/1150000000000000003"
+          },
+          {
+            "key": "timed-out-until",
+            "value": 1767225600000
+          },
+          {
+            "key": "test",
+            "value": true
+          }
+        ],
+        "createdAt": 1700000000000
+      },
+      "isTest": true
     }
   ],
   "testFacts": [

@@ -663,6 +663,9 @@ export function checkSignatures(client: CalmLensServerClient): void {
   void client.events.list({"cursor":"123_abc","pageSize":100,"types":["api-key.revoked"]});
   void client.events.list({"cursor":"123_abc","pageSize":100,"types":["api-key.deleted"]});
   void client.events.list({"cursor":"123_abc","pageSize":100,"types":["connector.disabled"]});
+  void client.events.list({"cursor":"123_abc","pageSize":100,"types":["connection.connected"]});
+  void client.events.list({"cursor":"123_abc","pageSize":100,"types":["connection.disconnected"]});
+  void client.events.list({"cursor":"123_abc","pageSize":100,"types":["connection.action-taken"]});
   void client.events.list({"cursor":"123_abc","pageSize":100,"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4"});
   void client.ensureLenses({"lenses":[{"identifier":"thumb","name":"Thumbnail","type":"image","active":true,"description":null,"transform":null}]});
   // @ts-expect-error ensureLenses requires lenses
