@@ -131,28 +131,40 @@ export const COMMENT_RULES = `
 .calmlens-comments__footer .calmlens-comments__buttons { justify-content: flex-end; min-inline-size: 0; }
 .calmlens-comments__footer .calmlens-comments__attachments { margin-inline-end: auto; min-inline-size: 0; }
 .calmlens-comments__footer .calmlens-button { max-inline-size: 100%; white-space: normal; overflow-wrap: anywhere; }
-.calmlens-comments__attachments { display: grid; gap: 8px; justify-items: start; }
-.calmlens-comments__attachment-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
-.calmlens-comments__attachment {
-  display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; font-size: 0.875em;
-  border: 1px solid var(--calmlens-border); border-radius: var(--calmlens-control-radius); background: var(--calmlens-surface);
+.calmlens-comments__attachments { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; max-inline-size: 100%; }
+.calmlens-comments__action.calmlens-comments__attach {
+  display: inline-grid; place-items: center; inline-size: 36px; block-size: 36px;
+  padding: 0; color: var(--calmlens-muted); border-radius: var(--calmlens-control-radius);
 }
-.calmlens-comments__attachment img { display: block; object-fit: cover; border-radius: calc(var(--calmlens-control-radius) / 2); }
+.calmlens-comments__attach svg { width: 20px; height: 20px; }
+.calmlens-comments__attach:hover:not(:disabled) { color: var(--calmlens-accent); }
+.calmlens-comments__attachment-list {
+  list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; min-inline-size: 0;
+}
+.calmlens-comments__attachment {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 6px;
+  padding: 4px; font-size: 0.875em; max-inline-size: min(100%, 14rem); min-inline-size: 0;
+  border: 1px solid var(--calmlens-border); border-radius: var(--calmlens-control-radius);
+  background: var(--calmlens-background, Canvas);
+}
+.calmlens-comments__attachment img, .calmlens-comments__attachment > svg {
+  display: block; inline-size: 40px; block-size: 40px; object-fit: cover; border-radius: calc(var(--calmlens-control-radius) / 2);
+}
+.calmlens-comments__attachment > svg { padding: 9px; color: var(--calmlens-muted); background: var(--calmlens-surface); }
+.calmlens-comments__filename { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.calmlens-comments__attachment .calmlens-comments__action { grid-area: 1 / 3; padding: 6px; }
+.calmlens-comments__attachment .calmlens-comments__error { grid-column: 1 / -1; overflow-wrap: anywhere; }
+.calmlens-comments__attachment[data-stage="failed"] { border-color: var(--calmlens-danger); }
 .calmlens-comments__note { margin: 0; font-size: 0.875em; color: var(--calmlens-muted); }
 .calmlens-comments__error { margin: 0; font-size: 0.875em; color: var(--calmlens-danger); }
 .calmlens-comments__error:focus { outline: none; }
-.calmlens-comments__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; }
-.calmlens-comments__list .calmlens-comments__list {
-  margin-block-start: 12px; padding-inline-start: 16px; border-inline-start: 2px solid var(--calmlens-border);
-}
-.calmlens-comment {
-  display: grid; gap: 6px; padding: 12px; border-radius: var(--calmlens-radius); background: var(--calmlens-surface);
-}
+.calmlens-comments__list { list-style: none; margin: 0; padding: 0; min-inline-size: 0; }
+.calmlens-comments__list > li + li { border-block-start: 1px solid var(--calmlens-border); }
+.calmlens-comments__list .calmlens-comments__list { padding-inline-start: min(1.5rem, 6%); }
+.calmlens-comment { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding-block: 16px; }
+.calmlens-comments__list > li:first-child > .calmlens-comment { padding-block-start: 0; }
 .calmlens-comment:focus { outline: none; }
 .calmlens-comment:focus-visible { outline: var(--calmlens-focus-width) solid var(--calmlens-focus-ring); outline-offset: var(--calmlens-focus-offset); }
-.calmlens-comment[data-featured] { box-shadow: inset 3px 0 0 var(--calmlens-accent); }
-.calmlens-comment[data-featured]:dir(rtl) { box-shadow: inset -3px 0 0 var(--calmlens-accent); }
-.calmlens-comment[data-status="pending"], .calmlens-comment[data-status="limited"] { border: 1px dashed var(--calmlens-border); }
 .calmlens-comment__header { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 0.875em; }
 .calmlens-comment__author { font-weight: 600; }
 .calmlens-comment[data-status="removed"] .calmlens-comment__author,
@@ -163,9 +175,21 @@ export const COMMENT_RULES = `
   color: var(--calmlens-accent-text); background: var(--calmlens-accent);
 }
 .calmlens-comment__body { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; }
-.calmlens-comment__attachments { display: flex; flex-wrap: wrap; gap: 8px; }
-.calmlens-comment__attachment { display: block; max-inline-size: 100%; border-radius: var(--calmlens-control-radius); overflow: hidden; }
-.calmlens-comment__attachment img, video.calmlens-comment__attachment { display: block; max-inline-size: min(240px, 100%); max-block-size: 200px; object-fit: cover; }
+.calmlens-comment__attachments {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; max-inline-size: 32rem;
+}
+.calmlens-comment__attachment {
+  display: block; inline-size: 100%; min-inline-size: 0; aspect-ratio: 4 / 3; overflow: hidden;
+  background: var(--calmlens-surface); border-radius: var(--calmlens-control-radius);
+}
+.calmlens-comment__attachment img { display: block; inline-size: 100%; block-size: 100%; object-fit: cover; }
+.calmlens-comment__attachment:only-child, .calmlens-comment__attachment:first-child:nth-last-child(3) {
+  grid-column: 1 / -1; aspect-ratio: 16 / 9;
+}
+.calmlens-comment__attachment:only-child { aspect-ratio: auto; inline-size: fit-content; max-inline-size: 100%; }
+.calmlens-comment__attachment:only-child img, video.calmlens-comment__attachment:only-child {
+  inline-size: auto; block-size: auto; max-inline-size: 100%; max-block-size: 22rem; object-fit: contain;
+}
 .calmlens-comment__note { margin: 0; font-size: 0.875em; color: var(--calmlens-muted); }
 /* While a thread loads: its layout in grey shapes, so nothing moves when it arrives. The widget made
    again for a thread it showed before keeps that thread's height. */

@@ -1,4 +1,5 @@
 import { el } from "../Dom";
+import { createIcon, type IconName } from "../Icons";
 import { loadPdfJs, openPdfDocument, type PdfDocument } from "./PdfLoader";
 import type { DocumentViewerOptions } from "./ViewerAsset";
 import { type AssetViewer, ViewerBase, viewerId } from "./ViewerBase";
@@ -96,7 +97,7 @@ class DocumentViewer extends ViewerBase<DocumentViewerOptions> {
 
   #build() {
     const { messages } = this;
-    const button = (label: string, symbol: string, attributes: Record<string, string> = {}) =>
+    const button = (label: string, symbol: IconName, attributes: Record<string, string> = {}) =>
       el(
         "button",
         {
@@ -106,12 +107,12 @@ class DocumentViewer extends ViewerBase<DocumentViewerOptions> {
           title: label,
           ...attributes,
         },
-        [el("span", { "aria-hidden": "true" }, [symbol])],
+        [createIcon(symbol, this.options.icons)],
       );
     const pagesId = viewerId("document");
     const pageField = viewerId("page");
-    const previous = button(messages.previousPage, "‹");
-    const next = button(messages.nextPage, "›");
+    const previous = button(messages.previousPage, "previousPage");
+    const next = button(messages.nextPage, "nextPage");
     const page = el("input", {
       id: pageField,
       type: "number",
@@ -120,10 +121,10 @@ class DocumentViewer extends ViewerBase<DocumentViewerOptions> {
       class: "calmlens-viewer__page-field",
     });
     const count = el("span");
-    const zoomOut = button(messages.zoomOut, "−");
-    const zoomIn = button(messages.zoomIn, "+");
+    const zoomOut = button(messages.zoomOut, "zoomOut");
+    const zoomIn = button(messages.zoomIn, "zoomIn");
     const zoomLevel = el("span", { class: "calmlens-viewer__zoom" });
-    const fit = button(messages.fitWidth, "↔", { "aria-pressed": "true" });
+    const fit = button(messages.fitWidth, "fitWidth", { "aria-pressed": "true" });
     const open = el(
       "a",
       {

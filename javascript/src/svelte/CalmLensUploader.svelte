@@ -21,6 +21,7 @@
     theme,
     font,
     messages: overrides,
+    icons,
     controller: external,
     ...options
   }: UploaderProps = $props();
@@ -93,7 +94,7 @@
         if (!disabled && files?.length) queue.addFiles(files);
       }}
     >
-      <span class="calmlens-dropzone__icon"><Icon name="upload" /></span>
+      <span class="calmlens-dropzone__icon"><Icon {icons} name="upload" /></span>
       <div class="calmlens-dropzone__text">
         <p class="calmlens-dropzone__title">
           {dragging ? messages.dropzoneTitleDragging : messages.dropzoneTitle}
@@ -124,7 +125,7 @@
               openCamera();
             }}
           >
-            <Icon name="camera" />{messages.useCamera}
+            <Icon {icons} name="camera" />{messages.useCamera}
           </button>
         {/if}
       </div>
@@ -161,7 +162,7 @@
   {#if $queue.items.length > 0}
     <ul class="calmlens-uploads">
       {#each $queue.items as item (item.key)}
-        {@const itemView = describeUploadItem(item, messages)}
+        {@const itemView = describeUploadItem(item, messages, icons)}
         <li class="calmlens-upload" data-stage={item.stage} data-outcome={itemView.outcome}>
           {#if item.previewUrl}
             <img class="calmlens-upload__thumb" src={item.previewUrl} alt="" />
@@ -211,7 +212,7 @@
                 title={messages.retry}
                 onclick={() => queue.retry(item.key)}
               >
-                <Icon name="retry" />
+                <Icon {icons} name="retry" />
               </button>
             {/if}
             <button
@@ -222,7 +223,7 @@
               onclick={() =>
                 isUploadItemBusy(item) ? queue.cancel(item.key) : queue.remove(item.key)}
             >
-              <Icon name="remove" />
+              <Icon {icons} name="remove" />
             </button>
           </div>
         </li>

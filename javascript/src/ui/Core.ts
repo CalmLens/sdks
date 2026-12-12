@@ -24,8 +24,8 @@ export {
   isImageReady,
   pickAssetSource,
 } from "./Asset";
-export type { IconName } from "./Icons";
-export { ICON_ATTRIBUTES, ICONS } from "./Icons";
+export type { IconName, WidgetIcons } from "./Icons";
+export { ICON_ATTRIBUTES, ICONS, iconPath } from "./Icons";
 export type { ImageOptions, ImageView } from "./Image";
 export { getImageView, IMAGE_PLACEHOLDER_PROPERTY, placeholderCssValue } from "./Image";
 export type { CalmLensMessages, UploaderView, UploadItemView } from "./Messages";

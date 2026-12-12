@@ -3,6 +3,7 @@
 // shadow DOM), so the stylesheet and your own CSS apply.
 
 import type { ViewerClaims } from "../client/CalmLensTypes";
+import type { WidgetIcons } from "../ui/Icons";
 import {
   getImageView,
   IMAGE_PLACEHOLDER_PROPERTY,
@@ -286,6 +287,7 @@ export class CalmLensMediaPickerElement extends BaseElement {
   /** Set before connection. The first mount consumes this page. */
   declare initialPage?: PickerPage;
   #getToken?: PickerTokenSource;
+  #icons?: WidgetIcons;
   #messages?: Partial<CalmLensMessages>;
   #theme?: SiteTheme | null;
   #fetch?: PickerFetch;
@@ -303,6 +305,13 @@ export class CalmLensMediaPickerElement extends BaseElement {
   }
   set messages(value: Partial<CalmLensMessages> | undefined) {
     this.#messages = value;
+    this.#update();
+  }
+  get icons(): WidgetIcons | undefined {
+    return this.#icons;
+  }
+  set icons(value: WidgetIcons | undefined) {
+    this.#icons = value;
     this.#update();
   }
 
@@ -342,6 +351,7 @@ export class CalmLensMediaPickerElement extends BaseElement {
       accept: this.getAttribute("accept") ?? undefined,
       folder: this.getAttribute("folder") ?? undefined,
       baseUrl: this.getAttribute("base-url") ?? undefined,
+      icons: this.#icons,
       messages: this.#messages,
       theme: this.#theme,
       fetch: this.#fetch,
@@ -352,7 +362,7 @@ export class CalmLensMediaPickerElement extends BaseElement {
   }
 
   connectedCallback() {
-    upgradeProperties(this, ["getToken", "messages", "theme", "fetch"]);
+    upgradeProperties(this, ["getToken", "icons", "messages", "theme", "fetch"]);
     this.#update();
   }
 

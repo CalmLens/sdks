@@ -49,6 +49,7 @@ export const COMMENTS_OPTION_NAMES = [
   "baseUrl",
   "cdnBaseUrl",
   "messages",
+  "icons",
   "live",
   "onSignInRequest",
   "onCommentPosted",

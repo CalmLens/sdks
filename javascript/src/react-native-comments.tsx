@@ -65,6 +65,7 @@ export type NativeCommenterTokenSource = () =>
   | Promise<string | null | undefined>;
 
 export interface CalmLensCommentsProps {
+  icons?: import("./react-native").NativeWidgetIcons;
   /** The site's ID, `site_…`. Its `nativeApps` setting must be on. */
   site: string;
   /** Your identifier for the thread, such as an article ID: the same one your website uses. */
@@ -205,8 +206,13 @@ const createStyles = (theme: CalmLensTheme) =>
     },
     row: { flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" },
     list: { gap: 14 },
-    replies: { gap: 12, paddingLeft: 14, borderLeftWidth: 2, borderLeftColor: theme.border },
+    replies: { gap: 12, paddingStart: 14 },
     comment: { gap: 6 },
+    divider: {
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: theme.border,
+      paddingTop: 12,
+    },
     author: { flexDirection: "row", alignItems: "center", gap: 8 },
     avatar: {
       width: 28,
@@ -736,7 +742,7 @@ export function CalmLensComments(props: CalmLensCommentsProps): ReactNode {
       </Text>
     ) : null;
 
-  const renderComment = (comment: WidgetComment): ReactNode => {
+  const renderComment = (comment: WidgetComment, index: number): ReactNode => {
     const replies = comment.replies ?? [];
     const shown = replies.filter(isVisible).length;
     const cursor = replyCursors[comment.id];
@@ -750,7 +756,7 @@ export function CalmLensComments(props: CalmLensCommentsProps): ReactNode {
           : undefined;
     const time = new Date(comment.createdAt).toLocaleDateString();
     return (
-      <View key={comment.id} style={styles.comment}>
+      <View key={comment.id} style={[styles.comment, index > 0 && styles.divider]}>
         <View role="article" aria-label={comment.author.name} style={styles.comment}>
           {placeholder ? (
             <Text style={styles.placeholder}>{placeholder}</Text>
@@ -813,7 +819,9 @@ export function CalmLensComments(props: CalmLensCommentsProps): ReactNode {
                           />
                           {attachment.type === "video" ? (
                             <View aria-hidden style={styles.attachmentPlay}>
-                              <Text style={styles.attachmentPlayIcon}>▶</Text>
+                              {props.icons?.play ?? (
+                                <Text style={styles.attachmentPlayIcon}>▶</Text>
+                              )}
                             </View>
                           ) : null}
                         </Pressable>

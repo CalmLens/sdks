@@ -1,5 +1,6 @@
 import type { AssetAvailability } from "../client/CalmLensTypes";
 import type { AssetOptions } from "./Asset";
+import type { WidgetIcons } from "./Icons";
 import type { CalmLensMessages } from "./Messages";
 import type { SiteTheme, SiteThemeFont } from "./SiteTheme";
 import type { UploadController, UploadControllerOptions, UploadFile } from "./UploadController";
@@ -28,6 +29,7 @@ export interface UploaderDisplayOptions<F extends UploadFile = UploadFile> {
   font?: SiteThemeFont;
   /** Replaces some or all of the text the uploader shows. */
   messages?: Partial<CalmLensMessages>;
+  icons?: WidgetIcons;
   /**
    * Shows this upload queue instead of creating one, such as `useCalmLensUpload`'s `controller`,
    * so your app can read the picked files and call `start()`. The upload options then come from

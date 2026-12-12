@@ -1,4 +1,5 @@
 import type { AssetAvailability, ViewerClaims } from "../../client/CalmLensTypes";
+import type { WidgetIcons } from "../Icons";
 import type { ViewerMessages } from "./ViewerMessages";
 
 /** An asset's displayable file, as `content.rendered` describes it. */
@@ -127,6 +128,7 @@ export interface ViewerOptions {
   label?: string;
   /** Replaces some or all of the text the viewer shows. */
   messages?: Partial<ViewerMessages>;
+  icons?: WidgetIcons;
 }
 
 /** Where the text and spreadsheet viewers read their text. */

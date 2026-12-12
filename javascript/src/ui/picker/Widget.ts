@@ -4,7 +4,7 @@
 
 import { el } from "../Dom";
 import { getFileIcon, renderFileIconSvg } from "../FileIcons";
-import { ICON_ATTRIBUTES, ICONS, type IconName } from "../Icons";
+import { createIcon, type WidgetIcons } from "../Icons";
 import { type CalmLensMessages, formatMessage, resolveMessages } from "../Messages";
 import { applySiteTheme, type SiteTheme } from "../SiteTheme";
 import {
@@ -39,6 +39,7 @@ export interface MediaPickerOptions {
   /** The API's base URL, for local development. */
   baseUrl?: string;
   messages?: Partial<CalmLensMessages>;
+  icons?: WidgetIcons;
   /**
    * The site's theme, as the comments widget takes it: its colours are worked out for contrast
    * and drawn with the picker's own background.
@@ -67,6 +68,7 @@ export const MEDIA_PICKER_OPTION_NAMES = [
   "folder",
   "baseUrl",
   "messages",
+  "icons",
   "theme",
   "onSelect",
   "onCancel",
@@ -86,17 +88,6 @@ export interface MediaPicker {
 
 const SEARCH_DELAY_MS = 250;
 const THUMB_SIZE = 40;
-
-const icon = (name: IconName) => {
-  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  for (const [attribute, value] of Object.entries(ICON_ATTRIBUTES))
-    svg.setAttribute(attribute, value);
-  svg.setAttribute("aria-hidden", "true");
-  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-  path.setAttribute("d", ICONS[name]);
-  svg.append(path);
-  return svg;
-};
 
 const normaliseFolder = (folder: string | undefined) => {
   const parts = (folder ?? "/").split("/").filter(Boolean);
@@ -397,7 +388,7 @@ class Picker implements MediaPicker {
     this.#folderList.replaceChildren(
       ...this.#folders.map((folder) => {
         const button = el("button", { type: "button", class: "calmlens-picker__folder" }, [
-          icon("folder"),
+          createIcon("folder", this.#options.icons),
           el("span", {}, [folder.name]),
         ]);
         button.addEventListener("click", () => this.#open(folder.path));
@@ -475,6 +466,7 @@ class Picker implements MediaPicker {
           thumb.innerHTML = renderFileIconSvg(
             getFileIcon({ name: asset.name, type: asset.mimeType }),
             THUMB_SIZE,
+            this.#options.icons,
           );
         }
         const option = el(
@@ -489,7 +481,9 @@ class Picker implements MediaPicker {
           },
           [
             thumb,
-            el("span", { class: "calmlens-picker__check", "aria-hidden": "true" }, [icon("check")]),
+            el("span", { class: "calmlens-picker__check", "aria-hidden": "true" }, [
+              createIcon("check", this.#options.icons),
+            ]),
             el("span", { class: "calmlens-picker__name" }, [asset.name]),
           ],
         );

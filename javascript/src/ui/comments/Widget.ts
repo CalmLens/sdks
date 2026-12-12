@@ -13,6 +13,7 @@ import {
 import { type HumanCheckRequiredDetails, humanCheckAppearance } from "../../contract/HumanCheck";
 import { floatHumanCheckFrame } from "../BrowserHumanCheck";
 import { type Child, el } from "../Dom";
+import { createIcon, type WidgetIcons } from "../Icons";
 import { applySiteTheme } from "../SiteTheme";
 import type { UploadController, UploadControllerOptions, UploadItem } from "../UploadController";
 import {
@@ -75,6 +76,7 @@ export interface CommentsWidgetOptions {
   cdnBaseUrl?: string;
   /** Replaces some or all of the text the widget shows. */
   messages?: Partial<CommentsMessages>;
+  icons?: WidgetIcons;
   /** Shows new comments as they arrive. Defaults to `true`. */
   live?: boolean;
   /** The reader pressed Sign in on a site whose readers sign in through your page. */
@@ -134,7 +136,7 @@ const heightKey = (options: CommentsWidgetOptions) =>
   JSON.stringify([options.baseUrl, options.site, options.thread]);
 
 const button = (
-  label: string,
+  label: string | SVGSVGElement,
   onClick: () => void,
   attributes: Record<string, string | number | boolean | undefined> = {},
 ) => {
@@ -1177,14 +1179,21 @@ class CommentsWidgetView implements CommentsWidget {
             el("li", { class: "calmlens-comments__attachment", "data-stage": item.stage }, [
               item.previewUrl
                 ? el("img", { src: item.previewUrl, alt: "", width: 48, height: 48 })
-                : null,
-              el("span", {}, [item.file.name]),
+                : createIcon(
+                    item.file.type.startsWith("video/") ? "video" : "image",
+                    this.#options.icons,
+                  ),
+              el(
+                "span",
+                { class: "calmlens-comments__filename", title: item.file.name, dir: "auto" },
+                [item.file.name],
+              ),
               item.stage === "failed" &&
                 el("span", { class: "calmlens-comments__error" }, [
                   commentsErrorMessage(m, item.errorCode ?? "failed"),
                 ]),
               button(
-                "×",
+                createIcon("remove", this.#options.icons),
                 () => {
                   const bundle = this.#attachments.get(key);
                   bundle?.controller.remove(item.key);
@@ -1203,9 +1212,10 @@ class CommentsWidgetView implements CommentsWidget {
       uploading &&
         el("p", { class: "calmlens-comments__note", role: "status" }, [m.attachmentUploading]),
       items.length < COMMENT_ATTACHMENTS_MAX &&
-        button(m.attach, () => input.click(), {
-          class: "calmlens-button",
-          "data-variant": "outline",
+        button(createIcon("attach", this.#options.icons), () => input.click(), {
+          class: "calmlens-comments__action calmlens-comments__attach",
+          "aria-label": m.attach,
+          title: m.attach,
           "data-focus": `attach:${key}`,
           disabled: this.#busy.has(`attach:${key}`),
         }),

@@ -29,7 +29,7 @@ import type {
   UploadSnapshot,
 } from "./ui/BrowserUpload";
 import { renderFileIconSvg } from "./ui/FileIcons";
-import { ICON_ATTRIBUTES, ICONS, type IconName } from "./ui/Icons";
+import { createIcon, type WidgetIcons } from "./ui/Icons";
 import { MediaStreamPlayer } from "./ui/MediaStream";
 import {
   type CalmLensMessages,
@@ -88,16 +88,6 @@ const el = <K extends keyof HTMLElementTagNameMap>(
   }
   for (const child of children) if (child) node.append(child);
   return node;
-};
-
-const icon = (name: IconName) => {
-  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  for (const [attribute, value] of Object.entries(ICON_ATTRIBUTES))
-    svg.setAttribute(attribute, value);
-  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-  path.setAttribute("d", ICONS[name]);
-  svg.append(path);
-  return svg;
 };
 
 /** A row's file-type icon, from the SDK's own SVG markup. */
@@ -173,6 +163,7 @@ export class CalmLensUploaderElement extends BaseElement {
   #checkStatus?: UploadControllerOptions["checkStatus"];
   #checkUpload?: UploadControllerOptions["checkUpload"];
   #createClient?: UploadControllerOptions["createClient"];
+  #icons?: WidgetIcons;
   #messages?: Partial<CalmLensMessages>;
   #theme?: SiteTheme | null;
   #font?: SiteThemeFont;
@@ -237,6 +228,13 @@ export class CalmLensUploaderElement extends BaseElement {
   }
   set messages(value: Partial<CalmLensMessages> | undefined) {
     this.#messages = value;
+    this.#render();
+  }
+  get icons(): WidgetIcons | undefined {
+    return this.#icons;
+  }
+  set icons(value: WidgetIcons | undefined) {
+    this.#icons = value;
     this.#render();
   }
 
@@ -344,6 +342,7 @@ export class CalmLensUploaderElement extends BaseElement {
       "checkStatus",
       "checkUpload",
       "createClient",
+      "icons",
       "messages",
       "theme",
       "font",
@@ -421,7 +420,7 @@ export class CalmLensUploaderElement extends BaseElement {
             "data-variant": "outline",
             disabled,
           },
-          [icon("camera"), messages.useCamera],
+          [createIcon("camera", this.#icons), messages.useCamera],
         )
       : undefined;
     cameraButton?.addEventListener("click", (event) => {
@@ -430,7 +429,7 @@ export class CalmLensUploaderElement extends BaseElement {
     });
     const title = el("p", { class: "calmlens-dropzone__title" }, [messages.dropzoneTitle]);
     const zone = el("div", { class: "calmlens-dropzone", "data-disabled": disabled }, [
-      el("span", { class: "calmlens-dropzone__icon" }, [icon("upload")]),
+      el("span", { class: "calmlens-dropzone__icon" }, [createIcon("upload", this.#icons)]),
       el("div", { class: "calmlens-dropzone__text" }, [
         title,
         view.hint && el("p", { class: "calmlens-dropzone__hint" }, [view.hint]),
@@ -488,10 +487,12 @@ export class CalmLensUploaderElement extends BaseElement {
       "data-size": "small",
     });
     chooseAnother.addEventListener("click", () => this.#openPicker());
-    const retry = el("button", { type: "button", class: "calmlens-icon-button" }, [icon("retry")]);
+    const retry = el("button", { type: "button", class: "calmlens-icon-button" }, [
+      createIcon("retry", this.#icons),
+    ]);
     retry.addEventListener("click", () => this.controller.retry(item.key));
     const remove = el("button", { type: "button", class: "calmlens-icon-button" }, [
-      icon("remove"),
+      createIcon("remove", this.#icons),
     ]);
     remove.addEventListener("click", () => {
       const current = this.controller.getSnapshot().items.find((other) => other.key === item.key);
@@ -535,7 +536,7 @@ export class CalmLensUploaderElement extends BaseElement {
     }
 
     for (const item of snapshot.items) {
-      const itemView = describeUploadItem(item, messages);
+      const itemView = describeUploadItem(item, messages, this.#icons);
       let row = this.#rows.get(item.key);
       if (!row) {
         row = this.#createRow(item, itemView);
@@ -612,6 +613,7 @@ export class CalmLensAssetElement extends BaseElement {
     "page-size",
   ];
 
+  #icons?: WidgetIcons;
   #messages?: Partial<CalmLensMessages>;
   #info?: ViewerAsset;
   #onExpired?: () => string | Promise<string>;
@@ -636,6 +638,13 @@ export class CalmLensAssetElement extends BaseElement {
   }
   set messages(value: Partial<CalmLensMessages> | undefined) {
     this.#messages = value;
+    this.#rerender();
+  }
+  get icons(): WidgetIcons | undefined {
+    return this.#icons;
+  }
+  set icons(value: WidgetIcons | undefined) {
+    this.#icons = value;
     this.#rerender();
   }
 
@@ -699,6 +708,7 @@ export class CalmLensAssetElement extends BaseElement {
 
   connectedCallback() {
     upgradeProperties(this, [
+      "icons",
       "messages",
       "info",
       "onExpired",
@@ -763,6 +773,7 @@ export class CalmLensAssetElement extends BaseElement {
         loop: this.hasAttribute("loop"),
         stream: !this.hasAttribute("no-stream"),
       },
+      icons: this.#icons,
       document: { initialPage: numberAttribute(this, "initial-page"), pdf: this.#pdf },
       spreadsheet: { pageSize: numberAttribute(this, "page-size"), getText: this.#getText },
       onExpired: this.#onExpired,
@@ -889,7 +900,7 @@ export class CalmLensAssetElement extends BaseElement {
         this.#renderUnavailable?.() ??
           notice([
             el("p", {}, [
-              icon("unavailable"),
+              createIcon("unavailable", this.#icons),
               el("span", { class: "calmlens-asset__label" }, [messages.unavailable]),
             ]),
           ]),
@@ -1035,6 +1046,7 @@ export class CalmLensAssetElement extends BaseElement {
       file.innerHTML = renderFileIconSvg(
         { family: view.icon, extension: "" },
         ASSET_FILE_ICON_SIZE,
+        this.#icons,
       );
       present(file);
     }

@@ -16,6 +16,7 @@ import {
   type CommentsWidgetOptions,
   createCommentsWidget,
 } from "../ui/comments/Widget";
+import type { WidgetIcons } from "../ui/Icons";
 import { type CommentsInitialPage, renderCommentsPreview } from "../ui/ServerPreview";
 
 const optional = <T>(type: PropType<T>) => ({ type, default: undefined });
@@ -41,6 +42,7 @@ export const CalmLensComments = defineComponent({
     sort: optional(String as PropType<CommentSort>),
     baseUrl: optional(String),
     cdnBaseUrl: optional(String),
+    icons: optional(Object as PropType<WidgetIcons>),
     messages: optional(Object as PropType<Partial<CommentsMessages>>),
     live: { type: Boolean, default: true },
     fetch: optional(Function as PropType<CommentsFetch>),

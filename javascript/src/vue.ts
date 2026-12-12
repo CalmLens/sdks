@@ -53,7 +53,7 @@ import type {
   UploadSnapshot,
 } from "./ui/BrowserUpload";
 import { renderFileIconSvg } from "./ui/FileIcons";
-import { ICON_ATTRIBUTES, ICONS, type IconName } from "./ui/Icons";
+import { ICON_ATTRIBUTES, type IconName, iconPath, type WidgetIcons } from "./ui/Icons";
 import { MediaStreamPlayer } from "./ui/MediaStream";
 import {
   type CalmLensMessages,
@@ -89,7 +89,8 @@ export type {
 export { createUploadController } from "./ui/BrowserUpload";
 export * from "./viewers/Vue";
 
-const icon = (name: IconName) => h("svg", ICON_ATTRIBUTES, [h("path", { d: ICONS[name] })]);
+const icon = (name: IconName, icons?: WidgetIcons) =>
+  h("svg", ICON_ATTRIBUTES, [h("path", { d: iconPath(name, icons) })]);
 
 export interface UseCalmLensUploadResult<F extends UploadFile = File> {
   snapshot: Readonly<ShallowRef<UploadSnapshot<F>>>;
@@ -201,6 +202,7 @@ export const CalmLensUploader = defineComponent({
     theme: optional(Object as PropType<SiteTheme | null>),
     font: optional(Object as PropType<SiteThemeFont>),
     messages: messagesProp,
+    icons: Object as PropType<WidgetIcons>,
     controller: optional(Object as PropType<UploadController<File>>),
   },
   emits: {
@@ -304,7 +306,7 @@ export const CalmLensUploader = defineComponent({
               },
             },
             [
-              h("span", { class: "calmlens-dropzone__icon" }, [icon("upload")]),
+              h("span", { class: "calmlens-dropzone__icon" }, [icon("upload", props.icons)]),
               h("div", { class: "calmlens-dropzone__text" }, [
                 h(
                   "p",
@@ -341,7 +343,7 @@ export const CalmLensUploader = defineComponent({
                         openCamera();
                       },
                     },
-                    [icon("camera"), text.useCamera],
+                    [icon("camera", props.icons), text.useCamera],
                   ),
               ]),
             ],
@@ -376,7 +378,7 @@ export const CalmLensUploader = defineComponent({
             "ul",
             { class: "calmlens-uploads" },
             items.map((item) => {
-              const itemView = describeUploadItem(item, text);
+              const itemView = describeUploadItem(item, text, props.icons);
               return h(
                 "li",
                 {
@@ -435,7 +437,7 @@ export const CalmLensUploader = defineComponent({
                           title: text.retry,
                           onClick: () => queue.retry(item.key),
                         },
-                        [icon("retry")],
+                        [icon("retry", props.icons)],
                       ),
                     h(
                       "button",
@@ -447,7 +449,7 @@ export const CalmLensUploader = defineComponent({
                         onClick: () =>
                           isUploadItemBusy(item) ? queue.cancel(item.key) : queue.remove(item.key),
                       },
-                      [icon("remove")],
+                      [icon("remove", props.icons)],
                     ),
                   ]),
                 ],
@@ -525,6 +527,7 @@ export const CalmLensAsset = defineComponent({
     /** Returns a fresh asset URL from your server once a signed one expires. */
     onExpired: optional(Function as PropType<() => string | Promise<string>>),
     messages: messagesProp,
+    icons: Object as PropType<WidgetIcons>,
     /** Bound by `@age-confirm-request`; a prop so the reveal button shows only when bound. */
     onAgeConfirmRequest: optional(Function as PropType<() => void>),
   },
@@ -550,6 +553,7 @@ export const CalmLensAsset = defineComponent({
       image: props.image,
       video: props.video,
       document: props.document,
+      icons: props.icons,
       spreadsheet: props.spreadsheet,
       onExpired: props.onExpired,
       alt: props.alt,
@@ -853,6 +857,7 @@ export const CalmLensAsset = defineComponent({
               innerHTML: renderFileIconSvg(
                 { family: current.icon, extension: "" },
                 ASSET_FILE_ICON_SIZE,
+                props.icons,
               ),
             }),
           current.kind === "age-restricted" &&
@@ -871,7 +876,7 @@ export const CalmLensAsset = defineComponent({
             (slots.unavailable?.() ??
               notice([
                 h("p", [
-                  icon("unavailable"),
+                  icon("unavailable", props.icons),
                   h("span", { class: "calmlens-asset__label" }, text.unavailable),
                 ]),
               ])),

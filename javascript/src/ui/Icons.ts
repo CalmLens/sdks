@@ -1,5 +1,16 @@
+import type { FileIconFamily } from "./FileIcons";
+
 /** Path data for the components' 24×24 stroke icons, so every framework draws the same ones. */
 export const ICONS = {
+  attach: "M21 11.5 12.5 20a6 6 0 0 1-8.5-8.5l9-9a4 4 0 0 1 5.7 5.7l-9 9a2 2 0 0 1-2.9-2.8l8.5-8.5",
+  video: "M3 7a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM16 10l5-3v10l-5-3",
+  image:
+    "M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 17l6-6 5 5 3-3 4 4M15 8h.01",
+  previousPage: "M15 6l-6 6 6 6",
+  nextPage: "M9 6l6 6-6 6",
+  zoomIn: "M5 12h14M12 5v14",
+  zoomOut: "M5 12h14",
+  fitWidth: "M3 5v14M21 5v14M6 12h12M9 9l-3 3 3 3M15 9l3 3-3 3",
   upload: "M12 16V4m0 0L7 9m5-5 5 5M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2",
   remove: "M18 6 6 18M6 6l12 12",
   retry: "M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7",
@@ -25,3 +36,22 @@ export const ICON_ATTRIBUTES = {
   "stroke-linejoin": "round",
   "aria-hidden": "true",
 } as const;
+
+/** Override any built-in 24×24 stroke path. Values are SVG path data, never HTML. */
+export type WidgetIcons = Readonly<
+  Partial<Record<IconName | "file" | `file:${FileIconFamily}`, string>>
+>;
+
+export function iconPath(name: IconName, icons?: WidgetIcons): string {
+  return icons?.[name] || ICONS[name];
+}
+
+/** DOM widgets use the same paths and attributes as server-rendered components. */
+export function createIcon(name: IconName, icons?: WidgetIcons) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  for (const [key, value] of Object.entries(ICON_ATTRIBUTES)) svg.setAttribute(key, value);
+  const path = document.createElementNS(svg.namespaceURI, "path");
+  path.setAttribute("d", iconPath(name, icons));
+  svg.append(path);
+  return svg;
+}

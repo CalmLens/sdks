@@ -40,6 +40,7 @@
     lazy = true,
     fetchPriority,
     messages: overrides,
+    icons,
     onLoad,
     onError,
     onAvailabilityChange,
@@ -66,6 +67,7 @@
     spreadsheet,
     onExpired,
     alt: altProp,
+    icons,
   });
   let version = $state(0);
   const session = new AssetSession(() => {
@@ -332,7 +334,7 @@
       role="img"
       aria-label={alt || undefined}
       aria-hidden={alt ? undefined : "true"}
-    >{@html renderFileIconSvg({ family: view.icon, extension: "" }, ASSET_FILE_ICON_SIZE)}</span>
+    >{@html renderFileIconSvg({ family: view.icon, extension: "" }, ASSET_FILE_ICON_SIZE, icons)}</span>
   {:else if view.kind === "age-restricted"}
     {#if renderAgeGate}
       {@render renderAgeGate({ placeholderUrl: view.placeholderUrl, confirm: onAgeConfirmRequest })}
@@ -350,7 +352,7 @@
       {@render renderUnavailable()}
     {:else}
       <figcaption class="calmlens-asset__notice">
-        <p><Icon name="unavailable" /><span class="calmlens-asset__label">{messages.unavailable}</span></p>
+        <p><Icon {icons} name="unavailable" /><span class="calmlens-asset__label">{messages.unavailable}</span></p>
       </figcaption>
     {/if}
   {/if}

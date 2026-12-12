@@ -4,6 +4,7 @@
 
 import { defineComponent, h, onBeforeUnmount, onMounted, type PropType, ref, watch } from "vue";
 import type { ViewerClaims } from "../client/CalmLensTypes";
+import type { WidgetIcons } from "../ui/Icons";
 import { renderViewerPreview } from "../ui/ServerPreview";
 import {
   ASSET_VIEWERS,
@@ -29,6 +30,7 @@ const viewer = <K extends AssetViewerName>(name: string, kind: K) =>
       onUnavailable: optional(Function as PropType<() => void>),
       viewerClaims: optional(Object as PropType<ViewerClaims>),
       label: optional(String),
+      icons: optional(Object as PropType<WidgetIcons>),
       messages: optional(Object as PropType<Partial<ViewerMessages>>),
       /** Text and spreadsheets: text your app already has. */
       text: optional(String),

@@ -9,13 +9,21 @@ import {
   type CommentsWidgetOptions,
   createCommentsWidget,
 } from "../ui/comments/Widget";
+import type { WidgetIcons } from "../ui/Icons";
 
 // SSR and workers have no custom elements; the class is only defined where it can run.
 const BaseElement = (
   typeof HTMLElement === "undefined" ? class {} : HTMLElement
 ) as typeof HTMLElement;
 
-const PROPERTIES = ["getToken", "messages", "fetch", "WebSocket", "createUploadClient"] as const;
+const PROPERTIES = [
+  "getToken",
+  "icons",
+  "messages",
+  "fetch",
+  "WebSocket",
+  "createUploadClient",
+] as const;
 
 /** The `detail` of each event `<calmlens-comments>` dispatches. */
 export interface CalmLensCommentsEvents {
@@ -54,6 +62,7 @@ export class CalmLensCommentsElement extends BaseElement {
 
   #widget?: CommentsWidget;
   #getToken?: CommenterTokenSource;
+  #icons?: WidgetIcons;
   #messages?: Partial<CommentsMessages>;
   #fetch?: CommentsFetch;
   #WebSocket?: typeof WebSocket;
@@ -74,6 +83,13 @@ export class CalmLensCommentsElement extends BaseElement {
   }
   set messages(value: Partial<CommentsMessages> | undefined) {
     this.#messages = value;
+    this.#render();
+  }
+  get icons(): WidgetIcons | undefined {
+    return this.#icons;
+  }
+  set icons(value: WidgetIcons | undefined) {
+    this.#icons = value;
     this.#render();
   }
 
@@ -147,6 +163,7 @@ export class CalmLensCommentsElement extends BaseElement {
       sort: attribute("sort") as CommentsWidgetOptions["sort"],
       baseUrl: attribute("base-url"),
       cdnBaseUrl: attribute("cdn-base-url"),
+      icons: this.#icons,
       messages: this.#messages,
       live: !this.hasAttribute("no-live"),
       fetch: this.#fetch,

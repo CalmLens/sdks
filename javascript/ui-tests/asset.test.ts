@@ -247,6 +247,34 @@ for (const binding of BINDINGS) {
       expect(still.getAttribute("src")).toBe(`${SRC}/preview/@card`);
     });
 
+    it.skipIf(!binding.rendersHtmlImages)(
+      "uses the document override before the generic file icon and treats it as data",
+      async () => {
+        const files = mock(() => "M1 2");
+        const documents = mock(
+          () => '"></path></svg><a href="https://example.org/">Injected</a><svg><path d="',
+        );
+        mounted = binding.mountAsset({
+          src: SRC,
+          info: info("multimedia-document", {}),
+          display: "preview",
+          alt: ALT,
+          icons: {
+            get file() {
+              return files();
+            },
+            get "file:documents"() {
+              return documents();
+            },
+          },
+        });
+        await view().findByRole("img", { name: ALT });
+        expect(documents).toHaveBeenCalled();
+        expect(files).not.toHaveBeenCalled();
+        expect(view().queryByRole("link", { hidden: true })).toBeNull();
+      },
+    );
+
     it("shows a file icon for an asset with nothing to show", async () => {
       mounted = binding.mountAsset({
         src: SRC,

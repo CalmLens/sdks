@@ -99,6 +99,7 @@ const PROPERTIES = new Set([
   "checkStatus",
   "createClient",
   "messages",
+  "icons",
   "controller",
 ]);
 
@@ -121,7 +122,7 @@ const assignAsset = (element: HTMLElement, props: AssetProps) => {
       element.addEventListener(events[name] as string, (event) =>
         (value as (detail: unknown) => void)((event as CustomEvent).detail),
       );
-    } else if (["info", "onExpired", "messages"].includes(name)) record[name] = value;
+    } else if (["info", "onExpired", "messages", "icons"].includes(name)) record[name] = value;
     else if (name === "viewerClaims") element.setAttribute("viewer-claims", JSON.stringify(value));
     else if (name === "lazy") element.toggleAttribute("eager", value === false);
     else element.setAttribute(kebab(name), String(value));
@@ -168,7 +169,8 @@ const assign = (
 };
 
 /** The uploader props React Native takes: its camera is the app's `pick`, and its own `theme`. */
-const nativeProps = ({ camera: _camera, theme: _theme, ...props }: UploaderProps) => props;
+const nativeProps = ({ camera: _camera, theme: _theme, icons: _icons, ...props }: UploaderProps) =>
+  props;
 
 export const BINDINGS: Binding[] = [
   {
@@ -321,7 +323,9 @@ export const BINDINGS: Binding[] = [
     mountAsset: (props) => {
       const container = containerFor();
       const root = createRoot(container);
-      flushSync(() => root.render(createElement(native.CalmLensAsset, props)));
+      flushSync(() =>
+        root.render(createElement(native.CalmLensAsset, { ...props, icons: undefined })),
+      );
       return done(container, () => root.unmount());
     },
     pick: ({ container }, files) => {

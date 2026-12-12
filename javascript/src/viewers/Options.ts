@@ -9,6 +9,7 @@ export const VIEWER_OPTION_NAMES = [
   "viewerClaims",
   "label",
   "messages",
+  "icons",
   "text",
   "getText",
   "pageSize",

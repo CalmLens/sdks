@@ -2,6 +2,7 @@
 // `<calmlens-document-viewer>` and `<calmlens-spreadsheet-viewer>`. Like `<calmlens-asset>`, they
 // render into the page (no shadow DOM), so `calmlens/styles.css` and your own CSS apply.
 
+import type { WidgetIcons } from "../ui/Icons";
 import {
   ASSET_VIEWERS,
   type AssetViewer,
@@ -17,7 +18,7 @@ const BaseElement = (
   typeof HTMLElement === "undefined" ? class {} : HTMLElement
 ) as typeof HTMLElement;
 
-const PROPERTIES = ["asset", "onExpired", "getText", "text", "messages", "pdf"] as const;
+const PROPERTIES = ["asset", "onExpired", "getText", "text", "icons", "messages", "pdf"] as const;
 
 /**
  * An asset viewer element. Set the `src` attribute to the asset URL (public or signed) and the
@@ -35,6 +36,7 @@ abstract class ViewerElement<K extends AssetViewerName> extends BaseElement {
   #onExpired?: () => string | Promise<string>;
   #getText?: () => Promise<string>;
   #text?: string;
+  #icons?: WidgetIcons;
   #messages?: Partial<ViewerMessages>;
   #pdf?: PdfAssetOptions;
 
@@ -81,6 +83,13 @@ abstract class ViewerElement<K extends AssetViewerName> extends BaseElement {
     this.#messages = value;
     this.#render();
   }
+  get icons(): WidgetIcons | undefined {
+    return this.#icons;
+  }
+  set icons(value: WidgetIcons | undefined) {
+    this.#icons = value;
+    this.#render();
+  }
 
   /** Where a document viewer's pdf.js loads its worker, fonts and decoders from. */
   get pdf(): PdfAssetOptions | undefined {
@@ -124,6 +133,7 @@ abstract class ViewerElement<K extends AssetViewerName> extends BaseElement {
       onExpired: this.#onExpired,
       getText: this.#getText,
       text: this.#text,
+      icons: this.#icons,
       messages: this.#messages,
       pdf: this.#pdf,
       label: this.getAttribute("label") ?? undefined,

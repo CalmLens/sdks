@@ -38,7 +38,7 @@ import type {
   UseCalmLensUploadResult,
 } from "./ui/BrowserUpload";
 import { renderFileIconSvg } from "./ui/FileIcons";
-import { ICON_ATTRIBUTES, ICONS, type IconName } from "./ui/Icons";
+import { ICON_ATTRIBUTES, type IconName, iconPath, type WidgetIcons } from "./ui/Icons";
 import { MediaStreamPlayer } from "./ui/MediaStream";
 import {
   describeUploader,
@@ -85,7 +85,7 @@ export const useCalmLensUpload = <F extends UploadFile = File>(
 const joinClassNames = (...names: (string | false | undefined)[]) =>
   names.filter(Boolean).join(" ");
 
-const Icon = ({ name }: { name: IconName }) => {
+const Icon = ({ name, icons }: { name: IconName; icons?: WidgetIcons }) => {
   const {
     "stroke-width": strokeWidth,
     "stroke-linecap": strokeLinecap,
@@ -101,7 +101,7 @@ const Icon = ({ name }: { name: IconName }) => {
       strokeLinejoin={strokeLinejoin}
       aria-hidden={ariaHidden}
     >
-      <path d={ICONS[name]} />
+      <path d={iconPath(name, icons)} />
     </svg>
   );
 };
@@ -126,6 +126,7 @@ export function CalmLensUploader({
   theme,
   font,
   messages: overrides,
+  icons,
   unstyled,
   controller: external,
   className,
@@ -193,7 +194,7 @@ export function CalmLensUploader({
           }}
         >
           <span className="calmlens-dropzone__icon">
-            <Icon name="upload" />
+            <Icon icons={icons} name="upload" />
           </span>
           <div className="calmlens-dropzone__text">
             <p className="calmlens-dropzone__title">
@@ -225,7 +226,7 @@ export function CalmLensUploader({
                   openCamera();
                 }}
               >
-                <Icon name="camera" />
+                <Icon icons={icons} name="camera" />
                 {messages.useCamera}
               </button>
             )}
@@ -263,7 +264,7 @@ export function CalmLensUploader({
       {upload.items.length > 0 && (
         <ul className="calmlens-uploads">
           {upload.items.map((item) => {
-            const itemView = describeUploadItem(item, messages);
+            const itemView = describeUploadItem(item, messages, icons);
             return (
               <li
                 key={item.key}
@@ -319,7 +320,7 @@ export function CalmLensUploader({
                       title={messages.retry}
                       onClick={() => upload.retry(item.key)}
                     >
-                      <Icon name="retry" />
+                      <Icon icons={icons} name="retry" />
                     </button>
                   )}
                   <button
@@ -331,7 +332,7 @@ export function CalmLensUploader({
                       isUploadItemBusy(item) ? upload.cancel(item.key) : upload.remove(item.key)
                     }
                   >
-                    <Icon name="remove" />
+                    <Icon icons={icons} name="remove" />
                   </button>
                 </div>
               </li>
@@ -423,6 +424,7 @@ export function CalmLensAsset(props: CalmLensAssetProps) {
     lazy = true,
     fetchPriority,
     messages: overrides,
+    icons,
     onLoad,
     onError,
     onAvailabilityChange,
@@ -448,6 +450,7 @@ export function CalmLensAsset(props: CalmLensAssetProps) {
     spreadsheet,
     onExpired,
     alt: altProp,
+    icons,
   };
   const messages = useMemo(() => resolveMessages(overrides), [overrides]);
   const [, setVersion] = useState(0);
@@ -723,7 +726,11 @@ export function CalmLensAsset(props: CalmLensAssetProps) {
           aria-label={alt || undefined}
           aria-hidden={alt ? undefined : "true"}
           dangerouslySetInnerHTML={{
-            __html: renderFileIconSvg({ family: view.icon, extension: "" }, ASSET_FILE_ICON_SIZE),
+            __html: renderFileIconSvg(
+              { family: view.icon, extension: "" },
+              ASSET_FILE_ICON_SIZE,
+              icons,
+            ),
           }}
         />
       )}
@@ -747,7 +754,7 @@ export function CalmLensAsset(props: CalmLensAssetProps) {
         ) : (
           <figcaption className="calmlens-asset__notice">
             <p>
-              <Icon name="unavailable" />
+              <Icon icons={icons} name="unavailable" />
               <span className="calmlens-asset__label">{messages.unavailable}</span>
             </p>
           </figcaption>

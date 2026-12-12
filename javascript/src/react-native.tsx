@@ -73,7 +73,15 @@ export type PickFiles<F extends UploadFile = UploadFile> = (
   request: PickRequest,
 ) => Promise<readonly F[] | null | undefined>;
 
+/** Native icon slots take React elements so apps can use their existing icon library. */
+export type NativeWidgetIcons = Partial<
+  Record<
+    "retry" | "remove" | "play" | "file" | `file:${import("./ui/FileIcons").FileIconFamily}`,
+    import("react").ReactElement
+  >
+>;
 type ThemeOptions = {
+  icons?: NativeWidgetIcons;
   /** Colours and corner radius; anything left out keeps the default. */
   theme?: Partial<CalmLensTheme>;
 };
@@ -81,7 +89,7 @@ type ThemeOptions = {
 // The camera is your app's `pick`, and `theme` here takes the components' own colours.
 export type CalmLensUploaderProps<F extends UploadFile = UploadFile> = Omit<
   UploaderProps<F>,
-  "capture" | "camera" | "theme"
+  "capture" | "camera" | "theme" | "icons"
 > &
   ThemeOptions & {
     pick: PickFiles<F>;
@@ -207,8 +215,23 @@ const Button = ({
 );
 
 /** The file-type tile shown for files without an image preview, in the family's colour. */
-const FileIcon = ({ file, styles }: { file: UploadFile; styles: UploaderStyles }) => {
+const FileIcon = ({
+  file,
+  styles,
+  icons,
+}: {
+  file: UploadFile;
+  styles: UploaderStyles;
+  icons?: NativeWidgetIcons;
+}) => {
   const { family, extension } = getFileIcon(file);
+  const custom = icons?.[`file:${family}`] ?? icons?.file;
+  if (custom)
+    return (
+      <View aria-hidden style={styles.thumb}>
+        {custom}
+      </View>
+    );
   const tint = FILE_ICON_COLORS[family];
   return (
     <View aria-hidden style={[styles.thumb, styles.fileIcon, { borderColor: tint }]}>
@@ -220,6 +243,7 @@ const FileIcon = ({ file, styles }: { file: UploadFile; styles: UploaderStyles }
 };
 
 const UploadRow = ({
+  icons,
   item,
   view,
   messages,
@@ -230,6 +254,7 @@ const UploadRow = ({
   onRetry,
   onRemove,
 }: {
+  icons?: NativeWidgetIcons;
   item: UploadItem;
   view: ReturnType<typeof describeUploadItem>;
   messages: ReturnType<typeof resolveMessages>;
@@ -249,7 +274,7 @@ const UploadRow = ({
         style={styles.thumb}
       />
     ) : (
-      <FileIcon file={item.file} styles={styles} />
+      <FileIcon icons={icons} file={item.file} styles={styles} />
     )}
     <View style={styles.body}>
       <Text style={styles.name} numberOfLines={1}>
@@ -297,9 +322,11 @@ const UploadRow = ({
           onPress={onRetry}
           style={styles.iconButton}
         >
-          <Text aria-hidden style={styles.iconButtonText}>
-            ↻
-          </Text>
+          {icons?.retry ?? (
+            <Text aria-hidden style={styles.iconButtonText}>
+              ↻
+            </Text>
+          )}
         </Pressable>
       )}
       <Pressable
@@ -308,9 +335,11 @@ const UploadRow = ({
         onPress={onRemove}
         style={styles.iconButton}
       >
-        <Text aria-hidden style={styles.iconButtonText}>
-          ✕
-        </Text>
+        {icons?.remove ?? (
+          <Text aria-hidden style={styles.iconButtonText}>
+            ✕
+          </Text>
+        )}
       </Pressable>
     </View>
   </View>
@@ -325,6 +354,7 @@ export function CalmLensUploader<F extends UploadFile = UploadFile>({
   pick,
   disabled,
   messages: overrides,
+  icons,
   controller: external,
   theme: themeOverrides,
   style,
@@ -365,6 +395,7 @@ export function CalmLensUploader<F extends UploadFile = UploadFile>({
         <View style={styles.uploads}>
           {upload.items.map((item) => (
             <UploadRow
+              icons={icons}
               key={item.key}
               item={item}
               view={describeUploadItem(item, messages)}
@@ -424,7 +455,7 @@ export interface MediaPlayerSource {
   onTimeUpdate?: (currentTime: number) => void;
 }
 
-export type CalmLensAssetProps = Omit<AssetOptions, "document" | "spreadsheet"> &
+export type CalmLensAssetProps = Omit<AssetOptions, "document" | "spreadsheet" | "icons"> &
   Omit<AssetDisplayOptions, "lazy" | "fetchPriority"> &
   AssetEventHandlers &
   ThemeOptions & {
@@ -500,6 +531,7 @@ export function CalmLensAsset(props: CalmLensAssetProps) {
     fit = "contain",
     aspectRatio,
     messages: overrides,
+    icons,
     theme: themeOverrides,
     onLoad,
     onError,
@@ -684,14 +716,16 @@ export function CalmLensAsset(props: CalmLensAssetProps) {
           role={alt ? "img" : undefined}
           accessible={Boolean(alt)}
         >
-          <View
-            aria-hidden
-            style={[assetStyles.fileIcon, { borderColor: FILE_ICON_COLORS[view.icon] }]}
-          >
-            <Text style={[assetStyles.fileIconLabel, { color: FILE_ICON_COLORS[view.icon] }]}>
-              {getFileIconLabel("").text}
-            </Text>
-          </View>
+          {icons?.[`file:${view.icon}`] ?? icons?.file ?? (
+            <View
+              aria-hidden
+              style={[assetStyles.fileIcon, { borderColor: FILE_ICON_COLORS[view.icon] }]}
+            >
+              <Text style={[assetStyles.fileIconLabel, { color: FILE_ICON_COLORS[view.icon] }]}>
+                {getFileIconLabel("").text}
+              </Text>
+            </View>
+          )}
         </View>
       )}
       {opens && view.kind !== "website" && (

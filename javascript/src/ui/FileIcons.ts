@@ -1,3 +1,6 @@
+import { escapeHtml } from "./EscapeHtml";
+import type { WidgetIcons } from "./Icons";
+
 /**
  * File-type icons for files without an image preview: a file outline in the family's colour with
  * the family's symbol and an extension label, drawn the same way by every framework. The symbols are
@@ -164,7 +167,11 @@ export const getFileIconLabel = (extension: string) => ({
 export const renderFileIconSvg = (
   { family, extension }: { family: UploadFileIconFamily | "unknown"; extension: string },
   size: number,
+  icons?: WidgetIcons,
 ): string => {
+  const custom = icons?.[`file:${family}`] || icons?.file;
+  if (custom)
+    return `<svg class="calmlens-file-icon" width="${escapeHtml(size)}" height="${escapeHtml(size)}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${escapeHtml(custom)}"/></svg>`;
   const tint = FILE_ICON_COLORS[family];
   const { compact, symbol, outlineStroke, band, label } = getFileIconLayout(size);
   const text = getFileIconLabel(extension);

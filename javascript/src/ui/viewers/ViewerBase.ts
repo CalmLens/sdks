@@ -58,6 +58,7 @@ export abstract class ViewerBase<O extends ViewerOptions> implements AssetViewer
       viewerClaims,
       label,
       messages,
+      options.icons,
       this.describe(options),
     ]);
     if (key === this.#key) return;

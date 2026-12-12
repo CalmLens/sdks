@@ -24,6 +24,7 @@ export const getMountedViewerOptions = (
     src: src!,
     asset: info!,
     viewerClaims: options.viewerClaims,
+    icons: options.icons,
     label: assetAlt(options.alt, info),
     onExpired: options.onExpired ? () => session.refresh() : undefined,
     onUnavailable: () => session.unavailable(),

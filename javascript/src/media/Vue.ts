@@ -12,6 +12,7 @@ import {
   watch,
 } from "vue";
 import type { CdnTransform, ViewerClaims } from "../client/CalmLensTypes";
+import type { WidgetIcons } from "../ui/Icons";
 import {
   getImageView,
   IMAGE_PLACEHOLDER_PROPERTY,
@@ -160,6 +161,7 @@ export const CalmLensMediaPicker = defineComponent({
     accept: optional(String),
     folder: optional(String),
     baseUrl: optional(String),
+    icons: optional(Object as PropType<WidgetIcons>),
     messages: optional(Object as PropType<Partial<CalmLensMessages>>),
     theme: optional(Object as PropType<SiteTheme | null>),
     fetch: optional(Function as PropType<PickerFetch>),

@@ -1,4 +1,5 @@
 import { getFileIcon, renderFileIconSvg } from "./FileIcons";
+import type { WidgetIcons } from "./Icons";
 import type { UploadControllerOptions, UploadItem, UploadSnapshot } from "./UploadController";
 
 /** The size of a row's file-type icon, the same as an image preview. */
@@ -237,6 +238,7 @@ export const isUploadItemBusy = (item: Pick<UploadItem, "stage">): boolean =>
 export const describeUploadItem = (
   item: UploadItem,
   messages: CalmLensMessages,
+  icons?: WidgetIcons,
 ): UploadItemView => {
   const busy = isUploadItemBusy(item);
   return {
@@ -249,7 +251,9 @@ export const describeUploadItem = (
         : undefined,
     canRetry: item.stage === "failed" && !item.errorCode?.startsWith("file/"),
     removeLabel: formatMessage(busy ? messages.cancel : messages.remove, { name: item.file.name }),
-    fileIcon: item.previewUrl ? "" : renderFileIconSvg(getFileIcon(item.file), FILE_ICON_SIZE),
+    fileIcon: item.previewUrl
+      ? ""
+      : renderFileIconSvg(getFileIcon(item.file), FILE_ICON_SIZE, icons),
     size: formatBytes(item.file.size),
   };
 };

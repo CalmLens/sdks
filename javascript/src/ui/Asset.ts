@@ -18,6 +18,7 @@ import type {
 import { serializeTransform, transformSelector } from "../client/CalmLensUtils";
 import { placeholderHashToDataURL } from "../contract/PlaceholderHashDecode.js";
 import type { UploadFileIconFamily } from "./FileIcons";
+import type { WidgetIcons } from "./Icons";
 import { getAssetViewerKind, type PdfAssetOptions, type ViewerAsset } from "./viewers/ViewerAsset";
 
 export { assetAlt } from "./viewers/ViewerAsset";
@@ -75,6 +76,7 @@ export interface AssetSpreadsheetOptions {
 
 /** The options every binding's `CalmLensAsset` reads to decide what it shows. */
 export interface AssetOptions {
+  icons?: WidgetIcons;
   /**
    * The asset URL: public (`cdn.getAssetUrl`) or signed (`cdn.signAssetUrl`). Nothing is requested
    * until it is set.
