@@ -30,6 +30,9 @@ test("version synchronization updates every native SDK without changing dependen
     mkdirSync(join(root, "wordpress"), { recursive: true });
     for (const file of ["wordpress/calmlens-comments.php", "wordpress/readme.txt"])
       cpSync(join(source, file), join(root, file));
+    mkdirSync(join(root, "xenforo/addon"), { recursive: true });
+    for (const file of ["xenforo/addon/addon.json", "xenforo/addon/Forum.php"])
+      cpSync(join(source, file), join(root, file));
     mkdirSync(join(root, "discourse"), { recursive: true });
     cpSync(join(source, "discourse/plugin.rb"), join(root, "discourse/plugin.rb"));
     mkdirSync(join(root, "react-native"), { recursive: true });
@@ -75,6 +78,13 @@ test("version synchronization updates every native SDK without changing dependen
     assert.match(
       readFileSync(join(root, "wordpress/readme.txt"), "utf8"),
       /^Stable tag: 1\.2\.3$/m,
+    );
+    const xenforo = JSON.parse(readFileSync(join(root, "xenforo/addon/addon.json"), "utf8"));
+    assert.equal(xenforo.version_string, "1.2.3");
+    assert.equal(xenforo.version_id, 1020370);
+    assert.match(
+      readFileSync(join(root, "xenforo/addon/Forum.php"), "utf8"),
+      /public const VERSION = '1\.2\.3';/,
     );
     const discourse = readFileSync(join(root, "discourse/plugin.rb"), "utf8");
     assert.match(discourse, /^# version: 1\.2\.3$/m);

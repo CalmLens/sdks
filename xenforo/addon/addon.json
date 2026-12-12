@@ -1,0 +1,18 @@
+{
+    "legacy_addon_id": "",
+    "title": "CalmLens moderation",
+    "description": "Checks new and edited posts and their images with CalmLens and holds what your project's policy blocks in the approval queue.",
+    "version_id": 480170,
+    "version_string": "0.48.1",
+    "dev": "CalmLens",
+    "dev_url": "https://calmlens.com",
+    "faq_url": "https://calmlens.com/docs/integrations/xenforo",
+    "support_url": "https://calmlens.com/docs/integrations/xenforo",
+    "extra_urls": [],
+    "require": {
+        "XF": [2030070, "XenForo 2.3.0+"],
+        "php": ["8.2.0", "PHP 8.2.0+"]
+    },
+    "composer_autoload": "vendor",
+    "icon": "fa-shield-check"
+}

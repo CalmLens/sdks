@@ -1,0 +1,38 @@
+{
+  "name": "calmlens/xenforo-moderation",
+  "description": "CalmLens moderation for XenForo: checks posts and their images and holds what the project's policy blocks in the approval queue",
+  "type": "project",
+  "license": "MIT",
+  "require": {
+    "php": "^8.2",
+    "calmlens/forum-moderation": "*",
+    "calmlens/sdk": "*"
+  },
+  "require-dev": {
+    "guzzlehttp/guzzle": "^7.9",
+    "phpunit/phpunit": "^11.5"
+  },
+  "repositories": [
+    { "type": "path", "url": "../forum-php", "options": { "versions": { "calmlens/forum-moderation": "0.0.0-dev" } } },
+    { "type": "path", "url": "..", "options": { "versions": { "calmlens/sdk": "0.0.0-dev" } } }
+  ],
+  "minimum-stability": "dev",
+  "prefer-stable": true,
+  "autoload-dev": {
+    "psr-4": {
+      "CalmLens\\Moderation\\": "addon/",
+      "CalmLens\\Moderation\\Tests\\": "tests/"
+    }
+  },
+  "scripts": {
+    "test": "phpunit",
+    "check": "find addon tests -path addon/vendor -prune -o -name '*.php' -print0 | xargs -0 -n1 php -l > /dev/null"
+  },
+  "config": {
+    "vendor-dir": "addon/vendor",
+    "sort-packages": true,
+    "allow-plugins": {
+      "php-http/discovery": false
+    }
+  }
+}

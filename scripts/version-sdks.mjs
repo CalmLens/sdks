@@ -34,6 +34,38 @@ export const companions = {
   // The WordPress plugin (wordpress/) is released with the PHP SDK, as a zip on its own
   // `wordpress/v<version>` GitHub release (release-wordpress.yml).
   php: [
+    // The XenForo add-on (xenforo/) is released with the PHP SDK (release-forum-plugins.yml).
+    [
+      "xenforo/addon/addon.json",
+      /^( {4}"version_string": ")[^"]+(")/m,
+      "The XenForo add-on's version disagrees with the PHP SDK version",
+    ],
+    [
+      "xenforo/addon/addon.json",
+      /^( {4}"version_id": )\d+(,)/m,
+      "The XenForo add-on's version ID disagrees with the PHP SDK version",
+      xenforoVersionId,
+    ],
+    [
+      "xenforo/addon/Forum.php",
+      /^( {4}public const VERSION = ')[^']+(';)/m,
+      "The XenForo add-on's version constant disagrees with the PHP SDK version",
+    ],
+    [
+      "wordpress/calmlens-comments.php",
+      /^( \* Version:\s+)\S+()$/m,
+      "The WordPress plugin's header disagrees with the PHP SDK version",
+    ],
+    [
+      "wordpress/calmlens-comments.php",
+      /^(define\('CALMLENS_COMMENTS_VERSION', ')[^']+('\);)$/m,
+      "The WordPress plugin's version constant disagrees with the PHP SDK version",
+    ],
+    [
+      "wordpress/readme.txt",
+      /^(Stable tag:\s+)\S+()$/m,
+      "The WordPress plugin's readme.txt stable tag disagrees with the PHP SDK version",
+    ],
     [
       "wordpress/calmlens-comments.php",
       /^( \* Version:\s+)\S+()$/m,
@@ -114,10 +146,20 @@ export const versionedFiles = [
     .flat()
     .map(([file]) => file),
 ];
-export function replaceVersion(source, pattern, version) {
+/**
+ * Writes the version into the field the pattern's two groups surround; `format`, when given, turns
+ * it into the field's own form, such as XenForo's numeric version ID.
+ */
+export function replaceVersion(source, pattern, version, format = (value) => value) {
   if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error(`Invalid stable version: ${version}`);
   if (!pattern.test(source)) throw new Error("Missing SDK version field");
-  return source.replace(pattern, (_, before, after) => `${before}${version}${after}`);
+  return source.replace(pattern, (_, before, after) => `${before}${format(version)}${after}`);
+}
+
+/** XenForo's version ID for a stable release: `aabbccde`, with 7 for stable and 0 for its patch level. */
+export function xenforoVersionId(version) {
+  const [major, minor, patch] = version.split(".").map(Number);
+  return String(major * 1000000 + minor * 10000 + patch * 100 + 70);
 }
 export function syncVersions(directory, check = false) {
   for (const [language, [file, pattern]] of Object.entries(manifests)) {
@@ -128,11 +170,11 @@ export function syncVersions(directory, check = false) {
     if (check && updated !== source)
       throw new Error(`${file} disagrees with Changesets version ${version}`);
     if (!check) writeFileSync(path, updated);
-    for (const [companion, companionPattern, disagreement] of companions[language] ?? []) {
+    for (const [companion, companionPattern, disagreement, format] of companions[language] ?? []) {
       if (check && !disagreement) continue;
       const companionPath = resolve(directory, companion);
       const contents = readFileSync(companionPath, "utf8");
-      const next = replaceVersion(contents, companionPattern, version);
+      const next = replaceVersion(contents, companionPattern, version, format);
       if (check && contents !== next) throw new Error(disagreement);
       if (!check) writeFileSync(companionPath, next);
     }

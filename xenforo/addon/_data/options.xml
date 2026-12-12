@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<options>
+  <option option_id="calmlensApiKey" edit_format="textbox" data_type="string" advanced="0">
+    <default_value></default_value>
+    <relation group_id="calmlens" display_order="10"/>
+  </option>
+  <option option_id="calmlensProjectId" edit_format="textbox" data_type="string" advanced="0">
+    <default_value></default_value>
+    <relation group_id="calmlens" display_order="20"/>
+  </option>
+  <option option_id="calmlensSiteId" edit_format="textbox" data_type="string" advanced="0">
+    <default_value></default_value>
+    <relation group_id="calmlens" display_order="30"/>
+  </option>
+  <option option_id="calmlensWebhookSecret" edit_format="textbox" data_type="string" advanced="0">
+    <default_value></default_value>
+    <relation group_id="calmlens" display_order="40"/>
+  </option>
+  <option option_id="calmlensCheckImages" edit_format="onoff" data_type="boolean" advanced="0">
+    <default_value>1</default_value>
+    <relation group_id="calmlens" display_order="50"/>
+  </option>
+  <option option_id="calmlensHoldUndecided" edit_format="onoff" data_type="boolean" advanced="0">
+    <default_value>0</default_value>
+    <relation group_id="calmlens" display_order="60"/>
+  </option>
+  <option option_id="calmlensCheckStaff" edit_format="onoff" data_type="boolean" advanced="0">
+    <default_value>0</default_value>
+    <relation group_id="calmlens" display_order="70"/>
+  </option>
+</options>

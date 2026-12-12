@@ -9,10 +9,13 @@ import { buildPlugin, PLUGINS, pluginVersion } from "./build-forum-plugin.mjs";
 
 const source = fileURLToPath(new URL("../", import.meta.url));
 
-/** A copy of the repository's plugins, the shared forum logic and the licence, without installs. */
+/**
+ * A copy of the repository's plugins, the shared forum logic, the PHP SDK's package and the licence,
+ * without installs.
+ */
 const copy = () => {
   const root = mkdtempSync(join(tmpdir(), "calmlens-forum-plugin-test-"));
-  for (const directory of [...Object.keys(PLUGINS), "forum-php"])
+  for (const directory of [...Object.keys(PLUGINS), "forum-php", "php/src", "composer.json"])
     cpSync(join(source, directory), join(root, directory), {
       recursive: true,
       filter: (path) => !/[/\\](vendor|node_modules|\.phpunit\.cache|\.bundle)$/.test(path),
@@ -48,6 +51,35 @@ test("the Discourse zip holds the plugin in its own folder without development f
       [],
     );
     assert.ok(files.every((file) => file.startsWith("discourse-calmlens/")));
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("the XenForo zip holds the add-on where XenForo installs it, with its runtime packages only", () => {
+  const root = copy();
+  try {
+    const version = pluginVersion(root, "xenforo");
+    const { zip } = buildPlugin(root, "xenforo", join(root, "out"), `xenforo/v${version}`);
+    const files = entries(zip);
+    const addOn = "upload/src/addons/CalmLens/Moderation";
+    for (const file of [
+      "addon.json",
+      "Forum.php",
+      "_data/options.xml",
+      "XF/Service/Thread/Replier.php",
+      "vendor/autoload.php",
+      "vendor/calmlens/forum-moderation/src/Workflow.php",
+      "vendor/calmlens/sdk/php/src/ServerClient.php",
+    ])
+      assert.ok(files.includes(`${addOn}/${file}`), file);
+    assert.deepEqual(
+      files.filter(
+        (file) => development.test(file) || /vendor\/(phpunit|guzzlehttp\/guzzle)\//.test(file),
+      ),
+      [],
+    );
+    assert.ok(files.every((file) => file.startsWith("upload/")));
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

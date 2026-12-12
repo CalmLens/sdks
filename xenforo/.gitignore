@@ -1,0 +1,3 @@
+/addon/vendor/
+/composer.lock
+/.phpunit.cache/

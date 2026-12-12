@@ -10,14 +10,23 @@
 // Prints the zip's path and, on GitHub Actions, writes `version` and `zip` to the step's outputs.
 
 import { execFileSync } from "node:child_process";
-import { appendFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import {
+  appendFileSync,
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 /**
  * Each plugin: the SDK it is released with, the folder its files go in inside the zip, the zip's
- * name, its runtime files (relative to its directory) and where it names its version
+ * name, its runtime files (relative to its `source` folder, or its directory), what else to install
+ * beside them (`prepare`) and where it names its version
  * ([file, pattern whose first group is the version]).
  */
 export const PLUGINS = {
@@ -31,7 +40,67 @@ export const PLUGINS = {
       ["plugin.rb", /^gem "calmlens", "([^"]+)"$/m],
     ],
   },
+  xenforo: {
+    sdk: "php",
+    name: "calmlens-xenforo",
+    // XenForo's add-on archive layout, which its admin control panel installs from.
+    folder: "upload/src/addons/CalmLens/Moderation",
+    source: "addon",
+    files: ["addon.json", "Setup.php", "Forum.php", "_data", "Job", "Pub", "XF"],
+    versionFields: [
+      ["addon/addon.json", /"version_string": "([^"]+)"/],
+      ["addon/Forum.php", /public const VERSION = '([^']+)';/],
+    ],
+    prepare: (root, target) => installComposerPackages(root, "xenforo", target),
+  },
 };
+
+/**
+ * Installs a PHP add-on's Composer packages without dev dependencies into `<target>/vendor`: the
+ * CalmLens SDK and the shared forum logic (forum-php) from this repository, staged with only their
+ * package files, and what they need from Packagist.
+ */
+export function installComposerPackages(root, plugin, target) {
+  const manifest = JSON.parse(readFileSync(join(root, plugin, "composer.json"), "utf8"));
+  const work = mkdtempSync(join(tmpdir(), `calmlens-${plugin}-composer-`));
+  try {
+    const sdk = join(work, "sdk");
+    for (const file of ["composer.json", "LICENSE", "php/src"])
+      cpSync(join(root, file), join(sdk, file), { recursive: true });
+    const forum = join(work, "forum-php");
+    for (const file of ["composer.json", "src"])
+      cpSync(join(root, "forum-php", file), join(forum, file), { recursive: true });
+    const { "require-dev": _dev, "autoload-dev": _autoload, scripts: _scripts, ...rest } = manifest;
+    const app = join(work, "app");
+    mkdirSync(app);
+    writeFileSync(
+      join(app, "composer.json"),
+      JSON.stringify({
+        ...rest,
+        repositories: [
+          {
+            type: "path",
+            url: forum,
+            options: { symlink: false, versions: { "calmlens/forum-moderation": "0.0.0-dev" } },
+          },
+          {
+            type: "path",
+            url: sdk,
+            options: { symlink: false, versions: { "calmlens/sdk": "0.0.0-dev" } },
+          },
+        ],
+        config: { ...manifest.config, "vendor-dir": join(target, "vendor") },
+      }),
+    );
+    execFileSync(
+      "composer",
+      ["install", "--no-dev", "--no-interaction", "--no-progress", "--optimize-autoloader"],
+      { cwd: app, stdio: "inherit" },
+    );
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+}
 
 /** The plugin's version. Throws when a field is missing or the fields disagree. */
 export function pluginVersion(root, plugin) {
@@ -59,7 +128,7 @@ export function buildPlugin(root, plugin, outputDirectory, tag) {
     const target = join(staging, spec.folder);
     mkdirSync(target, { recursive: true });
     for (const file of spec.files)
-      cpSync(join(root, plugin, file), join(target, file), { recursive: true });
+      cpSync(join(root, plugin, spec.source ?? "", file), join(target, file), { recursive: true });
     cpSync(join(root, "LICENSE"), join(target, "LICENSE"));
     spec.prepare?.(root, target);
     mkdirSync(outputDirectory, { recursive: true });

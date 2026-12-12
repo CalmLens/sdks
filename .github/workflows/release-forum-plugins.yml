@@ -2,7 +2,7 @@ name: Release forum plugins
 
 # The CalmLens forum plugins are released with the SDK each is built on and take its version
 # (scripts/version-sdks.mjs keeps every field that names it on that SDK's version): the Discourse
-# plugin (discourse/) with the Ruby SDK. Each release is a `<plugin>/v<version>` GitHub release in
+# plugin (discourse/) with the Ruby SDK, and the XenForo add-on (xenforo/) with the PHP SDK. Each release is a `<plugin>/v<version>` GitHub release in
 # this repository with the plugin's installable zip, which scripts/build-forum-plugin.mjs builds.
 #
 # When a merged release plan includes a plugin's SDK and its commit's SDK Tests and SDK examples runs
@@ -44,6 +44,10 @@ jobs:
         run: node scripts/release-tag.mjs ruby discourse/v release-forum-plugins.yml --after-checks
         env:
           GH_TOKEN: ${{ github.token }}
+      - name: Tag the XenForo add-on
+        run: node scripts/release-tag.mjs php xenforo/v release-forum-plugins.yml --after-checks
+        env:
+          GH_TOKEN: ${{ github.token }}
 
   build:
     if: github.event_name == 'workflow_dispatch'
@@ -58,6 +62,12 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: 24
+      # The PHP add-ons' zips include their Composer packages.
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: "8.2.35"
+          tools: composer:v2
+          coverage: none
       - name: Require passed SDK Tests and SDK examples runs
         if: startsWith(github.ref, 'refs/tags/')
         run: node scripts/release-checks.mjs "$GITHUB_SHA"
@@ -69,7 +79,7 @@ jobs:
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then
             node scripts/build-forum-plugin.mjs "${GITHUB_REF_NAME%%/v*}" "$RUNNER_TEMP/dist" "$GITHUB_REF_NAME"
           else
-            for plugin in discourse; do
+            for plugin in discourse xenforo; do
               node scripts/build-forum-plugin.mjs "$plugin" "$RUNNER_TEMP/dist"
             done
           fi
@@ -91,6 +101,11 @@ jobs:
               sdk="Ruby"
               changelog=ruby/CHANGELOG.md
               install="Download discourse-calmlens-$VERSION.zip below and unzip it into your Discourse plugins folder, as https://calmlens.com/docs/integrations/discourse describes." ;;
+            xenforo)
+              title="CalmLens for XenForo"
+              sdk="PHP"
+              changelog=php/CHANGELOG.md
+              install="Download calmlens-xenforo-$VERSION.zip below and install it from your XenForo admin control panel, as https://calmlens.com/docs/integrations/xenforo describes." ;;
             *) echo "Unknown plugin $plugin" >&2; exit 1 ;;
           esac
           # The SDK changelog's section for this version, without its heading.
