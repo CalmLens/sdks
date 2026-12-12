@@ -194,11 +194,14 @@ jobs:
             command: swift build
           - swift: "6.2"
             command: swift test
-    container: swift:${{ matrix.swift }}-noble
     steps:
       - uses: actions/checkout@v6
       - name: Build and test
-        run: ${{ matrix.command }}
+        run: >
+          docker run --rm --user "$(id -u):$(id -g)"
+          --volume "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE"
+          --workdir "$PWD" --env HOME=/tmp
+          swift:${{ matrix.swift }}-noble ${{ matrix.command }}
   react-native:
     runs-on: ubuntu-latest
     steps:
