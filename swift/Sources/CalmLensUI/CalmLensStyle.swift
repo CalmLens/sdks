@@ -1,3 +1,5 @@
+#if canImport(SwiftUI)
+// SwiftUI views, for Apple platforms only: the package builds on Linux for its server products.
 import SwiftUI
 
 /// The views' colours and corner radius, the same settings as the JavaScript components' theme.
@@ -77,3 +79,4 @@ extension View {
   /// Styles the CalmLens views inside this view.
   public func calmLensStyle(_ style: CalmLensStyle) -> some View { environment(\.calmLensStyle, ResolvedStyle(style: style)) }
 }
+#endif

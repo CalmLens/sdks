@@ -163,8 +163,8 @@ jobs:
       - name: Android Tests
         run: ./gradlew --no-daemon :calmlens-sdk:check :calmlens-android:testDebugUnitTest :calmlens-android:lintRelease :calmlens-android:assembleRelease
         working-directory: java/android
-  # The Swift package (Package.swift, swift/): the app client and the SwiftUI views, on macOS and in
-  # an iOS simulator.
+  # The Swift package (Package.swift, swift/): the app and server clients and the SwiftUI views, on
+  # macOS and in an iOS simulator.
   swift:
     runs-on: macos-26
     steps:
@@ -180,6 +180,25 @@ jobs:
       - name: iOS test failures
         if: failure()
         run: xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/ios-tests.xcresult"
+  # The Swift server client (CalmLensServer) and its mock (CalmLensTesting) on Linux, as Vapor and
+  # Hummingbird apps run them; the SwiftUI views build only for Apple platforms. The package builds
+  # with the oldest Swift it supports, and the tests run on the newest: Swift 6.0's compiler crashes
+  # on some swift-testing argument expressions.
+  swift-linux:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - swift: "6.0"
+            command: swift build
+          - swift: "6.2"
+            command: swift test
+    container: swift:${{ matrix.swift }}-noble
+    steps:
+      - uses: actions/checkout@v6
+      - name: Build and test
+        run: ${{ matrix.command }}
   react-native:
     runs-on: ubuntu-latest
     steps:

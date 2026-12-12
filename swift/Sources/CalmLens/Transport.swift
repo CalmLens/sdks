@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(FoundationNetworking)
+  import FoundationNetworking
+#endif
 
 /// A request the SDK sends.
 public struct HTTPRequest: Sendable {
@@ -46,27 +49,90 @@ public protocol CalmLensTransport: Sendable {
 public struct URLSessionTransport: CalmLensTransport {
   private let session: URLSession
 
-  public init(session: URLSession = .shared) { self.session = session }
+  #if canImport(FoundationNetworking)
+    /// On Linux, redirects are refused by the session's own delegate, so the default session is one of the SDK's.
+    public init(session: URLSession? = nil) { self.session = session ?? URLSessionTransport.noRedirects }
+
+    private static let noRedirects = URLSession(configuration: .default, delegate: NoRedirects.shared, delegateQueue: nil)
+  #else
+    public init(session: URLSession = .shared) { self.session = session }
+  #endif
 
   public func send(_ request: HTTPRequest) async throws -> HTTPResponse {
     var urlRequest = URLRequest(url: request.url, timeoutInterval: request.timeout)
     urlRequest.httpMethod = request.method
     for (name, value) in request.headers { urlRequest.setValue(value, forHTTPHeaderField: name) }
     urlRequest.httpBody = request.body
-    let (data, response) = try await session.data(for: urlRequest, delegate: NoRedirects.shared)
+    let (data, response) = try await data(for: urlRequest)
     guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
     var headers: [String: String] = [:]
     for (name, value) in http.allHeaderFields { if let name = name as? String { headers[name] = "\(value)" } }
     return HTTPResponse(status: http.statusCode, headers: headers, body: data)
   }
+
+  private func data(for request: URLRequest) async throws -> (Data, URLResponse) {
+    #if canImport(FoundationNetworking)
+      let box = TaskBox()
+      return try await withTaskCancellationHandler {
+        try await withCheckedThrowingContinuation { continuation in
+          let task = session.dataTask(with: request) { data, response, error in
+            if let error {
+              continuation.resume(throwing: error)
+            } else if let response {
+              continuation.resume(returning: (data ?? Data(), response))
+            } else {
+              continuation.resume(throwing: URLError(.badServerResponse))
+            }
+          }
+          box.set(task)
+          task.resume()
+        }
+      } onCancel: {
+        box.cancel()
+      }
+    #else
+      return try await session.data(for: request, delegate: NoRedirects.shared)
+    #endif
+  }
 }
+
+#if canImport(FoundationNetworking)
+  /// The data task of a request, so cancelling the request's task cancels it.
+  private final class TaskBox: @unchecked Sendable {
+    private let lock = NSLock()
+    private var task: URLSessionTask?
+    private var cancelled = false
+
+    func set(_ task: URLSessionTask) {
+      lock.lock()
+      self.task = task
+      let cancel = cancelled
+      lock.unlock()
+      if cancel { task.cancel() }
+    }
+
+    func cancel() {
+      lock.lock()
+      cancelled = true
+      let task = self.task
+      lock.unlock()
+      task?.cancel()
+    }
+  }
+#endif
 
 private final class NoRedirects: NSObject, URLSessionTaskDelegate, Sendable {
   static let shared = NoRedirects()
 
-  func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
-    newRequest request: URLRequest) async -> URLRequest?
-  { nil }
+  #if canImport(FoundationNetworking)
+    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+      newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void)
+    { completionHandler(nil) }
+  #else
+    func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+      newRequest request: URLRequest) async -> URLRequest?
+    { nil }
+  #endif
 }
 
 /// Opens a thread's live connection, a WebSocket. The default is ``URLSessionLiveTransport``;

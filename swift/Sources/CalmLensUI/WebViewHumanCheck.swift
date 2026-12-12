@@ -1,3 +1,5 @@
+#if canImport(SwiftUI)
+// SwiftUI views, for Apple platforms only: the package builds on Linux for its server products.
 #if canImport(CalmLens)
   import CalmLens
 #endif
@@ -164,4 +166,5 @@ private func makeWebView(_ page: URL, _ check: WebViewHumanCheck) -> WKWebView {
     func makeUIView(context: Context) -> WKWebView { makeWebView(page, check) }
     func updateUIView(_ view: WKWebView, context: Context) {}
   }
+#endif
 #endif

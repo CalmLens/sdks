@@ -1,3 +1,5 @@
+#if canImport(SwiftUI)
+// SwiftUI views, for Apple platforms only: the package builds on Linux for its server products.
 import Foundation
 import SwiftUI
 import Testing
@@ -347,3 +349,4 @@ import ViewInspector
     }
   }
 }
+#endif

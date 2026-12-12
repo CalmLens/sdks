@@ -2,15 +2,16 @@
 
 Official SDKs for [CalmLens](https://calmlens.com): content moderation, storage and CDN delivery.
 
-| Language                | SDK                      | Install                                                    |
-| ----------------------- | ------------------------ | ---------------------------------------------------------- |
-| JavaScript / TypeScript | [javascript](javascript) | `npm install calmlens` (also published as `@calmlens/sdk`) |
-| Python                  | [python](python)         | `pip install calmlens`                                     |
-| Ruby                    | [ruby](ruby)             | `gem install calmlens`                                     |
-| Rust                    | [rust](rust)             | `cargo add calmlens`                                       |
-| Java                    | [java](java)             | `com.calmlens:calmlens-sdk`                                |
-| PHP                     | [php](php)               | `composer require calmlens/sdk`                            |
-| Go                      | [go](go)                 | `go get calmlens.com/go/calmlens`                          |
+| Language                | SDK                      | Install                                                             |
+| ----------------------- | ------------------------ | ------------------------------------------------------------------- |
+| JavaScript / TypeScript | [javascript](javascript) | `npm install calmlens` (also published as `@calmlens/sdk`)          |
+| Python                  | [python](python)         | `pip install calmlens`                                              |
+| Ruby                    | [ruby](ruby)             | `gem install calmlens`                                              |
+| Rust                    | [rust](rust)             | `cargo add calmlens`                                                |
+| Java                    | [java](java)             | `com.calmlens:calmlens-sdk`                                         |
+| PHP                     | [php](php)               | `composer require calmlens/sdk`                                     |
+| Go                      | [go](go)                 | `go get calmlens.com/go/calmlens`                                   |
+| Swift                   | [swift](swift)           | `.package(url: "https://github.com/CalmLens/sdks", from: "0.50.0")` |
 
 See the [SDK documentation](https://calmlens.com/docs/sdk) for usage and API coverage.
 
@@ -67,8 +68,9 @@ Each native SDK has its own checks; run them from its directory. CI runs every o
 | Ruby   | `bundle install`, `bundle exec ruby -Ilib -e 'Dir["test/*_test.rb"].each { \|file\| require_relative file }'`, `bundle exec rubocop`, `steep check` and `rbs -I sig validate` |
 | Java   | `mvn verify` (tests and Javadoc with doclint)                                                                                                                                 |
 | PHP    | `composer install`, `composer check` and `composer test` (CI runs PHP 8.2 and 8.5)                                                                                            |
+| Swift  | `swift test` from the repository root (CI also runs it on Linux with Swift 6.2, builds with Swift 6.0, and runs it in an iOS simulator)                                       |
 
-Every SDK replays the shared contract fixtures in its `testdata/` (PHP reads Ruby's) and checks its
+Every SDK replays the shared contract fixtures in its `testdata/` (PHP reads Ruby's, Swift Go's) and checks its
 generated error-code list. `bun run build:cli` in `javascript/` builds the CLI's npm entry, and
 `bun run build:cli:binary` a standalone executable in `dist/`; set `CALMLENS_BUILD_TARGET`, such as
 `bun-linux-x64`, to cross-compile it.

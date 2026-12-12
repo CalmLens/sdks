@@ -1,3 +1,5 @@
+#if canImport(SwiftUI)
+// SwiftUI views, for Apple platforms only: the package builds on Linux for its server products.
 import CalmLens
 import Foundation
 import Testing
@@ -28,3 +30,4 @@ import Testing
     #expect(model.items.first?.stage == .failed)
   }
 }
+#endif

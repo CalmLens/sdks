@@ -1,3 +1,5 @@
+#if canImport(SwiftUI)
+// SwiftUI views, for Apple platforms only: the package builds on Linux for its server products.
 import PhotosUI
 import SwiftUI
 import UniformTypeIdentifiers
@@ -182,3 +184,4 @@ extension View {
     modifier(FileSourcePresenter(source: source, multiple: multiple, maxCount: maxCount, types: types, add: add))
   }
 }
+#endif

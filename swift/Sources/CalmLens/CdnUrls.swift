@@ -185,11 +185,6 @@ public enum CdnUrls {
       .joined(separator: ".")
   }
 
-  /// A number as JavaScript's `String(n)` writes it, for the values transforms use.
-  static func jsNumber(_ value: Double) -> String {
-    if value == value.rounded(), abs(value) < 1e21 { return String(format: "%.0f", value) }
-    var text = "\(value)"
-    if text.hasSuffix(".0") { text.removeLast(2) }
-    return text
-  }
+  /// A number as JavaScript's `String(n)` writes it.
+  static func jsNumber(_ value: Double) -> String { JSONValue.numberText(value) }
 }

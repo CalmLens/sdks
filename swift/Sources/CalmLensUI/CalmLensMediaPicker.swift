@@ -1,3 +1,5 @@
+#if canImport(SwiftUI)
+// SwiftUI views, for Apple platforms only: the package builds on Linux for its server products.
 #if canImport(CalmLens)
   import CalmLens
 #endif
@@ -463,3 +465,4 @@ struct UploadRows: View {
     ForEach(model.items) { item in UploadRow(item: item, model: model, messages: messages) }
   }
 }
+#endif

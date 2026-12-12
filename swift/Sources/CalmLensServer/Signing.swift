@@ -1,0 +1,500 @@
+import Crypto
+import Foundation
+
+#if canImport(FoundationNetworking)
+  import FoundationNetworking
+#endif
+
+/// Signing with the API key: signed asset URLs, transforms, upload and commenter tokens.
+enum Signing {
+  static func hex(_ bytes: some Sequence<UInt8>) -> String { bytes.map { String(format: "%02x", $0) }.joined() }
+
+  static func sha256Hex(_ text: String) -> String { hex(SHA256.hash(data: Data(text.utf8))) }
+
+  static func hmac(_ key: String, _ message: Data) -> Data {
+    Data(HMAC<SHA256>.authenticationCode(for: message, using: SymmetricKey(data: Data(key.utf8))))
+  }
+
+  static func base64url(_ data: Data) -> String {
+    data.base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_")
+      .replacingOccurrences(of: "=", with: "")
+  }
+
+  static let keyIdContext = "calmlens-asset-grant-key-id:v1:"
+  static let macContext = "calmlens-asset-grant-key:v1"
+  static let transformMacContext = "calmlens-transform:v1"
+
+  static func keyId(_ secret: String) -> String {
+    base64url(Data(SHA256.hash(data: Data((keyIdContext + secret).utf8))).prefix(9))
+  }
+
+  /// The grant token of a signed asset URL: `sig_` and the payload with its MAC.
+  static func grant(apiKey: String, projectId: String, assetId: String?, externalId: String?, scope: String, expiresAt: Int64) -> String {
+    let secret = sha256Hex(apiKey)
+    let reference = assetId ?? "ext:\(externalId ?? "")"
+    let payload = ["k1", keyId(secret), String(expiresAt / 1000, radix: 36), scope, reference].joined(separator: ".")
+    let mac = hmac(secret, Data("\(macContext)\n\(projectId)\n\(payload)".utf8)).prefix(16)
+    return "sig_" + base64url(Data(payload.utf8) + mac)
+  }
+
+  static func transformSignature(apiKey: String, projectId: String, assetSegment: String, resource: String, selector: String) -> String {
+    let secret = sha256Hex(apiKey)
+    let message = [transformMacContext, projectId, assetSegment, resource, selector].joined(separator: "\n")
+    return keyId(secret) + base64url(hmac(secret, Data(message.utf8)).prefix(12))
+  }
+
+  /// Adds the transform signature (`s`) to a URL with a transform selector beneath the project's assets.
+  static func signTransformedURL(_ url: String, projectSegment: String, projectId: String, apiKey: String) -> String {
+    let split = url.split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false)
+    let path = String(split[0])
+    let query = split.count > 1 ? String(split[1]) : ""
+    let prefix = "/assets/\(projectSegment)/"
+    guard let range = path.range(of: prefix) else { return url }
+    let parts = path[range.upperBound...].split(separator: "/", omittingEmptySubsequences: false).map(String.init)
+    guard parts.count >= 3 else { return url }
+    let signature = transformSignature(
+      apiKey: apiKey, projectId: projectId, assetSegment: parts[0], resource: parts[1], selector: parts[2...].joined(separator: "/"))
+    let param = "s=\(signature)"
+    return path + "?" + (query.isEmpty ? param : "\(query)&\(param)")
+  }
+
+  /// Claims as compact JSON in the given key order, as JavaScript's `JSON.stringify` writes them.
+  static func orderedJSON(_ pairs: [(String, JSONValue)]) -> String {
+    "{" + pairs.map { "\(JSONValue.quoted($0.0)):\($0.1.jsonText)" }.joined(separator: ",") + "}"
+  }
+
+  static func seal(apiKey: String, prefix: String, context: String, claims: [(String, JSONValue)]) -> String {
+    let body = base64url(Data(orderedJSON(claims).utf8))
+    return prefix + body + "." + hex(hmac(sha256Hex(apiKey), Data((context + body).utf8)))
+  }
+
+  static func keyPrefix(_ apiKey: String) -> String { String(apiKey.prefix(apiKey.hasPrefix("clsk_") ? 13 : 8)) }
+}
+
+// MARK: CDN
+
+/// Where on the CDN an asset's content is: the asset (by ID or external ID), the resource, a lens
+/// or transform, and the viewer's claims.
+public struct CdnAssetLocation: Sendable {
+  public var assetId: String?
+  public var externalId: String?
+  /// Another project's asset; the client's project by default.
+  public var projectId: String?
+  /// `original`, `rendered` (the default), `preview`, `hls`, `clip`, `captions`, `embed`, `placeholder` or `info`.
+  public var resource: String
+  /// A lens's identifier, applied before the transform.
+  public var lens: String?
+  public var transform: CdnTransform?
+  /// The viewer's region and age confirmation, added unsigned; the defaults are left out.
+  public var viewerClaims: ViewerClaims?
+
+  public init(assetId: String? = nil, externalId: String? = nil, projectId: String? = nil, resource: String = "rendered", lens: String? = nil,
+    transform: CdnTransform? = nil, viewerClaims: ViewerClaims? = nil)
+  {
+    self.assetId = assetId
+    self.externalId = externalId
+    self.projectId = projectId
+    self.resource = resource
+    self.lens = lens
+    self.transform = transform
+    self.viewerClaims = viewerClaims
+  }
+}
+
+/// An asset URL's display info, from its `/info` resource.
+public struct AssetInfo: Sendable, Hashable, Codable {
+  public var id: String
+  public var projectId: String
+  public var type: String
+  public var externalUrl: String?
+  /// The format, size and renditions of the content.
+  public var content: JSONValue
+  /// `available`, `age-restricted` or `unavailable` for this viewer.
+  public var availability: String
+}
+
+/// A CDN response, whatever its status.
+public struct CdnResponse: Sendable {
+  public let status: Int
+  /// The response's headers, lower-cased.
+  public let headers: [String: String]
+  public let body: Data
+}
+
+extension CalmLensServerClient {
+  /// Asset URLs on the CDN, signed with the API key without a request.
+  public struct Cdn: Sendable {
+    let client: ClientCore
+    /// Seconds a signed URL lasts by default (15 minutes).
+    public static let defaultSignedUrlExpiresIn = 15 * 60
+    static let resources = ["original", "rendered", "preview", "hls", "clip", "captions", "embed", "placeholder", "info"]
+  }
+}
+
+extension CalmLensServerClient.Cdn {
+  /// An asset's public CDN URL, or a resource URL beneath it, without a request.
+  public func getAssetUrl(_ location: CdnAssetLocation) throws -> String {
+    try ClientCore.$operation.withValue("cdn.getAssetUrl") { try assetURL(location) }
+  }
+
+  /// An asset's public CDN URL with its transform signed with the API key, for projects that only
+  /// serve signed transforms.
+  public func signTransformUrl(_ location: CdnAssetLocation) throws -> String {
+    let projectId = location.projectId ?? client.projectId
+    return Signing.signTransformedURL(
+      try assetURL(location), projectSegment: try PathSegment.encode(projectId), projectId: projectId, apiKey: client.signingKey)
+  }
+
+  /// Signs a URL for one asset until it expires, locally with the API key: it serves the asset
+  /// whatever its decision, so use it for age-restricted assets behind your own age check.
+  /// - Parameter expiresIn: whole seconds, 15 minutes by default; the expiry is rounded up to a second.
+  public func signAssetUrl(_ location: CdnAssetLocation, expiresIn: Int = defaultSignedUrlExpiresIn) throws -> SignedAssetUrl {
+    try sign(location, expiresIn: expiresIn, now: client.clock.epochMilliseconds())
+  }
+
+  package func sign(_ location: CdnAssetLocation, expiresIn: Int, now: Int64) throws -> SignedAssetUrl {
+    guard expiresIn >= 1 else { throw CalmLensError.argument("expiresIn must be a whole number of seconds, 1 or more") }
+    _ = try CdnUrls.assetSegment(assetId: location.assetId, externalId: location.externalId)
+    if location.lens != nil && !["rendered", "preview"].contains(location.resource) {
+      throw CalmLensError.argument("A URL signed for a lens serves only its rendered or preview image")
+    }
+    _ = try CdnUrls.appendAssetLocation("", resource: location.resource, lens: location.lens, transform: location.transform)
+    let projectId = location.projectId ?? client.projectId
+    let projectSegment = try PathSegment.encode(projectId)
+    let expiresAt = (now + Int64(expiresIn) * 1000 + 999) / 1000 * 1000
+    let scope = location.lens.map { "@\($0)" } ?? (location.resource == "original" ? "o" : "")
+    let token = Signing.grant(
+      apiKey: client.signingKey, projectId: projectId, assetId: location.assetId, externalId: location.externalId, scope: scope, expiresAt: expiresAt)
+    var url = try CdnUrls.appendAssetLocation(
+      "\(client.cdnBaseURL)/assets/\(projectSegment)/\(token)", resource: location.resource, lens: location.lens, transform: location.transform,
+      viewerClaims: location.viewerClaims)
+    if let transform = location.transform, transform != .selector("") {
+      url = Signing.signTransformedURL(url, projectSegment: projectSegment, projectId: projectId, apiKey: client.signingKey)
+    }
+    return SignedAssetUrl(url: url, expiresAt: Int(expiresAt))
+  }
+
+  /// Fetches an asset URL's display info (`/info`) and its availability for the viewer, without the API key.
+  /// - Parameters:
+  ///   - url: an asset URL, public or signed, or a resource URL beneath one.
+  ///   - viewerClaims: the viewer's claims, in place of those the URL carries.
+  public func getAssetInfo(_ url: String, viewerClaims: ViewerClaims? = nil) async throws -> AssetInfo {
+    try await client.call("cdn.getAssetInfo", .init()) { _ in
+      guard url.range(of: "^https?://[^/?#]+/", options: [.regularExpression, .caseInsensitive]) != nil else {
+        throw CalmLensError.argument("url must be an absolute asset URL")
+      }
+      let withoutFragment = url.split(separator: "#", maxSplits: 1, omittingEmptySubsequences: false)[0]
+      let split = withoutFragment.split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false)
+      var claims = viewerClaims
+      if claims == nil, split.count > 1, let raw = URLComponents(string: "?" + split[1])?.queryItems?.first(where: { $0.name == "viewerClaims" })?.value {
+        guard let json = JSONValue.parse(raw) else { throw CalmLensError.argument("The asset URL's viewerClaims are not JSON") }
+        claims = ViewerClaims(region: json["region"]?.string, ageConfirmed: json["ageConfirmed"]?.bool ?? false)
+      }
+      let base = Self.assetURL(of: String(split[0]))
+      let info = try await client.cdnJSON("\(base)/info\(CdnUrls.viewerClaimsQuery(claims))")
+      guard info["id"]?.string != nil, info["projectId"]?.string != nil, info["type"]?.string != nil, info["content"]?.object != nil,
+        ["available", "age-restricted", "unavailable"].contains(info["availability"]?.string ?? "")
+      else { throw CalmLensError(code: CalmLensError.invalidResponse, message: "The CDN returned no asset info") }
+      return try JSONCoding.decode(AssetInfo.self, from: info)
+    }
+  }
+
+  /// Fetches CDN content with the API key, so it serves any asset of the project whatever its
+  /// decision. Returns the last response whatever its status; 429 and 5xx are retried first.
+  /// - Parameters:
+  ///   - method: `GET` or `HEAD`.
+  ///   - headers: such as `Range`.
+  public func serve(_ location: CdnAssetLocation, method: String = "GET", headers: [String: String] = [:], requestOptions: RequestOptions = .init())
+    async throws -> CdnResponse
+  {
+    try await client.call("cdn.serve", requestOptions) { requestOptions in
+      let verb = method.uppercased()
+      guard verb == "GET" || verb == "HEAD" else { throw CalmLensError.argument("method must be GET or HEAD") }
+      let url = try assetURL(location)
+      let response = try await client.cdn(verb, url, headers: try ClientCore.checkHeaders(headers), requestOptions: requestOptions)
+      return CdnResponse(status: response.status, headers: response.headers, body: try client.read(response))
+    }
+  }
+
+  private func assetURL(_ location: CdnAssetLocation) throws -> String {
+    let project = try PathSegment.encode(location.projectId ?? client.projectId)
+    let segment = try CdnUrls.assetSegment(assetId: location.assetId, externalId: location.externalId)
+    return try CdnUrls.appendAssetLocation(
+      "\(client.cdnBaseURL)/assets/\(project)/\(segment)", resource: location.resource, lens: location.lens, transform: location.transform,
+      viewerClaims: location.viewerClaims)
+  }
+
+  /// The asset URL a resource URL is beneath: up to the segment after `/assets/<project>/`.
+  static func assetURL(of path: String) -> String {
+    var path = path
+    while path.hasSuffix("/") { path.removeLast() }
+    let parts = path.split(separator: "/", omittingEmptySubsequences: false)
+    guard let assets = parts.lastIndex(of: "assets"), assets >= 3, parts.count > assets + 3 else { return path }
+    return parts[0..<(assets + 3)].joined(separator: "/")
+  }
+}
+
+// MARK: Tokens
+
+/// A signed token and when it expires, in milliseconds since the Unix epoch.
+public struct SignedToken: Sendable, Hashable {
+  public let token: String
+  public let expiresAt: Int64
+}
+
+extension CalmLensServerClient {
+  /// Upload tokens, which let a browser upload through an uploader without the API key.
+  public struct UploadTokens: Sendable {
+    let client: ClientCore
+    public static let defaultTtlSeconds = 600
+  }
+
+  /// Commenter tokens, which sign your users in to CalmLens Comments.
+  public struct CommenterTokens: Sendable {
+    let client: ClientCore
+    public static let defaultTtlSeconds = 600
+    public static let maxTtlSeconds = 3600
+  }
+}
+
+extension CalmLensServerClient.UploadTokens {
+  /// Signs an upload token locally for an uploader, for your page to hand to the uploader widget.
+  /// - Parameters:
+  ///   - expiresIn: whole seconds, 600 by default.
+  ///   - externalId: the external ID the upload must carry.
+  ///   - authorId: the author the upload is recorded for.
+  ///   - parentId: an open bundle the upload joins as one of its parts. Open the bundle with
+  ///     ``CalmLensServerClient/Assets/create(_:requestOptions:)``, sign a token for each part, and
+  ///     complete it with ``CalmLensServerClient/Assets/completeBundle(_:requestOptions:)`` once the
+  ///     browser has uploaded them.
+  public func sign(
+    uploaderId: String, expiresIn: Int = defaultTtlSeconds, externalId: String? = nil, authorId: String? = nil, parentId: String? = nil
+  ) throws -> SignedToken {
+    try Self.sign(
+      apiKey: client.signingKey, uploaderId: uploaderId, expiresIn: expiresIn, externalId: externalId, authorId: authorId, parentId: parentId,
+      now: client.clock.epochMilliseconds(), nonce: UUID().uuidString.lowercased())
+  }
+
+  package static func sign(
+    apiKey: String, uploaderId: String, expiresIn: Int, externalId: String?, authorId: String?, parentId: String? = nil, now: Int64,
+    nonce: String
+  ) throws -> SignedToken {
+    _ = try PathSegment.encode(uploaderId)
+    guard expiresIn >= 1 else { throw CalmLensError.argument("expiresIn must be a whole number, 1 or more") }
+    if let externalId, externalId.isEmpty { throw CalmLensError.argument("externalId must be a non-empty string") }
+    if let authorId, authorId.isEmpty { throw CalmLensError.argument("authorId must be a non-empty string") }
+    if let parentId, parentId.isEmpty { throw CalmLensError.argument("parentId must be a non-empty string") }
+    let expiresAt = now + Int64(expiresIn) * 1000
+    var claims: [(String, JSONValue)] = [
+      ("v", 1), ("u", .string(uploaderId)), ("k", .string(Signing.keyPrefix(apiKey))), ("e", .number(Double(expiresAt))), ("n", .string(nonce)),
+    ]
+    if let externalId { claims.append(("x", .string(externalId))) }
+    if let authorId { claims.append(("a", .string(authorId))) }
+    if let parentId { claims.append(("p", .string(parentId))) }
+    return SignedToken(
+      token: Signing.seal(apiKey: apiKey, prefix: "clut_", context: "calmlens-upload-token:v1:", claims: claims), expiresAt: expiresAt)
+  }
+}
+
+/// The user a commenter token signs in.
+public struct CommenterUser: Sendable, Hashable {
+  /// Your ID for the user, 1 to 256 characters.
+  public var id: String
+  public var name: String
+  public var avatarUrl: String?
+  public var email: String?
+
+  public init(id: String, name: String, avatarUrl: String? = nil, email: String? = nil) {
+    self.id = id
+    self.name = name
+    self.avatarUrl = avatarUrl
+    self.email = email
+  }
+}
+
+extension CalmLensServerClient.CommenterTokens {
+  /// Signs a commenter token locally, signing your user in to CalmLens Comments on a site.
+  /// - Parameter expiresInSeconds: 1 to 3600, 600 by default.
+  public func sign(siteId: String, user: CommenterUser, expiresInSeconds: Int = defaultTtlSeconds) throws -> SignedToken {
+    try Self.sign(apiKey: client.signingKey, siteId: siteId, user: user, expiresInSeconds: expiresInSeconds, now: client.clock.epochMilliseconds())
+  }
+
+  package static func sign(apiKey: String, siteId: String, user: CommenterUser, expiresInSeconds: Int, now: Int64) throws -> SignedToken {
+    guard !siteId.isEmpty else { throw CalmLensError.argument("siteId is required") }
+    guard !user.id.isEmpty, user.id.utf16.count <= 256 else { throw CalmLensError.argument("user.id must be a string of 1 to 256 characters") }
+    guard (1...maxTtlSeconds).contains(expiresInSeconds) else {
+      throw CalmLensError.argument("expiresInSeconds must be a whole number of seconds, 1 to \(maxTtlSeconds)")
+    }
+    let avatar = user.avatarUrl.flatMap { $0.isEmpty ? nil : $0 }
+    let email = user.email.flatMap { $0.isEmpty ? nil : $0 }
+    if let email, email.count > 320 || email.range(of: "^[^\\s@]+@[^\\s@]+$", options: .regularExpression) == nil {
+      throw CalmLensError.argument("user.email must be an email address")
+    }
+    let expiresAt = now + Int64(expiresInSeconds) * 1000
+    var claims: [(String, JSONValue)] = [
+      ("v", 1), ("s", .string(siteId)), ("k", .string(Signing.keyPrefix(apiKey))), ("e", .number(Double(expiresAt))), ("u", .string(user.id)),
+      ("n", .string(user.name)),
+    ]
+    if let avatar { claims.append(("a", .string(avatar))) }
+    if let email { claims.append(("m", .string(email))) }
+    return SignedToken(
+      token: Signing.seal(apiKey: apiKey, prefix: "clct_", context: "calmlens-commenter-token:v1:", claims: claims), expiresAt: expiresAt)
+  }
+}
+
+// MARK: Webhooks
+
+/// Verifies and reads CalmLens webhook deliveries, and builds them for tests.
+public enum Webhooks {
+  public static let deliveryHeader = "x-calmlens-delivery"
+  public static let timestampHeader = "x-calmlens-timestamp"
+  public static let signatureHeaderName = "x-calmlens-signature"
+  /// How far a delivery's timestamp may be from now, in seconds.
+  public static let defaultToleranceSeconds = 300
+
+  /// Whether a delivery's signature matches its raw body and its timestamp is recent.
+  /// - Parameters:
+  ///   - payload: the raw request body, before any JSON parsing.
+  ///   - signature: the `X-CalmLens-Signature` header.
+  ///   - timestamp: the `X-CalmLens-Timestamp` header.
+  ///   - secret: the webhook's signing secret.
+  public static func verify(payload: Data, signature: String?, timestamp: String?, secret: String, toleranceSeconds: Int = defaultToleranceSeconds,
+    now: Int64? = nil) -> Bool
+  {
+    let stamp = (timestamp ?? "").trimmingCharacters(in: .whitespaces)
+    guard !secret.isEmpty, let signature, !signature.isEmpty, !stamp.isEmpty, stamp.allSatisfy({ $0.isASCII && $0.isNumber }),
+      let sent = Int64(stamp)
+    else { return false }
+    let current = now ?? Int64(Date().timeIntervalSince1970.rounded(.down))
+    guard abs(current - sent) <= toleranceSeconds else { return false }
+    let candidates = signature.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { $0.hasPrefix("v1=") }
+    guard !candidates.isEmpty else { return false }
+    let expected = Array(Signing.hex(Signing.hmac(secret, Data("\(stamp).".utf8) + payload)).utf8)
+    var matched = false
+    for candidate in candidates {
+      let bytes = Array(candidate.dropFirst(3).lowercased().utf8)
+      var difference: UInt8 = bytes.count == expected.count ? 0 : 1
+      for (a, b) in zip(bytes, expected) { difference |= a ^ b }
+      if difference == 0 { matched = true }
+    }
+    return matched
+  }
+
+  /// Verifies a delivery from its request headers: names in any case, repeated values joined with commas.
+  public static func verifyRequest(payload: Data, headers: [String: [String]], secret: String, toleranceSeconds: Int = defaultToleranceSeconds,
+    now: Int64? = nil) -> Bool
+  {
+    verify(
+      payload: payload, signature: header(headers, signatureHeaderName), timestamp: header(headers, timestampHeader), secret: secret,
+      toleranceSeconds: toleranceSeconds, now: now)
+  }
+
+  /// Verifies a delivery and returns its event.
+  /// - Throws: `sdk/invalid-webhook-signature` when the signature or timestamp doesn't verify,
+  ///   `sdk/invalid-webhook-payload` when the body isn't a CalmLens event.
+  public static func parseEvent(payload: Data, headers: [String: [String]], secret: String, toleranceSeconds: Int = defaultToleranceSeconds,
+    now: Int64? = nil) throws -> Event
+  {
+    try parseEvent(
+      payload: payload, signature: header(headers, signatureHeaderName), timestamp: header(headers, timestampHeader), secret: secret,
+      toleranceSeconds: toleranceSeconds, now: now)
+  }
+
+  /// Verifies a delivery from its signature and timestamp headers and returns its event.
+  public static func parseEvent(payload: Data, signature: String?, timestamp: String?, secret: String,
+    toleranceSeconds: Int = defaultToleranceSeconds, now: Int64? = nil) throws -> Event
+  {
+    guard verify(payload: payload, signature: signature, timestamp: timestamp, secret: secret, toleranceSeconds: toleranceSeconds, now: now)
+    else { throw CalmLensError(code: CalmLensError.invalidWebhookSignature, message: "Webhook signature or timestamp did not verify") }
+    guard let body = JSONValue.parse(payload) else {
+      throw CalmLensError(code: CalmLensError.invalidWebhookPayload, message: "Webhook body is not JSON")
+    }
+    guard isEvent(body), let event = try? JSONCoding.decode(Event.self, from: body) else {
+      throw CalmLensError(code: CalmLensError.invalidWebhookPayload, message: "Webhook body is not a CalmLens event")
+    }
+    return event
+  }
+
+  /// The `X-CalmLens-Signature` value for a body, for tests.
+  public static func signatureHeader(payload: Data, timestamp: Int64, secret: String) throws -> String {
+    guard !secret.isEmpty else { throw CalmLensError.argument("secret must be a non-empty string") }
+    return "v1=" + Signing.hex(Signing.hmac(secret, Data("\(timestamp).".utf8) + payload))
+  }
+
+  /// The headers CalmLens sends with a delivery, for tests.
+  public static func createHeaders(payload: Data, deliveryId: String, secret: String, timestamp: Int64? = nil) throws -> [String: String] {
+    let timestamp = timestamp ?? Int64(Date().timeIntervalSince1970.rounded(.down))
+    return [
+      "content-type": "application/json", deliveryHeader: deliveryId, timestampHeader: String(timestamp),
+      signatureHeaderName: try signatureHeader(payload: payload, timestamp: timestamp, secret: secret),
+    ]
+  }
+
+  /// The body CalmLens delivers for an event, for tests: the event's delivered fields, in order.
+  public static func toPayload(_ event: Event) -> Data {
+    let json = event.json
+    /// An object's fields in the order CalmLens writes them, then any others.
+    func ordered(_ value: JSONValue?, _ keys: [String]) -> String {
+      guard let object = value?.object else { return (value ?? .null).jsonText }
+      let known = keys.compactMap { key in object[key].map { (key, $0) } }
+      let others = object.keys.filter { !keys.contains($0) }.sorted().map { ($0, object[$0]!) }
+      return Signing.orderedJSON(known + others)
+    }
+    var fields: [(String, String)] = [("id", (json["id"] ?? .null).jsonText), ("projectId", (json["projectId"] ?? .null).jsonText)]
+    if json.object?["actor"] != nil { fields.append(("actor", ordered(json["actor"], ["type", "id"]))) }
+    for key in ["type", "severity", "title", "description"] { fields.append((key, (json[key] ?? .null).jsonText)) }
+    fields.append(("resource", ordered(json["resource"], ["kind", "id", "externalId", "sequence"])))
+    fields.append(("facts", "[" + (json["facts"]?.array ?? []).map { ordered($0, ["key", "value", "url"]) }.joined(separator: ",") + "]"))
+    fields.append(("createdAt", (json["createdAt"] ?? .null).jsonText))
+    return Data(("{" + fields.map { "\(JSONValue.quoted($0.0)):\($0.1)" }.joined(separator: ",") + "}").utf8)
+  }
+
+  /// Whether CalmLens sent the event as a test delivery (its `test` fact is true).
+  public static func isTest(_ event: Event) -> Bool { event.facts.contains { $0.key.rawValue == "test" && $0.value == .bool(true) } }
+
+  /// Whether to apply an event after the highest resource sequence already applied for its resource:
+  /// true for a higher sequence, an event about no resource, or nothing applied yet.
+  public static func isNewerEvent(_ event: Event, after lastSequence: Int?) -> Bool {
+    guard let resource = event.resource, let lastSequence else { return true }
+    return resource.sequence > lastSequence
+  }
+
+  /// One of an event's facts by key: its value, or nil when the event lacks it.
+  public static func eventFact(_ event: Event, _ key: EventFactKey) -> JSONValue? { event.facts.first { $0.key == key }?.value }
+
+  /// An event's facts by key; the first of a repeated key wins.
+  public static func eventFacts(_ event: Event) -> [String: JSONValue] {
+    var found: [String: JSONValue] = [:]
+    for fact in event.facts where !found.keys.contains(fact.key.rawValue) { found[fact.key.rawValue] = fact.value }
+    return found
+  }
+
+  static func header(_ headers: [String: [String]], _ name: String) -> String? {
+    let rack = "HTTP_" + name.uppercased().replacingOccurrences(of: "-", with: "_")
+    let found = headers.filter { $0.key.caseInsensitiveCompare(name) == .orderedSame || $0.key == rack }.sorted { $0.key < $1.key }
+      .flatMap(\.value)
+    return found.isEmpty ? nil : found.joined(separator: ",")
+  }
+
+  static func isEvent(_ body: JSONValue) -> Bool {
+    guard body["id"]?.string != nil, body["type"]?.string != nil, body["projectId"]?.string != nil, body["createdAt"]?.double != nil,
+      let object = body.object
+    else { return false }
+    func optional(_ key: String, nullable: Bool = false) -> Bool {
+      guard let value = object[key] else { return true }
+      return value.string != nil || (nullable && value == .null)
+    }
+    guard optional("severity"), optional("title"), optional("description", nullable: true) else { return false }
+    let actor = object["actor"] ?? .object(["type": ""])
+    guard actor["type"]?.string != nil, actor["id"] == nil || actor["id"] == .null || actor["id"]?.string != nil else { return false }
+    if let resource = object["resource"], resource != .null {
+      guard resource["kind"]?.string != nil, resource["id"]?.string != nil, resource["sequence"]?.double != nil else { return false }
+    }
+    if let facts = object["facts"] {
+      guard let list = facts.array,
+        list.allSatisfy({ $0["key"]?.string != nil && $0.object?["value"] != nil && ($0["url"] == nil || $0["url"]?.string != nil) })
+      else { return false }
+    }
+    return true
+  }
+}

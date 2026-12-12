@@ -1,3 +1,5 @@
+#if canImport(SwiftUI)
+// SwiftUI views, for Apple platforms only: the package builds on Linux for its server products.
 #if canImport(CalmLens)
   import CalmLens
 #endif
@@ -341,3 +343,4 @@ final class UploaderModel: ObservableObject {
     }
   }
 }
+#endif

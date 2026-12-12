@@ -1,3 +1,5 @@
+#if canImport(SwiftUI)
+// SwiftUI views, for Apple platforms only: the package builds on Linux for its server products.
 import Foundation
 import Testing
 
@@ -31,3 +33,4 @@ import Testing
     #expect(check.allowsNavigation(to: URL(string: "https://challenges.cloudflare.com/x"), mainFrame: false))
   }
 }
+#endif
