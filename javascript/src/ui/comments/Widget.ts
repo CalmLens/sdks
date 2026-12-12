@@ -256,7 +256,10 @@ class CommentsWidgetView implements CommentsWidget {
   /** An element to focus after the next render, by its `data-focus` key. */
   #focusAfterRender?: string;
 
-  constructor(root: HTMLElement, options: CommentsWidgetOptions) {
+  #onFirstRender?: () => void;
+
+  constructor(root: HTMLElement, options: CommentsWidgetOptions, onFirstRender?: () => void) {
+    this.#onFirstRender = onFirstRender;
     this.#root = root;
     root.classList.add("calmlens-comments");
     root.setAttribute("role", "region");
@@ -424,6 +427,8 @@ class CommentsWidgetView implements CommentsWidget {
     }
     this.#reserved = undefined;
     this.#render();
+    this.#onFirstRender?.();
+    this.#onFirstRender = undefined;
   }
 
   async #changeSort(sort: CommentSort) {
@@ -2025,4 +2030,6 @@ const formatTime = (time: Date, root: HTMLElement) => {
 export const createCommentsWidget = (
   root: HTMLElement,
   options: CommentsWidgetOptions,
-): CommentsWidget => new CommentsWidgetView(root, options);
+  /** Called once when the thread or its error replaces the loading state. */
+  onFirstRender?: () => void,
+): CommentsWidget => new CommentsWidgetView(root, options, onFirstRender);

@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, mock, onTestFinished } fro
 import { fireEvent, waitFor, within } from "@testing-library/dom";
 import { createElement } from "react";
 import { flushSync } from "react-dom";
-import { createRoot } from "react-dom/client";
+import { createRoot, hydrateRoot } from "react-dom/client";
+import { renderToString } from "react-dom/server";
 import { flushSync as flushSvelte, mount as mountSvelte, unmount as unmountSvelte } from "svelte";
 import { createApp, h } from "vue";
 import "../src/elements";
@@ -1590,6 +1591,41 @@ describe("framework components", () => {
     WebSocket: FakeSocket as unknown as typeof WebSocket,
     messages,
     onCommentPosted,
+  });
+
+  it("renders public replies on the server and keeps them until the live thread takes over", async () => {
+    const first = held(page([comment("fresh")]));
+    const api = serve({ "GET /comments": first.respond });
+    const element = createElement(react.CalmLensComments, {
+      ...props(api),
+      initialPage: page([
+        comment("public", {
+          body: "<script>alert(1)</script>",
+          replies: [comment("reply", { depth: 1 })],
+        }),
+        comment("private", { body: "private draft", status: "pending", own: true }),
+      ]),
+    });
+    const container = document.body.appendChild(document.createElement("div"));
+    container.innerHTML = renderToString(element);
+    expect(api.sent).toHaveLength(0);
+    expect(articles(container)).toEqual(["public", "reply"]);
+    expect(container.textContent).toContain("<script>alert(1)</script>");
+    expect(container.textContent).not.toContain("private draft");
+    const errors: unknown[] = [];
+    const root = hydrateRoot(container, element, {
+      onRecoverableError: (error) => errors.push(error),
+    });
+    try {
+      await waitFor(() => expect(api.sent).toHaveLength(1));
+      expect(articles(container)).toEqual(["public", "reply"]);
+      first.release();
+      await waitFor(() => expect(articles(container)).toEqual(["fresh"]));
+      expect(errors).toEqual([]);
+    } finally {
+      root.unmount();
+      container.remove();
+    }
   });
 
   const BINDINGS = [
