@@ -98,6 +98,11 @@ export interface CommentsMessages {
   deleteAccountConfirmSso: string;
   accountDeleted: string;
   failed: string;
+  /**
+   * Shown in place of the comment box to a suspended reader; `{until}` is when the suspension
+   * ends. A banned reader sees the `commenter/restricted` message.
+   */
+  restrictedUntil: string;
   [errorCode: string]: string;
 }
 
@@ -181,6 +186,7 @@ export const DEFAULT_COMMENTS_MESSAGES: CommentsMessages = {
   "comment-thread/closed": "This thread is closed to new comments.",
   "comment/rate-limited": "You're commenting too quickly. Wait a minute and try again.",
   "commenter/restricted": "You can't comment on this site right now.",
+  restrictedUntil: "You can't comment on this site until {until}.",
   "commenter/email-code-invalid": "That code isn't right, or it has expired.",
   "commenter/token-expired": "Your sign-in expired. Please sign in again.",
   "commenter/session-invalid": "Your sign-in expired. Please sign in again.",

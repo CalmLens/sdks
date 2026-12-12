@@ -40,14 +40,17 @@ import ViewInspector
     let picker = Picker()
     let choices = Choices()
     let player = FakePlayer()
+    let liveSocket = LiveSocket()
     await HumanPasses.shared.reset()
 
     let view: AnyView
+    var listening: Task<Void, Never>?
+    defer { listening?.cancel() }
     switch c["view"]?.string {
     case "comments":
       let model = CommentsModel(siteId: props.string("siteId")!, thread: props.string("thread")!, baseURL: baseURL, humanCheck: humanCheck,
-        transport: script)
-      Task { await model.load(props.string("commenterToken")) }
+        transport: script, liveTransport: liveSocket)
+      listening = Task { await model.run(props.string("commenterToken"), live: true) }
       view = AnyView(CommentsContent(model: model, messages: .comments))
     case "uploader":
       let client = try CalmLensAppClient(uploaderId: props.string("uploaderId")!, uploadToken: props.string("uploadToken"), baseURL: baseURL,
@@ -96,6 +99,14 @@ import ViewInspector
         let id = typed["id"]!.string!
         let found = try await waitFor(view, "\(id) to exist", script) { $0 != nil }(id)
         try found.textField().setInput(typed["text"]!.string!)
+      } else if let live = step["live"] {
+        try await waitUntil("the live connection", script) { liveSocket.url != nil }
+        let url = try #require(URLComponents(url: liveSocket.url!, resolvingAgainstBaseURL: false))
+        #expect(url.percentEncodedPath == live["path"]!.string!, "live connection path")
+        let wantedQuery = live["query"]!.array!.map { "\($0.array![0].string!)=\($0.array![1].string!)" }.sorted()
+        #expect((url.queryItems ?? []).map { "\($0.name)=\($0.value ?? "")" }.sorted() == wantedQuery, "live connection query")
+        #expect(url.scheme == "wss", "live connection scheme")
+        liveSocket.send(String(decoding: live["message"]!.jsonData, as: UTF8.self))
       } else if let failure = step["playerFails"] {
         let found = try await waitFor(view, "the player", script) { $0 != nil }("asset.player")
         _ = found
@@ -207,7 +218,7 @@ import ViewInspector
       let input = try? element.textField().input()
       text = shown ?? ""
       label = (try? element.accessibilityLabel().string()) ?? shown ?? ""
-      value = input ?? shown ?? ""
+      value = input ?? (try? element.accessibilityValue().string()) ?? shown ?? ""
       enabled = !element.isDisabled()
       selected = (try? element.accessibilityTraits().contains(.isSelected)) ?? false
     }
@@ -215,13 +226,19 @@ import ViewInspector
     var description: String { "text=\(text) label=\(label) value=\(value) enabled=\(enabled) selected=\(selected)" }
   }
 
+  /// An instant as the views show it: the device's medium date and short time.
+  private func date(_ want: JSONValue) -> String? {
+    want["date"]?.double.map { Date(timeIntervalSince1970: $0 / 1000).formatted(date: .abbreviated, time: .shortened) }
+  }
+
   private func text(_ want: JSONValue) -> String {
     if let literal = want["literal"]?.string { return literal }
+    if let date = date(want) { return date }
     let key = want["message"]!.string!
     let dot = key.firstIndex(of: ".")!
     let message = Self.messages[String(key[..<dot])]![String(key[key.index(after: dot)...])]!.string!
     let values = (want["values"]?.object ?? [:]).mapValues { value -> CustomStringConvertible in
-      value.double.map { Int($0) as CustomStringConvertible } ?? (value.string ?? "")
+      date(value) ?? value.double.map { Int($0) as CustomStringConvertible } ?? (value.string ?? "")
     }
     return CalmLensMessages.fill(message, values)
   }
@@ -251,6 +268,26 @@ import ViewInspector
         if let resume = source.resumeFrom { Text("\(Int(resume.position))").accessibilityIdentifier("asset.player.resume") }
       })
     }
+  }
+
+  /// The thread's live connection: keeps the URL the view opened and sends it the case's messages.
+  final class LiveSocket: CalmLensLiveTransport, @unchecked Sendable {
+    private let lock = NSLock()
+    private var opened: URL?
+    private var continuation: AsyncThrowingStream<String, any Error>.Continuation?
+
+    var url: URL? { lock.withLock { opened } }
+
+    func connect(_ url: URL, headers: [String: String]) -> AsyncThrowingStream<String, any Error> {
+      AsyncThrowingStream { continuation in
+        lock.withLock {
+          opened = url
+          self.continuation = continuation
+        }
+      }
+    }
+
+    func send(_ message: String) { _ = lock.withLock { continuation }?.yield(message) }
   }
 
   struct NoImages: CalmLensImageLoader {

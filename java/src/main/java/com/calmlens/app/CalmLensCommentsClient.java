@@ -120,6 +120,19 @@ public final class CalmLensCommentsClient {
   }
 
   /**
+   * The WebSocket URL of a thread's live connection, which sends {@link CommentLiveMessage}s as
+   * comments are published, edited or removed, the count changes and the thread closes or reopens.
+   * The Android library's comments view keeps it open while it's shown.
+   *
+   * @param thread the thread's key
+   * @return the {@code wss://} URL
+   */
+  public String liveUrl(String thread) {
+    String http = connection.baseUrl + base + "/live" + query(List.<String[]>of(new String[] {"thread", requireText(thread, "thread")}));
+    return (http.startsWith("http://") ? "ws://" : "wss://") + http.substring(http.indexOf("://") + 3);
+  }
+
+  /**
    * A page of a thread's comments, or of one comment's replies.
    *
    * @param thread the thread's key, such as your article's ID

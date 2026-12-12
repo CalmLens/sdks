@@ -8,7 +8,9 @@ import SwiftUI
 /// one.
 ///
 /// Readers sign in with a commenter token your server signs for its signed-in user
-/// (`commenterTokens.sign`); without one the thread is read-only. Accessibility identifiers follow
+/// (`commenterTokens.sign`); without one the thread is read-only. While it's shown, the view keeps a
+/// live connection to the thread, as the comments widget does, so comments others post, edits,
+/// removals, the count and the thread closing appear without reloading. Accessibility identifiers follow
 /// the SDK's UI contract: `comments.composer`, `comments.post`, `comment.<id>.like` and so on.
 public struct CalmLensComments: View {
   @StateObject private var model: CommentsModel
@@ -16,6 +18,7 @@ public struct CalmLensComments: View {
   private let commenterToken: String?
   private let messages: CalmLensMessages
   private let usesWebCheck: Bool
+  private let live: Bool
   private let onCommentPosted: (Comment) -> Void
 
   /// - Parameters:
@@ -27,18 +30,24 @@ public struct CalmLensComments: View {
   ///   - messages: the text, to translate or reword it
   ///   - humanCheck: runs the human check; a web view by default
   ///   - transport: sends the requests; `URLSession` by default
-  ///   - onCommentPosted: called with each comment the reader posts
+  ///   - live: whether to show others' comments, edits and removals as they happen
+  ///   - liveTransport: opens the live connection; `URLSession` by default
+  ///   - onCommentPosted: called with each comment the reader posts, with its `status`: `published`,
+  ///     `limited`, `pending`, or `removed` when moderation refused it. A refused comment isn't
+  ///     shown: its text stays in the comment box with a notice.
   public init(siteId: String, thread: String, commenterToken: String? = nil, baseURL: String? = nil,
     cdnBaseURL: String = WebViewHumanCheck.defaultCDNBaseURL, messages: CalmLensMessages = .comments, humanCheck: (any HumanCheck)? = nil,
-    transport: (any CalmLensTransport)? = nil, onCommentPosted: @escaping (Comment) -> Void = { _ in })
+    transport: (any CalmLensTransport)? = nil, live: Bool = true, liveTransport: (any CalmLensLiveTransport)? = nil,
+    onCommentPosted: @escaping (Comment) -> Void = { _ in })
   {
     let webCheck = WebViewHumanCheck(cdnBaseURL: cdnBaseURL, siteId: siteId)
     _webCheck = StateObject(wrappedValue: webCheck)
     _model = StateObject(wrappedValue: CommentsModel(siteId: siteId, thread: thread, baseURL: baseURL, humanCheck: humanCheck ?? webCheck,
-      transport: transport))
+      transport: transport, liveTransport: liveTransport))
     self.commenterToken = commenterToken
     self.messages = messages
     usesWebCheck = humanCheck == nil
+    self.live = live
     self.onCommentPosted = onCommentPosted
   }
 
@@ -47,7 +56,7 @@ public struct CalmLensComments: View {
       if usesWebCheck { CalmLensHumanCheckHost(webCheck) }
       CommentsContent(model: model, messages: messages, onCommentPosted: onCommentPosted)
     }
-    .task(id: commenterToken) { await model.load(commenterToken) }
+    .task(id: commenterToken) { await model.run(commenterToken, live: live) }
   }
 }
 
@@ -56,6 +65,7 @@ struct CommentsContent: View {
   let messages: CalmLensMessages
   var onCommentPosted: (Comment) -> Void = { _ in }
   @Environment(\.calmLensStyle) private var style
+  @FocusState private var composerFocused: Bool
 
   /// Where the "Comments by CalmLens" link goes.
   static let brandingURL = URL(string: "https://calmlens.com/comments")!
@@ -84,7 +94,7 @@ struct CommentsContent: View {
       Text(messages["closed"]).accessibilityIdentifier("comments.closed")
     } else if model.signedIn && model.restriction != nil {
       // A suspended or banned reader can't post or reply.
-      Text(messages["commenter/restricted"]).foregroundStyle(style.muted).accessibilityIdentifier("comments.restricted")
+      Text(restrictionNotice).foregroundStyle(style.muted).accessibilityIdentifier("comments.restricted")
     } else if model.signedIn {
       composer
     } else {
@@ -92,7 +102,9 @@ struct CommentsContent: View {
     }
     if let error = model.error { Text(messages.error(error)).foregroundStyle(style.danger).accessibilityIdentifier("comments.error") }
     if model.comments.isEmpty { Text(messages["empty"]).accessibilityIdentifier("comments.empty") }
-    ForEach(model.comments) { comment in CommentRow(comment: comment, model: model, thread: thread, messages: messages) }
+    ForEach(model.comments) { comment in
+      CommentRow(comment: comment, model: model, thread: thread, messages: messages, onCommentPosted: onCommentPosted)
+    }
     if model.nextCursor != nil {
       Button(messages["loadMore"]) { Task { await model.loadMore() } }.accessibilityIdentifier("comments.load-more")
     }
@@ -105,13 +117,25 @@ struct CommentsContent: View {
     }
   }
 
+  /// A suspension says when it ends; a ban doesn't end.
+  private var restrictionNotice: String {
+    guard let until = model.restriction?.until else { return messages["commenter/restricted"] }
+    return messages.format("restrictedUntil", ["until": CommentRow.time(until)])
+  }
+
   @ViewBuilder private var composer: some View {
     TextField(messages["composerLabel"], text: $model.draft, prompt: Text(messages["composerPlaceholder"]), axis: .vertical)
       .lineLimit(2...)
       .textFieldStyle(.roundedBorder)
+      .focused($composerFocused)
       .accessibilityIdentifier("comments.composer")
     Button(model.busy ? messages["posting"] : messages["post"]) {
-      Task { if let posted = await model.post() { onCommentPosted(posted) } }
+      Task {
+        guard let posted = await model.post() else { return }
+        // Posted: the keyboard goes away. A refused comment's text stays to change.
+        if posted.status != "removed" { composerFocused = false }
+        onCommentPosted(posted)
+      }
     }
     .buttonStyle(.borderedProminent)
     .tint(style.accent)
@@ -126,6 +150,7 @@ struct CommentRow: View {
   @ObservedObject var model: CommentsModel
   let thread: CommentThread
   let messages: CalmLensMessages
+  var onCommentPosted: (Comment) -> Void = { _ in }
   @Environment(\.calmLensStyle) private var style
 
   private var id: String { comment.id }
@@ -134,6 +159,10 @@ struct CommentRow: View {
     VStack(alignment: .leading, spacing: 6) {
       HStack(spacing: 8) {
         Text(comment.authorName).font(.subheadline.weight(.semibold)).foregroundStyle(style.text).accessibilityIdentifier("comment.\(id).author")
+        if comment.body != nil {
+          Text(Self.time(Date(timeIntervalSince1970: comment.createdAt / 1000))).font(.caption).foregroundStyle(style.muted)
+            .accessibilityIdentifier("comment.\(id).time")
+        }
         if comment.editedAt != nil { Text(messages["edited"]).font(.caption).foregroundStyle(style.muted) }
         if comment.featured { Text(messages["featured"]).font(.caption).foregroundStyle(style.accent) }
       }
@@ -162,11 +191,22 @@ struct CommentRow: View {
       }
       if model.reported.contains(id) { Text(messages["reported"]).accessibilityIdentifier("comment.\(id).reported") }
       if model.replyingTo == id { replyComposer }
-      ForEach(comment.replies) { reply in CommentRow(comment: reply, model: model, thread: thread, messages: messages) }
+      ForEach(comment.replies) { reply in
+        CommentRow(comment: reply, model: model, thread: thread, messages: messages, onCommentPosted: onCommentPosted)
+      }
     }
     .padding(.leading, CGFloat(comment.depth * 16))
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier("comment.\(id)")
+  }
+
+  /// A comment's time, or a suspension's end, in the reader's language: as the comments widget
+  /// shows it, a medium date and a short time.
+  static func time(_ date: Date) -> String { date.formatted(date: .abbreviated, time: .shortened) }
+
+  /// The Like button's text: "Like", with the count once someone likes it.
+  private var likeText: String {
+    comment.likes > 0 ? "\(messages["like"]) · \(messages.format("likes", ["count": comment.likes]))" : messages["like"]
   }
 
   private var bodyText: String {
@@ -180,8 +220,8 @@ struct CommentRow: View {
   @ViewBuilder private var actions: some View {
     HStack(spacing: 4) {
       if thread.reactions {
-        Button(messages.format("likes", ["count": comment.likes])) { Task { await model.toggleLike(comment) } }
-          .disabled(!model.signedIn)
+        Button(likeText) { Task { await model.toggleLike(comment) } }
+          .disabled(!model.signedIn || comment.own)
           .accessibilityLabel(messages["like"])
           .accessibilityValue(messages.format("likes", ["count": comment.likes]))
           .accessibilityAddTraits(comment.liked ? .isSelected : [])
@@ -206,7 +246,7 @@ struct CommentRow: View {
       .textFieldStyle(.roundedBorder)
       .accessibilityIdentifier("comment.\(id).reply-input")
     HStack {
-      Button(messages["post"]) { Task { await model.postReply(id) } }
+      Button(messages["post"]) { Task { if let posted = await model.postReply(id) { onCommentPosted(posted) } } }
         .disabled(model.replyDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || model.busy)
         .accessibilityIdentifier("comment.\(id).reply-post")
       Button(messages["cancel"]) { model.replyingTo = nil }
@@ -237,9 +277,115 @@ final class CommentsModel: ObservableObject {
   @Published var restriction: CommenterRestriction?
   private(set) var commenterToken: String?
 
-  init(siteId: String, thread: String, baseURL: String?, humanCheck: any HumanCheck, transport: (any CalmLensTransport)?) {
-    client = try? CalmLensCommentsClient(siteId: siteId, baseURL: baseURL, humanCheck: humanCheck, transport: transport)
+  init(siteId: String, thread: String, baseURL: String?, humanCheck: any HumanCheck, transport: (any CalmLensTransport)?,
+    liveTransport: (any CalmLensLiveTransport)? = nil)
+  {
+    client = try? CalmLensCommentsClient(siteId: siteId, baseURL: baseURL, humanCheck: humanCheck, transport: transport,
+      liveTransport: liveTransport)
     threadKey = thread
+  }
+
+  /// Loads the thread, then, with `live`, keeps its live connection until the task is cancelled.
+  func run(_ commenterToken: String?, live: Bool) async {
+    await load(commenterToken)
+    if live { await listen() }
+  }
+
+  /// Reconnecting waits this long at first, doubling to `liveMaxDelay`, as the widget does.
+  static let liveFirstDelay: Duration = .seconds(1)
+  static let liveMaxDelay: Duration = .seconds(30)
+
+  /// Keeps the thread's live connection open once it has loaded, reconnecting when it closes,
+  /// until the task is cancelled.
+  func listen() async {
+    guard let client else { return }
+    var delay = Self.liveFirstDelay
+    while !Task.isCancelled {
+      if thread != nil, let messages = try? client.live(thread: threadKey) {
+        let opened = ContinuousClock.now
+        var received = false
+        do {
+          for try await message in messages {
+            received = true
+            receive(message)
+          }
+        } catch {}
+        // A connection that worked for a while starts the back-off over.
+        if received || ContinuousClock.now - opened >= Self.liveMaxDelay { delay = Self.liveFirstDelay }
+      }
+      if Task.isCancelled { return }
+      try? await Task.sleep(for: delay)
+      delay = min(delay * 2, Self.liveMaxDelay)
+    }
+  }
+
+  /// Shows what the live connection sent, as the comments widget does.
+  func receive(_ message: CommentLiveMessage) {
+    switch message {
+    case .count(let count): thread?.commentCount = count
+    case .thread(let status): thread?.status = status
+    case .removed(let id): remove(id, status: "removed")
+    case .comment(let arrived):
+      if find(arrived.id) != nil {
+        // Keep what this reader knows: their own like, whether it's theirs, and the replies loaded.
+        replace(arrived.id) { shown in
+          var updated = arrived
+          updated.liked = shown.liked
+          updated.own = shown.own
+          updated.replies = shown.replies
+          shown = updated
+        }
+      } else if Self.isVisible(arrived) {
+        insert(arrived)
+      }
+    }
+  }
+
+  /// Whether everyone sees a comment: published, or shown lower down.
+  static func isVisible(_ comment: Comment) -> Bool { comment.status == "published" || comment.status == "limited" }
+
+  private func find(_ id: String) -> Comment? {
+    func walk(_ list: [Comment]) -> Comment? {
+      for item in list {
+        if item.id == id { return item }
+        if let found = walk(item.replies) { return found }
+      }
+      return nil
+    }
+    return walk(comments)
+  }
+
+  /// Adds a comment where it belongs: under its parent when that's shown, else at the top, or at
+  /// the end of an oldest-first thread once every page has loaded.
+  private func insert(_ comment: Comment) {
+    if let parentId = comment.parentId {
+      replace(parentId) {
+        $0.replies.append(comment)
+        if Self.isVisible(comment) { $0.replyCount += 1 }
+      }
+    } else if thread?.sort == "oldest" {
+      if nextCursor == nil { comments.append(comment) }
+    } else {
+      comments.insert(comment, at: 0)
+    }
+  }
+
+  /// Takes a comment out, or leaves a placeholder when it has replies.
+  private func remove(_ id: String, status: String) {
+    guard let shown = find(id) else { return }
+    if !shown.replies.isEmpty || shown.replyCount > 0 {
+      replace(id) {
+        $0.status = status
+        $0.body = nil
+      }
+      return
+    }
+    func walk(_ list: inout [Comment]) {
+      list.removeAll { $0.id == id }
+      for index in list.indices { walk(&list[index].replies) }
+    }
+    walk(&comments)
+    if let parentId = shown.parentId, Self.isVisible(shown) { replace(parentId) { $0.replyCount = max(0, $0.replyCount - 1) } }
   }
 
   /// Runs `body`, showing its failure's message; nil when it failed.
@@ -294,26 +440,46 @@ final class CommentsModel: ObservableObject {
     busy = true
     let posted = await attempt { try await $0.post(thread: threadKey, body: body) }
     busy = false
-    if let posted {
-      comments.insert(posted, at: 0)
-      draft = ""
-      thread?.commentCount += 1
+    guard let posted else { return nil }
+    if posted.status == "removed" {
+      // Refused: the text stays in the box so the reader can change it, and nobody sees it.
+      error = "refused"
+      return posted
     }
+    draft = ""
+    show(posted)
     return posted
   }
 
-  func postReply(_ parentId: String) async {
+  /// Shows the reader's new comment or reply. The live connection may have shown it already, not
+  /// knowing it's theirs; a pending comment shows only to them, so it doesn't count.
+  private func show(_ posted: Comment) {
+    if find(posted.id) != nil {
+      replace(posted.id) { shown in
+        var updated = posted
+        updated.replies = shown.replies
+        shown = updated
+      }
+      return
+    }
+    insert(posted)
+    if Self.isVisible(posted) { thread?.commentCount += 1 }
+  }
+
+  func postReply(_ parentId: String) async -> Comment? {
     let body = replyDraft.trimmingCharacters(in: .whitespacesAndNewlines)
     busy = true
     let posted = await attempt { try await $0.post(thread: threadKey, parentId: parentId, body: body) }
     busy = false
-    guard let posted else { return }
-    replace(parentId) {
-      $0.replies.append(posted)
-      $0.replyCount += 1
+    guard let posted else { return nil }
+    if posted.status == "removed" {
+      error = "refused"
+      return posted
     }
+    show(posted)
     replyDraft = ""
     replyingTo = nil
+    return posted
   }
 
   func toggleLike(_ comment: Comment) async {

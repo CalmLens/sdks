@@ -23,6 +23,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
@@ -30,18 +31,26 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.calmlens.ErrorCodes
 import com.calmlens.Transport
 import com.calmlens.app.CalmLensCommentsClient
 import com.calmlens.app.Comment
+import com.calmlens.app.CommentLiveMessage
 import com.calmlens.app.CommentThread
 import com.calmlens.app.CommenterRestriction
 import com.calmlens.app.HumanCheck
 import com.calmlens.exception.CalmLensException
+import java.text.DateFormat
+import java.util.Date
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -50,7 +59,9 @@ import kotlinx.coroutines.withContext
  * reports, a composer for signed-in readers, and the site's human check when it asks for one.
  *
  * Readers sign in with a commenter token your server signs for its signed-in user
- * (`commenterTokens.sign`); without one the thread is read-only. Element test tags (also resource
+ * (`commenterTokens.sign`); without one the thread is read-only. While it's shown, the view keeps a
+ * live connection to the thread, as the comments widget does, so comments others post, edits,
+ * removals, the count and the thread closing appear without reloading. Element test tags (also resource
  * IDs) follow the SDK's UI contract: `comments.composer`, `comments.post`, `comment.<id>.like` and
  * so on.
  *
@@ -62,7 +73,11 @@ import kotlinx.coroutines.withContext
  * @param messages the text, to translate or reword it
  * @param humanCheck runs the human check; a WebView by default
  * @param transport sends the requests; the platform's HTTP by default
- * @param onCommentPosted called with each comment the reader posts
+ * @param live whether to show others' comments, edits and removals as they happen
+ * @param liveTransport opens the live connection; OkHttp by default
+ * @param onCommentPosted called with each comment or reply the reader posts, with its `status()`:
+ *   `published`, `limited`, `pending`, or `removed` when moderation refused it. A refused comment
+ *   isn't shown: its text stays in the comment box with a notice.
  */
 @Composable
 public fun CalmLensComments(
@@ -75,6 +90,8 @@ public fun CalmLensComments(
   messages: CalmLensMessages = CalmLensMessages.comments,
   humanCheck: HumanCheck? = null,
   transport: Transport? = null,
+  live: Boolean = true,
+  liveTransport: CalmLensLiveTransport? = null,
   onCommentPosted: (Comment) -> Unit = {},
 ) {
   val webCheck = remember(cdnBaseUrl, siteId) { WebViewHumanCheck(cdnBaseUrl, siteId) }
@@ -84,7 +101,10 @@ public fun CalmLensComments(
   val state = remember(client, thread) { CommentsState(client, thread) }
   val scope = rememberCoroutineScope()
 
-  LaunchedEffect(state, commenterToken) { state.load(commenterToken) }
+  LaunchedEffect(state, commenterToken, live) {
+    state.load(commenterToken)
+    if (live) state.listen(liveTransport ?: OkHttpLiveTransport)
+  }
 
   val style = LocalCalmLensStyle.current
   Column(
@@ -120,13 +140,13 @@ private fun Loaded(state: CommentsState, messages: CalmLensMessages, scope: Coro
     !thread.isOpen() -> Text(messages["closed"], Modifier.testTag("comments.closed"))
     // A suspended or banned reader can't post or reply.
     state.signedIn && state.restriction != null ->
-      Text(messages["commenter/restricted"], Modifier.testTag("comments.restricted"), color = style.mutedColor())
+      Text(restrictionNotice(state.restriction?.until(), messages), Modifier.testTag("comments.restricted"), color = style.mutedColor())
     state.signedIn -> Composer(state, messages, scope, onCommentPosted)
     else -> Text(messages["signInPrompt"], Modifier.testTag("comments.sign-in-prompt"))
   }
   state.error?.let { Text(messages.error(it), Modifier.testTag("comments.error"), color = style.dangerColor()) }
   if (state.comments.isEmpty()) Text(messages["empty"], Modifier.testTag("comments.empty"))
-  for (comment in state.comments) CommentItem(comment, state, thread, messages, scope)
+  for (comment in state.comments) CommentItem(comment, state, thread, messages, scope, onCommentPosted)
   if (state.nextCursor != null) {
     TextButton(onClick = { scope.launch { state.loadMore() } }, Modifier.testTag("comments.load-more")) { Text(messages["loadMore"]) }
   }
@@ -145,11 +165,19 @@ private fun Loaded(state: CommentsState, messages: CalmLensMessages, scope: Coro
   }
 }
 
+/** A suspension says when it ends; a ban doesn't end. */
+private fun restrictionNotice(until: Long?, messages: CalmLensMessages) =
+  if (until == null) messages["commenter/restricted"] else messages.format("restrictedUntil", "until" to formatTime(until))
+
+/** A comment's time, or a suspension's end, in the reader's language: a medium date and a short time, as the widget shows it. */
+internal fun formatTime(millis: Long): String = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(millis))
+
 /** Where the "Comments by CalmLens" link goes. */
 private const val BRANDING_URL = "https://calmlens.com/comments"
 
 @Composable
 private fun Composer(state: CommentsState, messages: CalmLensMessages, scope: CoroutineScope, onCommentPosted: (Comment) -> Unit) {
+  val focus = LocalFocusManager.current
   OutlinedTextField(
     value = state.draft,
     onValueChange = { state.draft = it },
@@ -159,7 +187,14 @@ private fun Composer(state: CommentsState, messages: CalmLensMessages, scope: Co
     minLines = 2,
   )
   Button(
-    onClick = { scope.launch { state.post()?.let(onCommentPosted) } },
+    onClick = {
+      scope.launch {
+        val posted = state.post() ?: return@launch
+        // Posted: the keyboard goes away. A refused comment's text stays to change.
+        if (posted.status() != "removed") focus.clearFocus()
+        onCommentPosted(posted)
+      }
+    },
     enabled = state.draft.isNotBlank() && !state.busy,
     modifier = Modifier.testTag("comments.post"),
     colors = LocalCalmLensStyle.current.buttonColors(),
@@ -167,13 +202,23 @@ private fun Composer(state: CommentsState, messages: CalmLensMessages, scope: Co
 }
 
 @Composable
-private fun CommentItem(comment: Comment, state: CommentsState, thread: CommentThread, messages: CalmLensMessages, scope: CoroutineScope) {
+private fun CommentItem(
+  comment: Comment,
+  state: CommentsState,
+  thread: CommentThread,
+  messages: CalmLensMessages,
+  scope: CoroutineScope,
+  onCommentPosted: (Comment) -> Unit,
+) {
   val id = comment.id()
   val removed = comment.status() == "removed" || comment.status() == "deleted"
   val style = LocalCalmLensStyle.current
   Column(Modifier.fillMaxWidth().padding(start = (comment.depth() * 16).dp).testTag("comment.$id")) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       Text(comment.authorName(), Modifier.testTag("comment.$id.author"), color = style.textColor(), style = MaterialTheme.typography.labelLarge)
+      if (comment.body() != null) {
+        Text(formatTime(comment.createdAt()), Modifier.testTag("comment.$id.time"), color = style.mutedColor(), style = MaterialTheme.typography.labelSmall)
+      }
       if (comment.editedAt() != null) Text(messages["edited"], color = style.mutedColor(), style = MaterialTheme.typography.labelSmall)
       if (comment.featured()) Text(messages["featured"], color = style.accentColor(), style = MaterialTheme.typography.labelSmall)
     }
@@ -201,14 +246,16 @@ private fun CommentItem(comment: Comment, state: CommentsState, thread: CommentT
       Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
         if (thread.reactions()) {
           val like = messages["like"]
+          val likes = messages.format("likes", "count" to comment.likes())
           TextButton(
             onClick = { scope.launch { state.toggleLike(comment) } },
-            enabled = state.signedIn,
+            enabled = state.signedIn && !comment.own(),
             modifier = Modifier.testTag("comment.$id.like").semantics {
               contentDescription = like
+              stateDescription = likes
               selected = comment.liked()
             },
-          ) { Text(messages.format("likes", "count" to comment.likes())) }
+          ) { Text(if (comment.likes() > 0) "$like · $likes" else like) }
         }
         if (state.signedIn && state.restriction == null && thread.isOpen() && comment.depth() == 0) {
           TextButton(onClick = { state.replyingTo = id }, Modifier.testTag("comment.$id.reply")) { Text(messages["reply"]) }
@@ -238,14 +285,14 @@ private fun CommentItem(comment: Comment, state: CommentsState, thread: CommentT
       )
       Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Button(
-          onClick = { scope.launch { state.postReply(id) } },
+          onClick = { scope.launch { state.postReply(id)?.let(onCommentPosted) } },
           enabled = state.replyDraft.isNotBlank() && !state.busy,
           modifier = Modifier.testTag("comment.$id.reply-post"),
         ) { Text(messages["post"]) }
         TextButton(onClick = { state.replyingTo = null }) { Text(messages["cancel"]) }
       }
     }
-    for (reply in comment.replies()) CommentItem(reply, state, thread, messages, scope)
+    for (reply in comment.replies()) CommentItem(reply, state, thread, messages, scope, onCommentPosted)
   }
 }
 
@@ -313,24 +360,150 @@ internal class CommentsState(private val client: CalmLensCommentsClient, private
     busy = true
     val posted = attempt { client.post(threadKey, null, body) }
     busy = false
-    if (posted != null) {
-      comments.add(0, posted)
-      draft = ""
-      thread = thread?.let { withCount(it, it.commentCount() + 1) }
+    if (posted == null) return null
+    if (posted.status() == "removed") {
+      // Refused: the text stays in the box so the reader can change it, and nobody sees it.
+      error = "refused"
+      return posted
     }
+    draft = ""
+    show(posted)
     return posted
   }
 
-  suspend fun postReply(parentId: String) {
+  suspend fun postReply(parentId: String): Comment? {
     val body = replyDraft.trim()
     busy = true
     val posted = attempt { client.post(threadKey, parentId, body) }
     busy = false
-    if (posted != null) {
-      replace(parentId) { it.withReplies(it.replies() + posted, it.replyCount() + 1) }
-      replyDraft = ""
-      replyingTo = null
+    if (posted == null) return null
+    if (posted.status() == "removed") {
+      error = "refused"
+      return posted
     }
+    show(posted)
+    replyDraft = ""
+    replyingTo = null
+    return posted
+  }
+
+  /**
+   * Shows the reader's new comment or reply. The live connection may have shown it already, not
+   * knowing it's theirs; a pending comment shows only to them, so it doesn't count.
+   */
+  private fun show(posted: Comment) {
+    if (find(posted.id()) != null) {
+      replace(posted.id()) { posted.withReplies(it.replies(), posted.replyCount()) }
+      return
+    }
+    insert(posted)
+    if (isVisible(posted)) thread = thread?.let { withThread(it, commentCount = it.commentCount() + 1) }
+  }
+
+  /**
+   * Keeps the thread's live connection open once it has loaded, reconnecting when it closes, until
+   * the coroutine is cancelled. Reconnecting waits a second at first, doubling to 30, as the widget
+   * does.
+   */
+  suspend fun listen(transport: CalmLensLiveTransport) {
+    var wait = LIVE_FIRST_DELAY_MS
+    while (currentCoroutineContext().isActive) {
+      if (thread != null) {
+        val texts = Channel<String>(Channel.UNLIMITED)
+        val opened = System.currentTimeMillis()
+        var received = false
+        val connection = try {
+          transport.connect(client.liveUrl(threadKey), mapOf("User-Agent" to LIVE_USER_AGENT), object : CalmLensLiveTransport.Listener {
+            override fun onMessage(text: String) { texts.trySend(text) }
+            override fun onClosed() { texts.close() }
+          })
+        } catch (failure: RuntimeException) {
+          null
+        }
+        if (connection != null) {
+          try {
+            for (text in texts) {
+              // Messages this version doesn't know are skipped.
+              val message = CommentLiveMessage.parse(text) ?: continue
+              received = true
+              receive(message)
+            }
+          } finally {
+            connection.close()
+          }
+        }
+        // A connection that worked for a while starts the back-off over.
+        if (received || System.currentTimeMillis() - opened >= LIVE_MAX_DELAY_MS) wait = LIVE_FIRST_DELAY_MS
+      }
+      delay(wait)
+      wait = minOf(wait * 2, LIVE_MAX_DELAY_MS)
+    }
+  }
+
+  /** Shows what the live connection sent, as the comments widget does. */
+  fun receive(message: CommentLiveMessage) {
+    when (message.type()) {
+      "count" -> thread = thread?.let { withThread(it, commentCount = message.commentCount()) }
+      "thread" -> thread = thread?.let { withThread(it, status = message.status()) }
+      "removed" -> remove(message.commentId())
+      "comment" -> {
+        val arrived = message.comment()
+        if (find(arrived.id()) != null) {
+          // Keep what this reader knows: their own like, whether it's theirs, and the replies loaded.
+          replace(arrived.id()) { shown ->
+            Comment(arrived.id(), arrived.parentId(), arrived.depth(), arrived.authorId(), arrived.authorName(), arrived.authorAvatarUrl(),
+              arrived.body(), arrived.status(), arrived.featured(), arrived.likes(), shown.liked(), shown.own(), arrived.replyCount(),
+              arrived.createdAt(), arrived.editedAt(), shown.replies())
+          }
+        } else if (isVisible(arrived)) {
+          insert(arrived)
+        }
+      }
+    }
+  }
+
+  private fun find(id: String): Comment? {
+    fun walk(list: List<Comment>): Comment? {
+      for (item in list) {
+        if (item.id() == id) return item
+        walk(item.replies())?.let { return it }
+      }
+      return null
+    }
+    return walk(comments)
+  }
+
+  /**
+   * Adds a comment where it belongs: under its parent when that's shown, else at the top, or at the
+   * end of an oldest-first thread once every page has loaded.
+   */
+  private fun insert(comment: Comment) {
+    val parentId = comment.parentId()
+    when {
+      parentId != null ->
+        replace(parentId) { it.withReplies(it.replies() + comment, it.replyCount() + if (isVisible(comment)) 1 else 0) }
+      thread?.sort() == "oldest" -> if (nextCursor == null) comments.add(comment)
+      else -> comments.add(0, comment)
+    }
+  }
+
+  /** Takes a removed comment out, or leaves a placeholder when it has replies. */
+  private fun remove(id: String) {
+    val shown = find(id) ?: return
+    if (shown.replies().isNotEmpty() || shown.replyCount() > 0) {
+      replace(id) {
+        Comment(it.id(), it.parentId(), it.depth(), it.authorId(), it.authorName(), it.authorAvatarUrl(), null, "removed", it.featured(),
+          it.likes(), it.liked(), it.own(), it.replyCount(), it.createdAt(), it.editedAt(), it.replies())
+      }
+      return
+    }
+    fun walk(list: List<Comment>): List<Comment> =
+      list.filter { it.id() != id }.map { if (it.replies().isEmpty()) it else it.withReplies(walk(it.replies()), it.replyCount()) }
+    val updated = walk(comments.toList())
+    comments.clear()
+    comments.addAll(updated)
+    val parentId = shown.parentId()
+    if (parentId != null && isVisible(shown)) replace(parentId) { it.withReplies(it.replies(), maxOf(0, it.replyCount() - 1)) }
   }
 
   suspend fun toggleLike(comment: Comment) {
@@ -372,6 +545,16 @@ internal class CommentsState(private val client: CalmLensCommentsClient, private
     comments.addAll(updated)
   }
 
-  private fun withCount(thread: CommentThread, count: Long) = CommentThread(thread.threadId(), thread.status(), count,
-    thread.ssoSignIn(), thread.emailSignIn(), thread.reactions(), thread.avatarUploaderId(), thread.sort(), thread.theme(), thread.branding())
+  private fun withThread(thread: CommentThread, status: String = thread.status(), commentCount: Long = thread.commentCount()) =
+    CommentThread(thread.threadId(), status, commentCount, thread.ssoSignIn(), thread.emailSignIn(), thread.reactions(),
+      thread.avatarUploaderId(), thread.sort(), thread.theme(), thread.branding())
+
+  private companion object {
+    const val LIVE_FIRST_DELAY_MS = 1_000L
+    const val LIVE_MAX_DELAY_MS = 30_000L
+    const val LIVE_USER_AGENT = "calmlens-android"
+
+    /** Whether everyone sees a comment: published, or shown lower down. */
+    fun isVisible(comment: Comment) = comment.status() == "published" || comment.status() == "limited"
+  }
 }

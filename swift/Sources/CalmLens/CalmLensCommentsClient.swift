@@ -11,11 +11,13 @@ public actor CalmLensCommentsClient {
   private let connection: Connection
   private let base: String
   private let humanCheck: (any HumanCheck)?
+  private let liveTransport: any CalmLensLiveTransport
   public private(set) var session: String?
   private var humanPass: HumanPass?
 
   public init(siteId: String, baseURL: String? = nil, session: String? = nil, humanCheck: (any HumanCheck)? = nil,
-    transport: (any CalmLensTransport)? = nil, timeout: TimeInterval = 30, maxRetries: Int = 2, retryBaseDelay: TimeInterval = 0.5) throws
+    transport: (any CalmLensTransport)? = nil, liveTransport: (any CalmLensLiveTransport)? = nil, timeout: TimeInterval = 30,
+    maxRetries: Int = 2, retryBaseDelay: TimeInterval = 0.5) throws
   {
     if siteId.isEmpty { throw CalmLensError.config("siteId is required") }
     self.siteId = siteId
@@ -23,6 +25,7 @@ public actor CalmLensCommentsClient {
     base = "/comment-sites/" + (try CdnUrls.id(siteId))
     self.session = session
     self.humanCheck = humanCheck
+    self.liveTransport = liveTransport ?? URLSessionLiveTransport()
   }
 
   public var isSignedIn: Bool { session != nil }
@@ -67,6 +70,35 @@ public actor CalmLensCommentsClient {
     if let cursor { params.append(("cursor", cursor)) }
     if let parentId { params.append(("parentId", parentId)) }
     return try CommentPage(try await connection.json("GET", base + "/comments" + Self.query(params), headers: sessionHeaders, retryable: true))
+  }
+
+  /// A thread's live connection's WebSocket URL.
+  public nonisolated func liveURL(thread: String) throws -> URL {
+    let http = connection.baseURL + base + "/live" + Self.query([("thread", try Self.requireText(thread, "thread"))])
+    let socket = (http.hasPrefix("http://") ? "ws://" : "wss://") + http.drop { $0 != ":" }.dropFirst(3)
+    guard let url = URL(string: socket) else { throw CalmLensError.argument("Invalid URL: \(socket)") }
+    return url
+  }
+
+  /// Listens to a thread live: comments as they're published, edited or removed, the comment count
+  /// and the thread closing or reopening, as the comments widget shows them. The stream ends, or
+  /// throws, when the connection closes; listen again to reconnect. Ending its iteration closes it.
+  public nonisolated func live(thread: String) throws -> AsyncThrowingStream<CommentLiveMessage, any Error> {
+    let texts = liveTransport.connect(try liveURL(thread: thread), headers: ["User-Agent": Connection.userAgent])
+    return AsyncThrowingStream { continuation in
+      let reading = Task {
+        do {
+          for try await text in texts {
+            // Messages this version doesn't know are skipped.
+            if let message = CommentLiveMessage(json: text) { continuation.yield(message) }
+          }
+          continuation.finish()
+        } catch {
+          continuation.finish(throwing: error)
+        }
+      }
+      continuation.onTermination = { _ in reading.cancel() }
+    }
   }
 
   /// Posts a comment, or a reply with `parentId`. Its status is `published`, `limited`, `pending`,

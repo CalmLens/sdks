@@ -58,6 +58,7 @@ class UiCasesTest(private val name: String) {
     var player: CalmLensMediaSource? = null
     var chosen: List<String>? = null
     var cancelled = 0
+    val liveSocket = LiveSocket()
 
     compose.setContent {
       when (case.get("view").asString) {
@@ -68,6 +69,7 @@ class UiCasesTest(private val name: String) {
           baseUrl = baseUrl,
           humanCheck = humanCheck,
           transport = script,
+          liveTransport = liveSocket,
         )
         "uploader" -> CalmLensUploader(
           uploaderId = props.get("uploaderId").asString,
@@ -128,6 +130,15 @@ class UiCasesTest(private val name: String) {
             bytes.inputStream()
           }
         })
+        step.has("live") -> {
+          val live = step.getAsJsonObject("live")
+          waitFor("the live connection", script) { liveSocket.url != null }
+          val url = java.net.URI(liveSocket.url)
+          assertEquals("live connection", "wss ${live.get("path").asString}", "${url.scheme} ${url.rawPath}")
+          val wanted = live.getAsJsonArray("query").map { pair -> pair.asJsonArray.let { "${it[0].asString}=${it[1].asString}" } }.sorted()
+          assertEquals("live connection query", wanted, url.rawQuery.split("&").map { URLDecoder.decode(it, "UTF-8") }.sorted())
+          liveSocket.send(live.get("message").toString())
+        }
         step.has("playerFails") -> {
           waitFor("the player", script) { node("asset.player") != null }
           val failure = step.getAsJsonObject("playerFails")
@@ -197,9 +208,10 @@ class UiCasesTest(private val name: String) {
     private val texts = config.getOrNull(SemanticsProperties.Text)?.joinToString(" ") { it.text }
     private val editable = config.getOrNull(SemanticsProperties.EditableText)?.text
     private val description = config.getOrNull(SemanticsProperties.ContentDescription)?.joinToString(" ")
+    private val stateDescription = config.getOrNull(SemanticsProperties.StateDescription)
     val text = texts ?: ""
     val label = description ?: texts ?: ""
-    val value = editable ?: texts ?: ""
+    val value = editable ?: stateDescription ?: texts ?: ""
     val enabled = SemanticsProperties.Disabled !in config
     val selected = config.getOrNull(SemanticsProperties.Selected) == true
 
@@ -209,10 +221,33 @@ class UiCasesTest(private val name: String) {
   private fun text(want: JsonElement): String {
     val o = want.asJsonObject
     if (o.has("literal")) return o.get("literal").asString
+    if (o.has("date")) return date(o)
     val (view, key) = o.get("message").asString.split(".", limit = 2)
     val message = messages.getAsJsonObject(view).get(key).asString
-    val values = o.getAsJsonObject("values")?.entrySet()?.associate { (k, v) -> k to (v.asJsonPrimitive.let { if (it.isNumber) it.asLong else it.asString }) as Any }
+    val values = o.getAsJsonObject("values")?.entrySet()?.associate { (k, v) ->
+      k to (if (v.isJsonObject) date(v.asJsonObject) else v.asJsonPrimitive.let { if (it.isNumber) it.asLong else it.asString }) as Any
+    }
     return CalmLensMessages.fill(message, values ?: emptyMap())
+  }
+
+  /** An instant as the views show it: the device's medium date and short time. */
+  private fun date(o: JsonObject): String =
+    java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT).format(java.util.Date(o.get("date").asLong))
+
+  /** The thread's live connection: keeps the URL the view opened and sends it the case's messages. */
+  private class LiveSocket : CalmLensLiveTransport {
+    @Volatile var url: String? = null
+    @Volatile private var listener: CalmLensLiveTransport.Listener? = null
+
+    override fun connect(url: String, headers: Map<String, String>, listener: CalmLensLiveTransport.Listener): java.io.Closeable {
+      this.url = url
+      this.listener = listener
+      return java.io.Closeable {}
+    }
+
+    fun send(text: String) {
+      listener?.onMessage(text) ?: fail("No live connection was opened")
+    }
   }
 
   private fun waitFor(what: String, script: Script, condition: () -> Boolean): Boolean {

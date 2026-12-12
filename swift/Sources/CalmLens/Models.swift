@@ -75,10 +75,10 @@ public struct Comment: Sendable, Equatable, Identifiable {
   public var body: String?
   /// `published`, `limited`, `pending`, `removed` or `deleted`.
   public var status: String
-  public let featured: Bool
+  public var featured: Bool
   public var likes: Int
   public var liked: Bool
-  public let own: Bool
+  public var own: Bool
   public var replyCount: Int
   /// Milliseconds since the Unix epoch.
   public let createdAt: Double
@@ -110,7 +110,7 @@ public struct Comment: Sendable, Equatable, Identifiable {
 public struct CommentThread: Sendable, Equatable {
   public let threadId: String?
   /// `open` or `closed`.
-  public let status: String
+  public var status: String
   public var commentCount: Int
   public let ssoSignIn: Bool
   public let emailSignIn: Bool
@@ -137,6 +137,37 @@ public struct CommentThread: Sendable, Equatable {
     sort = settings.string("sort") ?? "newest"
     theme = CalmLensTheme(settings.object("theme"))
     branding = settings.bool("branding")
+  }
+}
+
+/// What a thread's live connection sends: a comment that appeared or changed, a comment moderation
+/// removed, the thread's comment count, or the thread's status when it's closed or reopened.
+public enum CommentLiveMessage: Sendable, Equatable {
+  case comment(Comment)
+  case removed(commentId: String)
+  case count(Int)
+  /// `open` or `closed`.
+  case thread(status: String)
+
+  /// A message's JSON text, or nil for one this version doesn't know.
+  public init?(json text: String) {
+    guard let value = JSONValue.parse(Data(text.utf8)), let o = value.object, let type = o.string("type") else { return nil }
+    switch type {
+    case "comment":
+      guard let comment = o.object("comment").flatMap({ try? Comment($0) }) else { return nil }
+      self = .comment(comment)
+    case "removed":
+      guard let id = o.string("commentId") else { return nil }
+      self = .removed(commentId: id)
+    case "count":
+      guard let count = o.number("commentCount") else { return nil }
+      self = .count(Int(count))
+    case "thread":
+      guard let status = o.string("status") else { return nil }
+      self = .thread(status: status)
+    default:
+      return nil
+    }
   }
 }
 

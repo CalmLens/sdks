@@ -68,3 +68,45 @@ private final class NoRedirects: NSObject, URLSessionTaskDelegate, Sendable {
     newRequest request: URLRequest) async -> URLRequest?
   { nil }
 }
+
+/// Opens a thread's live connection, a WebSocket. The default is ``URLSessionLiveTransport``;
+/// supply your own to route it through your app's networking or to test.
+public protocol CalmLensLiveTransport: Sendable {
+  /// Connects to `url` and yields each text message it receives. The stream finishes, or throws,
+  /// when the connection closes; ending its iteration closes the connection.
+  func connect(_ url: URL, headers: [String: String]) -> AsyncThrowingStream<String, any Error>
+}
+
+/// Opens live connections with `URLSessionWebSocketTask`.
+public struct URLSessionLiveTransport: CalmLensLiveTransport {
+  private let session: URLSession
+
+  public init(session: URLSession = .shared) { self.session = session }
+
+  public func connect(_ url: URL, headers: [String: String]) -> AsyncThrowingStream<String, any Error> {
+    var request = URLRequest(url: url)
+    for (name, value) in headers { request.setValue(value, forHTTPHeaderField: name) }
+    let task = session.webSocketTask(with: request)
+    return AsyncThrowingStream { continuation in
+      let receiving = Task {
+        do {
+          while !Task.isCancelled {
+            switch try await task.receive() {
+            case .string(let text): continuation.yield(text)
+            case .data(let data): continuation.yield(String(decoding: data, as: UTF8.self))
+            @unknown default: break
+            }
+          }
+          continuation.finish()
+        } catch {
+          continuation.finish(throwing: error)
+        }
+      }
+      continuation.onTermination = { _ in
+        receiving.cancel()
+        task.cancel(with: .goingAway, reason: nil)
+      }
+      task.resume()
+    }
+  }
+}

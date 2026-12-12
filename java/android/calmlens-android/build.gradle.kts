@@ -70,6 +70,8 @@ dependencies {
   implementation("androidx.activity:activity-compose:1.13.0")
   implementation("androidx.webkit:webkit:1.16.0")
   implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
+  // The comments view's live connection. 4.x, as React Native apps already have.
+  implementation("com.squareup.okhttp3:okhttp:4.12.0")
 
   testImplementation(composeBom)
   testImplementation("androidx.compose.ui:ui-test-junit4")

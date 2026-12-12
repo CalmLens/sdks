@@ -29,6 +29,7 @@ const messages = {
   commentCountOne: "msg:count 1",
   post: "msg:post",
   "commenter/restricted": "msg:restricted",
+  restrictedUntil: "msg:restricted-until {until}",
   reply: "msg:reply",
   edit: "msg:edit",
   save: "msg:save",
@@ -612,13 +613,14 @@ describe("<calmlens-comments>", () => {
       fireEvent.click(within(field.closest("form")!).getByRole("button", { name: "msg:post" }));
     };
 
-    it("shows a suspended reader a notice in place of the comment box and Reply", async () => {
+    it("shows a suspended reader a notice with its end in place of the comment box and Reply", async () => {
+      const until = Date.now() + 60_000;
       const api = serve({
-        "GET /comments": () =>
-          page([comment("cmt_1")], null, [], { status: "suspended", until: Date.now() + 60_000 }),
+        "GET /comments": () => page([comment("cmt_1")], null, [], { status: "suspended", until }),
       });
       const element = mountElement(api);
-      await within(element).findByText("msg:restricted");
+      const end = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+      await within(element).findByText(`msg:restricted-until ${end.format(until)}`);
       expect(api.sent[0]?.headers.authorization).toBe("Bearer sess_Grace");
       expect(within(element).queryByRole("textbox", { name: "msg:composer" })).toBeNull();
       expect(within(element).queryByRole("button", { name: "msg:reply" })).toBeNull();
