@@ -20,6 +20,21 @@ export interface DispatchPayload {
   d: unknown;
 }
 
+/** Discord's thread channel types: announcement, public and private threads. */
+const THREAD_TYPES = new Set([10, 11, 12]);
+
+/** What the bot did about a message it removed. */
+export interface Removal {
+  message: GatewayMessage;
+  verdict: Verdict;
+  /** The thread the message was in, when it was in one. */
+  threadId: string | null;
+  /** The channel the message was in: the thread's channel for a thread's message. */
+  channelId: string;
+  /** When the author's timeout ends, or null when they weren't timed out. */
+  timedOutUntil: Date | null;
+}
+
 const describe = (verdict: Verdict): string => {
   if (verdict.reason === "author") return `its author is ${verdict.author?.status} in CalmLens`;
   if (verdict.reason === "failure") return "CalmLens couldn't check it";
@@ -36,13 +51,30 @@ export const createDispatchHandler = ({
   discord,
   log = console,
   now = Date.now,
+  onRemoved,
 }: {
-  config: Pick<DiscordConfig, "timeoutSeconds" | "logChannelId" | "guildIds" | "exemptRoleIds">;
+  config: Pick<
+    DiscordConfig,
+    "timeoutSeconds" | "logChannelId" | "guildIds" | "exemptRoleIds" | "channelIds"
+  >;
   moderator: Moderator;
-  discord: Pick<DiscordApi, "deleteMessage" | "timeOut" | "postMessage">;
+  discord: Pick<DiscordApi, "deleteMessage" | "timeOut" | "postMessage" | "getChannel">;
   log?: Pick<Console, "warn" | "error">;
   now?: () => number;
+  /** Called once a message is removed (and its author timed out), such as to record it. */
+  onRemoved?: (removal: Removal) => Promise<void> | void;
 }) => {
+  // Each thread's channel, so a channel's threads are moderated with it. Threads never move.
+  const threadParents = new Map<string, string | null>();
+  const parentOf = async (channelId: string): Promise<string | null> => {
+    if (!threadParents.has(channelId)) {
+      const channel = await discord.getChannel(channelId);
+      if (threadParents.size >= 10_000) threadParents.clear();
+      threadParents.set(channelId, THREAD_TYPES.has(channel.type) ? channel.parentId : null);
+    }
+    return threadParents.get(channelId) ?? null;
+  };
+
   const moderate = async (message: GatewayMessage, edited: boolean) => {
     const guildId = message.guild_id;
     const author = message.author;
@@ -50,6 +82,15 @@ export const createDispatchHandler = ({
     if (!guildId || !author || author.bot || message.webhook_id) return;
     if (config.guildIds.size > 0 && !config.guildIds.has(guildId)) return;
     if (message.member?.roles?.some((role) => config.exemptRoleIds.has(role))) return;
+    // A thread's messages are moderated with its channel's. Looking that up takes a request per
+    // channel, made only when channels are chosen or removals are reported.
+    let threadId: string | null = null;
+    let channelId = message.channel_id;
+    if (config.channelIds.size > 0 || onRemoved) {
+      const parent = await parentOf(message.channel_id);
+      if (parent !== null) [threadId, channelId] = [message.channel_id, parent];
+    }
+    if (config.channelIds.size > 0 && !config.channelIds.has(channelId)) return;
 
     const chatMessage: ChatMessage = {
       id: message.id,
@@ -77,13 +118,16 @@ export const createDispatchHandler = ({
       await discord.deleteMessage(message.channel_id, message.id, reason);
       const until = penaltyUntil(verdict, config.timeoutSeconds * 1000, now());
       let timedOut = "";
+      let timedOutUntil: Date | null = null;
       if (until !== null) {
         // A ban, or a suspension past Discord's limit, gets the longest timeout Discord allows.
         const latest = now() + MAX_TIMEOUT_SECONDS * 1000;
         const end = new Date(until === "permanent" ? latest : Math.min(until, latest));
         await discord.timeOut(guildId, author.id, end, reason);
         timedOut = ` and timed out until ${end.toISOString()}`;
+        timedOutUntil = end;
       }
+      await onRemoved?.({ message, verdict, threadId, channelId, timedOutUntil });
       await report(
         `Removed a message by <@${author.id}> in <#${message.channel_id}>${timedOut}: ${describe(verdict)}. CalmLens assets: ${verdict.assetIds.join(", ") || "none"}`,
       );

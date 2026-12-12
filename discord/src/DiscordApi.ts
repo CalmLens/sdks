@@ -12,6 +12,8 @@ export class DiscordApiError extends Error {
   }
 }
 
+const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
 /** The Discord REST calls the bot makes, each retried once after a rate limit. */
 export class DiscordApi {
   constructor(
@@ -23,9 +25,25 @@ export class DiscordApi {
     },
   ) {}
 
-  /** Deletes a message. Needs Manage Messages in its channel. */
-  deleteMessage(channelId: string, messageId: string, reason: string) {
-    return this.#send("DELETE", `/channels/${channelId}/messages/${messageId}`, { reason });
+  /** Deletes a message. Needs Manage Messages in its channel. One already gone counts as done. */
+  async deleteMessage(channelId: string, messageId: string, reason: string) {
+    try {
+      await this.#send("DELETE", `/channels/${channelId}/messages/${messageId}`, { reason });
+    } catch (error) {
+      if (!(error instanceof DiscordApiError && error.status === 404)) throw error;
+    }
+  }
+
+  /** A channel or thread's type and, for a thread, the channel it's in. */
+  async getChannel(
+    channelId: string,
+  ): Promise<{ id: string; type: number; parentId: string | null }> {
+    const channel = (await this.#send("GET", `/channels/${channelId}`, {})) as {
+      id: string;
+      type: number;
+      parent_id?: string | null;
+    };
+    return { id: channel.id, type: channel.type, parentId: channel.parent_id ?? null };
   }
 
   /** Times a member out until `until`, at most 28 days ahead. Needs Moderate Members. */
@@ -62,9 +80,7 @@ export class DiscordApi {
     const text = await response.text();
     if (response.status === 429 && attempt === 0) {
       const retryAfter = Number((JSON.parse(text || "{}") as { retry_after?: number }).retry_after);
-      await (this.options.sleep ?? Bun.sleep)(
-        Number.isFinite(retryAfter) ? retryAfter * 1000 : 1000,
-      );
+      await (this.options.sleep ?? wait)(Number.isFinite(retryAfter) ? retryAfter * 1000 : 1000);
       return this.#send(method, path, { body, reason }, attempt + 1);
     }
     if (!response.ok) throw new DiscordApiError(response.status, text);

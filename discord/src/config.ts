@@ -16,6 +16,8 @@ export interface DiscordConfig {
   logChannelId: string | undefined;
   /** Servers to moderate; empty moderates every server the bot is in. */
   guildIds: ReadonlySet<string>;
+  /** Channels to moderate, with the threads in them; empty moderates every channel. */
+  channelIds: ReadonlySet<string>;
   /** Members with any of these roles, such as moderators, aren't moderated. */
   exemptRoleIds: ReadonlySet<string>;
 }
@@ -42,5 +44,6 @@ export const readConfig = (env: Record<string, string | undefined>): DiscordConf
   timeoutSeconds: integer(env, "DISCORD_TIMEOUT_SECONDS", 0, { min: 0, max: MAX_TIMEOUT_SECONDS }),
   logChannelId: optional(env, "DISCORD_LOG_CHANNEL_ID"),
   guildIds: idList(env.DISCORD_GUILD_IDS),
+  channelIds: idList(env.DISCORD_CHANNEL_IDS),
   exemptRoleIds: idList(env.DISCORD_EXEMPT_ROLE_IDS),
 });

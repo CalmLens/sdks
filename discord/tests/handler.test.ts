@@ -17,7 +17,11 @@ const setup = ({
   timeoutSeconds = 0,
   exemptRoleIds = [] as string[],
   guildIds = [] as string[],
+  channelIds = [] as string[],
   responses = [] as Response[],
+  // The channels GET /channels/:id answers with, by ID.
+  channels = {} as Record<string, { type: number; parent_id?: string }>,
+  onRemoved = undefined as Parameters<typeof createDispatchHandler>[0]["onRemoved"],
 } = {}) => {
   const calmlens = new MockCalmLensServerClient({
     apiKey: createMockApiKey(),
@@ -39,6 +43,11 @@ const setup = ({
         headers: new Headers(init.headers),
         body: typeof init.body === "string" ? JSON.parse(init.body) : undefined,
       });
+      const channel = /^.*\/channels\/([^/]+)$/.exec(new URL(input).pathname)?.[1];
+      if ((init.method ?? "GET") === "GET" && channel) {
+        const found = channels[channel] ?? { type: 0 };
+        return Response.json({ id: channel, ...found });
+      }
       return responses.shift() ?? new Response(null, { status: 204 });
     }) as typeof fetch,
     sleep: async (ms) => {
@@ -50,8 +59,10 @@ const setup = ({
       timeoutSeconds,
       logChannelId: "log-channel",
       guildIds: new Set(guildIds),
+      channelIds: new Set(channelIds),
       exemptRoleIds: new Set(exemptRoleIds),
     },
+    onRemoved,
     moderator: new Moderator({
       client: calmlens,
       externalIdPrefix: "discord:",
@@ -182,5 +193,61 @@ describe("Discord bot", () => {
 
     expect(sleeps).toEqual([1500]);
     expect(requests.filter((request) => request.method === "DELETE")).toHaveLength(2);
+  });
+
+  test("moderates only the chosen channels and the threads in them", async () => {
+    const { handle, calmlens, requests } = setup({
+      channelIds: ["c1"],
+      channels: { t1: { type: 11, parent_id: "c1" }, t2: { type: 11, parent_id: "c2" } },
+    });
+    await handle(create({ id: "other", content: "forbidden", channel_id: "c2" }));
+    await handle(create({ id: "other-thread", content: "forbidden", channel_id: "t2" }));
+    expect(calmlens.calls).toHaveLength(0);
+
+    await handle(create({ id: "in-thread", content: "forbidden", channel_id: "t1" }));
+    expect(requests.map((request) => `${request.method} ${request.path}`)).toContain(
+      "DELETE /channels/t1/messages/in-thread",
+    );
+  });
+
+  test("reports each removal with its channel, thread and timeout", async () => {
+    const removals: unknown[] = [];
+    const { handle } = setup({
+      timeoutSeconds: 60,
+      channels: { t1: { type: 11, parent_id: "c1" } },
+      onRemoved: ({ message, threadId, channelId, timedOutUntil, verdict }) => {
+        removals.push({
+          id: message.id,
+          threadId,
+          channelId,
+          timedOutUntil,
+          decision: verdict.decision,
+        });
+      },
+    });
+    await handle(create({ id: "ok", content: "hello", channel_id: "t1" }));
+    await handle(create({ id: "bad", content: "forbidden", channel_id: "t1" }));
+
+    expect(removals).toEqual([
+      {
+        id: "bad",
+        threadId: "t1",
+        channelId: "c1",
+        timedOutUntil: new Date(NOW + 60_000),
+        decision: "blocked",
+      },
+    ]);
+  });
+
+  test("counts a message already deleted as removed", async () => {
+    const removals: string[] = [];
+    const { handle } = setup({
+      responses: [new Response(JSON.stringify({ code: 10008 }), { status: 404 })],
+      onRemoved: ({ message }) => {
+        removals.push(message.id);
+      },
+    });
+    await handle(create({ id: "gone", content: "forbidden" }));
+    expect(removals).toEqual(["gone"]);
   });
 });
