@@ -824,6 +824,28 @@ describe("<calmlens-comments>", () => {
       );
     });
 
+    it("keeps the reader's own comment theirs when a moderator restores it live", async () => {
+      const mineComment = comment("cmt_mine", { own: true, author: author("cmtr_me", "Grace") });
+      const api = serve({ "GET /comments": () => page([mineComment, comment("cmt_1")]) });
+      const element = mountElement(api);
+      await waitFor(() => expect(articles(element)).toEqual(["cmt_mine", "cmt_1"]));
+      await waitFor(() => expect(FakeSocket.latest).toBeInstanceOf(FakeSocket));
+      FakeSocket.latest!.send({ type: "removed", commentId: "cmt_mine" });
+      await waitFor(() => expect(articles(element)).toEqual(["cmt_1"]));
+
+      // The restored copy goes to every reader, so it doesn't say it's this reader's.
+      FakeSocket.latest!.send({ type: "comment", comment: { ...mineComment, own: false } });
+      FakeSocket.latest!.send({ type: "comment", comment: comment("cmt_other") });
+
+      await waitFor(() => expect(articles(element)).toEqual(["cmt_other", "cmt_mine", "cmt_1"]));
+      const mine = element.querySelector<HTMLElement>('[data-comment-id="cmt_mine"]')!;
+      expect(within(mine).getByRole("button", { name: "msg:edit" })).toBeInstanceOf(HTMLElement);
+      expect(within(mine).queryByRole("button", { name: "msg:report" })).toBeNull();
+      const other = element.querySelector<HTMLElement>('[data-comment-id="cmt_other"]')!;
+      expect(within(other).getByRole("button", { name: "msg:report" })).toBeInstanceOf(HTMLElement);
+      expect(within(other).queryByRole("button", { name: "msg:edit" })).toBeNull();
+    });
+
     it("sends the page URL and title in the form the API accepts", async () => {
       const api = serve({
         "GET /comments": () => page([]),

@@ -552,8 +552,15 @@ class CommentsWidgetView implements CommentsWidget {
           own: existing.own,
           replies: existing.replies,
         });
-      } else if (isVisible(message.comment) && this.#insert(message.comment)) {
-        this.#announce(this.#messages.newCommentsOne);
+      } else {
+        // Live copies go to every reader, so they never say whose comment it is: one by the
+        // signed-in reader, such as their own comment a moderator restored, is still theirs.
+        const comment = {
+          ...message.comment,
+          own: message.comment.author.id === this.#session?.commenter.id,
+        };
+        if (isVisible(comment) && this.#insert(comment))
+          this.#announce(this.#messages.newCommentsOne);
       }
     }
     this.#render();
