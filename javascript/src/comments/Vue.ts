@@ -30,10 +30,11 @@ const optional = <T>(type: PropType<T>) => ({ type, default: undefined });
 export const CalmLensComments = defineComponent({
   name: "CalmLensComments",
   props: {
-    /** The site's ID, `site_…`. */
-    site: { type: String, required: true as const },
+    /** The project's ID, `proj_…`. */
+    project: { type: String, required: true as const },
     /** Your identifier for the page, such as an article ID. */
     thread: { type: String, required: true as const },
+    namespace: String,
     initialPage: optional(Object as PropType<CommentsInitialPage>),
     url: optional(String),
     title: optional(String),
@@ -61,7 +62,8 @@ export const CalmLensComments = defineComponent({
   setup(props, { emit }) {
     const root = ref<HTMLElement>();
     const initial = {
-      site: props.site,
+      project: props.project,
+      namespace: props.namespace,
       thread: props.thread,
       sort: props.sort,
       page: props.initialPage,
@@ -81,7 +83,7 @@ export const CalmLensComments = defineComponent({
         loaded.value = true;
       });
     });
-    // The thread loads again only when the site, thread or sort changed.
+    // The thread loads again only when the project, thread or sort changed.
     watch(
       () => ({ ...props }),
       () => widget?.update(options()),
@@ -94,7 +96,8 @@ export const CalmLensComments = defineComponent({
       if (!initial.page) return h("div", { ref: root, class: "calmlens-comments" });
       const page =
         !loaded.value &&
-        props.site === initial.site &&
+        props.project === initial.project &&
+        props.namespace === initial.namespace &&
         props.thread === initial.thread &&
         props.sort === initial.sort &&
         initial.page;

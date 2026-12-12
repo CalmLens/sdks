@@ -3,8 +3,8 @@ export declare const COMMENTER_TOKEN_MAX_TTL_SECONDS = 3600;
 interface CommenterTokenClaims {
   /** Format version. */
   v: 1;
-  /** Site ID. */
-  s: string;
+  /** Project ID. */
+  p: string;
   /** Prefix of the API key that signed the token, to find its hash. */
   k: string;
   /** Expiry, in milliseconds since the Unix epoch. */
@@ -25,10 +25,10 @@ interface CommenterTokenUser {
   avatarUrl?: string;
   email?: string;
 }
-/** Signs a token for `user` on `siteId` with `apiKey`, lasting `expiresInSeconds`. */
+/** Signs a token for `user` on `projectId` with `apiKey`, lasting `expiresInSeconds`. */
 export declare const signCommenterToken: (options: {
   apiKey: string;
-  siteId: string;
+  projectId: string;
   user: CommenterTokenUser;
   expiresInSeconds?: number;
   now?: number;

@@ -68,7 +68,6 @@ import type {
   CreateLensOptions,
   CreatePickerTokenOptions,
   CreatePolicyOptions,
-  CreateSiteOptions,
   CustomDomain,
   CustomDomainIdOptions,
   CustomDomainPage,
@@ -110,10 +109,6 @@ import type {
   ListHashListsOptions,
   ListLensesOptions,
   ListPoliciesOptions,
-  ListSiteAssetsOptions,
-  ListSiteAuthorsOptions,
-  ListSitesOptions,
-  ListSiteUploadersOptions,
   ListUploadersOptions,
   MetadataFieldsResource,
   MoveAssetOptions,
@@ -123,6 +118,7 @@ import type {
   Policy,
   PolicyIdOptions,
   PolicyPage,
+  ProjectPlatformSettings,
   ProjectSettingsResource,
   RemoveAssetContentOptions,
   RequestAssetReviewOptions,
@@ -141,9 +137,6 @@ import type {
   SignedUploadToken,
   SignUploadTokenOptions,
   SimilarAssets,
-  Site,
-  SiteIdOptions,
-  SitePage,
   SubmitAssetOptions,
   UpdateAssetOptions,
   UpdateAuthorOptions,
@@ -154,9 +147,9 @@ import type {
   UpdateFolderOptions,
   UpdateHashListOptions,
   UpdateLensOptions,
+  UpdatePlatformSettingsOptions,
   UpdatePolicyOptions,
   UpdateProjectSettingsOptions,
-  UpdateSiteOptions,
   UpgradePolicyOptions,
   UploadAssetPartOptions,
   UploaderIdOptions,
@@ -647,9 +640,12 @@ export default class CalmLensServerClient {
    */
   get commenterTokens() {
     return {
-      /** Signs a token for `user` on `siteId`. Give `token` to the comments widget on your page. */
+      /** Signs a token for `user` in this project. Give `token` to the comments widget on your page. */
       sign: async (options: SignCommenterTokenOptions): Promise<SignedCommenterToken> =>
-        signCommenterTokenWithApiKey(this.#apiKey, checked("commenterTokens.sign", options)),
+        signCommenterTokenWithApiKey(this.#apiKey, {
+          ...checked("commenterTokens.sign", options),
+          projectId: this.#settings.projectId,
+        }),
     };
   }
 
@@ -1274,72 +1270,36 @@ export default class CalmLensServerClient {
     };
   }
 
-  /**
-   * Sites are the websites and apps the project serves to its visitors, each with the origins its
-   * pages load from and its CalmLens Comments settings.
-   */
-  get sites() {
-    const sitePath = (siteId: unknown) => `/sites/${requireId(siteId, "Site ID")}`;
-    const projectSitePath = (siteId: unknown) => `${this.#projectPath}${sitePath(siteId)}`;
+  /** Platform settings, editor access and comments imports for this project. */
+  get projects() {
+    const settingsPath = () => `${this.#projectPath}/platform-settings`;
     return {
-      /** Lists the project's sites, newest first. */
-      list: (
-        options: ListSitesOptions = {},
+      getPlatformSettings: async (
         requestOptions?: RequestOptions,
-      ): ListPromise<SitePage> =>
-        this.#paginate("sites.list", options, requestOptions, (query) =>
-          this.#send("sites.list", requestOptions, "GET", `${this.#projectPath}/sites`, { query }),
-        ),
-
-      create: async (
-        options: CreateSiteOptions,
+      ): Promise<CalmLensResponse<ProjectPlatformSettings>> =>
+        this.#send("projects.getPlatformSettings", requestOptions, "GET", settingsPath()),
+      updatePlatformSettings: async (
+        options: UpdatePlatformSettingsOptions,
         requestOptions?: RequestOptions,
-      ): Promise<CalmLensResponse<Site>> =>
-        this.#send("sites.create", requestOptions, "POST", `${this.#projectPath}/sites`, {
-          body: checked("sites.create", options),
+      ): Promise<CalmLensResponse<ProjectPlatformSettings>> =>
+        this.#send("projects.updatePlatformSettings", requestOptions, "PATCH", settingsPath(), {
+          body: checked("projects.updatePlatformSettings", options),
         }),
-
-      retrieve: async (
-        options: SiteIdOptions,
-        requestOptions?: RequestOptions,
-      ): Promise<CalmLensResponse<Site>> => {
-        const { siteId } = checked("sites.retrieve", options);
-        return this.#send("sites.retrieve", requestOptions, "GET", sitePath(siteId));
-      },
-
       /**
-       * Changes a site's name, origins, default folder or comments settings; comments settings
-       * left out stay.
-       */
-      update: async (
-        options: UpdateSiteOptions,
-        requestOptions?: RequestOptions,
-      ): Promise<CalmLensResponse<Site>> => {
-        const { siteId, ...body } = checked("sites.update", options);
-        return this.#send("sites.update", requestOptions, "PATCH", sitePath(siteId), { body });
-      },
-
-      /** Deletes a site with its threads, comments and readers' profiles. Uploads and authors stay. */
-      delete: async (options: SiteIdOptions, requestOptions?: RequestOptions): Promise<void> => {
-        const { siteId } = checked("sites.delete", options);
-        await this.#send("sites.delete", requestOptions, "DELETE", sitePath(siteId));
-      },
-
-      /**
-       * Creates a short-lived, read-only token that lets the media picker on one of the site's
-       * pages list the site's allowed assets and folders, so no API key reaches the browser. It
+       * Creates a short-lived, read-only token that lets the media picker on one of the project's
+       * pages list the project's allowed assets and folders, so no API key reaches the browser. It
        * acts for this client's API key, which needs `assets:read`. Create one per editor session.
        */
       createPickerToken: async (
-        options: CreatePickerTokenOptions,
+        options: CreatePickerTokenOptions = {},
         requestOptions?: RequestOptions,
       ): Promise<CalmLensResponse<PickerToken>> => {
-        const { siteId, ...body } = checked("sites.createPickerToken", options);
+        const body = checked("projects.createPickerToken", options);
         return this.#send(
-          "sites.createPickerToken",
+          "projects.createPickerToken",
           requestOptions,
           "POST",
-          `${sitePath(siteId)}/picker-tokens`,
+          `${this.#projectPath}/picker-tokens`,
           { body },
         );
       },
@@ -1352,67 +1312,15 @@ export default class CalmLensServerClient {
         options: ImportCommentsOptions,
         requestOptions?: RequestOptions,
       ): Promise<CalmLensResponse<CommentImportResult>> => {
-        const { siteId, ...body } = checked("sites.importComments", options);
+        const body = checked("projects.importComments", options);
         return this.#send(
-          "sites.importComments",
+          "projects.importComments",
           requestOptions,
           "POST",
-          `${sitePath(siteId)}/comment-imports`,
+          `${this.#projectPath}/comment-imports`,
           { body },
         );
       },
-
-      /**
-       * Lists the assets that came from a site: uploaded through its uploaders, attached to its
-       * comments, or named with the site on a server upload. Takes the same filters as
-       * `assets.list`; `for await` over it for every matching asset.
-       */
-      listAssets: (
-        options: ListSiteAssetsOptions,
-        requestOptions?: RequestOptions,
-      ): ListPromise<AssetPage> =>
-        this.#paginate("sites.listAssets", options, requestOptions, ({ siteId, ...query }) =>
-          this.#send(
-            "sites.listAssets",
-            requestOptions,
-            "GET",
-            `${projectSitePath(siteId)}/assets`,
-            { query },
-          ),
-        ),
-
-      /**
-       * Lists the authors with uploads on a site, each with its `site` counts. An author's status
-       * and strikes stay project-wide, so a ban applies on every site.
-       */
-      listAuthors: (
-        options: ListSiteAuthorsOptions,
-        requestOptions?: RequestOptions,
-      ): ListPromise<AuthorPage> =>
-        this.#paginate("sites.listAuthors", options, requestOptions, ({ siteId, ...query }) =>
-          this.#send(
-            "sites.listAuthors",
-            requestOptions,
-            "GET",
-            `${projectSitePath(siteId)}/authors`,
-            { query },
-          ),
-        ),
-
-      /** Lists a site's uploaders, oldest first unless `sort` says otherwise. */
-      listUploaders: (
-        options: ListSiteUploadersOptions,
-        requestOptions?: RequestOptions,
-      ): ListPromise<UploaderPage> =>
-        this.#paginate("sites.listUploaders", options, requestOptions, ({ siteId, ...query }) =>
-          this.#send(
-            "sites.listUploaders",
-            requestOptions,
-            "GET",
-            `${projectSitePath(siteId)}/uploaders`,
-            { query },
-          ),
-        ),
     };
   }
 
@@ -1424,7 +1332,7 @@ export default class CalmLensServerClient {
   get domains() {
     const domainPath = (domainId: unknown) => `/domains/${requireId(domainId, "Custom domain ID")}`;
     return {
-      /** Lists the project's custom domains, newest first, or only a site's with `siteId`. */
+      /** Lists the project's custom domains, newest first. */
       list: (
         options: ListCustomDomainsOptions = {},
         requestOptions?: RequestOptions,
@@ -1453,7 +1361,7 @@ export default class CalmLensServerClient {
         return this.#send("domains.retrieve", requestOptions, "GET", domainPath(domainId));
       },
 
-      /** Changes a domain's site, or whether it serves Cloudinary-style paths. */
+      /** Changes whether it serves Cloudinary-style paths. */
       update: async (
         options: UpdateCustomDomainOptions,
         requestOptions?: RequestOptions,
@@ -1475,22 +1383,22 @@ export default class CalmLensServerClient {
     };
   }
 
-  /** A site's comment threads: one per page that shows comments, found by its `key`. */
+  /** A project's comment threads: one per page that shows comments, found by its `key`. */
   get commentThreads() {
     const threadPath = (threadId: unknown) =>
       `/comment-threads/${requireId(threadId, "Comment thread ID")}`;
     return {
-      /** Lists a site's threads, newest first. */
+      /** Lists a project's threads, newest first. */
       list: (
-        options: ListCommentThreadsOptions,
+        options: ListCommentThreadsOptions = {},
         requestOptions?: RequestOptions,
       ): ListPromise<CommentThreadPage> =>
-        this.#paginate("commentThreads.list", options, requestOptions, ({ siteId, ...query }) =>
+        this.#paginate("commentThreads.list", options, requestOptions, (query) =>
           this.#send(
             "commentThreads.list",
             requestOptions,
             "GET",
-            `/sites/${requireId(siteId, "Site ID")}/comment-threads`,
+            `${this.#projectPath}/comment-threads`,
             { query },
           ),
         ),
@@ -1516,23 +1424,19 @@ export default class CalmLensServerClient {
     };
   }
 
-  /** A site's comments, in any status, for moderators. */
+  /** A project's comments, in any status, for moderators. */
   get comments() {
     const commentPath = (commentId: unknown) => `/comments/${requireId(commentId, "Comment ID")}`;
     return {
-      /** Lists a site's comments, newest first. */
+      /** Lists a project's comments, newest first. */
       list: (
-        options: ListCommentsOptions,
+        options: ListCommentsOptions = {},
         requestOptions?: RequestOptions,
       ): ListPromise<CommentPage> =>
-        this.#paginate("comments.list", options, requestOptions, ({ siteId, ...query }) =>
-          this.#send(
-            "comments.list",
-            requestOptions,
-            "GET",
-            `/sites/${requireId(siteId, "Site ID")}/comments`,
-            { query },
-          ),
+        this.#paginate("comments.list", options, requestOptions, (query) =>
+          this.#send("comments.list", requestOptions, "GET", `${this.#projectPath}/comments`, {
+            query,
+          }),
         ),
 
       retrieve: async (
@@ -1947,16 +1851,14 @@ export default class CalmLensServerClient {
   }
 
   /**
-   * The project's uploaders: the rules for uploads from browsers and apps, each belonging to one
-   * of the project's sites, whose origins browser uploads must come from. `ensure` creates or
+   * The project's uploaders define the rules for browser and app uploads. `ensure` creates or
    * replaces uploaders by key, for deploys that declare them in code; send each uploader's
    * `revision` to refuse a change made since you read it.
    */
   get uploaders() {
     return {
       /**
-       * Lists the project's uploaders, oldest first unless `sort` says otherwise, or only a site's
-       * with `siteId`.
+       * Lists the project's uploaders, oldest first unless `sort` says otherwise.
        */
       list: (
         options: ListUploadersOptions = {},

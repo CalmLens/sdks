@@ -11762,7 +11762,6 @@ declare const ASSET_SCHEMA: zod.ZodObject<{
   projectId: zod.ZodString;
   parentId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
   folderId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
-  siteId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
   uploaderId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
   trashedAt: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
   versionExternalId: zod.ZodOptional<zod.ZodNullable<zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>>>;

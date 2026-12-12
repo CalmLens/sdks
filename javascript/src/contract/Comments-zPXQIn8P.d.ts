@@ -1,7 +1,7 @@
-import "./Asset-DEqrxhPC.js";
+import "./Asset-BCymHQ7Z.js";
 import * as zod from "zod";
 /**
- * CalmLens Comments: hosted comment threads for a site's pages. Every comment (and each edit) is an
+ * CalmLens Comments: hosted comment threads for a project's pages. Every comment (and each edit) is an
  * ordinary text upload with the commenter as its author and the comments it replies to as its
  * context, so it is decided by the project's policy like any other upload, held for review the same
  * way, and counts towards the author's strikes. A comment's status follows its upload's decision.
@@ -73,7 +73,7 @@ type CommentThreadStatus = zod.infer<typeof COMMENT_THREAD_STATUS_SCHEMA>;
 declare const COMMENT_THREAD_SCHEMA: zod.ZodObject<{
   id: zod.ZodString;
   projectId: zod.ZodString;
-  siteId: zod.ZodString;
+  namespace: zod.ZodString;
   key: zod.ZodString;
   url: zod.ZodNullable<zod.ZodString>;
   title: zod.ZodNullable<zod.ZodString>;
@@ -120,11 +120,11 @@ declare const AUTHOR_AVATAR_SCHEMA: zod.ZodObject<{
 }, zod.core.$strip>;
 type AuthorAvatar = zod.infer<typeof AUTHOR_AVATAR_SCHEMA>;
 /**
- * The profile hosted Comments keeps for an author who reads and comments on a site: their display
+ * The profile hosted Comments keeps for an author who reads and comments in a project: their display
  * name, picture and reply-email setting. Authors that only your uploads name have none.
  */
 declare const AUTHOR_PROFILE_SCHEMA: zod.ZodObject<{
-  siteId: zod.ZodString;
+  projectId: zod.ZodString;
   externalId: zod.ZodNullable<zod.ZodString>;
   name: zod.ZodString;
   avatar: zod.ZodNullable<zod.ZodObject<{
@@ -148,7 +148,7 @@ declare const AUTHOR_PROFILE_SCHEMA: zod.ZodObject<{
 type AuthorProfile = zod.infer<typeof AUTHOR_PROFILE_SCHEMA>;
 declare const COMMENTER_SCHEMA: zod.ZodObject<{
   id: zod.ZodString;
-  siteId: zod.ZodString;
+  projectId: zod.ZodString;
   externalId: zod.ZodNullable<zod.ZodString>;
   name: zod.ZodString;
   avatar: zod.ZodNullable<zod.ZodObject<{
@@ -181,7 +181,7 @@ type CommentAuthor = zod.infer<typeof COMMENT_AUTHOR_SCHEMA>;
 /** A comment as the server API returns it. */
 declare const COMMENT_SCHEMA: zod.ZodObject<{
   id: zod.ZodString;
-  siteId: zod.ZodString;
+  projectId: zod.ZodString;
   threadId: zod.ZodString;
   parentId: zod.ZodNullable<zod.ZodString>;
   depth: zod.ZodNumber;
@@ -240,7 +240,7 @@ interface WidgetComment {
   editedAt: number | null;
   replies?: WidgetComment[];
 }
-/** What the widget needs about the thread and the site to render. */
+/** What the widget needs about the thread and the project to render. */
 declare const WIDGET_THREAD_SCHEMA: zod.ZodObject<{
   threadId: zod.ZodNullable<zod.ZodString>;
   status: zod.ZodEnum<{
@@ -305,7 +305,7 @@ declare const COMMENTER_SESSION_SCHEMA: zod.ZodObject<{
   expiresAt: zod.ZodNumber;
   commenter: zod.ZodObject<{
     id: zod.ZodString;
-    siteId: zod.ZodString;
+    projectId: zod.ZodString;
     externalId: zod.ZodNullable<zod.ZodString>;
     name: zod.ZodString;
     avatar: zod.ZodNullable<zod.ZodObject<{
@@ -359,6 +359,7 @@ declare const COMMENT_IMPORT_LINE_SCHEMA: zod.ZodObject<{
   id: zod.ZodString;
   parentId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
   thread: zod.ZodObject<{
+    namespace: zod.ZodOptional<zod.ZodString>;
     key: zod.ZodString;
     url: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     title: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
@@ -385,6 +386,7 @@ declare const COMMENT_IMPORT_BODY_SCHEMA: zod.ZodObject<{
     id: zod.ZodString;
     parentId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     thread: zod.ZodObject<{
+      namespace: zod.ZodOptional<zod.ZodString>;
       key: zod.ZodString;
       url: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
       title: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
@@ -423,7 +425,7 @@ type CommentImportResult = zod.infer<typeof COMMENT_IMPORT_RESULT_SCHEMA>;
 declare const COMMENTER_EXPORT_SCHEMA: zod.ZodObject<{
   commenter: zod.ZodObject<{
     id: zod.ZodString;
-    siteId: zod.ZodString;
+    projectId: zod.ZodString;
     externalId: zod.ZodNullable<zod.ZodString>;
     name: zod.ZodString;
     avatar: zod.ZodNullable<zod.ZodObject<{
@@ -447,6 +449,7 @@ declare const COMMENTER_EXPORT_SCHEMA: zod.ZodObject<{
   }, zod.core.$strip>;
   comments: zod.ZodArray<zod.ZodObject<{
     id: zod.ZodString;
+    threadNamespace: zod.ZodString;
     threadKey: zod.ZodString;
     threadUrl: zod.ZodNullable<zod.ZodString>;
     parentId: zod.ZodNullable<zod.ZodString>;

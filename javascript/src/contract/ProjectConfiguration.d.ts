@@ -1,2 +1,2 @@
-import { a as PatchProjectSettingsBody, c as PutProjectSettingsBody, n as EnsureUploaderInput, o as ProjectSettingsResource, r as MetadataFieldsResource, s as PublicProjectSettings, t as EnsureMetadataFieldsBody } from "./ProjectConfiguration-CekdZSJ6.js";
+import { a as PatchProjectSettingsBody, c as PutProjectSettingsBody, n as EnsureUploaderInput, o as ProjectSettingsResource, r as MetadataFieldsResource, s as PublicProjectSettings, t as EnsureMetadataFieldsBody } from "./ProjectConfiguration-BiDUa3Ep.js";
 export type { EnsureMetadataFieldsBody, EnsureUploaderInput, MetadataFieldsResource, PatchProjectSettingsBody, ProjectSettingsResource, PublicProjectSettings, PutProjectSettingsBody };

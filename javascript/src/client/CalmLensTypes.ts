@@ -77,6 +77,10 @@ import type {
   PublicProjectSettings as SharedPublicProjectSettings,
 } from "../contract/ProjectConfiguration.js";
 import type {
+  ProjectPlatformSettings,
+  ProjectPlatformSettingsUpdateBody,
+} from "../contract/ProjectPlatformSettings.js";
+import type {
   AssetReviewRequest,
   AssetTimelineSegment,
   GetAssetChildrenQuery,
@@ -96,7 +100,6 @@ import type {
   GetHashListsQuery,
   GetHashListsResponse,
   GetLensesQuery,
-  GetSitesResponse,
   GetUploadersQuery,
   GetUploadersResponse,
   ListAssetVersionsQuery,
@@ -120,7 +123,6 @@ import type {
   SimilarAsset as SharedSimilarAsset,
   SimilarAssetsMode,
 } from "../contract/SimilarAssets.js";
-import type { Site, SiteCreateBody, SiteUpdateBody } from "../contract/Site.js";
 import type { Uploader } from "../contract/Uploader.js";
 import type { ServerTiming } from "./CalmLensServerTiming";
 
@@ -956,37 +958,23 @@ export type UpdateAuthorProfileOptions = PatchAuthorProfileBody & AuthorIdOption
 export type { AuthorSignal };
 /** The bot and spam signals recorded on an author, newest first. */
 export type AuthorSignalList = GetAuthorSignalsResponse;
-export type { Site };
+export type { ProjectPlatformSettings };
 /** A page of options for a cursor list: `cursor` from the previous page and `pageSize` (1 to 100). */
 export type CursorListOptions = {
   cursor?: string;
   pageSize?: number;
 };
-/** `sites.list` options: a page of the project's sites, newest first. */
-export type ListSitesOptions = CursorListOptions;
-export type SitePage = GetSitesResponse;
-export type CreateSiteOptions = SiteCreateBody;
-export interface SiteIdOptions {
-  siteId: string;
-}
-/** Send the site's `revision` you last read to refuse the update if it changed since. */
-export type UpdateSiteOptions = SiteUpdateBody & SiteIdOptions;
+export type UpdatePlatformSettingsOptions = ProjectPlatformSettingsUpdateBody;
 /**
- * `sites.createPickerToken` options: how long the token lasts (`expiresInSeconds`, up to an hour,
+ * `projects.createPickerToken` options: how long the token lasts (`expiresInSeconds`, up to an hour,
  * 10 minutes by default), and the folder (`folderId`) and file types (`accept`) it is limited to.
  */
-export type CreatePickerTokenOptions = PostPickerTokenBody & SiteIdOptions;
+export type CreatePickerTokenOptions = PostPickerTokenBody;
 /** A picker token for the media picker on your page, and when it expires (milliseconds). */
 export type PickerToken = PickerTokenResponse;
-/** `sites.listAssets` options: the site and the same filters as `assets.list`. */
-export type ListSiteAssetsOptions = Omit<ListAssetsOptions, "siteId"> & SiteIdOptions;
-/** `sites.listAuthors` options: the site and the same filters as `authors.list`. */
-export type ListSiteAuthorsOptions = Omit<ListAuthorsOptions, "siteId"> & SiteIdOptions;
-/** `sites.listUploaders` options: the site and the same options as `uploaders.list`. */
-export type ListSiteUploadersOptions = Omit<ListUploadersOptions, "siteId"> & SiteIdOptions;
 export type { CustomDomain, CustomDomainStatus };
 /** `domains.list` options: a page of the project's custom domains, newest first. */
-export type ListCustomDomainsOptions = CursorListOptions & { siteId?: string };
+export type ListCustomDomainsOptions = CursorListOptions;
 export type CustomDomainPage = GetCustomDomainsResponse;
 export type CreateCustomDomainOptions = CustomDomainCreateBody;
 export interface CustomDomainIdOptions {
@@ -998,21 +986,28 @@ export type CommentImportLine = Omit<CommentImportBody["comments"][number], "sta
   status?: CommentImportBody["comments"][number]["status"];
 };
 /** Up to 1,000 comments from another comment system, parents before their replies. */
-export type ImportCommentsOptions = Omit<CommentImportBody, "comments"> &
-  SiteIdOptions & { comments: CommentImportLine[] };
+export type ImportCommentsOptions = Omit<CommentImportBody, "comments"> & {
+  comments: CommentImportLine[];
+};
 export type { CommentImportResult, CommentThread, CommentThreadStatus };
-/** `commentThreads.list` options: a page of a site's threads, newest first. */
-export type ListCommentThreadsOptions = CursorListOptions &
-  SiteIdOptions & { status?: CommentThreadStatus; key?: string };
+/** `commentThreads.list` options: a page of a project's threads, newest first. */
+export type ListCommentThreadsOptions = CursorListOptions & {
+  namespace?: string;
+  status?: CommentThreadStatus;
+  key?: string;
+};
 export type CommentThreadPage = GetCommentThreadsResponse;
 export interface CommentThreadIdOptions {
   threadId: string;
 }
 export type UpdateCommentThreadOptions = PatchCommentThreadBody & CommentThreadIdOptions;
 export type { Comment, CommentStatus };
-/** `comments.list` options: a page of a site's comments in any status, newest first. */
-export type ListCommentsOptions = CursorListOptions &
-  SiteIdOptions & { threadId?: string; authorId?: string; status?: CommentStatus };
+/** `comments.list` options: a page of a project's comments in any status, newest first. */
+export type ListCommentsOptions = CursorListOptions & {
+  threadId?: string;
+  authorId?: string;
+  status?: CommentStatus;
+};
 export type CommentPage = GetCommentsResponse;
 export interface CommentIdOptions {
   commentId: string;
@@ -1035,8 +1030,6 @@ export interface CommenterTokenUser {
   email?: string;
 }
 export interface SignCommenterTokenOptions {
-  /** The site the user comments on. */
-  siteId: string;
   user: CommenterTokenUser;
   /** How long the token can sign in, from 1 second to 1 hour. Defaults to 10 minutes. */
   expiresInSeconds?: number;
@@ -1100,7 +1093,7 @@ export type { Uploader };
 export type ListUploadersOptions = Partial<GetUploadersQuery>;
 export type UploaderPage = GetUploadersResponse;
 /**
- * One uploader's whole definition, by `key`, with the site it belongs to; fields left out take
+ * One uploader's whole definition, by `key`; fields left out take
  * their defaults. Send the `revision` you read (0 for an uploader that must not exist yet) to
  * refuse a change made since.
  */
@@ -1160,7 +1153,7 @@ export type ListAssetVersionsOptions = Partial<ListAssetVersionsQuery> & {
 
 /**
  * `assets.findSimilar` options: the asset, `mode` (`similar` by content, or `duplicates` for
- * near-identical images), an optional `siteId` to search within, and `pageSize` (up to 20).
+ * near-identical images), and `pageSize` (up to 20).
  */
 export type FindSimilarAssetsOptions = Omit<Partial<GetSimilarAssetsQuery>, "pageSize"> & {
   assetId: string;
@@ -1253,11 +1246,6 @@ export interface SubmitAssetCommonOptions extends IdempotencyOptions {
   parentId?: string;
   externalUrl?: string;
   folderId?: string | null;
-  /**
-   * The site the content came from, one of the project's sites, so the site's lists include it.
-   * Uploads through an uploader take its site.
-   */
-  siteId?: string | null;
   /**
    * An uploader whose folder, visibility, file types, size limit, moderation policy and
    * processing options apply. `processingOptions`, when set, replace the uploader's.

@@ -1,5 +1,5 @@
 // The media picker, framework-free so `<calmlens-media-picker>` and the React, Vue and Svelte
-// components mount the same one: a site's folders and assets, a search box, and a grid to choose
+// components mount the same one: a project's folders and assets, a search box, and a grid to choose
 // one asset or several from, which returns each one's ID and URL.
 
 import { el } from "../Dom";
@@ -18,15 +18,15 @@ import {
 } from "./Api";
 
 export interface MediaPickerOptions {
-  /** The site's ID, `site_…`, whose assets are listed. */
-  site: string;
-  /** A first page already authorized for this reader, site, folder and filter. */
+  /** The project's ID, `proj_…`, whose assets are listed. */
+  project: string;
+  /** A first page already authorized for this reader, project, folder and filter. */
   initialPage?: PickerPage;
-  /** A picker token from your server (`sites.createPickerToken`). */
+  /** A picker token from your server (`projects.createPickerToken`). */
   token?: string;
   /** Returns a fresh picker token from your server, when there's no `token` and once it expires. */
   getToken?: PickerTokenSource;
-  /** An endpoint on your server that answers a `POST` of `{ siteId }` with `{ token }`. */
+  /** An endpoint on your server that answers a `POST` of `{ projectId }` with `{ token }`. */
   tokenUrl?: string;
   /** Lets more than one asset be chosen. Defaults to `false`. */
   multiple?: boolean;
@@ -41,7 +41,7 @@ export interface MediaPickerOptions {
   messages?: Partial<CalmLensMessages>;
   icons?: WidgetIcons;
   /**
-   * The site's theme, as the comments widget takes it: its colours are worked out for contrast
+   * The project's theme, as the comments widget takes it: its colours are worked out for contrast
    * and drawn with the picker's own background.
    */
   theme?: SiteTheme | null;
@@ -57,7 +57,7 @@ export interface MediaPickerOptions {
 
 /** Every option the picker reads; the bindings pass anything else to the element. */
 export const MEDIA_PICKER_OPTION_NAMES = [
-  "site",
+  "project",
   "initialPage",
   "token",
   "getToken",
@@ -77,7 +77,7 @@ export const MEDIA_PICKER_OPTION_NAMES = [
 ] as const satisfies readonly (keyof MediaPickerOptions)[];
 
 export interface MediaPicker {
-  /** Shows the latest options; the list loads again only when the site, token source or filter changed. */
+  /** Shows the latest options; the list loads again only when the project, token source or filter changed. */
   update(options: MediaPickerOptions): void;
   /** The chosen assets. */
   readonly selected: readonly PickedAsset[];
@@ -223,7 +223,7 @@ class Picker implements MediaPicker {
 
   #apiKeyOf(options: MediaPickerOptions) {
     return JSON.stringify([
-      options.site,
+      options.project,
       options.token,
       options.tokenUrl,
       options.baseUrl,
@@ -232,9 +232,9 @@ class Picker implements MediaPicker {
   }
 
   #createApi() {
-    const { site, token, tokenUrl, baseUrl, fetch } = this.#options;
+    const { project, token, tokenUrl, baseUrl, fetch } = this.#options;
     return new PickerApi({
-      siteId: site,
+      projectId: project,
       token,
       tokenUrl,
       baseUrl,

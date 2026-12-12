@@ -1,4 +1,4 @@
-import { n as PermissionAction } from "./Permissions-D840uN5r.js";
+import { n as PermissionAction } from "./Permissions-DLozww9j.js";
 import * as zod from "zod";
 declare const EVENT_SEVERITY_SCHEMA: zod.ZodEnum<{
   high: "high";
@@ -78,7 +78,6 @@ declare const EVENT_TYPE_INFO: {
      */
     resource?: undefined;
     fields: {
-      siteId: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
       assetName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
       assetType: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
         audio: "audio";
@@ -94,7 +93,6 @@ declare const EVENT_TYPE_INFO: {
     };
     /** Example data, used for synthetic test sends (`createSampleEvent`). */
     example: NoInfer<{
-      siteId?: string | undefined;
       assetName?: string | null | undefined;
       assetType?: "audio" | "bundle" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
       fileFormat?: string | null | undefined;
@@ -121,7 +119,6 @@ declare const EVENT_TYPE_INFO: {
       key: string;
     }[];
     values: zod.ZodObject<{
-      siteId: zod.ZodOptional<zod.ZodString>;
       assetName: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
       assetType: zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
         audio: "audio";
@@ -169,7 +166,6 @@ declare const EVENT_TYPE_INFO: {
         website: "website";
       }>>>>;
       parentAsset: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
-      siteId: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
       flaggedCategories: EventFieldDefinition<zod.ZodArray<zod.ZodEnum<{
         "criminal-activity": "criminal-activity";
         harassment: "harassment";
@@ -202,7 +198,6 @@ declare const EVENT_TYPE_INFO: {
       assetName?: string | null | undefined;
       assetType?: "audio" | "bundle" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
       parentAsset?: string | undefined;
-      siteId?: string | undefined;
       flaggedCategories: ("criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "spam" | "violence")[];
       moderationStatus: "age-restricted" | "allowed" | "blocked" | "limited" | "pending" | "purged";
       automatedStatus?: "age-restricted" | "allowed" | "blocked" | "limited" | "purged" | undefined;
@@ -241,7 +236,6 @@ declare const EVENT_TYPE_INFO: {
         website: "website";
       }>>>;
       parentAsset: zod.ZodOptional<zod.ZodString>;
-      siteId: zod.ZodOptional<zod.ZodString>;
       flaggedCategories: zod.ZodArray<zod.ZodEnum<{
         "criminal-activity": "criminal-activity";
         harassment: "harassment";
@@ -303,7 +297,6 @@ declare const EVENT_TYPE_INFO: {
         website: "website";
       }>>>>;
       parentAsset: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
-      siteId: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
       region: EventFieldDefinition<zod.ZodEnum<{
         AT: "AT";
         AU: "AU";
@@ -325,7 +318,6 @@ declare const EVENT_TYPE_INFO: {
       assetName?: string | null | undefined;
       assetType?: "audio" | "bundle" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
       parentAsset?: string | undefined;
-      siteId?: string | undefined;
       region: "AT" | "AU" | "BR" | "DE" | "FR" | "GB";
       rule: string;
       status: "age-restricted" | "blocked" | "limited" | "purged";
@@ -364,7 +356,6 @@ declare const EVENT_TYPE_INFO: {
         website: "website";
       }>>>;
       parentAsset: zod.ZodOptional<zod.ZodString>;
-      siteId: zod.ZodOptional<zod.ZodString>;
       region: zod.ZodEnum<{
         AT: "AT";
         AU: "AU";
@@ -415,7 +406,6 @@ declare const EVENT_TYPE_INFO: {
         website: "website";
       }>>>>;
       parentAsset: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
-      siteId: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
       flaggedCategories: EventFieldDefinition<zod.ZodOptional<zod.ZodArray<zod.ZodEnum<{
         "criminal-activity": "criminal-activity";
         harassment: "harassment";
@@ -454,7 +444,6 @@ declare const EVENT_TYPE_INFO: {
       assetName?: string | null | undefined;
       assetType?: "audio" | "bundle" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
       parentAsset?: string | undefined;
-      siteId?: string | undefined;
       flaggedCategories?: ("criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "spam" | "violence")[] | undefined;
       reviewerName?: string | null | undefined;
       reviewerCategories?: ("criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "spam" | "violence")[] | undefined;
@@ -496,7 +485,6 @@ declare const EVENT_TYPE_INFO: {
         website: "website";
       }>>>;
       parentAsset: zod.ZodOptional<zod.ZodString>;
-      siteId: zod.ZodOptional<zod.ZodString>;
       flaggedCategories: zod.ZodOptional<zod.ZodArray<zod.ZodEnum<{
         "criminal-activity": "criminal-activity";
         harassment: "harassment";
@@ -564,7 +552,6 @@ declare const EVENT_TYPE_INFO: {
         website: "website";
       }>>>>;
       parentAsset: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
-      siteId: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
       flaggedCategories: EventFieldDefinition<zod.ZodOptional<zod.ZodArray<zod.ZodEnum<{
         "criminal-activity": "criminal-activity";
         harassment: "harassment";
@@ -603,7 +590,6 @@ declare const EVENT_TYPE_INFO: {
       assetName?: string | null | undefined;
       assetType?: "audio" | "bundle" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
       parentAsset?: string | undefined;
-      siteId?: string | undefined;
       flaggedCategories?: ("criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "spam" | "violence")[] | undefined;
       reviewerName?: string | null | undefined;
       reviewerCategories?: ("criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "spam" | "violence")[] | undefined;
@@ -645,7 +631,6 @@ declare const EVENT_TYPE_INFO: {
         website: "website";
       }>>>;
       parentAsset: zod.ZodOptional<zod.ZodString>;
-      siteId: zod.ZodOptional<zod.ZodString>;
       flaggedCategories: zod.ZodOptional<zod.ZodArray<zod.ZodEnum<{
         "criminal-activity": "criminal-activity";
         harassment: "harassment";
@@ -713,7 +698,6 @@ declare const EVENT_TYPE_INFO: {
         website: "website";
       }>>>>;
       parentAsset: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
-      siteId: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
       flaggedCategories: EventFieldDefinition<zod.ZodOptional<zod.ZodArray<zod.ZodEnum<{
         "criminal-activity": "criminal-activity";
         harassment: "harassment";
@@ -752,7 +736,6 @@ declare const EVENT_TYPE_INFO: {
       assetName?: string | null | undefined;
       assetType?: "audio" | "bundle" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
       parentAsset?: string | undefined;
-      siteId?: string | undefined;
       flaggedCategories?: ("criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "spam" | "violence")[] | undefined;
       reviewerName?: string | null | undefined;
       reviewerCategories?: ("criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "spam" | "violence")[] | undefined;
@@ -794,7 +777,6 @@ declare const EVENT_TYPE_INFO: {
         website: "website";
       }>>>;
       parentAsset: zod.ZodOptional<zod.ZodString>;
-      siteId: zod.ZodOptional<zod.ZodString>;
       flaggedCategories: zod.ZodOptional<zod.ZodArray<zod.ZodEnum<{
         "criminal-activity": "criminal-activity";
         harassment: "harassment";
@@ -862,7 +844,6 @@ declare const EVENT_TYPE_INFO: {
         website: "website";
       }>>>>;
       parentAsset: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
-      siteId: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
       flaggedCategories: EventFieldDefinition<zod.ZodOptional<zod.ZodArray<zod.ZodEnum<{
         "criminal-activity": "criminal-activity";
         harassment: "harassment";
@@ -901,7 +882,6 @@ declare const EVENT_TYPE_INFO: {
       assetName?: string | null | undefined;
       assetType?: "audio" | "bundle" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
       parentAsset?: string | undefined;
-      siteId?: string | undefined;
       flaggedCategories?: ("criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "spam" | "violence")[] | undefined;
       reviewerName?: string | null | undefined;
       reviewerCategories?: ("criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "spam" | "violence")[] | undefined;
@@ -943,7 +923,6 @@ declare const EVENT_TYPE_INFO: {
         website: "website";
       }>>>;
       parentAsset: zod.ZodOptional<zod.ZodString>;
-      siteId: zod.ZodOptional<zod.ZodString>;
       flaggedCategories: zod.ZodOptional<zod.ZodArray<zod.ZodEnum<{
         "criminal-activity": "criminal-activity";
         harassment: "harassment";
@@ -1011,7 +990,6 @@ declare const EVENT_TYPE_INFO: {
         website: "website";
       }>>>>;
       parentAsset: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
-      siteId: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
       flaggedCategories: EventFieldDefinition<zod.ZodOptional<zod.ZodArray<zod.ZodEnum<{
         "criminal-activity": "criminal-activity";
         harassment: "harassment";
@@ -1050,7 +1028,6 @@ declare const EVENT_TYPE_INFO: {
       assetName?: string | null | undefined;
       assetType?: "audio" | "bundle" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
       parentAsset?: string | undefined;
-      siteId?: string | undefined;
       flaggedCategories?: ("criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "spam" | "violence")[] | undefined;
       reviewerName?: string | null | undefined;
       reviewerCategories?: ("criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "spam" | "violence")[] | undefined;
@@ -1092,7 +1069,6 @@ declare const EVENT_TYPE_INFO: {
         website: "website";
       }>>>;
       parentAsset: zod.ZodOptional<zod.ZodString>;
-      siteId: zod.ZodOptional<zod.ZodString>;
       flaggedCategories: zod.ZodOptional<zod.ZodArray<zod.ZodEnum<{
         "criminal-activity": "criminal-activity";
         harassment: "harassment";
@@ -1160,7 +1136,6 @@ declare const EVENT_TYPE_INFO: {
         website: "website";
       }>>>>;
       parentAsset: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
-      siteId: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
       previousStatus: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
         completed: "completed";
         failed: "failed";
@@ -1189,7 +1164,6 @@ declare const EVENT_TYPE_INFO: {
       assetName?: string | null | undefined;
       assetType?: "audio" | "bundle" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
       parentAsset?: string | undefined;
-      siteId?: string | undefined;
       previousStatus?: "completed" | "failed" | "processing" | "queued" | null | undefined;
       failureReason: "bundle-expired" | "duration-limit" | "file-too-large" | "free-upload-text-limit" | "media-limit" | "multiple-tracks" | "processing-error" | "resolution-limit" | "too-many-items" | "type-mismatch" | "undecodable-content" | "unsupported-format" | "uploads-paused" | "website-unavailable";
     }>;
@@ -1227,7 +1201,6 @@ declare const EVENT_TYPE_INFO: {
         website: "website";
       }>>>;
       parentAsset: zod.ZodOptional<zod.ZodString>;
-      siteId: zod.ZodOptional<zod.ZodString>;
       previousStatus: zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
         completed: "completed";
         failed: "failed";
@@ -1273,7 +1246,6 @@ declare const EVENT_TYPE_INFO: {
      */
     resource?: undefined;
     fields: {
-      siteId: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
       assetName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
       assetType: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
         audio: "audio";
@@ -1290,7 +1262,6 @@ declare const EVENT_TYPE_INFO: {
     };
     /** Example data, used for synthetic test sends (`createSampleEvent`). */
     example: NoInfer<{
-      siteId?: string | undefined;
       assetName?: string | null | undefined;
       assetType?: "audio" | "bundle" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
       completedSections: number;
@@ -1318,7 +1289,6 @@ declare const EVENT_TYPE_INFO: {
       key: string;
     }[];
     values: zod.ZodObject<{
-      siteId: zod.ZodOptional<zod.ZodString>;
       assetName: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
       assetType: zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
         audio: "audio";
@@ -1366,13 +1336,11 @@ declare const EVENT_TYPE_INFO: {
         video: "video";
         website: "website";
       }>>>>;
-      siteId: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
     };
     /** Example data, used for synthetic test sends (`createSampleEvent`). */
     example: NoInfer<{
       assetName?: string | null | undefined;
       assetType?: "audio" | "bundle" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
-      siteId?: string | undefined;
     }>;
     factInfo: {
       label: string;
@@ -1407,7 +1375,6 @@ declare const EVENT_TYPE_INFO: {
         video: "video";
         website: "website";
       }>>>;
-      siteId: zod.ZodOptional<zod.ZodString>;
     }, zod.core.$strip>;
   };
   readonly "asset.tagged": {
@@ -1442,13 +1409,11 @@ declare const EVENT_TYPE_INFO: {
         video: "video";
         website: "website";
       }>>>>;
-      siteId: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
     };
     /** Example data, used for synthetic test sends (`createSampleEvent`). */
     example: NoInfer<{
       assetName?: string | null | undefined;
       assetType?: "audio" | "bundle" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
-      siteId?: string | undefined;
     }>;
     factInfo: {
       label: string;
@@ -1483,7 +1448,6 @@ declare const EVENT_TYPE_INFO: {
         video: "video";
         website: "website";
       }>>>;
-      siteId: zod.ZodOptional<zod.ZodString>;
     }, zod.core.$strip>;
   };
   readonly "asset.deleted": {
@@ -1519,14 +1483,12 @@ declare const EVENT_TYPE_INFO: {
         website: "website";
       }>>>>;
       batchId: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
-      siteId: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
     };
     /** Example data, used for synthetic test sends (`createSampleEvent`). */
     example: NoInfer<{
       assetName?: string | null | undefined;
       assetType?: "audio" | "bundle" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
       batchId?: string | undefined;
-      siteId?: string | undefined;
     }>;
     factInfo: {
       label: string;
@@ -1562,7 +1524,6 @@ declare const EVENT_TYPE_INFO: {
         website: "website";
       }>>>;
       batchId: zod.ZodOptional<zod.ZodString>;
-      siteId: zod.ZodOptional<zod.ZodString>;
     }, zod.core.$strip>;
   };
   readonly "asset.content-removed": {
@@ -1598,14 +1559,12 @@ declare const EVENT_TYPE_INFO: {
         website: "website";
       }>>>>;
       batchId: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
-      siteId: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
     };
     /** Example data, used for synthetic test sends (`createSampleEvent`). */
     example: NoInfer<{
       assetName?: string | null | undefined;
       assetType?: "audio" | "bundle" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
       batchId?: string | undefined;
-      siteId?: string | undefined;
     }>;
     factInfo: {
       label: string;
@@ -1641,7 +1600,6 @@ declare const EVENT_TYPE_INFO: {
         website: "website";
       }>>>;
       batchId: zod.ZodOptional<zod.ZodString>;
-      siteId: zod.ZodOptional<zod.ZodString>;
     }, zod.core.$strip>;
   };
   readonly "asset.trashed": {
@@ -1904,13 +1862,11 @@ declare const EVENT_TYPE_INFO: {
         video: "video";
         website: "website";
       }>>>>;
-      siteId: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
     };
     /** Example data, used for synthetic test sends (`createSampleEvent`). */
     example: NoInfer<{
       assetName?: string | null | undefined;
       assetType?: "audio" | "bundle" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
-      siteId?: string | undefined;
     }>;
     factInfo: {
       label: string;
@@ -1945,7 +1901,6 @@ declare const EVENT_TYPE_INFO: {
         video: "video";
         website: "website";
       }>>>;
-      siteId: zod.ZodOptional<zod.ZodString>;
     }, zod.core.$strip>;
   };
   readonly "asset.review-requested": {
@@ -1981,7 +1936,6 @@ declare const EVENT_TYPE_INFO: {
         website: "website";
       }>>>>;
       parentAsset: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
-      siteId: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
       reviewId: EventFieldDefinition<zod.ZodString>;
       automatedStatus: EventFieldDefinition<zod.ZodEnum<{
         "age-restricted": "age-restricted";
@@ -2012,7 +1966,6 @@ declare const EVENT_TYPE_INFO: {
       assetName?: string | null | undefined;
       assetType?: "audio" | "bundle" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
       parentAsset?: string | undefined;
-      siteId?: string | undefined;
       reviewId: string;
       automatedStatus: "age-restricted" | "allowed" | "blocked" | "limited";
       reviewReason: "held" | "reported" | "sampled" | "uncertain";
@@ -2052,7 +2005,6 @@ declare const EVENT_TYPE_INFO: {
         website: "website";
       }>>>;
       parentAsset: zod.ZodOptional<zod.ZodString>;
-      siteId: zod.ZodOptional<zod.ZodString>;
       reviewId: zod.ZodString;
       automatedStatus: zod.ZodEnum<{
         "age-restricted": "age-restricted";
@@ -2100,7 +2052,6 @@ declare const EVENT_TYPE_INFO: {
      */
     resource?: undefined;
     fields: {
-      siteId: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
       assetName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
       assetType: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
         audio: "audio";
@@ -2118,7 +2069,6 @@ declare const EVENT_TYPE_INFO: {
     };
     /** Example data, used for synthetic test sends (`createSampleEvent`). */
     example: NoInfer<{
-      siteId?: string | undefined;
       assetName?: string | null | undefined;
       assetType?: "audio" | "bundle" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
       reviewId: string;
@@ -2147,7 +2097,6 @@ declare const EVENT_TYPE_INFO: {
       key: string;
     }[];
     values: zod.ZodObject<{
-      siteId: zod.ZodOptional<zod.ZodString>;
       assetName: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
       assetType: zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
         audio: "audio";
@@ -2197,7 +2146,6 @@ declare const EVENT_TYPE_INFO: {
         website: "website";
       }>>>>;
       parentAsset: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
-      siteId: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
       reviewId: EventFieldDefinition<zod.ZodString>;
       decision: EventFieldDefinition<zod.ZodEnum<{
         "age-restricted": "age-restricted";
@@ -2226,7 +2174,6 @@ declare const EVENT_TYPE_INFO: {
       assetName?: string | null | undefined;
       assetType?: "audio" | "bundle" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
       parentAsset?: string | undefined;
-      siteId?: string | undefined;
       reviewId: string;
       decision: "age-restricted" | "allowed" | "blocked" | "limited" | "purged";
       appliedToAsset: boolean;
@@ -2268,7 +2215,6 @@ declare const EVENT_TYPE_INFO: {
         website: "website";
       }>>>;
       parentAsset: zod.ZodOptional<zod.ZodString>;
-      siteId: zod.ZodOptional<zod.ZodString>;
       reviewId: zod.ZodString;
       decision: zod.ZodEnum<{
         "age-restricted": "age-restricted";
@@ -2326,7 +2272,6 @@ declare const EVENT_TYPE_INFO: {
         website: "website";
       }>>>>;
       parentAsset: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
-      siteId: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
       hashListId: EventFieldDefinition<zod.ZodString>;
       hashListName: EventFieldDefinition<zod.ZodString>;
       distance: EventFieldDefinition<zod.ZodNumber>;
@@ -2340,7 +2285,6 @@ declare const EVENT_TYPE_INFO: {
       assetName?: string | null | undefined;
       assetType?: "audio" | "bundle" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
       parentAsset?: string | undefined;
-      siteId?: string | undefined;
       hashListId: string;
       hashListName: string;
       distance: number;
@@ -2380,7 +2324,6 @@ declare const EVENT_TYPE_INFO: {
         website: "website";
       }>>>;
       parentAsset: zod.ZodOptional<zod.ZodString>;
-      siteId: zod.ZodOptional<zod.ZodString>;
       hashListId: zod.ZodString;
       hashListName: zod.ZodString;
       distance: zod.ZodNumber;
@@ -2423,7 +2366,6 @@ declare const EVENT_TYPE_INFO: {
         website: "website";
       }>>>>;
       parentAsset: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
-      siteId: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
       linkVerdict: EventFieldDefinition<zod.ZodEnum<{
         adult: "adult";
         gambling: "gambling";
@@ -2445,7 +2387,6 @@ declare const EVENT_TYPE_INFO: {
       assetName?: string | null | undefined;
       assetType?: "audio" | "bundle" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
       parentAsset?: string | undefined;
-      siteId?: string | undefined;
       linkVerdict: "adult" | "gambling" | "malware" | "phishing" | "safe" | "unresolved";
       linkUrl: string;
       linkFinalUrl?: string | null | undefined;
@@ -2485,7 +2426,6 @@ declare const EVENT_TYPE_INFO: {
         website: "website";
       }>>>;
       parentAsset: zod.ZodOptional<zod.ZodString>;
-      siteId: zod.ZodOptional<zod.ZodString>;
       linkVerdict: zod.ZodEnum<{
         adult: "adult";
         gambling: "gambling";
@@ -2648,14 +2588,12 @@ declare const EVENT_TYPE_INFO: {
     resource?: undefined;
     fields: {
       uploaderId: EventFieldDefinition<zod.ZodString>;
-      siteId: EventFieldDefinition<zod.ZodOptional<zod.ZodString>>;
       uploaderName: EventFieldDefinition<zod.ZodString>;
       dailyLimit: EventFieldDefinition<zod.ZodNumber>;
     };
     /** Example data, used for synthetic test sends (`createSampleEvent`). */
     example: NoInfer<{
       uploaderId: string;
-      siteId?: string | undefined;
       uploaderName: string;
       dailyLimit: number;
     }>;
@@ -2682,7 +2620,6 @@ declare const EVENT_TYPE_INFO: {
     }[];
     values: zod.ZodObject<{
       uploaderId: zod.ZodString;
-      siteId: zod.ZodOptional<zod.ZodString>;
       uploaderName: zod.ZodString;
       dailyLimit: zod.ZodNumber;
     }, zod.core.$strip>;
@@ -2874,7 +2811,6 @@ declare const EVENT_TYPE_INFO: {
     resource?: undefined;
     fields: {
       authorId: EventFieldDefinition<zod.ZodString>;
-      siteId: EventFieldDefinition<zod.ZodString>;
       changes: EventFieldDefinition<zod.ZodArray<zod.ZodEnum<{
         avatar: "avatar";
         name: "name";
@@ -2892,7 +2828,6 @@ declare const EVENT_TYPE_INFO: {
     /** Example data, used for synthetic test sends (`createSampleEvent`). */
     example: NoInfer<{
       authorId: string;
-      siteId: string;
       changes: ("avatar" | "name" | "reply-emails")[];
       source: "project" | "reader" | "sign-in";
       name: string;
@@ -2922,7 +2857,6 @@ declare const EVENT_TYPE_INFO: {
     }[];
     values: zod.ZodObject<{
       authorId: zod.ZodString;
-      siteId: zod.ZodString;
       changes: zod.ZodArray<zod.ZodEnum<{
         avatar: "avatar";
         name: "name";
@@ -2960,7 +2894,6 @@ declare const EVENT_TYPE_INFO: {
     resource?: undefined;
     fields: {
       authorId: EventFieldDefinition<zod.ZodString>;
-      siteId: EventFieldDefinition<zod.ZodNullable<zod.ZodString>>;
       deletedBy: EventFieldDefinition<zod.ZodEnum<{
         project: "project";
         reader: "reader";
@@ -2969,7 +2902,6 @@ declare const EVENT_TYPE_INFO: {
     /** Example data, used for synthetic test sends (`createSampleEvent`). */
     example: NoInfer<{
       authorId: string;
-      siteId: string | null;
       deletedBy: "project" | "reader";
     }>;
     factInfo: {
@@ -2995,7 +2927,6 @@ declare const EVENT_TYPE_INFO: {
     }[];
     values: zod.ZodObject<{
       authorId: zod.ZodString;
-      siteId: zod.ZodNullable<zod.ZodString>;
       deletedBy: zod.ZodEnum<{
         project: "project";
         reader: "reader";
@@ -3023,9 +2954,9 @@ declare const EVENT_TYPE_INFO: {
      */
     resource?: undefined;
     fields: {
-      siteId: EventFieldDefinition<zod.ZodString>;
       threadId: EventFieldDefinition<zod.ZodString>;
       threadKey: EventFieldDefinition<zod.ZodString>;
+      threadNamespace: EventFieldDefinition<zod.ZodString>;
       commentId: EventFieldDefinition<zod.ZodString>;
       authorId: EventFieldDefinition<zod.ZodString>;
       parentId: EventFieldDefinition<zod.ZodNullable<zod.ZodString>>;
@@ -3040,9 +2971,9 @@ declare const EVENT_TYPE_INFO: {
     };
     /** Example data, used for synthetic test sends (`createSampleEvent`). */
     example: NoInfer<{
-      siteId: string;
       threadId: string;
       threadKey: string;
+      threadNamespace: string;
       commentId: string;
       authorId: string;
       parentId: string | null;
@@ -3072,9 +3003,9 @@ declare const EVENT_TYPE_INFO: {
       key: string;
     }[];
     values: zod.ZodObject<{
-      siteId: zod.ZodString;
       threadId: zod.ZodString;
       threadKey: zod.ZodString;
+      threadNamespace: zod.ZodString;
       commentId: zod.ZodString;
       authorId: zod.ZodString;
       parentId: zod.ZodNullable<zod.ZodString>;
@@ -3109,9 +3040,9 @@ declare const EVENT_TYPE_INFO: {
      */
     resource?: undefined;
     fields: {
-      siteId: EventFieldDefinition<zod.ZodString>;
       threadId: EventFieldDefinition<zod.ZodString>;
       threadKey: EventFieldDefinition<zod.ZodString>;
+      threadNamespace: EventFieldDefinition<zod.ZodString>;
       commentId: EventFieldDefinition<zod.ZodString>;
       authorId: EventFieldDefinition<zod.ZodString>;
       status: EventFieldDefinition<zod.ZodEnum<{
@@ -3125,9 +3056,9 @@ declare const EVENT_TYPE_INFO: {
     };
     /** Example data, used for synthetic test sends (`createSampleEvent`). */
     example: NoInfer<{
-      siteId: string;
       threadId: string;
       threadKey: string;
+      threadNamespace: string;
       commentId: string;
       authorId: string;
       status: "limited" | "pending" | "published" | "removed";
@@ -3156,9 +3087,9 @@ declare const EVENT_TYPE_INFO: {
       key: string;
     }[];
     values: zod.ZodObject<{
-      siteId: zod.ZodString;
       threadId: zod.ZodString;
       threadKey: zod.ZodString;
+      threadNamespace: zod.ZodString;
       commentId: zod.ZodString;
       authorId: zod.ZodString;
       status: zod.ZodEnum<{
@@ -3192,18 +3123,18 @@ declare const EVENT_TYPE_INFO: {
      */
     resource?: undefined;
     fields: {
-      siteId: EventFieldDefinition<zod.ZodString>;
       threadId: EventFieldDefinition<zod.ZodString>;
       threadKey: EventFieldDefinition<zod.ZodString>;
+      threadNamespace: EventFieldDefinition<zod.ZodString>;
       commentId: EventFieldDefinition<zod.ZodString>;
       authorId: EventFieldDefinition<zod.ZodString>;
       commentCount: EventFieldDefinition<zod.ZodNumber>;
     };
     /** Example data, used for synthetic test sends (`createSampleEvent`). */
     example: NoInfer<{
-      siteId: string;
       threadId: string;
       threadKey: string;
+      threadNamespace: string;
       commentId: string;
       authorId: string;
       commentCount: number;
@@ -3230,9 +3161,9 @@ declare const EVENT_TYPE_INFO: {
       key: string;
     }[];
     values: zod.ZodObject<{
-      siteId: zod.ZodString;
       threadId: zod.ZodString;
       threadKey: zod.ZodString;
+      threadNamespace: zod.ZodString;
       commentId: zod.ZodString;
       authorId: zod.ZodString;
       commentCount: zod.ZodNumber;
@@ -3259,9 +3190,9 @@ declare const EVENT_TYPE_INFO: {
      */
     resource?: undefined;
     fields: {
-      siteId: EventFieldDefinition<zod.ZodString>;
       threadId: EventFieldDefinition<zod.ZodString>;
       threadKey: EventFieldDefinition<zod.ZodString>;
+      threadNamespace: EventFieldDefinition<zod.ZodString>;
       commentId: EventFieldDefinition<zod.ZodString>;
       authorId: EventFieldDefinition<zod.ZodString>;
       removedBy: EventFieldDefinition<zod.ZodEnum<{
@@ -3272,9 +3203,9 @@ declare const EVENT_TYPE_INFO: {
     };
     /** Example data, used for synthetic test sends (`createSampleEvent`). */
     example: NoInfer<{
-      siteId: string;
       threadId: string;
       threadKey: string;
+      threadNamespace: string;
       commentId: string;
       authorId: string;
       removedBy: "moderation" | "moderator";
@@ -3302,9 +3233,9 @@ declare const EVENT_TYPE_INFO: {
       key: string;
     }[];
     values: zod.ZodObject<{
-      siteId: zod.ZodString;
       threadId: zod.ZodString;
       threadKey: zod.ZodString;
+      threadNamespace: zod.ZodString;
       commentId: zod.ZodString;
       authorId: zod.ZodString;
       removedBy: zod.ZodEnum<{
@@ -3335,9 +3266,9 @@ declare const EVENT_TYPE_INFO: {
      */
     resource?: undefined;
     fields: {
-      siteId: EventFieldDefinition<zod.ZodString>;
       threadId: EventFieldDefinition<zod.ZodString>;
       threadKey: EventFieldDefinition<zod.ZodString>;
+      threadNamespace: EventFieldDefinition<zod.ZodString>;
       commentId: EventFieldDefinition<zod.ZodString>;
       authorId: EventFieldDefinition<zod.ZodString>;
       status: EventFieldDefinition<zod.ZodEnum<{
@@ -3350,9 +3281,9 @@ declare const EVENT_TYPE_INFO: {
     };
     /** Example data, used for synthetic test sends (`createSampleEvent`). */
     example: NoInfer<{
-      siteId: string;
       threadId: string;
       threadKey: string;
+      threadNamespace: string;
       commentId: string;
       authorId: string;
       status: "limited" | "pending" | "published" | "removed";
@@ -3380,9 +3311,9 @@ declare const EVENT_TYPE_INFO: {
       key: string;
     }[];
     values: zod.ZodObject<{
-      siteId: zod.ZodString;
       threadId: zod.ZodString;
       threadKey: zod.ZodString;
+      threadNamespace: zod.ZodString;
       commentId: zod.ZodString;
       authorId: zod.ZodString;
       status: zod.ZodEnum<{
@@ -3415,17 +3346,17 @@ declare const EVENT_TYPE_INFO: {
      */
     resource?: undefined;
     fields: {
-      siteId: EventFieldDefinition<zod.ZodString>;
       threadId: EventFieldDefinition<zod.ZodString>;
       threadKey: EventFieldDefinition<zod.ZodString>;
+      threadNamespace: EventFieldDefinition<zod.ZodString>;
       commentId: EventFieldDefinition<zod.ZodString>;
       authorId: EventFieldDefinition<zod.ZodString>;
     };
     /** Example data, used for synthetic test sends (`createSampleEvent`). */
     example: NoInfer<{
-      siteId: string;
       threadId: string;
       threadKey: string;
+      threadNamespace: string;
       commentId: string;
       authorId: string;
     }>;
@@ -3451,9 +3382,9 @@ declare const EVENT_TYPE_INFO: {
       key: string;
     }[];
     values: zod.ZodObject<{
-      siteId: zod.ZodString;
       threadId: zod.ZodString;
       threadKey: zod.ZodString;
+      threadNamespace: zod.ZodString;
       commentId: zod.ZodString;
       authorId: zod.ZodString;
     }, zod.core.$strip>;
@@ -3479,15 +3410,15 @@ declare const EVENT_TYPE_INFO: {
      */
     resource?: undefined;
     fields: {
-      siteId: EventFieldDefinition<zod.ZodString>;
       threadId: EventFieldDefinition<zod.ZodString>;
       threadKey: EventFieldDefinition<zod.ZodString>;
+      threadNamespace: EventFieldDefinition<zod.ZodString>;
     };
     /** Example data, used for synthetic test sends (`createSampleEvent`). */
     example: NoInfer<{
-      siteId: string;
       threadId: string;
       threadKey: string;
+      threadNamespace: string;
     }>;
     factInfo: {
       label: string;
@@ -3511,9 +3442,9 @@ declare const EVENT_TYPE_INFO: {
       key: string;
     }[];
     values: zod.ZodObject<{
-      siteId: zod.ZodString;
       threadId: zod.ZodString;
       threadKey: zod.ZodString;
+      threadNamespace: zod.ZodString;
     }, zod.core.$strip>;
   };
   readonly "comment-thread.reopened": {
@@ -3537,15 +3468,15 @@ declare const EVENT_TYPE_INFO: {
      */
     resource?: undefined;
     fields: {
-      siteId: EventFieldDefinition<zod.ZodString>;
       threadId: EventFieldDefinition<zod.ZodString>;
       threadKey: EventFieldDefinition<zod.ZodString>;
+      threadNamespace: EventFieldDefinition<zod.ZodString>;
     };
     /** Example data, used for synthetic test sends (`createSampleEvent`). */
     example: NoInfer<{
-      siteId: string;
       threadId: string;
       threadKey: string;
+      threadNamespace: string;
     }>;
     factInfo: {
       label: string;
@@ -3569,13 +3500,13 @@ declare const EVENT_TYPE_INFO: {
       key: string;
     }[];
     values: zod.ZodObject<{
-      siteId: zod.ZodString;
       threadId: zod.ZodString;
       threadKey: zod.ZodString;
+      threadNamespace: zod.ZodString;
     }, zod.core.$strip>;
   };
-  readonly "comment-site.import-completed": {
-    id: "comment-site.import-completed";
+  readonly "comment.import-completed": {
+    id: "comment.import-completed";
     name: string;
     description: string;
     category: EventCategory;
@@ -3595,14 +3526,12 @@ declare const EVENT_TYPE_INFO: {
      */
     resource?: undefined;
     fields: {
-      siteId: EventFieldDefinition<zod.ZodString>;
       imported: EventFieldDefinition<zod.ZodNumber>;
       skipped: EventFieldDefinition<zod.ZodNumber>;
       failed: EventFieldDefinition<zod.ZodNumber>;
     };
     /** Example data, used for synthetic test sends (`createSampleEvent`). */
     example: NoInfer<{
-      siteId: string;
       imported: number;
       skipped: number;
       failed: number;
@@ -3629,7 +3558,6 @@ declare const EVENT_TYPE_INFO: {
       key: string;
     }[];
     values: zod.ZodObject<{
-      siteId: zod.ZodString;
       imported: zod.ZodNumber;
       skipped: zod.ZodNumber;
       failed: zod.ZodNumber;

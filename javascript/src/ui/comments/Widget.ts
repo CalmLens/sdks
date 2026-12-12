@@ -54,8 +54,9 @@ export type CommenterTokenSource = () =>
   | Promise<string | null | undefined>;
 
 export interface CommentsWidgetOptions {
-  /** The site's ID, `site_…`. */
-  site: string;
+  /** The project's ID, `proj_…`. */
+  project: string;
+  namespace?: string;
   /** Your identifier for the page, such as an article ID or its canonical URL. */
   thread: string;
   /** The page's URL, used in reply emails. */
@@ -66,7 +67,7 @@ export interface CommentsWidgetOptions {
   token?: string;
   /** Returns a commenter token for your page's signed-in user, or nothing when signed out. */
   getToken?: CommenterTokenSource;
-  /** The order the thread opens in, instead of the site's. */
+  /** The order the thread opens in, instead of the project's. */
   sort?: CommentSort;
   /** The API's base URL, `https://api.calmlens.com/v1` by default. */
   baseUrl?: string;
@@ -80,7 +81,7 @@ export interface CommentsWidgetOptions {
   icons?: WidgetIcons;
   /** Shows new comments as they arrive. Defaults to `true`. */
   live?: boolean;
-  /** The reader pressed Sign in on a site whose readers sign in through your page. */
+  /** The reader pressed Sign in on a project whose readers sign in through your page. */
   onSignInRequest?: () => void;
   /** A comment was posted, whatever its status. */
   onCommentPosted?: (comment: WidgetComment) => void;
@@ -89,8 +90,8 @@ export interface CommentsWidgetOptions {
   /** The thread's comment count changed. */
   onCountChange?: (count: number) => void;
   /**
-   * The thread couldn't load, such as `site/origin-not-allowed` when the page's origin isn't one
-   * of the site's. Readers see that comments couldn't load; this tells you why.
+   * The thread couldn't load, such as `project/origin-not-allowed` when the page's origin isn't one
+   * of the project's. Readers see that comments couldn't load; this tells you why.
    */
   onLoadError?: (error: CommentsApiError) => void;
   /** The `fetch` the widget calls, such as a test's. */
@@ -106,7 +107,7 @@ export interface CommentsWidgetOptions {
 
 /** The widget mounted into an element. */
 export interface CommentsWidget {
-  /** Shows new options: the thread loads again only when the site, thread or sort changed. */
+  /** Shows new options: the thread loads again only when the project, thread or sort changed. */
   update(options: CommentsWidgetOptions): void;
   /** Closes the live connection and empties the element. */
   destroy(): void;
@@ -129,12 +130,12 @@ const skeletonComment = (lines: number) =>
   ]);
 
 /**
- * How tall each thread's widget last was in this page, by site and thread, so the widget made
+ * How tall each thread's widget last was in this page, by project and thread, so the widget made
  * again for a thread (such as on returning to a tab) reserves the same space while it loads.
  */
 const threadHeights = new Map<string, number>();
 const heightKey = (options: CommentsWidgetOptions) =>
-  JSON.stringify([options.baseUrl, options.site, options.thread]);
+  JSON.stringify([options.baseUrl, options.project, options.namespace, options.thread]);
 
 const button = (
   label: string | SVGSVGElement,
@@ -299,21 +300,31 @@ class CommentsWidgetView implements CommentsWidget {
     const previous = this.#options;
     this.#options = options;
     this.#messages = resolveCommentsMessages(options.messages);
-    const key = JSON.stringify([options.site, options.thread, options.baseUrl, options.sort]);
+    const key = JSON.stringify([
+      options.project,
+      options.namespace,
+      options.thread,
+      options.baseUrl,
+      options.sort,
+    ]);
     if (key !== this.#key) {
       // The thread shown so far keeps its height for the next one, until that one has loaded.
       const shown = previous && threadHeights.get(heightKey(previous));
       this.#key = key;
       this.#reserved = threadHeights.get(heightKey(options)) ?? shown;
-      const siteChanged = previous?.site !== options.site || previous?.baseUrl !== options.baseUrl;
-      if (siteChanged) {
+      const projectChanged =
+        previous?.namespace !== options.namespace ||
+        previous?.project !== options.project ||
+        previous?.baseUrl !== options.baseUrl;
+      if (projectChanged) {
         this.#api = new CommentsApi({
-          siteId: options.site,
+          projectId: options.project,
+          namespace: options.namespace,
           baseUrl: options.baseUrl,
           fetch: options.fetch,
         });
-        this.#session = readCommenterSession(options.site);
-        this.#stayedOut = readSignedOut(options.site);
+        this.#session = readCommenterSession(options.project);
+        this.#stayedOut = readSignedOut(options.project);
         this.#api.session = this.#session?.session;
         this.#tokenTried = undefined;
       }
@@ -597,7 +608,7 @@ class CommentsWidgetView implements CommentsWidget {
     const { token, getToken } = this.#options;
     const before = this.#session?.commenter.id;
     try {
-      // A reader signed in through the site asks for a fresh token too, to see whether the site's
+      // A reader signed in through the project asks for a fresh token too, to see whether the project's
       // sign-in changed their name or picture.
       const signedInThroughSite = Boolean(this.#session?.commenter.externalId);
       // A reader who signed out here stays out until they press Sign in.
@@ -659,14 +670,14 @@ class CommentsWidgetView implements CommentsWidget {
     this.#restriction = null;
     if (session && this.#stayedOut) {
       this.#stayedOut = false;
-      writeSignedOut(this.#options.site, false);
+      writeSignedOut(this.#options.project, false);
     }
     this.#api.session = session?.session;
     // A pass belongs to the commenter it was issued to.
     this.#api.humanPass = undefined;
     clearTimeout(this.#avatarPoll);
     if (!session) for (const key of [...this.#attachments.keys()]) this.#dropAttachments(key);
-    writeCommenterSession(this.#options.site, session);
+    writeCommenterSession(this.#options.project, session);
     this.#signIn = { step: "idle" };
     this.#errors.delete("sign-in");
     this.#options.onSessionChange?.(session?.commenter ?? null);
@@ -763,7 +774,7 @@ class CommentsWidgetView implements CommentsWidget {
 
   #stayOut() {
     this.#stayedOut = true;
-    writeSignedOut(this.#options.site, true);
+    writeSignedOut(this.#options.project, true);
   }
 
   // ------ Acting on comments
@@ -791,7 +802,7 @@ class CommentsWidgetView implements CommentsWidget {
       try {
         comment = await send();
       } catch (error) {
-        // The site checks visitors: pass the check once, then the pass covers the next comments.
+        // The project checks visitors: pass the check once, then the pass covers the next comments.
         const required = humanCheckRequired(error);
         if (!required) throw error;
         await this.#passHumanCheck(required, key);
@@ -845,7 +856,7 @@ class CommentsWidgetView implements CommentsWidget {
   }
 
   /**
-   * Starts the site's human check while a signed-in reader writes, so posting doesn't wait for it
+   * Starts the project's human check while a signed-in reader writes, so posting doesn't wait for it
    * or for a refusal first. A check that fails here runs again when they post.
    */
   #prepareHumanCheck(key: DraftKey) {
@@ -858,7 +869,7 @@ class CommentsWidgetView implements CommentsWidget {
   /**
    * Runs the human check the API asked for and exchanges its token for a pass. The frame floats
    * above the page rather than in the rendered content, so renders don't reload it. It shows only
-   * when the reader needs to click (or always, when the site asks for that), then just under the
+   * when the reader needs to click (or always, when the project asks for that), then just under the
    * comment box they're posting from, with a prompt that says what it's for.
    */
   #passHumanCheck(required: HumanCheckRequiredDetails, key: DraftKey): Promise<void> {
@@ -1257,7 +1268,7 @@ class CommentsWidgetView implements CommentsWidget {
   #updateCommenter(commenter: Commenter) {
     if (!this.#session) return;
     this.#session = { ...this.#session, commenter };
-    writeCommenterSession(this.#options.site, this.#session);
+    writeCommenterSession(this.#options.project, this.#session);
     this.#options.onSessionChange?.(commenter);
   }
 

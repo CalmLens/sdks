@@ -143,7 +143,7 @@ export const CalmLensVideo = defineComponent({
 });
 
 /**
- * Lists a site's folders and assets for your users to choose one or several, with search. Emits
+ * Lists a project's folders and assets for your users to choose one or several, with search. Emits
  * `select` with the chosen assets' IDs and URLs, `cancel` and `selection-change`. It needs a
  * picker token from your server: `token`, `getToken` or `tokenUrl`. Listening to `cancel` shows
  * the cancel button.
@@ -151,7 +151,7 @@ export const CalmLensVideo = defineComponent({
 export const CalmLensMediaPicker = defineComponent({
   name: "CalmLensMediaPicker",
   props: {
-    site: { type: String, required: true as const },
+    project: { type: String, required: true as const },
     initialPage: optional(Object as PropType<PickerPage>),
     token: optional(String),
     getToken: optional(Function as PropType<PickerTokenSource>),

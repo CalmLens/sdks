@@ -1,9 +1,9 @@
 // packages/shared/src/CommentWidgetApi.ts
-const COMMENT_WIDGET_API_BASE = "/v1/comment-sites";
+const COMMENT_WIDGET_API_BASE = "/v1/comment-projects";
 /** The header the email sign-in's Turnstile token travels in. */
 const COMMENT_WIDGET_TURNSTILE_HEADER = "x-turnstile-token";
-const commentWidgetPaths = (siteId) => {
-	const base = `${COMMENT_WIDGET_API_BASE}/${encodeURIComponent(siteId)}`;
+const commentWidgetPaths = (projectId) => {
+	const base = `${COMMENT_WIDGET_API_BASE}/${encodeURIComponent(projectId)}`;
 	return {
 		/**
 		* GET `?thread=<key>&sort=<newest|oldest|top>&cursor=` → `WidgetCommentPage`: the thread's
@@ -20,8 +20,8 @@ const commentWidgetPaths = (siteId) => {
 		/**
 		* POST (session) → `{ bundleId, uploaderId, tokens, expiresAt }`: starts a comment's
 		* attachments: an open bundle and one upload token for each attachment (up to 4) through the
-		* site's attachment uploader, each upload with the bundle as its `parentId`. Refused with
-		* `comment-attachments/disabled` when the site doesn't take attachments.
+		* project's attachment uploader, each upload with the bundle as its `parentId`. Refused with
+		* `comment-attachments/disabled` when the project doesn't take attachments.
 		*/
 		commentAttachments: `${base}/comment-attachments`,
 		/** PATCH `{ body }` (own, session) → `WidgetComment`; DELETE (own, session) → `{}`. */
@@ -36,11 +36,11 @@ const commentWidgetPaths = (siteId) => {
 		live: `${base}/live`,
 		/**
 		* POST with a Turnstile token for `comment-post` in the `x-turnstile-token` header (session) →
-		* `HumanPass`. A site with a human check answers a comment POST without a valid pass in the
+		* `HumanPass`. A project with a human check answers a comment POST without a valid pass in the
 		* `x-calmlens-human-pass` header with `human-check/required`.
 		*/
 		humanCheck: `${base}/human-check`,
-		/** POST `{ token }` → `CommenterSession`: signs in with a token the site's server signed. */
+		/** POST `{ token }` → `CommenterSession`: signs in with a token the project's server signed. */
 		ssoSession: `${base}/sessions/sso`,
 		/** POST `{ email }` with a Turnstile token header → `{}`: emails a six-digit code. */
 		emailCode: `${base}/sessions/email-code`,
@@ -66,13 +66,13 @@ const commentWidgetPaths = (siteId) => {
 		meExport: `${base}/me/export`,
 		/**
 		* PUT `{ assetId }` (session) → `Commenter`: makes a picture the commenter uploaded through the
-		* site's avatar uploader, with a token from `avatarUploadToken`, their picture; the one it
+		* project's avatar uploader, with a token from `avatarUploadToken`, their picture; the one it
 		* replaces is deleted. DELETE (session) → `Commenter`: removes their picture.
 		*/
 		avatar: `${base}/me/avatar`,
 		/**
 		* POST (session) → `{ token, uploaderId, expiresAt }`: an upload token for one picture through
-		* the site's avatar uploader, refused with `commenter-avatar/uploads-disabled` when the site
+		* the project's avatar uploader, refused with `commenter-avatar/uploads-disabled` when the project
 		* doesn't let commenters upload one.
 		*/
 		avatarUploadToken: `${base}/me/avatar/upload-token`

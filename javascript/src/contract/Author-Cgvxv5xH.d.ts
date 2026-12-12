@@ -1,4 +1,4 @@
-import "./Comments-8w5P1YJj.js";
+import "./Comments-zPXQIn8P.js";
 import * as zod from "zod";
 declare const AUTHOR_SIGNAL_SCHEMA: zod.ZodObject<{
   kind: zod.ZodEnum<{
@@ -40,14 +40,8 @@ declare const AUTHOR_SCHEMA: zod.ZodObject<{
   firstSeenAt: zod.ZodNumber;
   lastSeenAt: zod.ZodNumber;
   revision: zod.ZodNumber;
-  site: zod.ZodOptional<zod.ZodObject<{
-    siteId: zod.ZodString;
-    strikes: zod.ZodNumber;
-    firstSeenAt: zod.ZodNumber;
-    lastSeenAt: zod.ZodNumber;
-  }, zod.core.$strip>>;
   profile: zod.ZodOptional<zod.ZodNullable<zod.ZodObject<{
-    siteId: zod.ZodString;
+    projectId: zod.ZodString;
     externalId: zod.ZodNullable<zod.ZodString>;
     name: zod.ZodString;
     avatar: zod.ZodNullable<zod.ZodObject<{
@@ -97,14 +91,8 @@ declare const AUTHOR_EXPORT_SCHEMA: zod.ZodObject<{
     firstSeenAt: zod.ZodNumber;
     lastSeenAt: zod.ZodNumber;
     revision: zod.ZodNumber;
-    site: zod.ZodOptional<zod.ZodObject<{
-      siteId: zod.ZodString;
-      strikes: zod.ZodNumber;
-      firstSeenAt: zod.ZodNumber;
-      lastSeenAt: zod.ZodNumber;
-    }, zod.core.$strip>>;
     profile: zod.ZodOptional<zod.ZodNullable<zod.ZodObject<{
-      siteId: zod.ZodString;
+      projectId: zod.ZodString;
       externalId: zod.ZodNullable<zod.ZodString>;
       name: zod.ZodString;
       avatar: zod.ZodNullable<zod.ZodObject<{
@@ -128,6 +116,7 @@ declare const AUTHOR_EXPORT_SCHEMA: zod.ZodObject<{
   }, zod.core.$strip>;
   comments: zod.ZodArray<zod.ZodObject<{
     id: zod.ZodString;
+    threadNamespace: zod.ZodString;
     threadKey: zod.ZodString;
     threadUrl: zod.ZodNullable<zod.ZodString>;
     parentId: zod.ZodNullable<zod.ZodString>;

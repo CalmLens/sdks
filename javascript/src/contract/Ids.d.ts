@@ -32,7 +32,6 @@ declare const ID_PREFIXES: {
   readonly creditPurchase: "cp";
   readonly oauthClient: "oac";
   readonly waitlistEntry: "wl";
-  readonly site: "site";
   readonly commentThread: "cthr";
   readonly comment: "cmt";
   readonly commenter: "cmtr";

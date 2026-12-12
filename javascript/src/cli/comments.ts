@@ -659,7 +659,7 @@ export const convertComments = (
 
 /** Progress saved beside the first export, so an interrupted import resumes where it stopped. */
 interface ImportState {
-  site: string;
+  project: string;
   from: CommentImportSource;
   lines: number;
   /** The first line id of the conversion, to tell a changed export from the same one. */
@@ -688,13 +688,13 @@ export const CLASSIFY_BATCH_SIZE = 100;
 
 /**
  * Sends `lines` in batches of up to 1,000 (100 with `classify`), saving progress after each to `statePath`. A run with
- * the same site, source and lines resumes after the last batch sent; the state is removed once
- * every batch is in. Comments the site already has are skipped by the API, so resending a batch
+ * the same project, source and lines resumes after the last batch sent; the state is removed once
+ * every batch is in. Comments the project already has are skipped by the API, so resending a batch
  * is harmless. The totals and failures returned cover every batch, including those an earlier,
  * interrupted run sent.
  */
 export const sendCommentImport = async (options: {
-  site: string;
+  project: string;
   from: CommentImportSource;
   lines: CommentImportLine[];
   classify?: boolean;
@@ -716,7 +716,7 @@ export const sendCommentImport = async (options: {
   );
   const first = options.lines[0]?.id ?? null;
   let state: ImportState = {
-    site: options.site,
+    project: options.project,
     from: options.from,
     lines: options.lines.length,
     first,
@@ -726,7 +726,7 @@ export const sendCommentImport = async (options: {
   try {
     const saved = JSON.parse(await readFile(options.statePath, "utf8")) as ImportState;
     if (
-      saved.site === state.site &&
+      saved.project === state.project &&
       saved.from === state.from &&
       saved.lines === state.lines &&
       saved.first === state.first &&

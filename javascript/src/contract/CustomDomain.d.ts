@@ -1,5 +1,5 @@
 import { t as CursorPage } from "./Page-Bwn9Pb4k.js";
-import "./RequestInfo-2DpGtKgM.js";
+import "./RequestInfo-BinAbj8-.js";
 import * as zod from "zod";
 /**
  * Custom domains: a hostname of the customer's own, such as `images.example.com`, that serves the
@@ -22,7 +22,6 @@ export declare const isCalmLensHostname: (hostname: string) => boolean;
 declare const CUSTOM_DOMAIN_SCHEMA: zod.ZodObject<{
   id: zod.ZodString;
   projectId: zod.ZodString;
-  siteId: zod.ZodNullable<zod.ZodString>;
   hostname: zod.ZodString;
   status: zod.ZodEnum<{
     active: "active";
@@ -55,12 +54,10 @@ declare const CUSTOM_DOMAIN_SCHEMA: zod.ZodObject<{
 type CustomDomain = zod.infer<typeof CUSTOM_DOMAIN_SCHEMA>;
 declare const CUSTOM_DOMAIN_CREATE_BODY_SCHEMA: zod.ZodObject<{
   hostname: zod.ZodString;
-  siteId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
   cloudinaryPaths: zod.ZodOptional<zod.ZodBoolean>;
 }, zod.core.$strict>;
 type CustomDomainCreateBody = zod.infer<typeof CUSTOM_DOMAIN_CREATE_BODY_SCHEMA>;
 declare const CUSTOM_DOMAIN_UPDATE_BODY_SCHEMA: zod.ZodObject<{
-  siteId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
   cloudinaryPaths: zod.ZodOptional<zod.ZodBoolean>;
 }, zod.core.$strict>;
 type CustomDomainUpdateBody = zod.infer<typeof CUSTOM_DOMAIN_UPDATE_BODY_SCHEMA>;

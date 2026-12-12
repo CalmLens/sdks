@@ -1,4 +1,4 @@
-import { t as RequestErrorCode } from "./RequestInfo-2DpGtKgM.js";
+import { t as RequestErrorCode } from "./RequestInfo-BinAbj8-.js";
 export declare const PUBLIC_ERROR_CODES: {
   readonly VIEWER_CLAIMS_INVALID: RequestErrorCode;
   readonly VIEWER_AGE_CONFIRMATION_REQUIRED: RequestErrorCode;
@@ -88,17 +88,15 @@ export declare const PUBLIC_ERROR_CODES: {
   readonly AUTHOR_NOT_FOUND: RequestErrorCode;
   readonly AUTHOR_CHANGED: RequestErrorCode;
   readonly AUTHOR_STATUS_UNTIL_INVALID: RequestErrorCode;
-  readonly SITE_NOT_FOUND: RequestErrorCode;
   readonly HUMAN_CHECK_REQUIRED: RequestErrorCode;
   readonly TURNSTILE_FAILED: RequestErrorCode;
   readonly TURNSTILE_UNAVAILABLE: RequestErrorCode;
-  readonly SITE_CHANGED: RequestErrorCode;
+  readonly PROJECT_PLATFORM_SETTINGS_CHANGED: RequestErrorCode;
   readonly CUSTOM_DOMAIN_NOT_FOUND: RequestErrorCode;
   readonly CUSTOM_DOMAIN_HOSTNAME_TAKEN: RequestErrorCode;
   readonly CUSTOM_DOMAIN_LIMIT_REACHED: RequestErrorCode;
   readonly CUSTOM_DOMAIN_UNAVAILABLE: RequestErrorCode;
-  readonly SITE_LIMIT_REACHED: RequestErrorCode;
-  readonly SITE_ORIGIN_NOT_ALLOWED: RequestErrorCode;
+  readonly PROJECT_ORIGIN_NOT_ALLOWED: RequestErrorCode;
   readonly PICKER_TOKEN_REQUIRED: RequestErrorCode;
   readonly PICKER_TOKEN_INVALID: RequestErrorCode;
   readonly PICKER_TOKEN_EXPIRED: RequestErrorCode;
@@ -152,7 +150,6 @@ export declare const PUBLIC_ERROR_CODES: {
   readonly UPLOADER_KEY_TAKEN: RequestErrorCode;
   readonly UPLOADER_DAILY_LIMIT_REQUIRED: RequestErrorCode;
   readonly UPLOADER_INVALID_FOLDER: RequestErrorCode;
-  readonly UPLOADER_INVALID_SITE: RequestErrorCode;
   readonly UPLOADER_INVALID_POLICY: RequestErrorCode;
   readonly PROJECT_SETTINGS_REVISION_CONFLICT: RequestErrorCode;
   readonly SEARCH_ESTIMATE_CHANGED: RequestErrorCode;

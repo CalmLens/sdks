@@ -28,9 +28,8 @@ import type {
   MetadataFieldsResource,
   Policy,
   PolicyPage,
+  ProjectPlatformSettings,
   ProjectSettingsResource,
-  Site,
-  SitePage,
   UploadedAsset,
   Uploader,
   UploaderDefinition,
@@ -90,15 +89,14 @@ import {
 } from "../contract/PickerToken.js";
 import { placeholderHashToDataURL } from "../contract/PlaceholderHashDecode.js";
 import {
+  PROJECT_ORIGINS_MAX,
+  resolveCommentSettings,
+} from "../contract/ProjectPlatformSettings.js";
+import {
   getRejectedUploadMimeTypeError,
   MAX_IMAGE_UPLOAD_BYTES,
   normalizeUploadMimeType,
 } from "../contract/SharedConstants.js";
-import {
-  resolveCommentSettings,
-  SITE_ORIGINS_MAX,
-  SITES_MAX_PER_PROJECT,
-} from "../contract/Site.js";
 import { DEFAULT_SITE_THEME, resolveSiteTheme, type SiteTheme } from "../contract/SiteTheme.js";
 import { decodeUploadToken, UPLOAD_TOKEN_MAX_TTL_SECONDS } from "../contract/UploadToken.js";
 import { isFileAccepted } from "../ui/UploadController";
@@ -128,10 +126,6 @@ import { type MockValidationVariant, mockValidationMessage } from "./MockValidat
 // statuses, JSON bodies, error bodies and headers.
 
 export type { MockAssetOutcome } from "./MockDecision";
-
-/** The site an asset came from, as the `site-id` fact of its events; none for other assets. */
-const assetSiteFacts = (asset: Pick<Asset, "siteId">) =>
-  asset.siteId ? [{ key: "site-id", value: asset.siteId } as const] : [];
 
 /** A reviewer's decision for `decide`: the moderation status it gives the asset. */
 export type MockReviewDecision = "allowed" | "limited" | "age-restricted" | "blocked" | "purged";
@@ -185,16 +179,10 @@ const MOCK_OPERATIONS = [
   "folders.delete",
   "folders.move",
   "authors.list",
-  "sites.list",
-  "sites.create",
-  "sites.retrieve",
-  "sites.update",
-  "sites.delete",
-  "sites.createPickerToken",
-  "sites.importComments",
-  "sites.listAssets",
-  "sites.listAuthors",
-  "sites.listUploaders",
+  "projects.getPlatformSettings",
+  "projects.updatePlatformSettings",
+  "projects.createPickerToken",
+  "projects.importComments",
   "domains.list",
   "domains.create",
   "domains.retrieve",
@@ -872,7 +860,6 @@ const UPLOAD_OPTION_KEYS = [
   "parentId",
   "externalUrl",
   "folderId",
-  "siteId",
   "uploaderId",
 ] as const;
 
@@ -1202,7 +1189,7 @@ const checkHashListFields = (body: Record<string, unknown>, create: boolean) => 
 /** A comment as the mock keeps it (StoredComment, without the fields the mock has no use for). */
 type MockComment = {
   id: string;
-  siteId: string;
+  projectId: string;
   threadId: string;
   parentId: string | null;
   depth: number;
@@ -1222,7 +1209,7 @@ type MockComment = {
 /** A commenter as the mock keeps it: `subject` is `sso:<user ID>`, an imported author's ID too. */
 type MockCommenter = {
   id: string;
-  siteId: string;
+  projectId: string;
   subject: string;
   name: string;
   email: string | null;
@@ -1235,31 +1222,21 @@ type MockCommenter = {
 type MockImportLine = {
   id: string;
   parentId: string | null;
-  thread: { key: string; url: string | null; title: string | null };
+  thread: { namespace: string; key: string; url: string | null; title: string | null };
   author: { id: string | null; name: string; email: string | null };
   body: string;
   createdAt: number;
   status: "published" | "removed" | "deleted";
 };
 
-const SITE_CREATE_KEYS: readonly string[] = [
-  "name",
-  "origins",
-  "defaultFolderId",
-  "humanCheck",
-  "nativeApps",
-  "comments",
-  "theme",
-];
-const DOMAIN_CREATE_KEYS: readonly string[] = ["hostname", "siteId", "cloudinaryPaths"];
-const DOMAIN_UPDATE_KEYS: readonly string[] = ["siteId", "cloudinaryPaths"];
+const DOMAIN_CREATE_KEYS: readonly string[] = ["hostname", "cloudinaryPaths"];
+const DOMAIN_UPDATE_KEYS: readonly string[] = ["cloudinaryPaths"];
 /** A custom domain's hostname: a subdomain, ending in an alphabetic top-level domain (CustomDomain.ts). */
 const DOMAIN_HOSTNAME_PATTERN = /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.){2,}[a-z]{2,63}$/;
 const DOMAIN_HOSTNAME_MAX_LENGTH = 253;
 /** What every domain's CNAME record points to (CustomDomains.ts, customDomainCnameTarget). */
 const DOMAIN_CNAME_TARGET = "domains.calmlens.com";
-const SITE_UPDATE_KEYS: readonly string[] = [
-  "name",
+const PLATFORM_UPDATE_KEYS: readonly string[] = [
   "origins",
   "defaultFolderId",
   "humanCheck",
@@ -1269,9 +1246,9 @@ const SITE_UPDATE_KEYS: readonly string[] = [
   "revision",
 ];
 const COMMENT_PREMODERATIONS = ["off", "new-commenters", "all"] as const;
-/** How a site checks visitors are people (HumanCheck.ts); `invisible` when a new site leaves it out. */
+/** How a project checks visitors are people (HumanCheck.ts); `invisible` when a new project leaves it out. */
 const HUMAN_CHECK_MODES = ["off", "invisible", "always"] as const;
-/** A site body's `nativeApps`: a boolean, or undefined when the body leaves it out. */
+/** A project body's `nativeApps`: a boolean, or undefined when the body leaves it out. */
 const checkNativeApps = (value: unknown): boolean | undefined => {
   if (value !== undefined && typeof value !== "boolean")
     throw invalidField("validation/invalid-type", "nativeApps", value);
@@ -1286,7 +1263,7 @@ const COMMENT_SETTING_BOOLEANS = [
   "branding",
 ] as const;
 const SITE_THEME_COLORS = ["primary", "background", "surface"] as const;
-/** The longest site origin, page URL and thread title the API takes (Site.ts, Comments.ts). */
+/** The longest project origin, page URL and thread title the API takes (ProjectPlatformSettings.ts, Comments.ts). */
 const SITE_ORIGIN_MAX_LENGTH = 253;
 const HTTP_URL_MAX_LENGTH = 2048;
 const THREAD_TITLE_MAX_LENGTH = 300;
@@ -1340,18 +1317,8 @@ const checkInteger = (value: unknown, path: string, min: number, max: number): n
   return number;
 };
 
-/** A site's name: a medium `saneStringField` with text other than whitespace. */
-const checkSiteName = (name: unknown): string => {
-  if (typeof name !== "string") throw invalidField("validation/invalid-type", "name", name);
-  const trimmed = name.trim();
-  if (!trimmed) throw invalidField("validation/invalid-value", "name", name);
-  if (trimmed.length >= SANE_NAME_LIMIT)
-    throw invalidField("validation/invalid-value", "name", name, undefined, "too-long");
-  return trimmed;
-};
-
-/** A site's origins: up to 20, each trimmed and lowercased, a scheme and host with no path. */
-const checkSiteOrigins = (origins: unknown): string[] => {
+/** A project's origins: up to 20, each trimmed and lowercased, a scheme and host with no path. */
+const checkProjectOrigins = (origins: unknown): string[] => {
   if (!Array.isArray(origins)) throw invalidField("validation/invalid-type", "origins", origins);
   const checked = origins.map((origin, index) => {
     const path = `origins.${index}`;
@@ -1359,7 +1326,7 @@ const checkSiteOrigins = (origins: unknown): string[] => {
     const normalized = origin.trim().toLowerCase();
     if (normalized.length > SITE_ORIGIN_MAX_LENGTH)
       throw invalidField("validation/too-big", path, normalized);
-    // Site.ts: a loopback host takes any port with `:*`; web-view apps send their own scheme.
+    // ProjectPlatformSettings.ts: a loopback host takes any port with `:*`; web-view apps send their own scheme.
     if (
       !/^(?:https?:\/\/(?:[a-z0-9.-]+(?::\d{1,5})?|(?:localhost|127\.0\.0\.1):\*)|(?:capacitor|ionic|tauri):\/\/[a-z0-9.-]+)$/.test(
         normalized,
@@ -1368,7 +1335,7 @@ const checkSiteOrigins = (origins: unknown): string[] => {
       throw invalidField("validation/invalid-format", path, normalized);
     return normalized;
   });
-  if (checked.length > SITE_ORIGINS_MAX)
+  if (checked.length > PROJECT_ORIGINS_MAX)
     throw invalidField("validation/too-big", "origins", origins);
   return checked;
 };
@@ -1514,7 +1481,7 @@ const checkImportLines = (lines: unknown, now: number): MockImportLine[] => {
     }
     const parentId = checkOptionalSourceId(line.parentId, `${path}.parentId`);
     const thread = checkObject(line.thread, `${path}.thread`);
-    rejectUnknownKeys(thread, `${path}.thread`, ["key", "url", "title"]);
+    rejectUnknownKeys(thread, `${path}.thread`, ["namespace", "key", "url", "title"]);
     const key = checkString(thread.key, `${path}.thread.key`, 1, THREAD_KEY_MAX_LENGTH);
     const url = thread.url === undefined ? null : checkHttpUrl(thread.url, `${path}.thread.url`);
     const title =
@@ -1547,7 +1514,15 @@ const checkImportLines = (lines: unknown, now: number): MockImportLine[] => {
     return {
       id,
       parentId,
-      thread: { key, url, title },
+      thread: {
+        namespace:
+          thread.namespace === undefined
+            ? "default"
+            : checkString(thread.namespace, `${path}.thread.namespace`, 1, 64),
+        key,
+        url,
+        title,
+      },
       author: { id: authorId, name, email },
       body: line.body,
       createdAt: line.createdAt as number,
@@ -1576,8 +1551,18 @@ const operationsOf = (request: MockRequest): MockCalmLensOperation[] => {
         return method === "GET" ? ["folders.list"] : ["folders.create"];
       case "authors":
         return ["authors.list"];
-      case "sites":
-        return method === "GET" ? ["sites.list"] : ["sites.create"];
+      case "platform-settings":
+        return method === "GET"
+          ? ["projects.getPlatformSettings"]
+          : ["projects.updatePlatformSettings"];
+      case "picker-tokens":
+        return ["projects.createPickerToken"];
+      case "comment-imports":
+        return ["projects.importComments"];
+      case "comment-threads":
+        return ["commentThreads.list"];
+      case "comments":
+        return ["comments.list"];
       case "domains":
         return method === "GET" ? ["domains.list"] : ["domains.create"];
       case "hash-lists":
@@ -1613,16 +1598,6 @@ const operationsOf = (request: MockRequest): MockCalmLensOperation[] => {
     }
     if (segments[2] === "metadata-fields" && segments.length === 4)
       return ["metadataFields.delete"];
-    if (segments[2] === "sites" && segments.length === 5) {
-      switch (segments[4]) {
-        case "assets":
-          return ["sites.listAssets"];
-        case "authors":
-          return ["sites.listAuthors"];
-        case "uploaders":
-          return ["sites.listUploaders"];
-      }
-    }
     if (segments[2] === "authors" && segments[4] === "signals" && segments.length === 5) {
       return ["authors.listSignals"];
     }
@@ -1700,25 +1675,6 @@ const operationsOf = (request: MockRequest): MockCalmLensOperation[] => {
         : ["hashLists.delete"];
   }
   if (root === "hash-list-entries" && id !== undefined) return ["hashLists.removeEntry"];
-  if (root === "sites" && id !== undefined) {
-    switch (action) {
-      case undefined:
-        return method === "GET"
-          ? ["sites.retrieve"]
-          : method === "PATCH"
-            ? ["sites.update"]
-            : ["sites.delete"];
-      case "picker-tokens":
-        return ["sites.createPickerToken"];
-      case "comment-imports":
-        return ["sites.importComments"];
-      case "comment-threads":
-        return ["commentThreads.list"];
-      case "comments":
-        return ["comments.list"];
-    }
-    return [];
-  }
   if (root === "comment-threads" && id !== undefined)
     return method === "GET" ? ["commentThreads.retrieve"] : ["commentThreads.update"];
   if (root === "comments" && id !== undefined)
@@ -1791,7 +1747,6 @@ const classifiesInBackground = (asset: Asset): boolean =>
 const SUCCESS_STATUS: Partial<Record<MockCalmLensOperation, number>> = {
   "folders.create": 201,
   "hashLists.create": 201,
-  "sites.create": 201,
   "domains.create": 201,
   "policies.create": 201,
   "assets.batch": 202,
@@ -1823,8 +1778,6 @@ interface UploadFields {
   parentId?: string | null;
   externalUrl?: string;
   folderId?: string;
-  /** The site the content came from: one of the project's, or an uploader's own. */
-  siteId?: string;
   uploaderId?: string;
   /** The website to fetch, for URL submissions. */
   url?: string;
@@ -1966,7 +1919,7 @@ export class MockCalmLensApi {
   }
 
   /**
-   * Makes a URL answer with `content` and its `type` when a URL upload fetches it, as a site
+   * Makes a URL answer with `content` and its `type` when a URL upload fetches it, as a project
    * would. Registering a URL again replaces its content.
    */
   serveUrl(url: string, { content, type }: MockServedUrl): void {
@@ -2330,7 +2283,6 @@ export class MockCalmLensApi {
         facts: [
           assetNameFact(asset),
           { key: "asset-type", value: asset.type },
-          ...assetSiteFacts(asset),
           { key: "review-id", value: reviewId },
           { key: "decision", value: review.decision },
           { key: "applied-to-asset", value: review.applied },
@@ -2417,7 +2369,6 @@ export class MockCalmLensApi {
         actor: review ? MOCK_API_KEY_ACTOR : MOCK_REVIEWER_ACTOR,
         facts: [
           { key: "asset-type", value: stored.type },
-          ...assetSiteFacts(stored),
           {
             key: "asset-name",
             value: stored.name,
@@ -2745,10 +2696,18 @@ export class MockCalmLensApi {
           return [201, await this.createFolder(this.json(request))];
         case "GET authors":
           return [200, await this.listAuthors(request.query)];
-        case "GET sites":
-          return [200, this.listSites(request.query)];
-        case "POST sites":
-          return [201, await this.createSite(this.json(request))];
+        case "GET platform-settings":
+          return [200, this.platformSettings()];
+        case "PATCH platform-settings":
+          return [200, await this.updatePlatformSettings(this.json(request))];
+        case "POST picker-tokens":
+          return [201, await this.createPickerToken(this.json(request))];
+        case "POST comment-imports":
+          return [200, this.importComments(this.projectId, this.json(request))];
+        case "GET comment-threads":
+          return [200, this.listCommentThreads(this.projectId, request.query)];
+        case "GET comments":
+          return [200, this.listComments(this.projectId, request.query)];
         case "GET domains":
           return [200, this.listDomains(request.query)];
         case "POST domains":
@@ -2791,16 +2750,6 @@ export class MockCalmLensApi {
         method === "GET"
       ) {
         return [200, await this.findByExternalId(itemAction)];
-      }
-      if (collection === "sites" && itemId !== undefined && more.length === 0 && method === "GET") {
-        switch (itemAction) {
-          case "assets":
-            return [200, await this.listAssets(request.query, itemId)];
-          case "authors":
-            return [200, await this.listAuthors(request.query, itemId)];
-          case "uploaders":
-            return [200, this.listUploaders(request.query, itemId)];
-        }
       }
       if (collection === "metadata-fields" && itemId !== undefined && itemAction === undefined) {
         if (method === "DELETE") return [200, this.deleteMetadataField(itemId, request.query)];
@@ -2960,24 +2909,6 @@ export class MockCalmLensApi {
           return [200, this.listHashListEntries(id, request.query)];
         case "POST entries":
           return this.addHashListEntry(id, this.json(request));
-      }
-    }
-    if (root === "sites" && id !== undefined && rest.length === 0) {
-      switch (`${method} ${action ?? ""}`) {
-        case "GET ":
-          return [200, this.findSite(id)];
-        case "PATCH ":
-          return [200, await this.updateSite(id, this.json(request))];
-        case "DELETE ":
-          return [200, this.deleteSite(id)];
-        case "POST picker-tokens":
-          return [201, await this.createPickerToken(id, this.json(request))];
-        case "POST comment-imports":
-          return [200, this.importComments(id, this.json(request))];
-        case "GET comment-threads":
-          return [200, this.listCommentThreads(id, request.query)];
-        case "GET comments":
-          return [200, this.listComments(id, request.query)];
       }
     }
     if (root === "comment-threads" && id !== undefined && !action) {
@@ -3271,7 +3202,7 @@ export class MockCalmLensApi {
       if (comment.commenterId === commenter.id && isVisibleStatus(comment.status))
         publishedComments += 1;
     return {
-      siteId: commenter.siteId,
+      projectId: commenter.projectId,
       externalId: commenter.subject.startsWith("sso:") ? commenter.subject.slice(4) : null,
       name: commenter.name,
       // The mock imports and moderates no pictures.
@@ -3296,6 +3227,7 @@ export class MockCalmLensApi {
         const thread = this.commentThreads.get(comment.threadId);
         return {
           id: comment.id,
+          threadNamespace: thread?.namespace ?? "default",
           threadKey: thread?.key ?? "",
           threadUrl: thread?.url ?? null,
           parentId: comment.parentId,
@@ -3326,55 +3258,13 @@ export class MockCalmLensApi {
   }
 
   /**
-   * An author's activity on a site, from the site's uploads that name them, as the API keeps it:
-   * their current strikes there and when their uploads there were first and last seen.
-   */
-  private async siteActivity(siteId: string): Promise<Map<string, NonNullable<Author["site"]>>> {
-    const activity = new Map<string, NonNullable<Author["site"]>>();
-    for (const asset of await this.databaseStorage.listAssets(this.projectId)) {
-      if (asset.siteId !== siteId || !asset.authorId || asset.parentId) continue;
-      if (!this.authors.has(asset.authorId)) continue;
-      const decision = asset.classification.moderation.decision;
-      const seen = activity.get(asset.authorId) ?? {
-        siteId,
-        strikes: 0,
-        firstSeenAt: asset.createdAt,
-        lastSeenAt: asset.createdAt,
-      };
-      seen.firstSeenAt = Math.min(seen.firstSeenAt, asset.createdAt);
-      seen.lastSeenAt = Math.max(seen.lastSeenAt, asset.createdAt);
-      if (decision === "blocked" || decision === "purged") seen.strikes += 1;
-      activity.set(asset.authorId, seen);
-    }
-    // A reader is seen on their site from their first sign-in or import, as AuthorModel.ensure
-    // records it.
-    for (const commenter of this.commenters.values()) {
-      if (commenter.siteId !== siteId || !this.authors.has(commenter.id)) continue;
-      const seen = activity.get(commenter.id) ?? {
-        siteId,
-        strikes: 0,
-        firstSeenAt: commenter.createdAt,
-        lastSeenAt: commenter.createdAt,
-      };
-      seen.firstSeenAt = Math.min(seen.firstSeenAt, commenter.createdAt);
-      seen.lastSeenAt = Math.max(seen.lastSeenAt, commenter.createdAt);
-      activity.set(commenter.id, seen);
-    }
-    return activity;
-  }
-
-  /**
    * `GET /projects/:projectId/authors`: most recently seen first unless `sort` says otherwise,
-   * filtered by stored `status`. With `siteId` (or the site of `/sites/:siteId/authors`), only
-   * the authors with uploads on the site or a profile there, ordered by and with their `site` activity there.
+   * filtered by stored status.
    */
-  private async listAuthors(query: URLSearchParams, siteParam?: string): Promise<AuthorPage> {
+  private async listAuthors(query: URLSearchParams): Promise<AuthorPage> {
     const status = query.get("status");
     if (status !== null && !(AUTHOR_STATUSES as readonly string[]).includes(status))
       throw invalidField("validation/invalid-value", "status", status);
-    const siteId = siteParam ?? query.get("siteId");
-    if (siteParam === undefined && siteId !== null && !isId(siteId, "site"))
-      throw invalidField("validation/invalid-format", "siteId", siteId);
     const externalId = query.get("externalId");
     if (externalId !== null && externalId.length < 1)
       throw invalidField("validation/too-small", "externalId", externalId);
@@ -3403,39 +3293,6 @@ export class MockCalmLensApi {
       ...this.pageQuery(query, ["lastSeenAt", "createdAt", "strikes", "id"]),
     };
     await this.countStrikes();
-    if (siteId !== null) {
-      this.findSite(siteId);
-      const activity = await this.siteActivity(siteId);
-      const rows = [...activity].flatMap(([authorId, site]) => {
-        const author = this.authors.get(authorId)!;
-        if (status !== null && author.status !== status) return [];
-        if (!matches(author)) return [];
-        return [
-          {
-            id: authorId,
-            createdAt: site.firstSeenAt,
-            lastSeenAt: site.lastSeenAt,
-            strikes: site.strikes,
-            author,
-            site,
-          },
-        ];
-      });
-      const page = createPage(rows, pageQuery, {
-        scope: `authors:${this.projectId}:${siteId}:${status ?? ""}:${filterKey}`,
-        fail: this.pageFailure,
-        defaultSort: [{ field: "lastSeenAt", direction: "desc" }],
-      });
-      return {
-        ...page,
-        items: await Promise.all(
-          page.items.map(async ({ author, site }) => ({
-            ...(await this.toAuthor(author, true)),
-            site,
-          })),
-        ),
-      };
-    }
     const page = createPage(
       [...this.authors.values()].filter(
         (author) => (status === null || author.status === status) && matches(author),
@@ -3532,23 +3389,16 @@ export class MockCalmLensApi {
     return this.toAuthor(author);
   }
 
-  // ---- Sites and comments --------------------------------------------------------------------
-  // Sites, threads, comments and commenters live in memory, as the API keeps them in
+  // Platform settings, threads, comments and commenters live in memory, as the API keeps them in
   // CommentModel.ts. Comments come only from imports: the mock has no comments widget. Counts
   // (`commentCount`, `replyCount`, `publishedComments`) are counted when read; a comment counts
   // when readers can see it (`published` or `limited`). Imports ignore `classify` (no comment has
   // an upload), keep each line's status and record no likes, so a restored comment is published.
 
-  private readonly sites = new Map<string, Site>();
+  private settingsRecord?: ProjectPlatformSettings;
   private readonly commentThreads = new Map<string, Omit<CommentThread, "commentCount">>();
   private readonly comments = new Map<string, MockComment>();
   private readonly commenters = new Map<string, MockCommenter>();
-
-  private findSite(siteId: string): Site {
-    const site = this.sites.get(siteId);
-    if (!site) throw fail(API_ERROR_CODES.SITE_NOT_FOUND);
-    return site;
-  }
 
   private findCommentThread(threadId: string) {
     const thread = this.commentThreads.get(threadId);
@@ -3574,19 +3424,11 @@ export class MockCalmLensApi {
     return { pageSize, cursor: query.get("cursor") ?? undefined };
   }
 
-  /** `GET /projects/:projectId/sites`: newest first. */
-  private listSites(query: URLSearchParams): SitePage {
-    return createPage([...this.sites.values()], this.cursorPageQuery(query), {
-      scope: `sites:${this.projectId}`,
-      fail: this.pageFailure,
-    });
-  }
-
   /**
    * A body's `defaultFolderId`: one of the project's folders (`folder/not-found` otherwise), or
    * `null` for the project's root.
    */
-  private async checkSiteFolderId(folderId: unknown): Promise<string | null | undefined> {
+  private async checkProjectFolderId(folderId: unknown): Promise<string | null | undefined> {
     if (folderId === undefined || folderId === null) return folderId;
     if (typeof folderId !== "string")
       throw invalidField("validation/invalid-type", "defaultFolderId", folderId);
@@ -3596,88 +3438,56 @@ export class MockCalmLensApi {
     return folderId;
   }
 
-  /** `POST /projects/:projectId/sites`: the 51st site is `site/limit-reached`. */
-  private async createSite(body: Record<string, unknown>): Promise<Site> {
-    rejectUnknownKeys(body, "", SITE_CREATE_KEYS);
-    const name = checkSiteName(body.name);
-    const origins = checkSiteOrigins(body.origins);
-    const comments = checkCommentSettings(body.comments, "comments");
-    const theme = checkSiteTheme(body.theme, "theme");
-    if (body.humanCheck !== undefined) checkEnum(body.humanCheck, "humanCheck", HUMAN_CHECK_MODES);
-    const nativeApps = checkNativeApps(body.nativeApps);
-    if (this.sites.size >= SITES_MAX_PER_PROJECT) throw fail(API_ERROR_CODES.SITE_LIMIT_REACHED);
-    const defaultFolderId = (await this.checkSiteFolderId(body.defaultFolderId)) ?? null;
+  private platformSettings(): ProjectPlatformSettings {
+    if (this.settingsRecord) return this.settingsRecord;
     const now = this.now();
-    const site: Site = {
-      id: this.createId("site"),
+    return (this.settingsRecord = {
       projectId: this.projectId,
-      name,
-      origins,
-      defaultFolderId,
-      humanCheck: (body.humanCheck as Site["humanCheck"] | undefined) ?? "invisible",
-      nativeApps: nativeApps ?? false,
+      origins: [],
+      defaultFolderId: null,
+      humanCheck: "invisible",
+      nativeApps: false,
       // The mock makes no avatar uploader: its commenters never have pictures.
       avatarUploaderId: null,
       attachmentUploaderId: null,
-      comments: resolveCommentSettings(comments),
-      theme: resolveSiteTheme(theme),
+      comments: resolveCommentSettings(undefined),
+      theme: DEFAULT_SITE_THEME,
       createdAt: now,
       updatedAt: now,
       revision: 1,
-    };
-    this.sites.set(site.id, site);
-    return site;
+    });
   }
 
-  /**
-   * `PATCH /sites/:siteId`: a `revision` other than the site's is `site/changed`; `comments`
-   * and `theme` change only the values they hold, `signIn` included.
-   */
-  private async updateSite(siteId: string, body: Record<string, unknown>): Promise<Site> {
-    rejectUnknownKeys(body, "", SITE_UPDATE_KEYS);
-    const name = body.name === undefined ? undefined : checkSiteName(body.name);
-    const origins = body.origins === undefined ? undefined : checkSiteOrigins(body.origins);
+  private async updatePlatformSettings(
+    body: Record<string, unknown>,
+  ): Promise<ProjectPlatformSettings> {
+    rejectUnknownKeys(body, "", PLATFORM_UPDATE_KEYS);
+    const origins = body.origins === undefined ? undefined : checkProjectOrigins(body.origins);
     const comments = checkCommentSettings(body.comments, "comments");
     const theme = checkSiteTheme(body.theme, "theme");
-    const humanCheck = body.humanCheck as Site["humanCheck"] | undefined;
+    const humanCheck = body.humanCheck as ProjectPlatformSettings["humanCheck"] | undefined;
     if (humanCheck !== undefined) checkEnum(humanCheck, "humanCheck", HUMAN_CHECK_MODES);
     const nativeApps = checkNativeApps(body.nativeApps);
     const { revision } = body;
     if (revision !== undefined && !Number.isInteger(revision))
       throw invalidField("validation/invalid-type", "revision", revision);
-    const site = this.findSite(siteId);
-    if (revision !== undefined && revision !== site.revision)
-      throw fail(API_ERROR_CODES.SITE_CHANGED);
-    const defaultFolderId = await this.checkSiteFolderId(body.defaultFolderId);
-    const updated: Site = {
-      ...site,
-      ...(name !== undefined && { name }),
+    const current = this.platformSettings();
+    if (revision !== undefined && revision !== current.revision)
+      throw fail(API_ERROR_CODES.PROJECT_PLATFORM_SETTINGS_CHANGED);
+    const defaultFolderId = await this.checkProjectFolderId(body.defaultFolderId);
+    const updated: ProjectPlatformSettings = {
+      ...current,
       ...(origins !== undefined && { origins }),
       ...(defaultFolderId !== undefined && { defaultFolderId }),
       ...(humanCheck !== undefined && { humanCheck }),
       ...(nativeApps !== undefined && { nativeApps }),
-      comments: resolveCommentSettings(comments, site.comments),
-      ...(theme !== undefined && { theme: resolveSiteTheme(theme, site.theme) }),
+      comments: resolveCommentSettings(comments, current.comments),
+      ...(theme !== undefined && { theme: resolveSiteTheme(theme, current.theme) }),
       updatedAt: this.now(),
-      revision: site.revision + 1,
+      revision: current.revision + 1,
     };
-    this.sites.set(siteId, updated);
+    this.settingsRecord = updated;
     return updated;
-  }
-
-  /**
-   * `DELETE /sites/:siteId`: its uploaders, threads, comments and readers' profiles go with it;
-   * their author records stay.
-   */
-  private deleteSite(siteId: string): Record<string, never> {
-    this.findSite(siteId);
-    this.sites.delete(siteId);
-    for (const [key, uploader] of this.configuredUploaders)
-      if (uploader.siteId === siteId) this.configuredUploaders.delete(key);
-    for (const records of [this.commentThreads, this.comments, this.commenters] as const) {
-      for (const [id, record] of records) if (record.siteId === siteId) records.delete(id);
-    }
-    return {};
   }
 
   // ---- Custom domains ------------------------------------------------------------------------
@@ -3692,45 +3502,30 @@ export class MockCalmLensApi {
     return domain;
   }
 
-  /** A body's `siteId`: a site ID, or `null` for the project as a whole. */
-  private checkDomainSiteId(siteId: unknown): string | null | undefined {
-    if (siteId === undefined || siteId === null) return siteId;
-    if (typeof siteId !== "string") throw invalidField("validation/invalid-type", "siteId", siteId);
-    if (!isId(siteId, "site")) throw invalidField("validation/invalid-format", "siteId", siteId);
-    return siteId;
-  }
-
   private checkDomainCloudinaryPaths(cloudinaryPaths: unknown): boolean | undefined {
     if (cloudinaryPaths !== undefined && typeof cloudinaryPaths !== "boolean")
       throw invalidField("validation/invalid-type", "cloudinaryPaths", cloudinaryPaths);
     return cloudinaryPaths;
   }
 
-  /** `GET /projects/:projectId/domains`: newest first, or only a site's with `siteId`. */
+  /** `GET /projects/:projectId/domains`: newest first. */
   private listDomains(query: URLSearchParams): CustomDomainPage {
-    const page = this.cursorPageQuery(query, ["siteId"]);
-    const siteId = query.get("siteId");
-    if (siteId !== null && !isId(siteId, "site"))
-      throw invalidField("validation/invalid-format", "siteId", siteId);
-    const domains = [...this.domains.values()].filter(
-      (domain) => siteId === null || domain.siteId === siteId,
-    );
+    const page = this.cursorPageQuery(query);
+    const domains = [...this.domains.values()];
     return createPage(domains, page, {
-      scope: `domains:${this.projectId}:${siteId ?? ""}`,
+      scope: `domains:${this.projectId}`,
       fail: this.pageFailure,
     });
   }
 
   /**
-   * `POST /projects/:projectId/domains`: the site must be the project's, the 11th domain is
+   * `POST /projects/:projectId/domains`: the 11th domain is
    * `custom-domain/limit-reached` and a hostname already added is `custom-domain/hostname-taken`.
    */
   private createDomain(body: Record<string, unknown>): CustomDomain {
     rejectUnknownKeys(body, "", DOMAIN_CREATE_KEYS);
     const hostname = checkDomainHostname(body.hostname);
-    const siteId = this.checkDomainSiteId(body.siteId);
     const cloudinaryPaths = this.checkDomainCloudinaryPaths(body.cloudinaryPaths);
-    if (siteId) this.findSite(siteId);
     if (this.domains.size >= CUSTOM_DOMAINS_MAX_PER_PROJECT)
       throw fail(API_ERROR_CODES.CUSTOM_DOMAIN_LIMIT_REACHED, {
         details: { limit: CUSTOM_DOMAINS_MAX_PER_PROJECT },
@@ -3742,7 +3537,6 @@ export class MockCalmLensApi {
     const domain: CustomDomain = {
       id,
       projectId: this.projectId,
-      siteId: siteId ?? null,
       hostname,
       status: "pending-dns",
       dnsRecord: { type: "CNAME", name: hostname, value: DOMAIN_CNAME_TARGET },
@@ -3762,16 +3556,13 @@ export class MockCalmLensApi {
     return domain;
   }
 
-  /** `PATCH /domains/:domainId`: changes only what the body holds; `siteId: null` clears it. */
+  /** `PATCH /domains/:domainId`: changes only what the body holds. */
   private updateDomain(domainId: string, body: Record<string, unknown>): CustomDomain {
     rejectUnknownKeys(body, "", DOMAIN_UPDATE_KEYS);
-    const siteId = this.checkDomainSiteId(body.siteId);
     const cloudinaryPaths = this.checkDomainCloudinaryPaths(body.cloudinaryPaths);
     const domain = this.findDomain(domainId);
-    if (siteId) this.findSite(siteId);
     const updated: CustomDomain = {
       ...domain,
-      ...(siteId !== undefined && { siteId }),
       ...(cloudinaryPaths !== undefined && { cloudinaryPaths }),
       updatedAt: this.now(),
     };
@@ -3787,12 +3578,11 @@ export class MockCalmLensApi {
   }
 
   /**
-   * `POST /sites/:siteId/picker-tokens`, as PickerApi.ts checks it: the lifetime (an hour at most,
+   * `POST /projects/:projectId/picker-tokens`, as PickerApi.ts checks it: the lifetime (an hour at most,
    * 10 minutes by default), a folder of the project and MIME types. The token is the mock's own:
-   * it names the site and expiry, and nothing serves the picker's list from it.
+   * it names the project and expiry, and nothing serves the picker's list from it.
    */
   private async createPickerToken(
-    siteId: string,
     body: Record<string, unknown>,
   ): Promise<{ token: string; expiresAt: number }> {
     rejectUnknownKeys(body, "", ["expiresInSeconds", "folderId", "accept"]);
@@ -3819,7 +3609,6 @@ export class MockCalmLensApi {
       if (!parsePickerAccept(accept))
         throw invalidField("validation/invalid-format", "accept", accept);
     }
-    this.findSite(siteId);
     if (folderId !== undefined) await this.findOwnFolder(folderId as string);
     const expiresAt =
       this.now() +
@@ -3831,25 +3620,24 @@ export class MockCalmLensApi {
   }
 
   /**
-   * `POST /sites/:siteId/comment-imports`, line by line in order, like CommentServerApi.ts: a line
+   * `POST /projects/:projectId/comment-imports`, line by line in order, like CommentServerApi.ts: a line
    * imported before is skipped, or with `update` corrected (importedCommentChange); otherwise its
    * thread is found by key (or created), and a reply whose parent isn't imported in that thread
    * fails with `comment/parent-not-found`. A line with no text is a deleted placeholder. Each
-   * source author is a reader of the site for their ID, as if they had signed in with it, and so
+   * source author is a reader of the project for their ID, as if they had signed in with it, and so
    * an author.
    */
-  private importComments(siteId: string, body: Record<string, unknown>): CommentImportResult {
+  private importComments(projectId: string, body: Record<string, unknown>): CommentImportResult {
     rejectUnknownKeys(body, "", ["comments", "classify", "update"]);
     const lines = checkImportLines(body.comments, this.now());
     for (const flag of ["classify", "update"] as const)
       if (body[flag] !== undefined && typeof body[flag] !== "boolean")
         throw invalidField("validation/invalid-type", flag, body[flag]);
-    this.findSite(siteId);
     const result: CommentImportResult = { imported: 0, updated: 0, skipped: 0, failed: [] };
     const seen = new Set<string>();
     for (const line of lines) {
       const status = line.body.trim() ? line.status : "deleted";
-      const existing = this.importedComment(siteId, line.id);
+      const existing = this.importedComment(projectId, line.id);
       if (existing && body.update === true && !seen.has(line.id)) {
         seen.add(line.id);
         // Takes a comment down or deletes it, never brings one back; a deleted one stays deleted.
@@ -3883,16 +3671,16 @@ export class MockCalmLensApi {
         result.skipped += 1;
         continue;
       }
-      const thread = this.importThread(siteId, line.thread, line.createdAt);
-      const parent = line.parentId ? this.importedComment(siteId, line.parentId) : undefined;
+      const thread = this.importThread(projectId, line.thread, line.createdAt);
+      const parent = line.parentId ? this.importedComment(projectId, line.parentId) : undefined;
       if (line.parentId && parent?.threadId !== thread.id) {
         result.failed.push({ id: line.id, code: API_ERROR_CODES.COMMENT_PARENT_NOT_FOUND });
         continue;
       }
-      const commenter = this.importCommenter(siteId, line.author, line.createdAt);
+      const commenter = this.importCommenter(projectId, line.author, line.createdAt);
       const comment: MockComment = {
         id: this.createId("cmt"),
-        siteId,
+        projectId,
         threadId: thread.id,
         parentId: parent?.id ?? null,
         depth: parent ? parent.depth + 1 : 0,
@@ -3916,29 +3704,32 @@ export class MockCalmLensApi {
     return result;
   }
 
-  private importedComment(siteId: string, importId: string): MockComment | undefined {
+  private importedComment(projectId: string, importId: string): MockComment | undefined {
     for (const comment of this.comments.values())
-      if (comment.siteId === siteId && comment.importId === importId) return comment;
+      if (comment.projectId === projectId && comment.importId === importId) return comment;
     return undefined;
   }
 
   /**
-   * The site's thread for `key`, created at `createdAt` on first use; a line's URL and title, when
+   * The project's thread for `key`, created at `createdAt` on first use; a line's URL and title, when
    * it has them, replace the thread's.
    */
   private importThread(
-    siteId: string,
-    { key, url, title }: MockImportLine["thread"],
+    projectId: string,
+    { namespace, key, url, title }: MockImportLine["thread"],
     createdAt: number,
   ) {
     let thread = [...this.commentThreads.values()].find(
-      (candidate) => candidate.siteId === siteId && candidate.key === key,
+      (candidate) =>
+        candidate.projectId === projectId &&
+        candidate.namespace === namespace &&
+        candidate.key === key,
     );
     if (!thread) {
       thread = {
         id: this.createId("cthr"),
         projectId: this.projectId,
-        siteId,
+        namespace,
         key,
         url: null,
         title: null,
@@ -3956,11 +3747,11 @@ export class MockCalmLensApi {
   }
 
   /**
-   * The site's commenter for an imported author, by `sso:<author ID>`: created on first use, else
+   * The project's commenter for an imported author, by `sso:<author ID>`: created on first use, else
    * their name and avatar are replaced, their email when the line has one, and `lastSeenAt` rises.
    */
   private importCommenter(
-    siteId: string,
+    projectId: string,
     author: MockImportLine["author"],
     seenAt: number,
   ): MockCommenter {
@@ -3968,7 +3759,7 @@ export class MockCalmLensApi {
     const subject = author.id ? `sso:${author.id}` : `email:${author.email}`;
     const name = author.name || "Reader";
     const existing = [...this.commenters.values()].find(
-      (candidate) => candidate.siteId === siteId && candidate.subject === subject,
+      (candidate) => candidate.projectId === projectId && candidate.subject === subject,
     );
     if (existing) {
       existing.name = name;
@@ -3978,7 +3769,7 @@ export class MockCalmLensApi {
     }
     const commenter: MockCommenter = {
       id: this.createId("cmtr"),
-      siteId,
+      projectId,
       subject,
       name,
       email: author.email,
@@ -3998,23 +3789,24 @@ export class MockCalmLensApi {
     return { ...thread, commentCount };
   }
 
-  /** `GET /sites/:siteId/comment-threads`: newest first, by `status` and `key`. */
-  private listCommentThreads(siteId: string, query: URLSearchParams): CommentThreadPage {
-    const page = this.cursorPageQuery(query, ["status", "key"]);
+  /** `GET /projects/:projectId/comment-threads`: newest first, by `status` and `key`. */
+  private listCommentThreads(projectId: string, query: URLSearchParams): CommentThreadPage {
+    const page = this.cursorPageQuery(query, ["status", "key", "namespace"]);
     const status = query.get("status");
     if (status !== null && status !== "open" && status !== "closed")
       throw invalidField("validation/invalid-value", "status", status);
     const key = query.get("key")?.trim() ?? null;
     if (key !== null && !key) throw invalidField("validation/too-small", "key", key);
-    this.findSite(siteId);
+    const namespace = query.get("namespace")?.trim();
     const threads = [...this.commentThreads.values()].filter(
       (thread) =>
-        thread.siteId === siteId &&
+        thread.projectId === projectId &&
+        (namespace === undefined || thread.namespace === namespace) &&
         (status === null || thread.status === status) &&
         (key === null || thread.key === key),
     );
     const result = createPage(threads, page, {
-      scope: `comment-threads:${siteId}:${status ?? ""}:${key ?? ""}`,
+      scope: `comment-threads:${projectId}:${namespace ?? ""}:${status ?? ""}:${key ?? ""}`,
       fail: this.pageFailure,
     });
     return { ...result, items: result.items.map((thread) => this.toCommentThread(thread)) };
@@ -4048,7 +3840,7 @@ export class MockCalmLensApi {
       if (reply.parentId === comment.id && isVisibleStatus(reply.status)) replyCount += 1;
     return {
       id: comment.id,
-      siteId: comment.siteId,
+      projectId: comment.projectId,
       threadId: comment.threadId,
       parentId: comment.parentId,
       depth: comment.depth,
@@ -4073,8 +3865,8 @@ export class MockCalmLensApi {
     };
   }
 
-  /** `GET /sites/:siteId/comments`: newest first, in any status, by thread, author or status. */
-  private listComments(siteId: string, query: URLSearchParams): CommentPage {
+  /** `GET /projects/:projectId/comments`: newest first, in any status, by thread, author or status. */
+  private listComments(projectId: string, query: URLSearchParams): CommentPage {
     const page = this.cursorPageQuery(query, ["threadId", "authorId", "status"]);
     const threadId = query.get("threadId");
     const authorId = query.get("authorId");
@@ -4084,16 +3876,15 @@ export class MockCalmLensApi {
     if (authorId !== null && !isId(authorId, "cmtr"))
       throw invalidField("validation/invalid-format", "authorId", authorId);
     if (status !== null) checkEnum(status, "status", COMMENT_STATUSES);
-    this.findSite(siteId);
     const comments = [...this.comments.values()].filter(
       (comment) =>
-        comment.siteId === siteId &&
+        comment.projectId === projectId &&
         (threadId === null || comment.threadId === threadId) &&
         (authorId === null || comment.commenterId === authorId) &&
         (status === null || comment.status === status),
     );
     const result = createPage(comments, page, {
-      scope: `comments:${siteId}:${threadId ?? ""}:${authorId ?? ""}:${status ?? ""}`,
+      scope: `comments:${projectId}:${threadId ?? ""}:${authorId ?? ""}:${status ?? ""}`,
       fail: this.pageFailure,
     });
     return { ...result, items: result.items.map((comment) => this.toComment(comment)) };
@@ -4538,7 +4329,6 @@ export class MockCalmLensApi {
         facts: [
           assetNameFact(asset),
           { key: "asset-type", value: asset.type },
-          ...assetSiteFacts(asset),
           { key: "review-id", value: reviewId },
           { key: "automated-status", value: moderation.decision },
           { key: "review-reason", value: "reported" },
@@ -4574,7 +4364,6 @@ export class MockCalmLensApi {
         facts: [
           assetNameFact(asset),
           { key: "asset-type", value: asset.type },
-          ...assetSiteFacts(asset),
           { key: "review-id", value: entry.reviewId },
           { key: "note", value: entry.note },
           { key: "reporter-id", value: entry.reporterId },
@@ -4587,15 +4376,13 @@ export class MockCalmLensApi {
   /**
    * Like the API (listedAssetCondition): the trash is left out unless `trashed=true` lists only
    * it, and previous versions, replaced by a newer upload with their external ID, never listed.
-   * `siteId` (or the site of `/sites/:siteId/assets`) and `uploaderId` keep only the assets that
-   * came from that site or uploader.
    */
-  private async listAssets(query: URLSearchParams, siteParam?: string) {
+  private async listAssets(query: URLSearchParams) {
     const rawTrashed = query.get("trashed");
     if (rawTrashed !== null && rawTrashed !== "true" && rawTrashed !== "false")
       throw invalidField("validation/invalid-type", "trashed", rawTrashed);
     const trashed = rawTrashed === "true";
-    const { siteId, uploaderId } = this.assetSourceFilters(query, siteParam);
+    const { uploaderId } = this.assetSourceFilters(query);
     // Like the API (trashListCondition): the trash lists only the folders where the key holds
     // `assets:trash`, and is refused when it holds it nowhere.
     const folders = await this.databaseStorage.listFolders(this.projectId);
@@ -4614,7 +4401,6 @@ export class MockCalmLensApi {
         Boolean(asset.trashedAt) === trashed &&
         (!trashed || canTrash(asset.folderId ?? null)) &&
         !asset.replacedByAssetId &&
-        (siteId === null || asset.siteId === siteId) &&
         (uploaderId === null || asset.uploaderId === uploaderId),
     );
     const page = this.pageQuery(query);
@@ -4626,24 +4412,16 @@ export class MockCalmLensApi {
       throw error;
     }
     return createPage(assets, page, {
-      scope: JSON.stringify([this.projectId, siteId, uploaderId, filter ?? null, trashed]),
+      scope: JSON.stringify([this.projectId, uploaderId, filter ?? null, trashed]),
       fail: this.pageFailure,
     });
   }
 
-  /**
-   * The `siteId` and `uploaderId` an asset list or search keeps, like the API: IDs of their kind,
-   * and a site of the project's (`site/not-found` otherwise). A site route's site wins.
-   */
-  private assetSourceFilters(query: URLSearchParams, siteParam?: string) {
-    const siteId = siteParam ?? query.get("siteId");
+  private assetSourceFilters(query: URLSearchParams) {
     const uploaderId = query.get("uploaderId");
-    if (siteParam === undefined && siteId !== null && !isId(siteId, "site"))
-      throw invalidField("validation/invalid-format", "siteId", siteId);
     if (uploaderId !== null && !isId(uploaderId, "upl"))
       throw invalidField("validation/invalid-format", "uploaderId", uploaderId);
-    if (siteId !== null) this.findSite(siteId);
-    return { siteId, uploaderId };
+    return { uploaderId };
   }
 
   /**
@@ -4664,11 +4442,9 @@ export class MockCalmLensApi {
     if (pageSize < 1) throw invalidField("validation/too-small", "pageSize", pageSize);
     if (pageSize > MAX_SEARCH_PAGE_SIZE)
       throw invalidField("validation/too-big", "pageSize", pageSize);
-    const { siteId, uploaderId } = this.assetSourceFilters(params);
+    const { uploaderId } = this.assetSourceFilters(params);
     const assets = (await this.databaseStorage.listAssets(this.projectId)).filter(
-      (asset) =>
-        (siteId === null || asset.siteId === siteId) &&
-        (uploaderId === null || asset.uploaderId === uploaderId),
+      (asset) => uploaderId === null || asset.uploaderId === uploaderId,
     );
     const extractedTexts = new Map(
       await Promise.all(
@@ -5390,14 +5166,10 @@ export class MockCalmLensApi {
   }
 
   /**
-   * An API-key upload through an uploader, as the API applies it: the uploader gives the site,
-   * folder and visibility, which the upload can't change, and the processing options unless the
-   * upload sets its own, and refuses types and sizes it doesn't accept. Without an uploader, a
-   * `siteId` must name one of the project's sites.
+   * Apply uploader rules and the project default folder.
    */
   private applyUploader(fields: UploadFields): UploadFields {
     if (!fields.uploaderId) {
-      if (fields.siteId) this.findSite(fields.siteId);
       return fields;
     }
     const uploader = [...this.configuredUploaders.values()].find(
@@ -5405,12 +5177,6 @@ export class MockCalmLensApi {
     );
     if (!uploader) throw fail(API_ERROR_CODES.UPLOADER_NOT_FOUND);
     if (!uploader.enabled) throw fail(API_ERROR_CODES.UPLOADER_DISABLED);
-    const site = this.uploaderSite(uploader);
-    if (fields.siteId && fields.siteId !== site.id) {
-      throw fail(API_ERROR_CODES.UPLOADER_FIELD_NOT_ALLOWED, {
-        details: { field: "siteId" },
-      });
-    }
     if (uploader.folderId && fields.folderId && fields.folderId !== uploader.folderId) {
       throw fail(API_ERROR_CODES.UPLOADER_FIELD_NOT_ALLOWED, {
         details: { field: "folderId" },
@@ -5452,8 +5218,11 @@ export class MockCalmLensApi {
     }
     return {
       ...fields,
-      siteId: site.id,
-      folderId: uploader.folderId ?? fields.folderId ?? site.defaultFolderId ?? undefined,
+      folderId:
+        uploader.folderId ??
+        fields.folderId ??
+        this.platformSettings().defaultFolderId ??
+        undefined,
       visibility: uploader.visibility,
       processingOptions: {
         ...(fields.processingOptions ??
@@ -5463,13 +5232,6 @@ export class MockCalmLensApi {
           (uploader.processingOptions as UploadFields["processingOptions"])?.retainContent,
       },
     };
-  }
-
-  /** An uploader's site, which must still be the project's: uploads stop once it is deleted. */
-  private uploaderSite(uploader: Uploader): Site {
-    const site = this.sites.get(uploader.siteId);
-    if (!site) throw fail(API_ERROR_CODES.UPLOADER_NOT_FOUND);
-    return site;
   }
 
   private async storeAsset(fields: UploadFields, queue: boolean): Promise<Asset> {
@@ -5547,7 +5309,6 @@ export class MockCalmLensApi {
       parentId: fields.parentId ?? null,
       parentPages: [],
       folderId: fields.folderId ?? null,
-      siteId: fields.siteId ?? null,
       uploaderId: fields.uploaderId ?? null,
       createdAt: now,
       updatedAt: now,
@@ -6219,7 +5980,6 @@ export class MockCalmLensApi {
         assetId: asset.id,
         facts: [
           { key: "asset-type", value: asset.type },
-          ...assetSiteFacts(asset),
           assetNameFact(asset),
           { key: "file-format", value: asset.content.format ?? null },
         ],
@@ -6245,7 +6005,6 @@ export class MockCalmLensApi {
           facts: [
             assetNameFact(asset),
             { key: "asset-type", value: asset.type },
-            ...assetSiteFacts(asset),
             { key: "previous-status", value: "processing" },
             {
               key: "failure-reason",
@@ -6277,7 +6036,6 @@ export class MockCalmLensApi {
           { key: "flagged-categories", value: flaggedCategories },
           { key: "moderation-status", value: status },
           { key: "asset-type", value: asset.type },
-          ...assetSiteFacts(asset),
           assetNameFact(asset),
         ],
       } as MockEventInput,
@@ -6292,7 +6050,6 @@ export class MockCalmLensApi {
         facts: [
           { key: "flagged-categories", value: flaggedCategories },
           { key: "asset-type", value: asset.type },
-          ...assetSiteFacts(asset),
           assetNameFact(asset),
         ],
       } as MockEventInput,
@@ -6316,7 +6073,6 @@ export class MockCalmLensApi {
             { key: "distance", value: match.distance },
             { key: "match-action", value: match.action },
             { key: "asset-type", value: asset.type },
-            ...assetSiteFacts(asset),
             assetNameFact(asset),
           ],
         } as MockEventInput,
@@ -6419,7 +6175,6 @@ export class MockCalmLensApi {
               : { url: `https://calmlens.com/go/asset/${asset.id}` }),
           },
           { key: "asset-type", value: asset.type },
-          ...assetSiteFacts(asset),
           ...(batchId ? [{ key: "batch-id", value: batchId }] : []),
           ...(replacedByAssetId
             ? [
@@ -6438,14 +6193,10 @@ export class MockCalmLensApi {
 
   // ---- Uploaders (app clients) --------------------------------------------------------
 
-  /**
-   * `GET /uploaders/:id/theme`: the theme of the uploader's site. An uploader the mock wasn't
-   * given has no site, so the default theme; the mock loads no fonts.
-   */
   private uploaderTheme(uploaderId: string): { theme: SiteTheme; font: null } {
     const configured = [...this.configuredUploaders.values()].find(({ id }) => id === uploaderId);
-    const site = configured ? this.sites.get(configured.siteId) : undefined;
-    return { theme: site?.theme ?? DEFAULT_SITE_THEME, font: null };
+    const settings = configured ? this.platformSettings() : undefined;
+    return { theme: settings?.theme ?? DEFAULT_SITE_THEME, font: null };
   }
 
   /**
@@ -6507,13 +6258,8 @@ export class MockCalmLensApi {
     }
     if (request.method !== "POST") throw new ApiFailure(404, "not-found", "No such route");
     if (configured && !configured.enabled) throw fail(API_ERROR_CODES.UPLOADER_DISABLED);
-    // A configured uploader's uploads come from its site, into its site's default folder unless
-    // the uploader has its own.
-    const site = configured ? this.uploaderSite(configured) : undefined;
+    const settings = configured ? this.platformSettings() : undefined;
     const fields = this.uploadFields(request);
-    if (fields.siteId && fields.siteId !== site?.id) {
-      throw fail(API_ERROR_CODES.UPLOADER_FIELD_NOT_ALLOWED, { details: { field: "siteId" } });
-    }
     const token = request.headers.get("authorization");
     if (uploader.access === "token" && !token) throw fail(API_ERROR_CODES.UPLOADER_TOKEN_REQUIRED);
     const claims = token ? decodeUploadToken(token.replace(/^Bearer /, ""))?.claims : undefined;
@@ -6585,9 +6331,8 @@ export class MockCalmLensApi {
       authorId: tokenAuthorId,
       parentId: tokenParentId,
       uploaderId,
-      siteId: site?.id,
       visibility: uploader.visibility ?? "public",
-      folderId: uploader.folderId ?? site?.defaultFolderId ?? undefined,
+      folderId: uploader.folderId ?? settings?.defaultFolderId ?? undefined,
       processingOptions: {
         ...(uploader.processingOptions?.features && {
           features: uploader.processingOptions.features,
@@ -6836,20 +6581,10 @@ export class MockCalmLensApi {
   private projectSettingsValues: Record<string, unknown> = {};
   private metadataFieldList: Record<string, unknown>[] = [];
 
-  /**
-   * A page of the project's uploaders, oldest first unless `sort` says otherwise; with `siteId`
-   * (or the site of `/sites/:siteId/uploaders`), only the site's.
-   */
-  private listUploaders(query: URLSearchParams, siteParam?: string): UploaderPage {
-    const siteId = siteParam ?? query.get("siteId");
-    if (siteParam === undefined && siteId !== null && !isId(siteId, "site"))
-      throw invalidField("validation/invalid-format", "siteId", siteId);
-    if (siteId !== null) this.findSite(siteId);
-    const uploaders = [...this.configuredUploaders.values()].filter(
-      (uploader) => siteId === null || uploader.siteId === siteId,
-    );
+  private listUploaders(query: URLSearchParams): UploaderPage {
+    const uploaders = [...this.configuredUploaders.values()];
     return createPage(uploaders, this.pageQuery(query), {
-      scope: `uploaders:${this.projectId}:${siteId ?? ""}`,
+      scope: `uploaders:${this.projectId}`,
       fail: this.pageFailure,
       defaultSort: [{ field: "createdAt", direction: "asc" }],
     });
@@ -6882,10 +6617,6 @@ export class MockCalmLensApi {
           undefined,
           "too-long",
         );
-      if (typeof definition.siteId !== "string")
-        throw invalidField("validation/invalid-type", `${path}.siteId`, definition.siteId);
-      if (!isId(definition.siteId, "site"))
-        throw invalidField("validation/invalid-format", `${path}.siteId`, definition.siteId);
       const existing = this.configuredUploaders.get(definition.key);
       if (definition.revision !== undefined && definition.revision !== (existing?.revision ?? 0))
         throw fail(API_ERROR_CODES.UPLOADER_REVISION_CONFLICT, {
@@ -6895,7 +6626,6 @@ export class MockCalmLensApi {
         Array.isArray(value) && value.length ? [...new Set(value as string[])] : null;
       const values = {
         key: definition.key,
-        siteId: definition.siteId as string,
         name: definition.name,
         access: definition.access ?? "token",
         enabled: definition.enabled ?? true,
@@ -6911,8 +6641,6 @@ export class MockCalmLensApi {
       } as const;
       if (values.access === "anyone" && !values.dailyUploadLimit)
         throw fail(API_ERROR_CODES.UPLOADER_DAILY_LIMIT_REQUIRED);
-      // Like the API, an uploader belongs to one of the project's sites.
-      if (!this.sites.has(values.siteId)) throw fail(API_ERROR_CODES.UPLOADER_INVALID_SITE);
       return { existing, values };
     });
     return {

@@ -1,5 +1,5 @@
-// The media picker's browser API client: lists a site's assets and folders with a picker token,
-// a short-lived, read-only grant your server creates for one site (`sites.createPickerToken`).
+// The media picker's browser API client: lists a project's assets and folders with a picker token,
+// a short-lived, read-only grant your server creates for one project (`projects.createPickerToken`).
 // No API key reaches the browser. The shapes are the API's own (shared/PickerApi.ts).
 
 import type { PickerPage } from "../../contract/PickerApi.js";
@@ -37,15 +37,15 @@ export type PickerFetch = (url: string, init: RequestInit) => Promise<Response>;
 export type PickerTokenSource = () => string | Promise<string>;
 
 export interface PickerApiOptions {
-  /** The site's ID, `site_…`. */
-  siteId: string;
+  /** The project's ID, `proj_…`. */
+  projectId: string;
   /** A picker token from your server. Pass `getToken` or `tokenUrl` too, to renew it. */
   token?: string;
   /** Returns a fresh picker token, called first when there is no `token` and once it expires. */
   getToken?: PickerTokenSource;
   /**
-   * An endpoint on your server that returns `{ token }`. It receives a `POST` with the site's
-   * `{ siteId }` as JSON. Use `getToken` instead for anything more custom.
+   * An endpoint on your server that returns `{ token }`. It receives a `POST` with the project's
+   * `{ projectId }` as JSON. Use `getToken` instead for anything more custom.
    */
   tokenUrl?: string;
   /** The API's base URL, `https://api.calmlens.com/v1` by default. */
@@ -64,8 +64,8 @@ export interface PickerQuery {
 }
 
 /** The browser route the picker lists from, beneath the API's base URL. */
-export const pickerAssetsPath = (siteId: string) =>
-  `/sites/${encodeURIComponent(siteId)}/picker/assets`;
+export const pickerAssetsPath = (projectId: string) =>
+  `/projects/${encodeURIComponent(projectId)}/picker/assets`;
 
 const REFRESHABLE = new Set(["picker/token-expired", "picker/token-invalid"]);
 
@@ -87,13 +87,13 @@ export class PickerApi {
 
   async #freshToken(): Promise<string> {
     this.#pendingToken ??= (async () => {
-      const { getToken, tokenUrl, siteId } = this.#options;
+      const { getToken, tokenUrl, projectId } = this.#options;
       if (getToken) return await getToken();
       if (!tokenUrl) throw new PickerApiError("picker/token-missing", "No picker token");
       const response = await this.#fetch(tokenUrl, {
         method: "POST",
         headers: tokenRequestHeaders(tokenUrl),
-        body: JSON.stringify({ siteId }),
+        body: JSON.stringify({ projectId }),
         credentials: "same-origin",
       });
       const body = (await response.json().catch(() => ({}))) as { token?: unknown };
@@ -115,7 +115,7 @@ export class PickerApi {
   /** One page of assets and the folder's subfolders. */
   async list(query: PickerQuery, signal?: AbortSignal): Promise<PickerPage> {
     const base = (this.#options.baseUrl ?? DEFAULT_PICKER_BASE_URL).replace(/\/+$/, "");
-    const url = new URL(`${base}${pickerAssetsPath(this.#options.siteId)}`);
+    const url = new URL(`${base}${pickerAssetsPath(this.#options.projectId)}`);
     const search = query.search?.trim();
     if (search) url.searchParams.set("search", search);
     else url.searchParams.set("folder", query.folder ?? "/");

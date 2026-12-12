@@ -1,11 +1,10 @@
 import "./Classification-YBLdJwlQ.js";
 import "./SharedConstants-nmG_MDER.js";
-import "./Uploader-DQ9SKySr.js";
+import "./Uploader-BDqwKDwm.js";
 import * as zod from "zod";
 declare const PUBLIC_UPLOADER_SCHEMA: zod.ZodObject<{
   id: zod.ZodString;
   projectId: zod.ZodString;
-  siteId: zod.ZodString;
   createdByUserId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
   key: zod.ZodString;
   revision: zod.ZodNumber;
@@ -64,7 +63,6 @@ declare const PUBLIC_UPLOADER_SCHEMA: zod.ZodObject<{
 declare const ENSURE_UPLOADER_SCHEMA: zod.ZodObject<{
   key: zod.ZodString;
   revision: zod.ZodOptional<zod.ZodNumber>;
-  siteId: zod.ZodString;
   name: zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>;
   access: zod.ZodDefault<zod.ZodEnum<{
     anyone: "anyone";

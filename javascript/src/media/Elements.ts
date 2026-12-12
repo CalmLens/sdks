@@ -263,16 +263,16 @@ export class CalmLensVideoElement extends BaseElement {
 }
 
 /**
- * `<calmlens-media-picker site="site_…" token-url="/api/picker-token">` lists a site's folders
+ * `<calmlens-media-picker project="proj_…" token-url="/api/picker-token">` lists a project's folders
  * and assets for your users to choose from, and dispatches `calmlens-select` with the chosen
- * assets (`{ id, url, … }[]`). Attributes: `site`, `token`, `token-url`, `multiple`,
+ * assets (`{ id, url, … }[]`). Attributes: `project`, `token`, `token-url`, `multiple`,
  * `max-selected`, `accept`, `folder` and `base-url`. Properties: `getToken`, `messages`, `theme`,
  * `fetch` and `selected`. Also dispatches `calmlens-cancel` (from the cancel button, shown when
  * `cancelable` is set) and `calmlens-selection-change`.
  */
 export class CalmLensMediaPickerElement extends BaseElement {
   static observedAttributes = [
-    "site",
+    "project",
     "token",
     "token-url",
     "multiple",
@@ -315,7 +315,7 @@ export class CalmLensMediaPickerElement extends BaseElement {
     this.#update();
   }
 
-  /** The site's theme, as the comments widget takes it. */
+  /** The project's theme, as the comments widget takes it. */
   get theme(): SiteTheme | null | undefined {
     return this.#theme;
   }
@@ -341,7 +341,7 @@ export class CalmLensMediaPickerElement extends BaseElement {
     const emit = (name: string, detail?: unknown) =>
       this.dispatchEvent(new CustomEvent(name, { detail, bubbles: true }));
     return {
-      site: this.getAttribute("site") ?? "",
+      project: this.getAttribute("project") ?? "",
       initialPage: this.initialPage,
       token: this.getAttribute("token") ?? undefined,
       tokenUrl: this.getAttribute("token-url") ?? undefined,
@@ -376,7 +376,7 @@ export class CalmLensMediaPickerElement extends BaseElement {
   }
 
   #update() {
-    if (!this.isConnected || !this.getAttribute("site")) return;
+    if (!this.isConnected || !this.getAttribute("project")) return;
     if (this.#picker) this.#picker.update(this.#options());
     else {
       this.#picker = createMediaPicker(this, this.#options());

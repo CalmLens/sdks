@@ -35,13 +35,13 @@ export interface CalmLensCommentsEvents {
   "calmlens-count-change": number;
   /** The thread couldn't load; `detail` is the error, with its `code`. */
   "calmlens-load-error": CommentsApiError;
-  /** The reader pressed Sign in on a site whose readers sign in through your page. */
+  /** The reader pressed Sign in on a project whose readers sign in through your page. */
   "calmlens-sign-in-request": undefined;
 }
 
 /**
- * `<calmlens-comments site="site_…" thread="article-1842">` shows a page's comment thread.
- * Attributes: `site`, `thread`, `url` and `page-title` (the page's, for reply emails), `token` (a
+ * `<calmlens-comments project="proj_…" thread="article-1842">` shows a page's comment thread.
+ * Attributes: `project`, `thread`, `namespace`, `url` and `page-title` (the page's, for reply emails), `token` (a
  * commenter token your server signed), `sort`, `base-url`, `cdn-base-url` and `no-live`.
  * Set the `getToken` and `messages` properties from script. It dispatches
  * `calmlens-comment-posted`, `calmlens-session-change`, `calmlens-count-change`,
@@ -49,8 +49,9 @@ export interface CalmLensCommentsEvents {
  */
 export class CalmLensCommentsElement extends BaseElement {
   static observedAttributes = [
-    "site",
+    "project",
     "thread",
+    "namespace",
     "url",
     "page-title",
     "token",
@@ -149,13 +150,14 @@ export class CalmLensCommentsElement extends BaseElement {
   }
 
   #render() {
-    const site = this.getAttribute("site");
+    const project = this.getAttribute("project");
     const thread = this.getAttribute("thread");
-    if (!this.isConnected || !site || !thread) return;
+    if (!this.isConnected || !project || !thread) return;
     const attribute = (name: string) => this.getAttribute(name) || undefined;
     const options: CommentsWidgetOptions = {
-      site,
+      project,
       thread,
+      namespace: this.getAttribute("namespace") ?? undefined,
       url: attribute("url"),
       title: attribute("page-title"),
       token: attribute("token"),

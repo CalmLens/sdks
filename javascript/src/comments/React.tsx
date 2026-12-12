@@ -64,14 +64,16 @@ export function CalmLensComments(props: CalmLensCommentsProps) {
     () =>
       initialPage && {
         page: initialPage,
-        site: props.site,
+        project: props.project,
+        namespace: props.namespace,
         thread: props.thread,
         sort: props.sort,
       },
   );
   const showing =
     preview &&
-    preview.site === props.site &&
+    preview.project === props.project &&
+    preview.namespace === props.namespace &&
     preview.thread === props.thread &&
     preview.sort === props.sort;
   const root = useRef<HTMLDivElement>(null);
@@ -89,7 +91,7 @@ export function CalmLensComments(props: CalmLensCommentsProps) {
       widget.current = undefined;
     };
   }, []);
-  // Every render: the thread loads again only when the site, thread or sort changed.
+  // Every render: the thread loads again only when the project, thread or sort changed.
   useEffect(() => widget.current?.update(latest.current));
 
   return (

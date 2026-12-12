@@ -725,14 +725,9 @@ const PUBLIC_ERROR_CODES = {
 		defaultMessage: "Give `statusUntil` as a future time for a suspended author, optionally for a watched one, and not for an active or banned one.",
 		status: 422
 	}),
-	SITE_NOT_FOUND: new ErrorCode({
-		id: "site/not-found",
-		defaultMessage: "Site not found. Check the site ID in the portal.",
-		status: 404
-	}),
 	HUMAN_CHECK_REQUIRED: new ErrorCode({
 		id: "human-check/required",
-		defaultMessage: "This site checks visitors are people before they comment or upload. Run the human check for `details.action`, exchange its token for a pass and retry with the pass.",
+		defaultMessage: "This project checks visitors are people before they comment or upload. Run the human check for `details.action`, exchange its token for a pass and retry with the pass.",
 		status: 403
 	}),
 	TURNSTILE_FAILED: new ErrorCode({
@@ -745,9 +740,9 @@ const PUBLIC_ERROR_CODES = {
 		defaultMessage: "The human check can't be verified right now. Retry shortly.",
 		status: 503
 	}),
-	SITE_CHANGED: new ErrorCode({
-		id: "site/changed",
-		defaultMessage: "The site changed after you read it. Read it again and retry with its new `revision`.",
+	PROJECT_PLATFORM_SETTINGS_CHANGED: new ErrorCode({
+		id: "project/platform-settings-changed",
+		defaultMessage: "The platform settings changed after you read it. Read them again and retry with their new `revision`.",
 		status: 409
 	}),
 	CUSTOM_DOMAIN_NOT_FOUND: new ErrorCode({
@@ -770,24 +765,19 @@ const PUBLIC_ERROR_CODES = {
 		defaultMessage: "Custom domains can't be set up right now. Try again later.",
 		status: 503
 	}),
-	SITE_LIMIT_REACHED: new ErrorCode({
-		id: "site/limit-reached",
-		defaultMessage: "This project has the most sites it can have. Delete one you no longer use.",
-		status: 409
-	}),
-	SITE_ORIGIN_NOT_ALLOWED: new ErrorCode({
-		id: "site/origin-not-allowed",
-		defaultMessage: "This page's origin isn't one of the site's origins, or the request came from an app and the site doesn't accept apps. Add the origin, or turn on native apps, in the site's settings.",
+	PROJECT_ORIGIN_NOT_ALLOWED: new ErrorCode({
+		id: "project/origin-not-allowed",
+		defaultMessage: "This page's origin isn't one of the project's origins, or the request came from an app and the project doesn't accept apps. Add the origin, or turn on native apps, in the project's settings.",
 		status: 403
 	}),
 	PICKER_TOKEN_REQUIRED: new ErrorCode({
 		id: "picker/token-required",
-		defaultMessage: "The media picker needs a picker token. Create one on your server with sites.createPickerToken and send it as `Authorization: Bearer <token>`.",
+		defaultMessage: "The media picker needs a picker token. Create one on your server with projects.createPickerToken and send it as `Authorization: Bearer <token>`.",
 		status: 401
 	}),
 	PICKER_TOKEN_INVALID: new ErrorCode({
 		id: "picker/token-invalid",
-		defaultMessage: "The picker token isn't valid for this site, or the API key or member it acts for can no longer see these assets. Create a new one on your server.",
+		defaultMessage: "The picker token isn't valid for this project, or the API key or member it acts for can no longer see these assets. Create a new one on your server.",
 		status: 401
 	}),
 	PICKER_TOKEN_EXPIRED: new ErrorCode({
@@ -802,7 +792,7 @@ const PUBLIC_ERROR_CODES = {
 	}),
 	COMMENTS_DISABLED: new ErrorCode({
 		id: "comments/disabled",
-		defaultMessage: "Comments are switched off for this site.",
+		defaultMessage: "Comments are switched off for this project.",
 		status: 403
 	}),
 	COMMENT_THREAD_NOT_FOUND: new ErrorCode({
@@ -857,7 +847,7 @@ const PUBLIC_ERROR_CODES = {
 	}),
 	COMMENTER_TOKEN_INVALID: new ErrorCode({
 		id: "commenter/token-invalid",
-		defaultMessage: "The commenter token isn't valid for this site. Sign it with an active API key of the site's project.",
+		defaultMessage: "The commenter token isn't valid for this project. Sign it with an active API key of the project.",
 		status: 401
 	}),
 	COMMENTER_TOKEN_EXPIRED: new ErrorCode({
@@ -867,12 +857,12 @@ const PUBLIC_ERROR_CODES = {
 	}),
 	COMMENTER_ERASED: new ErrorCode({
 		id: "commenter/erased",
-		defaultMessage: "This reader's profile on the site was deleted, so a silent sign-in doesn't bring it back. Sign them in when they ask to.",
+		defaultMessage: "This reader's profile on the project was deleted, so a silent sign-in doesn't bring it back. Sign them in when they ask to.",
 		status: 409
 	}),
 	COMMENTER_SIGN_IN_DISABLED: new ErrorCode({
 		id: "commenter/sign-in-disabled",
-		defaultMessage: "This site doesn't let readers sign in this way.",
+		defaultMessage: "This project doesn't let readers sign in this way.",
 		status: 403
 	}),
 	COMMENTER_EMAIL_CODE_INVALID: new ErrorCode({
@@ -882,22 +872,22 @@ const PUBLIC_ERROR_CODES = {
 	}),
 	COMMENTER_RESTRICTED: new ErrorCode({
 		id: "commenter/restricted",
-		defaultMessage: "You can't comment on this site right now.",
+		defaultMessage: "You can't comment on this project right now.",
 		status: 403
 	}),
 	COMMENTER_AVATAR_UPLOADS_DISABLED: new ErrorCode({
 		id: "commenter-avatar/uploads-disabled",
-		defaultMessage: "This site doesn't let readers upload a picture.",
+		defaultMessage: "This project doesn't let readers upload a picture.",
 		status: 403
 	}),
 	COMMENT_ATTACHMENTS_DISABLED: new ErrorCode({
 		id: "comment-attachments/disabled",
-		defaultMessage: "This site doesn't let readers attach pictures or videos to comments.",
+		defaultMessage: "This project doesn't let readers attach pictures or videos to comments.",
 		status: 403
 	}),
 	COMMENT_ATTACHMENTS_NOT_FOUND: new ErrorCode({
 		id: "comment-attachments/not-found",
-		defaultMessage: "Those attachments weren't found. Use the `bundleId` Create Comment Attachments gave the signed-in reader on this site.",
+		defaultMessage: "Those attachments weren't found. Use the `bundleId` Create Comment Attachments gave the signed-in reader on this project.",
 		status: 404
 	}),
 	COMMENT_ATTACHMENTS_TOO_MANY: new ErrorCode({
@@ -947,7 +937,7 @@ const PUBLIC_ERROR_CODES = {
 	}),
 	POLICY_REVISION_CONFLICT: new ErrorCode({
 		id: "policy/revision-conflict",
-		defaultMessage: "The policy changed. Retrieve it again and retry with its current revision.",
+		defaultMessage: "The policy changed. Retrieve them again and retry with their current revision.",
 		status: 409
 	}),
 	POLICY_PROJECTS_CHANGED: new ErrorCode({
@@ -1017,7 +1007,7 @@ const PUBLIC_ERROR_CODES = {
 	}),
 	UPLOADER_ORIGIN_NOT_ALLOWED: new ErrorCode({
 		id: "uploader/origin-not-allowed",
-		defaultMessage: "This site isn't allowed to upload through this uploader.",
+		defaultMessage: "This project isn't allowed to upload through this uploader.",
 		status: 403
 	}),
 	UPLOADER_FIELD_NOT_ALLOWED: new ErrorCode({
@@ -1027,7 +1017,7 @@ const PUBLIC_ERROR_CODES = {
 	}),
 	UPLOADER_REVISION_CONFLICT: new ErrorCode({
 		id: "uploader/revision-conflict",
-		defaultMessage: "The uploader changed, or was created or deleted, since you read it. Retrieve it again and retry with its current revision.",
+		defaultMessage: "The uploader changed, or was created or deleted, since you read it. Retrieve them again and retry with their current revision.",
 		status: 409
 	}),
 	UPLOADER_KEY_TAKEN: new ErrorCode({
@@ -1043,11 +1033,6 @@ const PUBLIC_ERROR_CODES = {
 	UPLOADER_INVALID_FOLDER: new ErrorCode({
 		id: "uploader/invalid-folder",
 		defaultMessage: "The folder isn't in this project. Choose a folder from this project and try again.",
-		status: 400
-	}),
-	UPLOADER_INVALID_SITE: new ErrorCode({
-		id: "uploader/invalid-site",
-		defaultMessage: "The site isn't in this project. Choose one of the project's sites and try again.",
 		status: 400
 	}),
 	UPLOADER_INVALID_POLICY: new ErrorCode({

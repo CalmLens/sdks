@@ -203,7 +203,6 @@ const uploaderValues = (definition: Omit<UploaderDefinition, "revision">) => {
   const list = (value: string[] | null | undefined) => (value?.length ? [...new Set(value)] : null);
   return {
     key: definition.key,
-    siteId: definition.siteId,
     name: definition.name,
     access: definition.access ?? "token",
     enabled: definition.enabled ?? true,

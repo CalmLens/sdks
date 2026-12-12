@@ -25,12 +25,12 @@ const isEmailAddress = (value: string): boolean =>
  */
 export const signCommenterTokenWithApiKey = async (
   apiKey: string,
-  options: SignCommenterTokenOptions,
+  options: SignCommenterTokenOptions & { projectId: string },
   { now = Date.now() }: { now?: number } = {},
 ): Promise<SignedCommenterToken> => {
   if (!options || typeof options !== "object") throw invalidArgument("Options are required");
-  const { siteId, user, expiresInSeconds = COMMENTER_TOKEN_DEFAULT_TTL_SECONDS } = options;
-  if (typeof siteId !== "string" || !siteId) throw invalidArgument("siteId is required");
+  const { projectId, user, expiresInSeconds = COMMENTER_TOKEN_DEFAULT_TTL_SECONDS } = options;
+  if (typeof projectId !== "string" || !projectId) throw invalidArgument("projectId is required");
   if (!user || typeof user !== "object") throw invalidArgument("user is required");
   if (typeof user.id !== "string" || !user.id || user.id.length > 256)
     throw invalidArgument("user.id must be a string of 1 to 256 characters");
@@ -49,7 +49,7 @@ export const signCommenterTokenWithApiKey = async (
     throw invalidArgument("user.email must be an email address");
   const token = await signCommenterToken({
     apiKey,
-    siteId,
+    projectId,
     user: {
       id: user.id,
       name: user.name,

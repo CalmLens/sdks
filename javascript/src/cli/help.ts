@@ -69,11 +69,11 @@ rest, spent outside CalmLens: a baseline for your network.`,
   },
   comments: {
     usage:
-      "calmlens comments import --site <siteId> --from openweb|disqus|wordpress <file>... [--classify] [--update] [--truncate]",
-    description: `Import comments into a CalmLens Comments site from an OpenWeb export (CSV; give
+      "calmlens comments import --from openweb|disqus|wordpress <file>... [--classify] [--update] [--truncate]",
+    description: `Import comments into a CalmLens project from an OpenWeb export (CSV; give
 each export window's file), a Disqus export (XML) or a WordPress export (WXR),
 parents before replies, in batches of up to 1,000 (100 with --classify).
-Comments the site already has are skipped, or corrected with --update. A
+Comments the project already has are skipped, or corrected with --update. A
 comment over 5,000 characters stops the import before anything is sent, unless
 --truncate cuts it to fit; a comment with no text becomes a deleted placeholder.
 Progress is saved beside the first file, so running the same command again
@@ -142,11 +142,6 @@ const OPTIONS: CliOption[] = [
     flag: "--test-key <key>",
     description: "Project's test input key (default: $CALMLENS_TEST_INPUT_KEY)",
     commands: ["trigger"],
-  },
-  {
-    flag: "--site <siteId>",
-    description: "The CalmLens Comments site to import into",
-    commands: ["comments"],
   },
   {
     flag: "--from <source>",

@@ -22,7 +22,6 @@ declare const ASSET_SEARCH_QUERY_SCHEMA: zod.ZodObject<{
     keyword: "keyword";
     semantic: "semantic";
   }>>;
-  siteId: zod.ZodOptional<zod.ZodString>;
   uploaderId: zod.ZodOptional<zod.ZodString>;
 }, zod.core.$strip>;
 declare const ASSET_SEARCH_RESULT_SCHEMA: zod.ZodObject<{
@@ -31,7 +30,6 @@ declare const ASSET_SEARCH_RESULT_SCHEMA: zod.ZodObject<{
     projectId: zod.ZodString;
     parentId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     folderId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
-    siteId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     uploaderId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     trashedAt: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
     versionExternalId: zod.ZodOptional<zod.ZodNullable<zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>>>;

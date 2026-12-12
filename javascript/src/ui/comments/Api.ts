@@ -1,5 +1,5 @@
-// The comments widget's browser API client: every request under `/v1/comment-sites/:siteId`, sent
-// without an API key (the site's origins are checked instead) and with the commenter's session
+// The comments widget's browser API client: every request under `/v1/comment-projects/:projectId`, sent
+// without an API key (the project's origins are checked instead) and with the commenter's session
 // where one is needed.
 
 import type {
@@ -66,7 +66,8 @@ export const humanCheckRequired = (error: unknown): HumanCheckRequiredDetails | 
 export type CommentsFetch = (url: string, init: RequestInit) => Promise<Response>;
 
 export interface CommentsApiOptions {
-  siteId: string;
+  projectId: string;
+  namespace?: string;
   /** The API's base URL, `https://api.calmlens.com/v1` by default. */
   baseUrl?: string;
   /** The `fetch` to call, such as a test's. Defaults to the global one. */
@@ -94,7 +95,8 @@ interface RequestOptions {
 const apiOrigin = (baseUrl: string) => baseUrl.replace(/\/+$/, "").replace(/\/v1$/, "");
 
 export class CommentsApi {
-  readonly siteId: string;
+  readonly projectId: string;
+  readonly namespace?: string;
   readonly origin: string;
   readonly paths: ReturnType<typeof commentWidgetPaths>;
   /** The commenter's session token, sent as `Authorization: Bearer`. */
@@ -105,9 +107,10 @@ export class CommentsApi {
   readonly #timeoutMs: number;
 
   constructor(options: CommentsApiOptions) {
-    this.siteId = options.siteId;
+    this.projectId = options.projectId;
+    this.namespace = options.namespace;
     this.origin = apiOrigin(options.baseUrl ?? DEFAULT_COMMENTS_BASE_URL);
-    this.paths = commentWidgetPaths(options.siteId);
+    this.paths = commentWidgetPaths(options.projectId);
     this.#fetch = options.fetch ?? ((url, init) => globalThis.fetch(url, init));
     this.#timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   }
@@ -196,6 +199,7 @@ export class CommentsApi {
     parentId?: string;
   }): Promise<WidgetCommentPage> {
     const query: [string, string][] = [["thread", options.thread]];
+    if (this.namespace) query.push(["namespace", this.namespace]);
     if (options.sort) query.push(["sort", options.sort]);
     if (options.cursor) query.push(["cursor", options.cursor]);
     if (options.parentId) query.push(["parentId", options.parentId]);
@@ -203,7 +207,7 @@ export class CommentsApi {
   }
 
   postComment(body: {
-    thread: { key: string; url?: string; title?: string };
+    thread: { key: string; namespace?: string; url?: string; title?: string };
     parentId?: string;
     body: string;
     /** The bundle `startAttachments` returned, once its pictures and videos have uploaded. */
@@ -212,7 +216,9 @@ export class CommentsApi {
     const pass =
       this.humanPass && this.humanPass.expiresAt > Date.now() ? this.humanPass : undefined;
     return this.#request("POST", this.paths.comments, {
-      body,
+      body: this.namespace
+        ? { ...body, thread: { ...body.thread, namespace: this.namespace } }
+        : body,
       session: true,
       headers: pass ? { [HUMAN_PASS_HEADER]: pass.pass } : {},
     });
@@ -263,7 +269,12 @@ export class CommentsApi {
       const result = await this.#request<{ counts: Record<string, number> }>(
         "GET",
         this.paths.counts,
-        { query: batch.map((key) => ["thread", key]) },
+        {
+          query: [
+            ...batch.map((key): [string, string] => ["thread", key]),
+            ...(this.namespace ? [["namespace", this.namespace] as [string, string]] : []),
+          ],
+        },
       );
       Object.assign(counts, result.counts);
     }
@@ -274,6 +285,7 @@ export class CommentsApi {
   liveUrl(thread: string): string {
     const url = new URL(`${this.origin}${this.paths.live}`);
     url.searchParams.set("thread", thread);
+    if (this.namespace) url.searchParams.set("namespace", this.namespace);
     url.protocol = url.protocol === "http:" ? "ws:" : "wss:";
     return url.href;
   }
@@ -327,7 +339,7 @@ export class CommentsApi {
   }
 
   /**
-   * Starts a comment's pictures and videos: a bundle they upload into, through the site's
+   * Starts a comment's pictures and videos: a bundle they upload into, through the project's
    * attachment uploader, with one upload token per file. Post the comment with the bundle's ID.
    */
   startAttachments(): Promise<{
@@ -339,7 +351,7 @@ export class CommentsApi {
     return this.#request("POST", this.paths.commentAttachments, { session: true });
   }
 
-  /** An upload token for one picture through the site's avatar uploader. */
+  /** An upload token for one picture through the project's avatar uploader. */
   avatarUploadToken(): Promise<{ token: string; uploaderId: string; expiresAt: number }> {
     return this.#request("POST", this.paths.avatarUploadToken, { session: true });
   }
@@ -357,7 +369,7 @@ export class CommentsApi {
 
 /**
  * Comment counts for an article list, by thread key: `{ "article-1842": 12 }`. Threads nobody
- * has commented on count 0. Each call counts as thread loads for the site's project.
+ * has commented on count 0. Each call counts as thread loads for the project.
  */
 export const getCommentCounts = async (
   options: CommentsApiOptions & { threads: readonly string[] },

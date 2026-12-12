@@ -10,7 +10,6 @@ declare const GET_SIMILAR_ASSETS_QUERY_SCHEMA: zod.ZodObject<{
     duplicates: "duplicates";
     similar: "similar";
   }>>;
-  siteId: zod.ZodOptional<zod.ZodString>;
   pageSize: zod.ZodDefault<zod.ZodCoercedNumber<unknown>>;
 }, zod.core.$strip>;
 type GetSimilarAssetsQuery = zod.input<typeof GET_SIMILAR_ASSETS_QUERY_SCHEMA>;
@@ -20,7 +19,6 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
     projectId: zod.ZodString;
     parentId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     folderId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
-    siteId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     uploaderId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
     trashedAt: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
     versionExternalId: zod.ZodOptional<zod.ZodNullable<zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>>>;
@@ -6023,7 +6021,6 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
       projectId: zod.ZodString;
       parentId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
       folderId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
-      siteId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
       uploaderId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
       trashedAt: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
       versionExternalId: zod.ZodOptional<zod.ZodNullable<zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>>>;

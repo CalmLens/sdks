@@ -35,8 +35,6 @@ declare const ACTION_SCHEMA: zod.ZodEnum<{
   "reviews:write": "reviews:write";
   "settings:read": "settings:read";
   "settings:write": "settings:write";
-  "sites:read": "sites:read";
-  "sites:write": "sites:write";
   "uploaders:read": "uploaders:read";
   "uploaders:write": "uploaders:write";
 }>;
@@ -77,8 +75,6 @@ declare const GRANT_SCHEMA: zod.ZodObject<{
     "reviews:write": "reviews:write";
     "settings:read": "settings:read";
     "settings:write": "settings:write";
-    "sites:read": "sites:read";
-    "sites:write": "sites:write";
     "uploaders:read": "uploaders:read";
     "uploaders:write": "uploaders:write";
   }>>;
@@ -121,8 +117,6 @@ declare const GRANTS_SCHEMA: zod.ZodArray<zod.ZodObject<{
     "reviews:write": "reviews:write";
     "settings:read": "settings:read";
     "settings:write": "settings:write";
-    "sites:read": "sites:read";
-    "sites:write": "sites:write";
     "uploaders:read": "uploaders:read";
     "uploaders:write": "uploaders:write";
   }>>;

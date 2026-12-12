@@ -39,8 +39,9 @@ export { createCommentsWidget } from "./Widget";
 
 /** Every option the comments widget reads; the bindings pass anything else to the element. */
 export const COMMENTS_OPTION_NAMES = [
-  "site",
+  "project",
   "thread",
+  "namespace",
   "url",
   "title",
   "token",

@@ -12,7 +12,7 @@ declare const SITE_THEME_SCHEMA: zod.ZodObject<{
   fontFamily: zod.ZodNullable<zod.ZodString>;
 }, zod.core.$strict>;
 type SiteTheme = zod.infer<typeof SITE_THEME_SCHEMA>;
-/** Theme values to change: anything left out stays as it is (or takes its default on a new site). */
+/** Theme values to change: anything left out stays as it is (or takes its default on a new project). */
 declare const SITE_THEME_UPDATE_SCHEMA: zod.ZodObject<{
   colorScheme: zod.ZodOptional<zod.ZodEnum<{
     auto: "auto";

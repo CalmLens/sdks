@@ -125,7 +125,6 @@ const main = async () => {
       "detailed-exitcode": { type: "boolean" },
       "log-level": { type: "string" },
       count: { type: "string" },
-      site: { type: "string" },
       from: { type: "string" },
       classify: { type: "boolean" },
       update: { type: "boolean" },
@@ -389,8 +388,6 @@ const main = async () => {
   if (command === "comments") {
     if (argument !== "import")
       fail(`Unknown comments command "${argument ?? ""}". Use \`calmlens comments import\`.`);
-    const site = values.site?.trim();
-    if (!site) fail("comments import needs --site <siteId>, from the site's page in the portal.");
     const from = values.from as CommentImportSource;
     if (!COMMENT_IMPORT_SOURCES.includes(from))
       fail(`comments import needs --from ${COMMENT_IMPORT_SOURCES.join("|")}.`);
@@ -431,7 +428,7 @@ const main = async () => {
     const statePath = importStatePath(files[0] as string);
     try {
       const result = await sendCommentImport({
-        site: site as string,
+        project: projectId as string,
         from,
         lines: conversion.lines,
         classify: Boolean(values.classify),
@@ -440,7 +437,7 @@ const main = async () => {
         send: async (body) =>
           (await client.request<CommentImportResult>(
             "POST",
-            `/sites/${encodeURIComponent(site as string)}/comment-imports`,
+            `/projects/${encodeURIComponent(projectId as string)}/comment-imports`,
             { body },
           )) as CommentImportResult,
         onBatch: ({ done, total }) => say(`Sent ${done} of ${total}\n`),

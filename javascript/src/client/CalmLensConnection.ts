@@ -210,7 +210,6 @@ const UPLOAD_OPTION_KEYS = [
   "parentId",
   "externalUrl",
   "folderId",
-  "siteId",
   "uploaderId",
 ] as const;
 

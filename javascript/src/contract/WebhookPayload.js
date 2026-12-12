@@ -1,15 +1,15 @@
 import { n as metaStore } from "./esm-EXxDXn3p.js";
-import { t as docPropertyInfo } from "./DocMetaTypes-Cu9F_Rmr.js";
-import { n as idField, o as primaryIdField, t as EXAMPLE_IDS } from "./Ids-il9p2JQC.js";
-import { t as lazySchema } from "./LazySchema-BKMpWIaF.js";
 import { t as msg } from "./Messages-CAx0COI8.js";
+import { t as docPropertyInfo } from "./DocMetaTypes-Cu9F_Rmr.js";
+import { n as idField, o as primaryIdField, t as EXAMPLE_IDS } from "./Ids-B63u-c4K.js";
+import { t as lazySchema } from "./LazySchema-BKMpWIaF.js";
 import { t as CLASSIFICATION_CATEGORIES } from "./ModerationCategories-CRBcFHLU.js";
 import { t as hmacSha256Hex } from "./CryptoUtils-BLCa-oZe.js";
 import "./SharedConstants-CH8DiJ5i.js";
 import { t as JURISDICTION_SCHEMA } from "./Jurisdiction-CNOTHhYA.js";
-import { _ as ASSET_MODERATION_DECISION_SCHEMA, c as HUMAN_REVIEW_SAMPLED_OUTCOME_SCHEMA, d as AUTHOR_SIGNAL_OUTCOMES, f as AUTHOR_STATUS_SCHEMA, g as HASH_LIST_ACTION_SCHEMA, h as LINK_SAFETY_VERDICT_SCHEMA, i as ASSET_TYPE_SCHEMA, l as HUMAN_REVIEW_UNCERTAIN_CATEGORIES_SCHEMA, m as LINK_SAFETY_VERDICT_LABELS, n as ASSET_FAILURE_REASON_SCHEMA, p as MODERATION_AUTHOR_ID_SCHEMA, r as ASSET_MODERATION_STATUS_SCHEMA, s as HUMAN_REVIEW_REASON_SCHEMA, t as ASSET_CLASSIFICATION_STATUS_SCHEMA, u as AUTHOR_SIGNAL_KIND_SCHEMA, v as ACTOR_SCHEMA } from "./Asset-Dc6s9vBe.js";
-import { n as saneStringField, r as updatedAtField, t as createdAtField } from "./ZodUtils-V_ZIPt0d.js";
-import { t as ACCESS_ROLE_SCHEMA } from "./Permissions-ijYvuj7a.js";
+import { _ as ASSET_MODERATION_DECISION_SCHEMA, c as HUMAN_REVIEW_SAMPLED_OUTCOME_SCHEMA, d as AUTHOR_SIGNAL_OUTCOMES, f as AUTHOR_STATUS_SCHEMA, g as HASH_LIST_ACTION_SCHEMA, h as LINK_SAFETY_VERDICT_SCHEMA, i as ASSET_TYPE_SCHEMA, l as HUMAN_REVIEW_UNCERTAIN_CATEGORIES_SCHEMA, m as LINK_SAFETY_VERDICT_LABELS, n as ASSET_FAILURE_REASON_SCHEMA, p as MODERATION_AUTHOR_ID_SCHEMA, r as ASSET_MODERATION_STATUS_SCHEMA, s as HUMAN_REVIEW_REASON_SCHEMA, t as ASSET_CLASSIFICATION_STATUS_SCHEMA, u as AUTHOR_SIGNAL_KIND_SCHEMA, v as ACTOR_SCHEMA } from "./Asset-DM8BknCO.js";
+import { n as saneStringField, r as updatedAtField, t as createdAtField } from "./ZodUtils-BjdH-qCm.js";
+import { t as ACCESS_ROLE_SCHEMA } from "./Permissions-6LjJc-SJ.js";
 import * as zod from "zod";
 // packages/shared/src/ApiKey.ts
 /**
@@ -140,12 +140,6 @@ const parentAssetField = field(() => zod.string().optional(), {
 	description: "ID of the uploaded asset this one was extracted from, such as the text or an image of a document, as in the asset's `parentId`. Absent for uploaded assets.",
 	display: "code"
 });
-/** Set on events about an asset that came from one of the project's sites (`siteId`). */
-const siteIdField = field(() => idField("site").optional(), {
-	label: msg("Site"),
-	description: "ID of the site the asset came from, as in the asset's `siteId`. Absent for assets from no site.",
-	display: "code"
-});
 /** Set on `asset.replaced`: the newer upload that took over the asset's external ID. */
 const replacedByAssetField = field(() => idField("asset"), {
 	label: msg("Replaced by"),
@@ -191,7 +185,6 @@ const ASSET_UPLOADED = defineEventType({
 	notify: false,
 	permission: "assets:read",
 	fields: {
-		siteId: siteIdField,
 		assetName: assetNameField,
 		assetType: assetTypeField,
 		fileFormat: field(() => zod.string().nullish(), {
@@ -224,7 +217,6 @@ const ASSET_CLASSIFIED = defineEventType({
 		assetName: assetNameField,
 		assetType: assetTypeField,
 		parentAsset: parentAssetField,
-		siteId: siteIdField,
 		flaggedCategories: field(() => flaggedCategoriesSchema, FLAGGED_CATEGORIES_INFO),
 		moderationStatus: field(() => ASSET_MODERATION_STATUS_SCHEMA, {
 			label: msg("Moderation status"),
@@ -258,7 +250,6 @@ const ASSET_REGION_RESTRICTED = defineEventType({
 		assetName: assetNameField,
 		assetType: assetTypeField,
 		parentAsset: parentAssetField,
-		siteId: siteIdField,
 		region: field(() => JURISDICTION_SCHEMA.exclude(["global"]), {
 			label: msg("Region"),
 			description: "Jurisdiction whose mandatory rule raises the delivery action.",
@@ -297,7 +288,6 @@ const defineModerationOutcome = (outcome) => defineEventType({
 		assetName: assetNameField,
 		assetType: assetTypeField,
 		parentAsset: parentAssetField,
-		siteId: siteIdField,
 		flaggedCategories: field(() => flaggedCategoriesSchema.optional(), FLAGGED_CATEGORIES_INFO),
 		reviewerName: reviewerNameField,
 		reviewerCategories: reviewerCategoriesField,
@@ -371,7 +361,6 @@ const ASSET_FAILED = defineEventType({
 		assetName: assetNameField,
 		assetType: assetTypeField,
 		parentAsset: parentAssetField,
-		siteId: siteIdField,
 		previousStatus: field(() => ASSET_CLASSIFICATION_STATUS_SCHEMA.nullish(), {
 			label: msg("Previous status"),
 			description: "The asset's processing status before it failed, such as `processing`.",
@@ -402,8 +391,7 @@ const ASSET_MEDIA_READY = defineEventType({
 	permission: "assets:read",
 	fields: {
 		assetName: assetNameField,
-		assetType: assetTypeField,
-		siteId: siteIdField
+		assetType: assetTypeField
 	},
 	example: {
 		assetName: "clip.mp4",
@@ -420,8 +408,7 @@ const ASSET_TAGGED = defineEventType({
 	permission: "assets:read",
 	fields: {
 		assetName: assetNameField,
-		assetType: assetTypeField,
-		siteId: siteIdField
+		assetType: assetTypeField
 	},
 	example: {
 		assetName: "beach.jpg",
@@ -437,7 +424,6 @@ const ASSET_PROGRESS_UPDATED = defineEventType({
 	notify: false,
 	permission: "assets:read",
 	fields: {
-		siteId: siteIdField,
 		assetName: assetNameField,
 		assetType: assetTypeField,
 		completedSections: field(() => zod.number().int().nonnegative(), {
@@ -736,8 +722,7 @@ const ASSET_DELETED = defineEventType({
 	fields: {
 		assetName: assetNameField,
 		assetType: assetTypeField,
-		batchId: batchIdField,
-		siteId: siteIdField
+		batchId: batchIdField
 	},
 	example: {
 		assetName: "beach.jpg",
@@ -755,8 +740,7 @@ const ASSET_CONTENT_REMOVED = defineEventType({
 	fields: {
 		assetName: assetNameField,
 		assetType: assetTypeField,
-		batchId: batchIdField,
-		siteId: siteIdField
+		batchId: batchIdField
 	},
 	example: {
 		assetName: "beach.jpg",
@@ -828,8 +812,7 @@ const ASSET_RETRIED = defineEventType({
 	permission: "assets:read",
 	fields: {
 		assetName: assetNameField,
-		assetType: assetTypeField,
-		siteId: siteIdField
+		assetType: assetTypeField
 	},
 	example: {
 		assetName: "beach.jpg",
@@ -849,7 +832,6 @@ const ASSET_REVIEW_REQUESTED = defineEventType({
 		assetName: assetNameField,
 		assetType: assetTypeField,
 		parentAsset: parentAssetField,
-		siteId: siteIdField,
 		reviewId: field(() => idField("rev"), {
 			label: msg("Review"),
 			description: "The review's ID, which the `asset.review-completed` event for its decision carries too.",
@@ -897,7 +879,6 @@ const ASSET_REPORTED = defineEventType({
 	permission: "reviews:read",
 	enabled: true,
 	fields: {
-		siteId: siteIdField,
 		assetName: assetNameField,
 		assetType: assetTypeField,
 		reviewId: field(() => idField("rev"), {
@@ -937,7 +918,6 @@ const ASSET_REVIEW_COMPLETED = defineEventType({
 		assetName: assetNameField,
 		assetType: assetTypeField,
 		parentAsset: parentAssetField,
-		siteId: siteIdField,
 		reviewId: field(() => idField("rev"), {
 			label: msg("Review"),
 			description: "The completed review's ID.",
@@ -984,7 +964,6 @@ const ASSET_HASH_MATCHED = defineEventType({
 		assetName: assetNameField,
 		assetType: assetTypeField,
 		parentAsset: parentAssetField,
-		siteId: siteIdField,
 		hashListId: field(() => idField("hl"), {
 			label: msg("Hash list ID"),
 			description: "ID of the hash list with the closest match.",
@@ -1033,7 +1012,6 @@ const ASSET_LINK_FLAGGED = defineEventType({
 		assetName: assetNameField,
 		assetType: assetTypeField,
 		parentAsset: parentAssetField,
-		siteId: siteIdField,
 		linkVerdict: field(() => LINK_SAFETY_VERDICT_SCHEMA, {
 			label: msg("Verdict"),
 			description: "What the link's destination is: `adult`, `gambling`, `phishing`, `malware`, `unresolved` when a short link or redirect chain could not be followed or a check failed, or `safe` when only the off-platform setting acted. The most severe verdict of any address on the way decides.",
@@ -1117,7 +1095,6 @@ const UPLOADER_DAILY_LIMIT_REACHED = defineEventType({
 			display: "code",
 			hidden: true
 		}),
-		siteId: siteIdField,
 		uploaderName: field(() => zod.string(), {
 			label: msg("Uploader"),
 			description: "The uploader's name.",
@@ -1254,19 +1231,14 @@ const AUTHOR_PROFILE_CHANGE_LABELS = {
 	"reply-emails": msg("Reply emails")
 };
 const AUTHOR_PROFILE_SOURCE_LABELS = {
-	"sign-in": msg("Site sign-in"),
+	"sign-in": msg("App sign-in"),
 	reader: msg("Reader"),
 	project: msg("Project")
 };
-const readerSiteIdField = field(() => idField("site"), {
-	label: msg("Site"),
-	description: "ID of the site the reader comments on.",
-	display: "code"
-});
 const AUTHOR_PROFILE_CHANGED = defineEventType({
 	id: "author.profile-changed",
 	name: msg("Author profile updated"),
-	description: msg("A reader's profile on hosted Comments changed: their display name, picture or reply-email setting, from your site's sign-in, from the reader, or from the project."),
+	description: msg("A reader's profile on hosted Comments changed: their display name, picture or reply-email setting, from your app's sign-in, from the reader, or from the project."),
 	category: "moderation",
 	severity: "low",
 	notify: false,
@@ -1278,7 +1250,6 @@ const AUTHOR_PROFILE_CHANGED = defineEventType({
 			description: "The reader's author ID.",
 			display: "code"
 		}),
-		siteId: readerSiteIdField,
 		changes: field(() => zod.array(zod.enum([
 			"name",
 			"avatar",
@@ -1295,7 +1266,7 @@ const AUTHOR_PROFILE_CHANGED = defineEventType({
 			"project"
 		]), {
 			label: msg("Source"),
-			description: "Where the change came from: `sign-in` for your site's sign-in token, `reader` for the reader in the widget or a reply email's unsubscribe link, `project` for a member or API key.",
+			description: "Where the change came from: `sign-in` for your app's sign-in token, `reader` for the reader in the widget or a reply email's unsubscribe link, `project` for a member or API key.",
 			display: "enum",
 			valueLabels: AUTHOR_PROFILE_SOURCE_LABELS
 		}),
@@ -1317,7 +1288,6 @@ const AUTHOR_PROFILE_CHANGED = defineEventType({
 	},
 	example: {
 		authorId: EXAMPLE_IDS.cmtr,
-		siteId: EXAMPLE_IDS.site,
 		changes: ["name"],
 		source: "sign-in",
 		name: "Priya",
@@ -1340,11 +1310,6 @@ const AUTHOR_DELETED = defineEventType({
 			description: "The author ID your uploads named, or the reader's author ID.",
 			display: "code"
 		}),
-		siteId: field(() => idField("site").nullable(), {
-			label: msg("Site"),
-			description: "ID of the site a reader commented on, or null for an author without a profile.",
-			display: "code"
-		}),
 		deletedBy: field(() => zod.enum(["reader", "project"]), {
 			label: msg("Deleted by"),
 			description: "`reader` when the reader erased their own account in the widget, `project` for a member or API key.",
@@ -1357,14 +1322,8 @@ const AUTHOR_DELETED = defineEventType({
 	},
 	example: {
 		authorId: "user-123",
-		siteId: null,
 		deletedBy: "project"
 	}
-});
-const commentSiteIdField = field(() => idField("site"), {
-	label: msg("Site"),
-	description: "ID of the comments site.",
-	display: "code"
 });
 const commentThreadIdField = field(() => idField("cthr"), {
 	label: msg("Thread"),
@@ -1404,9 +1363,13 @@ const commentStatusField = (description) => field(() => zod.enum([
 	valueLabels: COMMENT_STATUS_LABELS
 });
 const commentFields = {
-	siteId: commentSiteIdField,
 	threadId: commentThreadIdField,
 	threadKey: commentThreadKeyField,
+	threadNamespace: field(() => zod.string(), {
+		label: msg("Thread namespace"),
+		description: "Namespace of the thread.",
+		display: "code"
+	}),
 	commentId: commentIdField,
 	authorId: commentAuthorIdField
 };
@@ -1421,9 +1384,9 @@ const commentAttachmentCountField = field(() => zod.number().int().nonnegative()
 	display: "number"
 });
 const commentExample = {
-	siteId: EXAMPLE_IDS.site,
 	threadId: EXAMPLE_IDS.cthr,
 	threadKey: "article-1842",
+	threadNamespace: "default",
 	commentId: EXAMPLE_IDS.cmt,
 	authorId: EXAMPLE_IDS.cmtr
 };
@@ -1556,14 +1519,18 @@ const COMMENT_FEATURED = defineEventType({
 	example: commentExample
 });
 const threadFields = {
-	siteId: commentSiteIdField,
 	threadId: commentThreadIdField,
-	threadKey: commentThreadKeyField
+	threadKey: commentThreadKeyField,
+	threadNamespace: field(() => zod.string(), {
+		label: msg("Thread namespace"),
+		description: "Namespace of the thread.",
+		display: "code"
+	})
 };
 const threadExample = {
-	siteId: EXAMPLE_IDS.site,
 	threadId: EXAMPLE_IDS.cthr,
-	threadKey: "article-1842"
+	threadKey: "article-1842",
+	threadNamespace: "default"
 };
 const COMMENT_THREAD_CLOSED = defineEventType({
 	id: "comment-thread.closed",
@@ -1589,17 +1556,16 @@ const COMMENT_THREAD_REOPENED = defineEventType({
 	fields: threadFields,
 	example: threadExample
 });
-const COMMENT_SITE_IMPORT_COMPLETED = defineEventType({
-	id: "comment-site.import-completed",
+const COMMENT_IMPORT_COMPLETED = defineEventType({
+	id: "comment.import-completed",
 	name: msg("Comment import completed"),
-	description: msg("A batch of comments imported into a site finished: how many were imported, skipped as imported before, or failed."),
+	description: msg("A batch of comments imported into a project finished: how many were imported, skipped as imported before, or failed."),
 	category: "moderation",
 	severity: "low",
 	notify: false,
 	permission: "comments:read",
 	enabled: true,
 	fields: {
-		siteId: commentSiteIdField,
 		imported: field(() => zod.number().int(), {
 			label: msg("Imported"),
 			description: "Comments imported by the batch.",
@@ -1617,7 +1583,6 @@ const COMMENT_SITE_IMPORT_COMPLETED = defineEventType({
 		})
 	},
 	example: {
-		siteId: EXAMPLE_IDS.site,
 		imported: 498,
 		skipped: 2,
 		failed: 0
@@ -1973,7 +1938,7 @@ const EVENT_TYPE_INFO = {
 	"comment.featured": COMMENT_FEATURED,
 	"comment-thread.closed": COMMENT_THREAD_CLOSED,
 	"comment-thread.reopened": COMMENT_THREAD_REOPENED,
-	"comment-site.import-completed": COMMENT_SITE_IMPORT_COMPLETED,
+	"comment.import-completed": COMMENT_IMPORT_COMPLETED,
 	"project.member-joined": PROJECT_MEMBER_JOINED,
 	"project.member-removed": PROJECT_MEMBER_REMOVED,
 	"project.member-left": PROJECT_MEMBER_LEFT,

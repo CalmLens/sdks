@@ -1,9 +1,8 @@
-import "./Asset-DEqrxhPC.js";
+import "./Asset-BCymHQ7Z.js";
 import * as zod from "zod";
 declare const UPLOADER_SCHEMA: zod.ZodObject<{
   id: zod.ZodString;
   projectId: zod.ZodString;
-  siteId: zod.ZodString;
   createdByUserId: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
   key: zod.ZodString;
   revision: zod.ZodNumber;

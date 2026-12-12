@@ -90,17 +90,15 @@ export const API_ERROR_CODES = {
   AUTHOR_NOT_FOUND: "author/not-found",
   AUTHOR_CHANGED: "author/changed",
   AUTHOR_STATUS_UNTIL_INVALID: "author/status-until-invalid",
-  SITE_NOT_FOUND: "site/not-found",
   HUMAN_CHECK_REQUIRED: "human-check/required",
   TURNSTILE_FAILED: "turnstile/failed",
   TURNSTILE_UNAVAILABLE: "turnstile/unavailable",
-  SITE_CHANGED: "site/changed",
+  PROJECT_PLATFORM_SETTINGS_CHANGED: "project/platform-settings-changed",
   CUSTOM_DOMAIN_NOT_FOUND: "custom-domain/not-found",
   CUSTOM_DOMAIN_HOSTNAME_TAKEN: "custom-domain/hostname-taken",
   CUSTOM_DOMAIN_LIMIT_REACHED: "custom-domain/limit-reached",
   CUSTOM_DOMAIN_UNAVAILABLE: "custom-domain/unavailable",
-  SITE_LIMIT_REACHED: "site/limit-reached",
-  SITE_ORIGIN_NOT_ALLOWED: "site/origin-not-allowed",
+  PROJECT_ORIGIN_NOT_ALLOWED: "project/origin-not-allowed",
   PICKER_TOKEN_REQUIRED: "picker/token-required",
   PICKER_TOKEN_INVALID: "picker/token-invalid",
   PICKER_TOKEN_EXPIRED: "picker/token-expired",
@@ -154,7 +152,6 @@ export const API_ERROR_CODES = {
   UPLOADER_KEY_TAKEN: "uploader/key-taken",
   UPLOADER_DAILY_LIMIT_REQUIRED: "uploader/daily-limit-required",
   UPLOADER_INVALID_FOLDER: "uploader/invalid-folder",
-  UPLOADER_INVALID_SITE: "uploader/invalid-site",
   UPLOADER_INVALID_POLICY: "uploader/invalid-policy",
   PROJECT_SETTINGS_REVISION_CONFLICT: "project-settings/revision-conflict",
   SEARCH_ESTIMATE_CHANGED: "search/estimate-changed",
@@ -542,13 +539,9 @@ export const API_ERROR_DEFINITIONS: Record<ApiErrorCode, ApiErrorDefinition> = {
     status: 422,
     message: "Give `statusUntil` as a future time for a suspended author, optionally for a watched one, and not for an active or banned one.",
   },
-  "site/not-found": {
-    status: 404,
-    message: "Site not found. Check the site ID in the portal.",
-  },
   "human-check/required": {
     status: 403,
-    message: "This site checks visitors are people before they comment or upload. Run the human check for `details.action`, exchange its token for a pass and retry with the pass.",
+    message: "This project checks visitors are people before they comment or upload. Run the human check for `details.action`, exchange its token for a pass and retry with the pass.",
   },
   "turnstile/failed": {
     status: 403,
@@ -558,9 +551,9 @@ export const API_ERROR_DEFINITIONS: Record<ApiErrorCode, ApiErrorDefinition> = {
     status: 503,
     message: "The human check can't be verified right now. Retry shortly.",
   },
-  "site/changed": {
+  "project/platform-settings-changed": {
     status: 409,
-    message: "The site changed after you read it. Read it again and retry with its new `revision`.",
+    message: "The platform settings changed after you read it. Read them again and retry with their new `revision`.",
   },
   "custom-domain/not-found": {
     status: 404,
@@ -578,21 +571,17 @@ export const API_ERROR_DEFINITIONS: Record<ApiErrorCode, ApiErrorDefinition> = {
     status: 503,
     message: "Custom domains can't be set up right now. Try again later.",
   },
-  "site/limit-reached": {
-    status: 409,
-    message: "This project has the most sites it can have. Delete one you no longer use.",
-  },
-  "site/origin-not-allowed": {
+  "project/origin-not-allowed": {
     status: 403,
-    message: "This page's origin isn't one of the site's origins, or the request came from an app and the site doesn't accept apps. Add the origin, or turn on native apps, in the site's settings.",
+    message: "This page's origin isn't one of the project's origins, or the request came from an app and the project doesn't accept apps. Add the origin, or turn on native apps, in the project's settings.",
   },
   "picker/token-required": {
     status: 401,
-    message: "The media picker needs a picker token. Create one on your server with sites.createPickerToken and send it as `Authorization: Bearer <token>`.",
+    message: "The media picker needs a picker token. Create one on your server with projects.createPickerToken and send it as `Authorization: Bearer <token>`.",
   },
   "picker/token-invalid": {
     status: 401,
-    message: "The picker token isn't valid for this site, or the API key or member it acts for can no longer see these assets. Create a new one on your server.",
+    message: "The picker token isn't valid for this project, or the API key or member it acts for can no longer see these assets. Create a new one on your server.",
   },
   "picker/token-expired": {
     status: 401,
@@ -604,7 +593,7 @@ export const API_ERROR_DEFINITIONS: Record<ApiErrorCode, ApiErrorDefinition> = {
   },
   "comments/disabled": {
     status: 403,
-    message: "Comments are switched off for this site.",
+    message: "Comments are switched off for this project.",
   },
   "comment-thread/not-found": {
     status: 404,
@@ -648,7 +637,7 @@ export const API_ERROR_DEFINITIONS: Record<ApiErrorCode, ApiErrorDefinition> = {
   },
   "commenter/token-invalid": {
     status: 401,
-    message: "The commenter token isn't valid for this site. Sign it with an active API key of the site's project.",
+    message: "The commenter token isn't valid for this project. Sign it with an active API key of the project.",
   },
   "commenter/token-expired": {
     status: 401,
@@ -656,11 +645,11 @@ export const API_ERROR_DEFINITIONS: Record<ApiErrorCode, ApiErrorDefinition> = {
   },
   "commenter/erased": {
     status: 409,
-    message: "This reader's profile on the site was deleted, so a silent sign-in doesn't bring it back. Sign them in when they ask to.",
+    message: "This reader's profile on the project was deleted, so a silent sign-in doesn't bring it back. Sign them in when they ask to.",
   },
   "commenter/sign-in-disabled": {
     status: 403,
-    message: "This site doesn't let readers sign in this way.",
+    message: "This project doesn't let readers sign in this way.",
   },
   "commenter/email-code-invalid": {
     status: 400,
@@ -668,19 +657,19 @@ export const API_ERROR_DEFINITIONS: Record<ApiErrorCode, ApiErrorDefinition> = {
   },
   "commenter/restricted": {
     status: 403,
-    message: "You can't comment on this site right now.",
+    message: "You can't comment on this project right now.",
   },
   "commenter-avatar/uploads-disabled": {
     status: 403,
-    message: "This site doesn't let readers upload a picture.",
+    message: "This project doesn't let readers upload a picture.",
   },
   "comment-attachments/disabled": {
     status: 403,
-    message: "This site doesn't let readers attach pictures or videos to comments.",
+    message: "This project doesn't let readers attach pictures or videos to comments.",
   },
   "comment-attachments/not-found": {
     status: 404,
-    message: "Those attachments weren't found. Use the `bundleId` Create Comment Attachments gave the signed-in reader on this site.",
+    message: "Those attachments weren't found. Use the `bundleId` Create Comment Attachments gave the signed-in reader on this project.",
   },
   "comment-attachments/too-many": {
     status: 409,
@@ -720,7 +709,7 @@ export const API_ERROR_DEFINITIONS: Record<ApiErrorCode, ApiErrorDefinition> = {
   },
   "policy/revision-conflict": {
     status: 409,
-    message: "The policy changed. Retrieve it again and retry with its current revision.",
+    message: "The policy changed. Retrieve them again and retry with their current revision.",
   },
   "policy/projects-changed": {
     status: 409,
@@ -776,7 +765,7 @@ export const API_ERROR_DEFINITIONS: Record<ApiErrorCode, ApiErrorDefinition> = {
   },
   "uploader/origin-not-allowed": {
     status: 403,
-    message: "This site isn't allowed to upload through this uploader.",
+    message: "This project isn't allowed to upload through this uploader.",
   },
   "uploader/field-not-allowed": {
     status: 400,
@@ -784,7 +773,7 @@ export const API_ERROR_DEFINITIONS: Record<ApiErrorCode, ApiErrorDefinition> = {
   },
   "uploader/revision-conflict": {
     status: 409,
-    message: "The uploader changed, or was created or deleted, since you read it. Retrieve it again and retry with its current revision.",
+    message: "The uploader changed, or was created or deleted, since you read it. Retrieve them again and retry with their current revision.",
   },
   "uploader/key-taken": {
     status: 409,
@@ -797,10 +786,6 @@ export const API_ERROR_DEFINITIONS: Record<ApiErrorCode, ApiErrorDefinition> = {
   "uploader/invalid-folder": {
     status: 400,
     message: "The folder isn't in this project. Choose a folder from this project and try again.",
-  },
-  "uploader/invalid-site": {
-    status: 400,
-    message: "The site isn't in this project. Choose one of the project's sites and try again.",
   },
   "uploader/invalid-policy": {
     status: 400,
