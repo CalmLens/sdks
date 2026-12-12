@@ -1044,19 +1044,73 @@ describe("<calmlens-comments>", () => {
     });
 
     it("signs out when the page's getToken says its user signed out, keeping an email reader", async () => {
-      const api = serve({ "GET /comments": () => page([]) });
+      const api = serve({
+        "GET /comments": () => page([]),
+        "DELETE /sessions/current": () => new Response(null, { status: 204 }),
+      });
       const getToken = mock(async () => null);
       const element = mountElement(api, {}, { getToken });
       await within(element).findByRole("button", { name: "msg:sign-in" });
       expect(localStorage.getItem(`calmlens-comments:${SITE}`)).toBeNull();
-      // Only this page's session ends: the reader may be signed in elsewhere.
-      expect(api.find("DELETE /sessions/current")).toHaveLength(0);
+      // The session ends on the server too, so the next person on this browser can't use it.
+      await waitFor(() => expect(api.find("DELETE /sessions/current")).toHaveLength(1));
+      expect(api.find("DELETE /sessions/current")[0]?.headers.authorization).toBe(
+        "Bearer sess_Grace",
+      );
+      // The thread loads without the ended session.
+      expect(api.find("GET /comments").at(-1)?.headers.authorization).toBeUndefined();
       element.remove();
 
       localStorage.setItem(`calmlens-comments:${SITE}`, JSON.stringify(session("Ada", null)));
       const emailReader = mountElement(api, {}, { getToken });
       await within(emailReader).findByRole("button", { name: "msg:account" });
       expect(localStorage.getItem(`calmlens-comments:${SITE}`)).not.toBeNull();
+    });
+
+    it("loads the thread signed out when the saved session has ended, signing in again from the page's token", async () => {
+      const api = serve({
+        "GET /comments": (sent) =>
+          sent.headers.authorization === "Bearer sess_Grace"
+            ? refuse("commenter/session-invalid", 401)
+            : page([comment("cmt_1")]),
+        "POST /sessions/sso": () => ({ ...session("Grace"), session: "sess_new" }),
+      });
+      const element = mountElement(api, { token: token("user-1", { n: "Grace" }) });
+      await within(element).findByRole("article");
+      await within(element).findByRole("textbox", { name: "msg:composer" });
+      expect(api.find("POST /sessions/sso")).toHaveLength(1);
+      expect(api.find("GET /comments").at(-1)?.headers.authorization).toBe("Bearer sess_new");
+    });
+
+    it("loads the thread signed out when an email reader's session has ended", async () => {
+      localStorage.setItem(`calmlens-comments:${SITE}`, JSON.stringify(session("Ada", null)));
+      const api = serve({
+        "GET /comments": (sent) =>
+          sent.headers.authorization ? refuse("commenter/session-invalid", 401) : page([]),
+      });
+      const element = mountElement(api);
+      await within(element).findByRole("button", { name: "msg:sign-in" });
+      expect(api.find("GET /comments").at(-1)?.headers.authorization).toBeUndefined();
+      expect(localStorage.getItem(`calmlens-comments:${SITE}`)).toBeNull();
+    });
+
+    it("drops the previous reader's Edit and Delete when the page signs in someone else", async () => {
+      const api = serve({
+        "GET /comments": (sent) =>
+          page([comment("cmt_1", { own: sent.headers.authorization === "Bearer sess_Grace" })]),
+        "POST /sessions/sso": () => ({
+          ...session("Lin", "user-2"),
+          commenter: { ...session("Lin", "user-2").commenter, id: "cmtr_lin" },
+        }),
+      });
+      const element = mountElement(api, { token: token("user-1", { n: "Grace" }) });
+      await within(element).findByRole("button", { name: "msg:edit" });
+      element.setAttribute("token", token("user-2", { n: "Lin" }));
+      await within(element).findByText("msg:signed-in Lin");
+      await waitFor(() =>
+        expect(within(element).queryByRole("button", { name: "msg:edit" })).toBeNull(),
+      );
+      expect(api.find("GET /comments").at(-1)?.headers.authorization).toBe("Bearer sess_Lin");
     });
 
     it("downloads the commenter's data and deletes their account", async () => {

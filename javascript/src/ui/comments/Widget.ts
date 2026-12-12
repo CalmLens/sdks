@@ -328,8 +328,11 @@ class CommentsWidgetView implements CommentsWidget {
     }
     // A `getToken` set after the widget was made, such as the element's property set from script
     // before the element was defined, tries the sign-in it missed.
+    // A sign-in for someone else reloads the thread: which comments are the reader's own changed.
     if (options.token !== previous?.token || (options.getToken && !previous?.getToken))
-      void this.#trySingleSignOn();
+      void this.#trySingleSignOn().then((changed) => {
+        if (changed) void this.#reload();
+      });
     if (Boolean(options.live ?? true) !== Boolean(previous?.live ?? true)) this.#connect();
     this.#render();
   }
@@ -365,10 +368,25 @@ class CommentsWidgetView implements CommentsWidget {
     this.#render();
     await this.#trySingleSignOn();
     try {
-      const page = await this.#api.listComments({
-        thread: this.#options.thread,
-        sort: this.#options.sort ?? this.#thread?.settings.sort,
-      });
+      const list = () =>
+        this.#api.listComments({
+          thread: this.#options.thread,
+          sort: this.#options.sort ?? this.#thread?.settings.sort,
+        });
+      let page: Awaited<ReturnType<typeof list>>;
+      try {
+        page = await list();
+      } catch (error) {
+        // A session that ended elsewhere, such as the reader erasing their account or your server
+        // ending their sessions, signs them out (and in again from your page's token) before the
+        // thread loads, rather than failing it.
+        if (!this.#session || !isSessionError(error)) throw error;
+        this.#setSession(undefined);
+        this.#tokenTried = undefined;
+        await this.#trySingleSignOn();
+        if (abort.signal.aborted) return;
+        page = await list();
+      }
       if (abort.signal.aborted) return;
       this.#thread = page.thread;
       this.#sort = this.#options.sort ?? page.thread.settings.sort;
@@ -589,25 +607,30 @@ class CommentsWidgetView implements CommentsWidget {
 
   // ------ Signing in
 
-  async #trySingleSignOn() {
+  /** Follows your page's sign-in; resolves whether the signed-in reader changed. */
+  async #trySingleSignOn(): Promise<boolean> {
     const { token, getToken } = this.#options;
+    const before = this.#session?.commenter.id;
     try {
       // A reader signed in through the site asks for a fresh token too, to see whether the site's
       // sign-in changed their name or picture.
       const signedInThroughSite = Boolean(this.#session?.commenter.externalId);
       // A reader who signed out here stays out until they press Sign in.
-      if (!this.#session && this.#stayedOut) return;
+      if (!this.#session && this.#stayedOut) return false;
       const asked = !token && getToken && (!this.#session || signedInThroughSite);
       const source = token ?? (asked ? await getToken() : undefined);
       if (!source) {
-        // Your page signed its user out: so does the widget.
+        // Your page signed its user out: so does the widget, on the server too, so the next
+        // person on this browser can't post as them.
         if (asked && this.#session) {
+          const ended = this.#session.session;
           this.#setSession(undefined);
-          void this.#reload();
+          await this.#api.endSession(ended).catch(() => {});
+          return true;
         }
-        return;
+        return false;
       }
-      if (source === this.#tokenTried) return;
+      if (source === this.#tokenTried) return false;
       const claims = decodeCommenterToken(source)?.claims;
       const fromToken = claims && { name: claims.n, avatarUrl: claims.a ?? null };
       this.#tokenTried = source;
@@ -617,13 +640,14 @@ class CommentsWidgetView implements CommentsWidget {
         const known = this.#session.token;
         if (known?.name !== fromToken?.name || known?.avatarUrl !== fromToken?.avatarUrl)
           void this.#syncProfile(source, fromToken);
-        return;
+        return false;
       }
       this.#setSession({ ...(await this.#api.signInWithToken(source)), token: fromToken });
     } catch (error) {
       this.#errors.set("sign-in", commentsErrorMessage(this.#messages, codeOf(error)));
     }
     this.#render();
+    return this.#session?.commenter.id !== before;
   }
 
   /** Refreshes the reader's profile from a newer token; a failure keeps the profile they have. */
@@ -659,10 +683,7 @@ class CommentsWidgetView implements CommentsWidget {
 
   /** An expired or ended session signs the reader out. */
   #handleSessionError(error: unknown) {
-    const code = codeOf(error);
-    if (code === "commenter/session-invalid" || code === "commenter/session-required") {
-      if (this.#session) this.#setSession(undefined);
-    }
+    if (isSessionError(error) && this.#session) this.#setSession(undefined);
   }
 
   async #requestSignIn() {
@@ -1227,7 +1248,17 @@ class CommentsWidgetView implements CommentsWidget {
       if (this.#thread?.status === "closed") {
         children.push(el("p", { class: "calmlens-comments__notice" }, [m.closed]));
       } else if (this.#session && this.#restriction) {
-        children.push(el("p", { class: "calmlens-comments__notice" }, [m["commenter/restricted"]]));
+        // A suspension says when it ends; a ban doesn't end.
+        const until = this.#restriction.until;
+        children.push(
+          el("p", { class: "calmlens-comments__notice" }, [
+            until === null
+              ? m["commenter/restricted"]
+              : formatCommentsMessage(m.restrictedUntil, {
+                  until: formatTime(new Date(until), this.#root),
+                }),
+          ]),
+        );
       } else if (this.#session) {
         children.push(this.#renderComposer("root"));
       }
@@ -1911,6 +1942,12 @@ class CommentsWidgetView implements CommentsWidget {
 
 const codeOf = (error: unknown) =>
   error instanceof CommentsApiError || error instanceof HumanCheckError ? error.code : undefined;
+
+/** Whether the API refused the reader's session: it ended or expired. */
+const isSessionError = (error: unknown) => {
+  const code = codeOf(error);
+  return code === "commenter/session-invalid" || code === "commenter/session-required";
+};
 
 /** A comment's time in the page's language. */
 const formatTime = (time: Date, root: HTMLElement) => {

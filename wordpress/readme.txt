@@ -48,6 +48,10 @@ Use the `calmlens_comments_commenter` filter. It receives the commenter (`id`, `
 
 Use the `calmlens_comments_active` filter, which receives whether CalmLens Comments replaces a post's comments and the post.
 
+= Does logging out of WordPress sign the reader out of the comments? =
+
+Yes. The next page with comments that the browser opens signs them out and ends their comment session, so the next person on a shared computer can't comment as them.
+
 = Do pages for signed-in users get cached? =
 
 The page carries a sign-in token for that user, so the plugin defines `DONOTCACHEPAGE` on it, which page caching plugins follow. Visitors who aren't signed in never get a token, so their pages can be cached as usual.

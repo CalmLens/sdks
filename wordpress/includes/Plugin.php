@@ -66,7 +66,12 @@ final class Plugin
         return self::isActiveFor($post) ? self::element($post) : $content;
     }
 
-    /** The `<calmlens-comments>` element for a post, with a sign-in token for a signed-in user. */
+    /**
+     * The `<calmlens-comments>` element for a post, and a script that gives it `getToken`: a
+     * sign-in token for a signed-in user, or nothing for a visitor. Nothing signs out a reader the
+     * widget signed in from WordPress and ends their comment session, so after a WordPress logout
+     * the next person on the browser can't comment as them.
+     */
     public static function element(\WP_Post $post): string
     {
         $attributes = [
@@ -77,10 +82,6 @@ final class Plugin
         ];
         if (Settings::apiUrl() !== Api::DEFAULT_BASE_URL) {
             $attributes['base-url'] = Settings::apiUrl();
-        }
-        $token = self::commenterToken();
-        if ($token !== null) {
-            $attributes['token'] = $token;
         }
         /**
          * Filters the attributes of the `<calmlens-comments>` element.
@@ -93,7 +94,18 @@ final class Plugin
         foreach ($attributes as $name => $value) {
             $html .= ' ' . esc_attr((string) $name) . '="' . esc_attr((string) $value) . '"';
         }
-        return '<div id="comments" class="comments-area calmlens-comments-area"><calmlens-comments' . $html . '></calmlens-comments></div>';
+        return '<div id="comments" class="comments-area calmlens-comments-area"><calmlens-comments' . $html . '></calmlens-comments>'
+            . self::getTokenScript(self::commenterToken()) . '</div>';
+    }
+
+    /**
+     * Sets `getToken` on the element just before the script: the element takes it over once its
+     * script defines it. JSON_HEX_TAG keeps a token from closing the script early.
+     */
+    private static function getTokenScript(?string $token): string
+    {
+        $value = json_encode($token, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+        return wp_get_inline_script_tag("document.currentScript.previousElementSibling.getToken=async()=>$value;");
     }
 
     /**

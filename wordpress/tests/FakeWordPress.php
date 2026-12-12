@@ -15,6 +15,8 @@ namespace CalmLens\WordPress\Tests {
         public static array $comments = [];
         /** Whether the visitor entered the password of password-protected posts. */
         public static bool $passwordEntered = false;
+        /** The signed-in user's ID, or 0 for a visitor. */
+        public static int $userId = 0;
 
         public static function reset(): void
         {
@@ -22,6 +24,7 @@ namespace CalmLens\WordPress\Tests {
             self::$posts = [];
             self::$comments = [];
             self::$passwordEntered = false;
+            self::$userId = 0;
         }
 
         public static function post(int $id, string $status = 'publish', string $password = '', string $commentStatus = 'open'): \WP_Post
@@ -61,6 +64,16 @@ namespace {
             public string $post_password = '';
             public string $post_title = '';
             public string $comment_status = 'open';
+        }
+    }
+
+    if (!class_exists('WP_User')) {
+        final class WP_User
+        {
+            public int $ID = 0;
+            public string $display_name = '';
+            public string $user_login = '';
+            public string $user_email = '';
         }
     }
 
@@ -126,6 +139,46 @@ namespace {
 
     function _prime_post_caches(array $ids, bool $terms = true, bool $meta = true): void
     {
+    }
+
+    function is_user_logged_in(): bool
+    {
+        return FakeWordPress::$userId !== 0;
+    }
+
+    function wp_get_current_user(): WP_User
+    {
+        $user = new WP_User();
+        $user->ID = FakeWordPress::$userId;
+        $user->display_name = "User {$user->ID}";
+        $user->user_login = "user{$user->ID}";
+        $user->user_email = "user{$user->ID}@example.com";
+        return $user;
+    }
+
+    function get_avatar_url(int $userId): string|false
+    {
+        return false;
+    }
+
+    function get_the_title(WP_Post $post): string
+    {
+        return $post->post_title;
+    }
+
+    function wp_strip_all_tags(string $text): string
+    {
+        return strip_tags($text);
+    }
+
+    function esc_attr(string $text): string
+    {
+        return htmlspecialchars($text, ENT_QUOTES);
+    }
+
+    function wp_get_inline_script_tag(string $data): string
+    {
+        return "<script>$data</script>";
     }
 
     function get_permalink(WP_Post $post): string
