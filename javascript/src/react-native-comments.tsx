@@ -438,19 +438,26 @@ export function CalmLensComments(props: CalmLensCommentsProps): ReactNode {
     [api, thread],
   );
 
-  /** Signs in with a token from `getToken`; false when the app's user isn't signed in. */
-  const signInWithToken = useCallback(async () => {
-    const token = await propsRef.current.getToken?.();
-    if (!token) return false;
-    try {
-      const session = await api.signInWithToken(token);
-      changeSession(session.commenter, session.session);
-      setFlag(setErrors, "sign-in", undefined);
-    } catch (error) {
-      setFlag(setErrors, "sign-in", commentsErrorMessage(messages, codeOf(error)));
-    }
-    return true;
-  }, [api, changeSession, messages]);
+  /**
+   * Signs in with a token from `getToken`; false when the app's user isn't signed in. `silent`
+   * when the reader didn't ask to: a reader whose profile was deleted then stays signed out.
+   */
+  const signInWithToken = useCallback(
+    async (silent = false) => {
+      const token = await propsRef.current.getToken?.();
+      if (!token) return false;
+      try {
+        const session = await api.signInWithToken(token, { silent });
+        changeSession(session.commenter, session.session);
+        setFlag(setErrors, "sign-in", undefined);
+      } catch (error) {
+        if (codeOf(error) !== "commenter/erased")
+          setFlag(setErrors, "sign-in", commentsErrorMessage(messages, codeOf(error)));
+      }
+      return true;
+    },
+    [api, changeSession, messages],
+  );
 
   // Opening a thread signs the app's user in, then loads it as them.
   useEffect(() => {
@@ -458,7 +465,7 @@ export function CalmLensComments(props: CalmLensCommentsProps): ReactNode {
     setState("loading");
     changeSession(null);
     void (async () => {
-      if (propsRef.current.getToken) await signInWithToken().catch(() => false);
+      if (propsRef.current.getToken) await signInWithToken(true).catch(() => false);
       if (active) await load(sort);
     })();
     return () => {

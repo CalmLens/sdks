@@ -642,9 +642,14 @@ class CommentsWidgetView implements CommentsWidget {
           void this.#syncProfile(source, fromToken);
         return false;
       }
-      this.#setSession({ ...(await this.#api.signInWithToken(source)), token: fromToken });
+      this.#setSession({
+        ...(await this.#api.signInWithToken(source, { silent: true })),
+        token: fromToken,
+      });
     } catch (error) {
-      this.#errors.set("sign-in", commentsErrorMessage(this.#messages, codeOf(error)));
+      // A reader whose profile was deleted stays signed out until they press Sign in.
+      if (codeOf(error) !== "commenter/erased")
+        this.#errors.set("sign-in", commentsErrorMessage(this.#messages, codeOf(error)));
     }
     this.#render();
     return this.#session?.commenter.id !== before;

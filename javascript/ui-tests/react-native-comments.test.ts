@@ -278,7 +278,7 @@ describe("React Native CalmLensComments", () => {
     });
 
     await view.findByRole("article", { name: "Ada" });
-    expect(api.find("POST /sessions/sso")[0]?.body).toEqual({ token: "clct_token" });
+    expect(api.find("POST /sessions/sso")[0]?.body).toEqual({ token: "clct_token", silent: true });
     // The thread loads as the signed-in reader.
     expect(api.find("GET /comments")[0]?.headers.authorization).toBe("Bearer sess_grace");
     expect(api.find("GET /comments")[0]?.query.get("thread")).toBe(THREAD);
@@ -325,6 +325,26 @@ describe("React Native CalmLensComments", () => {
     const hidden = mountComments(serve({ "GET /comments": () => page([comment("cmt_1")]) }));
     await hidden.findByRole("article", { name: "Ada" });
     expect(hidden.queryByRole("link", { name: "msg:powered-by" })).toBeNull();
+  });
+
+  it("keeps a reader whose profile was deleted signed out until they press Sign in", async () => {
+    const api = serve({
+      "POST /sessions/sso": ({ body }) =>
+        (body as { silent?: boolean }).silent
+          ? new Response(JSON.stringify({ code: "commenter/erased", message: "erased" }), {
+              status: 409,
+            })
+          : session(),
+      "GET /comments": () => page([comment("cmt_1")]),
+    });
+    const view = mountComments(api, { getToken: async () => "clct_token" });
+
+    fireEvent.click(await view.findByRole("button", { name: messages.signIn }));
+    await view.findByLabelText(messages.composerLabel);
+    expect(api.find("POST /sessions/sso").map((sent) => sent.body)).toEqual([
+      { token: "clct_token", silent: true },
+      { token: "clct_token" },
+    ]);
   });
 
   it("asks the app to sign the reader in when it has no token", async () => {

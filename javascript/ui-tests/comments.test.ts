@@ -388,7 +388,10 @@ describe("<calmlens-comments>", () => {
       sessions.push(event.detail?.name ?? null),
     );
     await within(element).findByRole("textbox", { name: "msg:composer" });
-    expect(api.find("POST /sessions/sso")[0]?.body).toEqual({ token: token("user-1") });
+    expect(api.find("POST /sessions/sso")[0]?.body).toEqual({
+      token: token("user-1"),
+      silent: true,
+    });
     // The thread is read as the signed-in commenter, so their own pending comments show.
     expect(api.find("GET /comments")[0]?.headers.authorization).toBe("Bearer sess_Grace");
     expect(sessions).toEqual(["Grace"]);
@@ -471,6 +474,22 @@ describe("<calmlens-comments>", () => {
     await within(next).findByText("msg:signed-in Grace Hopper");
     expect(api.find("POST /me/sso-profile")[0]?.body).toEqual({ token: renamed });
     expect(api.find("POST /sessions/sso")).toHaveLength(0);
+  });
+
+  it("keeps a reader whose profile was deleted signed out, quietly, until they press Sign in", async () => {
+    const api = serve({
+      "POST /sessions/sso": ({ body }) =>
+        (body as { silent?: boolean }).silent ? refuse("commenter/erased", 409) : session(),
+      "GET /comments": () => page([]),
+    });
+    const element = mountElement(api, { token: token("user-1") });
+    fireEvent.click(await within(element).findByRole("button", { name: "msg:sign-in" }));
+    expect(within(element).queryByRole("alert")).toBeNull();
+    await within(element).findByRole("textbox", { name: "msg:composer" });
+    expect(api.find("POST /sessions/sso").map((sent) => sent.body)).toEqual([
+      { token: token("user-1"), silent: true },
+      { token: token("user-1") },
+    ]);
   });
 
   it("asks getToken for a token when the reader presses Sign in", async () => {

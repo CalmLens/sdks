@@ -276,8 +276,14 @@ export class CommentsApi {
     return url.href;
   }
 
-  signInWithToken(token: string): Promise<CommenterSession> {
-    return this.#request("POST", this.paths.ssoSession, { body: { token } });
+  /**
+   * Signs in with a commenter token. `silent` says the reader didn't ask to, such as a sign-in when
+   * the page loads: it is refused with `commenter/erased` for a reader whose profile was deleted.
+   */
+  signInWithToken(token: string, options: { silent?: boolean } = {}): Promise<CommenterSession> {
+    return this.#request("POST", this.paths.ssoSession, {
+      body: { token, ...(options.silent ? { silent: true } : {}) },
+    });
   }
 
   /**
