@@ -116,6 +116,9 @@ export interface ConfigurationState {
   uploaders: Uploader[];
   lenses: Lens[];
   metadataFields: MetadataFieldsResource["fields"];
+  settings?: ProjectSettingsResource["settings"];
+  /** The revision settings and metadata fields share, when either is managed. */
+  settingsRevision?: number;
 }
 
 const collect = async <T>(items: AsyncIterable<T>) => {
