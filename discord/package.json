@@ -1,0 +1,26 @@
+{
+  "name": "@calmlens/discord",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A Discord bot that moderates server messages and images with CalmLens, deleting what your policy blocks and optionally timing out the author.",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "start": "bun src/server.ts",
+    "check": "tsc --noEmit -p . && biome check .",
+    "check:fix": "tsc --noEmit -p . && biome check --write .",
+    "test": "bun test tests"
+  },
+  "dependencies": {
+    "@calmlens/chat-kit": "file:../chat-kit",
+    "@discordjs/rest": "^2.6.3",
+    "@discordjs/ws": "^2.0.4",
+    "calmlens": "^0.49.0",
+    "discord-api-types": "^0.38.63"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.5.15",
+    "@types/bun": "^1.4.4",
+    "typescript": "5.9.3"
+  }
+}
