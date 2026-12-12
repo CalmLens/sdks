@@ -118,4 +118,13 @@ class ModeratorTest < Minitest::Test
 
     assert_equal "blocked", @mock.assets.retrieve(asset_id).classification.moderation.decision
   end
+
+  def test_an_approval_calmlens_cannot_record_yet_does_not_stop_the_others
+    pending = check("this is pending").text_asset_ids.first
+    blocked = check("this is blocked").held_asset_ids.first
+    @moderator.record_review([pending, blocked], approved: true, note: "Approved in Discourse")
+
+    assert_nil @mock.assets.retrieve(pending).classification.moderation.decision
+    assert_equal "allowed", @mock.assets.retrieve(blocked).classification.moderation.decision
+  end
 end

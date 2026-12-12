@@ -97,6 +97,15 @@ module DiscourseCalmLens
       [ExternalId.post_id(external_id), asset.classification&.moderation&.decision]
     end
 
+    # Reviews CalmLens can't record and that retrying won't change: the asset already has the
+    # decision, is still being moderated (which only a block may settle) or its content was purged.
+    UNRECORDABLE_REVIEWS = [
+      CalmLens::ErrorCodes::ASSET_DECISION_UNCHANGED,
+      CalmLens::ErrorCodes::ASSET_PROCESSING,
+      CalmLens::ErrorCodes::ASSET_DECISION_NOT_ALLOWED,
+      CalmLens::ErrorCodes::ASSET_CONTENT_PURGED,
+    ].freeze
+
     # Records a forum moderator's decision on assets in CalmLens, so the project's history, author
     # strikes and later webhooks agree with the forum.
     # @param asset_ids [Array<String>]
@@ -114,7 +123,7 @@ module DiscourseCalmLens
           },
         )
       rescue CalmLens::APIError => e
-        raise unless e.code == CalmLens::ErrorCodes::ASSET_DECISION_UNCHANGED
+        raise if UNRECORDABLE_REVIEWS.none?(e.code)
       end
     end
 
