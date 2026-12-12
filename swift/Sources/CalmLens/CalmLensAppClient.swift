@@ -6,7 +6,9 @@ import Foundation
 /// sends the upload again. Files larger than the part size go in parts.
 public actor CalmLensAppClient {
   public static let minPartSizeBytes = 5 * 1024 * 1024
-  public static let defaultPartSizeBytes = 64 * 1024 * 1024
+  /// Files larger than this go in parts unless `partSizeBytes` says otherwise: 8 MiB, below the
+  /// API's 10 MiB limit for an image sent in one request.
+  public static let defaultPartSizeBytes = 8 * 1024 * 1024
 
   public nonisolated let uploaderId: String
   public nonisolated let projectId: String?
@@ -177,9 +179,13 @@ public actor CalmLensAppClient {
         return try await sendForm(uploadsPath + query, upload: upload, file: firstBytes, kind: "part", key: key, headers: auth.merging(pass) { $1 })
       })
     if let token { uploadTokens[first.id] = token }
+    // The API replays part 1 of an upload it has seen with this key, with the parts it has: a
+    // resumed upload carries on after them instead of sending every part again.
+    if first.uploadStatus == "completed" { return first }
     let partPath = uploadsPath + "/" + (try CdnUrls.id(first.id)) + "/part"
     var result = first
     var part = 2
+    if let received = first.partsReceived, received >= 2, received < count { part = received + 1 }
     while part <= count {
       let offset = (part - 1) * partSizeBytes
       let size = min(partSizeBytes, total - offset)

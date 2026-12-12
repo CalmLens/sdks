@@ -645,6 +645,311 @@
       ]
     },
     {
+      "name": "without a part size, files over 8 MiB go in 8 MiB parts",
+      "client": "uploader",
+      "options": {
+        "uploaderId": "upl_default_parts",
+        "uploadToken": "upt_default_parts"
+      },
+      "steps": [
+        {
+          "call": "create",
+          "args": {
+            "name": "photo.jpg",
+            "contentType": "image/jpeg",
+            "content": {
+              "fill": {
+                "byte": 9,
+                "length": 9437184
+              }
+            }
+          },
+          "expect": {
+            "result": {
+              "id": "asset_8",
+              "uploadStatus": "completed",
+              "classificationStatus": "queued",
+              "decision": null
+            }
+          }
+        }
+      ],
+      "exchanges": [
+        {
+          "request": {
+            "method": "POST",
+            "path": "/v1/uploaders/upl_default_parts/assets",
+            "query": [
+              [
+                "wait",
+                "false"
+              ],
+              [
+                "contentType",
+                "image/jpeg"
+              ],
+              [
+                "sizeInBytes",
+                "8388608"
+              ],
+              [
+                "partNumber",
+                "1"
+              ],
+              [
+                "isFinal",
+                "false"
+              ],
+              [
+                "totalSizeInBytes",
+                "9437184"
+              ]
+            ],
+            "headers": {
+              "authorization": "Bearer upt_default_parts",
+              "x-calmlens-upload": "part",
+              "idempotency-key": {
+                "$uuid": "a"
+              },
+              "content-type": {
+                "$regex": "^multipart/form-data; ?boundary="
+              }
+            },
+            "form": {
+              "options": {
+                "name": "photo.jpg"
+              },
+              "fileContentType": "image/jpeg",
+              "fileLength": 8388608,
+              "fileSha256": "4c17898c47e67206e412a8092e4a8d33f29ae6bf775a58072cb483428049cf21"
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "id": "asset_8",
+              "name": "photo.png",
+              "uploaderId": "upl_default_parts",
+              "createdAt": 1765000000000,
+              "upload": {
+                "status": "uploading",
+                "partsReceived": 1
+              },
+              "classification": {
+                "status": "queued",
+                "failureReason": null
+              }
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/v1/uploaders/upl_default_parts/assets/asset_8/part",
+            "query": [
+              [
+                "partNumber",
+                "2"
+              ],
+              [
+                "isFinal",
+                "true"
+              ],
+              [
+                "sizeInBytes",
+                "1048576"
+              ]
+            ],
+            "headers": {
+              "authorization": "Bearer upt_default_parts",
+              "x-calmlens-upload": "part",
+              "idempotency-key": {
+                "$uuid": "a",
+                "suffix": ":part-2"
+              }
+            },
+            "raw": {
+              "length": 1048576,
+              "sha256": "3bd3b5de26a4fea7afa2231f9a230dfa2525f8b933ad178cede177b2df2a06cc"
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "id": "asset_8",
+              "name": "photo.png",
+              "uploaderId": "upl_default_parts",
+              "createdAt": 1765000000000,
+              "upload": {
+                "status": "completed",
+                "partsReceived": null
+              },
+              "classification": {
+                "status": "queued",
+                "failureReason": null
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "an upload resumed in parts sends only the parts the API doesn't have",
+      "client": "uploader",
+      "options": {
+        "uploaderId": "upl_resume",
+        "uploadToken": "upt_resume",
+        "partSizeBytes": 5242880
+      },
+      "steps": [
+        {
+          "call": "classify",
+          "args": {
+            "name": "video.mp4",
+            "contentType": "video/mp4",
+            "content": {
+              "fill": {
+                "byte": 7,
+                "length": 11534336
+              }
+            }
+          },
+          "expect": {
+            "result": {
+              "id": "asset_9",
+              "uploadStatus": "completed",
+              "classificationStatus": "completed",
+              "decision": "allowed"
+            }
+          }
+        }
+      ],
+      "exchanges": [
+        {
+          "request": {
+            "method": "POST",
+            "path": "/v1/uploaders/upl_resume/assets",
+            "query": [
+              [
+                "wait",
+                "true"
+              ],
+              [
+                "contentType",
+                "video/mp4"
+              ],
+              [
+                "sizeInBytes",
+                "5242880"
+              ],
+              [
+                "partNumber",
+                "1"
+              ],
+              [
+                "isFinal",
+                "false"
+              ],
+              [
+                "totalSizeInBytes",
+                "11534336"
+              ]
+            ],
+            "headers": {
+              "authorization": "Bearer upt_resume",
+              "x-calmlens-upload": "part",
+              "idempotency-key": {
+                "$uuid": "a"
+              },
+              "content-type": {
+                "$regex": "^multipart/form-data; ?boundary="
+              }
+            },
+            "form": {
+              "options": {
+                "name": "video.mp4"
+              },
+              "fileContentType": "video/mp4",
+              "fileLength": 5242880,
+              "fileSha256": "e2925fdd17c83c77e9a4f957fd170b2a72b48ac55968943dcf962f2b853c88a9"
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": {
+              "Idempotent-Replayed": "true"
+            },
+            "body": {
+              "id": "asset_9",
+              "name": "photo.png",
+              "uploaderId": "upl_resume",
+              "createdAt": 1765000000000,
+              "upload": {
+                "status": "uploading",
+                "partsReceived": 2
+              },
+              "classification": {
+                "status": "queued",
+                "failureReason": null
+              }
+            }
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/v1/uploaders/upl_resume/assets/asset_9/part",
+            "query": [
+              [
+                "partNumber",
+                "3"
+              ],
+              [
+                "isFinal",
+                "true"
+              ],
+              [
+                "sizeInBytes",
+                "1048576"
+              ]
+            ],
+            "headers": {
+              "authorization": "Bearer upt_resume",
+              "x-calmlens-upload": "part",
+              "idempotency-key": {
+                "$uuid": "a",
+                "suffix": ":part-3"
+              }
+            },
+            "raw": {
+              "length": 1048576,
+              "sha256": "51b12eb838732b786b4d45c660a974ddf3860ae09084fd293fa6e5df46581a6c"
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "id": "asset_9",
+              "name": "photo.png",
+              "uploaderId": "upl_resume",
+              "createdAt": 1765000000000,
+              "upload": {
+                "status": "completed",
+                "partsReceived": null
+              },
+              "classification": {
+                "status": "completed",
+                "failureReason": null,
+                "moderation": {
+                  "decision": "allowed"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "a server error is retried with the same idempotency key",
       "client": "uploader",
       "options": {

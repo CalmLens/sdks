@@ -3,9 +3,9 @@
   <uses-permission android:name="android.permission.INTERNET" />
 
   <application>
-    <!-- Shares the files the camera writes for the media picker; its authority is the app's own. -->
+    <!-- Shares the files the camera writes for the media picker; its authority is the app's own. Its class is the library's own, so an app's own FileProvider merges beside it. -->
     <provider
-      android:name="androidx.core.content.FileProvider"
+      android:name="com.calmlens.android.CalmLensFileProvider"
       android:authorities="${applicationId}.calmlens.files"
       android:exported="false"
       android:grantUriPermissions="true">

@@ -10,8 +10,9 @@ import com.google.gson.JsonObject;
  * @param name the asset's name
  * @param uploaderId the uploader it came through, or null
  * @param createdAt when it was created, in milliseconds since the Unix epoch
- * @param uploadStatus {@code pending} while parts are arriving, then {@code completed}
- * @param partsReceived parts the API has, for an upload sent in parts, or null
+ * @param uploadStatus {@code uploading} while parts are arriving, then {@code completed}
+ * @param partsReceived parts the API has while an upload in parts is arriving; null once it is
+ *     completed, and for an upload sent in one request
  * @param classificationStatus {@code queued}, {@code processing}, then {@code completed} or {@code failed}
  * @param failureReason why processing failed, or null
  * @param decision the moderation decision ({@code allowed}, {@code limited}, {@code age-restricted},

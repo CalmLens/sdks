@@ -1,0 +1,30 @@
+import CalmLens
+import Foundation
+import Testing
+
+@testable import CalmLensUI
+
+/// The uploader tells the app about each file it couldn't upload.
+@MainActor @Suite struct UploaderTests {
+  struct Refusing: CalmLensTransport {
+    func send(_ request: HTTPRequest) async throws -> HTTPResponse {
+      HTTPResponse(status: 413, headers: ["Content-Type": "application/json"],
+        body: Data(#"{"code":"upload/too-large","message":"Too large","details":{"limitBytes":2}}"#.utf8))
+    }
+  }
+
+  @Test func aFileTheAPIRefusesCallsOnFailedWithItsCode() async throws {
+    let client = try CalmLensAppClient(uploaderId: "upl_1", transport: Refusing(), maxRetries: 0)
+    var failures: [UploadFailure] = []
+    var outcomes: [UploadResult] = []
+    let model = UploaderModel(client: client, onUploaded: { outcomes.append($0) }, onRejected: { outcomes.append($0) },
+      onFailed: { failures.append($0) })
+    model.add([PickedFile(name: "photo.jpg", contentType: "image/jpeg", data: Data([1, 2, 3, 4]))])
+    for _ in 0..<200 where failures.isEmpty { try await Task.sleep(nanoseconds: 10_000_000) }
+    #expect(failures.map(\.errorCode) == ["upload/too-large"])
+    #expect(failures.first?.file.name == "photo.jpg")
+    #expect(failures.first?.assetId == nil)
+    #expect(outcomes.isEmpty)
+    #expect(model.items.first?.stage == .failed)
+  }
+}

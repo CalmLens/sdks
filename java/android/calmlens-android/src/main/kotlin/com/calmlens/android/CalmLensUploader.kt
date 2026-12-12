@@ -111,6 +111,15 @@ public fun interface CalmLensFilePicker {
 public class UploadResult(public val assetId: String, public val decision: String?, public val file: PickedFile)
 
 /**
+ * A file the uploader couldn't upload or have checked.
+ *
+ * @property errorCode the [CalmLensException] code, such as `upload/too-large`, or null when the
+ *   file was uploaded but couldn't be processed
+ * @property assetId the asset, when the file was uploaded
+ */
+public class UploadFailure(public val file: PickedFile, public val errorCode: String?, public val assetId: String?)
+
+/**
  * Uploads files through an uploader and shows each one's progress and outcome: its moderation
  * decision when the uploader reveals decisions, else that it was submitted. Runs the uploader's
  * human check when it asks for one. Test tags follow the SDK's UI contract: `uploader.choose`,
@@ -124,6 +133,7 @@ public class UploadResult(public val assetId: String, public val decision: Strin
  * @param accept the MIME types to offer, such as `image/ *`
  * @param onUploaded called with each upload that wasn't rejected
  * @param onRejected called with each upload that was blocked or purged
+ * @param onFailed called with each file that couldn't be uploaded or processed; its row offers Retry
  */
 @Composable
 public fun CalmLensUploader(
@@ -141,6 +151,7 @@ public fun CalmLensUploader(
   filePicker: CalmLensFilePicker? = null,
   onUploaded: (UploadResult) -> Unit = {},
   onRejected: (UploadResult) -> Unit = {},
+  onFailed: (UploadFailure) -> Unit = {},
 ) {
   val webCheck = remember(cdnBaseUrl) { WebViewHumanCheck(cdnBaseUrl) }
   val client = remember(uploaderId, uploadToken, uploadTokens, baseUrl, transport, humanCheck) {
@@ -166,14 +177,14 @@ public fun CalmLensUploader(
       Button(
         onClick = {
           scope.launch {
-            for (file in picker.pick(CalmLensFileSource.FILES, multiple, accept)) state.add(file, scope, onUploaded, onRejected)
+            for (file in picker.pick(CalmLensFileSource.FILES, multiple, accept)) state.add(file, scope, onUploaded, onRejected, onFailed)
           }
         },
         modifier = Modifier.testTag("uploader.choose"),
         colors = style.buttonColors(),
       ) { Text(if (multiple) messages["chooseFiles"] else messages["chooseFile"]) }
     }
-    for (item in state.items) UploadRow(item, state, messages, scope, onUploaded, onRejected)
+    for (item in state.items) UploadRow(item, state, messages, scope, onUploaded, onRejected, onFailed)
   }
 }
 
@@ -185,6 +196,7 @@ internal fun UploadRow(
   scope: CoroutineScope,
   onUploaded: (UploadResult) -> Unit,
   onRejected: (UploadResult) -> Unit,
+  onFailed: (UploadFailure) -> Unit = {},
 ) {
   val tag = "uploader.file.${item.key}"
   val style = LocalCalmLensStyle.current
@@ -209,7 +221,7 @@ internal fun UploadRow(
         Text(item.message(messages), Modifier.testTag("$tag.status"), color = style.mutedColor(), style = MaterialTheme.typography.bodySmall)
       }
       if (item.stage == Stage.FAILED) {
-        TextButton(onClick = { state.retry(item, scope, onUploaded, onRejected) }, Modifier.testTag("$tag.retry")) {
+        TextButton(onClick = { state.retry(item, scope, onUploaded, onRejected, onFailed) }, Modifier.testTag("$tag.retry")) {
           Text(messages["retry"])
         }
       }
@@ -254,16 +266,28 @@ internal class UploaderState(private val client: CalmLensAppClient) {
   val items = mutableStateListOf<UploadItem>()
   private var nextKey = 0
 
-  fun add(file: PickedFile, scope: CoroutineScope, onUploaded: (UploadResult) -> Unit, onRejected: (UploadResult) -> Unit) {
+  fun add(
+    file: PickedFile,
+    scope: CoroutineScope,
+    onUploaded: (UploadResult) -> Unit,
+    onRejected: (UploadResult) -> Unit,
+    onFailed: (UploadFailure) -> Unit = {},
+  ) {
     val item = UploadItem(nextKey++, file)
     items.add(item)
-    item.job = scope.launch { upload(item, onUploaded, onRejected) }
+    item.job = scope.launch { upload(item, onUploaded, onRejected, onFailed) }
   }
 
-  fun retry(item: UploadItem, scope: CoroutineScope, onUploaded: (UploadResult) -> Unit, onRejected: (UploadResult) -> Unit) {
+  fun retry(
+    item: UploadItem,
+    scope: CoroutineScope,
+    onUploaded: (UploadResult) -> Unit,
+    onRejected: (UploadResult) -> Unit,
+    onFailed: (UploadFailure) -> Unit = {},
+  ) {
     item.stage = Stage.UPLOADING
     item.errorCode = null
-    item.job = scope.launch { upload(item, onUploaded, onRejected) }
+    item.job = scope.launch { upload(item, onUploaded, onRejected, onFailed) }
   }
 
   fun remove(item: UploadItem) {
@@ -281,7 +305,12 @@ internal class UploaderState(private val client: CalmLensAppClient) {
     items.firstOrNull { it.assetId == assetId }?.unlisted = true
   }
 
-  private suspend fun upload(item: UploadItem, onUploaded: (UploadResult) -> Unit, onRejected: (UploadResult) -> Unit) {
+  private suspend fun upload(
+    item: UploadItem,
+    onUploaded: (UploadResult) -> Unit,
+    onRejected: (UploadResult) -> Unit,
+    onFailed: (UploadFailure) -> Unit,
+  ) {
     try {
       val file = item.file
       var asset = withContext(Dispatchers.IO) {
@@ -300,6 +329,7 @@ internal class UploaderState(private val client: CalmLensAppClient) {
       }
       if (asset.classificationStatus() == "failed") {
         item.stage = Stage.FAILED
+        onFailed(UploadFailure(file, null, asset.id()))
         return
       }
       item.revealed = asset.decisionRevealed()
@@ -311,9 +341,11 @@ internal class UploaderState(private val client: CalmLensAppClient) {
     } catch (failure: CalmLensException) {
       item.errorCode = failure.code
       item.stage = Stage.FAILED
+      onFailed(UploadFailure(item.file, failure.code, item.assetId))
     } catch (failure: java.io.IOException) {
       item.errorCode = ErrorCodes.SDK_TRANSPORT_ERROR
       item.stage = Stage.FAILED
+      onFailed(UploadFailure(item.file, ErrorCodes.SDK_TRANSPORT_ERROR, item.assetId))
     }
   }
 
@@ -360,7 +392,7 @@ internal class AcceptedTypes(accept: List<String>) {
 
 /**
  * The system's pickers: the document picker, the photo picker and the camera, whose photo or video
- * is written to a file this library shares through its own `FileProvider`.
+ * is written to a file this library shares through [CalmLensFileProvider].
  */
 @Composable
 internal fun rememberSystemFilePicker(): CalmLensFilePicker {

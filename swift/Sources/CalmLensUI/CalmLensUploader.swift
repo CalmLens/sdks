@@ -66,6 +66,16 @@ public struct UploadResult: Sendable {
   public let file: PickedFile
 }
 
+/// A file the uploader couldn't upload or have checked.
+public struct UploadFailure: Sendable {
+  public let file: PickedFile
+  /// The ``CalmLensError`` code, such as `upload/too-large`, or nil when the file was uploaded but
+  /// couldn't be processed.
+  public let errorCode: String?
+  /// The asset, when the file was uploaded.
+  public let assetId: String?
+}
+
 /// Uploads files through an uploader and shows each one's progress and outcome: its moderation
 /// decision when the uploader reveals decisions, else that it was submitted. Runs the uploader's
 /// human check when it asks for one. Accessibility identifiers follow the SDK's UI contract:
@@ -88,17 +98,18 @@ public struct CalmLensUploader: View {
   ///   - accept: the types to offer
   ///   - onUploaded: called with each upload that wasn't rejected
   ///   - onRejected: called with each upload that was blocked or purged
+  ///   - onFailed: called with each file that couldn't be uploaded or processed; its row offers Retry
   public init(uploaderId: String, uploadToken: String? = nil, uploadTokens: (@Sendable () async throws -> String)? = nil,
     multiple: Bool = false, accept: [UTType] = [.item], baseURL: String? = nil, cdnBaseURL: String = WebViewHumanCheck.defaultCDNBaseURL,
     messages: CalmLensMessages = .uploader, humanCheck: (any HumanCheck)? = nil, transport: (any CalmLensTransport)? = nil,
     filePicker: (any CalmLensFilePicker)? = nil, onUploaded: @escaping (UploadResult) -> Void = { _ in },
-    onRejected: @escaping (UploadResult) -> Void = { _ in })
+    onRejected: @escaping (UploadResult) -> Void = { _ in }, onFailed: @escaping (UploadFailure) -> Void = { _ in })
   {
     let webCheck = WebViewHumanCheck(cdnBaseURL: cdnBaseURL)
     _webCheck = StateObject(wrappedValue: webCheck)
     let client = try? CalmLensAppClient(uploaderId: uploaderId, uploadToken: uploadToken, uploadTokens: uploadTokens, baseURL: baseURL,
       cdnBaseURL: cdnBaseURL, humanCheck: humanCheck ?? webCheck, transport: transport)
-    _model = StateObject(wrappedValue: UploaderModel(client: client, onUploaded: onUploaded, onRejected: onRejected))
+    _model = StateObject(wrappedValue: UploaderModel(client: client, onUploaded: onUploaded, onRejected: onRejected, onFailed: onFailed))
     self.multiple = multiple
     self.accept = accept
     self.messages = messages
@@ -237,14 +248,18 @@ final class UploaderModel: ObservableObject {
   private let client: CalmLensAppClient?
   private let onUploaded: (UploadResult) -> Void
   private let onRejected: (UploadResult) -> Void
+  private let onFailed: (UploadFailure) -> Void
   @Published var items: [UploadItem] = []
   private var tasks: [Int: Task<Void, Never>] = [:]
   private var nextKey = 0
 
-  init(client: CalmLensAppClient?, onUploaded: @escaping (UploadResult) -> Void, onRejected: @escaping (UploadResult) -> Void) {
+  init(client: CalmLensAppClient?, onUploaded: @escaping (UploadResult) -> Void, onRejected: @escaping (UploadResult) -> Void,
+    onFailed: @escaping (UploadFailure) -> Void = { _ in })
+  {
     self.client = client
     self.onUploaded = onUploaded
     self.onRejected = onRejected
+    self.onFailed = onFailed
   }
 
   func add(_ files: [PickedFile]) {
@@ -296,6 +311,7 @@ final class UploaderModel: ObservableObject {
       }
       if asset.classificationStatus == "failed" {
         update(key) { $0.stage = .failed }
+        onFailed(UploadFailure(file: file, errorCode: nil, assetId: asset.id))
         return
       }
       let settled = asset
@@ -315,11 +331,13 @@ final class UploaderModel: ObservableObject {
         $0.errorCode = failure.code
         $0.stage = .failed
       }
+      onFailed(UploadFailure(file: file, errorCode: failure.code, assetId: items.first { $0.id == key }?.assetId))
     } catch {
       update(key) {
         $0.errorCode = CalmLensError.transportError
         $0.stage = .failed
       }
+      onFailed(UploadFailure(file: file, errorCode: CalmLensError.transportError, assetId: items.first { $0.id == key }?.assetId))
     }
   }
 }

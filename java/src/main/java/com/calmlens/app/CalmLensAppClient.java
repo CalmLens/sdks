@@ -35,8 +35,11 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class CalmLensAppClient {
   /** The smallest part an upload in parts may use: 5 MiB. */
   public static final long MIN_PART_SIZE_BYTES = 5L * 1024 * 1024;
-  /** Files larger than this go in parts unless the builder says otherwise: 64 MiB. */
-  public static final long DEFAULT_PART_SIZE_BYTES = 64L * 1024 * 1024;
+  /**
+   * Files larger than this go in parts unless the builder says otherwise: 8 MiB, below the API's
+   * 10 MiB limit for an image sent in one request.
+   */
+  public static final long DEFAULT_PART_SIZE_BYTES = 8L * 1024 * 1024;
   static final String HUMAN_PASS_HEADER = "x-calmlens-human-pass";
   static final String TURNSTILE_HEADER = "x-turnstile-token";
   static final String HUMAN_CHECK_REQUIRED = "human-check/required";
@@ -295,9 +298,13 @@ public final class CalmLensAppClient {
       return sendForm(uploadsPath() + query, fields, upload.contentType(), body.slice(0, firstSize), "part", key[0], merge(auth, pass));
     }));
     if (token != null) uploadTokens.put(first.id(), token);
+    // The API replays part 1 of an upload it has seen with this key, with the parts it has: a
+    // resumed upload carries on after them instead of sending every part again.
+    if ("completed".equals(first.uploadStatus())) return first;
+    Long received = first.partsReceived();
     String partPath = uploadsPath() + "/" + CdnUrls.id(first.id()) + "/part";
     UploadedAsset result = first;
-    for (int part = 2; part <= count; ) {
+    for (int part = received != null && received >= 2 && received < count ? (int) (received + 1) : 2; part <= count; ) {
       long offset = (part - 1) * partSizeBytes;
       long size = Math.min(partSizeBytes, total - offset);
       boolean isFinal = part == count;
@@ -405,7 +412,7 @@ public final class CalmLensAppClient {
     public Builder maxRetries(int value) { this.maxRetries = value; return this; }
 
     /**
-     * @param value the size of each part for files larger than it; at least 5 MiB, 64 MiB by default
+     * @param value the size of each part for files larger than it; at least 5 MiB, 8 MiB by default
      * @return this builder
      */
     public Builder partSizeBytes(long value) { this.partSizeBytes = value; return this; }
