@@ -8,6 +8,9 @@
     "noEmit": true,
     "skipLibCheck": true,
     "allowImportingTsExtensions": true,
+    // The chat moderation core from source, so bundlers resolve it without this package's
+    // node_modules (the CalmLens backend bundles this package for the hosted bot).
+    "paths": { "@calmlens/chat-kit": ["../chat-kit/src/index.ts"] },
     "types": ["bun"]
   },
   "include": ["src", "tests"]
