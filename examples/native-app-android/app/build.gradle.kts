@@ -43,7 +43,7 @@ android {
 kotlin { jvmToolchain(17) }
 
 dependencies {
-  implementation("com.calmlens:calmlens-android:0.48.2")
+  implementation("com.calmlens:calmlens-android:0.49.0")
   implementation(platform("androidx.compose:compose-bom:2026.06.01"))
   implementation("androidx.compose.material3:material3")
   implementation("androidx.activity:activity-compose:1.13.0")

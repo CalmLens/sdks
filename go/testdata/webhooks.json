@@ -3506,10 +3506,10 @@
     },
     {
       "name": "every event type: connection.connected",
-      "body": "{\"id\":\"evt_connectionconnectedx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"user\",\"id\":\"user_4Rk9Xm2Lq7Vt3Wb8Np6C\"},\"type\":\"connection.connected\",\"severity\":\"low\",\"title\":\"Integration connected\",\"description\":null,\"resource\":null,\"facts\":[{\"key\":\"connection-id\",\"value\":\"cnx_5Rk8Xm3Lq7Vt2Wb9Np4C\"},{\"key\":\"platform\",\"value\":\"discord\"},{\"key\":\"connection-name\",\"value\":\"Example community\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_connectionconnectedx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"user\",\"id\":\"user_4Rk9Xm2Lq7Vt3Wb8Np6C\"},\"type\":\"connection.connected\",\"severity\":\"low\",\"title\":\"Example community connected\",\"description\":\"The CalmLens bot now checks its new messages against this project's policy.\",\"resource\":null,\"facts\":[{\"key\":\"connection-id\",\"value\":\"cnx_5Rk8Xm3Lq7Vt2Wb9Np4C\"},{\"key\":\"platform\",\"value\":\"discord\"},{\"key\":\"connection-name\",\"value\":\"Example community\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=feae016dac3993400984b0c9cad3330e89c270373725621eea53b3f893d8032f",
+      "signature": "v1=a7b48cde6675aaaac3a5ccb5df4ad09fe1206a3decec12f8034cef767cc3d791",
       "now": 1700000000,
       "expected": {
         "id": "evt_connectionconnectedx",
@@ -3520,8 +3520,8 @@
         },
         "type": "connection.connected",
         "severity": "low",
-        "title": "Integration connected",
-        "description": null,
+        "title": "Example community connected",
+        "description": "The CalmLens bot now checks its new messages against this project's policy.",
         "resource": null,
         "facts": [
           {
@@ -3547,10 +3547,10 @@
     },
     {
       "name": "every event type: connection.disconnected",
-      "body": "{\"id\":\"evt_connectiondisconnect\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"user\",\"id\":\"user_4Rk9Xm2Lq7Vt3Wb8Np6C\"},\"type\":\"connection.disconnected\",\"severity\":\"high\",\"title\":\"Integration disconnected\",\"description\":null,\"resource\":null,\"facts\":[{\"key\":\"connection-id\",\"value\":\"cnx_5Rk8Xm3Lq7Vt2Wb9Np4C\"},{\"key\":\"platform\",\"value\":\"discord\"},{\"key\":\"connection-name\",\"value\":\"Example community\"},{\"key\":\"reason\",\"value\":\"bot-removed\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_connectiondisconnect\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"user\",\"id\":\"user_4Rk9Xm2Lq7Vt3Wb8Np6C\"},\"type\":\"connection.disconnected\",\"severity\":\"high\",\"title\":\"Example community disconnected\",\"description\":\"The CalmLens bot was removed from it, so it stopped moderating. Connect it again from Integrations.\",\"resource\":null,\"facts\":[{\"key\":\"connection-id\",\"value\":\"cnx_5Rk8Xm3Lq7Vt2Wb9Np4C\"},{\"key\":\"platform\",\"value\":\"discord\"},{\"key\":\"connection-name\",\"value\":\"Example community\"},{\"key\":\"reason\",\"value\":\"bot-removed\"},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=371df6ac1015869b964ba77c7f4e84f6e03188e2763d426728ebe2fe207e26d5",
+      "signature": "v1=d2295cabc013f8ec63f26b46051a50b95c28b09c641d7d474f0f749b8e2fb8d3",
       "now": 1700000000,
       "expected": {
         "id": "evt_connectiondisconnect",
@@ -3561,8 +3561,8 @@
         },
         "type": "connection.disconnected",
         "severity": "high",
-        "title": "Integration disconnected",
-        "description": null,
+        "title": "Example community disconnected",
+        "description": "The CalmLens bot was removed from it, so it stopped moderating. Connect it again from Integrations.",
         "resource": null,
         "facts": [
           {
@@ -3592,10 +3592,10 @@
     },
     {
       "name": "every event type: connection.action-taken",
-      "body": "{\"id\":\"evt_connectionactiontake\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"user\",\"id\":\"user_4Rk9Xm2Lq7Vt3Wb8Np6C\"},\"type\":\"connection.action-taken\",\"severity\":\"low\",\"title\":\"Integration took action\",\"description\":null,\"resource\":null,\"facts\":[{\"key\":\"connection-id\",\"value\":\"cnx_5Rk8Xm3Lq7Vt2Wb9Np4C\"},{\"key\":\"platform\",\"value\":\"discord\"},{\"key\":\"connection-name\",\"value\":\"Example community\"},{\"key\":\"actions\",\"value\":[\"message-deleted\",\"member-timed-out\"]},{\"key\":\"channel-id\",\"value\":\"1150000000000000001\"},{\"key\":\"thread-id\",\"value\":null},{\"key\":\"author-id\",\"value\":\"1150000000000000002\"},{\"key\":\"message-url\",\"value\":\"https://discord.com/channels/1150000000000000000/1150000000000000001/1150000000000000003\"},{\"key\":\"timed-out-until\",\"value\":1767225600000},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_connectionactiontake\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"user\",\"id\":\"user_4Rk9Xm2Lq7Vt3Wb8Np6C\"},\"type\":\"connection.action-taken\",\"severity\":\"low\",\"title\":\"Message removed in Example community\",\"description\":\"The CalmLens bot deleted a message your policy doesn't allow and timed out its author until 2026-01-01.\",\"resource\":null,\"facts\":[{\"key\":\"connection-id\",\"value\":\"cnx_5Rk8Xm3Lq7Vt2Wb9Np4C\"},{\"key\":\"platform\",\"value\":\"discord\"},{\"key\":\"connection-name\",\"value\":\"Example community\"},{\"key\":\"actions\",\"value\":[\"message-deleted\",\"member-timed-out\"]},{\"key\":\"channel-id\",\"value\":\"1150000000000000001\"},{\"key\":\"thread-id\",\"value\":null},{\"key\":\"author-id\",\"value\":\"1150000000000000002\"},{\"key\":\"message-url\",\"value\":\"https://discord.com/channels/1150000000000000000/1150000000000000001/1150000000000000003\"},{\"key\":\"timed-out-until\",\"value\":1767225600000},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=a2763f42ed1824f503147ffb0edee6ea035fe093a10f092ebda912803b2bf23c",
+      "signature": "v1=4805094d8e0f85dac2331c9cec22886ea4ee50221dc906a978f264be2ef38849",
       "now": 1700000000,
       "expected": {
         "id": "evt_connectionactiontake",
@@ -3606,8 +3606,8 @@
         },
         "type": "connection.action-taken",
         "severity": "low",
-        "title": "Integration took action",
-        "description": null,
+        "title": "Message removed in Example community",
+        "description": "The CalmLens bot deleted a message your policy doesn't allow and timed out its author until 2026-01-01.",
         "resource": null,
         "facts": [
           {
