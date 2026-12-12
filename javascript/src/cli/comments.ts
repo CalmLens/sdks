@@ -1,7 +1,6 @@
 // `calmlens comments import`: converts OpenWeb, Disqus and WordPress comment exports to
 // CalmLens Comments import lines, parents before replies, and sends them in batches with resume.
 
-import { createHash } from "node:crypto";
 import { readFile, rm, writeFile } from "node:fs/promises";
 import {
   COMMENT_BODY_MAX_LENGTH,
@@ -150,7 +149,8 @@ const line = (fields: {
   threadKey: string;
   url?: string;
   title?: string;
-  authorId: string;
+  /** Left out for a guest known only by their email address. */
+  authorId: string | null;
   authorName: string;
   authorEmail?: string;
   body: string;
@@ -167,7 +167,7 @@ const line = (fields: {
       title: title ? clip(title, 300) : null,
     },
     author: {
-      id: clip(fields.authorId, 256),
+      ...(fields.authorId ? { id: clip(fields.authorId, 256) } : {}),
       name: clip(fields.authorName.trim(), COMMENTER_NAME_MAX_LENGTH),
       email: email(fields.authorEmail),
     },
@@ -177,10 +177,12 @@ const line = (fields: {
   };
 };
 
-/** An author ID for an export without user IDs: their email, else their name. */
+/**
+ * An author ID for a guest without a user ID: none when their email address is known, so their
+ * comments belong to whoever signs in with a code sent to it; else one per name.
+ */
 const guestAuthorId = (name: string, address: string | undefined) => {
-  const known = email(address);
-  if (known) return `email:${known}`;
+  if (email(address)) return null;
   return name.trim() ? `name:${name.trim()}` : "anonymous";
 };
 
@@ -522,16 +524,13 @@ const WORDPRESS_STATUS: Record<string, CommentImportLine["status"]> = {
 
 /**
  * A WordPress commenter's ID, the same as the CalmLens WordPress plugin's: its sign-in tokens name
- * users `wp-user-<ID>`, so imported comments are theirs when they sign in. Guests are one commenter
- * per email address (SHA-256 of the trimmed, lowercased address), else one per comment.
+ * users `wp-user-<ID>`, so imported comments are theirs when they sign in. A guest with an email
+ * address has none, so their comments belong to whoever signs in with a code sent to it; a guest
+ * without one is one commenter per comment.
  */
 export const wordPressCommenterId = (userId: string, address: string, commentId: string) => {
   if (userId && userId !== "0") return `wp-user-${userId}`;
-  // PHP's strtolower: ASCII letters only.
-  const normalized = address.trim().replace(/[A-Z]/g, (letter) => letter.toLowerCase());
-  return normalized
-    ? `wp-guest-${createHash("sha256").update(normalized).digest("hex")}`
-    : `wp-comment-${commentId}`;
+  return email(address) ? null : `wp-comment-${commentId}`;
 };
 
 /**

@@ -1,13 +1,9 @@
 {
-  "description": "WordPress commenter IDs that the plugin's sign-in tokens and importer and the JavaScript SDK's `calmlens comments import --from wordpress` must agree on, so imported comments and the signed-in reader are one commenter. Guest IDs hash the trimmed, lowercased address with SHA-256.",
+  "description": "WordPress commenter IDs that the plugin's sign-in tokens and importer and the JavaScript SDK's `calmlens comments import --from wordpress` must agree on, so imported comments and the signed-in reader are one commenter. A guest with an email address has no ID (null): their comments belong to whoever signs in with a code sent to that address.",
   "cases": [
     { "userId": 42, "email": "ada@example.com", "commentId": 7, "commenterId": "wp-user-42" },
-    {
-      "userId": 0,
-      "email": " Ann@Example.com ",
-      "commentId": 8,
-      "commenterId": "wp-guest-71d4f55f72fa128dfb468a1a3901507c804b74316488744d769d7f4b16696476"
-    },
-    { "userId": 0, "email": "", "commentId": 11, "commenterId": "wp-comment-11" }
+    { "userId": 0, "email": " Ann@Example.com ", "commentId": 8, "commenterId": null },
+    { "userId": 0, "email": "", "commentId": 11, "commenterId": "wp-comment-11" },
+    { "userId": 0, "email": "not an address", "commentId": 12, "commenterId": "wp-comment-12" }
   ]
 }

@@ -275,17 +275,19 @@ final class ImporterTest extends TestCase
                 'createdAt' => 1_700_000_000_000,
                 'status' => '1',
             ], ['url' => null, 'title' => '']);
-            self::assertSame($case['commenterId'], $line['author']['id']);
+            self::assertSame($case['commenterId'], $line['author']['id'] ?? null);
+            if ($case['commenterId'] === null) {
+                // Whoever signs in with a code sent to the address is them.
+                self::assertSame(strtolower(trim($case['email'])), $line['author']['email']);
+            }
             if ($case['userId'] > 0) {
                 self::assertSame($case['commenterId'], Plugin::userCommenterId($case['userId']));
             }
         }
     }
 
-    public function testGuestsAreOneCommenterPerEmailAddress(): void
+    public function testGuestsWithoutAnEmailAddressAreOneCommenterPerComment(): void
     {
-        self::assertSame(ImportLine::authorId(0, 'a@example.com', 1), ImportLine::authorId(0, 'A@example.com', 2));
-        self::assertNotSame(ImportLine::authorId(0, 'a@example.com', 1), ImportLine::authorId(0, 'b@example.com', 1));
         self::assertNotSame(ImportLine::authorId(0, '', 1), ImportLine::authorId(0, '', 2));
     }
 }

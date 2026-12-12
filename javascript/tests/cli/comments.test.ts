@@ -158,6 +158,12 @@ describe("Disqus", () => {
       author: { id: "disqus:bo", email: "bo@example.com" },
       body: "Reply with bold\n\nSecond",
     });
+    // A guest with an email address has no ID: whoever signs in with that address is them.
+    expect(
+      convertDisqus(
+        xml.replace("<name>Guest</name>", "<name>Guest</name><email>g@example.com</email>"),
+      ).lines[0]?.author,
+    ).toEqual({ name: "Guest", email: "g@example.com" });
     // A thread without an identifier is keyed by its link.
     expect(lines[2]).toMatchObject({
       status: "removed",
@@ -256,11 +262,8 @@ describe("WordPress", () => {
       id: "8",
       parentId: "7",
       thread: { key: "42", url: "https://blog.example/hello/", title: "Hello & welcome" },
-      author: {
-        id: wordPressCommenterId("", "ann@example.com", "8"),
-        name: "Ann",
-        email: "ann@example.com",
-      },
+      // A guest with an email address is whoever signs in with it.
+      author: { name: "Ann", email: "ann@example.com" },
       body: "Thanks!\nLine two",
       createdAt: Date.UTC(2024, 2, 1, 9, 30),
       status: "published",

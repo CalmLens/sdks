@@ -39,11 +39,13 @@ final class ImportLine
     public static function build(array $comment, array $post): array
     {
         $email = strtolower(trim($comment['authorEmail']));
-        $author = [
-            'id' => self::authorId($comment['userId'], $email, $comment['id']),
-            'name' => self::truncate(trim($comment['authorName']), self::NAME_MAX_LENGTH),
-        ];
-        if ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        $author = [];
+        $id = self::authorId($comment['userId'], $email, $comment['id']);
+        if ($id !== null) {
+            $author['id'] = $id;
+        }
+        $author['name'] = self::truncate(trim($comment['authorName']), self::NAME_MAX_LENGTH);
+        if (self::isEmail($email)) {
             $author['email'] = $email;
         }
         $thread = ['key' => (string) $comment['postId']];
@@ -67,14 +69,20 @@ final class ImportLine
 
     /**
      * The commenter's ID: a registered user's is the one the plugin's sign-in tokens use, so their
-     * imported comments are theirs when they sign in; a guest's follows their email address.
+     * imported comments are theirs when they sign in. A guest with an email address has none: their
+     * comments belong to whoever signs in with a code sent to it. Other guests are one per comment.
      */
-    public static function authorId(int $userId, string $email, int $commentId): string
+    public static function authorId(int $userId, string $email, int $commentId): ?string
     {
         if ($userId > 0) {
             return Plugin::userCommenterId($userId);
         }
-        return $email !== '' ? 'wp-guest-' . hash('sha256', strtolower($email)) : 'wp-comment-' . $commentId;
+        return self::isEmail(strtolower(trim($email))) ? null : 'wp-comment-' . $commentId;
+    }
+
+    private static function isEmail(string $email): bool
+    {
+        return $email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL) !== false;
     }
 
     /**

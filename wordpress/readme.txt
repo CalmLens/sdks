@@ -62,7 +62,7 @@ Define `CALMLENS_COMMENTS_SCRIPT_URL` in `wp-config.php`, and `CALMLENS_COMMENTS
 
 = What does the import send? =
 
-Each comment but spam (not pingbacks or trackbacks) on a public post without a password, whose parents aren't spam either, with its status: its text, when it was posted, the post's ID, address and title, and its author's name and email address. Registered users' comments are linked to the same commenter they sign in as.
+Each comment but spam (not pingbacks or trackbacks) on a public post without a password, whose parents aren't spam either, with its status: its text, when it was posted, the post's ID, address and title, and its author's name and email address. Registered users' comments are linked to the same commenter they sign in as, and a guest's comments to whoever signs in with a code sent to the guest's email address.
 
 == External services ==
 
