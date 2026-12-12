@@ -310,6 +310,8 @@ module CalmLens
     ?reactions: bool,
     ?reply_emails: bool,
     ?avatar_uploads: bool,
+    # Whether readers can attach pictures and videos to their comments, up to 4 each.
+    ?attachments: bool,
     # Days after a thread's first comment that it closes, 1 to 3650; nil never closes it.
     ?close_after_days: Integer?,
     # The widget's "Comments by CalmLens" link; turning it off needs a payment method on file.
@@ -335,7 +337,9 @@ module CalmLens
     body: String,
     # When it was posted, in milliseconds since the Unix epoch.
     created_at: Integer,
-    ?status: "published" | "removed" | "deleted"
+    ?status: "published" | "removed" | "deleted",
+    # Up to 4 pictures or videos to fetch from their URLs and moderate with the comment.
+    ?attachments: Array[{ url: String }]
   }
   # The signed-in user a commenter token signs in.
   type commenter_token_user = { id: String, name: String, ?avatar_url: String, ?email: String }

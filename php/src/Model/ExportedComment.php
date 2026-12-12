@@ -14,10 +14,14 @@ use CalmLens\CalmLensObject;
  * @property-read null|string $threadUrl
  * @property-read null|string $parentId
  * @property-read string $body
+ * @property-read list<CommentAttachment> $attachments its pictures and videos, moderated with its text as one bundle
  * @property-read Comment::STATUS_* $status
  * @property-read int $createdAt
  * @property-read null|int $editedAt
  */
 final class ExportedComment extends CalmLensObject
 {
+    protected const FIELDS = [
+        'attachments' => [CommentAttachment::class],
+    ];
 }

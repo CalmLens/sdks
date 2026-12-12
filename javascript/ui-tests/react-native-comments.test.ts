@@ -37,6 +37,9 @@ const messages = {
   poweredBy: "msg:powered-by",
   loading: "msg:loading",
   sortOldest: "msg:sort-oldest",
+  attachmentImage: "msg:attachment-image",
+  attachmentVideo: "msg:attachment-video",
+  attach: "msg:attach",
 };
 
 const comment = (id: string, overrides: Partial<WidgetComment> = {}): WidgetComment => ({
@@ -45,6 +48,7 @@ const comment = (id: string, overrides: Partial<WidgetComment> = {}): WidgetComm
   depth: 0,
   author: { id: "cmtr_other", name: "Ada", avatarUrl: null },
   body: `body of ${id}`,
+  attachments: [],
   status: "published",
   featured: false,
   likes: 0,
@@ -79,6 +83,7 @@ const page = (
       },
       font: null,
       avatarUploaderId: null,
+      attachmentUploaderId: null,
       humanCheck: "off",
       branding: false,
     },
@@ -443,5 +448,61 @@ describe("React Native CalmLensComments", () => {
     await waitFor(() => expect(view.getAllByRole("article")).toHaveLength(4));
     const order = bodies().map((text) => /body of (cmt_r?\d+)/.exec(text ?? "")?.[1]);
     expect(order).toEqual(["cmt_1", "cmt_r1", "cmt_r2", "cmt_2"]);
+  });
+
+  it("shows a comment's picture and video attachments with their labels and preview images", async () => {
+    const pictureUrl = "https://cdn.example/v1/assets/proj/asset_picture/rendered";
+    const picturePreviewUrl = "https://cdn.example/v1/assets/proj/asset_picture/preview";
+    const videoUrl = "https://cdn.example/v1/assets/proj/asset_video/rendered";
+    const videoPreviewUrl = "https://cdn.example/v1/assets/proj/asset_video/preview";
+    const threadPage = page([
+      comment("cmt_1", {
+        attachments: [
+          {
+            assetId: "asset_picture",
+            type: "image",
+            url: pictureUrl,
+            previewUrl: picturePreviewUrl,
+          },
+          {
+            assetId: "asset_video",
+            type: "video",
+            url: videoUrl,
+            previewUrl: videoPreviewUrl,
+          },
+        ],
+      }),
+    ]);
+    threadPage.thread.settings.attachmentUploaderId = "upl_attach";
+    const open = mock((_url?: string | URL) => null);
+    const original = window.open;
+    window.open = open as unknown as typeof window.open;
+    try {
+      const view = mountComments(
+        serve({
+          "POST /sessions/sso": () => session(),
+          "GET /comments": () => threadPage,
+        }),
+        { getToken: async () => "clct_token" },
+      );
+
+      const picture = await view.findByTestId("comment.cmt_1.attachment.asset_picture");
+      const video = view.getByTestId("comment.cmt_1.attachment.asset_video");
+      expect(view.getByRole("button", { name: messages.attachmentImage })).toBe(picture);
+      expect(view.getByRole("button", { name: messages.attachmentVideo })).toBe(video);
+      await waitFor(() => {
+        expect(picture.querySelector("img")?.getAttribute("src")).toBe(picturePreviewUrl);
+        expect(video.querySelector("img")?.getAttribute("src")).toBe(videoPreviewUrl);
+      });
+      expect(view.queryByRole("button", { name: messages.attach })).toBeNull();
+
+      fireEvent.click(picture);
+      fireEvent.click(video);
+      await waitFor(() =>
+        expect(open.mock.calls.map((call) => String(call[0]))).toEqual([pictureUrl, videoUrl]),
+      );
+    } finally {
+      window.open = original;
+    }
   });
 });

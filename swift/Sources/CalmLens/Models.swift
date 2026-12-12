@@ -63,6 +63,33 @@ public struct CalmLensTheme: Sendable, Equatable {
   }
 }
 
+/// A picture or video attached to a comment.
+public struct CommentAttachment: Sendable, Equatable, Identifiable {
+  public let assetId: String
+  /// `image` or `video`.
+  public let type: String
+  /// The picture, or the video as a browser-safe MP4.
+  public let url: String
+  /// A smaller picture, or the video's poster frame.
+  public let previewURL: String
+
+  public var id: String { assetId }
+
+  public init(assetId: String, type: String, url: String, previewURL: String) {
+    self.assetId = assetId
+    self.type = type
+    self.url = url
+    self.previewURL = previewURL
+  }
+
+  init(_ o: [String: JSONValue]) throws {
+    assetId = try o.requiredString("assetId")
+    type = try o.requiredString("type")
+    url = try o.requiredString("url")
+    previewURL = try o.requiredString("previewUrl")
+  }
+}
+
 /// A comment or reply.
 public struct Comment: Sendable, Equatable, Identifiable {
   public let id: String
@@ -73,6 +100,8 @@ public struct Comment: Sendable, Equatable, Identifiable {
   public let authorAvatarURL: String?
   /// The text, or nil for a removed or deleted placeholder.
   public var body: String?
+  /// Its pictures and videos; empty for a text-only comment or placeholder.
+  public var attachments: [CommentAttachment]
   /// `published`, `limited`, `pending`, `removed` or `deleted`.
   public var status: String
   public var featured: Bool
@@ -94,6 +123,7 @@ public struct Comment: Sendable, Equatable, Identifiable {
     authorName = try author.requiredString("name")
     authorAvatarURL = author.string("avatarUrl")
     body = o.string("body")
+    attachments = try o.array("attachments").compactMap(\.object).map(CommentAttachment.init)
     status = try o.requiredString("status")
     featured = o.bool("featured")
     likes = Int(o.number("likes") ?? 0)
@@ -116,6 +146,7 @@ public struct CommentThread: Sendable, Equatable {
   public let emailSignIn: Bool
   public let reactions: Bool
   public let avatarUploaderId: String?
+  public let attachmentUploaderId: String?
   /// The site's default order: `newest`, `oldest` or `top`.
   public let sort: String
   public let theme: CalmLensTheme
@@ -134,6 +165,7 @@ public struct CommentThread: Sendable, Equatable {
     emailSignIn = signIn.bool("email")
     reactions = settings.bool("reactions")
     avatarUploaderId = settings.string("avatarUploaderId")
+    attachmentUploaderId = settings.string("attachmentUploaderId")
     sort = settings.string("sort") ?? "newest"
     theme = CalmLensTheme(settings.object("theme"))
     branding = settings.bool("branding")

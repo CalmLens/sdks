@@ -206,6 +206,8 @@ export class CommentsApi {
     thread: { key: string; url?: string; title?: string };
     parentId?: string;
     body: string;
+    /** The bundle `startAttachments` returned, once its pictures and videos have uploaded. */
+    bundleId?: string;
   }): Promise<WidgetComment> {
     const pass =
       this.humanPass && this.humanPass.expiresAt > Date.now() ? this.humanPass : undefined;
@@ -322,6 +324,19 @@ export class CommentsApi {
 
   deleteMe(): Promise<void> {
     return this.#request("DELETE", this.paths.me, { session: true });
+  }
+
+  /**
+   * Starts a comment's pictures and videos: a bundle they upload into, through the site's
+   * attachment uploader, with one upload token per file. Post the comment with the bundle's ID.
+   */
+  startAttachments(): Promise<{
+    bundleId: string;
+    uploaderId: string;
+    tokens: string[];
+    expiresAt: number;
+  }> {
+    return this.#request("POST", this.paths.commentAttachments, { session: true });
   }
 
   /** An upload token for one picture through the site's avatar uploader. */

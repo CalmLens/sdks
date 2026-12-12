@@ -15,6 +15,7 @@ public final class CommentSettings extends CalmLensObject {
   @Required private Boolean reactions;
   @Required private Boolean replyEmails;
   @Required private Boolean avatarUploads;
+  @Required private Boolean attachments;
   private Integer closeAfterDays;
   @Required private Boolean branding;
 
@@ -43,6 +44,9 @@ public final class CommentSettings extends CalmLensObject {
 
   /** @return whether commenters can upload their own profile picture */
   public boolean getAvatarUploads() { return required(avatarUploads, "avatarUploads"); }
+
+  /** @return whether readers can attach pictures and videos to their comments, up to 4 each */
+  public boolean getAttachments() { return required(attachments, "attachments"); }
 
   /** @return threads close to new comments this many days after their first; empty when they never close */
   public Optional<Integer> getCloseAfterDays() { return Optional.ofNullable(closeAfterDays); }

@@ -1856,14 +1856,15 @@ type AuthorAvatar struct {
 // ExportedComment is one of an exported author's comments, with its thread's key and URL.
 type ExportedComment struct {
 	responseJSON
-	ID        string        `json:"id"`
-	ThreadKey string        `json:"threadKey"`
-	ThreadURL *string       `json:"threadUrl"`
-	ParentID  *string       `json:"parentId"`
-	Body      string        `json:"body"`
-	Status    CommentStatus `json:"status"`
-	CreatedAt int64         `json:"createdAt"`
-	EditedAt  *int64        `json:"editedAt"`
+	ID          string              `json:"id"`
+	ThreadKey   string              `json:"threadKey"`
+	ThreadURL   *string             `json:"threadUrl"`
+	ParentID    *string             `json:"parentId"`
+	Body        string              `json:"body"`
+	Attachments []CommentAttachment `json:"attachments"`
+	Status      CommentStatus       `json:"status"`
+	CreatedAt   int64               `json:"createdAt"`
+	EditedAt    *int64              `json:"editedAt"`
 }
 
 // ExportedLike is a comment an exported author liked, and when.

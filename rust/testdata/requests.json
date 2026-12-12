@@ -5441,7 +5441,8 @@
           "body": "Great piece.",
           "status": "published",
           "createdAt": 1760000100000,
-          "editedAt": null
+          "editedAt": null,
+          "attachments": []
         }
       ],
       "likes": [
@@ -5577,7 +5578,8 @@
             "replyEmails": true,
             "avatarUploads": true,
             "closeAfterDays": 30,
-            "branding": true
+            "branding": true,
+            "attachments": false
           },
           "theme": {
             "colorScheme": "auto",
@@ -5590,7 +5592,8 @@
           "createdAt": 1760000000000,
           "updatedAt": 1760000500000,
           "revision": 2,
-          "nativeApps": false
+          "nativeApps": false,
+          "attachmentUploaderId": null
         }
       ],
       "hasMore": false,
@@ -5637,7 +5640,8 @@
             "replyEmails": true,
             "avatarUploads": true,
             "closeAfterDays": 30,
-            "branding": true
+            "branding": true,
+            "attachments": false
           },
           "theme": {
             "colorScheme": "auto",
@@ -5650,7 +5654,8 @@
           "createdAt": 1760000000000,
           "updatedAt": 1760000500000,
           "revision": 2,
-          "nativeApps": false
+          "nativeApps": false,
+          "attachmentUploaderId": null
         }
       ],
       "hasMore": false,
@@ -5699,7 +5704,8 @@
         "replyEmails": true,
         "avatarUploads": true,
         "closeAfterDays": 30,
-        "branding": true
+        "branding": true,
+        "attachments": false
       },
       "theme": {
         "colorScheme": "auto",
@@ -5712,7 +5718,8 @@
       "createdAt": 1760000000000,
       "updatedAt": 1760000500000,
       "revision": 2,
-      "nativeApps": false
+      "nativeApps": false,
+      "attachmentUploaderId": null
     }
   },
   {
@@ -5775,7 +5782,8 @@
         "replyEmails": true,
         "avatarUploads": true,
         "closeAfterDays": 30,
-        "branding": true
+        "branding": true,
+        "attachments": false
       },
       "theme": {
         "colorScheme": "auto",
@@ -5788,7 +5796,8 @@
       "createdAt": 1760000000000,
       "updatedAt": 1760000500000,
       "revision": 2,
-      "nativeApps": false
+      "nativeApps": false,
+      "attachmentUploaderId": null
     }
   },
   {
@@ -5825,7 +5834,8 @@
         "replyEmails": true,
         "avatarUploads": true,
         "closeAfterDays": 30,
-        "branding": true
+        "branding": true,
+        "attachments": false
       },
       "theme": {
         "colorScheme": "auto",
@@ -5838,7 +5848,8 @@
       "createdAt": 1760000000000,
       "updatedAt": 1760000500000,
       "revision": 2,
-      "nativeApps": false
+      "nativeApps": false,
+      "attachmentUploaderId": null
     }
   },
   {
@@ -5896,7 +5907,8 @@
         "replyEmails": true,
         "avatarUploads": true,
         "closeAfterDays": 30,
-        "branding": true
+        "branding": true,
+        "attachments": false
       },
       "theme": {
         "colorScheme": "auto",
@@ -5909,7 +5921,8 @@
       "createdAt": 1760000000000,
       "updatedAt": 1760000500000,
       "revision": 2,
-      "nativeApps": false
+      "nativeApps": false,
+      "attachmentUploaderId": null
     }
   },
   {
@@ -6745,7 +6758,8 @@
           "replyCount": 1,
           "source": "posted",
           "createdAt": 1760000100000,
-          "editedAt": null
+          "editedAt": null,
+          "attachments": []
         }
       ],
       "hasMore": false,
@@ -6794,7 +6808,8 @@
           "replyCount": 1,
           "source": "posted",
           "createdAt": 1760000100000,
-          "editedAt": null
+          "editedAt": null,
+          "attachments": []
         }
       ],
       "hasMore": false,
@@ -6832,7 +6847,8 @@
       "replyCount": 1,
       "source": "posted",
       "createdAt": 1760000100000,
-      "editedAt": null
+      "editedAt": null,
+      "attachments": []
     }
   },
   {
@@ -6871,7 +6887,8 @@
       "replyCount": 1,
       "source": "posted",
       "createdAt": 1760000100000,
-      "editedAt": null
+      "editedAt": null,
+      "attachments": []
     }
   },
   {
@@ -146402,6 +146419,14 @@
           "threadUrl": "example",
           "parentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
           "body": "example",
+          "attachments": [
+            {
+              "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+              "type": "image",
+              "url": "example",
+              "previewUrl": "example"
+            }
+          ],
           "status": "published",
           "createdAt": 1,
           "editedAt": 1
@@ -146472,6 +146497,14 @@
           "threadUrl": "example",
           "parentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
           "body": "example",
+          "attachments": [
+            {
+              "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+              "type": "video",
+              "url": "example",
+              "previewUrl": "example"
+            }
+          ],
           "status": "limited",
           "createdAt": 1,
           "editedAt": 1
@@ -146542,6 +146575,14 @@
           "threadUrl": "example",
           "parentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
           "body": "example",
+          "attachments": [
+            {
+              "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+              "type": "image",
+              "url": "example",
+              "previewUrl": "example"
+            }
+          ],
           "status": "pending",
           "createdAt": 1,
           "editedAt": 1
@@ -146612,6 +146653,14 @@
           "threadUrl": "example",
           "parentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
           "body": "example",
+          "attachments": [
+            {
+              "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+              "type": "video",
+              "url": "example",
+              "previewUrl": "example"
+            }
+          ],
           "status": "removed",
           "createdAt": 1,
           "editedAt": 1
@@ -146682,6 +146731,14 @@
           "threadUrl": "example",
           "parentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
           "body": "example",
+          "attachments": [
+            {
+              "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+              "type": "image",
+              "url": "example",
+              "previewUrl": "example"
+            }
+          ],
           "status": "deleted",
           "createdAt": 1,
           "editedAt": 1
@@ -147130,6 +147187,7 @@
           "humanCheck": "off",
           "nativeApps": true,
           "avatarUploaderId": "upl_4Lk8Qw2Xm9Rt5Vb3Nc7P",
+          "attachmentUploaderId": "upl_4Lk8Qw2Xm9Rt5Vb3Nc7P",
           "comments": {
             "enabled": true,
             "signIn": {
@@ -147142,6 +147200,7 @@
             "reactions": true,
             "replyEmails": true,
             "avatarUploads": true,
+            "attachments": true,
             "closeAfterDays": 1,
             "branding": true
           },
@@ -147185,6 +147244,7 @@
           "humanCheck": "invisible",
           "nativeApps": true,
           "avatarUploaderId": "upl_4Lk8Qw2Xm9Rt5Vb3Nc7P",
+          "attachmentUploaderId": "upl_4Lk8Qw2Xm9Rt5Vb3Nc7P",
           "comments": {
             "enabled": true,
             "signIn": {
@@ -147197,6 +147257,7 @@
             "reactions": true,
             "replyEmails": true,
             "avatarUploads": true,
+            "attachments": true,
             "closeAfterDays": 1,
             "branding": true
           },
@@ -147240,6 +147301,7 @@
           "humanCheck": "always",
           "nativeApps": true,
           "avatarUploaderId": "upl_4Lk8Qw2Xm9Rt5Vb3Nc7P",
+          "attachmentUploaderId": "upl_4Lk8Qw2Xm9Rt5Vb3Nc7P",
           "comments": {
             "enabled": true,
             "signIn": {
@@ -147252,6 +147314,7 @@
             "reactions": true,
             "replyEmails": true,
             "avatarUploads": true,
+            "attachments": true,
             "closeAfterDays": 1,
             "branding": true
           },
@@ -147303,6 +147366,7 @@
       "humanCheck": "off",
       "nativeApps": true,
       "avatarUploaderId": "upl_4Lk8Qw2Xm9Rt5Vb3Nc7P",
+      "attachmentUploaderId": "upl_4Lk8Qw2Xm9Rt5Vb3Nc7P",
       "comments": {
         "enabled": true,
         "signIn": {
@@ -147315,6 +147379,7 @@
         "reactions": true,
         "replyEmails": true,
         "avatarUploads": true,
+        "attachments": true,
         "closeAfterDays": 1,
         "branding": true
       },
@@ -147362,6 +147427,7 @@
       "humanCheck": "invisible",
       "nativeApps": true,
       "avatarUploaderId": "upl_4Lk8Qw2Xm9Rt5Vb3Nc7P",
+      "attachmentUploaderId": "upl_4Lk8Qw2Xm9Rt5Vb3Nc7P",
       "comments": {
         "enabled": true,
         "signIn": {
@@ -147374,6 +147440,7 @@
         "reactions": true,
         "replyEmails": true,
         "avatarUploads": true,
+        "attachments": true,
         "closeAfterDays": 1,
         "branding": true
       },
@@ -147421,6 +147488,7 @@
       "humanCheck": "always",
       "nativeApps": true,
       "avatarUploaderId": "upl_4Lk8Qw2Xm9Rt5Vb3Nc7P",
+      "attachmentUploaderId": "upl_4Lk8Qw2Xm9Rt5Vb3Nc7P",
       "comments": {
         "enabled": true,
         "signIn": {
@@ -147433,6 +147501,7 @@
         "reactions": true,
         "replyEmails": true,
         "avatarUploads": true,
+        "attachments": true,
         "closeAfterDays": 1,
         "branding": true
       },
@@ -147472,6 +147541,7 @@
       "humanCheck": "off",
       "nativeApps": true,
       "avatarUploaderId": "upl_4Lk8Qw2Xm9Rt5Vb3Nc7P",
+      "attachmentUploaderId": "upl_4Lk8Qw2Xm9Rt5Vb3Nc7P",
       "comments": {
         "enabled": true,
         "signIn": {
@@ -147484,6 +147554,7 @@
         "reactions": true,
         "replyEmails": true,
         "avatarUploads": true,
+        "attachments": true,
         "closeAfterDays": 1,
         "branding": true
       },
@@ -147523,6 +147594,7 @@
       "humanCheck": "invisible",
       "nativeApps": true,
       "avatarUploaderId": "upl_4Lk8Qw2Xm9Rt5Vb3Nc7P",
+      "attachmentUploaderId": "upl_4Lk8Qw2Xm9Rt5Vb3Nc7P",
       "comments": {
         "enabled": true,
         "signIn": {
@@ -147535,6 +147607,7 @@
         "reactions": true,
         "replyEmails": true,
         "avatarUploads": true,
+        "attachments": true,
         "closeAfterDays": 1,
         "branding": true
       },
@@ -147574,6 +147647,7 @@
       "humanCheck": "always",
       "nativeApps": true,
       "avatarUploaderId": "upl_4Lk8Qw2Xm9Rt5Vb3Nc7P",
+      "attachmentUploaderId": "upl_4Lk8Qw2Xm9Rt5Vb3Nc7P",
       "comments": {
         "enabled": true,
         "signIn": {
@@ -147586,6 +147660,7 @@
         "reactions": true,
         "replyEmails": true,
         "avatarUploads": true,
+        "attachments": true,
         "closeAfterDays": 1,
         "branding": true
       },
@@ -147646,6 +147721,7 @@
       "humanCheck": "off",
       "nativeApps": true,
       "avatarUploaderId": "upl_4Lk8Qw2Xm9Rt5Vb3Nc7P",
+      "attachmentUploaderId": "upl_4Lk8Qw2Xm9Rt5Vb3Nc7P",
       "comments": {
         "enabled": true,
         "signIn": {
@@ -147658,6 +147734,7 @@
         "reactions": true,
         "replyEmails": true,
         "avatarUploads": true,
+        "attachments": true,
         "closeAfterDays": 1,
         "branding": true
       },
@@ -147718,6 +147795,7 @@
       "humanCheck": "invisible",
       "nativeApps": true,
       "avatarUploaderId": "upl_4Lk8Qw2Xm9Rt5Vb3Nc7P",
+      "attachmentUploaderId": "upl_4Lk8Qw2Xm9Rt5Vb3Nc7P",
       "comments": {
         "enabled": true,
         "signIn": {
@@ -147730,6 +147808,7 @@
         "reactions": true,
         "replyEmails": true,
         "avatarUploads": true,
+        "attachments": true,
         "closeAfterDays": 1,
         "branding": true
       },
@@ -147790,6 +147869,7 @@
       "humanCheck": "always",
       "nativeApps": true,
       "avatarUploaderId": "upl_4Lk8Qw2Xm9Rt5Vb3Nc7P",
+      "attachmentUploaderId": "upl_4Lk8Qw2Xm9Rt5Vb3Nc7P",
       "comments": {
         "enabled": true,
         "signIn": {
@@ -147802,6 +147882,7 @@
         "reactions": true,
         "replyEmails": true,
         "avatarUploads": true,
+        "attachments": true,
         "closeAfterDays": 1,
         "branding": true
       },
@@ -155949,6 +156030,14 @@
           "status": "published",
           "removedBy": "moderation",
           "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+          "attachments": [
+            {
+              "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+              "type": "image",
+              "url": "example",
+              "previewUrl": "example"
+            }
+          ],
           "featured": true,
           "likes": 1,
           "replyCount": 1,
@@ -155990,6 +156079,14 @@
           "status": "limited",
           "removedBy": "moderator",
           "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+          "attachments": [
+            {
+              "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+              "type": "video",
+              "url": "example",
+              "previewUrl": "example"
+            }
+          ],
           "featured": true,
           "likes": 1,
           "replyCount": 1,
@@ -156031,6 +156128,14 @@
           "status": "pending",
           "removedBy": "moderation",
           "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+          "attachments": [
+            {
+              "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+              "type": "image",
+              "url": "example",
+              "previewUrl": "example"
+            }
+          ],
           "featured": true,
           "likes": 1,
           "replyCount": 1,
@@ -156072,6 +156177,14 @@
           "status": "removed",
           "removedBy": "moderator",
           "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+          "attachments": [
+            {
+              "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+              "type": "video",
+              "url": "example",
+              "previewUrl": "example"
+            }
+          ],
           "featured": true,
           "likes": 1,
           "replyCount": 1,
@@ -156113,6 +156226,14 @@
           "status": "deleted",
           "removedBy": "moderation",
           "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+          "attachments": [
+            {
+              "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+              "type": "image",
+              "url": "example",
+              "previewUrl": "example"
+            }
+          ],
           "featured": true,
           "likes": 1,
           "replyCount": 1,
@@ -156152,6 +156273,14 @@
       "status": "published",
       "removedBy": "moderation",
       "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+      "attachments": [
+        {
+          "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+          "type": "image",
+          "url": "example",
+          "previewUrl": "example"
+        }
+      ],
       "featured": true,
       "likes": 1,
       "replyCount": 1,
@@ -156187,6 +156316,14 @@
       "status": "limited",
       "removedBy": "moderator",
       "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+      "attachments": [
+        {
+          "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+          "type": "video",
+          "url": "example",
+          "previewUrl": "example"
+        }
+      ],
       "featured": true,
       "likes": 1,
       "replyCount": 1,
@@ -156222,6 +156359,14 @@
       "status": "pending",
       "removedBy": "moderation",
       "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+      "attachments": [
+        {
+          "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+          "type": "image",
+          "url": "example",
+          "previewUrl": "example"
+        }
+      ],
       "featured": true,
       "likes": 1,
       "replyCount": 1,
@@ -156257,6 +156402,14 @@
       "status": "removed",
       "removedBy": "moderator",
       "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+      "attachments": [
+        {
+          "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+          "type": "video",
+          "url": "example",
+          "previewUrl": "example"
+        }
+      ],
       "featured": true,
       "likes": 1,
       "replyCount": 1,
@@ -156292,6 +156445,14 @@
       "status": "deleted",
       "removedBy": "moderation",
       "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+      "attachments": [
+        {
+          "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+          "type": "image",
+          "url": "example",
+          "previewUrl": "example"
+        }
+      ],
       "featured": true,
       "likes": 1,
       "replyCount": 1,
@@ -156332,6 +156493,14 @@
       "status": "published",
       "removedBy": "moderation",
       "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+      "attachments": [
+        {
+          "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+          "type": "image",
+          "url": "example",
+          "previewUrl": "example"
+        }
+      ],
       "featured": true,
       "likes": 1,
       "replyCount": 1,
@@ -156372,6 +156541,14 @@
       "status": "limited",
       "removedBy": "moderator",
       "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+      "attachments": [
+        {
+          "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+          "type": "video",
+          "url": "example",
+          "previewUrl": "example"
+        }
+      ],
       "featured": true,
       "likes": 1,
       "replyCount": 1,
@@ -156412,6 +156589,14 @@
       "status": "pending",
       "removedBy": "moderation",
       "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+      "attachments": [
+        {
+          "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+          "type": "image",
+          "url": "example",
+          "previewUrl": "example"
+        }
+      ],
       "featured": true,
       "likes": 1,
       "replyCount": 1,
@@ -156452,6 +156637,14 @@
       "status": "removed",
       "removedBy": "moderator",
       "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+      "attachments": [
+        {
+          "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+          "type": "video",
+          "url": "example",
+          "previewUrl": "example"
+        }
+      ],
       "featured": true,
       "likes": 1,
       "replyCount": 1,
@@ -156492,6 +156685,14 @@
       "status": "deleted",
       "removedBy": "moderation",
       "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+      "attachments": [
+        {
+          "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+          "type": "image",
+          "url": "example",
+          "previewUrl": "example"
+        }
+      ],
       "featured": true,
       "likes": 1,
       "replyCount": 1,
@@ -188840,7 +189041,8 @@
           "body": "Great piece.",
           "status": "published",
           "createdAt": 1760000100000,
-          "editedAt": null
+          "editedAt": null,
+          "attachments": []
         }
       ],
       "likes": [
@@ -188906,7 +189108,8 @@
           "body": "Great piece.",
           "status": "published",
           "createdAt": 1760000100000,
-          "editedAt": null
+          "editedAt": null,
+          "attachments": []
         }
       ],
       "likes": [
@@ -189215,7 +189418,8 @@
             "replyEmails": true,
             "avatarUploads": true,
             "closeAfterDays": 30,
-            "branding": true
+            "branding": true,
+            "attachments": false
           },
           "theme": {
             "colorScheme": "auto",
@@ -189228,7 +189432,8 @@
           "createdAt": 1760000000000,
           "updatedAt": 1760000500000,
           "revision": 2,
-          "nativeApps": false
+          "nativeApps": false,
+          "attachmentUploaderId": null
         }
       ],
       "hasMore": false,
@@ -189277,7 +189482,8 @@
             "replyEmails": true,
             "avatarUploads": true,
             "closeAfterDays": 30,
-            "branding": true
+            "branding": true,
+            "attachments": false
           },
           "theme": {
             "colorScheme": "auto",
@@ -189290,7 +189496,8 @@
           "createdAt": 1760000000000,
           "updatedAt": 1760000500000,
           "revision": 2,
-          "nativeApps": false
+          "nativeApps": false,
+          "attachmentUploaderId": null
         }
       ],
       "hasMore": false,
@@ -189339,7 +189546,8 @@
             "replyEmails": true,
             "avatarUploads": true,
             "closeAfterDays": 30,
-            "branding": true
+            "branding": true,
+            "attachments": false
           },
           "theme": {
             "colorScheme": "auto",
@@ -189352,7 +189560,8 @@
           "createdAt": 1760000000000,
           "updatedAt": 1760000500000,
           "revision": 2,
-          "nativeApps": false
+          "nativeApps": false,
+          "attachmentUploaderId": null
         }
       ],
       "hasMore": false,
@@ -189405,7 +189614,8 @@
         "replyEmails": true,
         "avatarUploads": true,
         "closeAfterDays": 30,
-        "branding": true
+        "branding": true,
+        "attachments": false
       },
       "theme": {
         "colorScheme": "auto",
@@ -189418,7 +189628,8 @@
       "createdAt": 1760000000000,
       "updatedAt": 1760000500000,
       "revision": 2,
-      "nativeApps": false
+      "nativeApps": false,
+      "attachmentUploaderId": null
     },
     "inputContract": {
       "minimal": true,
@@ -189470,7 +189681,8 @@
         "replyEmails": true,
         "avatarUploads": true,
         "closeAfterDays": 30,
-        "branding": true
+        "branding": true,
+        "attachments": false
       },
       "theme": {
         "colorScheme": "auto",
@@ -189483,7 +189695,8 @@
       "createdAt": 1760000000000,
       "updatedAt": 1760000500000,
       "revision": 2,
-      "nativeApps": false
+      "nativeApps": false,
+      "attachmentUploaderId": null
     },
     "inputContract": {
       "field": "name",
@@ -189532,7 +189745,8 @@
         "replyEmails": true,
         "avatarUploads": true,
         "closeAfterDays": 30,
-        "branding": true
+        "branding": true,
+        "attachments": false
       },
       "theme": {
         "colorScheme": "auto",
@@ -189545,7 +189759,8 @@
       "createdAt": 1760000000000,
       "updatedAt": 1760000500000,
       "revision": 2,
-      "nativeApps": false
+      "nativeApps": false,
+      "attachmentUploaderId": null
     },
     "inputContract": {
       "field": "origins",
@@ -189596,7 +189811,8 @@
         "replyEmails": true,
         "avatarUploads": true,
         "closeAfterDays": 30,
-        "branding": true
+        "branding": true,
+        "attachments": false
       },
       "theme": {
         "colorScheme": "auto",
@@ -189609,7 +189825,8 @@
       "createdAt": 1760000000000,
       "updatedAt": 1760000500000,
       "revision": 2,
-      "nativeApps": false
+      "nativeApps": false,
+      "attachmentUploaderId": null
     },
     "inputContract": {
       "field": "defaultFolderId",
@@ -189660,7 +189877,8 @@
         "replyEmails": true,
         "avatarUploads": true,
         "closeAfterDays": 30,
-        "branding": true
+        "branding": true,
+        "attachments": false
       },
       "theme": {
         "colorScheme": "auto",
@@ -189673,7 +189891,8 @@
       "createdAt": 1760000000000,
       "updatedAt": 1760000500000,
       "revision": 2,
-      "nativeApps": false
+      "nativeApps": false,
+      "attachmentUploaderId": null
     },
     "inputContract": {
       "field": "humanCheck",
@@ -189724,7 +189943,8 @@
         "replyEmails": true,
         "avatarUploads": true,
         "closeAfterDays": 30,
-        "branding": true
+        "branding": true,
+        "attachments": false
       },
       "theme": {
         "colorScheme": "auto",
@@ -189737,7 +189957,8 @@
       "createdAt": 1760000000000,
       "updatedAt": 1760000500000,
       "revision": 2,
-      "nativeApps": false
+      "nativeApps": false,
+      "attachmentUploaderId": null
     },
     "inputContract": {
       "field": "humanCheck",
@@ -189788,7 +190009,8 @@
         "replyEmails": true,
         "avatarUploads": true,
         "closeAfterDays": 30,
-        "branding": true
+        "branding": true,
+        "attachments": false
       },
       "theme": {
         "colorScheme": "auto",
@@ -189801,7 +190023,8 @@
       "createdAt": 1760000000000,
       "updatedAt": 1760000500000,
       "revision": 2,
-      "nativeApps": false
+      "nativeApps": false,
+      "attachmentUploaderId": null
     },
     "inputContract": {
       "field": "humanCheck",
@@ -189852,7 +190075,8 @@
         "replyEmails": true,
         "avatarUploads": true,
         "closeAfterDays": 30,
-        "branding": true
+        "branding": true,
+        "attachments": false
       },
       "theme": {
         "colorScheme": "auto",
@@ -189865,7 +190089,8 @@
       "createdAt": 1760000000000,
       "updatedAt": 1760000500000,
       "revision": 2,
-      "nativeApps": false
+      "nativeApps": false,
+      "attachmentUploaderId": null
     },
     "inputContract": {
       "field": "nativeApps",
@@ -189891,6 +190116,7 @@
         "reactions": true,
         "replyEmails": true,
         "avatarUploads": true,
+        "attachments": true,
         "closeAfterDays": 1,
         "branding": true
       }
@@ -189916,6 +190142,7 @@
           "reactions": true,
           "replyEmails": true,
           "avatarUploads": true,
+          "attachments": true,
           "closeAfterDays": 1,
           "branding": true
         }
@@ -189944,7 +190171,8 @@
         "replyEmails": true,
         "avatarUploads": true,
         "closeAfterDays": 30,
-        "branding": true
+        "branding": true,
+        "attachments": false
       },
       "theme": {
         "colorScheme": "auto",
@@ -189957,7 +190185,8 @@
       "createdAt": 1760000000000,
       "updatedAt": 1760000500000,
       "revision": 2,
-      "nativeApps": false
+      "nativeApps": false,
+      "attachmentUploaderId": null
     },
     "inputContract": {
       "field": "comments",
@@ -189983,6 +190212,7 @@
         "reactions": true,
         "replyEmails": true,
         "avatarUploads": true,
+        "attachments": true,
         "closeAfterDays": 1,
         "branding": true
       }
@@ -190008,6 +190238,7 @@
           "reactions": true,
           "replyEmails": true,
           "avatarUploads": true,
+          "attachments": true,
           "closeAfterDays": 1,
           "branding": true
         }
@@ -190036,7 +190267,8 @@
         "replyEmails": true,
         "avatarUploads": true,
         "closeAfterDays": 30,
-        "branding": true
+        "branding": true,
+        "attachments": false
       },
       "theme": {
         "colorScheme": "auto",
@@ -190049,7 +190281,8 @@
       "createdAt": 1760000000000,
       "updatedAt": 1760000500000,
       "revision": 2,
-      "nativeApps": false
+      "nativeApps": false,
+      "attachmentUploaderId": null
     },
     "inputContract": {
       "field": "comments",
@@ -190075,6 +190308,7 @@
         "reactions": true,
         "replyEmails": true,
         "avatarUploads": true,
+        "attachments": true,
         "closeAfterDays": 1,
         "branding": true
       }
@@ -190100,6 +190334,7 @@
           "reactions": true,
           "replyEmails": true,
           "avatarUploads": true,
+          "attachments": true,
           "closeAfterDays": 1,
           "branding": true
         }
@@ -190128,7 +190363,8 @@
         "replyEmails": true,
         "avatarUploads": true,
         "closeAfterDays": 30,
-        "branding": true
+        "branding": true,
+        "attachments": false
       },
       "theme": {
         "colorScheme": "auto",
@@ -190141,7 +190377,8 @@
       "createdAt": 1760000000000,
       "updatedAt": 1760000500000,
       "revision": 2,
-      "nativeApps": false
+      "nativeApps": false,
+      "attachmentUploaderId": null
     },
     "inputContract": {
       "field": "comments",
@@ -190206,7 +190443,8 @@
         "replyEmails": true,
         "avatarUploads": true,
         "closeAfterDays": 30,
-        "branding": true
+        "branding": true,
+        "attachments": false
       },
       "theme": {
         "colorScheme": "auto",
@@ -190219,7 +190457,8 @@
       "createdAt": 1760000000000,
       "updatedAt": 1760000500000,
       "revision": 2,
-      "nativeApps": false
+      "nativeApps": false,
+      "attachmentUploaderId": null
     },
     "inputContract": {
       "field": "theme",
@@ -190284,7 +190523,8 @@
         "replyEmails": true,
         "avatarUploads": true,
         "closeAfterDays": 30,
-        "branding": true
+        "branding": true,
+        "attachments": false
       },
       "theme": {
         "colorScheme": "auto",
@@ -190297,7 +190537,8 @@
       "createdAt": 1760000000000,
       "updatedAt": 1760000500000,
       "revision": 2,
-      "nativeApps": false
+      "nativeApps": false,
+      "attachmentUploaderId": null
     },
     "inputContract": {
       "field": "theme",
@@ -190362,7 +190603,8 @@
         "replyEmails": true,
         "avatarUploads": true,
         "closeAfterDays": 30,
-        "branding": true
+        "branding": true,
+        "attachments": false
       },
       "theme": {
         "colorScheme": "auto",
@@ -190375,7 +190617,8 @@
       "createdAt": 1760000000000,
       "updatedAt": 1760000500000,
       "revision": 2,
-      "nativeApps": false
+      "nativeApps": false,
+      "attachmentUploaderId": null
     },
     "inputContract": {
       "field": "theme",
@@ -190416,7 +190659,8 @@
         "replyEmails": true,
         "avatarUploads": true,
         "closeAfterDays": 30,
-        "branding": true
+        "branding": true,
+        "attachments": false
       },
       "theme": {
         "colorScheme": "auto",
@@ -190429,7 +190673,8 @@
       "createdAt": 1760000000000,
       "updatedAt": 1760000500000,
       "revision": 2,
-      "nativeApps": false
+      "nativeApps": false,
+      "attachmentUploaderId": null
     },
     "inputContract": {
       "minimal": true,
@@ -190472,7 +190717,8 @@
         "replyEmails": true,
         "avatarUploads": true,
         "closeAfterDays": 30,
-        "branding": true
+        "branding": true,
+        "attachments": false
       },
       "theme": {
         "colorScheme": "auto",
@@ -190485,7 +190731,8 @@
       "createdAt": 1760000000000,
       "updatedAt": 1760000500000,
       "revision": 2,
-      "nativeApps": false
+      "nativeApps": false,
+      "attachmentUploaderId": null
     },
     "inputContract": {
       "field": "siteId",
@@ -190526,7 +190773,8 @@
         "replyEmails": true,
         "avatarUploads": true,
         "closeAfterDays": 30,
-        "branding": true
+        "branding": true,
+        "attachments": false
       },
       "theme": {
         "colorScheme": "auto",
@@ -190539,7 +190787,8 @@
       "createdAt": 1760000000000,
       "updatedAt": 1760000500000,
       "revision": 2,
-      "nativeApps": false
+      "nativeApps": false,
+      "attachmentUploaderId": null
     },
     "inputContract": {
       "minimal": true,
@@ -190603,7 +190852,8 @@
         "replyEmails": true,
         "avatarUploads": true,
         "closeAfterDays": 30,
-        "branding": true
+        "branding": true,
+        "attachments": false
       },
       "theme": {
         "colorScheme": "auto",
@@ -190616,7 +190866,8 @@
       "createdAt": 1760000000000,
       "updatedAt": 1760000500000,
       "revision": 2,
-      "nativeApps": false
+      "nativeApps": false,
+      "attachmentUploaderId": null
     },
     "inputContract": {
       "field": "siteId",
@@ -190678,7 +190929,8 @@
         "replyEmails": true,
         "avatarUploads": true,
         "closeAfterDays": 30,
-        "branding": true
+        "branding": true,
+        "attachments": false
       },
       "theme": {
         "colorScheme": "auto",
@@ -190691,7 +190943,8 @@
       "createdAt": 1760000000000,
       "updatedAt": 1760000500000,
       "revision": 2,
-      "nativeApps": false
+      "nativeApps": false,
+      "attachmentUploaderId": null
     },
     "inputContract": {
       "field": "name",
@@ -190759,7 +191012,8 @@
         "replyEmails": true,
         "avatarUploads": true,
         "closeAfterDays": 30,
-        "branding": true
+        "branding": true,
+        "attachments": false
       },
       "theme": {
         "colorScheme": "auto",
@@ -190772,7 +191026,8 @@
       "createdAt": 1760000000000,
       "updatedAt": 1760000500000,
       "revision": 2,
-      "nativeApps": false
+      "nativeApps": false,
+      "attachmentUploaderId": null
     },
     "inputContract": {
       "field": "origins",
@@ -190836,7 +191091,8 @@
         "replyEmails": true,
         "avatarUploads": true,
         "closeAfterDays": 30,
-        "branding": true
+        "branding": true,
+        "attachments": false
       },
       "theme": {
         "colorScheme": "auto",
@@ -190849,7 +191105,8 @@
       "createdAt": 1760000000000,
       "updatedAt": 1760000500000,
       "revision": 2,
-      "nativeApps": false
+      "nativeApps": false,
+      "attachmentUploaderId": null
     },
     "inputContract": {
       "field": "defaultFolderId",
@@ -190911,7 +191168,8 @@
         "replyEmails": true,
         "avatarUploads": true,
         "closeAfterDays": 30,
-        "branding": true
+        "branding": true,
+        "attachments": false
       },
       "theme": {
         "colorScheme": "auto",
@@ -190924,7 +191182,8 @@
       "createdAt": 1760000000000,
       "updatedAt": 1760000500000,
       "revision": 2,
-      "nativeApps": false
+      "nativeApps": false,
+      "attachmentUploaderId": null
     },
     "inputContract": {
       "field": "humanCheck",
@@ -190986,7 +191245,8 @@
         "replyEmails": true,
         "avatarUploads": true,
         "closeAfterDays": 30,
-        "branding": true
+        "branding": true,
+        "attachments": false
       },
       "theme": {
         "colorScheme": "auto",
@@ -190999,7 +191259,8 @@
       "createdAt": 1760000000000,
       "updatedAt": 1760000500000,
       "revision": 2,
-      "nativeApps": false
+      "nativeApps": false,
+      "attachmentUploaderId": null
     },
     "inputContract": {
       "field": "humanCheck",
@@ -191061,7 +191322,8 @@
         "replyEmails": true,
         "avatarUploads": true,
         "closeAfterDays": 30,
-        "branding": true
+        "branding": true,
+        "attachments": false
       },
       "theme": {
         "colorScheme": "auto",
@@ -191074,7 +191336,8 @@
       "createdAt": 1760000000000,
       "updatedAt": 1760000500000,
       "revision": 2,
-      "nativeApps": false
+      "nativeApps": false,
+      "attachmentUploaderId": null
     },
     "inputContract": {
       "field": "humanCheck",
@@ -191138,7 +191401,8 @@
         "replyEmails": true,
         "avatarUploads": true,
         "closeAfterDays": 30,
-        "branding": true
+        "branding": true,
+        "attachments": false
       },
       "theme": {
         "colorScheme": "auto",
@@ -191151,7 +191415,8 @@
       "createdAt": 1760000000000,
       "updatedAt": 1760000500000,
       "revision": 2,
-      "nativeApps": false
+      "nativeApps": false,
+      "attachmentUploaderId": null
     },
     "inputContract": {
       "field": "nativeApps",
@@ -191176,6 +191441,7 @@
         "reactions": true,
         "replyEmails": true,
         "avatarUploads": true,
+        "attachments": true,
         "closeAfterDays": 1,
         "branding": true
       },
@@ -191200,6 +191466,7 @@
           "reactions": true,
           "replyEmails": true,
           "avatarUploads": true,
+          "attachments": true,
           "closeAfterDays": 1,
           "branding": true
         },
@@ -191229,7 +191496,8 @@
         "replyEmails": true,
         "avatarUploads": true,
         "closeAfterDays": 30,
-        "branding": true
+        "branding": true,
+        "attachments": false
       },
       "theme": {
         "colorScheme": "auto",
@@ -191242,7 +191510,8 @@
       "createdAt": 1760000000000,
       "updatedAt": 1760000500000,
       "revision": 2,
-      "nativeApps": false
+      "nativeApps": false,
+      "attachmentUploaderId": null
     },
     "inputContract": {
       "field": "comments",
@@ -191267,6 +191536,7 @@
         "reactions": true,
         "replyEmails": true,
         "avatarUploads": true,
+        "attachments": true,
         "closeAfterDays": 1,
         "branding": true
       },
@@ -191291,6 +191561,7 @@
           "reactions": true,
           "replyEmails": true,
           "avatarUploads": true,
+          "attachments": true,
           "closeAfterDays": 1,
           "branding": true
         },
@@ -191320,7 +191591,8 @@
         "replyEmails": true,
         "avatarUploads": true,
         "closeAfterDays": 30,
-        "branding": true
+        "branding": true,
+        "attachments": false
       },
       "theme": {
         "colorScheme": "auto",
@@ -191333,7 +191605,8 @@
       "createdAt": 1760000000000,
       "updatedAt": 1760000500000,
       "revision": 2,
-      "nativeApps": false
+      "nativeApps": false,
+      "attachmentUploaderId": null
     },
     "inputContract": {
       "field": "comments",
@@ -191358,6 +191631,7 @@
         "reactions": true,
         "replyEmails": true,
         "avatarUploads": true,
+        "attachments": true,
         "closeAfterDays": 1,
         "branding": true
       },
@@ -191382,6 +191656,7 @@
           "reactions": true,
           "replyEmails": true,
           "avatarUploads": true,
+          "attachments": true,
           "closeAfterDays": 1,
           "branding": true
         },
@@ -191411,7 +191686,8 @@
         "replyEmails": true,
         "avatarUploads": true,
         "closeAfterDays": 30,
-        "branding": true
+        "branding": true,
+        "attachments": false
       },
       "theme": {
         "colorScheme": "auto",
@@ -191424,7 +191700,8 @@
       "createdAt": 1760000000000,
       "updatedAt": 1760000500000,
       "revision": 2,
-      "nativeApps": false
+      "nativeApps": false,
+      "attachmentUploaderId": null
     },
     "inputContract": {
       "field": "comments",
@@ -191502,7 +191779,8 @@
         "replyEmails": true,
         "avatarUploads": true,
         "closeAfterDays": 30,
-        "branding": true
+        "branding": true,
+        "attachments": false
       },
       "theme": {
         "colorScheme": "auto",
@@ -191515,7 +191793,8 @@
       "createdAt": 1760000000000,
       "updatedAt": 1760000500000,
       "revision": 2,
-      "nativeApps": false
+      "nativeApps": false,
+      "attachmentUploaderId": null
     },
     "inputContract": {
       "field": "theme",
@@ -191593,7 +191872,8 @@
         "replyEmails": true,
         "avatarUploads": true,
         "closeAfterDays": 30,
-        "branding": true
+        "branding": true,
+        "attachments": false
       },
       "theme": {
         "colorScheme": "auto",
@@ -191606,7 +191886,8 @@
       "createdAt": 1760000000000,
       "updatedAt": 1760000500000,
       "revision": 2,
-      "nativeApps": false
+      "nativeApps": false,
+      "attachmentUploaderId": null
     },
     "inputContract": {
       "field": "theme",
@@ -191684,7 +191965,8 @@
         "replyEmails": true,
         "avatarUploads": true,
         "closeAfterDays": 30,
-        "branding": true
+        "branding": true,
+        "attachments": false
       },
       "theme": {
         "colorScheme": "auto",
@@ -191697,7 +191979,8 @@
       "createdAt": 1760000000000,
       "updatedAt": 1760000500000,
       "revision": 2,
-      "nativeApps": false
+      "nativeApps": false,
+      "attachmentUploaderId": null
     },
     "inputContract": {
       "field": "theme",
@@ -191759,7 +192042,8 @@
         "replyEmails": true,
         "avatarUploads": true,
         "closeAfterDays": 30,
-        "branding": true
+        "branding": true,
+        "attachments": false
       },
       "theme": {
         "colorScheme": "auto",
@@ -191772,7 +192056,8 @@
       "createdAt": 1760000000000,
       "updatedAt": 1760000500000,
       "revision": 2,
-      "nativeApps": false
+      "nativeApps": false,
+      "attachmentUploaderId": null
     },
     "inputContract": {
       "field": "revision",
@@ -193668,7 +193953,12 @@
           },
           "body": "example",
           "createdAt": 631152000000,
-          "status": "published"
+          "status": "published",
+          "attachments": [
+            {
+              "url": "https://example.com"
+            }
+          ]
         }
       ],
       "classify": true,
@@ -193695,7 +193985,12 @@
             },
             "body": "example",
             "createdAt": 631152000000,
-            "status": "published"
+            "status": "published",
+            "attachments": [
+              {
+                "url": "https://example.com"
+              }
+            ]
           }
         ],
         "classify": true,
@@ -193738,7 +194033,12 @@
           },
           "body": "example",
           "createdAt": 631152000000,
-          "status": "removed"
+          "status": "removed",
+          "attachments": [
+            {
+              "url": "https://example.com"
+            }
+          ]
         }
       ],
       "classify": true,
@@ -193765,7 +194065,12 @@
             },
             "body": "example",
             "createdAt": 631152000000,
-            "status": "removed"
+            "status": "removed",
+            "attachments": [
+              {
+                "url": "https://example.com"
+              }
+            ]
           }
         ],
         "classify": true,
@@ -193808,7 +194113,12 @@
           },
           "body": "example",
           "createdAt": 631152000000,
-          "status": "deleted"
+          "status": "deleted",
+          "attachments": [
+            {
+              "url": "https://example.com"
+            }
+          ]
         }
       ],
       "classify": true,
@@ -193835,7 +194145,12 @@
             },
             "body": "example",
             "createdAt": 631152000000,
-            "status": "deleted"
+            "status": "deleted",
+            "attachments": [
+              {
+                "url": "https://example.com"
+              }
+            ]
           }
         ],
         "classify": true,
@@ -195358,7 +195673,8 @@
           "replyCount": 1,
           "source": "posted",
           "createdAt": 1760000100000,
-          "editedAt": null
+          "editedAt": null,
+          "attachments": []
         }
       ],
       "hasMore": false,
@@ -195404,7 +195720,8 @@
           "replyCount": 1,
           "source": "posted",
           "createdAt": 1760000100000,
-          "editedAt": null
+          "editedAt": null,
+          "attachments": []
         }
       ],
       "hasMore": false,
@@ -195451,7 +195768,8 @@
           "replyCount": 1,
           "source": "posted",
           "createdAt": 1760000100000,
-          "editedAt": null
+          "editedAt": null,
+          "attachments": []
         }
       ],
       "hasMore": false,
@@ -195498,7 +195816,8 @@
           "replyCount": 1,
           "source": "posted",
           "createdAt": 1760000100000,
-          "editedAt": null
+          "editedAt": null,
+          "attachments": []
         }
       ],
       "hasMore": false,
@@ -195545,7 +195864,8 @@
           "replyCount": 1,
           "source": "posted",
           "createdAt": 1760000100000,
-          "editedAt": null
+          "editedAt": null,
+          "attachments": []
         }
       ],
       "hasMore": false,
@@ -195592,7 +195912,8 @@
           "replyCount": 1,
           "source": "posted",
           "createdAt": 1760000100000,
-          "editedAt": null
+          "editedAt": null,
+          "attachments": []
         }
       ],
       "hasMore": false,
@@ -195639,7 +195960,8 @@
           "replyCount": 1,
           "source": "posted",
           "createdAt": 1760000100000,
-          "editedAt": null
+          "editedAt": null,
+          "attachments": []
         }
       ],
       "hasMore": false,
@@ -195686,7 +196008,8 @@
           "replyCount": 1,
           "source": "posted",
           "createdAt": 1760000100000,
-          "editedAt": null
+          "editedAt": null,
+          "attachments": []
         }
       ],
       "hasMore": false,
@@ -195733,7 +196056,8 @@
           "replyCount": 1,
           "source": "posted",
           "createdAt": 1760000100000,
-          "editedAt": null
+          "editedAt": null,
+          "attachments": []
         }
       ],
       "hasMore": false,
@@ -195780,7 +196104,8 @@
           "replyCount": 1,
           "source": "posted",
           "createdAt": 1760000100000,
-          "editedAt": null
+          "editedAt": null,
+          "attachments": []
         }
       ],
       "hasMore": false,
@@ -195827,7 +196152,8 @@
           "replyCount": 1,
           "source": "posted",
           "createdAt": 1760000100000,
-          "editedAt": null
+          "editedAt": null,
+          "attachments": []
         }
       ],
       "hasMore": false,
@@ -195869,7 +196195,8 @@
       "replyCount": 1,
       "source": "posted",
       "createdAt": 1760000100000,
-      "editedAt": null
+      "editedAt": null,
+      "attachments": []
     },
     "inputContract": {
       "minimal": true,
@@ -195909,7 +196236,8 @@
       "replyCount": 1,
       "source": "posted",
       "createdAt": 1760000100000,
-      "editedAt": null
+      "editedAt": null,
+      "attachments": []
     },
     "inputContract": {
       "field": "commentId",
@@ -195947,7 +196275,8 @@
       "replyCount": 1,
       "source": "posted",
       "createdAt": 1760000100000,
-      "editedAt": null
+      "editedAt": null,
+      "attachments": []
     },
     "inputContract": {
       "minimal": true,
@@ -195992,7 +196321,8 @@
       "replyCount": 1,
       "source": "posted",
       "createdAt": 1760000100000,
-      "editedAt": null
+      "editedAt": null,
+      "attachments": []
     },
     "inputContract": {
       "field": "commentId",
@@ -196035,7 +196365,8 @@
       "replyCount": 1,
       "source": "posted",
       "createdAt": 1760000100000,
-      "editedAt": null
+      "editedAt": null,
+      "attachments": []
     },
     "inputContract": {
       "field": "featured",
@@ -196078,7 +196409,8 @@
       "replyCount": 1,
       "source": "posted",
       "createdAt": 1760000100000,
-      "editedAt": null
+      "editedAt": null,
+      "attachments": []
     },
     "inputContract": {
       "field": "status",
@@ -196121,7 +196453,8 @@
       "replyCount": 1,
       "source": "posted",
       "createdAt": 1760000100000,
-      "editedAt": null
+      "editedAt": null,
+      "attachments": []
     },
     "inputContract": {
       "field": "status",

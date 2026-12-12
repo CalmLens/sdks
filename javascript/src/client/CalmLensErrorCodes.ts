@@ -123,6 +123,9 @@ export const API_ERROR_CODES = {
   COMMENTER_EMAIL_CODE_INVALID: "commenter/email-code-invalid",
   COMMENTER_RESTRICTED: "commenter/restricted",
   COMMENTER_AVATAR_UPLOADS_DISABLED: "commenter-avatar/uploads-disabled",
+  COMMENT_ATTACHMENTS_DISABLED: "comment-attachments/disabled",
+  COMMENT_ATTACHMENTS_NOT_FOUND: "comment-attachments/not-found",
+  COMMENT_ATTACHMENTS_TOO_MANY: "comment-attachments/too-many",
   AUTHOR_AVATAR_CHANGED: "author-avatar/changed",
   HASH_LIST_NOT_FOUND: "hash-list/not-found",
   HASH_LIST_ENTRY_NOT_FOUND: "hash-list-entry/not-found",
@@ -670,6 +673,18 @@ export const API_ERROR_DEFINITIONS: Record<ApiErrorCode, ApiErrorDefinition> = {
   "commenter-avatar/uploads-disabled": {
     status: 403,
     message: "This site doesn't let readers upload a picture.",
+  },
+  "comment-attachments/disabled": {
+    status: 403,
+    message: "This site doesn't let readers attach pictures or videos to comments.",
+  },
+  "comment-attachments/not-found": {
+    status: 404,
+    message: "Those attachments weren't found. Use the `bundleId` Create Comment Attachments gave the signed-in reader on this site.",
+  },
+  "comment-attachments/too-many": {
+    status: 409,
+    message: "A comment can carry at most `details.limit` pictures and videos.",
   },
   "author-avatar/changed": {
     status: 409,

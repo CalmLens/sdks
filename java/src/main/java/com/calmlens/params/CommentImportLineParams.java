@@ -6,6 +6,7 @@ import com.calmlens.internal.Required;
 import com.calmlens.models.CommentImportStatus;
 import com.google.gson.annotations.JsonAdapter;
 import java.time.Instant;
+import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 /** A comment to import, with its thread and author. */
@@ -15,6 +16,7 @@ public final class CommentImportLineParams extends ApiParams {
   @Required private final @Nullable CommentImportThreadParams thread;
   @Required private final @Nullable CommentImportAuthorParams author;
   @Required private final @Nullable String body;
+  private final @Nullable List<CommentImportAttachmentParams> attachments;
   @Required @JsonAdapter(EpochMillis.class) private final @Nullable Instant createdAt;
   private final @Nullable CommentImportStatus status;
 
@@ -25,6 +27,7 @@ public final class CommentImportLineParams extends ApiParams {
     this.thread = builder.thread;
     this.author = builder.author;
     this.body = builder.body;
+    this.attachments = builder.attachments;
     this.createdAt = builder.createdAt;
     this.status = builder.status;
   }
@@ -47,6 +50,9 @@ public final class CommentImportLineParams extends ApiParams {
   /** @return the text, up to 5,000 characters; empty when unset */
   public java.util.Optional<String> getBody() { return java.util.Optional.ofNullable(body); }
 
+  /** @return up to 4 pictures or videos, fetched from their URLs and moderated with the comment as one bundle; empty when unset */
+  public java.util.Optional<List<CommentImportAttachmentParams>> getAttachments() { return java.util.Optional.ofNullable(attachments); }
+
   /** @return when it was posted; empty when unset */
   public java.util.Optional<Instant> getCreatedAt() { return java.util.Optional.ofNullable(createdAt); }
 
@@ -68,6 +74,7 @@ public final class CommentImportLineParams extends ApiParams {
     private @Nullable CommentImportThreadParams thread;
     private @Nullable CommentImportAuthorParams author;
     private @Nullable String body;
+    private @Nullable List<CommentImportAttachmentParams> attachments;
     private @Nullable Instant createdAt;
     private @Nullable CommentImportStatus status;
 
@@ -109,6 +116,12 @@ public final class CommentImportLineParams extends ApiParams {
      * @return this builder
      */
     public Builder setBody(@Nullable String value) { this.body = value; return this; }
+
+    /**
+     * @param value up to 4 pictures or videos, fetched from their URLs and moderated with the comment as one bundle; null unsets it
+     * @return this builder
+     */
+    public Builder setAttachments(@Nullable List<CommentImportAttachmentParams> value) { this.attachments = value == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(value)); return this; }
 
     /**
      * @param value when it was posted

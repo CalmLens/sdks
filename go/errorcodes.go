@@ -247,6 +247,12 @@ const (
 	CodeCommenterRestricted ErrorCode = "commenter/restricted"
 	// CodeCommenterAvatarUploadsDisabled is returned with HTTP 403.
 	CodeCommenterAvatarUploadsDisabled ErrorCode = "commenter-avatar/uploads-disabled"
+	// CodeCommentAttachmentsDisabled is returned with HTTP 403.
+	CodeCommentAttachmentsDisabled ErrorCode = "comment-attachments/disabled"
+	// CodeCommentAttachmentsNotFound is returned with HTTP 404.
+	CodeCommentAttachmentsNotFound ErrorCode = "comment-attachments/not-found"
+	// CodeCommentAttachmentsTooMany is returned with HTTP 409.
+	CodeCommentAttachmentsTooMany ErrorCode = "comment-attachments/too-many"
 	// CodeAuthorAvatarChanged is returned with HTTP 409.
 	CodeAuthorAvatarChanged ErrorCode = "author-avatar/changed"
 	// CodeHashListNotFound is returned with HTTP 404.
@@ -477,6 +483,9 @@ var publicErrorStatuses = map[ErrorCode]int{
 	CodeCommenterEmailCodeInvalid:         400,
 	CodeCommenterRestricted:               403,
 	CodeCommenterAvatarUploadsDisabled:    403,
+	CodeCommentAttachmentsDisabled:        403,
+	CodeCommentAttachmentsNotFound:        404,
+	CodeCommentAttachmentsTooMany:         409,
 	CodeAuthorAvatarChanged:               409,
 	CodeHashListNotFound:                  404,
 	CodeHashListEntryNotFound:             404,

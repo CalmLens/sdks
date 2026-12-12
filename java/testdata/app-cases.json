@@ -1414,6 +1414,7 @@
                   },
                   "reactions": true,
                   "avatarUploaderId": null,
+                  "attachmentUploaderId": null,
                   "sort": "newest",
                   "theme": {
                     "colorScheme": "auto",
@@ -1438,6 +1439,7 @@
                     "avatarUrl": null
                   },
                   "body": "Great piece",
+                  "attachments": [],
                   "status": "published",
                   "featured": false,
                   "likes": 0,
@@ -1457,6 +1459,7 @@
                         "avatarUrl": null
                       },
                       "body": "Great piece",
+                      "attachments": [],
                       "status": "published",
                       "featured": false,
                       "likes": 0,
@@ -1478,6 +1481,7 @@
                     "avatarUrl": null
                   },
                   "body": "Great piece",
+                  "attachments": [],
                   "status": "published",
                   "featured": false,
                   "likes": 0,
@@ -1529,6 +1533,7 @@
                   },
                   "reactions": true,
                   "avatarUploaderId": null,
+                  "attachmentUploaderId": null,
                   "sort": "newest",
                   "theme": {
                     "colorScheme": "auto",
@@ -1603,6 +1608,7 @@
                   },
                   "reactions": true,
                   "avatarUploaderId": null,
+                  "attachmentUploaderId": null,
                   "sort": "newest",
                   "theme": {
                     "colorScheme": "auto",
@@ -1743,6 +1749,7 @@
                 "avatarUrl": null
               },
               "body": "Great piece",
+              "attachments": [],
               "status": "published",
               "featured": false,
               "likes": 0,
@@ -1782,6 +1789,7 @@
                 "avatarUrl": null
               },
               "body": "Great piece",
+              "attachments": [],
               "status": "pending",
               "featured": false,
               "likes": 0,
@@ -1963,6 +1971,7 @@
                 "avatarUrl": null
               },
               "body": "Edited",
+              "attachments": [],
               "status": "published",
               "featured": false,
               "likes": 0,

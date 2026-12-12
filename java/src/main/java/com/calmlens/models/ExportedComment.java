@@ -4,6 +4,7 @@ import com.calmlens.internal.Json.EpochMillis;
 import com.calmlens.internal.Required;
 import com.google.gson.annotations.JsonAdapter;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -15,6 +16,7 @@ public final class ExportedComment extends CalmLensObject {
   private String threadUrl;
   private String parentId;
   @Required private String body;
+  @Required private List<CommentAttachment> attachments;
   @Required private CommentStatus status;
   @Required @JsonAdapter(EpochMillis.class) private Instant createdAt;
   @JsonAdapter(EpochMillis.class) private Instant editedAt;
@@ -35,6 +37,9 @@ public final class ExportedComment extends CalmLensObject {
 
   /** @return the text */
   public String getBody() { return required(body, "body"); }
+
+  /** @return its pictures and videos */
+  public List<CommentAttachment> getAttachments() { return required(attachments, "attachments"); }
 
   /** @return the comment's status */
   public CommentStatus getStatus() { return required(status, "status"); }

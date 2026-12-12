@@ -109,6 +109,9 @@ type CommentSettings struct {
 	ReplyEmails          bool        `json:"replyEmails"`
 	// AvatarUploads is whether commenters can upload their own profile picture.
 	AvatarUploads bool `json:"avatarUploads"`
+	// Attachments is whether readers can attach pictures and videos to their comments, up to 4
+	// each. Turning it on creates the site's attachment uploader.
+	Attachments bool `json:"attachments"`
 	// CloseAfterDays closes threads this many days after they start, nil to keep them open.
 	CloseAfterDays *int `json:"closeAfterDays"`
 	// Branding is whether the widget shows a "Comments by CalmLens" link under the thread. Turning
@@ -128,6 +131,7 @@ type CommentSettingsUpdate struct {
 	Reactions            *bool                `json:"reactions"`
 	ReplyEmails          *bool                `json:"replyEmails"`
 	AvatarUploads        *bool                `json:"avatarUploads"`
+	Attachments          *bool                `json:"attachments"`
 	CloseAfterDays       Patch[int]           `json:"closeAfterDays"`
 	Branding             *bool                `json:"branding"`
 }
@@ -158,6 +162,9 @@ func (o CommentSettingsUpdate) MarshalJSON() ([]byte, error) {
 	}
 	if o.AvatarUploads != nil {
 		body["avatarUploads"] = *o.AvatarUploads
+	}
+	if o.Attachments != nil {
+		body["attachments"] = *o.Attachments
 	}
 	o.CloseAfterDays.put(body, "closeAfterDays")
 	if o.Branding != nil {
@@ -205,6 +212,9 @@ type Site struct {
 	// AvatarUploaderID is the uploader commenters' profile pictures go through; nil until the
 	// site has one.
 	AvatarUploaderID *string `json:"avatarUploaderId"`
+	// AttachmentUploaderID is the uploader readers' comment attachments go through, created when
+	// Comments.Attachments is first turned on; nil until then.
+	AttachmentUploaderID *string `json:"attachmentUploaderId"`
 	CreatedAt        int64   `json:"createdAt"`
 	UpdatedAt        *int64  `json:"updatedAt"`
 	// Revision increases with every update; send it in UpdateSiteOptions.Revision to refuse an
@@ -382,24 +392,34 @@ func (o CommentImportAuthor) MarshalJSON() ([]byte, error) {
 	return json.Marshal(body)
 }
 
+// CommentImportAttachment is a picture or video URL to attach to an imported comment.
+type CommentImportAttachment struct {
+	URL string `json:"url"`
+}
+
 // CommentImportLine is one comment to import. ID is its ID in the other comment system;
 // ParentID, for a reply, is its parent's, which must be imported first. Status is
 // CommentStatusPublished (the default when empty), CommentStatusRemoved or
-// CommentStatusDeleted; CreatedAt is in Unix milliseconds.
+// CommentStatusDeleted; CreatedAt is in Unix milliseconds. Attachments holds up to 4 pictures
+// or videos to fetch from their URLs and moderate with the comment as one bundle.
 type CommentImportLine struct {
-	ID        string              `json:"id"`
-	ParentID  Patch[string]       `json:"parentId"`
-	Thread    CommentImportThread `json:"thread"`
-	Author    CommentImportAuthor `json:"author"`
-	Body      string              `json:"body"`
-	CreatedAt int64               `json:"createdAt"`
-	Status    CommentStatus       `json:"status"`
+	ID          string                    `json:"id"`
+	ParentID    Patch[string]             `json:"parentId"`
+	Thread      CommentImportThread       `json:"thread"`
+	Author      CommentImportAuthor       `json:"author"`
+	Body        string                    `json:"body"`
+	Attachments []CommentImportAttachment `json:"attachments,omitempty"`
+	CreatedAt   int64                     `json:"createdAt"`
+	Status      CommentStatus             `json:"status"`
 }
 
-// MarshalJSON encodes the line, leaving out ParentID and Status when unset.
+// MarshalJSON encodes the line, leaving out ParentID, Attachments and Status when unset.
 func (o CommentImportLine) MarshalJSON() ([]byte, error) {
 	body := map[string]any{"id": o.ID, "thread": o.Thread, "author": o.Author, "body": o.Body, "createdAt": o.CreatedAt}
 	o.ParentID.put(body, "parentId")
+	if o.Attachments != nil {
+		body["attachments"] = o.Attachments
+	}
 	if o.Status != "" {
 		body["status"] = o.Status
 	}
@@ -578,6 +598,28 @@ const (
 	CommentSourceImported CommentSource = "imported"
 )
 
+// CommentAttachmentType is what a comment attachment can be.
+type CommentAttachmentType string
+
+// Comment attachment types.
+const (
+	CommentAttachmentTypeImage CommentAttachmentType = "image"
+	CommentAttachmentTypeVideo CommentAttachmentType = "video"
+)
+
+// CommentAttachment is a picture or video attached to a comment.
+type CommentAttachment struct {
+	responseJSON
+	// AssetID is its upload, a part of the bundle the comment was moderated as.
+	AssetID string                `json:"assetId"`
+	Type    CommentAttachmentType `json:"type"`
+	// URL is its CDN URL: the picture, or the video as browser-safe MP4, served once the
+	// comment's decision allows it.
+	URL string `json:"url"`
+	// PreviewURL is its preview's CDN URL: a smaller picture, or the video's poster frame.
+	PreviewURL string `json:"previewUrl"`
+}
+
 // CommentAuthor is the reader who wrote a comment: ID is their author ID, and Name is
 // empty once they have been erased.
 type CommentAuthor struct {
@@ -603,8 +645,10 @@ type Comment struct {
 	// RemovedBy is what took a removed comment down, nil otherwise.
 	RemovedBy *CommentRemovedBy `json:"removedBy"`
 	// AssetID is the upload CalmLens moderated the comment as, nil for one it didn't.
-	AssetID  *string `json:"assetId"`
-	Featured bool    `json:"featured"`
+	AssetID *string `json:"assetId"`
+	// Attachments are the comment's pictures and videos, moderated with its text as one bundle.
+	Attachments []CommentAttachment `json:"attachments"`
+	Featured    bool                `json:"featured"`
 	Likes    int     `json:"likes"`
 	// ReplyCount counts the direct replies readers can see.
 	ReplyCount int           `json:"replyCount"`

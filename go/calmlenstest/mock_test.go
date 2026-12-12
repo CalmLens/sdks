@@ -2382,3 +2382,123 @@ func TestMockImportsAGuestByEmailAndRefusesAnAuthorWithNeither(t *testing.T) {
 		t.Fatalf("an author with neither id nor email: %v", err)
 	}
 }
+
+func TestMockCommentAttachmentsSettingAndImportValidation(t *testing.T) {
+	c, err := NewServerClient(Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+
+	site, err := c.Sites.Create(ctx, calmlens.CreateSiteOptions{Name: "Blog", Origins: []string{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if site.Comments.Attachments || site.AttachmentUploaderID != nil {
+		t.Fatalf("default site attachments = %v uploader = %v, want false / nil", site.Comments.Attachments, site.AttachmentUploaderID)
+	}
+
+	updated, err := c.Sites.Update(ctx, calmlens.UpdateSiteOptions{
+		SiteID:   site.ID,
+		Comments: &calmlens.CommentSettingsUpdate{Attachments: calmlens.Ptr(true)},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !updated.Comments.Attachments || updated.AttachmentUploaderID != nil {
+		t.Fatalf("updated site attachments = %v uploader = %v, want true / nil", updated.Comments.Attachments, updated.AttachmentUploaderID)
+	}
+
+	withAttachments, err := c.Sites.Create(ctx, calmlens.CreateSiteOptions{
+		Name:     "Photos",
+		Origins:  []string{},
+		Comments: &calmlens.CommentSettingsUpdate{Attachments: calmlens.Ptr(true)},
+	})
+	if err != nil || !withAttachments.Comments.Attachments || withAttachments.AttachmentUploaderID != nil {
+		t.Fatalf("created site with attachments: %+v %v", withAttachments, err)
+	}
+
+	line := calmlens.CommentImportLine{
+		ID:        "c1",
+		Thread:    calmlens.CommentImportThread{Key: "post-1"},
+		Author:    calmlens.CommentImportAuthor{ID: "u-1", Name: "Ada"},
+		Body:      "Look at these",
+		CreatedAt: 1_700_000_000_000,
+		Attachments: []calmlens.CommentImportAttachment{
+			{URL: "https://example.com/1.png"},
+			{URL: "http://example.com/2.mp4"},
+			{URL: "https://example.com/3.jpg"},
+			{URL: "https://example.com/4.webp"},
+		},
+	}
+	result, err := c.Sites.ImportComments(ctx, calmlens.ImportCommentsOptions{SiteID: site.ID, Comments: []calmlens.CommentImportLine{line}})
+	if err != nil || result.Imported != 1 {
+		t.Fatalf("import with 4 attachments: %+v %v", result, err)
+	}
+
+	comments, err := c.Comments.List(ctx, calmlens.ListCommentsOptions{SiteID: site.ID})
+	if err != nil || len(comments.Items) != 1 || comments.Items[0].Attachments == nil || len(comments.Items[0].Attachments) != 0 {
+		t.Fatalf("listed comment attachments: %+v %v", comments, err)
+	}
+	retrieved, err := c.Comments.Retrieve(ctx, calmlens.CommentIDOptions{CommentID: comments.Items[0].ID})
+	if err != nil || retrieved.Attachments == nil || len(retrieved.Attachments) != 0 {
+		t.Fatalf("retrieved comment attachments: %+v %v", retrieved, err)
+	}
+	exported, err := c.Authors.Export(ctx, calmlens.AuthorIDOptions{AuthorID: comments.Items[0].Author.ID})
+	if err != nil || len(exported.Comments) != 1 || exported.Comments[0].Attachments == nil || len(exported.Comments[0].Attachments) != 0 {
+		t.Fatalf("exported comment attachments: %+v %v", exported, err)
+	}
+
+	expectValidation := func(name string, gotErr error, code, path string) {
+		t.Helper()
+		var apiErr *calmlens.Error
+		if !errors.As(gotErr, &apiErr) || apiErr.Code != calmlens.CodeValidationInvalidRequest ||
+			!reflect.DeepEqual(withoutIssueMessages(apiErr.Details), issue(code, path)) {
+			t.Fatalf("%s: got %v, want %s at %s", name, gotErr, code, path)
+		}
+	}
+
+	tooMany := line
+	tooMany.ID = "c2"
+	tooMany.Attachments = append(slices.Clone(line.Attachments), calmlens.CommentImportAttachment{URL: "https://example.com/5.png"})
+	_, err = c.Sites.ImportComments(ctx, calmlens.ImportCommentsOptions{SiteID: site.ID, Comments: []calmlens.CommentImportLine{tooMany}})
+	expectValidation("too many attachments", err, "validation/too-big", "comments.0.attachments")
+
+	badScheme := line
+	badScheme.ID = "c3"
+	badScheme.Attachments = []calmlens.CommentImportAttachment{{URL: "ftp://example.com/1.png"}}
+	_, err = c.Sites.ImportComments(ctx, calmlens.ImportCommentsOptions{SiteID: site.ID, Comments: []calmlens.CommentImportLine{badScheme}})
+	expectValidation("non-http attachment url", err, "validation/invalid-format", "comments.0.attachments.0.url")
+
+	_, err = c.Request(ctx, calmlens.RequestOptions{
+		Method: "POST",
+		Path:   "/sites/" + site.ID + "/comment-imports",
+		Body: map[string]any{
+			"comments": []any{map[string]any{
+				"id":          "c4",
+				"thread":      map[string]any{"key": "post-1"},
+				"author":      map[string]any{"id": "u-1", "name": "Ada"},
+				"body":        "Missing url",
+				"createdAt":   1_700_000_000_000,
+				"attachments": []any{map[string]any{}},
+			}},
+		},
+	})
+	expectValidation("missing attachment url", err, "validation/invalid-type", "comments.0.attachments.0.url")
+
+	_, err = c.Request(ctx, calmlens.RequestOptions{
+		Method: "POST",
+		Path:   "/sites/" + site.ID + "/comment-imports",
+		Body: map[string]any{
+			"comments": []any{map[string]any{
+				"id":          "c5",
+				"thread":      map[string]any{"key": "post-1"},
+				"author":      map[string]any{"id": "u-1", "name": "Ada"},
+				"body":        "Null url",
+				"createdAt":   1_700_000_000_000,
+				"attachments": []any{map[string]any{"url": nil}},
+			}},
+		},
+	})
+	expectValidation("null attachment url", err, "validation/invalid-type", "comments.0.attachments.0.url")
+}

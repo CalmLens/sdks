@@ -976,13 +976,13 @@ _DOMAIN_CNAME_TARGET = "domains.calmlens.com"
 _COMMENT_PREMODERATIONS = ("off", "new-commenters", "all")
 _COMMENT_SORTS = ("newest", "oldest", "top")
 _COMMENT_STATUSES = ("published", "limited", "pending", "removed", "deleted")
-_COMMENT_SETTING_BOOLEANS = ("enabled", "reactions", "replyEmails", "avatarUploads", "branding")
+_COMMENT_SETTING_BOOLEANS = ("enabled", "reactions", "replyEmails", "avatarUploads", "attachments", "branding")
 _SITE_THEME_COLORS = ("primary", "background", "surface")
 #: A new site's comments settings (Comments.ts, DEFAULT_COMMENT_SETTINGS).
 _DEFAULT_COMMENT_SETTINGS: dict[str, Any] = {
     "enabled": True, "signIn": {"sso": True, "email": True}, "premoderation": "off", "newCommenterComments": 3,
-    "sort": "newest", "reactions": True, "replyEmails": True, "avatarUploads": True, "closeAfterDays": None,
-    "branding": True}
+    "sort": "newest", "reactions": True, "replyEmails": True, "avatarUploads": True, "attachments": False,
+    "closeAfterDays": None, "branding": True}
 #: A new site's theme (SiteTheme.ts, DEFAULT_SITE_THEME).
 _DEFAULT_SITE_THEME: dict[str, Any] = {"colorScheme": "auto", "primary": None, "background": None, "surface": None,
                                        "radius": None, "fontFamily": None}
@@ -995,6 +995,7 @@ _THREAD_KEY_MAX_LENGTH = 256
 _IMPORT_ID_MAX_LENGTH = 256
 _COMMENTER_NAME_MAX_LENGTH = 64
 _COMMENT_BODY_MAX_LENGTH = 5_000
+_COMMENT_ATTACHMENTS_MAX = 4
 _COMMENT_IMPORT_MAX_LINES = 1_000
 # The earliest time an imported comment may have, 1990 (COMMENT_IMPORT_EARLIEST_CREATED_AT), and how far
 # ahead of the clock it may be (COMMENT_IMPORT_CLOCK_SKEW_MS).
@@ -1952,8 +1953,22 @@ def _check_import_lines(lines: Any, now: int) -> list[dict[str, Any]]:
     for index, value in enumerate(lines):
         path = f"comments.{index}"
         line = _check_object(value, path)
-        _reject_unknown_keys(line, path, ("id", "parentId", "thread", "author", "body", "createdAt", "status"))
+        _reject_unknown_keys(line, path, ("id", "parentId", "thread", "author", "body", "attachments", "createdAt", "status"))
         line_id = _check_source_id(line.get("id", _ABSENT), f"{path}.id")
+        # The mock fetches and moderates no attachments, so it only checks them.
+        if "attachments" in line:
+            attachments = line["attachments"]
+            if not isinstance(attachments, list):
+                raise _invalid_field("validation/invalid-type", f"{path}.attachments", attachments)
+            if len(attachments) > _COMMENT_ATTACHMENTS_MAX:
+                raise _invalid_field("validation/too-big", f"{path}.attachments", attachments)
+            for at, attachment in enumerate(attachments):
+                entry = _check_object(attachment, f"{path}.attachments.{at}")
+                _reject_unknown_keys(entry, f"{path}.attachments.{at}", ("url",))
+                attachment_url = entry.get("url", _ABSENT)
+                if attachment_url is _ABSENT or attachment_url is None:
+                    raise _invalid_field("validation/invalid-type", f"{path}.attachments.{at}.url", attachment_url)
+                _check_http_url(attachment_url, f"{path}.attachments.{at}.url")
         parent_id = line.get("parentId")
         parent_id = None if parent_id is None else _check_source_id(parent_id, f"{path}.parentId")
         thread = _check_object(line.get("thread", _ABSENT), f"{path}.thread")
@@ -4437,9 +4452,10 @@ class MockCalmLensServerClient(CalmLensServerClient):
                                 "nativeApps": native_apps,
                                 "comments": _resolve_comment_settings(comments),
                                 "theme": {**_DEFAULT_SITE_THEME, **(theme or {})},
-                                # The mock makes no avatar uploader: its commenters never have pictures.
-                                "avatarUploaderId": None, "createdAt": now, "updatedAt": now,
-                                "revision": 1}
+                                # The mock makes no avatar or attachment uploader: its commenters never have pictures
+                                # or attachments.
+                                "avatarUploaderId": None, "attachmentUploaderId": None, "createdAt": now,
+                                "updatedAt": now, "revision": 1}
         self._sites[site["id"]] = site
         return site
 
@@ -4758,7 +4774,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 "parentId": comment["parentId"], "depth": comment["depth"],
                 "author": {"id": comment["commenterId"], "name": commenter["name"] if commenter else "",
                            "avatarUrl": None},
-                "body": comment["body"], "status": comment["status"], "removedBy": comment["removedBy"],
+                "body": comment["body"], "attachments": [], "status": comment["status"],
+                "removedBy": comment["removedBy"],
                 "assetId": None, "featured": comment["featured"], "likes": comment["likes"], "replyCount": replies,
                 "source": comment["source"], "createdAt": comment["createdAt"], "editedAt": comment["editedAt"]}
 
@@ -4828,7 +4845,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
             thread = self._comment_threads.get(comment["threadId"])
             exported.append({"id": comment["id"], "threadKey": thread["key"] if thread else "",
                              "threadUrl": thread["url"] if thread else None, "parentId": comment["parentId"],
-                             "body": comment["body"], "status": comment["status"],
+                             "body": comment["body"], "attachments": [], "status": comment["status"],
                              "createdAt": comment["createdAt"], "editedAt": comment["editedAt"]})
         return {"author": author, "comments": exported, "likes": []}
 

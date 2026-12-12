@@ -1024,6 +1024,44 @@ class MockProjectConfigurationTests(unittest.TestCase):
         self.assertEqual([(issue["path"], issue["code"]) for issue in raised.exception.details["issues"]],
                          [("comments.0.author.id", "validation/invalid-value")])
 
+    def test_sites_and_comment_imports_handle_attachments(self) -> None:
+        created = self.client.sites.create(name="With default", origins=[])
+        self.assertIsNone(created.attachment_uploader_id)
+        self.assertFalse(created.comments.attachments)
+        updated = self.client.sites.update(site_id=created.id, comments={"attachments": True})
+        self.assertTrue(updated.comments.attachments)
+        enabled = self.client.sites.create(name="Enabled", origins=[], comments={"attachments": True})
+        self.assertTrue(enabled.comments.attachments)
+        with self.assertRaises(CalmLensAPIError) as raised:
+            self.client.sites.update(site_id=created.id, comments={"attachments": "yes"})  # type: ignore[typeddict-item]
+        self.assertEqual([(i["path"], i["code"]) for i in raised.exception.details["issues"]],
+                         [("comments.attachments", "validation/invalid-type")])
+
+        base = {"id": "c1", "thread": {"key": "post-1"}, "body": "Look", "created_at": 1_700_000_000_000,
+                "author": {"id": "u-1", "name": "Ada"}}
+        self.assertEqual(self.client.sites.import_comments(
+            site_id=created.id,
+            comments=[{**base, "attachments": [{"url": f"https://example.com/{n}.jpg"} for n in range(4)]}])["imported"], 1)
+        comment = self.client.comments.list(site_id=created.id).items[0]
+        self.assertEqual(comment.attachments, [])
+        exported = self.client.authors.export(author_id=comment.author.id)
+        self.assertEqual(exported.comments[0].attachments, [])
+
+        bad_cases: list[tuple[Any, str, str]] = [
+            ("not-a-list", "comments.0.attachments", "validation/invalid-type"),
+            ([{"url": f"https://example.com/{n}.jpg"} for n in range(5)], "comments.0.attachments", "validation/too-big"),
+            (["https://example.com/0.jpg"], "comments.0.attachments.0", "validation/invalid-type"),
+            ([{"url": "https://example.com/0.jpg", "extra": 1}], "comments.0.attachments.0", "validation/unknown-field"),
+            ([{}], "comments.0.attachments.0.url", "validation/invalid-type"),
+            ([{"url": None}], "comments.0.attachments.0.url", "validation/invalid-type"),
+            ([{"url": "ftp://example.com/0.jpg"}], "comments.0.attachments.0.url", "validation/invalid-format"),
+        ]
+        for attachments, expected_path, expected_code in bad_cases:
+            with self.subTest(attachments=attachments), self.assertRaises(CalmLensAPIError) as raised:
+                self.client.sites.import_comments(site_id=created.id, comments=[{**base, "id": "c2", "attachments": attachments}])
+            self.assertEqual([(i["path"], i["code"]) for i in raised.exception.details["issues"]],
+                             [(expected_path, expected_code)])
+
     def test_an_uploader_must_belong_to_one_of_the_projects_sites(self) -> None:
         with self.assertRaises(CalmLensAPIError) as raised:
             self.client.uploaders.ensure(uploaders=[{"key": "avatars", "siteId": "site_missing", "name": "Avatars"}])

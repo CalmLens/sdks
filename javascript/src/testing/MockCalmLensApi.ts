@@ -1282,6 +1282,7 @@ const COMMENT_SETTING_BOOLEANS = [
   "reactions",
   "replyEmails",
   "avatarUploads",
+  "attachments",
   "branding",
 ] as const;
 const SITE_THEME_COLORS = ["primary", "background", "surface"] as const;
@@ -1293,6 +1294,7 @@ const THREAD_KEY_MAX_LENGTH = 256;
 const IMPORT_ID_MAX_LENGTH = 256;
 const COMMENTER_NAME_MAX_LENGTH = 64;
 const COMMENT_BODY_MAX_LENGTH = 5_000;
+const COMMENT_ATTACHMENTS_MAX = 4;
 
 /** Whether readers can see a comment with this status, so it counts. */
 const isVisibleStatus = (status: CommentStatus) => status === "published" || status === "limited";
@@ -1491,10 +1493,25 @@ const checkImportLines = (lines: unknown, now: number): MockImportLine[] => {
       "thread",
       "author",
       "body",
+      "attachments",
       "createdAt",
       "status",
     ]);
     const id = checkSourceId(line.id, `${path}.id`);
+    // The mock fetches and moderates no attachments, so it only checks them.
+    if (line.attachments !== undefined) {
+      if (!Array.isArray(line.attachments))
+        throw invalidField("validation/invalid-type", `${path}.attachments`, line.attachments);
+      if (line.attachments.length > COMMENT_ATTACHMENTS_MAX)
+        throw invalidField("validation/too-big", `${path}.attachments`, line.attachments);
+      line.attachments.forEach((attachment: unknown, at: number) => {
+        const entry = checkObject(attachment, `${path}.attachments.${at}`);
+        rejectUnknownKeys(entry, `${path}.attachments.${at}`, ["url"]);
+        if (entry.url === undefined || entry.url === null)
+          throw invalidField("validation/invalid-type", `${path}.attachments.${at}.url`, entry.url);
+        checkHttpUrl(entry.url, `${path}.attachments.${at}.url`);
+      });
+    }
     const parentId = checkOptionalSourceId(line.parentId, `${path}.parentId`);
     const thread = checkObject(line.thread, `${path}.thread`);
     rejectUnknownKeys(thread, `${path}.thread`, ["key", "url", "title"]);
@@ -3283,6 +3300,7 @@ export class MockCalmLensApi {
           threadUrl: thread?.url ?? null,
           parentId: comment.parentId,
           body: comment.body,
+          attachments: [],
           status: comment.status,
           createdAt: comment.createdAt,
           editedAt: comment.editedAt,
@@ -3600,6 +3618,7 @@ export class MockCalmLensApi {
       nativeApps: nativeApps ?? false,
       // The mock makes no avatar uploader: its commenters never have pictures.
       avatarUploaderId: null,
+      attachmentUploaderId: null,
       comments: resolveCommentSettings(comments),
       theme: resolveSiteTheme(theme),
       createdAt: now,
@@ -4040,6 +4059,8 @@ export class MockCalmLensApi {
         avatarUrl: null,
       },
       body: comment.body,
+      // The mock takes no attachments: every comment is its text alone.
+      attachments: [],
       status: comment.status,
       removedBy: comment.removedBy,
       assetId: null,

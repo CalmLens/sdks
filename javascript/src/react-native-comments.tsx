@@ -222,6 +222,29 @@ const createStyles = (theme: CalmLensTheme) =>
     meta: { fontSize: 12, color: theme.muted },
     branding: { fontSize: 12, color: theme.muted, alignSelf: "flex-end" },
     body: { fontSize: 15, lineHeight: 21, color: theme.text },
+    attachments: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+    attachment: {
+      width: 96,
+      height: 96,
+      borderRadius: theme.radius,
+      borderWidth: 1,
+      borderColor: theme.border,
+      backgroundColor: theme.surface,
+      overflow: "hidden",
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    attachmentImage: { width: "100%", height: "100%" },
+    attachmentPlay: {
+      position: "absolute",
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      backgroundColor: "rgba(0, 0, 0, 0.6)",
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    attachmentPlayIcon: { color: "#ffffff", fontSize: 14 },
     placeholder: { fontSize: 14, fontStyle: "italic", color: theme.muted },
     button: {
       paddingVertical: 7,
@@ -620,7 +643,12 @@ export function CalmLensComments(props: CalmLensCommentsProps): ReactNode {
     run(`comment:${comment.id}`, async () => {
       await api.deleteComment(comment.id);
       setComments((current) =>
-        updateIn(current, comment.id, (found) => ({ ...found, status: "deleted", body: "" })),
+        updateIn(current, comment.id, (found) => ({
+          ...found,
+          status: "deleted",
+          body: "",
+          attachments: [],
+        })),
       );
       if (isVisible(comment)) changeCount(-1);
     });
@@ -761,7 +789,38 @@ export function CalmLensComments(props: CalmLensCommentsProps): ReactNode {
                   {errorOf(`edit:${comment.id}`)}
                 </View>
               ) : (
-                <Text style={styles.body}>{comment.body}</Text>
+                <>
+                  <Text style={styles.body}>{comment.body}</Text>
+                  {comment.attachments?.length ? (
+                    <View style={styles.attachments}>
+                      {comment.attachments.map((attachment) => (
+                        <Pressable
+                          key={attachment.assetId}
+                          role="button"
+                          testID={`comment.${comment.id}.attachment.${attachment.assetId}`}
+                          accessibilityLabel={
+                            attachment.type === "video"
+                              ? messages.attachmentVideo
+                              : messages.attachmentImage
+                          }
+                          onPress={() => void Linking.openURL(attachment.url)}
+                          style={styles.attachment}
+                        >
+                          <Image
+                            source={{ uri: attachment.previewUrl }}
+                            accessibilityIgnoresInvertColors
+                            style={styles.attachmentImage}
+                          />
+                          {attachment.type === "video" ? (
+                            <View aria-hidden style={styles.attachmentPlay}>
+                              <Text style={styles.attachmentPlayIcon}>▶</Text>
+                            </View>
+                          ) : null}
+                        </Pressable>
+                      ))}
+                    </View>
+                  ) : null}
+                </>
               )}
               {notes[comment.id] ? <Text style={styles.note}>{notes[comment.id]}</Text> : null}
               <View style={styles.row}>

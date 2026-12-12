@@ -22,6 +22,7 @@ module CalmLens
   class CategorySettings < Model; end
   class Classification < Model; end
   class Comment < Model; end
+  class CommentAttachment < Model; end
   class CommentImportResult < Model; end
   class CommentPage < Page; end
   class CommentSettings < Model; end
@@ -321,12 +322,20 @@ module CalmLens
     status: ["status", nil],
     removed_by: ["removedBy", nil],
     asset_id: ["assetId", nil],
+    attachments: ["attachments", [:array, [:model, "CalmLens::CommentAttachment"]]],
     featured: ["featured", nil],
     likes: ["likes", nil],
     reply_count: ["replyCount", nil],
     source: ["source", nil],
     created_at: ["createdAt", nil],
     edited_at: ["editedAt", nil]
+  )
+
+  CommentAttachment.declare(
+    asset_id: ["assetId", nil],
+    type: ["type", nil],
+    url: ["url", nil],
+    preview_url: ["previewUrl", nil]
   )
 
   CommentImportResult.declare(
@@ -351,6 +360,7 @@ module CalmLens
     reactions: ["reactions", nil],
     reply_emails: ["replyEmails", nil],
     avatar_uploads: ["avatarUploads", nil],
+    attachments: ["attachments", nil],
     close_after_days: ["closeAfterDays", nil],
     branding: ["branding", nil]
   )
@@ -594,6 +604,7 @@ module CalmLens
     human_check: ["humanCheck", nil],
     native_apps: ["nativeApps", nil],
     avatar_uploader_id: ["avatarUploaderId", nil],
+    attachment_uploader_id: ["attachmentUploaderId", nil],
     comments: ["comments", [:model, "CalmLens::CommentSettings"]],
     theme: ["theme", [:model, "CalmLens::Site::Theme"]],
     created_at: ["createdAt", nil],
@@ -703,6 +714,7 @@ module CalmLens
     thread_url: ["threadUrl", nil],
     parent_id: ["parentId", nil],
     body: ["body", nil],
+    attachments: ["attachments", [:array, [:model, "CalmLens::CommentAttachment"]]],
     status: ["status", nil],
     created_at: ["createdAt", nil],
     edited_at: ["editedAt", nil]

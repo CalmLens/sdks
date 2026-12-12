@@ -155,6 +155,7 @@ const (
 	FactCommentID                EventFactKey = "comment-id"
 	FactParentID                 EventFactKey = "parent-id"
 	FactCommentCount             EventFactKey = "comment-count"
+	FactAttachmentCount          EventFactKey = "attachment-count"
 	FactRemovedBy                EventFactKey = "removed-by"
 	FactImported                 EventFactKey = "imported"
 	FactSkipped                  EventFactKey = "skipped"
@@ -468,7 +469,8 @@ type AuthorDeletedFacts struct {
 // comment.posted, comment.published and comment.restored, is the comment's status ("published",
 // "limited", "pending" or "removed"). RemovedBy, on comment.removed, is "moderation" or
 // "moderator". CommentCount, on every one but comment.featured, is the thread's comment count
-// after the change, as readers see it.
+// after the change, as readers see it. AttachmentCount, on comment.posted and comment.published, is
+// how many attachments the comment carries.
 type CommentFacts struct {
 	SiteID    string  `json:"site-id"`
 	ThreadID  string  `json:"thread-id"`
@@ -480,6 +482,8 @@ type CommentFacts struct {
 	RemovedBy string  `json:"removed-by,omitempty"`
 	// CommentCount is nil on comment.featured, which doesn't change the count.
 	CommentCount *int64 `json:"comment-count,omitempty"`
+	// AttachmentCount is set on comment.posted and comment.published.
+	AttachmentCount *int64 `json:"attachment-count,omitempty"`
 }
 
 // CommentThreadFacts are the facts of EventCommentThreadClosed and EventCommentThreadReopened.

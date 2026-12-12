@@ -94,6 +94,16 @@ export interface CommentsMessages {
   avatarUploading: string;
   avatarRemove: string;
   avatarUpdated: string;
+  /** The comment box's button that adds pictures or videos to the comment. */
+  attach: string;
+  /** The button that takes an attached file back out of the comment; `{name}` is the file's. */
+  attachmentRemove: string;
+  /** Shown while attached files upload. */
+  attachmentUploading: string;
+  /** A picture attached to a comment, for screen readers. */
+  attachmentImage: string;
+  /** A video attached to a comment, for screen readers. */
+  attachmentVideo: string;
   deleteAccount: string;
   deleteAccountConfirm: string;
   /** The delete confirmation for a reader signed in through the site's own sign-in. */
@@ -179,6 +189,11 @@ export const DEFAULT_COMMENTS_MESSAGES: CommentsMessages = {
   avatarUploading: "Uploading your picture…",
   avatarRemove: "Remove",
   avatarUpdated: "Your picture was updated.",
+  attach: "Add pictures or videos",
+  attachmentRemove: "Remove {name}",
+  attachmentUploading: "Uploading your files…",
+  attachmentImage: "Picture",
+  attachmentVideo: "Video",
   deleteAccount: "Delete my account",
   deleteAccountConfirm:
     "Delete your account? Your comments will be removed and this can't be undone.",
@@ -195,6 +210,8 @@ export const DEFAULT_COMMENTS_MESSAGES: CommentsMessages = {
   "commenter/session-invalid": "Your sign-in expired. Please sign in again.",
   "commenter/session-required": "Sign in to comment.",
   "commenter-avatar/uploads-disabled": "This site doesn't let you upload a picture.",
+  "comment-attachments/disabled": "This site doesn't let you add pictures or videos.",
+  "comment-attachments/too-many": "A comment can have up to 4 pictures or videos.",
   "turnstile/failed": "We couldn't check you're human. Please try again.",
 };
 

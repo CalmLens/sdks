@@ -1,4 +1,4 @@
-import { D as WidgetComment } from "./Comments-CrvemrhH.js";
+import { k as WidgetComment } from "./Comments-8w5P1YJj.js";
 /** The header the email sign-in's Turnstile token travels in. */
 export declare const COMMENT_WIDGET_TURNSTILE_HEADER = "x-turnstile-token";
 export declare const commentWidgetPaths: (siteId: string) => {
@@ -10,9 +10,17 @@ export declare const commentWidgetPaths: (siteId: string) => {
    *
    * POST `PostWidgetCommentBody` (session) → `WidgetComment` (201): creates the thread on its first
    * comment. The comment comes back with its status: `published`, `limited`, `pending`, or
-   * `removed` when moderation refused it.
+   * `removed` when moderation refused it. With `bundleId` (from `commentAttachments`), its text
+   * joins that bundle's attachments and it stays `pending` until the bundle's decision.
    */
   comments: string;
+  /**
+   * POST (session) → `{ bundleId, uploaderId, tokens, expiresAt }`: starts a comment's
+   * attachments: an open bundle and one upload token for each attachment (up to 4) through the
+   * site's attachment uploader, each upload with the bundle as its `parentId`. Refused with
+   * `comment-attachments/disabled` when the site doesn't take attachments.
+   */
+  commentAttachments: string;
   /** PATCH `{ body }` (own, session) → `WidgetComment`; DELETE (own, session) → `{}`. */
   comment: (commentId: string) => string;
   /** PUT (session) → `{ likes, liked }`; DELETE (session) → `{ likes, liked }`. */

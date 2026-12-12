@@ -28,6 +28,8 @@ const IMPORT_ID_MAX_LENGTH: usize = 256;
 const COMMENTER_NAME_MAX_LENGTH: usize = 64;
 const COMMENTER_EMAIL_MAX_LENGTH: usize = 320;
 const COMMENT_BODY_MAX_LENGTH: usize = 5_000;
+/// The most pictures and videos one comment may carry (`COMMENT_ATTACHMENTS_MAX`).
+const COMMENT_ATTACHMENTS_MAX: usize = 4;
 /// The most comments one import takes (`COMMENT_IMPORT_MAX_LINES`).
 const COMMENT_IMPORT_MAX_LINES: usize = 1_000;
 /// The earliest time an imported comment may have, 1990 (`COMMENT_IMPORT_EARLIEST_CREATED_AT`).
@@ -58,7 +60,7 @@ const SITE_UPDATE_KEYS: [&str; 8] = [
 ];
 /// How a site can check visitors are people (`humanCheck`).
 const HUMAN_CHECK_MODES: [&str; 3] = ["off", "invisible", "always"];
-const COMMENT_SETTING_KEYS: [&str; 10] = [
+const COMMENT_SETTING_KEYS: [&str; 11] = [
     "enabled",
     "signIn",
     "premoderation",
@@ -67,6 +69,7 @@ const COMMENT_SETTING_KEYS: [&str; 10] = [
     "reactions",
     "replyEmails",
     "avatarUploads",
+    "attachments",
     "closeAfterDays",
     "branding",
 ];
@@ -79,11 +82,12 @@ const SITE_THEME_KEYS: [&str; 6] = [
     "fontFamily",
 ];
 const SITE_THEME_COLORS: [&str; 3] = ["primary", "background", "surface"];
-const COMMENT_SETTING_BOOLEANS: [&str; 5] = [
+const COMMENT_SETTING_BOOLEANS: [&str; 6] = [
     "enabled",
     "reactions",
     "replyEmails",
     "avatarUploads",
+    "attachments",
     "branding",
 ];
 const COMMENT_PREMODERATIONS: [&str; 3] = ["off", "new-commenters", "all"];
@@ -113,6 +117,7 @@ fn default_comment_settings() -> Value {
         "reactions": true,
         "replyEmails": true,
         "avatarUploads": true,
+        "attachments": false,
         "closeAfterDays": null,
         "branding": true,
     })
@@ -490,11 +495,48 @@ fn check_import_lines(value: Option<&Value>, now: i64) -> Outcome<Vec<ImportLine
                 "thread",
                 "author",
                 "body",
+                "attachments",
                 "createdAt",
                 "status",
             ],
         )?;
         let id = check_source_id(line.get("id"), &at("id"))?;
+        // The mock fetches and moderates no attachments, so it only checks them.
+        if let Some(attachments) = line.get("attachments") {
+            let attachments_path = at("attachments");
+            let Some(list) = attachments.as_array() else {
+                return Err(validation(
+                    IssueCode::InvalidType,
+                    &attachments_path,
+                    Some(attachments),
+                ));
+            };
+            if list.len() > COMMENT_ATTACHMENTS_MAX {
+                return Err(validation(
+                    IssueCode::TooBig,
+                    &attachments_path,
+                    Some(attachments),
+                ));
+            }
+            for (at_index, attachment) in list.iter().enumerate() {
+                let entry_path = format!("{attachments_path}.{at_index}");
+                let entry = check_object(Some(attachment), &entry_path)?;
+                reject_unknown_keys(entry, &entry_path, &["url"])?;
+                let url_path = format!("{entry_path}.url");
+                match entry.get("url") {
+                    None | Some(Value::Null) => {
+                        return Err(validation(
+                            IssueCode::InvalidType,
+                            &url_path,
+                            entry.get("url"),
+                        ));
+                    }
+                    Some(url) => {
+                        check_http_url(url, &url_path)?;
+                    }
+                }
+            }
+        }
         let parent_id = match line.get("parentId") {
             None | Some(Value::Null) => None,
             sent => Some(check_source_id(sent, &at("parentId"))?),
@@ -781,8 +823,9 @@ impl Backend {
             "nativeApps": native_apps,
             "comments": resolve_comment_settings(settings.as_ref(), &default_comment_settings()),
             "theme": resolve_site_theme(theme.as_ref(), &default_site_theme()),
-            // The mock makes no avatar uploader: its commenters never have pictures.
+            // The mock makes no avatar or attachment uploader: its commenters never have pictures or attachments.
             "avatarUploaderId": null,
+            "attachmentUploaderId": null,
             "createdAt": now,
             "updatedAt": now,
             "revision": 1,
@@ -1252,6 +1295,7 @@ impl Backend {
                 "avatarUrl": null,
             },
             "body": comment["body"],
+            "attachments": [],
             "status": comment["status"],
             "removedBy": comment["removedBy"],
             "assetId": null,
@@ -1484,6 +1528,7 @@ impl Backend {
                     "threadUrl": thread.map_or(Value::Null, |thread| thread["url"].clone()),
                     "parentId": comment["parentId"],
                     "body": comment["body"],
+                    "attachments": [],
                     "status": comment["status"],
                     "createdAt": comment["createdAt"],
                     "editedAt": comment["editedAt"],

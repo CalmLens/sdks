@@ -1,12 +1,19 @@
 package com.calmlens.android
 
+import android.content.ActivityNotFoundException
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -22,22 +29,28 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.calmlens.ErrorCodes
 import com.calmlens.Transport
 import com.calmlens.app.CalmLensCommentsClient
 import com.calmlens.app.Comment
+import com.calmlens.app.CommentAttachment
 import com.calmlens.app.CommentLiveMessage
 import com.calmlens.app.CommentThread
 import com.calmlens.app.CommenterRestriction
@@ -75,6 +88,7 @@ import kotlinx.coroutines.withContext
  * @param transport sends the requests; the platform's HTTP by default
  * @param live whether to show others' comments, edits and removals as they happen
  * @param liveTransport opens the live connection; OkHttp by default
+ * @param imageLoader loads comment attachment previews; the platform's HTTP by default
  * @param onCommentPosted called with each comment or reply the reader posts, with its `status()`:
  *   `published`, `limited`, `pending`, or `removed` when moderation refused it. A refused comment
  *   isn't shown: its text stays in the comment box with a notice.
@@ -92,6 +106,7 @@ public fun CalmLensComments(
   transport: Transport? = null,
   live: Boolean = true,
   liveTransport: CalmLensLiveTransport? = null,
+  imageLoader: CalmLensImageLoader = HttpImageLoader,
   onCommentPosted: (Comment) -> Unit = {},
 ) {
   val webCheck = remember(cdnBaseUrl, siteId) { WebViewHumanCheck(cdnBaseUrl, siteId) }
@@ -120,13 +135,19 @@ public fun CalmLensComments(
         }
       }
       state.thread == null -> Text(messages["loading"], Modifier.testTag("comments.loading"))
-      else -> Loaded(state, messages, scope, onCommentPosted)
+      else -> Loaded(state, messages, scope, imageLoader, onCommentPosted)
     }
   }
 }
 
 @Composable
-private fun Loaded(state: CommentsState, messages: CalmLensMessages, scope: CoroutineScope, onCommentPosted: (Comment) -> Unit) {
+private fun Loaded(
+  state: CommentsState,
+  messages: CalmLensMessages,
+  scope: CoroutineScope,
+  imageLoader: CalmLensImageLoader,
+  onCommentPosted: (Comment) -> Unit,
+) {
   val thread = state.thread ?: return
   val style = LocalCalmLensStyle.current
   val count = thread.commentCount()
@@ -146,7 +167,7 @@ private fun Loaded(state: CommentsState, messages: CalmLensMessages, scope: Coro
   }
   state.error?.let { Text(messages.error(it), Modifier.testTag("comments.error"), color = style.dangerColor()) }
   if (state.comments.isEmpty()) Text(messages["empty"], Modifier.testTag("comments.empty"))
-  for (comment in state.comments) CommentItem(comment, state, thread, messages, scope, onCommentPosted)
+  for (comment in state.comments) CommentItem(comment, state, thread, messages, scope, imageLoader, onCommentPosted)
   if (state.nextCursor != null) {
     TextButton(onClick = { scope.launch { state.loadMore() } }, Modifier.testTag("comments.load-more")) { Text(messages["loadMore"]) }
   }
@@ -208,6 +229,7 @@ private fun CommentItem(
   thread: CommentThread,
   messages: CalmLensMessages,
   scope: CoroutineScope,
+  imageLoader: CalmLensImageLoader,
   onCommentPosted: (Comment) -> Unit,
 ) {
   val id = comment.id()
@@ -237,6 +259,9 @@ private fun CommentItem(
       }
     } else {
       Text(body, Modifier.testTag("comment.$id.body"), color = if (removed) style.mutedColor() else style.textColor())
+      if (!removed && comment.attachments().isNotEmpty()) {
+        CommentAttachments(id, comment.attachments(), messages, imageLoader)
+      }
     }
     when (comment.status()) {
       "pending" -> Text(messages["pendingNote"], Modifier.testTag("comment.$id.note"), style = MaterialTheme.typography.bodySmall)
@@ -292,7 +317,57 @@ private fun CommentItem(
         TextButton(onClick = { state.replyingTo = null }) { Text(messages["cancel"]) }
       }
     }
-    for (reply in comment.replies()) CommentItem(reply, state, thread, messages, scope, onCommentPosted)
+    for (reply in comment.replies()) CommentItem(reply, state, thread, messages, scope, imageLoader, onCommentPosted)
+  }
+}
+
+@Composable
+private fun CommentAttachments(
+  commentId: String,
+  attachments: List<CommentAttachment>,
+  messages: CalmLensMessages,
+  imageLoader: CalmLensImageLoader,
+) {
+  val uriHandler = LocalUriHandler.current
+  val style = LocalCalmLensStyle.current
+  val shape = RoundedCornerShape(style.radius)
+  Row(
+    Modifier.fillMaxWidth().padding(top = 6.dp).horizontalScroll(rememberScrollState()),
+    horizontalArrangement = Arrangement.spacedBy(8.dp),
+  ) {
+    for (attachment in attachments) {
+      val video = attachment.type() == "video"
+      val label = messages[if (video) "attachmentVideo" else "attachmentImage"]
+      val open = {
+        try {
+          uriHandler.openUri(attachment.url())
+        } catch (_: ActivityNotFoundException) {
+        }
+      }
+      Box(
+        Modifier
+          .size(120.dp)
+          .clip(shape)
+          .background(style.surfaceColor())
+          .clickable(role = Role.Button) { open() }
+          .clearAndSetSemantics {
+            contentDescription = label
+            role = Role.Button
+            onClick { open(); true }
+            testTag = "comment.$commentId.attachment.${attachment.assetId()}"
+          },
+        contentAlignment = Alignment.Center,
+      ) {
+        RemoteImage(attachment.previewUrl(), null, imageLoader, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        if (video) {
+          Box(
+            Modifier.background(Color.Black.copy(alpha = 0.55f), RoundedCornerShape(50)).padding(horizontal = 10.dp, vertical = 4.dp),
+          ) {
+            Text("▶", color = Color.White, style = MaterialTheme.typography.labelLarge)
+          }
+        }
+      }
+    }
   }
 }
 
@@ -452,8 +527,8 @@ internal class CommentsState(private val client: CalmLensCommentsClient, private
           // Keep what this reader knows: their own like, whether it's theirs, and the replies loaded.
           replace(arrived.id()) { shown ->
             Comment(arrived.id(), arrived.parentId(), arrived.depth(), arrived.authorId(), arrived.authorName(), arrived.authorAvatarUrl(),
-              arrived.body(), arrived.status(), arrived.featured(), arrived.likes(), shown.liked(), shown.own(), arrived.replyCount(),
-              arrived.createdAt(), arrived.editedAt(), shown.replies())
+              arrived.body(), arrived.attachments(), arrived.status(), arrived.featured(), arrived.likes(), shown.liked(), shown.own(),
+              arrived.replyCount(), arrived.createdAt(), arrived.editedAt(), shown.replies())
           }
         } else if (isVisible(arrived)) {
           insert(arrived)
@@ -492,8 +567,8 @@ internal class CommentsState(private val client: CalmLensCommentsClient, private
     val shown = find(id) ?: return
     if (shown.replies().isNotEmpty() || shown.replyCount() > 0) {
       replace(id) {
-        Comment(it.id(), it.parentId(), it.depth(), it.authorId(), it.authorName(), it.authorAvatarUrl(), null, "removed", it.featured(),
-          it.likes(), it.liked(), it.own(), it.replyCount(), it.createdAt(), it.editedAt(), it.replies())
+        Comment(it.id(), it.parentId(), it.depth(), it.authorId(), it.authorName(), it.authorAvatarUrl(), null, emptyList(), "removed",
+          it.featured(), it.likes(), it.liked(), it.own(), it.replyCount(), it.createdAt(), it.editedAt(), it.replies())
       }
       return
     }
@@ -526,7 +601,7 @@ internal class CommentsState(private val client: CalmLensCommentsClient, private
   suspend fun delete(id: String) {
     attempt { client.delete(id) } ?: return
     confirmingDelete = null
-    replace(id) { Comment(it.id(), it.parentId(), it.depth(), it.authorId(), it.authorName(), it.authorAvatarUrl(), null, "deleted",
+    replace(id) { Comment(it.id(), it.parentId(), it.depth(), it.authorId(), it.authorName(), it.authorAvatarUrl(), null, emptyList(), "deleted",
       false, 0, false, true, it.replyCount(), it.createdAt(), it.editedAt(), it.replies()) }
   }
 
@@ -547,7 +622,7 @@ internal class CommentsState(private val client: CalmLensCommentsClient, private
 
   private fun withThread(thread: CommentThread, status: String = thread.status(), commentCount: Long = thread.commentCount()) =
     CommentThread(thread.threadId(), status, commentCount, thread.ssoSignIn(), thread.emailSignIn(), thread.reactions(),
-      thread.avatarUploaderId(), thread.sort(), thread.theme(), thread.branding())
+      thread.avatarUploaderId(), thread.attachmentUploaderId(), thread.sort(), thread.theme(), thread.branding())
 
   private companion object {
     const val LIVE_FIRST_DELAY_MS = 1_000L

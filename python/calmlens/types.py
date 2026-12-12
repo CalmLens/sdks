@@ -59,7 +59,7 @@ __all__ = [
     "ProvenanceSignal", "EvaluatedAiGeneratedDetectionResult", "AiGeneratedDetectionResult", "LinkDetectionFeatureOptions", "AiGeneratedDetectionFeatureOptions", "HashMatch", "HashListAction", "HashList", "HashListEntry",
     "HashListPage", "HashListEntryPage", "AuthorStatus", "AuthorSiteActivity", "AuthorAvatar", "AuthorProfile", "Author", "AuthorPage", "UploadAuthor",
     "AuthorSignalKind", "AuthorSignalOutcome", "AuthorSignal", "AuthorSignalList", "HumanCheckMode",
-    "CommentPremoderation", "CommentSort", "CommentThreadStatus", "CommentStatus", "CommentImportStatus", "SiteColorScheme", "SiteTheme", "CommentSignIn", "CommentSettings", "Site", "SitePage", "CustomDomainStatus", "CustomDomainDnsRecord", "CustomDomain", "CustomDomainPage", "CommentSignInParams", "SiteThemeParams", "CommentSettingsParams", "CommentImportThreadParams", "CommentImportAuthorParams", "CommentImportLineParams", "CommentImportFailure", "CommentImportResult", "PickerToken", "CommentThread", "CommentThreadPage", "CommentAuthor", "Comment", "CommentPage", "ExportedComment", "ExportedLike", "AuthorExport", "CommenterTokenUser", "SignedCommenterToken", "PolicyPresetId", "CategoryPolicySettings", "CategorySettings", "PolicySettings",
+    "CommentPremoderation", "CommentSort", "CommentThreadStatus", "CommentStatus", "CommentImportStatus", "CommentAttachmentType", "SiteColorScheme", "SiteTheme", "CommentSignIn", "CommentSettings", "Site", "SitePage", "CustomDomainStatus", "CustomDomainDnsRecord", "CustomDomain", "CustomDomainPage", "CommentSignInParams", "SiteThemeParams", "CommentSettingsParams", "CommentImportThreadParams", "CommentImportAuthorParams", "CommentImportAttachmentParams", "CommentImportLineParams", "CommentImportFailure", "CommentImportResult", "PickerToken", "CommentThread", "CommentThreadPage", "CommentAuthor", "CommentAttachment", "Comment", "CommentPage", "ExportedComment", "ExportedLike", "AuthorExport", "CommenterTokenUser", "SignedCommenterToken", "PolicyPresetId", "CategoryPolicySettings", "CategorySettings", "PolicySettings",
     "PolicyPresetMode", "PolicyPreset", "Policy", "PolicyPage", "LensPage", "EvaluatedOcrResult",
     "CategoryPolicySettingsPatch", "CategorySettingsPatch", "PolicySettingsPatch", "HumanReviewSettingsPatch",
     "PublicProjectSettingsPatch",
@@ -205,7 +205,7 @@ EventFactKey = Union[Literal[
     "key-id", "key-name", "created-by-name", "revoked-by-name", "deleted-by-name", "connector-id",
     "connector-name", "connector-type", "consecutive-failures", "last-error", "author-id", "status-until",
     "strikes", "signal", "outcome", "asset-id", "replaced-by-asset-id", "changes", "source", "name", "avatar-url",
-    "reply-emails", "deleted-by", "thread-id", "thread-key", "comment-id", "parent-id", "comment-count", "removed-by", "imported", "skipped",
+    "reply-emails", "deleted-by", "thread-id", "thread-key", "comment-id", "parent-id", "comment-count", "attachment-count", "removed-by", "imported", "skipped",
     "failed", "connection-id", "platform", "connection-name", "actions", "channel-id", "message-url",
     "timed-out-until", "test",
 ], str]
@@ -251,6 +251,9 @@ CommentStatus = Literal["published", "limited", "pending", "removed", "deleted"]
 
 #: The status of an imported comment (request values).
 CommentImportStatus = Literal["published", "removed", "deleted"]
+
+#: What a comment attachment can be. New types may be added.
+CommentAttachmentType = Union[Literal["image", "video"], str]
 
 #: The comments widget's colour scheme (request values): ``auto`` follows the reader's system.
 SiteColorScheme = Literal["auto", "light", "dark"]
@@ -1867,6 +1870,9 @@ class CommentSettings(CalmLensObject):
     reply_emails: bool
     #: Whether commenters can upload their own profile picture.
     avatar_uploads: bool
+    #: Whether readers can attach pictures and videos to their comments, up to 4 each. Turning it
+    #: on creates the site's attachment uploader.
+    attachments: bool
     #: Threads close to new comments this many days after their first; ``None`` never.
     close_after_days: Optional[int]
     #: Whether the widget shows a "Comments by CalmLens" link under the thread. Turning it off
@@ -1895,6 +1901,9 @@ class Site(CalmLensObject):
     theme: SiteTheme
     #: The uploader commenters' profile pictures go through; ``None`` until the site has one.
     avatar_uploader_id: Optional[str]
+    #: The uploader readers' comment attachments go through; ``None`` until ``comments.attachments``
+    #: is first turned on.
+    attachment_uploader_id: Optional[str]
     created_at: int
     updated_at: Optional[int]
     #: Changes with every update: pass it as ``revision`` to refuse an update if the site changed.
@@ -1985,6 +1994,7 @@ class CommentSettingsParams(TypedDict, total=False):
     reactions: bool
     reply_emails: bool
     avatar_uploads: bool
+    attachments: bool
     close_after_days: Optional[int]
     branding: bool
 
@@ -2014,6 +2024,12 @@ class CommentImportAuthorParams(_CommentImportAuthorRequired, total=False):
     email: Optional[str]
 
 
+class CommentImportAttachmentParams(TypedDict):
+    """A picture or video to fetch from its URL and attach to an imported comment."""
+    #: Where to fetch it from.
+    url: str
+
+
 class _CommentImportLineRequired(TypedDict):
     #: The comment's ID in the source system.
     id: str
@@ -2029,6 +2045,9 @@ class CommentImportLineParams(_CommentImportLineRequired, total=False):
     #: The source ID of the comment it replies to, imported before it.
     parent_id: Optional[str]
     status: CommentImportStatus
+    #: Up to 4 pictures or videos to fetch from their URLs and moderate with the comment as one
+    #: bundle.
+    attachments: List[CommentImportAttachmentParams]
 
 
 class CommentImportFailure(CalmLensObject):
@@ -2086,6 +2105,17 @@ class CommentAuthor(CalmLensObject):
     avatar_url: Optional[str]
 
 
+class CommentAttachment(CalmLensObject):
+    """A picture or video attached to a comment."""
+    #: Its upload: a part of the bundle the comment was moderated as.
+    asset_id: str
+    type: CommentAttachmentType
+    #: Its CDN URL (``rendered``): the picture, or the video as browser-safe MP4.
+    url: str
+    #: Its preview's CDN URL: a smaller picture, or the video's poster frame.
+    preview_url: str
+
+
 class Comment(CalmLensObject):
     id: str
     site_id: str
@@ -2094,6 +2124,8 @@ class Comment(CalmLensObject):
     depth: int
     author: CommentAuthor
     body: str
+    #: Its pictures and videos, moderated with its text as one bundle.
+    attachments: List[CommentAttachment]
     status: Union[CommentStatus, str]
     #: Who removed it (``moderation`` or ``moderator``), while it is removed.
     removed_by: Optional[Union[Literal["moderation", "moderator"], str]]
@@ -2122,6 +2154,8 @@ class ExportedComment(CalmLensObject):
     thread_url: Optional[str]
     parent_id: Optional[str]
     body: str
+    #: Its pictures and videos, moderated with its text as one bundle.
+    attachments: List[CommentAttachment]
     status: Union[CommentStatus, str]
     created_at: int
     edited_at: Optional[int]

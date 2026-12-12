@@ -13,9 +13,17 @@ const commentWidgetPaths = (siteId) => {
 		*
 		* POST `PostWidgetCommentBody` (session) → `WidgetComment` (201): creates the thread on its first
 		* comment. The comment comes back with its status: `published`, `limited`, `pending`, or
-		* `removed` when moderation refused it.
+		* `removed` when moderation refused it. With `bundleId` (from `commentAttachments`), its text
+		* joins that bundle's attachments and it stays `pending` until the bundle's decision.
 		*/
 		comments: `${base}/comments`,
+		/**
+		* POST (session) → `{ bundleId, uploaderId, tokens, expiresAt }`: starts a comment's
+		* attachments: an open bundle and one upload token for each attachment (up to 4) through the
+		* site's attachment uploader, each upload with the bundle as its `parentId`. Refused with
+		* `comment-attachments/disabled` when the site doesn't take attachments.
+		*/
+		commentAttachments: `${base}/comment-attachments`,
 		/** PATCH `{ body }` (own, session) → `WidgetComment`; DELETE (own, session) → `{}`. */
 		comment: (commentId) => `${base}/comments/${encodeURIComponent(commentId)}`,
 		/** PUT (session) → `{ likes, liked }`; DELETE (session) → `{ likes, liked }`. */

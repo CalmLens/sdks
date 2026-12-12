@@ -122,9 +122,10 @@ client.authors.list_signals('user-42').map { |signal| [signal.kind, signal.outco
 client.authors.delete('user-42')
 
 site = client.sites.create(name: 'Daily Bugle', origins: ['https://dailybugle.example'], human_check: 'off',
-                           comments: { premoderation: 'new-commenters', sign_in: { sso: true, email: false }, avatar_uploads: false })
+                           comments: { premoderation: 'new-commenters', sign_in: { sso: true, email: false },
+                                       avatar_uploads: false, attachments: true })
 site.comments.sign_in.email
-[site.comments.avatar_uploads, site.avatar_uploader_id]
+[site.comments.avatar_uploads, site.comments.attachments, site.avatar_uploader_id, site.attachment_uploader_id]
 client.sites.update(site.id, comments: { close_after_days: nil }, revision: site.revision)
 updated_site = client.sites.update(site.id, human_check: 'always', native_apps: true)
 [updated_site.human_check, updated_site.native_apps]
@@ -134,7 +135,8 @@ picker_token = client.sites.create_picker_token(site.id, expires_in_seconds: 300
 imported = client.sites.import_comments(site.id, comments: [
                                           { id: 'c-1', thread: { key: 'article-1', url: 'https://dailybugle.example/1' },
                                             author: { id: 'u-7', name: 'Priya', email: nil }, body: 'Great piece.',
-                                            created_at: 1_765_000_000_000 },
+                                            created_at: 1_765_000_000_000,
+                                            attachments: [{ url: 'https://dailybugle.example/pic.jpg' }] },
                                           { id: 'c-2', parent_id: 'c-1', thread: { key: 'article-1' },
                                             author: { id: 'u-8', name: 'Sam' }, body: 'Agreed.', created_at: 1_765_000_001_000,
                                             status: 'removed' }
@@ -145,6 +147,7 @@ client.comment_threads.update(thread.id, status: 'closed', premoderation: nil, t
 comment = client.comments.list(site.id, status: 'published').auto_paging_each.first
 client.comments.update(comment.id, featured: true, status: 'removed').removed_by if comment
 client.comments.retrieve('cmt_1').author.name
+client.comments.retrieve('cmt_1').attachments.map(&:url)
 client.comments.list(site.id, author_id: 'cmtr_1').map(&:body)
 reader = client.authors.retrieve('cmtr_1')
 reader.profile&.then do |profile|
@@ -152,7 +155,8 @@ reader.profile&.then do |profile|
    profile.created_at]
 end
 exported = client.authors.export(reader.author_id)
-[exported.author.profile&.name, exported.comments.map(&:thread_key), exported.likes.map(&:comment_id)]
+[exported.author.profile&.name, exported.comments.map(&:thread_key),
+ exported.comments.flat_map(&:attachments).map(&:preview_url), exported.likes.map(&:comment_id)]
 avatar = client.authors.delete_avatar(reader.author_id).profile&.avatar
 [avatar.asset_id, avatar.source, avatar.status, avatar.url] if avatar
 client.authors.update_profile(reader.author_id, reply_emails: false).profile&.reply_emails

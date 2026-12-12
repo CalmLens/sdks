@@ -107,6 +107,14 @@ export const COMMENTS_STYLES = `
   inline-size: 100%; min-block-size: 3em; padding-block: 10px; padding-inline: 12px; resize: vertical; line-height: 1.5;
 }
 .calmlens-comments__buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.calmlens-comments__attachments { display: grid; gap: 8px; justify-items: start; }
+.calmlens-comments__attachment-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.calmlens-comments__attachment {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px; font-size: 0.875em;
+  border: 1px solid var(--calmlens-border); border-radius: var(--calmlens-control-radius); background: var(--calmlens-surface);
+}
+.calmlens-comments__attachment img { display: block; object-fit: cover; border-radius: calc(var(--calmlens-control-radius) / 2); }
+.calmlens-comments__note { margin: 0; font-size: 0.875em; color: var(--calmlens-muted); }
 .calmlens-comments__error { margin: 0; font-size: 0.875em; color: var(--calmlens-danger); }
 .calmlens-comments__error:focus { outline: none; }
 .calmlens-comments__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 16px; }
@@ -131,6 +139,9 @@ export const COMMENTS_STYLES = `
   color: var(--calmlens-accent-text); background: var(--calmlens-accent);
 }
 .calmlens-comment__body { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; }
+.calmlens-comment__attachments { display: flex; flex-wrap: wrap; gap: 8px; }
+.calmlens-comment__attachment { display: block; max-inline-size: 100%; border-radius: var(--calmlens-control-radius); overflow: hidden; }
+.calmlens-comment__attachment img, video.calmlens-comment__attachment { display: block; max-inline-size: min(240px, 100%); max-block-size: 200px; object-fit: cover; }
 .calmlens-comment__note { margin: 0; font-size: 0.875em; color: var(--calmlens-muted); }
 /* While a thread loads: its layout in grey shapes, so nothing moves when it arrives. The widget made
    again for a thread it showed before keeps that thread's height. */

@@ -3996,6 +3996,105 @@
     }
   },
   {
+    "code": "comment-attachments/disabled",
+    "status": 403,
+    "kind": "permission-denied",
+    "operation": "assets.retrieve",
+    "args": {
+      "assetId": "asset-1"
+    },
+    "response": {
+      "status": 403,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "req-comment-attachments-disabled"
+      },
+      "body": {
+        "code": "comment-attachments/disabled",
+        "message": "This site doesn't let readers attach pictures or videos to comments.",
+        "requestId": "req-comment-attachments-disabled",
+        "details": {
+          "reason": "comment_attachments_disabled"
+        }
+      }
+    },
+    "expected": {
+      "code": "comment-attachments/disabled",
+      "status": 403,
+      "requestId": "req-comment-attachments-disabled",
+      "retryAfter": null,
+      "details": {
+        "reason": "comment_attachments_disabled"
+      }
+    }
+  },
+  {
+    "code": "comment-attachments/not-found",
+    "status": 404,
+    "kind": "not-found",
+    "operation": "assets.retrieve",
+    "args": {
+      "assetId": "asset-1"
+    },
+    "response": {
+      "status": 404,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "req-comment-attachments-not-found"
+      },
+      "body": {
+        "code": "comment-attachments/not-found",
+        "message": "Those attachments weren't found. Use the `bundleId` Create Comment Attachments gave the signed-in reader on this site.",
+        "requestId": "req-comment-attachments-not-found",
+        "details": {
+          "reason": "comment_attachments_not_found"
+        }
+      }
+    },
+    "expected": {
+      "code": "comment-attachments/not-found",
+      "status": 404,
+      "requestId": "req-comment-attachments-not-found",
+      "retryAfter": null,
+      "details": {
+        "reason": "comment_attachments_not_found"
+      }
+    }
+  },
+  {
+    "code": "comment-attachments/too-many",
+    "status": 409,
+    "kind": "conflict",
+    "operation": "assets.retrieve",
+    "args": {
+      "assetId": "asset-1"
+    },
+    "response": {
+      "status": 409,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "req-comment-attachments-too-many"
+      },
+      "body": {
+        "code": "comment-attachments/too-many",
+        "message": "A comment can carry at most `details.limit` pictures and videos.",
+        "requestId": "req-comment-attachments-too-many",
+        "details": {
+          "reason": "comment_attachments_too_many"
+        }
+      }
+    },
+    "expected": {
+      "code": "comment-attachments/too-many",
+      "status": 409,
+      "requestId": "req-comment-attachments-too-many",
+      "retryAfter": null,
+      "details": {
+        "reason": "comment_attachments_too_many"
+      }
+    }
+  },
+  {
     "code": "author-avatar/changed",
     "status": 409,
     "kind": "conflict",

@@ -77,7 +77,15 @@ const messages = {
   avatarRemove: "msg:avatar-remove",
   avatarChange: "msg:avatar-change",
   avatarUploading: "msg:avatar-uploading",
+  attach: "msg:attach",
+  attachmentRemove: "msg:attachment-remove {name}",
+  attachmentUploading: "msg:attachment-uploading",
+  attachmentImage: "msg:attachment-image",
+  attachmentVideo: "msg:attachment-video",
   "comment/rate-limited": "msg:rate-limited",
+  "comment-attachments/disabled": "msg:attachments-disabled",
+  "comment-attachments/too-many": "msg:attachments-too-many",
+  failed: "msg:failed",
 };
 
 const author = (id: string, name: string) => ({ id, name, avatarUrl: null });
@@ -88,6 +96,7 @@ const comment = (id: string, overrides: Partial<WidgetComment> = {}): WidgetComm
   depth: 0,
   author: author("cmtr_other", "Ada"),
   body: `body of ${id}`,
+  attachments: [],
   status: "published",
   featured: false,
   likes: 0,
@@ -120,6 +129,7 @@ const thread = (
     },
     font: null,
     avatarUploaderId: null,
+    attachmentUploaderId: null,
     humanCheck: "off",
     branding: false,
     ...settings,
@@ -1395,6 +1405,313 @@ describe("<calmlens-comments>", () => {
       const element = mountElement(api);
       fireEvent.click(await within(element).findByText("msg:account"));
       expect(within(element).queryByRole("group", { name: "msg:avatar" })).toBeNull();
+    });
+  });
+
+  describe("comment attachments", () => {
+    const UPLOADER = "upl_7Nm3Qp5Rt8Vx2Zc6Kb4W";
+    const pickFiles = (container: HTMLElement, files: File[]) => {
+      const form = within(container).getByRole("form", { name: "msg:composer" });
+      const input = form.querySelector<HTMLInputElement>('input[type="file"]')!;
+      Object.defineProperty(input, "files", { value: files, configurable: true });
+      fireEvent.change(input);
+    };
+
+    it("renders image and video attachments with previewUrl, test ids and accessible labels", async () => {
+      const api = serve({
+        "GET /comments": () =>
+          page([
+            comment("cmt_1", {
+              attachments: [
+                {
+                  assetId: "asset_picture",
+                  type: "image",
+                  url: "https://cdn.calmlens.test/v1/assets/proj_ui/asset_picture/rendered",
+                  previewUrl: "https://cdn.calmlens.test/v1/assets/proj_ui/asset_picture/preview",
+                },
+                {
+                  assetId: "asset_video",
+                  type: "video",
+                  url: "https://cdn.calmlens.test/v1/assets/proj_ui/asset_video/rendered",
+                  previewUrl: "https://cdn.calmlens.test/v1/assets/proj_ui/asset_video/preview",
+                },
+              ],
+            }),
+          ]),
+      });
+      const element = mountElement(api);
+      await waitFor(() => expect(articles(element)).toEqual(["cmt_1"]));
+
+      const pictureLink = within(element).getByTestId("comment.cmt_1.attachment.asset_picture");
+      expect(pictureLink.tagName).toBe("A");
+      expect(pictureLink.getAttribute("href")).toBe(
+        "https://cdn.calmlens.test/v1/assets/proj_ui/asset_picture/rendered",
+      );
+      const img = within(pictureLink).getByAltText("msg:attachment-image");
+      expect(img.getAttribute("src")).toBe(
+        "https://cdn.calmlens.test/v1/assets/proj_ui/asset_picture/preview",
+      );
+
+      const video = within(element).getByTestId("comment.cmt_1.attachment.asset_video");
+      expect(video.tagName).toBe("VIDEO");
+      expect(video.getAttribute("aria-label")).toBe("msg:attachment-video");
+      expect(video.getAttribute("src")).toBe(
+        "https://cdn.calmlens.test/v1/assets/proj_ui/asset_video/rendered",
+      );
+      expect(video.getAttribute("poster")).toBe(
+        "https://cdn.calmlens.test/v1/assets/proj_ui/asset_video/preview",
+      );
+    });
+
+    it("hides the attach button when attachmentUploaderId is null and shows it when set", async () => {
+      localStorage.setItem(`calmlens-comments:${SITE}`, JSON.stringify(session()));
+      const withoutAttachments = mountElement(serve({ "GET /comments": () => page([]) }));
+      await within(withoutAttachments).findByRole("textbox", { name: "msg:composer" });
+      expect(within(withoutAttachments).queryByRole("button", { name: "msg:attach" })).toBeNull();
+      withoutAttachments.remove();
+
+      const withAttachments = mountElement(
+        serve({ "GET /comments": () => page([], null, [{}, { attachmentUploaderId: UPLOADER }]) }),
+      );
+      await within(withAttachments).findByRole("button", { name: "msg:attach" });
+    });
+
+    it("starts a bundle, uploads attachments, lets the reader remove one, and posts with bundleId", async () => {
+      localStorage.setItem(`calmlens-comments:${SITE}`, JSON.stringify(session()));
+      const api = serve({
+        "GET /comments": () => page([], null, [{}, { attachmentUploaderId: UPLOADER }]),
+        "POST /comment-attachments": () => ({
+          bundleId: "asset_bundle_1",
+          uploaderId: UPLOADER,
+          tokens: ["tok_1", "tok_2", "tok_3", "tok_4"],
+          expiresAt: EXPIRES,
+        }),
+        "POST /comments": ({ body }) =>
+          comment("cmt_attached", {
+            body: (body as { body: string }).body,
+            own: true,
+            status: "pending",
+            attachments: [
+              {
+                assetId: "asset_pic_1",
+                type: "image",
+                url: "https://cdn.calmlens.test/v1/assets/proj_1/asset_pic_1/rendered",
+                previewUrl: "https://cdn.calmlens.test/v1/assets/proj_1/asset_pic_1/preview",
+              },
+            ],
+          }),
+      });
+      const clients: MockCalmLensAppClient[] = [];
+      const element = mountElement(
+        api,
+        {},
+        {
+          createUploadClient: (options) => {
+            const client = new MockCalmLensAppClient({
+              ...options,
+              mockOptions: { moderate: () => "allowed", uploader: { access: "token" } },
+            });
+            clients.push(client);
+            return client;
+          },
+        },
+      );
+      await within(element).findByRole("form", { name: "msg:composer" });
+      const pic = new File(["png"], "photo.png", { type: "image/png" });
+      const clip = new File(["mp4"], "clip.mp4", { type: "video/mp4" });
+      pickFiles(element, [pic, clip]);
+
+      await within(element).findByText("photo.png");
+      await within(element).findByText("clip.mp4");
+      await waitFor(() =>
+        expect(element.querySelectorAll('li[data-stage="complete"]')).toHaveLength(2),
+      );
+      expect(api.find("POST /comment-attachments")).toHaveLength(1);
+      expect(clients).toHaveLength(2);
+      expect(await clients[0]!.server.assets.list()).toMatchObject({ items: [expect.anything()] });
+      expect(await clients[1]!.server.assets.list()).toMatchObject({ items: [expect.anything()] });
+
+      // Remove one attachment before posting.
+      fireEvent.click(
+        within(element).getByRole("button", { name: "msg:attachment-remove clip.mp4" }),
+      );
+      await waitFor(() => expect(within(element).queryByText("clip.mp4")).toBeNull());
+
+      fireEvent.input(within(element).getByRole("textbox", { name: "msg:composer" }), {
+        target: { value: "See attached" },
+      });
+      fireEvent.click(within(element).getByRole("button", { name: "msg:post" }));
+
+      await waitFor(() => expect(articles(element)).toEqual(["cmt_attached"]));
+      expect(api.find("POST /comments")[0]?.body).toEqual({
+        thread: { key: THREAD },
+        body: "See attached",
+        bundleId: "asset_bundle_1",
+      });
+      expect(within(element).queryByText("photo.png")).toBeNull();
+      expect(
+        within(element).getByTestId("comment.cmt_attached.attachment.asset_pic_1"),
+      ).not.toBeNull();
+    });
+
+    it("waits for an in-flight attachment upload before posting", async () => {
+      localStorage.setItem(`calmlens-comments:${SITE}`, JSON.stringify(session()));
+      let releaseUpload!: () => void;
+      const uploadHeld = new Promise<void>((resolve) => {
+        releaseUpload = resolve;
+      });
+      const api = serve({
+        "GET /comments": () => page([], null, [{}, { attachmentUploaderId: UPLOADER }]),
+        "POST /comment-attachments": () => ({
+          bundleId: "asset_bundle_wait",
+          uploaderId: UPLOADER,
+          tokens: ["t1", "t2", "t3", "t4"],
+          expiresAt: EXPIRES,
+        }),
+        "POST /comments": ({ body }) =>
+          comment("cmt_waited", { body: (body as { body: string }).body, own: true }),
+      });
+      const element = mountElement(
+        api,
+        {},
+        {
+          createUploadClient: () => ({
+            assets: {
+              create: async () => {
+                await uploadHeld;
+                return {
+                  id: "ast_delayed",
+                  classification: { status: "completed", moderation: { decision: "allowed" } },
+                } as never;
+              },
+              retrieve: async () => ({}) as never,
+            },
+          }),
+        },
+      );
+      await within(element).findByRole("form", { name: "msg:composer" });
+      pickFiles(element, [new File(["png"], "slow.png", { type: "image/png" })]);
+      await within(element).findByText("msg:attachment-uploading");
+
+      fireEvent.input(within(element).getByRole("textbox", { name: "msg:composer" }), {
+        target: { value: "Wait for it" },
+      });
+      fireEvent.click(within(element).getByRole("button", { name: "msg:post" }));
+      expect(api.find("POST /comments")).toHaveLength(0);
+
+      releaseUpload();
+      await waitFor(() => expect(articles(element)).toEqual(["cmt_waited"]));
+      expect(api.find("POST /comments")[0]?.body).toEqual({
+        thread: { key: THREAD },
+        body: "Wait for it",
+        bundleId: "asset_bundle_wait",
+      });
+    });
+
+    it("refuses more than 4 attachments with comment-attachments/too-many and shows comment-attachments/disabled", async () => {
+      localStorage.setItem(`calmlens-comments:${SITE}`, JSON.stringify(session()));
+      const api = serve({
+        "GET /comments": () => page([], null, [{}, { attachmentUploaderId: UPLOADER }]),
+        "POST /comment-attachments": () => ({
+          bundleId: "asset_bundle_full",
+          uploaderId: UPLOADER,
+          tokens: ["t1", "t2", "t3", "t4"],
+          expiresAt: EXPIRES,
+        }),
+      });
+      const element = mountElement(
+        api,
+        {},
+        {
+          createUploadClient: (options) =>
+            new MockCalmLensAppClient({
+              ...options,
+              mockOptions: { moderate: () => "allowed", uploader: { access: "token" } },
+            }),
+        },
+      );
+      await within(element).findByRole("form", { name: "msg:composer" });
+      const five = [1, 2, 3, 4, 5].map(
+        (n) => new File([`p${n}`], `p${n}.png`, { type: "image/png" }),
+      );
+      pickFiles(element, five);
+
+      await within(element).findByText("msg:attachments-too-many");
+      await waitFor(() =>
+        expect(element.querySelectorAll('li[data-stage="complete"]')).toHaveLength(4),
+      );
+      expect(within(element).queryByText("p5.png")).toBeNull();
+      expect(within(element).queryByRole("button", { name: "msg:attach" })).toBeNull();
+      element.remove();
+
+      const disabledApi = serve({
+        "GET /comments": () => page([], null, [{}, { attachmentUploaderId: UPLOADER }]),
+        "POST /comment-attachments": () => refuse("comment-attachments/disabled", 403),
+      });
+      const disabledElement = mountElement(disabledApi);
+      await within(disabledElement).findByRole("form", {
+        name: "msg:composer",
+      });
+      pickFiles(disabledElement, [new File(["png"], "one.png", { type: "image/png" })]);
+      await within(disabledElement).findByText("msg:attachments-disabled");
+    });
+
+    it("drops a stale bundle on comment-attachments/not-found and attaches in a reply composer", async () => {
+      localStorage.setItem(`calmlens-comments:${SITE}`, JSON.stringify(session()));
+      let postCalls = 0;
+      const api = serve({
+        "GET /comments": () =>
+          page([comment("cmt_parent")], null, [{}, { attachmentUploaderId: UPLOADER }]),
+        "POST /comment-attachments": () => ({
+          bundleId: "asset_bundle_stale",
+          uploaderId: UPLOADER,
+          tokens: ["t1", "t2", "t3", "t4"],
+          expiresAt: EXPIRES,
+        }),
+        "POST /comments": ({ body }) => {
+          postCalls++;
+          if (postCalls === 1) return refuse("comment-attachments/not-found", 404);
+          return comment("cmt_retry", {
+            body: (body as { body: string }).body,
+            own: true,
+          });
+        },
+      });
+      const element = mountElement(
+        api,
+        {},
+        {
+          createUploadClient: (options) =>
+            new MockCalmLensAppClient({
+              ...options,
+              mockOptions: { moderate: () => "allowed", uploader: { access: "token" } },
+            }),
+        },
+      );
+      await within(element).findByRole("form", { name: "msg:composer" });
+      pickFiles(element, [new File(["png"], "stale.png", { type: "image/png" })]);
+      await waitFor(() =>
+        expect(element.querySelectorAll('li[data-stage="complete"]')).toHaveLength(1),
+      );
+      fireEvent.input(within(element).getByRole("textbox", { name: "msg:composer" }), {
+        target: { value: "First try" },
+      });
+      fireEvent.click(within(element).getByRole("button", { name: "msg:post" }));
+
+      await within(element).findByText("msg:failed");
+      expect(within(element).queryByText("stale.png")).toBeNull();
+      // Retrying sends no dead bundleId.
+      fireEvent.click(within(element).getByRole("button", { name: "msg:post" }));
+      await waitFor(() => expect(articles(element)).toEqual(["cmt_retry", "cmt_parent"]));
+      expect(api.find("POST /comments")[1]?.body).toEqual({
+        thread: { key: THREAD },
+        body: "First try",
+      });
+
+      // Reply composer also has its own attach button.
+      fireEvent.click(within(element).getAllByRole("button", { name: "msg:reply" })[0]!);
+      const replyForm = await within(element).findByRole("form", { name: "msg:reply-to Ada" });
+      expect(within(replyForm).getByRole("button", { name: "msg:attach" })).not.toBeNull();
     });
   });
 

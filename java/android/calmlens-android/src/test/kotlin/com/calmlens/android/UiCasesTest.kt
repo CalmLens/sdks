@@ -70,6 +70,7 @@ class UiCasesTest(private val name: String) {
           humanCheck = humanCheck,
           transport = script,
           liveTransport = liveSocket,
+          imageLoader = { ImageBitmap(1, 1) },
         )
         "uploader" -> CalmLensUploader(
           uploaderId = props.get("uploaderId").asString,

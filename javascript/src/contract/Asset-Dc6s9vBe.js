@@ -3,7 +3,7 @@ import { t as docPropertyInfo } from "./DocMetaTypes-Cu9F_Rmr.js";
 import "./Ids-il9p2JQC.js";
 import { t as lazySchema } from "./LazySchema-BKMpWIaF.js";
 import { t as msg } from "./Messages-CAx0COI8.js";
-import "./Comments-CtAxAEXv.js";
+import "./Comments-BvfnAZZz.js";
 import { t as CLASSIFICATION_CATEGORIES } from "./ModerationCategories-CRBcFHLU.js";
 import "./SharedConstants-CH8DiJ5i.js";
 import { r as MODERATION_QUALIFIERS } from "./TestRegionalActions-tKrOtma2.js";

@@ -4,6 +4,7 @@ import com.calmlens.internal.Json.EpochMillis;
 import com.calmlens.internal.Required;
 import com.google.gson.annotations.JsonAdapter;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -20,6 +21,7 @@ public final class Comment extends CalmLensObject {
   @Required private CommentStatus status;
   private CommentRemovedBy removedBy;
   private String assetId;
+  @Required private List<CommentAttachment> attachments;
   @Required private Boolean featured;
   @Required private Integer likes;
   @Required private Integer replyCount;
@@ -58,6 +60,9 @@ public final class Comment extends CalmLensObject {
 
   /** @return the comment's upload, which moderation decided; empty without one */
   public Optional<String> getAssetId() { return Optional.ofNullable(assetId); }
+
+  /** @return its pictures and videos, moderated with its text as one bundle */
+  public List<CommentAttachment> getAttachments() { return required(attachments, "attachments"); }
 
   /** @return whether a moderator featured it */
   public boolean getFeatured() { return required(featured, "featured"); }

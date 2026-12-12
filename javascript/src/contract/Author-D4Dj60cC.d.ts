@@ -1,4 +1,4 @@
-import "./Comments-CrvemrhH.js";
+import "./Comments-8w5P1YJj.js";
 import * as zod from "zod";
 declare const AUTHOR_SIGNAL_SCHEMA: zod.ZodObject<{
   kind: zod.ZodEnum<{
@@ -132,6 +132,15 @@ declare const AUTHOR_EXPORT_SCHEMA: zod.ZodObject<{
     threadUrl: zod.ZodNullable<zod.ZodString>;
     parentId: zod.ZodNullable<zod.ZodString>;
     body: zod.ZodString;
+    attachments: zod.ZodArray<zod.ZodObject<{
+      assetId: zod.ZodString;
+      type: zod.ZodEnum<{
+        image: "image";
+        video: "video";
+      }>;
+      url: zod.ZodString;
+      previewUrl: zod.ZodString;
+    }, zod.core.$strip>>;
     status: zod.ZodEnum<{
       deleted: "deleted";
       limited: "limited";

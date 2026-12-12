@@ -128,6 +128,8 @@ module CalmLens
       IMPORT_ID_MAX_LENGTH = 256
       COMMENTER_NAME_MAX_LENGTH = 64
       COMMENT_BODY_MAX_LENGTH = 5_000
+      # Pictures and videos one comment may carry (COMMENT_ATTACHMENTS_MAX).
+      COMMENT_ATTACHMENTS_MAX = 4
       # The most lines one comment import takes (COMMENT_IMPORT_MAX_LINES).
       COMMENT_IMPORT_MAX_LINES = 1_000
       # The earliest time an imported comment may have, 1990 (COMMENT_IMPORT_EARLIEST_CREATED_AT), and
@@ -139,13 +141,13 @@ module CalmLens
       # How a site checks visitors are people (HumanCheck.ts); `invisible` when a new site leaves it out.
       HUMAN_CHECK_MODES = %w[off invisible always].freeze
       COMMENT_SORTS = %w[newest oldest top].freeze
-      COMMENT_SETTING_BOOLEANS = %w[enabled reactions replyEmails avatarUploads branding].freeze
+      COMMENT_SETTING_BOOLEANS = %w[enabled reactions replyEmails avatarUploads attachments branding].freeze
       SITE_THEME_COLORS = %w[primary background surface].freeze
       # A new site's comments settings (DEFAULT_COMMENT_SETTINGS).
       DEFAULT_COMMENT_SETTINGS = {
         'enabled' => true, 'signIn' => { 'sso' => true, 'email' => true }.freeze, 'premoderation' => 'off',
         'newCommenterComments' => 3, 'sort' => 'newest', 'reactions' => true, 'replyEmails' => true, 'avatarUploads' => true,
-        'closeAfterDays' => nil, 'branding' => true
+        'attachments' => false, 'closeAfterDays' => nil, 'branding' => true
       }.freeze
       # A new site's theme (DEFAULT_SITE_THEME).
       DEFAULT_SITE_THEME = {
@@ -3140,8 +3142,8 @@ module CalmLens
           'comments' => comments.map do |comment|
             thread = @state.comment_threads[comment['threadId']]
             { 'id' => comment['id'], 'threadKey' => thread ? thread['key'] : '', 'threadUrl' => thread&.fetch('url'),
-              'parentId' => comment['parentId'], 'body' => comment['body'], 'status' => comment['status'],
-              'createdAt' => comment['createdAt'], 'editedAt' => comment['editedAt'] }
+              'parentId' => comment['parentId'], 'body' => comment['body'], 'attachments' => [],
+              'status' => comment['status'], 'createdAt' => comment['createdAt'], 'editedAt' => comment['editedAt'] }
           end,
           'likes' => [] }
       end
@@ -3505,8 +3507,9 @@ module CalmLens
                  'nativeApps' => json.fetch('nativeApps', false),
                  'comments' => resolve_comment_settings(comments),
                  'theme' => DEFAULT_SITE_THEME.merge(theme || {}),
-                 # The mock makes no avatar uploader: its readers never have pictures.
+                 # The mock makes no avatar or attachment uploader: its readers never have pictures or attachments.
                  'avatarUploaderId' => nil,
+                 'attachmentUploaderId' => nil,
                  'createdAt' => now, 'updatedAt' => now, 'revision' => 1 }
         @state.sites[site['id']] = site
         respond(201, deep_copy(site))
@@ -3730,8 +3733,21 @@ module CalmLens
       # A line with no text is a deleted placeholder, whatever its status.
       def check_import_line(value, path, now)
         line = check_object(value, path)
-        reject_unknown_keys(line, path, %w[id parentId thread author body createdAt status])
+        reject_unknown_keys(line, path, %w[id parentId thread author body attachments createdAt status])
         id = check_source_id(MockValidation.at(line, 'id'), "#{path}.id")
+        # The mock fetches and moderates no attachments, so it only checks them.
+        if line.key?('attachments')
+          attachments = line['attachments']
+          invalid!('validation/invalid-type', "#{path}.attachments", attachments) unless attachments.is_a?(Array)
+          invalid!('validation/too-big', "#{path}.attachments", attachments) if attachments.size > COMMENT_ATTACHMENTS_MAX
+          attachments.each_with_index do |attachment, at|
+            entry = check_object(attachment, "#{path}.attachments.#{at}")
+            reject_unknown_keys(entry, "#{path}.attachments.#{at}", %w[url])
+            url = MockValidation.at(entry, 'url')
+            invalid!('validation/invalid-type', "#{path}.attachments.#{at}.url", url) if url.nil? || url.equal?(MockValidation::ABSENT)
+            check_http_url(url, "#{path}.attachments.#{at}.url")
+          end
+        end
         parent_id = line['parentId'].nil? ? nil : check_source_id(line['parentId'], "#{path}.parentId")
         thread = check_import_thread(MockValidation.at(line, 'thread'), "#{path}.thread")
         author = check_import_author(MockValidation.at(line, 'author'), "#{path}.author")
@@ -3931,7 +3947,8 @@ module CalmLens
           'parentId' => comment['parentId'], 'depth' => comment['depth'],
           'author' => { 'id' => comment['commenterId'], 'name' => commenter ? commenter['name'] : '',
                         'avatarUrl' => nil },
-          'body' => comment['body'], 'status' => comment['status'], 'removedBy' => comment['removedBy'], 'assetId' => nil,
+          'body' => comment['body'], 'attachments' => [], 'status' => comment['status'],
+          'removedBy' => comment['removedBy'], 'assetId' => nil,
           'featured' => comment['featured'], 'likes' => comment['likes'], 'replyCount' => replies,
           'source' => comment['source'], 'createdAt' => comment['createdAt'], 'editedAt' => comment['editedAt'] }
       end

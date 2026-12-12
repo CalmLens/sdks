@@ -227,6 +227,11 @@ func (m *Comment) UnmarshalJSON(data []byte) error {
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
 }
 
+func (m *CommentAttachment) UnmarshalJSON(data []byte) error {
+	type plain CommentAttachment
+	return decodeModel(data, (*plain)(m), &m.responseJSON)
+}
+
 func (m *CommentAuthor) UnmarshalJSON(data []byte) error {
 	type plain CommentAuthor
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
@@ -743,6 +748,8 @@ func (m Checksums) String() string { return showModel(m) }
 func (m ClassificationProgress) String() string { return showModel(m) }
 
 func (m Comment) String() string { return showModel(m) }
+
+func (m CommentAttachment) String() string { return showModel(m) }
 
 func (m CommentAuthor) String() string { return showModel(m) }
 

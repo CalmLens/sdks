@@ -6,7 +6,8 @@
     "rust",
     "java",
     "ruby",
-    "php"
+    "php",
+    "swift"
   ],
   "capabilities": [
     {
@@ -20,7 +21,8 @@
         "rust": "folders().list",
         "java": "folders().list",
         "ruby": "folders.list",
-        "php": "folders->list"
+        "php": "folders->list",
+        "swift": "folders.list"
       }
     },
     {
@@ -34,7 +36,8 @@
         "rust": "folders().retrieve",
         "java": "folders().retrieve",
         "ruby": "folders.retrieve",
-        "php": "folders->retrieve"
+        "php": "folders->retrieve",
+        "swift": "folders.retrieve"
       }
     },
     {
@@ -48,7 +51,8 @@
         "rust": "folders().create",
         "java": "folders().create",
         "ruby": "folders.create",
-        "php": "folders->create"
+        "php": "folders->create",
+        "swift": "folders.create"
       }
     },
     {
@@ -62,7 +66,8 @@
         "rust": "folders().update",
         "java": "folders().update",
         "ruby": "folders.update",
-        "php": "folders->update"
+        "php": "folders->update",
+        "swift": "folders.update"
       }
     },
     {
@@ -76,7 +81,8 @@
         "rust": "folders().delete",
         "java": "folders().delete",
         "ruby": "folders.delete",
-        "php": "folders->delete"
+        "php": "folders->delete",
+        "swift": "folders.delete"
       }
     },
     {
@@ -90,7 +96,8 @@
         "rust": "folders().move_folder",
         "java": "folders().move",
         "ruby": "folders.move",
-        "php": "folders->move"
+        "php": "folders->move",
+        "swift": "folders.move"
       }
     },
     {
@@ -104,7 +111,8 @@
         "rust": "assets().create",
         "java": "assets().create",
         "ruby": "assets.create",
-        "php": "assets->create"
+        "php": "assets->create",
+        "swift": "assets.create"
       }
     },
     {
@@ -118,7 +126,8 @@
         "rust": "assets().upload_part",
         "java": "assets().uploadPart",
         "ruby": "assets.upload_part",
-        "php": "assets->uploadPart"
+        "php": "assets->uploadPart",
+        "swift": "assets.uploadPart"
       }
     },
     {
@@ -132,7 +141,8 @@
         "rust": "assets().list",
         "java": "assets().list",
         "ruby": "assets.list",
-        "php": "assets->list"
+        "php": "assets->list",
+        "swift": "assets.list"
       }
     },
     {
@@ -146,7 +156,8 @@
         "rust": "assets().search",
         "java": "assets().search",
         "ruby": "assets.search",
-        "php": "assets->search"
+        "php": "assets->search",
+        "swift": "assets.search"
       }
     },
     {
@@ -160,7 +171,8 @@
         "rust": "assets().retrieve",
         "java": "assets().retrieve",
         "ruby": "assets.retrieve",
-        "php": "assets->retrieve"
+        "php": "assets->retrieve",
+        "swift": "assets.retrieve"
       }
     },
     {
@@ -174,7 +186,8 @@
         "rust": "assets().retrieve_by_external_id",
         "java": "assets().retrieveByExternalId",
         "ruby": "assets.retrieve_by_external_id",
-        "php": "assets->retrieveByExternalId"
+        "php": "assets->retrieveByExternalId",
+        "swift": "assets.retrieveByExternalId"
       }
     },
     {
@@ -188,7 +201,8 @@
         "rust": "assets().list_children",
         "java": "assets().listChildren",
         "ruby": "assets.list_children",
-        "php": "assets->listChildren"
+        "php": "assets->listChildren",
+        "swift": "assets.listChildren"
       }
     },
     {
@@ -202,7 +216,8 @@
         "rust": "assets().find_similar",
         "java": "assets().findSimilar",
         "ruby": "assets.find_similar",
-        "php": "assets->findSimilar"
+        "php": "assets->findSimilar",
+        "swift": "assets.findSimilar"
       }
     },
     {
@@ -216,7 +231,8 @@
         "rust": "assets().list_timeline",
         "java": "assets().listTimeline",
         "ruby": "assets.list_timeline",
-        "php": "assets->listTimeline"
+        "php": "assets->listTimeline",
+        "swift": "assets.listTimeline"
       }
     },
     {
@@ -230,7 +246,8 @@
         "rust": "assets().update",
         "java": "assets().update",
         "ruby": "assets.update",
-        "php": "assets->update"
+        "php": "assets->update",
+        "swift": "assets.update"
       }
     },
     {
@@ -244,7 +261,8 @@
         "rust": "assets().remove_content",
         "java": "assets().removeContent",
         "ruby": "assets.remove_content",
-        "php": "assets->removeContent"
+        "php": "assets->removeContent",
+        "swift": "assets.removeContent"
       }
     },
     {
@@ -258,7 +276,8 @@
         "rust": "assets().delete",
         "java": "assets().delete",
         "ruby": "assets.delete",
-        "php": "assets->delete"
+        "php": "assets->delete",
+        "swift": "assets.delete"
       }
     },
     {
@@ -272,7 +291,8 @@
         "rust": "assets().restore",
         "java": "assets().restore",
         "ruby": "assets.restore",
-        "php": "assets->restore"
+        "php": "assets->restore",
+        "swift": "assets.restore"
       }
     },
     {
@@ -286,7 +306,8 @@
         "rust": "assets().list_versions",
         "java": "assets().listVersions",
         "ruby": "assets.list_versions",
-        "php": "assets->listVersions"
+        "php": "assets->listVersions",
+        "swift": "assets.listVersions"
       }
     },
     {
@@ -300,7 +321,8 @@
         "rust": "assets().rollback",
         "java": "assets().rollback",
         "ruby": "assets.rollback",
-        "php": "assets->rollback"
+        "php": "assets->rollback",
+        "swift": "assets.rollback"
       }
     },
     {
@@ -314,7 +336,8 @@
         "rust": "assets().move_asset",
         "java": "assets().move",
         "ruby": "assets.move",
-        "php": "assets->move"
+        "php": "assets->move",
+        "swift": "assets.move"
       }
     },
     {
@@ -328,7 +351,8 @@
         "rust": "assets().retry",
         "java": "assets().retry",
         "ruby": "assets.retry",
-        "php": "assets->retry"
+        "php": "assets->retry",
+        "swift": "assets.retry"
       }
     },
     {
@@ -342,7 +366,8 @@
         "rust": "assets().complete_bundle",
         "java": "assets().completeBundle",
         "ruby": "assets.complete_bundle",
-        "php": "assets->completeBundle"
+        "php": "assets->completeBundle",
+        "swift": "assets.completeBundle"
       }
     },
     {
@@ -356,7 +381,8 @@
         "rust": "assets().decide",
         "java": "assets().decide",
         "ruby": "assets.decide",
-        "php": "assets->decide"
+        "php": "assets->decide",
+        "swift": "assets.decide"
       }
     },
     {
@@ -370,7 +396,8 @@
         "rust": "assets().request_review",
         "java": "assets().requestReview",
         "ruby": "assets.request_review",
-        "php": "assets->requestReview"
+        "php": "assets->requestReview",
+        "swift": "assets.requestReview"
       }
     },
     {
@@ -384,7 +411,8 @@
         "rust": "assets().batch",
         "java": "assets().batch",
         "ruby": "assets.batch",
-        "php": "assets->batch"
+        "php": "assets->batch",
+        "swift": "assets.batch"
       }
     },
     {
@@ -398,7 +426,8 @@
         "rust": "ensure_lenses",
         "java": "ensureLenses",
         "ruby": "ensure_lenses",
-        "php": "ensureLenses"
+        "php": "ensureLenses",
+        "swift": "ensureLenses"
       }
     },
     {
@@ -412,7 +441,8 @@
         "rust": "lenses().list",
         "java": "lenses().list",
         "ruby": "lenses.list",
-        "php": "lenses->list"
+        "php": "lenses->list",
+        "swift": "lenses.list"
       }
     },
     {
@@ -426,7 +456,8 @@
         "rust": "lenses().create",
         "java": "lenses().create",
         "ruby": "lenses.create",
-        "php": "lenses->create"
+        "php": "lenses->create",
+        "swift": "lenses.create"
       }
     },
     {
@@ -440,7 +471,8 @@
         "rust": "lenses().retrieve",
         "java": "lenses().retrieve",
         "ruby": "lenses.retrieve",
-        "php": "lenses->retrieve"
+        "php": "lenses->retrieve",
+        "swift": "lenses.retrieve"
       }
     },
     {
@@ -454,7 +486,8 @@
         "rust": "lenses().update",
         "java": "lenses().update",
         "ruby": "lenses.update",
-        "php": "lenses->update"
+        "php": "lenses->update",
+        "swift": "lenses.update"
       }
     },
     {
@@ -468,7 +501,8 @@
         "rust": "lenses().delete",
         "java": "lenses().delete",
         "ruby": "lenses.delete",
-        "php": "lenses->delete"
+        "php": "lenses->delete",
+        "swift": "lenses.delete"
       }
     },
     {
@@ -482,7 +516,8 @@
         "rust": "events().list",
         "java": "events().list",
         "ruby": "events.list",
-        "php": "events->list"
+        "php": "events->list",
+        "swift": "events.list"
       }
     },
     {
@@ -496,7 +531,8 @@
         "rust": "authors().list",
         "java": "authors().list",
         "ruby": "authors.list",
-        "php": "authors->list"
+        "php": "authors->list",
+        "swift": "authors.list"
       }
     },
     {
@@ -510,7 +546,8 @@
         "rust": "authors().retrieve",
         "java": "authors().retrieve",
         "ruby": "authors.retrieve",
-        "php": "authors->retrieve"
+        "php": "authors->retrieve",
+        "swift": "authors.retrieve"
       }
     },
     {
@@ -524,7 +561,8 @@
         "rust": "authors().update",
         "java": "authors().update",
         "ruby": "authors.update",
-        "php": "authors->update"
+        "php": "authors->update",
+        "swift": "authors.update"
       }
     },
     {
@@ -538,7 +576,8 @@
         "rust": "authors().delete",
         "java": "authors().delete",
         "ruby": "authors.delete",
-        "php": "authors->delete"
+        "php": "authors->delete",
+        "swift": "authors.delete"
       }
     },
     {
@@ -552,7 +591,8 @@
         "rust": "authors().list_signals",
         "java": "authors().listSignals",
         "ruby": "authors.list_signals",
-        "php": "authors->listSignals"
+        "php": "authors->listSignals",
+        "swift": "authors.listSignals"
       }
     },
     {
@@ -566,7 +606,8 @@
         "rust": "sites().list_authors",
         "java": "sites().listAuthors",
         "ruby": "sites.list_authors",
-        "php": "sites->listAuthors"
+        "php": "sites->listAuthors",
+        "swift": "sites.listAuthors"
       }
     },
     {
@@ -580,7 +621,8 @@
         "rust": "authors().export",
         "java": "authors().export",
         "ruby": "authors.export",
-        "php": "authors->export"
+        "php": "authors->export",
+        "swift": "authors.export"
       }
     },
     {
@@ -594,7 +636,8 @@
         "rust": "authors().delete_avatar",
         "java": "authors().deleteAvatar",
         "ruby": "authors.delete_avatar",
-        "php": "authors->deleteAvatar"
+        "php": "authors->deleteAvatar",
+        "swift": "authors.deleteAvatar"
       }
     },
     {
@@ -608,7 +651,8 @@
         "rust": "authors().update_profile",
         "java": "authors().updateProfile",
         "ruby": "authors.update_profile",
-        "php": "authors->updateProfile"
+        "php": "authors->updateProfile",
+        "swift": "authors.updateProfile"
       }
     },
     {
@@ -622,7 +666,8 @@
         "rust": "authors().end_sessions",
         "java": "authors().endSessions",
         "ruby": "authors.end_sessions",
-        "php": "authors->endSessions"
+        "php": "authors->endSessions",
+        "swift": "authors.endSessions"
       }
     },
     {
@@ -636,7 +681,8 @@
         "rust": "sites().list",
         "java": "sites().list",
         "ruby": "sites.list",
-        "php": "sites->list"
+        "php": "sites->list",
+        "swift": "sites.list"
       }
     },
     {
@@ -650,7 +696,8 @@
         "rust": "sites().create",
         "java": "sites().create",
         "ruby": "sites.create",
-        "php": "sites->create"
+        "php": "sites->create",
+        "swift": "sites.create"
       }
     },
     {
@@ -664,7 +711,8 @@
         "rust": "sites().retrieve",
         "java": "sites().retrieve",
         "ruby": "sites.retrieve",
-        "php": "sites->retrieve"
+        "php": "sites->retrieve",
+        "swift": "sites.retrieve"
       }
     },
     {
@@ -678,7 +726,8 @@
         "rust": "sites().update",
         "java": "sites().update",
         "ruby": "sites.update",
-        "php": "sites->update"
+        "php": "sites->update",
+        "swift": "sites.update"
       }
     },
     {
@@ -692,7 +741,8 @@
         "rust": "sites().delete",
         "java": "sites().delete",
         "ruby": "sites.delete",
-        "php": "sites->delete"
+        "php": "sites->delete",
+        "swift": "sites.delete"
       }
     },
     {
@@ -706,7 +756,8 @@
         "rust": "sites().create_picker_token",
         "java": "sites().createPickerToken",
         "ruby": "sites.create_picker_token",
-        "php": "sites->createPickerToken"
+        "php": "sites->createPickerToken",
+        "swift": "sites.createPickerToken"
       }
     },
     {
@@ -720,7 +771,8 @@
         "rust": "comment_threads().list",
         "java": "commentThreads().list",
         "ruby": "comment_threads.list",
-        "php": "commentThreads->list"
+        "php": "commentThreads->list",
+        "swift": "commentThreads.list"
       }
     },
     {
@@ -734,7 +786,8 @@
         "rust": "comment_threads().retrieve",
         "java": "commentThreads().retrieve",
         "ruby": "comment_threads.retrieve",
-        "php": "commentThreads->retrieve"
+        "php": "commentThreads->retrieve",
+        "swift": "commentThreads.retrieve"
       }
     },
     {
@@ -748,7 +801,8 @@
         "rust": "comment_threads().update",
         "java": "commentThreads().update",
         "ruby": "comment_threads.update",
-        "php": "commentThreads->update"
+        "php": "commentThreads->update",
+        "swift": "commentThreads.update"
       }
     },
     {
@@ -762,7 +816,8 @@
         "rust": "comments().list",
         "java": "comments().list",
         "ruby": "comments.list",
-        "php": "comments->list"
+        "php": "comments->list",
+        "swift": "comments.list"
       }
     },
     {
@@ -776,7 +831,8 @@
         "rust": "comments().retrieve",
         "java": "comments().retrieve",
         "ruby": "comments.retrieve",
-        "php": "comments->retrieve"
+        "php": "comments->retrieve",
+        "swift": "comments.retrieve"
       }
     },
     {
@@ -790,7 +846,8 @@
         "rust": "comments().update",
         "java": "comments().update",
         "ruby": "comments.update",
-        "php": "comments->update"
+        "php": "comments->update",
+        "swift": "comments.update"
       }
     },
     {
@@ -804,7 +861,8 @@
         "rust": "sites().import_comments",
         "java": "sites().importComments",
         "ruby": "sites.import_comments",
-        "php": "sites->importComments"
+        "php": "sites->importComments",
+        "swift": "sites.importComments"
       }
     },
     {
@@ -818,7 +876,8 @@
         "rust": "domains().list",
         "java": "domains().list",
         "ruby": "domains.list",
-        "php": "domains->list"
+        "php": "domains->list",
+        "swift": "domains.list"
       }
     },
     {
@@ -832,7 +891,8 @@
         "rust": "domains().create",
         "java": "domains().create",
         "ruby": "domains.create",
-        "php": "domains->create"
+        "php": "domains->create",
+        "swift": "domains.create"
       }
     },
     {
@@ -846,7 +906,8 @@
         "rust": "domains().retrieve",
         "java": "domains().retrieve",
         "ruby": "domains.retrieve",
-        "php": "domains->retrieve"
+        "php": "domains->retrieve",
+        "swift": "domains.retrieve"
       }
     },
     {
@@ -860,7 +921,8 @@
         "rust": "domains().update",
         "java": "domains().update",
         "ruby": "domains.update",
-        "php": "domains->update"
+        "php": "domains->update",
+        "swift": "domains.update"
       }
     },
     {
@@ -874,7 +936,8 @@
         "rust": "domains().delete",
         "java": "domains().delete",
         "ruby": "domains.delete",
-        "php": "domains->delete"
+        "php": "domains->delete",
+        "swift": "domains.delete"
       }
     },
     {
@@ -888,7 +951,8 @@
         "rust": "hash_lists().list",
         "java": "hashLists().list",
         "ruby": "hash_lists.list",
-        "php": "hashLists->list"
+        "php": "hashLists->list",
+        "swift": "hashLists.list"
       }
     },
     {
@@ -902,7 +966,8 @@
         "rust": "hash_lists().retrieve",
         "java": "hashLists().retrieve",
         "ruby": "hash_lists.retrieve",
-        "php": "hashLists->retrieve"
+        "php": "hashLists->retrieve",
+        "swift": "hashLists.retrieve"
       }
     },
     {
@@ -916,7 +981,8 @@
         "rust": "hash_lists().create",
         "java": "hashLists().create",
         "ruby": "hash_lists.create",
-        "php": "hashLists->create"
+        "php": "hashLists->create",
+        "swift": "hashLists.create"
       }
     },
     {
@@ -930,7 +996,8 @@
         "rust": "hash_lists().update",
         "java": "hashLists().update",
         "ruby": "hash_lists.update",
-        "php": "hashLists->update"
+        "php": "hashLists->update",
+        "swift": "hashLists.update"
       }
     },
     {
@@ -944,7 +1011,8 @@
         "rust": "hash_lists().delete",
         "java": "hashLists().delete",
         "ruby": "hash_lists.delete",
-        "php": "hashLists->delete"
+        "php": "hashLists->delete",
+        "swift": "hashLists.delete"
       }
     },
     {
@@ -958,7 +1026,8 @@
         "rust": "hash_lists().list_entries",
         "java": "hashLists().listEntries",
         "ruby": "hash_lists.list_entries",
-        "php": "hashLists->listEntries"
+        "php": "hashLists->listEntries",
+        "swift": "hashLists.listEntries"
       }
     },
     {
@@ -972,7 +1041,8 @@
         "rust": "hash_lists().add_entry",
         "java": "hashLists().addEntry",
         "ruby": "hash_lists.add_entry",
-        "php": "hashLists->addEntry"
+        "php": "hashLists->addEntry",
+        "swift": "hashLists.addEntry"
       }
     },
     {
@@ -986,7 +1056,8 @@
         "rust": "hash_lists().remove_entry",
         "java": "hashLists().removeEntry",
         "ruby": "hash_lists.remove_entry",
-        "php": "hashLists->removeEntry"
+        "php": "hashLists->removeEntry",
+        "swift": "hashLists.removeEntry"
       }
     },
     {
@@ -1000,7 +1071,8 @@
         "rust": "policies().list",
         "java": "policies().list",
         "ruby": "policies.list",
-        "php": "policies->list"
+        "php": "policies->list",
+        "swift": "policies.list"
       }
     },
     {
@@ -1014,7 +1086,8 @@
         "rust": "policies().retrieve",
         "java": "policies().retrieve",
         "ruby": "policies.retrieve",
-        "php": "policies->retrieve"
+        "php": "policies->retrieve",
+        "swift": "policies.retrieve"
       }
     },
     {
@@ -1028,7 +1101,8 @@
         "rust": "policies().create",
         "java": "policies().create",
         "ruby": "policies.create",
-        "php": "policies->create"
+        "php": "policies->create",
+        "swift": "policies.create"
       }
     },
     {
@@ -1042,7 +1116,8 @@
         "rust": "policies().update",
         "java": "policies().update",
         "ruby": "policies.update",
-        "php": "policies->update"
+        "php": "policies->update",
+        "swift": "policies.update"
       }
     },
     {
@@ -1056,7 +1131,8 @@
         "rust": "policies().reset",
         "java": "policies().reset",
         "ruby": "policies.reset",
-        "php": "policies->reset"
+        "php": "policies->reset",
+        "swift": "policies.reset"
       }
     },
     {
@@ -1070,7 +1146,8 @@
         "rust": "policies().upgrade",
         "java": "policies().upgrade",
         "ruby": "policies.upgrade",
-        "php": "policies->upgrade"
+        "php": "policies->upgrade",
+        "swift": "policies.upgrade"
       }
     },
     {
@@ -1084,7 +1161,8 @@
         "rust": "policies().set_automatic_updates",
         "java": "policies().setAutomaticUpdates",
         "ruby": "policies.set_automatic_updates",
-        "php": "policies->setAutomaticUpdates"
+        "php": "policies->setAutomaticUpdates",
+        "swift": "policies.setAutomaticUpdates"
       }
     },
     {
@@ -1098,7 +1176,8 @@
         "rust": "policies().delete",
         "java": "policies().delete",
         "ruby": "policies.delete",
-        "php": "policies->delete"
+        "php": "policies->delete",
+        "swift": "policies.delete"
       }
     },
     {
@@ -1112,7 +1191,8 @@
         "rust": "policies().retrieve_assigned",
         "java": "policies().retrieveAssigned",
         "ruby": "policies.retrieve_assigned",
-        "php": "policies->retrieveAssigned"
+        "php": "policies->retrieveAssigned",
+        "swift": "policies.retrieveAssigned"
       }
     },
     {
@@ -1126,7 +1206,8 @@
         "rust": "policies().assign",
         "java": "policies().assign",
         "ruby": "policies.assign",
-        "php": "policies->assign"
+        "php": "policies->assign",
+        "swift": "policies.assign"
       }
     },
     {
@@ -1140,7 +1221,8 @@
         "rust": "uploaders().list",
         "java": "uploaders().list",
         "ruby": "uploaders.list",
-        "php": "uploaders->list"
+        "php": "uploaders->list",
+        "swift": "uploaders.list"
       }
     },
     {
@@ -1154,7 +1236,8 @@
         "rust": "sites().list_uploaders",
         "java": "sites().listUploaders",
         "ruby": "sites.list_uploaders",
-        "php": "sites->listUploaders"
+        "php": "sites->listUploaders",
+        "swift": "sites.listUploaders"
       }
     },
     {
@@ -1168,7 +1251,8 @@
         "rust": "uploaders().ensure",
         "java": "uploaders().ensure",
         "ruby": "uploaders.ensure",
-        "php": "uploaders->ensure"
+        "php": "uploaders->ensure",
+        "swift": "uploaders.ensure"
       }
     },
     {
@@ -1182,7 +1266,8 @@
         "rust": "uploaders().delete",
         "java": "uploaders().delete",
         "ruby": "uploaders.delete",
-        "php": "uploaders->delete"
+        "php": "uploaders->delete",
+        "swift": "uploaders.delete"
       }
     },
     {
@@ -1196,7 +1281,8 @@
         "rust": "sites().list_assets",
         "java": "sites().listAssets",
         "ruby": "sites.list_assets",
-        "php": "sites->listAssets"
+        "php": "sites->listAssets",
+        "swift": "sites.listAssets"
       }
     },
     {
@@ -1210,7 +1296,8 @@
         "rust": "project_settings().get",
         "java": "projectSettings().get",
         "ruby": "project_settings.get",
-        "php": "projectSettings->get"
+        "php": "projectSettings->get",
+        "swift": "projectSettings.get"
       }
     },
     {
@@ -1224,7 +1311,8 @@
         "rust": "project_settings().update",
         "java": "projectSettings().update",
         "ruby": "project_settings.update",
-        "php": "projectSettings->update"
+        "php": "projectSettings->update",
+        "swift": "projectSettings.update"
       }
     },
     {
@@ -1238,7 +1326,8 @@
         "rust": "project_settings().patch",
         "java": "projectSettings().patch",
         "ruby": "project_settings.patch",
-        "php": "projectSettings->patch"
+        "php": "projectSettings->patch",
+        "swift": "projectSettings.patch"
       }
     },
     {
@@ -1252,7 +1341,8 @@
         "rust": "metadata_fields().list",
         "java": "metadataFields().list",
         "ruby": "metadata_fields.list",
-        "php": "metadataFields->list"
+        "php": "metadataFields->list",
+        "swift": "metadataFields.list"
       }
     },
     {
@@ -1266,7 +1356,8 @@
         "rust": "metadata_fields().ensure",
         "java": "metadataFields().ensure",
         "ruby": "metadata_fields.ensure",
-        "php": "metadataFields->ensure"
+        "php": "metadataFields->ensure",
+        "swift": "metadataFields.ensure"
       }
     },
     {
@@ -1280,7 +1371,8 @@
         "rust": "metadata_fields().delete",
         "java": "metadataFields().delete",
         "ruby": "metadata_fields.delete",
-        "php": "metadataFields->delete"
+        "php": "metadataFields->delete",
+        "swift": "metadataFields.delete"
       }
     },
     {
@@ -1294,7 +1386,8 @@
         "rust": "text().classify",
         "java": "text().classify",
         "ruby": "text.classify",
-        "php": "text->classify"
+        "php": "text->classify",
+        "swift": "text.classify"
       }
     },
     {
@@ -1308,7 +1401,8 @@
         "rust": "assets().classify",
         "java": "assets().classify",
         "ruby": "assets.classify",
-        "php": "assets->classify"
+        "php": "assets->classify",
+        "swift": "assets.classify"
       }
     },
     {
@@ -1322,7 +1416,8 @@
         "rust": "assets().wait_for_decision",
         "java": "assets().waitForDecision",
         "ruby": "assets.wait_for_decision",
-        "php": "assets->waitForDecision"
+        "php": "assets->waitForDecision",
+        "swift": "assets.waitForDecision"
       }
     },
     {
@@ -1336,7 +1431,8 @@
         "rust": "assets().create_bundle",
         "java": "assets().createBundle",
         "ruby": "assets.create_bundle",
-        "php": "assets->createBundle"
+        "php": "assets->createBundle",
+        "swift": "assets.createBundle"
       }
     },
     {
@@ -1350,7 +1446,8 @@
         "rust": "assets().iterate",
         "java": "assets().iterate",
         "ruby": "assets.list",
-        "php": "assets->each"
+        "php": "assets->each",
+        "swift": "assets.iterate"
       }
     },
     {
@@ -1364,7 +1461,8 @@
         "rust": "assets().iterate_children",
         "java": "assets().iterateChildren",
         "ruby": "assets.list_children",
-        "php": "assets->eachChild"
+        "php": "assets->eachChild",
+        "swift": "assets.iterateChildren"
       }
     },
     {
@@ -1378,7 +1476,8 @@
         "rust": "assets().iterate_versions",
         "java": "assets().iterateVersions",
         "ruby": "assets.list_versions",
-        "php": "assets->eachVersion"
+        "php": "assets->eachVersion",
+        "swift": "assets.iterateVersions"
       }
     },
     {
@@ -1392,7 +1491,8 @@
         "rust": "assets().iterate_timeline",
         "java": "assets().iterateTimeline",
         "ruby": "assets.list_timeline",
-        "php": "assets->eachTimelineSegment"
+        "php": "assets->eachTimelineSegment",
+        "swift": "assets.iterateTimeline"
       }
     },
     {
@@ -1406,7 +1506,8 @@
         "rust": "folders().iterate",
         "java": "folders().iterate",
         "ruby": "folders.list",
-        "php": "folders->each"
+        "php": "folders->each",
+        "swift": "folders.iterate"
       }
     },
     {
@@ -1420,7 +1521,8 @@
         "rust": "hash_lists().iterate",
         "java": "hashLists().iterate",
         "ruby": "hash_lists.list",
-        "php": "hashLists->each"
+        "php": "hashLists->each",
+        "swift": "hashLists.iterate"
       }
     },
     {
@@ -1434,7 +1536,8 @@
         "rust": "hash_lists().iterate_entries",
         "java": "hashLists().iterateEntries",
         "ruby": "hash_lists.list_entries",
-        "php": "hashLists->eachEntry"
+        "php": "hashLists->eachEntry",
+        "swift": "hashLists.iterateEntries"
       }
     },
     {
@@ -1448,7 +1551,8 @@
         "rust": "policies().iterate",
         "java": "policies().iterate",
         "ruby": "policies.list",
-        "php": "policies->each"
+        "php": "policies->each",
+        "swift": "policies.iterate"
       }
     },
     {
@@ -1462,7 +1566,8 @@
         "rust": "lenses().iterate",
         "java": "lenses().iterate",
         "ruby": "lenses.list",
-        "php": "lenses->each"
+        "php": "lenses->each",
+        "swift": "lenses.iterate"
       }
     },
     {
@@ -1476,7 +1581,8 @@
         "rust": "uploaders().iterate",
         "java": "uploaders().iterate",
         "ruby": "uploaders.list",
-        "php": "uploaders->each"
+        "php": "uploaders->each",
+        "swift": "uploaders.iterate"
       }
     },
     {
@@ -1490,7 +1596,8 @@
         "rust": "events().iterate",
         "java": "events().iterate",
         "ruby": "events.list",
-        "php": "events->each"
+        "php": "events->each",
+        "swift": "events.iterate"
       }
     },
     {
@@ -1504,7 +1611,8 @@
         "rust": "events().retrieve_asset",
         "java": "events().retrieveAsset",
         "ruby": "events.retrieve_asset",
-        "php": "events->retrieveAsset"
+        "php": "events->retrieveAsset",
+        "swift": "events.retrieveAsset"
       }
     },
     {
@@ -1518,7 +1626,8 @@
         "rust": "ensure_lens",
         "java": "ensureLens",
         "ruby": "ensure_lens",
-        "php": "ensureLens"
+        "php": "ensureLens",
+        "swift": "ensureLens"
       }
     },
     {
@@ -1532,7 +1641,8 @@
         "rust": "upload_tokens().sign",
         "java": "uploadTokens().sign",
         "ruby": "upload_tokens.sign",
-        "php": "uploadTokens->sign"
+        "php": "uploadTokens->sign",
+        "swift": "uploadTokens.sign"
       }
     },
     {
@@ -1546,7 +1656,8 @@
         "rust": "commenter_tokens().sign",
         "java": "commenterTokens().sign",
         "ruby": "commenter_tokens.sign",
-        "php": "commenterTokens->sign"
+        "php": "commenterTokens->sign",
+        "swift": "commenterTokens.sign"
       }
     },
     {
@@ -1560,7 +1671,8 @@
         "rust": "sites().iterate",
         "java": "sites().iterate",
         "ruby": "sites.list",
-        "php": "sites->each"
+        "php": "sites->each",
+        "swift": "sites.iterate"
       }
     },
     {
@@ -1574,7 +1686,8 @@
         "rust": "domains().iterate",
         "java": "domains().iterate",
         "ruby": "domains.list",
-        "php": "domains->each"
+        "php": "domains->each",
+        "swift": "domains.iterate"
       }
     },
     {
@@ -1588,7 +1701,8 @@
         "rust": "comment_threads().iterate",
         "java": "commentThreads().iterate",
         "ruby": "comment_threads.list",
-        "php": "commentThreads->each"
+        "php": "commentThreads->each",
+        "swift": "commentThreads.iterate"
       }
     },
     {
@@ -1602,7 +1716,8 @@
         "rust": "comments().iterate",
         "java": "comments().iterate",
         "ruby": "comments.list",
-        "php": "comments->each"
+        "php": "comments->each",
+        "swift": "comments.iterate"
       }
     },
     {
@@ -1616,7 +1731,8 @@
         "rust": "cdn().sign_asset_url",
         "java": "cdn().signAssetUrl",
         "ruby": "cdn.sign_asset_url",
-        "php": "cdn->signAssetUrl"
+        "php": "cdn->signAssetUrl",
+        "swift": "cdn.signAssetUrl"
       }
     },
     {
@@ -1630,7 +1746,8 @@
         "rust": "cdn().sign_transform_url",
         "java": "cdn().signTransformUrl",
         "ruby": "cdn.sign_transform_url",
-        "php": "cdn->signTransformUrl"
+        "php": "cdn->signTransformUrl",
+        "swift": "cdn.signTransformUrl"
       }
     },
     {
@@ -1644,7 +1761,8 @@
         "rust": "cdn().get_asset_url",
         "java": "cdn().getAssetUrl",
         "ruby": "cdn.get_asset_url",
-        "php": "cdn->getAssetUrl"
+        "php": "cdn->getAssetUrl",
+        "swift": "cdn.getAssetUrl"
       }
     },
     {
@@ -1658,7 +1776,8 @@
         "rust": "cdn().get_asset_info",
         "java": "cdn().getAssetInfo",
         "ruby": "cdn.get_asset_info",
-        "php": "cdn->getAssetInfo"
+        "php": "cdn->getAssetInfo",
+        "swift": "cdn.getAssetInfo"
       }
     },
     {
@@ -1672,7 +1791,8 @@
         "rust": "cdn().serve",
         "java": "cdn().serve",
         "ruby": "cdn.serve",
-        "php": "cdn->serve"
+        "php": "cdn->serve",
+        "swift": "cdn.serve"
       }
     },
     {
@@ -1686,7 +1806,8 @@
         "rust": "request",
         "java": "request",
         "ruby": "request",
-        "php": "request"
+        "php": "request",
+        "swift": "request"
       }
     },
     {
@@ -1700,7 +1821,8 @@
         "rust": "get_event_fact",
         "java": "CalmLensServerClient.getEventFact",
         "ruby": "CalmLens.get_event_fact",
-        "php": "Webhooks::eventFact"
+        "php": "Webhooks::eventFact",
+        "swift": "Webhooks.eventFact"
       }
     },
     {
@@ -1714,7 +1836,8 @@
         "rust": "get_event_facts",
         "java": "CalmLensServerClient.getEventFacts",
         "ruby": "CalmLens.get_event_facts",
-        "php": "Webhooks::eventFacts"
+        "php": "Webhooks::eventFacts",
+        "swift": "Webhooks.eventFacts"
       }
     },
     {
@@ -1728,7 +1851,8 @@
         "rust": "verify_webhook_signature",
         "java": "CalmLensServerClient.verifyWebhookSignature",
         "ruby": "CalmLens.verify_webhook_signature",
-        "php": "Webhooks::verify"
+        "php": "Webhooks::verify",
+        "swift": "Webhooks.verify"
       }
     },
     {
@@ -1742,7 +1866,8 @@
         "rust": "construct_webhook_event",
         "java": "CalmLensServerClient.parseWebhookEvent",
         "ruby": "CalmLens.parse_webhook_event",
-        "php": "Webhooks::parseEvent"
+        "php": "Webhooks::parseEvent",
+        "swift": "Webhooks.parseEvent"
       }
     },
     {
@@ -1756,7 +1881,8 @@
         "rust": "create_webhook_signature_header",
         "java": "CalmLensServerClient.createWebhookSignatureHeader",
         "ruby": "CalmLens.create_webhook_signature_header",
-        "php": "Webhooks::signatureHeader"
+        "php": "Webhooks::signatureHeader",
+        "swift": "Webhooks.signatureHeader"
       }
     },
     {
@@ -1770,7 +1896,8 @@
         "rust": "create_webhook_headers",
         "java": "CalmLensServerClient.createWebhookHeaders",
         "ruby": "CalmLens.create_webhook_headers",
-        "php": "Webhooks::createHeaders"
+        "php": "Webhooks::createHeaders",
+        "swift": "Webhooks.createHeaders"
       }
     },
     {
@@ -1784,7 +1911,8 @@
         "rust": "models::WebhookEventPayload::from_event",
         "java": "CalmLensServerClient.toWebhookEventPayload",
         "ruby": "CalmLens.to_webhook_event_payload",
-        "php": "Webhooks::toPayload"
+        "php": "Webhooks::toPayload",
+        "swift": "Webhooks.toPayload"
       }
     },
     {
@@ -1798,7 +1926,8 @@
         "rust": "construct_webhook_event",
         "java": "CalmLensServerClient.verifyWebhookRequest",
         "ruby": "CalmLens.verify_webhook_request",
-        "php": "Webhooks::verify"
+        "php": "Webhooks::verify",
+        "swift": "Webhooks.verifyRequest"
       }
     },
     {
@@ -1812,7 +1941,8 @@
         "rust": "models::WebhookEventPayload::is_test",
         "java": "CalmLensServerClient.isTestWebhookEvent",
         "ruby": "CalmLens.test_webhook_event?",
-        "php": "Webhooks::isTest"
+        "php": "Webhooks::isTest",
+        "swift": "Webhooks.isTest"
       }
     },
     {
@@ -1826,7 +1956,8 @@
         "rust": "is_newer_event",
         "java": "CalmLensServerClient.isNewerEvent",
         "ruby": "CalmLens.newer_event?",
-        "php": "Webhooks::isNewerEvent"
+        "php": "Webhooks::isNewerEvent",
+        "swift": "Webhooks.isNewerEvent"
       }
     },
     {
@@ -1840,7 +1971,8 @@
         "rust": "testing::sign_asset_url",
         "java": "MockCalmLensServerClient.signAssetUrl",
         "ruby": "CalmLens::MockServerClient.sign_asset_url",
-        "php": "Testing\\MockServerClient::signAssetUrl"
+        "php": "Testing\\MockServerClient::signAssetUrl",
+        "swift": "MockServerClient.signAssetUrl"
       }
     },
     {
@@ -1854,7 +1986,8 @@
         "rust": "testing::sign_commenter_token",
         "java": "MockCalmLensServerClient.signCommenterToken",
         "ruby": "CalmLens::MockServerClient.sign_commenter_token",
-        "php": "Testing\\MockServerClient::signCommenterToken"
+        "php": "Testing\\MockServerClient::signCommenterToken",
+        "swift": "MockServerClient.signCommenterToken"
       }
     },
     {
@@ -1868,7 +2001,8 @@
         "rust": "testing::sign_upload_token",
         "java": "MockCalmLensServerClient.signUploadToken",
         "ruby": "CalmLens::MockServerClient.sign_upload_token",
-        "php": "Testing\\MockServerClient::signUploadToken"
+        "php": "Testing\\MockServerClient::signUploadToken",
+        "swift": "MockServerClient.signUploadToken"
       }
     },
     {
@@ -1883,7 +2017,8 @@
         "rust": "WEBHOOK_DELIVERY_HEADER",
         "java": "CalmLensServerClient.WEBHOOK_DELIVERY_HEADER",
         "ruby": "CalmLens::WEBHOOK_DELIVERY_HEADER",
-        "php": "Webhooks::DELIVERY_HEADER"
+        "php": "Webhooks::DELIVERY_HEADER",
+        "swift": "Webhooks.deliveryHeader"
       }
     },
     {
@@ -1898,7 +2033,8 @@
         "rust": "WEBHOOK_TIMESTAMP_HEADER",
         "java": "CalmLensServerClient.WEBHOOK_TIMESTAMP_HEADER",
         "ruby": "CalmLens::WEBHOOK_TIMESTAMP_HEADER",
-        "php": "Webhooks::TIMESTAMP_HEADER"
+        "php": "Webhooks::TIMESTAMP_HEADER",
+        "swift": "Webhooks.timestampHeader"
       }
     },
     {
@@ -1913,7 +2049,8 @@
         "rust": "WEBHOOK_SIGNATURE_HEADER",
         "java": "CalmLensServerClient.WEBHOOK_SIGNATURE_HEADER",
         "ruby": "CalmLens::WEBHOOK_SIGNATURE_HEADER",
-        "php": "Webhooks::SIGNATURE_HEADER"
+        "php": "Webhooks::SIGNATURE_HEADER",
+        "swift": "Webhooks.signatureHeaderName"
       }
     },
     {
@@ -1928,7 +2065,8 @@
         "rust": "ErrorCode::AssetNotFound",
         "java": "ErrorCodes.ASSET_NOT_FOUND",
         "ruby": "CalmLens::ErrorCodes::ASSET_NOT_FOUND",
-        "php": "ErrorCodes::ASSET_NOT_FOUND"
+        "php": "ErrorCodes::ASSET_NOT_FOUND",
+        "swift": "ErrorCodes.assetNotFound"
       }
     },
     {
@@ -1943,7 +2081,8 @@
         "rust": "ErrorCode::InvalidArgument",
         "java": "ErrorCodes.SDK_INVALID_ARGUMENT",
         "ruby": "CalmLens::SdkErrorCodes::INVALID_ARGUMENT",
-        "php": "SdkErrorCodes::INVALID_ARGUMENT"
+        "php": "SdkErrorCodes::INVALID_ARGUMENT",
+        "swift": "CalmLensError.invalidArgument"
       }
     },
     {
@@ -1957,7 +2096,8 @@
         "rust": "code()",
         "java": "getCode",
         "ruby": "code",
-        "php": "errorCode"
+        "php": "errorCode",
+        "swift": "code"
       }
     },
     {
@@ -1971,7 +2111,8 @@
         "rust": "status()",
         "java": "getStatus",
         "ruby": "status",
-        "php": "status"
+        "php": "status",
+        "swift": "status"
       }
     },
     {
@@ -1985,7 +2126,8 @@
         "rust": "request_id()",
         "java": "getRequestId",
         "ruby": "request_id",
-        "php": "requestId"
+        "php": "requestId",
+        "swift": "requestId"
       }
     },
     {
@@ -1999,7 +2141,8 @@
         "rust": "retry_after()",
         "java": "getRetryAfter",
         "ruby": "retry_after",
-        "php": "retryAfter()"
+        "php": "retryAfter()",
+        "swift": "retryAfter"
       }
     },
     {
@@ -2015,7 +2158,8 @@
         "rust": "CdnResource::Original",
         "java": "CdnResource.ORIGINAL",
         "ruby": "original",
-        "php": "original"
+        "php": "original",
+        "swift": "original"
       }
     },
     {
@@ -2031,7 +2175,8 @@
         "rust": "CdnResource::Rendered",
         "java": "CdnResource.RENDERED",
         "ruby": "rendered",
-        "php": "rendered"
+        "php": "rendered",
+        "swift": "rendered"
       }
     },
     {
@@ -2047,7 +2192,8 @@
         "rust": "CdnResource::Preview",
         "java": "CdnResource.PREVIEW",
         "ruby": "preview",
-        "php": "preview"
+        "php": "preview",
+        "swift": "preview"
       }
     },
     {
@@ -2063,7 +2209,8 @@
         "rust": "CdnResource::Hls",
         "java": "CdnResource.HLS",
         "ruby": "hls",
-        "php": "hls"
+        "php": "hls",
+        "swift": "hls"
       }
     },
     {
@@ -2079,7 +2226,8 @@
         "rust": "CdnResource::Clip",
         "java": "CdnResource.CLIP",
         "ruby": "clip",
-        "php": "clip"
+        "php": "clip",
+        "swift": "clip"
       }
     },
     {
@@ -2095,7 +2243,8 @@
         "rust": "CdnResource::Captions",
         "java": "CdnResource.CAPTIONS",
         "ruby": "captions",
-        "php": "captions"
+        "php": "captions",
+        "swift": "captions"
       }
     },
     {
@@ -2111,7 +2260,8 @@
         "rust": "CdnResource::Embed",
         "java": "CdnResource.EMBED",
         "ruby": "embed",
-        "php": "embed"
+        "php": "embed",
+        "swift": "embed"
       }
     },
     {
@@ -2127,7 +2277,8 @@
         "rust": "CdnResource::Placeholder",
         "java": "CdnResource.PLACEHOLDER",
         "ruby": "placeholder",
-        "php": "placeholder"
+        "php": "placeholder",
+        "swift": "placeholder"
       }
     },
     {
@@ -2143,7 +2294,8 @@
         "rust": "CdnResource::Info",
         "java": "CdnResource.INFO",
         "ruby": "info",
-        "php": "info"
+        "php": "info",
+        "swift": "info"
       }
     },
     {
@@ -2157,7 +2309,8 @@
         "rust": "CdnRequest::viewer_claims",
         "java": "CdnRequestParams.Builder.setViewerClaims",
         "ruby": "viewer_claims",
-        "php": "viewerClaims"
+        "php": "viewerClaims",
+        "swift": "CdnAssetLocation.viewerClaims"
       }
     },
     {
@@ -2171,7 +2324,8 @@
         "rust": "CdnRequest::external_id",
         "java": "CdnRequestParams.Builder.setExternalId",
         "ruby": "external_id",
-        "php": "externalId"
+        "php": "externalId",
+        "swift": "CdnAssetLocation.externalId"
       }
     },
     {
@@ -2185,7 +2339,8 @@
         "rust": "testing::MockServerClient::in_memory",
         "java": "MockCalmLensServerClient",
         "ruby": "CalmLens::MockServerClient",
-        "php": "Testing\\MockServerClient"
+        "php": "Testing\\MockServerClient",
+        "swift": "MockServerClient"
       }
     },
     {
@@ -2199,7 +2354,8 @@
         "rust": "MockOptions::moderate",
         "java": "Options.moderate",
         "ruby": "moderate",
-        "php": "moderate"
+        "php": "moderate",
+        "swift": "moderate"
       }
     },
     {
@@ -2213,7 +2369,8 @@
         "rust": "testing::MockDecision::new",
         "java": "MockDecision.of",
         "ruby": "CalmLens::MockDecision.of",
-        "php": "Testing\\MockDecision::of"
+        "php": "Testing\\MockDecision::of",
+        "swift": "MockDecision"
       }
     },
     {
@@ -2227,7 +2384,8 @@
         "rust": "complete_processing",
         "java": "completeProcessing",
         "ruby": "complete_processing",
-        "php": "completeProcessing"
+        "php": "completeProcessing",
+        "swift": "completeProcessing"
       }
     },
     {
@@ -2241,7 +2399,8 @@
         "rust": "fail_next_request",
         "java": "failNextRequest",
         "ruby": "fail_next_request",
-        "php": "failNextRequest"
+        "php": "failNextRequest",
+        "swift": "failNextRequest"
       }
     },
     {
@@ -2255,7 +2414,8 @@
         "rust": "fail_requests",
         "java": "failRequests",
         "ruby": "fail_requests",
-        "php": "failRequests"
+        "php": "failRequests",
+        "swift": "failRequests"
       }
     },
     {
@@ -2269,7 +2429,8 @@
         "rust": "clear_failures",
         "java": "clearFailures",
         "ruby": "clear_failures",
-        "php": "clearFailures"
+        "php": "clearFailures",
+        "swift": "clearFailures"
       }
     },
     {
@@ -2283,7 +2444,8 @@
         "rust": "serve_url",
         "java": "serveUrl",
         "ruby": "serve_url",
-        "php": "serveUrl"
+        "php": "serveUrl",
+        "swift": "serveUrl"
       }
     },
     {
@@ -2297,7 +2459,8 @@
         "rust": "decide",
         "java": "decide",
         "ruby": "decide",
-        "php": "decide"
+        "php": "decide",
+        "swift": "decide"
       }
     },
     {
@@ -2311,7 +2474,8 @@
         "rust": "enqueue_event",
         "java": "enqueueEvent",
         "ruby": "enqueue_event",
-        "php": "enqueueEvent"
+        "php": "enqueueEvent",
+        "swift": "enqueueEvent"
       }
     },
     {
@@ -2326,7 +2490,8 @@
         "rust": "testing::MOCK_API_KEY_ID",
         "java": "MockCalmLensServerClient.MOCK_API_KEY_ID",
         "ruby": "CalmLens::MockServerClient::API_KEY_ID",
-        "php": "Testing\\MockServerClient::API_KEY_ID"
+        "php": "Testing\\MockServerClient::API_KEY_ID",
+        "swift": "MockServerClient.apiKeyId"
       }
     },
     {
@@ -2340,7 +2505,8 @@
         "rust": "testing::create_mock_api_key",
         "java": "MockCalmLensServerClient.createMockApiKey",
         "ruby": "CalmLens::MockServerClient.create_api_key",
-        "php": "Testing\\MockServerClient::createApiKey"
+        "php": "Testing\\MockServerClient::createApiKey",
+        "swift": "MockServerClient.createApiKey"
       }
     },
     {
@@ -2355,7 +2521,8 @@
         "rust": "ErrorCode::TransportError",
         "java": "ErrorCodes.SDK_TRANSPORT_ERROR",
         "ruby": "CalmLens::SdkErrorCodes::TRANSPORT_ERROR",
-        "php": "SdkErrorCodes::TRANSPORT_ERROR"
+        "php": "SdkErrorCodes::TRANSPORT_ERROR",
+        "swift": "CalmLensError.transportError"
       }
     },
     {
@@ -2370,7 +2537,8 @@
         "rust": "ErrorCode::Timeout",
         "java": "ErrorCodes.SDK_TIMEOUT",
         "ruby": "CalmLens::SdkErrorCodes::TIMEOUT",
-        "php": "SdkErrorCodes::TIMEOUT"
+        "php": "SdkErrorCodes::TIMEOUT",
+        "swift": "CalmLensError.timeout"
       }
     },
     {
@@ -2385,7 +2553,8 @@
         "rust": "ErrorCode::Cancelled",
         "java": "ErrorCodes.SDK_CANCELLED",
         "ruby": "CalmLens::SdkErrorCodes::CANCELLED",
-        "php": "SdkErrorCodes::CANCELLED"
+        "php": "SdkErrorCodes::CANCELLED",
+        "swift": "CalmLensError.cancelled"
       },
       "notApplicable": {
         "ruby": "The client is synchronous and has no way to cancel a call while it runs.",
@@ -2405,7 +2574,8 @@
         "rust": "ErrorCode::InvalidResponse",
         "java": "ErrorCodes.SDK_INVALID_RESPONSE",
         "ruby": "CalmLens::SdkErrorCodes::INVALID_RESPONSE",
-        "php": "SdkErrorCodes::INVALID_RESPONSE"
+        "php": "SdkErrorCodes::INVALID_RESPONSE",
+        "swift": "CalmLensError.invalidResponse"
       }
     },
     {
@@ -2420,7 +2590,8 @@
         "rust": "ErrorCode::HttpError",
         "java": "ErrorCodes.SDK_HTTP_ERROR",
         "ruby": "CalmLens::SdkErrorCodes::HTTP_ERROR",
-        "php": "SdkErrorCodes::HTTP_ERROR"
+        "php": "SdkErrorCodes::HTTP_ERROR",
+        "swift": "CalmLensError.httpError"
       }
     },
     {
@@ -2435,7 +2606,8 @@
         "rust": "ErrorCode::ResponseTooLarge",
         "java": "ErrorCodes.SDK_RESPONSE_TOO_LARGE",
         "ruby": "CalmLens::SdkErrorCodes::RESPONSE_TOO_LARGE",
-        "php": "SdkErrorCodes::RESPONSE_TOO_LARGE"
+        "php": "SdkErrorCodes::RESPONSE_TOO_LARGE",
+        "swift": "CalmLensError.responseTooLarge"
       }
     },
     {
@@ -2450,7 +2622,8 @@
         "rust": "ErrorCode::InvalidArgument",
         "java": "ErrorCodes.SDK_INVALID_ARGUMENT",
         "ruby": "CalmLens::SdkErrorCodes::INVALID_ARGUMENT",
-        "php": "SdkErrorCodes::INVALID_ARGUMENT"
+        "php": "SdkErrorCodes::INVALID_ARGUMENT",
+        "swift": "CalmLensError.invalidArgument"
       }
     },
     {
@@ -2465,7 +2638,8 @@
         "rust": "ErrorCode::InvalidConfig",
         "java": "ErrorCodes.SDK_INVALID_CONFIG",
         "ruby": "CalmLens::SdkErrorCodes::INVALID_CONFIG",
-        "php": "SdkErrorCodes::INVALID_CONFIG"
+        "php": "SdkErrorCodes::INVALID_CONFIG",
+        "swift": "CalmLensError.invalidConfig"
       }
     },
     {
@@ -2480,7 +2654,8 @@
         "rust": "ErrorCode::NoFetch",
         "java": "ErrorCodes.SDK_NO_FETCH",
         "ruby": "CalmLens::SdkErrorCodes::NO_FETCH",
-        "php": "SdkErrorCodes::NO_FETCH"
+        "php": "SdkErrorCodes::NO_FETCH",
+        "swift": "CalmLensError.noFetch"
       },
       "notApplicable": {
         "python": "Only JavaScript looks up a fetch implementation at run time; this SDK always has its HTTP client.",
@@ -2488,7 +2663,8 @@
         "rust": "Only JavaScript looks up a fetch implementation at run time; this SDK always has its HTTP client.",
         "java": "Only JavaScript looks up a fetch implementation at run time; this SDK always has its HTTP client.",
         "ruby": "Only JavaScript looks up a fetch implementation at run time; this SDK always has its HTTP client.",
-        "php": "Only JavaScript looks up a fetch implementation at run time; this SDK always has its HTTP client."
+        "php": "Only JavaScript looks up a fetch implementation at run time; this SDK always has its HTTP client.",
+        "swift": "Only JavaScript looks up a fetch implementation at run time; this SDK always has its HTTP client."
       }
     },
     {
@@ -2503,7 +2679,8 @@
         "rust": "ErrorCode::InvalidWebhookSignature",
         "java": "ErrorCodes.SDK_INVALID_WEBHOOK_SIGNATURE",
         "ruby": "CalmLens::SdkErrorCodes::INVALID_WEBHOOK_SIGNATURE",
-        "php": "SdkErrorCodes::INVALID_WEBHOOK_SIGNATURE"
+        "php": "SdkErrorCodes::INVALID_WEBHOOK_SIGNATURE",
+        "swift": "CalmLensError.invalidWebhookSignature"
       }
     },
     {
@@ -2518,7 +2695,8 @@
         "rust": "ErrorCode::InvalidWebhookPayload",
         "java": "ErrorCodes.SDK_INVALID_WEBHOOK_PAYLOAD",
         "ruby": "CalmLens::SdkErrorCodes::INVALID_WEBHOOK_PAYLOAD",
-        "php": "SdkErrorCodes::INVALID_WEBHOOK_PAYLOAD"
+        "php": "SdkErrorCodes::INVALID_WEBHOOK_PAYLOAD",
+        "swift": "CalmLensError.invalidWebhookPayload"
       }
     }
   ],
@@ -3514,6 +3692,27 @@
       "kind": "permission-denied"
     },
     {
+      "code": "comment-attachments/disabled",
+      "status": 403,
+      "retryable": false,
+      "local": false,
+      "kind": "permission-denied"
+    },
+    {
+      "code": "comment-attachments/not-found",
+      "status": 404,
+      "retryable": false,
+      "local": false,
+      "kind": "not-found"
+    },
+    {
+      "code": "comment-attachments/too-many",
+      "status": 409,
+      "retryable": false,
+      "local": false,
+      "kind": "conflict"
+    },
+    {
       "code": "author-avatar/changed",
       "status": 409,
       "retryable": false,
@@ -4225,7 +4424,8 @@
         "rust": "Error",
         "java": "CalmLensException",
         "ruby": "CalmLens::Error",
-        "php": "CalmLens\\CalmLensException"
+        "php": "CalmLens\\CalmLensException",
+        "swift": "CalmLensError"
       }
     },
     {
@@ -4239,7 +4439,8 @@
         "rust": "ErrorKind::Api",
         "java": "ApiException",
         "ruby": "CalmLens::APIError",
-        "php": "CalmLens\\Exception\\ApiException"
+        "php": "CalmLens\\Exception\\ApiException",
+        "swift": "CalmLensError.Kind.api"
       }
     },
     {
@@ -4253,7 +4454,8 @@
         "rust": "ErrorKind::BadRequest",
         "java": "BadRequestException",
         "ruby": "CalmLens::BadRequestError",
-        "php": "CalmLens\\Exception\\BadRequestException"
+        "php": "CalmLens\\Exception\\BadRequestException",
+        "swift": "CalmLensError.Kind.badRequest"
       }
     },
     {
@@ -4267,7 +4469,8 @@
         "rust": "ErrorKind::Authentication",
         "java": "AuthenticationException",
         "ruby": "CalmLens::AuthenticationError",
-        "php": "CalmLens\\Exception\\AuthenticationException"
+        "php": "CalmLens\\Exception\\AuthenticationException",
+        "swift": "CalmLensError.Kind.authentication"
       }
     },
     {
@@ -4281,7 +4484,8 @@
         "rust": "ErrorKind::PermissionDenied",
         "java": "PermissionDeniedException",
         "ruby": "CalmLens::PermissionDeniedError",
-        "php": "CalmLens\\Exception\\PermissionDeniedException"
+        "php": "CalmLens\\Exception\\PermissionDeniedException",
+        "swift": "CalmLensError.Kind.permissionDenied"
       }
     },
     {
@@ -4295,7 +4499,8 @@
         "rust": "ErrorKind::NotFound",
         "java": "NotFoundException",
         "ruby": "CalmLens::NotFoundError",
-        "php": "CalmLens\\Exception\\NotFoundException"
+        "php": "CalmLens\\Exception\\NotFoundException",
+        "swift": "CalmLensError.Kind.notFound"
       }
     },
     {
@@ -4309,7 +4514,8 @@
         "rust": "ErrorKind::Conflict",
         "java": "ConflictException",
         "ruby": "CalmLens::ConflictError",
-        "php": "CalmLens\\Exception\\ConflictException"
+        "php": "CalmLens\\Exception\\ConflictException",
+        "swift": "CalmLensError.Kind.conflict"
       }
     },
     {
@@ -4323,7 +4529,8 @@
         "rust": "ErrorKind::PayloadTooLarge",
         "java": "PayloadTooLargeException",
         "ruby": "CalmLens::PayloadTooLargeError",
-        "php": "CalmLens\\Exception\\PayloadTooLargeException"
+        "php": "CalmLens\\Exception\\PayloadTooLargeException",
+        "swift": "CalmLensError.Kind.payloadTooLarge"
       }
     },
     {
@@ -4337,7 +4544,8 @@
         "rust": "ErrorKind::UnprocessableEntity",
         "java": "UnprocessableEntityException",
         "ruby": "CalmLens::UnprocessableEntityError",
-        "php": "CalmLens\\Exception\\UnprocessableEntityException"
+        "php": "CalmLens\\Exception\\UnprocessableEntityException",
+        "swift": "CalmLensError.Kind.unprocessableEntity"
       }
     },
     {
@@ -4351,7 +4559,8 @@
         "rust": "ErrorKind::RateLimit",
         "java": "RateLimitException",
         "ruby": "CalmLens::RateLimitError",
-        "php": "CalmLens\\Exception\\RateLimitException"
+        "php": "CalmLens\\Exception\\RateLimitException",
+        "swift": "CalmLensError.Kind.rateLimit"
       }
     },
     {
@@ -4365,7 +4574,8 @@
         "rust": "ErrorKind::Server",
         "java": "ServerException",
         "ruby": "CalmLens::ServerError",
-        "php": "CalmLens\\Exception\\ServerException"
+        "php": "CalmLens\\Exception\\ServerException",
+        "swift": "CalmLensError.Kind.server"
       }
     },
     {
@@ -4379,7 +4589,8 @@
         "rust": "ErrorKind::Connection",
         "java": "ConnectionException",
         "ruby": "CalmLens::ConnectionError",
-        "php": "CalmLens\\Exception\\ConnectionException"
+        "php": "CalmLens\\Exception\\ConnectionException",
+        "swift": "CalmLensError.Kind.connection"
       }
     },
     {
@@ -4393,7 +4604,8 @@
         "rust": "ErrorKind::Timeout",
         "java": "TimeoutException",
         "ruby": "CalmLens::TimeoutError",
-        "php": "CalmLens\\Exception\\TimeoutException"
+        "php": "CalmLens\\Exception\\TimeoutException",
+        "swift": "CalmLensError.Kind.timeout"
       }
     },
     {
@@ -4407,7 +4619,8 @@
         "rust": "ErrorKind::Cancelled",
         "java": "CancelledException",
         "ruby": null,
-        "php": "CalmLens\\Exception\\CancelledException"
+        "php": "CalmLens\\Exception\\CancelledException",
+        "swift": "CalmLensError.Kind.cancelled"
       }
     },
     {
@@ -4421,7 +4634,8 @@
         "rust": "ErrorKind::InvalidArgument",
         "java": "InvalidArgumentException",
         "ruby": "CalmLens::InvalidArgumentError",
-        "php": "CalmLens\\Exception\\InvalidArgumentException"
+        "php": "CalmLens\\Exception\\InvalidArgumentException",
+        "swift": "CalmLensError.Kind.invalidArgument"
       }
     },
     {
@@ -4435,7 +4649,8 @@
         "rust": "ErrorKind::Configuration",
         "java": "ConfigurationException",
         "ruby": "CalmLens::ConfigurationError",
-        "php": "CalmLens\\Exception\\ConfigurationException"
+        "php": "CalmLens\\Exception\\ConfigurationException",
+        "swift": "CalmLensError.Kind.configuration"
       }
     },
     {
@@ -4449,7 +4664,8 @@
         "rust": "ErrorKind::InvalidResponse",
         "java": "InvalidResponseException",
         "ruby": "CalmLens::InvalidResponseError",
-        "php": "CalmLens\\Exception\\InvalidResponseException"
+        "php": "CalmLens\\Exception\\InvalidResponseException",
+        "swift": "CalmLensError.Kind.invalidResponse"
       }
     },
     {
@@ -4463,7 +4679,8 @@
         "rust": "ErrorKind::WebhookVerification",
         "java": "WebhookVerificationException",
         "ruby": "CalmLens::WebhookVerificationError",
-        "php": "CalmLens\\Exception\\WebhookVerificationException"
+        "php": "CalmLens\\Exception\\WebhookVerificationException",
+        "swift": "CalmLensError.Kind.webhookVerification"
       }
     }
   ],
@@ -4477,7 +4694,8 @@
       "go": "Methods block; run them in goroutines and cancel them with their context.",
       "rust": "The client is asynchronous; the `blocking` feature is the synchronous one.",
       "ruby": "Ruby clients are synchronous; run calls in threads or fibers.",
-      "php": "PHP clients are synchronous."
+      "php": "PHP clients are synchronous.",
+      "swift": "Every method is async; cancel a call by cancelling its task."
     }
   }
 }

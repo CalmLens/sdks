@@ -13,6 +13,10 @@ declare const COMMENTER_NAME_MAX_LENGTH = 64;
 declare const COMMENT_REPORT_REASON_MAX_LENGTH = 500;
 /** Lines one import request may hold. */
 declare const COMMENT_IMPORT_MAX_LINES = 1000;
+/** Pictures and videos one comment may carry. */
+declare const COMMENT_ATTACHMENTS_MAX = 4;
+/** The largest attachment a reader may upload, in bytes. */
+declare const COMMENT_ATTACHMENT_MAX_BYTES: number;
 declare const COMMENT_SORTS: readonly ["newest", "oldest", "top"];
 declare const COMMENT_SORT_SCHEMA: zod.ZodEnum<{
   newest: "newest";
@@ -40,6 +44,7 @@ declare const COMMENT_SETTINGS_SCHEMA: zod.ZodObject<{
   reactions: zod.ZodBoolean;
   replyEmails: zod.ZodBoolean;
   avatarUploads: zod.ZodBoolean;
+  attachments: zod.ZodBoolean;
   closeAfterDays: zod.ZodNullable<zod.ZodNumber>;
   branding: zod.ZodBoolean;
 }, zod.core.$strict>;
@@ -87,6 +92,17 @@ declare const COMMENT_THREAD_SCHEMA: zod.ZodObject<{
   revision: zod.ZodNumber;
 }, zod.core.$strip>;
 type CommentThread = zod.infer<typeof COMMENT_THREAD_SCHEMA>;
+/** An attachment as readers and the API see it, with its CDN URLs. */
+declare const COMMENT_ATTACHMENT_SCHEMA: zod.ZodObject<{
+  assetId: zod.ZodString;
+  type: zod.ZodEnum<{
+    image: "image";
+    video: "video";
+  }>;
+  url: zod.ZodString;
+  previewUrl: zod.ZodString;
+}, zod.core.$strip>;
+type CommentAttachment = zod.infer<typeof COMMENT_ATTACHMENT_SCHEMA>;
 /** The largest picture a commenter may upload, in bytes. */
 declare const COMMENTER_AVATAR_MAX_BYTES: number;
 declare const AUTHOR_AVATAR_SCHEMA: zod.ZodObject<{
@@ -187,6 +203,15 @@ declare const COMMENT_SCHEMA: zod.ZodObject<{
     moderator: "moderator";
   }>>;
   assetId: zod.ZodNullable<zod.ZodString>;
+  attachments: zod.ZodArray<zod.ZodObject<{
+    assetId: zod.ZodString;
+    type: zod.ZodEnum<{
+      image: "image";
+      video: "video";
+    }>;
+    url: zod.ZodString;
+    previewUrl: zod.ZodString;
+  }, zod.core.$strip>>;
   featured: zod.ZodBoolean;
   likes: zod.ZodNumber;
   replyCount: zod.ZodNumber;
@@ -204,6 +229,7 @@ interface WidgetComment {
   depth: number;
   author: CommentAuthor;
   body: string | null;
+  attachments: CommentAttachment[];
   status: CommentStatus;
   featured: boolean;
   likes: number;
@@ -229,6 +255,7 @@ declare const WIDGET_THREAD_SCHEMA: zod.ZodObject<{
     }, zod.core.$strict>;
     reactions: zod.ZodBoolean;
     avatarUploaderId: zod.ZodNullable<zod.ZodString>;
+    attachmentUploaderId: zod.ZodNullable<zod.ZodString>;
     sort: zod.ZodEnum<{
       newest: "newest";
       oldest: "oldest";
@@ -348,6 +375,9 @@ declare const COMMENT_IMPORT_LINE_SCHEMA: zod.ZodObject<{
     published: "published";
     removed: "removed";
   }>>;
+  attachments: zod.ZodOptional<zod.ZodArray<zod.ZodObject<{
+    url: zod.ZodString;
+  }, zod.core.$strict>>>;
 }, zod.core.$strict>;
 type CommentImportLine = zod.infer<typeof COMMENT_IMPORT_LINE_SCHEMA>;
 declare const COMMENT_IMPORT_BODY_SCHEMA: zod.ZodObject<{
@@ -371,6 +401,9 @@ declare const COMMENT_IMPORT_BODY_SCHEMA: zod.ZodObject<{
       published: "published";
       removed: "removed";
     }>>;
+    attachments: zod.ZodOptional<zod.ZodArray<zod.ZodObject<{
+      url: zod.ZodString;
+    }, zod.core.$strict>>>;
   }, zod.core.$strict>>;
   update: zod.ZodOptional<zod.ZodBoolean>;
   classify: zod.ZodOptional<zod.ZodBoolean>;
@@ -418,6 +451,15 @@ declare const COMMENTER_EXPORT_SCHEMA: zod.ZodObject<{
     threadUrl: zod.ZodNullable<zod.ZodString>;
     parentId: zod.ZodNullable<zod.ZodString>;
     body: zod.ZodString;
+    attachments: zod.ZodArray<zod.ZodObject<{
+      assetId: zod.ZodString;
+      type: zod.ZodEnum<{
+        image: "image";
+        video: "video";
+      }>;
+      url: zod.ZodString;
+      previewUrl: zod.ZodString;
+    }, zod.core.$strip>>;
     status: zod.ZodEnum<{
       deleted: "deleted";
       limited: "limited";
@@ -434,4 +476,4 @@ declare const COMMENTER_EXPORT_SCHEMA: zod.ZodObject<{
   }, zod.core.$strip>>;
 }, zod.core.$strip>;
 type CommenterExport = zod.infer<typeof COMMENTER_EXPORT_SCHEMA>;
-export { CommenterSession as C, WidgetComment as D, PatchCommentThreadBody as E, WidgetCommentPage as O, CommenterExport as S, PatchCommentBody as T, CommentSort as _, COMMENT_BODY_MAX_LENGTH as a, CommentThreadStatus as b, COMMENT_REPORT_REASON_MAX_LENGTH as c, COMMENT_THREAD_KEY_MAX_LENGTH as d, Comment as f, CommentSettings as g, CommentImportResult as h, COMMENTER_NAME_MAX_LENGTH as i, COMMENT_SORTS as l, CommentImportLine as m, AuthorProfile as n, COMMENT_IMPORT_MAX_LINES as o, CommentImportBody as p, COMMENTER_AVATAR_MAX_BYTES as r, COMMENT_MAX_DEPTH as s, AuthorAvatar as t, COMMENT_STATUSES as u, CommentStatus as v, DEFAULT_COMMENT_SETTINGS as w, Commenter as x, CommentThread as y };
+export { WidgetCommentPage as A, Commenter as C, PatchCommentBody as D, DEFAULT_COMMENT_SETTINGS as E, PatchCommentThreadBody as O, CommentThreadStatus as S, CommenterSession as T, CommentImportResult as _, COMMENT_ATTACHMENTS_MAX as a, CommentStatus as b, COMMENT_IMPORT_MAX_LINES as c, COMMENT_SORTS as d, COMMENT_STATUSES as f, CommentImportLine as g, CommentImportBody as h, COMMENTER_NAME_MAX_LENGTH as i, WidgetComment as k, COMMENT_MAX_DEPTH as l, Comment as m, AuthorProfile as n, COMMENT_ATTACHMENT_MAX_BYTES as o, COMMENT_THREAD_KEY_MAX_LENGTH as p, COMMENTER_AVATAR_MAX_BYTES as r, COMMENT_BODY_MAX_LENGTH as s, AuthorAvatar as t, COMMENT_REPORT_REASON_MAX_LENGTH as u, CommentSettings as v, CommenterExport as w, CommentThread as x, CommentSort as y };

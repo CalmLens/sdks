@@ -3036,6 +3036,7 @@ declare const EVENT_TYPE_INFO: {
         removed: "removed";
       }>>;
       commentCount: EventFieldDefinition<zod.ZodNumber>;
+      attachmentCount: EventFieldDefinition<zod.ZodNumber>;
     };
     /** Example data, used for synthetic test sends (`createSampleEvent`). */
     example: NoInfer<{
@@ -3047,6 +3048,7 @@ declare const EVENT_TYPE_INFO: {
       parentId: string | null;
       status: "limited" | "pending" | "published" | "removed";
       commentCount: number;
+      attachmentCount: number;
     }>;
     factInfo: {
       label: string;
@@ -3083,6 +3085,7 @@ declare const EVENT_TYPE_INFO: {
         removed: "removed";
       }>;
       commentCount: zod.ZodNumber;
+      attachmentCount: zod.ZodNumber;
     }, zod.core.$strip>;
   };
   readonly "comment.published": {
@@ -3118,6 +3121,7 @@ declare const EVENT_TYPE_INFO: {
         removed: "removed";
       }>>;
       commentCount: EventFieldDefinition<zod.ZodNumber>;
+      attachmentCount: EventFieldDefinition<zod.ZodNumber>;
     };
     /** Example data, used for synthetic test sends (`createSampleEvent`). */
     example: NoInfer<{
@@ -3128,6 +3132,7 @@ declare const EVENT_TYPE_INFO: {
       authorId: string;
       status: "limited" | "pending" | "published" | "removed";
       commentCount: number;
+      attachmentCount: number;
     }>;
     factInfo: {
       label: string;
@@ -3163,6 +3168,7 @@ declare const EVENT_TYPE_INFO: {
         removed: "removed";
       }>;
       commentCount: zod.ZodNumber;
+      attachmentCount: zod.ZodNumber;
     }, zod.core.$strip>;
   };
   readonly "comment.deleted": {

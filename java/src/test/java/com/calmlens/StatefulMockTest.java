@@ -1138,4 +1138,49 @@ class StatefulMockTest {
     assertEquals(Optional.empty(), cleared.getAltText());
     assertEquals(List.of("beach"), mock.client().assets().retrieve(asset.getId()).getAutoTags());
   }
+
+  /** Sites start with attachments off and no uploader, and imported comments validate up to four attachment URLs. */
+  @Test void commentAttachmentsAreValidatedOnImportAndDefaultOffOnSites() throws Exception {
+    MockCalmLensServerClient mock = new MockCalmLensServerClient(deterministic());
+    Site site = site(mock);
+    assertEquals(Optional.empty(), site.getAttachmentUploaderId());
+    assertFalse(site.getComments().getAttachments());
+
+    Site enabled = mock.client().sites().update(site.getId(), SiteUpdateParams.builder()
+        .setComments(CommentSettingsParams.builder().setAttachments(true).build()).build());
+    assertTrue(enabled.getComments().getAttachments());
+    assertEquals(Optional.empty(), enabled.getAttachmentUploaderId());
+
+    java.time.Instant postedAt = java.time.Instant.ofEpochMilli(1_600_000_000_000L);
+    CommentImportLineParams.Builder baseLine = CommentImportLineParams.builder()
+        .setThread(CommentImportThreadParams.builder().setKey("post-1").build())
+        .setAuthor(CommentImportAuthorParams.builder().setId("user-1").setName("Ada").build())
+        .setBody("With photo")
+        .setCreatedAt(postedAt);
+    CommentImportResult result = mock.client().sites().importComments(site.getId(), CommentImportParams.builder()
+        .setComments(List.of(baseLine.setId("c1")
+            .setAttachments(List.of(CommentImportAttachmentParams.of("https://example.com/photo.jpg"))).build()))
+        .build());
+    assertEquals(1, result.getImported());
+
+    Comment comment = mock.client().comments().list(site.getId()).getItems().get(0);
+    assertEquals(List.of(), comment.getAttachments());
+    assertEquals(List.of(), mock.client().authors().export(comment.getAuthor().getId()).getComments().get(0).getAttachments());
+
+    // More than 4 attachments is too big; a non-http(s) URL fails format validation.
+    List<CommentImportAttachmentParams> five = List.of(
+        CommentImportAttachmentParams.of("https://example.com/1.jpg"),
+        CommentImportAttachmentParams.of("https://example.com/2.jpg"),
+        CommentImportAttachmentParams.of("https://example.com/3.jpg"),
+        CommentImportAttachmentParams.of("https://example.com/4.jpg"),
+        CommentImportAttachmentParams.of("https://example.com/5.jpg"));
+    ApiException tooMany = assertThrows(ApiException.class, () -> mock.client().sites().importComments(site.getId(),
+        CommentImportParams.builder().setComments(List.of(baseLine.setId("c2").setAttachments(five).build())).build()));
+    assertIssue(JsonParser.parseString(tooMany.getBody().orElseThrow()).getAsJsonObject(), "comments.0.attachments", "validation/too-big");
+
+    ApiException badUrl = assertThrows(ApiException.class, () -> mock.client().sites().importComments(site.getId(),
+        CommentImportParams.builder().setComments(List.of(baseLine.setId("c3")
+            .setAttachments(List.of(CommentImportAttachmentParams.of("ftp://example.com/a.jpg"))).build())).build()));
+    assertIssue(JsonParser.parseString(badUrl.getBody().orElseThrow()).getAsJsonObject(), "comments.0.attachments.0.url", "validation/invalid-format");
+  }
 }

@@ -18,6 +18,8 @@ use CalmLens\CalmLensObject;
  * @property-read bool $reactions
  * @property-read bool $replyEmails
  * @property-read bool $avatarUploads whether commenters can upload their own profile picture
+ * @property-read bool $attachments whether readers can attach pictures and videos to their comments,
+ *     up to 4 each; turning it on creates the site's attachment uploader
  * @property-read null|int $closeAfterDays
  * @property-read bool $branding whether the widget shows a "Comments by CalmLens" link under the
  *     thread; turning it off needs a payment method in the organisation's billing

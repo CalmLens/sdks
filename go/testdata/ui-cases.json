@@ -42,6 +42,7 @@
                   },
                   "reactions": true,
                   "avatarUploaderId": null,
+                  "attachmentUploaderId": null,
                   "sort": "newest",
                   "theme": {
                     "colorScheme": "light",
@@ -66,6 +67,7 @@
                     "avatarUrl": null
                   },
                   "body": "Body of cmt_1",
+                  "attachments": [],
                   "status": "published",
                   "featured": false,
                   "likes": 0,
@@ -85,6 +87,7 @@
                         "avatarUrl": null
                       },
                       "body": "Body of cmt_3",
+                      "attachments": [],
                       "status": "published",
                       "featured": false,
                       "likes": 0,
@@ -106,6 +109,7 @@
                     "avatarUrl": null
                   },
                   "body": "Body of cmt_2",
+                  "attachments": [],
                   "status": "published",
                   "featured": false,
                   "likes": 0,
@@ -269,6 +273,7 @@
                   },
                   "reactions": true,
                   "avatarUploaderId": null,
+                  "attachmentUploaderId": null,
                   "sort": "newest",
                   "theme": {
                     "colorScheme": "light",
@@ -301,6 +306,127 @@
           "expect": {
             "id": "comments.composer",
             "exists": true
+          }
+        }
+      ]
+    },
+    {
+      "name": "a comment's pictures and videos show with it, each named by its kind",
+      "view": "comments",
+      "props": {
+        "siteId": "site_ui",
+        "thread": "article-ui",
+        "commenterToken": null
+      },
+      "exchanges": [
+        {
+          "request": {
+            "method": "GET",
+            "path": "/v1/comment-sites/site_ui/comments",
+            "query": [
+              [
+                "thread",
+                "article-ui"
+              ]
+            ],
+            "headers": {
+              "authorization": {
+                "$absent": true
+              }
+            }
+          },
+          "response": {
+            "status": 200,
+            "body": {
+              "thread": {
+                "threadId": "cthr_ui",
+                "status": "open",
+                "commentCount": 2,
+                "settings": {
+                  "branding": false,
+                  "signIn": {
+                    "sso": true,
+                    "email": false
+                  },
+                  "reactions": true,
+                  "avatarUploaderId": null,
+                  "attachmentUploaderId": null,
+                  "sort": "newest",
+                  "theme": {
+                    "colorScheme": "light",
+                    "primary": "#5b4cf5",
+                    "background": null,
+                    "surface": null,
+                    "radius": 8,
+                    "fontFamily": null
+                  },
+                  "font": null,
+                  "humanCheck": "off"
+                }
+              },
+              "comments": [
+                {
+                  "id": "cmt_1",
+                  "parentId": null,
+                  "depth": 0,
+                  "author": {
+                    "id": "cmtr_ada",
+                    "name": "Ada",
+                    "avatarUrl": null
+                  },
+                  "body": "Body of cmt_1",
+                  "attachments": [
+                    {
+                      "assetId": "asset_picture",
+                      "type": "image",
+                      "url": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_picture/rendered",
+                      "previewUrl": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_picture/preview"
+                    },
+                    {
+                      "assetId": "asset_video",
+                      "type": "video",
+                      "url": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_video/rendered",
+                      "previewUrl": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_video/preview"
+                    }
+                  ],
+                  "status": "published",
+                  "featured": false,
+                  "likes": 0,
+                  "liked": false,
+                  "own": false,
+                  "replyCount": 0,
+                  "createdAt": 1765000000000,
+                  "editedAt": null
+                }
+              ],
+              "nextCursor": null
+            }
+          }
+        }
+      ],
+      "steps": [
+        {
+          "expect": {
+            "id": "comment.cmt_1.body",
+            "text": {
+              "literal": "Body of cmt_1"
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "comment.cmt_1.attachment.asset_picture",
+            "label": {
+              "message": "comments.attachmentImage"
+            }
+          }
+        },
+        {
+          "expect": {
+            "id": "comment.cmt_1.attachment.asset_video",
+            "label": {
+              "message": "comments.attachmentVideo"
+            }
           }
         }
       ]
@@ -371,6 +497,7 @@
                   },
                   "reactions": true,
                   "avatarUploaderId": null,
+                  "attachmentUploaderId": null,
                   "sort": "newest",
                   "theme": {
                     "colorScheme": "light",
@@ -395,6 +522,7 @@
                     "avatarUrl": null
                   },
                   "body": "Body of cmt_1",
+                  "attachments": [],
                   "status": "published",
                   "featured": false,
                   "likes": 0,
@@ -435,6 +563,7 @@
                 "avatarUrl": null
               },
               "body": "Hello there",
+              "attachments": [],
               "status": "pending",
               "featured": false,
               "likes": 0,
@@ -585,6 +714,7 @@
                   },
                   "reactions": true,
                   "avatarUploaderId": null,
+                  "attachmentUploaderId": null,
                   "sort": "newest",
                   "theme": {
                     "colorScheme": "light",
@@ -609,6 +739,7 @@
                     "avatarUrl": null
                   },
                   "body": "Body of cmt_1",
+                  "attachments": [],
                   "status": "published",
                   "featured": false,
                   "likes": 0,
@@ -646,6 +777,7 @@
                 "avatarUrl": null
               },
               "body": "Refused text",
+              "attachments": [],
               "status": "removed",
               "featured": false,
               "likes": 0,
@@ -774,6 +906,7 @@
                   },
                   "reactions": true,
                   "avatarUploaderId": null,
+                  "attachmentUploaderId": null,
                   "sort": "newest",
                   "theme": {
                     "colorScheme": "light",
@@ -858,6 +991,7 @@
                 "avatarUrl": null
               },
               "body": "First!",
+              "attachments": [],
               "status": "published",
               "featured": false,
               "likes": 0,
@@ -962,6 +1096,7 @@
                   },
                   "reactions": true,
                   "avatarUploaderId": null,
+                  "attachmentUploaderId": null,
                   "sort": "newest",
                   "theme": {
                     "colorScheme": "light",
@@ -1092,6 +1227,7 @@
                   },
                   "reactions": true,
                   "avatarUploaderId": null,
+                  "attachmentUploaderId": null,
                   "sort": "newest",
                   "theme": {
                     "colorScheme": "light",
@@ -1116,6 +1252,7 @@
                     "avatarUrl": null
                   },
                   "body": "Body of cmt_1",
+                  "attachments": [],
                   "status": "published",
                   "featured": false,
                   "likes": 2,
@@ -1236,6 +1373,7 @@
                   },
                   "reactions": true,
                   "avatarUploaderId": null,
+                  "attachmentUploaderId": null,
                   "sort": "newest",
                   "theme": {
                     "colorScheme": "light",
@@ -1260,6 +1398,7 @@
                     "avatarUrl": null
                   },
                   "body": "Body of cmt_1",
+                  "attachments": [],
                   "status": "published",
                   "featured": false,
                   "likes": 0,
@@ -1340,6 +1479,7 @@
                   },
                   "reactions": true,
                   "avatarUploaderId": null,
+                  "attachmentUploaderId": null,
                   "sort": "newest",
                   "theme": {
                     "colorScheme": "light",
@@ -1364,6 +1504,7 @@
                     "avatarUrl": null
                   },
                   "body": "Body of cmt_1",
+                  "attachments": [],
                   "status": "published",
                   "featured": false,
                   "likes": 0,
@@ -1430,6 +1571,7 @@
                   },
                   "reactions": true,
                   "avatarUploaderId": null,
+                  "attachmentUploaderId": null,
                   "sort": "newest",
                   "theme": {
                     "colorScheme": "light",
@@ -1454,6 +1596,7 @@
                     "avatarUrl": null
                   },
                   "body": "Body of cmt_1",
+                  "attachments": [],
                   "status": "published",
                   "featured": false,
                   "likes": 0,
@@ -1552,6 +1695,7 @@
                   },
                   "reactions": true,
                   "avatarUploaderId": null,
+                  "attachmentUploaderId": null,
                   "sort": "newest",
                   "theme": {
                     "colorScheme": "light",
@@ -1576,6 +1720,7 @@
                     "avatarUrl": null
                   },
                   "body": "Body of cmt_1",
+                  "attachments": [],
                   "status": "published",
                   "featured": false,
                   "likes": 0,
@@ -1692,6 +1837,7 @@
                   },
                   "reactions": true,
                   "avatarUploaderId": null,
+                  "attachmentUploaderId": null,
                   "sort": "newest",
                   "theme": {
                     "colorScheme": "light",
@@ -1838,6 +1984,7 @@
                   },
                   "reactions": true,
                   "avatarUploaderId": null,
+                  "attachmentUploaderId": null,
                   "sort": "newest",
                   "theme": {
                     "colorScheme": "light",
@@ -1862,6 +2009,7 @@
                     "avatarUrl": null
                   },
                   "body": "Body of cmt_1",
+                  "attachments": [],
                   "status": "published",
                   "featured": false,
                   "likes": 0,
@@ -1943,6 +2091,7 @@
                   },
                   "reactions": true,
                   "avatarUploaderId": null,
+                  "attachmentUploaderId": null,
                   "sort": "newest",
                   "theme": {
                     "colorScheme": "light",
@@ -1967,6 +2116,7 @@
                     "avatarUrl": null
                   },
                   "body": "Body of cmt_1",
+                  "attachments": [],
                   "status": "published",
                   "featured": false,
                   "likes": 0,
@@ -1986,6 +2136,7 @@
                     "avatarUrl": null
                   },
                   "body": "Body of cmt_2",
+                  "attachments": [],
                   "status": "published",
                   "featured": false,
                   "likes": 0,
@@ -2031,6 +2182,7 @@
                   "avatarUrl": null
                 },
                 "body": "Posted on the web",
+                "attachments": [],
                 "status": "published",
                 "featured": false,
                 "likes": 0,
@@ -2106,6 +2258,7 @@
                   "avatarUrl": null
                 },
                 "body": "A live reply",
+                "attachments": [],
                 "status": "published",
                 "featured": false,
                 "likes": 0,
@@ -2147,6 +2300,7 @@
                   "avatarUrl": null
                 },
                 "body": "Edited on the web",
+                "attachments": [],
                 "status": "published",
                 "featured": false,
                 "likes": 0,
@@ -2215,6 +2369,7 @@
                   "avatarUrl": null
                 },
                 "body": "Body of cmt_pending",
+                "attachments": [],
                 "status": "pending",
                 "featured": false,
                 "likes": 0,
@@ -2311,6 +2466,7 @@
                   },
                   "reactions": true,
                   "avatarUploaderId": null,
+                  "attachmentUploaderId": null,
                   "sort": "newest",
                   "theme": {
                     "colorScheme": "light",
@@ -2335,6 +2491,7 @@
                     "avatarUrl": null
                   },
                   "body": "Body of cmt_1",
+                  "attachments": [],
                   "status": "published",
                   "featured": false,
                   "likes": 0,
@@ -2418,6 +2575,7 @@
                   },
                   "reactions": true,
                   "avatarUploaderId": null,
+                  "attachmentUploaderId": null,
                   "sort": "newest",
                   "theme": {
                     "colorScheme": "light",
@@ -2442,6 +2600,7 @@
                     "avatarUrl": null
                   },
                   "body": "Body of cmt_1",
+                  "attachments": [],
                   "status": "published",
                   "featured": false,
                   "likes": 0,
@@ -2461,6 +2620,7 @@
                     "avatarUrl": null
                   },
                   "body": "Body of cmt_2",
+                  "attachments": [],
                   "status": "published",
                   "featured": false,
                   "likes": 0,
@@ -2510,6 +2670,7 @@
                   },
                   "reactions": true,
                   "avatarUploaderId": null,
+                  "attachmentUploaderId": null,
                   "sort": "newest",
                   "theme": {
                     "colorScheme": "light",
@@ -2534,6 +2695,7 @@
                     "avatarUrl": null
                   },
                   "body": "Body of cmt_9",
+                  "attachments": [],
                   "status": "published",
                   "featured": false,
                   "likes": 0,
@@ -2621,6 +2783,7 @@
                   },
                   "reactions": true,
                   "avatarUploaderId": null,
+                  "attachmentUploaderId": null,
                   "sort": "newest",
                   "theme": {
                     "colorScheme": "light",
@@ -2645,6 +2808,7 @@
                     "avatarUrl": null
                   },
                   "body": null,
+                  "attachments": [],
                   "status": "removed",
                   "featured": false,
                   "likes": 0,
@@ -2664,6 +2828,7 @@
                     "avatarUrl": null
                   },
                   "body": null,
+                  "attachments": [],
                   "status": "deleted",
                   "featured": false,
                   "likes": 0,

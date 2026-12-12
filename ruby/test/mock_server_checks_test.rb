@@ -93,4 +93,45 @@ class MockServerChecksTest < Minitest::Test
     assert_equal [['comments.0.author.id', 'validation/invalid-value']],
                  error.details['issues'].map { |issue| issue.values_at('path', 'code') }
   end
+
+  def test_sites_handle_attachment_settings
+    mock = CalmLens::MockServerClient.new
+    site = mock.sites.create(name: 'Site', origins: [])
+    assert_nil site.attachment_uploader_id
+    assert_equal false, site.comments.attachments
+    assert_equal true, mock.sites.update(site.id, comments: { attachments: true }).comments.attachments
+    assert_equal true, mock.sites.create(name: 'Enabled', origins: [], comments: { attachments: true }).comments.attachments
+
+    bad = assert_raises(CalmLens::APIError) { mock.sites.update(site.id, comments: { attachments: 'yes' }) }
+    issues = bad.details['issues'].map { |issue| issue.values_at('path', 'code') }
+    assert_equal [['comments.attachments', 'validation/invalid-type']], issues
+  end
+
+  def test_comment_imports_validate_attachments
+    mock = CalmLens::MockServerClient.new
+    site = mock.sites.create(name: 'Site', origins: [])
+    base = { id: 'c1', thread: { key: 'post-1' }, body: 'Look', created_at: 1_700_000_000_000,
+             author: { id: 'u-1', name: 'Ada' } }
+    urls = (0...4).map { |n| { url: "https://example.com/#{n}.jpg" } }
+    assert_equal 1, mock.sites.import_comments(site.id, comments: [base.merge(attachments: urls)])['imported']
+    comment = mock.comments.list(site.id).items.first
+    assert_equal [], comment.attachments
+    assert_equal [], mock.authors.export(comment.author.id).comments.first.attachments
+
+    [
+      ['not-a-list', 'comments.0.attachments', 'validation/invalid-type'],
+      [(0...5).map { |n| { url: "https://example.com/#{n}.jpg" } }, 'comments.0.attachments', 'validation/too-big'],
+      [['https://example.com/0.jpg'], 'comments.0.attachments.0', 'validation/invalid-type'],
+      [[{ url: 'https://example.com/0.jpg', extra: 1 }], 'comments.0.attachments.0', 'validation/unknown-field'],
+      [[{}], 'comments.0.attachments.0.url', 'validation/invalid-type'],
+      [[{ url: nil }], 'comments.0.attachments.0.url', 'validation/invalid-type'],
+      [[{ url: 'ftp://example.com/0.jpg' }], 'comments.0.attachments.0.url', 'validation/invalid-format']
+    ].each do |attachments, expected_path, expected_code|
+      error = assert_raises(CalmLens::APIError) do
+        mock.sites.import_comments(site.id, comments: [base.merge(id: 'c2', attachments: attachments)])
+      end
+      issues = error.details['issues'].map { |issue| issue.values_at('path', 'code') }
+      assert_equal [[expected_path, expected_code]], issues
+    end
+  end
 end

@@ -242,6 +242,12 @@ error_codes! {
     CommenterRestricted = "commenter/restricted", 403;
     /// `commenter-avatar/uploads-disabled` (HTTP 403): This site doesn't let readers upload a picture.
     CommenterAvatarUploadsDisabled = "commenter-avatar/uploads-disabled", 403;
+    /// `comment-attachments/disabled` (HTTP 403): This site doesn't let readers attach pictures or videos to comments.
+    CommentAttachmentsDisabled = "comment-attachments/disabled", 403;
+    /// `comment-attachments/not-found` (HTTP 404): Those attachments weren't found. Use the `bundleId` Create Comment Attachments gave the signed-in reader on this site.
+    CommentAttachmentsNotFound = "comment-attachments/not-found", 404;
+    /// `comment-attachments/too-many` (HTTP 409): A comment can carry at most `details.limit` pictures and videos.
+    CommentAttachmentsTooMany = "comment-attachments/too-many", 409;
     /// `author-avatar/changed` (HTTP 409): The picture changed in the meantime. Reload and try again.
     AuthorAvatarChanged = "author-avatar/changed", 409;
     /// `hash-list/not-found` (HTTP 404): Hash list not found. Check the list ID in the portal.

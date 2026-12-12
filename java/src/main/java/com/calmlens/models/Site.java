@@ -21,6 +21,7 @@ public final class Site extends CalmLensObject {
   @Required private SiteHumanCheck humanCheck;
   @Required private Boolean nativeApps;
   private String avatarUploaderId;
+  private String attachmentUploaderId;
   @Required @JsonAdapter(EpochMillis.class) private Instant createdAt;
   @JsonAdapter(EpochMillis.class) private Instant updatedAt;
   @Required private Integer revision;
@@ -61,6 +62,9 @@ public final class Site extends CalmLensObject {
 
   /** @return the uploader commenters' profile pictures go through; empty until the site has one */
   public Optional<String> getAvatarUploaderId() { return Optional.ofNullable(avatarUploaderId); }
+
+  /** @return the uploader readers' comment attachments go through; empty until {@code comments.attachments} is turned on */
+  public Optional<String> getAttachmentUploaderId() { return Optional.ofNullable(attachmentUploaderId); }
 
   /** @return when the site was created */
   public Instant getCreatedAt() { return required(createdAt, "createdAt"); }

@@ -21,6 +21,7 @@ public struct CalmLensComments: View {
   private let messages: CalmLensMessages
   private let usesWebCheck: Bool
   private let live: Bool
+  private let imageLoader: any CalmLensImageLoader
   private let onCommentPosted: (Comment) -> Void
 
   /// - Parameters:
@@ -40,6 +41,7 @@ public struct CalmLensComments: View {
   public init(siteId: String, thread: String, commenterToken: String? = nil, baseURL: String? = nil,
     cdnBaseURL: String = WebViewHumanCheck.defaultCDNBaseURL, messages: CalmLensMessages = .comments, humanCheck: (any HumanCheck)? = nil,
     transport: (any CalmLensTransport)? = nil, live: Bool = true, liveTransport: (any CalmLensLiveTransport)? = nil,
+    imageLoader: any CalmLensImageLoader = URLSessionImageLoader(),
     onCommentPosted: @escaping (Comment) -> Void = { _ in })
   {
     let webCheck = WebViewHumanCheck(cdnBaseURL: cdnBaseURL, siteId: siteId)
@@ -50,13 +52,14 @@ public struct CalmLensComments: View {
     self.messages = messages
     usesWebCheck = humanCheck == nil
     self.live = live
+    self.imageLoader = imageLoader
     self.onCommentPosted = onCommentPosted
   }
 
   public var body: some View {
     VStack(alignment: .leading, spacing: 12) {
       if usesWebCheck { CalmLensHumanCheckHost(webCheck) }
-      CommentsContent(model: model, messages: messages, onCommentPosted: onCommentPosted)
+      CommentsContent(model: model, messages: messages, imageLoader: imageLoader, onCommentPosted: onCommentPosted)
     }
     .task(id: commenterToken) { await model.run(commenterToken, live: live) }
   }
@@ -65,6 +68,7 @@ public struct CalmLensComments: View {
 struct CommentsContent: View {
   @ObservedObject var model: CommentsModel
   let messages: CalmLensMessages
+  var imageLoader: any CalmLensImageLoader = URLSessionImageLoader()
   var onCommentPosted: (Comment) -> Void = { _ in }
   @Environment(\.calmLensStyle) private var style
   @FocusState private var composerFocused: Bool
@@ -105,7 +109,7 @@ struct CommentsContent: View {
     if let error = model.error { Text(messages.error(error)).foregroundStyle(style.danger).accessibilityIdentifier("comments.error") }
     if model.comments.isEmpty { Text(messages["empty"]).accessibilityIdentifier("comments.empty") }
     ForEach(model.comments) { comment in
-      CommentRow(comment: comment, model: model, thread: thread, messages: messages, onCommentPosted: onCommentPosted)
+      CommentRow(comment: comment, model: model, thread: thread, messages: messages, imageLoader: imageLoader, onCommentPosted: onCommentPosted)
     }
     if model.nextCursor != nil {
       Button(messages["loadMore"]) { Task { await model.loadMore() } }.accessibilityIdentifier("comments.load-more")
@@ -152,8 +156,10 @@ struct CommentRow: View {
   @ObservedObject var model: CommentsModel
   let thread: CommentThread
   let messages: CalmLensMessages
+  var imageLoader: any CalmLensImageLoader = URLSessionImageLoader()
   var onCommentPosted: (Comment) -> Void = { _ in }
   @Environment(\.calmLensStyle) private var style
+  @Environment(\.openURL) private var openURL
 
   private var id: String { comment.id }
 
@@ -179,6 +185,9 @@ struct CommentRow: View {
       } else {
         Text(bodyText).foregroundStyle(comment.status == "removed" || comment.status == "deleted" ? style.muted : style.text)
           .accessibilityIdentifier("comment.\(id).body")
+        if !comment.attachments.isEmpty && comment.status != "removed" && comment.status != "deleted" {
+          attachments
+        }
       }
       if comment.status == "pending" || (comment.status == "limited" && comment.own) {
         Text(messages[comment.status == "pending" ? "pendingNote" : "limitedNote"]).font(.footnote).foregroundStyle(style.muted).accessibilityIdentifier("comment.\(id).note")
@@ -194,7 +203,7 @@ struct CommentRow: View {
       if model.reported.contains(id) { Text(messages["reported"]).accessibilityIdentifier("comment.\(id).reported") }
       if model.replyingTo == id { replyComposer }
       ForEach(comment.replies) { reply in
-        CommentRow(comment: reply, model: model, thread: thread, messages: messages, onCommentPosted: onCommentPosted)
+        CommentRow(comment: reply, model: model, thread: thread, messages: messages, imageLoader: imageLoader, onCommentPosted: onCommentPosted)
       }
     }
     .padding(.leading, CGFloat(comment.depth * 16))
@@ -216,6 +225,35 @@ struct CommentRow: View {
     case "removed": messages["removedPlaceholder"]
     case "deleted": messages["deletedPlaceholder"]
     default: comment.body ?? ""
+    }
+  }
+
+  @ViewBuilder private var attachments: some View {
+    LazyVGrid(columns: [GridItem(.adaptive(minimum: 96, maximum: 140), spacing: 8)], alignment: .leading, spacing: 8) {
+      ForEach(comment.attachments) { attachment in
+        Button {
+          if let target = URL(string: attachment.url) { openURL(target) }
+        } label: {
+          ZStack {
+            Rectangle().fill(style.surface)
+            RemoteImage(url: attachment.previewURL, loader: imageLoader, fills: true)
+            if attachment.type == "video" {
+              Image(systemName: "play.circle.fill")
+                .font(.title)
+                .foregroundStyle(.white)
+                .shadow(radius: 2)
+                .accessibilityHidden(true)
+            }
+          }
+          .frame(maxWidth: .infinity)
+          .frame(height: 96)
+          .clipShape(RoundedRectangle(cornerRadius: style.radius))
+          .overlay(RoundedRectangle(cornerRadius: style.radius).strokeBorder(style.border))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(messages[attachment.type == "video" ? "attachmentVideo" : "attachmentImage"])
+        .accessibilityIdentifier("comment.\(id).attachment.\(attachment.assetId)")
+      }
     }
   }
 
@@ -379,6 +417,7 @@ final class CommentsModel: ObservableObject {
       replace(id) {
         $0.status = status
         $0.body = nil
+        $0.attachments = []
       }
       return
     }
@@ -514,6 +553,7 @@ final class CommentsModel: ObservableObject {
     confirmingDelete = nil
     replace(id) {
       $0.body = nil
+      $0.attachments = []
       $0.status = "deleted"
       $0.likes = 0
       $0.liked = false

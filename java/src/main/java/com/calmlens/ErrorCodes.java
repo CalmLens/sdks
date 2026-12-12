@@ -267,6 +267,12 @@ public final class ErrorCodes {
   public static final String COMMENTER_RESTRICTED = "commenter/restricted";
   /** {@code commenter-avatar/uploads-disabled} (HTTP 403). */
   public static final String COMMENTER_AVATAR_UPLOADS_DISABLED = "commenter-avatar/uploads-disabled";
+  /** {@code comment-attachments/disabled} (HTTP 403). */
+  public static final String COMMENT_ATTACHMENTS_DISABLED = "comment-attachments/disabled";
+  /** {@code comment-attachments/not-found} (HTTP 404). */
+  public static final String COMMENT_ATTACHMENTS_NOT_FOUND = "comment-attachments/not-found";
+  /** {@code comment-attachments/too-many} (HTTP 409). */
+  public static final String COMMENT_ATTACHMENTS_TOO_MANY = "comment-attachments/too-many";
   /** {@code author-avatar/changed} (HTTP 409). */
   public static final String AUTHOR_AVATAR_CHANGED = "author-avatar/changed";
   /** {@code hash-list/not-found} (HTTP 404). */
@@ -519,6 +525,9 @@ public final class ErrorCodes {
       Map.entry(COMMENTER_EMAIL_CODE_INVALID, 400),
       Map.entry(COMMENTER_RESTRICTED, 403),
       Map.entry(COMMENTER_AVATAR_UPLOADS_DISABLED, 403),
+      Map.entry(COMMENT_ATTACHMENTS_DISABLED, 403),
+      Map.entry(COMMENT_ATTACHMENTS_NOT_FOUND, 404),
+      Map.entry(COMMENT_ATTACHMENTS_TOO_MANY, 409),
       Map.entry(AUTHOR_AVATAR_CHANGED, 409),
       Map.entry(HASH_LIST_NOT_FOUND, 404),
       Map.entry(HASH_LIST_ENTRY_NOT_FOUND, 404),

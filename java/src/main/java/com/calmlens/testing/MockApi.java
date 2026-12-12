@@ -3991,7 +3991,10 @@ final class MockApi {
           item.add("id", comment.get("id"));
           item.addProperty("threadKey", thread == null ? "" : str(thread, "key"));
           item.add("threadUrl", thread == null ? JsonNull.INSTANCE : thread.get("url"));
-          for (String key : List.of("parentId", "body", "status", "createdAt", "editedAt")) item.add(key, comment.get(key));
+          item.add("parentId", comment.get("parentId"));
+          item.add("body", comment.get("body"));
+          item.add("attachments", new JsonArray());
+          for (String key : List.of("status", "createdAt", "editedAt")) item.add(key, comment.get(key));
           comments.add(item);
         });
     JsonObject export = new JsonObject();
@@ -4330,8 +4333,8 @@ final class MockApi {
 
   /** The most sites a project has (SITES_MAX_PER_PROJECT) and origins a site has (SITE_ORIGINS_MAX). */
   private static final int SITES_MAX_PER_PROJECT = 50, SITE_ORIGINS_MAX = 20;
-  /** The most lines an import takes (COMMENT_IMPORT_MAX_LINES). */
-  private static final int COMMENT_IMPORT_MAX_LINES = 1_000;
+  /** The most lines an import takes (COMMENT_IMPORT_MAX_LINES) and attachments a comment may carry (COMMENT_ATTACHMENTS_MAX). */
+  private static final int COMMENT_IMPORT_MAX_LINES = 1_000, COMMENT_ATTACHMENTS_MAX = 4;
   /** The earliest time an imported comment may have, 1990 (COMMENT_IMPORT_EARLIEST_CREATED_AT), and how far ahead of the clock it may be (COMMENT_IMPORT_CLOCK_SKEW_MS). */
   private static final long COMMENT_IMPORT_EARLIEST_CREATED_AT = 631_152_000_000L, COMMENT_IMPORT_CLOCK_SKEW_MS = 24L * 60 * 60 * 1000;
   /** The longest site origin, page URL, thread title, thread key, source ID, commenter name and comment body the API takes (Site.ts, Comments.ts). */
@@ -4350,10 +4353,10 @@ final class MockApi {
   private static final List<String> COMMENT_SORTS = List.of("newest", "oldest", "top");
   private static final List<String> COMMENT_STATUSES = List.of("published", "limited", "pending", "removed", "deleted");
   private static final List<String> COMMENT_SETTING_BOOLEANS = List.of("enabled", "reactions", "replyEmails", "avatarUploads",
-      "branding");
+      "attachments", "branding");
   private static final List<String> SITE_THEME_COLORS = List.of("primary", "background", "surface");
   private static final List<String> COMMENT_SETTINGS_KEYS = List.of("enabled", "signIn", "premoderation", "newCommenterComments",
-      "sort", "reactions", "replyEmails", "avatarUploads", "closeAfterDays", "branding");
+      "sort", "reactions", "replyEmails", "avatarUploads", "attachments", "closeAfterDays", "branding");
   private static final List<String> SITE_THEME_KEYS = List.of("colorScheme", "primary", "background", "surface", "radius",
       "fontFamily");
 
@@ -4371,6 +4374,7 @@ final class MockApi {
     settings.addProperty("reactions", true);
     settings.addProperty("replyEmails", true);
     settings.addProperty("avatarUploads", true);
+    settings.addProperty("attachments", false);
     settings.add("closeAfterDays", JsonNull.INSTANCE);
     settings.addProperty("branding", true);
     return settings;
@@ -4568,8 +4572,24 @@ final class MockApi {
     for (int index = 0; index < items.size(); index++) {
       String path = "comments." + index;
       JsonObject line = checkObject(items.get(index), path);
-      rejectUnknownKeys(line, path, List.of("id", "parentId", "thread", "author", "body", "createdAt", "status"));
+      rejectUnknownKeys(line, path, List.of("id", "parentId", "thread", "author", "body", "attachments", "createdAt", "status"));
       String id = checkSourceId(line.get("id"), path + ".id");
+      // The mock fetches and moderates no attachments, so it only checks them.
+      if (line.has("attachments")) {
+        JsonElement attachments = line.get("attachments");
+        if (!attachments.isJsonArray()) throw Failure.validation("validation/invalid-type", path + ".attachments", attachments);
+        JsonArray list = attachments.getAsJsonArray();
+        if (list.size() > COMMENT_ATTACHMENTS_MAX) throw Failure.validation("validation/too-big", path + ".attachments", attachments);
+        for (int at = 0; at < list.size(); at++) {
+          String entryPath = path + ".attachments." + at;
+          JsonObject entry = checkObject(list.get(at), entryPath);
+          rejectUnknownKeys(entry, entryPath, List.of("url"));
+          JsonElement attachmentUrl = entry.get("url");
+          if (attachmentUrl == null || attachmentUrl.isJsonNull())
+            throw Failure.validation("validation/invalid-type", entryPath + ".url", attachmentUrl);
+          checkHttpUrl(attachmentUrl, entryPath + ".url");
+        }
+      }
       JsonElement parent = line.get("parentId");
       String parentId = parent == null || parent.isJsonNull() ? null : checkSourceId(parent, path + ".parentId");
       JsonObject thread = checkObject(line.get("thread"), path + ".thread");
@@ -4671,8 +4691,9 @@ final class MockApi {
     site.addProperty("nativeApps", bool(body, "nativeApps"));
     site.add("comments", resolveCommentSettings(comments, defaultCommentSettings()));
     site.add("theme", resolveSiteTheme(theme, defaultSiteTheme()));
-    // The mock makes no avatar uploader: its commenters never have pictures.
+    // The mock makes no avatar or attachment uploader: its commenters never have pictures and its comments have no attachments.
     site.add("avatarUploaderId", JsonNull.INSTANCE);
+    site.add("attachmentUploaderId", JsonNull.INSTANCE);
     site.addProperty("createdAt", now);
     site.addProperty("updatedAt", now);
     site.addProperty("revision", 1);
@@ -4999,6 +5020,7 @@ final class MockApi {
     view.add("author", author);
     for (String key : List.of("body", "status", "removedBy")) view.add(key, comment.get(key));
     view.add("assetId", JsonNull.INSTANCE);
+    view.add("attachments", new JsonArray());
     for (String key : List.of("featured", "likes")) view.add(key, comment.get(key));
     view.addProperty("replyCount", replies);
     for (String key : List.of("source", "createdAt", "editedAt")) view.add(key, comment.get(key));

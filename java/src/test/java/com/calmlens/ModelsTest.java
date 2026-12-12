@@ -340,4 +340,36 @@ class ModelsTest {
     assertTrue(asset.getClassification().getLastResponse().isEmpty());
     assertTrue(Json.GSON.fromJson(asset(""), Asset.class).getLastResponse().isEmpty());
   }
+
+  @Test void commentAttachmentsDecodeInServerAndAppModels() {
+    CommentAttachment image = Json.GSON.fromJson("""
+        {"assetId":"asset_1","type":"image","url":"https://cdn.example/rendered","previewUrl":"https://cdn.example/preview"}
+        """, CommentAttachment.class);
+    assertEquals("asset_1", image.getAssetId());
+    assertSame(CommentAttachmentType.IMAGE, image.getType());
+    assertEquals("https://cdn.example/rendered", image.getUrl());
+    assertEquals("https://cdn.example/preview", image.getPreviewUrl());
+
+    CommentAttachment future = Json.GSON.fromJson("""
+        {"assetId":"asset_2","type":"audio","url":"https://cdn.example/r","previewUrl":"https://cdn.example/p"}
+        """, CommentAttachment.class);
+    assertSame(CommentAttachmentType.UNKNOWN, future.getType());
+
+    Transport transport = request -> {
+      String body = request.uri().getPath().endsWith("/comments")
+          ? """
+            {"thread":{"threadId":"cthr_1","status":"open","commentCount":1,"settings":{"signIn":{"sso":true,"email":false},"reactions":true,"avatarUploaderId":null,"attachmentUploaderId":"upl_att1","sort":"newest","theme":{"colorScheme":"auto"},"branding":false}},"comments":[{"id":"cmt_1","parentId":null,"depth":0,"author":{"id":"cmtr_1","name":"Ada","avatarUrl":null},"body":"Hi","attachments":[{"assetId":"asset_1","type":"video","url":"https://cdn.example/v/rendered","previewUrl":"https://cdn.example/v/preview"}],"status":"published","featured":false,"likes":0,"liked":false,"own":false,"replyCount":0,"createdAt":1765000000000,"editedAt":null}],"nextCursor":null}
+            """
+          : "{}";
+      return new Transport.Response(200, Map.of("content-type", List.of("application/json")), body.getBytes(StandardCharsets.UTF_8));
+    };
+    var commentsClient = com.calmlens.app.CalmLensCommentsClient.builder("site_1").transport(transport).build();
+    var page = commentsClient.list("article-1");
+    assertEquals("upl_att1", page.thread().attachmentUploaderId());
+    var appAttachment = page.comments().get(0).attachments().get(0);
+    assertEquals("asset_1", appAttachment.assetId());
+    assertEquals("video", appAttachment.type());
+    assertEquals("https://cdn.example/v/rendered", appAttachment.url());
+    assertEquals("https://cdn.example/v/preview", appAttachment.previewUrl());
+  }
 }

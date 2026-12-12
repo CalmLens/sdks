@@ -69,6 +69,11 @@
     "avatarUploading": "Uploading your picture…",
     "avatarRemove": "Remove",
     "avatarUpdated": "Your picture was updated.",
+    "attach": "Add pictures or videos",
+    "attachmentRemove": "Remove {name}",
+    "attachmentUploading": "Uploading your files…",
+    "attachmentImage": "Picture",
+    "attachmentVideo": "Video",
     "deleteAccount": "Delete my account",
     "deleteAccountConfirm": "Delete your account? Your comments will be removed and this can't be undone.",
     "deleteAccountConfirmSso": "Delete your comments profile? Your comments and profile will be erased, and this can't be undone. You'll stay signed in to this site, and commenting again starts a new, empty profile.",
@@ -83,6 +88,8 @@
     "commenter/session-invalid": "Your sign-in expired. Please sign in again.",
     "commenter/session-required": "Sign in to comment.",
     "commenter-avatar/uploads-disabled": "This site doesn't let you upload a picture.",
+    "comment-attachments/disabled": "This site doesn't let you add pictures or videos.",
+    "comment-attachments/too-many": "A comment can have up to 4 pictures or videos.",
     "turnstile/failed": "We couldn't check you're human. Please try again."
   },
   "uploader": {

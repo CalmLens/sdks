@@ -16,6 +16,7 @@ import java.util.List;
  * @param authorName the commenter's display name
  * @param authorAvatarUrl the commenter's picture, or null
  * @param body the text, or null for a removed or deleted placeholder
+ * @param attachments its pictures and videos
  * @param status {@code published}, {@code limited}, {@code pending}, {@code removed} or {@code deleted}
  * @param featured whether a moderator featured it
  * @param likes its likes
@@ -27,29 +28,31 @@ import java.util.List;
  * @param replies its first replies, in a thread listing
  */
 public record Comment(String id, String parentId, int depth, String authorId, String authorName, String authorAvatarUrl,
-    String body, String status, boolean featured, long likes, boolean liked, boolean own, long replyCount, long createdAt,
-    Long editedAt, List<Comment> replies) {
+    String body, List<CommentAttachment> attachments, String status, boolean featured, long likes, boolean liked, boolean own,
+    long replyCount, long createdAt, Long editedAt, List<Comment> replies) {
 
   /** @return a copy with these likes */
   public Comment withLikes(long likes, boolean liked) {
-    return new Comment(id, parentId, depth, authorId, authorName, authorAvatarUrl, body, status, featured, likes, liked, own,
-        replyCount, createdAt, editedAt, replies);
+    return new Comment(id, parentId, depth, authorId, authorName, authorAvatarUrl, body, attachments, status, featured, likes,
+        liked, own, replyCount, createdAt, editedAt, replies);
   }
 
   /** @return a copy with these replies */
   public Comment withReplies(List<Comment> replies, long replyCount) {
-    return new Comment(id, parentId, depth, authorId, authorName, authorAvatarUrl, body, status, featured, likes, liked, own,
-        replyCount, createdAt, editedAt, List.copyOf(replies));
+    return new Comment(id, parentId, depth, authorId, authorName, authorAvatarUrl, body, attachments, status, featured, likes,
+        liked, own, replyCount, createdAt, editedAt, List.copyOf(replies));
   }
 
   static Comment from(JsonObject o) {
     JsonObject author = JsonValues.object(o, "author");
     if (author == null) throw AppConnection.invalidResponse("The comment has no author");
+    List<CommentAttachment> attachments = new ArrayList<>();
+    for (JsonElement attachment : JsonValues.array(o, "attachments")) attachments.add(CommentAttachment.from(attachment.getAsJsonObject()));
     List<Comment> replies = new ArrayList<>();
     for (JsonElement reply : JsonValues.array(o, "replies")) replies.add(from(reply.getAsJsonObject()));
     return new Comment(JsonValues.requiredString(o, "id"), JsonValues.string(o, "parentId"), (int) JsonValues.number(o, "depth", 0),
         JsonValues.requiredString(author, "id"), JsonValues.requiredString(author, "name"), JsonValues.string(author, "avatarUrl"),
-        JsonValues.string(o, "body"), JsonValues.requiredString(o, "status"), JsonValues.bool(o, "featured"),
+        JsonValues.string(o, "body"), List.copyOf(attachments), JsonValues.requiredString(o, "status"), JsonValues.bool(o, "featured"),
         JsonValues.number(o, "likes", 0), JsonValues.bool(o, "liked"), JsonValues.bool(o, "own"), JsonValues.number(o, "replyCount", 0),
         JsonValues.number(o, "createdAt", 0), JsonValues.optionalNumber(o, "editedAt"), List.copyOf(replies));
   }

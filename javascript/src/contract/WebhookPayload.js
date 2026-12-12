@@ -7,7 +7,7 @@ import { t as CLASSIFICATION_CATEGORIES } from "./ModerationCategories-CRBcFHLU.
 import { t as hmacSha256Hex } from "./CryptoUtils-BLCa-oZe.js";
 import "./SharedConstants-CH8DiJ5i.js";
 import { t as JURISDICTION_SCHEMA } from "./Jurisdiction-CNOTHhYA.js";
-import { _ as ASSET_MODERATION_DECISION_SCHEMA, c as HUMAN_REVIEW_SAMPLED_OUTCOME_SCHEMA, d as AUTHOR_SIGNAL_OUTCOMES, f as AUTHOR_STATUS_SCHEMA, g as HASH_LIST_ACTION_SCHEMA, h as LINK_SAFETY_VERDICT_SCHEMA, i as ASSET_TYPE_SCHEMA, l as HUMAN_REVIEW_UNCERTAIN_CATEGORIES_SCHEMA, m as LINK_SAFETY_VERDICT_LABELS, n as ASSET_FAILURE_REASON_SCHEMA, p as MODERATION_AUTHOR_ID_SCHEMA, r as ASSET_MODERATION_STATUS_SCHEMA, s as HUMAN_REVIEW_REASON_SCHEMA, t as ASSET_CLASSIFICATION_STATUS_SCHEMA, u as AUTHOR_SIGNAL_KIND_SCHEMA, v as ACTOR_SCHEMA } from "./Asset-209Iwcct.js";
+import { _ as ASSET_MODERATION_DECISION_SCHEMA, c as HUMAN_REVIEW_SAMPLED_OUTCOME_SCHEMA, d as AUTHOR_SIGNAL_OUTCOMES, f as AUTHOR_STATUS_SCHEMA, g as HASH_LIST_ACTION_SCHEMA, h as LINK_SAFETY_VERDICT_SCHEMA, i as ASSET_TYPE_SCHEMA, l as HUMAN_REVIEW_UNCERTAIN_CATEGORIES_SCHEMA, m as LINK_SAFETY_VERDICT_LABELS, n as ASSET_FAILURE_REASON_SCHEMA, p as MODERATION_AUTHOR_ID_SCHEMA, r as ASSET_MODERATION_STATUS_SCHEMA, s as HUMAN_REVIEW_REASON_SCHEMA, t as ASSET_CLASSIFICATION_STATUS_SCHEMA, u as AUTHOR_SIGNAL_KIND_SCHEMA, v as ACTOR_SCHEMA } from "./Asset-Dc6s9vBe.js";
 import { n as saneStringField, r as updatedAtField, t as createdAtField } from "./ZodUtils-V_ZIPt0d.js";
 import { t as ACCESS_ROLE_SCHEMA } from "./Permissions-ijYvuj7a.js";
 import * as zod from "zod";
@@ -1415,6 +1415,11 @@ const commentCountField = field(() => zod.number().int().nonnegative(), {
 	description: "The thread's comment count after this change: its published and limited comments and their replies, as readers see it.",
 	display: "number"
 });
+const commentAttachmentCountField = field(() => zod.number().int().nonnegative(), {
+	label: msg("Attachments"),
+	description: "Pictures and videos the comment carries, moderated with its text as one bundle (its `assetId`).",
+	display: "number"
+});
 const commentExample = {
 	siteId: EXAMPLE_IDS.site,
 	threadId: EXAMPLE_IDS.cthr,
@@ -1438,14 +1443,16 @@ const COMMENT_POSTED = defineEventType({
 			description: "ID of the comment it replies to, or null for a top-level comment.",
 			display: "code"
 		}),
-		status: commentStatusField("`published` or `limited` when readers see it, `pending` while it waits for review, `removed` when moderation refused it."),
-		commentCount: commentCountField
+		status: commentStatusField("`published` or `limited` when readers see it, `pending` while it waits for review or for its attachments' decision, `removed` when moderation refused it."),
+		commentCount: commentCountField,
+		attachmentCount: commentAttachmentCountField
 	},
 	example: {
 		...commentExample,
 		parentId: null,
 		status: "published",
-		commentCount: 12
+		commentCount: 12,
+		attachmentCount: 0
 	}
 });
 const COMMENT_PUBLISHED = defineEventType({
@@ -1460,12 +1467,14 @@ const COMMENT_PUBLISHED = defineEventType({
 	fields: {
 		...commentFields,
 		status: commentStatusField("`published`, or `limited` when readers see it with a limit."),
-		commentCount: commentCountField
+		commentCount: commentCountField,
+		attachmentCount: commentAttachmentCountField
 	},
 	example: {
 		...commentExample,
 		status: "published",
-		commentCount: 12
+		commentCount: 12,
+		attachmentCount: 0
 	}
 });
 const COMMENT_DELETED = defineEventType({

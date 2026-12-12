@@ -15,6 +15,7 @@ public final class CommentSettingsParams extends ApiParams {
   private final @Nullable Boolean reactions;
   private final @Nullable Boolean replyEmails;
   private final @Nullable Boolean avatarUploads;
+  private final @Nullable Boolean attachments;
   private final @Nullable Patch<Integer> closeAfterDays;
   private final @Nullable Boolean branding;
 
@@ -28,6 +29,7 @@ public final class CommentSettingsParams extends ApiParams {
     this.reactions = builder.reactions;
     this.replyEmails = builder.replyEmails;
     this.avatarUploads = builder.avatarUploads;
+    this.attachments = builder.attachments;
     this.closeAfterDays = builder.closeAfterDays;
     this.branding = builder.branding;
   }
@@ -59,6 +61,9 @@ public final class CommentSettingsParams extends ApiParams {
   /** @return whether commenters can upload their own profile picture; empty when unset */
   public java.util.Optional<Boolean> getAvatarUploads() { return java.util.Optional.ofNullable(avatarUploads); }
 
+  /** @return whether readers can attach pictures and videos to their comments, up to 4 each; empty when unset */
+  public java.util.Optional<Boolean> getAttachments() { return java.util.Optional.ofNullable(attachments); }
+
   /** @return threads close to new comments this many days after their first, 1 to 3650: empty when unset or cleared; a cleared option is sent as null (see {@link #isCleared(String)}) */
   public java.util.Optional<Integer> getCloseAfterDays() { return java.util.Optional.ofNullable(closeAfterDays == null ? null : closeAfterDays.get()); }
 
@@ -83,6 +88,7 @@ public final class CommentSettingsParams extends ApiParams {
     private @Nullable Boolean reactions;
     private @Nullable Boolean replyEmails;
     private @Nullable Boolean avatarUploads;
+    private @Nullable Boolean attachments;
     private @Nullable Patch<Integer> closeAfterDays;
     private @Nullable Boolean branding;
 
@@ -135,6 +141,12 @@ public final class CommentSettingsParams extends ApiParams {
      * @return this builder
      */
     public Builder setAvatarUploads(@Nullable Boolean value) { this.avatarUploads = value; return this; }
+
+    /**
+     * @param value whether readers can attach pictures and videos to their comments, up to 4 each; null unsets it
+     * @return this builder
+     */
+    public Builder setAttachments(@Nullable Boolean value) { this.attachments = value; return this; }
 
     /**
      * @param value threads close to new comments this many days after their first, 1 to 3650; null unsets it

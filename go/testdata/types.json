@@ -10,7 +10,8 @@
         "rust": "folders().list",
         "java": "folders().list",
         "ruby": "folders.list",
-        "php": "folders->list"
+        "php": "folders->list",
+        "swift": "folders.list"
       },
       "options": {
         "properties": {
@@ -92,7 +93,8 @@
         "rust": "folders().retrieve",
         "java": "folders().retrieve",
         "ruby": "folders.retrieve",
-        "php": "folders->retrieve"
+        "php": "folders->retrieve",
+        "swift": "folders.retrieve"
       },
       "options": {
         "properties": {
@@ -122,7 +124,8 @@
         "rust": "folders().create",
         "java": "folders().create",
         "ruby": "folders.create",
-        "php": "folders->create"
+        "php": "folders->create",
+        "swift": "folders.create"
       },
       "options": {
         "properties": {
@@ -165,7 +168,8 @@
         "rust": "folders().update",
         "java": "folders().update",
         "ruby": "folders.update",
-        "php": "folders->update"
+        "php": "folders->update",
+        "swift": "folders.update"
       },
       "options": {
         "properties": {
@@ -201,7 +205,8 @@
         "rust": "folders().delete",
         "java": "folders().delete",
         "ruby": "folders.delete",
-        "php": "folders->delete"
+        "php": "folders->delete",
+        "swift": "folders.delete"
       },
       "options": {
         "properties": {
@@ -229,7 +234,8 @@
         "rust": "folders().move_folder",
         "java": "folders().move",
         "ruby": "folders.move",
-        "php": "folders->move"
+        "php": "folders->move",
+        "swift": "folders.move"
       },
       "options": {
         "properties": {
@@ -273,7 +279,8 @@
         "rust": "assets().create",
         "java": "assets().create",
         "ruby": "assets.create",
-        "php": "assets->create"
+        "php": "assets->create",
+        "swift": "assets.create"
       },
       "options": {
         "properties": {
@@ -1037,7 +1044,8 @@
         "rust": "assets().upload_part",
         "java": "assets().uploadPart",
         "ruby": "assets.upload_part",
-        "php": "assets->uploadPart"
+        "php": "assets->uploadPart",
+        "swift": "assets.uploadPart"
       },
       "options": {
         "properties": {
@@ -1341,7 +1349,8 @@
         "rust": "assets().list",
         "java": "assets().list",
         "ruby": "assets.list",
-        "php": "assets->list"
+        "php": "assets->list",
+        "swift": "assets.list"
       },
       "options": {
         "properties": {
@@ -1707,7 +1716,8 @@
         "rust": "assets().search",
         "java": "assets().search",
         "ruby": "assets.search",
-        "php": "assets->search"
+        "php": "assets->search",
+        "swift": "assets.search"
       },
       "options": {
         "properties": {
@@ -2099,7 +2109,8 @@
         "rust": "assets().retrieve",
         "java": "assets().retrieve",
         "ruby": "assets.retrieve",
-        "php": "assets->retrieve"
+        "php": "assets->retrieve",
+        "swift": "assets.retrieve"
       },
       "options": {
         "properties": {
@@ -2422,7 +2433,8 @@
         "rust": "assets().retrieve_by_external_id",
         "java": "assets().retrieveByExternalId",
         "ruby": "assets.retrieve_by_external_id",
-        "php": "assets->retrieveByExternalId"
+        "php": "assets->retrieveByExternalId",
+        "swift": "assets.retrieveByExternalId"
       },
       "options": {
         "properties": {
@@ -2724,7 +2736,8 @@
         "rust": "assets().list_children",
         "java": "assets().listChildren",
         "ruby": "assets.list_children",
-        "php": "assets->listChildren"
+        "php": "assets->listChildren",
+        "swift": "assets.listChildren"
       },
       "options": {
         "properties": {
@@ -3067,7 +3080,8 @@
         "rust": "assets().find_similar",
         "java": "assets().findSimilar",
         "ruby": "assets.find_similar",
-        "php": "assets->findSimilar"
+        "php": "assets->findSimilar",
+        "swift": "assets.findSimilar"
       },
       "options": {
         "properties": {
@@ -3448,7 +3462,8 @@
         "rust": "assets().list_timeline",
         "java": "assets().listTimeline",
         "ruby": "assets.list_timeline",
-        "php": "assets->listTimeline"
+        "php": "assets->listTimeline",
+        "swift": "assets.listTimeline"
       },
       "options": {
         "properties": {
@@ -3540,7 +3555,8 @@
         "rust": "assets().update",
         "java": "assets().update",
         "ruby": "assets.update",
-        "php": "assets->update"
+        "php": "assets->update",
+        "swift": "assets.update"
       },
       "options": {
         "properties": {
@@ -3957,7 +3973,8 @@
         "rust": "assets().remove_content",
         "java": "assets().removeContent",
         "ruby": "assets.remove_content",
-        "php": "assets->removeContent"
+        "php": "assets->removeContent",
+        "swift": "assets.removeContent"
       },
       "options": {
         "properties": {
@@ -4259,7 +4276,8 @@
         "rust": "assets().delete",
         "java": "assets().delete",
         "ruby": "assets.delete",
-        "php": "assets->delete"
+        "php": "assets->delete",
+        "swift": "assets.delete"
       },
       "options": {
         "properties": {
@@ -4583,7 +4601,8 @@
         "rust": "assets().restore",
         "java": "assets().restore",
         "ruby": "assets.restore",
-        "php": "assets->restore"
+        "php": "assets->restore",
+        "swift": "assets.restore"
       },
       "options": {
         "properties": {
@@ -4885,7 +4904,8 @@
         "rust": "assets().list_versions",
         "java": "assets().listVersions",
         "ruby": "assets.list_versions",
-        "php": "assets->listVersions"
+        "php": "assets->listVersions",
+        "swift": "assets.listVersions"
       },
       "options": {
         "properties": {
@@ -5222,7 +5242,8 @@
         "rust": "assets().rollback",
         "java": "assets().rollback",
         "ruby": "assets.rollback",
-        "php": "assets->rollback"
+        "php": "assets->rollback",
+        "swift": "assets.rollback"
       },
       "options": {
         "properties": {
@@ -5524,7 +5545,8 @@
         "rust": "assets().move_asset",
         "java": "assets().move",
         "ruby": "assets.move",
-        "php": "assets->move"
+        "php": "assets->move",
+        "swift": "assets.move"
       },
       "options": {
         "properties": {
@@ -5840,7 +5862,8 @@
         "rust": "assets().retry",
         "java": "assets().retry",
         "ruby": "assets.retry",
-        "php": "assets->retry"
+        "php": "assets->retry",
+        "swift": "assets.retry"
       },
       "options": {
         "properties": {
@@ -6142,7 +6165,8 @@
         "rust": "assets().complete_bundle",
         "java": "assets().completeBundle",
         "ruby": "assets.complete_bundle",
-        "php": "assets->completeBundle"
+        "php": "assets->completeBundle",
+        "swift": "assets.completeBundle"
       },
       "options": {
         "properties": {
@@ -6444,7 +6468,8 @@
         "rust": "assets().decide",
         "java": "assets().decide",
         "ruby": "assets.decide",
-        "php": "assets->decide"
+        "php": "assets->decide",
+        "swift": "assets.decide"
       },
       "options": {
         "properties": {
@@ -6801,7 +6826,8 @@
         "rust": "assets().request_review",
         "java": "assets().requestReview",
         "ruby": "assets.request_review",
-        "php": "assets->requestReview"
+        "php": "assets->requestReview",
+        "swift": "assets.requestReview"
       },
       "options": {
         "properties": {
@@ -6885,7 +6911,8 @@
         "rust": "assets().batch",
         "java": "assets().batch",
         "ruby": "assets.batch",
-        "php": "assets->batch"
+        "php": "assets->batch",
+        "swift": "assets.batch"
       },
       "options": {
         "properties": {
@@ -6997,7 +7024,8 @@
         "rust": "ensure_lenses",
         "java": "ensureLenses",
         "ruby": "ensure_lenses",
-        "php": "ensureLenses"
+        "php": "ensureLenses",
+        "swift": "ensureLenses"
       },
       "options": {
         "properties": {
@@ -7075,7 +7103,8 @@
         "rust": "lenses().list",
         "java": "lenses().list",
         "ruby": "lenses.list",
-        "php": "lenses->list"
+        "php": "lenses->list",
+        "swift": "lenses.list"
       },
       "options": {
         "properties": {
@@ -7138,7 +7167,8 @@
         "rust": "lenses().create",
         "java": "lenses().create",
         "ruby": "lenses.create",
-        "php": "lenses->create"
+        "php": "lenses->create",
+        "swift": "lenses.create"
       },
       "options": {
         "properties": {
@@ -7221,7 +7251,8 @@
         "rust": "lenses().retrieve",
         "java": "lenses().retrieve",
         "ruby": "lenses.retrieve",
-        "php": "lenses->retrieve"
+        "php": "lenses->retrieve",
+        "swift": "lenses.retrieve"
       },
       "options": {
         "properties": {
@@ -7251,7 +7282,8 @@
         "rust": "lenses().update",
         "java": "lenses().update",
         "ruby": "lenses.update",
-        "php": "lenses->update"
+        "php": "lenses->update",
+        "swift": "lenses.update"
       },
       "options": {
         "properties": {
@@ -7332,7 +7364,8 @@
         "rust": "lenses().delete",
         "java": "lenses().delete",
         "ruby": "lenses.delete",
-        "php": "lenses->delete"
+        "php": "lenses->delete",
+        "swift": "lenses.delete"
       },
       "options": {
         "properties": {
@@ -7360,7 +7393,8 @@
         "rust": "events().list",
         "java": "events().list",
         "ruby": "events.list",
-        "php": "events->list"
+        "php": "events->list",
+        "swift": "events.list"
       },
       "options": {
         "properties": {
@@ -13770,6 +13804,26 @@
                             "properties": {
                               "key": {
                                 "type": "string",
+                                "const": "attachment-count"
+                              },
+                              "value": {
+                                "type": "integer"
+                              },
+                              "url": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "value"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string",
                                 "const": "test"
                               },
                               "value": {
@@ -13982,6 +14036,26 @@
                               "key": {
                                 "type": "string",
                                 "const": "comment-count"
+                              },
+                              "value": {
+                                "type": "integer"
+                              },
+                              "url": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "value"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string",
+                                "const": "attachment-count"
                               },
                               "value": {
                                 "type": "integer"
@@ -17986,7 +18060,8 @@
         "rust": "authors().list",
         "java": "authors().list",
         "ruby": "authors.list",
-        "php": "authors->list"
+        "php": "authors->list",
+        "swift": "authors.list"
       },
       "options": {
         "properties": {
@@ -18057,7 +18132,8 @@
         "rust": "authors().retrieve",
         "java": "authors().retrieve",
         "ruby": "authors.retrieve",
-        "php": "authors->retrieve"
+        "php": "authors->retrieve",
+        "swift": "authors.retrieve"
       },
       "options": {
         "properties": {
@@ -18087,7 +18163,8 @@
         "rust": "authors().update",
         "java": "authors().update",
         "ruby": "authors.update",
-        "php": "authors->update"
+        "php": "authors->update",
+        "swift": "authors.update"
       },
       "options": {
         "properties": {
@@ -18162,7 +18239,8 @@
         "rust": "authors().delete",
         "java": "authors().delete",
         "ruby": "authors.delete",
-        "php": "authors->delete"
+        "php": "authors->delete",
+        "swift": "authors.delete"
       },
       "options": {
         "properties": {
@@ -18190,7 +18268,8 @@
         "rust": "authors().list_signals",
         "java": "authors().listSignals",
         "ruby": "authors.list_signals",
-        "php": "authors->listSignals"
+        "php": "authors->listSignals",
+        "swift": "authors.listSignals"
       },
       "options": {
         "properties": {
@@ -18266,7 +18345,8 @@
         "rust": "sites().list_authors",
         "java": "sites().listAuthors",
         "ruby": "sites.list_authors",
-        "php": "sites->listAuthors"
+        "php": "sites->listAuthors",
+        "swift": "sites.listAuthors"
       },
       "options": {
         "properties": {
@@ -18339,7 +18419,8 @@
         "rust": "authors().export",
         "java": "authors().export",
         "ruby": "authors.export",
-        "php": "authors->export"
+        "php": "authors->export",
+        "swift": "authors.export"
       },
       "options": {
         "properties": {
@@ -18391,6 +18472,12 @@
                 "body": {
                   "type": "string"
                 },
+                "attachments": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/definitions/shared.66"
+                  }
+                },
                 "status": {
                   "type": "string",
                   "enum": [
@@ -18421,6 +18508,7 @@
                 "threadUrl",
                 "parentId",
                 "body",
+                "attachments",
                 "status",
                 "createdAt",
                 "editedAt"
@@ -18466,7 +18554,8 @@
         "rust": "authors().delete_avatar",
         "java": "authors().deleteAvatar",
         "ruby": "authors.delete_avatar",
-        "php": "authors->deleteAvatar"
+        "php": "authors->deleteAvatar",
+        "swift": "authors.deleteAvatar"
       },
       "options": {
         "properties": {
@@ -18496,7 +18585,8 @@
         "rust": "authors().update_profile",
         "java": "authors().updateProfile",
         "ruby": "authors.update_profile",
-        "php": "authors->updateProfile"
+        "php": "authors->updateProfile",
+        "swift": "authors.updateProfile"
       },
       "options": {
         "properties": {
@@ -18533,7 +18623,8 @@
         "rust": "authors().end_sessions",
         "java": "authors().endSessions",
         "ruby": "authors.end_sessions",
-        "php": "authors->endSessions"
+        "php": "authors->endSessions",
+        "swift": "authors.endSessions"
       },
       "options": {
         "properties": {
@@ -18561,7 +18652,8 @@
         "rust": "sites().list",
         "java": "sites().list",
         "ruby": "sites.list",
-        "php": "sites->list"
+        "php": "sites->list",
+        "swift": "sites.list"
       },
       "options": {
         "properties": {
@@ -18587,7 +18679,7 @@
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/definitions/shared.66"
+              "$ref": "#/definitions/shared.67"
             }
           },
           "nextCursor": {
@@ -18618,7 +18710,8 @@
         "rust": "sites().create",
         "java": "sites().create",
         "ruby": "sites.create",
-        "php": "sites->create"
+        "php": "sites->create",
+        "swift": "sites.create"
       },
       "options": {
         "properties": {
@@ -18670,13 +18763,13 @@
           "comments": {
             "location": "body",
             "schema": {
-              "$ref": "#/definitions/shared.69"
+              "$ref": "#/definitions/shared.70"
             }
           },
           "theme": {
             "location": "body",
             "schema": {
-              "$ref": "#/definitions/shared.70"
+              "$ref": "#/definitions/shared.71"
             }
           }
         },
@@ -18687,7 +18780,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.66"
+        "$ref": "#/definitions/shared.67"
       }
     },
     {
@@ -18700,7 +18793,8 @@
         "rust": "sites().retrieve",
         "java": "sites().retrieve",
         "ruby": "sites.retrieve",
-        "php": "sites->retrieve"
+        "php": "sites->retrieve",
+        "swift": "sites.retrieve"
       },
       "options": {
         "properties": {
@@ -18717,7 +18811,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.66"
+        "$ref": "#/definitions/shared.67"
       }
     },
     {
@@ -18730,7 +18824,8 @@
         "rust": "sites().update",
         "java": "sites().update",
         "ruby": "sites.update",
-        "php": "sites->update"
+        "php": "sites->update",
+        "swift": "sites.update"
       },
       "options": {
         "properties": {
@@ -18788,13 +18883,13 @@
           "comments": {
             "location": "body",
             "schema": {
-              "$ref": "#/definitions/shared.69"
+              "$ref": "#/definitions/shared.70"
             }
           },
           "theme": {
             "location": "body",
             "schema": {
-              "$ref": "#/definitions/shared.70"
+              "$ref": "#/definitions/shared.71"
             }
           },
           "revision": {
@@ -18810,7 +18905,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.66"
+        "$ref": "#/definitions/shared.67"
       }
     },
     {
@@ -18823,7 +18918,8 @@
         "rust": "sites().delete",
         "java": "sites().delete",
         "ruby": "sites.delete",
-        "php": "sites->delete"
+        "php": "sites->delete",
+        "swift": "sites.delete"
       },
       "options": {
         "properties": {
@@ -18851,7 +18947,8 @@
         "rust": "sites().create_picker_token",
         "java": "sites().createPickerToken",
         "ruby": "sites.create_picker_token",
-        "php": "sites->createPickerToken"
+        "php": "sites->createPickerToken",
+        "swift": "sites.createPickerToken"
       },
       "options": {
         "properties": {
@@ -18912,7 +19009,8 @@
         "rust": "comment_threads().list",
         "java": "commentThreads().list",
         "ruby": "comment_threads.list",
-        "php": "commentThreads->list"
+        "php": "commentThreads->list",
+        "swift": "commentThreads.list"
       },
       "options": {
         "properties": {
@@ -18962,7 +19060,7 @@
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/definitions/shared.71"
+              "$ref": "#/definitions/shared.72"
             }
           },
           "nextCursor": {
@@ -18993,7 +19091,8 @@
         "rust": "comment_threads().retrieve",
         "java": "commentThreads().retrieve",
         "ruby": "comment_threads.retrieve",
-        "php": "commentThreads->retrieve"
+        "php": "commentThreads->retrieve",
+        "swift": "commentThreads.retrieve"
       },
       "options": {
         "properties": {
@@ -19010,7 +19109,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.71"
+        "$ref": "#/definitions/shared.72"
       }
     },
     {
@@ -19023,7 +19122,8 @@
         "rust": "comment_threads().update",
         "java": "commentThreads().update",
         "ruby": "comment_threads.update",
-        "php": "commentThreads->update"
+        "php": "commentThreads->update",
+        "swift": "commentThreads.update"
       },
       "options": {
         "properties": {
@@ -19094,7 +19194,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.71"
+        "$ref": "#/definitions/shared.72"
       }
     },
     {
@@ -19107,7 +19207,8 @@
         "rust": "comments().list",
         "java": "comments().list",
         "ruby": "comments.list",
-        "php": "comments->list"
+        "php": "comments->list",
+        "swift": "comments.list"
       },
       "options": {
         "properties": {
@@ -19166,7 +19267,7 @@
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/definitions/shared.72"
+              "$ref": "#/definitions/shared.73"
             }
           },
           "nextCursor": {
@@ -19197,7 +19298,8 @@
         "rust": "comments().retrieve",
         "java": "comments().retrieve",
         "ruby": "comments.retrieve",
-        "php": "comments->retrieve"
+        "php": "comments->retrieve",
+        "swift": "comments.retrieve"
       },
       "options": {
         "properties": {
@@ -19214,7 +19316,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.72"
+        "$ref": "#/definitions/shared.73"
       }
     },
     {
@@ -19227,7 +19329,8 @@
         "rust": "comments().update",
         "java": "comments().update",
         "ruby": "comments.update",
-        "php": "comments->update"
+        "php": "comments->update",
+        "swift": "comments.update"
       },
       "options": {
         "properties": {
@@ -19260,7 +19363,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.72"
+        "$ref": "#/definitions/shared.73"
       }
     },
     {
@@ -19273,7 +19376,8 @@
         "rust": "sites().import_comments",
         "java": "sites().importComments",
         "ruby": "sites.import_comments",
-        "php": "sites->importComments"
+        "php": "sites->importComments",
+        "swift": "sites.importComments"
       },
       "options": {
         "properties": {
@@ -19381,6 +19485,21 @@
                       "removed",
                       "deleted"
                     ]
+                  },
+                  "attachments": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "url": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "url"
+                      ],
+                      "additionalProperties": false
+                    }
                   }
                 },
                 "required": [
@@ -19464,7 +19583,8 @@
         "rust": "domains().list",
         "java": "domains().list",
         "ruby": "domains.list",
-        "php": "domains->list"
+        "php": "domains->list",
+        "swift": "domains.list"
       },
       "options": {
         "properties": {
@@ -19481,225 +19601,6 @@
             }
           },
           "siteId": {
-            "location": "query",
-            "schema": {
-              "type": "string"
-            }
-          }
-        },
-        "required": [],
-        "clientOptions": []
-      },
-      "result": {
-        "type": "object",
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/definitions/shared.73"
-            }
-          },
-          "nextCursor": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "hasMore": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "items",
-          "nextCursor",
-          "hasMore"
-        ],
-        "additionalProperties": false
-      }
-    },
-    {
-      "id": "domains.create",
-      "method": "POST",
-      "names": {
-        "javascript": "domains.create",
-        "python": "domains.create",
-        "go": "Domains.Create",
-        "rust": "domains().create",
-        "java": "domains().create",
-        "ruby": "domains.create",
-        "php": "domains->create"
-      },
-      "options": {
-        "properties": {
-          "hostname": {
-            "location": "body",
-            "schema": {
-              "type": "string"
-            }
-          },
-          "siteId": {
-            "location": "body",
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            }
-          },
-          "cloudinaryPaths": {
-            "location": "body",
-            "schema": {
-              "type": "boolean"
-            }
-          }
-        },
-        "required": [
-          "hostname"
-        ],
-        "clientOptions": []
-      },
-      "result": {
-        "$ref": "#/definitions/shared.73"
-      }
-    },
-    {
-      "id": "domains.retrieve",
-      "method": "GET",
-      "names": {
-        "javascript": "domains.retrieve",
-        "python": "domains.retrieve",
-        "go": "Domains.Retrieve",
-        "rust": "domains().retrieve",
-        "java": "domains().retrieve",
-        "ruby": "domains.retrieve",
-        "php": "domains->retrieve"
-      },
-      "options": {
-        "properties": {
-          "domainId": {
-            "location": "params",
-            "schema": {
-              "type": "string"
-            }
-          }
-        },
-        "required": [
-          "domainId"
-        ],
-        "clientOptions": []
-      },
-      "result": {
-        "$ref": "#/definitions/shared.73"
-      }
-    },
-    {
-      "id": "domains.update",
-      "method": "PATCH",
-      "names": {
-        "javascript": "domains.update",
-        "python": "domains.update",
-        "go": "Domains.Update",
-        "rust": "domains().update",
-        "java": "domains().update",
-        "ruby": "domains.update",
-        "php": "domains->update"
-      },
-      "options": {
-        "properties": {
-          "domainId": {
-            "location": "params",
-            "schema": {
-              "type": "string"
-            }
-          },
-          "siteId": {
-            "location": "body",
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            }
-          },
-          "cloudinaryPaths": {
-            "location": "body",
-            "schema": {
-              "type": "boolean"
-            }
-          }
-        },
-        "required": [
-          "domainId"
-        ],
-        "clientOptions": []
-      },
-      "result": {
-        "$ref": "#/definitions/shared.73"
-      }
-    },
-    {
-      "id": "domains.delete",
-      "method": "DELETE",
-      "names": {
-        "javascript": "domains.delete",
-        "python": "domains.delete",
-        "go": "Domains.Delete",
-        "rust": "domains().delete",
-        "java": "domains().delete",
-        "ruby": "domains.delete",
-        "php": "domains->delete"
-      },
-      "options": {
-        "properties": {
-          "domainId": {
-            "location": "params",
-            "schema": {
-              "type": "string"
-            }
-          }
-        },
-        "required": [
-          "domainId"
-        ],
-        "clientOptions": []
-      },
-      "result": null
-    },
-    {
-      "id": "hashLists.list",
-      "method": "GET",
-      "names": {
-        "javascript": "hashLists.list",
-        "python": "hash_lists.list",
-        "go": "HashLists.List",
-        "rust": "hash_lists().list",
-        "java": "hashLists().list",
-        "ruby": "hash_lists.list",
-        "php": "hashLists->list"
-      },
-      "options": {
-        "properties": {
-          "cursor": {
-            "location": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          "pageSize": {
-            "location": "query",
-            "schema": {
-              "type": "integer"
-            }
-          },
-          "sort": {
             "location": "query",
             "schema": {
               "type": "string"
@@ -19737,6 +19638,230 @@
       }
     },
     {
+      "id": "domains.create",
+      "method": "POST",
+      "names": {
+        "javascript": "domains.create",
+        "python": "domains.create",
+        "go": "Domains.Create",
+        "rust": "domains().create",
+        "java": "domains().create",
+        "ruby": "domains.create",
+        "php": "domains->create",
+        "swift": "domains.create"
+      },
+      "options": {
+        "properties": {
+          "hostname": {
+            "location": "body",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "siteId": {
+            "location": "body",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "cloudinaryPaths": {
+            "location": "body",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        },
+        "required": [
+          "hostname"
+        ],
+        "clientOptions": []
+      },
+      "result": {
+        "$ref": "#/definitions/shared.74"
+      }
+    },
+    {
+      "id": "domains.retrieve",
+      "method": "GET",
+      "names": {
+        "javascript": "domains.retrieve",
+        "python": "domains.retrieve",
+        "go": "Domains.Retrieve",
+        "rust": "domains().retrieve",
+        "java": "domains().retrieve",
+        "ruby": "domains.retrieve",
+        "php": "domains->retrieve",
+        "swift": "domains.retrieve"
+      },
+      "options": {
+        "properties": {
+          "domainId": {
+            "location": "params",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "domainId"
+        ],
+        "clientOptions": []
+      },
+      "result": {
+        "$ref": "#/definitions/shared.74"
+      }
+    },
+    {
+      "id": "domains.update",
+      "method": "PATCH",
+      "names": {
+        "javascript": "domains.update",
+        "python": "domains.update",
+        "go": "Domains.Update",
+        "rust": "domains().update",
+        "java": "domains().update",
+        "ruby": "domains.update",
+        "php": "domains->update",
+        "swift": "domains.update"
+      },
+      "options": {
+        "properties": {
+          "domainId": {
+            "location": "params",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "siteId": {
+            "location": "body",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "cloudinaryPaths": {
+            "location": "body",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        },
+        "required": [
+          "domainId"
+        ],
+        "clientOptions": []
+      },
+      "result": {
+        "$ref": "#/definitions/shared.74"
+      }
+    },
+    {
+      "id": "domains.delete",
+      "method": "DELETE",
+      "names": {
+        "javascript": "domains.delete",
+        "python": "domains.delete",
+        "go": "Domains.Delete",
+        "rust": "domains().delete",
+        "java": "domains().delete",
+        "ruby": "domains.delete",
+        "php": "domains->delete",
+        "swift": "domains.delete"
+      },
+      "options": {
+        "properties": {
+          "domainId": {
+            "location": "params",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "domainId"
+        ],
+        "clientOptions": []
+      },
+      "result": null
+    },
+    {
+      "id": "hashLists.list",
+      "method": "GET",
+      "names": {
+        "javascript": "hashLists.list",
+        "python": "hash_lists.list",
+        "go": "HashLists.List",
+        "rust": "hash_lists().list",
+        "java": "hashLists().list",
+        "ruby": "hash_lists.list",
+        "php": "hashLists->list",
+        "swift": "hashLists.list"
+      },
+      "options": {
+        "properties": {
+          "cursor": {
+            "location": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          "pageSize": {
+            "location": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          "sort": {
+            "location": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [],
+        "clientOptions": []
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/definitions/shared.75"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hasMore": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor",
+          "hasMore"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
       "id": "hashLists.retrieve",
       "method": "GET",
       "names": {
@@ -19746,7 +19871,8 @@
         "rust": "hash_lists().retrieve",
         "java": "hashLists().retrieve",
         "ruby": "hash_lists.retrieve",
-        "php": "hashLists->retrieve"
+        "php": "hashLists->retrieve",
+        "swift": "hashLists.retrieve"
       },
       "options": {
         "properties": {
@@ -19763,7 +19889,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.74"
+        "$ref": "#/definitions/shared.75"
       }
     },
     {
@@ -19776,7 +19902,8 @@
         "rust": "hash_lists().create",
         "java": "hashLists().create",
         "ruby": "hash_lists.create",
-        "php": "hashLists->create"
+        "php": "hashLists->create",
+        "swift": "hashLists.create"
       },
       "options": {
         "properties": {
@@ -19813,7 +19940,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.74"
+        "$ref": "#/definitions/shared.75"
       }
     },
     {
@@ -19826,7 +19953,8 @@
         "rust": "hash_lists().update",
         "java": "hashLists().update",
         "ruby": "hash_lists.update",
-        "php": "hashLists->update"
+        "php": "hashLists->update",
+        "swift": "hashLists.update"
       },
       "options": {
         "properties": {
@@ -19868,7 +19996,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.74"
+        "$ref": "#/definitions/shared.75"
       }
     },
     {
@@ -19881,7 +20009,8 @@
         "rust": "hash_lists().delete",
         "java": "hashLists().delete",
         "ruby": "hash_lists.delete",
-        "php": "hashLists->delete"
+        "php": "hashLists->delete",
+        "swift": "hashLists.delete"
       },
       "options": {
         "properties": {
@@ -19909,7 +20038,8 @@
         "rust": "hash_lists().list_entries",
         "java": "hashLists().listEntries",
         "ruby": "hash_lists.list_entries",
-        "php": "hashLists->listEntries"
+        "php": "hashLists->listEntries",
+        "swift": "hashLists.listEntries"
       },
       "options": {
         "properties": {
@@ -19949,7 +20079,7 @@
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/definitions/shared.75"
+              "$ref": "#/definitions/shared.76"
             }
           },
           "nextCursor": {
@@ -19980,7 +20110,8 @@
         "rust": "hash_lists().add_entry",
         "java": "hashLists().addEntry",
         "ruby": "hash_lists.add_entry",
-        "php": "hashLists->addEntry"
+        "php": "hashLists->addEntry",
+        "swift": "hashLists.addEntry"
       },
       "options": {
         "properties": {
@@ -20031,7 +20162,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.75"
+        "$ref": "#/definitions/shared.76"
       }
     },
     {
@@ -20044,7 +20175,8 @@
         "rust": "hash_lists().remove_entry",
         "java": "hashLists().removeEntry",
         "ruby": "hash_lists.remove_entry",
-        "php": "hashLists->removeEntry"
+        "php": "hashLists->removeEntry",
+        "swift": "hashLists.removeEntry"
       },
       "options": {
         "properties": {
@@ -20072,7 +20204,8 @@
         "rust": "policies().list",
         "java": "policies().list",
         "ruby": "policies.list",
-        "php": "policies->list"
+        "php": "policies->list",
+        "swift": "policies.list"
       },
       "options": {
         "properties": {
@@ -20104,7 +20237,7 @@
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/definitions/shared.76"
+              "$ref": "#/definitions/shared.77"
             }
           },
           "nextCursor": {
@@ -20135,7 +20268,8 @@
         "rust": "policies().retrieve",
         "java": "policies().retrieve",
         "ruby": "policies.retrieve",
-        "php": "policies->retrieve"
+        "php": "policies->retrieve",
+        "swift": "policies.retrieve"
       },
       "options": {
         "properties": {
@@ -20152,7 +20286,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.76"
+        "$ref": "#/definitions/shared.77"
       }
     },
     {
@@ -20165,7 +20299,8 @@
         "rust": "policies().create",
         "java": "policies().create",
         "ruby": "policies.create",
-        "php": "policies->create"
+        "php": "policies->create",
+        "swift": "policies.create"
       },
       "options": {
         "properties": {
@@ -20184,7 +20319,7 @@
           "settings": {
             "location": "body",
             "schema": {
-              "$ref": "#/definitions/shared.77"
+              "$ref": "#/definitions/shared.78"
             }
           },
           "presetId": {
@@ -20204,7 +20339,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.76"
+        "$ref": "#/definitions/shared.77"
       }
     },
     {
@@ -20217,7 +20352,8 @@
         "rust": "policies().update",
         "java": "policies().update",
         "ruby": "policies.update",
-        "php": "policies->update"
+        "php": "policies->update",
+        "swift": "policies.update"
       },
       "options": {
         "properties": {
@@ -20258,7 +20394,7 @@
                         "sexual": {
                           "anyOf": [
                             {
-                              "$ref": "#/definitions/shared.81"
+                              "$ref": "#/definitions/shared.82"
                             },
                             {
                               "type": "null"
@@ -20268,7 +20404,7 @@
                         "violence": {
                           "anyOf": [
                             {
-                              "$ref": "#/definitions/shared.81"
+                              "$ref": "#/definitions/shared.82"
                             },
                             {
                               "type": "null"
@@ -20278,7 +20414,7 @@
                         "self-harm": {
                           "anyOf": [
                             {
-                              "$ref": "#/definitions/shared.81"
+                              "$ref": "#/definitions/shared.82"
                             },
                             {
                               "type": "null"
@@ -20288,7 +20424,7 @@
                         "harassment": {
                           "anyOf": [
                             {
-                              "$ref": "#/definitions/shared.81"
+                              "$ref": "#/definitions/shared.82"
                             },
                             {
                               "type": "null"
@@ -20298,7 +20434,7 @@
                         "hate": {
                           "anyOf": [
                             {
-                              "$ref": "#/definitions/shared.81"
+                              "$ref": "#/definitions/shared.82"
                             },
                             {
                               "type": "null"
@@ -20308,7 +20444,7 @@
                         "criminal-activity": {
                           "anyOf": [
                             {
-                              "$ref": "#/definitions/shared.81"
+                              "$ref": "#/definitions/shared.82"
                             },
                             {
                               "type": "null"
@@ -20318,7 +20454,7 @@
                         "personal-information": {
                           "anyOf": [
                             {
-                              "$ref": "#/definitions/shared.81"
+                              "$ref": "#/definitions/shared.82"
                             },
                             {
                               "type": "null"
@@ -20328,7 +20464,7 @@
                         "profanity": {
                           "anyOf": [
                             {
-                              "$ref": "#/definitions/shared.81"
+                              "$ref": "#/definitions/shared.82"
                             },
                             {
                               "type": "null"
@@ -20338,7 +20474,7 @@
                         "spam": {
                           "anyOf": [
                             {
-                              "$ref": "#/definitions/shared.81"
+                              "$ref": "#/definitions/shared.82"
                             },
                             {
                               "type": "null"
@@ -20365,7 +20501,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.76"
+        "$ref": "#/definitions/shared.77"
       }
     },
     {
@@ -20378,7 +20514,8 @@
         "rust": "policies().reset",
         "java": "policies().reset",
         "ruby": "policies.reset",
-        "php": "policies->reset"
+        "php": "policies->reset",
+        "swift": "policies.reset"
       },
       "options": {
         "properties": {
@@ -20409,7 +20546,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.76"
+        "$ref": "#/definitions/shared.77"
       }
     },
     {
@@ -20422,7 +20559,8 @@
         "rust": "policies().upgrade",
         "java": "policies().upgrade",
         "ruby": "policies.upgrade",
-        "php": "policies->upgrade"
+        "php": "policies->upgrade",
+        "swift": "policies.upgrade"
       },
       "options": {
         "properties": {
@@ -20453,7 +20591,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.76"
+        "$ref": "#/definitions/shared.77"
       }
     },
     {
@@ -20466,7 +20604,8 @@
         "rust": "policies().set_automatic_updates",
         "java": "policies().setAutomaticUpdates",
         "ruby": "policies.set_automatic_updates",
-        "php": "policies->setAutomaticUpdates"
+        "php": "policies->setAutomaticUpdates",
+        "swift": "policies.setAutomaticUpdates"
       },
       "options": {
         "properties": {
@@ -20504,7 +20643,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.76"
+        "$ref": "#/definitions/shared.77"
       }
     },
     {
@@ -20517,7 +20656,8 @@
         "rust": "policies().delete",
         "java": "policies().delete",
         "ruby": "policies.delete",
-        "php": "policies->delete"
+        "php": "policies->delete",
+        "swift": "policies.delete"
       },
       "options": {
         "properties": {
@@ -20545,7 +20685,8 @@
         "rust": "policies().retrieve_assigned",
         "java": "policies().retrieveAssigned",
         "ruby": "policies.retrieve_assigned",
-        "php": "policies->retrieveAssigned"
+        "php": "policies->retrieveAssigned",
+        "swift": "policies.retrieveAssigned"
       },
       "options": {
         "properties": {},
@@ -20553,7 +20694,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.76"
+        "$ref": "#/definitions/shared.77"
       }
     },
     {
@@ -20566,7 +20707,8 @@
         "rust": "policies().assign",
         "java": "policies().assign",
         "ruby": "policies.assign",
-        "php": "policies->assign"
+        "php": "policies->assign",
+        "swift": "policies.assign"
       },
       "options": {
         "properties": {
@@ -20583,7 +20725,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.76"
+        "$ref": "#/definitions/shared.77"
       }
     },
     {
@@ -20596,7 +20738,8 @@
         "rust": "uploaders().list",
         "java": "uploaders().list",
         "ruby": "uploaders.list",
-        "php": "uploaders->list"
+        "php": "uploaders->list",
+        "swift": "uploaders.list"
       },
       "options": {
         "properties": {
@@ -20629,7 +20772,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.82"
+        "$ref": "#/definitions/shared.83"
       }
     },
     {
@@ -20642,7 +20785,8 @@
         "rust": "sites().list_uploaders",
         "java": "sites().listUploaders",
         "ruby": "sites.list_uploaders",
-        "php": "sites->listUploaders"
+        "php": "sites->listUploaders",
+        "swift": "sites.listUploaders"
       },
       "options": {
         "properties": {
@@ -20677,7 +20821,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.82"
+        "$ref": "#/definitions/shared.83"
       }
     },
     {
@@ -20690,7 +20834,8 @@
         "rust": "uploaders().ensure",
         "java": "uploaders().ensure",
         "ruby": "uploaders.ensure",
-        "php": "uploaders->ensure"
+        "php": "uploaders->ensure",
+        "swift": "uploaders.ensure"
       },
       "options": {
         "properties": {
@@ -20776,7 +20921,7 @@
                   "processingOptions": {
                     "anyOf": [
                       {
-                        "$ref": "#/definitions/shared.84"
+                        "$ref": "#/definitions/shared.85"
                       },
                       {
                         "type": "null"
@@ -20821,7 +20966,7 @@
           "uploaders": {
             "type": "array",
             "items": {
-              "$ref": "#/definitions/shared.83"
+              "$ref": "#/definitions/shared.84"
             }
           }
         },
@@ -20841,7 +20986,8 @@
         "rust": "uploaders().delete",
         "java": "uploaders().delete",
         "ruby": "uploaders.delete",
-        "php": "uploaders->delete"
+        "php": "uploaders->delete",
+        "swift": "uploaders.delete"
       },
       "options": {
         "properties": {
@@ -20869,7 +21015,8 @@
         "rust": "sites().list_assets",
         "java": "sites().listAssets",
         "ruby": "sites.list_assets",
-        "php": "sites->listAssets"
+        "php": "sites->listAssets",
+        "swift": "sites.listAssets"
       },
       "options": {
         "properties": {
@@ -21237,7 +21384,8 @@
         "rust": "project_settings().get",
         "java": "projectSettings().get",
         "ruby": "project_settings.get",
-        "php": "projectSettings->get"
+        "php": "projectSettings->get",
+        "swift": "projectSettings.get"
       },
       "options": {
         "properties": {},
@@ -21245,7 +21393,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.86"
+        "$ref": "#/definitions/shared.87"
       }
     },
     {
@@ -21258,7 +21406,8 @@
         "rust": "project_settings().update",
         "java": "projectSettings().update",
         "ruby": "project_settings.update",
-        "php": "projectSettings->update"
+        "php": "projectSettings->update",
+        "swift": "projectSettings.update"
       },
       "options": {
         "properties": {
@@ -21324,7 +21473,7 @@
                   ]
                 },
                 "unsignedTransforms": {
-                  "$ref": "#/definitions/shared.88"
+                  "$ref": "#/definitions/shared.89"
                 },
                 "humanReview": {
                   "type": "object",
@@ -21345,10 +21494,10 @@
                   "additionalProperties": false
                 },
                 "authorRules": {
-                  "$ref": "#/definitions/shared.90"
+                  "$ref": "#/definitions/shared.91"
                 },
                 "authorSignals": {
-                  "$ref": "#/definitions/shared.91"
+                  "$ref": "#/definitions/shared.92"
                 }
               },
               "additionalProperties": false
@@ -21367,7 +21516,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.86"
+        "$ref": "#/definitions/shared.87"
       }
     },
     {
@@ -21380,7 +21529,8 @@
         "rust": "project_settings().patch",
         "java": "projectSettings().patch",
         "ruby": "project_settings.patch",
-        "php": "projectSettings->patch"
+        "php": "projectSettings->patch",
+        "swift": "projectSettings.patch"
       },
       "options": {
         "properties": {
@@ -21809,7 +21959,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.86"
+        "$ref": "#/definitions/shared.87"
       }
     },
     {
@@ -21822,7 +21972,8 @@
         "rust": "metadata_fields().list",
         "java": "metadataFields().list",
         "ruby": "metadata_fields.list",
-        "php": "metadataFields->list"
+        "php": "metadataFields->list",
+        "swift": "metadataFields.list"
       },
       "options": {
         "properties": {},
@@ -21830,7 +21981,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.94"
+        "$ref": "#/definitions/shared.95"
       }
     },
     {
@@ -21843,7 +21994,8 @@
         "rust": "metadata_fields().ensure",
         "java": "metadataFields().ensure",
         "ruby": "metadata_fields.ensure",
-        "php": "metadataFields->ensure"
+        "php": "metadataFields->ensure",
+        "swift": "metadataFields.ensure"
       },
       "options": {
         "properties": {
@@ -21912,7 +22064,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.94"
+        "$ref": "#/definitions/shared.95"
       }
     },
     {
@@ -21925,7 +22077,8 @@
         "rust": "metadata_fields().delete",
         "java": "metadataFields().delete",
         "ruby": "metadata_fields.delete",
-        "php": "metadataFields->delete"
+        "php": "metadataFields->delete",
+        "swift": "metadataFields.delete"
       },
       "options": {
         "properties": {
@@ -21959,7 +22112,8 @@
         "rust": "cdn().sign_asset_url",
         "java": "cdn().signAssetUrl",
         "ruby": "cdn.sign_asset_url",
-        "php": "cdn->signAssetUrl"
+        "php": "cdn->signAssetUrl",
+        "swift": "cdn.signAssetUrl"
       },
       "options": {
         "properties": {
@@ -26325,7 +26479,35 @@
       ],
       "additionalProperties": false
     },
-    "shared.67": {
+    "shared.66": {
+      "type": "object",
+      "properties": {
+        "assetId": {
+          "type": "string"
+        },
+        "type": {
+          "type": "string",
+          "enum": [
+            "image",
+            "video"
+          ]
+        },
+        "url": {
+          "type": "string"
+        },
+        "previewUrl": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "assetId",
+        "type",
+        "url",
+        "previewUrl"
+      ],
+      "additionalProperties": false
+    },
+    "shared.68": {
       "type": "object",
       "properties": {
         "enabled": {
@@ -26375,6 +26557,9 @@
         "avatarUploads": {
           "type": "boolean"
         },
+        "attachments": {
+          "type": "boolean"
+        },
         "closeAfterDays": {
           "anyOf": [
             {
@@ -26398,12 +26583,13 @@
         "reactions",
         "replyEmails",
         "avatarUploads",
+        "attachments",
         "closeAfterDays",
         "branding"
       ],
       "additionalProperties": false
     },
-    "shared.68": {
+    "shared.69": {
       "type": "object",
       "properties": {
         "colorScheme": {
@@ -26475,7 +26661,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.66": {
+    "shared.67": {
       "type": "object",
       "properties": {
         "id": {
@@ -26524,11 +26710,21 @@
             }
           ]
         },
+        "attachmentUploaderId": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "comments": {
-          "$ref": "#/definitions/shared.67"
+          "$ref": "#/definitions/shared.68"
         },
         "theme": {
-          "$ref": "#/definitions/shared.68"
+          "$ref": "#/definitions/shared.69"
         },
         "createdAt": {
           "type": "integer"
@@ -26548,6 +26744,7 @@
         "humanCheck",
         "nativeApps",
         "avatarUploaderId",
+        "attachmentUploaderId",
         "comments",
         "theme",
         "createdAt",
@@ -26555,7 +26752,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.69": {
+    "shared.70": {
       "type": "object",
       "properties": {
         "enabled": {
@@ -26605,6 +26802,9 @@
         "avatarUploads": {
           "type": "boolean"
         },
+        "attachments": {
+          "type": "boolean"
+        },
         "closeAfterDays": {
           "anyOf": [
             {
@@ -26621,7 +26821,7 @@
       },
       "additionalProperties": false
     },
-    "shared.70": {
+    "shared.71": {
       "type": "object",
       "properties": {
         "colorScheme": {
@@ -26685,7 +26885,7 @@
       },
       "additionalProperties": false
     },
-    "shared.71": {
+    "shared.72": {
       "type": "object",
       "properties": {
         "id": {
@@ -26778,7 +26978,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.72": {
+    "shared.73": {
       "type": "object",
       "properties": {
         "id": {
@@ -26863,6 +27063,12 @@
             }
           ]
         },
+        "attachments": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/shared.66"
+          }
+        },
         "featured": {
           "type": "boolean"
         },
@@ -26904,6 +27110,7 @@
         "status",
         "removedBy",
         "assetId",
+        "attachments",
         "featured",
         "likes",
         "replyCount",
@@ -26913,7 +27120,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.73": {
+    "shared.74": {
       "type": "object",
       "properties": {
         "id": {
@@ -27033,7 +27240,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.74": {
+    "shared.75": {
       "type": "object",
       "properties": {
         "id": {
@@ -27074,7 +27281,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.75": {
+    "shared.76": {
       "type": "object",
       "properties": {
         "id": {
@@ -27129,7 +27336,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.79": {
+    "shared.80": {
       "type": "object",
       "properties": {
         "allowances": {
@@ -27162,35 +27369,35 @@
       ],
       "additionalProperties": false
     },
-    "shared.78": {
+    "shared.79": {
       "type": "object",
       "properties": {
         "sexual": {
-          "$ref": "#/definitions/shared.79"
+          "$ref": "#/definitions/shared.80"
         },
         "violence": {
-          "$ref": "#/definitions/shared.79"
+          "$ref": "#/definitions/shared.80"
         },
         "self-harm": {
-          "$ref": "#/definitions/shared.79"
+          "$ref": "#/definitions/shared.80"
         },
         "harassment": {
-          "$ref": "#/definitions/shared.79"
+          "$ref": "#/definitions/shared.80"
         },
         "hate": {
-          "$ref": "#/definitions/shared.79"
+          "$ref": "#/definitions/shared.80"
         },
         "criminal-activity": {
-          "$ref": "#/definitions/shared.79"
+          "$ref": "#/definitions/shared.80"
         },
         "personal-information": {
-          "$ref": "#/definitions/shared.79"
+          "$ref": "#/definitions/shared.80"
         },
         "profanity": {
-          "$ref": "#/definitions/shared.79"
+          "$ref": "#/definitions/shared.80"
         },
         "spam": {
-          "$ref": "#/definitions/shared.79"
+          "$ref": "#/definitions/shared.80"
         }
       },
       "required": [
@@ -27206,11 +27413,11 @@
       ],
       "additionalProperties": false
     },
-    "shared.77": {
+    "shared.78": {
       "type": "object",
       "properties": {
         "categorySettings": {
-          "$ref": "#/definitions/shared.78"
+          "$ref": "#/definitions/shared.79"
         }
       },
       "required": [
@@ -27218,7 +27425,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.80": {
+    "shared.81": {
       "type": "object",
       "properties": {
         "id": {
@@ -27253,7 +27460,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.76": {
+    "shared.77": {
       "type": "object",
       "properties": {
         "id": {
@@ -27266,7 +27473,7 @@
           "type": "string"
         },
         "settings": {
-          "$ref": "#/definitions/shared.77"
+          "$ref": "#/definitions/shared.78"
         },
         "revision": {
           "type": "integer"
@@ -27274,7 +27481,7 @@
         "preset": {
           "anyOf": [
             {
-              "$ref": "#/definitions/shared.80"
+              "$ref": "#/definitions/shared.81"
             },
             {
               "type": "null"
@@ -27306,7 +27513,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.81": {
+    "shared.82": {
       "type": "object",
       "properties": {
         "allowances": {
@@ -27355,7 +27562,7 @@
       },
       "additionalProperties": false
     },
-    "shared.85": {
+    "shared.86": {
       "type": "object",
       "properties": {
         "ocr": {
@@ -27478,7 +27685,7 @@
       },
       "additionalProperties": false
     },
-    "shared.84": {
+    "shared.85": {
       "type": "object",
       "properties": {
         "retainContent": {
@@ -27496,7 +27703,7 @@
         "features": {
           "anyOf": [
             {
-              "$ref": "#/definitions/shared.85"
+              "$ref": "#/definitions/shared.86"
             },
             {
               "type": "null"
@@ -27506,7 +27713,7 @@
       },
       "additionalProperties": false
     },
-    "shared.83": {
+    "shared.84": {
       "type": "object",
       "properties": {
         "id": {
@@ -27600,7 +27807,7 @@
         "processingOptions": {
           "anyOf": [
             {
-              "$ref": "#/definitions/shared.84"
+              "$ref": "#/definitions/shared.85"
             },
             {
               "type": "null"
@@ -27646,13 +27853,13 @@
       ],
       "additionalProperties": false
     },
-    "shared.82": {
+    "shared.83": {
       "type": "object",
       "properties": {
         "items": {
           "type": "array",
           "items": {
-            "$ref": "#/definitions/shared.83"
+            "$ref": "#/definitions/shared.84"
           }
         },
         "nextCursor": {
@@ -27672,7 +27879,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.88": {
+    "shared.89": {
       "type": "object",
       "properties": {
         "widths": {
@@ -27694,7 +27901,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.89": {
+    "shared.90": {
       "type": "object",
       "properties": {
         "allowedSamplePercent": {
@@ -27718,7 +27925,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.90": {
+    "shared.91": {
       "type": "object",
       "properties": {
         "enabled": {
@@ -27750,7 +27957,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.92": {
+    "shared.93": {
       "type": "object",
       "properties": {
         "enabled": {
@@ -27782,7 +27989,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.93": {
+    "shared.94": {
       "type": "object",
       "properties": {
         "enabled": {
@@ -27818,14 +28025,14 @@
       ],
       "additionalProperties": false
     },
-    "shared.91": {
+    "shared.92": {
       "type": "object",
       "properties": {
         "velocity": {
-          "$ref": "#/definitions/shared.92"
+          "$ref": "#/definitions/shared.93"
         },
         "repetition": {
-          "$ref": "#/definitions/shared.93"
+          "$ref": "#/definitions/shared.94"
         }
       },
       "required": [
@@ -27834,7 +28041,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.87": {
+    "shared.88": {
       "type": "object",
       "properties": {
         "retainContent": {
@@ -27889,16 +28096,16 @@
           ]
         },
         "unsignedTransforms": {
-          "$ref": "#/definitions/shared.88"
-        },
-        "humanReview": {
           "$ref": "#/definitions/shared.89"
         },
-        "authorRules": {
+        "humanReview": {
           "$ref": "#/definitions/shared.90"
         },
-        "authorSignals": {
+        "authorRules": {
           "$ref": "#/definitions/shared.91"
+        },
+        "authorSignals": {
+          "$ref": "#/definitions/shared.92"
         }
       },
       "required": [
@@ -27917,7 +28124,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.86": {
+    "shared.87": {
       "type": "object",
       "properties": {
         "projectId": {
@@ -27927,7 +28134,7 @@
           "type": "integer"
         },
         "settings": {
-          "$ref": "#/definitions/shared.87"
+          "$ref": "#/definitions/shared.88"
         }
       },
       "required": [
@@ -27937,7 +28144,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.95": {
+    "shared.96": {
       "type": "object",
       "properties": {
         "id": {
@@ -27984,7 +28191,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.94": {
+    "shared.95": {
       "type": "object",
       "properties": {
         "projectId": {
@@ -27996,7 +28203,7 @@
         "fields": {
           "type": "array",
           "items": {
-            "$ref": "#/definitions/shared.95"
+            "$ref": "#/definitions/shared.96"
           }
         }
       },

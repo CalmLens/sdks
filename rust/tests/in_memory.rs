@@ -2567,3 +2567,168 @@ async fn imports_a_guest_by_email_and_refuses_an_author_with_neither() {
         )
     );
 }
+
+/// Comment attachments default off on a site, toggle through `CommentSettingsUpdate`, and
+/// validate up to 4 http(s) URLs on comment imports while returning empty `attachments` lists.
+#[tokio::test]
+async fn comment_attachments_setting_and_import_validation() {
+    let mock = MockServerClient::in_memory(MockOptions::new()).unwrap();
+    let site = mock
+        .sites()
+        .create(CreateSite::new("Blog", Vec::<String>::new()))
+        .await
+        .unwrap();
+    assert!(!site.comments.attachments);
+    assert_eq!(site.attachment_uploader_id, None);
+
+    let updated = mock
+        .sites()
+        .update(
+            UpdateSite::new(&site.id).comments(CommentSettingsUpdate::new().attachments(true)),
+        )
+        .await
+        .unwrap();
+    assert!(updated.comments.attachments);
+    assert_eq!(updated.attachment_uploader_id, None);
+
+    let created_on = mock
+        .sites()
+        .create(
+            CreateSite::new("Photos", Vec::<String>::new())
+                .comments(CommentSettingsUpdate::new().attachments(true)),
+        )
+        .await
+        .unwrap();
+    assert!(created_on.comments.attachments);
+    assert_eq!(created_on.attachment_uploader_id, None);
+
+    let four = vec![
+        CommentImportAttachment::new("https://example.com/1.png"),
+        CommentImportAttachment::new("http://example.com/2.mp4"),
+        CommentImportAttachment::new("https://example.com/3.jpg"),
+        CommentImportAttachment::new("https://example.com/4.webp"),
+    ];
+    let import_line = |id: &str, attachments: Vec<CommentImportAttachment>| {
+        CommentImportLine::new(
+            id,
+            CommentImportThread::new("post-1"),
+            CommentImportAuthor::new("u-1", "Ada"),
+            "Look at these",
+            1_765_000_000_000,
+        )
+        .attachments(attachments)
+    };
+    let imported = mock
+        .sites()
+        .import_comments(ImportComments::new(
+            &site.id,
+            vec![import_line("c1", four.clone())],
+        ))
+        .await
+        .unwrap();
+    assert_eq!(imported.imported, 1);
+
+    let listed = mock
+        .comments()
+        .list(ListComments::new(&site.id))
+        .await
+        .unwrap();
+    assert_eq!(listed.items.len(), 1);
+    assert!(listed.items[0].attachments.is_empty());
+    let retrieved = mock
+        .comments()
+        .retrieve(CommentId::new(&listed.items[0].id))
+        .await
+        .unwrap();
+    assert!(retrieved.attachments.is_empty());
+    let exported = mock
+        .authors()
+        .export(AuthorId::new(&listed.items[0].author.id))
+        .await
+        .unwrap();
+    assert_eq!(exported.comments.len(), 1);
+    assert!(exported.comments[0].attachments.is_empty());
+
+    let expect_issue = |error: calmlens::Error, path: &str, code: ErrorCode| {
+        assert_eq!(error.code(), &ErrorCode::ValidationInvalidRequest);
+        assert_eq!(
+            (
+                &error.details()["issues"][0]["path"],
+                &error.details()["issues"][0]["code"]
+            ),
+            (&json!(path), &json!(code.as_str()))
+        );
+    };
+
+    let mut five = four;
+    five.push(CommentImportAttachment::new("https://example.com/5.png"));
+    let err = mock
+        .sites()
+        .import_comments(ImportComments::new(&site.id, vec![import_line("c2", five)]))
+        .await
+        .unwrap_err();
+    expect_issue(err, "comments.0.attachments", ErrorCode::ValidationTooBig);
+
+    let err = mock
+        .sites()
+        .import_comments(ImportComments::new(
+            &site.id,
+            vec![import_line(
+                "c3",
+                vec![CommentImportAttachment::new("ftp://example.com/1.png")],
+            )],
+        ))
+        .await
+        .unwrap_err();
+    expect_issue(
+        err,
+        "comments.0.attachments.0.url",
+        ErrorCode::ValidationInvalidFormat,
+    );
+
+    let err = mock
+        .request(
+            http::Method::POST,
+            &format!("/sites/{}/comment-imports", site.id),
+            Some(&json!({
+                "comments": [{
+                    "id": "c4",
+                    "thread": { "key": "post-1" },
+                    "author": { "id": "u-1", "name": "Ada" },
+                    "body": "Missing url",
+                    "createdAt": 1_765_000_000_000_u64,
+                    "attachments": [{}],
+                }],
+            })),
+        )
+        .await
+        .unwrap_err();
+    expect_issue(
+        err,
+        "comments.0.attachments.0.url",
+        ErrorCode::ValidationInvalidType,
+    );
+
+    let err = mock
+        .request(
+            http::Method::POST,
+            &format!("/sites/{}/comment-imports", site.id),
+            Some(&json!({
+                "comments": [{
+                    "id": "c5",
+                    "thread": { "key": "post-1" },
+                    "author": { "id": "u-1", "name": "Ada" },
+                    "body": "Null url",
+                    "createdAt": 1_765_000_000_000_u64,
+                    "attachments": [{ "url": null }],
+                }],
+            })),
+        )
+        .await
+        .unwrap_err();
+    expect_issue(
+        err,
+        "comments.0.attachments.0.url",
+        ErrorCode::ValidationInvalidType,
+    );
+}

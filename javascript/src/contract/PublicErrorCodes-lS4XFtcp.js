@@ -890,6 +890,21 @@ const PUBLIC_ERROR_CODES = {
 		defaultMessage: "This site doesn't let readers upload a picture.",
 		status: 403
 	}),
+	COMMENT_ATTACHMENTS_DISABLED: new ErrorCode({
+		id: "comment-attachments/disabled",
+		defaultMessage: "This site doesn't let readers attach pictures or videos to comments.",
+		status: 403
+	}),
+	COMMENT_ATTACHMENTS_NOT_FOUND: new ErrorCode({
+		id: "comment-attachments/not-found",
+		defaultMessage: "Those attachments weren't found. Use the `bundleId` Create Comment Attachments gave the signed-in reader on this site.",
+		status: 404
+	}),
+	COMMENT_ATTACHMENTS_TOO_MANY: new ErrorCode({
+		id: "comment-attachments/too-many",
+		defaultMessage: "A comment can carry at most `details.limit` pictures and videos.",
+		status: 409
+	}),
 	AUTHOR_AVATAR_CHANGED: new ErrorCode({
 		id: "author-avatar/changed",
 		defaultMessage: "The picture changed in the meantime. Reload and try again.",

@@ -5835,6 +5835,8 @@ string_enum! {
         ParentId = "parent-id",
         /// The `comment-count` fact.
         CommentCount = "comment-count",
+        /// The `attachment-count` fact.
+        AttachmentCount = "attachment-count",
         /// The `removed-by` fact.
         RemovedBy = "removed-by",
         /// The `imported` fact.
@@ -8458,6 +8460,9 @@ pub struct ExportedComment {
     pub parent_id: Option<String>,
     /// The text.
     pub body: String,
+    /// Its pictures and videos.
+    #[serde(default)]
+    pub attachments: Vec<CommentAttachment>,
     /// The status.
     pub status: CommentStatus,
     /// Milliseconds since the Unix epoch.
@@ -9155,6 +9160,9 @@ pub struct CommentSettings {
     pub reply_emails: bool,
     /// Whether commenters can upload their own profile picture.
     pub avatar_uploads: bool,
+    /// Whether readers can attach pictures and videos to their comments, up to 4 each.
+    /// Turning it on creates the site's attachment uploader.
+    pub attachments: bool,
     /// Days after a thread's creation when it closes to new comments, or None to keep it open.
     #[serde(default)]
     pub close_after_days: Option<u32>,
@@ -9197,6 +9205,9 @@ pub struct CommentSettingsUpdate {
     /// Whether commenters can upload their own profile picture.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub avatar_uploads: Option<bool>,
+    /// Whether readers can attach pictures and videos to their comments, up to 4 each.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub attachments: Option<bool>,
     /// Days after a thread's creation when it closes, 1 to 3650; `Patch::Null` keeps threads
     /// open.
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
@@ -9248,6 +9259,11 @@ impl CommentSettingsUpdate {
     /// Whether commenters can upload their own profile picture.
     pub fn avatar_uploads(mut self, value: bool) -> Self {
         self.avatar_uploads = Some(value);
+        self
+    }
+    /// Whether readers can attach pictures and videos to their comments, up to 4 each.
+    pub fn attachments(mut self, value: bool) -> Self {
+        self.attachments = Some(value);
         self
     }
     /// Days after a thread's creation when it closes, 1 to 3650.
@@ -9312,6 +9328,10 @@ pub struct Site {
     /// The uploader commenters' profile pictures go through; `None` until the site has one.
     #[serde(default)]
     pub avatar_uploader_id: Option<String>,
+    /// The uploader readers' comment attachments go through, created when
+    /// `comments.attachments` is first turned on; `None` until then.
+    #[serde(default)]
+    pub attachment_uploader_id: Option<String>,
     /// Milliseconds since the Unix epoch.
     pub created_at: u64,
     /// Milliseconds since the Unix epoch.
@@ -10030,6 +10050,25 @@ impl CommentImportAuthor {
     }
 }
 
+/// A picture or video URL to attach to an imported comment.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct CommentImportAttachment {
+    /// Where to fetch the picture or video from (`http://` or `https://`).
+    pub url: String,
+}
+impl CommentImportAttachment {
+    /// An attachment fetched from `url`.
+    pub fn new(url: impl Into<String>) -> Self {
+        Self { url: url.into() }
+    }
+}
+
 /// A comment to import from another comment system.
 #[cfg_attr(
     feature = "strict-contract",
@@ -10051,6 +10090,10 @@ pub struct CommentImportLine {
     pub author: CommentImportAuthor,
     /// The text, up to 5,000 characters.
     pub body: String,
+    /// Up to 4 pictures or videos, fetched from their URLs and moderated with the comment as
+    /// one bundle.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub attachments: Option<Vec<CommentImportAttachment>>,
     /// When it was posted, in milliseconds since the Unix epoch.
     pub created_at: u64,
     /// The status it keeps; `Published` when left out.
@@ -10073,6 +10116,7 @@ impl CommentImportLine {
             thread,
             author,
             body: body.into(),
+            attachments: None,
             created_at,
             status: None,
         }
@@ -10080,6 +10124,14 @@ impl CommentImportLine {
     /// The `id` of the comment it replies to.
     pub fn parent_id(mut self, value: impl Into<String>) -> Self {
         self.parent_id = Patch::Value(value.into());
+        self
+    }
+    /// Pictures or videos (up to 4) to fetch from their URLs and attach to the comment.
+    pub fn attachments(
+        mut self,
+        value: impl IntoIterator<Item = CommentImportAttachment>,
+    ) -> Self {
+        self.attachments = Some(value.into_iter().collect());
         self
     }
     /// The status it keeps.
@@ -10523,6 +10575,37 @@ string_enum! {
     }
 }
 
+string_enum! {
+    /// What a comment attachment can be.
+    CommentAttachmentType {
+        /// A picture.
+        Image = "image",
+        /// A video.
+        Video = "video",
+    }
+}
+
+/// A picture or video attached to a comment.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct CommentAttachment {
+    /// Its upload: a part of the bundle the comment was moderated as.
+    pub asset_id: String,
+    /// The attachment type (`type` on the wire).
+    #[serde(rename = "type")]
+    pub attachment_type: CommentAttachmentType,
+    /// Its CDN URL (`rendered`): the picture, or the video as browser-safe MP4, served once
+    /// the comment's decision allows it.
+    pub url: String,
+    /// Its preview's CDN URL: a smaller picture, or the video's poster frame.
+    pub preview_url: String,
+}
+
 /// A comment's author, as readers see them.
 #[cfg_attr(
     feature = "strict-contract",
@@ -10573,6 +10656,9 @@ pub struct Comment {
     /// The upload that holds its text and attachments for moderation, or None.
     #[serde(default)]
     pub asset_id: Option<String>,
+    /// Its pictures and videos, moderated with its text as one bundle.
+    #[serde(default)]
+    pub attachments: Vec<CommentAttachment>,
     /// Whether a moderator featured it.
     pub featured: bool,
     /// Its likes.

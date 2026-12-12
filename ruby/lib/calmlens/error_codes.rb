@@ -126,6 +126,9 @@ module CalmLens
     COMMENTER_EMAIL_CODE_INVALID = 'commenter/email-code-invalid'
     COMMENTER_RESTRICTED = 'commenter/restricted'
     COMMENTER_AVATAR_UPLOADS_DISABLED = 'commenter-avatar/uploads-disabled'
+    COMMENT_ATTACHMENTS_DISABLED = 'comment-attachments/disabled'
+    COMMENT_ATTACHMENTS_NOT_FOUND = 'comment-attachments/not-found'
+    COMMENT_ATTACHMENTS_TOO_MANY = 'comment-attachments/too-many'
     AUTHOR_AVATAR_CHANGED = 'author-avatar/changed'
     HASH_LIST_NOT_FOUND = 'hash-list/not-found'
     HASH_LIST_ENTRY_NOT_FOUND = 'hash-list-entry/not-found'
@@ -303,6 +306,9 @@ module CalmLens
       'commenter/email-code-invalid' => 400,
       'commenter/restricted' => 403,
       'commenter-avatar/uploads-disabled' => 403,
+      'comment-attachments/disabled' => 403,
+      'comment-attachments/not-found' => 404,
+      'comment-attachments/too-many' => 409,
       'author-avatar/changed' => 409,
       'hash-list/not-found' => 404,
       'hash-list-entry/not-found' => 404,

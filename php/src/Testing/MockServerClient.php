@@ -4224,7 +4224,7 @@ final class MockServerClient
         return ['author' => $author, 'comments' => array_map(fn (array $comment) => [
             'id' => $comment['id'], 'threadKey' => $this->commentThreads[$comment['threadId']]['key'] ?? '',
             'threadUrl' => $this->commentThreads[$comment['threadId']]['url'] ?? null, 'parentId' => $comment['parentId'],
-            'body' => $comment['body'], 'status' => $comment['status'], 'createdAt' => $comment['createdAt'],
+            'body' => $comment['body'], 'attachments' => [], 'status' => $comment['status'], 'createdAt' => $comment['createdAt'],
             'editedAt' => $comment['editedAt']], $comments), 'likes' => []];
     }
 
@@ -4465,6 +4465,7 @@ final class MockServerClient
     private const IMPORT_ID_MAX_LENGTH = 256;
     private const COMMENTER_NAME_MAX_LENGTH = 64;
     private const COMMENT_BODY_MAX_LENGTH = 5000;
+    private const COMMENT_ATTACHMENTS_MAX = 4;
     /** The most lines an import takes, like the API's. */
     private const COMMENT_IMPORT_MAX_LINES = 1000;
     /** The earliest time an imported comment may have (1990), and how far ahead of the clock it may be, like the API's. */
@@ -4475,12 +4476,12 @@ final class MockServerClient
     private const COMMENT_SORTS = ['newest', 'oldest', 'top'];
     /** How a site checks its visitors are people, like the API's. */
     private const HUMAN_CHECK_MODES = ['off', 'invisible', 'always'];
-    private const COMMENT_SETTING_BOOLEANS = ['enabled', 'reactions', 'replyEmails', 'avatarUploads', 'branding'];
+    private const COMMENT_SETTING_BOOLEANS = ['enabled', 'reactions', 'replyEmails', 'avatarUploads', 'attachments', 'branding'];
     private const SITE_THEME_COLORS = ['primary', 'background', 'surface'];
     /** A new site's comments settings, like the API's. */
     private const DEFAULT_COMMENT_SETTINGS = ['enabled' => true, 'signIn' => ['sso' => true, 'email' => true], 'premoderation' => 'off',
         'newCommenterComments' => 3, 'sort' => 'newest', 'reactions' => true, 'replyEmails' => true, 'avatarUploads' => true,
-        'closeAfterDays' => null, 'branding' => true];
+        'attachments' => false, 'closeAfterDays' => null, 'branding' => true];
     /** A new site's theme, like the API's. */
     private const DEFAULT_SITE_THEME = ['colorScheme' => 'auto', 'primary' => null, 'background' => null, 'surface' => null,
         'radius' => null, 'fontFamily' => null];
@@ -4741,8 +4742,27 @@ final class MockServerClient
         foreach ($lines as $index => $value) {
             $path = "comments.$index";
             $line = self::checkObject($value, $path);
-            self::rejectUnknownKeys($line, $path, ['id', 'parentId', 'thread', 'author', 'body', 'createdAt', 'status']);
+            self::rejectUnknownKeys($line, $path, ['id', 'parentId', 'thread', 'author', 'body', 'attachments', 'createdAt', 'status']);
             $id = self::checkSourceId(self::member($line, 'id'), "$path.id");
+            // The mock fetches and moderates no attachments, so it only checks them.
+            if (array_key_exists('attachments', $line)) {
+                $attachments = $line['attachments'];
+                if (!is_array($attachments) || !array_is_list($attachments)) {
+                    self::invalid('validation/invalid-type', "$path.attachments", $attachments);
+                }
+                if (count($attachments) > self::COMMENT_ATTACHMENTS_MAX) {
+                    self::invalid('validation/too-big', "$path.attachments", $attachments);
+                }
+                foreach ($attachments as $at => $attachment) {
+                    $entry = self::checkObject($attachment, "$path.attachments.$at");
+                    self::rejectUnknownKeys($entry, "$path.attachments.$at", ['url']);
+                    $attachmentUrl = self::member($entry, 'url');
+                    if ($attachmentUrl === null || $attachmentUrl === self::absent()) {
+                        self::refuse('validation/invalid-type', "$path.attachments.$at.url", $attachmentUrl);
+                    }
+                    self::checkHttpUrl($attachmentUrl, "$path.attachments.$at.url");
+                }
+            }
             $parentId = ($line['parentId'] ?? null) === null ? null : self::checkSourceId($line['parentId'], "$path.parentId");
             $thread = self::checkObject(self::member($line, 'thread'), "$path.thread");
             self::rejectUnknownKeys($thread, "$path.thread", ['key', 'url', 'title']);
@@ -4848,8 +4868,9 @@ final class MockServerClient
             'defaultFolderId' => $folderId, 'humanCheck' => $humanCheck, 'nativeApps' => $nativeApps,
             'comments' => self::resolveCommentSettings($comments),
             'theme' => array_replace(self::DEFAULT_SITE_THEME, $theme ?? []),
-            // The mock makes no avatar uploader: its readers never have pictures.
-            'avatarUploaderId' => null, 'createdAt' => $now, 'updatedAt' => $now, 'revision' => 1];
+            // The mock makes no avatar or attachment uploader: its readers never have pictures or attachments.
+            'avatarUploaderId' => null, 'attachmentUploaderId' => null, 'createdAt' => $now, 'updatedAt' => $now,
+            'revision' => 1];
         // Like the API, a new site is 201 Created.
         $this->status = 201;
         return $this->sites[$site['id']] = $site;
@@ -5395,7 +5416,8 @@ final class MockServerClient
         return ['id' => $comment['id'], 'siteId' => $comment['siteId'], 'threadId' => $comment['threadId'], 'parentId' => $comment['parentId'],
             'depth' => $comment['depth'], 'author' => ['id' => $comment['commenterId'], 'name' => $commenter['name'] ?? '',
                 'avatarUrl' => null],
-            'body' => $comment['body'], 'status' => $comment['status'], 'removedBy' => $comment['removedBy'], 'assetId' => null,
+            'body' => $comment['body'], 'attachments' => [], 'status' => $comment['status'],
+            'removedBy' => $comment['removedBy'], 'assetId' => null,
             'featured' => $comment['featured'], 'likes' => $comment['likes'], 'replyCount' => $replies, 'source' => $comment['source'],
             'createdAt' => $comment['createdAt'], 'editedAt' => $comment['editedAt']];
     }

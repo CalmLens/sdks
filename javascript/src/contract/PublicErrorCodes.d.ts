@@ -121,6 +121,9 @@ export declare const PUBLIC_ERROR_CODES: {
   readonly COMMENTER_EMAIL_CODE_INVALID: RequestErrorCode;
   readonly COMMENTER_RESTRICTED: RequestErrorCode;
   readonly COMMENTER_AVATAR_UPLOADS_DISABLED: RequestErrorCode;
+  readonly COMMENT_ATTACHMENTS_DISABLED: RequestErrorCode;
+  readonly COMMENT_ATTACHMENTS_NOT_FOUND: RequestErrorCode;
+  readonly COMMENT_ATTACHMENTS_TOO_MANY: RequestErrorCode;
   readonly AUTHOR_AVATAR_CHANGED: RequestErrorCode;
   readonly HASH_LIST_NOT_FOUND: RequestErrorCode;
   readonly HASH_LIST_ENTRY_NOT_FOUND: RequestErrorCode;

@@ -34,6 +34,7 @@ const (
 	importIDMaxLength      = 256
 	commenterNameMaxLength = 64
 	commentBodyMaxLength   = 5000
+	commentAttachmentsMax  = 4
 	commentImportMaxLines  = 1000
 	// commentImportEarliestCreatedAt is the earliest time an imported comment may have (1990), and
 	// commentImportClockSkewMS how far ahead of the clock it may be (Comments.ts).
@@ -56,7 +57,7 @@ var (
 	commentSorts          = []string{"newest", "oldest", "top"}
 	commentStatuses       = []string{"published", "limited", "pending", "removed", "deleted"}
 	siteThemeColors       = []string{"primary", "background", "surface"}
-	commentSettingKeys    = []string{"enabled", "signIn", "premoderation", "newCommenterComments", "sort", "reactions", "replyEmails", "avatarUploads", "closeAfterDays", "branding"}
+	commentSettingKeys    = []string{"enabled", "signIn", "premoderation", "newCommenterComments", "sort", "reactions", "replyEmails", "avatarUploads", "attachments", "closeAfterDays", "branding"}
 	siteThemeKeys         = []string{"colorScheme", "primary", "background", "surface", "radius", "fontFamily"}
 	// newestFirstOrdering is every comments list's order: createdAt, then ID, newest first.
 	newestFirstOrdering = []sortRule{{Field: "createdAt", Direction: sortDescending}, {Field: "id", Direction: sortDescending}}
@@ -66,7 +67,7 @@ var (
 func defaultCommentSettings() calmlens.JSON {
 	return calmlens.JSON{
 		"enabled": true, "signIn": calmlens.JSON{"sso": true, "email": true}, "premoderation": "off",
-		"newCommenterComments": 3, "sort": "newest", "reactions": true, "replyEmails": true, "avatarUploads": true, "closeAfterDays": nil,
+		"newCommenterComments": 3, "sort": "newest", "reactions": true, "replyEmails": true, "avatarUploads": true, "attachments": false, "closeAfterDays": nil,
 		"branding": true,
 	}
 }
@@ -230,7 +231,7 @@ func checkCommentSettings(value any, path string) (calmlens.JSON, error) {
 		return nil, err
 	}
 	checked := maps.Clone(settings)
-	for _, key := range []string{"enabled", "reactions", "replyEmails", "avatarUploads", "branding"} {
+	for _, key := range []string{"enabled", "reactions", "replyEmails", "avatarUploads", "attachments", "branding"} {
 		if setting, ok := settings[key]; ok {
 			if _, isBool := setting.(bool); !isBool {
 				return nil, validation("validation/invalid-type", path+"."+key, setting)
@@ -365,12 +366,39 @@ func checkImportLines(value any, now int64) ([]importLine, error) {
 		if err != nil {
 			return nil, err
 		}
-		if err = rejectUnknownKeys(line, path, []string{"id", "parentId", "thread", "author", "body", "createdAt", "status"}); err != nil {
+		if err = rejectUnknownKeys(line, path, []string{"id", "parentId", "thread", "author", "body", "attachments", "createdAt", "status"}); err != nil {
 			return nil, err
 		}
 		var result importLine
 		if result.id, err = checkSourceID(field(line, "id"), path+".id"); err != nil {
 			return nil, err
+		}
+		// The mock fetches and moderates no attachments, so it only checks them.
+		if attachments, ok := line["attachments"]; ok {
+			list, isSlice := attachments.([]any)
+			if !isSlice {
+				return nil, validation("validation/invalid-type", path+".attachments", attachments)
+			}
+			if len(list) > commentAttachmentsMax {
+				return nil, validation("validation/too-big", path+".attachments", attachments)
+			}
+			for at, attachment := range list {
+				entryPath := path + ".attachments." + strconv.Itoa(at)
+				entry, err := checkObject(attachment, entryPath)
+				if err != nil {
+					return nil, err
+				}
+				if err = rejectUnknownKeys(entry, entryPath, []string{"url"}); err != nil {
+					return nil, err
+				}
+				urlValue := field(entry, "url")
+				if urlValue == absent || urlValue == nil {
+					return nil, validation("validation/invalid-type", entryPath+".url", urlValue)
+				}
+				if _, err = checkHTTPURL(urlValue, entryPath+".url"); err != nil {
+					return nil, err
+				}
+			}
 		}
 		if parent := line["parentId"]; parent != nil {
 			if result.parentID, err = checkSourceID(parent, path+".parentId"); err != nil {
@@ -557,8 +585,8 @@ func (m *MockServerClient) createSite(body calmlens.JSON, now int64) (any, error
 		"id": m.options.CreateID("site"), "projectId": m.options.ProjectID, "name": name, "origins": origins,
 		"defaultFolderId": defaultFolderID, "humanCheck": humanCheck, "nativeApps": nativeApps, "comments": resolveCommentSettings(comments, defaultCommentSettings()),
 		"theme": resolveSiteTheme(theme, defaultSiteTheme()),
-		// The mock makes no avatar uploader: its commenters never have pictures.
-		"avatarUploaderId": nil, "createdAt": now, "updatedAt": now, "revision": int64(1),
+		// The mock makes no avatar or attachment uploader: its commenters never have pictures or attachments.
+		"avatarUploaderId": nil, "attachmentUploaderId": nil, "createdAt": now, "updatedAt": now, "revision": int64(1),
 	}
 	m.DatabaseStorage.Sites[text(site["id"])] = site
 	return site, nil
@@ -986,7 +1014,7 @@ func (m *MockServerClient) toComment(comment calmlens.JSON) calmlens.JSON {
 			replies++
 		}
 	}
-	view := calmlens.JSON{"author": author, "assetId": nil, "replyCount": replies}
+	view := calmlens.JSON{"author": author, "assetId": nil, "attachments": []any{}, "replyCount": replies}
 	for _, key := range []string{"id", "siteId", "threadId", "parentId", "depth", "body", "status", "removedBy", "featured", "likes", "source", "createdAt", "editedAt"} {
 		view[key] = comment[key]
 	}
@@ -1141,7 +1169,7 @@ func (m *MockServerClient) exportAuthor(authorID string) (any, error) {
 		thread := m.DatabaseStorage.CommentThreads[text(comment["threadId"])]
 		comments[i] = calmlens.JSON{
 			"id": comment["id"], "threadKey": text(thread["key"]), "threadUrl": thread["url"], "parentId": comment["parentId"],
-			"body": comment["body"], "status": comment["status"], "createdAt": comment["createdAt"], "editedAt": comment["editedAt"],
+			"body": comment["body"], "attachments": []any{}, "status": comment["status"], "createdAt": comment["createdAt"], "editedAt": comment["editedAt"],
 		}
 	}
 	return calmlens.JSON{"author": m.toAuthor(author, m.authorStrikes()), "comments": comments, "likes": []any{}}, nil

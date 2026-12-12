@@ -17,6 +17,7 @@ use CalmLens\CalmLensObject;
  * @property-read int $depth
  * @property-read CommentAuthor $author
  * @property-read string $body
+ * @property-read list<CommentAttachment> $attachments its pictures and videos, moderated with its text as one bundle
  * @property-read self::STATUS_* $status
  * @property-read null|self::REMOVED_BY_* $removedBy
  * @property-read null|string $assetId
@@ -41,5 +42,6 @@ final class Comment extends CalmLensObject
 
     protected const FIELDS = [
         'author' => CommentAuthor::class,
+        'attachments' => [CommentAttachment::class],
     ];
 }

@@ -65,6 +65,8 @@ module CalmLens
       'Classification::PersonDetection.people' => 'Classification::PersonDetection::Person',
       'Asset.metadata' => 'MetadataItem',
       'Site.comments' => 'CommentSettings',
+      'Comment.attachments' => 'CommentAttachment',
+      'AuthorExport::Comment.attachments' => 'CommentAttachment',
       'Asset::Content.metadata' => 'Asset::Content::FileMetadata',
       'Uploader::ProcessingOptions::Features.ocr' => 'Uploader::ProcessingOptions::Feature'
     }.freeze

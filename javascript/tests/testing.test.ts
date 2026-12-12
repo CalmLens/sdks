@@ -2078,3 +2078,93 @@ describe("MockCalmLensServerClient project settings", () => {
     expect(cleared.settings).toEqual(initial);
   });
 });
+
+describe("MockCalmLensServerClient comment attachments and import validation", () => {
+  it("tracks site comments.attachments setting and validates import line attachments", async () => {
+    const client = createClient({ createId: undefined });
+    const site = await client.sites.create({
+      name: "Bugle",
+      origins: [],
+      comments: { attachments: true },
+    });
+    expect(site.attachmentUploaderId).toBeNull();
+    expect(site.comments.attachments).toBe(true);
+
+    const updated = await client.sites.update({
+      siteId: site.id,
+      comments: { attachments: false },
+    });
+    expect(updated.comments.attachments).toBe(false);
+
+    const baseLine = {
+      id: "imp_1",
+      thread: { key: "article-1" },
+      author: { id: "user-1", name: "Ada" },
+      body: "Hello",
+      createdAt: 1_699_000_000_000,
+    };
+    const imported = await client.sites.importComments({
+      siteId: site.id,
+      comments: [
+        {
+          ...baseLine,
+          attachments: [
+            { url: "https://example.com/1.png" },
+            { url: "http://example.com/2.mp4" },
+            { url: "https://example.com/3.jpg" },
+            { url: "https://example.com/4.webp" },
+          ],
+        },
+      ],
+    });
+    expect(imported.imported).toBe(1);
+
+    const [siteAuthor] = (await client.sites.listAuthors({ siteId: site.id })).items;
+    expect(siteAuthor).toBeDefined();
+    const exported = await client.authors.export({ authorId: siteAuthor!.authorId });
+    expect(exported.comments).toMatchObject([{ body: "Hello", attachments: [] }]);
+
+    const issueFor = (attachments: unknown) =>
+      client.sites
+        .importComments({
+          siteId: site.id,
+          comments: [{ ...baseLine, id: "imp_bad", attachments }] as never,
+        })
+        .catch((error: CalmLensError) => [
+          error.code,
+          (error.details as { issues?: { code: string; path: string }[] })?.issues?.[0],
+        ]);
+
+    expect(await issueFor("not-an-array")).toEqual([
+      "validation/invalid-request",
+      expect.objectContaining({ code: "validation/invalid-type", path: "comments.0.attachments" }),
+    ]);
+    expect(
+      await issueFor([1, 2, 3, 4, 5].map((n) => ({ url: `https://example.com/${n}.png` }))),
+    ).toEqual([
+      "validation/invalid-request",
+      expect.objectContaining({ code: "validation/too-big", path: "comments.0.attachments" }),
+    ]);
+    expect(await issueFor([{}])).toEqual([
+      "validation/invalid-request",
+      expect.objectContaining({
+        code: "validation/invalid-type",
+        path: "comments.0.attachments.0.url",
+      }),
+    ]);
+    expect(await issueFor([{ url: "ftp://example.com/a.png" }])).toEqual([
+      "validation/invalid-request",
+      expect.objectContaining({
+        code: "validation/invalid-format",
+        path: "comments.0.attachments.0.url",
+      }),
+    ]);
+    expect(await issueFor([{ url: "https://example.com/a.png", extra: true }])).toEqual([
+      "validation/invalid-request",
+      expect.objectContaining({
+        code: "validation/unknown-field",
+        path: "comments.0.attachments.0",
+      }),
+    ]);
+  });
+});

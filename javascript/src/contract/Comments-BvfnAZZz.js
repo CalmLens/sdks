@@ -20,6 +20,10 @@ const COMMENTER_NAME_MAX_LENGTH = 64;
 const COMMENT_REPORT_REASON_MAX_LENGTH = 500;
 /** Lines one import request may hold. */
 const COMMENT_IMPORT_MAX_LINES = 1e3;
+/** Pictures and videos one comment may carry. */
+const COMMENT_ATTACHMENTS_MAX = 4;
+/** The largest attachment a reader may upload, in bytes. */
+const COMMENT_ATTACHMENT_MAX_BYTES = 52428800;
 const COMMENT_SORTS = [
 	"newest",
 	"oldest",
@@ -37,6 +41,7 @@ const DEFAULT_COMMENT_SETTINGS = {
 	reactions: true,
 	replyEmails: true,
 	avatarUploads: true,
+	attachments: false,
 	closeAfterDays: null,
 	branding: true
 };
@@ -55,4 +60,4 @@ const COMMENT_STATUSES = [
 ];
 /** The largest picture a commenter may upload, in bytes. */
 const COMMENTER_AVATAR_MAX_BYTES = 5242880;
-export { COMMENT_MAX_DEPTH as a, COMMENT_STATUSES as c, COMMENT_IMPORT_MAX_LINES as i, COMMENT_THREAD_KEY_MAX_LENGTH as l, COMMENTER_NAME_MAX_LENGTH as n, COMMENT_REPORT_REASON_MAX_LENGTH as o, COMMENT_BODY_MAX_LENGTH as r, COMMENT_SORTS as s, COMMENTER_AVATAR_MAX_BYTES as t, DEFAULT_COMMENT_SETTINGS as u };
+export { COMMENT_BODY_MAX_LENGTH as a, COMMENT_REPORT_REASON_MAX_LENGTH as c, COMMENT_THREAD_KEY_MAX_LENGTH as d, DEFAULT_COMMENT_SETTINGS as f, COMMENT_ATTACHMENT_MAX_BYTES as i, COMMENT_SORTS as l, COMMENTER_NAME_MAX_LENGTH as n, COMMENT_IMPORT_MAX_LINES as o, COMMENT_ATTACHMENTS_MAX as r, COMMENT_MAX_DEPTH as s, COMMENTER_AVATAR_MAX_BYTES as t, COMMENT_STATUSES as u };

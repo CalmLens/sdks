@@ -2,8 +2,11 @@
 // edits, live updates and the commenter's own account, rendered into an element it owns the
 // children of. `<calmlens-comments>` and the React, Vue and Svelte components mount it.
 
+import { CalmLensError } from "../../client/CalmLensError";
 import { decodeCommenterToken } from "../../contract/CommenterToken";
 import {
+  COMMENT_ATTACHMENT_MAX_BYTES,
+  COMMENT_ATTACHMENTS_MAX,
   COMMENT_BODY_MAX_LENGTH,
   COMMENT_MAX_DEPTH,
   COMMENT_REPORT_REASON_MAX_LENGTH,
@@ -13,7 +16,7 @@ import {
 import { type HumanCheckRequiredDetails, humanCheckAppearance } from "../../contract/HumanCheck";
 import { floatHumanCheckFrame } from "../BrowserHumanCheck";
 import { applySiteTheme } from "../SiteTheme";
-import type { UploadController, UploadControllerOptions } from "../UploadController";
+import type { UploadController, UploadControllerOptions, UploadItem } from "../UploadController";
 import {
   COMMENTS_BRANDING_URL,
   type Commenter,
@@ -94,7 +97,7 @@ export interface CommentsWidgetOptions {
   /** The `WebSocket` the live updates use, such as a test's. */
   WebSocket?: typeof WebSocket;
   /**
-   * Creates the client the commenter's picture uploads through. Defaults to `CalmLensAppClient`;
+   * Creates the client the commenter's picture and a comment's attachments upload through. Defaults to `CalmLensAppClient`;
    * tests can return a `MockCalmLensAppClient` from `calmlens/testing` instead.
    */
   createUploadClient?: UploadControllerOptions<File>["createClient"];
@@ -354,6 +357,7 @@ class CommentsWidgetView implements CommentsWidget {
     this.#root.removeEventListener("keydown", this.#onKeyDown);
     this.#root.ownerDocument.removeEventListener("pointerdown", this.#onPointerDown);
     clearTimeout(this.#avatarPoll);
+    for (const key of [...this.#attachments.keys()]) this.#dropAttachments(key);
     this.#load?.abort();
     this.#disconnect();
     this.#humanCheck?.remove();
@@ -616,7 +620,7 @@ class CommentsWidgetView implements CommentsWidget {
     if (!comment) return;
     const list = this.#parentList(comment);
     if (comment.replies?.length || comment.replyCount > 0) {
-      Object.assign(comment, { status, body: null });
+      Object.assign(comment, { status, body: null, attachments: [] });
       return;
     }
     if (list) list.splice(list.indexOf(comment), 1);
@@ -701,6 +705,7 @@ class CommentsWidgetView implements CommentsWidget {
     // A pass belongs to the commenter it was issued to.
     this.#api.humanPass = undefined;
     clearTimeout(this.#avatarPoll);
+    if (!session) for (const key of [...this.#attachments.keys()]) this.#dropAttachments(key);
     writeCommenterSession(this.#options.site, session);
     this.#signIn = { step: "idle" };
     this.#errors.delete("sign-in");
@@ -811,11 +816,14 @@ class CommentsWidgetView implements CommentsWidget {
     this.#announce("");
     this.#render();
     try {
+      // The comment's pictures and videos finish uploading first: it posts with what uploaded.
+      const bundleId = await this.#uploadedAttachments(key);
       const send = () =>
         this.#api.postComment({
           thread: threadDetails(this.#options),
           ...(parent ? { parentId: parent.id } : {}),
           body,
+          ...(bundleId ? { bundleId } : {}),
         });
       // A check started while the reader wrote finishes first; one that failed runs again below.
       await this.#passing?.catch(() => undefined);
@@ -830,6 +838,8 @@ class CommentsWidgetView implements CommentsWidget {
         comment = await send();
       }
       this.#options.onCommentPosted?.(comment);
+      // Its attachments went with it: a comment refused with them can attach others.
+      this.#dropAttachments(key);
       if (comment.status === "removed") {
         // Refused: the text stays in the box so the reader can change it.
         this.#errors.set(key, this.#messages.refused);
@@ -861,6 +871,11 @@ class CommentsWidgetView implements CommentsWidget {
         // Suspended or banned since the thread loaded: the comment box gives way to the notice.
         this.#restriction = error.details as WidgetCommentPage["restriction"];
         this.#announce(this.#messages["commenter/restricted"]);
+      } else if (
+        error instanceof CommentsApiError &&
+        error.code === "comment-attachments/not-found"
+      ) {
+        this.#dropAttachments(key);
       }
       this.#errors.set(key, commentsErrorMessage(this.#messages, codeOf(error)));
       this.#focusAfterRender = `error:${key}`;
@@ -1071,6 +1086,211 @@ class CommentsWidgetView implements CommentsWidget {
     }
     this.#busy.delete("account");
     this.#render();
+  }
+
+  // ------ A comment's pictures and videos
+
+  /** Each comment box's attachments: the bundle they upload into and their upload queue. */
+  #attachments = new Map<
+    DraftKey,
+    { bundleId: string; controller: UploadController<File>; items: readonly UploadItem<File>[] }
+  >();
+
+  /** The comment box's attachments, starting its bundle with the first files. */
+  async #attachmentsFor(key: DraftKey) {
+    const existing = this.#attachments.get(key);
+    if (existing) return existing;
+    const started = await this.#api.startAttachments();
+    const { createUploadController } = await import("../UploadController");
+    const tokens = [...started.tokens];
+    const controller = createUploadController<File>({
+      uploaderId: started.uploaderId,
+      accept: "image/*,video/*",
+      maxFileSize: COMMENT_ATTACHMENT_MAX_BYTES,
+      multiple: true,
+      maxFiles: COMMENT_ATTACHMENTS_MAX,
+      // A bundle's parts are decided with the comment, once it's posted.
+      decisionTimeoutMs: 0,
+      baseUrl: this.#options.baseUrl,
+      cdnBaseUrl: this.#options.cdnBaseUrl,
+      createClient: this.#options.createUploadClient,
+      token: () => {
+        const token = tokens.shift();
+        if (!token) {
+          throw new CalmLensError("comment-attachments/too-many" as never, {
+            message: "No uploads left",
+          });
+        }
+        return token;
+      },
+    });
+    const attachments = {
+      bundleId: started.bundleId,
+      controller,
+      items: [] as readonly UploadItem<File>[],
+    };
+    this.#attachments.set(key, attachments);
+    controller.subscribe((snapshot) => {
+      const changed =
+        snapshot.items.length !== attachments.items.length ||
+        snapshot.items.some((item, index) => item.stage !== attachments.items[index]?.stage);
+      attachments.items = snapshot.items;
+      if (changed && this.#attachments.get(key) === attachments) this.#render();
+    });
+    return attachments;
+  }
+
+  async #attach(key: DraftKey, files: File[]) {
+    this.#errors.delete(key);
+    this.#busy.add(`attach:${key}`);
+    this.#render();
+    try {
+      const attachments = await this.#attachmentsFor(key);
+      const room = COMMENT_ATTACHMENTS_MAX - attachments.items.length;
+      if (files.length > room) {
+        this.#errors.set(key, commentsErrorMessage(this.#messages, "comment-attachments/too-many"));
+      }
+      attachments.controller.addFiles(files.slice(0, Math.max(0, room)));
+    } catch (error) {
+      this.#handleSessionError(error);
+      this.#errors.set(key, commentsErrorMessage(this.#messages, codeOf(error)));
+    }
+    this.#busy.delete(`attach:${key}`);
+    this.#render();
+  }
+
+  /**
+   * Waits for the comment box's attachments to finish uploading, returning their bundle's ID, or
+   * nothing when none uploaded.
+   */
+  async #uploadedAttachments(key: DraftKey): Promise<string | undefined> {
+    const attachments = this.#attachments.get(key);
+    if (!attachments) return undefined;
+    const settled = (items: readonly UploadItem<File>[]) =>
+      items.every((item) => item.stage === "complete" || item.stage === "failed");
+    if (!settled(attachments.items)) {
+      await new Promise<void>((resolve) => {
+        const stop = attachments.controller.subscribe((snapshot) => {
+          if (!settled(snapshot.items)) return;
+          queueMicrotask(() => stop());
+          resolve();
+        });
+      });
+    }
+    return attachments.items.some((item) => item.stage === "complete" && item.assetId)
+      ? attachments.bundleId
+      : undefined;
+  }
+
+  #dropAttachments(key: DraftKey) {
+    const attachments = this.#attachments.get(key);
+    if (!attachments) return;
+    this.#attachments.delete(key);
+    attachments.controller.clear();
+  }
+
+  /** The comment box's attach button and the files attached so far. */
+  #renderAttachmentPicker(key: DraftKey) {
+    if (!this.#thread?.settings.attachmentUploaderId || !this.#session) return null;
+    const m = this.#messages;
+    const items = this.#attachments.get(key)?.items ?? [];
+    const input = el("input", {
+      type: "file",
+      accept: "image/*,video/*",
+      multiple: true,
+      hidden: true,
+      tabindex: -1,
+    });
+    input.addEventListener("change", () => {
+      const files = [...(input.files ?? [])];
+      input.value = "";
+      if (files.length) void this.#attach(key, files);
+    });
+    const uploading = items.some((item) => item.stage !== "complete" && item.stage !== "failed");
+    return el("div", { class: "calmlens-comments__attachments" }, [
+      items.length > 0 &&
+        el(
+          "ul",
+          { class: "calmlens-comments__attachment-list" },
+          items.map((item) =>
+            el("li", { class: "calmlens-comments__attachment", "data-stage": item.stage }, [
+              item.previewUrl
+                ? el("img", { src: item.previewUrl, alt: "", width: 48, height: 48 })
+                : null,
+              el("span", {}, [item.file.name]),
+              item.stage === "failed" &&
+                el("span", { class: "calmlens-comments__error" }, [
+                  commentsErrorMessage(m, item.errorCode ?? "failed"),
+                ]),
+              button(
+                "×",
+                () => {
+                  const bundle = this.#attachments.get(key);
+                  bundle?.controller.remove(item.key);
+                  if (bundle && !bundle.items.length) this.#dropAttachments(key);
+                  this.#focusAfterRender = `attach:${key}`;
+                },
+                {
+                  "aria-label": formatCommentsMessage(m.attachmentRemove, {
+                    name: item.file.name,
+                  }),
+                },
+              ),
+            ]),
+          ),
+        ),
+      uploading &&
+        el("p", { class: "calmlens-comments__note", role: "status" }, [m.attachmentUploading]),
+      items.length < COMMENT_ATTACHMENTS_MAX &&
+        button(m.attach, () => input.click(), {
+          class: "calmlens-button",
+          "data-variant": "outline",
+          "data-focus": `attach:${key}`,
+          disabled: this.#busy.has(`attach:${key}`),
+        }),
+      input,
+    ]);
+  }
+
+  /** A comment's pictures and videos, each opening at full size. */
+  #renderAttachments(comment: WidgetComment) {
+    const m = this.#messages;
+    return el(
+      "div",
+      { class: "calmlens-comment__attachments" },
+      comment.attachments.map((attachment) =>
+        attachment.type === "video"
+          ? el("video", {
+              class: "calmlens-comment__attachment",
+              src: attachment.url,
+              poster: attachment.previewUrl,
+              controls: true,
+              preload: "metadata",
+              "aria-label": m.attachmentVideo,
+              "data-asset-id": attachment.assetId,
+              "data-testid": `comment.${comment.id}.attachment.${attachment.assetId}`,
+            })
+          : el(
+              "a",
+              {
+                class: "calmlens-comment__attachment",
+                href: attachment.url,
+                target: "_blank",
+                rel: "noopener noreferrer",
+                "data-asset-id": attachment.assetId,
+                "data-testid": `comment.${comment.id}.attachment.${attachment.assetId}`,
+              },
+              [
+                el("img", {
+                  src: attachment.previewUrl,
+                  alt: m.attachmentImage,
+                  loading: "lazy",
+                  referrerpolicy: "no-referrer",
+                }),
+              ],
+            ),
+      ),
+    );
   }
 
   // ------ The commenter's picture
@@ -1687,6 +1907,7 @@ class CommentsWidgetView implements CommentsWidget {
     });
     const form = el("form", { class: "calmlens-comments__composer", "aria-label": label }, [
       textarea,
+      this.#renderAttachmentPicker(key),
       el("div", { class: "calmlens-comments__buttons" }, [
         el(
           "button",
@@ -1796,6 +2017,7 @@ class CommentsWidgetView implements CommentsWidget {
       article.append(this.#renderEdit(comment));
     } else if (!placeholder) {
       article.append(el("p", { class: "calmlens-comment__body" }, [comment.body]));
+      if (comment.attachments?.length) article.append(this.#renderAttachments(comment));
     }
     if (comment.own && comment.status === "pending") {
       article.append(el("p", { class: "calmlens-comment__note" }, [m.pendingNote]));

@@ -1,4 +1,4 @@
-import { g as CommentSettings } from "./Comments-CrvemrhH.js";
+import { v as CommentSettings } from "./Comments-8w5P1YJj.js";
 import * as zod from "zod";
 /**
  * Sites: the websites and apps a project serves directly to their visitors, each with the origins
@@ -21,6 +21,7 @@ declare const SITE_SCHEMA: zod.ZodObject<{
   }>;
   nativeApps: zod.ZodBoolean;
   avatarUploaderId: zod.ZodNullable<zod.ZodString>;
+  attachmentUploaderId: zod.ZodNullable<zod.ZodString>;
   comments: zod.ZodObject<{
     enabled: zod.ZodBoolean;
     signIn: zod.ZodObject<{
@@ -41,6 +42,7 @@ declare const SITE_SCHEMA: zod.ZodObject<{
     reactions: zod.ZodBoolean;
     replyEmails: zod.ZodBoolean;
     avatarUploads: zod.ZodBoolean;
+    attachments: zod.ZodBoolean;
     closeAfterDays: zod.ZodNullable<zod.ZodNumber>;
     branding: zod.ZodBoolean;
   }, zod.core.$strict>;
@@ -91,6 +93,7 @@ declare const SITE_CREATE_BODY_SCHEMA: zod.ZodObject<{
     reactions: zod.ZodOptional<zod.ZodBoolean>;
     replyEmails: zod.ZodOptional<zod.ZodBoolean>;
     avatarUploads: zod.ZodOptional<zod.ZodBoolean>;
+    attachments: zod.ZodOptional<zod.ZodBoolean>;
     closeAfterDays: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
     branding: zod.ZodOptional<zod.ZodBoolean>;
   }, zod.core.$strict>>;
@@ -138,6 +141,7 @@ declare const SITE_UPDATE_BODY_SCHEMA: zod.ZodObject<{
     reactions: zod.ZodOptional<zod.ZodBoolean>;
     replyEmails: zod.ZodOptional<zod.ZodBoolean>;
     avatarUploads: zod.ZodOptional<zod.ZodBoolean>;
+    attachments: zod.ZodOptional<zod.ZodBoolean>;
     closeAfterDays: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
     branding: zod.ZodOptional<zod.ZodBoolean>;
   }, zod.core.$strict>>;

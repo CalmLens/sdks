@@ -26,6 +26,8 @@ use CalmLens\CalmLensObject;
  * @property-read SiteTheme $theme how the site's comments and uploaders look
  * @property-read null|string $avatarUploaderId the uploader commenters' profile pictures go through;
  *   null until the site has one
+ * @property-read null|string $attachmentUploaderId the uploader readers' comment attachments go
+ *   through; null until `comments.attachments` is first turned on
  * @property-read int $createdAt
  * @property-read null|int $updatedAt
  * @property-read int $revision

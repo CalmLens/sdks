@@ -1793,4 +1793,48 @@ final class MockServerClientTest extends TestCase
         self::assertSame(ErrorCodes::SITE_NOT_FOUND, self::code(fn () => $client->sites->listAssets(['siteId' => 'site_missing'])));
         self::assertSame(ErrorCodes::SITE_NOT_FOUND, self::code(fn () => $client->assets->create(['name' => 'e', 'content' => $text, 'siteId' => 'site_missing'])));
     }
+
+    public function testSitesAndCommentImportsHandleAttachments(): void
+    {
+        $mock = new MockServerClient();
+        $client = $mock->client();
+        $site = $client->sites->create(['name' => 'Site', 'origins' => []]);
+        self::assertNull($site->attachmentUploaderId);
+        self::assertFalse($site->comments->attachments);
+        $updated = $client->sites->update(['siteId' => $site['id'], 'comments' => ['attachments' => true]]);
+        self::assertTrue($updated->comments->attachments);
+        $enabled = $client->sites->create(['name' => 'Enabled', 'origins' => [], 'comments' => ['attachments' => true]]);
+        self::assertTrue($enabled->comments->attachments);
+
+        $badSetting = self::error(fn () => $client->sites->update(['siteId' => $site['id'], 'comments' => ['attachments' => 'yes']]));
+        self::assertSame([['path' => 'comments.attachments', 'code' => ErrorCodes::VALIDATION_INVALID_TYPE]],
+            array_map(fn ($found) => ['path' => $found['path'], 'code' => $found['code']], $badSetting->details['issues']));
+
+        $base = ['id' => 'c-1', 'thread' => ['key' => 'a'], 'author' => ['id' => 'u-1', 'name' => 'Ada'],
+            'body' => 'Look', 'createdAt' => 1765000000000];
+        $urls = array_map(fn (int $n) => ['url' => "https://example.com/$n.jpg"], range(0, 3));
+        self::assertSame(1, $client->sites->importComments(['siteId' => $site['id'], 'comments' => [$base + ['attachments' => $urls]]])->imported);
+        $comment = $client->comments->list(['siteId' => $site['id']])->items[0];
+        self::assertSame([], $comment->attachments);
+        $exported = $client->authors->export(['authorId' => $comment->author->id]);
+        self::assertSame([], $exported->comments[0]->attachments);
+
+        $badCases = [
+            ['not-a-list', 'comments.0.attachments', ErrorCodes::VALIDATION_INVALID_TYPE],
+            [array_map(fn (int $n) => ['url' => "https://example.com/$n.jpg"], range(0, 4)), 'comments.0.attachments', ErrorCodes::VALIDATION_TOO_BIG],
+            [['https://example.com/0.jpg'], 'comments.0.attachments.0', ErrorCodes::VALIDATION_INVALID_TYPE],
+            [[['url' => 'https://example.com/0.jpg', 'extra' => 1]], 'comments.0.attachments.0', ErrorCodes::VALIDATION_UNKNOWN_FIELD],
+            [[[]], 'comments.0.attachments.0.url', ErrorCodes::VALIDATION_INVALID_TYPE],
+            [[['url' => null]], 'comments.0.attachments.0.url', ErrorCodes::VALIDATION_INVALID_TYPE],
+            [[['url' => 'ftp://example.com/0.jpg']], 'comments.0.attachments.0.url', ErrorCodes::VALIDATION_INVALID_FORMAT],
+        ];
+        foreach ($badCases as [$attachments, $expectedPath, $expectedCode]) {
+            $error = self::error(fn () => $client->sites->importComments([
+                'siteId' => $site['id'],
+                'comments' => [['id' => 'c-2', 'attachments' => $attachments] + $base],
+            ]));
+            self::assertSame([['path' => $expectedPath, 'code' => $expectedCode]],
+                array_map(fn ($found) => ['path' => $found['path'], 'code' => $found['code']], $error->details['issues']));
+        }
+    }
 }

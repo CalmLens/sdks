@@ -120,7 +120,7 @@ namespace CalmLens;
  * @phpstan-type CommentSettingsParams array{
  *     enabled?: bool, signIn?: array{sso: bool, email: bool}, premoderation?: CommentPremoderation,
  *     newCommenterComments?: int, sort?: 'newest'|'oldest'|'top', reactions?: bool, replyEmails?: bool,
- *     avatarUploads?: bool, closeAfterDays?: ?int, branding?: bool,
+ *     avatarUploads?: bool, attachments?: bool, closeAfterDays?: ?int, branding?: bool,
  * }
  * @phpstan-type SiteThemeParams array{
  *     colorScheme?: 'auto'|'light'|'dark', primary?: ?string, background?: ?string, surface?: ?string,
@@ -129,7 +129,7 @@ namespace CalmLens;
  * @phpstan-type CommentImportLineParams array{
  *     id: string, parentId?: ?string, thread: array{key: string, url?: ?string, title?: ?string},
  *     author: array{id?: ?string, name: string, email?: ?string}, body: string, createdAt: int,
- *     status?: 'published'|'removed'|'deleted',
+ *     status?: 'published'|'removed'|'deleted', attachments?: list<array{url: string}>,
  * }
  */
 final class Types
