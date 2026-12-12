@@ -4,7 +4,7 @@ Tags: comments, moderation, spam, community, comment system
 Requires at least: 6.5
 Tested up to: 7.2
 Requires PHP: 8.2
-Stable tag: 0.48.2
+Stable tag: 0.49.0
 License: MIT
 License URI: https://opensource.org/licenses/MIT
 
