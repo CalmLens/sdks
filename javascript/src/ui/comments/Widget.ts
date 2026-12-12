@@ -11,6 +11,7 @@ import {
   COMMENTER_NAME_MAX_LENGTH,
 } from "../../contract/Comments";
 import { type HumanCheckRequiredDetails, humanCheckAppearance } from "../../contract/HumanCheck";
+import { floatHumanCheckFrame } from "../BrowserHumanCheck";
 import { applySiteTheme } from "../SiteTheme";
 import type { UploadController, UploadControllerOptions } from "../UploadController";
 import {
@@ -163,6 +164,9 @@ let ids = 0;
 const nextId = (name: string) => `calmlens-comments-${name}-${++ids}`;
 
 /** A reply composer, edit or report form's key in the drafts. */
+/** How long an announcement stays in the live region after it's made. */
+const ANNOUNCEMENT_MS = 5000;
+
 type DraftKey = "root" | `reply:${string}` | `edit:${string}` | `report:${string}`;
 
 type SignInStep = { step: "idle" } | { step: "email" } | { step: "code"; email: string };
@@ -226,6 +230,9 @@ class CommentsWidgetView implements CommentsWidget {
   /** The human check running before a comment is posted, shared by posts waiting on it. */
   #passing?: Promise<void>;
   #postCheck?: HumanCheck;
+  /** The comment box the post check is for, and whether the reader has it to answer now. */
+  #postCheckKey: DraftKey = "root";
+  #postCheckShown = false;
   #socket?: WebSocket;
   #socketDelay = 1000;
   #socketTimer?: ReturnType<typeof setTimeout>;
@@ -240,6 +247,7 @@ class CommentsWidgetView implements CommentsWidget {
     accountMenu: nextId("account-menu"),
   };
   #announcer!: HTMLElement;
+  #announcing?: ReturnType<typeof setTimeout>;
   #content!: HTMLElement;
   /** The height the loading thread keeps, from its last visit or the thread shown before it. */
   #reserved?: number;
@@ -347,6 +355,7 @@ class CommentsWidgetView implements CommentsWidget {
     this.#disconnect();
     this.#humanCheck?.remove();
     this.#postCheck?.remove();
+    clearTimeout(this.#announcing);
     this.#root.replaceChildren();
     this.#root.classList.remove("calmlens-comments");
     this.#root.removeAttribute("role");
@@ -787,6 +796,7 @@ class CommentsWidgetView implements CommentsWidget {
     if (!body || this.#busy.has(key)) return;
     this.#busy.add(key);
     this.#errors.delete(key);
+    this.#announce("");
     this.#render();
     try {
       const send = () =>
@@ -804,7 +814,7 @@ class CommentsWidgetView implements CommentsWidget {
         // The site checks visitors: pass the check once, then the pass covers the next comments.
         const required = humanCheckRequired(error);
         if (!required) throw error;
-        await this.#passHumanCheck(required);
+        await this.#passHumanCheck(required, key);
         comment = await send();
       }
       this.#options.onCommentPosted?.(comment);
@@ -851,35 +861,58 @@ class CommentsWidgetView implements CommentsWidget {
    * Starts the site's human check while a signed-in reader writes, so posting doesn't wait for it
    * or for a refusal first. A check that fails here runs again when they post.
    */
-  #prepareHumanCheck() {
+  #prepareHumanCheck(key: DraftKey) {
     const mode = this.#thread?.settings.humanCheck;
     if (!mode || mode === "off" || !this.#session || this.#passing || this.#api.hasHumanPass())
       return;
-    this.#passHumanCheck({ mode, action: "comment-post" }).catch(() => undefined);
+    this.#passHumanCheck({ mode, action: "comment-post" }, key).catch(() => undefined);
   }
 
   /**
-   * Runs the human check the API asked for and exchanges its token for a pass. The frame sits
-   * outside the rendered content so renders don't reload it, and shows only when the reader needs
-   * to click (or always, when the site asks for that).
+   * Runs the human check the API asked for and exchanges its token for a pass. The frame floats
+   * above the page rather than in the rendered content, so renders don't reload it. It shows only
+   * when the reader needs to click (or always, when the site asks for that), then just under the
+   * comment box they're posting from, with a prompt that says what it's for.
    */
-  #passHumanCheck(required: HumanCheckRequiredDetails): Promise<void> {
+  #passHumanCheck(required: HumanCheckRequiredDetails, key: DraftKey): Promise<void> {
+    this.#postCheckKey = key;
     this.#passing ??= (async () => {
+      let floating: ReturnType<typeof floatHumanCheckFrame> | undefined;
+      const show = () => {
+        if (this.#postCheckShown) return;
+        this.#postCheckShown = true;
+        this.#render();
+        floating?.show();
+        this.#announce(this.#messages.humanCheckPrompt);
+      };
       const check = renderHumanCheck({
         cdnBaseUrl: this.#options.cdnBaseUrl,
         theme: this.#root.dataset.colorScheme === "dark" ? "dark" : "light",
         title: this.#messages.humanCheck,
         action: required.action,
         appearance: humanCheckAppearance(required.mode),
+        onInteractive: () => {
+          if (floating) show();
+        },
       });
       this.#postCheck = check;
-      this.#root.insertBefore(check.frame, this.#announcer);
+      floating = floatHumanCheckFrame(check.frame, {
+        title: this.#messages.humanCheck,
+        anchor: () => this.#content.querySelector(".calmlens-comments__human-check-space"),
+        over: true,
+      });
+      if (check.frame.dataset.interactive !== undefined) show();
       try {
         await this.#api.createHumanPass(await check.token());
       } finally {
         check.remove();
+        floating.remove();
         this.#postCheck = undefined;
         this.#passing = undefined;
+        if (this.#postCheckShown) {
+          this.#postCheckShown = false;
+          this.#render();
+        }
       }
     })();
     return this.#passing;
@@ -891,6 +924,7 @@ class CommentsWidgetView implements CommentsWidget {
     if (!body || this.#busy.has(key)) return;
     this.#busy.add(key);
     this.#errors.delete(key);
+    this.#announce("");
     this.#render();
     try {
       const updated = await this.#api.editComment(comment.id, body);
@@ -1181,8 +1215,13 @@ class CommentsWidgetView implements CommentsWidget {
   #announce(text: string) {
     // Emptied first, so the same message is announced again.
     this.#announcer.textContent = "";
-    setTimeout(() => {
+    clearTimeout(this.#announcing);
+    this.#announcing = setTimeout(() => {
       this.#announcer.textContent = text;
+      // Once read, it goes, so it never stands beside a later error as if it were current.
+      this.#announcing = setTimeout(() => {
+        this.#announcer.textContent = "";
+      }, ANNOUNCEMENT_MS);
     }, 50);
   }
 
@@ -1632,7 +1671,7 @@ class CommentsWidgetView implements CommentsWidget {
     textarea.value = this.#drafts.get(key) ?? "";
     textarea.addEventListener("input", () => {
       this.#drafts.set(key, textarea.value);
-      this.#prepareHumanCheck();
+      this.#prepareHumanCheck(key);
     });
     const form = el("form", { class: "calmlens-comments__composer", "aria-label": label }, [
       textarea,
@@ -1654,6 +1693,13 @@ class CommentsWidgetView implements CommentsWidget {
           }),
       ]),
       this.#renderError(key),
+      // The post check, when the reader has it to answer: its frame floats over the space.
+      this.#postCheckShown &&
+        this.#postCheckKey === key &&
+        el("div", { class: "calmlens-comments__human-check-prompt" }, [
+          el("p", {}, [m.humanCheckPrompt]),
+          el("div", { class: "calmlens-comments__human-check-space", "aria-hidden": "true" }),
+        ]),
     ]);
     form.addEventListener("submit", (event) => {
       event.preventDefault();

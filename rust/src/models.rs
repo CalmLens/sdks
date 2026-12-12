@@ -11686,7 +11686,7 @@ pub struct Uploader {
     /// The largest upload the uploader accepts, in bytes; `None` uses the standard upload limits.
     #[serde(default)]
     pub max_size_in_bytes: Option<u64>,
-    /// The folder uploads go into; `None` uses the project's root.
+    /// The folder uploads go into; `None` uses the site's default folder, or the project's root without one.
     #[serde(default)]
     pub folder_id: Option<String>,
     /// The moderation policy for uploads through the uploader; `None` uses the project's policy.
@@ -11890,7 +11890,7 @@ pub struct UploaderDefinition {
     /// The largest upload the uploader accepts, in bytes. Left out uses the standard upload limits.
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
     pub max_size_in_bytes: Patch<u64>,
-    /// The folder uploads go into. Left out uses the project's root.
+    /// The folder uploads go into. Left out uses the site's default folder, or the project's root without one.
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
     pub folder_id: Patch<String>,
     /// The moderation policy for uploads through the uploader, one of the organisation's policies.
@@ -11978,7 +11978,7 @@ impl UploaderDefinition {
         self.max_size_in_bytes = Patch::Null;
         self
     }
-    /// The folder uploads go into. Left out uses the project's root.
+    /// The folder uploads go into. Left out uses the site's default folder, or the project's root without one.
     pub fn folder_id(mut self, value: impl Into<String>) -> Self {
         self.folder_id = Patch::Value(value.into());
         self

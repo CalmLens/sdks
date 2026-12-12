@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, mock } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it, mock, onTestFinished } from "bun:test";
 import { fireEvent, waitFor, within } from "@testing-library/dom";
 import { enableHls, type PickedAsset, type PickerPage } from "../src/ui";
 import { MEDIA_BINDINGS, type Mounted } from "./media-bindings";
@@ -425,7 +425,12 @@ describe.each(MEDIA_BINDINGS)("CalmLensMediaPicker ($name)", (binding) => {
     ]);
   });
 
-  it("renews a token from tokenUrl, posting the site's ID", async () => {
+  it("renews a token from tokenUrl, posting the site's ID and the page's CSRF token", async () => {
+    const csrf = document.createElement("meta");
+    csrf.name = "csrf-token";
+    csrf.content = "csrf_page_token";
+    document.head.append(csrf);
+    onTestFinished(() => csrf.remove());
     const api = fakeApi({ "/": TOP }, (token) =>
       token === "pick_fresh" ? undefined : "picker/token-invalid",
     );
@@ -443,6 +448,7 @@ describe.each(MEDIA_BINDINGS)("CalmLensMediaPicker ($name)", (binding) => {
     const renewal = fetch.mock.calls.find(([url]) => url === "/api/picker-token")!;
     expect(renewal[1].method).toBe("POST");
     expect(JSON.parse(String(renewal[1].body))).toEqual({ siteId: SITE });
+    expect(new Headers(renewal[1].headers).get("x-csrf-token")).toBe("csrf_page_token");
     expect(api.requests.map((request) => request.authorization)).toEqual([
       "Bearer pick_old",
       "Bearer pick_fresh",

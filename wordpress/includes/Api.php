@@ -30,6 +30,12 @@ final class Api
     /** The most thread keys one comment-counts request may ask for. */
     public const COUNTS_MAX_THREADS = 50;
 
+    /**
+     * How long a comment-counts request may take, in seconds: pages wait for it while they render,
+     * so a slow or unreachable API mustn't hold them up.
+     */
+    public const COUNTS_TIMEOUT = 3;
+
     /** How long an import request may take, in seconds: each batch is one request. */
     public const IMPORT_TIMEOUT = 120;
 
@@ -88,6 +94,7 @@ final class Api
             null,
             ['Origin' => $origin],
             false,
+            self::COUNTS_TIMEOUT,
         );
         $counts = [];
         foreach (is_array($response['counts'] ?? null) ? $response['counts'] : [] as $key => $count) {

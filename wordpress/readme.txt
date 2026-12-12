@@ -16,7 +16,7 @@ CalmLens Comments replaces your theme's comment area with a comment thread hoste
 
 * **Comment area:** public posts with comments open show the CalmLens comment thread instead of the theme's comments, in classic and block themes alike. Private and draft posts keep WordPress's comments, and a password-protected post shows its thread only once the reader enters the password.
 * **Single sign-on:** readers who are signed in to WordPress comment as themselves, without a second account. Readers who aren't signed in can sign in with a code sent to their email address.
-* **Comment counts:** your theme's comment counts come from CalmLens, cached for a few minutes.
+* **Comment counts:** your theme's comment counts come from CalmLens, cached for a few minutes. If CalmLens can't be reached, pages show WordPress's own counts for a few minutes rather than waiting on it.
 * **Import:** send the existing comments on your public posts to CalmLens with a button on the settings page or with WP-CLI (`wp calmlens-comments import`). Approved comments are published, held ones arrive removed for a moderator to restore, trashed ones as deleted placeholders that keep their replies in place, and spam is left out. A batch that doesn't go through is sent again in smaller batches, and an import that stops carries on from where it stopped. Comments imported before are skipped, or with the update option take their current text and status. Comments longer than CalmLens's 5,000 characters are cut, and the import lists them.
 
 Comments posted to WordPress's own comment form are refused while CalmLens shows a post's comments, since that form is no longer on the page.

@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "bun:test";
-import { applySiteTheme, type SiteTheme } from "../src/ui";
+import { waitFor } from "@testing-library/dom";
+import { applySiteTheme, SCHEME_COLORS, type SiteTheme } from "../src/ui";
 
 /** Sets the visitor's light or dark setting, returning a way to change it later. */
 const prefers = (scheme: "light" | "dark") => {
@@ -33,30 +34,64 @@ describe("an auto site theme", () => {
   const original = globalThis.matchMedia;
   afterEach(() => {
     globalThis.matchMedia = original;
+    document.documentElement.style.colorScheme = "";
+    document.body.style.backgroundColor = "";
+    document.body.replaceChildren();
   });
 
-  it("follows the visitor's setting when it leaves the background to the scheme", () => {
-    const change = prefers("dark");
+  /** A widget's element on the page, as the components theme it. */
+  const placed = (parent: HTMLElement = document.body) => {
     const element = document.createElement("div");
+    parent.append(element);
+    return element;
+  };
+
+  it("follows the visitor's setting on a page that allows both schemes", () => {
+    document.documentElement.style.colorScheme = "light dark";
+    const change = prefers("dark");
+    const element = placed();
     applySiteTheme(element, theme({}));
     expect(element.dataset.colorScheme).toBe("dark");
     change("light");
     expect(element.dataset.colorScheme).toBe("light");
   });
 
-  it("keeps a light background of its own light under a dark setting", () => {
-    const change = prefers("dark");
-    const element = document.createElement("div");
-    applySiteTheme(element, theme({ background: "#fdf6e3" }));
-    expect(element.dataset.colorScheme).toBe("light");
-    change("light");
+  it("stays light on a light page when the visitor's setting is dark", () => {
+    prefers("dark");
+    const element = placed();
+    applySiteTheme(element, theme({}));
     expect(element.dataset.colorScheme).toBe("light");
   });
 
-  it("keeps a dark background of its own dark under a light setting", () => {
+  it("follows a page that switches its own background between light and dark", async () => {
     prefers("light");
-    const element = document.createElement("div");
-    applySiteTheme(element, theme({ background: "#102030" }));
+    document.body.style.backgroundColor = "#111111";
+    const element = placed();
+    applySiteTheme(element, theme({}));
     expect(element.dataset.colorScheme).toBe("dark");
+    document.body.style.backgroundColor = "#fafafa";
+    await waitFor(() => expect(element.dataset.colorScheme).toBe("light"));
+  });
+
+  it("takes the scheme of a dark card it sits on in a light page", () => {
+    prefers("light");
+    const card = placed();
+    card.style.backgroundColor = "#1b1d22";
+    const element = placed(card);
+    applySiteTheme(element, theme({}));
+    expect(element.dataset.colorScheme).toBe("dark");
+  });
+
+  it("draws its own light background in light mode only, and dark mode's own in dark mode", () => {
+    document.documentElement.style.colorScheme = "light dark";
+    const change = prefers("light");
+    const element = placed();
+    applySiteTheme(element, theme({ background: "#fdf6e3" }));
+    expect(element.style.getPropertyValue("--calmlens-site-background")).toBe("#fdf6e3");
+    change("dark");
+    expect(element.dataset.colorScheme).toBe("dark");
+    expect(element.style.getPropertyValue("--calmlens-site-background")).toBe(
+      SCHEME_COLORS.dark.background,
+    );
   });
 });

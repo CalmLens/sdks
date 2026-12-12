@@ -94,18 +94,31 @@ final class Plugin
         foreach ($attributes as $name => $value) {
             $html .= ' ' . esc_attr((string) $name) . '="' . esc_attr((string) $value) . '"';
         }
-        return '<div id="comments" class="comments-area calmlens-comments-area"><calmlens-comments' . $html . '></calmlens-comments>'
-            . self::getTokenScript(self::commenterToken()) . '</div>';
+        // The widget replaces this line once its script loads.
+        $loading = '<p class="calmlens-comments-loading">' . esc_html__('Loading comments…', 'calmlens-comments') . '</p>';
+        return '<div id="comments" class="comments-area calmlens-comments-area"><calmlens-comments' . $html . '>' . $loading . '</calmlens-comments>'
+            . self::elementScript(self::commenterToken()) . '</div>';
     }
+
+    /** How long the page waits for the widget's script before saying the comments couldn't load. */
+    public const LOAD_TIMEOUT_MS = 10000;
 
     /**
      * Sets `getToken` on the element just before the script: the element takes it over once its
-     * script defines it. JSON_HEX_TAG keeps a token from closing the script early.
+     * script defines it. If the script hasn't loaded after `LOAD_TIMEOUT_MS`, such as when the CDN
+     * can't be reached, the loading line says so instead of waiting forever. JSON_HEX_TAG keeps a
+     * token from closing the script early.
      */
-    private static function getTokenScript(?string $token): string
+    private static function elementScript(?string $token): string
     {
-        $value = json_encode($token, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
-        return wp_get_inline_script_tag("document.currentScript.previousElementSibling.getToken=async()=>$value;");
+        $flags = JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR;
+        $value = json_encode($token, $flags);
+        $failed = json_encode(__('The comments couldn’t load. Reload the page to try again.', 'calmlens-comments'), $flags);
+        return wp_get_inline_script_tag(
+            "(e=>{e.getToken=async()=>$value;setTimeout(()=>{const l=e.querySelector('.calmlens-comments-loading');"
+            . "if(l&&!customElements.get('calmlens-comments'))l.textContent=$failed},"
+            . self::LOAD_TIMEOUT_MS . ")})(document.currentScript.previousElementSibling);"
+        );
     }
 
     /**

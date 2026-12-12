@@ -72,6 +72,8 @@ export interface CommentsMessages {
   emailLabel: string;
   /** The title of the human check (at email sign-in, or before posting), a frame screen readers announce. */
   humanCheck: string;
+  /** Shown above the human check when a reader must answer it before their comment posts. */
+  humanCheckPrompt: string;
   sendCode: string;
   /** `{email}` is the address the code went to. */
   codeSent: string;
@@ -162,6 +164,7 @@ export const DEFAULT_COMMENTS_MESSAGES: CommentsMessages = {
   signedInAs: "Signed in as {name}",
   emailLabel: "Email address",
   humanCheck: "Human check",
+  humanCheckPrompt: "Confirm you're human to post your comment.",
   sendCode: "Email me a code",
   codeSent: "We sent a six-digit code to {email}.",
   codeLabel: "Code",

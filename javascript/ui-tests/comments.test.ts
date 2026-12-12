@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, mock } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it, mock, onTestFinished } from "bun:test";
 import { fireEvent, waitFor, within } from "@testing-library/dom";
 import { createElement } from "react";
 import { flushSync } from "react-dom";
@@ -18,6 +18,7 @@ import {
   type WidgetComment,
   type WidgetCommentPage,
 } from "../src/ui";
+import { COMMENTS_STYLES } from "../src/ui/comments/Styles";
 import * as vue from "../src/vue";
 
 const SITE = "site_7Hq2Lm9Xp4Rt6Vb3Nc8K";
@@ -43,6 +44,7 @@ const messages = {
   verify: "msg:verify",
   emailLabel: "msg:email",
   humanCheck: "msg:human-check",
+  humanCheckPrompt: "msg:human-check-prompt",
   codeLabel: "msg:code",
   nameLabel: "msg:name",
   composerLabel: "msg:composer",
@@ -705,7 +707,11 @@ describe("<calmlens-comments>", () => {
       await post(element, "first");
 
       // The check for posting, shown because the site always shows it.
-      const frame = (await within(element).findByTitle("msg:human-check")) as HTMLIFrameElement;
+      // It floats over a space under the comment box, with a prompt saying what it's for.
+      const frame = (await within(document.body).findByTitle(
+        "msg:human-check",
+      )) as HTMLIFrameElement;
+      expect(within(element).getByText("msg:human-check-prompt")).toBeTruthy();
       const src = new URL(frame.src);
       expect(`${src.origin}${src.pathname}`).toBe("https://cdn.test/v1/embed/human-check");
       expect(src.searchParams.get("action")).toBe("comment-post");
@@ -719,7 +725,8 @@ describe("<calmlens-comments>", () => {
       );
       await waitFor(() => expect(articles(element)).toEqual(["cmt_first"]));
       expect(api.find("POST /human-check")[0]?.headers.authorization).toBe("Bearer sess_Grace");
-      expect(within(element).queryByTitle("msg:human-check")).toBeNull();
+      expect(within(document.body).queryByTitle("msg:human-check")).toBeNull();
+      expect(within(element).queryByText("msg:human-check-prompt")).toBeNull();
 
       // The pass covers the next comment without another check.
       await post(element, "second");
@@ -745,8 +752,12 @@ describe("<calmlens-comments>", () => {
       const field = await within(element).findByRole("textbox", { name: "msg:composer" });
       fireEvent.input(field, { target: { value: "early" } });
 
-      // Writing starts the check, before anything is posted.
-      const frame = (await within(element).findByTitle("msg:human-check")) as HTMLIFrameElement;
+      // Writing starts the check, before anything is posted. It shows nothing unless Cloudflare
+      // asks the reader to click.
+      const frame = (await within(document.body).findByTitle(
+        "msg:human-check",
+      )) as HTMLIFrameElement;
+      expect(within(element).queryByText("msg:human-check-prompt")).toBeNull();
       expect(new URL(frame.src).searchParams.get("action")).toBe("comment-post");
       expect(new URL(frame.src).searchParams.get("appearance")).toBe("interaction-only");
       fireEvent.click(within(field.closest("form")!).getByRole("button", { name: "msg:post" }));
@@ -955,6 +966,26 @@ describe("<calmlens-comments>", () => {
         key: "Escape",
       });
       await within(element).findByText("Kind words");
+    });
+
+    it("doesn't leave an earlier success standing beside a refused edit", async () => {
+      const api = serve({
+        "GET /comments": () => page([]),
+        "POST /comments": ({ body }) =>
+          comment("cmt_new", { body: (body as { body: string }).body, own: true }),
+        "PATCH /comments/cmt_new": () => refuse("comment/edit-refused", 422),
+      });
+      const element = mountElement(api);
+      await post(element, "Kind words");
+      await waitFor(() =>
+        expect(within(element).getByRole("status").textContent).toBe("msg:posted"),
+      );
+      fireEvent.click(await within(element).findByRole("button", { name: "msg:edit" }));
+      const field = await within(element).findByRole("textbox", { name: "msg:edit" });
+      fireEvent.input(field, { target: { value: "Unkind words" } });
+      fireEvent.click(within(element).getByRole("button", { name: "msg:save" }));
+      expect((await within(element).findByRole("alert")).textContent).toBe("msg:edit-refused");
+      expect(within(element).getByRole("status").textContent).toBe("");
     });
 
     it("likes and unlikes a comment", async () => {
@@ -1379,7 +1410,8 @@ describe("<calmlens-comments>", () => {
   });
 
   it("draws the site's theme in readable colours, following the reader's light or dark setting", async () => {
-    // The reader's setting, changed below as a browser would.
+    // A page that follows the reader's setting, which changes below as a browser would.
+    document.documentElement.style.colorScheme = "light dark";
     let dark = false;
     const listeners = new Set<() => void>();
     const original = globalThis.matchMedia;
@@ -1430,6 +1462,7 @@ describe("<calmlens-comments>", () => {
       expect(listeners.size).toBe(0);
     } finally {
       globalThis.matchMedia = original;
+      document.documentElement.style.colorScheme = "";
     }
   });
 
@@ -1457,13 +1490,33 @@ describe("<calmlens-comments>", () => {
       serve({ "GET /comments": () => page([comment("cmt_1")], null, [{}, { font }]) });
     const first = mountElement(themed());
     await waitFor(() => expect(articles(first)).toEqual(["cmt_1"]));
-    expect(fontLinks()).toEqual([font.stylesheet]);
+    await waitFor(() => expect(fontLinks()).toEqual([font.stylesheet]));
     expect(first.style.getPropertyValue("--calmlens-site-font")).toBe(font.stack);
     // A second widget on the page reuses the stylesheet.
     const second = mountElement(themed());
     await waitFor(() => expect(articles(second)).toEqual(["cmt_1"]));
     expect(fontLinks()).toEqual([font.stylesheet]);
     first.remove();
+  });
+
+  it("loads no Google font when the page gives the widget its own font", async () => {
+    for (const link of document.head.querySelectorAll("link[data-calmlens-font]")) link.remove();
+    const override = document.head.appendChild(document.createElement("style"));
+    // The components' stylesheet, and the page's own font for the widget after it.
+    override.textContent = `${COMMENTS_STYLES}\ncalmlens-comments { --calmlens-comments-font: Georgia, serif; }`;
+    onTestFinished(() => override.remove());
+    const font = {
+      family: "Lora",
+      stack: '"Lora", ui-serif, Georgia, serif',
+      stylesheet: "https://fonts.googleapis.com/css2?family=Lora&display=swap",
+    };
+    const element = mountElement(
+      serve({ "GET /comments": () => page([comment("cmt_1")], null, [{}, { font }]) }),
+    );
+    await waitFor(() => expect(articles(element)).toEqual(["cmt_1"]));
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(document.head.querySelectorAll("link[data-calmlens-font]")).toHaveLength(0);
   });
 
   it("doesn't connect live with no-live", async () => {

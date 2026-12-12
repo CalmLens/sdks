@@ -78,12 +78,22 @@ final class CommentCountsTest extends TestCase
         self::assertSame(4, $counts->get(7, 4));
         self::assertSame(4, $counts->get(7, 4));
         self::assertCount(1, $this->requests);
-        self::assertSame(CommentCounts::FAILURE_TTL_SECONDS, $this->cache[CommentCounts::CACHE_PREFIX . '7']['ttl']);
 
         // Once the failure expires, the count is asked for again.
-        unset($this->cache[CommentCounts::CACHE_PREFIX . '7']);
+        unset($this->cache[CommentCounts::FAILURE_KEY]);
         $this->failing = false;
         self::assertSame(70, $counts->get(7, 4));
+    }
+
+    public function testStopsAskingEveryPostOnceCalmLensCantBeAsked(): void
+    {
+        $this->failing = true;
+        $this->counts()->prime(range(1, 120));
+        // Another page, for other posts, renders without asking either.
+        self::assertSame(9, $this->counts()->get(500, 9));
+
+        self::assertSame([array_map('strval', range(1, 50))], $this->requests);
+        self::assertSame(CommentCounts::FAILURE_TTL_SECONDS, $this->cache[CommentCounts::FAILURE_KEY]['ttl']);
     }
 
     public function testForgettingAPostAsksForItsCountAgain(): void

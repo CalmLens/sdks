@@ -135,7 +135,7 @@ describe("resolveThemeColors", () => {
       ["#f0f0f0", "dark"],
       ["#2b2b2b", "light"],
     ] as const) {
-      const colors = resolveThemeColors(theme({ background }), scheme);
+      const colors = resolveThemeColors(theme({ colorScheme: scheme, background }), scheme);
       expect(ratio(colors.text, background)).toBeGreaterThanOrEqual(7);
     }
   });
@@ -156,6 +156,7 @@ describe("themeSchemes", () => {
 describe("themeProperties", () => {
   it("sets readable colours, the radius and the font on the widget's properties", () => {
     const input = theme({
+      colorScheme: "light",
       background: "#0b1d3a",
       primary: "#ffee58",
       radius: 4,

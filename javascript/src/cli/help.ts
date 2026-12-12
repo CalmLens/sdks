@@ -188,7 +188,7 @@ const OPTIONS: CliOption[] = [
   {
     flag: "--prune",
     description:
-      "Also delete uploaders, lenses and metadata fields the file doesn't list (never policies)",
+      "Also delete uploaders, lenses and metadata fields the file doesn't list (never policies, or a site's avatar uploader and lens)",
     commands: ["plan", "apply"],
   },
   {

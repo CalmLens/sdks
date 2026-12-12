@@ -36,6 +36,11 @@ export interface CalmLensMessages {
   failed: string;
   "file/not-accepted": string;
   "file/too-large": string;
+  /**
+   * In place of `file/too-large` and `upload/too-large` when the limit is known; `{size}` is
+   * replaced with it, such as `20 MiB`.
+   */
+  tooLargeLimit: string;
   retry: string;
   /** `{name}` is replaced with the file name. */
   remove: string;
@@ -112,6 +117,8 @@ export const DEFAULT_MESSAGES: CalmLensMessages = {
   "file/not-accepted": "This type of file isn't accepted.",
   "file/too-large": "This file is too large.",
   "upload/too-large": "This file is too large.",
+  tooLargeLimit: "This file is too large. Files can be up to {size}.",
+  "uploader/origin-not-allowed": "Uploads aren't accepted from this page.",
   "upload/unsupported-type": "This type of file isn't accepted.",
   "uploader/daily-limit-reached": "You've reached today's upload limit. Try again tomorrow.",
   "upload-token/expired": "Your upload expired. Please try again.",
@@ -162,6 +169,11 @@ export const formatMessage = (message: string, values: Record<string, string>): 
 /** The message for a file's current state. */
 export const getUploadItemMessage = (item: UploadItem, messages: CalmLensMessages): string => {
   if (item.stage === "failed") {
+    if (
+      (item.errorCode === "file/too-large" || item.errorCode === "upload/too-large") &&
+      item.limitBytes !== undefined
+    )
+      return formatMessage(messages.tooLargeLimit, { size: formatBytes(item.limitBytes) });
     return (item.errorCode && messages[item.errorCode]) || messages.failed;
   }
   if (item.stage === "complete" && item.refusal !== undefined)

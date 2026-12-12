@@ -50,13 +50,15 @@ export const CALMLENS_STYLES = `
   background: var(--calmlens-surface); cursor: pointer;
   transition: border-color 200ms ease-in-out, background-color 200ms ease-in-out;
 }
+/* Hover and drag tint the surface rather than replace it, so the dropzone keeps its fill (a dark
+   theme's surface on a light page, say) instead of showing the page through. */
 .calmlens-dropzone:hover, .calmlens-dropzone:focus-within {
   border-color: color-mix(in srgb, var(--calmlens-accent) 30%, transparent);
-  background: color-mix(in srgb, var(--calmlens-accent) 4%, transparent);
+  background: linear-gradient(color-mix(in srgb, var(--calmlens-accent) 4%, transparent) 0 0), var(--calmlens-surface);
 }
 .calmlens-dropzone[data-dragging] {
   border-color: var(--calmlens-accent);
-  background: color-mix(in srgb, var(--calmlens-accent) 9%, transparent);
+  background: linear-gradient(color-mix(in srgb, var(--calmlens-accent) 9%, transparent) 0 0), var(--calmlens-surface);
 }
 .calmlens-dropzone[data-disabled] {
   cursor: not-allowed; border-color: var(--calmlens-border); background: none; color: var(--calmlens-muted);

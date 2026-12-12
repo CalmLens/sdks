@@ -42,7 +42,7 @@ import {
 import { ASSET_FILE_ICON_SIZE } from "./ui/Props";
 import type { SiteTheme, SiteThemeFont } from "./ui/SiteTheme";
 import { createUploadController, type UploadController } from "./ui/UploadController";
-import { syncUploaderTheme, uploaderColorScheme, uploaderThemeKey } from "./ui/UploaderTheme";
+import { syncUploaderTheme, uploaderThemeKey } from "./ui/UploaderTheme";
 import type { PdfAssetOptions, ViewerAsset } from "./ui/viewers";
 
 export * from "./comments/Elements";
@@ -328,8 +328,8 @@ export class CalmLensUploaderElement extends BaseElement {
       maxFiles: numberAttribute(this, "max-files"),
       baseUrl: this.getAttribute("base-url") ?? undefined,
       cdnBaseUrl: this.getAttribute("cdn-base-url") ?? undefined,
-      // The site's human check is drawn in the colour scheme the theme applied.
-      colorScheme: uploaderColorScheme(() => this),
+      // The site's human check shows below the uploader, in the colour scheme the theme applied.
+      element: () => this,
       onUploaded: (upload) => emit("calmlens-uploaded", upload),
       onRejected: (item) => emit("calmlens-rejected", item),
       onFailed: (item) => emit("calmlens-failed", item),

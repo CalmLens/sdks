@@ -191,4 +191,9 @@ namespace {
     {
         return $text;
     }
+
+    function esc_html__(string $text, string $domain = 'default'): string
+    {
+        return htmlspecialchars($text, ENT_QUOTES);
+    }
 }

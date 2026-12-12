@@ -8,7 +8,6 @@
     resolveMessages,
     syncUploaderTheme,
     type UploaderProps,
-    uploaderColorScheme,
     uploaderThemeKey,
     withProvidedOptions,
   } from "../ui.js";
@@ -28,13 +27,13 @@
 
   let root: HTMLElement | undefined = $state();
   // What a setCalmLensContext above gives, under the uploader's own options. The site's human
-  // check is drawn in the colour scheme the theme applied.
+  // check shows below the uploader, in the colour scheme the theme applied.
   const provided = getCalmLensContext();
-  const colorScheme = uploaderColorScheme(() => root);
+  const element = () => root;
   // The latest options, without restarting uploads when the parent re-renders.
-  const own = createUploadController(withProvidedOptions(provided, { colorScheme, ...options }));
+  const own = createUploadController(withProvidedOptions(provided, { element, ...options }));
   $effect.pre(() => {
-    if (!external) own.setOptions(withProvidedOptions(provided, { colorScheme, ...options }));
+    if (!external) own.setOptions(withProvidedOptions(provided, { element, ...options }));
   });
   onMount(() => () => own.clear());
 

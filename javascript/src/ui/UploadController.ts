@@ -7,6 +7,8 @@ import type {
 } from "../client/CalmLensTypes";
 import { browserHumanCheck, canShowHumanCheck } from "./BrowserHumanCheck";
 import { createProgressFetch } from "./ProgressFetch";
+import { tokenRequestHeaders } from "./TokenRequest";
+import { uploaderColorScheme } from "./UploaderTheme";
 
 /**
  * Where a file is in the upload: picked and waiting for `start()` (with `autoUpload: false`),
@@ -54,6 +56,8 @@ export interface UploadItem<F extends UploadFile = UploadFile> {
    * the uploader refused the file before sending it.
    */
   readonly errorCode?: string;
+  /** The size limit in bytes a file was over, with `file/too-large` or `upload/too-large`. */
+  readonly limitBytes?: number;
 }
 
 /** A finished upload that wasn't blocked, which your app saves with its record. */
@@ -81,11 +85,6 @@ export interface UploadClient {
 
 /** An uploader's site theme, with its font, as `loadTheme` reads it. */
 export type UploaderTheme = Awaited<ReturnType<CalmLensAppClient["getTheme"]>>;
-
-/** The scheme `colorScheme` gives, or the visitor's own when it gives none. */
-const themeOrVisitor = (colorScheme: () => "light" | "dark" | undefined) => (): "light" | "dark" =>
-  colorScheme() ??
-  (globalThis.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light");
 
 /** Theme requests of the default client, by API and uploader, shared by every component. */
 const themeRequests = new Map<string, Promise<UploaderTheme>>();
@@ -128,7 +127,9 @@ export interface UploadControllerOptions<F extends UploadFile = UploadFile> {
   token?: string | ((file: F) => string | Promise<string>);
   /**
    * An endpoint on your server that returns `{ token }` for each file. It receives a `POST` with
-   * the file's `{ name, type, size }` as JSON. Use `token` instead for anything more custom.
+   * the file's `{ name, type, size }` as JSON, with the page's cookies, and with the page's CSRF
+   * token as `X-CSRF-Token` when the page has `<meta name="csrf-token">` (Rails, Laravel). Use
+   * `token` instead for anything more custom.
    */
   tokenUrl?: string;
   /** File types to accept, as in an `<input accept>`: `image/*`, `.png`, `video/mp4`. */
@@ -162,10 +163,11 @@ export interface UploadControllerOptions<F extends UploadFile = UploadFile> {
   /** The CalmLens CDN base URL the default human check runs on, for local development. */
   cdnBaseUrl?: string;
   /**
-   * The colour scheme the default human check is drawn in, read when it shows: the uploaders set
-   * the one their theme applied. The visitor's own without it.
+   * The uploader's element, which the components set: the default human check shows just below
+   * it, in the colour scheme its theme applied. Without it, the check shows at the bottom of the
+   * window, in the page's colour scheme.
    */
-  colorScheme?: () => "light" | "dark" | undefined;
+  element?: () => HTMLElement | null | undefined;
   /**
    * Creates the client for each upload. Defaults to `CalmLensAppClient`; tests can return a
    * `MockCalmLensAppClient` from `calmlens/testing` instead.
@@ -378,7 +380,15 @@ export class UploadController<F extends UploadFile = UploadFile> {
           ? "file/too-large"
           : undefined;
       return errorCode
-        ? { key, file, previewUrl, stage: "failed", progress: null, errorCode }
+        ? {
+            key,
+            file,
+            previewUrl,
+            stage: "failed",
+            progress: null,
+            errorCode,
+            ...(errorCode === "file/too-large" && { limitBytes: maxFileSize }),
+          }
         : { key, file, previewUrl, stage: autoUpload ? "queued" : "selected", progress: null };
     });
     this.#set([...this.#snapshot.items, ...added]);
@@ -410,11 +420,15 @@ export class UploadController<F extends UploadFile = UploadFile> {
 
   /** The human check `humanCheck` sets, or CalmLens's own where a browser can show it. */
   #humanCheckRunner(): CalmLensAppClientOptions["humanCheck"] {
-    const { humanCheck, cdnBaseUrl, colorScheme } = this.#options;
+    const { humanCheck, cdnBaseUrl, element } = this.#options;
     return (
       humanCheck ??
       (canShowHumanCheck()
-        ? browserHumanCheck({ cdnBaseUrl, theme: colorScheme && themeOrVisitor(colorScheme) })
+        ? browserHumanCheck({
+            cdnBaseUrl,
+            theme: element && uploaderColorScheme(element),
+            anchor: element,
+          })
         : undefined)
     );
   }
@@ -440,6 +454,7 @@ export class UploadController<F extends UploadFile = UploadFile> {
       stage: "queued",
       progress: null,
       errorCode: undefined,
+      limitBytes: undefined,
       // Without a way to check it, the file is uploaded again as a new asset.
       assetId: this.#checks.has(key) ? item.assetId : undefined,
     });
@@ -563,7 +578,21 @@ export class UploadController<F extends UploadFile = UploadFile> {
       const errorCode = CalmLensError.isCalmLensError(error)
         ? error.code
         : SDK_ERROR_CODES.TRANSPORT_ERROR;
-      this.#update(key, { stage: "failed", progress: null, errorCode });
+      const limitBytes = CalmLensError.isCalmLensError(error)
+        ? (error.details as { limitBytes?: unknown } | undefined)?.limitBytes
+        : undefined;
+      if (errorCode === "uploader/origin-not-allowed" && typeof location !== "undefined") {
+        // The visitor can't fix this; the site's developer looks in the console.
+        console.warn(
+          `CalmLens: this page's origin, ${location.origin}, isn't one of the origins of the uploader's site, so uploads from it are refused. Add it to the site's origins in the CalmLens portal.`,
+        );
+      }
+      this.#update(key, {
+        stage: "failed",
+        progress: null,
+        errorCode,
+        limitBytes: typeof limitBytes === "number" ? limitBytes : undefined,
+      });
       const item = this.#find(key);
       if (item) options.onFailed?.(item);
     } finally {
@@ -643,7 +672,7 @@ export class UploadController<F extends UploadFile = UploadFile> {
     if (!tokenUrl) return undefined;
     const response = await fetch(tokenUrl, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: tokenRequestHeaders(tokenUrl),
       body: JSON.stringify({ name: file.name, type: file.type, size: file.size }),
       credentials: "same-origin",
       signal,

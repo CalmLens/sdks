@@ -11,8 +11,14 @@ final class CommentCounts
     public const CACHE_PREFIX = 'calmlens_cc_';
     /** How long a count is kept. */
     public const TTL_SECONDS = 300;
-    /** How long a failed request keeps a post on its WordPress count before asking again. */
-    public const FAILURE_TTL_SECONDS = 60;
+    /**
+     * How long a failed request keeps posts on their WordPress counts, and every page from asking
+     * CalmLens, before asking again: while CalmLens can't be reached, pages render without
+     * waiting on it.
+     */
+    public const FAILURE_TTL_SECONDS = 300;
+    /** The cache key that marks CalmLens as unreachable. */
+    public const FAILURE_KEY = self::CACHE_PREFIX . '_failed';
 
     /** @var callable(string): mixed */
     private $cacheGet;
@@ -75,14 +81,16 @@ final class CommentCounts
                 $missing[] = (string) $postId;
             }
         }
+        if ($missing === [] || ($this->cacheGet)(self::FAILURE_KEY) !== false) {
+            return;
+        }
         foreach (array_chunk($missing, Api::COUNTS_MAX_THREADS) as $keys) {
             try {
                 $counts = ($this->fetch)($keys);
             } catch (\Throwable) {
-                foreach ($keys as $key) {
-                    ($this->cacheSet)(self::CACHE_PREFIX . $key, ['count' => null], self::FAILURE_TTL_SECONDS);
-                }
-                continue;
+                // One failure is enough: the rest of this page, and other pages, skip the request.
+                ($this->cacheSet)(self::FAILURE_KEY, true, self::FAILURE_TTL_SECONDS);
+                return;
             }
             foreach ($keys as $key) {
                 ($this->cacheSet)(self::CACHE_PREFIX . $key, ['count' => $counts[$key] ?? 0], self::TTL_SECONDS);

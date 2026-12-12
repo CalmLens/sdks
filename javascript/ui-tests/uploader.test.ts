@@ -1,15 +1,17 @@
-import { afterEach, describe, expect, it, jest, mock } from "bun:test";
+import { afterEach, describe, expect, it, jest, mock, onTestFinished, spyOn } from "bun:test";
 import { fireEvent, waitFor, within } from "@testing-library/dom";
 import CalmLensAppClient from "../src/client/CalmLensAppClient";
 import type { RequestAttempt } from "../src/client/CalmLensTypes";
 import { createMockApiKey, MockCalmLensAppClient, MockCalmLensServerClient } from "../src/testing";
+import { humanCheckPosition } from "../src/ui/BrowserHumanCheck";
 import {
   type CalmLensUpload,
   createUploadController,
   type UploaderProps,
   type UploadItem,
 } from "../src/ui/BrowserUpload";
-import { HumanCheckError, renderHumanCheck } from "../src/ui/comments/HumanCheck";
+import { renderHumanCheck } from "../src/ui/comments/HumanCheck";
+import { DEFAULT_MESSAGES, getUploadItemMessage } from "../src/ui/Messages";
 import { BINDINGS, type Mounted } from "./bindings";
 
 const PRESET_ID = "upl_4Lk8Qw2Xm9Rt5Vb3Nc7P";
@@ -21,6 +23,8 @@ const messages = {
   pending: "msg:pending",
   failed: "msg:failed",
   "file/too-large": "msg:too-large",
+  tooLargeLimit: "msg:too-large-limit {size}",
+  "uploader/origin-not-allowed": "msg:origin-not-allowed",
   chooseFile: "msg:choose",
   chooseFiles: "msg:choose",
   chooseAnother: "msg:choose-another",
@@ -200,7 +204,7 @@ for (const binding of BINDINGS) {
       expect(uploaded.map(({ file }) => file.name)).toEqual(["face.png"]);
     });
 
-    it("refuses a file over the size limit without sending it, and removes it", async () => {
+    it("refuses a file over the size limit without sending it, naming the limit, and removes it", async () => {
       const upload = mock(async () => ({ assetId: "a1" }));
       const removed: UploadItem[] = [];
       mounted = binding.mountUploader({
@@ -211,7 +215,9 @@ for (const binding of BINDINGS) {
       });
       binding.pick(mounted, [photo("big.png", 3)]);
 
-      await waitFor(() => expect(statuses(mounted!.container)).toEqual(["msg:too-large"]));
+      await waitFor(() =>
+        expect(statuses(mounted!.container)).toEqual(["msg:too-large-limit 2 B"]),
+      );
       const view = within(mounted.container);
       expect(view.queryByRole("button", { name: messages.retry })).toBeNull();
       view.getByRole("button", { name: "msg:remove big.png" }).click();
@@ -510,7 +516,9 @@ for (const binding of BINDINGS) {
 
         await waitFor(() => expect(uploader.dataset.colorScheme).toBe("dark"));
         expect(uploader.style.getPropertyValue("--calmlens-site-font")).toBe('"Lora", serif');
-        expect(document.head.querySelector(`link[href="${stylesheet}"]`)).not.toBeNull();
+        await waitFor(() =>
+          expect(document.head.querySelector(`link[href="${stylesheet}"]`)).not.toBeNull(),
+        );
       },
     );
 
@@ -774,6 +782,39 @@ describe("a human check that can't finish", () => {
   });
 });
 
+describe("an uploader that refuses the page's origin", () => {
+  it("fails the upload with a message for visitors and names the origin in the console", async () => {
+    const warn = spyOn(console, "warn").mockImplementation(() => {});
+    onTestFinished(() => warn.mockRestore());
+    const api = (async () =>
+      Response.json(
+        { code: "uploader/origin-not-allowed", message: "origin" },
+        { status: 403 },
+      )) as typeof fetch;
+    const controller = createUploadController({
+      uploaderId: PRESET_ID,
+      baseUrl: "https://refusing-origin.api.test/v1",
+      createClient: (options) =>
+        new CalmLensAppClient({ ...options, fetch: api, uploadFetch: api, maxRetries: 0 }),
+    });
+    controller.addFiles([photo()]);
+
+    await waitFor(() =>
+      expect(
+        controller.getSnapshot().items.map(({ stage, errorCode }) => ({ stage, errorCode })),
+      ).toEqual([{ stage: "failed", errorCode: "uploader/origin-not-allowed" }]),
+    );
+    expect(
+      getUploadItemMessage(controller.getSnapshot().items[0]!, {
+        ...DEFAULT_MESSAGES,
+        ...messages,
+      }),
+    ).toBe("msg:origin-not-allowed");
+    expect(warn.mock.calls.map(([text]) => String(text).includes(location.origin))).toEqual([true]);
+    controller.clear();
+  });
+});
+
 describe("the human check's deadline", () => {
   const start = () => {
     const check = renderHumanCheck({ theme: "light", title: "Check" });
@@ -794,10 +835,32 @@ describe("the human check's deadline", () => {
 
   it("gives up on a check that never answers", async () => {
     jest.useFakeTimers();
+    const { check, message } = start();
+    const token = check.token();
+    message({ type: "ready" });
+    jest.advanceTimersByTime(20_000);
+    let settled = false;
+    token
+      .catch(() => undefined)
+      .finally(() => {
+        settled = true;
+      });
+    await Promise.resolve();
+    expect(settled).toBe(false);
+    jest.advanceTimersByTime(11_000);
+    await expect(token).rejects.toMatchObject({ code: "turnstile/failed" });
+    check.remove();
+  });
+
+  it("fails fast, with a hint in the console, when the frame never loads", async () => {
+    jest.useFakeTimers();
+    const warn = spyOn(console, "warn").mockImplementation(() => {});
+    onTestFinished(() => warn.mockRestore());
     const { check } = start();
     const token = check.token();
-    jest.advanceTimersByTime(31_000);
-    await expect(token).rejects.toBeInstanceOf(HumanCheckError);
+    jest.advanceTimersByTime(10_500);
+    await expect(token).rejects.toMatchObject({ code: "turnstile/failed" });
+    expect(String(warn.mock.calls[0]?.[0])).toContain("frame-src https://cdn.calmlens.com");
     check.remove();
   });
 
@@ -805,11 +868,40 @@ describe("the human check's deadline", () => {
     jest.useFakeTimers();
     const { check, message } = start();
     const token = check.token();
+    message({ type: "ready" });
     jest.advanceTimersByTime(20_000);
     message({ type: "interactive" });
     jest.advanceTimersByTime(60_000);
     message({ type: "token", token: "human-ok" });
     expect(await token).toBe("human-ok");
     check.remove();
+  });
+});
+
+describe("where the uploader's human check shows", () => {
+  const view = { width: 1200, height: 800 };
+
+  it("shows just below the uploader, lined up with it", () => {
+    expect(humanCheckPosition({ top: 100, bottom: 300, left: 40, right: 640 }, view)).toEqual({
+      top: 308,
+      left: 40,
+    });
+  });
+
+  it("shows above an uploader at the bottom of the window", () => {
+    expect(humanCheckPosition({ top: 500, bottom: 790, left: 40, right: 640 }, view)).toEqual({
+      top: 500 - 8 - 65,
+      left: 40,
+    });
+  });
+
+  it("stays in the window when the uploader is at its edge", () => {
+    expect(humanCheckPosition({ top: 100, bottom: 300, left: 1100, right: 1400 }, view).left).toBe(
+      900,
+    );
+  });
+
+  it("shows at the bottom of the window without an uploader", () => {
+    expect(humanCheckPosition(undefined, view)).toEqual({ top: 800 - 65 - 16, left: 450 });
   });
 });

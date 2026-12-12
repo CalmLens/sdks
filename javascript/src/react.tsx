@@ -54,7 +54,7 @@ import {
 } from "./ui/ReactUpload";
 import { CALMLENS_STYLES, CALMLENS_STYLES_ID } from "./ui/Styles";
 import type { UploadFile } from "./ui/UploadController";
-import { syncUploaderTheme, uploaderColorScheme, uploaderThemeKey } from "./ui/UploaderTheme";
+import { syncUploaderTheme, uploaderThemeKey } from "./ui/UploaderTheme";
 
 export * from "./comments/React";
 export * from "./media/React";
@@ -143,8 +143,8 @@ export function CalmLensUploader({
 }: CalmLensUploaderProps) {
   const root = useRef<HTMLDivElement>(null);
   const own = useOwnController(
-    // The site's human check is drawn in the colour scheme the theme applied.
-    { colorScheme: uploaderColorScheme(() => root.current), ...options },
+    // The site's human check shows below the uploader, in the colour scheme the theme applied.
+    { element: () => root.current, ...options },
     !external,
   );
   const upload = useUploadSnapshot(external ?? own);

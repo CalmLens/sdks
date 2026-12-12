@@ -67,7 +67,7 @@ public final class Uploader extends CalmLensObject {
   /** @return largest upload it accepts for the standard limits; empty when the API sends none */
   public Optional<Long> getMaxSizeInBytes() { return Optional.ofNullable(maxSizeInBytes); }
 
-  /** @return folder uploads go into for the project's root; empty when the API sends none */
+  /** @return folder uploads go into; empty uses the site's default folder, or the project's root without one */
   public Optional<String> getFolderId() { return Optional.ofNullable(folderId); }
 
   /** @return moderation policy for its uploads for the project's policy; empty when the API sends none */

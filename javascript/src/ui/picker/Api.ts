@@ -3,6 +3,7 @@
 // No API key reaches the browser. The shapes are the API's own (shared/PickerApi.ts).
 
 import type { PickerPage } from "../../contract/PickerApi.js";
+import { tokenRequestHeaders } from "../TokenRequest";
 
 /** The API's default base URL. */
 export const DEFAULT_PICKER_BASE_URL = "https://api.calmlens.com/v1";
@@ -91,7 +92,7 @@ export class PickerApi {
       if (!tokenUrl) throw new PickerApiError("picker/token-missing", "No picker token");
       const response = await this.#fetch(tokenUrl, {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: tokenRequestHeaders(tokenUrl),
         body: JSON.stringify({ siteId }),
         credentials: "same-origin",
       });

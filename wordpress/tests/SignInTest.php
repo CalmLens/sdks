@@ -19,8 +19,8 @@ final class SignInTest extends TestCase
     /** The value the element's `getToken` resolves to, read from the script after it. */
     private static function getTokenValue(string $html): mixed
     {
-        self::assertMatchesRegularExpression('/<calmlens-comments [^>]*><\/calmlens-comments><script>/', $html);
-        self::assertSame(1, preg_match('/previousElementSibling\.getToken=async\(\)=>(.*?);<\/script>/', $html, $match));
+        self::assertMatchesRegularExpression('/<calmlens-comments [^>]*>.*<\/calmlens-comments><script>/', $html);
+        self::assertSame(1, preg_match('/e\.getToken=async\(\)=>(.*?);/', $html, $match));
         return json_decode($match[1], flags: JSON_THROW_ON_ERROR);
     }
 

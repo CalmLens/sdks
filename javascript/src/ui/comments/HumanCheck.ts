@@ -11,6 +11,11 @@ import type { HumanCheckAction, HumanCheckAppearance } from "../../contract/Huma
 /** The CDN's base URL when the widget isn't given one. */
 export const DEFAULT_COMMENTS_CDN_BASE_URL = "https://cdn.calmlens.com/v1";
 
+/**
+ * How long `token()` waits for the frame's page to say it has loaded. A page that never does was
+ * blocked, by a Content Security Policy or an extension, and waiting longer won't help.
+ */
+const READY_TIMEOUT_MS = 10_000;
 /** How long `token()` waits for the check before giving up, while it needs nobody's click. */
 const TOKEN_TIMEOUT_MS = 30_000;
 /** How long it waits once the check asks the visitor to interact, who may take their time. */
@@ -18,7 +23,10 @@ const INTERACTIVE_TIMEOUT_MS = 5 * 60_000;
 
 type HumanCheckMessage =
   | { calmlensHumanCheck: 1; type: "token"; token: string }
-  | { calmlensHumanCheck: 1; type: "interactive" | "not-required" | "expired" | "error" };
+  | {
+      calmlensHumanCheck: 1;
+      type: "ready" | "interactive" | "not-required" | "expired" | "error";
+    };
 
 const isHumanCheckMessage = (data: unknown): data is HumanCheckMessage =>
   typeof data === "object" &&
@@ -26,7 +34,7 @@ const isHumanCheckMessage = (data: unknown): data is HumanCheckMessage =>
   (data as { calmlensHumanCheck?: unknown }).calmlensHumanCheck === 1 &&
   (((data as { type?: unknown }).type === "token" &&
     typeof (data as { token?: unknown }).token === "string") ||
-    ["interactive", "not-required", "expired", "error"].includes(
+    ["ready", "interactive", "not-required", "expired", "error"].includes(
       (data as { type?: unknown }).type as string,
     ));
 
@@ -73,6 +81,7 @@ export const renderHumanCheck = (options: {
   let notRequired = false;
   let failed = false;
   let interactive = false;
+  let ready = false;
   type Waiter = {
     resolve: (token: string) => void;
     reject: (error: Error) => void;
@@ -89,7 +98,10 @@ export const renderHumanCheck = (options: {
     if (event.origin !== cdnOrigin || !frame.contentWindow || event.source !== frame.contentWindow)
       return;
     if (!isHumanCheckMessage(event.data)) return;
-    if (event.data.type === "token") {
+    if (event.data.type === "ready") {
+      ready = true;
+      if (!interactive) for (const waiter of waiting) waiter.wait(TOKEN_TIMEOUT_MS);
+    } else if (event.data.type === "token") {
       current = event.data.token;
       failed = false;
       settle({ token: current });
@@ -131,11 +143,19 @@ export const renderHumanCheck = (options: {
             clearTimeout(timer);
             timer = setTimeout(() => {
               waiting.delete(waiter);
-              reject(new HumanCheckError("The human check didn't answer"));
+              if (!ready) {
+                // Nobody else can see why: say so where the site's developer looks.
+                console.warn(
+                  `CalmLens: the human check frame from ${cdnOrigin} didn't load. If your page sets a Content Security Policy, allow frame-src ${cdnOrigin}.`,
+                );
+                reject(new HumanCheckError("The human check frame didn't load"));
+              } else reject(new HumanCheckError("The human check didn't answer"));
             }, ms);
           },
         };
-        waiter.wait(interactive ? INTERACTIVE_TIMEOUT_MS : TOKEN_TIMEOUT_MS);
+        waiter.wait(
+          interactive ? INTERACTIVE_TIMEOUT_MS : ready ? TOKEN_TIMEOUT_MS : READY_TIMEOUT_MS,
+        );
         waiting.add(waiter);
       });
     },

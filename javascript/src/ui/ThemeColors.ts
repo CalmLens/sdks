@@ -117,6 +117,16 @@ export const ensureContrast = (
   return target;
 };
 
+/** Luminance above which black text reads better than white: a light background. */
+const LIGHT_LUMINANCE = 0.179;
+
+/** The scheme a colour belongs to: `light` when dark text reads on it; undefined if it isn't hex. */
+export const colorSchemeOf = (color: string): ColorScheme | undefined => {
+  const luminance = relativeLuminance(color);
+  if (luminance === null) return undefined;
+  return luminance > LIGHT_LUMINANCE ? "light" : "dark";
+};
+
 /** Every colour the widgets draw with, worked out for one scheme. */
 export interface ThemeColors {
   scheme: ColorScheme;
@@ -152,11 +162,25 @@ const bodyTextOn = (background: string, schemeText: string) => {
   return ensureContrast(plain, [background], WCAG_TEXT_CONTRAST);
 };
 
+/**
+ * Whether `theme`'s own background or surface colour is drawn in `scheme`. A theme that follows the
+ * visitor (`auto`) has one background for both schemes, which suits only one of them: a light
+ * colour is drawn in light mode, and dark mode keeps its own default, and the other way round. A
+ * fixed scheme draws its colours as chosen.
+ */
+export const themeColorDrawn = (
+  theme: Pick<ThemeInput, "colorScheme">,
+  color: string | null,
+  scheme: ColorScheme,
+): color is string =>
+  Boolean(color && parseHex(color)) &&
+  (theme.colorScheme !== "auto" || colorSchemeOf(color!) === scheme);
+
 /** The colours the widgets draw `theme` with in `scheme`. */
 export const resolveThemeColors = (theme: ThemeInput, scheme: ColorScheme): ThemeColors => {
   const defaults = SCHEME_COLORS[scheme];
   const pick = (value: string | null, fallback: string) =>
-    value && parseHex(value) ? formatHex(parseHex(value)!) : fallback;
+    themeColorDrawn(theme, value, scheme) ? formatHex(parseHex(value)!) : fallback;
   const background = pick(theme.background, defaults.background);
   const firstText = bodyTextOn(background, defaults.text);
   let surface = pick(theme.surface, mixColors(firstText, background, 0.04));

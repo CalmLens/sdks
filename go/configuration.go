@@ -40,7 +40,7 @@ type Uploader struct {
 	AllowedContentTypes []string `json:"allowedContentTypes"`
 	// MaxSizeInBytes is the largest upload the uploader accepts; nil uses the standard limits.
 	MaxSizeInBytes *int64 `json:"maxSizeInBytes"`
-	// FolderID is the folder uploads go into; nil uses the project's root.
+	// FolderID is the folder uploads go into; nil uses the site's default folder, or the project's root without one.
 	FolderID *string `json:"folderId"`
 	// PolicyID is the moderation policy for uploads through the uploader; nil uses the project's.
 	PolicyID *string `json:"policyId"`
@@ -104,7 +104,7 @@ type UploaderDefinition struct {
 	AllowedContentTypes []string `json:"allowedContentTypes"`
 	// MaxSizeInBytes is the largest upload the uploader accepts; nil uses the standard limits.
 	MaxSizeInBytes *int64 `json:"maxSizeInBytes"`
-	// FolderID is the folder uploads go into; unset or null uses the project's root.
+	// FolderID is the folder uploads go into; unset or null uses the site's default folder, or the project's root without one.
 	FolderID Patch[string] `json:"folderId"`
 	// PolicyID is the moderation policy for uploads through the uploader; unset or null uses the
 	// project's.

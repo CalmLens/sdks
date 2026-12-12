@@ -27,6 +27,8 @@ final class ApiTest extends TestCase
         self::assertSame('https://api.example/v1/comment-sites/site_x/comment-counts?thread=7&thread=a%20b', $this->sent[0]['url']);
         self::assertSame('https://blog.example', $this->sent[0]['headers']['Origin']);
         self::assertArrayNotHasKey('X-Api-Key', $this->sent[0]['headers']);
+        // Pages wait on it as they render, so it gives up quickly.
+        self::assertSame(Api::COUNTS_TIMEOUT, $this->sent[0]['timeout']);
     }
 
     public function testImportsWithTheApiKey(): void

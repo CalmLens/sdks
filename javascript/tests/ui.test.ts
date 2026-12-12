@@ -680,12 +680,16 @@ describe("UploadController", () => {
     await settle(controller);
 
     expect(
-      controller
-        .getSnapshot()
-        .items.map(({ stage, status, errorCode }) => ({ stage, status, errorCode })),
+      controller.getSnapshot().items.map(({ stage, status, errorCode, limitBytes }) => ({
+        stage,
+        status,
+        errorCode,
+        limitBytes,
+      })),
     ).toEqual([
-      { stage: "complete", status: "allowed", errorCode: undefined },
-      { stage: "failed", status: undefined, errorCode: "upload/too-large" },
+      { stage: "complete", status: "allowed", errorCode: undefined, limitBytes: undefined },
+      // The uploader's own limit, from the refusal, which the row names.
+      { stage: "failed", status: undefined, errorCode: "upload/too-large", limitBytes: 3 },
     ]);
     expect(failed.map((item) => item.file.name)).toEqual(["big.png"]);
     expect(created).toHaveLength(2);

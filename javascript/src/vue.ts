@@ -72,7 +72,7 @@ import {
   type UploadFile,
   withProvidedOptions,
 } from "./ui/UploadController";
-import { syncUploaderTheme, uploaderColorScheme, uploaderThemeKey } from "./ui/UploaderTheme";
+import { syncUploaderTheme, uploaderThemeKey } from "./ui/UploaderTheme";
 import type { ViewerAsset } from "./ui/viewers";
 
 export * from "./comments/Vue";
@@ -227,8 +227,8 @@ export const CalmLensUploader = defineComponent({
       decisionTimeoutMs: props.decisionTimeoutMs,
       baseUrl: props.baseUrl,
       cdnBaseUrl: props.cdnBaseUrl,
-      // The site's human check is drawn in the colour scheme the theme applied.
-      colorScheme: uploaderColorScheme(() => root.value),
+      // The site's human check shows below the uploader, in the colour scheme the theme applied.
+      element: () => root.value,
       onUploaded: (value) => emit("uploaded", value),
       onRejected: (item) => emit("rejected", item),
       onFailed: (item) => emit("failed", item),

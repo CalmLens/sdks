@@ -2,14 +2,14 @@
 // uploader (`GET /v1/uploaders/:id/theme`). Its colours are worked out for contrast
 // (`ThemeColors.ts`) and set on the component as `--calmlens-site-*` custom properties, which the
 // stylesheets' zero-specificity `--calmlens-*` defaults read, so a page's own `--calmlens-*`
-// values still win. An `auto` theme follows the visitor's light or dark setting as it changes. A
-// theme with a font loads that font's Google Fonts stylesheet; one without loads nothing and keeps
-// the page's font.
+// values still win. An `auto` theme follows the light or dark scheme of the page around the
+// component as it changes. A theme with a font loads that font's Google Fonts stylesheet; one
+// without loads nothing and keeps the page's font.
 
 import type { SiteTheme, SiteThemeFont } from "../contract/SiteTheme";
 import {
   type ColorScheme,
-  relativeLuminance,
+  colorSchemeOf,
   THEME_PROPERTY_NAMES,
   themeProperties,
 } from "./ThemeColors";
@@ -32,39 +32,86 @@ const loadFont = (font: NonNullable<SiteThemeFont>) => {
   head.append(link);
 };
 
+/**
+ * Loads `font` once the element's styles apply, unless the page's own CSS gives the element another
+ * font, so readers' browsers don't fetch a font from Google Fonts that nothing shows. Without the
+ * components' stylesheet, or outside a browser, it loads at once.
+ */
+const loadFontIfUsed = (element: HTMLElement, font: NonNullable<SiteThemeFont>) => {
+  const check = () => {
+    if (typeof getComputedStyle === "function") {
+      // Gone before its styles applied: nothing shows the font.
+      if (!element.isConnected) return;
+      const style = getComputedStyle(element);
+      const styled = style.getPropertyValue("--calmlens-radius").trim() !== "";
+      if (styled && !style.fontFamily.includes(font.family)) return;
+    }
+    loadFont(font);
+  };
+  if (typeof requestAnimationFrame === "function") requestAnimationFrame(check);
+  else check();
+};
+
 const DARK_QUERY = "(prefers-color-scheme: dark)";
 
-/** Luminance above which black text reads better than white: a light background. */
-const LIGHT_BACKGROUND_LUMINANCE = 0.179;
+const visitorScheme = (): ColorScheme =>
+  globalThis.matchMedia?.(DARK_QUERY).matches ? "dark" : "light";
 
-/**
- * The scheme an `auto` theme's own background fixes, or undefined when it leaves the background
- * to the scheme: a custom light background stays light under a dark system setting.
- */
-const backgroundScheme = (theme: Pick<SiteTheme, "background">): ColorScheme | undefined => {
-  const luminance = theme.background ? relativeLuminance(theme.background) : null;
-  if (luminance === null) return undefined;
-  return luminance > LIGHT_BACKGROUND_LUMINANCE ? "light" : "dark";
+/** A computed `rgb()`, `rgba()` or hex colour as hex with its opacity; undefined for anything else. */
+const parseComputedColor = (value: string): { hex: string; alpha: number } | undefined => {
+  if (/^#[0-9a-f]{6}$/i.test(value.trim())) return { hex: value.trim(), alpha: 1 };
+  const match =
+    /^rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)(?:\s*[,/]\s*([\d.]+)(%?))?\s*\)$/.exec(
+      value.trim(),
+    );
+  if (!match) return undefined;
+  const hex = `#${match
+    .slice(1, 4)
+    .map((channel) => Math.round(Number(channel)).toString(16).padStart(2, "0"))
+    .join("")}`;
+  const alpha = match[4] === undefined ? 1 : Number(match[4]) / (match[5] === "%" ? 100 : 1);
+  return { hex, alpha };
 };
 
 /**
- * The scheme `theme` is drawn in for this visitor: its own, or for `auto` the one its background
- * sets, else the visitor's light or dark setting.
+ * The colour scheme of the page where `element` sits, which the widgets draw an `auto` theme in:
+ * they paint no background of their own, so their text must read on the page's. It's the scheme
+ * of the nearest mostly opaque background behind the element, such as a dark card or a body a
+ * page's dark mode colours. With none, the page shows its canvas, which is dark only where the
+ * page's `color-scheme` allows it: `dark` alone gives dark, `light dark` follows the visitor's
+ * setting, and a page that declares neither stays light whatever the visitor's setting.
+ */
+export const pageColorScheme = (element?: Element | null): ColorScheme => {
+  if (typeof document === "undefined" || typeof getComputedStyle !== "function")
+    return visitorScheme();
+  for (
+    let node: Element | null = element?.parentElement ?? document.body;
+    node;
+    node = node.parentElement
+  ) {
+    const color = parseComputedColor(getComputedStyle(node).backgroundColor ?? "");
+    if (color && color.alpha >= 0.5) return colorSchemeOf(color.hex) ?? "light";
+  }
+  const declared = (getComputedStyle(document.documentElement).colorScheme ?? "").split(/\s+/);
+  const dark = declared.includes("dark");
+  if (dark && declared.includes("light")) return visitorScheme();
+  return dark ? "dark" : "light";
+};
+
+/**
+ * The scheme `theme` is drawn in on `element`: its own, or for `auto` the page's around the
+ * element (`pageColorScheme`).
  */
 export const siteColorScheme = (
-  theme: Pick<SiteTheme, "colorScheme" | "background">,
-): ColorScheme => {
-  if (theme.colorScheme !== "auto") return theme.colorScheme;
-  return (
-    backgroundScheme(theme) ?? (globalThis.matchMedia?.(DARK_QUERY).matches ? "dark" : "light")
-  );
-};
+  theme: Pick<SiteTheme, "colorScheme">,
+  element?: Element | null,
+): ColorScheme => (theme.colorScheme === "auto" ? pageColorScheme(element) : theme.colorScheme);
 
-/** Stops following the visitor's scheme, per element. */
+/** Stops following the page's scheme, per element. */
 const stopFollowing = new WeakMap<HTMLElement, () => void>();
 
 const setProperties = (element: HTMLElement, theme: SiteTheme, font: SiteThemeFont) => {
-  const scheme = siteColorScheme(theme);
+  const scheme = siteColorScheme(theme, element);
   for (const name of THEME_PROPERTY_NAMES) element.style.removeProperty(name);
   for (const [name, value] of Object.entries(themeProperties(theme, scheme, font))) {
     element.style.setProperty(name, value);
@@ -88,15 +135,27 @@ export const applySiteTheme = (
     delete element.dataset.colorScheme;
     return;
   }
-  if (font) loadFont(font);
   setProperties(element, theme, font);
-  // Only an `auto` theme whose background the scheme picks follows the visitor's setting.
-  const query =
-    theme.colorScheme === "auto" && !backgroundScheme(theme)
-      ? globalThis.matchMedia?.(DARK_QUERY)
-      : undefined;
-  if (!query) return;
-  const follow = () => setProperties(element, theme, font);
-  query.addEventListener("change", follow);
-  stopFollowing.set(element, () => query.removeEventListener("change", follow));
+  if (font) loadFontIfUsed(element, font);
+  if (theme.colorScheme !== "auto") return;
+  // An `auto` theme follows the page: its own light/dark switch, which changes a class or an
+  // attribute on the root or the body, and the visitor's setting, which a page's styles follow.
+  const follow = () => {
+    if (siteColorScheme(theme, element) !== element.dataset.colorScheme)
+      setProperties(element, theme, font);
+  };
+  const query = globalThis.matchMedia?.(DARK_QUERY);
+  query?.addEventListener("change", follow);
+  const observer =
+    typeof MutationObserver === "undefined" ? undefined : new MutationObserver(follow);
+  for (const node of [document.documentElement, document.body])
+    if (node) observer?.observe(node, { attributes: true });
+  // The page's own styles can arrive after the widget, and the element moves into the page
+  // after it's themed: look again once things settle.
+  const settle = globalThis.requestAnimationFrame?.(follow);
+  stopFollowing.set(element, () => {
+    query?.removeEventListener("change", follow);
+    observer?.disconnect();
+    if (settle !== undefined) globalThis.cancelAnimationFrame?.(settle);
+  });
 };

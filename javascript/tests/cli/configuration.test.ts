@@ -112,6 +112,39 @@ test("a changed file updates only what differs, and prune deletes only when aske
   expect((await client.policies.list()).items.map(({ name }) => name)).toContain("Kids section");
 });
 
+test("prune keeps the avatar uploader and lens CalmLens made with a comment site", async () => {
+  const { client, siteId } = await newClient();
+  const config = configFor(siteId);
+  await apply(client, config);
+  // The mock makes no avatar uploader with a site, so this project's `feedback` uploader stands in
+  // for the one CalmLens made.
+  await client.lenses.create({ identifier: "avatar", name: "Avatar", transform: { width: 256 } });
+  const feedback = (await client.uploaders.list()).items.find(({ key }) => key === "feedback")!;
+  const pruning: ConfigurationFile = { uploaders: {}, lenses: {} };
+  const state = await readConfigurationState(client, pruning);
+
+  const plan = planConfiguration(
+    pruning,
+    { ...state, sites: [{ avatarUploaderId: feedback.id }] },
+    { prune: true },
+  );
+  expect(plan.changes.map(({ action, kind, name }) => `${action} ${kind} ${name}`)).toEqual([
+    "delete lens card",
+    "delete uploader avatars",
+  ]);
+  // Without such a site, both go.
+  expect(
+    planConfiguration(pruning, state, { prune: true }).changes.map(
+      ({ action, kind, name }) => `${action} ${kind} ${name}`,
+    ),
+  ).toEqual([
+    "delete lens avatar",
+    "delete lens card",
+    "delete uploader avatars",
+    "delete uploader feedback",
+  ]);
+});
+
 test("apply refuses a change made after the project was read", async () => {
   const { client, siteId } = await newClient();
   await apply(client, configFor(siteId));
