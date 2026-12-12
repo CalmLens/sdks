@@ -1,0 +1,24 @@
+discourse_calmlens:
+  calmlens_enabled:
+    default: false
+  calmlens_api_key:
+    default: ""
+    secret: true
+  calmlens_project_id:
+    default: ""
+  calmlens_site_id:
+    default: ""
+  calmlens_webhook_secret:
+    default: ""
+    secret: true
+  calmlens_check_images:
+    default: true
+  calmlens_hold_undecided:
+    default: false
+  calmlens_check_staff:
+    default: false
+  calmlens_check_private_messages:
+    default: false
+  calmlens_api_url:
+    default: "https://api.calmlens.com/v1"
+    hidden: true

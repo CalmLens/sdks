@@ -30,6 +30,8 @@ test("version synchronization updates every native SDK without changing dependen
     mkdirSync(join(root, "wordpress"), { recursive: true });
     for (const file of ["wordpress/calmlens-comments.php", "wordpress/readme.txt"])
       cpSync(join(source, file), join(root, file));
+    mkdirSync(join(root, "discourse"), { recursive: true });
+    cpSync(join(source, "discourse/plugin.rb"), join(root, "discourse/plugin.rb"));
     mkdirSync(join(root, "react-native"), { recursive: true });
     cpSync(join(source, "react-native/package.json"), join(root, "react-native/package.json"));
     mkdirSync(join(root, "examples/marketplace-listing-java"), { recursive: true });
@@ -74,6 +76,9 @@ test("version synchronization updates every native SDK without changing dependen
       readFileSync(join(root, "wordpress/readme.txt"), "utf8"),
       /^Stable tag: 1\.2\.3$/m,
     );
+    const discourse = readFileSync(join(root, "discourse/plugin.rb"), "utf8");
+    assert.match(discourse, /^# version: 1\.2\.3$/m);
+    assert.match(discourse, /^gem "calmlens", "1\.2\.3"$/m);
     const reactNative = JSON.parse(readFileSync(join(root, "react-native/package.json"), "utf8"));
     assert.equal(reactNative.version, "1.2.3");
     assert.equal(reactNative.peerDependencies.expo, ">=57");

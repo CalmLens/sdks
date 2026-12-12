@@ -1,0 +1,9 @@
+en:
+  admin_js:
+    admin:
+      site_settings:
+        categories:
+          discourse_calmlens: "CalmLens"
+  js:
+    discourse_calmlens:
+      title: "CalmLens"

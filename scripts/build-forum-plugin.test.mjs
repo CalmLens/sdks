@@ -1,0 +1,76 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { buildPlugin, PLUGINS, pluginVersion } from "./build-forum-plugin.mjs";
+
+const source = fileURLToPath(new URL("../", import.meta.url));
+
+/** A copy of the repository's plugins, the shared forum logic and the licence, without installs. */
+const copy = () => {
+  const root = mkdtempSync(join(tmpdir(), "calmlens-forum-plugin-test-"));
+  for (const directory of [...Object.keys(PLUGINS), "forum-php"])
+    cpSync(join(source, directory), join(root, directory), {
+      recursive: true,
+      filter: (path) => !/[/\\](vendor|node_modules|\.phpunit\.cache|\.bundle)$/.test(path),
+    });
+  cpSync(join(source, "LICENSE"), join(root, "LICENSE"));
+  return root;
+};
+
+/** The paths in a zip. */
+const entries = (zip) =>
+  execFileSync("unzip", ["-Z1", zip], { encoding: "utf8" }).trim().split("\n");
+
+/** Development files no plugin zip may hold. */
+const development = /\/(tests?|spec)\/|Gemfile|Rakefile|phpunit|phpstan|\.rubocop|\.streerc/;
+
+test("the Discourse zip holds the plugin in its own folder without development files", () => {
+  const root = copy();
+  try {
+    const version = pluginVersion(root, "discourse");
+    const { zip } = buildPlugin(root, "discourse", join(root, "out"), `discourse/v${version}`);
+    assert.equal(zip, join(root, "out", `discourse-calmlens-${version}.zip`));
+    const files = entries(zip);
+    for (const file of [
+      "discourse-calmlens/plugin.rb",
+      "discourse-calmlens/LICENSE",
+      "discourse-calmlens/config/settings.yml",
+      "discourse-calmlens/lib/discourse_calmlens/moderator.rb",
+      "discourse-calmlens/app/controllers/discourse_calm_lens/webhooks_controller.rb",
+    ])
+      assert.ok(files.includes(file), file);
+    assert.deepEqual(
+      files.filter((file) => development.test(file)),
+      [],
+    );
+    assert.ok(files.every((file) => file.startsWith("discourse-calmlens/")));
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("a tag or a version field naming another version stops the build", () => {
+  const root = copy();
+  try {
+    const version = pluginVersion(root, "discourse");
+    assert.throws(
+      () => buildPlugin(root, "discourse", join(root, "out"), "discourse/v9.9.9"),
+      /doesn't name/,
+    );
+    const plugin = join(root, "discourse", "plugin.rb");
+    writeFileSync(
+      plugin,
+      readFileSync(plugin, "utf8").replace(
+        `gem "calmlens", "${version}"`,
+        'gem "calmlens", "9.9.9"',
+      ),
+    );
+    assert.throws(() => buildPlugin(root, "discourse", join(root, "out")), /disagree/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

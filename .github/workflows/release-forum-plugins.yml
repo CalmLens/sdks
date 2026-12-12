@@ -1,0 +1,110 @@
+name: Release forum plugins
+
+# The CalmLens forum plugins are released with the SDK each is built on and take its version
+# (scripts/version-sdks.mjs keeps every field that names it on that SDK's version): the Discourse
+# plugin (discourse/) with the Ruby SDK. Each release is a `<plugin>/v<version>` GitHub release in
+# this repository with the plugin's installable zip, which scripts/build-forum-plugin.mjs builds.
+#
+# When a merged release plan includes a plugin's SDK and its commit's SDK Tests and SDK examples runs
+# have passed, the tag job tags `<plugin>/v<version>` and dispatches this workflow on that tag. It
+# runs again whenever one of those checks completes on main. A manual run on a branch builds every
+# plugin's zip without releasing it.
+on:
+  push:
+    branches: [main]
+    paths: [".changeset/release.json"]
+  workflow_run:
+    workflows: ["SDK Tests", "SDK examples"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch: {}
+
+concurrency:
+  group: calmlens-forum-plugins-release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  tag:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Tag the Discourse plugin
+        run: node scripts/release-tag.mjs ruby discourse/v release-forum-plugins.yml --after-checks
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  build:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          # Main's history, to find the push that checked the release (release-checks.mjs).
+          fetch-depth: 0
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Require passed SDK Tests and SDK examples runs
+        if: startsWith(github.ref, 'refs/tags/')
+        run: node scripts/release-checks.mjs "$GITHUB_SHA"
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Build the plugin zips
+        id: plugin
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/* ]]; then
+            node scripts/build-forum-plugin.mjs "${GITHUB_REF_NAME%%/v*}" "$RUNNER_TEMP/dist" "$GITHUB_REF_NAME"
+          else
+            for plugin in discourse; do
+              node scripts/build-forum-plugin.mjs "$plugin" "$RUNNER_TEMP/dist"
+            done
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: forum-plugins
+          path: ${{ runner.temp }}/dist
+      - name: Publish the GitHub release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.plugin.outputs.version }}
+          ZIP: ${{ steps.plugin.outputs.zip }}
+        run: |
+          plugin="${GITHUB_REF_NAME%%/v*}"
+          case "$plugin" in
+            discourse)
+              title="CalmLens for Discourse"
+              sdk="Ruby"
+              changelog=ruby/CHANGELOG.md
+              install="Install it from this repository's discourse-calmlens folder, as in https://calmlens.com/docs/integrations/discourse." ;;
+            *) echo "Unknown plugin $plugin" >&2; exit 1 ;;
+          esac
+          # The SDK changelog's section for this version, without its heading.
+          awk -v heading="## $VERSION" '$0 == heading { found = 1; next } found && /^## / { exit } found' \
+            "$changelog" > "$RUNNER_TEMP/notes.md"
+          {
+            echo "$install"
+            echo
+            echo "Released with the CalmLens $sdk SDK $VERSION:"
+            cat "$RUNNER_TEMP/notes.md"
+          } > "$RUNNER_TEMP/release.md"
+          if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            # Not the repository's latest release, which stays the SDKs'.
+            gh release create "$GITHUB_REF_NAME" --verify-tag --latest=false \
+              --title "$title $VERSION" --notes-file "$RUNNER_TEMP/release.md"
+          fi
+          gh release upload "$GITHUB_REF_NAME" "$ZIP" --clobber

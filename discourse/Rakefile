@@ -1,0 +1,16 @@
+# frozen_string_literal: true
+
+desc "Run the plugin's logic tests, which need no Discourse"
+task :test do
+  ruby "-W -Ilib -e 'Dir[\"test/*_test.rb\"].sort.each { |file| require_relative file }'"
+end
+
+desc "Check the plugin with Discourse's linters and Ruby's syntax check"
+task :check do
+  files = Dir["**/*.rb"].reject { |file| file.start_with?("vendor/", "gems/") }
+  files.each { |file| ruby "-c", file, out: File::NULL }
+  sh "bundle", "exec", "rubocop", "."
+  sh "bundle", "exec", "stree", "check", "Gemfile", "Rakefile", *files
+end
+
+task default: %i[check test]

@@ -1,0 +1,14 @@
+en:
+  site_settings:
+    calmlens_enabled: "Moderate posts, topics and uploaded images with CalmLens."
+    calmlens_api_key: "A CalmLens API key that can upload, read and decide assets in the project. It stays on your server."
+    calmlens_project_id: "The CalmLens project whose moderation policy applies, such as proj_01JDXC4Q8V."
+    calmlens_site_id: "Optional: the project's site for this forum, such as site_01JDXC4Q8V, so its lists in CalmLens include the forum's posts."
+    calmlens_webhook_secret: "The signing secret of the CalmLens webhook that sends decisions to https://your-forum/calmlens/webhook. Without it, later CalmLens decisions aren't applied."
+    calmlens_check_images: "Moderate images uploaded with posts."
+    calmlens_hold_undecided: "Hold posts CalmLens hasn't decided yet, such as when it can't be reached, until its decision arrives. Off: they are shown, and hidden if CalmLens later blocks them."
+    calmlens_check_staff: "Moderate posts by staff too."
+    calmlens_check_private_messages: "Moderate personal messages too."
+  reviewables:
+    reasons:
+      calmlens_blocked: "CalmLens held this post under your project's moderation policy. Plugin setting: %{link}."

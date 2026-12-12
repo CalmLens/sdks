@@ -250,6 +250,30 @@ jobs:
           "test").close'
         working-directory: ruby
 
+  discourse:
+    # The Discourse plugin's own logic and glue, offline against the Ruby SDK's mock server
+    # (discourse/test), plus Discourse's lint (rubocop-discourse and syntax_tree).
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        ruby:
+          - "3.3"
+          - "4.0"
+    defaults:
+      run:
+        working-directory: discourse
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: ${{ matrix.ruby }}
+      - name: Install
+        run: bundle install
+      - name: Check
+        run: bundle exec rake check
+      - name: Tests
+        run: bundle exec rake test
+
   php:
     runs-on: ubuntu-latest
     strategy:

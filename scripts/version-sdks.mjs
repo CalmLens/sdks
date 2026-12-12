@@ -64,6 +64,18 @@ export const companions = {
       /^(\s+calmlens \()[^)]+(\))$/gm,
       "Ruby lockfile version disagrees with gem",
     ],
+    // The Discourse plugin (discourse/) is released with the Ruby SDK and pins the gem of the same
+    // release (release-forum-plugins.yml).
+    [
+      "discourse/plugin.rb",
+      /^(# version: )\S+()$/m,
+      "The Discourse plugin's version disagrees with the Ruby SDK version",
+    ],
+    [
+      "discourse/plugin.rb",
+      /^(gem "calmlens", ")[^"]+(")$/m,
+      "The Discourse plugin's calmlens gem pin disagrees with the Ruby SDK version",
+    ],
   ],
   java: [
     [
