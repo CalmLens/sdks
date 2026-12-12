@@ -77,7 +77,33 @@ export const PLUGINS = {
     ],
     prepare: (root, target) => installScopedComposerPackages(root, "phpbb", target),
   },
+  flarum: {
+    sdk: "php",
+    name: "calmlens-flarum",
+    // A Composer package: the folder holds its composer.json, so the zip installs from an artifact
+    // repository.
+    folder: "calmlens-flarum-moderation",
+    source: "extension",
+    files: ["composer.json", "extend.php", "src", "migrations", "locale"],
+    versionFields: [
+      ["extension/composer.json", /"version": "([^"]+)"/],
+      ["extension/src/Forum.php", /public const VERSION = '([^']+)';/],
+    ],
+    prepare: (root, target) => {
+      buildFlarumAdmin(root, target);
+      installScopedComposerPackages(root, "flarum", target);
+    },
+  },
 };
+
+/** Builds the Flarum extension's admin settings bundle into `<target>/js/dist`. */
+function buildFlarumAdmin(root, target) {
+  const js = join(root, "flarum", "extension", "js");
+  const npm = (args) => execFileSync("npm", args, { cwd: js, stdio: "inherit" });
+  npm(["ci", "--no-audit", "--no-fund"]);
+  npm(["run", "build"]);
+  cpSync(join(js, "dist", "admin.js"), join(target, "js", "dist", "admin.js"));
+}
 
 /**
  * Writes a Composer project in `work` that installs a PHP add-on's runtime packages: the CalmLens

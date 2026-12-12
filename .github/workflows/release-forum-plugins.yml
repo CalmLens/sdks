@@ -2,8 +2,8 @@ name: Release forum plugins
 
 # The CalmLens forum plugins are released with the SDK each is built on and take its version
 # (scripts/version-sdks.mjs keeps every field that names it on that SDK's version): the Discourse
-# plugin (discourse/) with the Ruby SDK, and the XenForo add-on (xenforo/) and phpBB extension
-# (phpbb/) with the PHP SDK. Each release is a `<plugin>/v<version>` GitHub release in
+# plugin (discourse/) with the Ruby SDK, and the XenForo add-on (xenforo/), phpBB extension
+# (phpbb/) and Flarum extension (flarum/) with the PHP SDK. Each release is a `<plugin>/v<version>` GitHub release in
 # this repository with the plugin's installable zip, which scripts/build-forum-plugin.mjs builds.
 #
 # When a merged release plan includes a plugin's SDK and its commit's SDK Tests and SDK examples runs
@@ -53,6 +53,10 @@ jobs:
         run: node scripts/release-tag.mjs php phpbb/v release-forum-plugins.yml --after-checks
         env:
           GH_TOKEN: ${{ github.token }}
+      - name: Tag the Flarum extension
+        run: node scripts/release-tag.mjs php flarum/v release-forum-plugins.yml --after-checks
+        env:
+          GH_TOKEN: ${{ github.token }}
 
   build:
     if: github.event_name == 'workflow_dispatch'
@@ -73,10 +77,13 @@ jobs:
           php-version: "8.2.35"
           tools: composer:v2
           coverage: none
-      # The phpBB build runs PHP-Scoper from the extension's development install.
+      # The phpBB and Flarum builds run PHP-Scoper from the extensions' development installs.
       - name: Install the phpBB build tools
         run: composer install --no-interaction --prefer-dist
         working-directory: phpbb
+      - name: Install the Flarum build tools
+        run: composer install --no-interaction --prefer-dist
+        working-directory: flarum
       - name: Require passed SDK Tests and SDK examples runs
         if: startsWith(github.ref, 'refs/tags/')
         run: node scripts/release-checks.mjs "$GITHUB_SHA"
@@ -88,7 +95,7 @@ jobs:
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then
             node scripts/build-forum-plugin.mjs "${GITHUB_REF_NAME%%/v*}" "$RUNNER_TEMP/dist" "$GITHUB_REF_NAME"
           else
-            for plugin in discourse xenforo phpbb; do
+            for plugin in discourse xenforo phpbb flarum; do
               node scripts/build-forum-plugin.mjs "$plugin" "$RUNNER_TEMP/dist"
             done
           fi
@@ -120,6 +127,11 @@ jobs:
               sdk="PHP"
               changelog=php/CHANGELOG.md
               install="Download calmlens-phpbb-$VERSION.zip below, extract it into your board's ext folder and enable CalmLens moderation in the ACP, as https://calmlens.com/docs/integrations/phpbb describes." ;;
+            flarum)
+              title="CalmLens for Flarum"
+              sdk="PHP"
+              changelog=php/CHANGELOG.md
+              install="Download calmlens-flarum-$VERSION.zip below and install it with Composer from an artifact repository, as https://calmlens.com/docs/integrations/flarum describes." ;;
             *) echo "Unknown plugin $plugin" >&2; exit 1 ;;
           esac
           # The SDK changelog's section for this version, without its heading.

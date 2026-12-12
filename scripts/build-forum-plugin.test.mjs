@@ -126,6 +126,43 @@ test("the phpBB zip holds the extension with its packages moved under CalmLensVe
   }
 });
 
+test("the Flarum zip is a Composer package with its admin bundle and scoped packages", () => {
+  const root = copy();
+  try {
+    symlinkSync(join(source, "flarum", "vendor"), join(root, "flarum", "vendor"));
+    const version = pluginVersion(root, "flarum");
+    const { zip } = buildPlugin(root, "flarum", join(root, "out"), `flarum/v${version}`);
+    const files = entries(zip);
+    const top = "calmlens-flarum-moderation/";
+    for (const file of [
+      "composer.json",
+      "extend.php",
+      "src/Forum.php",
+      "js/dist/admin.js",
+      "vendor/autoload.php",
+      "vendor/calmlens/forum-moderation/src/Workflow.php",
+    ])
+      assert.ok(files.includes(`${top}${file}`), file);
+    assert.deepEqual(
+      files.filter((file) => /\/(node_modules|phpunit|humbug)\//.test(file)),
+      [],
+    );
+    const read = (file) =>
+      execFileSync("unzip", ["-p", zip, `${top}${file}`], { encoding: "utf8" });
+    const manifest = JSON.parse(read("composer.json"));
+    assert.equal(manifest.version, version);
+    assert.deepEqual(manifest.autoload.files, ["vendor/autoload.php"]);
+    assert.equal(manifest.require["calmlens/sdk"], undefined);
+    assert.match(
+      read("vendor/guzzlehttp/guzzle/src/Client.php"),
+      /^namespace CalmLensVendor\\GuzzleHttp;$/m,
+    );
+    assert.match(read("js/dist/admin.js"), /calmlens\.api_key/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("a tag or a version field naming another version stops the build", () => {
   const root = copy();
   try {

@@ -69,6 +69,17 @@ export const companions = {
       /^( {4}public const VERSION = ')[^']+(';)/m,
       "The phpBB extension's version constant disagrees with the PHP SDK version",
     ],
+    // The Flarum extension (flarum/) is released with the PHP SDK (release-forum-plugins.yml).
+    [
+      "flarum/extension/composer.json",
+      /^( {2}"version": ")[^"]+(")/m,
+      "The Flarum extension's version disagrees with the PHP SDK version",
+    ],
+    [
+      "flarum/extension/src/Forum.php",
+      /^( {4}public const VERSION = ')[^']+(';)/m,
+      "The Flarum extension's version constant disagrees with the PHP SDK version",
+    ],
     [
       "wordpress/calmlens-comments.php",
       /^( \* Version:\s+)\S+()$/m,

@@ -1,0 +1,37 @@
+{
+  "name": "calmlens/flarum-moderation",
+  "description": "Checks new and edited posts with CalmLens and holds what your project's moderation policy blocks for approval.",
+  "type": "flarum-extension",
+  "version": "0.48.1",
+  "license": "MIT",
+  "homepage": "https://calmlens.com/docs/integrations/flarum",
+  "keywords": [
+    "moderation",
+    "flarum"
+  ],
+  "require": {
+    "php": "^8.3",
+    "flarum/core": "^2.0",
+    "flarum/approval": "^2.0",
+    "flarum/flags": "^2.0"
+  },
+  "autoload": {
+    "psr-4": {
+      "CalmLens\\Flarum\\": "src/"
+    },
+    "files": [
+      "vendor/autoload.php"
+    ]
+  },
+  "extra": {
+    "flarum-extension": {
+      "title": "CalmLens moderation",
+      "category": "moderation",
+      "icon": {
+        "name": "fas fa-shield-alt",
+        "backgroundColor": "#5b3df5",
+        "color": "#fff"
+      }
+    }
+  }
+}
