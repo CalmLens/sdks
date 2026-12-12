@@ -3180,6 +3180,35 @@ func (m *MockServerClient) decideWithFindings(a calmlens.JSON, decision *Decisio
 	}
 }
 
+// requestAutoTagging is the auto-tag batch operation, like the API's requestAutoTagging: an asset
+// not described yet (its autoTaggingStatus isn't done and it has no automatic tags) asks for
+// automatic tagging from now on (its processing options' features.autoTagging.enabled) and waits
+// for it; one already decided is tagged at once, as withAutoTags tags an upload once it is
+// decided, and one still being processed stays pending until then. A child asset, or one already
+// described, is left as it is.
+func (m *MockServerClient) requestAutoTagging(a calmlens.JSON, now int64) {
+	if autoTags, _ := a["autoTags"].([]any); a["parentId"] != nil || a["autoTaggingStatus"] == string(calmlens.AutoTaggingStatusDone) || len(autoTags) > 0 {
+		return
+	}
+	id := text(a["id"])
+	options := maps.Clone(m.processingOptions[id])
+	if options == nil {
+		options = calmlens.JSON{}
+	}
+	features := maps.Clone(asJSON(options["features"]))
+	if features == nil {
+		features = calmlens.JSON{}
+	}
+	features["autoTagging"] = calmlens.JSON{"enabled": true}
+	options["features"] = features
+	m.processingOptions[id] = options
+	a["autoTaggingStatus"] = string(calmlens.AutoTaggingStatusPending)
+	if section(section(a, "classification"), "moderation")["decision"] != nil {
+		withAutoTags(a)
+	}
+	a["updatedAt"] = now
+}
+
 // asksForAutoTagging is whether an upload asks for automatic tagging: by its own
 // features.autoTagging.enabled, else the project's autoTaggingEnabled setting.
 func (m *MockServerClient) asksForAutoTagging(processingOptions calmlens.JSON) bool {
@@ -3671,6 +3700,10 @@ func newID(prefix string) string {
 	return prefix + "_" + string(body)
 }
 
+// assetUpdateKeys are the fields PATCH /assets/:id takes (PATCH_ASSET_BODY_SCHEMA, which is
+// strict).
+var assetUpdateKeys = []string{"name", "externalId", "externalUrl", "metadata", "tags", "autoTags", "altText", "visibility"}
+
 // batchArguments is the argument each batch operation needs, like the API's schema
 // (POST_ASSET_BATCH_OPERATION_BODY_SCHEMA); the others need none.
 var batchArguments = map[calmlens.AssetBatchOperation]string{
@@ -3738,12 +3771,16 @@ func checkBatchArguments(body calmlens.JSON) error {
 }
 
 // batchAssets checks the batch like the API (1 to 500 asset IDs, a known operation with the one
-// argument it needs, a move's folder in the project, and every asset in the project, a child
-// asset named to delete or restore refused with asset/child-not-deletable and to move with
-// asset/child-not-movable; each refuses the whole batch), then applies it at once, in request order, instead of in the background: delete trashes
-// or deletes each asset as DELETE /assets/:id does; restore restores each trashed asset;
-// remove-content removes the content like DELETE /assets/:id/content; add-tags, remove-tags, move
-// and update-metadata edit each asset and record no event. Each event carries the batch's batch-id
+// argument it needs, a move's folder in the project, and every asset in the project, only
+// restore and delete-permanently finding one in the trash and both needing assets:trash for it, a
+// child asset named to delete, delete-permanently or restore refused with
+// asset/child-not-deletable and to move with asset/child-not-movable; each refuses the whole
+// batch), then applies it at once, in request order, instead of in the background: delete trashes
+// or deletes each asset as DELETE /assets/:id does, and delete-permanently deletes it for good as
+// DELETE /assets/:id?permanent=true does; restore restores each trashed asset; auto-tag has each
+// asset ask for automatic tagging (requestAutoTagging); remove-content removes the content like
+// DELETE /assets/:id/content; add-tags, remove-tags, move and update-metadata edit each asset; and
+// auto-tag and the edits record no event. Each event carries the batch's batch-id
 // fact, and the response its batch_ ID. Mock assets carry no safety holds, so none is skipped.
 func (m *MockServerClient) batchAssets(body calmlens.JSON, now int64) (any, error) {
 	ids, ok := body["assetIds"].([]any)
@@ -3767,9 +3804,9 @@ func (m *MockServerClient) batchAssets(body calmlens.JSON, now int64) (any, erro
 	}
 	operation := calmlens.AssetBatchOperation(text(body["operation"]))
 	switch operation {
-	case calmlens.AssetBatchOperationDelete, calmlens.AssetBatchOperationRestore, calmlens.AssetBatchOperationRemoveContent,
-		calmlens.AssetBatchOperationAddTags, calmlens.AssetBatchOperationRemoveTags, calmlens.AssetBatchOperationMove,
-		calmlens.AssetBatchOperationUpdateMetadata:
+	case calmlens.AssetBatchOperationDelete, calmlens.AssetBatchOperationDeletePermanently, calmlens.AssetBatchOperationRestore,
+		calmlens.AssetBatchOperationRemoveContent, calmlens.AssetBatchOperationAddTags, calmlens.AssetBatchOperationRemoveTags,
+		calmlens.AssetBatchOperationMove, calmlens.AssetBatchOperationUpdateMetadata, calmlens.AssetBatchOperationAutoTag:
 	default:
 		return nil, validation("validation/invalid-value", "operation", field(body, "operation"))
 	}
@@ -3798,22 +3835,24 @@ func (m *MockServerClient) batchAssets(body calmlens.JSON, now int64) (any, erro
 			continue
 		}
 		seen[id.(string)] = true
-		// Like the API, only restoring and deleting see assets in the trash, with assets:trash.
+		// Like the API, only restoring and deleting for good see assets in the trash, and both need
+		// assets:trash: deleting for good bypasses the trash, so wherever the asset is.
+		includeTrashed := operation == calmlens.AssetBatchOperationDeletePermanently || operation == calmlens.AssetBatchOperationRestore
 		lookup := m.asset
-		if operation == calmlens.AssetBatchOperationDelete || operation == calmlens.AssetBatchOperationRestore {
+		if includeTrashed {
 			lookup = m.storedAsset
 		}
 		a, err := lookup(id.(string))
 		if err != nil {
 			return nil, err
 		}
-		if operation == calmlens.AssetBatchOperationRestore || a["trashedAt"] != nil {
+		if includeTrashed {
 			if err := m.requireGrant("assets:trash", text(a["folderId"])); err != nil {
 				return nil, err
 			}
 		}
 		// A child is part of its parent's one decision: deleted and restored only with it.
-		if (operation == calmlens.AssetBatchOperationDelete || operation == calmlens.AssetBatchOperationRestore) && a["parentId"] != nil {
+		if (operation == calmlens.AssetBatchOperationDelete || includeTrashed) && a["parentId"] != nil {
 			return nil, fail(calmlens.CodeAssetChildNotDeletable)
 		}
 		if operation == calmlens.AssetBatchOperationMove && a["parentId"] != nil {
@@ -3825,7 +3864,11 @@ func (m *MockServerClient) batchAssets(body calmlens.JSON, now int64) (any, erro
 	for _, a := range assets {
 		switch operation {
 		case calmlens.AssetBatchOperationDelete:
-			m.deleteOrTrash(a, now, batchID)
+			m.deleteOrTrash(a, now, batchID, false)
+		case calmlens.AssetBatchOperationDeletePermanently:
+			m.deleteOrTrash(a, now, batchID, true)
+		case calmlens.AssetBatchOperationAutoTag:
+			m.requestAutoTagging(a, now)
 		case calmlens.AssetBatchOperationRestore:
 			// Like the API, an asset whose externalId a live asset holds stays in the trash.
 			if a["trashedAt"] != nil && m.externalIDHolder(text(a["externalId"]), text(a["id"])) == nil {
@@ -3903,11 +3946,11 @@ func batchEdit(a calmlens.JSON, operation calmlens.AssetBatchOperation, body cal
 
 // deleteOrTrash deletes an asset like the API (deleteOrTrashAsset): into the project's trash,
 // with its child assets, recording asset.trashed; or for good, with its child assets and stored
-// content, recording asset.deleted with the asset as it was, when the project keeps no trash
-// (trashRetentionDays 0) or the asset is already in it. It returns the trashed asset, or nil once
-// it is deleted for good.
-func (m *MockServerClient) deleteOrTrash(a calmlens.JSON, now int64, batchID string) calmlens.JSON {
-	if a["trashedAt"] != nil || number(asJSON(m.projectSettings()["settings"])["trashRetentionDays"]) == 0 {
+// content, recording asset.deleted with the asset as it was, when permanent (from the trash or
+// not) or the project keeps no trash (trashRetentionDays 0). It returns the trashed asset, or nil
+// once it is deleted for good.
+func (m *MockServerClient) deleteOrTrash(a calmlens.JSON, now int64, batchID string, permanent bool) calmlens.JSON {
+	if permanent || number(asJSON(m.projectSettings()["settings"])["trashRetentionDays"]) == 0 {
 		m.recordLifecycleEvent(string(calmlens.EventAssetDeleted), a, mockAPIKeyActor(), batchID)
 		m.deleteAssetTree(text(a["id"]))
 		m.unlinkDeletedVersion(a, now)
@@ -4190,6 +4233,10 @@ func (m *MockServerClient) assetRoute(method, id, suffix string, body calmlens.J
 	// Like the API, the body's schema is checked before the asset is looked up.
 	switch {
 	case method == "PATCH" && suffix == "":
+		// Like the API's strict schema: a field the asset can't be updated with is refused.
+		if err := rejectUnknownKeys(body, "", assetUpdateKeys); err != nil {
+			return nil, err
+		}
 		if err := checkMetadata(body["metadata"]); err != nil {
 			return nil, err
 		}
@@ -4209,10 +4256,22 @@ func (m *MockServerClient) assetRoute(method, id, suffix string, body calmlens.J
 			return nil, validation("validation/invalid-type", "includeTrashed", q.Get("includeTrashed"))
 		}
 	}
+	// DELETE /assets/:id deletes for good at once with permanent=true, which also needs
+	// assets:trash; without it an asset in the trash acts as deleted.
+	permanent := false
+	if method == "DELETE" && suffix == "" && q.Has("permanent") {
+		switch q.Get("permanent") {
+		case "true":
+			permanent = true
+		case "false":
+		default:
+			return nil, validation("validation/invalid-type", "permanent", q.Get("permanent"))
+		}
+	}
 	// Only the trash's own operations see an asset in it: restoring, deleting it for good and
 	// retrieving with includeTrashed.
 	lookup := m.asset
-	if includeTrashed || (method == "DELETE" && suffix == "") || (method == "POST" && suffix == "restore") {
+	if includeTrashed || permanent || (method == "POST" && suffix == "restore") {
 		lookup = m.storedAsset
 	}
 	a, err := lookup(id)
@@ -4227,14 +4286,18 @@ func (m *MockServerClient) assetRoute(method, id, suffix string, body calmlens.J
 			}
 		}
 	case method == "DELETE" && suffix == "":
-		// Deleting an asset already in the trash, for good, is one of the trash's operations.
-		if a["trashedAt"] != nil {
+		// A child is part of its parent's one decision: deleted only with it.
+		if a["parentId"] != nil {
+			return nil, fail(calmlens.CodeAssetChildNotDeletable)
+		}
+		// Deleting for good bypasses the trash, so it needs the trash's permission even out of it.
+		if permanent {
 			if err := m.requireGrant("assets:trash", text(a["folderId"])); err != nil {
 				return nil, err
 			}
 		}
 		// Like the API: the asset in the trash, or null once it is deleted for good.
-		trashed := m.deleteOrTrash(a, now, "")
+		trashed := m.deleteOrTrash(a, now, "", permanent)
 		if trashed == nil {
 			return calmlens.JSON{"asset": nil}, nil
 		}

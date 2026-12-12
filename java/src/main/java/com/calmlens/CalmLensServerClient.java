@@ -2474,42 +2474,67 @@ public final class CalmLensServerClient implements AutoCloseable {
      * Deletes the asset with its child assets. It goes into the project's trash for {@code
      * trashRetentionDays} (30 by default), where it is no longer delivered or listed but can be
      * brought back with {@link #restore(String)}, and is then deleted for good with its report and
-     * stored content; this records {@code asset.trashed}. Deleting an asset already in the trash,
-     * or in a project whose {@code trashRetentionDays} is 0, deletes it for good at once and
-     * records {@code asset.deleted}; deleting one from the trash needs the {@code assets:trash}
-     * permission too. An asset extracted from another (one with a {@code parentId})
-     * fails with {@code asset/child-not-deletable}: delete its parent instead.
+     * stored content; this records {@code asset.trashed}. An asset in the trash acts as deleted, so
+     * deleting it again fails with {@link ErrorCodes#ASSET_NOT_FOUND} and changes nothing: to delete
+     * it for good at once, pass {@code permanent} ({@link #delete(String, AssetDeleteParams)}). In a
+     * project whose {@code trashRetentionDays} is 0, every deletion is for good and records {@code
+     * asset.deleted}. An asset extracted from another (one with a {@code parentId}) fails with
+     * {@code asset/child-not-deletable}: delete its parent instead.
      *
      * @param assetId the asset
      * @return the asset in the trash, with its {@code trashedAt}, or no asset once it is deleted for good
      */
-    public DeleteAssetResult delete(String assetId) { return delete(assetId, null); }
+    public DeleteAssetResult delete(String assetId) { return delete(assetId, null, null); }
 
     /**
      * @param assetId the asset
      * @param requestOptions deadlines, retries, headers and an idempotency key for this call
      * @return the asset in the trash, with its {@code trashedAt}, or no asset once it is deleted for good
+     * @see #delete(String)
      */
-    public DeleteAssetResult delete(String assetId, @Nullable RequestOptions requestOptions) {
+    public DeleteAssetResult delete(String assetId, @Nullable RequestOptions requestOptions) { return delete(assetId, null, requestOptions); }
+
+    /**
+     * Deletes the asset with its child assets as {@link #delete(String)} does, or, with {@code
+     * permanent} true, deletes it for good at once, from the trash or not, recording {@code
+     * asset.deleted}; that needs the {@code assets:trash} permission too.
+     *
+     * @param assetId the asset
+     * @param params whether to delete it for good at once, or null to move it into the trash
+     * @return the asset in the trash, with its {@code trashedAt}, or no asset once it is deleted for good
+     */
+    public DeleteAssetResult delete(String assetId, @Nullable AssetDeleteParams params) { return delete(assetId, params, null); }
+
+    /**
+     * @param assetId the asset
+     * @param params whether to delete it for good at once, or null to move it into the trash
+     * @param requestOptions deadlines, retries, headers and an idempotency key for this call
+     * @return the asset in the trash, with its {@code trashedAt}, or no asset once it is deleted for good
+     * @see #delete(String, AssetDeleteParams)
+     */
+    public DeleteAssetResult delete(String assetId, @Nullable AssetDeleteParams params, @Nullable RequestOptions requestOptions) {
       CalmLensServerClient c = with(requestOptions, "assets.delete");
-      return c.decode(c.json("DELETE", "/assets/" + id(assetId), null, null), DeleteAssetResult.class);
+      JsonObject query = encode(params);
+      return c.decode(c.json("DELETE", "/assets/" + id(assetId), query.isEmpty() ? null : query, null), DeleteAssetResult.class);
     }
 
     /**
-     * Deletes, restores, tags, moves or edits the metadata of up to 500 assets, or removes their
-     * stored content, in one request ({@link AssetBatchOperation}). Every asset must exist in the
-     * project, and only {@code delete} and {@code restore} take assets in the trash, which the
-     * other operations treat as not found; the key needs {@code assets:delete} for each asset's
-     * folder to delete or remove content, {@code assets:trash} to restore or to delete an asset
-     * already in the trash, or {@code assets:update} to tag, move or edit metadata (for a move, in
-     * the target folder too); a deletion or restore can't name an asset extracted from another ({@code
-     * asset/child-not-deletable}); and a move needs a folder of the project ({@code
-     * folder/not-found}), or nothing is queued. The work runs in the background: {@code delete}
-     * trashes or deletes each asset as {@link #delete(String)} does and {@code restore} brings back
-     * each one in the trash, recording {@code asset.trashed}, {@code asset.deleted} or {@code
+     * Deletes, restores, tags, moves, describes or edits the metadata of up to 500 assets, or
+     * removes their stored content, in one request ({@link AssetBatchOperation}). Every asset must
+     * exist in the project, and only {@code delete-permanently} and {@code restore} take assets in
+     * the trash, which the other operations treat as not found; the key needs {@code assets:delete}
+     * for each asset's folder to delete or remove content, {@code assets:trash} to restore, both to
+     * delete for good, or {@code assets:update} to tag, move, describe or edit metadata (for a move,
+     * in the target folder too); a deletion or restore can't name an asset extracted from another
+     * ({@code asset/child-not-deletable}), nor a move ({@code asset/child-not-movable}); and a move
+     * needs a folder of the project ({@code folder/not-found}), or nothing is queued. The work runs
+     * in the background: {@code delete} trashes or deletes each asset as {@link #delete(String)}
+     * does, {@code delete-permanently} deletes each for good and {@code restore} brings back each
+     * one in the trash, recording {@code asset.trashed}, {@code asset.deleted} or {@code
      * asset.restored}; {@code remove-content} records {@code asset.content-removed}. Each of those
-     * events carries a {@code batch-id} fact naming the response's {@code batchId}; the edits record
-     * none. Assets under a safety hold are skipped. Retried only with an idempotency key
+     * events carries a {@code batch-id} fact naming the response's {@code batchId}; {@code
+     * auto-tag}, which has each asset not yet described ask for automatic tagging, and the edits
+     * record none. Assets under a safety hold are skipped. Retried only with an idempotency key
      * ({@link RequestOptions.Builder#setIdempotencyKey(String)}).
      *
      * @param params the asset IDs and the operation

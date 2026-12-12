@@ -2134,12 +2134,15 @@ class SignedUploadToken(CalmLensObject):
 
 
 #: What ``assets.batch`` does to every asset: ``delete`` moves it with its child assets into the
-#: trash (or deletes it for good, as ``assets.delete`` does); ``restore`` brings it back from the
-#: trash; ``remove-content`` removes its stored content and keeps the record; ``add-tags`` and
-#: ``remove-tags`` change its ``tags`` (with ``tags``); ``move`` puts it in ``folder_id``; and
-#: ``update-metadata`` sets or removes its ``metadata`` items (with ``metadata``).
-AssetBatchOperation = Literal["delete", "restore", "remove-content", "add-tags", "remove-tags", "move",
-                              "update-metadata"]
+#: trash (or deletes it for good, as ``assets.delete`` does); ``delete-permanently`` deletes it for
+#: good at once, from the trash or not, as ``assets.delete`` with ``permanent=True`` does;
+#: ``restore`` brings it back from the trash; ``remove-content`` removes its stored content and
+#: keeps the record; ``add-tags`` and ``remove-tags`` change its ``tags`` (with ``tags``); ``move``
+#: puts it in ``folder_id``; ``update-metadata`` sets or removes its ``metadata`` items (with
+#: ``metadata``); and ``auto-tag`` has it ask for automatic tagging and describes it, unless it is
+#: already described.
+AssetBatchOperation = Literal["delete", "delete-permanently", "restore", "remove-content", "add-tags",
+                              "remove-tags", "move", "update-metadata", "auto-tag"]
 
 
 class BatchAssetsResponse(CalmLensObject):

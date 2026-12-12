@@ -1067,7 +1067,7 @@ describe("MockCalmLensServerClient", () => {
       "requested",
     );
 
-    // The first deletion moves the asset into the trash; deleting it there deletes it for good.
+    // The first deletion moves the asset into the trash; `permanent` deletes it for good from there.
     await client.assets.delete({ assetId: asset.id });
     // A trashed asset acts as deleted unless it's asked for with `includeTrashed`.
     await expect(client.assets.retrieve({ assetId: asset.id })).rejects.toMatchObject({
@@ -1076,7 +1076,7 @@ describe("MockCalmLensServerClient", () => {
     expect(
       (await client.assets.retrieve({ assetId: asset.id, includeTrashed: true })).trashedAt,
     ).toBe(1_700_000_000_000);
-    await client.assets.delete({ assetId: asset.id });
+    await client.assets.delete({ assetId: asset.id, permanent: true });
     await expect(client.assets.retrieve({ assetId: asset.id })).rejects.toMatchObject({
       code: PUBLIC_ERROR_CODES.ASSET_NOT_FOUND.getId(),
     });
@@ -1781,8 +1781,15 @@ describe("MockCalmLensServerClient trash, versions and batch edits", () => {
     });
 
     await client.assets.delete({ assetId: asset.id });
-    await client.assets.delete({ assetId: asset.id });
-    await expect(client.assets.retrieve({ assetId: asset.id })).rejects.toMatchObject({
+    // A second deletion finds nothing: the trashed asset acts as deleted and stays in the trash.
+    await expect(client.assets.delete({ assetId: asset.id })).rejects.toMatchObject({
+      code: PUBLIC_ERROR_CODES.ASSET_NOT_FOUND.getId(),
+    });
+    expect(await listedIds(client, true)).toEqual([asset.id]);
+    await client.assets.delete({ assetId: asset.id, permanent: true });
+    await expect(
+      client.assets.retrieve({ assetId: asset.id, includeTrashed: true }),
+    ).rejects.toMatchObject({
       code: PUBLIC_ERROR_CODES.ASSET_NOT_FOUND.getId(),
     });
     const events = await eventsOf(client, ["asset.trashed", "asset.restored", "asset.deleted"]);
@@ -1793,6 +1800,23 @@ describe("MockCalmLensServerClient trash, versions and batch edits", () => {
       ["asset.deleted", asset.id],
     ]);
     expect(events[0]!.facts).toContainEqual({ key: "asset-type", value: "image" });
+  });
+
+  it("refuses an asset update with a field the API doesn't take", async () => {
+    const client = counterClient();
+    const asset = await upload(client, { name: "strict.png" });
+    const { baseUrl } = client.toJSON();
+    const response = await client.fetchCdn(`${baseUrl}/assets/${asset.id}`, {
+      method: "PATCH",
+      headers: { "x-api-key": apiKey, "content-type": "application/json" },
+      body: JSON.stringify({ name: "renamed.png", processingOptions: { retainContent: true } }),
+    });
+    const body = await response.json();
+    expect([response.status, body.code]).toEqual([400, "validation/invalid-request"]);
+    expect(body.details.issues.map((issue: { code: string }) => issue.code)).toEqual([
+      "validation/unknown-field",
+    ]);
+    expect((await client.assets.retrieve({ assetId: asset.id })).name).toBe("strict.png");
   });
 
   it("deletes at once in a project that keeps no trash", async () => {

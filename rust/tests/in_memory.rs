@@ -413,8 +413,13 @@ async fn failed_processing_can_be_retried_and_deleted_content_cannot() {
         removed.content.removal_reason,
         Some(AssetContentRemovalReason::Requested)
     );
-    // The first deletion moves the asset into the trash; the second deletes it for good.
-    let trashed = mock.assets().delete(AssetId::new(&asset.id)).await.unwrap();
+    // A deletion moves the asset into the trash, where it acts as deleted; `permanent` deletes it
+    // for good.
+    let trashed = mock
+        .assets()
+        .delete(DeleteAsset::new(&asset.id))
+        .await
+        .unwrap();
     let trashed = trashed.asset.unwrap();
     assert_eq!(trashed.id, asset.id);
     assert!(trashed.trashed_at.is_some());
@@ -431,7 +436,23 @@ async fn failed_processing_can_be_retried_and_deleted_content_cannot() {
         .await
         .unwrap();
     assert_eq!(retrieved.trashed_at, trashed.trashed_at);
-    let deleted = mock.assets().delete(AssetId::new(&asset.id)).await.unwrap();
+    let error = mock
+        .assets()
+        .delete(DeleteAsset::new(&asset.id))
+        .await
+        .unwrap_err();
+    assert_eq!(error.code(), &ErrorCode::AssetNotFound);
+    let retrieved = mock
+        .assets()
+        .retrieve(RetrieveAsset::new(&asset.id).include_trashed(true))
+        .await
+        .unwrap();
+    assert_eq!(retrieved.trashed_at, trashed.trashed_at);
+    let deleted = mock
+        .assets()
+        .delete(DeleteAsset::new(&asset.id).permanent(true))
+        .await
+        .unwrap();
     assert_eq!(deleted.asset, None);
     let error = mock
         .assets()
@@ -1327,9 +1348,10 @@ async fn retrieve_asset_returns_none_for_an_event_without_an_asset() {
         delivery.resource.as_ref().map(|r| r.sequence)
     );
 
-    // The first deletion moves the asset into the trash; the second deletes it for good.
-    mock.assets().delete(AssetId::new(&asset.id)).await.unwrap();
-    mock.assets().delete(AssetId::new(&asset.id)).await.unwrap();
+    mock.assets()
+        .delete(DeleteAsset::new(&asset.id).permanent(true))
+        .await
+        .unwrap();
     let error = mock.events().retrieve_asset(&delivery).await.unwrap_err();
     assert_eq!(error.code(), &ErrorCode::AssetNotFound);
 }

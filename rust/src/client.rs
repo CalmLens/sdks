@@ -2198,17 +2198,20 @@ impl AssetsClient<'_> {
     /// Deletes an asset with its child assets (`DELETE /assets/:assetId`). It goes into the
     /// project's trash for `trash_retention_days` (30 by default), where it is neither delivered
     /// nor listed but can be brought back with [`restore`](Self::restore), and is then deleted for
-    /// good. Deleting an asset already in the trash, or in a project whose `trash_retention_days`
-    /// is 0, deletes it for good at once; deleting one from the trash needs the `assets:trash`
-    /// permission too. An asset extracted from another (one with a
-    /// `parent_id`) fails with `asset/child-not-deletable`: delete its parent instead. Returns the
-    /// trashed asset, or `None` once it is deleted for good.
-    pub async fn delete(&self, options: AssetId) -> Result<DeleteAssetResult> {
+    /// good. An asset in the trash acts as deleted, so deleting it again fails with
+    /// `asset/not-found` and changes nothing. [`DeleteAsset::permanent`] deletes the asset for good
+    /// at once, from the trash or not, and needs the `assets:trash` permission too; in a project
+    /// whose `trash_retention_days` is 0, every deletion is for good. An asset extracted from
+    /// another (one with a `parent_id`) fails with `asset/child-not-deletable`: delete its parent
+    /// instead. Returns the trashed asset, or `None` once it is deleted for good.
+    pub async fn delete(&self, options: DeleteAsset) -> Result<DeleteAssetResult> {
         let path = format!("/assets/{}", id(&options.asset_id)?);
+        let mut query = Query::default();
+        query.opt("permanent", options.permanent);
         self.0
             .call(
                 self.0
-                    .prepare_for("assets.delete", Method::DELETE, &path, &[])?,
+                    .prepare_for("assets.delete", Method::DELETE, &path, &query.0)?,
             )
             .await
     }
@@ -2240,17 +2243,18 @@ impl AssetsClient<'_> {
             .await
     }
     /// Runs one [`AssetBatchOperation`] on up to 500 assets in one request
-    /// (`POST /projects/:projectId/assets/batch`): delete (into the trash, or for good), restore,
-    /// remove content, add or remove `tags`, move to `folder_id`, or set `metadata`. Every asset
-    /// must exist in the project (only delete and restore take assets in the trash, which the
-    /// others treat as not found) and the key needs `assets:delete` (`assets:trash` to restore or
-    /// to delete an asset already in the trash, or `assets:update` to tag, move or edit metadata)
-    /// for its folder, and a deletion or restore can't name an asset
-    /// extracted from another (`asset/child-not-deletable`), or nothing is queued. Returns the
-    /// operation's `batch_id` once queued; the work runs in the background and records
-    /// `asset.trashed`, `asset.deleted`, `asset.restored` or `asset.content-removed` for each
-    /// asset it deletes, restores or empties, with a `batch-id` fact naming `batch_id`. Assets
-    /// under a safety hold are skipped. Not retried: it carries no `Idempotency-Key`.
+    /// (`POST /projects/:projectId/assets/batch`): delete (into the trash, or for good), delete
+    /// for good at once, restore, remove content, add or remove `tags`, move to `folder_id`, set
+    /// `metadata`, or ask for automatic tagging. Every asset must exist in the project (only
+    /// delete-permanently and restore take assets in the trash, which the others treat as not
+    /// found) and the key needs `assets:delete` (`assets:trash` to restore, both to delete for
+    /// good, or `assets:update` to tag, move, describe or edit metadata) for its folder, and a
+    /// deletion or restore can't name an asset extracted from another
+    /// (`asset/child-not-deletable`), or nothing is queued. Returns the operation's `batch_id`
+    /// once queued; the work runs in the background and records `asset.trashed`, `asset.deleted`,
+    /// `asset.restored` or `asset.content-removed` for each asset it deletes, restores or empties,
+    /// with a `batch-id` fact naming `batch_id`. Assets under a safety hold are skipped. Not
+    /// retried: it carries no `Idempotency-Key`.
     pub async fn batch(&self, options: BatchAssets) -> Result<BatchAssetsResponse> {
         let path = self.0.project_path("assets/batch")?;
         let request = self

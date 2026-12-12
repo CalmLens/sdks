@@ -275,7 +275,7 @@ module CalmLens
     def decide: (String asset_id, decision: "allowed" | "limited" | "age-restricted" | "blocked" | "purged", note: String, ?categories: Array[classification_category], ?confirm_purge: true, ?request_options: request_options) -> Asset
     def request_review: (String asset_id, ?note: String, ?reporter_id: String, ?request_options: request_options) -> AssetReviewRequest
     def remove_content: (String asset_id, ?request_options: request_options) -> Asset
-    def delete: (String asset_id, ?request_options: request_options) -> DeleteAssetResult
+    def delete: (String asset_id, ?permanent: bool, ?request_options: request_options) -> DeleteAssetResult
     def restore: (String asset_id, ?request_options: request_options) -> Asset
     def rollback: (String asset_id, ?request_options: request_options) -> Asset
     def batch: (asset_ids: Array[String], operation: asset_batch_operation, ?tags: Array[String], ?folder_id: String?, ?metadata: Array[metadata_item_input], ?request_options: request_options) -> AssetBatch

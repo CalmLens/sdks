@@ -53,11 +53,11 @@ use Psr\Log\LoggerInterface;
  * while a safety hold is on. Like the API, a completed upload adds
  * `asset.uploaded`, then `asset.classified` and the automated `asset.<status>` once decided, or
  * `asset.failed`; deleting an asset adds `asset.trashed` (it goes into the trash, unless the project's
- * `trashRetentionDays` is 0) or `asset.deleted` (for good, from the trash), restoring it `asset.restored`, and
+ * `trashRetentionDays` is 0) or `asset.deleted` (for good, with `permanent`), restoring it `asset.restored`, and
  * removing its content and retrying it `asset.content-removed` and `asset.retried`. Like the API, a
  * trashed asset acts as deleted (`asset/not-found`) except to retrieving it with `includeTrashed`,
- * listing the trash, restoring it and deleting it for good, which need `assets:trash` when the
- * mock's key has grants; the test controls here, such as `decide`, still reach it. An `overwrite` upload
+ * listing the trash, restoring it and deleting it for good with `permanent`, which need `assets:trash`
+ * (deleting for good wherever the asset is) when the mock's key has grants; the test controls here, such as `decide`, still reach it. An `overwrite` upload
  * approved takes over its external ID from the asset holding it, which records `asset.replaced`. Every event names its `actor`: the mock API key
  * (`['type' => 'api-key', 'id' => MockServerClient::API_KEY_ID]`) for what the client does,
  * `automated` moderation for the pipeline's decisions, and a `user` for `decide`. The project starts on the organisation's own
@@ -201,6 +201,8 @@ final class MockServerClient
     private const AUTHOR_STATUSES = ['active', 'watched', 'suspended', 'banned'];
     /** The fields an author update takes, like the API's strict schema. */
     private const AUTHOR_UPDATE_KEYS = ['status', 'statusUntil', 'reason', 'revision'];
+    /** The fields `PATCH /assets/:assetId` takes (PATCH_ASSET_BODY_SCHEMA, which is strict). */
+    private const ASSET_UPDATE_KEYS = ['name', 'externalId', 'externalUrl', 'metadata', 'tags', 'autoTags', 'altText', 'visibility'];
     /** The longest reason an author update takes, trimmed, like the API's schema. */
     private const AUTHOR_REASON_MAX_LENGTH = 500;
     /** The longest review request note, like the API's schema. */
@@ -1546,6 +1548,8 @@ final class MockServerClient
         $route = $method . ' ' . ($parts[2] ?? '');
         // Like the API, the body is checked against its schema before the asset is looked up.
         if ($route === 'PATCH ') {
+            // Like the API's strict schema: a field the asset can't be updated with is refused.
+            self::rejectUnknownKeys($json, '', self::ASSET_UPDATE_KEYS);
             self::checkMetadata($json['metadata'] ?? null);
             if (array_key_exists('name', $json) && $json['name'] === null) {
                 self::invalid('validation/invalid-type', 'name', null);
@@ -1556,17 +1560,22 @@ final class MockServerClient
             self::checkReporterId($json);
         }
         // Like the API, a trashed asset acts as deleted: only the trash's own operations (retrieving
-        // with `includeTrashed`, restoring, deleting for good) see it, with `assets:trash`.
+        // with `includeTrashed`, restoring, deleting with `permanent`) see it, with `assets:trash`.
+        // Deleting for good bypasses the trash, so it needs `assets:trash` wherever the asset is.
         $includeTrashed = false;
-        if ($route === 'GET ') {
-            $raw = $query['includeTrashed'] ?? null;
+        $flag = ['GET ' => 'includeTrashed', 'DELETE ' => 'permanent'][$route] ?? null;
+        if ($flag !== null) {
+            $raw = $query[$flag] ?? null;
             if ($raw !== null && $raw !== 'true' && $raw !== 'false') {
-                self::invalid('validation/invalid-type', 'includeTrashed', $raw);
+                self::invalid('validation/invalid-type', $flag, $raw);
             }
             $includeTrashed = $raw === 'true';
         }
-        $asset = $this->liveAsset($id, $includeTrashed || $route === 'DELETE ' || $route === 'POST restore');
-        if ($includeTrashed || $route === 'POST restore' || ($route === 'DELETE ' && ($asset['trashedAt'] ?? null) !== null)) {
+        $asset = $this->liveAsset($id, $includeTrashed || $route === 'POST restore');
+        if ($route === 'DELETE ' && ($asset['parentId'] ?? null) !== null) {
+            self::fail(ErrorCodes::ASSET_CHILD_NOT_DELETABLE);
+        }
+        if ($includeTrashed || $route === 'POST restore') {
             $this->requireGrant('assets:trash', $asset['folderId'] ?? null);
         }
         switch ($route) {
@@ -1583,7 +1592,7 @@ final class MockServerClient
                 self::size($query, 'pageSize', 10, 20, true);
                 return ['mode' => $mode, 'items' => [], 'status' => 'unavailable'];
             case 'PATCH ':
-                $fields = array_diff_key($json, array_flip(['id', 'projectId', 'upload', 'classification', 'content']));
+                $fields = $json;
                 // Like the API: an externalId stays unique in the project; null clears a field.
                 if (is_string($fields['externalId'] ?? null) && $fields['externalId'] !== '') {
                     $other = $this->externalIdHolder($fields['externalId'], $id);
@@ -1593,7 +1602,7 @@ final class MockServerClient
                 }
                 return $this->assets[$id] = $this->touch(array_replace($asset, $fields));
             case 'DELETE ':
-                return ['asset' => $this->deleteOrTrash($asset)];
+                return ['asset' => $this->deleteOrTrash($asset, permanent: $includeTrashed)];
             case 'POST restore':
                 if (($asset['trashedAt'] ?? null) === null) {
                     self::fail(ErrorCodes::ASSET_NOT_TRASHED, null, 'This asset is not in the trash');
@@ -2370,6 +2379,25 @@ final class MockServerClient
     }
 
     /**
+     * The `auto-tag` batch operation, like the API's requestAutoTagging: an asset not described yet
+     * asks for automatic tagging from now on and is tagged in place, as `withAutoTags` tags an
+     * upload once it is decided; one still being processed stays `pending` until then. A child
+     * asset, or one already described, is left as it is. No event is recorded.
+     */
+    private function requestAutoTagging(array $asset): void
+    {
+        if ($asset['parentId'] !== null || ($asset['autoTaggingStatus'] ?? null) === 'done' || ($asset['autoTags'] ?? []) !== []) {
+            return;
+        }
+        $options = $this->processingOptions[$asset['id']] ?? [];
+        $options['features']['autoTagging'] = ['enabled' => true];
+        $this->processingOptions[$asset['id']] = $options;
+        $pending = ['autoTaggingStatus' => 'pending'] + $asset;
+        $decided = $asset['classification']['moderation']['decision'] !== null;
+        $this->assets[$asset['id']] = $this->touch($decided ? self::withAutoTags($pending) : $pending);
+    }
+
+    /**
      * Like the API's automatic tagging (AssetTaggingQueue.ts), at once instead of in a job: a decided
      * asset that asks for it gets fake tags (`mock` and its type) and alt text (`A mock description
      * of <name>`) when it is shown, is a type tagging describes and keeps its content; otherwise its
@@ -2872,13 +2900,16 @@ final class MockServerClient
 
     /**
      * POST /projects/:id/assets/batch. Checks every asset like the API (an ID that is not an
-     * asset ID is `validation/invalid-format`, an unknown one `asset/not-found`, a child asset named
-     * by `delete` or `restore` `asset/child-not-deletable` and by `move` `asset/child-not-movable`,
-     * and each refuses the whole batch), and
+     * asset ID is `validation/invalid-format`, an unknown one `asset/not-found`, as is one in the
+     * trash except to `restore` and `delete-permanently`, which need `assets:trash` for each asset,
+     * a child asset named by `delete`, `delete-permanently` or `restore` `asset/child-not-deletable`
+     * and by `move` `asset/child-not-movable`, and each refuses the whole batch), and
      * each operation's own argument (`tags`, `folderId` or `metadata`, refusing the others), then
      * answers 202 and applies the operation at once, in request order, instead of in the
-     * background: `delete` trashes or deletes each asset as DELETE /assets/:id does; `restore`
-     * restores each trashed one; `remove-content` removes the content like
+     * background: `delete` trashes or deletes each asset as DELETE /assets/:id does, and
+     * `delete-permanently` deletes it for good as DELETE /assets/:id with `permanent` does;
+     * `restore` restores each trashed one; `auto-tag` has each asset ask for automatic tagging and
+     * describes it in place (`requestAutoTagging`); `remove-content` removes the content like
      * DELETE /assets/:id/content; `add-tags`, `remove-tags`, `move` and `update-metadata` edit each
      * asset without an event. It answers with a `batch_` ID, which each event it causes names in a
      * `batch-id` fact. Mock assets carry no safety holds, so none is skipped.
@@ -2922,15 +2953,17 @@ final class MockServerClient
             $this->folder($json['folderId']);
         }
         $assets = [];
-        // Like the API, only restoring and deleting see assets in the trash, with `assets:trash`.
-        $includeTrashed = in_array($operation, [Assets::BATCH_DELETE, Assets::BATCH_RESTORE], true);
+        // Like the API, only restoring and deleting for good see assets in the trash, and both need
+        // `assets:trash`: deleting for good bypasses the trash, so wherever the asset is.
+        $includeTrashed = in_array($operation, [Assets::BATCH_DELETE_PERMANENTLY, Assets::BATCH_RESTORE], true);
         foreach (array_unique($ids) as $id) {
             $asset = $this->liveAsset($id, $includeTrashed);
-            if ($operation === Assets::BATCH_RESTORE || ($asset['trashedAt'] ?? null) !== null) {
+            if ($includeTrashed) {
                 $this->requireGrant('assets:trash', $asset['folderId'] ?? null);
             }
             // A child is part of its parent's one decision: deleted and restored only with it.
-            if (in_array($operation, [Assets::BATCH_DELETE, Assets::BATCH_RESTORE], true) && ($asset['parentId'] ?? null) !== null) {
+            if (in_array($operation, [Assets::BATCH_DELETE, Assets::BATCH_DELETE_PERMANENTLY, Assets::BATCH_RESTORE], true)
+                && ($asset['parentId'] ?? null) !== null) {
                 self::fail(ErrorCodes::ASSET_CHILD_NOT_DELETABLE);
             }
             if ($operation === Assets::BATCH_MOVE && ($asset['parentId'] ?? null) !== null) {
@@ -2945,6 +2978,12 @@ final class MockServerClient
             switch ($operation) {
                 case Assets::BATCH_DELETE:
                     $this->deleteOrTrash($asset, $batchId);
+                    break;
+                case Assets::BATCH_DELETE_PERMANENTLY:
+                    $this->deleteOrTrash($asset, $batchId, true);
+                    break;
+                case Assets::BATCH_AUTO_TAG:
+                    $this->requestAutoTagging($asset);
                     break;
                 case Assets::BATCH_RESTORE:
                     // Like the API, an asset whose externalId a live asset holds stays in the trash.
@@ -3056,13 +3095,13 @@ final class MockServerClient
 
     /**
      * Like the API (deleteOrTrashAsset): into the project's trash, with its child assets, recording
-     * `asset.trashed`; or for good, recording `asset.deleted`, when the project keeps no trash
-     * (`trashRetentionDays` 0) or the asset is already in it. Returns the trashed asset, or null
-     * once it is deleted for good.
+     * `asset.trashed`; or for good, recording `asset.deleted`, when `$permanent` (DELETE with
+     * `permanent=true`, or the `delete-permanently` batch operation) or the project keeps no trash
+     * (`trashRetentionDays` 0). Returns the trashed asset, or null once it is deleted for good.
      */
-    private function deleteOrTrash(array $asset, ?string $batchId = null): ?array
+    private function deleteOrTrash(array $asset, ?string $batchId = null, bool $permanent = false): ?array
     {
-        if (($asset['trashedAt'] ?? null) !== null || $this->toProjectSettings()['settings']['trashRetentionDays'] === 0) {
+        if ($permanent || $this->toProjectSettings()['settings']['trashRetentionDays'] === 0) {
             $this->deleteTree($asset['id']);
             $this->unlinkDeletedVersion($asset);
             $this->lifecycleEvent('asset.deleted', $asset, $batchId);

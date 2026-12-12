@@ -547,9 +547,7 @@ class MockTests(unittest.TestCase):
     def test_a_replys_context_lists_missing_posts_and_refuses_unretained_ones(self):
         kept = self.client.text.classify(text="kept", processing_options={"retain_content": True}).id
         gone = self.client.text.classify(text="gone", processing_options={"retain_content": True}).id
-        # The first delete moves the post into the trash; the second deletes it for good.
-        self.client.assets.delete(asset_id=gone)
-        self.client.assets.delete(asset_id=gone)
+        self.client.assets.delete(asset_id=gone, permanent=True)
         unknown = "asset_" + "0" * 20
         reply = self.client.text.classify(text="reply", context={"items": [{"asset_id": i} for i in (gone, kept, unknown)]})
         self.assertEqual(to_json(reply.context), {"items": [{"assetId": kept}],
@@ -629,9 +627,7 @@ class MockTests(unittest.TestCase):
         middle = c.text.classify(text="two", external_id="post-1", overwrite=True)
         last = c.text.classify(text="three", external_id="post-1", overwrite=True)
         self.assertEqual([v.id for v in c.assets.iter_versions(asset_id=first.id)], [last.id, middle.id, first.id])
-        # The first delete moves the version into the trash; the second deletes it for good.
-        c.assets.delete(asset_id=middle.id)
-        c.assets.delete(asset_id=middle.id)
+        c.assets.delete(asset_id=middle.id, permanent=True)
         self.assertEqual([v.id for v in c.assets.list_versions(asset_id=last.id).items], [last.id, first.id])
         self.assertEqual(c.assets.retrieve(asset_id=first.id).replaced_by_asset_id, last.id)
         self.assertEqual(c.assets.retrieve(asset_id=last.id).previous_asset_id, first.id)
@@ -643,7 +639,7 @@ class MockTests(unittest.TestCase):
         child = c.text.classify(text="extracted")
         # The mock extracts no children itself, so this one is linked as the pipeline would link it.
         c.database_storage.assets[child.id]["parentId"] = parent.id
-        for operation in ("delete", "restore"):
+        for operation in ("delete", "delete-permanently", "restore"):
             with self.assertRaises(CalmLensAPIError) as raised:
                 c.assets.batch(asset_ids=[child.id], operation=operation)
             self.assertEqual(raised.exception.code, error_codes.ASSET_CHILD_NOT_DELETABLE)
@@ -658,7 +654,12 @@ class MockTests(unittest.TestCase):
         self.assertIsNone(restored.trashed_at)
         self.assertIsNone(c.assets.retrieve(asset_id=child.id).trashed_at)
         c.assets.delete(asset_id=parent.id)
-        c.assets.delete(asset_id=parent.id)
+        # An asset in the trash acts as deleted: deleting it again finds nothing, and only
+        # ``permanent`` deletes it for good.
+        with self.assertRaises(CalmLensAPIError) as raised:
+            c.assets.delete(asset_id=parent.id)
+        self.assertEqual(raised.exception.code, error_codes.ASSET_NOT_FOUND)
+        self.assertIsNone(c.assets.delete(asset_id=parent.id, permanent=True).asset)
         for gone in (parent.id, child.id):
             with self.assertRaises(CalmLensAPIError) as raised:
                 c.assets.retrieve(asset_id=gone)
@@ -781,6 +782,19 @@ class MockTests(unittest.TestCase):
         with self.assertRaises(CalmLensAPIError) as raised:
             c.assets.create(name="b.pdf", content={"data": b"%PDF", "type": "application/pdf"}, options={"idempotency_key": "k"})
         self.assertEqual(raised.exception.code, error_codes.IDEMPOTENCY_KEY_REUSED)
+
+    def test_an_asset_update_refuses_a_field_it_does_not_take_and_changes_nothing(self):
+        asset = self.client.text.classify(text="hello", name="before")
+        # The client sends only the fields it takes, so the request goes straight to the mock's transport.
+        request = TransportRequest("PATCH", f"{self.client.base_url}/assets/{asset.id}",
+                                   {"Content-Type": "application/json"},
+                                   json.dumps({"name": "after", "folderId": None}).encode())
+        with self.client.transport(request, 1) as response:
+            self.assertEqual(response.status, 400)
+            answer = json.loads(response.read())
+        self.assertEqual((answer["code"], [(issue["path"], issue["code"]) for issue in answer["details"]["issues"]]),
+                         (error_codes.VALIDATION_INVALID_REQUEST, [("", "validation/unknown-field")]))
+        self.assertEqual(self.client.assets.retrieve(asset_id=asset.id).name, "before")
 
     def test_refuses_null_and_invalid_fields_where_the_api_does_before_the_asset_lookup(self):
         # The client refuses these first, so the requests go straight to the mock's transport.

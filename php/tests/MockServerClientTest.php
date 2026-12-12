@@ -285,9 +285,13 @@ final class MockServerClientTest extends TestCase
         $parent = self::image($mock);
         $childId = 'asset_' . str_repeat('c', 20);
         $mock->assets[$childId] = ['id' => $childId, 'parentId' => $parent->id, 'externalId' => null] + $parent->toArray();
-        foreach ([Assets::BATCH_DELETE, Assets::BATCH_RESTORE] as $operation) {
+        foreach ([Assets::BATCH_DELETE, Assets::BATCH_DELETE_PERMANENTLY, Assets::BATCH_RESTORE] as $operation) {
             self::assertSame(ErrorCodes::ASSET_CHILD_NOT_DELETABLE,
                 self::code(fn () => $client->assets->batch(['assetIds' => [$parent->id, $childId], 'operation' => $operation])));
+        }
+        foreach ([false, true] as $permanent) {
+            self::assertSame(ErrorCodes::ASSET_CHILD_NOT_DELETABLE,
+                self::code(fn () => $client->assets->delete(['assetId' => $childId, 'permanent' => $permanent])));
         }
         self::assertSame(ErrorCodes::ASSET_NOT_TRASHED, self::code(fn () => $client->assets->restore(['assetId' => $parent->id])));
 
@@ -300,10 +304,86 @@ final class MockServerClientTest extends TestCase
         self::assertEqualsCanonicalizing([$parent->id, $childId],
             array_map(fn (Asset $asset) => $asset->id, $client->assets->list(['trashed' => true])->items));
 
+        // Deleting it again, alone or in a batch, finds nothing: it never purges from the trash.
+        self::assertSame(ErrorCodes::ASSET_NOT_FOUND, self::code(fn () => $client->assets->delete(['assetId' => $parent->id])));
+        self::assertSame(ErrorCodes::ASSET_NOT_FOUND,
+            self::code(fn () => $client->assets->batch(['assetIds' => [$parent->id], 'operation' => Assets::BATCH_DELETE])));
+        self::assertSame($time, $client->assets->retrieve(['assetId' => $parent->id, 'includeTrashed' => true])->trashedAt);
+
         $restored = $client->assets->restore(['assetId' => $parent->id]);
         self::assertSame([null, null], [$restored->trashedAt, $client->assets->retrieve(['assetId' => $childId])->trashedAt]);
         self::assertSame(['asset.trashed', 'asset.restored'], array_map(fn (Event $event) => $event->type,
             $client->events->list(['assetId' => $parent->id, 'since' => 0, 'types' => ['asset.trashed', 'asset.restored']])->items));
+    }
+
+    public function testDeletingPermanentlyNeedsTheTrashPermissionAndSkipsTheTrash(): void
+    {
+        $mock = new MockServerClient();
+        $client = $mock->client();
+        $live = self::image($mock);
+        $trashed = $client->assets->create(['name' => 'b.png', 'content' => ['data' => 'b', 'type' => 'image/png']]);
+        $client->assets->delete(['assetId' => $trashed->id]);
+        $mock->setApiKeyGrants([['actions' => ['assets:delete'], 'folderId' => null, 'includeSubfolders' => true]]);
+        foreach ([$live->id, $trashed->id] as $id) {
+            self::assertSame(ErrorCodes::AUTH_PERMISSION_DENIED, self::code(fn () => $client->assets->delete(['assetId' => $id, 'permanent' => true])));
+        }
+        // One asset the key can't delete for good refuses the whole batch.
+        self::assertSame(ErrorCodes::AUTH_PERMISSION_DENIED, self::code(fn () => $client->assets->batch(
+            ['assetIds' => [$live->id, $trashed->id], 'operation' => Assets::BATCH_DELETE_PERMANENTLY])));
+        self::assertSame($live->id, $client->assets->retrieve(['assetId' => $live->id])->id);
+
+        $mock->setApiKeyGrants([['actions' => ['assets:delete', 'assets:trash'], 'folderId' => null, 'includeSubfolders' => true]]);
+        self::assertNull($client->assets->delete(['assetId' => $live->id, 'permanent' => true])->asset);
+        $batch = $client->assets->batch(['assetIds' => [$trashed->id], 'operation' => Assets::BATCH_DELETE_PERMANENTLY]);
+        foreach ([$live->id, $trashed->id] as $id) {
+            self::assertSame(ErrorCodes::ASSET_NOT_FOUND, self::code(fn () => $client->assets->retrieve(['assetId' => $id, 'includeTrashed' => true])));
+        }
+        $deleted = $client->events->list(['since' => 0, 'types' => ['asset.deleted']])->items;
+        self::assertSame([[$live->id, null], [$trashed->id, $batch['batchId']]], array_map(fn (Event $event) => [$event->resource?->id,
+            array_column(array_map(fn ($fact) => ['key' => $fact->key, 'value' => $fact->value], $event->facts), 'value', 'key')['batch-id'] ?? null], $deleted));
+        self::assertSame([], $client->events->list(['since' => 0, 'types' => ['asset.trashed'], 'assetId' => $live->id])->items);
+
+        $response = self::http($mock)->request('DELETE', 'https://api.calmlens.invalid/v1/assets/' . $live->id . '?permanent=yes',
+            ['http_errors' => false]);
+        self::assertSame([400, ErrorCodes::VALIDATION_INVALID_REQUEST], array_slice(self::outcome($response), 0, 2));
+        self::assertSame([['validation/invalid-type', 'permanent']],
+            array_map(fn (array $issue) => [$issue['code'], $issue['path']], self::outcome($response)[2]['issues']));
+    }
+
+    public function testAnAutoTagBatchTagsDecidedAssetsAtOnceAndUndecidedOnesOnceDecided(): void
+    {
+        $mock = new MockServerClient(moderate: fn (MockModerationInput $input) => $input->asset->name === 'wait.png' ? 'pending' : 'allowed');
+        $client = $mock->client();
+        $decided = $client->assets->create(['name' => 'later.png', 'content' => ['data' => 'a', 'type' => 'image/png'],
+            'processingOptions' => ['retainContent' => true]]);
+        $undecided = $client->assets->create(['name' => 'wait.png', 'content' => ['data' => 'b', 'type' => 'image/png'],
+            'processingOptions' => ['retainContent' => true]]);
+        self::assertNull($client->assets->retrieve(['assetId' => $decided->id])->autoTaggingStatus);
+
+        self::assertSame(ErrorCodes::VALIDATION_INVALID_REQUEST, self::code(fn () => $client->assets->batch(
+            ['assetIds' => [$decided->id], 'operation' => Assets::BATCH_AUTO_TAG, 'tags' => ['x']])));
+        $client->assets->batch(['assetIds' => [$decided->id, $undecided->id], 'operation' => Assets::BATCH_AUTO_TAG]);
+        $tagged = $client->assets->retrieve(['assetId' => $decided->id]);
+        self::assertSame(['done', ['mock', 'image'], 'A mock description of later.png'],
+            [$tagged->autoTaggingStatus, $tagged->autoTags, $tagged->altText]);
+        self::assertSame('pending', $client->assets->retrieve(['assetId' => $undecided->id])->autoTaggingStatus);
+        self::assertSame([$undecided->id], array_map(fn (Asset $asset) => $asset->id,
+            $client->assets->list(['filter' => 'autoTaggingStatus==pending'])->items));
+        $mock->completeProcessing($undecided->id, 'blocked');
+        self::assertSame('skipped', $client->assets->retrieve(['assetId' => $undecided->id])->autoTaggingStatus);
+    }
+
+    public function testTheMockRefusesAnAssetUpdateWithAFieldItDoesNotTake(): void
+    {
+        $mock = new MockServerClient();
+        $asset = self::image($mock);
+        $response = self::http($mock)->request('PATCH', 'https://api.calmlens.invalid/v1/assets/' . $asset->id,
+            ['http_errors' => false, 'json' => ['name' => 'renamed.png', 'colour' => 'red']]);
+        self::assertSame([400, ErrorCodes::VALIDATION_INVALID_REQUEST], array_slice(self::outcome($response), 0, 2));
+        self::assertSame([['validation/unknown-field', '']], array_map(fn (array $issue) => [$issue['code'], $issue['path']],
+            self::outcome($response)[2]['issues']));
+        self::assertStringContainsString('colour', self::outcome($response)[2]['issues'][0]['message']);
+        self::assertSame('photo.png', $mock->client()->assets->retrieve(['assetId' => $asset->id])->name);
     }
 
     public function testChildAssetsMoveWithTheirParentAndNeverOnTheirOwn(): void
@@ -344,9 +424,9 @@ final class MockServerClientTest extends TestCase
         self::assertSame([$v3->id, $v2->id, $v1->id], array_map(fn (Asset $asset) => $asset->id,
             iterator_to_array($client->assets->eachVersion(['assetId' => $v1->id, 'pageSize' => 1]), false)));
 
-        // The first delete trashes v2; the second deletes it for good.
+        // The first delete trashes v2; `permanent` deletes it for good from the trash.
         $client->assets->delete(['assetId' => $v2->id]);
-        $client->assets->delete(['assetId' => $v2->id]);
+        $client->assets->delete(['assetId' => $v2->id, 'permanent' => true]);
         self::assertSame([$v3->id, $v1->id], array_map(fn (Asset $asset) => $asset->id,
             $client->assets->listVersions(['assetId' => $v3->id])->items));
         self::assertSame([$v3->id, $v1->id], [$client->assets->retrieve(['assetId' => $v1->id])->replacedByAssetId,
@@ -902,9 +982,9 @@ final class MockServerClientTest extends TestCase
         $client->events->list(['cursor' => $all['nextCursor']]);
         foreach (range(1, 3) as $index) {
             $asset = self::image($mock);
-            // The first delete moves it into the trash; the second deletes it for good.
+            // The first delete moves it into the trash; `permanent` deletes it for good from there.
             $client->assets->delete(['assetId' => $asset['id']]);
-            $client->assets->delete(['assetId' => $asset['id']]);
+            $client->assets->delete(['assetId' => $asset['id'], 'permanent' => true]);
         }
         $pages = iterator_to_array($client->events->list(['cursor' => $start['nextCursor'], 'types' => ['asset.deleted'], 'pageSize' => 2])->autoPagingPages(), false);
         self::assertSame([['asset.deleted', 'asset.deleted'], ['asset.deleted']],

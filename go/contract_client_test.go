@@ -434,7 +434,7 @@ func invoke(t *testing.T, ctx context.Context, c *ServerClient, operation string
 	case "assets.removeContent":
 		return one(c.Assets.RemoveContent(ctx, into[AssetIDOptions](t, args)))
 	case "assets.delete":
-		return one(c.Assets.Delete(ctx, into[AssetIDOptions](t, args)))
+		return one(c.Assets.Delete(ctx, into[DeleteAssetOptions](t, args)))
 	case "assets.restore":
 		return one(c.Assets.Restore(ctx, into[AssetIDOptions](t, args)))
 	case "assets.rollback":

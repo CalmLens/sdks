@@ -842,6 +842,11 @@ export interface WaitForAssetDecisionOptions {
 
 export interface DeleteAssetOptions {
   assetId: string;
+  /**
+   * Deletes the asset for good, with its stored content, rather than moving it into the trash.
+   * Works on an asset in the trash too, and needs the `assets:trash` permission as well.
+   */
+  permanent?: boolean;
 }
 
 export interface RemoveAssetContentOptions {

@@ -2670,16 +2670,20 @@ class Assets:
         merged = _merge("assets.removeContent", asset_id=asset_id)
         return _load(Asset, self._c._request("DELETE", "/assets/" + _id(merged.get("assetId"), "assetId") + "/content"))
 
-    def delete(self, *, asset_id: str, options: RequestOptions | None = None) -> DeleteAssetResult:
+    def delete(self, *, asset_id: str, permanent: bool = _UNSET,
+               options: RequestOptions | None = None) -> DeleteAssetResult:
         """Delete an asset with its child assets. It goes into the project's trash for
         ``trashRetentionDays`` (30 by default), where it is no longer delivered or listed but can be
-        brought back with :meth:`restore`, and is then deleted for good. Deleting an asset already in
-        the trash, or in a project whose ``trashRetentionDays`` is 0, deletes it for good at once. An
-        asset extracted from another (one with a ``parentId``) raises ``asset/child-not-deletable``:
+        brought back with :meth:`restore`, and is then deleted for good. An asset in the trash acts
+        as deleted: deleting it again raises ``asset/not-found``. ``permanent=True`` deletes the
+        asset for good at once, from the trash or not, and needs the ``assets:trash`` permission
+        too; in a project whose ``trashRetentionDays`` is 0, every deletion is for good. An asset
+        extracted from another (one with a ``parentId``) raises ``asset/child-not-deletable``:
         delete its parent instead. Returns the asset in the trash, with its ``trashed_at``, or
         ``asset`` ``None`` once it is deleted for good."""
-        merged = _merge("assets.delete", asset_id=asset_id)
-        return _load(DeleteAssetResult, self._c._request("DELETE", "/assets/" + _id(merged.get("assetId"), "assetId")))
+        merged = _merge("assets.delete", asset_id=asset_id, permanent=permanent)
+        path = "/assets/" + _id(merged.pop("assetId", None), "assetId")
+        return _load(DeleteAssetResult, self._c._request("DELETE", path, query=merged or None))
 
     def restore(self, *, asset_id: str, options: RequestOptions | None = None) -> Asset:
         """Restore an asset from the project's trash, with its child assets: it is delivered and
@@ -2700,12 +2704,16 @@ class Assets:
               tags: List[str] = _UNSET, folder_id: str | None = _UNSET,
               metadata: List[MetadataItemParams] = _UNSET, options: RequestOptions | None = None) -> BatchAssetsResponse:
         """Run one operation on up to 500 assets: ``delete`` (into the trash, or for good),
-        ``restore``, ``remove-content``, ``add-tags`` or ``remove-tags`` (with ``tags``), ``move``
-        (with ``folder_id``, ``None`` for the project's root) or ``update-metadata`` (with
-        ``metadata``, an item whose value is ``None`` removed). Every asset must exist in the project
-        and the key needs ``assets:delete`` (or ``assets:update`` to tag, move or edit metadata) for
-        its folder, and ``delete`` and ``restore`` can't name an asset extracted from another
-        (``asset/child-not-deletable``), or nothing is queued. Returns ``{"batchId", "status":
+        ``delete-permanently`` (for good at once, from the trash or not), ``restore``,
+        ``remove-content``, ``add-tags`` or ``remove-tags`` (with ``tags``), ``move`` (with
+        ``folder_id``, ``None`` for the project's root), ``update-metadata`` (with ``metadata``, an
+        item whose value is ``None`` removed) or ``auto-tag`` (each asset not yet described asks for
+        automatic tagging and is described once it is decided). Every asset must exist in the
+        project and the key needs ``assets:delete`` (or ``assets:update`` to tag, move or edit
+        metadata) for its folder; only ``restore`` and ``delete-permanently`` find assets in the
+        trash, and both also need ``assets:trash``. ``delete``, ``delete-permanently`` and
+        ``restore`` can't name an asset extracted from another (``asset/child-not-deletable``).
+        If any asset fails these checks, nothing is queued. Returns ``{"batchId", "status":
         "queued", "assetCount"}`` once queued; the work runs in the background and records
         ``asset.trashed``, ``asset.deleted``, ``asset.restored`` or ``asset.content-removed`` for
         each asset it deletes, restores or empties, with a ``batch-id`` fact naming ``batchId``.

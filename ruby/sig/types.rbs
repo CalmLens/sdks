@@ -123,7 +123,7 @@ module CalmLens
                                   "content.extension" | "content.extractedText" | "classification.moderation.decision" |
                                   "visual" | "transcript"
 
-  type asset_batch_operation = "delete" | "restore" | "remove-content" | "add-tags" | "remove-tags" | "move" | "update-metadata"
+  type asset_batch_operation = "delete" | "delete-permanently" | "restore" | "remove-content" | "add-tags" | "remove-tags" | "move" | "update-metadata" | "auto-tag"
   # Whether the viewer an asset URL's claims describe can see the content now.
   type asset_availability = "available" | "age-restricted" | "unavailable"
 

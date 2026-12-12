@@ -912,7 +912,7 @@ func runStep(t *testing.T, ctx context.Context, m *MockServerClient, operation s
 	case "assets.removeContent":
 		result, err = m.Assets.RemoveContent(ctx, decode[calmlens.AssetIDOptions](t, args))
 	case "assets.delete":
-		result, err = m.Assets.Delete(ctx, decode[calmlens.AssetIDOptions](t, args))
+		result, err = m.Assets.Delete(ctx, decode[calmlens.DeleteAssetOptions](t, args))
 	case "assets.restore":
 		result, err = m.Assets.Restore(ctx, decode[calmlens.AssetIDOptions](t, args))
 	case "assets.rollback":

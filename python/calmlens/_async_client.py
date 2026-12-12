@@ -201,9 +201,10 @@ class AsyncAssets:
         """Like :meth:`calmlens.client.Assets.remove_content`, awaitable."""
         return await _run(lambda: self._sync.remove_content(asset_id=asset_id, options=options))
 
-    async def delete(self, *, asset_id: str, options: RequestOptions | None = None) -> DeleteAssetResult:
+    async def delete(self, *, asset_id: str, permanent: bool = _UNSET,
+                     options: RequestOptions | None = None) -> DeleteAssetResult:
         """Like :meth:`calmlens.client.Assets.delete`, awaitable."""
-        return await _run(lambda: self._sync.delete(asset_id=asset_id, options=options))
+        return await _run(lambda: self._sync.delete(asset_id=asset_id, permanent=permanent, options=options))
 
     async def restore(self, *, asset_id: str, options: RequestOptions | None = None) -> Asset:
         """Like :meth:`calmlens.client.Assets.restore`, awaitable."""

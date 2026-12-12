@@ -1043,6 +1043,7 @@ func TestMockValidatesRequestsTheClientCannotSend(t *testing.T) {
 		{"JSON text with fields in its query", "POST", assets, "wait=true&context=" + url.QueryEscape(`{"items":[]}`), jsonHeader, `{"name":"x","content":{"plainText":"hi","type":"text/plain"}}`, calmlens.CodeUploadOptionsInQuery, map[string]any{"fields": []any{"context"}}},
 		{"update metadata object", "PATCH", "/assets/missing", "", jsonHeader, `{"metadata":{"a":1}}`, calmlens.CodeValidationInvalidRequest, issue("validation/invalid-type", "metadata")},
 		{"update null name", "PATCH", "/assets/missing", "", jsonHeader, `{"name":null}`, calmlens.CodeValidationInvalidRequest, issue("validation/invalid-type", "name")},
+		{"delete with permanent not a boolean", "DELETE", "/assets/missing", "permanent=yes", http.Header{}, "", calmlens.CodeValidationInvalidRequest, issue("validation/invalid-type", "permanent")},
 		{"raw upload of a refused type", "POST", assets, "contentType=application%2Fzip", upload("content"), form(`{"name":"x"}`), calmlens.CodeUploadUnsupportedType, map[string]any{"mimeType": "application/zip", "source": "calmlens"}},
 		{"first part of a refused type", "POST", assets, "isFinal=true&contentType=application%2Fx-made-up", upload("part"), form(`{"name":"x"}`), calmlens.CodeUploadUnsupportedType, map[string]any{"mimeType": "application/x-made-up", "source": "calmlens"}},
 		{"text of a refused type", "POST", assets, "wait=true", jsonHeader, `{"name":"x","content":{"plainText":"hi","type":"application/x-made-up"}}`, calmlens.CodeUploadUnsupportedType, map[string]any{"mimeType": "application/x-made-up", "source": "calmlens"}},
@@ -1093,6 +1094,45 @@ func TestMockValidatesRequestsTheClientCannotSend(t *testing.T) {
 	}
 	if len(m.DatabaseStorage.Assets) != 0 {
 		t.Fatalf("stored %d assets", len(m.DatabaseStorage.Assets))
+	}
+}
+
+// Like the API's strict schema, PATCH /assets/:id refuses a field an asset can't be updated with,
+// naming it, and changes nothing.
+func TestMockAssetUpdateRefusesUnknownFields(t *testing.T) {
+	c, err := NewServerClient(Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a, err := c.Assets.Create(context.Background(), calmlens.SubmitAssetOptions{Name: "note", Content: &calmlens.Content{Type: "text/plain", PlainText: calmlens.Ptr("hi")}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	req, err := http.NewRequest("PATCH", "https://api.calmlens.com/v1/assets/"+a.ID, strings.NewReader(`{"name":"renamed","folderId":null}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Api-Key", c.options.APIKey)
+	res, err := transport{c}.RoundTrip(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	var body struct {
+		Code    calmlens.ErrorCode
+		Message string
+		Details map[string]any
+	}
+	if err = json.NewDecoder(res.Body).Decode(&body); err != nil {
+		t.Fatal(err)
+	}
+	if res.StatusCode != http.StatusBadRequest || body.Code != calmlens.CodeValidationInvalidRequest ||
+		!reflect.DeepEqual(withoutIssueMessages(body.Details), issue("validation/unknown-field", "")) || !strings.Contains(body.Message, "folderId") {
+		t.Fatalf("got %d %s %q %v", res.StatusCode, body.Code, body.Message, body.Details)
+	}
+	if name := c.DatabaseStorage.Assets[a.ID]["name"]; name != "note" {
+		t.Fatalf("the refused update renamed the asset to %v", name)
 	}
 }
 
@@ -2192,7 +2232,7 @@ func TestMockTrashFollowsAssetsTrashGrants(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err = c.Assets.Delete(ctx, calmlens.AssetIDOptions{AssetID: a.ID}); err != nil {
+		if _, err = c.Assets.Delete(ctx, calmlens.DeleteAssetOptions{AssetID: a.ID}); err != nil {
 			t.Fatal(err)
 		}
 		return a

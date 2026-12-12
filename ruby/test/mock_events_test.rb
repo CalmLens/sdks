@@ -68,8 +68,8 @@ class MockEventsTest < Minitest::Test
     asset = mock.assets.classify(name: 'note.txt', content: { data: 'hello', type: 'text/plain' })
     event = mock.events.list(cursor: start)['items'].first
     assert_equal asset.id, mock.events.retrieve_asset(CalmLens.to_webhook_event_payload(event)).id
-    # Into the trash, then out of it for good.
-    2.times { mock.assets.delete(asset.id) }
+    # For good at once, skipping the trash.
+    mock.assets.delete(asset.id, permanent: true)
     error = assert_raises(CalmLens::NotFoundError) { mock.events.retrieve_asset(event) }
     assert_equal 'asset/not-found', error.code
   end

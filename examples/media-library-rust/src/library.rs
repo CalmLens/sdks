@@ -10,8 +10,8 @@ use crate::messages::Failure;
 use calmlens::models::Content;
 use calmlens::models::{
     Asset, AssetId, AssetModerationDecision, AssetPage, AssetSearchResponse, CdnResource,
-    CreateFolder, Folder, FolderId, ImageTransformOptions, LensDefinition, ListAssets, ListFolders,
-    MetadataItem, MoveAsset, MoveFolder, Patch, ProcessingOptions, SearchAssets,
+    CreateFolder, DeleteAsset, Folder, FolderId, ImageTransformOptions, LensDefinition, ListAssets,
+    ListFolders, MetadataItem, MoveAsset, MoveFolder, Patch, ProcessingOptions, SearchAssets,
     SignAssetUrlOptions, SubmitAsset, UpdateAsset, UpdateFolder, Visibility,
 };
 use calmlens::{Bytes, ServerClient};
@@ -309,7 +309,7 @@ impl Library {
         match self {
             Library::Live(client) => {
                 // Moves it into the trash; the result is the trashed asset, which the library has no use for.
-                client.assets().delete(AssetId::new(id)).await?;
+                client.assets().delete(DeleteAsset::new(id)).await?;
                 Ok(())
             }
             Library::Demo(store) => Self::with_store(store, |store| store.delete(id)),

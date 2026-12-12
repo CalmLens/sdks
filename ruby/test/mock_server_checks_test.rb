@@ -47,6 +47,15 @@ class MockServerChecksTest < Minitest::Test
     assert_equal([%w[name validation/invalid-type]], unnamed[2]['issues'].map { |issue| issue.values_at('path', 'code') })
   end
 
+  def test_an_asset_update_with_a_field_it_does_not_take_is_refused_and_changes_nothing
+    mock = CalmLens::MockServerClient.new
+    asset = mock.assets.create(name: 'note.txt', content: { plain_text: 'hello' })
+    unknown = refusal { mock.assets.update(asset['id'], name: 'renamed.txt', request_options: { extra_body: { folderId: nil } }) }
+    assert_equal ['validation/invalid-request', 400, [['', 'validation/unknown-field']]],
+                 [*unknown.take(2), unknown[2]['issues'].map { |issue| issue.values_at('path', 'code') }]
+    assert_equal 'note.txt', mock.assets.retrieve(asset['id']).name
+  end
+
   def test_the_cdn_refuses_a_region_that_isnt_a_country_and_a_signed_url_lasting_over_a_day
     mock = CalmLens::MockServerClient.new
     asset = mock.assets.create(name: 'note.txt', content: { plain_text: 'hello' }, visibility: 'public')

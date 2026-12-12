@@ -261,16 +261,19 @@ module CalmLens
 
     # Deletes the asset with its child assets. It goes into the project's trash for
     # `trashRetentionDays` (30 by default), where it is no longer delivered or listed but can be
-    # restored with {#restore}, and is then deleted for good. Deleting an asset already in the trash,
-    # or in a project whose `trashRetentionDays` is 0, deletes it for good at once. An asset
-    # extracted from another (one with a `parentId`) raises `asset/child-not-deletable`: delete its
-    # parent instead. The result's `asset` is the asset in the trash, with `trashed_at` set, or `nil`
-    # once it is deleted for good.
+    # restored with {#restore}, and is then deleted for good. An asset in the trash acts as deleted:
+    # deleting it again raises `asset/not-found`. `permanent: true` deletes the asset for good at
+    # once, from the trash or not, and needs the `assets:trash` permission too; in a project whose
+    # `trashRetentionDays` is 0, every deletion is for good. An asset extracted from another (one
+    # with a `parentId`) raises `asset/child-not-deletable`: delete its parent instead. The result's
+    # `asset` is the asset in the trash, with `trashed_at` set, or `nil` once it is deleted for good.
     # @param asset_id [String]
+    # @option options [Boolean] :permanent `true` deletes the asset for good at once, skipping the trash
     # @return [DeleteAssetResult]
     def delete(asset_id, **options)
       call(with_ids(options, asset_id: asset_id), __method__) do |api, request|
-        build(DeleteAssetResult, request('DELETE', asset_path(api), request_options: request))
+        query = without(api, 'assetId')
+        build(DeleteAssetResult, request('DELETE', asset_path(api), query: query, request_options: request))
       end
     end
 
@@ -299,18 +302,23 @@ module CalmLens
       end
     end
 
-    # Runs one operation on up to 500 assets in one request. Every asset must exist in the project
-    # and the key needs `assets:delete` (or `assets:update` to tag, move or edit metadata) for its
-    # folder, and `delete` and `restore` can't name an asset extracted from another
-    # (`asset/child-not-deletable`), or nothing is queued. Returns once the operation is queued; the
-    # work runs in the background and records `asset.trashed`, `asset.deleted`, `asset.restored` or
-    # `asset.content-removed` for each asset it deletes, restores or empties, with a `batch-id` fact
-    # naming `batchId`. Assets under a safety hold are skipped. Not retried: it carries no
+    # Runs one operation on up to 500 assets in one request. Every asset must exist in the project,
+    # and only `delete-permanently` and `restore` take assets in the trash, which the other
+    # operations treat as not found (`asset/not-found`). The key needs `assets:delete` for each
+    # asset's folder to delete or remove content, `assets:trash` to restore, both to delete for good,
+    # or `assets:update` to tag, move, describe or edit metadata. `delete`, `delete-permanently` and
+    # `restore` can't name an asset extracted from another (`asset/child-not-deletable`), or nothing
+    # is queued. Returns once the operation is queued; the work runs in the background and records
+    # `asset.trashed`, `asset.deleted`, `asset.restored` or `asset.content-removed` for each asset it
+    # deletes, restores or empties, with a `batch-id` fact naming `batchId`. `auto-tag` has each asset
+    # ask for automatic tagging and describes it with `auto_tags` and `alt_text`; one already
+    # described is left as it is. Assets under a safety hold are skipped. Not retried: it carries no
     # `Idempotency-Key`.
     # @option options [Array<String>] :asset_ids 1 to 500 asset IDs
-    # @option options [String] :operation `delete` (into the trash, or for good), `restore`,
-    #   `remove-content`, `add-tags` or `remove-tags` (with `tags`), `move` (with `folder_id`) or
-    #   `update-metadata` (with `metadata`)
+    # @option options [String] :operation `delete` (into the trash, or for good when the project
+    #   keeps no trash), `delete-permanently` (for good, from the trash or not), `restore`,
+    #   `remove-content`, `add-tags` or `remove-tags` (with `tags`), `move` (with `folder_id`),
+    #   `update-metadata` (with `metadata`) or `auto-tag`
     # @option options [Array<String>] :tags `add-tags` and `remove-tags` only: 1 to 50 tags
     # @option options [String, nil] :folder_id `move` only: the folder, or `nil` for the root
     # @option options [Array<Hash>] :metadata `update-metadata` only: `{ id:, value: }` items to set;

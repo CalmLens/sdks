@@ -67,10 +67,15 @@ final class Assets extends Resource
     public const DECISION_MAX_INTERVAL = 2;
     /**
      * `batch` operation: deletes each asset with its child assets, into the project's trash unless
-     * its `trashRetentionDays` is 0 or the asset is already there.
+     * its `trashRetentionDays` is 0. An asset already in the trash acts as deleted: it is `asset/not-found`.
      */
     public const BATCH_DELETE = 'delete';
-    /** `batch` operation: restores each asset from the trash. */
+    /**
+     * `batch` operation: deletes each asset with its child assets for good at once, from the trash
+     * or not; needs `assets:trash` too.
+     */
+    public const BATCH_DELETE_PERMANENTLY = 'delete-permanently';
+    /** `batch` operation: restores each asset from the trash; needs `assets:trash` too. */
     public const BATCH_RESTORE = 'restore';
     /** `batch` operation: removes each asset's stored content and keeps the record. */
     public const BATCH_REMOVE_CONTENT = 'remove-content';
@@ -82,9 +87,15 @@ final class Assets extends Resource
     public const BATCH_MOVE = 'move';
     /** `batch` operation: sets each item of `metadata` by `id`; a null value removes the item. */
     public const BATCH_UPDATE_METADATA = 'update-metadata';
+    /**
+     * `batch` operation: has each asset not described yet ask for automatic tagging, and tags it
+     * once it is decided; child assets and assets already described are left as they are.
+     */
+    public const BATCH_AUTO_TAG = 'auto-tag';
     /** The operations `batch` runs. */
-    public const BATCH_OPERATIONS = [self::BATCH_DELETE, self::BATCH_RESTORE, self::BATCH_REMOVE_CONTENT,
-        self::BATCH_ADD_TAGS, self::BATCH_REMOVE_TAGS, self::BATCH_MOVE, self::BATCH_UPDATE_METADATA];
+    public const BATCH_OPERATIONS = [self::BATCH_DELETE, self::BATCH_DELETE_PERMANENTLY, self::BATCH_RESTORE,
+        self::BATCH_REMOVE_CONTENT, self::BATCH_ADD_TAGS, self::BATCH_REMOVE_TAGS, self::BATCH_MOVE,
+        self::BATCH_UPDATE_METADATA, self::BATCH_AUTO_TAG];
     /** The most assets one `batch` request takes. */
     public const MAX_BATCH_ASSETS = 500;
     /** The largest image the API takes in parts, in bytes. */
@@ -382,19 +393,23 @@ final class Assets extends Resource
     /**
      * Deletes an asset with its child assets. It goes into the project's trash for
      * `trashRetentionDays` (30 by default), where it is no longer delivered or listed but can be
-     * restored with `restore`, and is then deleted for good. Deleting an asset already in the
-     * trash, or in a project whose `trashRetentionDays` is 0, deletes it for good at once. An asset
-     * extracted from another (one with a `parentId`) fails with `asset/child-not-deletable`. Returns
-     * the asset in the trash, with its `trashedAt`, as `asset`, or null there once it is deleted for good.
+     * restored with `restore`, and is then deleted for good. An asset in the trash acts as deleted:
+     * deleting it again fails with `asset/not-found`. `'permanent' => true` deletes the asset for
+     * good at once, from the trash or not, and needs the `assets:trash` permission too; in a project
+     * whose `trashRetentionDays` is 0, every deletion is for good. An asset extracted from another
+     * (one with a `parentId`) fails with `asset/child-not-deletable`: delete its parent instead.
+     * Returns the asset in the trash, with its `trashedAt`, as `asset`, or null there once it is
+     * deleted for good.
      *
-     * @param array{assetId: string} $params
+     * @param array{assetId: string, permanent?: bool} $params
      * @param RequestOptions $requestOptions
      * @return DeleteAssetResult
      */
     public function delete(array $params, array $requestOptions = []): DeleteAssetResult
     {
         [$api, $request] = $this->split($params, __FUNCTION__, $requestOptions);
-        return $this->model(DeleteAssetResult::class, $this->session->request('DELETE', $this->path($api, 'assets', 'assetId'), options: $request));
+        $query = array_intersect_key($api, ['permanent' => true]);
+        return $this->model(DeleteAssetResult::class, $this->session->request('DELETE', $this->path($api, 'assets', 'assetId'), $query, options: $request));
     }
 
     /**
@@ -429,11 +444,14 @@ final class Assets extends Resource
     }
 
     /**
-     * Runs one operation on up to 500 assets: `delete` (into the trash, or for good), `restore`,
-     * `remove-content`, `add-tags` or `remove-tags` (with `tags`), `move` (with `folderId`) or
-     * `update-metadata` (with `metadata`). Every asset must exist in the project and the key needs
-     * `assets:delete` (or `assets:update` to tag, move or edit metadata) for its folder, and
-     * `delete` and `restore` can't name an asset extracted from another
+     * Runs one operation on up to 500 assets: `delete` (into the trash, or for good when the
+     * project keeps no trash), `delete-permanently` (for good at once), `restore`,
+     * `remove-content`, `add-tags` or `remove-tags` (with `tags`), `move` (with `folderId`),
+     * `update-metadata` (with `metadata`) or `auto-tag` (ask for automatic tagging). Every asset
+     * must exist in the project, and only `restore` and `delete-permanently` find assets in the
+     * trash; the key needs `assets:delete` (or `assets:update` to tag, move, edit metadata or
+     * auto-tag) for its folder, plus `assets:trash` for `restore` and `delete-permanently`; and
+     * `delete`, `delete-permanently` and `restore` can't name an asset extracted from another
      * (`asset/child-not-deletable`), or nothing is queued. Returns
      * `['batchId' => ..., 'status' => 'queued', 'assetCount' => ...]` once queued; the work runs in
      * the background and records `asset.trashed`, `asset.deleted`, `asset.restored` or
@@ -443,7 +461,7 @@ final class Assets extends Resource
      *
      * @param array{
      *     assetIds: list<string>,
-     *     operation: 'delete'|'restore'|'remove-content'|'add-tags'|'remove-tags'|'move'|'update-metadata',
+     *     operation: 'delete'|'delete-permanently'|'restore'|'remove-content'|'add-tags'|'remove-tags'|'move'|'update-metadata'|'auto-tag',
      *     tags?: list<string>, folderId?: ?string, metadata?: list<array{id: string, value: MetadataValue}>,
      * } $params
      * @param RequestOptions $requestOptions

@@ -1133,6 +1133,17 @@ type MockAuthor = Omit<Author, "firstSeenAt"> & { id: string; createdAt: number 
 const AUTHOR_STATUSES = ["active", "watched", "suspended", "banned"] as const;
 /** The fields an author update takes (AUTHOR_UPDATE_BODY_SCHEMA, a strict schema). */
 const AUTHOR_UPDATE_KEYS: readonly string[] = ["status", "statusUntil", "reason", "revision"];
+/** The fields `PATCH /assets/:assetId` takes (PATCH_ASSET_BODY_SCHEMA, which is strict). */
+const ASSET_UPDATE_KEYS: readonly string[] = [
+  "name",
+  "externalId",
+  "externalUrl",
+  "metadata",
+  "tags",
+  "autoTags",
+  "altText",
+  "visibility",
+];
 /** The longest reason an author update takes (AUTHOR_STATUS_REASON_MAX_LENGTH). */
 const AUTHOR_REASON_MAX_LENGTH = 500;
 
@@ -2860,7 +2871,7 @@ export class MockCalmLensApi {
         case "PATCH ":
           return [200, await this.updateAsset(id, this.json(request))];
         case "DELETE ":
-          return [200, await this.deleteAsset(id)];
+          return [200, await this.deleteAsset(id, request.query)];
         case "GET children":
           return [200, await this.listChildren(id, request.query)];
         case "GET similar":
@@ -4605,6 +4616,8 @@ export class MockCalmLensApi {
   }
 
   private async updateAsset(assetId: string, body: Record<string, unknown>): Promise<Asset> {
+    // Like the API's strict schema: a field the asset can't be updated with is refused.
+    rejectUnknownKeys(body, "", ASSET_UPDATE_KEYS);
     checkMetadata(body.metadata);
     if (body.name === null) throw invalidField("validation/invalid-type", "name", body.name);
     const asset = await this.findOwnAsset(assetId);
@@ -4621,19 +4634,31 @@ export class MockCalmLensApi {
 
   /**
    * Like the API (deleteOrTrashAsset): into the project's trash, with its child assets, recording
-   * `asset.trashed`; or for good, recording `asset.deleted`, when the project keeps no trash
-   * (`trashRetentionDays` 0) or the asset is already in it.
+   * `asset.trashed`; or for good, recording `asset.deleted`, with `permanent=true` (which also
+   * needs `assets:trash`) or when the project keeps no trash (`trashRetentionDays` 0). An asset in
+   * the trash acts as deleted: only `permanent` finds it.
    */
-  private async deleteAsset(assetId: string): Promise<{ asset: Asset | null }> {
-    const asset = await this.findOwnAsset(assetId, { includeTrashed: true });
-    // Deleting an asset already in the trash, for good, is one of the trash's operations.
-    if (asset.trashedAt) await this.requireGrant("assets:trash", asset.folderId ?? null);
-    return { asset: await this.deleteOrTrash(asset) };
+  private async deleteAsset(
+    assetId: string,
+    query: URLSearchParams,
+  ): Promise<{ asset: Asset | null }> {
+    const rawPermanent = query.get("permanent");
+    if (rawPermanent !== null && rawPermanent !== "true" && rawPermanent !== "false")
+      throw invalidField("validation/invalid-type", "permanent", rawPermanent);
+    const permanent = rawPermanent === "true";
+    const asset = await this.findOwnAsset(assetId, { includeTrashed: permanent });
+    if (asset.parentId) throw fail(API_ERROR_CODES.ASSET_CHILD_NOT_DELETABLE);
+    // Deleting for good bypasses the trash, so it needs the trash's permission even out of it.
+    if (permanent) await this.requireGrant("assets:trash", asset.folderId ?? null);
+    return { asset: await this.deleteOrTrash(asset, { permanent }) };
   }
 
   /** Trashes the asset and returns it, or deletes it for good and returns `null`. */
-  private async deleteOrTrash(asset: Asset, batchId?: string): Promise<Asset | null> {
-    if (asset.trashedAt || this.toProjectSettings().settings.trashRetentionDays === 0) {
+  private async deleteOrTrash(
+    asset: Asset,
+    { batchId, permanent = false }: { batchId?: string; permanent?: boolean } = {},
+  ): Promise<Asset | null> {
+    if (permanent || this.toProjectSettings().settings.trashRetentionDays === 0) {
       await this.deleteAssetTree(asset);
       await this.unlinkDeletedVersion(asset);
       this.recordLifecycleEvent("asset.deleted", asset, { batchId });
@@ -4959,8 +4984,10 @@ export class MockCalmLensApi {
    * `delete` or `restore` `asset/child-not-deletable` and to `move` `asset/child-not-movable`, a
    * `move` to an unknown folder
    * `folder/not-found`, and each refuses the whole batch), then applies the operation at once
-   * instead of in the background: `delete` trashes or deletes each asset as `assets.delete` does;
-   * `restore` restores each trashed asset; `remove-content` removes the content like
+   * instead of in the background: `delete` trashes or deletes each asset as `assets.delete` does,
+   * and `delete-permanently` deletes it for good as `assets.delete` with `permanent` does;
+   * `restore` restores each trashed asset; `auto-tag` has each asset ask for automatic tagging and
+   * describes it in place (`requestAutoTagging`); `remove-content` removes the content like
    * `removeContent`; `add-tags`, `remove-tags`, `move` and `update-metadata` edit each asset and
    * record no event. Each event carries the batch's `batch-id` fact. Mock assets carry no safety
    * holds, so none is skipped.
@@ -4991,14 +5018,17 @@ export class MockCalmLensApi {
     }
     if (operation === "move" && typeof folderId === "string") await this.findOwnFolder(folderId);
     const assets: Asset[] = [];
-    // Like the API, only restoring and deleting see assets in the trash, with `assets:trash`.
-    const includeTrashed = operation === "delete" || operation === "restore";
+    // Like the API, only restoring and deleting for good see assets in the trash, and both need
+    // `assets:trash`: deleting for good bypasses the trash, so wherever the asset is.
+    const includeTrashed = operation === "delete-permanently" || operation === "restore";
     for (const assetId of new Set(assetIds as string[])) {
       const asset = await this.findOwnAsset(assetId, { includeTrashed });
-      if (operation === "restore" || asset.trashedAt)
-        await this.requireGrant("assets:trash", asset.folderId ?? null);
+      if (includeTrashed) await this.requireGrant("assets:trash", asset.folderId ?? null);
       // A child is part of its parent's one decision: deleted and restored only with it.
-      if ((operation === "delete" || operation === "restore") && asset.parentId)
+      if (
+        (operation === "delete" || operation === "delete-permanently" || operation === "restore") &&
+        asset.parentId
+      )
         throw fail(API_ERROR_CODES.ASSET_CHILD_NOT_DELETABLE);
       if (operation === "move" && asset.parentId)
         throw fail(API_ERROR_CODES.ASSET_CHILD_NOT_MOVABLE);
@@ -5008,7 +5038,13 @@ export class MockCalmLensApi {
     for (const asset of assets) {
       switch (operation) {
         case "delete":
-          await this.deleteOrTrash(asset, batchId);
+          await this.deleteOrTrash(asset, { batchId });
+          break;
+        case "delete-permanently":
+          await this.deleteOrTrash(asset, { batchId, permanent: true });
+          break;
+        case "auto-tag":
+          await this.requestAutoTagging(asset);
           break;
         case "restore":
           // Like the API, an asset whose externalId a live asset holds stays in the trash.
@@ -5779,6 +5815,27 @@ export class MockCalmLensApi {
     return typeof own === "boolean"
       ? own
       : this.toProjectSettings().settings.autoTaggingEnabled === true;
+  }
+
+  /**
+   * The `auto-tag` batch operation, like the API's requestAutoTagging: an asset not described yet
+   * asks for automatic tagging from now on and is tagged in place, as `withAutoTags` tags an
+   * upload once it is decided; one still being processed stays `pending` until then. A child asset,
+   * or one already described, is left as it is.
+   */
+  private async requestAutoTagging(asset: Asset): Promise<void> {
+    if (asset.parentId || asset.autoTaggingStatus === "done" || asset.autoTags?.length) return;
+    const options = this.processingOptions.get(asset.id) ?? {};
+    this.processingOptions.set(asset.id, {
+      ...options,
+      features: { ...options.features, autoTagging: { enabled: true } },
+    });
+    const pending: Asset = { ...asset, autoTaggingStatus: "pending" };
+    const decided = asset.classification.moderation.decision != null;
+    await this.databaseStorage.updateAsset({
+      ...(decided ? this.withAutoTags(pending) : pending),
+      updatedAt: this.now(),
+    });
   }
 
   /**

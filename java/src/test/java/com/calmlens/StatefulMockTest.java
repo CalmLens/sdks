@@ -542,6 +542,21 @@ class StatefulMockTest {
     assertEquals(3, text.getAsJsonObject("content").get("sizeInBytes").getAsLong());
   }
 
+  @Test void theMockRefusesAnAssetUpdateFieldTheApiDoesNotTake() throws Exception {
+    MockApi api = new MockApi("project-1", "https://api.calmlens.com/v1", "https://cdn.calmlens.com/v1", deterministic());
+    JsonObject stored = raw(api, "POST", "/projects/project-1/assets", java.util.Map.of(), null,
+        "{\"name\":\"a.txt\",\"content\":{\"plainText\":\"hi\",\"type\":\"text/plain\"}}");
+    String path = "/assets/" + stored.get("id").getAsString();
+    // PATCH /assets/:assetId is strict: a field outside its schema refuses the whole update.
+    JsonObject refused = raw(api, "PATCH", path, java.util.Map.of(), null, "{\"name\":\"b.txt\",\"folderId\":null}");
+    assertEquals(400, refused.get("status").getAsInt());
+    assertIssue(refused, "", ErrorCodes.VALIDATION_UNKNOWN_FIELD);
+    assertTrue(refused.get("message").getAsString().contains("\"folderId\""), refused.toString());
+    assertEquals("a.txt", send(api, "GET", path, java.util.Map.of(), java.util.Map.of(), null).get("name").getAsString());
+    // The fields it takes still change.
+    assertEquals("b.txt", raw(api, "PATCH", path, java.util.Map.of(), null, "{\"name\":\"b.txt\"}").get("name").getAsString());
+  }
+
   @Test void anUploadFormRetriedUnderANewBoundaryReplaysAndOtherOptionsReuseTheKey() throws Exception {
     MockApi api = new MockApi("project-1", "https://api.calmlens.com/v1", "https://cdn.calmlens.com/v1", deterministic());
     String assets = "/projects/project-1/assets";

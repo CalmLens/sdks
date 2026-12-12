@@ -516,6 +516,17 @@ pub struct MockStorage {
 const AUTHOR_STATUSES: [&str; 4] = ["active", "watched", "suspended", "banned"];
 /// The fields an author update takes (`AUTHOR_UPDATE_BODY_SCHEMA`, a strict schema).
 const AUTHOR_UPDATE_KEYS: [&str; 4] = ["status", "statusUntil", "reason", "revision"];
+/// The fields `PATCH /assets/:assetId` takes (`PATCH_ASSET_BODY_SCHEMA`, a strict schema).
+const ASSET_UPDATE_KEYS: [&str; 8] = [
+    "name",
+    "externalId",
+    "externalUrl",
+    "metadata",
+    "tags",
+    "autoTags",
+    "altText",
+    "visibility",
+];
 /// The longest reason an author update takes (`AUTHOR_STATUS_REASON_MAX_LENGTH`).
 const AUTHOR_REASON_MAX_LENGTH: usize = 500;
 
@@ -2375,11 +2386,17 @@ impl Backend {
 
     /// Like the API (deleteOrTrashAsset): into the project's trash with its child assets,
     /// recording `asset.trashed`; or for good, recording `asset.deleted` with the asset as it
-    /// was, when the project keeps no trash (`trashRetentionDays` 0) or it is already there.
+    /// was, when `permanent` asks for it or the project keeps no trash (`trashRetentionDays` 0).
     /// Returns the trashed asset, or `null` once it is deleted for good.
-    fn delete_or_trash(&mut self, asset: Value, now: u64, batch_id: Option<&str>) -> Value {
+    fn delete_or_trash(
+        &mut self,
+        asset: Value,
+        now: u64,
+        batch_id: Option<&str>,
+        permanent: bool,
+    ) -> Value {
         let keeps_no_trash = self.full_settings()["trashRetentionDays"] == 0;
-        if !asset["trashedAt"].is_null() || keeps_no_trash {
+        if permanent || keeps_no_trash {
             self.delete_asset_tree(text(&asset["id"]));
             self.unlink_deleted_version(&asset, now);
             self.record_lifecycle_event("asset.deleted", &asset, api_key_actor(), batch_id);
@@ -2665,9 +2682,12 @@ impl Backend {
     /// asset are checked before anything changes (a child asset named to `delete` or `restore` is
     /// `asset/child-not-deletable` and to `move` `asset/child-not-movable`), then the operation is applied at once, in request order,
     /// instead of in the background, and the response names the batch. `delete` trashes or
-    /// deletes each asset as `assets.delete` does, `restore` restores each trashed one and skips
-    /// the others, and `remove-content` removes the content; each event they record carries the
-    /// batch's `batch-id` fact. The edits record no events. Mock assets carry no safety holds.
+    /// deletes each asset as `assets.delete` does, `delete-permanently` deletes each for good as
+    /// `assets.delete` with `permanent` does, `restore` restores each trashed one and skips the
+    /// others, `auto-tag` has each ask for automatic tagging ([`Self::request_auto_tagging`]), and
+    /// `remove-content` removes the content; each event they record carries the batch's
+    /// `batch-id` fact. The edits and `auto-tag` record no events. Mock assets carry no safety
+    /// holds.
     fn batch(&mut self, body: Map<String, Value>, now: u64) -> Outcome<Value> {
         let ids = match body.get("assetIds") {
             Some(Value::Array(ids)) => ids,
@@ -2702,8 +2722,8 @@ impl Backend {
         }
         let operation = match body.get("operation").and_then(Value::as_str) {
             Some(
-                operation @ ("delete" | "restore" | "remove-content" | "add-tags" | "remove-tags"
-                | "move" | "update-metadata"),
+                operation @ ("delete" | "delete-permanently" | "restore" | "remove-content"
+                | "add-tags" | "remove-tags" | "move" | "update-metadata" | "auto-tag"),
             ) => operation.to_owned(),
             _ => {
                 return Err(validation(
@@ -2767,15 +2787,20 @@ impl Backend {
             self.folder(folder)?;
         }
         let mut assets = Vec::with_capacity(unique.len());
-        // Like the API, only restoring and deleting see assets in the trash, with `assets:trash`.
-        let include_trashed = matches!(operation.as_str(), "delete" | "restore");
+        // Like the API, only restoring and deleting for good see assets in the trash, and both
+        // need `assets:trash`: deleting for good bypasses the trash, so wherever the asset is.
+        let include_trashed = matches!(operation.as_str(), "delete-permanently" | "restore");
         for id in &unique {
             let asset = self.own_asset(id, include_trashed)?;
-            if operation == "restore" || !asset["trashedAt"].is_null() {
+            if include_trashed {
                 self.require_grant("assets:trash", text(&asset["folderId"]))?;
             }
             // A child is part of its parent's one decision: deleted and restored only with it.
-            if matches!(operation.as_str(), "delete" | "restore") && !asset["parentId"].is_null() {
+            if matches!(
+                operation.as_str(),
+                "delete" | "delete-permanently" | "restore"
+            ) && !asset["parentId"].is_null()
+            {
                 return Err(fail(
                     ErrorCode::AssetChildNotDeletable,
                     "Child assets are deleted and restored with the asset they were extracted from",
@@ -2794,8 +2819,12 @@ impl Backend {
         for mut asset in assets {
             match operation.as_str() {
                 "delete" => {
-                    self.delete_or_trash(asset, now, Some(&batch_id));
+                    self.delete_or_trash(asset, now, Some(&batch_id), false);
                 }
+                "delete-permanently" => {
+                    self.delete_or_trash(asset, now, Some(&batch_id), true);
+                }
+                "auto-tag" => self.request_auto_tagging(asset, now),
                 "restore" => {
                     // Like the API, an asset whose externalId a live asset holds stays in the trash.
                     let taken = self
@@ -2824,6 +2853,39 @@ impl Backend {
             }
         }
         Ok(json!({ "batchId": batch_id, "status": "queued", "assetCount": asset_count }))
+    }
+
+    /// The `auto-tag` batch operation, like the API's requestAutoTagging: an asset not described
+    /// yet asks for automatic tagging from now on (its processing options'
+    /// `features.autoTagging.enabled`) and is tagged in place, as [`with_auto_tags`] tags an
+    /// upload once it is decided; one still undecided stays `pending` until then. A child asset,
+    /// or one already described, is left as it is.
+    fn request_auto_tagging(&mut self, mut asset: Value, now: u64) {
+        let described = asset["autoTaggingStatus"] == "done"
+            || asset["autoTags"]
+                .as_array()
+                .is_some_and(|tags| !tags.is_empty());
+        if !asset["parentId"].is_null() || described {
+            return;
+        }
+        let id = text(&asset["id"]).to_owned();
+        let options = self
+            .processing_options
+            .entry(id.clone())
+            .or_insert_with(|| json!({}));
+        if !options.is_object() {
+            *options = json!({});
+        }
+        if !options["features"].is_object() {
+            options["features"] = json!({});
+        }
+        options["features"]["autoTagging"] = json!({ "enabled": true });
+        asset["autoTaggingStatus"] = "pending".into();
+        if !asset["classification"]["moderation"]["decision"].is_null() {
+            with_auto_tags(&mut asset);
+        }
+        asset["updatedAt"] = now.into();
+        self.storage.assets.insert(id, asset);
     }
 
     /// Adds an `asset.deleted`, `asset.trashed`, `asset.restored`, `asset.replaced` (with the
@@ -5162,18 +5224,37 @@ impl Backend {
                 ));
             }
         }
+        if (method, suffix) == ("DELETE", "")
+            && q.get("permanent")
+                .is_some_and(|value| value != "true" && value != "false")
+        {
+            return Err(query_validation(
+                IssueCode::InvalidType,
+                "permanent",
+                q.get("permanent"),
+            ));
+        }
         // Like the API, the body's schema is checked before the asset is looked up.
         if (method, suffix) == ("PATCH", "") {
+            // A strict schema: a field the asset can't be updated with is refused.
+            if let Some(unknown) = body
+                .keys()
+                .find(|key| !ASSET_UPDATE_KEYS.contains(&key.as_str()))
+            {
+                return Err(unknown_field("", unknown));
+            }
             check_metadata(body.get("metadata"))?;
             if body.get("name").is_some_and(Value::is_null) {
                 return Err(validation(IssueCode::InvalidType, "name", body.get("name")));
             }
         }
         // Like the API, a trashed asset acts as deleted except to the trash's own operations:
-        // retrieving with `includeTrashed=true`, deleting it for good and restoring it.
+        // retrieving with `includeTrashed=true`, deleting for good with `permanent=true` and
+        // restoring it.
         let include_trashed = match (method, suffix) {
             ("GET", "") => q.get("includeTrashed").is_some_and(|value| value == "true"),
-            ("DELETE", "") | ("POST", "restore") => true,
+            ("DELETE", "") => q.get("permanent").is_some_and(|value| value == "true"),
+            ("POST", "restore") => true,
             _ => false,
         };
         let mut asset = self.own_asset(id, include_trashed)?.clone();
@@ -5188,12 +5269,20 @@ impl Backend {
                 return Ok(asset);
             }
             ("DELETE", "") => {
-                // Deleting an asset already in the trash, for good, is one of the trash's
-                // operations.
-                if !asset["trashedAt"].is_null() {
+                // A child is part of its parent's one decision: deleted only with it.
+                if !asset["parentId"].is_null() {
+                    return Err(fail(
+                        ErrorCode::AssetChildNotDeletable,
+                        "Child assets are deleted with the asset they were extracted from",
+                    ));
+                }
+                // Deleting for good (`permanent`) bypasses the trash, so it needs the trash's
+                // permission wherever the asset is.
+                let permanent = include_trashed;
+                if permanent {
                     self.require_grant("assets:trash", &folder)?;
                 }
-                return Ok(json!({ "asset": self.delete_or_trash(asset, now, None) }));
+                return Ok(json!({ "asset": self.delete_or_trash(asset, now, None, permanent) }));
             }
             ("POST", "restore") => {
                 self.require_grant("assets:trash", &folder)?;
@@ -6858,6 +6947,51 @@ mod tests {
         );
         assert_eq!(body["details"]["fields"], serde_json::json!(["name"]));
         assert!(backend.storage.assets.is_empty());
+    }
+
+    /// Like the API's strict schema, an asset update naming a field it can't update is refused
+    /// with `validation/unknown-field` at the request's root, and the asset is left unchanged.
+    #[test]
+    fn asset_updates_refuse_unknown_fields() {
+        let mut backend = Backend::new(MockOptions::new());
+        let (status, created, _) = upload(
+            &mut backend,
+            "",
+            &[("content-type", "application/json")],
+            br#"{"name":"note.txt","content":{"plainText":"hello","type":"text/plain"}}"#,
+        );
+        assert!(status < 300, "{created}");
+        let id = created["id"].as_str().unwrap().to_owned();
+        let url =
+            reqwest::Url::parse(&format!("{}/assets/{id}", backend.options.api_base_url)).unwrap();
+        let mut headers = HeaderMap::new();
+        headers.insert("x-api-key", backend.options.api_key.parse().unwrap());
+        headers.insert("content-type", "application/json".parse().unwrap());
+        let response = backend
+            .handle(
+                &Method::PATCH,
+                &url,
+                &headers,
+                br#"{"name":"renamed.txt","folderId":null}"#,
+            )
+            .unwrap();
+        let body: Value = serde_json::from_slice(&response.body).unwrap();
+        assert_eq!(
+            (response.status, body["code"].as_str()),
+            (400, Some("validation/invalid-request"))
+        );
+        assert_eq!(body["details"]["issues"][0]["path"], "");
+        assert_eq!(
+            body["details"]["issues"][0]["code"],
+            "validation/unknown-field"
+        );
+        assert_eq!(backend.storage.assets[&id]["name"], "note.txt");
+        // The fields an update takes are accepted.
+        let response = backend
+            .handle(&Method::PATCH, &url, &headers, br#"{"name":"renamed.txt"}"#)
+            .unwrap();
+        assert_eq!(response.status, 200);
+        assert_eq!(backend.storage.assets[&id]["name"], "renamed.txt");
     }
 
     /// A raw upload must be an upload form: its file's own type is refused with 415.

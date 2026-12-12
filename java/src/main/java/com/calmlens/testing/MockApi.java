@@ -1646,6 +1646,27 @@ final class MockApi {
     asset.addProperty("autoTaggingStatus", "done");
   }
 
+  /**
+   * Like the API's {@code auto-tag} batch operation: an asset that isn't a child and isn't described
+   * yet (tagging {@code done} or automatic tags of its own) asks for automatic tagging, as if
+   * uploaded with {@code features.autoTagging.enabled}, and its tagging is {@code pending}; a
+   * decided asset is described at once ({@link #withAutoTags}), an undecided one when it is
+   * decided.
+   */
+  private void requestAutoTagging(JsonObject asset, long now) {
+    if (str(asset, "parentId") != null || "done".equals(str(asset, "autoTaggingStatus"))
+        || asset.get("autoTags") instanceof JsonArray tags && !tags.isEmpty())
+      return;
+    JsonObject options = processingOptions.computeIfAbsent(str(asset, "id"), id -> new JsonObject());
+    if (!(options.get("features") instanceof JsonObject)) options.add("features", new JsonObject());
+    JsonObject enabled = new JsonObject();
+    enabled.addProperty("enabled", true);
+    options.getAsJsonObject("features").add("autoTagging", enabled);
+    asset.addProperty("autoTaggingStatus", "pending");
+    if (!path(asset, "classification.moderation.decision").isJsonNull()) withAutoTags(asset);
+    asset.addProperty("updatedAt", now);
+  }
+
   /** {@code asset.review-requested} for a report {@link #decided} queued, after the decision's events. */
   private void recordQueuedReport(JsonObject asset, JsonObject report) {
     if (report == null) return;
@@ -2340,21 +2361,24 @@ final class MockApi {
       "add-tags", "tags", "remove-tags", "tags", "move", "folderId", "update-metadata", "metadata");
 
   private static final Set<String> BATCH_OPERATIONS = Set.of(
-      "delete", "restore", "remove-content", "add-tags", "remove-tags", "move", "update-metadata");
+      "delete", "delete-permanently", "restore", "remove-content", "add-tags", "remove-tags", "move", "update-metadata", "auto-tag");
 
   /** The longest a batch tag may be, trimmed, plus one. */
   private static final int BATCH_TAG_LIMIT = 200;
 
   /**
    * POST /projects/:id/assets/batch: validated like the API's schema (each operation takes the one
-   * argument it needs and no other), then every asset must exist, a {@code delete} or {@code
-   * restore} can't name a child asset ({@code asset/child-not-deletable}) and a {@code move} can't
-   * name one ({@code asset/child-not-movable}) and needs one of the project's folders ({@code
-   * folder/not-found}) before anything changes. The operation
-   * is applied at once, in request order, instead of in the background: {@code delete} trashes or
-   * deletes each asset as {@code assets.delete} does; {@code restore} restores each trashed one
-   * and skips the rest; {@code remove-content} removes the content; the edits record no event.
-   * Mock assets carry no safety holds, so none is skipped.
+   * argument it needs and no other), then every asset must exist (only {@code delete-permanently}
+   * and {@code restore} find one in the trash, and both need {@code assets:trash} for each), a
+   * {@code delete}, {@code delete-permanently} or {@code restore} can't name a child asset ({@code
+   * asset/child-not-deletable}) and a {@code move} can't name one ({@code asset/child-not-movable})
+   * and needs one of the project's folders ({@code folder/not-found}) before anything changes. The
+   * operation is applied at once, in request order, instead of in the background: {@code delete}
+   * trashes or deletes each asset as {@code assets.delete} does and {@code delete-permanently}
+   * deletes each for good as it does with {@code permanent}; {@code restore} restores each trashed
+   * one and skips the rest; {@code remove-content} removes the content; {@code auto-tag} has each
+   * asset ask for automatic tagging ({@link #requestAutoTagging}); {@code auto-tag} and the edits
+   * record no event. Mock assets carry no safety holds, so none is skipped.
    */
   private JsonElement batch(JsonObject body, long now) throws Failure {
     JsonElement idsElement = body == null ? null : body.get("assetIds");
@@ -2400,13 +2424,14 @@ final class MockApi {
     String target = operation.equals("move") && folderId != null && !folderId.isJsonNull() ? folderId.getAsString() : null;
     if (target != null) folder(target);
     List<JsonObject> assets = new ArrayList<>();
-    // Like the API, only restoring and deleting see assets in the trash, with assets:trash.
-    boolean includeTrashed = operation.equals("delete") || operation.equals("restore");
+    // Like the API, only restoring and deleting for good see assets in the trash, and both need
+    // assets:trash: deleting for good bypasses the trash, so wherever the asset is.
+    boolean includeTrashed = operation.equals("delete-permanently") || operation.equals("restore");
     for (String id : unique) {
       JsonObject asset = asset(id, includeTrashed);
-      if (operation.equals("restore") || isTrashed(asset)) requireGrant("assets:trash", str(asset, "folderId"));
+      if (includeTrashed) requireGrant("assets:trash", str(asset, "folderId"));
       // A child is part of its parent's one decision: deleted and restored only with it.
-      if ((operation.equals("delete") || operation.equals("restore")) && str(asset, "parentId") != null)
+      if (List.of("delete", "delete-permanently", "restore").contains(operation) && str(asset, "parentId") != null)
         throw new Failure(ErrorCodes.ASSET_CHILD_NOT_DELETABLE);
       if (operation.equals("move") && str(asset, "parentId") != null) throw new Failure(ErrorCodes.ASSET_CHILD_NOT_MOVABLE);
       assets.add(asset);
@@ -2414,7 +2439,9 @@ final class MockApi {
     String batchId = createId("batch");
     for (JsonObject asset : assets) {
       switch (operation) {
-        case "delete" -> deleteOrTrash(asset, batchId);
+        case "delete" -> deleteOrTrash(asset, batchId, false);
+        case "delete-permanently" -> deleteOrTrash(asset, batchId, true);
+        case "auto-tag" -> requestAutoTagging(asset, now);
         // Like the API, an asset whose externalId a live asset holds stays in the trash.
         case "restore" -> {
           if (isTrashed(asset) && externalIdHolder(str(asset, "externalId"), str(asset, "id")) == null) restoreTrashed(asset, batchId);
@@ -2480,14 +2507,14 @@ final class MockApi {
 
   /**
    * Like the API (deleteOrTrashAsset): into the project's trash, with its child assets, recording
-   * {@code asset.trashed}; or for good, recording {@code asset.deleted}, when the project keeps no
-   * trash ({@code trashRetentionDays} 0) or the asset is already in it.
+   * {@code asset.trashed}; or for good, recording {@code asset.deleted}, when {@code permanent} asks
+   * for it or the project keeps no trash ({@code trashRetentionDays} 0).
    *
    * @return the trashed asset, or null once it is deleted for good
    */
-  private JsonObject deleteOrTrash(JsonObject asset, String batchId) {
+  private JsonObject deleteOrTrash(JsonObject asset, String batchId, boolean permanent) {
     JsonElement retention = toProjectSettings().getAsJsonObject("settings").get("trashRetentionDays");
-    if (isTrashed(asset) || (retention != null && retention.isJsonPrimitive() && retention.getAsLong() == 0)) {
+    if (permanent || (retention != null && retention.isJsonPrimitive() && retention.getAsLong() == 0)) {
       deleteAssetTree(str(asset, "id"));
       unlinkDeletedVersion(asset);
       lifecycle("asset.deleted", asset, API_KEY_ACTOR, batchId);
@@ -3071,6 +3098,8 @@ final class MockApi {
       throws Failure, IOException {
     // Like the API's schemas, which are checked before the asset is looked up.
     if (method.equals("PATCH") && suffix.isEmpty()) {
+      // PATCH_ASSET_BODY_SCHEMA is strict: a field the asset can't be updated with is refused.
+      rejectUnknownKeys(body, "", ASSET_UPDATE_KEYS);
       checkMetadata(body.get("metadata"));
       if (body.has("name") && body.get("name").isJsonNull()) throw Failure.validation("validation/invalid-type", "name", JsonNull.INSTANCE);
     }
@@ -3082,13 +3111,22 @@ final class MockApi {
         throw Failure.validation("validation/invalid-type", "includeTrashed", q.get("includeTrashed"));
       includeTrashed = "true".equals(rawIncludeTrashed);
     }
+    boolean permanent = false;
+    if (method.equals("DELETE") && suffix.isEmpty()) {
+      String rawPermanent = str(q, "permanent");
+      if (rawPermanent != null && !rawPermanent.equals("true") && !rawPermanent.equals("false"))
+        throw Failure.validation("validation/invalid-type", "permanent", q.get("permanent"));
+      permanent = "true".equals(rawPermanent);
+    }
     // Only the trash's own operations see an asset in it: retrieving with includeTrashed,
-    // restoring, and deleting it for good.
-    boolean trashOperation = includeTrashed || method.equals("DELETE") && suffix.isEmpty() || method.equals("POST") && suffix.equals("restore");
+    // restoring, and deleting for good with permanent. Deleting without it finds no trashed asset.
+    boolean trashOperation = includeTrashed || permanent || method.equals("POST") && suffix.equals("restore");
     JsonObject asset = asset(id, trashOperation);
-    // includeTrashed and restoring need assets:trash whether or not the asset is in the trash.
-    if (includeTrashed || method.equals("POST") && suffix.equals("restore") || method.equals("DELETE") && suffix.isEmpty() && isTrashed(asset))
-      requireGrant("assets:trash", str(asset, "folderId"));
+    // A child asset is deleted only with its parent.
+    if (method.equals("DELETE") && suffix.isEmpty() && str(asset, "parentId") != null) throw new Failure(ErrorCodes.ASSET_CHILD_NOT_DELETABLE);
+    // includeTrashed, restoring and deleting for good (which bypasses the trash) need assets:trash
+    // whether or not the asset is in the trash.
+    if (trashOperation) requireGrant("assets:trash", str(asset, "folderId"));
     switch (method + " " + suffix) {
       case "GET ": return asset;
       case "GET children": return page(projectAssets().stream().filter(child -> id.equals(str(child, "parentId"))).collect(Collectors.toList()), q, Json.write(new JsonPrimitive(id)), null);
@@ -3096,7 +3134,7 @@ final class MockApi {
       case "DELETE ": {
         // Like the API: { asset }, the asset in the trash or null once it is deleted for good.
         JsonObject deleted = new JsonObject();
-        JsonObject trashed = deleteOrTrash(asset, null);
+        JsonObject trashed = deleteOrTrash(asset, null, permanent);
         deleted.add("asset", trashed == null ? JsonNull.INSTANCE : trashed);
         return deleted;
       }
@@ -3137,19 +3175,11 @@ final class MockApi {
       case "POST part": uploadPart(asset, q, raw, now); return asset;
       case "PATCH ":
         // Like the API: only the given fields change, null clears one, and an externalId stays unique.
-        for (var entry : body.entrySet()) {
-          String key = entry.getKey();
-          if (Set.of("id", "projectId", "upload", "classification", "content", "createdAt", "updatedAt").contains(key)) continue;
-          String value = entry.getValue().isJsonPrimitive() ? entry.getValue().getAsString() : null;
-          if (key.equals("folderId") && value != null) folder(value);
-          if (key.equals("externalId") && value != null) {
-            JsonObject holder = externalIdHolder(value, str(asset, "id"));
-            if (holder != null) throw duplicateExternalId(holder);
-          }
+        if (body.get("externalId") instanceof JsonPrimitive externalId) {
+          JsonObject holder = externalIdHolder(externalId.getAsString(), str(asset, "id"));
+          if (holder != null) throw duplicateExternalId(holder);
         }
-        for (var entry : body.entrySet())
-          if (!Set.of("id", "projectId", "upload", "classification", "content", "createdAt", "updatedAt").contains(entry.getKey()))
-            asset.add(entry.getKey(), entry.getValue().deepCopy());
+        for (var entry : body.entrySet()) asset.add(entry.getKey(), entry.getValue().deepCopy());
         asset.addProperty("updatedAt", now);
         return asset;
       default: throw unsupported(method, "/assets/" + id + "/" + suffix);
@@ -3732,6 +3762,10 @@ final class MockApi {
   private static final List<String> AUTHOR_STATUSES = List.of("active", "watched", "suspended", "banned");
   /** The fields an author update takes (AUTHOR_UPDATE_BODY_SCHEMA, a strict schema). */
   private static final List<String> AUTHOR_UPDATE_KEYS = List.of("status", "statusUntil", "reason", "revision");
+
+  /** The fields {@code PATCH /assets/:assetId} takes (PATCH_ASSET_BODY_SCHEMA, which is strict). */
+  private static final List<String> ASSET_UPDATE_KEYS = List.of(
+      "name", "externalId", "externalUrl", "metadata", "tags", "autoTags", "altText", "visibility");
   /** The longest reason an author update takes (AUTHOR_STATUS_REASON_MAX_LENGTH). */
   private static final int AUTHOR_REASON_MAX_LENGTH = 500;
 

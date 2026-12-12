@@ -1180,6 +1180,15 @@ type AssetIDOptions struct {
 	Params  `json:"-"`
 }
 
+// DeleteAssetOptions identifies the asset AssetsService.Delete deletes.
+type DeleteAssetOptions struct {
+	AssetID string
+	// Permanent deletes the asset for good at once, from the trash or not, instead of moving it
+	// into the project's trash. It needs the assets:trash permission too.
+	Permanent bool `json:"permanent,omitempty"`
+	Params    `json:"-"`
+}
+
 // RetrieveAssetOptions identifies the asset AssetsService.Retrieve returns. WaitFor
 // AssetWaitForDecision holds the response until the asset is settled (Classification.Status
 // completed or failed), or until WaitTimeout seconds (the API takes 1 to MaxAssetWaitTimeout;
@@ -1495,8 +1504,12 @@ type AssetBatchOperation string
 
 const (
 	// AssetBatchOperationDelete deletes each asset with its child assets: into the project's
-	// trash, or for good when the project keeps no trash or the asset is already there.
+	// trash, or for good when the project keeps no trash. An asset already in the trash acts as
+	// deleted: it fails the whole batch with CodeAssetNotFound.
 	AssetBatchOperationDelete AssetBatchOperation = "delete"
+	// AssetBatchOperationDeletePermanently deletes each asset with its child assets for good at
+	// once, from the trash or not. It needs the assets:trash permission too.
+	AssetBatchOperationDeletePermanently AssetBatchOperation = "delete-permanently"
 	// AssetBatchOperationRestore brings each asset back from the trash.
 	AssetBatchOperationRestore AssetBatchOperation = "restore"
 	// AssetBatchOperationRemoveContent removes each asset's stored content and keeps the record.
@@ -1510,6 +1523,11 @@ const (
 	// AssetBatchOperationUpdateMetadata sets each item of BatchAssetsOptions.Metadata by ID; an
 	// item whose Value is nil removes it.
 	AssetBatchOperationUpdateMetadata AssetBatchOperation = "update-metadata"
+	// AssetBatchOperationAutoTag has each asset ask for automatic tagging, as an upload with
+	// automatic tagging on does: an asset not yet described gets its AutoTags and AltText once it
+	// is decided (its AutoTaggingStatus is pending until then). A child asset, or one already
+	// described, is left as it is.
+	AssetBatchOperationAutoTag AssetBatchOperation = "auto-tag"
 )
 
 // AssetBatchMaxAssets is the most assets the API takes in one Assets.Batch request.

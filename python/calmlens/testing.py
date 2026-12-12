@@ -366,7 +366,7 @@ _CONTEXT_USED_ITEMS = 10
 _CONTEXT_USED_CHARACTERS = 8_000
 _CONTEXT_MAX_ITEM_CHARACTERS = 2_000
 _INT_QUERY = {"pageSize", "partNumber", "sizeInBytes", "totalSizeInBytes", "revision", "since", "waitTimeout"}
-_BOOL_QUERY = {"wait", "isFinal", "trashed", "includeTrashed"}
+_BOOL_QUERY = {"wait", "isFinal", "trashed", "includeTrashed", "permanent"}
 #: The asset fields an upload carries in its body: the API refuses them in the query string.
 _UPLOAD_OPTION_KEYS = ("name", "processingOptions", "visibility", "metadata", "tags", "authorId",
                        "context", "externalId", "overwrite", "externalUrl", "folderId", "uploaderId", "siteId")
@@ -940,6 +940,8 @@ _HASH_LIST_ACTIONS = ("flag", "block")
 _AUTHOR_STATUSES = ("active", "watched", "suspended", "banned")
 #: The fields an author update takes (AUTHOR_UPDATE_BODY_SCHEMA, a strict schema).
 _AUTHOR_UPDATE_KEYS = ("status", "statusUntil", "reason", "revision")
+#: The fields ``PATCH /assets/:assetId`` takes (PATCH_ASSET_BODY_SCHEMA, which is strict).
+_ASSET_UPDATE_KEYS = ("name", "externalId", "externalUrl", "metadata", "tags", "autoTags", "altText", "visibility")
 #: The longest reason an author update takes, once trimmed (AUTHOR_STATUS_REASON_MAX_LENGTH).
 _AUTHOR_REASON_MAX_LENGTH = 500
 #: The most sites a project can have (Site.ts, SITES_MAX_PER_PROJECT), and origins a site can list.
@@ -1459,7 +1461,8 @@ def _check_metadata(metadata: Any) -> None:
 
 
 #: The operations ``assets.batch`` takes (ASSET_BATCH_OPERATIONS).
-_BATCH_OPERATIONS = ("delete", "restore", "remove-content", "add-tags", "remove-tags", "move", "update-metadata")
+_BATCH_OPERATIONS = ("delete", "delete-permanently", "restore", "remove-content", "add-tags", "remove-tags", "move",
+                     "update-metadata", "auto-tag")
 #: The argument each batch operation needs (POST_ASSET_BATCH_OPERATION_BODY_SCHEMA).
 _BATCH_ARGUMENTS = {"add-tags": "tags", "remove-tags": "tags", "move": "folderId", "update-metadata": "metadata"}
 _FOLDER_ID_PATTERN = re.compile(r"fldr_[0-9A-Za-z]{20}")
@@ -3511,6 +3514,21 @@ class MockCalmLensServerClient(CalmLensServerClient):
         else:
             asset["autoTaggingStatus"] = "skipped"
 
+    def _request_auto_tagging(self, asset: dict[str, Any], now: int) -> None:
+        """The ``auto-tag`` batch operation, like the API's requestAutoTagging: an asset not described
+        yet asks for automatic tagging from now on and is tagged in place, as :meth:`_with_auto_tags`
+        tags an upload once it is decided; one still being processed stays ``pending`` until then. A
+        child asset, or one already described, is left as it is."""
+        if asset.get("parentId") or asset.get("autoTaggingStatus") == "done" or asset.get("autoTags"):
+            return
+        options = self._processing_options.get(asset["id"], {})
+        own = options.get("features")
+        features: dict[str, Any] = own if isinstance(own, dict) else {}
+        self._processing_options[asset["id"]] = {**options, "features": {**features, "autoTagging": {"enabled": True}}}
+        asset.update(autoTaggingStatus="pending", updatedAt=now)
+        if asset["classification"]["moderation"]["decision"] is not None:
+            self._with_auto_tags(asset)
+
     def _decided_with_findings(self, asset: dict[str, Any], decision: MockDecision) -> None:
         """Decide ``asset`` as ``decision`` says, with its report. A decided image or text asset
         reports link detection unless its upload turned it off (a text asset the links in its text,
@@ -3851,6 +3869,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
         now = self.now()
         # Like the API, the request schema is checked before the asset is looked up.
         if method == "PATCH" and not suffix:
+            # Like the API's strict schema: a field the asset can't be updated with is refused.
+            _reject_unknown_keys(body, "", _ASSET_UPDATE_KEYS)
             _check_metadata(body.get("metadata"))
             if "name" in body and body["name"] is None:
                 raise _invalid_field("validation/invalid-type", "name", None)
@@ -3860,18 +3880,27 @@ class MockCalmLensServerClient(CalmLensServerClient):
         include_trashed = query.get("includeTrashed", False) if retrieving else False
         if not isinstance(include_trashed, bool):
             raise _invalid_field("validation/invalid-type", "includeTrashed", include_trashed)
-        # Like the API, only the trash's own operations see an asset in the trash: retrieving with
-        # ``includeTrashed``, restoring and deleting it for good.
         deleting = method == "DELETE" and not suffix
+        permanent = query.get("permanent", False) if deleting else False
+        if not isinstance(permanent, bool):
+            raise _invalid_field("validation/invalid-type", "permanent", permanent)
+        # Like the API, only the trash's own operations see an asset in the trash: retrieving with
+        # ``includeTrashed``, restoring and deleting for good with ``permanent``. Otherwise an
+        # asset in the trash acts as deleted.
         restoring = method == "POST" and suffix == "restore"
-        asset = self._asset(identifier, include_trashed or deleting or restoring)
-        if include_trashed or restoring or (deleting and asset.get("trashedAt")):
+        asset = self._asset(identifier, include_trashed or permanent or restoring)
+        if include_trashed or restoring:
             # ``includeTrashed`` needs ``assets:trash`` whether or not the asset is in the trash.
             self._require_grant("assets:trash", asset.get("folderId"))
         if method == "DELETE":
             if suffix == "content":
                 return self._remove_content(asset, now)
-            return {"asset": self._delete_or_trash(asset)}
+            if asset.get("parentId"):
+                raise _Failure(error_codes.ASSET_CHILD_NOT_DELETABLE)
+            # Deleting for good bypasses the trash, so it needs the trash's permission even out of it.
+            if permanent:
+                self._require_grant("assets:trash", asset.get("folderId"))
+            return {"asset": self._delete_or_trash(asset, permanent=permanent)}
         if restoring:
             if not asset.get("trashedAt"):
                 raise _Failure(error_codes.ASSET_NOT_TRASHED)
@@ -3946,15 +3975,19 @@ class MockCalmLensServerClient(CalmLensServerClient):
     def _batch(self, body: dict[str, Any], now: int) -> dict[str, Any]:
         """``POST /projects/:id/assets/batch``: the schema needs 1 to 500 asset IDs, a known operation
         and the one argument it takes (``tags``, ``folderId`` or ``metadata``), and every asset must
-        exist before anything changes (a child asset named to ``delete`` or ``restore`` is
-        ``asset/child-not-deletable`` and to ``move`` ``asset/child-not-movable``, a ``move`` to an
-        unknown folder ``folder/not-found``). The mock
-        then applies the operation at once, in request order, instead of in the background:
-        ``delete`` trashes or deletes each asset as ``assets.delete`` does; ``restore`` restores each
-        trashed asset; ``remove-content`` removes the content like ``remove_content``; ``add-tags``,
-        ``remove-tags``, ``move`` and ``update-metadata`` edit each asset and record no event. Each
-        event carries the batch's ``batch-id`` fact. Mock assets carry no safety holds, so none is
-        skipped."""
+        exist before anything changes (a child asset named to ``delete``, ``delete-permanently`` or
+        ``restore`` is ``asset/child-not-deletable`` and to ``move`` ``asset/child-not-movable``, a
+        ``move`` to an unknown folder ``folder/not-found``). Only ``restore`` and
+        ``delete-permanently`` find assets in the trash, and both need ``assets:trash`` for each
+        asset; to the others an asset in the trash is ``asset/not-found``. The mock then applies the
+        operation at once, in request order, instead of in the background: ``delete`` trashes or
+        deletes each asset as ``assets.delete`` does, and ``delete-permanently`` deletes it for good
+        as ``assets.delete`` with ``permanent`` does; ``restore`` restores each trashed asset;
+        ``auto-tag`` has each asset ask for automatic tagging and describes it in place
+        (:meth:`_request_auto_tagging`); ``remove-content`` removes the content like
+        ``remove_content``; ``add-tags``, ``remove-tags``, ``move`` and ``update-metadata`` edit each
+        asset and record no event. Each event carries the batch's ``batch-id`` fact. Mock assets
+        carry no safety holds, so none is skipped."""
         asset_ids = body.get("assetIds", _ABSENT)
         if not isinstance(asset_ids, list):
             raise _invalid_field("validation/invalid-type", "assetIds", asset_ids)
@@ -3981,14 +4014,15 @@ class MockCalmLensServerClient(CalmLensServerClient):
         if operation == "move" and isinstance(body["folderId"], str):
             self._folder(body["folderId"])
         assets = []
-        # Like the API, only restoring and deleting see assets in the trash, with ``assets:trash``.
-        include_trashed = operation in ("delete", "restore")
+        # Like the API, only restoring and deleting for good see assets in the trash, and both need
+        # ``assets:trash``: deleting for good bypasses the trash, so wherever the asset is.
+        include_trashed = operation in ("delete-permanently", "restore")
         for asset_id in dict.fromkeys(asset_ids):
             asset = self._asset(asset_id, include_trashed)
-            if operation == "restore" or asset.get("trashedAt"):
+            if include_trashed:
                 self._require_grant("assets:trash", asset.get("folderId"))
             # A child is part of its parent's one decision: deleted and restored only with it.
-            if operation in ("delete", "restore") and asset.get("parentId"):
+            if operation in ("delete", "delete-permanently", "restore") and asset.get("parentId"):
                 raise _Failure(error_codes.ASSET_CHILD_NOT_DELETABLE)
             if operation == "move" and asset.get("parentId"):
                 raise _Failure(error_codes.ASSET_CHILD_NOT_MOVABLE)
@@ -3997,6 +4031,10 @@ class MockCalmLensServerClient(CalmLensServerClient):
         for asset in assets:
             if operation == "delete":
                 self._delete_or_trash(asset, batch_id)
+            elif operation == "delete-permanently":
+                self._delete_or_trash(asset, batch_id, permanent=True)
+            elif operation == "auto-tag":
+                self._request_auto_tagging(asset, now)
             elif operation == "restore":
                 # Like the API, an asset whose externalId a live asset holds stays in the trash.
                 if asset.get("trashedAt") and not (
@@ -4013,12 +4051,13 @@ class MockCalmLensServerClient(CalmLensServerClient):
                     asset.update(edited, updatedAt=now)
         return {"batchId": batch_id, "status": "queued", "assetCount": len(assets)}
 
-    def _delete_or_trash(self, asset: dict[str, Any], batch_id: str | None = None) -> dict[str, Any] | None:
+    def _delete_or_trash(self, asset: dict[str, Any], batch_id: str | None = None,
+                         permanent: bool = False) -> dict[str, Any] | None:
         """Like the API (deleteOrTrashAsset): into the project's trash, with its child assets,
-        recording ``asset.trashed``; or for good, recording ``asset.deleted``, when the project keeps
-        no trash (``trashRetentionDays`` 0) or the asset is already in it. Returns the trashed asset,
-        or ``None`` once it is deleted for good."""
-        if asset.get("trashedAt") or self._project_settings_view()["settings"]["trashRetentionDays"] == 0:
+        recording ``asset.trashed``; or for good, recording ``asset.deleted``, with ``permanent``
+        (from the trash or not) or when the project keeps no trash (``trashRetentionDays`` 0).
+        Returns the trashed asset, or ``None`` once it is deleted for good."""
+        if permanent or self._project_settings_view()["settings"]["trashRetentionDays"] == 0:
             for asset_id in [asset["id"], *self._descendant_ids(asset)]:
                 self.image_storage.content.pop(asset_id, None)
                 self.database_storage.assets.pop(asset_id, None)

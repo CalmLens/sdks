@@ -1690,6 +1690,69 @@ impl AssetId {
     }
 }
 
+/// Options for [`AssetsClient::delete`](crate::AssetsClient::delete): the asset, and whether to
+/// delete it for good at once.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct DeleteAsset {
+    /// The asset ID.
+    pub asset_id: String,
+    /// `true` deletes the asset for good at once, from the trash or not, instead of moving it
+    /// into the trash. Needs the `assets:trash` permission too.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub permanent: Option<bool>,
+}
+impl DeleteAsset {
+    /// Every field empty, for the constructors to fill in.
+    #[allow(dead_code)]
+    pub(crate) fn blank() -> Self {
+        Self {
+            asset_id: Default::default(),
+            permanent: Default::default(),
+        }
+    }
+}
+impl DeleteAsset {
+    /// Deletes asset `asset_id`: into the trash, unless the project keeps none.
+    pub fn new(asset_id: impl Into<String>) -> Self {
+        Self {
+            asset_id: asset_id.into(),
+            permanent: None,
+        }
+    }
+    /// `true` deletes the asset for good at once, from the trash or not. Needs the
+    /// `assets:trash` permission too.
+    pub fn permanent(mut self, value: bool) -> Self {
+        self.permanent = Some(value);
+        self
+    }
+}
+impl From<&str> for DeleteAsset {
+    fn from(value: &str) -> Self {
+        Self::new(value)
+    }
+}
+impl From<String> for DeleteAsset {
+    fn from(value: String) -> Self {
+        Self::new(value)
+    }
+}
+impl From<&String> for DeleteAsset {
+    fn from(value: &String) -> Self {
+        Self::new(value)
+    }
+}
+impl From<AssetId> for DeleteAsset {
+    fn from(value: AssetId) -> Self {
+        Self::new(value.asset_id)
+    }
+}
+
 string_enum! {
     /// What [`AssetsClient::retrieve`](crate::AssetsClient::retrieve) can wait for before it
     /// answers.
@@ -2657,8 +2720,13 @@ impl MoveAsset {
 #[serde(rename_all = "kebab-case")]
 pub enum AssetBatchOperation {
     /// Deletes each asset with its child assets, as [`crate::AssetsClient::delete`] does: into
-    /// the trash, or for good when it is already there or the project keeps no trash.
+    /// the trash, or for good when the project keeps no trash. An asset already in the trash is
+    /// not found.
     Delete,
+    /// Deletes each asset with its child assets for good at once, from the trash or not, as
+    /// [`crate::AssetsClient::delete`] with [`DeleteAsset::permanent`] does. Needs the
+    /// `assets:trash` permission too.
+    DeletePermanently,
     /// Restores each asset in the trash with its child assets; assets that aren't in the trash
     /// are skipped.
     Restore,
@@ -2672,18 +2740,24 @@ pub enum AssetBatchOperation {
     Move,
     /// Sets each of [`BatchAssets::metadata`] by ID on each asset; a `null` value removes it.
     UpdateMetadata,
+    /// Has each asset not yet described ask for automatic tagging, as an upload with automatic
+    /// tagging on does: its `auto_tagging_status` becomes `pending`, and it is tagged once it is
+    /// decided. Child assets and assets already described are left as they are.
+    AutoTag,
 }
 impl AssetBatchOperation {
     /// The wire value.
     pub fn as_str(&self) -> &'static str {
         match self {
             Self::Delete => "delete",
+            Self::DeletePermanently => "delete-permanently",
             Self::Restore => "restore",
             Self::RemoveContent => "remove-content",
             Self::AddTags => "add-tags",
             Self::RemoveTags => "remove-tags",
             Self::Move => "move",
             Self::UpdateMetadata => "update-metadata",
+            Self::AutoTag => "auto-tag",
         }
     }
 }

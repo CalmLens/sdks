@@ -868,6 +868,8 @@ module CalmLens
         return check_review_note(json) if method == 'POST' && action == 'review-requests'
         return unless method == 'PATCH' && action.nil?
 
+        # Like the API's strict schema: a field the asset can't be updated with is refused.
+        reject_unknown_keys(json, '', ASSET_UPDATE_KEYS)
         check_metadata(json['metadata'])
         invalid!('validation/invalid-type', 'name', nil) if json.key?('name') && json['name'].nil?
       end
@@ -1107,24 +1109,32 @@ module CalmLens
       ASSET_ID_PATTERN = /\Aasset_[0-9A-Za-z]{20}\z/
       private_constant :ASSET_ID_PATTERN
 
+      # The fields `PATCH /assets/:assetId` takes (PATCH_ASSET_BODY_SCHEMA, which is strict).
+      ASSET_UPDATE_KEYS = %w[name externalId externalUrl metadata tags autoTags altText visibility].freeze
+      private_constant :ASSET_UPDATE_KEYS
+
       # The argument each batch operation needs (POST_ASSET_BATCH_OPERATION_BODY_SCHEMA).
       BATCH_ARGUMENTS = { 'add-tags' => 'tags', 'remove-tags' => 'tags', 'move' => 'folderId',
                           'update-metadata' => 'metadata' }.freeze
       private_constant :BATCH_ARGUMENTS
-      BATCH_OPERATIONS = %w[delete restore remove-content add-tags remove-tags move update-metadata].freeze
+      BATCH_OPERATIONS = %w[delete delete-permanently restore remove-content add-tags remove-tags move update-metadata
+                            auto-tag].freeze
       private_constant :BATCH_OPERATIONS
 
       # POST /projects/:id/assets/batch: like the API, every ID must be an asset ID
       # (`validation/invalid-format` at `assetIds.<index>`), each operation takes the one argument it
       # needs and no other, a `move` names a folder of the project (`folder/not-found`), every asset
-      # must exist (`asset/not-found`), `delete` and `restore` can't name a child asset
-      # (`asset/child-not-deletable`) and `move` can't either (`asset/child-not-movable`) before
-      # anything happens. The operation then runs at once, in
+      # must exist (`asset/not-found`; only `delete-permanently` and `restore` see assets in the
+      # trash, each needing `assets:trash` in its folder), `delete`, `delete-permanently` and
+      # `restore` can't name a child asset (`asset/child-not-deletable`) and `move` can't either
+      # (`asset/child-not-movable`) before anything happens. The operation then runs at once, in
       # request order, rather than in the background: `delete` trashes or deletes each asset as
-      # DELETE /assets/:id does; `restore` restores each trashed asset; `remove-content` removes the
-      # content like DELETE /assets/:id/content; `add-tags`, `remove-tags`, `move` and
-      # `update-metadata` edit each asset and record no event. Each event carries the batch's
-      # `batch-id` fact. Mock assets carry no safety holds.
+      # DELETE /assets/:id does, and `delete-permanently` deletes it for good as DELETE
+      # /assets/:id?permanent=true does; `restore` restores each trashed asset; `auto-tag` has each
+      # asset ask for automatic tagging and describes it in place ({#request_auto_tagging});
+      # `remove-content` removes the content like DELETE /assets/:id/content; `add-tags`,
+      # `remove-tags`, `move` and `update-metadata` edit each asset and record no event. Each event
+      # carries the batch's `batch-id` fact. Mock assets carry no safety holds.
       def batch(json)
         ids = MockValidation.at(json, 'assetIds')
         check_batch_ids(ids)
@@ -1138,13 +1148,14 @@ module CalmLens
           invalid!('validation/invalid-value', field, json[field]) if json.key?(field)
         end
         check_folder(json['folderId']) if operation == 'move' && json['folderId']
-        # Like the API, only restoring and deleting see assets in the trash, with `assets:trash`.
-        include_trashed = %w[delete restore].include?(operation)
+        # Like the API, only restoring and deleting for good see assets in the trash, and both need
+        # `assets:trash`: deleting for good bypasses the trash, so wherever the asset is.
+        include_trashed = %w[delete-permanently restore].include?(operation)
         items = ids.uniq.map do |id|
           item = find_own_asset!(id, include_trashed: include_trashed)
-          require_grant!('assets:trash', item['folderId']) if operation == 'restore' || item['trashedAt']
+          require_grant!('assets:trash', item['folderId']) if include_trashed
           # A child is part of its parent's one decision: deleted and restored only with it.
-          fail!(ErrorCodes::ASSET_CHILD_NOT_DELETABLE) if %w[delete restore].include?(operation) && item['parentId']
+          fail!(ErrorCodes::ASSET_CHILD_NOT_DELETABLE) if %w[delete delete-permanently restore].include?(operation) && item['parentId']
           fail!(ErrorCodes::ASSET_CHILD_NOT_MOVABLE) if operation == 'move' && item['parentId']
           item
         end
@@ -1166,6 +1177,8 @@ module CalmLens
       def batch_apply(item, operation, json, batch_id)
         case operation
         when 'delete' then delete_or_trash(item, batch_id)
+        when 'delete-permanently' then delete_or_trash(item, batch_id, permanent: true)
+        when 'auto-tag' then request_auto_tagging(item)
         # Like the API, an asset whose externalId a live asset holds stays in the trash.
         when 'restore'
           restore_trashed(item, batch_id) if item['trashedAt'] && !external_id_holder(item['externalId'], item['id'])
@@ -1226,12 +1239,26 @@ module CalmLens
         end
       end
 
+      # `DELETE /assets/:assetId`, like the API: an asset in the trash acts as deleted
+      # (`asset/not-found`) unless `permanent=true`, which finds it and needs `assets:trash` in its
+      # folder, since deleting for good bypasses the trash. A child asset is refused
+      # (`asset/child-not-deletable`). `permanent` is `true` or `false`, else `validation/invalid-type`.
+      def delete_asset(id, query)
+        raw = query['permanent']
+        invalid!('validation/invalid-type', 'permanent', raw) unless [nil, 'true', 'false'].include?(raw)
+        permanent = raw == 'true'
+        item = find_own_asset!(id, include_trashed: permanent)
+        fail!(ErrorCodes::ASSET_CHILD_NOT_DELETABLE) if item['parentId']
+        require_grant!('assets:trash', item['folderId']) if permanent
+        { 'asset' => delete_or_trash(item, permanent: permanent) }
+      end
+
       # Like the API (deleteOrTrashAsset): into the project's trash, with its child assets,
-      # recording `asset.trashed`; or for good, recording `asset.deleted`, when the project keeps no
-      # trash (`trashRetentionDays` 0) or the asset is already in it. Returns the trashed asset, or nil
+      # recording `asset.trashed`; or for good, recording `asset.deleted`, when `permanent` asks for
+      # it or the project keeps no trash (`trashRetentionDays` 0). Returns the trashed asset, or nil
       # once it is deleted for good.
-      def delete_or_trash(item, batch_id = nil)
-        if item['trashedAt'] || show_project_settings['settings']['trashRetentionDays'].zero?
+      def delete_or_trash(item, batch_id = nil, permanent: false)
+        if permanent || show_project_settings['settings']['trashRetentionDays'].zero?
           delete_tree(item)
           unlink_deleted_version(item)
           lifecycle_event('asset.deleted', item, batch_id: batch_id)
@@ -2228,6 +2255,21 @@ module CalmLens
                      'autoTaggingStatus' => 'done')
       end
 
+      # The `auto-tag` batch operation, like the API's requestAutoTagging: an asset not described yet
+      # asks for automatic tagging from now on and is tagged in place, as {#with_auto_tags} tags an
+      # upload once it is decided; one still being processed stays `pending` until then. A child
+      # asset, or one already described, is left as it is.
+      def request_auto_tagging(asset)
+        return if asset['parentId'] || asset['autoTaggingStatus'] == 'done' || !Array(asset['autoTags']).empty?
+
+        options = @processing_options[asset['id']].is_a?(Hash) ? @processing_options[asset['id']] : {}
+        features = options['features'].is_a?(Hash) ? options['features'] : {}
+        @processing_options[asset['id']] = options.merge('features' => features.merge('autoTagging' => { 'enabled' => true }))
+        asset['autoTaggingStatus'] = 'pending'
+        with_auto_tags(asset) unless asset['classification']['moderation']['decision'].nil?
+        touch(asset)
+      end
+
       def decided_with_findings(asset, decision)
         # Read before the outcome removes content kept only for processing.
         image, text = decided_content(asset)
@@ -2548,7 +2590,7 @@ module CalmLens
         case [method, parts[2]]
         in ['GET', nil] then wait_for_decision(item, query)
         in ['PATCH', nil] then update(item, json)
-        in ['DELETE', nil] then { 'asset' => delete_or_trash(item) }
+        in ['DELETE', nil] then delete_asset(id, query)
         in ['POST', 'restore'] then restore_asset(item)
         in ['POST', 'rollback'] then rollback_version(item)
         in ['GET', 'versions'] then list_versions(item, query)
@@ -2574,14 +2616,15 @@ module CalmLens
       # is returned as it is.
       # The asset an `/assets/:assetId` route works on. Only the trash's own operations see an asset
       # in the trash, each with `assets:trash` in its folder: retrieving with `includeTrashed`
-      # (whether or not the asset is in the trash), restoring, and deleting one already in the trash
-      # for good. Deleting a live asset needs no more than before.
+      # (whether or not the asset is in the trash) and restoring. DELETE finds its own asset
+      # ({#delete_asset}), as only `permanent=true` sees the trash.
       def route_asset(method, action, id, query)
+        return nil if method == 'DELETE' && action.nil?
+
         retrieve_trashed = method == 'GET' && action.nil? && include_trashed?(query)
         restore = method == 'POST' && action == 'restore'
-        delete = method == 'DELETE' && action.nil?
-        item = find_own_asset!(id, include_trashed: retrieve_trashed || restore || delete)
-        require_grant!('assets:trash', item['folderId']) if retrieve_trashed || restore || (delete && item['trashedAt'])
+        item = find_own_asset!(id, include_trashed: retrieve_trashed || restore)
+        require_grant!('assets:trash', item['folderId']) if retrieve_trashed || restore
         item
       end
 

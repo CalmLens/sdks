@@ -353,8 +353,8 @@ class MockTest < Minitest::Test
     assert_equal ids.drop(1), reply.context.items.map(&:asset_id)
     many = Array.new(12) { |index| mock.text.classify(text: "post #{index}", processing_options: keep).id }
     gone = mock.text.classify(text: 'deleted', processing_options: keep).id
-    # Into the trash, then out of it for good.
-    2.times { mock.assets.delete(gone) }
+    # For good at once, skipping the trash.
+    mock.assets.delete(gone, permanent: true)
     reply = mock.assets.create(name: 'reply.png', content: { data: 'hello', type: 'image/png' }, processing_options: keep,
                                context: { items: (many + [gone]).map { |id| { asset_id: id } } })
     context = reply.to_h['context']

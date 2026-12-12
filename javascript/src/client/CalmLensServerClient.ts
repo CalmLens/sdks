@@ -970,22 +970,25 @@ export default class CalmLensServerClient {
       /**
        * Deletes an asset with its child assets. It goes into the project's trash for
        * `trashRetentionDays` (30 by default), where it is no longer delivered or listed but can be
-       * restored with `assets.restore`, and is then deleted for good. Deleting an asset already in
-       * the trash, or in a project whose `trashRetentionDays` is 0, deletes it for good at once. An
-       * asset extracted from another (one with a `parentId`) fails with
-       * `asset/child-not-deletable`: delete its parent instead. Returns `{ asset }`: the asset in
-       * the trash, with its `trashedAt`, or `null` once it is deleted for good.
+       * restored with `assets.restore`, and is then deleted for good. An asset in the trash acts
+       * as deleted: deleting it again rejects with `asset/not-found`. `permanent: true` deletes the
+       * asset for good at once, from the trash or not, and needs the `assets:trash` permission too;
+       * in a project whose `trashRetentionDays` is 0, every deletion is for good. An asset
+       * extracted from another (one with a `parentId`) fails with `asset/child-not-deletable`:
+       * delete its parent instead. Returns `{ asset }`: the asset in the trash, with its
+       * `trashedAt`, or `null` once it is deleted for good.
        */
       delete: async (
         options: DeleteAssetOptions,
         requestOptions?: RequestOptions,
       ): Promise<CalmLensResponse<DeleteAssetResult>> => {
-        const { assetId } = checked("assets.delete", options);
+        const { assetId, ...query } = checked("assets.delete", options);
         return this.#send(
           "assets.delete",
           requestOptions,
           "DELETE",
           `/assets/${requireId(assetId, "Asset ID")}`,
+          { query },
         );
       },
 

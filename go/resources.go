@@ -300,10 +300,12 @@ type DeleteAssetResult struct {
 // Delete deletes the asset with its child assets. It goes into the project's trash for
 // trashRetentionDays (30 by default), where it is neither delivered nor listed but can be
 // restored with Restore, and is then deleted for good; the result holds the trashed asset.
-// Deleting an asset already in the trash, or in a project whose trashRetentionDays is 0, deletes
-// it for good at once, and the result's Asset is nil. An asset extracted from another (one with a
-// ParentID) fails with CodeAssetChildNotDeletable: delete its parent instead.
-func (s *AssetsService) Delete(ctx context.Context, options AssetIDOptions) (*DeleteAssetResult, error) {
+// An asset in the trash acts as deleted, so deleting it again fails with CodeAssetNotFound and
+// changes nothing. Permanent deletes the asset for good at once, from the trash or not, and needs
+// the assets:trash permission too; in a project whose trashRetentionDays is 0 every deletion is
+// for good. Once the asset is deleted for good the result's Asset is nil. An asset extracted from
+// another (one with a ParentID) fails with CodeAssetChildNotDeletable: delete its parent instead.
+func (s *AssetsService) Delete(ctx context.Context, options DeleteAssetOptions) (*DeleteAssetResult, error) {
 	ctx, paramsErr := withCall(ctx, "assets.delete", options.Params)
 	if paramsErr != nil {
 		return nil, paramsErr
@@ -312,8 +314,12 @@ func (s *AssetsService) Delete(ctx context.Context, options AssetIDOptions) (*De
 	if err != nil {
 		return nil, err
 	}
+	params := url.Values{}
+	if options.Permanent {
+		params.Set("permanent", "true")
+	}
 	var result DeleteAssetResult
-	if err = s.c.request(ctx, "DELETE", path, nil, nil, &result); err != nil {
+	if err = s.c.request(ctx, "DELETE", path, params, nil, &result); err != nil {
 		return nil, err
 	}
 	return &result, nil
@@ -344,11 +350,14 @@ func (s *AssetsService) Rollback(ctx context.Context, options AssetIDOptions) (*
 }
 
 // Batch runs one operation on up to 500 assets in one request: delete (into the trash, or for
-// good), restore, remove content, add or remove Tags, move into FolderID or set Metadata. Every
-// asset must exist in the project and the key needs assets:delete (assets:update to tag, move
-// or edit metadata) for its folder, and a deletion or restore can't name an asset extracted from
-// another (CodeAssetChildNotDeletable), or nothing is queued. It returns once the operation is
-// queued, with the batch's BatchID; the work runs in the background and records asset.trashed,
+// good), delete permanently, restore, remove content, add or remove Tags, move into FolderID, set
+// Metadata or ask for automatic tagging. Every asset must exist in the project, and only restoring
+// and deleting permanently find assets in the trash (a plain delete naming one fails with
+// CodeAssetNotFound); the key needs, for each asset's folder, assets:delete to delete or remove
+// content, assets:trash to restore, both to delete permanently, or assets:update to tag, move,
+// edit metadata or auto-tag; and a deletion or restore can't name an asset extracted from another
+// (CodeAssetChildNotDeletable), or nothing is queued. It returns once the operation is queued,
+// with the batch's BatchID; the work runs in the background and records asset.trashed,
 // asset.deleted, asset.restored or asset.content-removed for each asset it deletes, restores or
 // empties, with a FactBatchID fact naming BatchID. Assets under a safety hold are skipped. It is
 // retried only with Params.IdempotencyKey, which makes repeating it safe.

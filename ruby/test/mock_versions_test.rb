@@ -18,8 +18,8 @@ class MockVersionsTest < Minitest::Test
     third = upload(mock, 'v3.txt', overwrite: true)
     assert_equal [third.id, second.id, first.id], mock.assets.list_versions(first.id, page_size: 1).auto_paging_each.map(&:id)
 
-    # Into the trash, then out of it for good.
-    2.times { mock.assets.delete(second.id) }
+    # For good at once, skipping the trash.
+    mock.assets.delete(second.id, permanent: true)
     assert_equal [third.id, first.id], mock.assets.list_versions(third.id).map(&:id)
     assert_equal [third.id, nil], [mock.assets.retrieve(first.id).replaced_by_asset_id, mock.assets.retrieve(third.id).trashed_at]
     assert_equal first.id, mock.assets.retrieve(third.id).previous_asset_id
