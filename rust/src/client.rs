@@ -2021,9 +2021,10 @@ impl AssetsClient<'_> {
     /// check the API answers before its wait is over without a decision is followed by a pause:
     /// 0.5 seconds, 1.5 times longer each time up to 2 seconds. A zero `options.timeout` checks
     /// once, without waiting. It fails with `sdk/timeout` and details
-    /// `{assetId, classificationStatus, moderationDecision}` when `options.timeout` (60 seconds by
-    /// default) passes before it is settled, or at once when the next check would start after the
-    /// handle's [`RequestOptions::deadline`]. Drop the future to stop waiting. Webhooks report
+    /// `{assetId, classificationStatus, moderationDecision}` (the last answer's, both `null` when
+    /// no check answered in time) when `options.timeout` (60 seconds by default) passes before it
+    /// is settled, or at once when the next check would start after the handle's
+    /// [`RequestOptions::deadline`]. Drop the future to stop waiting. Webhooks report
     /// decisions without a request held open.
     pub async fn wait_for_decision(&self, options: WaitForDecision) -> Result<Asset> {
         let timeout = options.timeout.unwrap_or(DEFAULT_DECISION_TIMEOUT);
