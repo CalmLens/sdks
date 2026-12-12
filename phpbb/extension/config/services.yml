@@ -1,0 +1,26 @@
+services:
+    calmlens.moderation.forum:
+        class: calmlens\moderation\forum
+        arguments:
+            - '@config'
+            - '@config_text'
+            - '@dbal.conn'
+            - '@content.visibility'
+            - '@user'
+            - '%core.root_path%'
+            - '%core.table_prefix%'
+
+    calmlens.moderation.listener:
+        class: calmlens\moderation\event\listener
+        arguments:
+            - '@calmlens.moderation.forum'
+            - '@auth'
+            - '@user'
+        tags:
+            - { name: event.listener }
+
+    calmlens.moderation.controller.webhook:
+        class: calmlens\moderation\controller\webhook
+        arguments:
+            - '@calmlens.moderation.forum'
+            - '@symfony_request'

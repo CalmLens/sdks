@@ -275,13 +275,13 @@ jobs:
         run: bundle exec rake test
 
   forum-php:
-    # The logic the PHP forum add-ons share (forum-php), and the XenForo add-on on it.
+    # The logic the PHP forum add-ons share (forum-php), and the XenForo and phpBB add-ons on it.
     runs-on: ubuntu-latest
     strategy:
       matrix:
         # Patched for PHP2Shell (CVE-2026-109618, CVE-2026-109619).
         php: ["8.2.35", "8.5.12"]
-        package: [forum-php, xenforo]
+        package: [forum-php, xenforo, phpbb]
     defaults:
       run:
         working-directory: ${{ matrix.package }}

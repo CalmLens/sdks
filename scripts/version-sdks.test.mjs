@@ -33,6 +33,9 @@ test("version synchronization updates every native SDK without changing dependen
     mkdirSync(join(root, "xenforo/addon"), { recursive: true });
     for (const file of ["xenforo/addon/addon.json", "xenforo/addon/Forum.php"])
       cpSync(join(source, file), join(root, file));
+    mkdirSync(join(root, "phpbb/extension"), { recursive: true });
+    for (const file of ["phpbb/extension/composer.json", "phpbb/extension/forum.php"])
+      cpSync(join(source, file), join(root, file));
     mkdirSync(join(root, "discourse"), { recursive: true });
     cpSync(join(source, "discourse/plugin.rb"), join(root, "discourse/plugin.rb"));
     mkdirSync(join(root, "react-native"), { recursive: true });
@@ -93,6 +96,14 @@ test("version synchronization updates every native SDK without changing dependen
     assert.equal(xenforo.version_id, 1020370);
     assert.match(
       readFileSync(join(root, "xenforo/addon/Forum.php"), "utf8"),
+      /public const VERSION = '1\.2\.3';/,
+    );
+    assert.equal(
+      JSON.parse(readFileSync(join(root, "phpbb/extension/composer.json"), "utf8")).version,
+      "1.2.3",
+    );
+    assert.match(
+      readFileSync(join(root, "phpbb/extension/forum.php"), "utf8"),
       /public const VERSION = '1\.2\.3';/,
     );
     const discourse = readFileSync(join(root, "discourse/plugin.rb"), "utf8");

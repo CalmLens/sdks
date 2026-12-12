@@ -1,0 +1,4 @@
+calmlens_moderation_webhook:
+    path: /calmlens/webhook
+    defaults: { _controller: calmlens.moderation.controller.webhook:handle }
+    methods: [POST]

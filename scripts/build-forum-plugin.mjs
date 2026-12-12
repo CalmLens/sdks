@@ -53,50 +53,106 @@ export const PLUGINS = {
     ],
     prepare: (root, target) => installComposerPackages(root, "xenforo", target),
   },
+  phpbb: {
+    sdk: "php",
+    name: "calmlens-phpbb",
+    // phpBB loads extensions from ext/<vendor>/<name>.
+    folder: "calmlens/moderation",
+    source: "extension",
+    files: [
+      "composer.json",
+      "ext.php",
+      "forum.php",
+      "acp",
+      "adm",
+      "config",
+      "controller",
+      "event",
+      "language",
+      "migrations",
+    ],
+    versionFields: [
+      ["extension/composer.json", /"version": "([^"]+)"/],
+      ["extension/forum.php", /public const VERSION = '([^']+)';/],
+    ],
+    prepare: (root, target) => installScopedComposerPackages(root, "phpbb", target),
+  },
 };
 
 /**
- * Installs a PHP add-on's Composer packages without dev dependencies into `<target>/vendor`: the
- * CalmLens SDK and the shared forum logic (forum-php) from this repository, staged with only their
- * package files, and what they need from Packagist.
+ * Writes a Composer project in `work` that installs a PHP add-on's runtime packages: the CalmLens
+ * SDK and the shared forum logic (forum-php) from this repository, staged with only their package
+ * files, and what they need from Packagist. Returns the project's directory.
  */
-export function installComposerPackages(root, plugin, target) {
+function composerProject(root, plugin, work, vendorDir = "vendor") {
   const manifest = JSON.parse(readFileSync(join(root, plugin, "composer.json"), "utf8"));
+  const sdk = join(work, "sdk");
+  for (const file of ["composer.json", "LICENSE", "php/src"])
+    cpSync(join(root, file), join(sdk, file), { recursive: true });
+  const forum = join(work, "forum-php");
+  for (const file of ["composer.json", "src"])
+    cpSync(join(root, "forum-php", file), join(forum, file), { recursive: true });
+  const { "require-dev": _dev, "autoload-dev": _autoload, scripts: _scripts, ...rest } = manifest;
+  const app = join(work, "app");
+  mkdirSync(app);
+  const path = (url, name) => ({
+    type: "path",
+    url,
+    options: { symlink: false, versions: { [name]: "0.0.0-dev" } },
+  });
+  writeFileSync(
+    join(app, "composer.json"),
+    JSON.stringify({
+      ...rest,
+      repositories: [path(forum, "calmlens/forum-moderation"), path(sdk, "calmlens/sdk")],
+      config: { ...manifest.config, "vendor-dir": vendorDir },
+    }),
+  );
+  return app;
+}
+
+const composer = (args, cwd) => execFileSync("composer", args, { cwd, stdio: "inherit" });
+
+/** Installs a PHP add-on's runtime packages, without dev dependencies, into `<target>/vendor`. */
+export function installComposerPackages(root, plugin, target) {
   const work = mkdtempSync(join(tmpdir(), `calmlens-${plugin}-composer-`));
   try {
-    const sdk = join(work, "sdk");
-    for (const file of ["composer.json", "LICENSE", "php/src"])
-      cpSync(join(root, file), join(sdk, file), { recursive: true });
-    const forum = join(work, "forum-php");
-    for (const file of ["composer.json", "src"])
-      cpSync(join(root, "forum-php", file), join(forum, file), { recursive: true });
-    const { "require-dev": _dev, "autoload-dev": _autoload, scripts: _scripts, ...rest } = manifest;
-    const app = join(work, "app");
-    mkdirSync(app);
-    writeFileSync(
-      join(app, "composer.json"),
-      JSON.stringify({
-        ...rest,
-        repositories: [
-          {
-            type: "path",
-            url: forum,
-            options: { symlink: false, versions: { "calmlens/forum-moderation": "0.0.0-dev" } },
-          },
-          {
-            type: "path",
-            url: sdk,
-            options: { symlink: false, versions: { "calmlens/sdk": "0.0.0-dev" } },
-          },
-        ],
-        config: { ...manifest.config, "vendor-dir": join(target, "vendor") },
-      }),
-    );
-    execFileSync(
-      "composer",
+    const app = composerProject(root, plugin, work, join(target, "vendor"));
+    composer(
       ["install", "--no-dev", "--no-interaction", "--no-progress", "--optimize-autoloader"],
-      { cwd: app, stdio: "inherit" },
+      app,
     );
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+}
+
+/**
+ * Installs a PHP add-on's runtime packages into `<target>/vendor` with PHP-Scoper's prefix from
+ * `<plugin>/scoper.inc.php` on every namespace but CalmLens's, for a forum that ships older
+ * versions of the same packages. Needs the plugin's development install (its PHP-Scoper).
+ */
+export function installScopedComposerPackages(root, plugin, target) {
+  const work = mkdtempSync(join(tmpdir(), `calmlens-${plugin}-scoped-`));
+  try {
+    const app = composerProject(root, plugin, work);
+    composer(["install", "--no-dev", "--no-interaction", "--no-progress"], app);
+    const scoped = join(work, "scoped");
+    execFileSync(
+      join(root, plugin, "vendor", "bin", "php-scoper"),
+      [
+        "add-prefix",
+        `--working-dir=${app}`,
+        `--config=${join(root, plugin, "scoper.inc.php")}`,
+        `--output-dir=${scoped}`,
+        "--force",
+        "--no-interaction",
+        "--quiet",
+      ],
+      { stdio: "inherit" },
+    );
+    composer(["dump-autoload", "--no-dev", "--classmap-authoritative", "--no-interaction"], scoped);
+    cpSync(join(scoped, "vendor"), join(target, "vendor"), { recursive: true });
   } finally {
     rmSync(work, { recursive: true, force: true });
   }

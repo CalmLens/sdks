@@ -58,6 +58,17 @@ export const companions = {
       /^( {4}public const VERSION = ')[^']+(';)/m,
       "The XenForo add-on's version constant disagrees with the PHP SDK version",
     ],
+    // The phpBB extension (phpbb/) is released with the PHP SDK (release-forum-plugins.yml).
+    [
+      "phpbb/extension/composer.json",
+      /^( {2}"version": ")[^"]+(")/m,
+      "The phpBB extension's version disagrees with the PHP SDK version",
+    ],
+    [
+      "phpbb/extension/forum.php",
+      /^( {4}public const VERSION = ')[^']+(';)/m,
+      "The phpBB extension's version constant disagrees with the PHP SDK version",
+    ],
     [
       "wordpress/calmlens-comments.php",
       /^( \* Version:\s+)\S+()$/m,

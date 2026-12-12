@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -80,6 +80,47 @@ test("the XenForo zip holds the add-on where XenForo installs it, with its runti
       [],
     );
     assert.ok(files.every((file) => file.startsWith("upload/")));
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("the phpBB zip holds the extension with its packages moved under CalmLensVendor", () => {
+  const root = copy();
+  try {
+    // The build runs PHP-Scoper from the extension's development install.
+    symlinkSync(join(source, "phpbb", "vendor"), join(root, "phpbb", "vendor"));
+    const version = pluginVersion(root, "phpbb");
+    const { zip } = buildPlugin(root, "phpbb", join(root, "out"), `phpbb/v${version}`);
+    const files = entries(zip);
+    for (const file of [
+      "composer.json",
+      "ext.php",
+      "config/services.yml",
+      "migrations/install.php",
+      "vendor/autoload.php",
+      "vendor/calmlens/forum-moderation/src/Workflow.php",
+      "vendor/calmlens/sdk/php/src/ServerClient.php",
+    ])
+      assert.ok(files.includes(`calmlens/moderation/${file}`), file);
+    assert.ok(
+      files.every((file) => file === "calmlens/" || file.startsWith("calmlens/moderation/")),
+    );
+    assert.deepEqual(
+      files.filter((file) => development.test(file) || /vendor\/(phpunit|humbug)\//.test(file)),
+      [],
+    );
+    const read = (file) =>
+      execFileSync("unzip", ["-p", zip, `calmlens/moderation/vendor/${file}`], {
+        encoding: "utf8",
+      });
+    assert.match(
+      read("guzzlehttp/guzzle/src/Client.php"),
+      /^namespace CalmLensVendor\\GuzzleHttp;$/m,
+    );
+    const session = read("calmlens/sdk/php/src/Internal/Session.php");
+    assert.match(session, /^namespace CalmLens\\Internal;$/m);
+    assert.match(session, /^use CalmLensVendor\\Psr\\Http\\Message\\/m);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

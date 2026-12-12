@@ -1,0 +1,44 @@
+{% include 'overall_header.html' %}
+
+<h1>{{ lang('ACP_CALMLENS_SETTINGS') }}</h1>
+<p>{{ lang('ACP_CALMLENS_SETTINGS_EXPLAIN') }}</p>
+
+<form id="calmlens_settings" method="post" action="{{ U_ACTION }}">
+  <fieldset>
+    <legend>{{ lang('ACP_CALMLENS_CONNECTION') }}</legend>
+    <dl>
+      <dt><label for="calmlens_api_key">{{ lang('CALMLENS_API_KEY') ~ lang('COLON') }}</label><br /><span>{{ lang(S_CALMLENS_API_KEY_SET ? 'CALMLENS_SECRET_SET' : 'CALMLENS_API_KEY_EXPLAIN') }}</span></dt>
+      <dd><input type="password" class="inputbox autowidth" id="calmlens_api_key" name="calmlens_api_key" size="50" autocomplete="off" value="" /></dd>
+    </dl>
+    <dl>
+      <dt><label for="calmlens_project_id">{{ lang('CALMLENS_PROJECT_ID') ~ lang('COLON') }}</label></dt>
+      <dd><input type="text" class="inputbox autowidth" id="calmlens_project_id" name="calmlens_project_id" size="40" value="{{ CALMLENS_PROJECT_ID }}" /></dd>
+    </dl>
+    <dl>
+      <dt><label for="calmlens_site_id">{{ lang('CALMLENS_SITE_ID') ~ lang('COLON') }}</label><br /><span>{{ lang('CALMLENS_SITE_ID_EXPLAIN') }}</span></dt>
+      <dd><input type="text" class="inputbox autowidth" id="calmlens_site_id" name="calmlens_site_id" size="40" value="{{ CALMLENS_SITE_ID }}" /></dd>
+    </dl>
+    <dl>
+      <dt><label for="calmlens_webhook_secret">{{ lang('CALMLENS_WEBHOOK_SECRET') ~ lang('COLON') }}</label><br /><span>{{ lang(S_CALMLENS_WEBHOOK_SECRET_SET ? 'CALMLENS_SECRET_SET' : 'CALMLENS_WEBHOOK_SECRET_EXPLAIN') }} <code>{{ U_CALMLENS_WEBHOOK }}</code></span></dt>
+      <dd><input type="password" class="inputbox autowidth" id="calmlens_webhook_secret" name="calmlens_webhook_secret" size="50" autocomplete="off" value="" /></dd>
+    </dl>
+  </fieldset>
+  <fieldset>
+    <legend>{{ lang('ACP_CALMLENS_CHECKS') }}</legend>
+    {% for setting in ['CHECK_IMAGES', 'HOLD_UNDECIDED', 'CHECK_MODERATORS'] %}
+    <dl>
+      <dt><label>{{ lang('CALMLENS_' ~ setting) ~ lang('COLON') }}</label><br /><span>{{ lang('CALMLENS_' ~ setting ~ '_EXPLAIN') }}</span></dt>
+      <dd>
+        <label><input type="radio" class="radio" name="calmlens_{{ setting|lower }}" value="1"{% if attribute(_context, 'CALMLENS_' ~ setting) %} checked="checked"{% endif %} /> {{ lang('YES') }}</label>
+        <label><input type="radio" class="radio" name="calmlens_{{ setting|lower }}" value="0"{% if not attribute(_context, 'CALMLENS_' ~ setting) %} checked="checked"{% endif %} /> {{ lang('NO') }}</label>
+      </dd>
+    </dl>
+    {% endfor %}
+  </fieldset>
+  <fieldset class="submit-buttons">
+    <input class="button1" type="submit" id="submit" name="submit" value="{{ lang('SUBMIT') }}" />
+    {{ S_FORM_TOKEN }}
+  </fieldset>
+</form>
+
+{% include 'overall_footer.html' %}
