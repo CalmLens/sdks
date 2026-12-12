@@ -48,13 +48,13 @@ import {
   resolveMessages,
 } from "./ui/Messages";
 import { ASSET_FILE_ICON_SIZE, type AssetProps } from "./ui/Props";
+import { assetSheets, uploaderSheets, WidgetStyles } from "./ui/ReactStyles";
 import {
   useOwnController,
   useCalmLensUpload as useSharedCalmLensUpload,
   useUploadSnapshot,
 } from "./ui/ReactUpload";
 import { renderViewerPreview } from "./ui/ServerPreview";
-import { CALMLENS_STYLES, CALMLENS_STYLES_ID } from "./ui/Styles";
 import type { UploadFile } from "./ui/UploadController";
 import { syncUploaderTheme, uploaderThemeKey } from "./ui/UploaderTheme";
 
@@ -105,17 +105,6 @@ const Icon = ({ name }: { name: IconName }) => {
     </svg>
   );
 };
-
-/**
- * The components' stylesheet, rendered with them: React hoists it into the document head, on the
- * server as well as in the browser, and adds it once however many components render.
- */
-const CalmLensStyles = ({ unstyled }: { unstyled: boolean | undefined }) =>
-  unstyled ? null : (
-    <style href={CALMLENS_STYLES_ID} precedence="calmlens">
-      {CALMLENS_STYLES}
-    </style>
-  );
 
 /** Leaves out the stylesheet the components render, so you can style the `calmlens-*` classes. */
 type StyleOptions = { unstyled?: boolean };
@@ -178,7 +167,7 @@ export function CalmLensUploader({
 
   return (
     <div ref={root} className={joinClassNames("calmlens-uploader", className)} style={style}>
-      <CalmLensStyles unstyled={unstyled} />
+      <WidgetStyles sheets={uploaderSheets} unstyled={unstyled} />
       {view.showDropzone && (
         // Keyboard users open the picker with the button; the zone adds drop and click targets.
         // biome-ignore lint/a11y/noStaticElementInteractions: the button inside is the accessible control
@@ -621,7 +610,7 @@ export function CalmLensAsset(props: CalmLensAssetProps) {
         } as CSSProperties
       }
     >
-      <CalmLensStyles unstyled={unstyled} />
+      <WidgetStyles sheets={assetSheets} unstyled={unstyled} />
       {placeholderUrl && (
         <img
           className="calmlens-asset__placeholder"

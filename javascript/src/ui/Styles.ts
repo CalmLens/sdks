@@ -1,44 +1,10 @@
-import { COMMENTS_STYLES } from "./comments/Styles";
-import { MEDIA_STYLES } from "./MediaStyles";
-import { CALMLENS_THEME } from "./Theme";
-import { VIEWER_STYLES } from "./viewers/ViewerStyles";
+import { COMMENT_RULES } from "./comments/Styles";
+import { MEDIA_STYLES, PICKER_STYLES } from "./MediaStyles";
+import { VIEWER_RULES } from "./viewers/ViewerStyles";
+import { WIDGET_STYLES } from "./WidgetStyles";
 
-/**
- * The components' stylesheet, also shipped as `calmlens/styles.css`. The React components
- * render it themselves (React hoists it into the head, on the server too); with Vue, Svelte or
- * the web components, import or link `calmlens/styles.css` once. Nothing is added to the page
- * at runtime. Theme it with the `--calmlens-*` custom properties, or leave it out and style the
- * `calmlens-*` classes yourself.
- */
-export const CALMLENS_STYLES = `
-/* Zero specificity, so a page's own --calmlens-* values win even on the same element. A site's
-   theme sets the --calmlens-site-* values, worked out for contrast, which come first. */
-:where(.calmlens-uploader, .calmlens-asset, .calmlens-picker, .calmlens-image, .calmlens-video) {
-  --calmlens-accent: var(--calmlens-site-primary, ${CALMLENS_THEME.accent});
-  --calmlens-accent-text: var(--calmlens-site-primary-text, ${CALMLENS_THEME.accentText});
-  --calmlens-radius: var(--calmlens-site-radius, ${CALMLENS_THEME.radius}px);
-  /* Buttons and fields: two thirds of the radius, 8px with the default 12px. */
-  --calmlens-control-radius: calc(var(--calmlens-radius) * 2 / 3);
-  --calmlens-border: var(--calmlens-site-border, color-mix(in srgb, currentColor 18%, transparent));
-  --calmlens-surface: var(--calmlens-site-surface, color-mix(in srgb, currentColor 4%, transparent));
-  --calmlens-background: var(--calmlens-site-background, ${CALMLENS_THEME.background});
-  --calmlens-muted: var(--calmlens-site-muted, color-mix(in srgb, currentColor 72%, transparent));
-  --calmlens-success: ${CALMLENS_THEME.success};
-  --calmlens-warning: ${CALMLENS_THEME.warning};
-  --calmlens-danger: var(--calmlens-site-danger, ${CALMLENS_THEME.danger});
-  --calmlens-focus-ring: var(--calmlens-accent);
-  --calmlens-focus-width: 2px;
-  --calmlens-focus-offset: 2px;
-  box-sizing: border-box;
-  font: inherit;
-}
-.calmlens-uploader *, .calmlens-asset * { box-sizing: border-box; }
+export const UPLOADER_STYLES = `
 .calmlens-uploader { display: grid; gap: 12px; }
-/* With a site's theme, the uploader takes its text and font, as the comments widget does, and sits
-   on the page's background. */
-.calmlens-uploader[data-color-scheme], .calmlens-picker[data-color-scheme] {
-  color: var(--calmlens-site-text); font-family: var(--calmlens-site-font, inherit);
-}
 .calmlens-uploader > [hidden],
 .calmlens-uploader .calmlens-upload [hidden] { display: none; }
 /* A set line height, not the font's own, so the site theme's font arriving after the dropzone is
@@ -77,24 +43,6 @@ export const CALMLENS_STYLES = `
 @media not (pointer: coarse) { .calmlens-camera-button { display: none !important; } }
 .calmlens-dropzone__title { font-weight: 500; margin: 0; }
 .calmlens-dropzone__hint { font-size: 0.875em; margin: 0; color: var(--calmlens-muted); }
-.calmlens-button, .calmlens-icon-button { margin: 0; width: auto; text-transform: none; letter-spacing: normal; }
-.calmlens-button {
-  font: inherit; font-weight: 500; font-size: 0.875em; padding: 7px 14px; border-radius: var(--calmlens-control-radius); cursor: pointer;
-  border: 1px solid var(--calmlens-accent); background: var(--calmlens-accent); color: var(--calmlens-accent-text);
-  white-space: nowrap; transition: background-color 150ms, border-color 150ms;
-}
-.calmlens-button:focus-visible, .calmlens-icon-button:focus-visible {
-  outline: var(--calmlens-focus-width) solid var(--calmlens-focus-ring); outline-offset: var(--calmlens-focus-offset);
-}
-.calmlens-button:hover:not(:disabled) { background: var(--calmlens-accent); filter: brightness(1.08); }
-.calmlens-button[data-variant="outline"] { background: none; color: inherit; border-color: var(--calmlens-border); }
-.calmlens-button[data-variant="outline"]:hover:not(:disabled) {
-  filter: none; background: color-mix(in srgb, var(--calmlens-accent) 8%, transparent); border-color: var(--calmlens-accent);
-}
-.calmlens-button[data-size="small"] { padding: 4px 10px; }
-.calmlens-button:disabled {
-  cursor: not-allowed; border-style: dashed; background: none; color: var(--calmlens-muted); border-color: var(--calmlens-border);
-}
 .calmlens-uploads { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .calmlens-upload {
   display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 12px;
@@ -158,6 +106,9 @@ export const CALMLENS_STYLES = `
   }
 }
 
+`;
+
+export const ASSET_STYLES = `
 .calmlens-asset {
   position: relative; display: block; overflow: hidden; margin: 0; border-radius: var(--calmlens-media-radius, 0);
   background: var(--calmlens-surface);
@@ -230,7 +181,15 @@ export const CALMLENS_STYLES = `
 .calmlens-asset[data-state="error"] .calmlens-asset__notice, .calmlens-asset[data-kind="unavailable"] .calmlens-asset__notice {
   color: inherit; background: var(--calmlens-surface);
 }
-${MEDIA_STYLES}${VIEWER_STYLES}${COMMENTS_STYLES}`;
+`;
 
-/** Identifies the stylesheet, so React adds it once however many components render. */
-export const CALMLENS_STYLES_ID = "calmlens-styles";
+/** The complete stylesheet for web components, Vue and Svelte. React includes only the parts it uses. */
+export const CALMLENS_STYLES = /* @__PURE__ */ [
+  WIDGET_STYLES,
+  UPLOADER_STYLES,
+  ASSET_STYLES,
+  MEDIA_STYLES,
+  PICKER_STYLES,
+  VIEWER_RULES,
+  COMMENT_RULES,
+].join("");

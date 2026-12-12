@@ -14,7 +14,11 @@ const external = (id) =>
 // Database imports from shared schema helpers are unused by the public SDK, and the lens
 // transform types the SDK declares itself replace json-schema-to-ts.
 const SIDE_EFFECT_FREE = new Set(["zodbase", "json-schema-to-ts"]);
-const treeshake = { moduleSideEffects: (id) => !SIDE_EFFECT_FREE.has(id) };
+// Contract modules provide values and types. Their generated bare imports of schema helpers
+// need no initialisation when a widget only consumes constants such as the comment limits.
+const treeshake = {
+  moduleSideEffects: (id) => !SIDE_EFFECT_FREE.has(id) && !id.includes("/src/contract/"),
+};
 
 const input = {
   index: "src/index.ts",

@@ -2,6 +2,7 @@
 // components mount the same one: a site's folders and assets, a search box, and a grid to choose
 // one asset or several from, which returns each one's ID and URL.
 
+import { el } from "../Dom";
 import { getFileIcon, renderFileIconSvg } from "../FileIcons";
 import { ICON_ATTRIBUTES, ICONS, type IconName } from "../Icons";
 import { type CalmLensMessages, formatMessage, resolveMessages } from "../Messages";
@@ -85,22 +86,6 @@ export interface MediaPicker {
 
 const SEARCH_DELAY_MS = 250;
 const THUMB_SIZE = 40;
-
-type Child = Node | string | false | null | undefined;
-
-const el = <K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  attributes: Record<string, string | number | boolean | undefined> = {},
-  children: Child[] = [],
-): HTMLElementTagNameMap[K] => {
-  const node = document.createElement(tag);
-  for (const [name, value] of Object.entries(attributes)) {
-    if (value === undefined || value === false) continue;
-    node.setAttribute(name, value === true ? "" : String(value));
-  }
-  for (const child of children) if (child) node.append(child);
-  return node;
-};
 
 const icon = (name: IconName) => {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");

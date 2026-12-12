@@ -1,6 +1,7 @@
+import { el } from "../Dom";
 import { loadPdfJs, openPdfDocument, type PdfDocument } from "./PdfLoader";
 import type { DocumentViewerOptions } from "./ViewerAsset";
-import { type AssetViewer, el, ViewerBase, viewerId } from "./ViewerBase";
+import { type AssetViewer, ViewerBase, viewerId } from "./ViewerBase";
 import { formatViewerMessage } from "./ViewerMessages";
 
 const MIN_ZOOM = 0.25;

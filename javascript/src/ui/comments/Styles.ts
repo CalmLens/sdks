@@ -1,5 +1,4 @@
-import { CALMLENS_THEME } from "../Theme";
-import { SCHEME_COLORS } from "../ThemeColors";
+import { WIDGET_STYLES } from "../WidgetStyles";
 
 /**
  * The comments widget's styles, part of the components' stylesheet (`calmlens/styles.css`). The
@@ -7,53 +6,24 @@ import { SCHEME_COLORS } from "../ThemeColors";
  * contrast (`ThemeColors.ts`); each `--calmlens-*` default below reads it, at zero specificity,
  * so a page's own `--calmlens-*` values on `calmlens-comments` (or `.calmlens-comments`) still win.
  */
-export const COMMENTS_STYLES = `
+export const COMMENT_RULES = `
 :where(.calmlens-comments) {
-  --calmlens-accent: var(--calmlens-site-primary, ${CALMLENS_THEME.accent});
-  --calmlens-accent-text: var(--calmlens-site-primary-text, ${CALMLENS_THEME.accentText});
-  --calmlens-radius: var(--calmlens-site-radius, ${CALMLENS_THEME.radius}px);
-  /* Buttons and fields: two thirds of the radius, 8px with the default 12px. */
-  --calmlens-control-radius: calc(var(--calmlens-radius) * 2 / 3);
   --calmlens-comments-background: transparent;
-  --calmlens-comments-text: var(--calmlens-site-text, inherit);
+  --calmlens-comments-text: var(--calmlens-site-text, var(--calmlens-default-text, inherit));
   --calmlens-comments-font: var(--calmlens-site-font, inherit);
-  --calmlens-border: var(--calmlens-site-border, color-mix(in srgb, currentColor 18%, transparent));
-  --calmlens-surface: var(--calmlens-site-surface, color-mix(in srgb, currentColor 4%, transparent));
-  --calmlens-muted: var(--calmlens-site-muted, color-mix(in srgb, currentColor 72%, transparent));
   --calmlens-link: var(--calmlens-site-link, var(--calmlens-accent));
-  --calmlens-danger: var(--calmlens-site-danger, ${CALMLENS_THEME.danger});
   --calmlens-comments-branding-color: var(--calmlens-muted);
-  --calmlens-focus-ring: var(--calmlens-accent);
-  --calmlens-focus-width: 2px;
-  --calmlens-focus-offset: 2px;
-  display: block; box-sizing: border-box;
+  display: block;
   font-family: var(--calmlens-comments-font); color: var(--calmlens-comments-text);
   background: var(--calmlens-comments-background);
 }
-/* A fixed scheme gives the widget its own text colour when the site's theme leaves it unset; the
-   widget never paints a background of its own, so it sits on the page's. */
-:where(.calmlens-comments[data-color-scheme="light"]) {
-  color-scheme: light;
-  --calmlens-comments-text: var(--calmlens-site-text, ${SCHEME_COLORS.light.text});
-}
-:where(.calmlens-comments[data-color-scheme="dark"]) {
-  color-scheme: dark;
-  --calmlens-comments-text: var(--calmlens-site-text, ${SCHEME_COLORS.dark.text});
-}
-.calmlens-comments *, .calmlens-comments *::before, .calmlens-comments *::after { box-sizing: border-box; }
+.calmlens-comments *::before, .calmlens-comments *::after { box-sizing: border-box; }
 .calmlens-comments [hidden] { display: none; }
 .calmlens-comments__content { display: grid; gap: 16px; padding: var(--calmlens-comments-padding, 0); }
-.calmlens-comments__sr {
-  position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
-}
 .calmlens-comments__header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
 .calmlens-comments__title { margin: 0; font-size: 1.25em; font-weight: 600; }
 .calmlens-comments__title:focus { outline: none; }
 .calmlens-comments__sort { display: inline-flex; align-items: center; gap: 8px; font-size: 0.875em; }
-.calmlens-comments__select, .calmlens-comments__field input, .calmlens-comments__input, .calmlens-comments__box {
-  font: inherit; color: inherit; background: var(--calmlens-surface);
-  border: 1px solid var(--calmlens-border); border-radius: var(--calmlens-control-radius);
-}
 .calmlens-comments__select { padding-block: 4px; padding-inline: 8px; }
 @supports (appearance: base-select) and selector(::picker(select)) {
   .calmlens-comments__select, .calmlens-comments__select::picker(select) {
@@ -245,18 +215,11 @@ export const COMMENTS_STYLES = `
 .calmlens-comments__action[aria-pressed="true"] { color: var(--calmlens-link); }
 .calmlens-comments__action[data-tone="danger"] { color: var(--calmlens-danger); }
 .calmlens-comments__action:disabled { cursor: not-allowed; border-style: dashed; border-color: var(--calmlens-border); color: var(--calmlens-muted); }
-/* Every control in the widget, the site's own fields and links included, gets the theme's ring; at
-   zero specificity, so the rules below and a page's own styles still win. */
-:where(.calmlens-comments) :where(:focus-visible) {
-  outline: var(--calmlens-focus-width) solid var(--calmlens-focus-ring); outline-offset: var(--calmlens-focus-offset);
-}
-.calmlens-comments__action:focus-visible, .calmlens-comments__account-toggle:focus-visible,
-.calmlens-comments__select:focus-visible, .calmlens-comments__input:focus-visible, .calmlens-comments__field input:focus-visible {
-  outline: var(--calmlens-focus-width) solid var(--calmlens-focus-ring); outline-offset: var(--calmlens-focus-offset);
-}
 .calmlens-comments__branding { margin: 0; font-size: 0.75em; text-align: end; }
 .calmlens-comments__branding a { color: var(--calmlens-comments-branding-color); text-decoration: none; }
 .calmlens-comments__branding a:hover { text-decoration: underline; }
 .calmlens-comments__more-replies { margin-block-start: 8px; padding-inline-start: 16px; }
 .calmlens-comments__more { display: grid; justify-items: center; gap: 8px; }
 `;
+
+export const COMMENTS_STYLES = /* @__PURE__ */ [WIDGET_STYLES, COMMENT_RULES].join("");

@@ -1,4 +1,4 @@
-import { CALMLENS_THEME } from "../Theme";
+import { WIDGET_STYLES } from "../WidgetStyles";
 
 /**
  * The asset viewers' styles, part of the components' stylesheet (`calmlens/styles.css`). A viewer
@@ -6,21 +6,8 @@ import { CALMLENS_THEME } from "../Theme";
  * or it takes the image's shape, or a default height for documents, text and spreadsheets. Set
  * `--calmlens-viewer-background` and `--calmlens-viewer-text` to match a page's own colours.
  */
-export const VIEWER_STYLES = `
-:where(.calmlens-viewer) {
-  --calmlens-accent: ${CALMLENS_THEME.accent};
-  --calmlens-accent-text: ${CALMLENS_THEME.accentText};
-  --calmlens-radius: ${CALMLENS_THEME.radius}px;
-  --calmlens-focus-width: 2px;
-  --calmlens-focus-offset: 2px;
-  --calmlens-border: color-mix(in srgb, currentColor 18%, transparent);
-  --calmlens-surface: color-mix(in srgb, currentColor 4%, transparent);
-  --calmlens-muted: color-mix(in srgb, currentColor 72%, transparent);
-  --calmlens-focus-ring: var(--calmlens-accent);
-  box-sizing: border-box;
-  font: inherit;
-}
-.calmlens-viewer *, .calmlens-viewer *::before, .calmlens-viewer *::after { box-sizing: border-box; }
+export const VIEWER_RULES = `
+.calmlens-viewer *::before, .calmlens-viewer *::after { box-sizing: border-box; }
 .calmlens-viewer { display: block; position: relative; width: 100%; height: 100%; }
 .calmlens-viewer__frame {
   position: relative; display: flex; flex-direction: column; width: 100%; height: 100%;
@@ -30,11 +17,7 @@ export const VIEWER_STYLES = `
 }
 .calmlens-viewer:is([data-kind="text"], [data-kind="document"], [data-kind="spreadsheet"]) > .calmlens-viewer__frame { min-height: 320px; }
 .calmlens-viewer :focus-visible {
-  outline: 2px solid var(--calmlens-focus-ring); outline-offset: -2px;
-}
-.calmlens-viewer__sr {
-  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
-  clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+  outline: var(--calmlens-focus-width) solid var(--calmlens-focus-ring); outline-offset: calc(-1 * var(--calmlens-focus-width));
 }
 .calmlens-viewer__notice {
   display: grid; place-content: center; justify-items: center; gap: 12px; flex: 1;
@@ -57,14 +40,14 @@ export const VIEWER_STYLES = `
 .calmlens-viewer__pages { flex: 1; min-height: 0; overflow: auto; text-align: center; }
 .calmlens-viewer__page { display: inline-block; position: relative; vertical-align: top; }
 .calmlens-viewer__page canvas { display: block; background: #fff; box-shadow: 0 1px 4px rgb(0 0 0 / 0.2); }
-.calmlens-viewer__page-field { width: 4.5em; min-height: 36px; padding: 4px 6px; font: inherit; border: 1px solid var(--calmlens-border); border-radius: calc(var(--calmlens-radius) / 2); background: transparent; color: inherit; }
+.calmlens-viewer__page-field { width: 4.5em; min-height: 36px; padding: 4px 6px; }
 .calmlens-viewer__zoom { min-width: 4ch; text-align: center; font-variant-numeric: tabular-nums; }
 .calmlens-viewer__sheets { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 .calmlens-viewer__tabs {
   display: flex; gap: 2px; overflow-x: auto; padding: 6px 8px 0; border-bottom: 1px solid var(--calmlens-border);
 }
 .calmlens-viewer__tab {
-  padding: 6px 12px; border: 1px solid transparent; border-bottom: 0; border-radius: 6px 6px 0 0;
+  padding: 6px 12px; border: 1px solid transparent; border-bottom: 0; border-radius: var(--calmlens-control-radius) var(--calmlens-control-radius) 0 0;
   background: none; color: inherit; font: inherit; white-space: nowrap; cursor: pointer;
 }
 .calmlens-viewer__tab[aria-selected="true"] { border-color: var(--calmlens-border); background: var(--calmlens-viewer-background, Canvas); font-weight: 600; }
@@ -90,3 +73,5 @@ export const VIEWER_STYLES = `
 .calmlens-viewer__notes { padding: 8px 16px; border-top: 1px solid var(--calmlens-border); font-size: 0.875rem; }
 .calmlens-viewer__notes ul { margin: 0; padding-left: 1.25em; }
 `;
+
+export const VIEWER_STYLES = /* @__PURE__ */ [WIDGET_STYLES, VIEWER_RULES].join("");

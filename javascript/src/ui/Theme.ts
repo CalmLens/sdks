@@ -1,3 +1,5 @@
+import { DEFAULT_RADIUS, SCHEME_COLORS } from "./ThemeColors";
+
 /**
  * The components' colours and corner radius. The stylesheet uses them as its `--calmlens-*`
  * defaults, and the React Native components take them as `theme`.
@@ -24,14 +26,14 @@ export interface CalmLensTheme {
 }
 
 export const CALMLENS_THEME = {
-  accent: "#635bff",
+  accent: SCHEME_COLORS.light.primary,
   accentText: "#fff",
-  radius: 12,
-  text: "#1f2328",
+  radius: DEFAULT_RADIUS,
+  text: SCHEME_COLORS.light.text,
   background: "transparent",
   success: "#12a26f",
   warning: "#e8a317",
-  danger: "#e5484d",
+  danger: SCHEME_COLORS.light.danger,
 } as const;
 
 /** `color` at `alpha` as `rgba()`, for a hex colour; other colours are returned as they are. */

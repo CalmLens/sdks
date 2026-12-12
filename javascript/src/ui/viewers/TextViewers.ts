@@ -1,3 +1,4 @@
+import { el } from "../Dom";
 import { getSpreadsheetPage, parseSpreadsheetText, type SpreadsheetSheet } from "./Spreadsheet";
 import type {
   SpreadsheetViewerOptions,
@@ -5,7 +6,7 @@ import type {
   ViewerOptions,
   ViewerTextOptions,
 } from "./ViewerAsset";
-import { type AssetViewer, el, ViewerBase, viewerId } from "./ViewerBase";
+import { type AssetViewer, ViewerBase, viewerId } from "./ViewerBase";
 import { formatViewerMessage } from "./ViewerMessages";
 import { fetchViewerText, type ViewerUrls } from "./ViewerUrls";
 

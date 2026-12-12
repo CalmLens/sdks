@@ -2,19 +2,17 @@
 // edits, live updates and the commenter's own account, rendered into an element it owns the
 // children of. `<calmlens-comments>` and the React, Vue and Svelte components mount it.
 
-import { CalmLensError } from "../../client/CalmLensError";
 import { decodeCommenterToken } from "../../contract/CommenterToken";
 import {
-  COMMENT_ATTACHMENT_MAX_BYTES,
   COMMENT_ATTACHMENTS_MAX,
   COMMENT_BODY_MAX_LENGTH,
   COMMENT_MAX_DEPTH,
   COMMENT_REPORT_REASON_MAX_LENGTH,
-  COMMENTER_AVATAR_MAX_BYTES,
   COMMENTER_NAME_MAX_LENGTH,
 } from "../../contract/Comments";
 import { type HumanCheckRequiredDetails, humanCheckAppearance } from "../../contract/HumanCheck";
 import { floatHumanCheckFrame } from "../BrowserHumanCheck";
+import { type Child, el } from "../Dom";
 import { applySiteTheme } from "../SiteTheme";
 import type { UploadController, UploadControllerOptions, UploadItem } from "../UploadController";
 import {
@@ -110,22 +108,6 @@ export interface CommentsWidget {
   /** Closes the live connection and empties the element. */
   destroy(): void;
 }
-
-type Child = Node | string | false | null | undefined;
-
-const el = <K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  attributes: Record<string, string | number | boolean | undefined> = {},
-  children: Child[] = [],
-): HTMLElementTagNameMap[K] => {
-  const node = document.createElement(tag);
-  for (const [name, value] of Object.entries(attributes)) {
-    if (value === undefined || value === false) continue;
-    node.setAttribute(name, value === true ? "" : String(value));
-  }
-  for (const child of children) if (child) node.append(child);
-  return node;
-};
 
 /** A grey shape standing in for text or a control while the thread loads. */
 const bone = (shape: string, attributes: Record<string, string> = {}) =>
@@ -1101,29 +1083,8 @@ class CommentsWidgetView implements CommentsWidget {
     const existing = this.#attachments.get(key);
     if (existing) return existing;
     const started = await this.#api.startAttachments();
-    const { createUploadController } = await import("../UploadController");
-    const tokens = [...started.tokens];
-    const controller = createUploadController<File>({
-      uploaderId: started.uploaderId,
-      accept: "image/*,video/*",
-      maxFileSize: COMMENT_ATTACHMENT_MAX_BYTES,
-      multiple: true,
-      maxFiles: COMMENT_ATTACHMENTS_MAX,
-      // A bundle's parts are decided with the comment, once it's posted.
-      decisionTimeoutMs: 0,
-      baseUrl: this.#options.baseUrl,
-      cdnBaseUrl: this.#options.cdnBaseUrl,
-      createClient: this.#options.createUploadClient,
-      token: () => {
-        const token = tokens.shift();
-        if (!token) {
-          throw new CalmLensError("comment-attachments/too-many" as never, {
-            message: "No uploads left",
-          });
-        }
-        return token;
-      },
-    });
+    const { createAttachmentQueue } = await import("./Uploads");
+    const controller = createAttachmentQueue(this.#options, started);
     const attachments = {
       bundleId: started.bundleId,
       controller,
@@ -1344,18 +1305,12 @@ class CommentsWidgetView implements CommentsWidget {
   /** The picture's upload queue for this uploader; the upload code loads on the first picture. */
   async #avatarController(uploaderId: string) {
     if (this.#avatarUploads?.uploaderId === uploaderId) return this.#avatarUploads.controller;
-    const { createUploadController } = await import("../UploadController");
+    const { createAvatarQueue } = await import("./Uploads");
     const settled = () => {
       this.#avatarUploading = false;
       this.#busy.delete("avatar");
     };
-    const controller = createUploadController<File>({
-      uploaderId,
-      accept: "image/*",
-      maxFileSize: COMMENTER_AVATAR_MAX_BYTES,
-      baseUrl: this.#options.baseUrl,
-      cdnBaseUrl: this.#options.cdnBaseUrl,
-      createClient: this.#options.createUploadClient,
+    const controller = createAvatarQueue(this.#options, uploaderId, {
       token: async () => (await this.#api.avatarUploadToken()).token,
       onUploaded: ({ assetId }) => {
         settled();

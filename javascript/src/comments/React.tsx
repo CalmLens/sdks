@@ -9,8 +9,8 @@ import {
   type CommentsWidgetOptions,
   createCommentsWidget,
 } from "../ui/comments/Widget";
+import { commentSheets, WidgetStyles } from "../ui/ReactStyles";
 import { type CommentsInitialPage, renderCommentsPreview } from "../ui/ServerPreview";
-import { CALMLENS_STYLES, CALMLENS_STYLES_ID } from "../ui/Styles";
 
 /** The public, read-only part of a thread. No browser or API access required. */
 export function CalmLensCommentsPreview({
@@ -24,11 +24,7 @@ export function CalmLensCommentsPreview({
 }) {
   return (
     <>
-      {!unstyled && (
-        <style href={CALMLENS_STYLES_ID} precedence="calmlens">
-          {CALMLENS_STYLES}
-        </style>
-      )}
+      <WidgetStyles sheets={commentSheets} unstyled={unstyled} />
       <div
         className="calmlens-comments"
         dangerouslySetInnerHTML={{ __html: renderCommentsPreview(page, messages) }}
@@ -98,11 +94,7 @@ export function CalmLensComments(props: CalmLensCommentsProps) {
 
   return (
     <>
-      {unstyled ? null : (
-        <style href={CALMLENS_STYLES_ID} precedence="calmlens">
-          {CALMLENS_STYLES}
-        </style>
-      )}
+      <WidgetStyles sheets={commentSheets} unstyled={unstyled} />
       {showing && (
         <CalmLensCommentsPreview page={preview.page} messages={props.messages} unstyled />
       )}

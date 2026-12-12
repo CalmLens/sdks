@@ -4,8 +4,8 @@
 // once it is in the page.
 
 import { type CSSProperties, type HTMLAttributes, useEffect, useRef, useState } from "react";
+import { viewerSheets, WidgetStyles } from "../ui/ReactStyles";
 import { renderViewerPreview } from "../ui/ServerPreview";
-import { CALMLENS_STYLES, CALMLENS_STYLES_ID } from "../ui/Styles";
 import {
   ASSET_VIEWERS,
   type AssetViewer,
@@ -58,11 +58,7 @@ function Viewer<K extends AssetViewerName>({
 
   return (
     <>
-      {unstyled ? null : (
-        <style href={CALMLENS_STYLES_ID} precedence="calmlens">
-          {CALMLENS_STYLES}
-        </style>
-      )}
+      <WidgetStyles sheets={viewerSheets} unstyled={unstyled} />
       <div
         {...attributes}
         ref={root}

@@ -786,7 +786,7 @@ describe("an uploader that refuses the page's origin", () => {
   it("fails the upload with a message for visitors and names the origin in the console", async () => {
     const warn = spyOn(console, "warn").mockImplementation(() => {});
     onTestFinished(() => warn.mockRestore());
-    const api = (async () =>
+    const api = (async (_input: RequestInfo | URL, _init?: RequestInit) =>
       Response.json(
         { code: "uploader/origin-not-allowed", message: "origin" },
         { status: 403 },

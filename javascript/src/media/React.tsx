@@ -27,16 +27,9 @@ import {
   type MediaPicker,
   type MediaPickerOptions,
 } from "../ui/picker/Widget";
+import { mediaSheets, pickerSheets, WidgetStyles } from "../ui/ReactStyles";
 import { renderPickerPreview } from "../ui/ServerPreview";
-import { CALMLENS_STYLES, CALMLENS_STYLES_ID } from "../ui/Styles";
 import { getVideoView, type VideoOptions } from "../ui/Video";
-
-const Stylesheet = ({ unstyled }: { unstyled?: boolean }) =>
-  unstyled ? null : (
-    <style href={CALMLENS_STYLES_ID} precedence="calmlens">
-      {CALMLENS_STYLES}
-    </style>
-  );
 
 const IMAGE_OPTION_NAMES = new Set<string>([
   "src",
@@ -85,7 +78,7 @@ export function CalmLensImage(props: CalmLensImageProps) {
   }, [view.src]);
   return (
     <>
-      <Stylesheet unstyled={unstyled} />
+      <WidgetStyles sheets={mediaSheets} unstyled={unstyled} />
       <img
         {...attributes}
         ref={image}
@@ -164,7 +157,7 @@ export function CalmLensVideo(props: CalmLensVideoProps) {
   useEffect(() => () => streams.current?.stop(), []);
   return (
     <>
-      <Stylesheet unstyled={unstyled} />
+      <WidgetStyles sheets={mediaSheets} unstyled={unstyled} />
       <video
         playsInline
         preload="metadata"
@@ -233,7 +226,7 @@ export function CalmLensMediaPicker(props: CalmLensMediaPickerProps) {
 
   return (
     <>
-      <Stylesheet unstyled={unstyled} />
+      <WidgetStyles sheets={pickerSheets} unstyled={unstyled} />
       <div
         {...attributes}
         ref={root}
