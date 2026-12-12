@@ -34,7 +34,7 @@ final class Page {
       .button.secondary,button.secondary{background:var(--surface);color:var(--text);border-color:var(--line)}.button.secondary:hover,button.secondary:hover{background:var(--soft)}
       button.danger{background:var(--surface);color:var(--bad);border-color:#e6c4bd}button.danger:hover{background:var(--bad-bg)}
       .wrap{max-width:1240px;margin:auto;padding:28px 24px 56px}
-      .notice{background:var(--surface);border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:8px;padding:10px 14px;margin:0 0 22px;font-size:14px}
+      .notice{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px 14px;margin:0 0 22px;font-size:14px}
       h1{font-size:24px;letter-spacing:-.4px;margin:0;line-height:1.25}h2{font-size:16px;margin:0}h3{font-size:15px;margin:0}
       .meta{color:var(--muted);font-size:13px}
       .lower{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:24px;align-items:start;margin-top:36px}

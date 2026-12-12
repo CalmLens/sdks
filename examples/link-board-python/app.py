@@ -425,7 +425,7 @@ article{{padding:16px 20px;border-top:1px solid var(--line)}}article:first-child
 .badge{{flex:none;font-size:12px;font-weight:600;border-radius:6px;padding:2px 8px}}
 .ok{{background:var(--ok-bg);color:var(--ok)}}.warn{{background:var(--warn-bg);color:var(--warn)}}.stop{{background:var(--stop-bg);color:var(--stop)}}.wait{{background:var(--wait-bg);color:var(--wait)}}
 details{{margin-top:6px;font-size:14px}}summary{{cursor:pointer;color:var(--accent)}}
-.reason{{margin-top:10px;border-left:3px solid var(--line);padding:2px 0 2px 12px;font-size:14px}}.reason p{{margin:0 0 4px}}
+.reason{{margin-top:10px;padding:2px 0;font-size:14px}}.reason p{{margin:0 0 4px}}
 .parts{{list-style:none;margin:4px 0 0;padding:0}}.parts li{{display:flex;gap:10px;justify-content:space-between;padding:3px 0;border-top:1px dashed var(--line)}}
 .parts li:first-child{{border-top:0}}.parts .found{{color:var(--stop)}}.parts .clear{{color:var(--muted)}}.part-name{{overflow-wrap:anywhere}}
 .unknown{{color:var(--muted);font-size:13px}}
