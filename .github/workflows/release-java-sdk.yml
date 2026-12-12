@@ -63,6 +63,8 @@ jobs:
     permissions:
       # The tag's GitHub release, which holds the signed files the repository copies.
       contents: write
+      # Dispatches this workflow on the tag for @calmlens/react-native.
+      actions: write
     # The environment holds the signing key, and only main may deploy to it.
     environment:
       name: maven-central
@@ -218,13 +220,24 @@ jobs:
           gh release upload "$TAG" "$RUNNER_TEMP"/android/* --clobber
           curl -fsS --retry 3 -X POST "$REPOSITORY/-/sync/com.calmlens/calmlens-android/$VERSION"
           curl -fsS "$REPOSITORY/com/calmlens/calmlens-android/maven-metadata.xml" | grep -q "<version>$VERSION</version>"
+      # The `npm` environment accepts only release tags, so @calmlens/react-native publishes from
+      # a run of this workflow on the tag.
+      - name: Publish @calmlens/react-native from the tag
+        working-directory: .
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          if npm view "@calmlens/react-native@$VERSION" version 2>/dev/null | grep -q "$VERSION"; then
+            echo "@calmlens/react-native@$VERSION is already on npm"
+          else
+            gh workflow run release-java-sdk.yml --ref "$TAG"
+          fi
 
-  # @calmlens/react-native shows the Android library's views, so it releases with it, once the
-  # repository serves that version. npm trusted publishing for this workflow and the `npm`
-  # environment.
+  # @calmlens/react-native shows the Android library's views, so it releases with it, from a run on
+  # the release's tag once the repository serves that version. npm trusted publishing for this
+  # workflow and the `npm` environment, which accepts `java-sdk/v*` tags.
   react-native:
-    needs: [tag, publish]
-    if: needs.tag.outputs.tag != ''
+    if: startsWith(github.ref, 'refs/tags/java-sdk/v')
     runs-on: macos-26
     environment: npm
     permissions:
@@ -235,8 +248,6 @@ jobs:
         working-directory: react-native
     steps:
       - uses: actions/checkout@v6
-        with:
-          ref: ${{ needs.tag.outputs.tag }}
       - uses: actions/setup-node@v5
         with:
           node-version: 24
@@ -248,9 +259,11 @@ jobs:
       - run: npm install -g npm@11
       - run: bun install --frozen-lockfile --ignore-scripts
       - name: Check the package's version matches the tag
-        env:
-          TAG: ${{ needs.tag.outputs.tag }}
-        run: test "$TAG" = "java-sdk/v$(node -p 'require("./package.json").version')"
+        run: test "$GITHUB_REF_NAME" = "java-sdk/v$(node -p 'require("./package.json").version')"
+      - name: Require the Android library on the repository
+        run: |
+          VERSION=$(node -p 'require("./package.json").version')
+          curl -fsS -o /dev/null "https://maven.calmlens.com/com/calmlens/calmlens-android/$VERSION/calmlens-android-$VERSION.pom"
       # The pod builds the Swift package's sources, copied in by prepack; checked on macOS first.
       - name: Check the Swift sources build
         working-directory: .
