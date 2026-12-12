@@ -10759,38 +10759,6 @@
           },
           "expect": {
             "error": {
-              "code": "asset/not-found",
-              "status": 404,
-              "kind": "not-found"
-            }
-          }
-        },
-        {
-          "operation": "assets.delete",
-          "args": {
-            "assetId": {
-              "$ref": "binned.id"
-            },
-            "permanent": true
-          },
-          "expect": {
-            "error": {
-              "code": "auth/permission-denied",
-              "status": 403,
-              "kind": "permission-denied"
-            }
-          }
-        },
-        {
-          "operation": "assets.delete",
-          "args": {
-            "assetId": {
-              "$ref": "live.id"
-            },
-            "permanent": true
-          },
-          "expect": {
-            "error": {
               "code": "auth/permission-denied",
               "status": 403,
               "kind": "permission-denied"
@@ -21335,6 +21303,100 @@
             "cdn": {
               "status": 400,
               "code": "transform/invalid"
+            }
+          }
+        },
+        {
+          "operation": "cdn.serve",
+          "args": {
+            "assetId": {
+              "$ref": "public.id"
+            },
+            "resource": "rendered",
+            "transform": "background=000000a0,width=64"
+          },
+          "expect": {
+            "cdn": {
+              "status": 200
+            }
+          }
+        },
+        {
+          "operation": "cdn.serve",
+          "args": {
+            "assetId": {
+              "$ref": "public.id"
+            },
+            "resource": "rendered",
+            "transform": "background=zzzzzz,width=64"
+          },
+          "expect": {
+            "cdn": {
+              "status": 400,
+              "code": "transform-options/invalid"
+            }
+          }
+        },
+        {
+          "operation": "cdn.serve",
+          "args": {
+            "assetId": {
+              "$ref": "public.id"
+            },
+            "resource": "rendered",
+            "transform": "background=white"
+          },
+          "expect": {
+            "cdn": {
+              "status": 400,
+              "code": "transform-options/invalid"
+            }
+          }
+        },
+        {
+          "operation": "cdn.serve",
+          "args": {
+            "assetId": {
+              "$ref": "public.id"
+            },
+            "resource": "rendered",
+            "transform": "overlays.0.color=12345,overlays.0.text=Hi"
+          },
+          "expect": {
+            "cdn": {
+              "status": 400,
+              "code": "transform-options/invalid"
+            }
+          }
+        },
+        {
+          "operation": "cdn.serve",
+          "args": {
+            "assetId": {
+              "$ref": "public.id"
+            },
+            "resource": "rendered",
+            "transform": "overlays.0.color=ffffff,overlays.0.text=Café"
+          },
+          "expect": {
+            "cdn": {
+              "status": 200
+            }
+          }
+        },
+        {
+          "operation": "cdn.serve",
+          "args": {
+            "assetId": {
+              "$ref": "public.id"
+            },
+            "resource": "rendered",
+            "transform": "overlays.0.text=Łódź"
+          },
+          "expect": {
+            "cdn": {
+              "status": 400,
+              "code": "transform-options/invalid"
             }
           }
         },

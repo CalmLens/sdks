@@ -4002,13 +4002,12 @@ class MockCalmLensServerClient(CalmLensServerClient):
                     asset.update(edited, updatedAt=now)
         return {"batchId": batch_id, "status": "queued", "assetCount": len(assets)}
 
-    def _delete_or_trash(self, asset: dict[str, Any], batch_id: str | None = None,
-                         permanent: bool = False) -> dict[str, Any] | None:
+    def _delete_or_trash(self, asset: dict[str, Any], batch_id: str | None = None) -> dict[str, Any] | None:
         """Like the API (deleteOrTrashAsset): into the project's trash, with its child assets,
-        recording ``asset.trashed``; or for good, recording ``asset.deleted``, with ``permanent``
-        (from the trash or not) or when the project keeps no trash (``trashRetentionDays`` 0).
-        Returns the trashed asset, or ``None`` once it is deleted for good."""
-        if permanent or self._project_settings_view()["settings"]["trashRetentionDays"] == 0:
+        recording ``asset.trashed``; or for good, recording ``asset.deleted``, when the project keeps
+        no trash (``trashRetentionDays`` 0) or the asset is already in it. Returns the trashed asset,
+        or ``None`` once it is deleted for good."""
+        if asset.get("trashedAt") or self._project_settings_view()["settings"]["trashRetentionDays"] == 0:
             for asset_id in [asset["id"], *self._descendant_ids(asset)]:
                 self.image_storage.content.pop(asset_id, None)
                 self.database_storage.assets.pop(asset_id, None)
@@ -4481,16 +4480,14 @@ class MockCalmLensServerClient(CalmLensServerClient):
 
     def _import_comments(self, site_id: str, body: dict[str, Any]) -> dict[str, Any]:
         """``POST /sites/:siteId/comment-imports``, line by line in order, like CommentServerApi.ts:
-        a line imported before is skipped, or with ``update`` corrected (importedCommentChange); a
-        line with no text is a deleted placeholder; otherwise its thread is found by key (or created), and a
+        a line imported before is skipped; otherwise its thread is found by key (or created), and a
         reply whose parent isn't imported in that thread fails with ``comment/parent-not-found``.
         Each source author is a reader of the site for their ID, as if they had signed in with it,
         and so an author."""
-        _reject_unknown_keys(body, "", ("comments", "classify", "update"))
-        lines = _check_import_lines(body.get("comments", _ABSENT), self.now())
-        for flag in ("classify", "update"):
-            if flag in body and not isinstance(body[flag], bool):
-                raise _invalid_field("validation/invalid-type", flag, body[flag])
+        _reject_unknown_keys(body, "", ("comments", "classify"))
+        lines = _check_import_lines(body.get("comments", _ABSENT))
+        if "classify" in body and not isinstance(body["classify"], bool):
+            raise _invalid_field("validation/invalid-type", "classify", body["classify"])
         self._site(site_id)
         result: dict[str, Any] = {"imported": 0, "skipped": 0, "failed": []}
         for line in lines:
@@ -5218,12 +5215,28 @@ class MockCalmLensServerClient(CalmLensServerClient):
         self._mock_lenses[lens["identifier"]] = lens
         return lens
 
+    @staticmethod
+    def _check_lens_transform(transform: Any, path: str) -> None:
+        """Like the API's lens schema (``IMAGE_TRANSFORM_SCHEMA``), refuse a transform the CDN
+        couldn't draw: overlay text with a character the overlay fonts lack, or a colour that isn't
+        a hex colour or ``transparent``. ``path`` is the transform's field, such as ``transform``."""
+        if not isinstance(transform, Mapping):
+            return
+        for field in _transform_drawing_issues(transform):
+            value: Any = transform
+            for part in field.split("."):
+                value = value[int(part)] if isinstance(value, list) else value[part]
+            raise _invalid_field("validation/invalid-value", f"{path}.{field}", value)
+
     def _lenses_put(self, body: dict[str, Any], now: int) -> dict[str, Any]:
         lenses = body.get("lenses", _ABSENT)
         if not isinstance(lenses, list):
             raise _invalid_field("validation/invalid-type", "lenses", lenses)
         if not lenses:
             raise _invalid_field("validation/too-small", "lenses", lenses)
+        for index, definition in enumerate(lenses):
+            if isinstance(definition, Mapping):
+                self._check_lens_transform(definition.get("transform"), f"lenses.{index}.transform")
         return {"lenses": [copy.deepcopy(self._save_lens(definition, now)) for definition in body["lenses"]]}
 
     def _create_lens(self, body: dict[str, Any], now: int) -> dict[str, Any]:
@@ -5232,12 +5245,16 @@ class MockCalmLensServerClient(CalmLensServerClient):
             raise _invalid_field("validation/invalid-type", "identifier", identifier)
         if not identifier:
             raise _invalid_field("validation/too-small", "identifier", identifier)
+        self._check_lens_transform(body.get("transform"), "transform")
         if identifier in self._mock_lenses:
             raise _Failure(error_codes.LENS_IDENTIFIER_TAKEN, details={"identifier": identifier})
         return copy.deepcopy(self._save_lens(body, now))
 
     def _dispatch_lens(self, method: str, lens_id: str, body: dict[str, Any]) -> Any:
         """``/lenses/:lensId``: one of the project's lenses by ID."""
+        if method == "PATCH":
+            # Like the API, an update is checked against the schema before the lens is looked up.
+            self._check_lens_transform(body.get("transform"), "transform")
         lens = next((lens for lens in self._mock_lenses.values() if lens["id"] == lens_id), None)
         if lens is None:
             raise _Failure(error_codes.LENS_NOT_FOUND)

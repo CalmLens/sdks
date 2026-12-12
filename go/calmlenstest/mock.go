@@ -1648,8 +1648,6 @@ func operationsOf(method string, parts []string, q url.Values, body calmlens.JSO
 			return []string{"authors.export"}
 		case len(parts) == 5 && parts[2] == "authors" && parts[4] == "avatar":
 			return []string{"authors.deleteAvatar"}
-		case len(parts) == 5 && parts[2] == "authors" && parts[4] == "profile":
-			return []string{"authors.updateProfile"}
 		case len(parts) == 5 && parts[2] == "authors" && parts[4] == "sessions":
 			return []string{"authors.endSessions"}
 		case len(parts) == 4 && parts[2] == "authors" && method == "GET":
@@ -1853,7 +1851,7 @@ var mockOperations = []string{
 	"assets.batch", "text.classify", "cdn.serve", "cdn.getAssetInfo",
 	"events.list", "events.pages", "events.retrieveAsset", "folders.list", "folders.iterate", "folders.retrieve",
 	"folders.create", "folders.update", "folders.delete", "folders.move", "authors.list",
-	"authors.retrieve", "authors.update", "authors.delete", "authors.listSignals", "authors.export", "authors.deleteAvatar", "authors.updateProfile", "authors.endSessions", "sites.list", "sites.iterate",
+	"authors.retrieve", "authors.update", "authors.delete", "authors.listSignals", "authors.export", "authors.deleteAvatar", "authors.endSessions", "sites.list", "sites.iterate",
 	"sites.create", "sites.retrieve", "sites.update", "sites.delete", "sites.createPickerToken", "sites.importComments",
 	"sites.listAssets", "sites.listAuthors", "sites.listUploaders",
 	"domains.list", "domains.iterate", "domains.create", "domains.retrieve", "domains.update", "domains.delete",
@@ -2182,8 +2180,6 @@ func (m *MockServerClient) dispatch(method string, parts []string, q url.Values,
 				return nil, err
 			}
 			return m.toAuthor(author, m.authorStrikes()), nil
-		case len(parts) == 5 && parts[2] == "authors" && parts[4] == "profile" && method == "PATCH":
-			return m.updateAuthorProfile(parts[3], body)
 		case len(parts) == 5 && parts[2] == "authors" && parts[4] == "sessions" && method == "DELETE":
 			// The mock keeps no comments sessions, so there is none to end.
 			if _, err := m.findAuthor(parts[3]); err != nil {
@@ -2456,6 +2452,13 @@ func (m *MockServerClient) ensureLenses(body calmlens.JSON, now int64) (any, err
 		if !ok {
 			return nil, validation("validation/invalid-type", "lenses."+strconv.Itoa(index), value)
 		}
+		if err := checkLensTransform(definition, "lenses."+strconv.Itoa(index)+".transform"); err != nil {
+			return nil, err
+		}
+	}
+	result := []calmlens.JSON{}
+	for _, value := range definitions {
+		definition := value.(map[string]any)
 		old := m.lenses[text(definition["identifier"])]
 		if old == nil {
 			result = append(result, m.saveNewLens(definition, now))
@@ -5144,8 +5147,9 @@ func (m *MockServerClient) serve(req *http.Request, parts, escaped []string, hea
 	}
 	// Then the options, checked against the transform schema once the asset may be served.
 	if transform != nil {
+		// Then, as the CDN's validateTransformOptions, the colours and overlay text it can't draw.
 		unknownKeys, invalidKeys := contract.CheckTransformOptions(transform)
-		if keys := append(unknownKeys, invalidKeys...); len(keys) > 0 {
+		if keys := append(append(unknownKeys, invalidKeys...), refusedTransformValues(transform)...); len(keys) > 0 {
 			return errorBody(http.StatusBadRequest, calmlens.CodeTransformOptionsInvalid, "Invalid transform options: "+strings.Join(keys, ", "))
 		}
 	}
