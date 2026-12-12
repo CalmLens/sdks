@@ -1,0 +1,26 @@
+# One command, from this folder: `docker compose up -d`. Sign the bot in first with
+# `docker compose run --rm --service-ports authorize` (see README.md).
+services:
+  bot:
+    build:
+      context: ..
+      dockerfile: twitch/Dockerfile
+    env_file: .env
+    volumes:
+      - tokens:/data
+    restart: unless-stopped
+  authorize:
+    build:
+      context: ..
+      dockerfile: twitch/Dockerfile
+    env_file: .env
+    environment:
+      AUTHORIZE_HOST: 0.0.0.0
+    command: ["bun", "src/authorize.ts"]
+    ports:
+      - "3000:3000"
+    volumes:
+      - tokens:/data
+    profiles: ["authorize"]
+volumes:
+  tokens:
