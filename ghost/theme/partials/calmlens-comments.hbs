@@ -1,0 +1,48 @@
+{{!--
+  CalmLens Comments in place of Ghost's comments. In post.hbs (and page.hbs), replace {{comments}}
+  with {{> "calmlens-comments"}}, and add the two custom settings below to the theme's package.json
+  ("config" → "custom"), then set them under Settings → Design → Theme:
+
+    "calmlens_site_id": { "type": "text", "default": "" },
+    "calmlens_service_url": { "type": "text", "default": "" }
+
+  calmlens_site_id is the site's ID in the CalmLens portal (Comments → Sites). calmlens_service_url
+  is where calmlens-ghost runs, such as https://calmlens-ghost.example.com: it signs Ghost members
+  in to the comments. Without it, everyone comments as a guest.
+--}}
+{{#if comments}}
+{{#if @custom.calmlens_site_id}}
+<section class="calmlens-comments-area">
+    <link rel="stylesheet" href="https://cdn.calmlens.com/v1/embed/comments.css">
+    <calmlens-comments
+        site="{{@custom.calmlens_site_id}}"
+        thread="{{comment_id}}"
+        url="{{url absolute="true"}}"
+        page-title="{{title}}"
+        {{#if @member}}data-calmlens-service="{{@custom.calmlens_service_url}}"{{/if}}></calmlens-comments>
+    <script type="module" src="https://cdn.calmlens.com/v1/embed/comments.js"></script>
+    {{#if @member}}
+    {{#if @custom.calmlens_service_url}}
+    <script type="module">
+        // Signs the member in: Ghost gives their browser an identity token, which calmlens-ghost
+        // verifies with Ghost's public key and swaps for a CalmLens Comments token.
+        const element = document.querySelector("calmlens-comments[data-calmlens-service]");
+        const service = element?.dataset.calmlensService;
+        const identity = await fetch("{{@site.url}}/members/api/session", { credentials: "same-origin" });
+        if (service && identity.ok) {
+            const response = await fetch(`${service.replace(/\/+$/, "")}/comments/token`, {
+                method: "POST",
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify({ identity: await identity.text() }),
+            });
+            if (response.ok) {
+                const { token } = await response.json();
+                element.setAttribute("token", token);
+            }
+        }
+    </script>
+    {{/if}}
+    {{/if}}
+</section>
+{{/if}}
+{{/if}}
