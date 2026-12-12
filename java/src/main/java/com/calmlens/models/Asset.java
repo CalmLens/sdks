@@ -36,6 +36,7 @@ public final class Asset extends CalmLensObject {
   private String altText;
   private AutoTaggingStatus autoTaggingStatus;
   @Required private Visibility visibility;
+  private AssetBundle bundle;
   @Required private AssetUpload upload;
   @Required private AssetClassification classification;
   @Required private AssetContent content;
@@ -128,6 +129,12 @@ public final class Asset extends CalmLensObject {
 
   /** @return CDN visibility */
   public Visibility getVisibility() { return required(visibility, "visibility"); }
+
+  /**
+   * @return a bundle's state: whether it still takes parts, and until when; empty for every asset
+   *     that isn't a bundle
+   */
+  public Optional<AssetBundle> getBundle() { return Optional.ofNullable(bundle); }
 
   /** @return receipt of source content */
   public AssetUpload getUpload() { return required(upload, "upload"); }

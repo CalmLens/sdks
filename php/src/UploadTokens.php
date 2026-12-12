@@ -24,9 +24,12 @@ final class UploadTokens
      * Signs a token locally for `uploaderId`, optionally with an `externalId`, an `authorId` and an
      * `expiresIn` lifetime in seconds (1 to 3600, default 600). `expiresAt` is Unix milliseconds.
      * `authorId` is your ID for the person uploading: the uploaded asset gets it, so moderation
-     * counts it towards their strikes, and the browser can't name another author.
+     * counts it towards their strikes, and the browser can't name another author. `parentId` is an
+     * open bundle the upload joins as one of its parts: create the bundle on your server with
+     * `assets->create(['type' => 'bundle', 'name' => ...])`, sign a token for each part, and complete
+     * the bundle with `assets->completeBundle` once the browser has uploaded them.
      *
-     * @param array{uploaderId: string, externalId?: string, authorId?: string, expiresIn?: int} $params
+     * @param array{uploaderId: string, externalId?: string, authorId?: string, parentId?: string, expiresIn?: int} $params
      */
     public function sign(array $params): UploadToken
     {

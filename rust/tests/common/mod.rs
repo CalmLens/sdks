@@ -167,6 +167,8 @@ fn invoke_operation<'a>(
         "assets.requestReview" => call!(client.assets().request_review(input(options)?)),
         "assets.update" => call!(client.assets().update(input(options)?)),
         "assets.retry" => call!(client.assets().retry(input(options)?)),
+        "assets.completeBundle" => call!(client.assets().complete_bundle(input(options)?)),
+        "assets.createBundle" => call!(client.assets().create_bundle(input(options)?)),
         "assets.decide" => call!(client.assets().decide(input(options)?)),
         "assets.removeContent" => call!(client.assets().remove_content(input(options)?)),
         "assets.delete" => call!(client.assets().delete(input(options)?)),

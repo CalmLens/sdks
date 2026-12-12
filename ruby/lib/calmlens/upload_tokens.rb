@@ -28,6 +28,9 @@ module CalmLens
     # @option options [String] :author_id your ID for the person uploading (not empty): the uploaded
     #   asset gets it as its `author_id`, so moderation counts it towards their strikes, and the
     #   browser can't name another author
+    # @option options [String] :parent_id an open bundle the upload joins as one of its parts (not
+    #   empty). Create the bundle with {Assets#create} and `type: 'bundle'`, sign a token for each
+    #   part, and complete it with {Assets#complete_bundle} once the browser has uploaded them.
     # @option options [Integer] :expires_in lifetime in seconds, 1 to 3600 (default 600)
     # @return [SignedUploadToken] `token` and `expires_at` (milliseconds since the Unix epoch)
     def sign(**options)
@@ -54,10 +57,16 @@ module CalmLens
         raise Internal.invalid('authorId must be a non-empty string')
       end
 
+      parent_id = api['parentId']
+      if api.key?('parentId') && !(parent_id.is_a?(String) && !parent_id.empty?)
+        raise Internal.invalid('parentId must be a non-empty string')
+      end
+
       expires_at = now + (ttl * 1000)
       claims = { 'v' => 1, 'u' => uploader_id, 'k' => key_prefix(api_key), 'e' => expires_at, 'n' => nonce }
       claims['x'] = external_id if external_id
       claims['a'] = author_id if author_id
+      claims['p'] = parent_id if parent_id
       SignedUploadToken.new({ 'token' => seal(api_key, TOKEN_PREFIX, SIGNING_CONTEXT, claims), 'expiresAt' => expires_at })
     end
 

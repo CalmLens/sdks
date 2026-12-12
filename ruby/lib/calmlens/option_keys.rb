@@ -8,12 +8,13 @@ module CalmLens
     OPTION_KEYS = {
       'assets.batch' => %w[assetIds folderId metadata operation tags].freeze,
       'assets.classify' => %w[
-        authorId content context externalId externalUrl folderId isFinal metadata name overwrite part
-        processingOptions siteId sizeInBytes tags totalSizeInBytes uploaderId url visibility
+        authorId content context externalId externalUrl folderId isFinal metadata name overwrite parentId part
+        processingOptions siteId sizeInBytes tags totalSizeInBytes type uploaderId url visibility
       ].freeze,
+      'assets.completeBundle' => %w[assetId].freeze,
       'assets.create' => %w[
-        authorId content context externalId externalUrl folderId isFinal metadata name overwrite part
-        processingOptions siteId sizeInBytes tags totalSizeInBytes uploaderId url visibility
+        authorId content context externalId externalUrl folderId isFinal metadata name overwrite parentId part
+        processingOptions siteId sizeInBytes tags totalSizeInBytes type uploaderId url visibility
       ].freeze,
       'assets.decide' => %w[assetId categories confirmPurge decision note].freeze,
       'assets.delete' => %w[assetId permanent].freeze,
@@ -116,8 +117,8 @@ module CalmLens
       'sites.retrieve' => %w[siteId].freeze,
       'sites.update' => %w[comments defaultFolderId humanCheck name nativeApps origins revision siteId theme].freeze,
       'text.classify' => %w[
-        authorId context externalId externalUrl folderId metadata name overwrite processingOptions siteId tags
-        text uploaderId visibility
+        authorId context externalId externalUrl folderId metadata name overwrite parentId processingOptions
+        siteId tags text uploaderId visibility
       ].freeze,
       'uploaders.delete' => %w[uploaderId].freeze,
       'uploaders.each' => %w[cursor pageSize siteId sort].freeze,
@@ -130,12 +131,12 @@ module CalmLens
     NULLABLE_OPTION_KEYS = {
       'assets.batch' => %w[folderId].freeze,
       'assets.classify' => %w[
-        authorId context externalId folderId metadata overwrite processingOptions siteId tags uploaderId
-        visibility
+        authorId context externalId folderId metadata overwrite parentId processingOptions siteId tags
+        uploaderId visibility
       ].freeze,
       'assets.create' => %w[
-        authorId context externalId folderId metadata overwrite processingOptions siteId tags uploaderId
-        visibility
+        authorId context externalId folderId metadata overwrite parentId processingOptions siteId tags
+        uploaderId visibility
       ].freeze,
       'assets.each' => %w[filter].freeze,
       'assets.list' => %w[filter].freeze,
@@ -156,8 +157,8 @@ module CalmLens
       'sites.listAssets' => %w[filter].freeze,
       'sites.update' => %w[defaultFolderId].freeze,
       'text.classify' => %w[
-        authorId context externalId folderId metadata overwrite processingOptions siteId tags uploaderId
-        visibility
+        authorId context externalId folderId metadata overwrite parentId processingOptions siteId tags
+        uploaderId visibility
       ].freeze
     }.freeze
 

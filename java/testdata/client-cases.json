@@ -179,6 +179,7 @@
             "altText": null,
             "autoTaggingStatus": null,
             "visibility": "public",
+            "bundle": null,
             "sequence": 0
           },
           "headers": {
@@ -258,6 +259,7 @@
               "altText": null,
               "autoTaggingStatus": null,
               "visibility": "public",
+              "bundle": null,
               "sequence": 0
             }
           }
@@ -359,6 +361,7 @@
             "altText": null,
             "autoTaggingStatus": null,
             "visibility": "public",
+            "bundle": null,
             "sequence": 0
           },
           "headers": {
@@ -432,6 +435,7 @@
             "altText": null,
             "autoTaggingStatus": null,
             "visibility": "public",
+            "bundle": null,
             "sequence": 0
           },
           "headers": {
@@ -520,6 +524,7 @@
               "altText": null,
               "autoTaggingStatus": null,
               "visibility": "public",
+              "bundle": null,
               "sequence": 0
             }
           }
@@ -599,6 +604,7 @@
               "altText": null,
               "autoTaggingStatus": null,
               "visibility": "public",
+              "bundle": null,
               "sequence": 0
             }
           }
@@ -1003,6 +1009,7 @@
             "altText": null,
             "autoTaggingStatus": null,
             "visibility": "public",
+            "bundle": null,
             "sequence": 0
           },
           "headers": {
@@ -1085,6 +1092,7 @@
               "altText": null,
               "autoTaggingStatus": null,
               "visibility": "public",
+              "bundle": null,
               "sequence": 0
             }
           }
@@ -1206,6 +1214,7 @@
             "altText": null,
             "autoTaggingStatus": null,
             "visibility": "public",
+            "bundle": null,
             "sequence": 0
           },
           "headers": {
@@ -1279,6 +1288,7 @@
             "altText": null,
             "autoTaggingStatus": null,
             "visibility": "public",
+            "bundle": null,
             "sequence": 0
           },
           "headers": {
@@ -1517,6 +1527,7 @@
                 "altText": null,
                 "autoTaggingStatus": null,
                 "visibility": "public",
+                "bundle": null,
                 "sequence": 0
               }
             ],
@@ -1606,6 +1617,7 @@
                   "altText": null,
                   "autoTaggingStatus": null,
                   "visibility": "public",
+                  "bundle": null,
                   "sequence": 0
                 }
               ],
@@ -1773,6 +1785,7 @@
             "altText": null,
             "autoTaggingStatus": null,
             "visibility": "public",
+            "bundle": null,
             "sequence": 0
           },
           "headers": {
@@ -1846,6 +1859,7 @@
             "altText": null,
             "autoTaggingStatus": null,
             "visibility": "public",
+            "bundle": null,
             "sequence": 0
           },
           "headers": {
@@ -1926,6 +1940,7 @@
               "altText": null,
               "autoTaggingStatus": null,
               "visibility": "public",
+              "bundle": null,
               "sequence": 0
             },
             "lastResponse": {
@@ -2013,6 +2028,7 @@
               "altText": null,
               "autoTaggingStatus": null,
               "visibility": "public",
+              "bundle": null,
               "sequence": 0
             },
             "lastResponse": {
@@ -2152,6 +2168,7 @@
             "altText": null,
             "autoTaggingStatus": null,
             "visibility": "public",
+            "bundle": null,
             "sequence": 0
           },
           "headers": {
@@ -2231,6 +2248,7 @@
               "altText": null,
               "autoTaggingStatus": null,
               "visibility": "public",
+              "bundle": null,
               "sequence": 0
             }
           }
@@ -2492,6 +2510,7 @@
             "altText": null,
             "autoTaggingStatus": null,
             "visibility": "public",
+            "bundle": null,
             "sequence": 0
           },
           "headers": {
@@ -2571,6 +2590,7 @@
               "altText": null,
               "autoTaggingStatus": null,
               "visibility": "public",
+              "bundle": null,
               "sequence": 0
             }
           }
@@ -2675,6 +2695,7 @@
             "altText": null,
             "autoTaggingStatus": null,
             "visibility": "public",
+            "bundle": null,
             "sequence": 0
           },
           "headers": {
@@ -2754,6 +2775,7 @@
               "altText": null,
               "autoTaggingStatus": null,
               "visibility": "public",
+              "bundle": null,
               "sequence": 0
             }
           }
@@ -2916,6 +2938,7 @@
             "altText": null,
             "autoTaggingStatus": null,
             "visibility": "public",
+            "bundle": null,
             "sequence": 0
           },
           "headers": {
@@ -2995,6 +3018,7 @@
               "altText": null,
               "autoTaggingStatus": null,
               "visibility": "public",
+              "bundle": null,
               "sequence": 0
             }
           }
@@ -3770,6 +3794,7 @@
             "altText": null,
             "autoTaggingStatus": null,
             "visibility": "public",
+            "bundle": null,
             "sequence": 0
           },
           "headers": {
@@ -3879,6 +3904,7 @@
               "altText": null,
               "autoTaggingStatus": null,
               "visibility": "public",
+              "bundle": null,
               "sequence": 0
             }
           }
@@ -3931,6 +3957,704 @@
             "externalUrl": "https://example.test/posts/1",
             "folderId": "folder-1",
             "uploaderId": "preset-1",
+            "content": {
+              "plainText": "hello",
+              "type": "text/plain"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "createBundle creates the bundle, uploads each part into it and completes it",
+      "area": "uploads",
+      "responses": [
+        {
+          "status": 200,
+          "body": {
+            "id": "bundle-1",
+            "name": "bundle-1.txt",
+            "createdAt": 1760000000000,
+            "content": {
+              "status": "stored",
+              "removalReason": null,
+              "updatedAt": null,
+              "safetyHold": null,
+              "format": null,
+              "extension": null,
+              "sizeInBytes": null,
+              "checksums": null,
+              "width": null,
+              "height": null,
+              "durationSeconds": null,
+              "pageCount": null,
+              "perceptualHash": null,
+              "perceptualHashQuality": null,
+              "metadata": null,
+              "extractedText": null,
+              "rendered": null,
+              "hls": null,
+              "captions": null,
+              "preview": null
+            },
+            "upload": {
+              "status": "completed",
+              "updatedAt": null,
+              "partsReceived": null
+            },
+            "classification": {
+              "status": "queued",
+              "moderation": {
+                "decision": null,
+                "flaggedCategories": [],
+                "regions": [],
+                "history": [],
+                "decidedBy": null,
+                "automated": null,
+                "review": null,
+                "pendingReview": null,
+                "raw": null,
+                "timeline": null
+              },
+              "failureReason": null,
+              "updatedAt": null,
+              "completedAt": null,
+              "progress": null,
+              "testInput": false,
+              "ocr": null,
+              "personDetection": null,
+              "faceDetection": null,
+              "linkDetection": null
+            },
+            "type": "bundle",
+            "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+            "parentPages": [],
+            "metadata": [],
+            "tags": [],
+            "autoTags": [],
+            "altText": null,
+            "autoTaggingStatus": null,
+            "visibility": "public",
+            "bundle": null,
+            "sequence": 0
+          },
+          "headers": {
+            "x-request-id": "req-1",
+            "content-type": "application/json"
+          }
+        },
+        {
+          "status": 200,
+          "body": {
+            "id": "part-1",
+            "name": "part-1.txt",
+            "createdAt": 1760000000000,
+            "content": {
+              "status": "stored",
+              "removalReason": null,
+              "updatedAt": null,
+              "safetyHold": null,
+              "format": null,
+              "extension": null,
+              "sizeInBytes": null,
+              "checksums": null,
+              "width": null,
+              "height": null,
+              "durationSeconds": null,
+              "pageCount": null,
+              "perceptualHash": null,
+              "perceptualHashQuality": null,
+              "metadata": null,
+              "extractedText": null,
+              "rendered": null,
+              "hls": null,
+              "captions": null,
+              "preview": null
+            },
+            "upload": {
+              "status": "completed",
+              "updatedAt": null,
+              "partsReceived": null
+            },
+            "classification": {
+              "status": "processing",
+              "moderation": {
+                "decision": null,
+                "flaggedCategories": [],
+                "regions": [],
+                "history": [],
+                "decidedBy": null,
+                "automated": null,
+                "review": null,
+                "pendingReview": null,
+                "raw": null,
+                "timeline": null
+              },
+              "failureReason": null,
+              "updatedAt": null,
+              "completedAt": null,
+              "progress": null,
+              "testInput": false,
+              "ocr": null,
+              "personDetection": null,
+              "faceDetection": null,
+              "linkDetection": null
+            },
+            "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+            "type": "image",
+            "parentPages": [],
+            "metadata": [],
+            "tags": [],
+            "autoTags": [],
+            "altText": null,
+            "autoTaggingStatus": null,
+            "visibility": "public",
+            "bundle": null,
+            "sequence": 0
+          },
+          "headers": {
+            "x-request-id": "req-2",
+            "content-type": "application/json"
+          }
+        },
+        {
+          "status": 200,
+          "body": {
+            "id": "part-2",
+            "name": "part-2.txt",
+            "createdAt": 1760000000000,
+            "content": {
+              "status": "stored",
+              "removalReason": null,
+              "updatedAt": null,
+              "safetyHold": null,
+              "format": null,
+              "extension": null,
+              "sizeInBytes": null,
+              "checksums": null,
+              "width": null,
+              "height": null,
+              "durationSeconds": null,
+              "pageCount": null,
+              "perceptualHash": null,
+              "perceptualHashQuality": null,
+              "metadata": null,
+              "extractedText": null,
+              "rendered": null,
+              "hls": null,
+              "captions": null,
+              "preview": null
+            },
+            "upload": {
+              "status": "completed",
+              "updatedAt": null,
+              "partsReceived": null
+            },
+            "classification": {
+              "status": "processing",
+              "moderation": {
+                "decision": null,
+                "flaggedCategories": [],
+                "regions": [],
+                "history": [],
+                "decidedBy": null,
+                "automated": null,
+                "review": null,
+                "pendingReview": null,
+                "raw": null,
+                "timeline": null
+              },
+              "failureReason": null,
+              "updatedAt": null,
+              "completedAt": null,
+              "progress": null,
+              "testInput": false,
+              "ocr": null,
+              "personDetection": null,
+              "faceDetection": null,
+              "linkDetection": null
+            },
+            "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+            "type": "image",
+            "parentPages": [],
+            "metadata": [],
+            "tags": [],
+            "autoTags": [],
+            "altText": null,
+            "autoTaggingStatus": null,
+            "visibility": "public",
+            "bundle": null,
+            "sequence": 0
+          },
+          "headers": {
+            "x-request-id": "req-3",
+            "content-type": "application/json"
+          }
+        },
+        {
+          "status": 200,
+          "body": {
+            "id": "bundle-1",
+            "name": "bundle-1.txt",
+            "createdAt": 1760000000000,
+            "content": {
+              "status": "stored",
+              "removalReason": null,
+              "updatedAt": null,
+              "safetyHold": null,
+              "format": null,
+              "extension": null,
+              "sizeInBytes": null,
+              "checksums": null,
+              "width": null,
+              "height": null,
+              "durationSeconds": null,
+              "pageCount": null,
+              "perceptualHash": null,
+              "perceptualHashQuality": null,
+              "metadata": null,
+              "extractedText": null,
+              "rendered": null,
+              "hls": null,
+              "captions": null,
+              "preview": null
+            },
+            "upload": {
+              "status": "completed",
+              "updatedAt": null,
+              "partsReceived": null
+            },
+            "classification": {
+              "status": "processing",
+              "moderation": {
+                "decision": null,
+                "flaggedCategories": [],
+                "regions": [],
+                "history": [],
+                "decidedBy": null,
+                "automated": null,
+                "review": null,
+                "pendingReview": null,
+                "raw": null,
+                "timeline": null
+              },
+              "failureReason": null,
+              "updatedAt": null,
+              "completedAt": null,
+              "progress": null,
+              "testInput": false,
+              "ocr": null,
+              "personDetection": null,
+              "faceDetection": null,
+              "linkDetection": null
+            },
+            "type": "bundle",
+            "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+            "parentPages": [],
+            "metadata": [],
+            "tags": [],
+            "autoTags": [],
+            "altText": null,
+            "autoTaggingStatus": null,
+            "visibility": "public",
+            "bundle": null,
+            "sequence": 0
+          },
+          "headers": {
+            "x-request-id": "req-4",
+            "content-type": "application/json"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "operation": "assets.createBundle",
+          "args": {
+            "name": "Post",
+            "authorId": "user-7",
+            "idempotencyKey": "post-1",
+            "parts": [
+              {
+                "name": "caption.txt",
+                "content": {
+                  "plainText": "hello",
+                  "type": "text/plain"
+                }
+              },
+              {
+                "name": "photo.png",
+                "content": {
+                  "base64": "aGVsbG8=",
+                  "type": "image/png"
+                }
+              }
+            ]
+          },
+          "expect": {
+            "result": {
+              "id": "bundle-1",
+              "name": "bundle-1.txt",
+              "createdAt": 1760000000000,
+              "content": {
+                "status": "stored",
+                "removalReason": null,
+                "updatedAt": null,
+                "safetyHold": null,
+                "format": null,
+                "extension": null,
+                "sizeInBytes": null,
+                "checksums": null,
+                "width": null,
+                "height": null,
+                "durationSeconds": null,
+                "pageCount": null,
+                "perceptualHash": null,
+                "perceptualHashQuality": null,
+                "metadata": null,
+                "extractedText": null,
+                "rendered": null,
+                "hls": null,
+                "captions": null,
+                "preview": null
+              },
+              "upload": {
+                "status": "completed",
+                "updatedAt": null,
+                "partsReceived": null
+              },
+              "classification": {
+                "status": "processing",
+                "moderation": {
+                  "decision": null,
+                  "flaggedCategories": [],
+                  "regions": [],
+                  "history": [],
+                  "decidedBy": null,
+                  "automated": null,
+                  "review": null,
+                  "pendingReview": null,
+                  "raw": null,
+                  "timeline": null
+                },
+                "failureReason": null,
+                "updatedAt": null,
+                "completedAt": null,
+                "progress": null,
+                "testInput": false,
+                "ocr": null,
+                "personDetection": null,
+                "faceDetection": null,
+                "linkDetection": null
+              },
+              "type": "bundle",
+              "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+              "parentPages": [],
+              "metadata": [],
+              "tags": [],
+              "autoTags": [],
+              "altText": null,
+              "autoTaggingStatus": null,
+              "visibility": "public",
+              "bundle": null,
+              "sequence": 0
+            }
+          }
+        }
+      ],
+      "requests": [
+        {
+          "method": "POST",
+          "origin": "https://api.calmlens.com",
+          "path": "/v1/projects/project-1/assets",
+          "rawQuery": "wait=false",
+          "query": [
+            [
+              "wait",
+              "false"
+            ]
+          ],
+          "headers": {
+            "idempotency-key": "post-1:bundle",
+            "accept": "application/json",
+            "x-calmlens-upload": {
+              "$absent": true
+            },
+            "content-type": "application/json"
+          },
+          "body": {
+            "name": "Post",
+            "authorId": "user-7",
+            "type": "bundle"
+          }
+        },
+        {
+          "method": "POST",
+          "origin": "https://api.calmlens.com",
+          "path": "/v1/projects/project-1/assets",
+          "rawQuery": "wait=false",
+          "query": [
+            [
+              "wait",
+              "false"
+            ]
+          ],
+          "headers": {
+            "idempotency-key": "post-1:part-1",
+            "accept": "application/json",
+            "x-calmlens-upload": {
+              "$absent": true
+            },
+            "content-type": "application/json"
+          },
+          "body": {
+            "name": "caption.txt",
+            "parentId": "bundle-1",
+            "content": {
+              "plainText": "hello",
+              "type": "text/plain"
+            }
+          }
+        },
+        {
+          "method": "POST",
+          "origin": "https://api.calmlens.com",
+          "path": "/v1/projects/project-1/assets",
+          "rawQuery": "wait=false&contentType=image%2Fpng&sizeInBytes=5",
+          "query": [
+            [
+              "wait",
+              "false"
+            ],
+            [
+              "contentType",
+              "image/png"
+            ],
+            [
+              "sizeInBytes",
+              "5"
+            ]
+          ],
+          "headers": {
+            "idempotency-key": "post-1:part-2",
+            "accept": "application/json",
+            "x-calmlens-upload": "content",
+            "content-type": {
+              "$regex": "^multipart/form-data; ?boundary="
+            }
+          },
+          "form": {
+            "options": {
+              "name": "photo.png",
+              "parentId": "bundle-1"
+            },
+            "file": {
+              "contentType": "image/png",
+              "bodyLength": 5,
+              "bodySha256": "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824",
+              "bodyBase64": "aGVsbG8="
+            }
+          }
+        },
+        {
+          "method": "POST",
+          "origin": "https://api.calmlens.com",
+          "path": "/v1/assets/bundle-1/complete",
+          "rawQuery": "",
+          "query": [],
+          "headers": {
+            "idempotency-key": "post-1:complete",
+            "accept": "application/json",
+            "x-calmlens-upload": {
+              "$absent": true
+            },
+            "content-type": {
+              "$absent": true
+            }
+          },
+          "body": null
+        }
+      ]
+    },
+    {
+      "name": "createBundle stops at a part the API refuses, without completing the bundle",
+      "area": "uploads",
+      "responses": [
+        {
+          "status": 200,
+          "body": {
+            "id": "bundle-1",
+            "name": "bundle-1.txt",
+            "createdAt": 1760000000000,
+            "content": {
+              "status": "stored",
+              "removalReason": null,
+              "updatedAt": null,
+              "safetyHold": null,
+              "format": null,
+              "extension": null,
+              "sizeInBytes": null,
+              "checksums": null,
+              "width": null,
+              "height": null,
+              "durationSeconds": null,
+              "pageCount": null,
+              "perceptualHash": null,
+              "perceptualHashQuality": null,
+              "metadata": null,
+              "extractedText": null,
+              "rendered": null,
+              "hls": null,
+              "captions": null,
+              "preview": null
+            },
+            "upload": {
+              "status": "completed",
+              "updatedAt": null,
+              "partsReceived": null
+            },
+            "classification": {
+              "status": "completed",
+              "moderation": {
+                "decision": "allowed",
+                "flaggedCategories": [],
+                "regions": [],
+                "history": [],
+                "decidedBy": null,
+                "automated": null,
+                "review": null,
+                "pendingReview": null,
+                "raw": null,
+                "timeline": null
+              },
+              "failureReason": null,
+              "updatedAt": null,
+              "completedAt": null,
+              "progress": null,
+              "testInput": false,
+              "ocr": null,
+              "personDetection": null,
+              "faceDetection": null,
+              "linkDetection": null
+            },
+            "type": "bundle",
+            "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+            "parentPages": [],
+            "metadata": [],
+            "tags": [],
+            "autoTags": [],
+            "altText": null,
+            "autoTaggingStatus": null,
+            "visibility": "public",
+            "bundle": null,
+            "sequence": 0
+          },
+          "headers": {
+            "x-request-id": "req-1",
+            "content-type": "application/json"
+          }
+        },
+        {
+          "status": 409,
+          "body": {
+            "code": "bundle/closed",
+            "message": "The bundle is no longer open: it was completed, or it expired because it wasn't completed in time. `details.status` says which. Create a new bundle for these parts.",
+            "requestId": "req-1",
+            "details": {
+              "status": "expired"
+            }
+          },
+          "headers": {
+            "x-request-id": "req-1",
+            "content-type": "application/json"
+          }
+        }
+      ],
+      "steps": [
+        {
+          "operation": "assets.createBundle",
+          "args": {
+            "name": "Post",
+            "parts": [
+              {
+                "name": "caption.txt",
+                "content": {
+                  "plainText": "hello",
+                  "type": "text/plain"
+                }
+              },
+              {
+                "name": "late.txt",
+                "content": {
+                  "plainText": "hello",
+                  "type": "text/plain"
+                }
+              }
+            ]
+          },
+          "expect": {
+            "error": {
+              "code": "bundle/closed",
+              "status": 409,
+              "requestId": "req-1",
+              "retryAfter": null,
+              "details": {
+                "status": "expired"
+              }
+            }
+          }
+        }
+      ],
+      "requests": [
+        {
+          "method": "POST",
+          "origin": "https://api.calmlens.com",
+          "path": "/v1/projects/project-1/assets",
+          "rawQuery": "wait=false",
+          "query": [
+            [
+              "wait",
+              "false"
+            ]
+          ],
+          "headers": {
+            "idempotency-key": {
+              "$uuid": "generated-1"
+            },
+            "accept": "application/json",
+            "x-calmlens-upload": {
+              "$absent": true
+            },
+            "content-type": "application/json"
+          },
+          "body": {
+            "name": "Post",
+            "type": "bundle"
+          }
+        },
+        {
+          "method": "POST",
+          "origin": "https://api.calmlens.com",
+          "path": "/v1/projects/project-1/assets",
+          "rawQuery": "wait=false",
+          "query": [
+            [
+              "wait",
+              "false"
+            ]
+          ],
+          "headers": {
+            "idempotency-key": {
+              "$uuid": "generated-2"
+            },
+            "accept": "application/json",
+            "x-calmlens-upload": {
+              "$absent": true
+            },
+            "content-type": "application/json"
+          },
+          "body": {
+            "name": "caption.txt",
+            "parentId": "bundle-1",
             "content": {
               "plainText": "hello",
               "type": "text/plain"
@@ -4009,6 +4733,7 @@
             "altText": null,
             "autoTaggingStatus": null,
             "visibility": "public",
+            "bundle": null,
             "sequence": 0
           },
           "headers": {
@@ -4092,6 +4817,7 @@
               "altText": null,
               "autoTaggingStatus": null,
               "visibility": "public",
+              "bundle": null,
               "sequence": 0
             }
           }
@@ -4199,6 +4925,7 @@
             "altText": null,
             "autoTaggingStatus": null,
             "visibility": "public",
+            "bundle": null,
             "sequence": 0
           },
           "headers": {
@@ -4315,6 +5042,7 @@
               "altText": null,
               "autoTaggingStatus": null,
               "visibility": "public",
+              "bundle": null,
               "sequence": 0
             }
           }
@@ -4462,6 +5190,7 @@
             "altText": null,
             "autoTaggingStatus": null,
             "visibility": "public",
+            "bundle": null,
             "sequence": 0
           },
           "headers": {
@@ -4545,6 +5274,7 @@
               "altText": null,
               "autoTaggingStatus": null,
               "visibility": "public",
+              "bundle": null,
               "sequence": 0
             }
           }
@@ -4664,6 +5394,7 @@
             "altText": null,
             "autoTaggingStatus": null,
             "visibility": "public",
+            "bundle": null,
             "sequence": 0
           },
           "headers": {
@@ -4749,6 +5480,7 @@
               "altText": null,
               "autoTaggingStatus": null,
               "visibility": "public",
+              "bundle": null,
               "sequence": 0
             }
           }
@@ -4868,6 +5600,7 @@
             "altText": null,
             "autoTaggingStatus": null,
             "visibility": "public",
+            "bundle": null,
             "sequence": 0
           },
           "headers": {
@@ -4954,6 +5687,7 @@
               "altText": null,
               "autoTaggingStatus": null,
               "visibility": "public",
+              "bundle": null,
               "sequence": 0
             }
           }
@@ -5073,6 +5807,7 @@
             "altText": null,
             "autoTaggingStatus": null,
             "visibility": "public",
+            "bundle": null,
             "sequence": 0
           },
           "headers": {
@@ -5158,6 +5893,7 @@
               "altText": null,
               "autoTaggingStatus": null,
               "visibility": "public",
+              "bundle": null,
               "sequence": 0
             }
           }
@@ -5273,6 +6009,7 @@
             "altText": null,
             "autoTaggingStatus": null,
             "visibility": "public",
+            "bundle": null,
             "sequence": 0
           },
           "headers": {
@@ -5357,6 +6094,7 @@
               "altText": null,
               "autoTaggingStatus": null,
               "visibility": "public",
+              "bundle": null,
               "sequence": 0
             }
           }
@@ -5464,6 +6202,7 @@
             "altText": null,
             "autoTaggingStatus": null,
             "visibility": "public",
+            "bundle": null,
             "sequence": 0
           },
           "headers": {
@@ -5564,6 +6303,7 @@
               "altText": null,
               "autoTaggingStatus": null,
               "visibility": "public",
+              "bundle": null,
               "sequence": 0
             }
           }
@@ -5685,6 +6425,7 @@
             "altText": null,
             "autoTaggingStatus": null,
             "visibility": "public",
+            "bundle": null,
             "sequence": 0
           },
           "headers": {
@@ -5765,6 +6506,7 @@
               "altText": null,
               "autoTaggingStatus": null,
               "visibility": "public",
+              "bundle": null,
               "sequence": 0
             }
           }
@@ -5869,6 +6611,7 @@
             "altText": null,
             "autoTaggingStatus": null,
             "visibility": "public",
+            "bundle": null,
             "sequence": 0
           },
           "headers": {
@@ -5961,6 +6704,7 @@
               "altText": null,
               "autoTaggingStatus": null,
               "visibility": "public",
+              "bundle": null,
               "sequence": 0
             }
           }
@@ -6090,6 +6834,7 @@
             "altText": null,
             "autoTaggingStatus": null,
             "visibility": "public",
+            "bundle": null,
             "sequence": 0
           },
           "headers": {
@@ -6174,6 +6919,7 @@
               "altText": null,
               "autoTaggingStatus": null,
               "visibility": "public",
+              "bundle": null,
               "sequence": 0
             }
           }
@@ -6301,6 +7047,7 @@
             "altText": null,
             "autoTaggingStatus": null,
             "visibility": "public",
+            "bundle": null,
             "sequence": 0
           },
           "headers": {
@@ -6392,6 +7139,7 @@
               "altText": null,
               "autoTaggingStatus": null,
               "visibility": "public",
+              "bundle": null,
               "sequence": 0
             }
           }
@@ -6501,6 +7249,7 @@
             "altText": null,
             "autoTaggingStatus": null,
             "visibility": "public",
+            "bundle": null,
             "sequence": 0
           },
           "headers": {
@@ -6587,6 +7336,7 @@
               "altText": null,
               "autoTaggingStatus": null,
               "visibility": "public",
+              "bundle": null,
               "sequence": 0
             }
           }
@@ -6695,6 +7445,7 @@
             "altText": null,
             "autoTaggingStatus": null,
             "visibility": "public",
+            "bundle": null,
             "sequence": 0
           },
           "headers": {
@@ -6780,6 +7531,7 @@
               "altText": null,
               "autoTaggingStatus": null,
               "visibility": "public",
+              "bundle": null,
               "sequence": 0
             }
           }
@@ -6891,6 +7643,7 @@
             "altText": null,
             "autoTaggingStatus": null,
             "visibility": "public",
+            "bundle": null,
             "sequence": 0
           },
           "headers": {
@@ -6964,6 +7717,7 @@
             "altText": null,
             "autoTaggingStatus": null,
             "visibility": "public",
+            "bundle": null,
             "sequence": 0
           },
           "headers": {
@@ -7037,6 +7791,7 @@
             "altText": null,
             "autoTaggingStatus": null,
             "visibility": "public",
+            "bundle": null,
             "sequence": 0
           },
           "headers": {
@@ -7126,6 +7881,7 @@
               "altText": null,
               "autoTaggingStatus": null,
               "visibility": "public",
+              "bundle": null,
               "sequence": 0
             }
           }
@@ -7340,6 +8096,7 @@
             "altText": null,
             "autoTaggingStatus": null,
             "visibility": "public",
+            "bundle": null,
             "sequence": 0
           },
           "headers": {
@@ -7426,6 +8183,7 @@
             "altText": null,
             "autoTaggingStatus": null,
             "visibility": "public",
+            "bundle": null,
             "sequence": 0
           },
           "headers": {
@@ -7515,6 +8273,7 @@
               "altText": null,
               "autoTaggingStatus": null,
               "visibility": "public",
+              "bundle": null,
               "sequence": 0
             }
           }
@@ -7758,6 +8517,7 @@
             "altText": null,
             "autoTaggingStatus": null,
             "visibility": "public",
+            "bundle": null,
             "sequence": 0
           },
           "headers": {
@@ -7831,6 +8591,7 @@
             "altText": null,
             "autoTaggingStatus": null,
             "visibility": "public",
+            "bundle": null,
             "sequence": 0
           },
           "headers": {
@@ -7904,6 +8665,7 @@
             "altText": null,
             "autoTaggingStatus": null,
             "visibility": "public",
+            "bundle": null,
             "sequence": 0
           },
           "headers": {
@@ -7977,6 +8739,7 @@
             "altText": null,
             "autoTaggingStatus": null,
             "visibility": "public",
+            "bundle": null,
             "sequence": 0
           },
           "headers": {
@@ -8066,6 +8829,7 @@
               "altText": null,
               "autoTaggingStatus": null,
               "visibility": "public",
+              "bundle": null,
               "sequence": 0
             }
           }
@@ -8478,6 +9242,7 @@
             "altText": null,
             "autoTaggingStatus": null,
             "visibility": "public",
+            "bundle": null,
             "sequence": 0
           },
           "headers": {
@@ -8575,6 +9340,7 @@
               "altText": null,
               "autoTaggingStatus": null,
               "visibility": "public",
+              "bundle": null,
               "sequence": 0
             }
           }
@@ -8696,6 +9462,7 @@
             "altText": null,
             "autoTaggingStatus": null,
             "visibility": "public",
+            "bundle": null,
             "sequence": 0
           },
           "headers": {
@@ -8775,6 +9542,7 @@
               "altText": null,
               "autoTaggingStatus": null,
               "visibility": "public",
+              "bundle": null,
               "sequence": 0
             }
           }
@@ -9277,6 +10045,7 @@
             "altText": null,
             "autoTaggingStatus": null,
             "visibility": "public",
+            "bundle": null,
             "sequence": 0
           },
           "headers": {
@@ -9356,6 +10125,7 @@
               "altText": null,
               "autoTaggingStatus": null,
               "visibility": "public",
+              "bundle": null,
               "sequence": 0
             }
           }
@@ -9846,6 +10616,7 @@
             "altText": null,
             "autoTaggingStatus": null,
             "visibility": "public",
+            "bundle": null,
             "sequence": 0
           },
           "headers": {
@@ -9939,6 +10710,7 @@
               "altText": null,
               "autoTaggingStatus": null,
               "visibility": "public",
+              "bundle": null,
               "sequence": 0
             }
           }
@@ -10050,6 +10822,7 @@
             "altText": null,
             "autoTaggingStatus": null,
             "visibility": "public",
+            "bundle": null,
             "sequence": 0
           },
           "headers": {
@@ -10130,6 +10903,7 @@
               "altText": null,
               "autoTaggingStatus": null,
               "visibility": "public",
+              "bundle": null,
               "sequence": 0
             }
           }
@@ -10677,6 +11451,7 @@
             "altText": null,
             "autoTaggingStatus": null,
             "visibility": "public",
+            "bundle": null,
             "sequence": 0
           },
           "headers": {
@@ -10756,6 +11531,7 @@
               "altText": null,
               "autoTaggingStatus": null,
               "visibility": "public",
+              "bundle": null,
               "sequence": 0
             }
           }
@@ -10917,6 +11693,7 @@
             "altText": null,
             "autoTaggingStatus": null,
             "visibility": "public",
+            "bundle": null,
             "sequence": 0
           },
           "headers": {
@@ -10996,6 +11773,7 @@
               "altText": null,
               "autoTaggingStatus": null,
               "visibility": "public",
+              "bundle": null,
               "sequence": 0
             }
           }
@@ -11264,6 +12042,7 @@
             "altText": null,
             "autoTaggingStatus": null,
             "visibility": "public",
+            "bundle": null,
             "sequence": 0
           },
           "headers": {
@@ -11346,6 +12125,7 @@
             "altText": null,
             "autoTaggingStatus": null,
             "visibility": "public",
+            "bundle": null,
             "sequence": 0
           },
           "headers": {
@@ -11435,6 +12215,7 @@
             "altText": null,
             "autoTaggingStatus": null,
             "visibility": "public",
+            "bundle": null,
             "sequence": 0
           },
           "headers": {
@@ -11524,6 +12305,7 @@
               "altText": null,
               "autoTaggingStatus": null,
               "visibility": "public",
+              "bundle": null,
               "sequence": 0
             }
           }
@@ -11837,6 +12619,7 @@
             "altText": null,
             "autoTaggingStatus": null,
             "visibility": "public",
+            "bundle": null,
             "sequence": 0
           },
           "headers": {
@@ -11916,6 +12699,7 @@
               "altText": null,
               "autoTaggingStatus": null,
               "visibility": "public",
+              "bundle": null,
               "sequence": 0
             }
           }
@@ -12054,6 +12838,7 @@
             "altText": null,
             "autoTaggingStatus": null,
             "visibility": "public",
+            "bundle": null,
             "sequence": 0
           },
           "headers": {
@@ -12133,6 +12918,7 @@
               "altText": null,
               "autoTaggingStatus": null,
               "visibility": "public",
+              "bundle": null,
               "sequence": 0
             }
           }
@@ -12386,6 +13172,7 @@
             "altText": null,
             "autoTaggingStatus": null,
             "visibility": "public",
+            "bundle": null,
             "sequence": 0
           },
           "headers": {
@@ -12465,6 +13252,7 @@
               "altText": null,
               "autoTaggingStatus": null,
               "visibility": "public",
+              "bundle": null,
               "sequence": 0
             }
           }
@@ -12676,6 +13464,7 @@
             "altText": null,
             "autoTaggingStatus": null,
             "visibility": "public",
+            "bundle": null,
             "sequence": 0
           },
           "headers": {
@@ -12755,6 +13544,7 @@
               "altText": null,
               "autoTaggingStatus": null,
               "visibility": "public",
+              "bundle": null,
               "sequence": 0
             }
           }
@@ -12950,6 +13740,7 @@
             "altText": null,
             "autoTaggingStatus": null,
             "visibility": "public",
+            "bundle": null,
             "sequence": 0
           },
           "headers": {
@@ -13033,6 +13824,7 @@
               "altText": null,
               "autoTaggingStatus": null,
               "visibility": "public",
+              "bundle": null,
               "sequence": 0
             }
           }
@@ -13184,6 +13976,7 @@
             "altText": null,
             "autoTaggingStatus": null,
             "visibility": "public",
+            "bundle": null,
             "sequence": 0
           },
           "headers": {
@@ -13268,6 +14061,7 @@
               "altText": null,
               "autoTaggingStatus": null,
               "visibility": "public",
+              "bundle": null,
               "sequence": 0
             }
           }
@@ -13409,6 +14203,7 @@
             "altText": null,
             "autoTaggingStatus": null,
             "visibility": "public",
+            "bundle": null,
             "sequence": 0
           },
           "headers": {
@@ -13489,6 +14284,7 @@
               "altText": null,
               "autoTaggingStatus": null,
               "visibility": "public",
+              "bundle": null,
               "sequence": 0
             }
           }
@@ -13637,6 +14433,7 @@
             "altText": null,
             "autoTaggingStatus": null,
             "visibility": "public",
+            "bundle": null,
             "sequence": 0
           },
           "headers": {
@@ -13721,6 +14518,7 @@
               "altText": null,
               "autoTaggingStatus": null,
               "visibility": "public",
+              "bundle": null,
               "sequence": 0
             }
           }
@@ -14826,6 +15624,7 @@
             "altText": null,
             "autoTaggingStatus": null,
             "visibility": "public",
+            "bundle": null,
             "sequence": 0
           },
           "headers": {
@@ -14905,6 +15704,7 @@
               "altText": null,
               "autoTaggingStatus": null,
               "visibility": "public",
+              "bundle": null,
               "sequence": 0
             }
           }
@@ -15706,6 +16506,7 @@
               "altText": null,
               "autoTaggingStatus": null,
               "visibility": "public",
+              "bundle": null,
               "sequence": 0
             }
           },
@@ -15788,6 +16589,7 @@
                 "altText": null,
                 "autoTaggingStatus": null,
                 "visibility": "public",
+                "bundle": null,
                 "sequence": 0
               }
             }
@@ -15888,6 +16690,7 @@
             "altText": null,
             "autoTaggingStatus": null,
             "visibility": "public",
+            "bundle": null,
             "sequence": 0
           },
           "headers": {
@@ -15969,6 +16772,7 @@
               "altText": null,
               "autoTaggingStatus": null,
               "visibility": "public",
+              "bundle": null,
               "sequence": 0
             }
           }
@@ -16517,6 +17321,7 @@
             "altText": null,
             "autoTaggingStatus": null,
             "visibility": "public",
+            "bundle": null,
             "sequence": 0
           },
           "headers": {
@@ -16596,6 +17401,7 @@
               "altText": null,
               "autoTaggingStatus": null,
               "visibility": "public",
+              "bundle": null,
               "sequence": 0
             }
           }
@@ -16703,6 +17509,7 @@
             "altText": null,
             "autoTaggingStatus": null,
             "visibility": "public",
+            "bundle": null,
             "sequence": 0
           },
           "headers": {
@@ -16782,6 +17589,7 @@
               "altText": null,
               "autoTaggingStatus": null,
               "visibility": "public",
+              "bundle": null,
               "sequence": 0
             }
           }
@@ -16889,6 +17697,7 @@
             "altText": null,
             "autoTaggingStatus": null,
             "visibility": "public",
+            "bundle": null,
             "sequence": 0
           },
           "headers": {
@@ -16962,6 +17771,7 @@
             "altText": null,
             "autoTaggingStatus": null,
             "visibility": "public",
+            "bundle": null,
             "sequence": 0
           },
           "headers": {
@@ -17035,6 +17845,7 @@
             "altText": null,
             "autoTaggingStatus": null,
             "visibility": "public",
+            "bundle": null,
             "sequence": 0
           },
           "headers": {
@@ -17115,6 +17926,7 @@
               "altText": null,
               "autoTaggingStatus": null,
               "visibility": "public",
+              "bundle": null,
               "sequence": 0
             }
           }
@@ -17284,6 +18096,7 @@
             "altText": null,
             "autoTaggingStatus": null,
             "visibility": "public",
+            "bundle": null,
             "sequence": 0
           },
           "headers": {
@@ -17357,6 +18170,7 @@
             "altText": null,
             "autoTaggingStatus": null,
             "visibility": "public",
+            "bundle": null,
             "sequence": 0
           },
           "headers": {
@@ -17430,6 +18244,7 @@
             "altText": null,
             "autoTaggingStatus": null,
             "visibility": "public",
+            "bundle": null,
             "sequence": 0
           },
           "headers": {
@@ -17503,6 +18318,7 @@
             "altText": null,
             "autoTaggingStatus": null,
             "visibility": "public",
+            "bundle": null,
             "sequence": 0
           },
           "headers": {
@@ -17576,6 +18392,7 @@
             "altText": null,
             "autoTaggingStatus": null,
             "visibility": "public",
+            "bundle": null,
             "sequence": 0
           },
           "headers": {
@@ -17649,6 +18466,7 @@
             "altText": null,
             "autoTaggingStatus": null,
             "visibility": "public",
+            "bundle": null,
             "sequence": 0
           },
           "headers": {
@@ -17722,6 +18540,7 @@
             "altText": null,
             "autoTaggingStatus": null,
             "visibility": "public",
+            "bundle": null,
             "sequence": 0
           },
           "headers": {
@@ -17802,6 +18621,7 @@
               "altText": null,
               "autoTaggingStatus": null,
               "visibility": "public",
+              "bundle": null,
               "sequence": 0
             }
           }
@@ -18094,6 +18914,7 @@
             "altText": null,
             "autoTaggingStatus": null,
             "visibility": "public",
+            "bundle": null,
             "sequence": 0
           },
           "headers": {
@@ -18220,6 +19041,7 @@
             "altText": null,
             "autoTaggingStatus": null,
             "visibility": "public",
+            "bundle": null,
             "sequence": 0
           },
           "headers": {
@@ -18418,6 +19240,7 @@
                 "altText": null,
                 "autoTaggingStatus": null,
                 "visibility": "public",
+                "bundle": null,
                 "sequence": 0
               },
               {
@@ -18484,6 +19307,7 @@
                 "altText": null,
                 "autoTaggingStatus": null,
                 "visibility": "public",
+                "bundle": null,
                 "sequence": 0
               }
             ],
@@ -18563,6 +19387,7 @@
                 "altText": null,
                 "autoTaggingStatus": null,
                 "visibility": "public",
+                "bundle": null,
                 "sequence": 0
               },
               {
@@ -18629,6 +19454,7 @@
                 "altText": null,
                 "autoTaggingStatus": null,
                 "visibility": "public",
+                "bundle": null,
                 "sequence": 0
               }
             ],
@@ -18714,6 +19540,7 @@
                 "altText": null,
                 "autoTaggingStatus": null,
                 "visibility": "public",
+                "bundle": null,
                 "sequence": 0
               },
               {
@@ -18780,6 +19607,7 @@
                 "altText": null,
                 "autoTaggingStatus": null,
                 "visibility": "public",
+                "bundle": null,
                 "sequence": 0
               },
               {
@@ -18846,6 +19674,7 @@
                 "altText": null,
                 "autoTaggingStatus": null,
                 "visibility": "public",
+                "bundle": null,
                 "sequence": 0
               }
             ]
@@ -18981,6 +19810,7 @@
                 "altText": null,
                 "autoTaggingStatus": null,
                 "visibility": "public",
+                "bundle": null,
                 "sequence": 0
               },
               {
@@ -19047,6 +19877,7 @@
                 "altText": null,
                 "autoTaggingStatus": null,
                 "visibility": "public",
+                "bundle": null,
                 "sequence": 0
               }
             ],
@@ -19132,6 +19963,7 @@
                 "altText": null,
                 "autoTaggingStatus": null,
                 "visibility": "public",
+                "bundle": null,
                 "sequence": 0
               },
               {
@@ -19198,6 +20030,7 @@
                 "altText": null,
                 "autoTaggingStatus": null,
                 "visibility": "public",
+                "bundle": null,
                 "sequence": 0
               }
             ]
@@ -19304,6 +20137,7 @@
                 "altText": null,
                 "autoTaggingStatus": null,
                 "visibility": "public",
+                "bundle": null,
                 "sequence": 0
               },
               {
@@ -19370,6 +20204,7 @@
                 "altText": null,
                 "autoTaggingStatus": null,
                 "visibility": "public",
+                "bundle": null,
                 "sequence": 0
               }
             ],
@@ -19449,6 +20284,7 @@
                 "altText": null,
                 "autoTaggingStatus": null,
                 "visibility": "public",
+                "bundle": null,
                 "sequence": 0
               }
             ],
@@ -19534,6 +20370,7 @@
                 "altText": null,
                 "autoTaggingStatus": null,
                 "visibility": "public",
+                "bundle": null,
                 "sequence": 0
               },
               {
@@ -19600,6 +20437,7 @@
                 "altText": null,
                 "autoTaggingStatus": null,
                 "visibility": "public",
+                "bundle": null,
                 "sequence": 0
               },
               {
@@ -19666,6 +20504,7 @@
                 "altText": null,
                 "autoTaggingStatus": null,
                 "visibility": "public",
+                "bundle": null,
                 "sequence": 0
               }
             ]
@@ -19809,6 +20648,7 @@
                 "altText": null,
                 "autoTaggingStatus": null,
                 "visibility": "public",
+                "bundle": null,
                 "sequence": 0
               }
             ],
@@ -19890,6 +20730,7 @@
                 "altText": null,
                 "autoTaggingStatus": null,
                 "visibility": "public",
+                "bundle": null,
                 "sequence": 0
               }
             ]
@@ -19991,6 +20832,7 @@
                 "altText": null,
                 "autoTaggingStatus": null,
                 "visibility": "public",
+                "bundle": null,
                 "sequence": 0
               }
             ],
@@ -20084,6 +20926,7 @@
                 "altText": null,
                 "autoTaggingStatus": null,
                 "visibility": "public",
+                "bundle": null,
                 "sequence": 0
               }
             ]
@@ -20210,6 +21053,7 @@
                 "altText": null,
                 "autoTaggingStatus": null,
                 "visibility": "public",
+                "bundle": null,
                 "sequence": 0
               }
             ],
@@ -20289,6 +21133,7 @@
                 "altText": null,
                 "autoTaggingStatus": null,
                 "visibility": "public",
+                "bundle": null,
                 "sequence": 0
               }
             ],
@@ -20382,6 +21227,7 @@
                 "altText": null,
                 "autoTaggingStatus": null,
                 "visibility": "public",
+                "bundle": null,
                 "sequence": 0
               }
             ]
@@ -20517,6 +21363,7 @@
                 "altText": null,
                 "autoTaggingStatus": null,
                 "visibility": "public",
+                "bundle": null,
                 "sequence": 0
               },
               {
@@ -20583,6 +21430,7 @@
                 "altText": null,
                 "autoTaggingStatus": null,
                 "visibility": "public",
+                "bundle": null,
                 "sequence": 0
               }
             ],
@@ -20662,6 +21510,7 @@
                 "altText": null,
                 "autoTaggingStatus": null,
                 "visibility": "public",
+                "bundle": null,
                 "sequence": 0
               }
             ],
@@ -20748,6 +21597,7 @@
                 "altText": null,
                 "autoTaggingStatus": null,
                 "visibility": "public",
+                "bundle": null,
                 "sequence": 0
               },
               {
@@ -20814,6 +21664,7 @@
                 "altText": null,
                 "autoTaggingStatus": null,
                 "visibility": "public",
+                "bundle": null,
                 "sequence": 0
               },
               {
@@ -20880,6 +21731,7 @@
                 "altText": null,
                 "autoTaggingStatus": null,
                 "visibility": "public",
+                "bundle": null,
                 "sequence": 0
               }
             ]
@@ -21023,6 +21875,7 @@
                 "altText": null,
                 "autoTaggingStatus": null,
                 "visibility": "public",
+                "bundle": null,
                 "sequence": 0
               }
             ],
@@ -21102,6 +21955,7 @@
                 "altText": null,
                 "autoTaggingStatus": null,
                 "visibility": "public",
+                "bundle": null,
                 "sequence": 0
               }
             ],
@@ -21195,6 +22049,7 @@
                 "altText": null,
                 "autoTaggingStatus": null,
                 "visibility": "public",
+                "bundle": null,
                 "sequence": 0
               }
             ]
@@ -21321,6 +22176,7 @@
                 "altText": null,
                 "autoTaggingStatus": null,
                 "visibility": "public",
+                "bundle": null,
                 "sequence": 0
               },
               {
@@ -21387,6 +22243,7 @@
                 "altText": null,
                 "autoTaggingStatus": null,
                 "visibility": "public",
+                "bundle": null,
                 "sequence": 0
               }
             ],
@@ -21466,6 +22323,7 @@
                 "altText": null,
                 "autoTaggingStatus": null,
                 "visibility": "public",
+                "bundle": null,
                 "sequence": 0
               }
             ],
@@ -21551,6 +22409,7 @@
                 "altText": null,
                 "autoTaggingStatus": null,
                 "visibility": "public",
+                "bundle": null,
                 "sequence": 0
               },
               {
@@ -21617,6 +22476,7 @@
                 "altText": null,
                 "autoTaggingStatus": null,
                 "visibility": "public",
+                "bundle": null,
                 "sequence": 0
               },
               {
@@ -21683,6 +22543,7 @@
                 "altText": null,
                 "autoTaggingStatus": null,
                 "visibility": "public",
+                "bundle": null,
                 "sequence": 0
               }
             ]

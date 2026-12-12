@@ -164,7 +164,7 @@ pub(super) struct QueuedFailure {
 /// reports them (`assets.create`, `assets.uploadPart`, `ensureLenses`), and as every SDK's mock
 /// names them, plus the helpers that send their requests (`assets.waitForDecision`,
 /// `assets.iterate`).
-pub(super) const OPERATIONS: [&str; 112] = [
+pub(super) const OPERATIONS: [&str; 113] = [
     "assets.create",
     "assets.classify",
     "text.classify",
@@ -188,6 +188,7 @@ pub(super) const OPERATIONS: [&str; 112] = [
     "assets.iterateTimeline",
     "assets.removeContent",
     "assets.retry",
+    "assets.completeBundle",
     "assets.move",
     "assets.decide",
     "assets.requestReview",
@@ -1095,6 +1096,10 @@ fn classifies_in_background(asset: &Value) -> bool {
         _ => false,
     }
 }
+/// How long a bundle stays open, in milliseconds (Asset.ts, `BUNDLE_OPEN_MS`).
+const BUNDLE_OPEN_MS: u64 = 60 * 60 * 1000;
+/// The most parts a bundle takes (Asset.ts, `MAX_BUNDLE_PARTS`).
+const MAX_BUNDLE_PARTS: usize = 20;
 /// Hashes with a lower PDQ quality never match (HashList.ts, `HASH_MATCH_MIN_QUALITY`).
 const HASH_MATCH_MIN_QUALITY: f64 = 50.0;
 /// Hashes this many bits apart or fewer match (HashList.ts, `HASH_MATCH_MAX_DISTANCE`).
@@ -1242,7 +1247,7 @@ pub(super) fn under<'a>(url: &'a reqwest::Url, base: &str) -> Option<&'a str> {
     (rest.is_empty() || rest.starts_with('/')).then_some(rest)
 }
 /// The asset fields an upload carries in its body: the API refuses them in the query string.
-const UPLOAD_OPTION_KEYS: [&str; 13] = [
+const UPLOAD_OPTION_KEYS: [&str; 14] = [
     "name",
     "processingOptions",
     "visibility",
@@ -1252,6 +1257,7 @@ const UPLOAD_OPTION_KEYS: [&str; 13] = [
     "context",
     "externalId",
     "overwrite",
+    "parentId",
     "externalUrl",
     "folderId",
     "uploaderId",
@@ -5035,17 +5041,45 @@ impl Backend {
                 options.get("name"),
             ));
         }
-        // A URL upload without fetched content stores nothing.
+        // `type: bundle` creates an open bundle, which has no content of its own.
+        let is_bundle = match options.get("type") {
+            None | Some(Value::Null) => false,
+            Some(kind) if kind == "bundle" && url.is_none() && !multipart && raw.is_empty() => true,
+            sent => return Err(validation(IssueCode::InvalidValue, "type", sent)),
+        };
+        let parent_id = match options.get("parentId") {
+            None | Some(Value::Null) => None,
+            Some(Value::String(parent_id)) => Some(parent_id.clone()),
+            sent => return Err(validation(IssueCode::InvalidType, "parentId", sent)),
+        };
+        // A URL upload without fetched content stores nothing, nor does a bundle.
         let website = url.is_some() && fetched.is_none();
+        let contentless = website || is_bundle;
+        let sent = options.clone();
         self.apply_uploader(
             &mut options,
-            (!website && !mime.is_empty()).then_some(mime),
-            (!website).then(|| total.unwrap_or(raw.len() as u64)),
+            (!contentless && !mime.is_empty()).then_some(mime),
+            (!contentless).then(|| total.unwrap_or(raw.len() as u64)),
         )?;
+        // Like the API (privatePostUploadAsset.ts), a bundle can't be a part of another, and an
+        // upload naming a bundle joins it as a part.
+        if is_bundle && parent_id.is_some() {
+            return Err(fail(
+                ErrorCode::BundleNested,
+                "A bundle can't be a part of another bundle",
+            ));
+        }
+        let is_part = match &parent_id {
+            Some(parent_id) => {
+                self.join_bundle(parent_id, &sent, &mut options)?;
+                true
+            }
+            None => false,
+        };
         if options.get("name").map_or("", text).is_empty() {
             return Err(invalid("Asset name is required"));
         }
-        if !website && !is_accepted_upload_mime_type(mime) {
+        if !contentless && !is_accepted_upload_mime_type(mime) {
             let mut failure = fail(
                 ErrorCode::UploadUnsupportedType,
                 invalid_upload_mime_type(mime).message(),
@@ -5060,7 +5094,7 @@ impl Backend {
                 "Use uploadPart for multipart upload parts after the first part",
             ));
         }
-        if !website {
+        if !contentless {
             // In parts, the declared total (or a single final part) is what counts.
             let size = if multipart {
                 total.or(is_final.then_some(raw.len() as u64))
@@ -5074,6 +5108,7 @@ impl Backend {
             }
         }
         let kind = match (&served, &url) {
+            _ if is_bundle => "bundle",
             (Some(served), _) => asset_type(&served.content_type),
             (None, Some(url)) => url_asset_type(url),
             (None, None) => asset_type(mime),
@@ -5106,8 +5141,9 @@ impl Backend {
             self.folder(folder)?;
         }
         let (external_id, version_external_id) = self.resolve_overwrite_external_id(&options)?;
-        // `wait=false` queues the work; without `wait`, the upload waits for its decision.
-        let queue = q.get("wait").is_some_and(|value| value == "false");
+        // `wait=false` queues the work; without `wait`, the upload waits for its decision. A
+        // bundle's parts are always queued: their bundle answers for them.
+        let queue = is_part || q.get("wait").is_some_and(|value| value == "false");
         let open = multipart && !is_final;
         let mut processing = options
             .get("processingOptions")
@@ -5173,6 +5209,15 @@ impl Backend {
         asset["classification"]["moderation"]["pendingReview"] = Value::Null;
         // The mock transcribes nothing, so it makes no captions.
         asset["content"]["captions"] = Value::Null;
+        // An open bundle takes parts until it is completed; the mock doesn't expire it.
+        asset["bundle"] = if is_bundle {
+            json!({ "status": "open", "expiresAt": now + BUNDLE_OPEN_MS })
+        } else {
+            Value::Null
+        };
+        if let Some(parent_id) = &parent_id {
+            asset["parentId"] = parent_id.as_str().into();
+        }
         for key in ["trashedAt", "previousAssetId", "replacedByAssetId"] {
             asset[key] = Value::Null;
         }
@@ -5223,6 +5268,13 @@ impl Backend {
         if let Some(url) = &url {
             asset["externalUrl"] = url.as_str().into();
         }
+        if is_bundle {
+            // An open bundle waits, queued, until it is completed.
+            asset["classification"]["status"] = "queued".into();
+            self.storage.assets.insert(id, asset.clone());
+            self.record_uploaded(&asset);
+            return Ok(with_author(asset));
+        }
         if !website {
             if !mime.is_empty() {
                 asset["content"]["format"] = mime.into();
@@ -5257,6 +5309,105 @@ impl Backend {
         );
         self.storage.assets.insert(id, asset.clone());
         Ok(with_author(asset))
+    }
+
+    /// The number of parts bundle `bundle_id` has.
+    fn bundle_parts(&self, bundle_id: &str) -> usize {
+        self.storage
+            .assets
+            .values()
+            .filter(|asset| {
+                asset["projectId"] == self.options.project_id.as_str()
+                    && asset["parentId"] == bundle_id
+            })
+            .count()
+    }
+
+    /// An upload joining the open bundle `parent_id` as a part, as the API takes one (Bundles.ts,
+    /// resolveBundleForPart): one of the project's bundles, still open, with room for another
+    /// part, while the fields the upload `sent` don't set its external ID, overwrite, folder or
+    /// visibility. The part (`options`) takes the bundle's folder and visibility, and its author
+    /// unless it names its own.
+    fn join_bundle(
+        &self,
+        parent_id: &str,
+        sent: &Map<String, Value>,
+        options: &mut Map<String, Value>,
+    ) -> Outcome<()> {
+        let bundle = self.own_asset(parent_id, false).map_err(|_| {
+            let mut failure = fail(ErrorCode::AssetNotFound, "Asset not found");
+            failure.details = json!({ "assetId": parent_id });
+            failure
+        })?;
+        if bundle["type"] != "bundle" {
+            return Err(fail(
+                ErrorCode::BundleNotABundle,
+                "The parentId names an asset that isn't a bundle",
+            ));
+        }
+        let status = &bundle["bundle"]["status"];
+        if status != "open" {
+            let mut failure = fail(ErrorCode::BundleClosed, "The bundle is no longer open");
+            failure.details = json!({ "status": status });
+            return Err(failure);
+        }
+        if self.bundle_parts(parent_id) >= MAX_BUNDLE_PARTS {
+            let mut failure = fail(
+                ErrorCode::BundleTooManyParts,
+                "The bundle already has the most parts a bundle takes",
+            );
+            failure.details = json!({ "limit": MAX_BUNDLE_PARTS });
+            return Err(failure);
+        }
+        let set = |field: &str| {
+            sent.get(field)
+                .is_some_and(|value| !value.is_null() && *value != false)
+        };
+        if let Some(field) = ["externalId", "overwrite", "folderId", "visibility"]
+            .into_iter()
+            .find(|field| set(field))
+        {
+            let mut failure = fail(
+                ErrorCode::BundlePartFieldNotAllowed,
+                "A bundle's part can't have this field",
+            );
+            failure.details = json!({ "field": field });
+            return Err(failure);
+        }
+        options.insert("folderId".into(), bundle["folderId"].clone());
+        options.insert("visibility".into(), bundle["visibility"].clone());
+        if options.get("authorId").is_none_or(Value::is_null) {
+            options.insert("authorId".into(), bundle["authorId"].clone());
+        }
+        Ok(())
+    }
+
+    /// `POST /assets/:assetId/complete`, as the API completes a bundle (Bundles.ts,
+    /// completeBundle): one that is still open and has a part. It takes no more parts and is
+    /// `processing` until its decision; the mock decides it as any processing asset.
+    fn complete_bundle(&mut self, mut bundle: Value, now: u64) -> Outcome<Value> {
+        if bundle["type"] != "bundle" {
+            return Err(fail(
+                ErrorCode::BundleNotABundle,
+                "Only bundles can be completed",
+            ));
+        }
+        let status = bundle["bundle"]["status"].clone();
+        if status != "open" {
+            let mut failure = fail(ErrorCode::BundleClosed, "The bundle is no longer open");
+            failure.details = json!({ "status": status });
+            return Err(failure);
+        }
+        let id = text(&bundle["id"]).to_owned();
+        if self.bundle_parts(&id) == 0 {
+            return Err(fail(ErrorCode::BundleEmpty, "The bundle has no parts"));
+        }
+        bundle["updatedAt"] = now.into();
+        bundle["bundle"]["status"] = "completed".into();
+        bundle["classification"]["status"] = "processing".into();
+        bundle["classification"]["updatedAt"] = now.into();
+        self.storage.assets.insert(id, bundle.clone());
+        Ok(bundle)
     }
 
     /// Like the API: `asset/duplicate-external-id` when another asset of the project than
@@ -5397,6 +5548,7 @@ impl Backend {
                 return Ok(self.restore_trashed(&asset, now, None));
             }
             ("POST", "rollback") => return self.rollback_version(asset, now),
+            ("POST", "complete") => return self.complete_bundle(asset, now),
             ("GET", "children") => {
                 return self.page(q, id, |child| child["parentId"] == id);
             }
@@ -6212,6 +6364,7 @@ impl Backend {
             ("GET", ["assets", _, "similar"]) => "assets.findSimilar",
             ("DELETE", ["assets", _, "content"]) => "assets.removeContent",
             ("POST", ["assets", _, "retry"]) => "assets.retry",
+            ("POST", ["assets", _, "complete"]) => "assets.completeBundle",
             ("POST", ["assets", _, "decision"]) => "assets.decide",
             ("POST", ["assets", _, "review-requests"]) => "assets.requestReview",
             ("POST", ["assets", _, "move"]) => "assets.move",

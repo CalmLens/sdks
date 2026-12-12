@@ -901,6 +901,19 @@ func runStep(t *testing.T, ctx context.Context, m *MockServerClient, operation s
 		result, err = m.CDN.GetAssetInfo(ctx, args["url"].(string), options)
 	case "assets.retry":
 		result, err = m.Assets.Retry(ctx, decode[calmlens.AssetIDOptions](t, args))
+	case "assets.completeBundle":
+		result, err = m.Assets.CompleteBundle(ctx, decode[calmlens.AssetIDOptions](t, args))
+	case "assets.createBundle":
+		options := decode[calmlens.CreateBundleOptions](t, without(args, "parts"))
+		options.IdempotencyKey, _ = args["idempotencyKey"].(string)
+		parts, _ := args["parts"].([]any)
+		for _, value := range parts {
+			fields := value.(map[string]any)
+			part := decode[calmlens.BundlePart](t, without(fields, "content"))
+			part.Content = content(t, fields["content"])
+			options.Parts = append(options.Parts, part)
+		}
+		result, err = m.Assets.CreateBundle(ctx, options)
 	case "assets.decide":
 		options := decode[calmlens.DecideAssetOptions](t, args)
 		options.AssetID, _ = args["assetId"].(string)

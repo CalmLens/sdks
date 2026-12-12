@@ -369,8 +369,13 @@ _INT_QUERY = {"pageSize", "partNumber", "sizeInBytes", "totalSizeInBytes", "revi
 _BOOL_QUERY = {"wait", "isFinal", "trashed", "includeTrashed", "permanent"}
 #: The asset fields an upload carries in its body: the API refuses them in the query string.
 _UPLOAD_OPTION_KEYS = ("name", "processingOptions", "visibility", "metadata", "tags", "authorId",
-                       "context", "externalId", "overwrite", "externalUrl", "folderId", "uploaderId", "siteId")
+                       "context", "externalId", "overwrite", "parentId", "externalUrl", "folderId", "uploaderId",
+                       "siteId")
 _MIB = 1024 * 1024
+#: Like the API (BUNDLE_OPEN_MS): how long a bundle stays open for parts, in milliseconds.
+_BUNDLE_OPEN_MS = 60 * 60 * 1000
+#: Like the API (MAX_BUNDLE_PARTS): the most parts a bundle takes.
+_MAX_BUNDLE_PARTS = 20
 
 
 def _classifies_in_background(asset: Mapping[str, Any]) -> bool:
@@ -391,13 +396,13 @@ class MockApiKeyGrant(TypedDict):
 
 def sign_upload_token(api_key: str, *, now: int, nonce: str,
                       uploader_id: str = _UNSET, external_id: str = _UNSET,
-                      author_id: str = _UNSET, expires_in: int = _UNSET) -> SignedUploadToken:
+                      author_id: str = _UNSET, parent_id: str = _UNSET, expires_in: int = _UNSET) -> SignedUploadToken:
     """Sign an upload token like ``client.upload_tokens.sign``, with the same validation, at a
     fixed ``now`` (milliseconds since the epoch) with a fixed ``nonce``, so the token is the
     same every time, for comparing with known tokens in tests. Options are the same keyword
     arguments as ``upload_tokens.sign``."""
     merged = _merge("uploadTokens.sign", uploader_id=uploader_id, external_id=external_id,
-                    author_id=author_id, expires_in=expires_in)
+                    author_id=author_id, parent_id=parent_id, expires_in=expires_in)
     return _sign_upload_token(api_key, merged, now, nonce)
 
 
@@ -1016,7 +1021,7 @@ _OPERATIONS = frozenset({
     "assets.waitForDecision", "assets.update",
     "assets.listChildren", "assets.iterateChildren", "assets.findSimilar", "assets.listTimeline", "assets.iterateTimeline", "assets.create",
     "assets.classify", "assets.uploadPart",
-    "assets.move", "assets.retry", "assets.decide", "assets.requestReview",
+    "assets.move", "assets.retry", "assets.completeBundle", "assets.decide", "assets.requestReview",
     "assets.removeContent", "assets.delete", "assets.restore", "assets.listVersions", "assets.iterateVersions",
     "assets.rollback", "assets.batch", "text.classify", "cdn.serve", "cdn.getAssetInfo", "events.list",
     "events.pages", "events.retrieveAsset", "folders.list", "folders.iterate", "folders.retrieve", "folders.create", "folders.update",
@@ -2244,7 +2249,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
         your server does with uploads it never makes itself (its ``asset.*`` events, webhooks or
         lookups). ``upload_token`` is a token from ``upload_tokens.sign``: like the API, an uploader
         with ``access: "token"`` needs one, each token uploads one asset, and the asset takes the
-        token's external ID and author ID. The uploader's folder, visibility, processing options, accepted types and
+        token's external ID and author ID, and joins the bundle the token names as one of its parts. The uploader's folder, visibility, processing options, accepted types and
         size limit apply. It arrives as a file, as browsers send them: ``content`` as a string is a
         ``text/plain`` file unless ``content_type`` says otherwise. ``wait=False`` queues it, as ``?wait=false`` does. Raises the API's errors,
         such as ``uploader/token-required`` or ``upload-token/used``."""
@@ -2278,6 +2283,9 @@ class MockCalmLensServerClient(CalmLensServerClient):
             options["externalId"] = claims["x"]
         if claims is not None and claims.get("a") is not None:
             options["authorId"] = claims["a"]
+        if claims is not None and claims.get("p") is not None:
+            # Like the API, the bundle the server signed into the token takes the upload as a part.
+            options["parentId"] = claims["p"]
         # The upload form a browser sends: the options part, then the file.
         boundary = f"calmlens-mock-{uuid.uuid4().hex}"
         form = (f'--{boundary}\r\nContent-Disposition: form-data; name="options"\r\n'
@@ -2784,7 +2792,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 "versions": ["assets.listVersions", "assets.iterateVersions"],
                 "children": ["assets.listChildren", "assets.iterateChildren"],
                 "similar": ["assets.findSimilar"], "part": ["assets.uploadPart"], "move": ["assets.move"],
-                "retry": ["assets.retry"],
+                "retry": ["assets.retry"], "complete": ["assets.completeBundle"],
                 "decision": ["assets.decide"], "review-requests": ["assets.requestReview"]}.get(suffix, [])
 
     def _serve(self, request: TransportRequest, timeout: float) -> _Response:
@@ -3250,7 +3258,23 @@ class MockCalmLensServerClient(CalmLensServerClient):
                            else ("partNumber", query.get("partNumber", 1)))
             if _bounded_int(sent, where, None, coerce=True) != 1:
                 raise _Failure(error_codes.UPLOAD_USE_UPLOAD_PART)
+        parent_id = options.get("parentId")
+        if parent_id is not None:
+            # Like the API's schema, parentId is an asset ID.
+            if not isinstance(parent_id, str):
+                raise _invalid_field("validation/invalid-type", "parentId", parent_id)
+            if not _ASSET_ID_PATTERN.fullmatch(parent_id):
+                raise _invalid_field("validation/invalid-format", "parentId", parent_id)
+        is_bundle = "type" in options
+        if is_bundle and options["type"] != "bundle":
+            raise _invalid_field("validation/invalid-value", "type", options["type"])
+        sent = options
         options = self._apply_uploader(options, total if total is not None or content is None else len(content))
+        if is_bundle and parent_id is not None:
+            # Like the API (privatePostUploadAsset.ts), a bundle can't be a part of another.
+            raise _Failure(error_codes.BUNDLE_NESTED)
+        if parent_id is not None:
+            options = self._as_bundle_part(sent, options)
         # A URL upload fetches the URL: a served URL's content is stored and typed by its content
         # type, as an upload of those bytes would be; an HTML page is a website, as any other URL.
         served = self._served_urls.get(_served_url_key(options["url"]) or "") if "url" in options else None
@@ -3263,7 +3287,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
             # Like the API: an upload of a type CalmLens can't moderate is refused before it is stored.
             refused = _invalid_upload_mime_type(mime)
             raise _Failure(refused.code, refused.message, details=refused.details)
-        kind = (_infer_asset_type(served[1]) if served is not None
+        kind = ("bundle" if is_bundle else _infer_asset_type(served[1]) if served is not None
                 else _url_asset_type(options["url"]) if "url" in options else _infer_asset_type(mime))
         size = None if content is None else len(content)
         if size is not None:
@@ -3286,8 +3310,9 @@ class MockCalmLensServerClient(CalmLensServerClient):
         if options.get("folderId"):
             self._folder(options["folderId"])
         external_id, version_external_id = self._resolve_overwrite_external_id(options)
-        # ``wait=false`` queues the upload; ``wait=true`` waits for its decision.
-        queue = query.get("wait") is False
+        # ``wait=false`` queues the upload; ``wait=true`` waits for its decision. A bundle's parts are
+        # always queued: their bundle answers for them.
+        queue = query.get("wait") is False or parent_id is not None
         processing_options = options.get("processingOptions")
         if not isinstance(processing_options, dict):
             processing_options = {}
@@ -3299,7 +3324,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
             context["items"] if isinstance(context, dict) and isinstance(context.get("items"), list) else [])
         # Fields the API returns as null when they are not set.
         asset: dict[str, Any] = {
-            "id": self.create_id("asset"), "projectId": self.project_id, "parentId": None, "parentPages": [],
+            "id": self.create_id("asset"), "projectId": self.project_id, "parentId": parent_id, "parentPages": [],
             "folderId": options.get("folderId"), "siteId": options.get("siteId"), "uploaderId": options.get("uploaderId"),
             "createdAt": now, "updatedAt": now, "name": options.get("name"),
             "externalId": external_id, "externalUrl": options.get("url", options.get("externalUrl")), "type": kind,
@@ -3314,6 +3339,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
             "autoTags": [], "altText": None,
             "autoTaggingStatus": "pending" if self._asks_for_auto_tagging(processing_options) else None,
             "visibility": options.get("visibility") or "private",
+            # Like the API, an open bundle takes parts for an hour; every other asset has no bundle state.
+            "bundle": {"status": "open", "expiresAt": now + _BUNDLE_OPEN_MS} if is_bundle else None,
             "content": {"status": "stored" if keep else "temporary", "removalReason": None, "updatedAt": now,
                         "safetyHold": None, "format": mime or None, "extension": None, "sizeInBytes": size,
                         "checksums": None,
@@ -3324,7 +3351,9 @@ class MockCalmLensServerClient(CalmLensServerClient):
                         "extractedText": None, **_NO_RENDERING},
             "upload": {"status": "completed" if final else "uploading", "updatedAt": now,
                        "partsReceived": None if final else 1},
-            "classification": {"status": "processing" if final else "queued", "failureReason": None, "updatedAt": now,
+            # An open bundle waits until it is completed.
+            "classification": {"status": "processing" if final and not is_bundle else "queued",
+                               "failureReason": None, "updatedAt": now,
                                # The mock never reads test inputs.
                                "completedAt": None, "progress": None, "testInput": False,
                                # Like the API, every moderation field is null until moderation decides.
@@ -3345,6 +3374,10 @@ class MockCalmLensServerClient(CalmLensServerClient):
             return {**response, "author": author} if author is not None else response
         if asset["authorId"]:
             self._touch_author(asset["authorId"], now)
+        if is_bundle:
+            self.database_storage.assets[asset["id"]] = asset
+            self._record_uploaded(asset)
+            return with_author(asset)
         if not final:
             self._uploads[asset["id"]] = {"queue": queue, "total": total}
             self.database_storage.assets[asset["id"]] = asset
@@ -3363,6 +3396,47 @@ class MockCalmLensServerClient(CalmLensServerClient):
         self._record_processing_events(asset, decision)
         self._settle_version(asset)
         return with_author(asset)
+
+    def _as_bundle_part(self, sent: Mapping[str, Any], options: dict[str, Any]) -> dict[str, Any]:
+        """An upload joining the open bundle ``parentId`` names, as the API takes one (Bundles.ts,
+        resolveBundleForPart, and privatePostUploadAsset.ts): one of the project's bundles, still
+        open, with room for another part; the fields the upload sent (``sent``) may not set its
+        external ID, overwrite, folder or visibility. The part takes the bundle's folder and
+        visibility, and its author unless it names its own."""
+        parent_id = options["parentId"]
+        bundle = self.database_storage.assets.get(parent_id)
+        if bundle is None or bundle["projectId"] != self.project_id or bundle.get("trashedAt"):
+            raise _Failure(error_codes.ASSET_NOT_FOUND, details={"assetId": parent_id})
+        if bundle["type"] != "bundle":
+            raise _Failure(error_codes.BUNDLE_NOT_A_BUNDLE)
+        status = (bundle.get("bundle") or {}).get("status")
+        if status != "open":
+            raise _Failure(error_codes.BUNDLE_CLOSED, details={"status": status})
+        if sum(1 for asset in self._project_assets() if asset.get("parentId") == bundle["id"]) >= _MAX_BUNDLE_PARTS:
+            raise _Failure(error_codes.BUNDLE_TOO_MANY_PARTS, details={"limit": _MAX_BUNDLE_PARTS})
+        for name in ("externalId", "overwrite", "folderId", "visibility"):
+            value = sent.get(name)
+            if value is not None and value is not False:
+                raise _Failure(error_codes.BUNDLE_PART_FIELD_NOT_ALLOWED, details={"field": name})
+        return {**options, "folderId": bundle.get("folderId"), "visibility": bundle["visibility"],
+                "authorId": options.get("authorId") or bundle.get("authorId")}
+
+    def _complete_bundle(self, bundle: dict[str, Any], now: int) -> dict[str, Any]:
+        """``POST /assets/:assetId/complete``, as the API completes a bundle (Bundles.ts,
+        completeBundle): one that is still open and has a part. It takes no more parts and is
+        ``processing`` until its decision; the mock decides it as any processing asset, with
+        :meth:`complete_processing` or the ``complete_processing`` mock option."""
+        if bundle["type"] != "bundle":
+            raise _Failure(error_codes.BUNDLE_NOT_A_BUNDLE)
+        status = (bundle.get("bundle") or {}).get("status")
+        if status != "open":
+            raise _Failure(error_codes.BUNDLE_CLOSED, details={"status": status})
+        if not any(asset.get("parentId") == bundle["id"] for asset in self._project_assets()):
+            raise _Failure(error_codes.BUNDLE_EMPTY)
+        bundle["bundle"] = {**bundle["bundle"], "status": "completed"}
+        bundle["classification"] = {**bundle["classification"], "status": "processing", "updatedAt": now}
+        bundle["updatedAt"] = now
+        return bundle
 
     def _upload_author(self, author_id: str) -> dict[str, Any]:
         """The status an upload's response reports for its author (UploadAuthor.ts, ``statusOf``)."""
@@ -3926,6 +4000,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
             if suffix == "similar":
                 return self._find_similar(query)
             return self._wait_for_decision(asset, query)
+        if suffix == "complete" and method == "POST":
+            return self._complete_bundle(asset, now)
         if suffix == "retry":
             if asset["classification"]["status"] != "failed" or \
                     asset["classification"]["moderation"]["decision"] != None:

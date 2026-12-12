@@ -82,6 +82,7 @@ declare const EVENT_TYPE_INFO: {
       assetName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
       assetType: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
         audio: "audio";
+        bundle: "bundle";
         file: "file";
         image: "image";
         "multimedia-document": "multimedia-document";
@@ -95,7 +96,7 @@ declare const EVENT_TYPE_INFO: {
     example: NoInfer<{
       siteId?: string | undefined;
       assetName?: string | null | undefined;
-      assetType?: "audio" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
+      assetType?: "audio" | "bundle" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
       fileFormat?: string | null | undefined;
     }>;
     factInfo: {
@@ -124,6 +125,7 @@ declare const EVENT_TYPE_INFO: {
       assetName: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
       assetType: zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
         audio: "audio";
+        bundle: "bundle";
         file: "file";
         image: "image";
         "multimedia-document": "multimedia-document";
@@ -158,6 +160,7 @@ declare const EVENT_TYPE_INFO: {
       assetName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
       assetType: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
         audio: "audio";
+        bundle: "bundle";
         file: "file";
         image: "image";
         "multimedia-document": "multimedia-document";
@@ -197,7 +200,7 @@ declare const EVENT_TYPE_INFO: {
     /** Example data, used for synthetic test sends (`createSampleEvent`). */
     example: NoInfer<{
       assetName?: string | null | undefined;
-      assetType?: "audio" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
+      assetType?: "audio" | "bundle" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
       parentAsset?: string | undefined;
       siteId?: string | undefined;
       flaggedCategories: ("criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "spam" | "violence")[];
@@ -229,6 +232,7 @@ declare const EVENT_TYPE_INFO: {
       assetName: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
       assetType: zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
         audio: "audio";
+        bundle: "bundle";
         file: "file";
         image: "image";
         "multimedia-document": "multimedia-document";
@@ -290,6 +294,7 @@ declare const EVENT_TYPE_INFO: {
       assetName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
       assetType: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
         audio: "audio";
+        bundle: "bundle";
         file: "file";
         image: "image";
         "multimedia-document": "multimedia-document";
@@ -318,7 +323,7 @@ declare const EVENT_TYPE_INFO: {
     /** Example data, used for synthetic test sends (`createSampleEvent`). */
     example: NoInfer<{
       assetName?: string | null | undefined;
-      assetType?: "audio" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
+      assetType?: "audio" | "bundle" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
       parentAsset?: string | undefined;
       siteId?: string | undefined;
       region: "AT" | "AU" | "BR" | "DE" | "FR" | "GB";
@@ -350,6 +355,7 @@ declare const EVENT_TYPE_INFO: {
       assetName: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
       assetType: zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
         audio: "audio";
+        bundle: "bundle";
         file: "file";
         image: "image";
         "multimedia-document": "multimedia-document";
@@ -400,6 +406,7 @@ declare const EVENT_TYPE_INFO: {
       assetName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
       assetType: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
         audio: "audio";
+        bundle: "bundle";
         file: "file";
         image: "image";
         "multimedia-document": "multimedia-document";
@@ -445,7 +452,7 @@ declare const EVENT_TYPE_INFO: {
     /** Example data, used for synthetic test sends (`createSampleEvent`). */
     example: NoInfer<{
       assetName?: string | null | undefined;
-      assetType?: "audio" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
+      assetType?: "audio" | "bundle" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
       parentAsset?: string | undefined;
       siteId?: string | undefined;
       flaggedCategories?: ("criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "spam" | "violence")[] | undefined;
@@ -480,6 +487,7 @@ declare const EVENT_TYPE_INFO: {
       assetName: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
       assetType: zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
         audio: "audio";
+        bundle: "bundle";
         file: "file";
         image: "image";
         "multimedia-document": "multimedia-document";
@@ -547,6 +555,7 @@ declare const EVENT_TYPE_INFO: {
       assetName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
       assetType: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
         audio: "audio";
+        bundle: "bundle";
         file: "file";
         image: "image";
         "multimedia-document": "multimedia-document";
@@ -592,7 +601,7 @@ declare const EVENT_TYPE_INFO: {
     /** Example data, used for synthetic test sends (`createSampleEvent`). */
     example: NoInfer<{
       assetName?: string | null | undefined;
-      assetType?: "audio" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
+      assetType?: "audio" | "bundle" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
       parentAsset?: string | undefined;
       siteId?: string | undefined;
       flaggedCategories?: ("criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "spam" | "violence")[] | undefined;
@@ -627,6 +636,7 @@ declare const EVENT_TYPE_INFO: {
       assetName: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
       assetType: zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
         audio: "audio";
+        bundle: "bundle";
         file: "file";
         image: "image";
         "multimedia-document": "multimedia-document";
@@ -694,6 +704,7 @@ declare const EVENT_TYPE_INFO: {
       assetName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
       assetType: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
         audio: "audio";
+        bundle: "bundle";
         file: "file";
         image: "image";
         "multimedia-document": "multimedia-document";
@@ -739,7 +750,7 @@ declare const EVENT_TYPE_INFO: {
     /** Example data, used for synthetic test sends (`createSampleEvent`). */
     example: NoInfer<{
       assetName?: string | null | undefined;
-      assetType?: "audio" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
+      assetType?: "audio" | "bundle" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
       parentAsset?: string | undefined;
       siteId?: string | undefined;
       flaggedCategories?: ("criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "spam" | "violence")[] | undefined;
@@ -774,6 +785,7 @@ declare const EVENT_TYPE_INFO: {
       assetName: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
       assetType: zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
         audio: "audio";
+        bundle: "bundle";
         file: "file";
         image: "image";
         "multimedia-document": "multimedia-document";
@@ -841,6 +853,7 @@ declare const EVENT_TYPE_INFO: {
       assetName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
       assetType: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
         audio: "audio";
+        bundle: "bundle";
         file: "file";
         image: "image";
         "multimedia-document": "multimedia-document";
@@ -886,7 +899,7 @@ declare const EVENT_TYPE_INFO: {
     /** Example data, used for synthetic test sends (`createSampleEvent`). */
     example: NoInfer<{
       assetName?: string | null | undefined;
-      assetType?: "audio" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
+      assetType?: "audio" | "bundle" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
       parentAsset?: string | undefined;
       siteId?: string | undefined;
       flaggedCategories?: ("criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "spam" | "violence")[] | undefined;
@@ -921,6 +934,7 @@ declare const EVENT_TYPE_INFO: {
       assetName: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
       assetType: zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
         audio: "audio";
+        bundle: "bundle";
         file: "file";
         image: "image";
         "multimedia-document": "multimedia-document";
@@ -988,6 +1002,7 @@ declare const EVENT_TYPE_INFO: {
       assetName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
       assetType: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
         audio: "audio";
+        bundle: "bundle";
         file: "file";
         image: "image";
         "multimedia-document": "multimedia-document";
@@ -1033,7 +1048,7 @@ declare const EVENT_TYPE_INFO: {
     /** Example data, used for synthetic test sends (`createSampleEvent`). */
     example: NoInfer<{
       assetName?: string | null | undefined;
-      assetType?: "audio" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
+      assetType?: "audio" | "bundle" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
       parentAsset?: string | undefined;
       siteId?: string | undefined;
       flaggedCategories?: ("criminal-activity" | "harassment" | "hate" | "personal-information" | "profanity" | "self-harm" | "sexual" | "spam" | "violence")[] | undefined;
@@ -1068,6 +1083,7 @@ declare const EVENT_TYPE_INFO: {
       assetName: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
       assetType: zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
         audio: "audio";
+        bundle: "bundle";
         file: "file";
         image: "image";
         "multimedia-document": "multimedia-document";
@@ -1135,6 +1151,7 @@ declare const EVENT_TYPE_INFO: {
       assetName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
       assetType: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
         audio: "audio";
+        bundle: "bundle";
         file: "file";
         image: "image";
         "multimedia-document": "multimedia-document";
@@ -1151,6 +1168,7 @@ declare const EVENT_TYPE_INFO: {
         queued: "queued";
       }>>>>;
       failureReason: EventFieldDefinition<zod.ZodEnum<{
+        "bundle-expired": "bundle-expired";
         "duration-limit": "duration-limit";
         "file-too-large": "file-too-large";
         "free-upload-text-limit": "free-upload-text-limit";
@@ -1169,11 +1187,11 @@ declare const EVENT_TYPE_INFO: {
     /** Example data, used for synthetic test sends (`createSampleEvent`). */
     example: NoInfer<{
       assetName?: string | null | undefined;
-      assetType?: "audio" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
+      assetType?: "audio" | "bundle" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
       parentAsset?: string | undefined;
       siteId?: string | undefined;
       previousStatus?: "completed" | "failed" | "processing" | "queued" | null | undefined;
-      failureReason: "duration-limit" | "file-too-large" | "free-upload-text-limit" | "media-limit" | "multiple-tracks" | "processing-error" | "resolution-limit" | "too-many-items" | "type-mismatch" | "undecodable-content" | "unsupported-format" | "uploads-paused" | "website-unavailable";
+      failureReason: "bundle-expired" | "duration-limit" | "file-too-large" | "free-upload-text-limit" | "media-limit" | "multiple-tracks" | "processing-error" | "resolution-limit" | "too-many-items" | "type-mismatch" | "undecodable-content" | "unsupported-format" | "uploads-paused" | "website-unavailable";
     }>;
     factInfo: {
       label: string;
@@ -1200,6 +1218,7 @@ declare const EVENT_TYPE_INFO: {
       assetName: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
       assetType: zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
         audio: "audio";
+        bundle: "bundle";
         file: "file";
         image: "image";
         "multimedia-document": "multimedia-document";
@@ -1216,6 +1235,7 @@ declare const EVENT_TYPE_INFO: {
         queued: "queued";
       }>>>;
       failureReason: zod.ZodEnum<{
+        "bundle-expired": "bundle-expired";
         "duration-limit": "duration-limit";
         "file-too-large": "file-too-large";
         "free-upload-text-limit": "free-upload-text-limit";
@@ -1257,6 +1277,7 @@ declare const EVENT_TYPE_INFO: {
       assetName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
       assetType: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
         audio: "audio";
+        bundle: "bundle";
         file: "file";
         image: "image";
         "multimedia-document": "multimedia-document";
@@ -1271,7 +1292,7 @@ declare const EVENT_TYPE_INFO: {
     example: NoInfer<{
       siteId?: string | undefined;
       assetName?: string | null | undefined;
-      assetType?: "audio" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
+      assetType?: "audio" | "bundle" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
       completedSections: number;
       totalSections: number;
     }>;
@@ -1301,6 +1322,7 @@ declare const EVENT_TYPE_INFO: {
       assetName: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
       assetType: zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
         audio: "audio";
+        bundle: "bundle";
         file: "file";
         image: "image";
         "multimedia-document": "multimedia-document";
@@ -1336,6 +1358,7 @@ declare const EVENT_TYPE_INFO: {
       assetName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
       assetType: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
         audio: "audio";
+        bundle: "bundle";
         file: "file";
         image: "image";
         "multimedia-document": "multimedia-document";
@@ -1348,7 +1371,7 @@ declare const EVENT_TYPE_INFO: {
     /** Example data, used for synthetic test sends (`createSampleEvent`). */
     example: NoInfer<{
       assetName?: string | null | undefined;
-      assetType?: "audio" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
+      assetType?: "audio" | "bundle" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
       siteId?: string | undefined;
     }>;
     factInfo: {
@@ -1376,6 +1399,7 @@ declare const EVENT_TYPE_INFO: {
       assetName: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
       assetType: zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
         audio: "audio";
+        bundle: "bundle";
         file: "file";
         image: "image";
         "multimedia-document": "multimedia-document";
@@ -1410,6 +1434,7 @@ declare const EVENT_TYPE_INFO: {
       assetName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
       assetType: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
         audio: "audio";
+        bundle: "bundle";
         file: "file";
         image: "image";
         "multimedia-document": "multimedia-document";
@@ -1422,7 +1447,7 @@ declare const EVENT_TYPE_INFO: {
     /** Example data, used for synthetic test sends (`createSampleEvent`). */
     example: NoInfer<{
       assetName?: string | null | undefined;
-      assetType?: "audio" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
+      assetType?: "audio" | "bundle" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
       siteId?: string | undefined;
     }>;
     factInfo: {
@@ -1450,6 +1475,7 @@ declare const EVENT_TYPE_INFO: {
       assetName: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
       assetType: zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
         audio: "audio";
+        bundle: "bundle";
         file: "file";
         image: "image";
         "multimedia-document": "multimedia-document";
@@ -1484,6 +1510,7 @@ declare const EVENT_TYPE_INFO: {
       assetName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
       assetType: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
         audio: "audio";
+        bundle: "bundle";
         file: "file";
         image: "image";
         "multimedia-document": "multimedia-document";
@@ -1497,7 +1524,7 @@ declare const EVENT_TYPE_INFO: {
     /** Example data, used for synthetic test sends (`createSampleEvent`). */
     example: NoInfer<{
       assetName?: string | null | undefined;
-      assetType?: "audio" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
+      assetType?: "audio" | "bundle" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
       batchId?: string | undefined;
       siteId?: string | undefined;
     }>;
@@ -1526,6 +1553,7 @@ declare const EVENT_TYPE_INFO: {
       assetName: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
       assetType: zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
         audio: "audio";
+        bundle: "bundle";
         file: "file";
         image: "image";
         "multimedia-document": "multimedia-document";
@@ -1561,6 +1589,7 @@ declare const EVENT_TYPE_INFO: {
       assetName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
       assetType: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
         audio: "audio";
+        bundle: "bundle";
         file: "file";
         image: "image";
         "multimedia-document": "multimedia-document";
@@ -1574,7 +1603,7 @@ declare const EVENT_TYPE_INFO: {
     /** Example data, used for synthetic test sends (`createSampleEvent`). */
     example: NoInfer<{
       assetName?: string | null | undefined;
-      assetType?: "audio" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
+      assetType?: "audio" | "bundle" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
       batchId?: string | undefined;
       siteId?: string | undefined;
     }>;
@@ -1603,6 +1632,7 @@ declare const EVENT_TYPE_INFO: {
       assetName: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
       assetType: zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
         audio: "audio";
+        bundle: "bundle";
         file: "file";
         image: "image";
         "multimedia-document": "multimedia-document";
@@ -1638,6 +1668,7 @@ declare const EVENT_TYPE_INFO: {
       assetName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
       assetType: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
         audio: "audio";
+        bundle: "bundle";
         file: "file";
         image: "image";
         "multimedia-document": "multimedia-document";
@@ -1650,7 +1681,7 @@ declare const EVENT_TYPE_INFO: {
     /** Example data, used for synthetic test sends (`createSampleEvent`). */
     example: NoInfer<{
       assetName?: string | null | undefined;
-      assetType?: "audio" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
+      assetType?: "audio" | "bundle" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
       batchId?: string | undefined;
     }>;
     factInfo: {
@@ -1678,6 +1709,7 @@ declare const EVENT_TYPE_INFO: {
       assetName: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
       assetType: zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
         audio: "audio";
+        bundle: "bundle";
         file: "file";
         image: "image";
         "multimedia-document": "multimedia-document";
@@ -1712,6 +1744,7 @@ declare const EVENT_TYPE_INFO: {
       assetName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
       assetType: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
         audio: "audio";
+        bundle: "bundle";
         file: "file";
         image: "image";
         "multimedia-document": "multimedia-document";
@@ -1724,7 +1757,7 @@ declare const EVENT_TYPE_INFO: {
     /** Example data, used for synthetic test sends (`createSampleEvent`). */
     example: NoInfer<{
       assetName?: string | null | undefined;
-      assetType?: "audio" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
+      assetType?: "audio" | "bundle" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
       batchId?: string | undefined;
     }>;
     factInfo: {
@@ -1752,6 +1785,7 @@ declare const EVENT_TYPE_INFO: {
       assetName: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
       assetType: zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
         audio: "audio";
+        bundle: "bundle";
         file: "file";
         image: "image";
         "multimedia-document": "multimedia-document";
@@ -1786,6 +1820,7 @@ declare const EVENT_TYPE_INFO: {
       assetName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
       assetType: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
         audio: "audio";
+        bundle: "bundle";
         file: "file";
         image: "image";
         "multimedia-document": "multimedia-document";
@@ -1798,7 +1833,7 @@ declare const EVENT_TYPE_INFO: {
     /** Example data, used for synthetic test sends (`createSampleEvent`). */
     example: NoInfer<{
       assetName?: string | null | undefined;
-      assetType?: "audio" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
+      assetType?: "audio" | "bundle" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
       replacedByAssetId: string;
     }>;
     factInfo: {
@@ -1826,6 +1861,7 @@ declare const EVENT_TYPE_INFO: {
       assetName: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
       assetType: zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
         audio: "audio";
+        bundle: "bundle";
         file: "file";
         image: "image";
         "multimedia-document": "multimedia-document";
@@ -1860,6 +1896,7 @@ declare const EVENT_TYPE_INFO: {
       assetName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
       assetType: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
         audio: "audio";
+        bundle: "bundle";
         file: "file";
         image: "image";
         "multimedia-document": "multimedia-document";
@@ -1872,7 +1909,7 @@ declare const EVENT_TYPE_INFO: {
     /** Example data, used for synthetic test sends (`createSampleEvent`). */
     example: NoInfer<{
       assetName?: string | null | undefined;
-      assetType?: "audio" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
+      assetType?: "audio" | "bundle" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
       siteId?: string | undefined;
     }>;
     factInfo: {
@@ -1900,6 +1937,7 @@ declare const EVENT_TYPE_INFO: {
       assetName: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
       assetType: zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
         audio: "audio";
+        bundle: "bundle";
         file: "file";
         image: "image";
         "multimedia-document": "multimedia-document";
@@ -1934,6 +1972,7 @@ declare const EVENT_TYPE_INFO: {
       assetName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
       assetType: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
         audio: "audio";
+        bundle: "bundle";
         file: "file";
         image: "image";
         "multimedia-document": "multimedia-document";
@@ -1971,7 +2010,7 @@ declare const EVENT_TYPE_INFO: {
     /** Example data, used for synthetic test sends (`createSampleEvent`). */
     example: NoInfer<{
       assetName?: string | null | undefined;
-      assetType?: "audio" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
+      assetType?: "audio" | "bundle" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
       parentAsset?: string | undefined;
       siteId?: string | undefined;
       reviewId: string;
@@ -2004,6 +2043,7 @@ declare const EVENT_TYPE_INFO: {
       assetName: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
       assetType: zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
         audio: "audio";
+        bundle: "bundle";
         file: "file";
         image: "image";
         "multimedia-document": "multimedia-document";
@@ -2064,6 +2104,7 @@ declare const EVENT_TYPE_INFO: {
       assetName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
       assetType: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
         audio: "audio";
+        bundle: "bundle";
         file: "file";
         image: "image";
         "multimedia-document": "multimedia-document";
@@ -2079,7 +2120,7 @@ declare const EVENT_TYPE_INFO: {
     example: NoInfer<{
       siteId?: string | undefined;
       assetName?: string | null | undefined;
-      assetType?: "audio" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
+      assetType?: "audio" | "bundle" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
       reviewId: string;
       note: string | null;
       reporterId: string | null;
@@ -2110,6 +2151,7 @@ declare const EVENT_TYPE_INFO: {
       assetName: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
       assetType: zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
         audio: "audio";
+        bundle: "bundle";
         file: "file";
         image: "image";
         "multimedia-document": "multimedia-document";
@@ -2146,6 +2188,7 @@ declare const EVENT_TYPE_INFO: {
       assetName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
       assetType: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
         audio: "audio";
+        bundle: "bundle";
         file: "file";
         image: "image";
         "multimedia-document": "multimedia-document";
@@ -2181,7 +2224,7 @@ declare const EVENT_TYPE_INFO: {
     /** Example data, used for synthetic test sends (`createSampleEvent`). */
     example: NoInfer<{
       assetName?: string | null | undefined;
-      assetType?: "audio" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
+      assetType?: "audio" | "bundle" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
       parentAsset?: string | undefined;
       siteId?: string | undefined;
       reviewId: string;
@@ -2216,6 +2259,7 @@ declare const EVENT_TYPE_INFO: {
       assetName: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
       assetType: zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
         audio: "audio";
+        bundle: "bundle";
         file: "file";
         image: "image";
         "multimedia-document": "multimedia-document";
@@ -2273,6 +2317,7 @@ declare const EVENT_TYPE_INFO: {
       assetName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
       assetType: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
         audio: "audio";
+        bundle: "bundle";
         file: "file";
         image: "image";
         "multimedia-document": "multimedia-document";
@@ -2293,7 +2338,7 @@ declare const EVENT_TYPE_INFO: {
     /** Example data, used for synthetic test sends (`createSampleEvent`). */
     example: NoInfer<{
       assetName?: string | null | undefined;
-      assetType?: "audio" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
+      assetType?: "audio" | "bundle" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
       parentAsset?: string | undefined;
       siteId?: string | undefined;
       hashListId: string;
@@ -2326,6 +2371,7 @@ declare const EVENT_TYPE_INFO: {
       assetName: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
       assetType: zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
         audio: "audio";
+        bundle: "bundle";
         file: "file";
         image: "image";
         "multimedia-document": "multimedia-document";
@@ -2368,6 +2414,7 @@ declare const EVENT_TYPE_INFO: {
       assetName: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodString>>>;
       assetType: EventFieldDefinition<zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
         audio: "audio";
+        bundle: "bundle";
         file: "file";
         image: "image";
         "multimedia-document": "multimedia-document";
@@ -2396,7 +2443,7 @@ declare const EVENT_TYPE_INFO: {
     /** Example data, used for synthetic test sends (`createSampleEvent`). */
     example: NoInfer<{
       assetName?: string | null | undefined;
-      assetType?: "audio" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
+      assetType?: "audio" | "bundle" | "file" | "image" | "multimedia-document" | "plaintext-document" | "video" | "website" | null | undefined;
       parentAsset?: string | undefined;
       siteId?: string | undefined;
       linkVerdict: "adult" | "gambling" | "malware" | "phishing" | "safe" | "unresolved";
@@ -2429,6 +2476,7 @@ declare const EVENT_TYPE_INFO: {
       assetName: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
       assetType: zod.ZodOptional<zod.ZodNullable<zod.ZodEnum<{
         audio: "audio";
+        bundle: "bundle";
         file: "file";
         image: "image";
         "multimedia-document": "multimedia-document";

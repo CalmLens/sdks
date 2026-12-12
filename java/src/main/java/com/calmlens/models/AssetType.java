@@ -12,6 +12,8 @@ public enum AssetType implements ApiEnum {
   MULTIMEDIA_DOCUMENT("multimedia-document"),
   WEBSITE("website"),
   FILE("file"),
+  /** An open or completed bundle, whose parts are moderated together and get one decision. */
+  BUNDLE("bundle"),
   /** A value this SDK version doesn't know. It can't be sent. */
   UNKNOWN(null);
 

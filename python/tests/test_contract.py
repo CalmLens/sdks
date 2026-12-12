@@ -1966,11 +1966,13 @@ class _TypeWalker:
         unmatched = list(members)
         leftovers: list[Any] = []
         for branch in branches:
-            match = next((member for member in unmatched
+            # A member may cover several branches: a request body that is a union of shapes (such as
+            # an upload or a new bundle) repeats the fields they share, once per shape.
+            match = next((member for member in [*unmatched, *(m for m in members if m not in unmatched)]
                           if not self.problems_of(branch, member, path, seen)), None)
             if match is None:
                 leftovers.append(branch)
-            else:
+            elif match in unmatched:
                 unmatched.remove(match)
         for branch in leftovers:
             if len(leftovers) == 1 and len(unmatched) == 1:

@@ -23,6 +23,7 @@ export const signUploadTokenWithApiKey = async (
     uploaderId,
     externalId,
     authorId,
+    parentId,
     expiresIn = UPLOAD_TOKEN_DEFAULT_TTL_SECONDS,
   } = options;
   encodePathSegment(uploaderId, "Uploader ID");
@@ -35,6 +36,9 @@ export const signUploadTokenWithApiKey = async (
   if (authorId !== undefined && (typeof authorId !== "string" || !authorId)) {
     throw invalidArgument("authorId must be a non-empty string");
   }
+  if (parentId !== undefined && (typeof parentId !== "string" || !parentId)) {
+    throw invalidArgument("parentId must be a non-empty string");
+  }
   const expiresAt = now + expiresIn * 1000;
   const token = await signUploadToken(
     {
@@ -45,6 +49,7 @@ export const signUploadTokenWithApiKey = async (
       n: nonce,
       ...(externalId === undefined ? {} : { x: externalId }),
       ...(authorId === undefined ? {} : { a: authorId }),
+      ...(parentId === undefined ? {} : { p: parentId }),
     },
     apiKey,
   );

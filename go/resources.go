@@ -125,6 +125,77 @@ func (s *AssetsService) Retry(ctx context.Context, options AssetIDOptions) (*Ass
 	return s.assetRequest(ctx, "POST", options.AssetID, "/retry", nil)
 }
 
+// CompleteBundle completes an open bundle: it takes no more parts, and CalmLens moderates its
+// parts together and gives the bundle one decision. It returns the bundle, still pending: wait for
+// its decision with WaitForDecision or its decision event. It fails with CodeBundleEmpty while the
+// bundle has no parts, and CodeBundleClosed once it is completed or expired.
+func (s *AssetsService) CompleteBundle(ctx context.Context, options AssetIDOptions) (*Asset, error) {
+	ctx, paramsErr := withCall(ctx, "assets.completeBundle", options.Params)
+	if paramsErr != nil {
+		return nil, paramsErr
+	}
+	return s.completeBundle(ctx, options.AssetID, "")
+}
+
+// completeBundle sends POST /assets/:id/complete, with key as its Idempotency-Key when set.
+func (s *AssetsService) completeBundle(ctx context.Context, assetID, key string) (*Asset, error) {
+	path, err := resourcePath("assets", assetID, "/complete")
+	if err != nil {
+		return nil, err
+	}
+	var result Asset
+	if err = s.c.send(ctx, call{method: "POST", path: path, idempotencyKey: key}, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
+// CreateBundle creates a bundle, uploads each of options.Parts in order as one of its parts and
+// completes it, so CalmLens moderates the parts together and gives the bundle one decision. It
+// returns the completed bundle, still pending; its parts are its children (ListChildren). A
+// failed step returns its error at once, leaving the bundle open until it expires an hour after
+// it was created. With Params.IdempotencyKey set, each step sends a key derived from it
+// ("<key>:bundle", "<key>:part-<n>" from 1, and "<key>:complete"), so the whole call can be
+// repeated safely; without one, each upload generates its own.
+func (s *AssetsService) CreateBundle(ctx context.Context, options CreateBundleOptions) (*Asset, error) {
+	ctx, paramsErr := withCall(ctx, "assets.createBundle", options.Params)
+	if paramsErr != nil {
+		return nil, paramsErr
+	}
+	if len(options.Parts) == 0 {
+		return nil, invalid(CodeSDKInvalidArgument, "Parts must list at least one part")
+	}
+	key := options.IdempotencyKey
+	step := func(suffix string) string {
+		if key == "" {
+			return ""
+		}
+		return key + ":" + suffix
+	}
+	bundle, err := s.submit(asOperation(ctx, "assets.create"), SubmitAssetOptions{
+		Type: AssetTypeBundle, Name: options.Name, ProcessingOptions: options.ProcessingOptions,
+		Visibility: options.Visibility, Metadata: options.Metadata, Tags: options.Tags,
+		AuthorID: options.AuthorID, Context: options.Context, ExternalID: options.ExternalID,
+		ExternalURL: options.ExternalURL, FolderID: options.FolderID, SiteID: options.SiteID,
+		UploaderID: options.UploaderID, Params: Params{IdempotencyKey: step("bundle")},
+	}, false)
+	if err != nil {
+		return nil, err
+	}
+	for index, part := range options.Parts {
+		_, err := s.submit(asOperation(ctx, "assets.create"), SubmitAssetOptions{
+			Name: part.Name, Content: part.Content, URL: part.URL, ParentID: &bundle.ID,
+			ProcessingOptions: part.ProcessingOptions, Metadata: part.Metadata, Tags: part.Tags,
+			AuthorID: part.AuthorID, Context: part.Context, ExternalURL: part.ExternalURL,
+			Params: Params{IdempotencyKey: step("part-" + strconv.Itoa(index+1))},
+		}, false)
+		if err != nil {
+			return nil, err
+		}
+	}
+	return s.completeBundle(asOperation(ctx, "assets.completeBundle"), bundle.ID, step("complete"))
+}
+
 // Decide records a reviewer's decision, replacing the policy's: the asset's moderation status
 // becomes options.Decision, the note joins its review history and the matching asset.<status>
 // event is sent with the API key as its Actor. An asset still pending moderation can only be
@@ -639,7 +710,7 @@ func (s *TextService) Classify(ctx context.Context, options ClassifyTextOptions)
 		}
 	}
 	// Assets.Classify's upload, sent under this call's text.classify operation.
-	return s.c.Assets.submit(ctx, SubmitAssetOptions{Name: options.Name, Content: &Content{Type: "text/plain", PlainText: &options.Text}, Visibility: options.Visibility, ProcessingOptions: options.ProcessingOptions, Metadata: options.Metadata, Tags: options.Tags, AuthorID: options.AuthorID, Context: options.Context, ExternalID: options.ExternalID, Overwrite: options.Overwrite, ExternalURL: options.ExternalURL, FolderID: options.FolderID, SiteID: options.SiteID, UploaderID: options.UploaderID, Params: options.Params}, true)
+	return s.c.Assets.submit(ctx, SubmitAssetOptions{Name: options.Name, Content: &Content{Type: "text/plain", PlainText: &options.Text}, Visibility: options.Visibility, ProcessingOptions: options.ProcessingOptions, Metadata: options.Metadata, Tags: options.Tags, AuthorID: options.AuthorID, Context: options.Context, ExternalID: options.ExternalID, Overwrite: options.Overwrite, ParentID: options.ParentID, ExternalURL: options.ExternalURL, FolderID: options.FolderID, SiteID: options.SiteID, UploaderID: options.UploaderID, Params: options.Params}, true)
 }
 
 // AuthorsService manages the project's authors: its record of each authorId its uploads name,

@@ -1937,6 +1937,56 @@ func TestMockReceivesUploaderUploads(t *testing.T) {
 	}
 }
 
+// A browser upload joins the bundle its token names (claim p) as a part, and can't name another.
+func TestMockUploaderUploadsJoinTheTokensBundle(t *testing.T) {
+	c, err := NewServerClient(Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	site, err := c.Sites.Create(ctx, calmlens.CreateSiteOptions{Name: "Shop", Origins: []string{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	uploaders, err := c.Uploaders.Ensure(ctx, calmlens.EnsureUploadersOptions{Uploaders: []calmlens.UploaderDefinition{
+		{Key: "post", SiteID: site.ID, Name: "Post", Visibility: calmlens.VisibilityPublic},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	uploaderID := uploaders.Uploaders[0].ID
+	bundle, err := c.Assets.Create(ctx, calmlens.SubmitAssetOptions{Type: calmlens.AssetTypeBundle, Name: "Post", AuthorID: calmlens.Ptr("author-7")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	other, err := c.Assets.Create(ctx, calmlens.SubmitAssetOptions{Type: calmlens.AssetTypeBundle, Name: "Other"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	token, err := c.UploadTokens.Sign(ctx, calmlens.SignUploadTokenOptions{UploaderID: uploaderID, ParentID: &bundle.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	upload := UploaderUpload{UploaderID: uploaderID, UploadToken: token.Token, Name: "photo.png", ContentType: "image/png", Bytes: []byte("png")}
+	elsewhere := upload
+	elsewhere.ParentID = &other.ID
+	var refused *calmlens.Error
+	if _, err = c.ReceiveUploaderUpload(ctx, elsewhere); !errors.As(err, &refused) || refused.Code != calmlens.CodeUploaderFieldNotAllowed || refused.Details["field"] != "parentId" {
+		t.Fatalf("a parentId the token doesn't name: %v", err)
+	}
+	part, err := c.ReceiveUploaderUpload(ctx, upload)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if part.ParentID == nil || *part.ParentID != bundle.ID || part.AuthorID == nil || *part.AuthorID != "author-7" || part.Classification.Moderation.Decision != nil {
+		t.Fatalf("part %+v", part)
+	}
+	children, err := c.Assets.ListChildren(ctx, calmlens.ListAssetChildrenOptions{AssetID: other.ID})
+	if err != nil || len(children.Items) != 0 {
+		t.Fatalf("the other bundle's parts: %v, %v", children, err)
+	}
+}
+
 // The mock words a refusal by its reason, and describes a number the API reads with
 // z.coerce.number() as the number it read, as the API does: each request sends the value of a
 // mock-validation.json case and gets that case's message.

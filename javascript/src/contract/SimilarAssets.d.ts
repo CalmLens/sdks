@@ -42,6 +42,7 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
     }, zod.core.$strip>>>;
     type: zod.ZodEnum<{
       audio: "audio";
+      bundle: "bundle";
       file: "file";
       image: "image";
       "multimedia-document": "multimedia-document";
@@ -67,6 +68,14 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
       private: "private";
       public: "public";
     }>;
+    bundle: zod.ZodNullable<zod.ZodObject<{
+      status: zod.ZodEnum<{
+        completed: "completed";
+        expired: "expired";
+        open: "open";
+      }>;
+      expiresAt: zod.ZodNumber;
+    }, zod.core.$strip>>;
     upload: zod.ZodObject<{
       status: zod.ZodEnum<{
         completed: "completed";
@@ -83,6 +92,7 @@ declare const SIMILAR_ASSET_SCHEMA: zod.ZodObject<{
         queued: "queued";
       }>;
       failureReason: zod.ZodNullable<zod.ZodEnum<{
+        "bundle-expired": "bundle-expired";
         "duration-limit": "duration-limit";
         "file-too-large": "file-too-large";
         "free-upload-text-limit": "free-upload-text-limit";
@@ -6035,6 +6045,7 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
       }, zod.core.$strip>>>;
       type: zod.ZodEnum<{
         audio: "audio";
+        bundle: "bundle";
         file: "file";
         image: "image";
         "multimedia-document": "multimedia-document";
@@ -6060,6 +6071,14 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
         private: "private";
         public: "public";
       }>;
+      bundle: zod.ZodNullable<zod.ZodObject<{
+        status: zod.ZodEnum<{
+          completed: "completed";
+          expired: "expired";
+          open: "open";
+        }>;
+        expiresAt: zod.ZodNumber;
+      }, zod.core.$strip>>;
       upload: zod.ZodObject<{
         status: zod.ZodEnum<{
           completed: "completed";
@@ -6076,6 +6095,7 @@ declare const GET_SIMILAR_ASSETS_RESPONSE_SCHEMA: zod.ZodObject<{
           queued: "queued";
         }>;
         failureReason: zod.ZodNullable<zod.ZodEnum<{
+          "bundle-expired": "bundle-expired";
           "duration-limit": "duration-limit";
           "file-too-large": "file-too-large";
           "free-upload-text-limit": "free-upload-text-limit";

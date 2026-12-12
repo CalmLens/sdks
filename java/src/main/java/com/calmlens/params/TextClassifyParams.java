@@ -18,6 +18,7 @@ public final class TextClassifyParams extends ApiParams {
   private final @Nullable ModerationContextParams context;
   private final @Nullable String externalId;
   private final @Nullable Boolean overwrite;
+  private final @Nullable String parentId;
   private final @Nullable String externalUrl;
   private final @Nullable Patch<String> folderId;
   private final @Nullable String uploaderId;
@@ -35,6 +36,7 @@ public final class TextClassifyParams extends ApiParams {
     this.context = builder.context;
     this.externalId = builder.externalId;
     this.overwrite = builder.overwrite;
+    this.parentId = builder.parentId;
     this.externalUrl = builder.externalUrl;
     this.folderId = builder.folderId;
     this.uploaderId = builder.uploaderId;
@@ -74,6 +76,9 @@ public final class TextClassifyParams extends ApiParams {
   /** @return whether the text is a new version of the asset holding {@code externalId}; empty when unset */
   public java.util.Optional<Boolean> getOverwrite() { return java.util.Optional.ofNullable(overwrite); }
 
+  /** @return an open bundle (an asset created with {@code type} {@code bundle}) to add the upload to as one of its parts; empty when unset */
+  public java.util.Optional<String> getParentId() { return java.util.Optional.ofNullable(parentId); }
+
   /** @return your URL for the asset; empty when unset */
   public java.util.Optional<String> getExternalUrl() { return java.util.Optional.ofNullable(externalUrl); }
 
@@ -104,6 +109,7 @@ public final class TextClassifyParams extends ApiParams {
     private @Nullable ModerationContextParams context;
     private @Nullable String externalId;
     private @Nullable Boolean overwrite;
+    private @Nullable String parentId;
     private @Nullable String externalUrl;
     private @Nullable Patch<String> folderId;
     private @Nullable String uploaderId;
@@ -173,6 +179,18 @@ public final class TextClassifyParams extends ApiParams {
      * @return this builder
      */
     public Builder setOverwrite(@Nullable Boolean value) { this.overwrite = value; return this; }
+
+    /**
+     * Adds the upload to an open bundle (an asset created with {@code type} {@code bundle}) as one
+     * of its parts. A part takes the bundle's folder and visibility, and the bundle's author unless
+     * it names its own; it can't set {@code externalId}, {@code overwrite}, {@code folderId} or
+     * {@code visibility}. It is decided with the bundle once the bundle is completed with {@code
+     * assets().completeBundle}.
+     *
+     * @param value the bundle's ID; null unsets it
+     * @return this builder
+     */
+    public Builder setParentId(@Nullable String value) { this.parentId = value; return this; }
 
     /**
      * @param value your URL for the asset; null unsets it

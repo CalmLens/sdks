@@ -30,6 +30,7 @@ module CalmLens
     def alt_text: () -> String?
     def auto_tagging_status: () -> ("pending" | "done" | "skipped" | "failed")?
     def visibility: () -> asset_visibility
+    def bundle: () -> Asset::Bundle?
     def upload: () -> Asset::Upload
     def classification: () -> Classification
     def content: () -> Asset::Content
@@ -462,6 +463,10 @@ module CalmLens
   class Asset::Author < Model
     def status: () -> author_status
     def status_until: () -> Integer?
+  end
+  class Asset::Bundle < Model
+    def status: () -> ("open" | "completed" | "expired")
+    def expires_at: () -> Integer
   end
   class Asset::Content < Model
     def status: () -> asset_content_status

@@ -144,6 +144,12 @@ final class MockServerClient
     private const CONTEXT_MAX_ITEM_CHARACTERS = 2000;
     /** Like the API: an upload has at most this many parts. */
     private const MAX_UPLOAD_PARTS = 10000;
+    /** Like the API (MAX_BUNDLE_PARTS): a bundle takes at most this many parts. */
+    private const MAX_BUNDLE_PARTS = 20;
+    /** Like the API (BUNDLE_OPEN_MS): how long a bundle stays open, in milliseconds. The mock never expires one. */
+    private const BUNDLE_OPEN_MS = 3_600_000;
+    /** The fields a bundle's part may not set, in the order the API checks them. */
+    private const BUNDLE_PART_REFUSED_FIELDS = ['externalId', 'overwrite', 'folderId', 'visibility'];
     /** An asset ID as the API's schema accepts it: `asset_` and 20 base62 characters. */
     private const ASSET_ID_PATTERN = '/^asset_[0-9A-Za-z]{20}$/D';
     /** A folder ID as the API's schema accepts it: `fldr_` and 20 base62 characters. */
@@ -172,7 +178,7 @@ final class MockServerClient
     public const OPERATIONS = ['assets.list', 'assets.each', 'assets.search', 'assets.retrieve', 'assets.retrieveByExternalId',
         'assets.waitForDecision', 'assets.update',
         'assets.listChildren', 'assets.eachChild', 'assets.findSimilar', 'assets.listTimeline', 'assets.eachTimelineSegment', 'assets.create', 'assets.classify',
-        'assets.uploadPart', 'assets.move', 'assets.retry', 'assets.decide', 'assets.requestReview', 'assets.removeContent', 'assets.delete',
+        'assets.uploadPart', 'assets.move', 'assets.retry', 'assets.completeBundle', 'assets.decide', 'assets.requestReview', 'assets.removeContent', 'assets.delete',
         'assets.restore', 'assets.rollback', 'assets.listVersions', 'assets.eachVersion', 'assets.batch', 'text.classify', 'cdn.serve', 'cdn.getAssetInfo', 'events.list', 'events.retrieveAsset', 'folders.list', 'folders.each',
         'folders.retrieve', 'folders.create', 'folders.update', 'folders.delete', 'folders.move', 'authors.list',
         'authors.retrieve', 'authors.listSignals', 'authors.update', 'authors.delete', 'authors.export', 'authors.deleteAvatar', 'authors.updateProfile', 'authors.endSessions', 'sites.list', 'sites.each', 'sites.create', 'sites.retrieve',
@@ -470,6 +476,10 @@ final class MockServerClient
         }
         if (is_string($claims['a'] ?? null)) {
             $options['authorId'] = $claims['a'];
+        }
+        // Like the API, the part of a bundle the server signed into the token.
+        if (is_string($claims['p'] ?? null)) {
+            $options['parentId'] = $claims['p'];
         }
         if ($nonce !== null) {
             $this->usedUploadTokens[$nonce] = true;
@@ -1116,7 +1126,7 @@ final class MockServerClient
         }
         $names = ['GET ' => 'retrieve', 'PATCH ' => 'update', 'DELETE ' => 'delete', 'POST move' => 'move',
             'GET children' => 'listChildren', 'GET versions' => 'listVersions', 'POST restore' => 'restore', 'POST rollback' => 'rollback', 'GET similar' => 'findSimilar', 'DELETE content' => 'removeContent', 'POST retry' => 'retry',
-            'POST decision' => 'decide', 'POST review-requests' => 'requestReview', 'POST part' => 'uploadPart'];
+            'POST complete' => 'completeBundle', 'POST decision' => 'decide', 'POST review-requests' => 'requestReview', 'POST part' => 'uploadPart'];
         $name = $names[$method . ' ' . $suffix] ?? null;
         if ($name === null || !in_array($resource, ['assets', 'folders'], true)) {
             return [];
@@ -1635,6 +1645,8 @@ final class MockServerClient
                 $asset = $this->applyOutcome($asset, 'pending');
                 $this->lifecycleEvent('asset.retried', $asset);
                 return $this->moderateStored($asset, MockModerationInput::RETRY);
+            case 'POST complete':
+                return $this->completeBundle($asset);
             case 'POST decision':
                 return $this->reviewerDecision($asset, $json);
             case 'POST review-requests':
@@ -1955,6 +1967,16 @@ final class MockServerClient
             if (!is_string($json['name'] ?? null)) {
                 self::invalidMember('validation/invalid-type', '', $json, 'name');
             }
+            if (array_key_exists('parentId', $json) && $json['parentId'] !== null && !is_string($json['parentId'])) {
+                self::invalid('validation/invalid-type', 'parentId', $json['parentId']);
+            }
+            if (array_key_exists('type', $json)) {
+                if ($json['type'] !== 'bundle') {
+                    self::invalid('validation/invalid-value', 'type', $json['type']);
+                }
+                // An open bundle, which has no content of its own and waits for its parts.
+                return $this->createAsset($fields, true, null, false, type: 'bundle');
+            }
             if (!$multipart && !array_key_exists('content', $json)) {
                 return $this->createFromUrl($fields, $queue);
             }
@@ -2038,7 +2060,20 @@ final class MockServerClient
      */
     private function createAsset(array $options, bool $queue, ?string $bytes, bool $multipart, ?string $fetchedFrom = null, ?string $type = null): array
     {
+        $sent = $options;
+        $isBundle = $type === 'bundle';
+        unset($options['type']);
         $options = $this->applyUploader($options, $bytes);
+        $parentId = $options['parentId'] ?? null;
+        if ($isBundle && $parentId !== null) {
+            // Like the API (privatePostUploadAsset.ts), a bundle can't be a part of another.
+            self::fail(ErrorCodes::BUNDLE_NESTED, null, 'A bundle can\'t be a part of another bundle.');
+        }
+        if ($parentId !== null) {
+            // A bundle's parts are always queued: their bundle answers for them.
+            $options = $this->asBundlePart($sent, $options, $parentId);
+            $queue = true;
+        }
         $mime = (string) ($options['contentType'] ?? '');
         self::checkMetadata($options['metadata'] ?? null);
         // Like the API: content and a first part must be of a type CalmLens moderates; a URL is exempt.
@@ -2079,7 +2114,7 @@ final class MockServerClient
         $context = $this->selectContext($options['context']['items'] ?? []);
         // Fields the API returns as null when they are not set.
         $asset = [
-            'id' => ($this->createId)('asset'), 'projectId' => $this->projectId, 'parentId' => null, 'parentPages' => [],
+            'id' => ($this->createId)('asset'), 'projectId' => $this->projectId, 'parentId' => $parentId, 'parentPages' => [],
             'folderId' => $options['folderId'] ?? null, 'uploaderId' => $options['uploaderId'] ?? null,
             'siteId' => $options['siteId'] ?? null, 'createdAt' => $now, 'updatedAt' => $now, 'name' => $options['name'] ?? null,
             'externalId' => $externalId,
@@ -2090,6 +2125,8 @@ final class MockServerClient
             // Written when the asset is decided, when it asks for automatic tagging (`withAutoTags`).
             'autoTags' => [], 'altText' => null, 'autoTaggingStatus' => $this->asksForAutoTagging($processing) ? 'pending' : null,
             'visibility' => $options['visibility'] ?? 'private',
+            // Only a bundle has a bundle state; an open bundle expires an hour after it is created.
+            'bundle' => $isBundle ? ['status' => 'open', 'expiresAt' => $now + self::BUNDLE_OPEN_MS] : null,
             'content' => ['status' => $keep ? 'stored' : 'temporary', 'removalReason' => null, 'updatedAt' => $now,
                 'safetyHold' => null, 'format' => $mime === '' ? null : $mime, 'extension' => null, 'sizeInBytes' => $size,
                 // The mock decodes nothing, so the file's own details are unknown.
@@ -2128,7 +2165,78 @@ final class MockServerClient
             $this->uploads[$asset['id']] = ['queue' => $queue, 'total' => $total];
             return $withAuthor($asset);
         }
+        if ($isBundle) {
+            // An open bundle waits, queued, until it is completed.
+            $asset['classification']['status'] = 'queued';
+            $this->assets[$asset['id']] = $asset;
+            $this->recordUploaded($asset);
+            return $withAuthor($asset);
+        }
         return $withAuthor($this->finish($asset, $queue));
+    }
+
+    /**
+     * An upload joining the open bundle `$parentId` names, as the API takes one (Bundles.ts,
+     * resolveBundleForPart, and privatePostUploadAsset.ts): one of the project's bundles, not in
+     * the trash, still open, with room for another part; the fields the upload sent (`$sent`) may
+     * not set its external ID, overwrite, folder or visibility. The part takes the bundle's folder
+     * and visibility, and its author unless it names its own.
+     */
+    private function asBundlePart(array $sent, array $options, mixed $parentId): array
+    {
+        $bundle = is_string($parentId) ? ($this->assets[$parentId] ?? null) : null;
+        if ($bundle === null || ($bundle['trashedAt'] ?? null) !== null) {
+            self::fail(ErrorCodes::ASSET_NOT_FOUND, null, 'Asset not found', ['assetId' => $parentId]);
+        }
+        if ($bundle['type'] !== 'bundle') {
+            self::fail(ErrorCodes::BUNDLE_NOT_A_BUNDLE, null, 'This asset is not a bundle.');
+        }
+        $status = $bundle['bundle']['status'] ?? null;
+        if ($status !== 'open') {
+            self::fail(ErrorCodes::BUNDLE_CLOSED, null, 'The bundle is no longer open.', ['status' => $status]);
+        }
+        if (count($this->partsOf($bundle['id'])) >= self::MAX_BUNDLE_PARTS) {
+            self::fail(ErrorCodes::BUNDLE_TOO_MANY_PARTS, null, 'The bundle has as many parts as it can take.', ['limit' => self::MAX_BUNDLE_PARTS]);
+        }
+        foreach (self::BUNDLE_PART_REFUSED_FIELDS as $field) {
+            $value = $sent[$field] ?? null;
+            if ($value !== null && $value !== false) {
+                self::fail(ErrorCodes::BUNDLE_PART_FIELD_NOT_ALLOWED, null, "A bundle's part can't set $field.", ['field' => $field]);
+            }
+        }
+        return ['folderId' => $bundle['folderId'] ?? null, 'visibility' => $bundle['visibility'],
+            'authorId' => $options['authorId'] ?? $bundle['authorId'] ?? null] + $options;
+    }
+
+    /** @return list<array> the parts uploaded into the bundle `$bundleId` */
+    private function partsOf(string $bundleId): array
+    {
+        return array_values(array_filter($this->assets, fn (array $asset) => ($asset['parentId'] ?? null) === $bundleId));
+    }
+
+    /**
+     * `POST /assets/:assetId/complete`, as the API completes a bundle (Bundles.ts, completeBundle):
+     * one that is still open and has a part. It takes no more parts and is `processing` until its
+     * decision; the mock decides it as any processing asset, with `completeProcessing` or the
+     * `completeProcessing` option.
+     */
+    private function completeBundle(array $bundle): array
+    {
+        if ($bundle['type'] !== 'bundle') {
+            self::fail(ErrorCodes::BUNDLE_NOT_A_BUNDLE, null, 'This asset is not a bundle.');
+        }
+        $status = $bundle['bundle']['status'] ?? null;
+        if ($status !== 'open') {
+            self::fail(ErrorCodes::BUNDLE_CLOSED, null, 'The bundle is no longer open.', ['status' => $status]);
+        }
+        if ($this->partsOf($bundle['id']) === []) {
+            self::fail(ErrorCodes::BUNDLE_EMPTY, null, 'Upload a part before completing the bundle.');
+        }
+        $now = ($this->now)();
+        $bundle['bundle']['status'] = 'completed';
+        $bundle['classification'] = ['status' => 'processing', 'updatedAt' => $now] + $bundle['classification'];
+        $bundle['updatedAt'] = $now;
+        return $this->assets[$bundle['id']] = $bundle;
     }
 
     /**

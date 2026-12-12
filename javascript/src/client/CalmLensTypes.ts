@@ -605,6 +605,12 @@ export interface SignUploadTokenOptions {
    * it towards their strikes; the browser can't name another author.
    */
   authorId?: string;
+  /**
+   * An open bundle the upload joins as one of its parts. Create the bundle on your server with
+   * `assets.create({ type: "bundle", name })`, sign a token for each part, and complete the
+   * bundle with `assets.completeBundle` once the browser has uploaded them.
+   */
+  parentId?: string;
   /** How long the token can start an upload, from 1 second to 1 hour. Defaults to 10 minutes. */
   expiresIn?: number;
 }
@@ -827,6 +833,11 @@ export type RequestAssetReviewOptions = { assetId: string } & PostAssetReviewReq
 export type { AssetReviewRequest };
 
 export interface RetryAssetOptions {
+  assetId: string;
+}
+
+/** Options for `assets.completeBundle`: the open bundle to complete. */
+export interface CompleteBundleOptions {
   assetId: string;
 }
 
@@ -1211,6 +1222,12 @@ export interface SubmitAssetCommonOptions extends IdempotencyOptions {
    * `externalId`.
    */
   overwrite?: boolean;
+  /**
+   * An open bundle (an asset created with `type: "bundle"`) to add this upload to as one of its
+   * parts. A part takes the bundle's folder and visibility and has no `externalId` of its own;
+   * it is decided with the bundle once the bundle is completed (`assets.completeBundle`).
+   */
+  parentId?: string;
   externalUrl?: string;
   folderId?: string | null;
   /**
@@ -1254,10 +1271,46 @@ export type PreparedSubmitAssetOptions =
       totalSizeInBytes?: number;
     });
 
-/** What `assets.create` and `assets.classify` take: content, a URL or a multipart part. */
+/**
+ * Creates an open bundle with no content of its own: upload its parts with `parentId` set to its
+ * ID, then complete it with `assets.completeBundle` (or do all three with `assets.createBundle`).
+ * A bundle not completed within an hour expires.
+ */
+export type CreateBundleAssetOptions = Omit<SubmitAssetCommonOptions, "parentId" | "overwrite"> & {
+  type: "bundle";
+};
+
+/**
+ * What `assets.create` and `assets.classify` take: content, a URL or a multipart part, or
+ * `type: "bundle"` for an open bundle.
+ */
 export type SubmitAssetOptions =
   | PreparedSubmitAssetOptions
-  | (SubmitAssetCommonOptions & { content: AssetContentInput });
+  | (SubmitAssetCommonOptions & { content: AssetContentInput })
+  | CreateBundleAssetOptions;
+
+/**
+ * One part of `assets.createBundle`: content or a URL, with the fields a part may have. A part
+ * takes its bundle's folder and visibility, and has no `externalId` of its own. Its `name`
+ * defaults to a `File`'s name.
+ */
+export type BundlePartOptions = Omit<
+  SubmitAssetCommonOptions,
+  | "name"
+  | "externalId"
+  | "overwrite"
+  | "folderId"
+  | "visibility"
+  | "parentId"
+  | "uploaderId"
+  | "idempotencyKey"
+> & { name?: string } & ({ content: AssetContentInput } | { url: string });
+
+/** `assets.createBundle` options: the bundle's own fields and its parts, in order. */
+export type CreateBundleOptions = Omit<CreateBundleAssetOptions, "type"> & {
+  /** The parts, uploaded in order: 1 to 20 of them. */
+  parts: BundlePartOptions[];
+};
 
 export interface MultipartUploadOptions extends SubmitAssetCommonOptions {
   part: CreateMultipartUploadPartOptions;

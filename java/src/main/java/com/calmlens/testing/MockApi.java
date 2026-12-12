@@ -297,7 +297,7 @@ final class MockApi {
   static final Set<String> OPERATIONS = Set.of(
       "assets.list", "assets.iterate", "assets.search", "assets.retrieve", "assets.waitForDecision", "assets.update",
       "assets.listChildren", "assets.iterateChildren", "assets.findSimilar", "assets.listTimeline", "assets.iterateTimeline", "assets.create",
-      "assets.classify", "assets.uploadPart", "assets.move", "assets.retry", "assets.decide", "assets.requestReview",
+      "assets.classify", "assets.uploadPart", "assets.move", "assets.retry", "assets.completeBundle", "assets.decide", "assets.requestReview",
       "assets.retrieveByExternalId", "assets.removeContent", "assets.restore", "assets.rollback", "assets.listVersions", "assets.iterateVersions",
       "assets.delete", "assets.batch", "text.classify", "cdn.serve", "cdn.getAssetInfo", "events.list", "events.pages", "events.retrieveAsset",
       "folders.list", "folders.iterate", "folders.retrieve", "folders.create", "folders.update", "folders.delete", "folders.move",
@@ -444,6 +444,7 @@ final class MockApi {
       case "assets POST rollback" -> Set.of("assets.rollback");
       case "assets DELETE content" -> Set.of("assets.removeContent");
       case "assets POST retry" -> Set.of("assets.retry");
+      case "assets POST complete" -> Set.of("assets.completeBundle");
       case "assets POST decision" -> Set.of("assets.decide");
       case "assets POST review-requests" -> Set.of("assets.requestReview");
       case "assets POST move" -> Set.of("assets.move");
@@ -1147,6 +1148,8 @@ final class MockApi {
     fields.addProperty("uploaderId", uploaderId);
     if (claims != null && str(claims, "x") != null) fields.addProperty("externalId", str(claims, "x"));
     if (claims != null && str(claims, "a") != null) fields.addProperty("authorId", str(claims, "a"));
+    // Like the API, the upload joins the bundle its token names as one of its parts.
+    if (claims != null && str(claims, "p") != null) fields.addProperty("parentId", str(claims, "p"));
     JsonObject query = new JsonObject();
     query.addProperty("wait", !queue);
     query.addProperty("contentType", contentType);
@@ -1232,6 +1235,16 @@ final class MockApi {
     // asset's fields come from the JSON body or the form's options; the form's transport values
     // (type, part number, final flag, declared total) from the query.
     boolean form = upload.equals("content") || upload.equals("part");
+    // The fields the upload sent, before an uploader or bundle fills others in.
+    JsonObject sent = body.deepCopy();
+    // type: bundle creates an open bundle, which has no content of its own (privatePostUploadAsset.ts).
+    JsonElement typeValue = body.get("type");
+    boolean isBundle = typeValue != null && !typeValue.isJsonNull();
+    if (isBundle && !(typeValue instanceof JsonPrimitive bundleType && bundleType.isString() && bundleType.getAsString().equals("bundle")))
+      throw Failure.validation("validation/invalid-value", "type", typeValue);
+    // Like the API, a bundle can't be a part of another.
+    if (isBundle && str(body, "parentId") != null)
+      throw new Failure(ErrorCodes.BUNDLE_NESTED, 400, "A bundle can't be a part of another bundle. Upload its parts to the one bundle.", null);
     JsonObject o = body;
     JsonObject t = q;
     boolean multipart = upload.equals("part");
@@ -1239,7 +1252,7 @@ final class MockApi {
     // and positive, and its options are checked as they are read.
     if (form) for (String field : List.of("partNumber", "sizeInBytes", "totalSizeInBytes")) coercedWhole(q.get(field), field, 1, Long.MAX_VALUE);
     if (!form && !isString(o.get("name"))) throw Failure.validation("validation/invalid-type", "name", o.get("name"));
-    if (!form && (o.has("content") || o.has("part"))) {
+    if (!form && !isBundle && (o.has("content") || o.has("part"))) {
       String field = o.has("content") ? "content" : "part";
       if (!(o.get(field) instanceof JsonObject text)) throw Failure.validation("validation/invalid-value", field, o.get(field));
       // The API defaults content's type to text/plain; a part needs one.
@@ -1266,7 +1279,7 @@ final class MockApi {
     checkMetadata(o.get("metadata"));
     // A URL upload fetches the URL: a served URL's content is stored and typed by its content
     // type, as an upload of those bytes would be; an HTML page is a website, as any other URL.
-    String url = rawUpload ? null : str(o, "url");
+    String url = rawUpload || isBundle ? null : str(o, "url");
     ServedUrl served = url == null ? null : servedUrls.get(servedUrlKey(url));
     ServedUrl fetched = served != null && !assetType(served.type()).equals("website") ? served : null;
     boolean hasContent = rawUpload || fetched != null;
@@ -1297,9 +1310,12 @@ final class MockApi {
       // Like the API, a server upload may name one of the project's sites.
       site(str(o, "siteId"));
     }
-    String kind = served != null ? assetType(served.type()) : url != null ? urlAssetType(url) : assetType(mime);
+    boolean isPart = !isBundle && str(o, "parentId") != null;
+    if (isPart) o = asBundlePart(sent, o);
+    String kind = isBundle ? "bundle" : served != null ? assetType(served.type()) : url != null ? urlAssetType(url) : assetType(mime);
     // wait=false queues the upload; the SDKs send wait=true to wait for the decision.
-    boolean queue = isFalse(q, "wait"), last = !multipart || bool(t, "isFinal");
+    // A bundle waits until it is completed, and its parts are always queued: their bundle answers for them.
+    boolean queue = isBundle || isPart || isFalse(q, "wait"), last = !multipart || bool(t, "isFinal");
     if (multipart) {
       // In the API's order: a declared total first, then a single final part as the whole upload,
       // then the part itself (5 MiB unless it is the last).
@@ -1344,7 +1360,7 @@ final class MockApi {
     String id = createId("asset");
     asset.addProperty("id", id);
     asset.addProperty("projectId", projectId);
-    asset.add("parentId", JsonNull.INSTANCE);
+    asset.add("parentId", nullable(isPart ? str(o, "parentId") : null));
     asset.add("parentPages", new JsonArray());
     asset.add("folderId", nullable(str(o, "folderId")));
     asset.add("siteId", nullable(str(o, "siteId")));
@@ -1370,6 +1386,13 @@ final class MockApi {
     asset.add("autoTaggingStatus", asksForAutoTagging(processing.getAsJsonObject()) ? new JsonPrimitive("pending") : JsonNull.INSTANCE);
     processingOptions.put(id, processing.getAsJsonObject().deepCopy());
     asset.addProperty("visibility", Objects.requireNonNullElse(str(o, "visibility"), "private"));
+    JsonObject bundleState = null;
+    if (isBundle) {
+      bundleState = new JsonObject();
+      bundleState.addProperty("status", "open");
+      bundleState.addProperty("expiresAt", now + BUNDLE_OPEN_MS);
+    }
+    asset.add("bundle", bundleState == null ? JsonNull.INSTANCE : bundleState);
     JsonObject content = new JsonObject();
     content.addProperty("status", keep ? "stored" : "temporary");
     content.add("removalReason", JsonNull.INSTANCE);
@@ -1403,7 +1426,8 @@ final class MockApi {
     moderation.add("raw", JsonNull.INSTANCE);
     moderation.add("timeline", JsonNull.INSTANCE);
     JsonObject classification = new JsonObject();
-    classification.addProperty("status", last ? "processing" : "queued");
+    // An open bundle is queued until it is completed.
+    classification.addProperty("status", last && !isBundle ? "processing" : "queued");
     classification.add("failureReason", JsonNull.INSTANCE);
     // The mock never analyses media in sections.
     classification.add("progress", JsonNull.INSTANCE);
@@ -1424,6 +1448,12 @@ final class MockApi {
       TreeMap<Integer, byte[]> parts = new TreeMap<>();
       parts.put(1, raw.clone());
       storage.content.put(id, new MockCalmLensServerClient.StoredContent(mime, parts));
+    }
+    if (isBundle) {
+      // Like the API, a bundle is decided only once it is completed (assets.completeBundle).
+      storage.assets.put(id, asset);
+      recordUploaded(asset);
+      return asset;
     }
     if (!last) {
       JsonObject open = new JsonObject();
@@ -1524,12 +1554,89 @@ final class MockApi {
     JsonObject uploaded = asset.deepCopy();
     JsonObject report = decision.status() != MockCalmLensServerClient.Outcome.PENDING ? decided(asset, decision) : null;
     // UploadAssetUtils.ts records the upload before the pipeline's events.
-    recordEvent("asset.uploaded", "low", API_KEY_ACTOR, uploaded, java.util.Arrays.asList(
-        EventFact.of("asset-type", str(uploaded, "type"), null), assetNameFact(uploaded),
-        EventFact.of("file-format", str(uploaded.getAsJsonObject("content"), "format"), null)));
+    recordUploaded(uploaded);
     recordProcessingEvents(asset, decision);
     recordQueuedReport(asset, report);
     settleVersion(asset);
+  }
+
+  /** Records {@code asset.uploaded} for {@code uploaded}, as it was uploaded. */
+  private void recordUploaded(JsonObject uploaded) {
+    recordEvent("asset.uploaded", "low", API_KEY_ACTOR, uploaded, java.util.Arrays.asList(
+        EventFact.of("asset-type", str(uploaded, "type"), null), assetNameFact(uploaded),
+        EventFact.of("file-format", str(uploaded.getAsJsonObject("content"), "format"), null)));
+  }
+
+  /** How long a bundle stays open for parts before it expires, as the API's {@code BUNDLE_OPEN_MS}; the mock never expires one. */
+  static final long BUNDLE_OPEN_MS = 3_600_000L;
+  /** The most parts a bundle takes, as the API's {@code MAX_BUNDLE_PARTS}. */
+  static final int MAX_BUNDLE_PARTS = 20;
+
+  /**
+   * An upload joining the open bundle its {@code parentId} names, as the API takes one (Bundles.ts,
+   * resolveBundleForPart, and privatePostUploadAsset.ts): one of the project's bundles, still open,
+   * with room for another part; the fields the upload sent ({@code sent}) may not set its external
+   * ID, overwrite, folder or visibility. The part takes the bundle's folder and visibility, and its
+   * author unless it names its own.
+   */
+  private JsonObject asBundlePart(JsonObject sent, JsonObject fields) throws Failure {
+    String parentId = str(fields, "parentId");
+    JsonObject bundle = storage.assets.get(parentId);
+    if (bundle == null || !projectId.equals(str(bundle, "projectId")) || isTrashed(bundle))
+      throw new Failure(ErrorCodes.ASSET_NOT_FOUND, 404, "Asset not found", Map.of("assetId", parentId));
+    checkOpenBundle(bundle);
+    if (bundleParts(bundle) >= MAX_BUNDLE_PARTS)
+      throw new Failure(ErrorCodes.BUNDLE_TOO_MANY_PARTS, 409, "The bundle already has the most parts a bundle takes (`details.limit`). Complete it,"
+          + " or split the content into several bundles.", Map.of("limit", MAX_BUNDLE_PARTS));
+    for (String field : List.of("externalId", "overwrite", "folderId", "visibility")) {
+      JsonElement value = sent.get(field);
+      if (value != null && !value.isJsonNull() && !(value instanceof JsonPrimitive flag && flag.isBoolean() && !flag.getAsBoolean()))
+        throw new Failure(ErrorCodes.BUNDLE_PART_FIELD_NOT_ALLOWED, 400, "A bundle's part can't have this field (`details.field`): a part is"
+            + " reached through its bundle, and takes the bundle's folder and visibility. Set it on the bundle instead.", Map.of("field", field));
+    }
+    JsonObject part = fields.deepCopy();
+    part.add("folderId", bundle.get("folderId").deepCopy());
+    part.add("visibility", bundle.get("visibility").deepCopy());
+    if (str(part, "authorId") == null) part.add("authorId", bundle.get("authorId").deepCopy());
+    return part;
+  }
+
+  /** {@code bundle/not-a-bundle} unless {@code asset} is a bundle, and {@code bundle/closed} unless it is still open. */
+  private static void checkOpenBundle(JsonObject asset) throws Failure {
+    if (!"bundle".equals(str(asset, "type")))
+      throw new Failure(ErrorCodes.BUNDLE_NOT_A_BUNDLE, 409, "The `parentId` names an asset that isn't a bundle. Only bundles (`type: bundle`) take parts.", null);
+    String status = asset.get("bundle") instanceof JsonObject state ? str(state, "status") : null;
+    if (!"open".equals(status)) {
+      Map<String, Object> details = new LinkedHashMap<>();
+      details.put("status", status);
+      throw new Failure(ErrorCodes.BUNDLE_CLOSED, 409, "The bundle is no longer open: it was completed, or it expired because it wasn't completed"
+          + " in time. `details.status` says which. Create a new bundle for these parts.", details);
+    }
+  }
+
+  /** How many parts {@code bundle} has. */
+  private long bundleParts(JsonObject bundle) {
+    String id = str(bundle, "id");
+    return projectAssets().stream().filter(asset -> id.equals(str(asset, "parentId"))).count();
+  }
+
+  /**
+   * {@code POST /assets/:assetId/complete}, as the API completes a bundle (Bundles.ts,
+   * completeBundle): one that is still open and has a part. It takes no more parts and is {@code
+   * processing} until its decision; the mock decides it as any processing asset, with {@code
+   * completeProcessing}.
+   */
+  private JsonObject completeBundle(JsonObject bundle, long now) throws Failure {
+    checkOpenBundle(bundle);
+    if (bundleParts(bundle) == 0)
+      throw new Failure(ErrorCodes.BUNDLE_EMPTY, 409, "The bundle has no parts. Upload at least one part with its `parentId` before completing it.", null);
+    requireGrant("assets:create", str(bundle, "folderId"));
+    bundle.getAsJsonObject("bundle").addProperty("status", "completed");
+    bundle.addProperty("updatedAt", now);
+    JsonObject classification = bundle.getAsJsonObject("classification");
+    classification.addProperty("status", "processing");
+    classification.addProperty("updatedAt", now);
+    return bundle;
   }
 
   /** An asset's portal link, as event facts carry it. */
@@ -3166,6 +3273,7 @@ final class MockApi {
         if (taker != null) throw Failure.of(ErrorCodes.ASSET_EXTERNAL_ID_TAKEN, Map.of("assetId", str(taker, "id")));
         return restoreTrashed(asset, null);
       case "POST rollback": return rollbackVersion(asset, now);
+      case "POST complete": return completeBundle(asset, now);
       case "GET versions": return listVersions(asset, q);
       case "POST review-requests": return requestReview(asset, body, now);
       case "POST move": {

@@ -327,6 +327,10 @@ blocking_methods!(AssetsClient => assets {
     fn update(options: UpdateAsset) -> Result<Asset>;
     /// See [`crate::AssetsClient::retry`].
     fn retry(options: AssetId) -> Result<Asset>;
+    /// See [`crate::AssetsClient::complete_bundle`].
+    fn complete_bundle(options: AssetId) -> Result<Asset>;
+    /// See [`crate::AssetsClient::create_bundle`]. Blocks until every step has run.
+    fn create_bundle(options: CreateBundle) -> Result<Asset>;
     /// See [`crate::AssetsClient::decide`].
     fn decide(options: DecideAsset) -> Result<Asset>;
     /// See [`crate::AssetsClient::request_review`].

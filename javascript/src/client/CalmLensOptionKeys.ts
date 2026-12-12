@@ -4,8 +4,9 @@
 /** The option keys each `CalmLensServerClient` method sends to the API. */
 export const SERVER_OPTION_KEYS: Readonly<Record<string, readonly string[]>> = {
   "assets.batch": ["assetIds", "folderId", "metadata", "operation", "tags"],
-  "assets.classify": ["authorId", "content", "context", "externalId", "externalUrl", "folderId", "isFinal", "metadata", "name", "overwrite", "part", "processingOptions", "siteId", "sizeInBytes", "tags", "totalSizeInBytes", "uploaderId", "url", "visibility"],
-  "assets.create": ["authorId", "content", "context", "externalId", "externalUrl", "folderId", "isFinal", "metadata", "name", "overwrite", "part", "processingOptions", "siteId", "sizeInBytes", "tags", "totalSizeInBytes", "uploaderId", "url", "visibility"],
+  "assets.classify": ["authorId", "content", "context", "externalId", "externalUrl", "folderId", "isFinal", "metadata", "name", "overwrite", "parentId", "part", "processingOptions", "siteId", "sizeInBytes", "tags", "totalSizeInBytes", "type", "uploaderId", "url", "visibility"],
+  "assets.completeBundle": ["assetId"],
+  "assets.create": ["authorId", "content", "context", "externalId", "externalUrl", "folderId", "isFinal", "metadata", "name", "overwrite", "parentId", "part", "processingOptions", "siteId", "sizeInBytes", "tags", "totalSizeInBytes", "type", "uploaderId", "url", "visibility"],
   "assets.decide": ["assetId", "categories", "confirmPurge", "decision", "note"],
   "assets.delete": ["assetId", "permanent"],
   "assets.eachVersion": ["assetId", "cursor", "pageSize"],
@@ -94,7 +95,7 @@ export const SERVER_OPTION_KEYS: Readonly<Record<string, readonly string[]>> = {
   "sites.listUploaders": ["cursor", "pageSize", "siteId", "sort"],
   "sites.retrieve": ["siteId"],
   "sites.update": ["comments", "defaultFolderId", "humanCheck", "name", "nativeApps", "origins", "revision", "siteId", "theme"],
-  "text.classify": ["authorId", "context", "externalId", "externalUrl", "folderId", "metadata", "name", "overwrite", "processingOptions", "siteId", "tags", "text", "uploaderId", "visibility"],
+  "text.classify": ["authorId", "context", "externalId", "externalUrl", "folderId", "metadata", "name", "overwrite", "parentId", "processingOptions", "siteId", "tags", "text", "uploaderId", "visibility"],
   "uploaders.delete": ["uploaderId"],
   "uploaders.ensure": ["uploaders"],
   "uploaders.list": ["cursor", "pageSize", "siteId", "sort"],
@@ -114,8 +115,8 @@ export const APP_OPTION_KEYS: Readonly<Record<string, readonly string[]>> = {
  */
 export const NULLABLE_OPTION_KEYS: Readonly<Record<string, readonly string[]>> = {
   "assets.batch": ["folderId"],
-  "assets.classify": ["authorId", "context", "externalId", "folderId", "metadata", "overwrite", "processingOptions", "siteId", "tags", "uploaderId", "visibility"],
-  "assets.create": ["authorId", "context", "externalId", "folderId", "metadata", "overwrite", "processingOptions", "siteId", "tags", "uploaderId", "visibility"],
+  "assets.classify": ["authorId", "context", "externalId", "folderId", "metadata", "overwrite", "parentId", "processingOptions", "siteId", "tags", "uploaderId", "visibility"],
+  "assets.create": ["authorId", "context", "externalId", "folderId", "metadata", "overwrite", "parentId", "processingOptions", "siteId", "tags", "uploaderId", "visibility"],
   "assets.list": ["filter"],
   "assets.move": ["folderId"],
   "assets.update": ["altText", "autoTags", "externalId", "externalUrl", "metadata", "tags", "visibility"],
@@ -133,7 +134,7 @@ export const NULLABLE_OPTION_KEYS: Readonly<Record<string, readonly string[]>> =
   "sites.create": ["defaultFolderId"],
   "sites.listAssets": ["filter"],
   "sites.update": ["defaultFolderId"],
-  "text.classify": ["authorId", "context", "externalId", "folderId", "metadata", "overwrite", "processingOptions", "siteId", "tags", "uploaderId", "visibility"],
+  "text.classify": ["authorId", "context", "externalId", "folderId", "metadata", "overwrite", "parentId", "processingOptions", "siteId", "tags", "uploaderId", "visibility"],
 };
 
 /** The request options every method takes as its last argument (`RequestOptions`). */

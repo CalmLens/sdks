@@ -39,7 +39,7 @@ __all__ = [
     "AssetHistoryContentRemoved", "UsedModerationContext",
     "AssetModeration", "AssetAutomatedModeration", "AssetReviewDecision", "AssetPendingReview", "AssetReviewRequest", "HumanReviewReason", "DecisionPolicy", "DecisionPolicyPreset", "ModerationRaw", "AssetModerationDecision",
     "AssetModerationStatus", "AssetPage", "AssetTimelinePage", "AssetTimelineSegment", "AssetClassification", "ClassificationProgress",
-    "AssetUpload", "AssetClassificationStatus", "AssetSearchMatch", "AssetSearchMatchField", "AssetSearchResponse", "AssetType",
+    "AssetUpload", "AssetBundle", "AssetBundleStatus", "BundlePartParams", "AssetClassificationStatus", "AssetSearchMatch", "AssetSearchMatchField", "AssetSearchResponse", "AssetType",
     "SimilarAsset", "SimilarAssets", "SimilarAssetsMode", "SimilarAssetsStatus", "AutoTaggingFeatureOptions", "AutoTaggingFeatureParams", "AutoTaggingStatus",
     "DeleteAssetResult",
     "BinaryData", "BoundingBox", "CategoryResult", "CdnResource", "CdnTransform", "Checksums",
@@ -97,10 +97,15 @@ AssetClassificationFailureReason = Union[Literal["file-too-large", "duration-lim
                                                  "unsupported-format", "undecodable-content", "multiple-tracks",
                                                  "type-mismatch", "free-upload-text-limit", "media-limit",
                                                  "uploads-paused", "too-many-items", "website-unavailable",
-                                                 "processing-error"], str]
-#: Known asset types. New types may be added.
+                                                 "bundle-expired", "processing-error"], str]
+#: Known asset types. New types may be added. A ``bundle`` has no content of its own: its parts
+#: are its children, moderated together for one decision.
 AssetType = Union[Literal["image", "video", "audio", "plaintext-document", "multimedia-document", "website",
-                          "file"], str]
+                          "file", "bundle"], str]
+#: Where a bundle is (``bundle.status``): ``open`` while it takes parts, ``completed`` once
+#: ``assets.complete_bundle`` closed it, or ``expired`` when it wasn't completed in time. New
+#: statuses may be added.
+AssetBundleStatus = Union[Literal["open", "completed", "expired"], str]
 #: Who can read retained content from the CDN (request values; responses may add others).
 Visibility = Literal["public", "private"]
 #: Where automatic tagging is for an asset that asks for it.
@@ -459,6 +464,24 @@ class ProcessingParams(TypedDict, total=False):
     #: uploaded.
     store_sensitive_metadata: Optional[bool]
     features: Optional[ProcessingFeaturesParams]
+
+
+class _BundlePartRequired(TypedDict):
+    name: str
+
+
+class BundlePartParams(_BundlePartRequired, total=False):
+    """One part of ``assets.create_bundle``: exactly one of ``content`` or ``url``, with the fields
+    a part may have. A part takes its bundle's folder and visibility, and its author unless it names
+    its own; it has no external ID of its own."""
+    content: Content
+    url: str
+    processing_options: ProcessingParams
+    metadata: List[MetadataItemParams]
+    tags: List[str]
+    author_id: str
+    context: ModerationContextParams
+    external_url: str
 
 
 # ---- Classification report --------------------------------------------------------------------
@@ -833,6 +856,13 @@ class AssetUpload(CalmLensObject):
     parts_received: Optional[int]
 
 
+class AssetBundle(CalmLensObject):
+    """A bundle's state (``asset.bundle``)."""
+    status: AssetBundleStatus
+    #: When an open bundle expires unless it is completed, in epoch milliseconds.
+    expires_at: int
+
+
 #: Who caused an event: a ``user`` (a person in the portal, or an assistant acting for one), an
 #: ``api-key``, ``automated`` moderation or CalmLens itself (``system``). New types may be added.
 ActorType = Union[Literal["user", "api-key", "automated", "system"], str]
@@ -1199,6 +1229,8 @@ class Asset(CalmLensObject):
     author_id: Optional[str]
     #: The earlier posts CalmLens used, or ``None`` when none were given or the content is removed.
     context: Optional[UsedModerationContext]
+    #: A bundle's state; ``None`` on every asset that isn't a bundle.
+    bundle: Optional[AssetBundle]
     #: The author's status when the upload arrived, only on the asset an upload returns when it named
     #: an ``author_id``; ``None`` otherwise. Refuse new content from ``suspended`` or ``banned``
     #: authors in your app.

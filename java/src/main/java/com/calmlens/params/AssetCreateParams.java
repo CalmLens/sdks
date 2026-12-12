@@ -2,12 +2,17 @@ package com.calmlens.params;
 
 import com.calmlens.internal.Patch;
 import com.calmlens.internal.Required;
+import com.calmlens.models.AssetCreateType;
 import com.calmlens.models.Visibility;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 
-/** Options for {@code assets().create} and {@code assets().classify}: a name and one of content, part or url. */
+/**
+ * Options for {@code assets().create} and {@code assets().classify}: a name and one of content, part
+ * or url, or a name and {@code type} {@link AssetCreateType#BUNDLE} for an open bundle.
+ */
 public final class AssetCreateParams extends ApiParams {
+  private final @Nullable AssetCreateType type;
   @Required private final @Nullable String name;
   private final @Nullable Content content;
   private final @Nullable Content part;
@@ -20,6 +25,7 @@ public final class AssetCreateParams extends ApiParams {
   private final @Nullable ModerationContextParams context;
   private final @Nullable String externalId;
   private final @Nullable Boolean overwrite;
+  private final @Nullable String parentId;
   private final @Nullable String externalUrl;
   private final @Nullable Patch<String> folderId;
   private final @Nullable String uploaderId;
@@ -29,6 +35,7 @@ public final class AssetCreateParams extends ApiParams {
 
   private AssetCreateParams(Builder builder) {
     super(builder);
+    this.type = builder.type;
     this.name = builder.name;
     this.content = builder.content;
     this.part = builder.part;
@@ -41,6 +48,7 @@ public final class AssetCreateParams extends ApiParams {
     this.context = builder.context;
     this.externalId = builder.externalId;
     this.overwrite = builder.overwrite;
+    this.parentId = builder.parentId;
     this.externalUrl = builder.externalUrl;
     this.folderId = builder.folderId;
     this.uploaderId = builder.uploaderId;
@@ -51,6 +59,9 @@ public final class AssetCreateParams extends ApiParams {
 
   /** @return a builder with nothing set */
   public static Builder builder() { return new Builder(); }
+
+  /** @return {@link AssetCreateType#BUNDLE} for an open bundle, which has no content; empty when unset */
+  public java.util.Optional<AssetCreateType> getType() { return java.util.Optional.ofNullable(type); }
 
   /** @return the asset name, such as the file name; empty when unset */
   public java.util.Optional<String> getName() { return java.util.Optional.ofNullable(name); }
@@ -88,6 +99,9 @@ public final class AssetCreateParams extends ApiParams {
   /** @return whether the upload is a new version of the asset holding {@code externalId}; empty when unset */
   public java.util.Optional<Boolean> getOverwrite() { return java.util.Optional.ofNullable(overwrite); }
 
+  /** @return an open bundle (an asset created with {@code type} {@code bundle}) to add the upload to as one of its parts; empty when unset */
+  public java.util.Optional<String> getParentId() { return java.util.Optional.ofNullable(parentId); }
+
   /** @return your URL for the asset; empty when unset */
   public java.util.Optional<String> getExternalUrl() { return java.util.Optional.ofNullable(externalUrl); }
 
@@ -114,6 +128,7 @@ public final class AssetCreateParams extends ApiParams {
 
   /** Builds {@link AssetCreateParams}. */
   public static final class Builder extends ApiParams.Builder<Builder> {
+    private @Nullable AssetCreateType type;
     private @Nullable String name;
     private @Nullable Content content;
     private @Nullable Content part;
@@ -126,6 +141,7 @@ public final class AssetCreateParams extends ApiParams {
     private @Nullable ModerationContextParams context;
     private @Nullable String externalId;
     private @Nullable Boolean overwrite;
+    private @Nullable String parentId;
     private @Nullable String externalUrl;
     private @Nullable Patch<String> folderId;
     private @Nullable String uploaderId;
@@ -134,6 +150,17 @@ public final class AssetCreateParams extends ApiParams {
     private @Nullable String siteId;
 
     private Builder() {}
+
+    /**
+     * Creates an open bundle ({@link AssetCreateType#BUNDLE}), which has no content of its own and
+     * is sent without content, part or url. Upload its parts with {@link #setParentId(String)} set
+     * to its ID, then complete it with {@code assets().completeBundle}; {@code assets().createBundle}
+     * does all three. A bundle not completed within an hour expires.
+     *
+     * @param value {@link AssetCreateType#BUNDLE}; null unsets it
+     * @return this builder
+     */
+    public Builder setType(@Nullable AssetCreateType value) { this.type = value; return this; }
 
     /**
      * @param value the asset name, such as the file name
@@ -212,6 +239,18 @@ public final class AssetCreateParams extends ApiParams {
      * @return this builder
      */
     public Builder setOverwrite(@Nullable Boolean value) { this.overwrite = value; return this; }
+
+    /**
+     * Adds the upload to an open bundle (an asset created with {@code type} {@code bundle}) as one
+     * of its parts. A part takes the bundle's folder and visibility, and the bundle's author unless
+     * it names its own; it can't set {@code externalId}, {@code overwrite}, {@code folderId} or
+     * {@code visibility}. It is decided with the bundle once the bundle is completed with {@code
+     * assets().completeBundle}.
+     *
+     * @param value the bundle's ID; null unsets it
+     * @return this builder
+     */
+    public Builder setParentId(@Nullable String value) { this.parentId = value; return this; }
 
     /**
      * @param value your URL for the asset; null unsets it

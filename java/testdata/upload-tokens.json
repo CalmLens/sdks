@@ -110,6 +110,34 @@
       }
     },
     {
+      "name": "bundle the upload joins as a part",
+      "apiKey": "clsk_use_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHabcdef",
+      "options": {
+        "uploaderId": "upl_4Lk8Qw2Xm9Rt5Vb3Nc7P",
+        "parentId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+        "authorId": "user-7"
+      },
+      "now": 1700000000000,
+      "nonce": "00000000-0000-4000-8000-000000000001",
+      "expected": {
+        "token": "clut_eyJ2IjoxLCJ1IjoidXBsXzRMazhRdzJYbTlSdDVWYjNOYzdQIiwiayI6ImNsc2tfdXNlX2FiY2QiLCJlIjoxNzAwMDAwNjAwMDAwLCJuIjoiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwiYSI6InVzZXItNyIsInAiOiJhc3NldF9lNUdtMlJrOFhxVDN3THA5VmJONCJ9.e1556f69c0970ce74e6c39e96c2a8ac25a4ecb0b2a23aab5d7d2678535cbc440",
+        "expiresAt": 1700000600000,
+        "claims": {
+          "v": 1,
+          "u": "upl_4Lk8Qw2Xm9Rt5Vb3Nc7P",
+          "k": "clsk_use_abcd",
+          "e": 1700000600000,
+          "n": "00000000-0000-4000-8000-000000000001",
+          "a": "user-7",
+          "p": "asset_e5Gm2Rk8XqT3wLp9VbN4"
+        },
+        "body": "eyJ2IjoxLCJ1IjoidXBsXzRMazhRdzJYbTlSdDVWYjNOYzdQIiwiayI6ImNsc2tfdXNlX2FiY2QiLCJlIjoxNzAwMDAwNjAwMDAwLCJuIjoiMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAxIiwiYSI6InVzZXItNyIsInAiOiJhc3NldF9lNUdtMlJrOFhxVDN3THA5VmJONCJ9",
+        "bodyJson": "{\"v\":1,\"u\":\"upl_4Lk8Qw2Xm9Rt5Vb3Nc7P\",\"k\":\"clsk_use_abcd\",\"e\":1700000600000,\"n\":\"00000000-0000-4000-8000-000000000001\",\"a\":\"user-7\",\"p\":\"asset_e5Gm2Rk8XqT3wLp9VbN4\"}",
+        "signingSecret": "0f0cf99015b87fb626aac8b5174a54ffa8b571f61419a1e692d59022105218d1",
+        "signature": "e1556f69c0970ce74e6c39e96c2a8ac25a4ecb0b2a23aab5d7d2678535cbc440"
+      }
+    },
+    {
       "name": "shortest lifetime",
       "apiKey": "clsk_use_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHabcdef",
       "options": {
@@ -326,6 +354,15 @@
       "options": {
         "uploaderId": "upl_4Lk8Qw2Xm9Rt5Vb3Nc7P",
         "authorId": ""
+      },
+      "error": "sdk/invalid-argument"
+    },
+    {
+      "name": "empty bundle ID",
+      "apiKey": "clsk_use_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHabcdef",
+      "options": {
+        "uploaderId": "upl_4Lk8Qw2Xm9Rt5Vb3Nc7P",
+        "parentId": ""
       },
       "error": "sdk/invalid-argument"
     },

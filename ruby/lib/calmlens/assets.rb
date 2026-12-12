@@ -20,7 +20,11 @@ module CalmLens
     # an upload form for files. They never go in the URL, which proxies and servers log, and the
     # API refuses them there.
     UPLOAD_OPTION_KEYS = %w[name processingOptions visibility metadata tags authorId context externalId overwrite
-                            externalUrl folderId uploaderId siteId].freeze
+                            parentId externalUrl folderId uploaderId siteId].freeze
+    # The options of one of {#create_bundle}'s parts: content or a URL, with the fields a part may
+    # have. A part takes its bundle's folder and visibility and has no external ID of its own.
+    BUNDLE_PART_OPTION_KEYS = %w[name content url sizeInBytes metadata tags authorId context processingOptions externalUrl
+                                 siteId].freeze
     # The longest `idempotency_key` of an upload sent in parts: each part's key adds `:part-<n>`.
     MAX_SPLIT_IDEMPOTENCY_KEY_LENGTH = 240
     # The classification statuses of a settled asset: `completed` (with its decision in
@@ -386,6 +390,13 @@ module CalmLens
     # @option options [String] :uploader_id an uploader whose rules apply to the upload
     # @option options [String] :site_id the project's site the content came from, so the site's lists
     #   include it; an upload through an uploader takes the uploader's site
+    # @option options [String] :parent_id an open bundle to add the upload to as one of its parts. A
+    #   part takes the bundle's folder and visibility, has no `external_id` of its own, and is decided
+    #   with the bundle once the bundle is completed ({#complete_bundle}).
+    # @option options [String] :type `'bundle'` creates an open bundle with no content of its own,
+    #   instead of uploading content: upload its parts with `parent_id:` set to its ID, then complete
+    #   it with {#complete_bundle} (or do all three with {#create_bundle}). It is sent as JSON with the
+    #   bundle's fields, and a bundle not completed within an hour expires.
     # @return [Asset]
     def create(**options)
       call(options, __method__) { |api, request| submit(api, request, false) }
@@ -401,6 +412,50 @@ module CalmLens
     def classify(**options)
       call(options, __method__) do |api, request|
         submit(api, request, true)
+      end
+    end
+
+    # Completes an open bundle: it takes no more parts, and CalmLens moderates its parts together and
+    # gives the bundle one decision. Returns the bundle, still pending: wait for its decision with
+    # {#wait_for_decision} or its decision event.
+    # @param asset_id [String] the bundle
+    # @return [Asset] the bundle, with `bundle.status` `completed`
+    # @raise [ConflictError] `bundle/empty` before any part is uploaded, `bundle/closed` once the
+    #   bundle is completed or expired (`details['status']`), and `bundle/not-a-bundle` for another asset
+    def complete_bundle(asset_id, **options)
+      call(with_ids(options, asset_id: asset_id), __method__) do |api, request|
+        build(Asset, request('POST', "#{asset_path(api)}/complete", request_options: request))
+      end
+    end
+
+    # Creates a bundle, uploads each of `parts` in order as one of its parts and completes it, so
+    # CalmLens moderates the parts together and gives the bundle one decision. Takes the bundle's own
+    # fields as {#create} does (without `parent_id:` or `overwrite:`) and `parts:`. Returns the
+    # completed bundle, still pending; its parts are its children ({#list_children}). A failed step
+    # raises its error and sends nothing more, leaving the bundle open until it expires an hour after
+    # it was created. With `request_options: {idempotency_key:}`, the steps send the keys
+    # `<key>:bundle`, `<key>:part-<n>` (from 1) and `<key>:complete`, so the whole call can be
+    # retried safely; otherwise each step generates its own.
+    # @option options [String] :name the bundle's name
+    # @option options [Array<Hash>] :parts 1 to 20 parts, uploaded in order: each has `content:` or
+    #   `url:`, with `name:`, `metadata:`, `tags:`, `author_id:`, `context:`, `processing_options:`,
+    #   `external_url:`, `site_id:` and `size_in_bytes:` as for {#create}
+    # @return [Asset] the bundle, with `bundle.status` `completed`
+    def create_bundle(**options)
+      call(options, __method__) do |api, request|
+        parts = api.delete('parts')
+        raise Internal.invalid('parts must list at least one part') unless parts.is_a?(Array) && !parts.empty?
+
+        parts = parts.map { |part| bundle_part(part) }
+        key = request[:idempotency_key]
+        step = ->(suffix) { key ? request.merge(idempotency_key: "#{key}:#{suffix}") : request.except(:idempotency_key) }
+        bundle = as_operation('assets.create') { submit(api.merge('type' => 'bundle'), step.call('bundle'), false) }
+        parts.each_with_index do |part, index|
+          as_operation('assets.create') { submit(part.merge('parentId' => bundle.id), step.call("part-#{index + 1}"), false) }
+        end
+        as_operation('assets.completeBundle') do
+          build(Asset, request('POST', "/assets/#{Internal.segment(bundle.id)}/complete", request_options: step.call('complete')))
+        end
       end
     end
 
@@ -499,6 +554,11 @@ module CalmLens
     end
 
     def send_upload(options, request_options, wait)
+      # A bundle has no content of its own: its parts are uploaded next, with its ID as parentId.
+      if options.key?('type')
+        return expect_asset(request('POST', project('assets'), query: { 'wait' => wait }, body: options,
+                                                               idempotent: true, request_options: request_options))
+      end
       unless %w[content part url].one? { |key| options.key?(key) } && !options.key?('isFinal')
         raise Internal.invalid('Supply exactly one of content, part, or url; isFinal belongs in part',
                                ErrorCodes::UPLOAD_PAYLOAD_INVALID)
@@ -527,6 +587,18 @@ module CalmLens
 
       query = { 'wait' => wait, 'contentType' => content['type'], 'sizeInBytes' => body.size }
       send_form(query.merge(part_query || {}), upload_fields(options), content['type'], body, multipart, request_options)
+    end
+
+    # One of {#create_bundle}'s parts as upload options, without unset values the API can't take as
+    # null. A key a part can't have is refused, as {#create} refuses an unknown option.
+    def bundle_part(part)
+      raise Internal.invalid('Each part must be a Hash') unless part.is_a?(Hash)
+
+      unknown = part.keys - BUNDLE_PART_OPTION_KEYS
+      raise Internal.invalid("Unknown part option#{'s' if unknown.size > 1}: #{unknown.join(', ')}") unless unknown.empty?
+
+      nullable = Internal::NULLABLE_OPTION_KEYS.fetch('assets.create', [])
+      part.reject { |key, value| value.nil? && !nullable.include?(key) }
     end
 
     # The asset fields an upload sends, without unset values.

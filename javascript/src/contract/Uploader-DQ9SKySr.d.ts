@@ -1,4 +1,4 @@
-import "./Asset-CaTZMnJ3.js";
+import "./Asset-DEqrxhPC.js";
 import * as zod from "zod";
 declare const UPLOADER_SCHEMA: zod.ZodObject<{
   id: zod.ZodString;

@@ -87,8 +87,8 @@ module CalmLens
     REQUEST_FAILURES = %w[transport-error timeout].freeze
     # The methods {#fail_next_request} can target, by resource. Iterators are their list calls.
     OPERATIONS = { assets: %i[search list retrieve retrieve_by_external_id list_children list_versions find_similar list_timeline update
-                              create classify upload_part move retry decide request_review wait_for_decision remove_content delete
-                              restore rollback batch],
+                              create classify upload_part move retry complete_bundle decide request_review wait_for_decision
+                              remove_content delete restore rollback batch],
                    folders: %i[list retrieve create update delete move],
                    authors: %i[list retrieve update delete list_signals export delete_avatar update_profile end_sessions],
                    sites: %i[list create retrieve update delete list_assets list_authors list_uploaders create_picker_token

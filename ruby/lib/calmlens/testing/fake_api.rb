@@ -203,6 +203,13 @@ module CalmLens
       MIN_PART = 5 * 1024 * 1024
       # Like the API: an upload has at most this many parts.
       MAX_PARTS = 10_000
+      # Like the API (MAX_BUNDLE_PARTS): a bundle takes at most this many parts.
+      MAX_BUNDLE_PARTS = 20
+      # Like the API (BUNDLE_OPEN_MS): a bundle expires this many milliseconds after it is created
+      # unless it is completed. The mock doesn't expire bundles: they stay open until completed.
+      BUNDLE_OPEN_MS = 3_600_000
+      # The fields an upload joining a bundle may not set, checked in this order.
+      BUNDLE_PART_FIELDS_NOT_ALLOWED = %w[externalId overwrite folderId visibility].freeze
       # The ThumbHash the mock gives every processed asset's preview, standing in for one computed
       # from its pixels. The `placeholder` resource serves it as a PNG, like the CDN.
       THUMBHASH = '1QcSHQRnh493V4dIh4eXh1h4kJUI'
@@ -443,6 +450,12 @@ module CalmLens
         fields = { 'name' => name, 'uploaderId' => uploader_id, 'contentType' => type }
         fields['externalId'] = claims['x'] if claims&.key?('x')
         fields['authorId'] = claims['a'] if claims&.key?('a')
+        # Like the API, the token's bundle (claim `p`) takes the upload as one of its parts, queued.
+        if claims&.key?('p')
+          fields['parentId'] = claims['p']
+          bundle_part?(fields.slice('parentId', 'externalId'))
+          queue = true
+        end
         asset = create_whole(apply_uploader(fields, data), data, queue)
         @used_upload_tokens << claims['n'] if claims
         deep_copy(asset)
@@ -1895,6 +1908,20 @@ module CalmLens
       end
 
       def create_asset(options, queue, url: nil, data: nil, open: false, type: nil)
+        asset = new_asset(options, url: url, data: data, open: open, type: type)
+        author = touch_author(asset)
+        if data
+          @state.content[asset['id']] = { 'type' => options['contentType'].to_s, 'parts' => { 1 => data } }
+          asset['content'].merge!(rendering(asset, false)) unless open
+        end
+        response = open ? asset : upload_completed(asset, queue, data)
+        author ? response.merge('author' => author) : response
+      end
+
+      # The asset an upload stores, before its content and moderation. A bundle's part takes its
+      # bundle's folder, visibility and author ({#as_bundle_part}).
+      def new_asset(options, url:, data:, open:, type:)
+        options = as_bundle_part(options) if options['parentId']
         check_upload(options)
         check_folder(options['folderId']) if options['folderId']
         external_id, version_external_id = resolve_overwrite_external_id(options)
@@ -1905,7 +1932,7 @@ module CalmLens
         keep = processing.is_a?(Hash) && processing['retainContent'] == true
         context = options['context'].is_a?(Hash) ? select_context(options['context'].fetch('items', [])) : nil
         # Fields the API returns as null when they are not set.
-        asset = { 'id' => @create_id.call('asset'), 'projectId' => @project_id, 'parentId' => nil, 'parentPages' => [],
+        asset = { 'id' => @create_id.call('asset'), 'projectId' => @project_id, 'parentId' => options['parentId'], 'parentPages' => [],
                   'folderId' => options['folderId'], 'siteId' => options['siteId'], 'uploaderId' => options['uploaderId'],
                   'trashedAt' => nil, 'versionExternalId' => version_external_id, 'previousAssetId' => nil,
                   'replacedByAssetId' => nil, 'createdAt' => now, 'updatedAt' => now, 'name' => options['name'],
@@ -1920,16 +1947,12 @@ module CalmLens
                   'visibility' => options.fetch('visibility', 'private'),
                   # Set as the asset's events are added (add_event).
                   'sequence' => 0,
+                  # Set for a bundle ({#create_bundle}).
+                  'bundle' => nil,
                   **sections(now: now, open: open, keep: keep, format: mime, size: data&.bytesize) }
         @state.assets[asset['id']] = asset
-        author = touch_author(asset)
         @processing_options[asset['id']] = processing
-        if data
-          @state.content[asset['id']] = { 'type' => mime, 'parts' => { 1 => data } }
-          asset['content'].merge!(rendering(asset, false)) unless open
-        end
-        response = open ? asset : upload_completed(asset, queue, data)
-        author ? response.merge('author' => author) : response
+        asset
       end
 
       # The status an upload's own response (never the stored asset) reports for its author, like
@@ -2006,12 +2029,19 @@ module CalmLens
                 details: { 'fields' => in_query })
         end
         queue = query['wait'] == false
-        return create_from_json(json, queue) if upload.nil?
+        if upload.nil?
+          return create_bundle(json) if json.key?('type')
+
+          # Like the API, a bundle's parts are always queued: their bundle answers for them.
+          queue = true if bundle_part?(json)
+          return create_from_json(json, queue)
+        end
 
         route_not_found!('POST', ['assets']) unless %w[content part].include?(upload)
 
         read_counts(query, %w[partNumber sizeInBytes totalSizeInBytes])
         options, bytes = form_fields(body, request[:content_type])
+        queue = true if bundle_part?(options)
         fields = options.merge('contentType' => query['contentType'])
         if upload == 'content'
           check_declared_size(query['sizeInBytes'], bytes)
@@ -2020,6 +2050,68 @@ module CalmLens
 
         start_multipart(apply_uploader(fields.merge(query.slice('isFinal', 'totalSizeInBytes')), bytes), bytes, queue,
                         number: query.fetch('partNumber', 1), declared: query['sizeInBytes'])
+      end
+
+      # `type: "bundle"` as the API creates one (privatePostUploadAsset.ts): an open bundle with no
+      # content, queued until it is completed, that can't be a part of another.
+      def create_bundle(json)
+        invalid!('validation/invalid-value', 'type', json['type']) unless json['type'] == 'bundle'
+        invalid!('validation/invalid-type', 'name', MockValidation.at(json, 'name')) unless json['name'].is_a?(String)
+        fail!(ErrorCodes::BUNDLE_NESTED) unless json['parentId'].nil?
+
+        asset = new_asset(apply_uploader(json.except('type')), url: nil, data: nil, open: false, type: 'bundle')
+        asset['bundle'] = { 'status' => 'open', 'expiresAt' => asset['createdAt'] + BUNDLE_OPEN_MS }
+        # An open bundle waits until it is completed.
+        asset['classification']['status'] = 'queued'
+        author = touch_author(asset)
+        uploaded_event(asset)
+        author ? asset.merge('author' => author) : asset
+      end
+
+      # Whether an upload joins a bundle as one of its parts, raising the API's refusal when the
+      # bundle can't take it. As the API takes a part (Bundles.ts, resolveBundleForPart): the
+      # project's bundle `parentId` names, still open, with room for another part; the fields the
+      # upload sent (`sent`) may not set its external ID, overwrite, folder or visibility.
+      def bundle_part?(sent)
+        parent_id = sent['parentId']
+        return false if parent_id.nil?
+
+        invalid!('validation/invalid-type', 'parentId', parent_id) unless parent_id.is_a?(String)
+        invalid!('validation/invalid-format', 'parentId', parent_id) if parent_id.empty?
+        bundle = own_asset(parent_id)
+        fail!(ErrorCodes::ASSET_NOT_FOUND, details: { 'assetId' => parent_id }) unless bundle && !bundle['trashedAt']
+        fail!(ErrorCodes::BUNDLE_NOT_A_BUNDLE) unless bundle['type'] == 'bundle'
+        status = bundle.dig('bundle', 'status')
+        fail!(ErrorCodes::BUNDLE_CLOSED, details: { 'status' => status }) unless status == 'open'
+        fail!(ErrorCodes::BUNDLE_TOO_MANY_PARTS, details: { 'limit' => MAX_BUNDLE_PARTS }) if bundle_parts(bundle).size >= MAX_BUNDLE_PARTS
+        field = BUNDLE_PART_FIELDS_NOT_ALLOWED.find { |name| !sent[name].nil? && sent[name] != false }
+        fail!(ErrorCodes::BUNDLE_PART_FIELD_NOT_ALLOWED, details: { 'field' => field }) if field
+        true
+      end
+
+      def bundle_parts(bundle) = project_assets.select { |item| item['parentId'] == bundle['id'] }
+
+      # A part's fields as it is stored: the bundle's folder and visibility, and its author unless the
+      # part names its own.
+      def as_bundle_part(options)
+        bundle = own_asset(options['parentId'])
+        options.merge('folderId' => bundle['folderId'], 'visibility' => bundle['visibility'],
+                      'authorId' => options['authorId'] || bundle['authorId'])
+      end
+
+      # `POST /assets/:assetId/complete`, as the API completes a bundle (Bundles.ts, completeBundle):
+      # one that is still open and has a part. It takes no more parts and is `processing` until its
+      # decision, which the mock makes as for any processing asset ({#complete_processing}).
+      def complete_bundle(item)
+        fail!(ErrorCodes::BUNDLE_NOT_A_BUNDLE) unless item['type'] == 'bundle'
+        status = item.dig('bundle', 'status')
+        fail!(ErrorCodes::BUNDLE_CLOSED, details: { 'status' => status }) unless status == 'open'
+        fail!(ErrorCodes::BUNDLE_EMPTY) if bundle_parts(item).empty?
+
+        now = @now.call
+        item['bundle'] = item['bundle'].merge('status' => 'completed')
+        item['classification'].merge!('status' => 'processing', 'updatedAt' => now)
+        touch(item)
       end
 
       # An API-key upload through an uploader, as the API applies it: the uploader gives the site,
@@ -2185,11 +2277,16 @@ module CalmLens
         decision = decision_for(asset, 'upload', queue, bytes)
         format = asset['content']['format']
         decided(asset, decision) unless decision.status == 'pending'
+        uploaded_event(asset, format)
+        record_processing_events(asset, decision)
+        settle_version(asset)
+      end
+
+      # `asset.uploaded`, with the asset before moderation.
+      def uploaded_event(asset, format = asset['content']['format'])
         add_event('type' => 'asset.uploaded', 'severity' => 'low', 'assetId' => asset['id'],
                   'facts' => [{ 'key' => 'asset-type', 'value' => asset['type'] }, asset_name_fact(asset),
                               { 'key' => 'file-format', 'value' => format }])
-        record_processing_events(asset, decision)
-        settle_version(asset)
       end
 
       # Asks `moderate` how to decide `asset`, with its content: `bytes` when the caller has them,
@@ -2600,6 +2697,7 @@ module CalmLens
         in ['GET', 'children'] then page(project_assets.select { |child| child['parentId'] == id }, query, id)
         in ['GET', 'similar'] then find_similar(query)
         in ['POST', 'retry'] then retry_asset(item)
+        in ['POST', 'complete'] then complete_bundle(item)
         in ['POST', 'decision'] then decide_request(item, json)
         in ['POST', 'review-requests'] then request_review(item, json)
         in ['POST', 'move']

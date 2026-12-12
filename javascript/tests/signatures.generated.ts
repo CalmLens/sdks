@@ -23,6 +23,7 @@ export function checkSignatures(client: CalmLensServerClient): void {
   void client.text.classify({"text":"héllo 🌍","metadata":[{"id":"source","value":"comment"}],"context":{"items":[{"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4"}]}});
   void client.text.classify({"text":"héllo 🌍","metadata":[{"id":"source","value":"comment"}],"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C"});
   void client.text.classify({"text":"héllo 🌍","metadata":[{"id":"source","value":"comment"}],"overwrite":true});
+  void client.text.classify({"text":"héllo 🌍","metadata":[{"id":"source","value":"comment"}],"parentId":"asset_e5Gm2Rk8XqT3wLp9VbN4"});
   void client.text.classify({"text":"héllo 🌍","metadata":[{"id":"source","value":"comment"}],"uploaderId":"upl_4Lk8Qw2Xm9Rt5Vb3Nc7P"});
   void client.text.classify({"text":"héllo 🌍","metadata":[{"id":"source","value":"comment"}],"processingOptions":{"retainContent":true,"storeSensitiveMetadata":true,"features":{"ocr":{"enabled":true},"personDetection":{"enabled":true},"faceDetection":{"enabled":true,"ageEstimation":true},"linkDetection":{"enabled":true},"streaming":{"enabled":true},"autoTagging":{"enabled":true}}}});
   void client.assets.classify({"name":"reply.txt","content":{"plainText":"Same to you","type":"text/plain"}});
@@ -40,6 +41,7 @@ export function checkSignatures(client: CalmLensServerClient): void {
   void client.assets.classify({"name":"reply.txt","content":{"plainText":"Same to you","type":"text/plain"},"authorId":"ünï/9","context":{"items":[{"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4"}]}});
   void client.assets.classify({"name":"reply.txt","content":{"plainText":"Same to you","type":"text/plain"},"authorId":"ünï/9","context":{"items":[{"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4"}]},"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C"});
   void client.assets.classify({"name":"reply.txt","content":{"plainText":"Same to you","type":"text/plain"},"authorId":"ünï/9","context":{"items":[{"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4"}]},"overwrite":true});
+  void client.assets.classify({"name":"reply.txt","content":{"plainText":"Same to you","type":"text/plain"},"authorId":"ünï/9","context":{"items":[{"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4"}]},"parentId":"asset_e5Gm2Rk8XqT3wLp9VbN4"});
   void client.assets.classify({"name":"reply.txt","content":{"plainText":"Same to you","type":"text/plain"},"authorId":"ünï/9","context":{"items":[{"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4"}]},"uploaderId":"upl_4Lk8Qw2Xm9Rt5Vb3Nc7P"});
   void client.assets.classify({"name":"reply.txt","content":{"plainText":"Same to you","type":"text/plain"},"authorId":"ünï/9","context":{"items":[{"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4"}]},"processingOptions":{"retainContent":true,"storeSensitiveMetadata":true,"features":{"ocr":{"enabled":true},"personDetection":{"enabled":true},"faceDetection":{"enabled":true,"ageEstimation":true},"linkDetection":{"enabled":true},"streaming":{"enabled":true},"autoTagging":{"enabled":true}}}});
   void client.assets.create({"name":"reply","url":"https://example.com/posts/9"});
@@ -57,6 +59,7 @@ export function checkSignatures(client: CalmLensServerClient): void {
   void client.assets.create({"name":"reply","url":"https://example.com/posts/9","authorId":"user-9","context":{"items":[{"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4"}]}});
   void client.assets.create({"name":"reply","url":"https://example.com/posts/9","authorId":"user-9","context":{"items":[{"assetId":"asset_11111111111111111111"},{"assetId":"asset_22222222222222222222"},{"assetId":"asset_33333333333333333333"},{"assetId":"asset_44444444444444444444"},{"assetId":"asset_55555555555555555555"},{"assetId":"asset_66666666666666666666"},{"assetId":"asset_77777777777777777777"}]},"siteId":"site_7Wb3Xm9Rk2Lq4Vt8Np6C"});
   void client.assets.create({"name":"reply","url":"https://example.com/posts/9","authorId":"user-9","context":{"items":[{"assetId":"asset_11111111111111111111"},{"assetId":"asset_22222222222222222222"},{"assetId":"asset_33333333333333333333"},{"assetId":"asset_44444444444444444444"},{"assetId":"asset_55555555555555555555"},{"assetId":"asset_66666666666666666666"},{"assetId":"asset_77777777777777777777"}]},"overwrite":true});
+  void client.assets.create({"name":"reply","url":"https://example.com/posts/9","authorId":"user-9","context":{"items":[{"assetId":"asset_11111111111111111111"},{"assetId":"asset_22222222222222222222"},{"assetId":"asset_33333333333333333333"},{"assetId":"asset_44444444444444444444"},{"assetId":"asset_55555555555555555555"},{"assetId":"asset_66666666666666666666"},{"assetId":"asset_77777777777777777777"}]},"parentId":"asset_e5Gm2Rk8XqT3wLp9VbN4"});
   void client.assets.create({"name":"reply","url":"https://example.com/posts/9","authorId":"user-9","context":{"items":[{"assetId":"asset_11111111111111111111"},{"assetId":"asset_22222222222222222222"},{"assetId":"asset_33333333333333333333"},{"assetId":"asset_44444444444444444444"},{"assetId":"asset_55555555555555555555"},{"assetId":"asset_66666666666666666666"},{"assetId":"asset_77777777777777777777"}]},"uploaderId":"upl_4Lk8Qw2Xm9Rt5Vb3Nc7P"});
   void client.assets.create({"name":"reply","url":"https://example.com/posts/9","authorId":"user-9","context":{"items":[{"assetId":"asset_11111111111111111111"},{"assetId":"asset_22222222222222222222"},{"assetId":"asset_33333333333333333333"},{"assetId":"asset_44444444444444444444"},{"assetId":"asset_55555555555555555555"},{"assetId":"asset_66666666666666666666"},{"assetId":"asset_77777777777777777777"}]},"processingOptions":{"retainContent":true,"storeSensitiveMetadata":true,"features":{"ocr":{"enabled":true},"personDetection":{"enabled":true},"faceDetection":{"enabled":true,"ageEstimation":true},"linkDetection":{"enabled":true},"streaming":{"enabled":true},"autoTagging":{"enabled":true}}}});
   void client.assets.search({"query":"a red car at night"});
@@ -129,6 +132,10 @@ export function checkSignatures(client: CalmLensServerClient): void {
   // @ts-expect-error assets.retry requires assetId
   void client.assets.retry({});
   void client.assets.retry({"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4"});
+  void client.assets.completeBundle({"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4"});
+  // @ts-expect-error assets.completeBundle requires assetId
+  void client.assets.completeBundle({});
+  void client.assets.completeBundle({"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4"});
   void client.assets.decide({"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4","decision":"blocked","note":"Spam"});
   // @ts-expect-error assets.decide requires assetId
   void client.assets.decide({"decision":"blocked","note":"Spam"});
@@ -684,16 +691,9 @@ export function checkSignatures(client: CalmLensServerClient): void {
   void client.lenses.create({"name":"Card","type":"image"});
   // @ts-expect-error lenses.create requires name
   void client.lenses.create({"identifier":"card","type":"image"});
-  // @ts-expect-error lenses.create requires type
-  void client.lenses.create({"identifier":"card","name":"Card"});
   void client.lenses.create({"identifier":"example","name":"Card","type":"image","active":true,"transform":{"width":640,"format":"webp"}});
   void client.lenses.create({"identifier":"card","name":"example","type":"image","active":true,"transform":{"width":640,"format":"webp"}});
   void client.lenses.create({"identifier":"card","name":"Card","type":"image","active":true,"transform":{"width":640,"format":"webp"},"description":"example"});
-  void client.lenses.create({"identifier":"card","name":"Card","type":"image","active":true,"transform":{"width":640,"format":"webp"}});
-  void client.lenses.create({"identifier":"card","name":"Card","type":"video","active":true,"transform":{"width":640,"format":"webp"}});
-  void client.lenses.create({"identifier":"card","name":"Card","type":"audio","active":true,"transform":{"width":640,"format":"webp"}});
-  void client.lenses.create({"identifier":"card","name":"Card","type":"document","active":true,"transform":{"width":640,"format":"webp"}});
-  void client.lenses.create({"identifier":"card","name":"Card","type":"website","active":true,"transform":{"width":640,"format":"webp"}});
   void client.lenses.create({"identifier":"card","name":"Card","type":"image","active":true,"transform":{"width":640,"format":"webp"}});
   void client.lenses.create({"identifier":"card","name":"Card","type":"image","active":true,"transform":{"width":640,"format":"webp"}});
   void client.lenses.retrieve({"lensId":"lens_2Xr9Lp4Vm7Qk3Tb8Nw5C"});
@@ -706,11 +706,6 @@ export function checkSignatures(client: CalmLensServerClient): void {
   void client.lenses.update({"lensId":"lens_2Xr9Lp4Vm7Qk3Tb8Nw5C","name":"Wide card","transform":{"width":1200}});
   void client.lenses.update({"lensId":"lens_2Xr9Lp4Vm7Qk3Tb8Nw5C","name":"example","transform":{"width":1200}});
   void client.lenses.update({"lensId":"lens_2Xr9Lp4Vm7Qk3Tb8Nw5C","name":"Wide card","transform":{"width":1200},"description":"example"});
-  void client.lenses.update({"lensId":"lens_2Xr9Lp4Vm7Qk3Tb8Nw5C","name":"Wide card","transform":{"width":1200},"type":"image"});
-  void client.lenses.update({"lensId":"lens_2Xr9Lp4Vm7Qk3Tb8Nw5C","name":"Wide card","transform":{"width":1200},"type":"video"});
-  void client.lenses.update({"lensId":"lens_2Xr9Lp4Vm7Qk3Tb8Nw5C","name":"Wide card","transform":{"width":1200},"type":"audio"});
-  void client.lenses.update({"lensId":"lens_2Xr9Lp4Vm7Qk3Tb8Nw5C","name":"Wide card","transform":{"width":1200},"type":"document"});
-  void client.lenses.update({"lensId":"lens_2Xr9Lp4Vm7Qk3Tb8Nw5C","name":"Wide card","transform":{"width":1200},"type":"website"});
   void client.lenses.update({"lensId":"lens_2Xr9Lp4Vm7Qk3Tb8Nw5C","name":"Wide card","transform":{"width":1200},"active":true});
   void client.lenses.update({"lensId":"lens_2Xr9Lp4Vm7Qk3Tb8Nw5C","name":"Wide card","transform":{"width":640,"format":"webp"}});
   void client.lenses.delete({"lensId":"lens_2Xr9Lp4Vm7Qk3Tb8Nw5C"});

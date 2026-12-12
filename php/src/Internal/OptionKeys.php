@@ -15,8 +15,9 @@ final class OptionKeys
 {
     public const KEYS = [
         'assets.batch' => ['assetIds', 'folderId', 'metadata', 'operation', 'tags'],
-        'assets.classify' => ['authorId', 'content', 'context', 'externalId', 'externalUrl', 'folderId', 'isFinal', 'metadata', 'name', 'overwrite', 'part', 'processingOptions', 'siteId', 'sizeInBytes', 'tags', 'totalSizeInBytes', 'uploaderId', 'url', 'visibility'],
-        'assets.create' => ['authorId', 'content', 'context', 'externalId', 'externalUrl', 'folderId', 'isFinal', 'metadata', 'name', 'overwrite', 'part', 'processingOptions', 'siteId', 'sizeInBytes', 'tags', 'totalSizeInBytes', 'uploaderId', 'url', 'visibility'],
+        'assets.classify' => ['authorId', 'content', 'context', 'externalId', 'externalUrl', 'folderId', 'isFinal', 'metadata', 'name', 'overwrite', 'parentId', 'part', 'processingOptions', 'siteId', 'sizeInBytes', 'tags', 'totalSizeInBytes', 'type', 'uploaderId', 'url', 'visibility'],
+        'assets.completeBundle' => ['assetId'],
+        'assets.create' => ['authorId', 'content', 'context', 'externalId', 'externalUrl', 'folderId', 'isFinal', 'metadata', 'name', 'overwrite', 'parentId', 'part', 'processingOptions', 'siteId', 'sizeInBytes', 'tags', 'totalSizeInBytes', 'type', 'uploaderId', 'url', 'visibility'],
         'assets.decide' => ['assetId', 'categories', 'confirmPurge', 'decision', 'note'],
         'assets.delete' => ['assetId', 'permanent'],
         'assets.each' => ['cursor', 'filter', 'pageSize', 'siteId', 'sort', 'trashed', 'uploaderId'],
@@ -115,7 +116,7 @@ final class OptionKeys
         'sites.listUploaders' => ['cursor', 'pageSize', 'siteId', 'sort'],
         'sites.retrieve' => ['siteId'],
         'sites.update' => ['comments', 'defaultFolderId', 'humanCheck', 'name', 'nativeApps', 'origins', 'revision', 'siteId', 'theme'],
-        'text.classify' => ['authorId', 'context', 'externalId', 'externalUrl', 'folderId', 'metadata', 'name', 'overwrite', 'processingOptions', 'siteId', 'tags', 'text', 'uploaderId', 'visibility'],
+        'text.classify' => ['authorId', 'context', 'externalId', 'externalUrl', 'folderId', 'metadata', 'name', 'overwrite', 'parentId', 'processingOptions', 'siteId', 'tags', 'text', 'uploaderId', 'visibility'],
         'uploaders.delete' => ['uploaderId'],
         'uploaders.each' => ['cursor', 'pageSize', 'siteId', 'sort'],
         'uploaders.ensure' => ['uploaders'],
@@ -128,8 +129,8 @@ final class OptionKeys
      */
     public const NULLABLE = [
         'assets.batch' => ['folderId'],
-        'assets.classify' => ['authorId', 'context', 'externalId', 'folderId', 'metadata', 'overwrite', 'processingOptions', 'siteId', 'tags', 'uploaderId', 'visibility'],
-        'assets.create' => ['authorId', 'context', 'externalId', 'folderId', 'metadata', 'overwrite', 'processingOptions', 'siteId', 'tags', 'uploaderId', 'visibility'],
+        'assets.classify' => ['authorId', 'context', 'externalId', 'folderId', 'metadata', 'overwrite', 'parentId', 'processingOptions', 'siteId', 'tags', 'uploaderId', 'visibility'],
+        'assets.create' => ['authorId', 'context', 'externalId', 'folderId', 'metadata', 'overwrite', 'parentId', 'processingOptions', 'siteId', 'tags', 'uploaderId', 'visibility'],
         'assets.each' => ['filter'],
         'assets.list' => ['filter'],
         'assets.move' => ['folderId'],
@@ -148,7 +149,7 @@ final class OptionKeys
         'sites.create' => ['defaultFolderId'],
         'sites.listAssets' => ['filter'],
         'sites.update' => ['defaultFolderId'],
-        'text.classify' => ['authorId', 'context', 'externalId', 'folderId', 'metadata', 'overwrite', 'processingOptions', 'siteId', 'tags', 'uploaderId', 'visibility'],
+        'text.classify' => ['authorId', 'context', 'externalId', 'folderId', 'metadata', 'overwrite', 'parentId', 'processingOptions', 'siteId', 'tags', 'uploaderId', 'visibility'],
     ];
 
     /** The camelCase request options every method takes in `requestOptions`. */

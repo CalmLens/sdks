@@ -2607,10 +2607,10 @@
     },
     {
       "name": "every event type: comment.posted",
-      "body": "{\"id\":\"evt_commentpostedxxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"comment.posted\",\"severity\":\"low\",\"title\":\"New comment on article-1842\",\"description\":\"Readers can see it.\",\"resource\":null,\"facts\":[{\"key\":\"site-id\",\"value\":\"site_7Wb3Xm9Rk2Lq4Vt8Np6C\"},{\"key\":\"thread-id\",\"value\":\"cthr_4Np8Xm2Rk7Lq9Vt3Wb5C\"},{\"key\":\"thread-key\",\"value\":\"article-1842\"},{\"key\":\"comment-id\",\"value\":\"cmt_9Vt2Xm7Rk4Lq3Wb8Np6C\"},{\"key\":\"author-id\",\"value\":\"cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C\"},{\"key\":\"parent-id\",\"value\":null},{\"key\":\"status\",\"value\":\"published\"},{\"key\":\"comment-count\",\"value\":12},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_commentpostedxxxxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"comment.posted\",\"severity\":\"low\",\"title\":\"New comment on article-1842\",\"description\":\"Readers can see it.\",\"resource\":null,\"facts\":[{\"key\":\"site-id\",\"value\":\"site_7Wb3Xm9Rk2Lq4Vt8Np6C\"},{\"key\":\"thread-id\",\"value\":\"cthr_4Np8Xm2Rk7Lq9Vt3Wb5C\"},{\"key\":\"thread-key\",\"value\":\"article-1842\"},{\"key\":\"comment-id\",\"value\":\"cmt_9Vt2Xm7Rk4Lq3Wb8Np6C\"},{\"key\":\"author-id\",\"value\":\"cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C\"},{\"key\":\"parent-id\",\"value\":null},{\"key\":\"status\",\"value\":\"published\"},{\"key\":\"comment-count\",\"value\":12},{\"key\":\"attachment-count\",\"value\":0},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=9e59fa48dfa21895c48b39e01339719d2a516d95d8e33827b50d1881bea9f962",
+      "signature": "v1=60f0892fab289ee3996e3f1df5a465593e44460f3828a62f378f5bd2c0627edc",
       "now": 1700000000,
       "expected": {
         "id": "evt_commentpostedxxxxxxx",
@@ -2658,6 +2658,10 @@
             "value": 12
           },
           {
+            "key": "attachment-count",
+            "value": 0
+          },
+          {
             "key": "test",
             "value": true
           }
@@ -2668,10 +2672,10 @@
     },
     {
       "name": "every event type: comment.published",
-      "body": "{\"id\":\"evt_commentpublishedxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"comment.published\",\"severity\":\"low\",\"title\":\"Comment published on article-1842\",\"description\":\"It was held for review, and readers see it now.\",\"resource\":null,\"facts\":[{\"key\":\"site-id\",\"value\":\"site_7Wb3Xm9Rk2Lq4Vt8Np6C\"},{\"key\":\"thread-id\",\"value\":\"cthr_4Np8Xm2Rk7Lq9Vt3Wb5C\"},{\"key\":\"thread-key\",\"value\":\"article-1842\"},{\"key\":\"comment-id\",\"value\":\"cmt_9Vt2Xm7Rk4Lq3Wb8Np6C\"},{\"key\":\"author-id\",\"value\":\"cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C\"},{\"key\":\"status\",\"value\":\"published\"},{\"key\":\"comment-count\",\"value\":12},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_commentpublishedxxxx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"comment.published\",\"severity\":\"low\",\"title\":\"Comment published on article-1842\",\"description\":\"It was held for review, and readers see it now.\",\"resource\":null,\"facts\":[{\"key\":\"site-id\",\"value\":\"site_7Wb3Xm9Rk2Lq4Vt8Np6C\"},{\"key\":\"thread-id\",\"value\":\"cthr_4Np8Xm2Rk7Lq9Vt3Wb5C\"},{\"key\":\"thread-key\",\"value\":\"article-1842\"},{\"key\":\"comment-id\",\"value\":\"cmt_9Vt2Xm7Rk4Lq3Wb8Np6C\"},{\"key\":\"author-id\",\"value\":\"cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C\"},{\"key\":\"status\",\"value\":\"published\"},{\"key\":\"comment-count\",\"value\":12},{\"key\":\"attachment-count\",\"value\":0},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=2e97b144ef36204814dff69327ba090e79cc5ad75120fca5439cc674e2c54202",
+      "signature": "v1=8738ba626ae347694622cc22c37e5c104988f6bde5107b2a71d224a8b6cb7bc5",
       "now": 1700000000,
       "expected": {
         "id": "evt_commentpublishedxxxx",
@@ -2713,6 +2717,10 @@
           {
             "key": "comment-count",
             "value": 12
+          },
+          {
+            "key": "attachment-count",
+            "value": 0
           },
           {
             "key": "test",

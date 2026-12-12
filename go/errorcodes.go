@@ -327,6 +327,18 @@ const (
 	CodeAppealNotFound ErrorCode = "appeal/not-found"
 	// CodeAppealJudgmentNotFound is returned with HTTP 404.
 	CodeAppealJudgmentNotFound ErrorCode = "appeal/judgment-not-found"
+	// CodeBundleNotABundle is returned with HTTP 409.
+	CodeBundleNotABundle ErrorCode = "bundle/not-a-bundle"
+	// CodeBundleClosed is returned with HTTP 409.
+	CodeBundleClosed ErrorCode = "bundle/closed"
+	// CodeBundleNested is returned with HTTP 400.
+	CodeBundleNested ErrorCode = "bundle/nested"
+	// CodeBundleTooManyParts is returned with HTTP 409.
+	CodeBundleTooManyParts ErrorCode = "bundle/too-many-parts"
+	// CodeBundleEmpty is returned with HTTP 409.
+	CodeBundleEmpty ErrorCode = "bundle/empty"
+	// CodeBundlePartFieldNotAllowed is returned with HTTP 400.
+	CodeBundlePartFieldNotAllowed ErrorCode = "bundle/part-field-not-allowed"
 	// CodeContextContentNotRetained is returned with HTTP 400.
 	CodeContextContentNotRetained ErrorCode = "context/content-not-retained"
 	// CodeAppealAssetNotFound is returned with HTTP 404.
@@ -505,6 +517,12 @@ var publicErrorStatuses = map[ErrorCode]int{
 	CodeRemoteURLUnavailable:              422,
 	CodeAppealNotFound:                    404,
 	CodeAppealJudgmentNotFound:            404,
+	CodeBundleNotABundle:                  409,
+	CodeBundleClosed:                      409,
+	CodeBundleNested:                      400,
+	CodeBundleTooManyParts:                409,
+	CodeBundleEmpty:                       409,
+	CodeBundlePartFieldNotAllowed:         400,
 	CodeContextContentNotRetained:         400,
 	CodeAppealAssetNotFound:               404,
 	CodeAppealPermissionDenied:            403,

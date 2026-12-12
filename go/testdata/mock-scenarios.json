@@ -9685,6 +9685,456 @@
       ]
     },
     {
+      "name": "a bundle takes parts until it is completed, which needs a part and closes it",
+      "mock": {},
+      "steps": [
+        {
+          "operation": "assets.create",
+          "args": {
+            "type": "bundle",
+            "name": "Post",
+            "visibility": "public",
+            "authorId": "user-7"
+          },
+          "save": "bundle",
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "type": "bundle",
+              "parentId": null,
+              "visibility": "public",
+              "bundle.status": "open",
+              "upload.status": "completed",
+              "classification.status": "queued",
+              "classification.moderation.decision": null
+            }
+          }
+        },
+        {
+          "operation": "assets.completeBundle",
+          "args": {
+            "assetId": {
+              "$ref": "bundle.id"
+            }
+          },
+          "expect": {
+            "error": {
+              "code": "bundle/empty",
+              "status": 409,
+              "kind": "conflict"
+            }
+          }
+        },
+        {
+          "operation": "assets.classify",
+          "args": {
+            "name": "caption.txt",
+            "content": {
+              "plainText": "hello",
+              "type": "text/plain"
+            },
+            "parentId": {
+              "$ref": "bundle.id"
+            }
+          },
+          "save": "caption",
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "parentId": {
+                "$ref": "bundle.id"
+              },
+              "visibility": "public",
+              "authorId": "user-7",
+              "bundle": null,
+              "classification.moderation.decision": null
+            }
+          }
+        },
+        {
+          "operation": "assets.create",
+          "args": {
+            "name": "photo.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "parentId": {
+              "$ref": "bundle.id"
+            },
+            "externalId": "part-1"
+          },
+          "expect": {
+            "error": {
+              "code": "bundle/part-field-not-allowed",
+              "status": 400,
+              "details": {
+                "field": "externalId"
+              },
+              "kind": "bad-request"
+            }
+          }
+        },
+        {
+          "operation": "assets.create",
+          "args": {
+            "name": "photo.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "parentId": {
+              "$ref": "bundle.id"
+            },
+            "visibility": "private"
+          },
+          "expect": {
+            "error": {
+              "code": "bundle/part-field-not-allowed",
+              "status": 400,
+              "details": {
+                "field": "visibility"
+              },
+              "kind": "bad-request"
+            }
+          }
+        },
+        {
+          "operation": "assets.create",
+          "args": {
+            "type": "bundle",
+            "name": "Nested",
+            "parentId": {
+              "$ref": "bundle.id"
+            }
+          },
+          "expect": {
+            "error": {
+              "code": "bundle/nested",
+              "status": 400,
+              "kind": "bad-request"
+            }
+          }
+        },
+        {
+          "operation": "assets.create",
+          "args": {
+            "name": "photo.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "parentId": {
+              "$ref": "caption.id"
+            }
+          },
+          "expect": {
+            "error": {
+              "code": "bundle/not-a-bundle",
+              "status": 409,
+              "kind": "conflict"
+            }
+          }
+        },
+        {
+          "operation": "assets.create",
+          "args": {
+            "name": "photo.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "parentId": "asset_00000000000000000000"
+          },
+          "expect": {
+            "error": {
+              "code": "asset/not-found",
+              "status": 404,
+              "kind": "not-found"
+            }
+          }
+        },
+        {
+          "operation": "assets.create",
+          "args": {
+            "name": "photo.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "parentId": {
+              "$ref": "bundle.id"
+            },
+            "authorId": "user-8"
+          },
+          "save": "photo",
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "parentId": {
+                "$ref": "bundle.id"
+              },
+              "authorId": "user-8"
+            }
+          }
+        },
+        {
+          "operation": "assets.listChildren",
+          "args": {
+            "assetId": {
+              "$ref": "bundle.id"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 2
+            }
+          }
+        },
+        {
+          "operation": "assets.completeBundle",
+          "args": {
+            "assetId": {
+              "$ref": "photo.id"
+            }
+          },
+          "expect": {
+            "error": {
+              "code": "bundle/not-a-bundle",
+              "status": 409,
+              "kind": "conflict"
+            }
+          }
+        },
+        {
+          "operation": "assets.completeBundle",
+          "args": {
+            "assetId": "asset_00000000000000000000"
+          },
+          "expect": {
+            "error": {
+              "code": "asset/not-found",
+              "status": 404,
+              "kind": "not-found"
+            }
+          }
+        },
+        {
+          "operation": "assets.completeBundle",
+          "args": {
+            "assetId": {
+              "$ref": "bundle.id"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "id": {
+                "$ref": "bundle.id"
+              },
+              "bundle.status": "completed",
+              "bundle.expiresAt": {
+                "$ref": "bundle.bundle.expiresAt"
+              },
+              "classification.status": "processing",
+              "classification.moderation.decision": null
+            }
+          }
+        },
+        {
+          "operation": "assets.create",
+          "args": {
+            "name": "late.txt",
+            "content": {
+              "plainText": "hello",
+              "type": "text/plain"
+            },
+            "parentId": {
+              "$ref": "bundle.id"
+            }
+          },
+          "expect": {
+            "error": {
+              "code": "bundle/closed",
+              "status": 409,
+              "details": {
+                "status": "completed"
+              },
+              "kind": "conflict"
+            }
+          }
+        },
+        {
+          "operation": "assets.completeBundle",
+          "args": {
+            "assetId": {
+              "$ref": "bundle.id"
+            }
+          },
+          "expect": {
+            "error": {
+              "code": "bundle/closed",
+              "status": 409,
+              "details": {
+                "status": "completed"
+              },
+              "kind": "conflict"
+            }
+          }
+        },
+        {
+          "operation": "assets.retrieve",
+          "args": {
+            "assetId": {
+              "$ref": "bundle.id"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "bundle.status": "completed",
+              "classification.status": "processing"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "a bundle takes at most 20 parts",
+      "mock": {},
+      "steps": [
+        {
+          "operation": "assets.create",
+          "args": {
+            "type": "bundle",
+            "name": "Album"
+          },
+          "save": "bundle",
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "assets.create",
+          "args": {
+            "name": "photo.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "parentId": {
+              "$ref": "bundle.id"
+            }
+          },
+          "repeat": 20,
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "parentId": {
+                "$ref": "bundle.id"
+              }
+            }
+          }
+        },
+        {
+          "operation": "assets.create",
+          "args": {
+            "name": "photo.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "parentId": {
+              "$ref": "bundle.id"
+            }
+          },
+          "expect": {
+            "error": {
+              "code": "bundle/too-many-parts",
+              "status": 409,
+              "details": {
+                "limit": 20
+              },
+              "kind": "conflict"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "createBundle uploads its parts into a new bundle and completes it",
+      "mock": {},
+      "steps": [
+        {
+          "operation": "assets.createBundle",
+          "args": {
+            "name": "Post",
+            "visibility": "public",
+            "parts": [
+              {
+                "name": "caption.txt",
+                "content": {
+                  "plainText": "hello",
+                  "type": "text/plain"
+                }
+              },
+              {
+                "name": "photo.png",
+                "content": {
+                  "base64": "aGVsbG8=",
+                  "type": "image/png"
+                }
+              }
+            ]
+          },
+          "save": "bundle",
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "type": "bundle",
+              "visibility": "public",
+              "bundle.status": "completed",
+              "classification.status": "processing"
+            }
+          }
+        },
+        {
+          "operation": "assets.listChildren",
+          "args": {
+            "assetId": {
+              "$ref": "bundle.id"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 2,
+              "items.0.parentId": {
+                "$ref": "bundle.id"
+              },
+              "items.1.parentId": {
+                "$ref": "bundle.id"
+              },
+              "items.0.visibility": "public"
+            }
+          }
+        },
+        {
+          "operation": "assets.list",
+          "args": {
+            "filter": "type==bundle"
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 1
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "an uploaded asset has no children, and listing an unknown asset's children is not found",
       "mock": {},
       "steps": [
@@ -20866,6 +21316,13 @@
           "args": {
             "failure": "transport-error",
             "operation": "assets.retry"
+          }
+        },
+        {
+          "operation": "mock.failNext",
+          "args": {
+            "failure": "transport-error",
+            "operation": "assets.completeBundle"
           }
         },
         {

@@ -1652,6 +1652,12 @@ public final class CalmLensServerClient implements AutoCloseable {
     return execute(new Call("POST", baseUrl + path + query(query), headers, body, text ? timeout : uploadTimeout, true));
   }
 
+  /** {@code assets().createBundle}'s last step: completes the bundle {@code assetId} with {@code key}, or none. */
+  private Asset completeStep(String assetId, @Nullable String key) {
+    CalmLensServerClient c = with(null, "assets.completeBundle");
+    return c.decode(c.json("POST", "/assets/" + id(assetId) + "/complete", null, null, key), Asset.class);
+  }
+
   /** Uploads an asset; {@code wait} says whether the API waits for the decision before answering. */
   private Asset submit(@Nullable AssetCreateParams options, boolean wait, @Nullable String key) {
     try {
@@ -1666,6 +1672,15 @@ public final class CalmLensServerClient implements AutoCloseable {
   private Asset submitAsset(@Nullable AssetCreateParams options, boolean wait, @Nullable String key) {
     if (options == null) throw payloadError("Either file content, URL, or multipart part is required");
     JsonObject o = encode(options);
+    if (options.getType().isPresent()) {
+      // An open bundle has no content of its own: its parts are uploaded next, with its ID as parentId.
+      if (List.of("content", "part", "url").stream().anyMatch(k -> o.has(k) && !o.get(k).isJsonNull()))
+        throw argument("A bundle has no content, part or url: upload its parts with its ID as their parentId");
+      JsonObject query = new JsonObject();
+      query.addProperty("wait", wait);
+      Transport.Body body = Transport.Body.ofBytes(Json.write(withExtras(o, extraBody)).getBytes(StandardCharsets.UTF_8));
+      return decode(upload(project("assets"), query, body, "application/json", null, key, true), Asset.class);
+    }
     if (List.of("content", "part", "url").stream().noneMatch(k -> o.has(k) && !o.get(k).isJsonNull()))
       throw payloadError("Either file content, URL, or multipart part is required");
     if (List.of("content", "part", "url").stream().filter(k -> o.has(k) && !o.get(k).isJsonNull()).count() != 1)
@@ -2026,10 +2041,12 @@ public final class CalmLensServerClient implements AutoCloseable {
     if (externalId != null && externalId.isEmpty()) throw argument("externalId must be a non-empty string");
     String authorId = options.getAuthorId().orElse(null);
     if (authorId != null && authorId.isEmpty()) throw argument("authorId must be a non-empty string");
+    String parentId = options.getParentId().orElse(null);
+    if (parentId != null && parentId.isEmpty()) throw argument("parentId must be a non-empty string");
     long expiresAt = now + ttl * 1000L;
     String claims = "{\"v\":1,\"u\":" + jsonString(uploaderId) + ",\"k\":" + jsonString(uploadTokenKeyPrefix(apiKey)) + ",\"e\":" + expiresAt
         + ",\"n\":" + jsonString(nonce) + (externalId == null ? "" : ",\"x\":" + jsonString(externalId))
-        + (authorId == null ? "" : ",\"a\":" + jsonString(authorId)) + "}";
+        + (authorId == null ? "" : ",\"a\":" + jsonString(authorId)) + (parentId == null ? "" : ",\"p\":" + jsonString(parentId)) + "}";
     String body = Base64.getUrlEncoder().withoutPadding().encodeToString(claims.getBytes(StandardCharsets.UTF_8));
     JsonObject token = new JsonObject();
     token.addProperty("token", "clut_" + body + "." + keySignature(apiKey, "calmlens-upload-token:v1:" + body));
@@ -2386,6 +2403,95 @@ public final class CalmLensServerClient implements AutoCloseable {
     public Asset retry(String assetId, @Nullable RequestOptions requestOptions) {
       CalmLensServerClient c = with(requestOptions, "assets.retry");
       return c.decode(c.json("POST", "/assets/" + id(assetId) + "/retry", null, null), Asset.class);
+    }
+
+    /**
+     * Completes an open bundle: it takes no more parts, and CalmLens moderates its parts together
+     * and gives the bundle one decision. Returns the bundle, still pending: wait for its decision
+     * with {@link #waitForDecision(String)} or its decision event. Refused with {@link
+     * ErrorCodes#BUNDLE_EMPTY} before any part is uploaded, and {@link ErrorCodes#BUNDLE_CLOSED} once
+     * it was completed or expired.
+     *
+     * @param assetId the bundle
+     * @return the bundle, processing
+     */
+    public Asset completeBundle(String assetId) { return completeBundle(assetId, null); }
+
+    /**
+     * @param assetId the bundle
+     * @param requestOptions deadlines, retries, headers and an idempotency key for this call
+     * @return the bundle, processing
+     */
+    public Asset completeBundle(String assetId, @Nullable RequestOptions requestOptions) {
+      CalmLensServerClient c = with(requestOptions, "assets.completeBundle");
+      return c.decode(c.json("POST", "/assets/" + id(assetId) + "/complete", null, null), Asset.class);
+    }
+
+    /**
+     * Creates a bundle, uploads each of its parts in order with the bundle as their {@code
+     * parentId}, and completes it, so CalmLens moderates the parts together and gives the bundle
+     * one decision. Returns the completed bundle, still pending; its parts are its children ({@link
+     * #listChildren(String)}). A failed step throws its error and sends nothing more, leaving the
+     * bundle open until it expires an hour after it was created.
+     *
+     * @param params the bundle's own fields and its parts
+     * @return the completed bundle
+     */
+    public Asset createBundle(AssetCreateBundleParams params) { return createBundle(params, null); }
+
+    /**
+     * Like {@link #createBundle(AssetCreateBundleParams)}. With an idempotency key, each step sends
+     * a key derived from it ({@code <key>:bundle}, {@code <key>:part-<n>} from 1 and {@code
+     * <key>:complete}), so the whole call can be retried safely; without one, each step gets its
+     * own.
+     *
+     * @param params the bundle's own fields and its parts
+     * @param requestOptions an idempotency key, deadlines, retries and headers for this call
+     * @return the completed bundle
+     */
+    public Asset createBundle(AssetCreateBundleParams params, @Nullable RequestOptions requestOptions) {
+      if (params == null) throw argument("Params are required");
+      List<BundlePartParams> parts = params.getParts().orElse(List.of());
+      if (parts.isEmpty()) throw argument("parts must list at least one part");
+      for (BundlePartParams part : parts) if (part == null) throw argument("parts must not hold null");
+      String key = key(requestOptions);
+      // The call's settings and deadline cover every step; each step carries its own key.
+      CalmLensServerClient c = with(requestOptions == null ? null : requestOptions.toBuilder().setIdempotencyKey(null).build(), "assets.createBundle");
+      AssetCreateParams.Builder bundle = AssetCreateParams.builder().setType(AssetCreateType.BUNDLE)
+          .setName(params.getName().orElse(null))
+          .setVisibility(params.getVisibility().orElse(null))
+          .setProcessingOptions(params.getProcessingOptions().orElse(null))
+          .setMetadata(params.getMetadata().orElse(null))
+          .setTags(params.getTags().orElse(null))
+          .setAuthorId(params.getAuthorId().orElse(null))
+          .setContext(params.getContext().orElse(null))
+          .setExternalId(params.getExternalId().orElse(null))
+          .setExternalUrl(params.getExternalUrl().orElse(null))
+          .setFolderId(params.getFolderId().orElse(null))
+          .setUploaderId(params.getUploaderId().orElse(null))
+          .setSiteId(params.getSiteId().orElse(null))
+          .putAllExtraParam(params.getExtraParams());
+      if (params.isCleared("folderId")) bundle.clearFolderId();
+      Asset created = c.with(null, "assets.create").submit(bundle.build(), false, key == null ? null : key + ":bundle");
+      for (int i = 0; i < parts.size(); i++) {
+        BundlePartParams part = parts.get(i);
+        String name = part.getName().orElseGet(() -> part.getContent().flatMap(Content::getFile)
+            .map(file -> file.getFileName() == null ? null : file.getFileName().toString()).orElse(null));
+        AssetCreateParams upload = AssetCreateParams.builder().setName(name)
+            .setContent(part.getContent().orElse(null))
+            .setUrl(part.getUrl().orElse(null))
+            .setProcessingOptions(part.getProcessingOptions().orElse(null))
+            .setMetadata(part.getMetadata().orElse(null))
+            .setTags(part.getTags().orElse(null))
+            .setAuthorId(part.getAuthorId().orElse(null))
+            .setContext(part.getContext().orElse(null))
+            .setExternalUrl(part.getExternalUrl().orElse(null))
+            .setParentId(created.getId())
+            .putAllExtraParam(part.getExtraParams())
+            .build();
+        c.with(null, "assets.create").submit(upload, false, key == null ? null : key + ":part-" + (i + 1));
+      }
+      return c.completeStep(created.getId(), key == null ? null : key + ":complete");
     }
 
     /**
@@ -2817,7 +2923,7 @@ public final class CalmLensServerClient implements AutoCloseable {
     /**
      * Signs a single-use upload token with this client's API key. Makes no request.
      *
-     * @param params the uploader, optional external ID, author ID and lifetime ({@code expiresIn}, 1 to 3600 seconds,
+     * @param params the uploader, optional external ID, author ID, bundle ({@code parentId}) and lifetime ({@code expiresIn}, 1 to 3600 seconds,
      *     default 600). The uploaded asset gets the author ID, so moderation counts it towards that
      *     person's strikes, and the browser can't name another author.
      * @return the token and when it expires

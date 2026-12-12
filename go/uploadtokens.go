@@ -32,6 +32,10 @@ type SignUploadTokenOptions struct {
 	// as its author ID, so moderation counts it towards their strikes, and the browser can't name
 	// another author.
 	AuthorID *string
+	// ParentID is an open bundle the upload joins as one of its parts (must not be empty). Create
+	// the bundle on your server with Assets.Create and Type AssetTypeBundle, sign a token for each
+	// part, and complete the bundle with Assets.CompleteBundle once the browser has uploaded them.
+	ParentID *string
 	// ExpiresIn is the token's lifetime in seconds, at least 1; the API accepts up to 3600. Zero
 	// means 600.
 	ExpiresIn int
@@ -52,6 +56,7 @@ type uploadTokenClaims struct {
 	N string `json:"n"`
 	X string `json:"x,omitempty"`
 	A string `json:"a,omitempty"`
+	P string `json:"p,omitempty"`
 }
 
 // Sign signs a single-use token with the client's API key. A browser can use it as the
@@ -94,6 +99,9 @@ func signUploadToken(apiKey string, options SignUploadTokenOptions, now time.Tim
 	if options.AuthorID != nil && *options.AuthorID == "" {
 		return nil, invalid(CodeSDKInvalidArgument, "AuthorID must be a non-empty string")
 	}
+	if options.ParentID != nil && *options.ParentID == "" {
+		return nil, invalid(CodeSDKInvalidArgument, "ParentID must be a non-empty string")
+	}
 	prefixLength := 8
 	if strings.HasPrefix(apiKey, "clsk_") {
 		prefixLength = 13
@@ -108,6 +116,9 @@ func signUploadToken(apiKey string, options SignUploadTokenOptions, now time.Tim
 	}
 	if options.AuthorID != nil {
 		claims.A = *options.AuthorID
+	}
+	if options.ParentID != nil {
+		claims.P = *options.ParentID
 	}
 	// Encoded as JSON.stringify writes it: raw UTF-8, and no escaping of <, > or &.
 	encoded, err := encodeJSON(claims)

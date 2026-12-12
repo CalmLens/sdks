@@ -40,6 +40,9 @@ use CalmLens\CalmLensObject;
  *   `altText` are written, `skipped` when it can't be tagged as it stands, or `failed`; null when
  *   automatic tagging is off for the asset
  * @property-read self::VISIBILITY_* $visibility
+ * @property-read null|AssetBundle $bundle a bundle's state; null for every asset that isn't a
+ *   bundle. A bundle's parts are its children (`assets->listChildren`), each with the bundle as
+ *   its `parentId`
  * @property-read AssetUpload $upload
  * @property-read AssetClassification $classification
  * @property-read AssetContent $content
@@ -58,6 +61,8 @@ final class Asset extends CalmLensObject
     public const TYPE_MULTIMEDIA_DOCUMENT = 'multimedia-document';
     public const TYPE_WEBSITE = 'website';
     public const TYPE_FILE = 'file';
+    /** Parts uploaded with its ID as their `parentId`, moderated together for one decision. */
+    public const TYPE_BUNDLE = 'bundle';
 
     public const AUTO_TAGGING_STATUS_PENDING = 'pending';
     public const AUTO_TAGGING_STATUS_DONE = 'done';
@@ -74,5 +79,6 @@ final class Asset extends CalmLensObject
         'classification' => AssetClassification::class,
         'content' => AssetContent::class,
         'author' => UploadAuthor::class,
+        'bundle' => AssetBundle::class,
     ];
 }

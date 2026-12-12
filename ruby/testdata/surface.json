@@ -332,6 +332,20 @@
       }
     },
     {
+      "id": "assets.completeBundle",
+      "kind": "method",
+      "description": "Close an open bundle to new parts and have it decided. CalmLens moderates each part as it arrives, except text: once the other parts are moderated, each text part is moderated with them as its context, so what the parts mean together counts. The bundle then gets one decision, taking each category's most concerning result among its parts, and records its decision events (its parts record none). Until then, the bundle and its parts are not delivered. Needs `assets:create` in the bundle's folder. Returns the bundle, still `pending`; read it, wait for its decision event, or poll until its `moderation.status` is set.",
+      "names": {
+        "javascript": "assets.completeBundle",
+        "python": "assets.complete_bundle",
+        "go": "Assets.CompleteBundle",
+        "rust": "assets().complete_bundle",
+        "java": "assets().completeBundle",
+        "ruby": "assets.complete_bundle",
+        "php": "assets->completeBundle"
+      }
+    },
+    {
       "id": "assets.decide",
       "kind": "method",
       "description": "Record a reviewer's decision on an asset, replacing the policy's. The asset's `classification.moderation.decision` becomes the decision, the matching `asset.<status>` event is sent with the request's `actor` (the API key, or the person an assistant's key acts for), and the decision, note and categories are added to its `history`. The decision also settles a review the asset is waiting for, as a reviewer's in the queue would: the review leaves the queue, is listed with the reviewed ones under the API key (or the person an assistant's key acts for), and `asset.review-completed` is sent; a decision matching the current status then settles the review, is recorded in the history without changing the decision, and with no review waiting it is refused with `asset/decision-unchanged`. An asset still pending moderation can only be blocked or purged. Purging also needs `assets:delete` and permanently deletes the stored content.",
@@ -1309,6 +1323,20 @@
         "java": "assets().waitForDecision",
         "ruby": "assets.wait_for_decision",
         "php": "assets->waitForDecision"
+      }
+    },
+    {
+      "id": "assets.createBundle",
+      "kind": "method",
+      "description": "Creates a bundle, uploads each of its parts with the bundle as their parentId and completes it, returning the completed bundle.",
+      "names": {
+        "javascript": "assets.createBundle",
+        "python": "assets.create_bundle",
+        "go": "Assets.CreateBundle",
+        "rust": "assets().create_bundle",
+        "java": "assets().createBundle",
+        "ruby": "assets.create_bundle",
+        "php": "assets->createBundle"
       }
     },
     {
@@ -3764,6 +3792,48 @@
       "retryable": false,
       "local": false,
       "kind": "not-found"
+    },
+    {
+      "code": "bundle/not-a-bundle",
+      "status": 409,
+      "retryable": false,
+      "local": false,
+      "kind": "conflict"
+    },
+    {
+      "code": "bundle/closed",
+      "status": 409,
+      "retryable": false,
+      "local": false,
+      "kind": "conflict"
+    },
+    {
+      "code": "bundle/nested",
+      "status": 400,
+      "retryable": false,
+      "local": false,
+      "kind": "bad-request"
+    },
+    {
+      "code": "bundle/too-many-parts",
+      "status": 409,
+      "retryable": false,
+      "local": false,
+      "kind": "conflict"
+    },
+    {
+      "code": "bundle/empty",
+      "status": 409,
+      "retryable": false,
+      "local": false,
+      "kind": "conflict"
+    },
+    {
+      "code": "bundle/part-field-not-allowed",
+      "status": 400,
+      "retryable": false,
+      "local": false,
+      "kind": "bad-request"
     },
     {
       "code": "context/content-not-retained",

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use CalmLens\CalmLensException;
 use CalmLens\ErrorCodes;
+use CalmLens\SdkErrorCodes;
 use CalmLens\Exception;
 use CalmLens\Testing\MockServerClient;
 use CalmLens\ServerClient;
@@ -142,6 +143,20 @@ final class ClientTest extends TestCase
         yield [['name' => 'x', 'content' => ['type' => 'text/plain', 'base64' => '!!!']], ErrorCodes::UPLOAD_PAYLOAD_INVALID];
         yield [['name' => 'x', 'part' => ['type' => 'text/plain', 'data' => 'a', 'partNumber' => '2', 'isFinal' => true]], ErrorCodes::UPLOAD_PART_INVALID_NUMBER];
         yield [['name' => 'x', 'part' => ['type' => 'text/plain', 'data' => 'a'], 'totalSizeInBytes' => '5'], ErrorCodes::UPLOAD_PAYLOAD_INVALID];
+        // A bundle has no content of its own, and `bundle` is the only type an upload names.
+        yield [['type' => 'bundle', 'name' => 'x', 'content' => ['type' => 'text/plain', 'data' => 'a']], ErrorCodes::UPLOAD_PAYLOAD_INVALID];
+        yield [['type' => 'bundle', 'name' => 'x', 'url' => 'https://example.com/a.png'], ErrorCodes::UPLOAD_PAYLOAD_INVALID];
+        yield [['type' => 'image', 'name' => 'x', 'content' => ['type' => 'text/plain', 'data' => 'a']], ErrorCodes::UPLOAD_PAYLOAD_INVALID];
+    }
+
+    /** createBundle needs at least one part, each an array of upload options, before it creates anything. */
+    public function testCreateBundleRefusesMissingPartsBeforeSending(): void
+    {
+        $mock = new MockTransport();
+        foreach ([[], ['parts' => []], ['parts' => 'caption.txt'], ['parts' => ['a' => ['name' => 'a.txt']]], ['parts' => ['a.txt']]] as $parts) {
+            $this->error(SdkErrorCodes::INVALID_ARGUMENT, fn () => $mock->client()->assets->createBundle(['name' => 'Post'] + $parts));
+        }
+        self::assertSame([], $mock->requests());
     }
 
     #[DataProvider('invalidUploads')]

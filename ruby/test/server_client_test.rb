@@ -167,7 +167,8 @@ class ServerClientTest < Minitest::Test
       -> { client.assets.list(request_options: { unknown: 1 }) },
       -> { client.assets.update('a', name: "\xFF".b.force_encoding('UTF-8')) },
       -> { client.assets.wait_for_decision('a', timeout: -1) },
-      -> { client.assets.wait_for_decision('') }
+      -> { client.assets.wait_for_decision('') },
+      -> { client.assets.create_bundle(name: 'P', parts: []) }, -> { client.assets.create_bundle(name: 'P', parts: [{ folder_id: 'f' }]) }
     ].each_with_index do |action, index|
       assert_equal 'sdk/invalid-argument', assert_raises(CalmLens::InvalidArgumentError, index.to_s) { action.call }.code
     end

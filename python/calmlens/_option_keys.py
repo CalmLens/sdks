@@ -9,8 +9,8 @@ from typing import Dict, FrozenSet
 #: given as ``None`` is left out, as the API refuses ``null`` for it.
 NULLABLE_OPTION_KEYS: Dict[str, FrozenSet[str]] = {
     "assets.batch": frozenset({"folderId"}),
-    "assets.classify": frozenset({"authorId", "context", "externalId", "folderId", "metadata", "overwrite", "processingOptions", "siteId", "tags", "uploaderId", "visibility"}),
-    "assets.create": frozenset({"authorId", "context", "externalId", "folderId", "metadata", "overwrite", "processingOptions", "siteId", "tags", "uploaderId", "visibility"}),
+    "assets.classify": frozenset({"authorId", "context", "externalId", "folderId", "metadata", "overwrite", "parentId", "processingOptions", "siteId", "tags", "uploaderId", "visibility"}),
+    "assets.create": frozenset({"authorId", "context", "externalId", "folderId", "metadata", "overwrite", "parentId", "processingOptions", "siteId", "tags", "uploaderId", "visibility"}),
     "assets.each": frozenset({"filter"}),
     "assets.list": frozenset({"filter"}),
     "assets.move": frozenset({"folderId"}),
@@ -29,5 +29,5 @@ NULLABLE_OPTION_KEYS: Dict[str, FrozenSet[str]] = {
     "sites.create": frozenset({"defaultFolderId"}),
     "sites.listAssets": frozenset({"filter"}),
     "sites.update": frozenset({"defaultFolderId"}),
-    "text.classify": frozenset({"authorId", "context", "externalId", "folderId", "metadata", "overwrite", "processingOptions", "siteId", "tags", "uploaderId", "visibility"}),
+    "text.classify": frozenset({"authorId", "context", "externalId", "folderId", "metadata", "overwrite", "parentId", "processingOptions", "siteId", "tags", "uploaderId", "visibility"}),
 }

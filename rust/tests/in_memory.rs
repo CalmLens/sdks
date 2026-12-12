@@ -2304,6 +2304,61 @@ async fn receives_browser_uploads_through_an_uploader() {
     assert_eq!(error.code(), &ErrorCode::UploadTokenUsed);
 }
 
+/// A browser upload whose token names a bundle joins it as a part, taking the bundle's
+/// visibility over the uploader's and waiting for the bundle's decision; a browser can't name a
+/// bundle its token doesn't.
+#[tokio::test]
+async fn browser_uploads_join_the_bundle_their_token_names() {
+    let mock = MockServerClient::in_memory(options()).unwrap();
+    let site = site(&mock).await;
+    let uploaders = mock
+        .uploaders()
+        .ensure(EnsureUploaders::new(vec![UploaderDefinition::new(
+            "photos", "Photos", &site,
+        )
+        .visibility(Visibility::Public)]))
+        .await
+        .unwrap();
+    let photos = uploaders.uploaders[0].id.clone();
+    let bundle = mock
+        .assets()
+        .create(SubmitAsset::bundle("Post"))
+        .await
+        .unwrap();
+    let png = MockUploaderUpload::new(&photos, "me.png", "image/png", b"png".to_vec());
+    let token = mock
+        .upload_tokens()
+        .sign(SignUploadToken::new(&photos))
+        .unwrap();
+    let error = mock
+        .receive_uploader_upload(png.clone().upload_token(token.token).parent_id(&bundle.id))
+        .await
+        .unwrap_err();
+    assert_eq!(
+        (error.code(), error.details().get("field")),
+        (
+            &ErrorCode::UploaderFieldNotAllowed,
+            Some(&json!("parentId"))
+        )
+    );
+    let token = mock
+        .upload_tokens()
+        .sign(SignUploadToken::new(&photos).parent_id(&bundle.id))
+        .unwrap();
+    let part = mock
+        .receive_uploader_upload(png.upload_token(token.token))
+        .await
+        .unwrap();
+    assert_eq!(
+        (
+            part.parent_id.as_deref(),
+            &part.visibility,
+            &part.classification.moderation.decision
+        ),
+        (Some(bundle.id.as_str()), &Visibility::Private, &None)
+    );
+}
+
 /// A site gathers what its visitors upload: uploads through its uploaders and server uploads
 /// naming it are listed under the site, its authors carry their counts there, and uploaders
 /// without a folder of their own use the site's default folder.

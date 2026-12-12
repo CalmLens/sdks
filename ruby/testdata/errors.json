@@ -1996,7 +1996,7 @@
       },
       "body": {
         "code": "asset/child-not-deletable",
-        "message": "This asset was extracted from another asset (its `parentId`), so it can't be deleted on its own. Delete the asset it was extracted from instead, which deletes it too.",
+        "message": "This asset is a part of another asset (its `parentId`): a bundle's part, or content CalmLens extracted from an upload. It can't be deleted on its own. Delete its parent instead, which deletes it too.",
         "requestId": "req-asset-child-not-deletable",
         "details": {
           "reason": "asset_child_not_deletable"
@@ -2029,7 +2029,7 @@
       },
       "body": {
         "code": "asset/child-not-movable",
-        "message": "This asset was extracted from another asset (its `parentId`), so it always stays in that asset's folder. Move the asset it was extracted from instead, which moves it too.",
+        "message": "This asset is a part of another asset (its `parentId`): a bundle's part, or content CalmLens extracted from an upload. It always stays in its parent's folder. Move its parent instead, which moves it too.",
         "requestId": "req-asset-child-not-movable",
         "details": {
           "reason": "asset_child_not_movable"
@@ -5314,6 +5314,204 @@
       "retryAfter": null,
       "details": {
         "reason": "appeal_judgment_not_found"
+      }
+    }
+  },
+  {
+    "code": "bundle/not-a-bundle",
+    "status": 409,
+    "kind": "conflict",
+    "operation": "assets.retrieve",
+    "args": {
+      "assetId": "asset-1"
+    },
+    "response": {
+      "status": 409,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "req-bundle-not-a-bundle"
+      },
+      "body": {
+        "code": "bundle/not-a-bundle",
+        "message": "The `parentId` names an asset that isn't a bundle. Only bundles (`type: bundle`) take parts.",
+        "requestId": "req-bundle-not-a-bundle",
+        "details": {
+          "reason": "bundle_not_a_bundle"
+        }
+      }
+    },
+    "expected": {
+      "code": "bundle/not-a-bundle",
+      "status": 409,
+      "requestId": "req-bundle-not-a-bundle",
+      "retryAfter": null,
+      "details": {
+        "reason": "bundle_not_a_bundle"
+      }
+    }
+  },
+  {
+    "code": "bundle/closed",
+    "status": 409,
+    "kind": "conflict",
+    "operation": "assets.retrieve",
+    "args": {
+      "assetId": "asset-1"
+    },
+    "response": {
+      "status": 409,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "req-bundle-closed"
+      },
+      "body": {
+        "code": "bundle/closed",
+        "message": "The bundle is no longer open: it was completed, or it expired because it wasn't completed in time. `details.status` says which. Create a new bundle for these parts.",
+        "requestId": "req-bundle-closed",
+        "details": {
+          "reason": "bundle_closed"
+        }
+      }
+    },
+    "expected": {
+      "code": "bundle/closed",
+      "status": 409,
+      "requestId": "req-bundle-closed",
+      "retryAfter": null,
+      "details": {
+        "reason": "bundle_closed"
+      }
+    }
+  },
+  {
+    "code": "bundle/nested",
+    "status": 400,
+    "kind": "bad-request",
+    "operation": "assets.retrieve",
+    "args": {
+      "assetId": "asset-1"
+    },
+    "response": {
+      "status": 400,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "req-bundle-nested"
+      },
+      "body": {
+        "code": "bundle/nested",
+        "message": "A bundle can't be a part of another bundle. Upload its parts to the one bundle.",
+        "requestId": "req-bundle-nested",
+        "details": {
+          "reason": "bundle_nested"
+        }
+      }
+    },
+    "expected": {
+      "code": "bundle/nested",
+      "status": 400,
+      "requestId": "req-bundle-nested",
+      "retryAfter": null,
+      "details": {
+        "reason": "bundle_nested"
+      }
+    }
+  },
+  {
+    "code": "bundle/too-many-parts",
+    "status": 409,
+    "kind": "conflict",
+    "operation": "assets.retrieve",
+    "args": {
+      "assetId": "asset-1"
+    },
+    "response": {
+      "status": 409,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "req-bundle-too-many-parts"
+      },
+      "body": {
+        "code": "bundle/too-many-parts",
+        "message": "The bundle already has the most parts a bundle takes (`details.limit`). Complete it, or split the content into several bundles.",
+        "requestId": "req-bundle-too-many-parts",
+        "details": {
+          "reason": "bundle_too_many_parts"
+        }
+      }
+    },
+    "expected": {
+      "code": "bundle/too-many-parts",
+      "status": 409,
+      "requestId": "req-bundle-too-many-parts",
+      "retryAfter": null,
+      "details": {
+        "reason": "bundle_too_many_parts"
+      }
+    }
+  },
+  {
+    "code": "bundle/empty",
+    "status": 409,
+    "kind": "conflict",
+    "operation": "assets.retrieve",
+    "args": {
+      "assetId": "asset-1"
+    },
+    "response": {
+      "status": 409,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "req-bundle-empty"
+      },
+      "body": {
+        "code": "bundle/empty",
+        "message": "The bundle has no parts. Upload at least one part with its `parentId` before completing it.",
+        "requestId": "req-bundle-empty",
+        "details": {
+          "reason": "bundle_empty"
+        }
+      }
+    },
+    "expected": {
+      "code": "bundle/empty",
+      "status": 409,
+      "requestId": "req-bundle-empty",
+      "retryAfter": null,
+      "details": {
+        "reason": "bundle_empty"
+      }
+    }
+  },
+  {
+    "code": "bundle/part-field-not-allowed",
+    "status": 400,
+    "kind": "bad-request",
+    "operation": "assets.retrieve",
+    "args": {
+      "assetId": "asset-1"
+    },
+    "response": {
+      "status": 400,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "req-bundle-part-field-not-allowed"
+      },
+      "body": {
+        "code": "bundle/part-field-not-allowed",
+        "message": "A bundle's part can't have this field (`details.field`): a part is reached through its bundle, and takes the bundle's folder and visibility. Set it on the bundle instead.",
+        "requestId": "req-bundle-part-field-not-allowed",
+        "details": {
+          "reason": "bundle_part_field_not_allowed"
+        }
+      }
+    },
+    "expected": {
+      "code": "bundle/part-field-not-allowed",
+      "status": 400,
+      "requestId": "req-bundle-part-field-not-allowed",
+      "retryAfter": null,
+      "details": {
+        "reason": "bundle_part_field_not_allowed"
       }
     }
   },

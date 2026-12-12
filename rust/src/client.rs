@@ -1131,7 +1131,13 @@ impl ServerClient {
             options.part.is_some(),
             options.url.is_some(),
         ];
-        if sources.iter().filter(|present| **present).count() != 1 {
+        let present = sources.iter().filter(|present| **present).count();
+        if options.asset_type.is_some() && present > 0 {
+            return Err(invalid_payload(
+                "An asset created with a type, such as a bundle, has no content, part or url",
+            ));
+        }
+        if options.asset_type.is_none() && present != 1 {
             return Err(invalid_payload(
                 "Supply exactly one of content, part, or url; isFinal belongs in part",
             ));
@@ -1155,6 +1161,7 @@ impl ServerClient {
             context: options.context.as_ref(),
             external_id: options.external_id.as_ref(),
             overwrite: options.overwrite,
+            parent_id: options.parent_id.as_ref(),
             external_url: options.external_url.as_ref(),
             folder_id: match &options.folder_id {
                 Patch::Value(folder) => Some(folder),
@@ -1164,9 +1171,24 @@ impl ServerClient {
             site_id: options.site_id.as_ref(),
         })
         .map_err(|cause| invalid_argument(cause.to_string()).with_source(cause))?;
-        let serde_json::Value::Object(fields) = fields else {
+        let serde_json::Value::Object(mut fields) = fields else {
             unreachable!("upload fields serialize as an object")
         };
+        if let Some(asset_type) = &options.asset_type {
+            // A bundle has no content of its own: its parts are uploaded next, with its ID as
+            // their parent ID.
+            fields.insert("type".into(), asset_type.as_str().into());
+            let request = self
+                .prepare_for(
+                    operation,
+                    Method::POST,
+                    &self.project_path("assets")?,
+                    &[("wait".into(), wait.to_string())],
+                )?
+                .header("idempotency-key", &idempotency_key)?
+                .json(&fields)?;
+            return self.call_upload(request).await;
+        }
         // The query holds only transport values.
         let mut query = Query::default();
         query.push("wait", wait);
@@ -1192,6 +1214,8 @@ impl ServerClient {
                 external_id: Option<&'a String>,
                 #[serde(skip_serializing_if = "Option::is_none")]
                 overwrite: Option<bool>,
+                #[serde(skip_serializing_if = "Option::is_none")]
+                parent_id: Option<&'a String>,
                 #[serde(skip_serializing_if = "Option::is_none")]
                 external_url: Option<&'a String>,
                 #[serde(skip_serializing_if = "Patch::is_missing")]
@@ -1220,6 +1244,7 @@ impl ServerClient {
                     context: options.context.as_ref(),
                     external_id: options.external_id.as_ref(),
                     overwrite: options.overwrite,
+                    parent_id: options.parent_id.as_ref(),
                     external_url: options.external_url.as_ref(),
                     folder_id: &options.folder_id,
                     uploader_id: options.uploader_id.as_ref(),
@@ -1341,6 +1366,20 @@ impl ServerClient {
         request.body = body;
         request.deadline = deadline;
         self.call_upload(request).await
+    }
+
+    /// `POST /assets/:assetId/complete`, with `idempotency_key` when it is set.
+    async fn complete_bundle(
+        &self,
+        asset_id: &str,
+        idempotency_key: Option<&str>,
+    ) -> Result<Asset> {
+        let path = format!("/assets/{}/complete", id(asset_id)?);
+        let mut request = self.prepare_for("assets.completeBundle", Method::POST, &path, &[])?;
+        if let Some(key) = idempotency_key {
+            request = request.header("idempotency-key", key)?;
+        }
+        self.call(request).await
     }
 
     async fn upload_part(&self, options: UploadPart) -> Result<Asset> {
@@ -1700,6 +1739,8 @@ struct UploadFields<'a> {
     external_id: Option<&'a String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     overwrite: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    parent_id: Option<&'a String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     external_url: Option<&'a String>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -2133,6 +2174,44 @@ impl AssetsClient<'_> {
             .prepare_for("assets.update", Method::PATCH, &path, &[])?
             .json(&options)?;
         self.0.call(request).await
+    }
+    /// Completes an open bundle: it takes no more parts, and CalmLens moderates its parts
+    /// together and gives the bundle one decision. Returns the bundle, still pending: wait for
+    /// its decision with [`wait_for_decision`](Self::wait_for_decision) or its decision event.
+    /// Refused with `bundle/empty` before any part is uploaded, and `bundle/closed` once
+    /// completed or expired.
+    pub async fn complete_bundle(&self, options: AssetId) -> Result<Asset> {
+        self.0.complete_bundle(&options.asset_id, None).await
+    }
+    /// Creates a bundle, uploads each of `options.parts` in order as one of its parts and
+    /// completes it, so CalmLens moderates the parts together and gives the bundle one
+    /// decision. Returns the completed bundle, still pending; its parts are its children
+    /// ([`list_children`](Self::list_children)). Refuses an empty `parts` with
+    /// `sdk/invalid-argument` before sending anything. A failed step returns its error at once,
+    /// leaving the bundle open until it expires an hour after it was created. With an
+    /// `idempotency_key`, each step sends a key derived from it, so the whole call can be
+    /// retried safely.
+    pub async fn create_bundle(&self, options: CreateBundle) -> Result<Asset> {
+        if options.parts.is_empty() {
+            return Err(invalid_argument("parts must list at least one part"));
+        }
+        let client = self.0.for_call()?;
+        let key = options
+            .idempotency_key
+            .clone()
+            .or_else(|| client.call_idempotency_key());
+        let step = |suffix: &str| key.as_ref().map(|key| format!("{key}:{suffix}"));
+        let mut bundle = options.bundle();
+        bundle.idempotency_key = step("bundle");
+        let bundle = client.submit(bundle, false, "assets.create").await?;
+        for (index, part) in options.parts.into_iter().enumerate() {
+            let mut upload = part.into_upload(&bundle.id);
+            upload.idempotency_key = step(&format!("part-{}", index + 1));
+            client.submit(upload, false, "assets.create").await?;
+        }
+        client
+            .complete_bundle(&bundle.id, step("complete").as_deref())
+            .await
     }
     /// Classifies an asset whose processing failed (status `error`) again.
     pub async fn retry(&self, options: AssetId) -> Result<Asset> {
@@ -3700,6 +3779,9 @@ pub(crate) fn sign_upload_token(
     if options.author_id.as_deref() == Some("") {
         return Err(invalid_argument("authorId must be a non-empty string"));
     }
+    if options.parent_id.as_deref() == Some("") {
+        return Err(invalid_argument("parentId must be a non-empty string"));
+    }
     let prefix_length = if api_key.starts_with("clsk_") { 13 } else { 8 };
     let prefix: String = api_key.chars().take(prefix_length).collect();
     let expires_at = now + u64::from(ttl) * 1000;
@@ -3717,6 +3799,8 @@ pub(crate) fn sign_upload_token(
         x: Option<&'a str>,
         #[serde(skip_serializing_if = "Option::is_none")]
         a: Option<&'a str>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        p: Option<&'a str>,
     }
     let claims = Claims {
         v: 1,
@@ -3726,6 +3810,7 @@ pub(crate) fn sign_upload_token(
         n: nonce,
         x: options.external_id.as_deref(),
         a: options.author_id.as_deref(),
+        p: options.parent_id.as_deref(),
     };
     let body = base64::engine::general_purpose::URL_SAFE_NO_PAD
         .encode(serde_json::to_vec(&claims).map_err(|e| invalid_argument(e.to_string()))?);
@@ -3887,6 +3972,7 @@ impl TextClient<'_> {
             context: options.context,
             external_id: options.external_id,
             overwrite: options.overwrite,
+            parent_id: options.parent_id,
             external_url: options.external_url,
             folder_id: options.folder_id,
             uploader_id: options.uploader_id,

@@ -1,4 +1,4 @@
-import "./Comments-Ck1d5QnD.js";
+import "./Comments-CrvemrhH.js";
 import * as zod from "zod";
 declare const AUTHOR_SIGNAL_SCHEMA: zod.ZodObject<{
   kind: zod.ZodEnum<{

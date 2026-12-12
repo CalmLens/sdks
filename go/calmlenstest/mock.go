@@ -1833,6 +1833,8 @@ func operationsOf(method string, parts []string, q url.Values, body calmlens.JSO
 		return []string{"assets.requestReview"}
 	case suffix == "retry", suffix == "move":
 		return []string{"assets." + suffix}
+	case suffix == "complete":
+		return []string{"assets.completeBundle"}
 	}
 	return nil
 }
@@ -1849,7 +1851,7 @@ var mockOperations = []string{
 	"assets.update", "assets.listChildren", "assets.iterateChildren", "assets.listVersions",
 	"assets.iterateVersions", "assets.restore", "assets.rollback", "assets.findSimilar", "assets.listTimeline",
 	"assets.iterateTimeline", "assets.create", "assets.classify", "assets.uploadPart", "assets.move",
-	"assets.retry", "assets.decide", "assets.requestReview", "assets.removeContent", "assets.delete",
+	"assets.retry", "assets.completeBundle", "assets.decide", "assets.requestReview", "assets.removeContent", "assets.delete",
 	"assets.batch", "text.classify", "cdn.serve", "cdn.getAssetInfo",
 	"events.list", "events.pages", "events.retrieveAsset", "folders.list", "folders.iterate", "folders.retrieve",
 	"folders.create", "folders.update", "folders.delete", "folders.move", "authors.list",
@@ -2689,9 +2691,32 @@ func (m *MockServerClient) createAsset(headers http.Header, body calmlens.JSON, 
 	if declared, err := strconv.ParseInt(declaredTotal, 10, 64); multipart && err == nil {
 		uploadSize = declared
 	}
+	sent := options
 	options, err := m.applyUploader(options, hasContent, mime, uploadSize)
 	if err != nil {
 		return nil, err
+	}
+	// Like the API, an upload names its type only to create an open bundle, which has no content.
+	isBundle := false
+	if kind, given := options["type"]; given {
+		if kind != string(calmlens.AssetTypeBundle) {
+			return nil, validation("validation/invalid-value", "type", kind)
+		}
+		if hasContent || options["url"] != nil {
+			return nil, fail(calmlens.CodeUploadPayloadInvalid)
+		}
+		// Like the API (privatePostUploadAsset.ts), a bundle can't be a part of another.
+		if text(options["parentId"]) != "" {
+			return nil, fail(calmlens.CodeBundleNested)
+		}
+		isBundle = true
+	}
+	// A bundle's parts are always queued: their bundle answers for them.
+	isPart := !isBundle && text(options["parentId"]) != ""
+	if isPart {
+		if options, err = m.asBundlePart(sent, options); err != nil {
+			return nil, err
+		}
 	}
 	if text(options["name"]) == "" {
 		return nil, fail(calmlens.CodeUploadPayloadInvalid)
@@ -2712,6 +2737,8 @@ func (m *MockServerClient) createAsset(headers http.Header, body calmlens.JSON, 
 	}
 	kind := contentAssetType(mime)
 	switch {
+	case isBundle:
+		kind = string(calmlens.AssetTypeBundle)
 	case isServed:
 		kind = contentAssetType(served.contentType)
 	case options["url"] != nil:
@@ -2724,7 +2751,7 @@ func (m *MockServerClient) createAsset(headers http.Header, body calmlens.JSON, 
 		}
 	}
 	// wait=false queues the asset; a multipart upload saves the choice for its final part.
-	queue := q.Get("wait") == "false"
+	queue := q.Get("wait") == "false" || isPart
 	open := multipart && !isFinal
 	var total *int64
 	if multipart {
@@ -2809,13 +2836,16 @@ func (m *MockServerClient) createAsset(headers http.Header, body calmlens.JSON, 
 	id := m.options.CreateID("asset")
 	// Fields the API returns as null when they are not set.
 	a := calmlens.JSON{
-		"id": id, "projectId": m.options.ProjectID, "parentId": nil, "parentPages": []any{},
+		"id": id, "projectId": m.options.ProjectID, "parentId": orNull("parentId"), "parentPages": []any{},
 		"folderId": orNull("folderId"), "siteId": orNull("siteId"), "uploaderId": orNull("uploaderId"),
 		"createdAt": now, "updatedAt": now, "name": options["name"],
 		"externalId": externalID, "externalUrl": externalURL, "versionExternalId": versionExternalID,
 		"trashedAt": nil, "previousAssetId": nil, "replacedByAssetId": nil,
 		"type": kind, "metadata": orEmpty("metadata"), "authorId": orNull("authorId"), "context": used, "tags": orEmpty("tags"),
-		"autoTags": []any{}, "altText": nil, "autoTaggingStatus": nil, "visibility": visibility,
+		"autoTags": []any{}, "altText": nil, "autoTaggingStatus": nil, "visibility": visibility, "bundle": nil,
+	}
+	if isBundle {
+		a["bundle"] = calmlens.JSON{"status": string(calmlens.BundleStatusOpen), "expiresAt": now + bundleOpenMs}
 	}
 	// Written when the asset is decided (withAutoTags).
 	if m.asksForAutoTagging(asJSON(processingOptions)) {
@@ -2846,8 +2876,12 @@ func (m *MockServerClient) createAsset(headers http.Header, body calmlens.JSON, 
 		uploadState["partsReceived"] = 1
 		classification["status"] = string(calmlens.ClassificationStatusQueued)
 	}
+	// An open bundle waits until it is completed.
+	if isBundle {
+		classification["status"] = string(calmlens.ClassificationStatusQueued)
+	}
 	a["content"], a["upload"], a["classification"] = content, uploadState, classification
-	if options["url"] == nil || fetched {
+	if !isBundle && (options["url"] == nil || fetched) {
 		if mime != "" {
 			content["format"] = mime
 		}
@@ -2875,6 +2909,11 @@ func (m *MockServerClient) createAsset(headers http.Header, body calmlens.JSON, 
 		m.DatabaseStorage.Assets[id] = a
 		return withAuthor(a), nil
 	}
+	if isBundle {
+		m.DatabaseStorage.Assets[id] = a
+		m.recordUploaded(a)
+		return withAuthor(a), nil
+	}
 	var stored []byte
 	if options["url"] == nil || fetched {
 		stored = raw
@@ -2890,6 +2929,95 @@ func (m *MockServerClient) createAsset(headers http.Header, body calmlens.JSON, 
 	m.recordProcessingEvents(a, decision)
 	m.settleVersion(a)
 	return withAuthor(a), nil
+}
+
+// bundleOpenMs is how long a bundle stays open for parts (BUNDLE_OPEN_MS). The mock doesn't
+// model expiry: its bundles stay open until they are completed.
+const bundleOpenMs = 60 * 60 * 1000
+
+// maxBundleParts is how many parts a bundle takes (MAX_BUNDLE_PARTS).
+const maxBundleParts = 20
+
+// asBundlePart is an upload joining the open bundle its parentId names, as the API takes one
+// (Bundles.ts, resolveBundleForPart, and privatePostUploadAsset.ts): one of the project's bundles,
+// still open, with room for another part; the fields the upload sent (sent) may not set its
+// external ID, overwrite, folder or visibility. The part takes the bundle's folder and visibility,
+// and its author unless it names its own.
+func (m *MockServerClient) asBundlePart(sent, options calmlens.JSON) (calmlens.JSON, error) {
+	parentID := text(options["parentId"])
+	bundle, err := m.asset(parentID)
+	if err != nil {
+		failure := fail(calmlens.CodeAssetNotFound).(*apiError)
+		failure.details = calmlens.JSON{"assetId": parentID}
+		return nil, failure
+	}
+	if err := m.openBundle(bundle); err != nil {
+		return nil, err
+	}
+	if m.bundleParts(parentID) >= maxBundleParts {
+		failure := fail(calmlens.CodeBundleTooManyParts).(*apiError)
+		failure.details = calmlens.JSON{"limit": maxBundleParts}
+		return nil, failure
+	}
+	for _, name := range []string{"externalId", "overwrite", "folderId", "visibility"} {
+		if value := sent[name]; value != nil && value != false {
+			failure := fail(calmlens.CodeBundlePartFieldNotAllowed).(*apiError)
+			failure.details = calmlens.JSON{"field": name}
+			return nil, failure
+		}
+	}
+	part := maps.Clone(options)
+	part["folderId"], part["visibility"] = bundle["folderId"], bundle["visibility"]
+	if part["authorId"] == nil {
+		part["authorId"] = bundle["authorId"]
+	}
+	return part, nil
+}
+
+// openBundle is nil for a bundle that takes parts, else the API's refusal: bundle/not-a-bundle,
+// or bundle/closed with its status.
+func (m *MockServerClient) openBundle(a calmlens.JSON) error {
+	if a["type"] != string(calmlens.AssetTypeBundle) {
+		return fail(calmlens.CodeBundleNotABundle)
+	}
+	if status := section(a, "bundle")["status"]; status != string(calmlens.BundleStatusOpen) {
+		failure := fail(calmlens.CodeBundleClosed).(*apiError)
+		failure.details = calmlens.JSON{"status": status}
+		return failure
+	}
+	return nil
+}
+
+// bundleParts counts the parts uploaded into a bundle.
+func (m *MockServerClient) bundleParts(bundleID string) int {
+	count := 0
+	for _, a := range m.DatabaseStorage.Assets {
+		if a["projectId"] == m.options.ProjectID && a["parentId"] == bundleID {
+			count++
+		}
+	}
+	return count
+}
+
+// completeBundle answers POST /assets/:id/complete as the API completes a bundle (Bundles.ts,
+// completeBundle): one that is still open and has a part. It takes no more parts and is
+// processing until its decision; the mock decides it as any processing asset, with
+// CompleteProcessing or Options.CompleteProcessing.
+func (m *MockServerClient) completeBundle(a calmlens.JSON, now int64) error {
+	if err := m.openBundle(a); err != nil {
+		return err
+	}
+	if m.bundleParts(text(a["id"])) == 0 {
+		return fail(calmlens.CodeBundleEmpty)
+	}
+	bundle := maps.Clone(section(a, "bundle"))
+	bundle["status"] = string(calmlens.BundleStatusCompleted)
+	a["bundle"] = bundle
+	classification := section(a, "classification")
+	classification["status"] = string(calmlens.ClassificationStatusProcessing)
+	classification["updatedAt"] = now
+	a["updatedAt"] = now
+	return nil
 }
 
 // uploadAuthor is the status an upload's response reports for its author (UploadAuthor.ts,
@@ -4371,6 +4499,10 @@ func (m *MockServerClient) assetRoute(method, id, suffix string, body calmlens.J
 		m.moveWithChildren(a, body["folderId"], now)
 	case method == "POST" && suffix == "part":
 		if err := m.uploadPart(a, id, q, raw, now); err != nil {
+			return nil, err
+		}
+	case method == "POST" && suffix == "complete":
+		if err := m.completeBundle(a, now); err != nil {
 			return nil, err
 		}
 	default:

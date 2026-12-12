@@ -61,6 +61,8 @@ var sharedEnums = map[string][]string{
 	// or deleted comments.
 	"UpdateCommentOptions.Status": {"limited", "pending", "deleted"},
 	"CommentImportLine.Status":    {"limited", "pending"},
+	// An upload only names its type to create a bundle; CalmLens types any other from its content.
+	"SubmitAssetOptions.Type": {"image", "video", "audio", "plaintext-document", "multimedia-document", "website", "file"},
 }
 
 // enumExtras lists constants Go keeps although types.json lacks them, keyed by the enum type's

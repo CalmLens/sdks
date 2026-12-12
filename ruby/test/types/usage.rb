@@ -65,6 +65,14 @@ matched = results.map { |result| [result.asset.id, result.score, result.matched_
 updated = client.assets.update(uploaded.id, tags: %w[a b], external_id: nil)
 client.assets.move(updated.id, folder_id: nil)
 client.assets.retry(updated.id)
+bundle = client.assets.create(type: 'bundle', name: 'Post', author_id: 'user-7')
+bundle_state = [bundle.bundle&.status, bundle.bundle&.expires_at]
+client.assets.create(name: 'caption.txt', content: { plain_text: 'Look' }, parent_id: bundle.id)
+completed_bundle = client.assets.complete_bundle(bundle.id).bundle&.status
+created_bundle = client.assets.create_bundle(name: 'Post', author_id: 'user-7',
+                                             parts: [{ name: 'caption.txt', content: { plain_text: 'Look' } },
+                                                     { name: 'photo.png', url: 'https://example.com/photo.png' }],
+                                             request_options: { idempotency_key: 'post-1' })
 client.assets.decide(updated.id, decision: 'blocked', note: 'Spam')
 client.assets.decide(updated.id, decision: 'purged', note: 'Illegal', confirm_purge: true)
 by_external_id = client.assets.retrieve_by_external_id('post-1', request_options: { deadline_ms: 10_000 })
@@ -230,6 +238,7 @@ commenter_token = client.commenter_tokens.sign(site_id: 'site_1', expires_in_sec
 commenter_token.expires_at
 CalmLens::MockServerClient.sign_commenter_token('clsk_test', { site_id: 'site_1', user: { id: 'u', name: 'P' } }, now: 0).token
 token = client.upload_tokens.sign(uploader_id: 'upl_1', external_id: 'post-42', author_id: 'user-42', expires_in: 120).token
+part_token = client.upload_tokens.sign(uploader_id: 'upl_1', parent_id: bundle.id).token
 
 url = client.cdn.get_asset_url(asset_id: 'post-1', resource: 'preview', lens: lens.identifier, viewer_claims: { age_confirmed: true })
 renditions = asset.content.hls&.renditions&.map { |rendition| [rendition.kind, rendition.bandwidth] }
@@ -313,4 +322,4 @@ painted = CalmLens::TestInputs.paint_image('violence', test_input_key).png
  children, matched, expires, available, lens_width, url, renditions, embed, hls, bytes, webhook_status, webhook_test, earlier,
  author, completed, answered, fetched, signed_code, scored, phrase, painted, automated, decided_by, reviewer_note, regional, batched,
  webhook_actor, segments, lens_names, mode, token, flagged, webhook_facts, sampled_percent, custom_call, from_env, queued_review,
- mock_key_id, tagged, trashed, restored, trash, versions, rolled_back]
+ mock_key_id, tagged, trashed, restored, trash, versions, rolled_back, bundle_state, completed_bundle, created_bundle, part_token]

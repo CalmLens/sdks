@@ -587,12 +587,12 @@ const PUBLIC_ERROR_CODES = {
 	}),
 	ASSET_CHILD_NOT_DELETABLE: new ErrorCode({
 		id: "asset/child-not-deletable",
-		defaultMessage: "This asset was extracted from another asset (its `parentId`), so it can't be deleted on its own. Delete the asset it was extracted from instead, which deletes it too.",
+		defaultMessage: "This asset is a part of another asset (its `parentId`): a bundle's part, or content CalmLens extracted from an upload. It can't be deleted on its own. Delete its parent instead, which deletes it too.",
 		status: 409
 	}),
 	ASSET_CHILD_NOT_MOVABLE: new ErrorCode({
 		id: "asset/child-not-movable",
-		defaultMessage: "This asset was extracted from another asset (its `parentId`), so it always stays in that asset's folder. Move the asset it was extracted from instead, which moves it too.",
+		defaultMessage: "This asset is a part of another asset (its `parentId`): a bundle's part, or content CalmLens extracted from an upload. It always stays in its parent's folder. Move its parent instead, which moves it too.",
 		status: 409
 	}),
 	ASSET_REVIEW_CHANGED: new ErrorCode({
@@ -1089,6 +1089,36 @@ const PUBLIC_ERROR_CODES = {
 		id: "appeal/judgment-not-found",
 		defaultMessage: "The judgment event is unavailable, belongs to another project or cannot supply an asset decision. Supply explicit context instead.",
 		status: 404
+	}),
+	BUNDLE_NOT_A_BUNDLE: new ErrorCode({
+		id: "bundle/not-a-bundle",
+		defaultMessage: "The `parentId` names an asset that isn't a bundle. Only bundles (`type: bundle`) take parts.",
+		status: 409
+	}),
+	BUNDLE_CLOSED: new ErrorCode({
+		id: "bundle/closed",
+		defaultMessage: "The bundle is no longer open: it was completed, or it expired because it wasn't completed in time. `details.status` says which. Create a new bundle for these parts.",
+		status: 409
+	}),
+	BUNDLE_NESTED: new ErrorCode({
+		id: "bundle/nested",
+		defaultMessage: "A bundle can't be a part of another bundle. Upload its parts to the one bundle.",
+		status: 400
+	}),
+	BUNDLE_TOO_MANY_PARTS: new ErrorCode({
+		id: "bundle/too-many-parts",
+		defaultMessage: "The bundle already has the most parts a bundle takes (`details.limit`). Complete it, or split the content into several bundles.",
+		status: 409
+	}),
+	BUNDLE_EMPTY: new ErrorCode({
+		id: "bundle/empty",
+		defaultMessage: "The bundle has no parts. Upload at least one part with its `parentId` before completing it.",
+		status: 409
+	}),
+	BUNDLE_PART_FIELD_NOT_ALLOWED: new ErrorCode({
+		id: "bundle/part-field-not-allowed",
+		defaultMessage: "A bundle's part can't have this field (`details.field`): a part is reached through its bundle, and takes the bundle's folder and visibility. Set it on the bundle instead.",
+		status: 400
 	}),
 	CONTEXT_CONTENT_NOT_RETAINED: new ErrorCode({
 		id: "context/content-not-retained",

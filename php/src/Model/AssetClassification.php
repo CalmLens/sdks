@@ -41,6 +41,8 @@ final class AssetClassification extends CalmLensObject
     public const FAILURE_REASON_TOO_MANY_ITEMS = 'too-many-items';
     public const FAILURE_REASON_WEBSITE_UNAVAILABLE = 'website-unavailable';
     public const FAILURE_REASON_PROCESSING_ERROR = 'processing-error';
+    /** A bundle not completed within an hour of its creation; its parts are deleted. */
+    public const FAILURE_REASON_BUNDLE_EXPIRED = 'bundle-expired';
 
     protected const FIELDS = [
         'progress' => ClassificationProgress::class,

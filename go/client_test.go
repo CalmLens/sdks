@@ -349,11 +349,18 @@ func TestValidation(t *testing.T) {
 		{SubmitAssetOptions{Name: "x", Part: &Content{Type: " ", Bytes: []byte("x"), IsFinal: true}}, CodeUploadUnsupportedType},
 		{SubmitAssetOptions{Name: "x", Part: &Content{Type: "text/plain", Base64: Ptr("YWJ"), IsFinal: true}}, CodeUploadPayloadInvalid},
 		{SubmitAssetOptions{Name: "x", Part: &Content{Type: "text/plain", Data: strings.NewReader("x"), IsFinal: true}}, CodeUploadPayloadInvalid},
+		// Only a bundle is created by its type, and it has no content of its own.
+		{SubmitAssetOptions{Name: "x", Type: AssetTypeImage, Content: &Content{Type: "image/png", Bytes: []byte("x")}}, CodeSDKInvalidArgument},
+		{SubmitAssetOptions{Name: "x", Type: AssetTypeBundle, Content: &Content{Type: "text/plain", PlainText: Ptr("x")}}, CodeSDKInvalidArgument},
+		{SubmitAssetOptions{Name: "x", Type: AssetTypeBundle, URL: "https://example.com/a.png"}, CodeSDKInvalidArgument},
 	}
 	for _, c2 := range cases {
 		if _, err := c.Assets.Create(ctx, c2.options); CodeOf(err) != c2.code {
 			t.Fatalf("%+v: got %v, want %s", c2.options, err, c2.code)
 		}
+	}
+	if _, err := c.Assets.CreateBundle(ctx, CreateBundleOptions{Name: "x"}); CodeOf(err) != CodeSDKInvalidArgument {
+		t.Fatalf("a bundle without parts: got %v", err)
 	}
 	if len(h.calls) != 0 {
 		t.Fatal("validation sent requests")

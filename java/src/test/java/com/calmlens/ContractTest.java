@@ -422,6 +422,7 @@ class ContractTest {
     UploadTokenSignParams.Builder typed = UploadTokenSignParams.builder().setUploaderId(options.get("uploaderId").getAsString());
     if (options.has("externalId")) typed.setExternalId(options.get("externalId").getAsString());
     if (options.has("authorId")) typed.setAuthorId(options.get("authorId").getAsString());
+    if (options.has("parentId")) typed.setParentId(options.get("parentId").getAsString());
     if (options.has("expiresIn")) typed.setExpiresIn(options.get("expiresIn").getAsInt());
     return typed.build();
   }

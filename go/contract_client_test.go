@@ -284,6 +284,42 @@ func fixtureBytes(t *testing.T, value any) []byte {
 	return nil
 }
 
+// fixtureCreateBundle maps createBundle's arguments: the bundle's fields, and parts whose content
+// fixtureContent reads.
+func fixtureCreateBundle(t *testing.T, args fixtureArgs) CreateBundleOptions {
+	t.Helper()
+	plain := fixtureArgs{}
+	for key, value := range args {
+		if key != "parts" {
+			plain[key] = value
+		}
+	}
+	options := into[CreateBundleOptions](t, plain)
+	if key, ok := args["idempotencyKey"].(string); ok {
+		options.IdempotencyKey = key
+	}
+	parts, _ := args["parts"].([]any)
+	for _, value := range parts {
+		fields := fixtureArgs{}
+		for key, field := range value.(map[string]any) {
+			if key != "content" {
+				fields[key] = field
+			}
+		}
+		data, err := json.Marshal(fields)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var part BundlePart
+		if err := json.Unmarshal(data, &part); err != nil {
+			t.Fatalf("decode %s into BundlePart: %v", data, err)
+		}
+		part.Content = fixtureContent(t, value.(map[string]any)["content"])
+		options.Parts = append(options.Parts, part)
+	}
+	return options
+}
+
 func fixtureSubmit(t *testing.T, args fixtureArgs) SubmitAssetOptions {
 	t.Helper()
 	plain := fixtureArgs{}
@@ -423,6 +459,10 @@ func invoke(t *testing.T, ctx context.Context, c *ServerClient, operation string
 		return one(c.CDN.SignAssetURL(options))
 	case "assets.retry":
 		return one(c.Assets.Retry(ctx, into[AssetIDOptions](t, args)))
+	case "assets.completeBundle":
+		return one(c.Assets.CompleteBundle(ctx, into[AssetIDOptions](t, args)))
+	case "assets.createBundle":
+		return one(c.Assets.CreateBundle(ctx, fixtureCreateBundle(t, args)))
 	case "assets.decide":
 		options := into[DecideAssetOptions](t, args)
 		options.AssetID, _ = args["assetId"].(string)

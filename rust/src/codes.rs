@@ -120,9 +120,9 @@ error_codes! {
     AssetNotAvailable = "asset/not-available", 403;
     /// `project/not-found` (HTTP 404): Project not found
     ProjectNotFound = "project/not-found", 404;
-    /// `asset/child-not-deletable` (HTTP 409): This asset was extracted from another asset (its `parentId`), so it can't be deleted on its own. Delete the asset it was extracted from instead, which deletes it too.
+    /// `asset/child-not-deletable` (HTTP 409): This asset is a part of another asset (its `parentId`): a bundle's part, or content CalmLens extracted from an upload. It can't be deleted on its own. Delete its parent instead, which deletes it too.
     AssetChildNotDeletable = "asset/child-not-deletable", 409;
-    /// `asset/child-not-movable` (HTTP 409): This asset was extracted from another asset (its `parentId`), so it always stays in that asset's folder. Move the asset it was extracted from instead, which moves it too.
+    /// `asset/child-not-movable` (HTTP 409): This asset is a part of another asset (its `parentId`): a bundle's part, or content CalmLens extracted from an upload. It always stays in its parent's folder. Move its parent instead, which moves it too.
     AssetChildNotMovable = "asset/child-not-movable", 409;
     /// `asset/review-changed` (HTTP 409): The asset changed during review. Refresh and review the current decision.
     AssetReviewChanged = "asset/review-changed", 409;
@@ -322,6 +322,18 @@ error_codes! {
     AppealNotFound = "appeal/not-found", 404;
     /// `appeal/judgment-not-found` (HTTP 404): The judgment event is unavailable, belongs to another project or cannot supply an asset decision. Supply explicit context instead.
     AppealJudgmentNotFound = "appeal/judgment-not-found", 404;
+    /// `bundle/not-a-bundle` (HTTP 409): The `parentId` names an asset that isn't a bundle. Only bundles (`type: bundle`) take parts.
+    BundleNotABundle = "bundle/not-a-bundle", 409;
+    /// `bundle/closed` (HTTP 409): The bundle is no longer open: it was completed, or it expired because it wasn't completed in time. `details.status` says which. Create a new bundle for these parts.
+    BundleClosed = "bundle/closed", 409;
+    /// `bundle/nested` (HTTP 400): A bundle can't be a part of another bundle. Upload its parts to the one bundle.
+    BundleNested = "bundle/nested", 400;
+    /// `bundle/too-many-parts` (HTTP 409): The bundle already has the most parts a bundle takes (`details.limit`). Complete it, or split the content into several bundles.
+    BundleTooManyParts = "bundle/too-many-parts", 409;
+    /// `bundle/empty` (HTTP 409): The bundle has no parts. Upload at least one part with its `parentId` before completing it.
+    BundleEmpty = "bundle/empty", 409;
+    /// `bundle/part-field-not-allowed` (HTTP 400): A bundle's part can't have this field (`details.field`): a part is reached through its bundle, and takes the bundle's folder and visibility. Set it on the bundle instead.
+    BundlePartFieldNotAllowed = "bundle/part-field-not-allowed", 400;
     /// `context/content-not-retained` (HTTP 400): A context item names an asset whose content isn't retained, so CalmLens can't read it as an earlier post. Upload the posts you reference as context with retainContent: true.
     ContextContentNotRetained = "context/content-not-retained", 400;
     /// `appeal/asset-not-found` (HTTP 404): The linked asset does not exist in this project.

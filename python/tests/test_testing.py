@@ -1116,6 +1116,31 @@ class MockProjectConfigurationTests(unittest.TestCase):
             self.client.receive_uploader_upload(preset["id"], "hello", name="c.txt", upload_token=foreign)
         self.assertEqual(raised.exception.code, error_codes.UPLOAD_TOKEN_INVALID)
 
+    def test_a_browser_upload_joins_the_bundle_its_token_names(self) -> None:
+        preset = self.client.uploaders.ensure(uploaders=[{
+            "key": "posts", "siteId": self.site, "name": "Posts", "visibility": "public",
+            "access": "token"}])["uploaders"][0]
+        bundle = self.client.assets.create(type="bundle", name="Post", author_id="user-7")
+        token = self.client.upload_tokens.sign(uploader_id=preset["id"], parent_id=bundle["id"])["token"]
+        part = self.client.receive_uploader_upload(preset["id"], b"\x89PNG", name="a.png", content_type="image/png",
+                                                   upload_token=token)
+        stored = self.client.assets.retrieve(asset_id=part["id"])
+        # The part takes the bundle's author and visibility, not the uploader's.
+        self.assertEqual((stored["parentId"], stored["authorId"], stored["visibility"]),
+                         (bundle["id"], "user-7", "private"))
+        self.assertEqual(self.client.assets.complete_bundle(asset_id=bundle["id"])["bundle"]["status"], "completed")
+        late = self.client.upload_tokens.sign(uploader_id=preset["id"], parent_id=bundle["id"])["token"]
+        with self.assertRaises(CalmLensAPIError) as raised:
+            self.client.receive_uploader_upload(preset["id"], b"\x89PNG", name="b.png", content_type="image/png",
+                                                upload_token=late)
+        self.assertEqual((raised.exception.code, raised.exception.details),
+                         (error_codes.BUNDLE_CLOSED, {"status": "completed"}))
+
+    def test_a_bundle_stays_open_for_an_hour(self) -> None:
+        bundle = MockCalmLensServerClient(mock_options={"now": lambda: 1_700_000_000_000}).assets.create(
+            type="bundle", name="Post")
+        self.assertEqual(to_json(bundle["bundle"]), {"status": "open", "expiresAt": 1_700_000_000_000 + 3_600_000})
+
     def test_an_upload_token_lasting_over_an_hour_is_refused_with_the_longest_lifetime(self) -> None:
         preset = self.client.uploaders.ensure(uploaders=[{
             "key": "avatars", "siteId": self.site, "name": "Avatars", "access": "token"}])["uploaders"][0]

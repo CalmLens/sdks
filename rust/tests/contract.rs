@@ -2103,6 +2103,8 @@ fn references() -> BTreeSet<&'static str> {
         "assets().move_asset" => ServerClient::assets, AssetsClient::move_asset;
         "assets().batch" => ServerClient::assets, AssetsClient::batch;
         "assets().retry" => ServerClient::assets, AssetsClient::retry;
+        "assets().complete_bundle" => ServerClient::assets, AssetsClient::complete_bundle;
+        "assets().create_bundle" => ServerClient::assets, AssetsClient::create_bundle;
         "assets().decide" => ServerClient::assets, AssetsClient::decide;
         "assets().retrieve_by_external_id" => ServerClient::assets, AssetsClient::retrieve_by_external_id;
         "assets().request_review" => ServerClient::assets, AssetsClient::request_review;

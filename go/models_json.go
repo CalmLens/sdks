@@ -27,6 +27,11 @@ func (m *AssetAutomatedModeration) UnmarshalJSON(data []byte) error {
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
 }
 
+func (m *AssetBundle) UnmarshalJSON(data []byte) error {
+	type plain AssetBundle
+	return decodeModel(data, (*plain)(m), &m.responseJSON)
+}
+
 func (m *AssetCaptions) UnmarshalJSON(data []byte) error {
 	type plain AssetCaptions
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
@@ -658,6 +663,8 @@ func (m AgeRange) String() string { return showModel(m) }
 func (m Asset) String() string { return showModel(m) }
 
 func (m AssetAutomatedModeration) String() string { return showModel(m) }
+
+func (m AssetBundle) String() string { return showModel(m) }
 
 func (m AssetCaptions) String() string { return showModel(m) }
 

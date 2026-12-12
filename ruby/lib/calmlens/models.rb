@@ -60,6 +60,7 @@ module CalmLens
   class UploaderPage < Page; end
   class UploadersEnsured < Model; end
   class Asset::Author < Model; end
+  class Asset::Bundle < Model; end
   class Asset::Content < Model; end
   class Asset::Context < Model; end
   class Asset::Upload < Model; end
@@ -151,6 +152,7 @@ module CalmLens
     alt_text: ["altText", nil],
     auto_tagging_status: ["autoTaggingStatus", nil],
     visibility: ["visibility", nil],
+    bundle: ["bundle", [:model, "CalmLens::Asset::Bundle"]],
     upload: ["upload", [:model, "CalmLens::Asset::Upload"]],
     classification: ["classification", [:model, "CalmLens::Classification"]],
     content: ["content", [:model, "CalmLens::Asset::Content"]],
@@ -641,6 +643,11 @@ module CalmLens
   Asset::Author.declare(
     status: ["status", nil],
     status_until: ["statusUntil", nil]
+  )
+
+  Asset::Bundle.declare(
+    status: ["status", nil],
+    expires_at: ["expiresAt", nil]
   )
 
   Asset::Content.declare(

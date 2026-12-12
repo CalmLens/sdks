@@ -59,6 +59,9 @@ import type {
   CommentThread,
   CommentThreadIdOptions,
   CommentThreadPage,
+  CompleteBundleOptions,
+  CreateBundleAssetOptions,
+  CreateBundleOptions,
   CreateCustomDomainOptions,
   CreateFolderOptions,
   CreateHashListOptions,
@@ -190,6 +193,10 @@ const getEnsureLensCacheKey = (options: EnsureLensOptions): string =>
   });
 
 const requireId = (value: unknown, name: string): string => encodePathSegment(value, name);
+
+/** Whether upload options create an open bundle (`type: "bundle"`), which has no content. */
+const isBundleCreation = (options: SubmitAssetOptions): options is CreateBundleAssetOptions =>
+  !!options && typeof options === "object" && (options as { type?: unknown }).type === "bundle";
 
 /** A signal that aborts when any of `signals` does. */
 const anySignal = (signals: AbortSignal[]): AbortSignal => {
@@ -455,10 +462,21 @@ export default class CalmLensServerClient {
     requestOptions: RequestOptions | undefined,
   ): Promise<CalmLensResponse<Asset>> {
     const connection = this.#connection.forCall(operation, requestOptions);
+    const uploadsPath = `${this.#projectPath}/assets`;
+    if (isBundleCreation(options)) {
+      // A bundle has no content of its own: its parts are uploaded next, with its ID as parentId.
+      const { idempotencyKey, ...fields } = options;
+      return expectAsset(
+        await connection.json<unknown>("POST", uploadsPath, {
+          query: { wait },
+          body: fields,
+          idempotencyKey: idempotencyKey ?? requestOptions?.idempotencyKey ?? newIdempotencyKey(),
+        }),
+      );
+    }
     const body = prepareSubmitAssetOptions(options, {
       partSizeBytes: connection.partSizeBytes,
     });
-    const uploadsPath = `${this.#projectPath}/assets`;
     if ("content" in body && splitsIntoParts(body.content, connection.partSizeBytes)) {
       return expectAsset(
         await connection.submitInParts(uploadsPath, body, wait, {
@@ -866,6 +884,68 @@ export default class CalmLensServerClient {
           requestOptions,
           "POST",
           `/assets/${requireId(assetId, "Asset ID")}/retry`,
+        );
+      },
+
+      /**
+       * Completes an open bundle: it takes no more parts, and CalmLens moderates its parts
+       * together and gives the bundle one decision. Returns the bundle, still `pending`: wait for
+       * its decision with `waitForDecision` or its decision event. Refused with `bundle/empty`
+       * before any part is uploaded, and `bundle/closed` once completed or expired.
+       */
+      completeBundle: async (
+        options: CompleteBundleOptions,
+        requestOptions?: RequestOptions,
+      ): Promise<CalmLensResponse<Asset>> => {
+        const { assetId } = checked("assets.completeBundle", options);
+        return this.#send(
+          "assets.completeBundle",
+          requestOptions,
+          "POST",
+          `/assets/${requireId(assetId, "Asset ID")}/complete`,
+        );
+      },
+
+      /**
+       * Creates a bundle, uploads each of `parts` in order as one of its parts and completes it,
+       * so CalmLens moderates the parts together and gives the bundle one decision. Returns the
+       * completed bundle, still `pending`; its parts are its children (`listChildren`). A failed
+       * step throws, leaving the bundle open until it expires an hour after it was created. With
+       * an `idempotencyKey`, each step sends a key derived from it, so the whole call can be
+       * retried safely.
+       */
+      createBundle: async (
+        options: CreateBundleOptions,
+        requestOptions?: RequestOptions,
+      ): Promise<CalmLensResponse<Asset>> => {
+        if (!options || typeof options !== "object") throw invalidArgument("Options are required");
+        const { parts, idempotencyKey, ...fields } = options;
+        if (!Array.isArray(parts) || parts.length === 0)
+          throw invalidArgument("parts must list at least one part");
+        const key = idempotencyKey ?? requestOptions?.idempotencyKey;
+        const step = (suffix: string): RequestOptions => ({
+          ...requestOptions,
+          ...(key !== undefined && { idempotencyKey: `${key}:${suffix}` }),
+        });
+        const bundle = await this.#submitAsset(
+          "assets.create",
+          checked("assets.create", { ...fields, type: "bundle" } as SubmitAssetOptions),
+          false,
+          step("bundle"),
+        );
+        for (const [index, part] of parts.entries()) {
+          await this.#submitAsset(
+            "assets.create",
+            checked("assets.create", { ...part, parentId: bundle.id } as SubmitAssetOptions),
+            false,
+            step(`part-${index + 1}`),
+          );
+        }
+        return this.#send(
+          "assets.completeBundle",
+          step("complete"),
+          "POST",
+          `/assets/${requireId(bundle.id, "Asset ID")}/complete`,
         );
       },
 

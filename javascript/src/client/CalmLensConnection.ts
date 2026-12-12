@@ -207,6 +207,7 @@ const UPLOAD_OPTION_KEYS = [
   "context",
   "externalId",
   "overwrite",
+  "parentId",
   "externalUrl",
   "folderId",
   "siteId",

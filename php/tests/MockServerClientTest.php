@@ -1454,6 +1454,31 @@ final class MockServerClientTest extends TestCase
         self::assertNull($mock->receiveBrowserUpload($preset['id'], $photo + ['token' => $fresh])['externalId']);
     }
 
+    /** A token signed with a bundle's ID (`parentId`, claim `p`) makes the browser's upload one of the bundle's parts. */
+    public function testABrowserUploadWithABundleTokenJoinsTheBundleAsAPart(): void
+    {
+        $mock = new MockServerClient();
+        $client = $mock->client();
+        $folder = $client->folders->create(['name' => 'Uploads']);
+        $site = $client->sites->create(['name' => 'App', 'origins' => []]);
+        $preset = $client->uploaders->ensure(['uploaders' => [['key' => 'posts', 'siteId' => $site['id'], 'name' => 'Posts',
+            'folderId' => $folder['id']]]])['uploaders'][0];
+        $bundle = $client->assets->create(['type' => 'bundle', 'name' => 'Post', 'visibility' => 'private', 'authorId' => 'user-7']);
+        $photo = ['name' => 'me.png', 'data' => 'png-bytes', 'type' => 'image/png'];
+        // A part has no external ID of its own, so a token naming one is refused, and stays unused.
+        $withExternalId = $client->uploadTokens->sign(['uploaderId' => $preset['id'], 'parentId' => $bundle->id, 'externalId' => 'photo-1'])['token'];
+        self::assertSame(ErrorCodes::BUNDLE_PART_FIELD_NOT_ALLOWED,
+            self::code(fn () => $mock->receiveBrowserUpload($preset['id'], $photo + ['token' => $withExternalId])));
+        $token = $client->uploadTokens->sign(['uploaderId' => $preset['id'], 'parentId' => $bundle->id])['token'];
+        $part = $mock->receiveBrowserUpload($preset['id'], $photo + ['token' => $token]);
+        // It takes the bundle's folder, visibility and author, and waits for the bundle's decision.
+        self::assertSame([$bundle->id, null, 'private', 'user-7', 'processing', null],
+            [$part['parentId'], $part['folderId'], $part['visibility'], $part['authorId'], $part['classification']['status'],
+                $part['classification']['moderation']['decision']]);
+        self::assertSame([$part['id']], array_map(fn ($child) => $child['id'], $client->assets->listChildren(['assetId' => $bundle->id])['items']));
+        self::assertSame('completed', $client->assets->completeBundle(['assetId' => $bundle->id])['bundle']['status']);
+    }
+
     /** A site's `http://localhost:*` origin takes a page on that host at any port or none, and nothing else. */
     public function testALoopbackAnyPortOriginAcceptsEveryPortOnItsHost(): void
     {

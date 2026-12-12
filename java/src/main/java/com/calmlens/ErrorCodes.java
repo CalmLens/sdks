@@ -347,6 +347,18 @@ public final class ErrorCodes {
   public static final String APPEAL_NOT_FOUND = "appeal/not-found";
   /** {@code appeal/judgment-not-found} (HTTP 404). */
   public static final String APPEAL_JUDGMENT_NOT_FOUND = "appeal/judgment-not-found";
+  /** {@code bundle/not-a-bundle} (HTTP 409): the asset named as a part's {@code parentId}, or completed, isn't a bundle. */
+  public static final String BUNDLE_NOT_A_BUNDLE = "bundle/not-a-bundle";
+  /** {@code bundle/closed} (HTTP 409): the bundle was completed or expired; {@code details.status} says which. */
+  public static final String BUNDLE_CLOSED = "bundle/closed";
+  /** {@code bundle/nested} (HTTP 400): a bundle can't be a part of another bundle. */
+  public static final String BUNDLE_NESTED = "bundle/nested";
+  /** {@code bundle/too-many-parts} (HTTP 409): the bundle has as many parts as it can hold; {@code details.limit} says how many. */
+  public static final String BUNDLE_TOO_MANY_PARTS = "bundle/too-many-parts";
+  /** {@code bundle/empty} (HTTP 409): a bundle needs a part before it is completed. */
+  public static final String BUNDLE_EMPTY = "bundle/empty";
+  /** {@code bundle/part-field-not-allowed} (HTTP 400): a part can't set the field {@code details.field} names. */
+  public static final String BUNDLE_PART_FIELD_NOT_ALLOWED = "bundle/part-field-not-allowed";
   /** {@code context/content-not-retained} (HTTP 400). */
   public static final String CONTEXT_CONTENT_NOT_RETAINED = "context/content-not-retained";
   /** {@code appeal/asset-not-found} (HTTP 404). */
@@ -547,6 +559,12 @@ public final class ErrorCodes {
       Map.entry(REMOTE_URL_UNAVAILABLE, 422),
       Map.entry(APPEAL_NOT_FOUND, 404),
       Map.entry(APPEAL_JUDGMENT_NOT_FOUND, 404),
+      Map.entry(BUNDLE_NOT_A_BUNDLE, 409),
+      Map.entry(BUNDLE_CLOSED, 409),
+      Map.entry(BUNDLE_NESTED, 400),
+      Map.entry(BUNDLE_TOO_MANY_PARTS, 409),
+      Map.entry(BUNDLE_EMPTY, 409),
+      Map.entry(BUNDLE_PART_FIELD_NOT_ALLOWED, 400),
       Map.entry(CONTEXT_CONTENT_NOT_RETAINED, 400),
       Map.entry(APPEAL_ASSET_NOT_FOUND, 404),
       Map.entry(APPEAL_PERMISSION_DENIED, 403),

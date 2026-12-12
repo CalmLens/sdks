@@ -22,9 +22,9 @@ use Psr\Http\Message\StreamInterface;
 
 /**
  * @phpstan-type CreateAssetOptions array{
- *     externalUrl?: ?string, name: string, visibility?: 'public'|'private'|null,
+ *     type?: 'bundle', externalUrl?: ?string, name: string, visibility?: 'public'|'private'|null,
  *     metadata?: list<array{id: string, value: MetadataValue}>|null, tags?: list<string>|null,
- *     externalId?: ?string, overwrite?: bool|string|null, folderId?: ?string, authorId?: ?string,
+ *     externalId?: ?string, overwrite?: bool|string|null, parentId?: ?string, folderId?: ?string, authorId?: ?string,
  *     context?: ?AssetContextParams,
  *     uploaderId?: ?string, siteId?: ?string,
  *     processingOptions?: array{
@@ -38,6 +38,11 @@ use Psr\Http\Message\StreamInterface;
  *         }|null,
  *     }|null,
  *     content?: UploadContent, part?: UploadPart, url?: string, sizeInBytes?: int, totalSizeInBytes?: int,
+ * }
+ * @phpstan-type BundlePartOptions array{
+ *     name: string, externalUrl?: ?string, metadata?: list<array{id: string, value: MetadataValue}>|null,
+ *     tags?: list<string>|null, authorId?: ?string, context?: ?AssetContextParams, siteId?: ?string,
+ *     processingOptions?: array<string, mixed>|null, content?: UploadContent, url?: string,
  * }
  *
  * @phpstan-import-type AssetContextParams from Types
@@ -514,8 +519,74 @@ final class Assets extends Resource
     }
 
     /**
+     * Completes an open bundle: it takes no more parts, and CalmLens moderates its parts together
+     * and gives the bundle one decision. Returns the bundle, still pending: wait for its decision
+     * with `waitForDecision` or its decision event. Fails with `bundle/empty` before any part is
+     * uploaded, `bundle/closed` once it is completed or expired, and `bundle/not-a-bundle` for any
+     * other asset.
+     *
+     * @param array{assetId: string} $params
+     * @param RequestOptions $requestOptions
+     * @return Asset
+     */
+    public function completeBundle(array $params, array $requestOptions = []): Asset
+    {
+        [$api, $request] = $this->split($params, __FUNCTION__, $requestOptions);
+        return $this->model(Asset::class, $this->session->request('POST', $this->path($api, 'assets', 'assetId') . '/complete', options: $request));
+    }
+
+    /**
+     * Creates a bundle, uploads each of `parts` in order as one of its parts and completes it, so
+     * CalmLens moderates the parts together and gives the bundle one decision. Takes the bundle's
+     * own fields (`name`, `visibility`, `folderId`, `authorId`, `metadata`, ...) and `parts`, 1 to
+     * 20 uploads, each with `content` or a `url` and its own `name`, `metadata`, `tags`,
+     * `authorId`, `context`, `processingOptions` and `externalUrl`; a part takes the bundle's
+     * folder and visibility. Returns the completed bundle, still pending; its parts are its
+     * children (`listChildren`). A failed step throws, leaving the bundle open until it expires an
+     * hour after it was created. With an `idempotencyKey` request option, the steps send
+     * `<key>:bundle`, `<key>:part-<n>` and `<key>:complete`, so the whole call can be retried
+     * safely.
+     *
+     * @param array{
+     *     name: string, visibility?: 'public'|'private'|null,
+     *     metadata?: list<array{id: string, value: MetadataValue}>|null, tags?: list<string>|null,
+     *     externalId?: ?string, externalUrl?: ?string, folderId?: ?string, authorId?: ?string,
+     *     context?: ?AssetContextParams, uploaderId?: ?string, siteId?: ?string,
+     *     processingOptions?: array<string, mixed>|null, parts: list<BundlePartOptions>,
+     * } $params
+     * @param RequestOptions $requestOptions
+     * @return Asset
+     */
+    public function createBundle(array $params, array $requestOptions = []): Asset
+    {
+        $parts = $params['parts'] ?? null;
+        if (!is_array($parts) || $parts === [] || !array_is_list($parts)) {
+            Values::invalid('parts must list at least one part');
+        }
+        foreach ($parts as $part) {
+            if (!is_array($part)) {
+                Values::invalid('Every part must be an array of upload options');
+            }
+        }
+        unset($params['parts']);
+        // One deadline for the whole call, which each step keeps.
+        $requestOptions = $this->session->startDeadline($requestOptions);
+        $key = $requestOptions['idempotencyKey'] ?? null;
+        $step = static fn (string $suffix): array => $key === null ? $requestOptions : ['idempotencyKey' => "$key:$suffix"] + $requestOptions;
+        $bundle = $this->create(['type' => 'bundle'] + $params, $step('bundle'));
+        foreach ($parts as $index => $part) {
+            $this->create(['parentId' => $bundle->id] + $part, $step('part-' . ($index + 1)));
+        }
+        return $this->completeBundle(['assetId' => $bundle->id], $step('complete'));
+    }
+
+    /**
      * Uploads an asset and returns without waiting for its decision (`wait=false`), with
-     * `classification.status` `queued`.
+     * `classification.status` `queued`. `'type' => 'bundle'` creates an open bundle instead, which
+     * has no content of its own: upload its parts with its ID as their `parentId`, then complete
+     * it with `completeBundle` (or do all three with `createBundle`). `parentId` names the open
+     * bundle an upload joins as one of its parts; a part takes the bundle's folder and visibility,
+     * has no `externalId` of its own, and is decided with the bundle.
      *
      * @param CreateAssetOptions $params
      * @param RequestOptions $requestOptions
@@ -563,6 +634,16 @@ final class Assets extends Resource
     {
         [$api, $request] = $this->split($params, $wait ? 'classify' : 'create', $requestOptions);
         $this->session->operation = $operation;
+        if (array_key_exists('type', $api)) {
+            if ($api['type'] !== 'bundle') {
+                Values::invalid("type must be 'bundle', which creates an open bundle", ErrorCodes::UPLOAD_PAYLOAD_INVALID);
+            }
+            // A bundle has no content of its own: its parts are uploaded next, with its ID as parentId.
+            if (array_intersect(['content', 'part', 'url', 'isFinal', 'sizeInBytes', 'totalSizeInBytes'], array_keys($api)) !== []) {
+                Values::invalid('A bundle has no content: upload its parts with its ID as their parentId', ErrorCodes::UPLOAD_PAYLOAD_INVALID);
+            }
+            return self::asset($this->session->request('POST', $this->session->project('assets'), query: ['wait' => $wait], body: $api, idempotent: true, options: $request));
+        }
         // isFinal belongs in a part: the request has nowhere to carry it otherwise.
         if (count(array_intersect(['content', 'part', 'url'], array_keys($api))) !== 1 || array_key_exists('isFinal', $api)) {
             Values::invalid('Supply exactly one of content, part or url', ErrorCodes::UPLOAD_PAYLOAD_INVALID);

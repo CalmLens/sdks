@@ -21,6 +21,27 @@ type T_assets_create_metadata_0___schema0 =
   | null
   | T_assets_create_metadata_0___schema0[]
   | { [key: string]: T_assets_create_metadata_0___schema0 };
+type T_assets_create_metadata_1___schema0 =
+  | string
+  | number
+  | boolean
+  | null
+  | T_assets_create_metadata_1___schema0[]
+  | { [key: string]: T_assets_create_metadata_1___schema0 };
+type T_assets_create_metadata_2___schema0 =
+  | string
+  | number
+  | boolean
+  | null
+  | T_assets_create_metadata_2___schema0[]
+  | { [key: string]: T_assets_create_metadata_2___schema0 };
+type T_assets_create_metadata_3___schema0 =
+  | string
+  | number
+  | boolean
+  | null
+  | T_assets_create_metadata_3___schema0[]
+  | { [key: string]: T_assets_create_metadata_3___schema0 };
 type T_assets_create___schema0 =
   | string
   | number
@@ -140,6 +161,13 @@ type T_assets_retry___schema0 =
   | null
   | T_assets_retry___schema0[]
   | { [key: string]: T_assets_retry___schema0 };
+type T_assets_completeBundle___schema0 =
+  | string
+  | number
+  | boolean
+  | null
+  | T_assets_completeBundle___schema0[]
+  | { [key: string]: T_assets_completeBundle___schema0 };
 type T_assets_decide___schema0 =
   | string
   | number
@@ -892,6 +920,7 @@ type T_shared_4 = {
         | "uploads-paused"
         | "too-many-items"
         | "website-unavailable"
+        | "bundle-expired"
         | "processing-error"
       )
     | null;
@@ -1017,6 +1046,7 @@ type T_shared_54 = {
         | "multimedia-document"
         | "website"
         | "file"
+        | "bundle"
       )
     | null;
   url?: string;
@@ -1445,17 +1475,23 @@ export function checkTypes(): void {
         | "isFinal"
       >,
       {
-        externalUrl?: string | null;
+        type?: "bundle";
         name: string;
         visibility?: ("public" | "private") | null;
-        metadata?: { id: string; value: T_assets_create_metadata_0___schema0 }[] | null;
+        metadata?:
+          | ({ id: string; value: T_assets_create_metadata_0___schema0 }[] | null)
+          | ({ id: string; value: T_assets_create_metadata_1___schema0 }[] | null)
+          | ({ id: string; value: T_assets_create_metadata_2___schema0 }[] | null)
+          | ({ id: string; value: T_assets_create_metadata_3___schema0 }[] | null);
         tags?: string[] | null;
         externalId?: string | null;
+        externalUrl?: string | null;
         folderId?: string | null;
         authorId?: string | null;
         context?: { items: { assetId: string }[] } | null;
         siteId?: string | null;
         overwrite?: boolean | string | null;
+        parentId?: string | null;
         uploaderId?: string | null;
         processingOptions?: {
           retainContent?: boolean | string | null;
@@ -1496,7 +1532,8 @@ export function checkTypes(): void {
           | "plaintext-document"
           | "multimedia-document"
           | "website"
-          | "file";
+          | "file"
+          | "bundle";
         name: string;
         externalId?: string | null;
         externalUrl?: string | null;
@@ -1509,6 +1546,7 @@ export function checkTypes(): void {
         altText: string | null;
         autoTaggingStatus: ("pending" | "done" | "skipped" | "failed") | null;
         visibility: "public" | "private";
+        bundle: { status: "open" | "completed" | "expired"; expiresAt: number } | null;
         upload: T_shared_3;
         classification: T_shared_4;
         content: T_shared_43;
@@ -1557,7 +1595,8 @@ export function checkTypes(): void {
           | "plaintext-document"
           | "multimedia-document"
           | "website"
-          | "file";
+          | "file"
+          | "bundle";
         name: string;
         externalId?: string | null;
         externalUrl?: string | null;
@@ -1570,6 +1609,7 @@ export function checkTypes(): void {
         altText: string | null;
         autoTaggingStatus: ("pending" | "done" | "skipped" | "failed") | null;
         visibility: "public" | "private";
+        bundle: { status: "open" | "completed" | "expired"; expiresAt: number } | null;
         upload: T_shared_3;
         classification: T_shared_4;
         content: T_shared_43;
@@ -1618,7 +1658,8 @@ export function checkTypes(): void {
             | "plaintext-document"
             | "multimedia-document"
             | "website"
-            | "file";
+            | "file"
+            | "bundle";
           name: string;
           externalId?: string | null;
           externalUrl?: string | null;
@@ -1631,6 +1672,7 @@ export function checkTypes(): void {
           altText: string | null;
           autoTaggingStatus: ("pending" | "done" | "skipped" | "failed") | null;
           visibility: "public" | "private";
+          bundle: { status: "open" | "completed" | "expired"; expiresAt: number } | null;
           upload: T_shared_3;
           classification: T_shared_4;
           content: T_shared_43;
@@ -1682,7 +1724,8 @@ export function checkTypes(): void {
               | "plaintext-document"
               | "multimedia-document"
               | "website"
-              | "file";
+              | "file"
+              | "bundle";
             name: string;
             externalId?: string | null;
             externalUrl?: string | null;
@@ -1695,6 +1738,7 @@ export function checkTypes(): void {
             altText: string | null;
             autoTaggingStatus: ("pending" | "done" | "skipped" | "failed") | null;
             visibility: "public" | "private";
+            bundle: { status: "open" | "completed" | "expired"; expiresAt: number } | null;
             upload: T_shared_3;
             classification: T_shared_4;
             content: T_shared_43;
@@ -1753,7 +1797,8 @@ export function checkTypes(): void {
           | "plaintext-document"
           | "multimedia-document"
           | "website"
-          | "file";
+          | "file"
+          | "bundle";
         name: string;
         externalId?: string | null;
         externalUrl?: string | null;
@@ -1766,6 +1811,7 @@ export function checkTypes(): void {
         altText: string | null;
         autoTaggingStatus: ("pending" | "done" | "skipped" | "failed") | null;
         visibility: "public" | "private";
+        bundle: { status: "open" | "completed" | "expired"; expiresAt: number } | null;
         upload: T_shared_3;
         classification: T_shared_4;
         content: T_shared_43;
@@ -1805,7 +1851,8 @@ export function checkTypes(): void {
           | "plaintext-document"
           | "multimedia-document"
           | "website"
-          | "file";
+          | "file"
+          | "bundle";
         name: string;
         externalId?: string | null;
         externalUrl?: string | null;
@@ -1818,6 +1865,7 @@ export function checkTypes(): void {
         altText: string | null;
         autoTaggingStatus: ("pending" | "done" | "skipped" | "failed") | null;
         visibility: "public" | "private";
+        bundle: { status: "open" | "completed" | "expired"; expiresAt: number } | null;
         upload: T_shared_3;
         classification: T_shared_4;
         content: T_shared_43;
@@ -1858,7 +1906,8 @@ export function checkTypes(): void {
             | "plaintext-document"
             | "multimedia-document"
             | "website"
-            | "file";
+            | "file"
+            | "bundle";
           name: string;
           externalId?: string | null;
           externalUrl?: string | null;
@@ -1871,6 +1920,7 @@ export function checkTypes(): void {
           altText: string | null;
           autoTaggingStatus: ("pending" | "done" | "skipped" | "failed") | null;
           visibility: "public" | "private";
+          bundle: { status: "open" | "completed" | "expired"; expiresAt: number } | null;
           upload: T_shared_3;
           classification: T_shared_4;
           content: T_shared_43;
@@ -1916,7 +1966,8 @@ export function checkTypes(): void {
               | "plaintext-document"
               | "multimedia-document"
               | "website"
-              | "file";
+              | "file"
+              | "bundle";
             name: string;
             externalId?: string | null;
             externalUrl?: string | null;
@@ -1929,6 +1980,7 @@ export function checkTypes(): void {
             altText: string | null;
             autoTaggingStatus: ("pending" | "done" | "skipped" | "failed") | null;
             visibility: "public" | "private";
+            bundle: { status: "open" | "completed" | "expired"; expiresAt: number } | null;
             upload: T_shared_3;
             classification: T_shared_4;
             content: T_shared_43;
@@ -2006,7 +2058,8 @@ export function checkTypes(): void {
           | "plaintext-document"
           | "multimedia-document"
           | "website"
-          | "file";
+          | "file"
+          | "bundle";
         name: string;
         externalId?: string | null;
         externalUrl?: string | null;
@@ -2019,6 +2072,7 @@ export function checkTypes(): void {
         altText: string | null;
         autoTaggingStatus: ("pending" | "done" | "skipped" | "failed") | null;
         visibility: "public" | "private";
+        bundle: { status: "open" | "completed" | "expired"; expiresAt: number } | null;
         upload: T_shared_3;
         classification: T_shared_4;
         content: T_shared_43;
@@ -2058,7 +2112,8 @@ export function checkTypes(): void {
           | "plaintext-document"
           | "multimedia-document"
           | "website"
-          | "file";
+          | "file"
+          | "bundle";
         name: string;
         externalId?: string | null;
         externalUrl?: string | null;
@@ -2071,6 +2126,7 @@ export function checkTypes(): void {
         altText: string | null;
         autoTaggingStatus: ("pending" | "done" | "skipped" | "failed") | null;
         visibility: "public" | "private";
+        bundle: { status: "open" | "completed" | "expired"; expiresAt: number } | null;
         upload: T_shared_3;
         classification: T_shared_4;
         content: T_shared_43;
@@ -2111,7 +2167,8 @@ export function checkTypes(): void {
             | "plaintext-document"
             | "multimedia-document"
             | "website"
-            | "file";
+            | "file"
+            | "bundle";
           name: string;
           externalId?: string | null;
           externalUrl?: string | null;
@@ -2124,6 +2181,7 @@ export function checkTypes(): void {
           altText: string | null;
           autoTaggingStatus: ("pending" | "done" | "skipped" | "failed") | null;
           visibility: "public" | "private";
+          bundle: { status: "open" | "completed" | "expired"; expiresAt: number } | null;
           upload: T_shared_3;
           classification: T_shared_4;
           content: T_shared_43;
@@ -2164,7 +2222,8 @@ export function checkTypes(): void {
           | "plaintext-document"
           | "multimedia-document"
           | "website"
-          | "file";
+          | "file"
+          | "bundle";
         name: string;
         externalId?: string | null;
         externalUrl?: string | null;
@@ -2177,6 +2236,7 @@ export function checkTypes(): void {
         altText: string | null;
         autoTaggingStatus: ("pending" | "done" | "skipped" | "failed") | null;
         visibility: "public" | "private";
+        bundle: { status: "open" | "completed" | "expired"; expiresAt: number } | null;
         upload: T_shared_3;
         classification: T_shared_4;
         content: T_shared_43;
@@ -2217,7 +2277,8 @@ export function checkTypes(): void {
             | "plaintext-document"
             | "multimedia-document"
             | "website"
-            | "file";
+            | "file"
+            | "bundle";
           name: string;
           externalId?: string | null;
           externalUrl?: string | null;
@@ -2230,6 +2291,7 @@ export function checkTypes(): void {
           altText: string | null;
           autoTaggingStatus: ("pending" | "done" | "skipped" | "failed") | null;
           visibility: "public" | "private";
+          bundle: { status: "open" | "completed" | "expired"; expiresAt: number } | null;
           upload: T_shared_3;
           classification: T_shared_4;
           content: T_shared_43;
@@ -2272,7 +2334,8 @@ export function checkTypes(): void {
           | "plaintext-document"
           | "multimedia-document"
           | "website"
-          | "file";
+          | "file"
+          | "bundle";
         name: string;
         externalId?: string | null;
         externalUrl?: string | null;
@@ -2285,6 +2348,7 @@ export function checkTypes(): void {
         altText: string | null;
         autoTaggingStatus: ("pending" | "done" | "skipped" | "failed") | null;
         visibility: "public" | "private";
+        bundle: { status: "open" | "completed" | "expired"; expiresAt: number } | null;
         upload: T_shared_3;
         classification: T_shared_4;
         content: T_shared_43;
@@ -2324,7 +2388,8 @@ export function checkTypes(): void {
           | "plaintext-document"
           | "multimedia-document"
           | "website"
-          | "file";
+          | "file"
+          | "bundle";
         name: string;
         externalId?: string | null;
         externalUrl?: string | null;
@@ -2337,6 +2402,7 @@ export function checkTypes(): void {
         altText: string | null;
         autoTaggingStatus: ("pending" | "done" | "skipped" | "failed") | null;
         visibility: "public" | "private";
+        bundle: { status: "open" | "completed" | "expired"; expiresAt: number } | null;
         upload: T_shared_3;
         classification: T_shared_4;
         content: T_shared_43;
@@ -2376,7 +2442,8 @@ export function checkTypes(): void {
           | "plaintext-document"
           | "multimedia-document"
           | "website"
-          | "file";
+          | "file"
+          | "bundle";
         name: string;
         externalId?: string | null;
         externalUrl?: string | null;
@@ -2389,6 +2456,7 @@ export function checkTypes(): void {
         altText: string | null;
         autoTaggingStatus: ("pending" | "done" | "skipped" | "failed") | null;
         visibility: "public" | "private";
+        bundle: { status: "open" | "completed" | "expired"; expiresAt: number } | null;
         upload: T_shared_3;
         classification: T_shared_4;
         content: T_shared_43;
@@ -2396,6 +2464,60 @@ export function checkTypes(): void {
         sequence: number;
       },
       "assets.retry result $"
+    >
+  >();
+  noMismatches<
+    InputDifferences<
+      Options<CalmLensServerClient["assets"]["completeBundle"]>,
+      { assetId: string },
+      "assets.completeBundle options $"
+    >
+  >();
+  noMismatches<
+    Differences<
+      Result<CalmLensServerClient["assets"]["completeBundle"]>,
+      {
+        id: string;
+        projectId: string;
+        parentId?: string | null;
+        folderId?: string | null;
+        siteId?: string | null;
+        uploaderId?: string | null;
+        trashedAt?: number | null;
+        versionExternalId?: string | null;
+        previousAssetId?: string | null;
+        replacedByAssetId?: string | null;
+        createdAt: number;
+        updatedAt?: number;
+        type:
+          | "image"
+          | "video"
+          | "audio"
+          | "plaintext-document"
+          | "multimedia-document"
+          | "website"
+          | "file"
+          | "bundle";
+        name: string;
+        externalId?: string | null;
+        externalUrl?: string | null;
+        authorId?: string | null;
+        context?: T_shared_2 | null;
+        parentPages: number[];
+        metadata: { id: string; value: T_assets_completeBundle___schema0 }[];
+        tags: string[];
+        autoTags: string[];
+        altText: string | null;
+        autoTaggingStatus: ("pending" | "done" | "skipped" | "failed") | null;
+        visibility: "public" | "private";
+        bundle: { status: "open" | "completed" | "expired"; expiresAt: number } | null;
+        upload: T_shared_3;
+        classification: T_shared_4;
+        content: T_shared_43;
+        author?: T_shared_51;
+        sequence: number;
+      },
+      "assets.completeBundle result $"
     >
   >();
   noMismatches<
@@ -2444,7 +2566,8 @@ export function checkTypes(): void {
           | "plaintext-document"
           | "multimedia-document"
           | "website"
-          | "file";
+          | "file"
+          | "bundle";
         name: string;
         externalId?: string | null;
         externalUrl?: string | null;
@@ -2457,6 +2580,7 @@ export function checkTypes(): void {
         altText: string | null;
         autoTaggingStatus: ("pending" | "done" | "skipped" | "failed") | null;
         visibility: "public" | "private";
+        bundle: { status: "open" | "completed" | "expired"; expiresAt: number } | null;
         upload: T_shared_3;
         classification: T_shared_4;
         content: T_shared_43;
@@ -2911,6 +3035,7 @@ export function checkTypes(): void {
                       | "uploads-paused"
                       | "too-many-items"
                       | "website-unavailable"
+                      | "bundle-expired"
                       | "processing-error";
                     url?: string;
                   }
@@ -4652,7 +4777,8 @@ export function checkTypes(): void {
             | "plaintext-document"
             | "multimedia-document"
             | "website"
-            | "file";
+            | "file"
+            | "bundle";
           name: string;
           externalId?: string | null;
           externalUrl?: string | null;
@@ -4665,6 +4791,7 @@ export function checkTypes(): void {
           altText: string | null;
           autoTaggingStatus: ("pending" | "done" | "skipped" | "failed") | null;
           visibility: "public" | "private";
+          bundle: { status: "open" | "completed" | "expired"; expiresAt: number } | null;
           upload: T_shared_3;
           classification: T_shared_4;
           content: T_shared_43;

@@ -543,7 +543,8 @@ impl MockServerClient {
     /// [`MockUploaderUpload::upload_token`]: a token for another uploader, or one that is malformed
     /// or signed with another key, fails with `upload-token/invalid`, an expired one with
     /// `upload-token/expired`, and one that already uploaded an asset with `upload-token/used`.
-    /// A token's external ID and author ID are the asset's. An upload that fails leaves its token unused. Like
+    /// A token's external ID and author ID are the asset's, and a token's parent ID makes the upload
+    /// a part of that bundle. An upload that fails leaves its token unused. Like
     /// CalmLens, the upload waits for its decision unless [`MockUploaderUpload::queue`] is set. The
     /// asset is returned as the project's API returns it.
     ///
@@ -558,19 +559,33 @@ impl MockServerClient {
                 "uploader_id, name and content_type are required",
             ));
         }
-        let (token_external_id, token_author_id, nonce) = self.backend(|backend| {
+        let (claims, nonce) = self.backend(|backend| {
             backend.check_uploader_upload(&upload.uploader_id, upload.upload_token.as_deref())
         })?;
+        // Like the API, a browser adds parts only to the bundle its server signed into its token.
+        if upload.parent_id.is_some() && upload.parent_id != claims.parent_id {
+            let mut details = serde_json::Map::new();
+            details.insert("field".into(), "parentId".into());
+            return Err(Error::new(
+                ErrorCode::UploaderFieldNotAllowed,
+                "This uploader sets this field",
+            )
+            .with_details(details)
+            .with_http_status(400));
+        }
         let mut options = crate::models::SubmitAsset::new(
             upload.name,
             crate::models::Content::bytes(upload.bytes, upload.content_type),
         )
         .uploader_id(upload.uploader_id);
-        if let Some(external_id) = token_external_id.or(upload.external_id) {
+        if let Some(external_id) = claims.external_id.or(upload.external_id) {
             options = options.external_id(external_id);
         }
-        if let Some(author_id) = token_author_id.or(upload.author_id) {
+        if let Some(author_id) = claims.author_id.or(upload.author_id) {
             options = options.author_id(author_id);
+        }
+        if let Some(parent_id) = claims.parent_id {
+            options = options.parent_id(parent_id);
         }
         let asset = if upload.queue {
             self.client().assets().create(options).await?
@@ -1014,6 +1029,9 @@ pub struct MockUploaderUpload {
     pub external_id: Option<String>,
     /// Who wrote the content.
     pub author_id: Option<String>,
+    /// The bundle the browser names as the upload's parent. It must be the one its token's
+    /// `parent_id` sets, which the upload joins as a part either way.
+    pub parent_id: Option<String>,
     /// Returns as soon as the upload is stored, with its decision pending, as an upload sent
     /// with `?wait=false` does. Without it the upload waits for its decision, as in CalmLens.
     pub queue: bool,
@@ -1047,6 +1065,11 @@ impl MockUploaderUpload {
     /// Who wrote the content.
     pub fn author_id(mut self, author_id: impl Into<String>) -> Self {
         self.author_id = Some(author_id.into());
+        self
+    }
+    /// The bundle the browser names as the upload's parent, which must be its token's.
+    pub fn parent_id(mut self, parent_id: impl Into<String>) -> Self {
+        self.parent_id = Some(parent_id.into());
         self
     }
     /// Returns without waiting for the decision, as an upload sent with `?wait=false` does.

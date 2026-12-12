@@ -277,18 +277,11 @@
       },
       "options": {
         "properties": {
-          "externalUrl": {
+          "type": {
             "location": "body",
             "schema": {
-              "anyOf": [
-                {
-                  "type": "string",
-                  "format": "uri"
-                },
-                {
-                  "type": "null"
-                }
-              ]
+              "type": "string",
+              "const": "bundle"
             }
           },
           "name": {
@@ -319,25 +312,104 @@
             "schema": {
               "anyOf": [
                 {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "id": {
-                        "type": "string"
-                      },
-                      "value": {
-                        "$ref": "#/definitions/assets.create.metadata.0.__schema0"
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "value": {
+                            "$ref": "#/definitions/assets.create.metadata.0.__schema0"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "value"
+                        ]
                       }
                     },
-                    "required": [
-                      "id",
-                      "value"
-                    ]
-                  }
+                    {
+                      "type": "null"
+                    }
+                  ]
                 },
                 {
-                  "type": "null"
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "value": {
+                            "$ref": "#/definitions/assets.create.metadata.1.__schema0"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "value"
+                        ]
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "value": {
+                            "$ref": "#/definitions/assets.create.metadata.2.__schema0"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "value"
+                        ]
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "value": {
+                            "$ref": "#/definitions/assets.create.metadata.3.__schema0"
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "value"
+                        ]
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
                 }
               ]
             }
@@ -364,6 +436,20 @@
               "type": [
                 "string",
                 "null"
+              ]
+            }
+          },
+          "externalUrl": {
+            "location": "body",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uri"
+                },
+                {
+                  "type": "null"
+                }
               ]
             }
           },
@@ -447,6 +533,19 @@
                 "boolean",
                 "string",
                 "null"
+              ]
+            }
+          },
+          "parentId": {
+            "location": "body",
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
               ]
             }
           },
@@ -752,7 +851,8 @@
               "plaintext-document",
               "multimedia-document",
               "website",
-              "file"
+              "file",
+              "bundle"
             ]
           },
           "name": {
@@ -861,6 +961,34 @@
               "private"
             ]
           },
+          "bundle": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "open",
+                      "completed",
+                      "expired"
+                    ]
+                  },
+                  "expiresAt": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "status",
+                  "expiresAt"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "upload": {
             "$ref": "#/definitions/shared.3"
           },
@@ -890,6 +1018,7 @@
           "altText",
           "autoTaggingStatus",
           "visibility",
+          "bundle",
           "upload",
           "classification",
           "content",
@@ -1026,7 +1155,8 @@
               "plaintext-document",
               "multimedia-document",
               "website",
-              "file"
+              "file",
+              "bundle"
             ]
           },
           "name": {
@@ -1135,6 +1265,34 @@
               "private"
             ]
           },
+          "bundle": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "open",
+                      "completed",
+                      "expired"
+                    ]
+                  },
+                  "expiresAt": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "status",
+                  "expiresAt"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "upload": {
             "$ref": "#/definitions/shared.3"
           },
@@ -1164,6 +1322,7 @@
           "altText",
           "autoTaggingStatus",
           "visibility",
+          "bundle",
           "upload",
           "classification",
           "content",
@@ -1344,7 +1503,8 @@
                     "plaintext-document",
                     "multimedia-document",
                     "website",
-                    "file"
+                    "file",
+                    "bundle"
                   ]
                 },
                 "name": {
@@ -1453,6 +1613,34 @@
                     "private"
                   ]
                 },
+                "bundle": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "open",
+                            "completed",
+                            "expired"
+                          ]
+                        },
+                        "expiresAt": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "status",
+                        "expiresAt"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "upload": {
                   "$ref": "#/definitions/shared.3"
                 },
@@ -1482,6 +1670,7 @@
                 "altText",
                 "autoTaggingStatus",
                 "visibility",
+                "bundle",
                 "upload",
                 "classification",
                 "content",
@@ -1674,7 +1863,8 @@
                         "plaintext-document",
                         "multimedia-document",
                         "website",
-                        "file"
+                        "file",
+                        "bundle"
                       ]
                     },
                     "name": {
@@ -1783,6 +1973,34 @@
                         "private"
                       ]
                     },
+                    "bundle": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "open",
+                                "completed",
+                                "expired"
+                              ]
+                            },
+                            "expiresAt": {
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "status",
+                            "expiresAt"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "upload": {
                       "$ref": "#/definitions/shared.3"
                     },
@@ -1812,6 +2030,7 @@
                     "altText",
                     "autoTaggingStatus",
                     "visibility",
+                    "bundle",
                     "upload",
                     "classification",
                     "content",
@@ -2017,7 +2236,8 @@
               "plaintext-document",
               "multimedia-document",
               "website",
-              "file"
+              "file",
+              "bundle"
             ]
           },
           "name": {
@@ -2126,6 +2346,34 @@
               "private"
             ]
           },
+          "bundle": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "open",
+                      "completed",
+                      "expired"
+                    ]
+                  },
+                  "expiresAt": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "status",
+                  "expiresAt"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "upload": {
             "$ref": "#/definitions/shared.3"
           },
@@ -2155,6 +2403,7 @@
           "altText",
           "autoTaggingStatus",
           "visibility",
+          "bundle",
           "upload",
           "classification",
           "content",
@@ -2289,7 +2538,8 @@
               "plaintext-document",
               "multimedia-document",
               "website",
-              "file"
+              "file",
+              "bundle"
             ]
           },
           "name": {
@@ -2398,6 +2648,34 @@
               "private"
             ]
           },
+          "bundle": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "open",
+                      "completed",
+                      "expired"
+                    ]
+                  },
+                  "expiresAt": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "status",
+                  "expiresAt"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "upload": {
             "$ref": "#/definitions/shared.3"
           },
@@ -2427,6 +2705,7 @@
           "altText",
           "autoTaggingStatus",
           "visibility",
+          "bundle",
           "upload",
           "classification",
           "content",
@@ -2584,7 +2863,8 @@
                     "plaintext-document",
                     "multimedia-document",
                     "website",
-                    "file"
+                    "file",
+                    "bundle"
                   ]
                 },
                 "name": {
@@ -2693,6 +2973,34 @@
                     "private"
                   ]
                 },
+                "bundle": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "open",
+                            "completed",
+                            "expired"
+                          ]
+                        },
+                        "expiresAt": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "status",
+                        "expiresAt"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "upload": {
                   "$ref": "#/definitions/shared.3"
                 },
@@ -2722,6 +3030,7 @@
                 "altText",
                 "autoTaggingStatus",
                 "visibility",
+                "bundle",
                 "upload",
                 "classification",
                 "content",
@@ -2911,7 +3220,8 @@
                         "plaintext-document",
                         "multimedia-document",
                         "website",
-                        "file"
+                        "file",
+                        "bundle"
                       ]
                     },
                     "name": {
@@ -3020,6 +3330,34 @@
                         "private"
                       ]
                     },
+                    "bundle": {
+                      "anyOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "open",
+                                "completed",
+                                "expired"
+                              ]
+                            },
+                            "expiresAt": {
+                              "type": "integer"
+                            }
+                          },
+                          "required": [
+                            "status",
+                            "expiresAt"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    },
                     "upload": {
                       "$ref": "#/definitions/shared.3"
                     },
@@ -3049,6 +3387,7 @@
                     "altText",
                     "autoTaggingStatus",
                     "visibility",
+                    "bundle",
                     "upload",
                     "classification",
                     "content",
@@ -3432,7 +3771,8 @@
               "plaintext-document",
               "multimedia-document",
               "website",
-              "file"
+              "file",
+              "bundle"
             ]
           },
           "name": {
@@ -3541,6 +3881,34 @@
               "private"
             ]
           },
+          "bundle": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "open",
+                      "completed",
+                      "expired"
+                    ]
+                  },
+                  "expiresAt": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "status",
+                  "expiresAt"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "upload": {
             "$ref": "#/definitions/shared.3"
           },
@@ -3570,6 +3938,7 @@
           "altText",
           "autoTaggingStatus",
           "visibility",
+          "bundle",
           "upload",
           "classification",
           "content",
@@ -3704,7 +4073,8 @@
               "plaintext-document",
               "multimedia-document",
               "website",
-              "file"
+              "file",
+              "bundle"
             ]
           },
           "name": {
@@ -3813,6 +4183,34 @@
               "private"
             ]
           },
+          "bundle": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "open",
+                      "completed",
+                      "expired"
+                    ]
+                  },
+                  "expiresAt": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "status",
+                  "expiresAt"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "upload": {
             "$ref": "#/definitions/shared.3"
           },
@@ -3842,6 +4240,7 @@
           "altText",
           "autoTaggingStatus",
           "visibility",
+          "bundle",
           "upload",
           "classification",
           "content",
@@ -3987,7 +4386,8 @@
                       "plaintext-document",
                       "multimedia-document",
                       "website",
-                      "file"
+                      "file",
+                      "bundle"
                     ]
                   },
                   "name": {
@@ -4096,6 +4496,34 @@
                       "private"
                     ]
                   },
+                  "bundle": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "open",
+                              "completed",
+                              "expired"
+                            ]
+                          },
+                          "expiresAt": {
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "status",
+                          "expiresAt"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
                   "upload": {
                     "$ref": "#/definitions/shared.3"
                   },
@@ -4125,6 +4553,7 @@
                   "altText",
                   "autoTaggingStatus",
                   "visibility",
+                  "bundle",
                   "upload",
                   "classification",
                   "content",
@@ -4270,7 +4699,8 @@
               "plaintext-document",
               "multimedia-document",
               "website",
-              "file"
+              "file",
+              "bundle"
             ]
           },
           "name": {
@@ -4379,6 +4809,34 @@
               "private"
             ]
           },
+          "bundle": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "open",
+                      "completed",
+                      "expired"
+                    ]
+                  },
+                  "expiresAt": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "status",
+                  "expiresAt"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "upload": {
             "$ref": "#/definitions/shared.3"
           },
@@ -4408,6 +4866,7 @@
           "altText",
           "autoTaggingStatus",
           "visibility",
+          "bundle",
           "upload",
           "classification",
           "content",
@@ -4559,7 +5018,8 @@
                     "plaintext-document",
                     "multimedia-document",
                     "website",
-                    "file"
+                    "file",
+                    "bundle"
                   ]
                 },
                 "name": {
@@ -4668,6 +5128,34 @@
                     "private"
                   ]
                 },
+                "bundle": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "open",
+                            "completed",
+                            "expired"
+                          ]
+                        },
+                        "expiresAt": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "status",
+                        "expiresAt"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "upload": {
                   "$ref": "#/definitions/shared.3"
                 },
@@ -4697,6 +5185,7 @@
                 "altText",
                 "autoTaggingStatus",
                 "visibility",
+                "bundle",
                 "upload",
                 "classification",
                 "content",
@@ -4849,7 +5338,8 @@
               "plaintext-document",
               "multimedia-document",
               "website",
-              "file"
+              "file",
+              "bundle"
             ]
           },
           "name": {
@@ -4958,6 +5448,34 @@
               "private"
             ]
           },
+          "bundle": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "open",
+                      "completed",
+                      "expired"
+                    ]
+                  },
+                  "expiresAt": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "status",
+                  "expiresAt"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "upload": {
             "$ref": "#/definitions/shared.3"
           },
@@ -4987,6 +5505,7 @@
           "altText",
           "autoTaggingStatus",
           "visibility",
+          "bundle",
           "upload",
           "classification",
           "content",
@@ -5135,7 +5654,8 @@
               "plaintext-document",
               "multimedia-document",
               "website",
-              "file"
+              "file",
+              "bundle"
             ]
           },
           "name": {
@@ -5244,6 +5764,34 @@
               "private"
             ]
           },
+          "bundle": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "open",
+                      "completed",
+                      "expired"
+                    ]
+                  },
+                  "expiresAt": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "status",
+                  "expiresAt"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "upload": {
             "$ref": "#/definitions/shared.3"
           },
@@ -5273,6 +5821,7 @@
           "altText",
           "autoTaggingStatus",
           "visibility",
+          "bundle",
           "upload",
           "classification",
           "content",
@@ -5407,7 +5956,8 @@
               "plaintext-document",
               "multimedia-document",
               "website",
-              "file"
+              "file",
+              "bundle"
             ]
           },
           "name": {
@@ -5516,6 +6066,34 @@
               "private"
             ]
           },
+          "bundle": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "open",
+                      "completed",
+                      "expired"
+                    ]
+                  },
+                  "expiresAt": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "status",
+                  "expiresAt"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "upload": {
             "$ref": "#/definitions/shared.3"
           },
@@ -5545,6 +6123,309 @@
           "altText",
           "autoTaggingStatus",
           "visibility",
+          "bundle",
+          "upload",
+          "classification",
+          "content",
+          "sequence"
+        ],
+        "additionalProperties": false
+      }
+    },
+    {
+      "id": "assets.completeBundle",
+      "method": "POST",
+      "names": {
+        "javascript": "assets.completeBundle",
+        "python": "assets.complete_bundle",
+        "go": "Assets.CompleteBundle",
+        "rust": "assets().complete_bundle",
+        "java": "assets().completeBundle",
+        "ruby": "assets.complete_bundle",
+        "php": "assets->completeBundle"
+      },
+      "options": {
+        "properties": {
+          "assetId": {
+            "location": "params",
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "assetId"
+        ],
+        "clientOptions": []
+      },
+      "result": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "projectId": {
+            "type": "string"
+          },
+          "parentId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "folderId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "siteId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "uploaderId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "trashedAt": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "versionExternalId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "previousAssetId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "replacedByAssetId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "createdAt": {
+            "type": "integer"
+          },
+          "updatedAt": {
+            "type": "integer"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "image",
+              "video",
+              "audio",
+              "plaintext-document",
+              "multimedia-document",
+              "website",
+              "file",
+              "bundle"
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "externalId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "externalUrl": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uri"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "authorId": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "context": {
+            "anyOf": [
+              {
+                "$ref": "#/definitions/shared.2"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "parentPages": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          },
+          "metadata": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "value": {
+                  "$ref": "#/definitions/assets.completeBundle.__schema0"
+                }
+              },
+              "required": [
+                "id",
+                "value"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "tags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "autoTags": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "altText": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "autoTaggingStatus": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "pending",
+                  "done",
+                  "skipped",
+                  "failed"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "visibility": {
+            "type": "string",
+            "enum": [
+              "public",
+              "private"
+            ]
+          },
+          "bundle": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "open",
+                      "completed",
+                      "expired"
+                    ]
+                  },
+                  "expiresAt": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "status",
+                  "expiresAt"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "upload": {
+            "$ref": "#/definitions/shared.3"
+          },
+          "classification": {
+            "$ref": "#/definitions/shared.4"
+          },
+          "content": {
+            "$ref": "#/definitions/shared.43"
+          },
+          "author": {
+            "$ref": "#/definitions/shared.51"
+          },
+          "sequence": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "projectId",
+          "createdAt",
+          "type",
+          "name",
+          "parentPages",
+          "metadata",
+          "tags",
+          "autoTags",
+          "altText",
+          "autoTaggingStatus",
+          "visibility",
+          "bundle",
           "upload",
           "classification",
           "content",
@@ -5734,7 +6615,8 @@
               "plaintext-document",
               "multimedia-document",
               "website",
-              "file"
+              "file",
+              "bundle"
             ]
           },
           "name": {
@@ -5843,6 +6725,34 @@
               "private"
             ]
           },
+          "bundle": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "open",
+                      "completed",
+                      "expired"
+                    ]
+                  },
+                  "expiresAt": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "status",
+                  "expiresAt"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "upload": {
             "$ref": "#/definitions/shared.3"
           },
@@ -5872,6 +6782,7 @@
           "altText",
           "autoTaggingStatus",
           "visibility",
+          "bundle",
           "upload",
           "classification",
           "content",
@@ -8641,6 +9552,7 @@
                                   "uploads-paused",
                                   "too-many-items",
                                   "website-unavailable",
+                                  "bundle-expired",
                                   "processing-error"
                                 ]
                               },
@@ -20121,7 +21033,8 @@
                     "plaintext-document",
                     "multimedia-document",
                     "website",
-                    "file"
+                    "file",
+                    "bundle"
                   ]
                 },
                 "name": {
@@ -20230,6 +21143,34 @@
                     "private"
                   ]
                 },
+                "bundle": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "open",
+                            "completed",
+                            "expired"
+                          ]
+                        },
+                        "expiresAt": {
+                          "type": "integer"
+                        }
+                      },
+                      "required": [
+                        "status",
+                        "expiresAt"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
                 "upload": {
                   "$ref": "#/definitions/shared.3"
                 },
@@ -20259,6 +21200,7 @@
                 "altText",
                 "autoTaggingStatus",
                 "visibility",
+                "bundle",
                 "upload",
                 "classification",
                 "content",
@@ -21119,6 +22061,99 @@
         }
       ]
     },
+    "assets.create.metadata.1.__schema0": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/assets.create.metadata.1.__schema0"
+          }
+        },
+        {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "$ref": "#/definitions/assets.create.metadata.1.__schema0"
+          }
+        }
+      ]
+    },
+    "assets.create.metadata.2.__schema0": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/assets.create.metadata.2.__schema0"
+          }
+        },
+        {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "$ref": "#/definitions/assets.create.metadata.2.__schema0"
+          }
+        }
+      ]
+    },
+    "assets.create.metadata.3.__schema0": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/assets.create.metadata.3.__schema0"
+          }
+        },
+        {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "$ref": "#/definitions/assets.create.metadata.3.__schema0"
+          }
+        }
+      ]
+    },
     "assets.create.__schema0": {
       "anyOf": [
         {
@@ -21642,6 +22677,37 @@
           },
           "additionalProperties": {
             "$ref": "#/definitions/assets.retry.__schema0"
+          }
+        }
+      ]
+    },
+    "assets.completeBundle.__schema0": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "number"
+        },
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "null"
+        },
+        {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/assets.completeBundle.__schema0"
+          }
+        },
+        {
+          "type": "object",
+          "propertyNames": {
+            "type": "string"
+          },
+          "additionalProperties": {
+            "$ref": "#/definitions/assets.completeBundle.__schema0"
           }
         }
       ]
@@ -23870,6 +24936,7 @@
                 "uploads-paused",
                 "too-many-items",
                 "website-unavailable",
+                "bundle-expired",
                 "processing-error"
               ]
             },
@@ -24800,7 +25867,8 @@
                 "plaintext-document",
                 "multimedia-document",
                 "website",
-                "file"
+                "file",
+                "bundle"
               ]
             },
             {

@@ -127,6 +127,7 @@ fn declared(client: &ServerClient, name: &str) -> Option<Declared> {
         "assets().rollback" => op(|o| async move { c.assets().rollback(o).await }),
         "assets().move_asset" => op(|o| async move { c.assets().move_asset(o).await }),
         "assets().retry" => op(|o| async move { c.assets().retry(o).await }),
+        "assets().complete_bundle" => op(|o| async move { c.assets().complete_bundle(o).await }),
         "assets().decide" => op(|o| async move { c.assets().decide(o).await }),
         "assets().retrieve_by_external_id" => op(|o| async move { c.assets().retrieve_by_external_id(o).await }),
         "assets().request_review" => op(|o| async move { c.assets().request_review(o).await }),

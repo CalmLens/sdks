@@ -236,6 +236,9 @@ func (s *AssetsService) submit(ctx context.Context, options SubmitAssetOptions, 
 func (s *AssetsService) submitOnce(ctx context.Context, options SubmitAssetOptions, wait bool) (*Asset, error) {
 	// The upload's requests each send their own key, derived from options.IdempotencyKey.
 	ctx = withoutIdempotencyKey(ctx)
+	if options.Type != "" {
+		return s.submitBundle(ctx, options, wait)
+	}
 	count := 0
 	for _, present := range []bool{options.Content != nil, options.Part != nil, options.URL != ""} {
 		if present {
@@ -337,6 +340,33 @@ func (s *AssetsService) submitOnce(ctx context.Context, options SubmitAssetOptio
 	return uploaded(&result)
 }
 
+// submitBundle creates an open bundle (options.Type AssetTypeBundle): a JSON request with the
+// bundle's fields and no content, whose parts are uploaded next with its ID as their ParentID.
+func (s *AssetsService) submitBundle(ctx context.Context, options SubmitAssetOptions, wait bool) (*Asset, error) {
+	if options.Type != AssetTypeBundle {
+		return nil, invalid(CodeSDKInvalidArgument, `Type can only be "bundle", which creates an open bundle; leave it empty for any other upload`)
+	}
+	if options.Content != nil || options.Part != nil || options.URL != "" {
+		return nil, invalid(CodeSDKInvalidArgument, "A bundle has no content of its own: upload its parts with its ID as their ParentID")
+	}
+	if options.TotalSizeInBytes != nil {
+		return nil, invalid(CodeSDKInvalidArgument, "TotalSizeInBytes is only used with Part")
+	}
+	body := bundleUpload{Type: options.Type, uploadFields: uploadFieldsOf(options)}
+	var result Asset
+	err := s.c.send(ctx, call{method: "POST", path: s.c.project("assets"), params: url.Values{"wait": {strconv.FormatBool(wait)}}, body: body, idempotencyKey: idempotencyKey(options.IdempotencyKey)}, &result)
+	if err != nil {
+		return nil, err
+	}
+	return uploaded(&result)
+}
+
+// bundleUpload is the JSON body that creates an open bundle: its type and fields.
+type bundleUpload struct {
+	Type AssetType `json:"type"`
+	uploadFields
+}
+
 // uploadFields are the asset fields an upload carries in its body, never in the query string,
 // which proxies and servers log: the JSON body of text, or the options part of an upload form.
 type uploadFields struct {
@@ -349,6 +379,7 @@ type uploadFields struct {
 	Context           *ModerationContext `json:"context,omitempty"`
 	ExternalID        *string            `json:"externalId,omitempty"`
 	Overwrite         bool               `json:"overwrite,omitempty"`
+	ParentID          *string            `json:"parentId,omitempty"`
 	ExternalURL       *string            `json:"externalUrl,omitempty"`
 	FolderID          *string            `json:"folderId,omitempty"`
 	SiteID            *string            `json:"siteId,omitempty"`
@@ -356,7 +387,7 @@ type uploadFields struct {
 }
 
 func uploadFieldsOf(o SubmitAssetOptions) uploadFields {
-	return uploadFields{Name: o.Name, ProcessingOptions: o.ProcessingOptions, Visibility: o.Visibility, Metadata: o.Metadata, Tags: o.Tags, AuthorID: o.AuthorID, Context: o.Context, ExternalID: o.ExternalID, Overwrite: o.Overwrite, ExternalURL: o.ExternalURL, FolderID: o.FolderID, SiteID: o.SiteID, UploaderID: o.UploaderID}
+	return uploadFields{Name: o.Name, ProcessingOptions: o.ProcessingOptions, Visibility: o.Visibility, Metadata: o.Metadata, Tags: o.Tags, AuthorID: o.AuthorID, Context: o.Context, ExternalID: o.ExternalID, Overwrite: o.Overwrite, ParentID: o.ParentID, ExternalURL: o.ExternalURL, FolderID: o.FolderID, SiteID: o.SiteID, UploaderID: o.UploaderID}
 }
 
 // textUpload is the JSON body of a plain-text upload: the asset's fields and its text, as the

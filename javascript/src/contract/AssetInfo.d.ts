@@ -1,4 +1,4 @@
-import "./Asset-CaTZMnJ3.js";
+import "./Asset-DEqrxhPC.js";
 import "./Classification-YBLdJwlQ.js";
 import * as zod from "zod";
 /**
@@ -14,6 +14,7 @@ declare const ASSET_INFO_SCHEMA: zod.ZodObject<{
   externalUrl: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
   type: zod.ZodEnum<{
     audio: "audio";
+    bundle: "bundle";
     file: "file";
     image: "image";
     "multimedia-document": "multimedia-document";

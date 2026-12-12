@@ -1440,6 +1440,41 @@ describe("MockCalmLensAppClient", () => {
     expect((await server.assets.retrieve({ assetId: unnamed.id })).externalId).toBeNull();
   });
 
+  it("adds a browser upload to the bundle its token was signed for, as the API does", async () => {
+    const server = new MockCalmLensAppClient({ uploaderId: PRESET }).server;
+    const bundle = await server.assets.create({ type: "bundle", name: "Post", authorId: "user-7" });
+    const { token } = await server.uploadTokens.sign({ uploaderId: PRESET, parentId: bundle.id });
+    const app = new MockCalmLensAppClient({ uploaderId: PRESET, token, mockOptions: { server } });
+    const part = await app.assets.create({ name: "a.png", content: photo });
+    expect(await server.assets.retrieve({ assetId: part.id })).toMatchObject({
+      parentId: bundle.id,
+      authorId: "user-7",
+      visibility: bundle.visibility,
+    });
+    expect((await server.assets.completeBundle({ assetId: bundle.id })).bundle?.status).toBe(
+      "completed",
+    );
+    // A token for a completed bundle adds no more parts.
+    const { token: late } = await server.uploadTokens.sign({
+      uploaderId: PRESET,
+      parentId: bundle.id,
+    });
+    expect(
+      await codeOf(() =>
+        new MockCalmLensAppClient({
+          uploaderId: PRESET,
+          token: late,
+          mockOptions: { server },
+        }).assets.create({ name: "b.png", content: photo }),
+      ),
+    ).toBe("bundle/closed");
+  });
+
+  it("gives a bundle an hour to be completed", async () => {
+    const bundle = await createClient().assets.create({ type: "bundle", name: "Post" });
+    expect(bundle.bundle?.expiresAt).toBe(1_700_000_000_000 + 60 * 60 * 1000);
+  });
+
   it("lets a signed token upload one asset, as the API does", async () => {
     const server = new MockCalmLensAppClient({ uploaderId: PRESET }).server;
     const { token } = await server.uploadTokens.sign({ uploaderId: PRESET });

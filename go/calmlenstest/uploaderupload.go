@@ -33,6 +33,9 @@ type UploaderUpload struct {
 	ExternalID *string
 	// AuthorID is who wrote the content. A token signed with an AuthorID sets it instead.
 	AuthorID *string
+	// ParentID is the open bundle the upload joins as a part. Only a token signed with a ParentID
+	// names one: any other ParentID fails with uploader/field-not-allowed, as a browser's does.
+	ParentID *string
 	// Queue returns as soon as the upload is stored, with its decision pending, as an upload sent
 	// with ?wait=false does. Without it the upload waits for its decision, as in CalmLens.
 	Queue bool
@@ -68,6 +71,7 @@ func (m *MockServerClient) ReceiveUploaderUpload(ctx context.Context, upload Upl
 		return nil, mockError(calmlens.CodeUploaderNotFound)
 	}
 	externalID, authorID, nonce := upload.ExternalID, upload.AuthorID, ""
+	var parentID *string
 	if upload.UploadToken != "" || uploader["access"] == string(calmlens.UploaderAccessToken) {
 		claims, err := m.readUploadToken(upload.UploadToken, upload.UploaderID)
 		if err != nil {
@@ -79,6 +83,9 @@ func (m *MockServerClient) ReceiveUploaderUpload(ctx context.Context, upload Upl
 		if claims.A != "" {
 			authorID = &claims.A
 		}
+		if claims.P != "" {
+			parentID = &claims.P
+		}
 		nonce = claims.N
 		m.uploaderTokens.Lock()
 		used := m.uploaderTokens.used[nonce]
@@ -87,9 +94,15 @@ func (m *MockServerClient) ReceiveUploaderUpload(ctx context.Context, upload Upl
 			return nil, mockError(calmlens.CodeUploadTokenUsed)
 		}
 	}
+	// Like the API, browsers add parts only to the bundle their server signs into their token.
+	if upload.ParentID != nil && *upload.ParentID != "" && (parentID == nil || *upload.ParentID != *parentID) {
+		failure := mockError(calmlens.CodeUploaderFieldNotAllowed).(*calmlens.Error)
+		failure.Details = calmlens.JSON{"field": "parentId"}
+		return nil, failure
+	}
 	options := calmlens.SubmitAssetOptions{
 		Name: upload.Name, Content: &calmlens.Content{Type: upload.ContentType, Bytes: upload.Bytes},
-		UploaderID: &upload.UploaderID, ExternalID: externalID, AuthorID: authorID,
+		UploaderID: &upload.UploaderID, ExternalID: externalID, AuthorID: authorID, ParentID: parentID,
 	}
 	submit := m.Assets.Classify
 	if upload.Queue {
@@ -121,6 +134,7 @@ type uploadTokenClaims struct {
 	N string `json:"n"`
 	X string `json:"x"`
 	A string `json:"a"`
+	P string `json:"p"`
 }
 
 // readUploadToken checks a token as the API does: signed with the mock's key, for this uploader and

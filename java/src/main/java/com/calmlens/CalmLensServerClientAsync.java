@@ -320,6 +320,34 @@ public final class CalmLensServerClientAsync {
     public CompletableFuture<Asset> retry(String assetId, @Nullable RequestOptions requestOptions) { return run(() -> sync.assets().retry(assetId, requestOptions)); }
 
     /**
+     * {@link CalmLensServerClient.AssetService#completeBundle(String)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<Asset> completeBundle(String assetId) { return run(() -> sync.assets().completeBundle(assetId)); }
+
+    /**
+     * {@link CalmLensServerClient.AssetService#completeBundle(String, RequestOptions)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<Asset> completeBundle(String assetId, @Nullable RequestOptions requestOptions) { return run(() -> sync.assets().completeBundle(assetId, requestOptions)); }
+
+    /**
+     * {@link CalmLensServerClient.AssetService#createBundle(AssetCreateBundleParams)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<Asset> createBundle(AssetCreateBundleParams params) { return run(() -> sync.assets().createBundle(params)); }
+
+    /**
+     * {@link CalmLensServerClient.AssetService#createBundle(AssetCreateBundleParams, RequestOptions)}, run on the async executor.
+     *
+     * @return the result, or the exception the call throws
+     */
+    public CompletableFuture<Asset> createBundle(AssetCreateBundleParams params, @Nullable RequestOptions requestOptions) { return run(() -> sync.assets().createBundle(params, requestOptions)); }
+
+    /**
      * {@link CalmLensServerClient.AssetService#decide(String, AssetDecideParams)}, run on the async executor.
      *
      * @return the result, or the exception the call throws

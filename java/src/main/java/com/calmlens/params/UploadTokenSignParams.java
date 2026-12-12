@@ -9,6 +9,7 @@ public final class UploadTokenSignParams extends ApiParams {
   @Required private final @Nullable String uploaderId;
   private final @Nullable String externalId;
   private final @Nullable String authorId;
+  private final @Nullable String parentId;
   private final @Nullable Integer expiresIn;
 
   private UploadTokenSignParams(Builder builder) {
@@ -16,6 +17,7 @@ public final class UploadTokenSignParams extends ApiParams {
     this.uploaderId = builder.uploaderId;
     this.externalId = builder.externalId;
     this.authorId = builder.authorId;
+    this.parentId = builder.parentId;
     this.expiresIn = builder.expiresIn;
   }
 
@@ -35,6 +37,12 @@ public final class UploadTokenSignParams extends ApiParams {
    */
   public java.util.Optional<String> getAuthorId() { return java.util.Optional.ofNullable(authorId); }
 
+  /**
+   * @return an open bundle the upload joins as one of its parts; must not be empty; empty when
+   *     unset
+   */
+  public java.util.Optional<String> getParentId() { return java.util.Optional.ofNullable(parentId); }
+
   /** @return the lifetime in seconds, from 1 to 3600 (default 600); empty when unset */
   public java.util.Optional<Integer> getExpiresIn() { return java.util.Optional.ofNullable(expiresIn); }
 
@@ -43,6 +51,7 @@ public final class UploadTokenSignParams extends ApiParams {
     private @Nullable String uploaderId;
     private @Nullable String externalId;
     private @Nullable String authorId;
+    private @Nullable String parentId;
     private @Nullable Integer expiresIn;
 
     private Builder() {}
@@ -65,6 +74,16 @@ public final class UploadTokenSignParams extends ApiParams {
      * @return this builder
      */
     public Builder setAuthorId(@Nullable String value) { this.authorId = value; return this; }
+
+    /**
+     * An open bundle the upload joins as one of its parts. Create the bundle on your server with
+     * {@code assets().create} and type {@code bundle}, sign a token for each part, and complete the
+     * bundle with {@code assets().completeBundle} once the browser has uploaded them.
+     *
+     * @param value the bundle's ID; must not be empty; null unsets it
+     * @return this builder
+     */
+    public Builder setParentId(@Nullable String value) { this.parentId = value; return this; }
 
     /**
      * @param value the lifetime in seconds, from 1 to 3600 (default 600); null unsets it
