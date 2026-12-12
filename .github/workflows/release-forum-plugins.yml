@@ -90,7 +90,7 @@ jobs:
               title="CalmLens for Discourse"
               sdk="Ruby"
               changelog=ruby/CHANGELOG.md
-              install="Install it from this repository's discourse-calmlens folder, as in https://calmlens.com/docs/integrations/discourse." ;;
+              install="Download discourse-calmlens-$VERSION.zip below and unzip it into your Discourse plugins folder, as https://calmlens.com/docs/integrations/discourse describes." ;;
             *) echo "Unknown plugin $plugin" >&2; exit 1 ;;
           esac
           # The SDK changelog's section for this version, without its heading.
