@@ -219,6 +219,8 @@ const (
 	CodeCommentParentNotFound ErrorCode = "comment/parent-not-found"
 	// CodeCommentEditRefused is returned with HTTP 422.
 	CodeCommentEditRefused ErrorCode = "comment/edit-refused"
+	// CodeCommentRemovedByModeration is returned with HTTP 409.
+	CodeCommentRemovedByModeration ErrorCode = "comment/removed-by-moderation"
 	// CodeCommentRateLimited is returned with HTTP 429.
 	CodeCommentRateLimited ErrorCode = "comment/rate-limited"
 	// CodeCommenterSessionRequired is returned with HTTP 401.
@@ -443,6 +445,7 @@ var publicErrorStatuses = map[ErrorCode]int{
 	CodeCommentEditRefused:                422,
 	CodeCommentRateLimited:                429,
 	CodeCommenterSessionRequired:          401,
+	CodeCommentRemovedByModeration:        409,
 	CodeCommenterSessionInvalid:           401,
 	CodeCommenterTokenInvalid:             401,
 	CodeCommenterTokenExpired:             401,

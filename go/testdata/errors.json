@@ -3533,6 +3533,39 @@
     }
   },
   {
+    "code": "comment/removed-by-moderation",
+    "status": 409,
+    "kind": "conflict",
+    "operation": "assets.retrieve",
+    "args": {
+      "assetId": "asset-1"
+    },
+    "response": {
+      "status": 409,
+      "headers": {
+        "content-type": "application/json",
+        "x-request-id": "req-comment-removed-by-moderation"
+      },
+      "body": {
+        "code": "comment/removed-by-moderation",
+        "message": "Moderation removed this comment, so its status follows its upload's decision. Allow the upload (`details.assetId`) with a reviewer decision to bring the comment back.",
+        "requestId": "req-comment-removed-by-moderation",
+        "details": {
+          "reason": "comment_removed_by_moderation"
+        }
+      }
+    },
+    "expected": {
+      "code": "comment/removed-by-moderation",
+      "status": 409,
+      "requestId": "req-comment-removed-by-moderation",
+      "retryAfter": null,
+      "details": {
+        "reason": "comment_removed_by_moderation"
+      }
+    }
+  },
+  {
     "code": "comment/rate-limited",
     "status": 429,
     "kind": "rate-limit",

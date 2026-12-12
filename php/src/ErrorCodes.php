@@ -119,6 +119,7 @@ final class ErrorCodes
     public const COMMENT_NOT_OWN = 'comment/not-own';
     public const COMMENT_PARENT_NOT_FOUND = 'comment/parent-not-found';
     public const COMMENT_EDIT_REFUSED = 'comment/edit-refused';
+    public const COMMENT_REMOVED_BY_MODERATION = 'comment/removed-by-moderation';
     public const COMMENT_RATE_LIMITED = 'comment/rate-limited';
     public const COMMENTER_SESSION_REQUIRED = 'commenter/session-required';
     public const COMMENTER_SESSION_INVALID = 'commenter/session-invalid';
@@ -286,6 +287,7 @@ final class ErrorCodes
         'comment/parent-not-found' => 422,
         'comment/edit-refused' => 422,
         'comment/rate-limited' => 429,
+        'comment/removed-by-moderation' => 409,
         'commenter/session-required' => 401,
         'commenter/session-invalid' => 401,
         'commenter/token-invalid' => 401,

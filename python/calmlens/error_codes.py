@@ -107,6 +107,7 @@ COMMENT_NOT_FOUND = "comment/not-found"
 COMMENT_NOT_OWN = "comment/not-own"
 COMMENT_PARENT_NOT_FOUND = "comment/parent-not-found"
 COMMENT_EDIT_REFUSED = "comment/edit-refused"
+COMMENT_REMOVED_BY_MODERATION = "comment/removed-by-moderation"
 COMMENT_RATE_LIMITED = "comment/rate-limited"
 COMMENTER_SESSION_REQUIRED = "commenter/session-required"
 COMMENTER_SESSION_INVALID = "commenter/session-invalid"
@@ -286,6 +287,7 @@ STATUS_BY_CODE: dict[str, int] = {
     "comment/parent-not-found": 422,
     "comment/edit-refused": 422,
     "comment/rate-limited": 429,
+    "comment/removed-by-moderation": 409,
     "commenter/session-required": 401,
     "commenter/session-invalid": 401,
     "commenter/token-invalid": 401,

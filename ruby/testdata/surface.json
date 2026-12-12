@@ -502,7 +502,7 @@
     {
       "id": "authors.update",
       "kind": "method",
-      "description": "Watch, suspend, ban or reinstate an author. Their later uploads are handled by the new status; uploads already decided don't change. Records an `author.status-changed` event.",
+      "description": "Watch, suspend, ban or reinstate an author. Their later uploads are handled by the new status; uploads already decided don't change. An author no upload has named yet is created with the status, so you can ban an account before it posts; a reader of hosted Comments must have signed in. Records an `author.status-changed` event.",
       "names": {
         "javascript": "authors.update",
         "python": "authors.update",
@@ -3372,6 +3372,13 @@
       "retryable": false,
       "local": false,
       "kind": "unprocessable-entity"
+    },
+    {
+      "code": "comment/removed-by-moderation",
+      "status": 409,
+      "retryable": false,
+      "local": false,
+      "kind": "conflict"
     },
     {
       "code": "comment/rate-limited",

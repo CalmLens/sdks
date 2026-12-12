@@ -214,6 +214,8 @@ error_codes! {
     CommentParentNotFound = "comment/parent-not-found", 422;
     /// `comment/edit-refused` (HTTP 422): Moderation refused this edit, so the comment keeps its earlier text. `details.categories` lists the categories it broke.
     CommentEditRefused = "comment/edit-refused", 422;
+    /// `comment/removed-by-moderation` (HTTP 409): Moderation removed this comment, so its status follows its upload's decision. Allow the upload (`details.assetId`) with a reviewer decision to bring the comment back.
+    CommentRemovedByModeration = "comment/removed-by-moderation", 409;
     /// `comment/rate-limited` (HTTP 429): You're commenting too quickly. Wait a minute and try again.
     CommentRateLimited = "comment/rate-limited", 429;
     /// `commenter/session-required` (HTTP 401): Sign in to comment.

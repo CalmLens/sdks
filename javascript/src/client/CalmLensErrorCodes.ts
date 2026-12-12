@@ -109,6 +109,7 @@ export const API_ERROR_CODES = {
   COMMENT_NOT_OWN: "comment/not-own",
   COMMENT_PARENT_NOT_FOUND: "comment/parent-not-found",
   COMMENT_EDIT_REFUSED: "comment/edit-refused",
+  COMMENT_REMOVED_BY_MODERATION: "comment/removed-by-moderation",
   COMMENT_RATE_LIMITED: "comment/rate-limited",
   COMMENTER_SESSION_REQUIRED: "commenter/session-required",
   COMMENTER_SESSION_INVALID: "commenter/session-invalid",
@@ -605,6 +606,10 @@ export const API_ERROR_DEFINITIONS: Record<ApiErrorCode, ApiErrorDefinition> = {
     message: "Moderation refused this edit, so the comment keeps its earlier text. `details.categories` lists the categories it broke.",
   },
   "comment/rate-limited": {
+  "comment/removed-by-moderation": {
+    status: 409,
+    message: "Moderation removed this comment, so its status follows its upload's decision. Allow the upload (`details.assetId`) with a reviewer decision to bring the comment back.",
+  },
     status: 429,
     message: "You're commenting too quickly. Wait a minute and try again.",
   },
