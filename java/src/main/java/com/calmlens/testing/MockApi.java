@@ -705,6 +705,66 @@ final class MockApi {
     if (!LENS_IDENTIFIER.matcher(text).matches()) throw Failure.validation("validation/invalid-format", prefix + "identifier", identifier);
   }
 
+  /** A colour the renderers take: hex of 3, 4, 6 or 8 digits with an optional {@code #}, or {@code transparent}. */
+  private static final Pattern TRANSFORM_COLOUR = Pattern.compile("^#?(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$");
+  /** The colour options' keys, in a fixed order, with {@code *} for a list's items. */
+  private static final List<String> TRANSFORM_COLOUR_KEYS = com.calmlens.internal.CdnUrls.TRANSFORM_COLOUR_KEYS.stream().sorted().toList();
+  /** The punctuation beyond Latin-1 that every overlay font draws. */
+  private static final String OVERLAY_PUNCTUATION = "‘’‚“”„–—…•€™‹›";
+
+  /** Whether every overlay font draws a character: printable ASCII, Latin-1 less the soft hyphen, and common punctuation. */
+  private static boolean isOverlayCharacter(int character) {
+    return character >= 0x20 && character <= 0x7e || character >= 0xa0 && character <= 0xff && character != 0xad
+        || OVERLAY_PUNCTUATION.indexOf(character) >= 0;
+  }
+
+  /**
+   * The dotted keys of transform options the CDN's own checks refuse beyond the schema, as the
+   * API's {@code validateTransformOptions} does: overlay text with a character the overlay fonts
+   * can't draw, and a colour option that isn't hex or {@code transparent}.
+   */
+  private static List<String> undrawableTransformKeys(JsonElement options) {
+    List<String> keys = new ArrayList<>();
+    if (!(options instanceof JsonObject object)) return keys;
+    if (object.get("overlays") instanceof JsonArray overlays)
+      for (int index = 0; index < overlays.size(); index++)
+        if (overlays.get(index) instanceof JsonObject overlay && isString(overlay.get("text"))
+            && !overlay.get("text").getAsString().codePoints().allMatch(MockApi::isOverlayCharacter))
+          keys.add("overlays." + index + ".text");
+    for (String key : TRANSFORM_COLOUR_KEYS) addInvalidColours(object, key.split("\\."), 0, "", keys);
+    return keys;
+  }
+
+  private static void addInvalidColours(JsonElement value, String[] parts, int at, String field, List<String> keys) {
+    if (at == parts.length) {
+      if (isString(value) && !value.getAsString().equals("transparent") && !TRANSFORM_COLOUR.matcher(value.getAsString()).matches()) keys.add(field);
+      return;
+    }
+    String prefix = field.isEmpty() ? "" : field + ".";
+    if (parts[at].equals("*")) {
+      if (value instanceof JsonArray items)
+        for (int index = 0; index < items.size(); index++) addInvalidColours(items.get(index), parts, at + 1, prefix + index, keys);
+    } else if (value instanceof JsonObject object && object.has(parts[at])) {
+      addInvalidColours(object.get(parts[at]), parts, at + 1, prefix + parts[at], keys);
+    }
+  }
+
+  /** Refuses a lens's transform as the API's schema does when the CDN couldn't draw its colours or overlay text. */
+  private static void checkLensTransform(JsonObject lens, String prefix) throws Failure {
+    List<String> keys = undrawableTransformKeys(lens.get("transform"));
+    if (!keys.isEmpty())
+      throw Failure.validation(ErrorCodes.VALIDATION_INVALID_VALUE, prefix + "transform." + keys.get(0), transformValue(lens.get("transform"), keys.get(0)));
+  }
+
+  /** The value at a dotted transform key, whose numeric parts index lists. */
+  private static JsonElement transformValue(JsonElement options, String key) {
+    JsonElement current = options;
+    for (String part : key.split("\\."))
+      current = current instanceof JsonObject object ? object.get(part)
+          : current instanceof JsonArray items && part.chars().allMatch(Character::isDigit) && Integer.parseInt(part) < items.size() ? items.get(Integer.parseInt(part)) : null;
+    return current;
+  }
+
   private static JsonElement path(JsonObject object, String dotted) {
     JsonElement current = object;
     for (String key : dotted.split("\\."))
@@ -5432,6 +5492,7 @@ final class MockApi {
       JsonElement definition = definitions.getAsJsonArray().get(index);
       if (!definition.isJsonObject()) throw Failure.validation("validation/invalid-type", "lenses." + index, definition);
       checkLensIdentifier(definition.getAsJsonObject(), "lenses." + index + ".");
+      checkLensTransform(definition.getAsJsonObject(), "lenses." + index + ".");
     }
     JsonArray result = new JsonArray();
     for (JsonElement element : definitions.getAsJsonArray()) result.add(ensureLens(element.getAsJsonObject()));
@@ -5475,6 +5536,7 @@ final class MockApi {
   /** POST /projects/:id/lenses: a new lens, whose identifier must be new to the project. */
   private JsonObject createLens(JsonObject body) throws Failure {
     checkLensIdentifier(body, "");
+    checkLensTransform(body, "");
     String identifier = str(body, "identifier");
     if (lenses.containsKey(identifier)) throw Failure.of(ErrorCodes.LENS_IDENTIFIER_TAKEN, Map.of("identifier", identifier));
     created = true;
@@ -5491,6 +5553,7 @@ final class MockApi {
     switch (method) {
       case "GET": return lens;
       case "PATCH": {
+        checkLensTransform(body, "");
         // The identifier can't change.
         JsonObject definition = lens.deepCopy();
         body.entrySet().forEach(e -> { if (!e.getKey().equals("identifier")) definition.add(e.getKey(), e.getValue().deepCopy()); });
@@ -5710,9 +5773,12 @@ final class MockApi {
     // Then the options, checked against the transform schema once the asset may be served.
     if (selector.options() != null) {
       ClientAccess.TransformProblems problems = ClientAccess.Holder.get().checkTransformOptions(selector.options());
-      if (!problems.isEmpty()) {
-        List<String> keys = new ArrayList<>(problems.unknownKeys());
+      // Beyond the schema, like the CDN: colours it can't read and overlay text it can't draw.
+      List<String> undrawable = undrawableTransformKeys(selector.options());
+      if (!problems.isEmpty() || !undrawable.isEmpty()) {
+        java.util.LinkedHashSet<String> keys = new java.util.LinkedHashSet<>(problems.unknownKeys());
         keys.addAll(problems.invalidKeys());
+        keys.addAll(undrawable);
         return error(new Failure(ErrorCodes.TRANSFORM_OPTIONS_INVALID, 400, "Invalid transform options: " + String.join(", ", keys)));
       }
     }

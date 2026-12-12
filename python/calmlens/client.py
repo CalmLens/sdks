@@ -626,7 +626,55 @@ def _check_transform_options(options: Mapping[str, Any]) -> tuple[list[str], lis
                 unknown_keys.append(path(name))
 
     check(TRANSFORM_OPTIONS_SCHEMA, options, "")
+    invalid_keys.extend(key for key in _transform_drawing_issues(options) if key not in invalid_keys)
     return unknown_keys, invalid_keys
+
+
+#: A transform colour as the CDN reads it: hex RGB or RGBA (3, 4, 6 or 8 digits), the ``#``
+#: optional, or ``transparent`` (``HEX_COLOUR`` and ``isColour`` in AssetTransform.ts).
+_TRANSFORM_COLOUR = re.compile(r"#?(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})")
+
+#: The characters overlay text may use, which every overlay font draws (``OVERLAY_CHARACTERS`` in
+#: OverlayText.ts): printable ASCII, Latin-1 less the soft hyphen, and common punctuation.
+_OVERLAY_CHARACTERS = frozenset(
+    [chr(code) for code in range(0x20, 0x7F)]
+    + [chr(code) for code in range(0xA0, 0x100) if code != 0xAD]
+    + list("‘’‚“”„–—…•€™‹›"))
+
+
+def _transform_values(options: Any, parts: list[str], path: list[str]) -> list[tuple[str, Any]]:
+    """The values under a dotted key of ``IMAGE_TRANSFORM_COLOUR_KEYS`` (``*`` for a list's items),
+    each with its dotted field, such as ``overlays.0.color``."""
+    if not parts:
+        return [(".".join(path), options)]
+    part, rest = parts[0], parts[1:]
+    if part == "*":
+        if not isinstance(options, (list, tuple)):
+            return []
+        items = [(str(index), item) for index, item in enumerate(options)]
+    elif isinstance(options, Mapping) and part in options:
+        items = [(part, options[part])]
+    else:
+        return []
+    return [found for name, item in items for found in _transform_values(item, rest, [*path, name])]
+
+
+def _transform_drawing_issues(options: Mapping[str, Any]) -> list[str]:
+    """The fields the CDN refuses beyond the schema (``validateTransformOptions``): overlay text with
+    a character the overlay fonts can't draw, and colours that aren't hex colours or
+    ``transparent``. Each is a dotted field such as ``overlays.0.text``."""
+    fields: list[str] = []
+    overlays = options.get("overlays")
+    if isinstance(overlays, (list, tuple)):
+        for index, overlay in enumerate(overlays):
+            text = overlay.get("text") if isinstance(overlay, Mapping) else None
+            if isinstance(text, str) and any(character not in _OVERLAY_CHARACTERS for character in text):
+                fields.append(f"overlays.{index}.text")
+    for key in sorted(IMAGE_TRANSFORM_COLOUR_KEYS):
+        for field, value in _transform_values(options, key.split("."), []):
+            if isinstance(value, str) and value != "transparent" and not _TRANSFORM_COLOUR.fullmatch(value):
+                fields.append(field)
+    return fields
 
 
 def _serialize_transform(transform: Any) -> str:

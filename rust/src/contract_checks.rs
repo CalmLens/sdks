@@ -133,7 +133,74 @@ pub(crate) fn check_transform_options(options: &Value) -> (Vec<String>, Vec<Stri
     }
     let (mut unknown, mut invalid) = (Vec::new(), Vec::new());
     check(schema(), options, "", &mut unknown, &mut invalid);
+    for key in unreadable_transform_values(options) {
+        if !invalid.contains(&key) {
+            invalid.push(key);
+        }
+    }
     (unknown, invalid)
+}
+
+/// The dotted keys of transform options the schema takes but the renderers can't use, as the API
+/// and CDN refuse them (`validateTransformOptions`): a colour option that isn't a hex colour of
+/// 3, 4, 6 or 8 digits (with an optional `#`) or `transparent`, and overlay text with a character
+/// the overlay fonts can't draw.
+pub(crate) fn unreadable_transform_values(options: &Value) -> Vec<String> {
+    fn walk(value: &Value, key: &str, found: &mut Vec<String>) {
+        let path = |name: &str| {
+            if key.is_empty() {
+                name.to_owned()
+            } else {
+                format!("{key}.{name}")
+            }
+        };
+        match value {
+            Value::Object(object) => {
+                let mut names: Vec<&String> = object.keys().collect();
+                names.sort();
+                for name in names {
+                    walk(&object[name], &path(name), found);
+                }
+            }
+            Value::Array(items) => {
+                for (index, item) in items.iter().enumerate() {
+                    walk(item, &path(&index.to_string()), found);
+                }
+            }
+            Value::String(text) if is_transform_colour_key(key) && !is_colour(text) => {
+                found.push(key.to_owned());
+            }
+            Value::String(text)
+                if is_overlay_text_key(key) && !text.chars().all(is_overlay_character) =>
+            {
+                found.push(key.to_owned());
+            }
+            _ => {}
+        }
+    }
+    let mut found = Vec::new();
+    walk(options, "", &mut found);
+    found
+}
+
+/// Whether `value` is `transparent` or a hex colour of 3, 4, 6 or 8 digits with an optional `#`.
+fn is_colour(value: &str) -> bool {
+    let digits = value.strip_prefix('#').unwrap_or(value);
+    value == "transparent"
+        || (matches!(digits.len(), 3 | 4 | 6 | 8) && digits.bytes().all(|b| b.is_ascii_hexdigit()))
+}
+
+/// Whether `key` is an overlay's text (`overlays.0.text`).
+fn is_overlay_text_key(key: &str) -> bool {
+    let parts: Vec<&str> = key.split('.').collect();
+    matches!(parts.as_slice(), ["overlays", index, "text"] if is_transform_index(index))
+}
+
+/// Whether every overlay font draws `character`: printable ASCII, Latin-1 less the soft hyphen,
+/// and common punctuation (`OVERLAY_CHARACTERS`).
+fn is_overlay_character(character: char) -> bool {
+    matches!(character, '\u{20}'..='\u{7e}' | '\u{a0}'..='\u{ff}') && character != '\u{ad}'
+        || "‘’‚“”„–—…•€™‹›".contains(character)
 }
 
 /// Whether the API accepts an upload of this MIME type: an image, audio, video, text, document

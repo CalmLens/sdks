@@ -46,7 +46,7 @@ from .client import (AppInfo, RequestAttempt, TransportRequest, DEFAULT_CONNECT_
                      DEFAULT_TIMEOUT, MAX_SIGNED_URL_EXPIRES_IN, USER_AGENT,
                      CalmLensServerClient, CDNResponse, _CDN_RESOURCE_PATHS,
                      _HEX_COLOUR, _TRANSFORM_INDEX_PART, _UNSET, _check_transform_options, _invalid, _invalid_upload_mime_type,
-                     _transform_colour_key,
+                     _transform_colour_key, _transform_drawing_issues,
                      _is_accepted_upload_mime_type, _json, _merge, _normalize_upload_mime_type,
                      _sign_asset_grant, _sign_commenter_token, _sign_upload_token)
 from ._signed_test_inputs import (MEDIA_TEST_SIGNALS, TEST_INPUT_PRESETS, TEST_INPUT_QUALIFIER_ERRORS, TEXT_TEST_SIGNALS,
@@ -4002,12 +4002,13 @@ class MockCalmLensServerClient(CalmLensServerClient):
                     asset.update(edited, updatedAt=now)
         return {"batchId": batch_id, "status": "queued", "assetCount": len(assets)}
 
-    def _delete_or_trash(self, asset: dict[str, Any], batch_id: str | None = None) -> dict[str, Any] | None:
+    def _delete_or_trash(self, asset: dict[str, Any], batch_id: str | None = None,
+                         permanent: bool = False) -> dict[str, Any] | None:
         """Like the API (deleteOrTrashAsset): into the project's trash, with its child assets,
-        recording ``asset.trashed``; or for good, recording ``asset.deleted``, when the project keeps
-        no trash (``trashRetentionDays`` 0) or the asset is already in it. Returns the trashed asset,
-        or ``None`` once it is deleted for good."""
-        if asset.get("trashedAt") or self._project_settings_view()["settings"]["trashRetentionDays"] == 0:
+        recording ``asset.trashed``; or for good, recording ``asset.deleted``, with ``permanent``
+        (from the trash or not) or when the project keeps no trash (``trashRetentionDays`` 0).
+        Returns the trashed asset, or ``None`` once it is deleted for good."""
+        if permanent or self._project_settings_view()["settings"]["trashRetentionDays"] == 0:
             for asset_id in [asset["id"], *self._descendant_ids(asset)]:
                 self.image_storage.content.pop(asset_id, None)
                 self.database_storage.assets.pop(asset_id, None)
@@ -4480,14 +4481,16 @@ class MockCalmLensServerClient(CalmLensServerClient):
 
     def _import_comments(self, site_id: str, body: dict[str, Any]) -> dict[str, Any]:
         """``POST /sites/:siteId/comment-imports``, line by line in order, like CommentServerApi.ts:
-        a line imported before is skipped; otherwise its thread is found by key (or created), and a
+        a line imported before is skipped, or with ``update`` corrected (importedCommentChange); a
+        line with no text is a deleted placeholder; otherwise its thread is found by key (or created), and a
         reply whose parent isn't imported in that thread fails with ``comment/parent-not-found``.
         Each source author is a reader of the site for their ID, as if they had signed in with it,
         and so an author."""
-        _reject_unknown_keys(body, "", ("comments", "classify"))
-        lines = _check_import_lines(body.get("comments", _ABSENT))
-        if "classify" in body and not isinstance(body["classify"], bool):
-            raise _invalid_field("validation/invalid-type", "classify", body["classify"])
+        _reject_unknown_keys(body, "", ("comments", "classify", "update"))
+        lines = _check_import_lines(body.get("comments", _ABSENT), self.now())
+        for flag in ("classify", "update"):
+            if flag in body and not isinstance(body[flag], bool):
+                raise _invalid_field("validation/invalid-type", flag, body[flag])
         self._site(site_id)
         result: dict[str, Any] = {"imported": 0, "skipped": 0, "failed": []}
         for line in lines:

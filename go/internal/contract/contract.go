@@ -7,6 +7,10 @@ package contract
 // those whose values it refuses (or that are required and missing); the calmlens package installs it.
 var CheckTransformOptions func(options map[string]any) (unknownKeys, invalidKeys []string)
 
+// IsTransformColourKey reports whether a transform option's dotted key (overlays.0.color, with a
+// list item's index) holds a colour; the calmlens package installs it from its generated colour keys.
+var IsTransformColourKey func(key string) bool
+
 // ParseTransformSelector reads a CDN selector (the path after the resource, still
 // percent-encoded) as the CDN does, returning its lens and options (nil when it has none), or ok
 // false when the CDN refuses it as transform/invalid; the calmlens package installs it.

@@ -40,6 +40,7 @@ import {
   checkTransformOptions,
   isAcceptedUploadMimeType,
   parseTransformSelector,
+  undrawableTransformKeys,
 } from "../client/CalmLensUtils";
 import type { MetadataItem, ProcessingOptions } from "../contract/Asset.js";
 import { ASSET_BATCH_OPERATIONS } from "../contract/AssetBatchOperations.js";
@@ -796,6 +797,20 @@ class ValidationFailure extends ApiFailure {
     return new ValidationFailure(this.issue, operation);
   }
 }
+
+/**
+ * Refuses a lens transform the CDN couldn't draw, as the API's IMAGE_TRANSFORM_SCHEMA does: a
+ * colour that isn't hex or `transparent`, or overlay text the overlay fonts lack.
+ */
+const checkLensTransform = (transform: unknown, path: string) => {
+  if (transform === null || typeof transform !== "object") return;
+  const [key] = undrawableTransformKeys(transform as Record<string, unknown>);
+  if (key === undefined) return;
+  const value = key
+    .split(".")
+    .reduce<unknown>((parent, part) => (parent as Record<string, unknown>)[part], transform);
+  throw invalidField("validation/invalid-value", `${path}.${key}`, value);
+};
 
 const invalidField = (
   code: string,
@@ -6834,6 +6849,9 @@ export class MockCalmLensApi {
       throw invalidField("validation/invalid-type", "lenses", body.lenses);
     const lenses = body.lenses as LensDefinition[];
     if (lenses.length === 0) throw invalidField("validation/too-small", "lenses", lenses);
+    lenses.forEach((lens, index) => {
+      checkLensTransform(lens.transform, `lenses.${index}.transform`);
+    });
     return { lenses: lenses.map((lens) => this.ensureLens(lens)) };
   }
 
@@ -6881,6 +6899,7 @@ export class MockCalmLensApi {
       throw invalidField("validation/invalid-type", "identifier", definition.identifier);
     if (!definition.identifier)
       throw invalidField("validation/too-small", "identifier", definition.identifier);
+    checkLensTransform(definition.transform, "transform");
     if (this.lenses.has(definition.identifier))
       throw fail(API_ERROR_CODES.LENS_IDENTIFIER_TAKEN, {
         details: { identifier: definition.identifier },
@@ -6897,6 +6916,7 @@ export class MockCalmLensApi {
   private updateLens(lensId: string, body: Record<string, unknown>): Lens {
     const lens = this.findLens(lensId);
     const { identifier: _identifier, ...changes } = body as Partial<LensDefinition>;
+    checkLensTransform(changes.transform, "transform");
     return this.ensureLens({ ...lens, ...changes });
   }
 

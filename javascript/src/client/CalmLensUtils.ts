@@ -417,7 +417,46 @@ export const checkTransformOptions = (
     }
   };
   check(TRANSFORM_OPTIONS_SCHEMA as TransformRule, options, "");
+  for (const key of undrawableTransformKeys(options))
+    if (!invalidKeys.includes(key)) invalidKeys.push(key);
   return { unknownKeys, invalidKeys };
+};
+
+/** A colour the CDN draws: hex of 3, 4, 6 or 8 digits with an optional `#`, or `transparent`. */
+const DRAWABLE_COLOUR = /^(?:transparent|#?(?:[0-9a-f]{3}|[0-9a-f]{4}|[0-9a-f]{6}|[0-9a-f]{8}))$/i;
+const codePointRange = (from: number, to: number) =>
+  Array.from({ length: to - from + 1 }, (_, index) => String.fromCodePoint(from + index));
+/** The characters every overlay font draws (packages/shared/src/OverlayText.ts). */
+const OVERLAY_CHARACTERS: ReadonlySet<string> = new Set([
+  ...codePointRange(0x20, 0x7e),
+  ...codePointRange(0xa0, 0xff).filter((character) => character !== "\u00ad"),
+  ..."‘’‚“”„–—…•€™‹›",
+]);
+
+/**
+ * The dotted keys of options the CDN can't draw, as its own checks find them
+ * (`validateTransformOptions`), for the mock's CDN and lens saves: a colour option that isn't a hex colour or `transparent`, and
+ * overlay text with a character the overlay fonts lack. The schema alone accepts both.
+ */
+export const undrawableTransformKeys = (options: Record<string, unknown>): string[] => {
+  const keys: string[] = [];
+  const visit = (value: unknown, key: string) => {
+    if (Array.isArray(value))
+      value.forEach((item, index) => {
+        visit(item, `${key}.${index}`);
+      });
+    else if (value !== null && typeof value === "object")
+      for (const [name, child] of Object.entries(value))
+        visit(child, key ? `${key}.${name}` : name);
+    else if (typeof value !== "string") return;
+    else if (TRANSFORM_COLOUR_KEYS.has(transformColourKey(key))) {
+      if (!DRAWABLE_COLOUR.test(value)) keys.push(key);
+    } else if (/^overlays\.\d+\.text$/.test(key)) {
+      if ([...value].some((character) => !OVERLAY_CHARACTERS.has(character))) keys.push(key);
+    }
+  };
+  visit(options, "");
+  return keys;
 };
 
 /**

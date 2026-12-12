@@ -1648,6 +1648,8 @@ func operationsOf(method string, parts []string, q url.Values, body calmlens.JSO
 			return []string{"authors.export"}
 		case len(parts) == 5 && parts[2] == "authors" && parts[4] == "avatar":
 			return []string{"authors.deleteAvatar"}
+		case len(parts) == 5 && parts[2] == "authors" && parts[4] == "profile":
+			return []string{"authors.updateProfile"}
 		case len(parts) == 5 && parts[2] == "authors" && parts[4] == "sessions":
 			return []string{"authors.endSessions"}
 		case len(parts) == 4 && parts[2] == "authors" && method == "GET":
@@ -1851,7 +1853,7 @@ var mockOperations = []string{
 	"assets.batch", "text.classify", "cdn.serve", "cdn.getAssetInfo",
 	"events.list", "events.pages", "events.retrieveAsset", "folders.list", "folders.iterate", "folders.retrieve",
 	"folders.create", "folders.update", "folders.delete", "folders.move", "authors.list",
-	"authors.retrieve", "authors.update", "authors.delete", "authors.listSignals", "authors.export", "authors.deleteAvatar", "authors.endSessions", "sites.list", "sites.iterate",
+	"authors.retrieve", "authors.update", "authors.delete", "authors.listSignals", "authors.export", "authors.deleteAvatar", "authors.updateProfile", "authors.endSessions", "sites.list", "sites.iterate",
 	"sites.create", "sites.retrieve", "sites.update", "sites.delete", "sites.createPickerToken", "sites.importComments",
 	"sites.listAssets", "sites.listAuthors", "sites.listUploaders",
 	"domains.list", "domains.iterate", "domains.create", "domains.retrieve", "domains.update", "domains.delete",
@@ -2180,6 +2182,8 @@ func (m *MockServerClient) dispatch(method string, parts []string, q url.Values,
 				return nil, err
 			}
 			return m.toAuthor(author, m.authorStrikes()), nil
+		case len(parts) == 5 && parts[2] == "authors" && parts[4] == "profile" && method == "PATCH":
+			return m.updateAuthorProfile(parts[3], body)
 		case len(parts) == 5 && parts[2] == "authors" && parts[4] == "sessions" && method == "DELETE":
 			// The mock keeps no comments sessions, so there is none to end.
 			if _, err := m.findAuthor(parts[3]); err != nil {
@@ -2363,6 +2367,80 @@ func sortedUnique(values []string) []string {
 // lensFields are the fields of a lens definition.
 var lensFields = []string{"name", "description", "type", "active", "transform"}
 
+// transformHexColour is a colour the API and CDN accept besides transparent: 3, 4, 6 or 8 hex
+// digits with an optional "#" (HEX_COLOUR).
+var transformHexColour = regexp.MustCompile(`^#?(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$`)
+
+// overlayPunctuation are the characters beyond Latin-1 that every overlay font draws (OVERLAY_CHARACTERS).
+const overlayPunctuation = "‘’‚“”„–—…•€™‹›"
+
+// drawableOverlayRune reports whether overlay text may use r: printable ASCII, Latin-1 less the
+// soft hyphen, and overlayPunctuation.
+func drawableOverlayRune(r rune) bool {
+	return r >= 0x20 && r <= 0x7e || r >= 0xa0 && r <= 0xff && r != 0xad || strings.ContainsRune(overlayPunctuation, r)
+}
+
+// refusedTransformValues returns, in key order, the dotted keys of transform options whose values
+// the API and CDN refuse beyond the schema (validateTransformOptions): a colour that is neither hex
+// nor transparent, and overlay text with a character the overlay fonts can't draw. Values of
+// other types are left to the schema.
+func refusedTransformValues(options map[string]any) []string {
+	refused := []string{}
+	var walk func(value any, key string)
+	walk = func(value any, key string) {
+		switch value := value.(type) {
+		case map[string]any:
+			for _, name := range slices.Sorted(maps.Keys(value)) {
+				child := name
+				if key != "" {
+					child = key + "." + name
+				}
+				walk(value[name], child)
+			}
+		case []any:
+			for index, item := range value {
+				walk(item, key+"."+strconv.Itoa(index))
+			}
+		case string:
+			parts := strings.Split(key, ".")
+			switch {
+			case contract.IsTransformColourKey(key):
+				if value != "transparent" && !transformHexColour.MatchString(value) {
+					refused = append(refused, key)
+				}
+			case len(parts) == 3 && parts[0] == "overlays" && parts[2] == "text":
+				if strings.ContainsFunc(value, func(r rune) bool { return !drawableOverlayRune(r) }) {
+					refused = append(refused, key)
+				}
+			}
+		}
+	}
+	walk(options, "")
+	return refused
+}
+
+// checkLensTransform refuses a lens's transform, sent at path, with a value refusedTransformValues
+// names, as the API's lens schema does: validation/invalid-value at the option.
+func checkLensTransform(definition map[string]any, path string) error {
+	transform, isObject := definition["transform"].(map[string]any)
+	if !isObject {
+		return nil
+	}
+	if keys := refusedTransformValues(transform); len(keys) > 0 {
+		key := keys[0]
+		var value any = transform
+		for _, part := range strings.Split(key, ".") {
+			if index, err := strconv.Atoi(part); err == nil {
+				value = value.([]any)[index]
+			} else {
+				value = value.(map[string]any)[part]
+			}
+		}
+		return validation("validation/invalid-value", path+"."+key, value)
+	}
+	return nil
+}
+
 // ensureLenses saves each definition in order like the API: a new identifier is created, an
 // unchanged definition returns the stored lens, and a changed one is updated in place.
 func (m *MockServerClient) ensureLenses(body calmlens.JSON, now int64) (any, error) {
@@ -2373,7 +2451,6 @@ func (m *MockServerClient) ensureLenses(body calmlens.JSON, now int64) (any, err
 	if len(definitions) == 0 {
 		return nil, validation("validation/too-small", "lenses", definitions)
 	}
-	result := []calmlens.JSON{}
 	for index, value := range definitions {
 		definition, ok := value.(map[string]any)
 		if !ok {
@@ -2458,6 +2535,9 @@ func (m *MockServerClient) createLens(body calmlens.JSON, now int64) (any, error
 	if identifier == "" {
 		return nil, validation("validation/too-small", "identifier", identifier)
 	}
+	if err := checkLensTransform(body, "transform"); err != nil {
+		return nil, err
+	}
 	if m.lenses[identifier] != nil {
 		failure := fail(calmlens.CodeLensIdentifierTaken).(*apiError)
 		failure.details = calmlens.JSON{"identifier": identifier}
@@ -2483,6 +2563,9 @@ func (m *MockServerClient) lensRoute(method, id, suffix string, body calmlens.JS
 	}
 	switch method {
 	case "PATCH":
+		if err := checkLensTransform(body, "transform"); err != nil {
+			return nil, err
+		}
 		return m.changeLens(lens, body, now), nil
 	case "DELETE":
 		delete(m.lenses, text(lens["identifier"]))

@@ -806,4 +806,5 @@ func selectorLists(options map[string]any) bool {
 func init() {
 	contract.CheckTransformOptions = checkTransformOptions
 	contract.ParseTransformSelector = parseTransformSelector
+	contract.IsTransformColourKey = func(key string) bool { return transformColourKeys[transformColourKey(key)] }
 }

@@ -1521,7 +1521,20 @@ module CalmLens
       # Saves lenses in order, like the API: a new identifier creates a lens, an unchanged
       # definition returns the stored lens and a changed one updates it in place.
       def lenses(definitions)
+        definitions.each_with_index { |definition, index| check_lens_transform!(definition['transform'], "lenses.#{index}.transform") }
         { 'lenses' => definitions.map { |definition| save_lens(definition) } }
+      end
+
+      # Like the API, a lens's transform must be one the CDN can draw (TransformDrawing.issues):
+      # each refused option is a `validation/invalid-value` issue under `path`.
+      def check_lens_transform!(transform, path)
+        issues = TransformDrawing.issues(transform).map do |field, message|
+          { 'path' => "#{path}.#{field}", 'message' => message, 'code' => 'validation/invalid-value' }
+        end
+        return if issues.empty?
+
+        raise Failure.new(ErrorCodes::VALIDATION_INVALID_REQUEST, "#{issues[0]['path']}: #{issues[0]['message']}",
+                          details: { 'issues' => issues }, status: 400)
       end
 
       def save_lens(definition)
@@ -1551,6 +1564,7 @@ module CalmLens
         invalid!('validation/invalid-type', 'identifier', MockValidation.at(json, 'identifier')) unless identifier.is_a?(String)
         invalid!('validation/too-small', 'identifier', identifier) if identifier.empty?
         fail!(ErrorCodes::LENS_IDENTIFIER_TAKEN, details: { 'identifier' => identifier }) if @state.lenses.key?(identifier)
+        check_lens_transform!(json['transform'], 'transform')
 
         # Like the API, a new lens is 201 Created.
         respond(201, deep_copy(new_lens(json)))
@@ -1563,7 +1577,9 @@ module CalmLens
         fail!(ErrorCodes::LENS_NOT_FOUND) unless item && parts.size == 2
         case method
         when 'GET' then item
-        when 'PATCH' then save_lens(item.merge(json.except('identifier', 'id', 'projectId', 'createdAt', 'updatedAt')))
+        when 'PATCH'
+          check_lens_transform!(json['transform'], 'transform')
+          save_lens(item.merge(json.except('identifier', 'id', 'projectId', 'createdAt', 'updatedAt')))
         when 'DELETE'
           @state.lenses.delete(item['identifier'])
           {}

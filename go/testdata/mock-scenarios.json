@@ -10759,6 +10759,38 @@
           },
           "expect": {
             "error": {
+              "code": "asset/not-found",
+              "status": 404,
+              "kind": "not-found"
+            }
+          }
+        },
+        {
+          "operation": "assets.delete",
+          "args": {
+            "assetId": {
+              "$ref": "binned.id"
+            },
+            "permanent": true
+          },
+          "expect": {
+            "error": {
+              "code": "auth/permission-denied",
+              "status": 403,
+              "kind": "permission-denied"
+            }
+          }
+        },
+        {
+          "operation": "assets.delete",
+          "args": {
+            "assetId": {
+              "$ref": "live.id"
+            },
+            "permanent": true
+          },
+          "expect": {
+            "error": {
               "code": "auth/permission-denied",
               "status": 403,
               "kind": "permission-denied"
@@ -13900,6 +13932,98 @@
               "code": "lens/identifier-taken",
               "status": 409,
               "kind": "conflict"
+            }
+          }
+        },
+        {
+          "operation": "lenses.create",
+          "args": {
+            "identifier": "refused",
+            "name": "Thumbnail",
+            "type": "image",
+            "active": true,
+            "description": null,
+            "transform": {
+              "background": "zzzzzz"
+            }
+          },
+          "expect": {
+            "error": {
+              "code": "validation/invalid-request",
+              "status": 400,
+              "kind": "bad-request"
+            }
+          }
+        },
+        {
+          "operation": "lenses.create",
+          "args": {
+            "identifier": "refused",
+            "name": "Thumbnail",
+            "type": "image",
+            "active": true,
+            "description": null,
+            "transform": {
+              "overlays": [
+                {
+                  "text": "Łódź"
+                }
+              ]
+            }
+          },
+          "expect": {
+            "error": {
+              "code": "validation/invalid-request",
+              "status": 400,
+              "kind": "bad-request"
+            }
+          }
+        },
+        {
+          "operation": "lenses.update",
+          "args": {
+            "lensId": {
+              "$ref": "first.1.id"
+            },
+            "transform": {
+              "overlays": [
+                {
+                  "text": "Hi",
+                  "color": "#12345"
+                }
+              ]
+            }
+          },
+          "expect": {
+            "error": {
+              "code": "validation/invalid-request",
+              "status": 400,
+              "kind": "bad-request"
+            }
+          }
+        },
+        {
+          "operation": "lenses.create",
+          "args": {
+            "identifier": "tinted",
+            "name": "Thumbnail",
+            "type": "image",
+            "active": true,
+            "description": null,
+            "transform": {
+              "background": "000000a0",
+              "overlays": [
+                {
+                  "text": "Café",
+                  "color": "transparent"
+                }
+              ]
+            }
+          },
+          "expect": {
+            "httpStatus": 201,
+            "result": {
+              "transform.background": "000000a0"
             }
           }
         },

@@ -1,6 +1,69 @@
 # frozen_string_literal: true
 
 module CalmLens
+  # The CDN's checks beyond the schema that a transform can be drawn (validateTransformOptions):
+  # overlay text the fonts can draw, and colour options that are colours. The mock CDN refuses
+  # them as `transform-options/invalid` and the mock API refuses a lens with them.
+  # @api private
+  module TransformDrawing
+    module_function
+
+    # A colour: hex RGB or RGBA (3, 4, 6 or 8 digits), the `#` optional, or `transparent`.
+    COLOUR = /\A#?(?:\h{3}|\h{4}|\h{6}|\h{8})\z/
+    # The characters overlay text may use, which every overlay font draws: printable ASCII,
+    # Latin-1 less the soft hyphen, and common punctuation.
+    OVERLAY_CHARACTERS = Set.new(
+      (0x20..0x7e).map { |code| code.chr(Encoding::UTF_8) } +
+      (0xa0..0xff).reject { |code| code == 0xad }.map { |code| code.chr(Encoding::UTF_8) } +
+      '‘’‚“”„–—…•€™‹›'.chars
+    ).freeze
+    COLOUR_MESSAGE = 'Use a hex colour, such as `ff0000`, `ff000080` with alpha, or `transparent`.'
+
+    # Each field the checks refuse (dotted, list items by index), with the API's message.
+    # @return [Array<Array(String, String)>]
+    def issues(options)
+      return [] unless options.is_a?(Hash)
+
+      found = []
+      overlays = option(options, 'overlays')
+      (overlays.is_a?(Array) ? overlays : []).each_with_index do |overlay, index|
+        text = overlay.is_a?(Hash) ? option(overlay, 'text') : nil
+        unsupported = text.is_a?(String) ? text.chars.uniq.reject { |character| OVERLAY_CHARACTERS.include?(character) } : []
+        next if unsupported.empty?
+
+        characters = unsupported.map { |character| JSON.generate(character) }.join(', ')
+        found << ["overlays.#{index}.text",
+                  "The overlay fonts can't draw #{characters}. Use Western European (Latin-1) letters, digits and common punctuation."]
+      end
+      Transforms::COLOUR_KEYS.each do |key|
+        colour_values(options, key.split('.'), []).each do |field, value|
+          found << [field, COLOUR_MESSAGE] if value.is_a?(String) && value != 'transparent' && !COLOUR.match?(value)
+        end
+      end
+      found
+    end
+
+    # The values at a COLOUR_KEYS key's parts (`*` for each item of a list), with their dotted fields.
+    def colour_values(value, parts, path)
+      return [[path.join('.'), value]] if parts.empty?
+
+      part, *rest = parts
+      if part == '*'
+        return [] unless value.is_a?(Array)
+
+        return value.each_with_index.flat_map { |item, index| colour_values(item, rest, path + [index.to_s]) }
+      end
+      return [] unless value.is_a?(Hash)
+
+      child = option(value, part)
+      child.nil? ? [] : colour_values(child, rest, path + [part])
+    end
+
+    # An option of a Hash keyed by Strings or Symbols.
+    def option(hash, name) = hash.key?(name) ? hash[name] : hash[name.to_sym]
+  end
+  private_constant :TransformDrawing
+
   # The CDN's rules for transforms: options checked against the image transform schema
   # (Internal::TRANSFORM_OPTIONS_SCHEMA), and selectors read as the CDN reads them. Only the mock
   # CDN uses them: the real client leaves these checks to the CDN.
@@ -10,13 +73,14 @@ module CalmLens
 
     # Checks transform options against the image transform schema, as the CDN does, and returns
     # the dotted keys it doesn't know and those whose values it refuses (or that are required and
-    # missing). nil options are left out of a selector, so they are not checked.
+    # missing), or that TransformDrawing refuses. nil options are left out of a selector, so they
+    # are not checked.
     # @return [Array(Array<String>, Array<String>)] the unknown keys and the invalid keys
     def check(options)
       unknown = []
       invalid = []
       check_rule(Internal::TRANSFORM_OPTIONS_SCHEMA, options, '', unknown, invalid)
-      [unknown, invalid]
+      [unknown, invalid | TransformDrawing.issues(options).map(&:first)]
     end
 
     def check_rule(schema, value, key, unknown, invalid)

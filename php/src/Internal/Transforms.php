@@ -115,8 +115,9 @@ final class Transforms
     /**
      * Checks transform options against the image transform schema, as the CDN does, and returns
      * the dotted keys it doesn't know and those whose values it refuses (or that are required and
-     * missing). Null options are left out of a selector, so they are not checked. Used by
-     * MockServerClient's CDN: the client leaves these rules to the CDN.
+     * missing), a colour that isn't hex or `transparent` and overlay text the fonts can't draw
+     * included. Null options are left out of a selector, so they are not checked. Used by
+     * MockServerClient's CDN and lens saves: the client leaves these rules to the API and CDN.
      *
      * @return array{unknownKeys: list<string>, invalidKeys: list<string>}
      */
@@ -148,7 +149,8 @@ final class Transforms
             || (isset($rule['enum']) && !self::inEnum($value, $rule['enum']))
             || (isset($rule['minimum']) && $value < $rule['minimum'])
             || (isset($rule['maximum']) && $value > $rule['maximum'])
-            || (isset($rule['maxItems']) && count($value) > $rule['maxItems'])) {
+            || (isset($rule['maxItems']) && count($value) > $rule['maxItems'])
+            || (is_string($value) && !self::drawable(self::colourKey($key), $value))) {
             $found['invalidKeys'][] = $key;
             return;
         }
@@ -180,6 +182,38 @@ final class Transforms
                 $found['unknownKeys'][] = $path($name);
             }
         }
+    }
+
+    /**
+     * Whether a string option at `$pattern` (a list item's index as `*`) can be drawn, as the CDN
+     * checks: a colour must be hex of 3, 4, 6 or 8 digits with an optional `#`, or `transparent`;
+     * an overlay's text may use only the characters the overlay fonts draw.
+     */
+    private static function drawable(string $pattern, string $value): bool
+    {
+        if (in_array($pattern, self::COLOUR_KEYS, true)) {
+            return $value === 'transparent' || preg_match(self::HEX_COLOUR, str_starts_with($value, '#') ? $value : "#$value") === 1;
+        }
+        if ($pattern === 'overlays.*.text') {
+            foreach (mb_str_split($value, 1, 'UTF-8') as $character) {
+                $codePoint = mb_ord($character, 'UTF-8');
+                if ($codePoint === false || !self::overlayCharacter($codePoint)) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Whether the overlay fonts draw a code point: printable ASCII, Latin-1 less the soft hyphen,
+     * and common punctuation (‘’‚“”„–—…•€™‹›).
+     */
+    private static function overlayCharacter(int $codePoint): bool
+    {
+        return ($codePoint >= 0x20 && $codePoint <= 0x7e)
+            || ($codePoint >= 0xa0 && $codePoint <= 0xff && $codePoint !== 0xad)
+            || in_array($codePoint, [0x2018, 0x2019, 0x201a, 0x201c, 0x201d, 0x201e, 0x2013, 0x2014, 0x2026, 0x2022, 0x20ac, 0x2122, 0x2039, 0x203a], true);
     }
 
     private static function hasType(?string $type, mixed $value): bool

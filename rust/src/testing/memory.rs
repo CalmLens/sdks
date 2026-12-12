@@ -10,7 +10,7 @@ use super::validation;
 use super::MockResponse;
 use crate::contract_checks::{
     check_transform_options, invalid_upload_mime_type, is_accepted_upload_mime_type,
-    parse_transform_selector,
+    parse_transform_selector, unreadable_transform_values,
 };
 use crate::error::ErrorCode;
 use crate::models::{EventType, ModerationContext, ModerationContextItem};
@@ -689,6 +689,21 @@ fn issue_failure(issue: Issue) -> Failure {
     let mut failure = fail(ErrorCode::ValidationInvalidRequest, "");
     failure.issue = Some(Box::new(issue));
     failure.for_operation(None)
+}
+/// Refuses a lens transform at `path` whose colours or overlay text the renderers can't use, as
+/// the API's lens schema does (`validateTransformOptions`), naming the first such option.
+fn check_lens_transform(path: &str, transform: &Value) -> Outcome<()> {
+    match unreadable_transform_values(transform).first() {
+        Some(key) => {
+            let pointer = format!("/{}", key.replace('.', "/"));
+            Err(validation(
+                IssueCode::InvalidValue,
+                &format!("{path}.{key}"),
+                transform.pointer(&pointer),
+            ))
+        }
+        None => Ok(()),
+    }
 }
 /// Refuses a display name the API's schema (`saneStringField` with a minimum width of 1) refuses:
 /// text, at least one character once trimmed (else "Not long enough") and under 200 UTF-16 code
@@ -3904,13 +3919,20 @@ impl Backend {
     /// Saves each definition in turn, like the API: a new lens, or a changed definition. A lens
     /// saved before a later one fails stays saved.
     fn ensure_lenses(&mut self, body: Map<String, Value>, now: u64) -> Outcome<Value> {
-        let mut result = Vec::new();
-        for definition in body
+        let definitions = body
             .get("lenses")
             .and_then(Value::as_array)
             .cloned()
-            .unwrap_or_default()
-        {
+            .unwrap_or_default();
+        // The request's schema refuses an unusable transform before any lens is saved.
+        for (index, definition) in definitions.iter().enumerate() {
+            check_lens_transform(
+                &format!("lenses.{index}.transform"),
+                &definition["transform"],
+            )?;
+        }
+        let mut result = Vec::new();
+        for definition in definitions {
             result.push(self.save_lens(definition, now));
         }
         Ok(json!({ "lenses": result }))
@@ -3969,6 +3991,7 @@ impl Backend {
         if identifier.is_empty() {
             return Err(validation(IssueCode::TooSmall, "identifier", sent));
         }
+        check_lens_transform("transform", body.get("transform").unwrap_or(&Value::Null))?;
         if self.lenses.contains_key(identifier) {
             let mut failure = fail(
                 ErrorCode::LensIdentifierTaken,
@@ -3988,6 +4011,9 @@ impl Backend {
         body: Map<String, Value>,
         now: u64,
     ) -> Outcome<Value> {
+        if method == "PATCH" {
+            check_lens_transform("transform", body.get("transform").unwrap_or(&Value::Null))?;
+        }
         let lens = self
             .lenses
             .values()
@@ -5759,8 +5785,18 @@ impl Backend {
             return invalid_transform();
         }
         // Then the options, checked against the transform schema once the asset may be served.
-        if let Some(options) = selector.options {
-            let (unknown, invalid) = check_transform_options(&Value::Object(options));
+        // A lens's own options are checked as the URL's are.
+        let lens_options = selector
+            .lens
+            .as_deref()
+            .and_then(|lens| self.lenses.get(lens))
+            .map(|lens| lens["transform"].clone())
+            .filter(Value::is_object);
+        for options in lens_options
+            .into_iter()
+            .chain(selector.options.map(Value::Object))
+        {
+            let (unknown, invalid) = check_transform_options(&options);
             if !unknown.is_empty() || !invalid.is_empty() {
                 let keys = [unknown, invalid].concat().join(", ");
                 return custom(

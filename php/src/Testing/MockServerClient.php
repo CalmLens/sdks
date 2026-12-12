@@ -5550,6 +5550,9 @@ final class MockServerClient
      */
     private function saveLenses(array $definitions): array
     {
+        foreach ($definitions as $index => $definition) {
+            self::checkLensTransform($definition, "lenses.$index");
+        }
         $saved = [];
         foreach ($definitions as $definition) {
             // Like the API, a definition without `active` is an active lens.
@@ -5586,6 +5589,34 @@ final class MockServerClient
         return $this->lenses[$old['identifier']] = array_replace($old, $definition, ['updatedAt' => ($this->now)()]);
     }
 
+    /**
+     * Refuses a lens definition (at `$parent`, empty for the whole body) whose transform the CDN
+     * couldn't apply, like the API, which checks it as the CDN does so that what saves renders: an
+     * option it doesn't know or whose value it refuses, such as a colour that isn't hex or
+     * `transparent`, or overlay text the fonts can't draw.
+     */
+    private static function checkLensTransform(array $definition, string $parent): void
+    {
+        $transform = $definition['transform'] ?? null;
+        if (!is_array($transform)) {
+            return;
+        }
+        ['unknownKeys' => $unknown, 'invalidKeys' => $invalid] = Transforms::check($transform);
+        $key = [...$unknown, ...$invalid][0] ?? null;
+        if ($key === null) {
+            return;
+        }
+        $path = ($parent === '' ? '' : "$parent.") . "transform.$key";
+        $value = $transform;
+        foreach (explode('.', $key) as $part) {
+            if (!is_array($value) || !array_key_exists($part, $value)) {
+                self::invalid('validation/invalid-value', $path);
+            }
+            $value = $value[$part];
+        }
+        self::invalid('validation/invalid-value', $path, $value);
+    }
+
     /** POST /projects/:projectId/lenses: a lens whose identifier is new to the project. */
     private function createLens(array $json): array
     {
@@ -5595,6 +5626,7 @@ final class MockServerClient
         if ($json['identifier'] === '') {
             self::invalid('validation/too-small', 'identifier', '');
         }
+        self::checkLensTransform($json, '');
         if (isset($this->lenses[$json['identifier']])) {
             self::fail(ErrorCodes::LENS_IDENTIFIER_TAKEN, null, 'The project already has a lens with this identifier.', ['identifier' => $json['identifier']]);
         }
@@ -5616,6 +5648,7 @@ final class MockServerClient
             case 'GET':
                 return $lens;
             case 'PATCH':
+                self::checkLensTransform($json, '');
                 return $this->changeLens($lens, array_diff_key($json, ['identifier' => true, 'id' => true, 'projectId' => true]));
             case 'DELETE':
                 unset($this->lenses[$lens['identifier']]);
@@ -6055,9 +6088,14 @@ final class MockServerClient
         if (!$still && $selected) {
             return $invalidTransform();
         }
-        // Then the options, checked against the transform schema once the asset may be served.
-        if ($transform['options'] !== null) {
-            ['unknownKeys' => $unknown, 'invalidKeys' => $invalid] = Transforms::check($transform['options']);
+        // Then the options, the lens's and the URL's, each checked against the transform schema once
+        // the asset may be served.
+        $lensOptions = $transform['lens'] === null ? null : ($this->lenses[$transform['lens']]['transform'] ?? null);
+        foreach ([$lensOptions, $transform['options']] as $options) {
+            if (!is_array($options)) {
+                continue;
+            }
+            ['unknownKeys' => $unknown, 'invalidKeys' => $invalid] = Transforms::check($options);
             if ($unknown !== [] || $invalid !== []) {
                 return $this->json(400, ['code' => ErrorCodes::TRANSFORM_OPTIONS_INVALID,
                     'message' => 'Invalid transform options: ' . implode(', ', [...$unknown, ...$invalid])]);
