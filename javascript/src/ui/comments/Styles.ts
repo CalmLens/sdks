@@ -55,6 +55,40 @@ export const COMMENTS_STYLES = `
   border: 1px solid var(--calmlens-border); border-radius: var(--calmlens-control-radius);
 }
 .calmlens-comments__select { padding-block: 4px; padding-inline: 8px; }
+@supports (appearance: base-select) and selector(::picker(select)) {
+  .calmlens-comments__select, .calmlens-comments__select::picker(select) {
+    appearance: base-select;
+  }
+  .calmlens-comments__select {
+    align-items: center; gap: 12px; min-block-size: 32px; padding-inline: 10px; cursor: pointer;
+  }
+  .calmlens-comments__select::picker-icon {
+    content: ""; inline-size: 0.45em; block-size: 0.45em; margin-block-start: -0.2em;
+    color: inherit; border-inline-end: 1.5px solid; border-block-end: 1.5px solid; transform: rotate(45deg);
+  }
+  .calmlens-comments__select:open::picker-icon { margin-block-start: 0.2em; transform: rotate(225deg); }
+  .calmlens-comments__select::picker(select) {
+    position-area: block-end span-inline-start;
+    min-inline-size: 10em; margin-block: 6px; padding: 4px;
+    font: inherit; color: inherit; background: var(--calmlens-background, var(--calmlens-site-background, Canvas));
+    border: 1px solid var(--calmlens-border); border-radius: var(--calmlens-radius);
+    box-shadow: 0 4px 12px light-dark(rgb(0 0 0 / 0.08), rgb(0 0 0 / 0.32));
+  }
+  .calmlens-comments__select option {
+    display: flex; align-items: center; gap: 12px; padding: 8px 10px; cursor: pointer;
+    border-radius: var(--calmlens-control-radius);
+  }
+  .calmlens-comments__select option:checked {
+    font-weight: 600; background: color-mix(in srgb, var(--calmlens-accent) 10%, transparent);
+  }
+  .calmlens-comments__select option::checkmark {
+    order: 1; margin-inline-start: auto; color: var(--calmlens-link);
+  }
+  .calmlens-comments__select option:is(:hover, :focus-visible) {
+    background: color-mix(in srgb, var(--calmlens-accent) 18%, transparent);
+    outline-offset: -2px;
+  }
+}
 .calmlens-comments__notice, .calmlens-comments__empty { margin: 0; color: var(--calmlens-muted); }
 .calmlens-comments__notice { display: grid; gap: 8px; justify-items: start; }
 .calmlens-comments__notice p { margin: 0; }
