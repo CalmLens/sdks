@@ -1,0 +1,7 @@
+name: CalmLens
+type: module
+description: 'Moderates comments, content and media with CalmLens, and shows CalmLens Comments in place of Drupal comments.'
+package: Moderation
+core_version_requirement: ^11.2
+configure: calmlens.settings
+version: '0.48.1'

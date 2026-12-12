@@ -1,0 +1,54 @@
+{
+  "name": "calmlens/drupal",
+  "description": "CalmLens for Drupal: moderates comments, content and media with CalmLens, and CalmLens Comments as a comment field display",
+  "type": "drupal-module",
+  "license": "MIT",
+  "homepage": "https://calmlens.com/docs/integrations/drupal",
+  "require": {
+    "php": "^8.2",
+    "calmlens/sdk": ">=0.49 <1.0"
+  },
+  "require-dev": {
+    "drupal/core": "^11.2",
+    "phpstan/phpstan": "^2.1",
+    "phpunit/phpunit": "^11.5"
+  },
+  "autoload": {
+    "psr-4": {
+      "Drupal\\calmlens\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Drupal\\Tests\\calmlens\\": "tests/src/",
+      "Drupal\\comment\\": "vendor/drupal/core/modules/comment/src/",
+      "Drupal\\node\\": "vendor/drupal/core/modules/node/src/",
+      "Drupal\\media\\": "vendor/drupal/core/modules/media/src/",
+      "Drupal\\file\\": "vendor/drupal/core/modules/file/src/",
+      "Drupal\\user\\": "vendor/drupal/core/modules/user/src/",
+      "Drupal\\content_moderation\\": "vendor/drupal/core/modules/content_moderation/src/",
+      "Drupal\\workflows\\": "vendor/drupal/core/modules/workflows/src/",
+      "Drupal\\text\\": "vendor/drupal/core/modules/text/src/"
+    }
+  },
+  "scripts": {
+    "test": "phpunit",
+    "check": [
+      "find . -name '*.php' -o -name '*.module' | grep -v '^./vendor/' | tr '\\n' '\\0' | xargs -0 -n1 php -l > /dev/null",
+      "phpstan analyse --configuration=phpstan.neon --no-progress --memory-limit=1G"
+    ]
+  },
+  "config": {
+    "sort-packages": true,
+    "allow-plugins": {
+      "php-http/discovery": false,
+      "symfony/runtime": false,
+      "drupal/core-composer-scaffold": false,
+      "drupal/core-project-message": false,
+      "composer/installers": false
+    }
+  },
+  "archive": {
+    "exclude": ["/tests", "/phpunit.xml", "/phpstan.neon", "/.phpunit.cache", "/vendor", "/composer.lock"]
+  }
+}

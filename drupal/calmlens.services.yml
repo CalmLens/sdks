@@ -1,0 +1,12 @@
+services:
+  logger.channel.calmlens:
+    parent: logger.channel_base
+    arguments: ['calmlens']
+  Drupal\calmlens\CalmLens:
+    arguments:
+      - '@config.factory'
+      - '@entity.repository'
+      - '@logger.channel.calmlens'
+      - '@?content_moderation.moderation_information'
+  Drupal\calmlens\Controller\WebhookController:
+    arguments: ['@Drupal\calmlens\CalmLens']

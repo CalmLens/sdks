@@ -1,0 +1,35 @@
+calmlens.settings:
+  type: config_object
+  label: 'CalmLens settings'
+  mapping:
+    project_id:
+      type: string
+      label: 'Project ID'
+    comments:
+      type: boolean
+      label: 'Moderate comments'
+    node_types:
+      type: sequence
+      label: 'Content types to moderate'
+      sequence:
+        type: string
+    media_types:
+      type: sequence
+      label: 'Media types to moderate'
+      sequence:
+        type: string
+    age_restricted:
+      type: string
+      label: 'Age-restricted content: hold or show'
+    on_error:
+      type: string
+      label: 'When CalmLens can''t be reached: hold or show'
+    held_state:
+      type: string
+      label: 'Workflow state for held edits'
+    media_wait_seconds:
+      type: integer
+      label: 'Seconds to wait for a media decision'
+    comments_site:
+      type: string
+      label: 'CalmLens Comments site ID'

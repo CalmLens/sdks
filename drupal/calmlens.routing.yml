@@ -1,0 +1,18 @@
+calmlens.settings:
+  path: '/admin/config/content/calmlens'
+  defaults:
+    _form: '\Drupal\calmlens\Form\SettingsForm'
+    _title: 'CalmLens'
+  requirements:
+    _permission: 'administer calmlens'
+
+calmlens.webhook:
+  path: '/calmlens/webhook'
+  defaults:
+    _controller: 'Drupal\calmlens\Controller\WebhookController::receive'
+  methods: [POST]
+  requirements:
+    # Deliveries are verified by their signature.
+    _access: 'TRUE'
+  options:
+    no_cache: TRUE

@@ -1,0 +1,6 @@
+comments:
+  js:
+    https://cdn.calmlens.com/v1/embed/comments.js: { type: external, attributes: { type: module } }
+  css:
+    component:
+      https://cdn.calmlens.com/v1/embed/comments.css: { type: external }

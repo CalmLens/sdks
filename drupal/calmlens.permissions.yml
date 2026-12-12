@@ -1,0 +1,3 @@
+administer calmlens:
+  title: 'Administer CalmLens'
+  restrict access: true

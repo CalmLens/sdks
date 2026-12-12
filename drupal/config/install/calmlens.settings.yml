@@ -1,0 +1,9 @@
+project_id: ''
+comments: true
+node_types: []
+media_types: []
+age_restricted: hold
+on_error: hold
+held_state: draft
+media_wait_seconds: 15
+comments_site: ''
