@@ -65,11 +65,17 @@ export class ApiClient {
   async request<T = unknown>(
     method: string,
     path: string,
-    options: { query?: Record<string, string | number | undefined>; body?: unknown } = {},
+    options: {
+      /** An array value repeats its parameter, such as `?id=1&id=2`. */
+      query?: Record<string, string | number | readonly (string | number)[] | undefined>;
+      body?: unknown;
+    } = {},
   ): Promise<T | null> {
     const url = new URL(path, this.#options.baseUrl);
     for (const [key, value] of Object.entries(options.query ?? {})) {
-      if (value !== undefined) url.searchParams.set(key, String(value));
+      for (const each of Array.isArray(value) ? value : value === undefined ? [] : [value]) {
+        url.searchParams.append(key, String(each));
+      }
     }
     const maxRetries = this.#options.maxRetries ?? 2;
     const retryDelay = this.#options.retryDelay ?? defaultRetryDelay;

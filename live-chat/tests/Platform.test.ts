@@ -92,13 +92,16 @@ describe("ApiClient", () => {
     });
 
     expect(
-      await api.request("POST", "/things", { query: { a: "1", b: undefined }, body: { x: 1 } }),
+      await api.request("POST", "/things", {
+        query: { a: "1", b: undefined, id: [2, 3] },
+        body: { x: 1 },
+      }),
     ).toEqual({ ok: true });
     expect(requests.map((request) => request.headers.get("Authorization"))).toEqual([
       "Bearer old",
       "Bearer new",
     ]);
-    expect(requests[1]?.url.search).toBe("?a=1");
+    expect(requests[1]?.url.search).toBe("?a=1&id=2&id=3");
     expect(requests[1]?.headers.get("Client-Id")).toBe("c");
     expect(requests[1]?.body).toEqual({ x: 1 });
   });
