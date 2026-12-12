@@ -10,9 +10,17 @@ export const TRANSFORM_OPTIONS_SCHEMA = {
       enum: ["auto", "jpg", "png", "webp", "avif", "gif"],
     },
     width: {
-      type: "integer",
-      minimum: 1,
-      maximum: 10000,
+      oneOf: [
+        {
+          type: "integer",
+          minimum: 1,
+          maximum: 10000,
+        },
+        {
+          type: "string",
+          enum: ["auto"],
+        },
+      ],
     },
     height: {
       type: "integer",
@@ -32,6 +40,20 @@ export const TRANSFORM_OPTIONS_SCHEMA = {
     },
     blur: {
       type: "number",
+    },
+    redact: {
+      type: "object",
+      properties: {
+        text: {
+          type: "boolean",
+        },
+        personalInformation: {
+          type: "boolean",
+        },
+        faces: {
+          type: "boolean",
+        },
+      },
     },
     border: {
       type: "object",
@@ -59,13 +81,26 @@ export const TRANSFORM_OPTIONS_SCHEMA = {
         },
         {
           type: "string",
-          enum: ["auto", "low", "medium", "high"],
+          enum: ["auto", "low", "medium", "high", "slow-connection"],
         },
       ],
     },
     fit: {
       type: "string",
-      enum: ["scale-down", "contain", "pad", "squeeze", "cover", "crop"],
+      enum: ["scale-down", "contain", "pad", "squeeze", "cover", "crop", "aspect-crop", "scale-up"],
+    },
+    zoom: {
+      type: "number",
+      minimum: 0,
+      maximum: 1,
+    },
+    upscale: {
+      type: "string",
+      enum: ["interpolate", "generate"],
+    },
+    compression: {
+      type: "string",
+      enum: ["fast"],
     },
     flip: {
       type: "string",

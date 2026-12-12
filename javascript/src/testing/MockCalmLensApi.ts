@@ -695,7 +695,7 @@ const fromBase64UrlBytes = (value: string): Uint8Array | undefined => {
 };
 
 /** The built-in lenses' identifiers (shared/BuiltInLenses.ts), served in every project. */
-const BUILT_IN_LENSES = new Set(["thumbnail", "sm", "md", "lg", "xl", "2xl"]);
+const BUILT_IN_LENSES = new Set(["avatar", "thumbnail", "sm", "md", "lg", "xl", "2xl"]);
 
 /** The widths unsigned URLs may ask for when a project lists none (shared/UnsignedTransforms.ts). */
 const DEFAULT_UNSIGNED_WIDTHS = [320, 640, 960, 1280, 1920, 2560] as const;
@@ -7090,7 +7090,10 @@ export class MockCalmLensApi {
       | undefined;
     const allowance = listed ?? { widths: [...DEFAULT_UNSIGNED_WIDTHS], heights: [] };
     const allowed = Object.entries(options).every(([key, value]) => {
-      if (key === "width") return allowance.widths.includes(value as number);
+      if (key === "width")
+        return value === "auto"
+          ? allowance.widths.length > 0
+          : allowance.widths.includes(value as number);
       if (key === "height") return allowance.heights.includes(value as number);
       if (key === "dpr") return value === 1 || value === 2 || value === 3;
       return key === "format" && typeof value === "string";
@@ -7146,6 +7149,10 @@ export class MockCalmLensApi {
   }
 
   private saveNewLens(options: LensDefinition): Lens {
+    if (BUILT_IN_LENSES.has(options.identifier))
+      throw fail(API_ERROR_CODES.LENS_IDENTIFIER_RESERVED, {
+        details: { identifier: options.identifier },
+      });
     const now = this.now();
     const lens: Lens = {
       id: this.createId("lens"),

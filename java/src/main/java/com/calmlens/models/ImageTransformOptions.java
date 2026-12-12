@@ -20,17 +20,21 @@ import java.util.Objects;
 /** Image transform options; set only what you need. */
 public final class ImageTransformOptions {
   private String format;
-  private Integer width;
+  private ImageWidth width;
   private Integer height;
   private Double dpr;
   private Boolean anim;
   private String background;
   private Double blur;
+  private Redaction redact;
   private ImageBorder border;
   private Double brightness;
   private Double contrast;
   private Quality quality;
   private String fit;
+  private Double zoom;
+  private String upscale;
+  private String compression;
   private String flip;
   private Double gamma;
   private String segment;
@@ -44,14 +48,17 @@ public final class ImageTransformOptions {
   /** No options set. */
   public ImageTransformOptions() {}
 
+  /** @param pixels requested width in pixels @return these options */
+  public ImageTransformOptions width(int pixels) { return width(ImageWidth.of(pixels)); }
+
   /** @param value The output format. auto, or leaving it out, serves the best format the browser accepts. @return these options */
   public ImageTransformOptions format(String value) { format = value; return this; }
   /** @return The output format. auto, or leaving it out, serves the best format the browser accepts. */
   public String format() { return format; }
-  /** @param value The width in pixels, 1 to 10,000 after dpr. With a size and no fit, the image scales down. @return these options */
-  public ImageTransformOptions width(Integer value) { width = value; return this; }
-  /** @return The width in pixels, 1 to 10,000 after dpr. With a size and no fit, the image scales down. */
-  public Integer width() { return width; }
+  /** @param value Width in pixels, 1 to 10,000 after dpr, or auto to choose a width from browser hints. @return these options */
+  public ImageTransformOptions width(ImageWidth value) { width = value; return this; }
+  /** @return Width in pixels, 1 to 10,000 after dpr, or auto to choose a width from browser hints. */
+  public ImageWidth width() { return width; }
   /** @param value The height in pixels, 1 to 10,000 after dpr. @return these options */
   public ImageTransformOptions height(Integer value) { height = value; return this; }
   /** @return The height in pixels, 1 to 10,000 after dpr. */
@@ -72,6 +79,10 @@ public final class ImageTransformOptions {
   public ImageTransformOptions blur(Double value) { blur = value; return this; }
   /** @return The blur radius. */
   public Double blur() { return blur; }
+  /** @param value Blurs regions found when the image was processed, before any other option applies. Text needs OCR and faces need face detection. Missing results are rejected. Detection can miss regions. @return these options */
+  public ImageTransformOptions redact(Redaction value) { redact = value; return this; }
+  /** @return Blurs regions found when the image was processed, before any other option applies. Text needs OCR and faces need face detection. Missing results are rejected. Detection can miss regions. */
+  public Redaction redact() { return redact; }
   /** @param value A border drawn around the image. @return these options */
   public ImageTransformOptions border(ImageBorder value) { border = value; return this; }
   /** @return A border drawn around the image. */
@@ -92,6 +103,18 @@ public final class ImageTransformOptions {
   public ImageTransformOptions fit(String value) { fit = value; return this; }
   /** @return How the image fits the width and height. */
   public String fit() { return fit; }
+  /** @param value With face gravity, crop from loosely (0) to tightly (1) around faces. @return these options */
+  public ImageTransformOptions zoom(Double value) { zoom = value; return this; }
+  /** @return With face gravity, crop from loosely (0) to tightly (1) around faces. */
+  public Double zoom() { return zoom; }
+  /** @param value How to enlarge an image when the fit allows it. @return these options */
+  public ImageTransformOptions upscale(String value) { upscale = value; return this; }
+  /** @return How to enlarge an image when the fit allows it. */
+  public String upscale() { return upscale; }
+  /** @param value Prefer faster encoding when negotiating the output format. @return these options */
+  public ImageTransformOptions compression(String value) { compression = value; return this; }
+  /** @return Prefer faster encoding when negotiating the output format. */
+  public String compression() { return compression; }
   /** @param value Flips the image horizontally (h), vertically (v) or both (hv). @return these options */
   public ImageTransformOptions flip(String value) { flip = value; return this; }
   /** @return Flips the image horizontally (h), vertically (v) or both (hv). */

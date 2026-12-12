@@ -707,7 +707,7 @@ const PUBLIC_ERROR_CODES = {
 	}),
 	LENS_IDENTIFIER_RESERVED: new ErrorCode({
 		id: "lens/identifier-reserved",
-		defaultMessage: "The identifier belongs to a built-in lens (thumbnail, sm, md, lg, xl or 2xl). Give the lens another identifier.",
+		defaultMessage: "The identifier belongs to a built-in lens. Give the lens another identifier.",
 		status: 409
 	}),
 	AUTHOR_NOT_FOUND: new ErrorCode({

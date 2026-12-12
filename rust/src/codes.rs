@@ -168,7 +168,7 @@ error_codes! {
     LensNotFound = "lens/not-found", 404;
     /// `lens/identifier-taken` (HTTP 409): The project already has a lens with this identifier. Update that lens, or give this one another identifier.
     LensIdentifierTaken = "lens/identifier-taken", 409;
-    /// `lens/identifier-reserved` (HTTP 409): The identifier belongs to a built-in lens (thumbnail, sm, md, lg, xl or 2xl). Give the lens another identifier.
+    /// `lens/identifier-reserved` (HTTP 409): The identifier belongs to a built-in lens. Give the lens another identifier.
     LensIdentifierReserved = "lens/identifier-reserved", 409;
     /// `author/not-found` (HTTP 404): Author not found. CalmLens keeps a record of an author once an upload names them in `authorId`, or once a reader signs in to comment.
     AuthorNotFound = "author/not-found", 404;

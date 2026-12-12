@@ -33,6 +33,12 @@ const (
 	ImageFormatGIF = "gif"
 )
 
+// ImageWidthMode values: untyped string constants for ImageTransformOptions.
+const (
+	// ImageWidthModeAuto: Choose a responsive width.
+	ImageWidthModeAuto = "auto"
+)
+
 // ImageQuality values: untyped string constants for ImageTransformOptions.
 const (
 	// ImageQualityAuto: The default quality, as when quality is left out: high.
@@ -43,6 +49,8 @@ const (
 	ImageQualityMedium = "medium"
 	// ImageQualityHigh: High quality.
 	ImageQualityHigh = "high"
+	// ImageQualitySlowConnection: Use low quality on slow or data-saving connections and high quality otherwise.
+	ImageQualitySlowConnection = "slow-connection"
 )
 
 // ImageFit values: untyped string constants for ImageTransformOptions.
@@ -59,6 +67,24 @@ const (
 	ImageFitCover = "cover"
 	// ImageFitCrop: Crop to the box without enlarging.
 	ImageFitCrop = "crop"
+	// ImageFitAspectCrop: Crop to the requested aspect ratio without enlarging.
+	ImageFitAspectCrop = "aspect-crop"
+	// ImageFitScaleUp: Enlarge to fit without shrinking.
+	ImageFitScaleUp = "scale-up"
+)
+
+// ImageUpscale values: untyped string constants for ImageTransformOptions.
+const (
+	// ImageUpscaleInterpolate: Use interpolation.
+	ImageUpscaleInterpolate = "interpolate"
+	// ImageUpscaleGenerate: Use AI enlargement.
+	ImageUpscaleGenerate = "generate"
+)
+
+// ImageCompression values: untyped string constants for ImageTransformOptions.
+const (
+	// ImageCompressionFast: Prefer fast encoding.
+	ImageCompressionFast = "fast"
 )
 
 // ImageFlip values: untyped string constants for ImageTransformOptions.
@@ -142,8 +168,8 @@ const (
 type ImageTransformOptions struct {
 	// Format: The output format. auto, or leaving it out, serves the best format the browser accepts.
 	Format string `json:"format,omitempty"`
-	// Width: The width in pixels, 1 to 10,000 after dpr. With a size and no fit, the image scales down.
-	Width *int `json:"width,omitempty"`
+	// Width: Width in pixels, 1 to 10,000 after dpr, or auto to choose a width from browser hints.
+	Width any `json:"width,omitempty"`
 	// Height: The height in pixels, 1 to 10,000 after dpr.
 	Height *int `json:"height,omitempty"`
 	// Dpr: The pixel density, 1 to 3: multiplies the width, height and border width.
@@ -154,6 +180,8 @@ type ImageTransformOptions struct {
 	Background string `json:"background,omitempty"`
 	// Blur: The blur radius.
 	Blur *float64 `json:"blur,omitempty"`
+	// Redact: Blurs regions found when the image was processed, before any other option applies. Text needs OCR and faces need face detection. Missing results are rejected. Detection can miss regions.
+	Redact *ImageRedaction `json:"redact,omitempty"`
 	// Border: A border drawn around the image.
 	Border *ImageBorder `json:"border,omitempty"`
 	// Brightness: The brightness factor.
@@ -164,6 +192,12 @@ type ImageTransformOptions struct {
 	Quality *ImageQuality `json:"quality,omitempty"`
 	// Fit: How the image fits the width and height.
 	Fit string `json:"fit,omitempty"`
+	// Zoom: With face gravity, crop from loosely (0) to tightly (1) around faces.
+	Zoom *float64 `json:"zoom,omitempty"`
+	// Upscale: How to enlarge an image when the fit allows it.
+	Upscale string `json:"upscale,omitempty"`
+	// Compression: Prefer faster encoding when negotiating the output format.
+	Compression string `json:"compression,omitempty"`
 	// Flip: Flips the image horizontally (h), vertically (v) or both (hv).
 	Flip string `json:"flip,omitempty"`
 	// Gamma: The gamma.
@@ -807,4 +841,11 @@ func init() {
 	contract.CheckTransformOptions = checkTransformOptions
 	contract.ParseTransformSelector = parseTransformSelector
 	contract.IsTransformColourKey = func(key string) bool { return transformColourKeys[transformColourKey(key)] }
+}
+
+// ImageRedaction blurs the selected regions detected at upload.
+type ImageRedaction struct {
+	Text                *bool `json:"text,omitempty"`
+	PersonalInformation *bool `json:"personalInformation,omitempty"`
+	Faces               *bool `json:"faces,omitempty"`
 }

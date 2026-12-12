@@ -29,9 +29,19 @@ final class TransformSchema
               ]
             },
             "width": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 10000
+              "oneOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 10000
+                },
+                {
+                  "type": "string",
+                  "enum": [
+                    "auto"
+                  ]
+                }
+              ]
             },
             "height": {
               "type": "integer",
@@ -51,6 +61,20 @@ final class TransformSchema
             },
             "blur": {
               "type": "number"
+            },
+            "redact": {
+              "type": "object",
+              "properties": {
+                "text": {
+                  "type": "boolean"
+                },
+                "personalInformation": {
+                  "type": "boolean"
+                },
+                "faces": {
+                  "type": "boolean"
+                }
+              }
             },
             "border": {
               "type": "object",
@@ -82,7 +106,8 @@ final class TransformSchema
                     "auto",
                     "low",
                     "medium",
-                    "high"
+                    "high",
+                    "slow-connection"
                   ]
                 }
               ]
@@ -95,7 +120,27 @@ final class TransformSchema
                 "pad",
                 "squeeze",
                 "cover",
-                "crop"
+                "crop",
+                "aspect-crop",
+                "scale-up"
+              ]
+            },
+            "zoom": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            },
+            "upscale": {
+              "type": "string",
+              "enum": [
+                "interpolate",
+                "generate"
+              ]
+            },
+            "compression": {
+              "type": "string",
+              "enum": [
+                "fast"
               ]
             },
             "flip": {

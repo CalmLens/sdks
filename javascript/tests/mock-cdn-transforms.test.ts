@@ -34,7 +34,12 @@ test("the mock CDN refuses unknown lenses and unsigned transforms as the CDN doe
     ];
   };
 
+  expect(await code(await at("width=auto"))).toEqual([200, null]);
   expect(await code(await at("width=640,dpr=2,format=webp", "card"))).toEqual([200, null]);
+  expect(await code(await at(undefined, "avatar"))).toEqual([200, null]);
+  await expect(
+    client.lenses.create({ identifier: "avatar", name: "Custom", transform: { width: 128 } }),
+  ).rejects.toMatchObject({ code: "lens/identifier-reserved" });
   expect(await code(await at(undefined, "thumbnail"))).toEqual([200, null]);
   expect(await code(await at(undefined, "missing"))).toEqual([404, "lens/not-found"]);
   expect(await code(await at("width=1000"))).toEqual([403, "transform/signature-required"]);

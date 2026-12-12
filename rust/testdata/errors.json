@@ -2788,7 +2788,7 @@
       },
       "body": {
         "code": "lens/identifier-reserved",
-        "message": "The identifier belongs to a built-in lens (thumbnail, sm, md, lg, xl or 2xl). Give the lens another identifier.",
+        "message": "The identifier belongs to a built-in lens. Give the lens another identifier.",
         "requestId": "req-lens-identifier-reserved",
         "details": {
           "reason": "lens_identifier_reserved"

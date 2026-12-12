@@ -528,7 +528,7 @@ export const API_ERROR_DEFINITIONS: Record<ApiErrorCode, ApiErrorDefinition> = {
   },
   "lens/identifier-reserved": {
     status: 409,
-    message: "The identifier belongs to a built-in lens (thumbnail, sm, md, lg, xl or 2xl). Give the lens another identifier.",
+    message: "The identifier belongs to a built-in lens. Give the lens another identifier.",
   },
   "author/not-found": {
     status: 404,

@@ -271,8 +271,8 @@ export type SearchAssetsOptions = Partial<AssetSearchQuery> & { query: string };
 export interface ImageTransformOptions {
   /** The output format. `auto`, or leaving it out, serves the best format the browser accepts. */
   format?: "auto" | "jpg" | "png" | "webp" | "avif" | "gif";
-  /** The width in pixels, 1 to 10,000 after `dpr`. With a size and no `fit`, the image scales down. */
-  width?: number;
+  /** Width in pixels, 1 to 10,000 after `dpr`, or `auto` to choose a width from browser hints. */
+  width?: number | "auto";
   /** The height in pixels, 1 to 10,000 after `dpr`. */
   height?: number;
   /** The pixel density, 1 to 3: multiplies the width, height and border width. */
@@ -283,6 +283,15 @@ export interface ImageTransformOptions {
   background?: string;
   /** The blur radius. */
   blur?: number;
+  /** Blurs regions found when the image was processed, before any other option applies. Text needs OCR and faces need face detection. Missing results are rejected. Detection can miss regions. */
+  redact?: {
+    /** Blurs every text line OCR found. */
+    text?: boolean;
+    /** Blurs the email addresses, phone numbers, card numbers, IBANs and social security numbers OCR found. */
+    personalInformation?: boolean;
+    /** Preview. Blurs every face that face detection found when the image was uploaded. */
+    faces?: boolean;
+  };
   /** A border drawn around the image. */
   border?: {
     /** The border colour. */
@@ -295,9 +304,23 @@ export interface ImageTransformOptions {
   /** The contrast factor. */
   contrast?: number;
   /** The quality: 1 to 100, or a level. Lossy output defaults to `auto`, which is `high`. */
-  quality?: number | "auto" | "low" | "medium" | "high";
+  quality?: number | "auto" | "low" | "medium" | "high" | "slow-connection";
   /** How the image fits the `width` and `height`. */
-  fit?: "scale-down" | "contain" | "pad" | "squeeze" | "cover" | "crop";
+  fit?:
+    | "scale-down"
+    | "contain"
+    | "pad"
+    | "squeeze"
+    | "cover"
+    | "crop"
+    | "aspect-crop"
+    | "scale-up";
+  /** With face gravity, crop from loosely (0) to tightly (1) around faces. */
+  zoom?: number;
+  /** How to enlarge an image when the fit allows it. */
+  upscale?: "interpolate" | "generate";
+  /** Prefer faster encoding when negotiating the output format. */
+  compression?: "fast";
   /** Flips the image horizontally (`h`), vertically (`v`) or both (`hv`). */
   flip?: "h" | "v" | "hv";
   /** The gamma. */
