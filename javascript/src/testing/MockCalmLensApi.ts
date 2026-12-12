@@ -1228,7 +1228,7 @@ type MockImportLine = {
   id: string;
   parentId: string | null;
   thread: { key: string; url: string | null; title: string | null };
-  author: { id: string; name: string; email: string | null };
+  author: { id: string | null; name: string; email: string | null };
   body: string;
   createdAt: number;
   status: "published" | "removed" | "deleted";
@@ -1496,14 +1496,17 @@ const checkImportLines = (lines: unknown, now: number): MockImportLine[] => {
       thread.title === undefined ? null : checkThreadTitle(thread.title, `${path}.thread.title`);
     const author = checkObject(line.author, `${path}.author`);
     rejectUnknownKeys(author, `${path}.author`, ["id", "name", "email"]);
-    const authorId = checkSourceId(author.id, `${path}.author.id`);
+    const authorId = checkOptionalSourceId(author.id, `${path}.author.id`);
     const name = checkString(author.name, `${path}.author.name`, 0, COMMENTER_NAME_MAX_LENGTH);
     let email: string | null = null;
     if (author.email !== undefined && author.email !== null) {
-      email = checkString(author.email, `${path}.author.email`, 0, 320).toLowerCase();
+      email = checkString(author.email, `${path}.author.email`, 0, 320).trim().toLowerCase();
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
         throw invalidField("validation/invalid-format", `${path}.author.email`, email);
     }
+    // A guest known only by their email address belongs to whoever signs in with it.
+    if (!authorId && !email)
+      throw invalidField("validation/invalid-value", `${path}.author.id`, author.id);
     if (typeof line.body !== "string")
       throw invalidField("validation/invalid-type", `${path}.body`, line.body);
     if (line.body.length > COMMENT_BODY_MAX_LENGTH)
@@ -3876,7 +3879,8 @@ export class MockCalmLensApi {
     author: MockImportLine["author"],
     seenAt: number,
   ): MockCommenter {
-    const subject = `sso:${author.id}`;
+    // The API keys an email-only guest by a hash of the address, as email-code sign-in does.
+    const subject = author.id ? `sso:${author.id}` : `email:${author.email}`;
     const name = author.name || "Reader";
     const existing = [...this.commenters.values()].find(
       (candidate) => candidate.siteId === siteId && candidate.subject === subject,
