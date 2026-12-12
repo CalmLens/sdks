@@ -58,6 +58,9 @@ export class ConfigurationError extends Error {}
 
 const SECTIONS = ["policies", "policy", "uploaders", "lenses", "metadataFields", "settings"];
 
+/** A lens's identifier, as its CDN URLs name it after `@`. */
+const LENS_IDENTIFIER = /^[a-z0-9-]{1,50}$/;
+
 const isObject = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === "object" && !Array.isArray(value);
 
@@ -87,6 +90,11 @@ export const parseConfiguration = (
       if (!isObject(item))
         throw new ConfigurationError(`${source}: ${section} "${name}" must be an object.`);
   }
+  for (const name of Object.keys(isObject(value.lenses) ? value.lenses : {}))
+    if (!LENS_IDENTIFIER.test(name))
+      throw new ConfigurationError(
+        `${source}: lens "${name}" needs an identifier of lowercase letters, numbers and hyphens, at most 50 characters${/^[a-z0-9_-]{1,50}$/.test(name) ? `, such as "${name.replaceAll("_", "-")}"` : ""}.`,
+      );
   if (value.policy !== undefined && typeof value.policy !== "string")
     throw new ConfigurationError(`${source}: "policy" must be a policy name.`);
   const config = value as ConfigurationFile;

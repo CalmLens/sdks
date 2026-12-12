@@ -52,6 +52,8 @@ import {
   assetGrantKeyId,
   decodeApiKeyAssetGrantPayload,
   SIGNED_ASSET_URL_MAX_TTL_SECONDS,
+  signTransform,
+  TRANSFORM_SIGNATURE_PARAM,
 } from "../contract/AssetUrlSigning.js";
 import {
   COMMENT_IMPORT_MAX_LINES,
@@ -683,6 +685,12 @@ const fromBase64UrlBytes = (value: string): Uint8Array | undefined => {
     return undefined;
   }
 };
+
+/** The built-in lenses' identifiers (shared/BuiltInLenses.ts), served in every project. */
+const BUILT_IN_LENSES = new Set(["thumbnail", "sm", "md", "lg", "xl", "2xl"]);
+
+/** The widths unsigned URLs may ask for when a project lists none (shared/UnsignedTransforms.ts). */
+const DEFAULT_UNSIGNED_WIDTHS = [320, 640, 960, 1280, 1920, 2560] as const;
 
 /**
  * Reads a grant `cdn.signAssetUrl` signed with `apiKey` for `projectId`, as the CDN reads one
@@ -6760,6 +6768,66 @@ export class MockCalmLensApi {
 
   // ---- Lenses ------------------------------------------------------------------------------
 
+  /**
+   * The refusal for a URL's own transform options, as the CDN gives it: a signature, when given,
+   * must be the API key's for the URL as written; otherwise options beyond the project's unsigned
+   * transforms (its widths and heights, `dpr` 1 to 3 and `format`) need one, unless the request
+   * carries the project's API key. Options no signature could make valid are refused as invalid.
+   */
+  private async checkTransformAuthorized(
+    request: MockRequest,
+    options: Record<string, unknown> | undefined,
+    hasApiKey: boolean,
+  ): Promise<Response | undefined> {
+    if (!options || Object.keys(options).length === 0) return;
+    const { url } = request;
+    const signature = new URL(url).searchParams.get(TRANSFORM_SIGNATURE_PARAM);
+    if (signature !== null) {
+      const [assetSegment = "", resource = "", ...selector] = request.rawSegments.slice(2);
+      const expected = await signTransform(
+        { projectId: this.projectId, assetSegment, resource, selector: selector.join("/") },
+        this.apiKey,
+      );
+      if (signature === expected) return;
+      return this.jsonResponse(
+        403,
+        { code: "transform/signature-invalid", message: "The transform signature is invalid" },
+        url,
+      );
+    }
+    if (hasApiKey) return;
+    const listed = this.projectSettingsValues.unsignedTransforms as
+      | { widths: number[]; heights: number[] }
+      | undefined;
+    const allowance = listed ?? { widths: [...DEFAULT_UNSIGNED_WIDTHS], heights: [] };
+    const allowed = Object.entries(options).every(([key, value]) => {
+      if (key === "width") return allowance.widths.includes(value as number);
+      if (key === "height") return allowance.heights.includes(value as number);
+      if (key === "dpr") return value === 1 || value === 2 || value === 3;
+      return key === "format" && typeof value === "string";
+    });
+    if (allowed) return;
+    const { unknownKeys, invalidKeys } = checkTransformOptions(options);
+    if (unknownKeys.length || invalidKeys.length)
+      return this.jsonResponse(
+        400,
+        {
+          code: "transform-options/invalid",
+          message: `Invalid transform options: ${[...unknownKeys, ...invalidKeys].join(", ")}`,
+        },
+        url,
+      );
+    return this.jsonResponse(
+      403,
+      {
+        code: "transform/signature-required",
+        message:
+          "The URL's transform options go beyond what the project lets unsigned URLs ask for. Sign the URL on your server with one of the project's API keys, or use a lens.",
+      },
+      url,
+    );
+  }
+
   /** Saves each lens in order, like the API: new ones, or a changed definition. */
   private ensureLenses(body: Record<string, unknown>) {
     if (!Array.isArray(body.lenses))
@@ -6972,13 +7040,29 @@ export class MockCalmLensApi {
         url,
       );
     }
+    const hasApiKey = request.headers.get("x-api-key") === this.apiKey;
+    // Like the CDN, a lens must be one of the project's or a built-in one.
+    if (selector.lens && !this.lenses.has(selector.lens) && !BUILT_IN_LENSES.has(selector.lens)) {
+      return this.jsonResponse(
+        404,
+        { code: "lens/not-found", message: "Lens could not be applied" },
+        url,
+      );
+    }
+    // Like the CDN (TransformAuthorization.ts), the URL's own options need a valid signature, the
+    // project's API key or to stay within the project's unsigned transforms.
+    const transformRefusal = await this.checkTransformAuthorized(
+      request,
+      selector.options,
+      hasApiKey,
+    );
+    if (transformRefusal) return transformRefusal;
     const notAvailable = () =>
       this.jsonResponse(
         403,
         { code: "asset/not-available", message: "Asset is not available" },
         url,
       );
-    const hasApiKey = request.headers.get("x-api-key") === this.apiKey;
     const grants = hasApiKey ? this.grants : [];
     const folders = await this.databaseStorage.listFolders(this.projectId);
     const canDownload = () => permits(grants, "assets:download", asset.folderId ?? null, folders);

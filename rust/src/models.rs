@@ -12224,9 +12224,8 @@ impl RemoteUrlRule {
 
 /// The transform options a delivery URL may carry without a signature: these `widths` and
 /// `heights` in pixels before `dpr` (up to 50 unique values each, 1 to 10000), any `dpr` of 1, 2
-/// or 3, and options with a fixed list of values, such as `format`, `fit` and a named `quality`.
-/// Other options need a URL signed with one of the project's API keys. Empty lists require a
-/// signature for every size.
+/// or 3, and any `format`. Other options, such as `fit` or `quality`, need a URL signed with one of
+/// the project's API keys, or a lens. Empty lists require a signature for every size.
 #[cfg_attr(
     feature = "strict-contract",
     macro_rules_attribute::macro_rules_derive(described)

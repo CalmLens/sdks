@@ -2277,9 +2277,8 @@ class RemoteUrlRulePatch(TypedDict, total=False):
 
 class UnsignedTransforms(CalmLensObject):
     """The transform options a delivery URL may carry without a signature: these widths and
-    heights, any ``dpr`` of 1, 2 or 3, and options with a fixed list of values, such as ``format``,
-    ``fit`` and a named ``quality``. Other options need a URL signed with one of the project's API
-    keys."""
+    heights, any ``dpr`` of 1, 2 or 3, and any ``format``. Other options, such as ``fit`` or
+    ``quality``, need a URL signed with one of the project's API keys, or a lens."""
     #: The widths in pixels, before ``dpr``, an unsigned URL may ask for. At most 50, each unique.
     widths: List[int]
     #: The heights in pixels, before ``dpr``, an unsigned URL may ask for. At most 50, each unique.

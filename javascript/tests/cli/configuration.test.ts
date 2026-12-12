@@ -143,6 +143,14 @@ test("the file must name known sections and policies", async () => {
   expect(() => planConfiguration(file, state)).toThrow(ConfigurationError);
 });
 
+test("plan refuses a lens identifier the CDN can't name, saying which lens", () => {
+  expect(() =>
+    parseConfiguration(
+      '{"lenses": {"product-card": {"name": "Card"}, "padded_square": {"name": "Pad"}}}',
+    ),
+  ).toThrow(/"padded_square".*"padded-square"/);
+});
+
 test("the CLI's plan prints the differences and changes nothing", async () => {
   const { buildCli } = await import("./build");
   const { command, cleanup } = await buildCli("node");

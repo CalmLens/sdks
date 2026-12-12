@@ -5,9 +5,8 @@ import java.util.List;
 
 /**
  * The transform options a delivery URL may carry without a signature: these widths and heights,
- * any {@code dpr} of 1, 2 or 3, and options with a fixed list of values, such as {@code format},
- * {@code fit} and a named {@code quality}. Other options need a URL signed with one of the
- * project's API keys.
+ * any {@code dpr} of 1, 2 or 3, and any {@code format}. Other options, such as {@code fit} or
+ * {@code quality}, need a URL signed with one of the project's API keys, or a lens.
  */
 public final class UnsignedTransforms extends CalmLensObject {
   @Required private List<Integer> widths;

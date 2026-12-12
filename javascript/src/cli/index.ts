@@ -88,7 +88,12 @@ const describeError = (error: unknown) => {
         code?: unknown;
         message?: unknown;
       };
-      const at = Array.isArray(path) && path.length ? path.join(".") : "(request)";
+      const at =
+        typeof path === "string" && path
+          ? path
+          : Array.isArray(path) && path.length
+            ? path.join(".")
+            : "(request)";
       return `\n  ${at}: ${typeof message === "string" ? message : ""}${typeof code === "string" ? ` (${code})` : ""}`;
     });
     return `${error.message.replace(/^\[calmlens\] /, "")} (${error.code})${issueLines.join("")}`;
