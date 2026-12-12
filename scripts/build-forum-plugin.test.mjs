@@ -163,6 +163,32 @@ test("the Flarum zip is a Composer package with its admin bundle and scoped pack
   }
 });
 
+test("the NodeBB tarball holds the plugin's runtime files and none of its tests", () => {
+  const root = copy();
+  try {
+    const version = pluginVersion(root, "nodebb");
+    const { zip } = buildPlugin(root, "nodebb", join(root, "out"), `nodebb/v${version}`);
+    assert.equal(zip, join(root, "out", `nodebb-plugin-calmlens-${version}.tgz`));
+    const files = execFileSync("tar", ["-tzf", zip], { encoding: "utf8" }).trim().split("\n");
+    for (const file of [
+      "package.json",
+      "plugin.json",
+      "library.js",
+      "lib/workflow.js",
+      "public/lib/admin.js",
+      "templates/admin/plugins/calmlens.tpl",
+      "LICENSE",
+    ])
+      assert.ok(files.includes(`package/${file}`), file);
+    assert.deepEqual(
+      files.filter((file) => /^package\/(tests|node_modules)\//.test(file)),
+      [],
+    );
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
 test("a tag or a version field naming another version stops the build", () => {
   const root = copy();
   try {

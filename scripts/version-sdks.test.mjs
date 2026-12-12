@@ -52,6 +52,8 @@ test("version synchronization updates every native SDK without changing dependen
     writeFileSync(join(root, "javascript/package.json"), JSON.stringify({ version: "2.3.4" }));
     for (const file of [
       ...["strapi", "ghost", "sanity", "contentful"].map((name) => `${name}/package.json`),
+      "nodebb/package.json",
+      "nodebb/library.js",
       "drupal/calmlens.info.yml",
     ]) {
       mkdirSync(join(root, file, ".."), { recursive: true });
@@ -129,7 +131,11 @@ test("version synchronization updates every native SDK without changing dependen
       readFileSync(join(root, "java/pom.xml"), "utf8"),
       /<artifactId>gson<\/artifactId><version>2.11.0<\/version>/,
     );
-    for (const name of ["strapi", "ghost", "sanity", "contentful"])
+    assert.match(
+      readFileSync(join(root, "nodebb/library.js"), "utf8"),
+      /^const VERSION = "2\.3\.4";$/m,
+    );
+    for (const name of ["strapi", "ghost", "sanity", "contentful", "nodebb"])
       assert.equal(
         JSON.parse(readFileSync(join(root, name, "package.json"), "utf8")).version,
         "2.3.4",

@@ -1,0 +1,50 @@
+{
+  "id": "nodebb-plugin-calmlens",
+  "url": "https://calmlens.com/docs/integrations/nodebb",
+  "hooks": [
+    {
+      "hook": "static:app.load",
+      "method": "load"
+    },
+    {
+      "hook": "filter:admin.header.build",
+      "method": "adminNavigation"
+    },
+    {
+      "hook": "filter:post.shouldQueue",
+      "method": "shouldQueue"
+    },
+    {
+      "hook": "filter:post.create",
+      "method": "postCreate"
+    },
+    {
+      "hook": "action:post.edit",
+      "method": "postEdited"
+    },
+    {
+      "hook": "action:post-queue.save",
+      "method": "queueSaved"
+    },
+    {
+      "hook": "action:post-queue:submitFromQueue",
+      "method": "queueSubmitted"
+    },
+    {
+      "hook": "action:post-queue:removeFromQueue",
+      "method": "queueRemoved"
+    },
+    {
+      "hook": "action:post.restore",
+      "method": "postRestored"
+    },
+    {
+      "hook": "action:posts.purge",
+      "method": "postsPurged"
+    }
+  ],
+  "modules": {
+    "../admin/plugins/calmlens.js": "./public/lib/admin.js"
+  },
+  "templates": "templates"
+}

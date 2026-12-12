@@ -2,9 +2,10 @@ name: Release forum plugins
 
 # The CalmLens forum plugins are released with the SDK each is built on and take its version
 # (scripts/version-sdks.mjs keeps every field that names it on that SDK's version): the Discourse
-# plugin (discourse/) with the Ruby SDK, and the XenForo add-on (xenforo/), phpBB extension
-# (phpbb/) and Flarum extension (flarum/) with the PHP SDK. Each release is a `<plugin>/v<version>` GitHub release in
-# this repository with the plugin's installable zip, which scripts/build-forum-plugin.mjs builds.
+# plugin (discourse/) with the Ruby SDK, the XenForo add-on (xenforo/), phpBB extension (phpbb/) and
+# Flarum extension (flarum/) with the PHP SDK, and the NodeBB plugin (nodebb/) with the JavaScript
+# SDK. Each release is a `<plugin>/v<version>` GitHub release in this repository with the plugin's
+# installable zip (the NodeBB plugin's npm tarball), which scripts/build-forum-plugin.mjs builds.
 #
 # When a merged release plan includes a plugin's SDK and its commit's SDK Tests and SDK examples runs
 # have passed, the tag job tags `<plugin>/v<version>` and dispatches this workflow on that tag. It
@@ -57,6 +58,10 @@ jobs:
         run: node scripts/release-tag.mjs php flarum/v release-forum-plugins.yml --after-checks
         env:
           GH_TOKEN: ${{ github.token }}
+      - name: Tag the NodeBB plugin
+        run: node scripts/release-tag.mjs javascript nodebb/v release-forum-plugins.yml --after-checks
+        env:
+          GH_TOKEN: ${{ github.token }}
 
   build:
     if: github.event_name == 'workflow_dispatch'
@@ -95,7 +100,7 @@ jobs:
           if [[ "$GITHUB_REF" == refs/tags/* ]]; then
             node scripts/build-forum-plugin.mjs "${GITHUB_REF_NAME%%/v*}" "$RUNNER_TEMP/dist" "$GITHUB_REF_NAME"
           else
-            for plugin in discourse xenforo phpbb flarum; do
+            for plugin in discourse xenforo phpbb flarum nodebb; do
               node scripts/build-forum-plugin.mjs "$plugin" "$RUNNER_TEMP/dist"
             done
           fi
@@ -132,6 +137,11 @@ jobs:
               sdk="PHP"
               changelog=php/CHANGELOG.md
               install="Download calmlens-flarum-$VERSION.zip below and install it with Composer from an artifact repository, as https://calmlens.com/docs/integrations/flarum describes." ;;
+            nodebb)
+              title="CalmLens for NodeBB"
+              sdk="JavaScript"
+              changelog=javascript/CHANGELOG.md
+              install="Download nodebb-plugin-calmlens-$VERSION.tgz below, install it in your NodeBB folder with npm install and activate it in the admin panel, as https://calmlens.com/docs/integrations/nodebb describes." ;;
             *) echo "Unknown plugin $plugin" >&2; exit 1 ;;
           esac
           # The SDK changelog's section for this version, without its heading.

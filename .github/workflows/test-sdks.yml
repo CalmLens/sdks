@@ -310,6 +310,24 @@ jobs:
       - name: Tests
         run: composer test
 
+  # The NodeBB plugin, on the published calmlens package.
+  nodebb:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: nodebb
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Install
+        run: npm ci --no-audit --no-fund
+      - name: Check
+        run: npm run check
+      - name: Tests
+        run: npm test
+
   php:
     runs-on: ubuntu-latest
     strategy:

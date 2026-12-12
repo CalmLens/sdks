@@ -1,13 +1,14 @@
 // Builds the installable zip of a forum plugin (discourse/, …) for its GitHub release: the plugin's
 // runtime files in the folder the forum software installs it from, with the licence and, for PHP
 // add-ons, the shared forum logic (forum-php/src) and their Composer packages (installed without
-// dev dependencies). Tests, tooling and dev dependencies are left out. Each plugin is released with
+// dev dependencies). Tests, tooling and dev dependencies are left out. A plugin installed from npm
+// (NodeBB's) is released as its `npm pack` tarball instead. Each plugin is released with
 // the SDK it is built on and takes its version (version-sdks.mjs keeps every field that names it on
 // that SDK's version); a release tag, when passed, must be `<plugin>/v<that version>`.
 //
 //   node scripts/build-forum-plugin.mjs <plugin> <output directory> [<plugin>/v<version>]
 //
-// Prints the zip's path and, on GitHub Actions, writes `version` and `zip` to the step's outputs.
+// Prints the zip's (or tarball's) path and, on GitHub Actions, writes `version` and `zip` to the step's outputs.
 
 import { execFileSync } from "node:child_process";
 import {
@@ -77,6 +78,16 @@ export const PLUGINS = {
     ],
     prepare: (root, target) => installScopedComposerPackages(root, "phpbb", target),
   },
+  nodebb: {
+    sdk: "javascript",
+    name: "nodebb-plugin-calmlens",
+    // An npm package, installed with `npm install`: released as its `npm pack` tarball.
+    pack: true,
+    versionFields: [
+      ["package.json", /"version": "([^"]+)"/],
+      ["library.js", /const VERSION = "([^"]+)";/],
+    ],
+  },
   flarum: {
     sdk: "php",
     name: "calmlens-flarum",
@@ -95,6 +106,20 @@ export const PLUGINS = {
     },
   },
 };
+
+/** Packs an npm package plugin into `<outputDirectory>/<name>-<version>.tgz` and returns its path. */
+function packPlugin(root, plugin, outputDirectory, version) {
+  const spec = PLUGINS[plugin];
+  mkdirSync(outputDirectory, { recursive: true });
+  const tarball = resolve(outputDirectory, `${spec.name}-${version}.tgz`);
+  rmSync(tarball, { force: true });
+  execFileSync(
+    "npm",
+    ["pack", "--ignore-scripts", "--pack-destination", resolve(outputDirectory)],
+    { cwd: join(root, plugin), stdio: ["ignore", "ignore", "inherit"] },
+  );
+  return tarball;
+}
 
 /** Builds the Flarum extension's admin settings bundle into `<target>/js/dist`. */
 function buildFlarumAdmin(root, target) {
@@ -205,6 +230,7 @@ export function buildPlugin(root, plugin, outputDirectory, tag) {
   const version = pluginVersion(root, plugin);
   if (tag !== undefined && tag !== `${plugin}/v${version}`)
     throw new Error(`Tag ${tag} doesn't name ${plugin}'s version ${version}`);
+  if (spec.pack) return { zip: packPlugin(root, plugin, outputDirectory, version), version };
   const staging = mkdtempSync(join(tmpdir(), `calmlens-${plugin}-`));
   try {
     const target = join(staging, spec.folder);

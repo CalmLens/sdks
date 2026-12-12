@@ -33,11 +33,24 @@ const cargoLock = /(\[\[package\]\]\nname = "calmlens"\nversion = ")[^"]+(")/;
 export const companions = {
   // The CMS integrations (strapi/, ghost/, sanity/, contentful/) are released with the JavaScript
   // SDK, as npm package tarballs on a `cms/v<version>` GitHub release (release-cms.yml).
-  javascript: ["strapi", "ghost", "sanity", "contentful"].map((name) => [
-    `${name}/package.json`,
-    /^( {2}"version": ")[^"]+(")/m,
-    `The ${name} integration's version disagrees with the JavaScript SDK version`,
-  ]),
+  javascript: [
+    ...["strapi", "ghost", "sanity", "contentful"].map((name) => [
+      `${name}/package.json`,
+      /^( {2}"version": ")[^"]+(")/m,
+      `The ${name} integration's version disagrees with the JavaScript SDK version`,
+    ]),
+    // The NodeBB plugin (nodebb/) is released with the JavaScript SDK (release-forum-plugins.yml).
+    [
+      "nodebb/package.json",
+      /^( {2}"version": ")[^"]+(")/m,
+      "The NodeBB plugin's version disagrees with the JavaScript SDK version",
+    ],
+    [
+      "nodebb/library.js",
+      /^(const VERSION = ")[^"]+(";)/m,
+      "The NodeBB plugin's version constant disagrees with the JavaScript SDK version",
+    ],
+  ],
   // The WordPress plugin (wordpress/) is released with the PHP SDK, as a zip on its own
   // `wordpress/v<version>` GitHub release (release-wordpress.yml).
   php: [
