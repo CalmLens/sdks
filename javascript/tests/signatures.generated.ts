@@ -128,6 +128,13 @@ export function checkSignatures(client: CalmLensServerClient): void {
   void client.assets.listTimeline({"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4"});
   void client.assets.listTimeline({"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4","cursor":"example"});
   void client.assets.listTimeline({"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4","pageSize":1});
+  void client.assets.classifyFeatures({"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4","features":{"personDetection":{"enabled":true},"faceDetection":{"enabled":true,"ageEstimation":true}}});
+  // @ts-expect-error assets.classifyFeatures requires assetId
+  void client.assets.classifyFeatures({"features":{"personDetection":{"enabled":true},"faceDetection":{"enabled":true,"ageEstimation":true}}});
+  // @ts-expect-error assets.classifyFeatures requires features
+  void client.assets.classifyFeatures({"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4"});
+  void client.assets.classifyFeatures({"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4","features":{"personDetection":{"enabled":true},"faceDetection":{"enabled":true,"ageEstimation":true}}});
+  void client.assets.classifyFeatures({"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4","features":{"personDetection":{"enabled":true},"faceDetection":{"enabled":true,"ageEstimation":true}}});
   void client.assets.retry({"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4"});
   // @ts-expect-error assets.retry requires assetId
   void client.assets.retry({});

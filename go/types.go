@@ -1215,6 +1215,19 @@ type AssetIDOptions struct {
 	Params  `json:"-"`
 }
 
+// DetectionFeatures are the optional analyses available after upload.
+type DetectionFeatures struct {
+	PersonDetection *PersonDetectionFeatureOptions `json:"personDetection,omitempty"`
+	FaceDetection   *FaceDetectionFeatureOptions   `json:"faceDetection,omitempty"`
+}
+
+// ClassifyFeaturesOptions requests person detection, face detection or both.
+type ClassifyFeaturesOptions struct {
+	AssetID  string            `json:"assetId"`
+	Features DetectionFeatures `json:"features"`
+	Params   `json:"-"`
+}
+
 // DeleteAssetOptions identifies the asset AssetsService.Delete deletes.
 type DeleteAssetOptions struct {
 	AssetID string

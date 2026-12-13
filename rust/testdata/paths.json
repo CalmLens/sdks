@@ -65,6 +65,22 @@
       "error": "sdk/invalid-argument"
     },
     {
+      "operation": "assets.classifyFeatures",
+      "options": {
+        "assetId": "..",
+        "features": {
+          "personDetection": {
+            "enabled": true
+          },
+          "faceDetection": {
+            "enabled": true,
+            "ageEstimation": true
+          }
+        }
+      },
+      "error": "sdk/invalid-argument"
+    },
+    {
       "operation": "assets.retry",
       "options": {
         "assetId": ".."

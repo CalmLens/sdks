@@ -16,6 +16,7 @@ final class OptionKeys
     public const KEYS = [
         'assets.batch' => ['assetIds', 'folderId', 'metadata', 'operation', 'tags'],
         'assets.classify' => ['authorId', 'content', 'context', 'externalId', 'externalUrl', 'folderId', 'isFinal', 'metadata', 'name', 'overwrite', 'parentId', 'part', 'processingOptions', 'siteId', 'sizeInBytes', 'tags', 'totalSizeInBytes', 'type', 'uploaderId', 'url', 'visibility'],
+        'assets.classifyFeatures' => ['assetId', 'features'],
         'assets.completeBundle' => ['assetId'],
         'assets.create' => ['authorId', 'content', 'context', 'externalId', 'externalUrl', 'folderId', 'isFinal', 'metadata', 'name', 'overwrite', 'parentId', 'part', 'processingOptions', 'siteId', 'sizeInBytes', 'tags', 'totalSizeInBytes', 'type', 'uploaderId', 'url', 'visibility'],
         'assets.decide' => ['assetId', 'categories', 'confirmPurge', 'decision', 'note'],

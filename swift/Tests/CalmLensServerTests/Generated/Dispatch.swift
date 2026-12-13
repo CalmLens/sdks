@@ -123,6 +123,11 @@ func dispatchGenerated(
       let assetId = try take(&rest, "assetId")
       let options = try decodeOptions(AssetsMoveOptions.self, rest)
       return returned(try await client.assets.move(assetId, options, requestOptions: requestOptions))
+    case "assets.classifyFeatures":
+      var rest = args
+      let assetId = try take(&rest, "assetId")
+      let options = try decodeOptions(AssetsClassifyFeaturesOptions.self, rest)
+      return returned(try await client.assets.classifyFeatures(assetId, options, requestOptions: requestOptions))
     case "assets.retry":
       var rest = args
       let assetId = try take(&rest, "assetId")

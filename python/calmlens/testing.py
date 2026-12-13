@@ -1022,7 +1022,7 @@ _OPERATIONS = frozenset({
     "assets.waitForDecision", "assets.update",
     "assets.listChildren", "assets.iterateChildren", "assets.findSimilar", "assets.listTimeline", "assets.iterateTimeline", "assets.create",
     "assets.classify", "assets.uploadPart",
-    "assets.move", "assets.retry", "assets.completeBundle", "assets.decide", "assets.requestReview",
+    "assets.move", "assets.classifyFeatures", "assets.retry", "assets.completeBundle", "assets.decide", "assets.requestReview",
     "assets.removeContent", "assets.delete", "assets.restore", "assets.listVersions", "assets.iterateVersions",
     "assets.rollback", "assets.batch", "text.classify", "cdn.serve", "cdn.getAssetInfo", "events.list",
     "events.pages", "events.retrieveAsset", "folders.list", "folders.iterate", "folders.retrieve", "folders.create", "folders.update",
@@ -2807,7 +2807,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 "versions": ["assets.listVersions", "assets.iterateVersions"],
                 "children": ["assets.listChildren", "assets.iterateChildren"],
                 "similar": ["assets.findSimilar"], "part": ["assets.uploadPart"], "move": ["assets.move"],
-                "retry": ["assets.retry"], "complete": ["assets.completeBundle"],
+                "classify-features": ["assets.classifyFeatures"], "retry": ["assets.retry"], "complete": ["assets.completeBundle"],
                 "decision": ["assets.decide"], "review-requests": ["assets.requestReview"]}.get(suffix, [])
 
     def _serve(self, request: TransportRequest, timeout: float) -> _Response:
@@ -4017,6 +4017,17 @@ class MockCalmLensServerClient(CalmLensServerClient):
             return self._wait_for_decision(asset, query)
         if suffix == "complete" and method == "POST":
             return self._complete_bundle(asset, now)
+        if suffix == "classify-features":
+            result = asset["classification"]
+            features = body.get("features", {})
+            if asset["type"] != "image" or result["status"] != "completed" or not features:
+                raise _Failure(error_codes.VALIDATION_INVALID_REQUEST)
+            if asset["content"]["status"] != "stored":
+                raise _Failure(error_codes.ASSET_CONTENT_UNAVAILABLE)
+            for key, field in (("personDetection", "people"), ("faceDetection", "faces")):
+                if features.get(key, {}).get("enabled") and (result.get(key) or {}).get("status") != "evaluated":
+                    result[key] = {"status": "evaluated", field: []}
+            return asset
         if suffix == "retry":
             if asset["classification"]["status"] != "failed" or \
                     asset["classification"]["moderation"]["decision"] != None:

@@ -166,6 +166,7 @@ fn invoke_operation<'a>(
         }
         "assets.requestReview" => call!(client.assets().request_review(input(options)?)),
         "assets.update" => call!(client.assets().update(input(options)?)),
+        "assets.classifyFeatures" => call!(client.assets().classify_features(input(options)?)),
         "assets.retry" => call!(client.assets().retry(input(options)?)),
         "assets.completeBundle" => call!(client.assets().complete_bundle(input(options)?)),
         "assets.createBundle" => call!(client.assets().create_bundle(input(options)?)),

@@ -51,6 +51,7 @@ import type {
   CalmLensServerClientOptions,
   CdnAssetUrlOptions,
   CdnServeOptions,
+  ClassifyFeaturesOptions,
   ClassifyTextOptions,
   Comment,
   CommentIdOptions,
@@ -862,6 +863,21 @@ export default class CalmLensServerClient {
           {
             body: { folderId },
           },
+        );
+      },
+
+      /** Adds missing person and face detection results to a stored image. */
+      classifyFeatures: async (
+        options: ClassifyFeaturesOptions,
+        requestOptions?: RequestOptions,
+      ): Promise<CalmLensResponse<Asset>> => {
+        const { assetId, features } = checked("assets.classifyFeatures", options);
+        return this.#send(
+          "assets.classifyFeatures",
+          requestOptions,
+          "POST",
+          `/assets/${requireId(assetId, "Asset ID")}/classify-features`,
+          { body: { features } },
         );
       },
 

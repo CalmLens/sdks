@@ -3010,7 +3010,65 @@ impl Responded for AssetReviewRequest {
     }
 }
 
-/// Moves an asset to a folder, or to the project root with `folder_id: None`.
+/// Person and face detection requests for a retained image.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DetectionFeatures {
+    /// Locate people.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub person_detection: Option<FeatureOptions>,
+    /// Locate faces.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub face_detection: Option<FaceDetectionOptions>,
+}
+
+impl DetectionFeatures {
+    /// Start a request.
+    pub fn new() -> Self {
+        Self::default()
+    }
+    /// Set person detection.
+    pub fn person_detection(mut self, value: FeatureOptions) -> Self {
+        self.person_detection = Some(value);
+        self
+    }
+    /// Set face detection.
+    pub fn face_detection(mut self, value: FaceDetectionOptions) -> Self {
+        self.face_detection = Some(value);
+        self
+    }
+}
+
+/// Add missing detections to a retained image.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct ClassifyFeatures {
+    /// Stored image to process.
+    #[serde(skip_serializing)]
+    pub asset_id: String,
+    /// Person detection, face detection or both.
+    pub features: DetectionFeatures,
+}
+impl ClassifyFeatures {
+    /// Request missing detections without repeating moderation.
+    pub fn new(asset_id: impl Into<String>, features: DetectionFeatures) -> Self {
+        Self {
+            asset_id: asset_id.into(),
+            features,
+        }
+    }
+}
+
+/// Moves an asset.
 #[cfg_attr(
     feature = "strict-contract",
     macro_rules_attribute::macro_rules_derive(described)

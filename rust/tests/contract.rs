@@ -2102,6 +2102,7 @@ fn references() -> BTreeSet<&'static str> {
         "assets().rollback" => ServerClient::assets, AssetsClient::rollback;
         "assets().move_asset" => ServerClient::assets, AssetsClient::move_asset;
         "assets().batch" => ServerClient::assets, AssetsClient::batch;
+        "assets().classify_features" => ServerClient::assets, AssetsClient::classify_features;
         "assets().retry" => ServerClient::assets, AssetsClient::retry;
         "assets().complete_bundle" => ServerClient::assets, AssetsClient::complete_bundle;
         "assets().create_bundle" => ServerClient::assets, AssetsClient::create_bundle;

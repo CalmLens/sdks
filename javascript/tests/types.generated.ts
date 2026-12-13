@@ -154,6 +154,13 @@ type T_assets_move___schema0 =
   | null
   | T_assets_move___schema0[]
   | { [key: string]: T_assets_move___schema0 };
+type T_assets_classifyFeatures___schema0 =
+  | string
+  | number
+  | boolean
+  | null
+  | T_assets_classifyFeatures___schema0[]
+  | { [key: string]: T_assets_classifyFeatures___schema0 };
 type T_assets_retry___schema0 =
   | string
   | number
@@ -2415,6 +2422,65 @@ export function checkTypes(): void {
         sequence: number;
       },
       "assets.move result $"
+    >
+  >();
+  noMismatches<
+    InputDifferences<
+      Options<CalmLensServerClient["assets"]["classifyFeatures"]>,
+      {
+        assetId: string;
+        features: {
+          personDetection?: { enabled: boolean } | null;
+          faceDetection?: { enabled: boolean; ageEstimation?: boolean } | null;
+        };
+      },
+      "assets.classifyFeatures options $"
+    >
+  >();
+  noMismatches<
+    Differences<
+      Result<CalmLensServerClient["assets"]["classifyFeatures"]>,
+      {
+        id: string;
+        projectId: string;
+        parentId?: string | null;
+        folderId?: string | null;
+        uploaderId?: string | null;
+        trashedAt?: number | null;
+        versionExternalId?: string | null;
+        previousAssetId?: string | null;
+        replacedByAssetId?: string | null;
+        createdAt: number;
+        updatedAt?: number;
+        type:
+          | "image"
+          | "video"
+          | "audio"
+          | "plaintext-document"
+          | "multimedia-document"
+          | "website"
+          | "file"
+          | "bundle";
+        name: string;
+        externalId?: string | null;
+        externalUrl?: string | null;
+        authorId?: string | null;
+        context?: T_shared_2 | null;
+        parentPages: number[];
+        metadata: { id: string; value: T_assets_classifyFeatures___schema0 }[];
+        tags: string[];
+        autoTags: string[];
+        altText: string | null;
+        autoTaggingStatus: ("pending" | "done" | "skipped" | "failed") | null;
+        visibility: "public" | "private";
+        bundle: { status: "open" | "completed" | "expired"; expiresAt: number } | null;
+        upload: T_shared_3;
+        classification: T_shared_4;
+        content: T_shared_43;
+        author?: T_shared_51;
+        sequence: number;
+      },
+      "assets.classifyFeatures result $"
     >
   >();
   noMismatches<

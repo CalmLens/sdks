@@ -178,7 +178,7 @@ final class MockServerClient
     public const OPERATIONS = ['assets.list', 'assets.each', 'assets.search', 'assets.retrieve', 'assets.retrieveByExternalId',
         'assets.waitForDecision', 'assets.update',
         'assets.listChildren', 'assets.eachChild', 'assets.findSimilar', 'assets.listTimeline', 'assets.eachTimelineSegment', 'assets.create', 'assets.classify',
-        'assets.uploadPart', 'assets.move', 'assets.retry', 'assets.completeBundle', 'assets.decide', 'assets.requestReview', 'assets.removeContent', 'assets.delete',
+        'assets.uploadPart', 'assets.move', 'assets.classifyFeatures', 'assets.retry', 'assets.completeBundle', 'assets.decide', 'assets.requestReview', 'assets.removeContent', 'assets.delete',
         'assets.restore', 'assets.rollback', 'assets.listVersions', 'assets.eachVersion', 'assets.batch', 'text.classify', 'cdn.serve', 'cdn.getAssetInfo', 'events.list', 'events.retrieveAsset', 'folders.list', 'folders.each',
         'folders.retrieve', 'folders.create', 'folders.update', 'folders.delete', 'folders.move', 'authors.list',
         'authors.retrieve', 'authors.listSignals', 'authors.update', 'authors.delete', 'authors.export', 'authors.deleteAvatar', 'authors.updateProfile', 'authors.endSessions', 'sites.list', 'sites.each', 'sites.create', 'sites.retrieve',
@@ -1125,7 +1125,7 @@ final class MockServerClient
             return $name[$method . ' ' . $suffix] ?? [];
         }
         $names = ['GET ' => 'retrieve', 'PATCH ' => 'update', 'DELETE ' => 'delete', 'POST move' => 'move',
-            'GET children' => 'listChildren', 'GET versions' => 'listVersions', 'POST restore' => 'restore', 'POST rollback' => 'rollback', 'GET similar' => 'findSimilar', 'DELETE content' => 'removeContent', 'POST retry' => 'retry',
+            'GET children' => 'listChildren', 'GET versions' => 'listVersions', 'POST restore' => 'restore', 'POST rollback' => 'rollback', 'GET similar' => 'findSimilar', 'DELETE content' => 'removeContent', 'POST classify-features' => 'classifyFeatures', 'POST retry' => 'retry',
             'POST complete' => 'completeBundle', 'POST decision' => 'decide', 'POST review-requests' => 'requestReview', 'POST part' => 'uploadPart'];
         $name = $names[$method . ' ' . $suffix] ?? null;
         if ($name === null || !in_array($resource, ['assets', 'folders'], true)) {
@@ -1634,6 +1634,20 @@ final class MockServerClient
                 return $this->listVersions($asset, $query);
             case 'DELETE content':
                 return $this->requestedRemoval($asset);
+            case 'POST classify-features':
+                if ($asset['type'] !== 'image' || $asset['classification']['status'] !== 'completed' || empty($json['features'])) {
+                    self::fail(ErrorCodes::VALIDATION_INVALID_REQUEST);
+                }
+                if ($asset['content']['status'] !== 'stored') {
+                    self::fail(ErrorCodes::ASSET_CONTENT_UNAVAILABLE);
+                }
+                foreach (['personDetection' => 'people', 'faceDetection' => 'faces'] as $key => $field) {
+                    if (($json['features'][$key]['enabled'] ?? false) && ($asset['classification'][$key]['status'] ?? null) !== 'evaluated') {
+                        $asset['classification'][$key] = ['status' => 'evaluated', $field => []];
+                    }
+                }
+                $this->assets[$id] = $asset;
+                return $asset;
             case 'POST retry':
                 if ($asset['classification']['status'] !== 'failed' || $asset['classification']['moderation']['decision'] !== null) {
                     self::fail(ErrorCodes::ASSET_NOT_RETRYABLE);

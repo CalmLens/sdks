@@ -325,6 +325,8 @@ blocking_methods!(AssetsClient => assets {
     fn wait_for_decision(options: WaitForDecision) -> Result<Asset>;
     /// See [`crate::AssetsClient::update`].
     fn update(options: UpdateAsset) -> Result<Asset>;
+    /// See [`crate::AssetsClient::classify_features`].
+    fn classify_features(options: ClassifyFeatures) -> Result<Asset>;
     /// See [`crate::AssetsClient::retry`].
     fn retry(options: AssetId) -> Result<Asset>;
     /// See [`crate::AssetsClient::complete_bundle`].

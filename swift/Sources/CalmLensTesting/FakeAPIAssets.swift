@@ -1276,6 +1276,19 @@ extension FakeAPI {
     case ("DELETE", "content"): return .json(removeContent(item))
     case ("GET", "children"): return .json(try page(projectAssets().filter { $0["parentId"].string == id }, query, id))
     case ("GET", "similar"): return .json(try findSimilar(query))
+    case ("POST", "classify-features"):
+      let results = item["classification"]
+      guard item["type"].string == "image", results["status"].string == "completed",
+            json["features"]["personDetection"]["enabled"].bool == true || json["features"]["faceDetection"]["enabled"].bool == true else {
+        try fail(ErrorCodes.validationInvalidRequest)
+      }
+      if item["content"]["status"].string != "stored" { try fail(ErrorCodes.assetContentUnavailable) }
+      for (key, field) in [("personDetection", "people"), ("faceDetection", "faces")] {
+        if json["features"][key]["enabled"].bool == true && results[key]["status"].string != "evaluated" {
+          results[key] = ["status": "evaluated", field: []]
+        }
+      }
+      return .json(item)
     case ("POST", "retry"): return .json(try retryAsset(item))
     case ("POST", "complete"): return .json(try completeBundle(item))
     case ("POST", "decision"): return .json(try decideRequest(item, json))

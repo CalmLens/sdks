@@ -857,6 +857,12 @@ export type RequestAssetReviewOptions = { assetId: string } & PostAssetReviewReq
 
 export type { AssetReviewRequest };
 
+/** Add missing detections to a stored image without repeating moderation. */
+export interface ClassifyFeaturesOptions {
+  assetId: string;
+  features: Pick<ProcessingFeatures, "personDetection" | "faceDetection">;
+}
+
 export interface RetryAssetOptions {
   assetId: string;
 }

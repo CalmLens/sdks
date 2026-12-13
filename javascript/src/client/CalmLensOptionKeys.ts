@@ -5,6 +5,7 @@
 export const SERVER_OPTION_KEYS: Readonly<Record<string, readonly string[]>> = {
   "assets.batch": ["assetIds", "folderId", "metadata", "operation", "tags"],
   "assets.classify": ["authorId", "content", "context", "externalId", "externalUrl", "folderId", "isFinal", "metadata", "name", "overwrite", "parentId", "part", "processingOptions", "sizeInBytes", "tags", "totalSizeInBytes", "type", "uploaderId", "url", "visibility"],
+  "assets.classifyFeatures": ["assetId", "features"],
   "assets.completeBundle": ["assetId"],
   "assets.create": ["authorId", "content", "context", "externalId", "externalUrl", "folderId", "isFinal", "metadata", "name", "overwrite", "parentId", "part", "processingOptions", "sizeInBytes", "tags", "totalSizeInBytes", "type", "uploaderId", "url", "visibility"],
   "assets.decide": ["assetId", "categories", "confirmPurge", "decision", "note"],

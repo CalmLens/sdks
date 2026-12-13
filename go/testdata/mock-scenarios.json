@@ -301,6 +301,78 @@
       ]
     },
     {
+      "name": "classifyFeatures adds detections to a retained image and preserves the decision",
+      "mock": {},
+      "steps": [
+        {
+          "operation": "assets.classify",
+          "args": {
+            "name": "photo.png",
+            "content": {
+              "base64": "aGVsbG8=",
+              "type": "image/png"
+            },
+            "processingOptions": {
+              "retainContent": true,
+              "features": {
+                "faceDetection": {
+                  "enabled": true
+                }
+              }
+            }
+          },
+          "save": "photo",
+          "expect": {
+            "httpStatus": 200
+          }
+        },
+        {
+          "operation": "assets.classifyFeatures",
+          "args": {
+            "assetId": {
+              "$ref": "photo.id"
+            },
+            "features": {
+              "personDetection": {
+                "enabled": true
+              }
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "classification.personDetection": {
+                "status": "evaluated",
+                "people": []
+              }
+            }
+          }
+        },
+        {
+          "operation": "assets.retrieve",
+          "args": {
+            "assetId": {
+              "$ref": "photo.id"
+            }
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "classification.personDetection": {
+                "status": "evaluated",
+                "people": []
+              },
+              "classification.faceDetection": {
+                "status": "evaluated",
+                "faces": []
+              },
+              "classification.moderation.decision": "allowed"
+            }
+          }
+        }
+      ]
+    },
+    {
       "name": "a decided upload reports the person and face detection it turned on, and no test input",
       "mock": {},
       "steps": [
@@ -21309,6 +21381,13 @@
           "args": {
             "failure": "transport-error",
             "operation": "assets.move"
+          }
+        },
+        {
+          "operation": "mock.failNext",
+          "args": {
+            "failure": "transport-error",
+            "operation": "assets.classifyFeatures"
           }
         },
         {

@@ -320,6 +320,18 @@ final class Assets extends Resource
     }
 
     /**
+     * Run missing person or face detection on a stored image.
+     * @param array{assetId: string, features: array{personDetection?: array{enabled: bool}|null, faceDetection?: array{enabled: bool, ageEstimation?: bool}|null}} $params
+     * @param RequestOptions $requestOptions
+     */
+    public function classifyFeatures(array $params, array $requestOptions = []): Asset
+    {
+        [$api, $request] = $this->split($params, __FUNCTION__, $requestOptions);
+        $path = $this->path($api, 'assets', 'assetId') . '/classify-features';
+        return $this->model(Asset::class, $this->session->request('POST', $path, body: (object) $api, options: $request));
+    }
+
+    /**
      * @param array{assetId: string} $params
      * @param RequestOptions $requestOptions
      * @return Asset

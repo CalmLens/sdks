@@ -2386,6 +2386,26 @@ public final class CalmLensServerClient implements AutoCloseable {
       return c.decode(c.json("PATCH", "/assets/" + id(assetId), null, encode(required(params))), Asset.class);
     }
 
+    /** Run missing person or face detection on an existing image.
+     * @param assetId the stored image
+     * @param params detections to add
+     * @return the updated asset
+     */
+    public Asset classifyFeatures(String assetId, AssetClassifyFeaturesParams params) {
+      return classifyFeatures(assetId, params, null);
+    }
+
+    /** Run missing person or face detection on an existing image.
+     * @param assetId the stored image
+     * @param params detections to add
+     * @param requestOptions options for the call
+     * @return the updated asset
+     */
+    public Asset classifyFeatures(String assetId, AssetClassifyFeaturesParams params, @Nullable RequestOptions requestOptions) {
+      CalmLensServerClient c = with(requestOptions, "assets.classifyFeatures");
+      return c.decode(c.json("POST", "/assets/" + id(assetId) + "/classify-features", null, encode(required(params))), Asset.class);
+    }
+
     /**
      * Processes an asset whose {@code classification.status} is {@code failed} again; its
      * moderation decision returns to null. Its content must still be held.

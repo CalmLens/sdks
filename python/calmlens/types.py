@@ -68,7 +68,7 @@ __all__ = [
     "ProjectSettingsResource", "MetadataFieldType", "MetadataFieldIcon", "MetadataField", "MetadataFieldDefinition", "MetadataFieldsResource",
     "AiGeneratedDetectionFeatureParams", "CategoryPolicySettingsParams", "CategorySettingsParams", "FaceDetectionFeatureParams", "LinkDetectionFeatureParams",
     "MetadataItemParams", "ModerationContextItemParams", "ModerationContextParams", "OcrFeatureParams", "PersonDetectionFeatureParams",
-    "PolicyRuleSnapshotParams", "PolicySettingsParams", "ProcessingFeaturesParams", "ProcessingParams", "RemoteUrlRuleParams", "RemoteUrlRulePatch", "StreamingFeatureParams",
+    "PolicyRuleSnapshotParams", "PolicySettingsParams", "DetectionFeaturesParams", "ProcessingFeaturesParams", "ProcessingParams", "RemoteUrlRuleParams", "RemoteUrlRulePatch", "StreamingFeatureParams",
 ]
 
 # ---- Enum-like values -----------------------------------------------------------------------
@@ -432,6 +432,12 @@ class ProcessingFeatures(CalmLensObject):
     ai_generated_detection: Optional[AiGeneratedDetectionFeatureOptions]
     streaming: Optional[StreamingFeatureOptions]
     auto_tagging: Optional[AutoTaggingFeatureOptions]
+
+
+class DetectionFeaturesParams(TypedDict, total=False):
+    """Detections available after upload."""
+    person_detection: Optional[PersonDetectionFeatureParams]
+    face_detection: Optional[FaceDetectionFeatureParams]
 
 
 class ProcessingFeaturesParams(TypedDict, total=False):

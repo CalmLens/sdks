@@ -97,6 +97,7 @@ export type {
   CdnResource,
   CdnServeOptions,
   CdnTransform,
+  ClassifyFeaturesOptions,
   ClassifyTextOptions,
   ClientRequestDefaults,
   Comment,

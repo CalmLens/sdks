@@ -185,6 +185,11 @@ class AsyncAssets:
         """Like :meth:`calmlens.client.Assets.move`, awaitable."""
         return await _run(lambda: self._sync.move(asset_id=asset_id, folder_id=folder_id, options=options))
 
+    async def classify_features(self, *, asset_id: str, features: DetectionFeaturesParams,
+                                options: RequestOptions | None = None) -> Asset:
+        """Run missing person or face detection on a stored image."""
+        return await _run(lambda: self._sync.classify_features(asset_id=asset_id, features=features, options=options))
+
     async def retry(self, *, asset_id: str, options: RequestOptions | None = None) -> Asset:
         """Like :meth:`calmlens.client.Assets.retry`, awaitable."""
         return await _run(lambda: self._sync.retry(asset_id=asset_id, options=options))

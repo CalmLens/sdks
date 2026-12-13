@@ -1831,6 +1831,8 @@ func operationsOf(method string, parts []string, q url.Values, body calmlens.JSO
 		return []string{"assets.decide"}
 	case suffix == "review-requests":
 		return []string{"assets.requestReview"}
+	case suffix == "classify-features":
+		return []string{"assets.classifyFeatures"}
 	case suffix == "retry", suffix == "move":
 		return []string{"assets." + suffix}
 	case suffix == "complete":
@@ -1851,7 +1853,7 @@ var mockOperations = []string{
 	"assets.update", "assets.listChildren", "assets.iterateChildren", "assets.listVersions",
 	"assets.iterateVersions", "assets.restore", "assets.rollback", "assets.findSimilar", "assets.listTimeline",
 	"assets.iterateTimeline", "assets.create", "assets.classify", "assets.uploadPart", "assets.move",
-	"assets.retry", "assets.completeBundle", "assets.decide", "assets.requestReview", "assets.removeContent", "assets.delete",
+	"assets.classifyFeatures", "assets.retry", "assets.completeBundle", "assets.decide", "assets.requestReview", "assets.removeContent", "assets.delete",
 	"assets.batch", "text.classify", "cdn.serve", "cdn.getAssetInfo",
 	"events.list", "events.pages", "events.retrieveAsset", "folders.list", "folders.iterate", "folders.retrieve",
 	"folders.create", "folders.update", "folders.delete", "folders.move", "authors.list",
@@ -4472,6 +4474,20 @@ func (m *MockServerClient) assetRoute(method, id, suffix string, body calmlens.J
 		return m.page(func(child calmlens.JSON) bool { return child["parentId"] == id }, q, "children:"+id)
 	case method == "GET" && suffix == "similar":
 		return findSimilar(q)
+	case method == "POST" && suffix == "classify-features":
+		result := section(a, "classification")
+		features := asJSON(body["features"])
+		if a["type"] != "image" || result["status"] != "completed" || len(features) == 0 {
+			return nil, fail(calmlens.CodeValidationInvalidRequest)
+		}
+		if section(a, "content")["status"] != "stored" {
+			return nil, fail(calmlens.CodeAssetContentUnavailable)
+		}
+		for key, field := range map[string]string{"faceDetection": "faces", "personDetection": "people"} {
+			if asJSON(features[key])["enabled"] == true && asJSON(result[key])["status"] != "evaluated" {
+				result[key] = calmlens.JSON{"status": "evaluated", field: []any{}}
+			}
+		}
 	case method == "POST" && suffix == "retry":
 		classification := section(a, "classification")
 		if text(classification["status"]) != string(calmlens.ClassificationStatusFailed) || section(classification, "moderation")["decision"] != nil {

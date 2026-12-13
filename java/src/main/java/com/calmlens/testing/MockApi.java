@@ -297,7 +297,7 @@ final class MockApi {
   static final Set<String> OPERATIONS = Set.of(
       "assets.list", "assets.iterate", "assets.search", "assets.retrieve", "assets.waitForDecision", "assets.update",
       "assets.listChildren", "assets.iterateChildren", "assets.findSimilar", "assets.listTimeline", "assets.iterateTimeline", "assets.create",
-      "assets.classify", "assets.uploadPart", "assets.move", "assets.retry", "assets.completeBundle", "assets.decide", "assets.requestReview",
+      "assets.classify", "assets.uploadPart", "assets.move", "assets.classifyFeatures", "assets.retry", "assets.completeBundle", "assets.decide", "assets.requestReview",
       "assets.retrieveByExternalId", "assets.removeContent", "assets.restore", "assets.rollback", "assets.listVersions", "assets.iterateVersions",
       "assets.delete", "assets.batch", "text.classify", "cdn.serve", "cdn.getAssetInfo", "events.list", "events.pages", "events.retrieveAsset",
       "folders.list", "folders.iterate", "folders.retrieve", "folders.create", "folders.update", "folders.delete", "folders.move",
@@ -443,6 +443,7 @@ final class MockApi {
       case "assets POST restore" -> Set.of("assets.restore");
       case "assets POST rollback" -> Set.of("assets.rollback");
       case "assets DELETE content" -> Set.of("assets.removeContent");
+      case "assets POST classify-features" -> Set.of("assets.classifyFeatures");
       case "assets POST retry" -> Set.of("assets.retry");
       case "assets POST complete" -> Set.of("assets.completeBundle");
       case "assets POST decision" -> Set.of("assets.decide");
@@ -3250,6 +3251,22 @@ final class MockApi {
         return deleted;
       }
       case "DELETE content": return removeContent(asset, now, API_KEY_ACTOR, null, "requested");
+      case "POST classify-features": {
+        JsonObject result = asset.getAsJsonObject("classification");
+        JsonObject features = body.getAsJsonObject("features");
+        if (!"image".equals(str(asset,"type")) || !"completed".equals(str(result,"status")) || features == null || features.size() == 0)
+          throw new Failure(ErrorCodes.VALIDATION_INVALID_REQUEST);
+        if (!"stored".equals(str(asset.getAsJsonObject("content"),"status"))) throw new Failure(ErrorCodes.ASSET_CONTENT_UNAVAILABLE);
+        for (String key : List.of("personDetection","faceDetection")) {
+          if (!features.has(key) || !features.getAsJsonObject(key).get("enabled").getAsBoolean()) continue;
+          if (result.has(key) && result.get(key).isJsonObject() && "evaluated".equals(str(result.getAsJsonObject(key),"status"))) continue;
+          JsonObject detected = new JsonObject();
+          detected.addProperty("status","evaluated");
+          detected.add(key.equals("personDetection") ? "people" : "faces", new JsonArray());
+          result.add(key, detected);
+        }
+        return asset;
+      }
       case "POST retry":
         if (!"failed".equals(str(asset.getAsJsonObject("classification"), "status"))
             || !path(asset, "classification.moderation.decision").isJsonNull())

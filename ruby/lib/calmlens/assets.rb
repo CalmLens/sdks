@@ -198,6 +198,14 @@ module CalmLens
       end
     end
 
+    # Run missing person or face detection on a stored image.
+    # @return [Asset]
+    def classify_features(asset_id, **options)
+      call(with_ids(options, asset_id: asset_id), __method__) do |api, request|
+        build(Asset, request('POST', "#{asset_path(api)}/classify-features", body: without(api, 'assetId'), request_options: request))
+      end
+    end
+
     # Processes an asset whose `classification.status` is `failed` again.
     # @param asset_id [String]
     # @return [Asset]

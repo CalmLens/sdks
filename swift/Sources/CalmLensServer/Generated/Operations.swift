@@ -160,6 +160,15 @@ extension CalmLensServerClient.Assets {
       requestOptions: requestOptions)
   }
 
+  /// Run missing person or face detection on a stored image after classification. Set enabled to true for each requested feature. Returns the updated asset without changing its moderation decision. Completed features are reused without another charge. Request age estimation the first time you run face detection.
+  /// `POST /assets/:assetId/classify-features`
+  public func classifyFeatures(_ assetId: String, _ options: AssetsClassifyFeaturesOptions, requestOptions: RequestOptions = .init()) async throws -> Asset {
+    try await client.send(
+      "assets.classifyFeatures", method: "POST", path: "/assets/\(try PathSegment.encode(assetId))/classify-features",
+      options: options, query: [], body: true,
+      requestOptions: requestOptions)
+  }
+
   /// Process an asset whose `classification.status` is `failed` again. It returns to `processing` and is moderated like a new upload. The moderation decision must still be pending and the asset must not be under a safety hold. Processing needs available file content, inline text, or an eligible website URL to load again.
   /// `POST /assets/:assetId/retry`
   public func retry(_ assetId: String, requestOptions: RequestOptions = .init()) async throws -> Asset {

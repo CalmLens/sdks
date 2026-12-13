@@ -457,6 +457,8 @@ func invoke(t *testing.T, ctx context.Context, c *ServerClient, operation string
 			options.ExpiresIn = int(expiresIn)
 		}
 		return one(c.CDN.SignAssetURL(options))
+	case "assets.classifyFeatures":
+		return one(c.Assets.ClassifyFeatures(ctx, into[ClassifyFeaturesOptions](t, args)))
 	case "assets.retry":
 		return one(c.Assets.Retry(ctx, into[AssetIDOptions](t, args)))
 	case "assets.completeBundle":

@@ -371,6 +371,31 @@ public struct AssetsBatchOptions: CalmLensModel {
   }
 }
 
+/// The options of `assets.classifyFeatures`.
+public struct AssetsClassifyFeaturesOptions: CalmLensModel {
+  public var features: AssetsClassifyFeaturesOptions.Features
+  /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
+  public var additionalFields: [String: JSONValue] = [:]
+
+  public init(features: AssetsClassifyFeaturesOptions.Features) {
+    self.features = features
+  }
+
+  public static let knownKeys: Set<String> = ["features"]
+
+  public init(from decoder: any Decoder) throws {
+    let container = try decoder.container(keyedBy: JSONKey.self)
+    self.features = try container.decode(AssetsClassifyFeaturesOptions.Features.self, forKey: "features")
+    self.additionalFields = try container.unknownFields(known: Self.knownKeys)
+  }
+
+  public func encode(to encoder: any Encoder) throws {
+    var container = encoder.container(keyedBy: JSONKey.self)
+    try container.encode(self.features, forKey: "features")
+    try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
+  }
+}
+
 /// The options of `assets.create`.
 public struct AssetsCreateOptions: CalmLensModel {
   public var type: AssetsCreateOptions.AssetsCreateOptionsType?
@@ -5636,6 +5661,36 @@ extension AssetsBatchOptions {
   }
 }
 
+extension AssetsClassifyFeaturesOptions {
+  public struct Features: CalmLensModel {
+    public var personDetection: Nullable<AssetsClassifyFeaturesOptions.Features.PersonDetection>?
+    public var faceDetection: Nullable<AssetsClassifyFeaturesOptions.Features.FaceDetection>?
+    /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
+    public var additionalFields: [String: JSONValue] = [:]
+
+    public init(personDetection: Nullable<AssetsClassifyFeaturesOptions.Features.PersonDetection>? = nil, faceDetection: Nullable<AssetsClassifyFeaturesOptions.Features.FaceDetection>? = nil) {
+      self.personDetection = personDetection
+      self.faceDetection = faceDetection
+    }
+
+    public static let knownKeys: Set<String> = ["personDetection", "faceDetection"]
+
+    public init(from decoder: any Decoder) throws {
+      let container = try decoder.container(keyedBy: JSONKey.self)
+      self.personDetection = try container.decodeNullable(AssetsClassifyFeaturesOptions.Features.PersonDetection.self, forKey: "personDetection")
+      self.faceDetection = try container.decodeNullable(AssetsClassifyFeaturesOptions.Features.FaceDetection.self, forKey: "faceDetection")
+      self.additionalFields = try container.unknownFields(known: Self.knownKeys)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: JSONKey.self)
+      try container.encodeNullable(self.personDetection, forKey: "personDetection")
+      try container.encodeNullable(self.faceDetection, forKey: "faceDetection")
+      try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
+    }
+  }
+}
+
 extension AssetsCreateOptions {
   /// One of the values below, or a value this version of the SDK doesn't know.
   public struct AssetsCreateOptionsType: CalmLensOpenEnum {
@@ -8064,6 +8119,60 @@ extension AssetSearchResult.Item {
   }
 }
 
+extension AssetsClassifyFeaturesOptions.Features {
+  public struct FaceDetection: CalmLensModel {
+    public var enabled: Bool
+    public var ageEstimation: Bool?
+    /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
+    public var additionalFields: [String: JSONValue] = [:]
+
+    public init(enabled: Bool, ageEstimation: Bool? = nil) {
+      self.enabled = enabled
+      self.ageEstimation = ageEstimation
+    }
+
+    public static let knownKeys: Set<String> = ["enabled", "ageEstimation"]
+
+    public init(from decoder: any Decoder) throws {
+      let container = try decoder.container(keyedBy: JSONKey.self)
+      self.enabled = try container.decode(Bool.self, forKey: "enabled")
+      self.ageEstimation = try container.decodeIfPresent(Bool.self, forKey: "ageEstimation")
+      self.additionalFields = try container.unknownFields(known: Self.knownKeys)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: JSONKey.self)
+      try container.encode(self.enabled, forKey: "enabled")
+      try container.encodeIfPresent(self.ageEstimation, forKey: "ageEstimation")
+      try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
+    }
+  }
+
+  public struct PersonDetection: CalmLensModel {
+    public var enabled: Bool
+    /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
+    public var additionalFields: [String: JSONValue] = [:]
+
+    public init(enabled: Bool) {
+      self.enabled = enabled
+    }
+
+    public static let knownKeys: Set<String> = ["enabled"]
+
+    public init(from decoder: any Decoder) throws {
+      let container = try decoder.container(keyedBy: JSONKey.self)
+      self.enabled = try container.decode(Bool.self, forKey: "enabled")
+      self.additionalFields = try container.unknownFields(known: Self.knownKeys)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: JSONKey.self)
+      try container.encode(self.enabled, forKey: "enabled")
+      try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
+    }
+  }
+}
+
 extension AssetsCreateOptions.Context {
   public struct Item: CalmLensModel {
     public var assetId: String
@@ -10234,16 +10343,16 @@ extension Uploader.ProcessingOptions.Features {
 
 extension UploadersEnsureOptions.Uploader.ProcessingOptions {
   public struct Features: CalmLensModel {
-    public var ocr: Nullable<UploadersEnsureOptions.Uploader.ProcessingOptions.Features.Ocr>?
-    public var personDetection: Nullable<UploadersEnsureOptions.Uploader.ProcessingOptions.Features.Ocr>?
-    public var faceDetection: Nullable<UploadersEnsureOptions.Uploader.ProcessingOptions.Features.FaceDetection>?
-    public var linkDetection: Nullable<UploadersEnsureOptions.Uploader.ProcessingOptions.Features.Ocr>?
-    public var streaming: Nullable<UploadersEnsureOptions.Uploader.ProcessingOptions.Features.Ocr>?
-    public var autoTagging: Nullable<UploadersEnsureOptions.Uploader.ProcessingOptions.Features.Ocr>?
+    public var ocr: Nullable<AssetsClassifyFeaturesOptions.Features.PersonDetection>?
+    public var personDetection: Nullable<AssetsClassifyFeaturesOptions.Features.PersonDetection>?
+    public var faceDetection: Nullable<AssetsClassifyFeaturesOptions.Features.FaceDetection>?
+    public var linkDetection: Nullable<AssetsClassifyFeaturesOptions.Features.PersonDetection>?
+    public var streaming: Nullable<AssetsClassifyFeaturesOptions.Features.PersonDetection>?
+    public var autoTagging: Nullable<AssetsClassifyFeaturesOptions.Features.PersonDetection>?
     /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
     public var additionalFields: [String: JSONValue] = [:]
 
-    public init(ocr: Nullable<UploadersEnsureOptions.Uploader.ProcessingOptions.Features.Ocr>? = nil, personDetection: Nullable<UploadersEnsureOptions.Uploader.ProcessingOptions.Features.Ocr>? = nil, faceDetection: Nullable<UploadersEnsureOptions.Uploader.ProcessingOptions.Features.FaceDetection>? = nil, linkDetection: Nullable<UploadersEnsureOptions.Uploader.ProcessingOptions.Features.Ocr>? = nil, streaming: Nullable<UploadersEnsureOptions.Uploader.ProcessingOptions.Features.Ocr>? = nil, autoTagging: Nullable<UploadersEnsureOptions.Uploader.ProcessingOptions.Features.Ocr>? = nil) {
+    public init(ocr: Nullable<AssetsClassifyFeaturesOptions.Features.PersonDetection>? = nil, personDetection: Nullable<AssetsClassifyFeaturesOptions.Features.PersonDetection>? = nil, faceDetection: Nullable<AssetsClassifyFeaturesOptions.Features.FaceDetection>? = nil, linkDetection: Nullable<AssetsClassifyFeaturesOptions.Features.PersonDetection>? = nil, streaming: Nullable<AssetsClassifyFeaturesOptions.Features.PersonDetection>? = nil, autoTagging: Nullable<AssetsClassifyFeaturesOptions.Features.PersonDetection>? = nil) {
       self.ocr = ocr
       self.personDetection = personDetection
       self.faceDetection = faceDetection
@@ -10256,12 +10365,12 @@ extension UploadersEnsureOptions.Uploader.ProcessingOptions {
 
     public init(from decoder: any Decoder) throws {
       let container = try decoder.container(keyedBy: JSONKey.self)
-      self.ocr = try container.decodeNullable(UploadersEnsureOptions.Uploader.ProcessingOptions.Features.Ocr.self, forKey: "ocr")
-      self.personDetection = try container.decodeNullable(UploadersEnsureOptions.Uploader.ProcessingOptions.Features.Ocr.self, forKey: "personDetection")
-      self.faceDetection = try container.decodeNullable(UploadersEnsureOptions.Uploader.ProcessingOptions.Features.FaceDetection.self, forKey: "faceDetection")
-      self.linkDetection = try container.decodeNullable(UploadersEnsureOptions.Uploader.ProcessingOptions.Features.Ocr.self, forKey: "linkDetection")
-      self.streaming = try container.decodeNullable(UploadersEnsureOptions.Uploader.ProcessingOptions.Features.Ocr.self, forKey: "streaming")
-      self.autoTagging = try container.decodeNullable(UploadersEnsureOptions.Uploader.ProcessingOptions.Features.Ocr.self, forKey: "autoTagging")
+      self.ocr = try container.decodeNullable(AssetsClassifyFeaturesOptions.Features.PersonDetection.self, forKey: "ocr")
+      self.personDetection = try container.decodeNullable(AssetsClassifyFeaturesOptions.Features.PersonDetection.self, forKey: "personDetection")
+      self.faceDetection = try container.decodeNullable(AssetsClassifyFeaturesOptions.Features.FaceDetection.self, forKey: "faceDetection")
+      self.linkDetection = try container.decodeNullable(AssetsClassifyFeaturesOptions.Features.PersonDetection.self, forKey: "linkDetection")
+      self.streaming = try container.decodeNullable(AssetsClassifyFeaturesOptions.Features.PersonDetection.self, forKey: "streaming")
+      self.autoTagging = try container.decodeNullable(AssetsClassifyFeaturesOptions.Features.PersonDetection.self, forKey: "autoTagging")
       self.additionalFields = try container.unknownFields(known: Self.knownKeys)
     }
 
@@ -10351,59 +10460,5 @@ extension ProjectSettingsResource.Settings.AuthorSignals.Velocity {
     public static let watch: Self = "watch"
     /// Every value the API documents.
     public static let allCases: [Self] = [.strike, .watch]
-  }
-}
-
-extension UploadersEnsureOptions.Uploader.ProcessingOptions.Features {
-  public struct FaceDetection: CalmLensModel {
-    public var enabled: Bool
-    public var ageEstimation: Bool?
-    /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
-    public var additionalFields: [String: JSONValue] = [:]
-
-    public init(enabled: Bool, ageEstimation: Bool? = nil) {
-      self.enabled = enabled
-      self.ageEstimation = ageEstimation
-    }
-
-    public static let knownKeys: Set<String> = ["enabled", "ageEstimation"]
-
-    public init(from decoder: any Decoder) throws {
-      let container = try decoder.container(keyedBy: JSONKey.self)
-      self.enabled = try container.decode(Bool.self, forKey: "enabled")
-      self.ageEstimation = try container.decodeIfPresent(Bool.self, forKey: "ageEstimation")
-      self.additionalFields = try container.unknownFields(known: Self.knownKeys)
-    }
-
-    public func encode(to encoder: any Encoder) throws {
-      var container = encoder.container(keyedBy: JSONKey.self)
-      try container.encode(self.enabled, forKey: "enabled")
-      try container.encodeIfPresent(self.ageEstimation, forKey: "ageEstimation")
-      try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
-    }
-  }
-
-  public struct Ocr: CalmLensModel {
-    public var enabled: Bool
-    /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
-    public var additionalFields: [String: JSONValue] = [:]
-
-    public init(enabled: Bool) {
-      self.enabled = enabled
-    }
-
-    public static let knownKeys: Set<String> = ["enabled"]
-
-    public init(from decoder: any Decoder) throws {
-      let container = try decoder.container(keyedBy: JSONKey.self)
-      self.enabled = try container.decode(Bool.self, forKey: "enabled")
-      self.additionalFields = try container.unknownFields(known: Self.knownKeys)
-    }
-
-    public func encode(to encoder: any Encoder) throws {
-      var container = encoder.container(keyedBy: JSONKey.self)
-      try container.encode(self.enabled, forKey: "enabled")
-      try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
-    }
   }
 }

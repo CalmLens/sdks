@@ -2698,6 +2698,17 @@ module CalmLens
         in ['DELETE', 'content'] then remove_content(item)
         in ['GET', 'children'] then page(project_assets.select { |child| child['parentId'] == id }, query, id)
         in ['GET', 'similar'] then find_similar(query)
+        in ['POST', 'classify-features']
+          result = item['classification']
+          features = json['features']
+          fail!(ErrorCodes::VALIDATION_INVALID_REQUEST) unless item['type'] == 'image' && result['status'] == 'completed' && features && !features.empty?
+          fail!(ErrorCodes::ASSET_CONTENT_UNAVAILABLE) unless item['content']['status'] == 'stored'
+          { 'personDetection' => 'people', 'faceDetection' => 'faces' }.each do |key, field|
+            next unless features.dig(key, 'enabled') && result.dig(key, 'status') != 'evaluated'
+
+            result[key] = { 'status' => 'evaluated', field => [] }
+          end
+          item
         in ['POST', 'retry'] then retry_asset(item)
         in ['POST', 'complete'] then complete_bundle(item)
         in ['POST', 'decision'] then decide_request(item, json)

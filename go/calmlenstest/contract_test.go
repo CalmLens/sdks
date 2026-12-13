@@ -899,6 +899,8 @@ func runStep(t *testing.T, ctx context.Context, m *MockServerClient, operation s
 			options.ViewerClaims = calmlens.Ptr(decode[calmlens.ViewerClaims](t, claims.(map[string]any)))
 		}
 		result, err = m.CDN.GetAssetInfo(ctx, args["url"].(string), options)
+	case "assets.classifyFeatures":
+		result, err = m.Assets.ClassifyFeatures(ctx, decode[calmlens.ClassifyFeaturesOptions](t, args))
 	case "assets.retry":
 		result, err = m.Assets.Retry(ctx, decode[calmlens.AssetIDOptions](t, args))
 	case "assets.completeBundle":

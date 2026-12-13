@@ -305,6 +305,21 @@ public final class CalmLensServerClientAsync {
      */
     public CompletableFuture<Asset> update(String assetId, AssetUpdateParams params, @Nullable RequestOptions requestOptions) { return run(() -> sync.assets().update(assetId, params, requestOptions)); }
 
+    /** @param assetId the stored image
+     * @param params requested detections
+     * @return the updated asset */
+    public CompletableFuture<Asset> classifyFeatures(String assetId, AssetClassifyFeaturesParams params) {
+      return run(() -> sync.assets().classifyFeatures(assetId, params));
+    }
+
+    /** @param assetId the stored image
+     * @param params requested detections
+     * @param requestOptions options for this call
+     * @return the updated asset */
+    public CompletableFuture<Asset> classifyFeatures(String assetId, AssetClassifyFeaturesParams params, @Nullable RequestOptions requestOptions) {
+      return run(() -> sync.assets().classifyFeatures(assetId, params, requestOptions));
+    }
+
     /**
      * {@link CalmLensServerClient.AssetService#retry(String)}, run on the async executor.
      *

@@ -341,6 +341,21 @@
       }
     },
     {
+      "id": "assets.classifyFeatures",
+      "kind": "method",
+      "description": "Run missing person or face detection on a stored image after classification. Set enabled to true for each requested feature. Returns the updated asset without changing its moderation decision. Completed features are reused without another charge. Request age estimation the first time you run face detection.",
+      "names": {
+        "javascript": "assets.classifyFeatures",
+        "python": "assets.classify_features",
+        "go": "Assets.ClassifyFeatures",
+        "rust": "assets().classify_features",
+        "java": "assets().classifyFeatures",
+        "ruby": "assets.classify_features",
+        "php": "assets->classifyFeatures",
+        "swift": "assets.classifyFeatures"
+      }
+    },
+    {
       "id": "assets.retry",
       "kind": "method",
       "description": "Process an asset whose `classification.status` is `failed` again. It returns to `processing` and is moderated like a new upload. The moderation decision must still be pending and the asset must not be under a safety hold. Processing needs available file content, inline text, or an eligible website URL to load again.",

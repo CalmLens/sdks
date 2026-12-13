@@ -25,6 +25,7 @@ let operationSignatures: [String: (params: [String], options: Any.Type?, result:
   "assets.listVersions": (["assetId"], AssetsListVersionsOptions.self, AssetPage.self),
   "assets.rollback": (["assetId"], nil, Asset.self),
   "assets.move": (["assetId"], AssetsMoveOptions.self, Asset.self),
+  "assets.classifyFeatures": (["assetId"], AssetsClassifyFeaturesOptions.self, Asset.self),
   "assets.retry": (["assetId"], nil, Asset.self),
   "assets.completeBundle": (["assetId"], nil, Asset.self),
   "assets.decide": (["assetId"], AssetsDecideOptions.self, Asset.self),

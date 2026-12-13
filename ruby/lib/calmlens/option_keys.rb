@@ -11,6 +11,7 @@ module CalmLens
         authorId content context externalId externalUrl folderId isFinal metadata name overwrite parentId part
         processingOptions siteId sizeInBytes tags totalSizeInBytes type uploaderId url visibility
       ].freeze,
+      'assets.classifyFeatures' => %w[assetId features].freeze,
       'assets.completeBundle' => %w[assetId].freeze,
       'assets.create' => %w[
         authorId content context externalId externalUrl folderId isFinal metadata name overwrite parentId part

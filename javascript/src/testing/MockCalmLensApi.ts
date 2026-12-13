@@ -157,6 +157,7 @@ const MOCK_OPERATIONS = [
   "assets.classify",
   "assets.uploadPart",
   "assets.move",
+  "assets.classifyFeatures",
   "assets.retry",
   "assets.completeBundle",
   "assets.decide",
@@ -1703,6 +1704,8 @@ const operationsOf = (request: MockRequest): MockCalmLensOperation[] => {
       return ["assets.uploadPart"];
     case "move":
       return ["assets.move"];
+    case "classify-features":
+      return ["assets.classifyFeatures"];
     case "retry":
       return ["assets.retry"];
     case "complete":
@@ -2867,6 +2870,31 @@ export class MockCalmLensApi {
           return [200, await this.uploadPart(id, request)];
         case "POST move":
           return [200, await this.moveAsset(id, this.json(request))];
+        case "POST classify-features": {
+          const asset = await this.findOwnAsset(id);
+          const { features } = this.json(request) as {
+            features: Record<string, { enabled: boolean }>;
+          };
+          if (
+            asset.type !== "image" ||
+            asset.classification.status !== "completed" ||
+            !features ||
+            !Object.keys(features).length ||
+            Object.entries(features).some(
+              ([key, value]) =>
+                !["personDetection", "faceDetection"].includes(key) || value?.enabled !== true,
+            )
+          )
+            throw fail(API_ERROR_CODES.VALIDATION_INVALID_REQUEST);
+          if (asset.content.status !== "stored")
+            throw fail(API_ERROR_CODES.ASSET_CONTENT_UNAVAILABLE);
+          const classification = { ...asset.classification };
+          if (features.personDetection && classification.personDetection?.status !== "evaluated")
+            classification.personDetection = { status: "evaluated", people: [] };
+          if (features.faceDetection && classification.faceDetection?.status !== "evaluated")
+            classification.faceDetection = { status: "evaluated", faces: [] };
+          return [200, await this.databaseStorage.updateAsset({ ...asset, classification })];
+        }
         case "POST retry":
           return [200, await this.retryAsset(id)];
         case "POST complete":

@@ -2342,6 +2342,15 @@ impl AssetsClient<'_> {
             .json(&options)?;
         self.0.call(request).await
     }
+    /// Adds missing person or face detection to a stored image.
+    pub async fn classify_features(&self, options: ClassifyFeatures) -> Result<Asset> {
+        let path = format!("/assets/{}/classify-features", id(&options.asset_id)?);
+        let request = self
+            .0
+            .prepare_for("assets.classifyFeatures", Method::POST, &path, &[])?
+            .json(&options)?;
+        self.0.call(request).await
+    }
     /// Moves an asset to a folder, or to the project root.
     pub async fn move_asset(&self, options: MoveAsset) -> Result<Asset> {
         let path = format!("/assets/{}/move", id(&options.asset_id)?);

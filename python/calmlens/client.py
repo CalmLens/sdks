@@ -47,7 +47,7 @@ from .types import (IMAGE_TRANSFORM_COLOUR_KEYS, Asset, AssetBatchOperation, Bun
                     AssetSearchResponse, AssetInfo, CdnResource, CdnTransform, Content, Event, EventType, WebhookEventPayload,
                     EventsPage, Folder, FolderPage, Lens, ImageTransformOptions, LensDefinition, LensType,
                     BatchAssetsResponse, KnownEventType, KnownPolicyPresetId, MetadataItem, ModerationContext,
-                    PartContent, ProcessingOptions, SearchMode, ServeInit, SignedAssetUrl, SignedUploadToken,
+                    PartContent, DetectionFeaturesParams, ProcessingOptions, SearchMode, ServeInit, SignedAssetUrl, SignedUploadToken,
                     HashList, HashListAction, HashListEntry, HashListEntryPage, HashListPage, Policy, PolicyPage,
                     Author, AuthorExport, AuthorPage, AuthorSignalList, AuthorStatus, HumanCheckMode,
                     Comment, CommenterTokenUser, CommentImportLineParams,
@@ -2657,6 +2657,13 @@ class Assets:
             raise _invalid("folderId is required (None moves the asset to the project root)")
         return _load(Asset, self._c._request("POST", "/assets/" + _id(merged.get("assetId"), "assetId") + "/move",
                                             body={"folderId": merged["folderId"]}))
+
+    def classify_features(self, *, asset_id: str, features: DetectionFeaturesParams,
+                          options: RequestOptions | None = None) -> Asset:
+        """Run missing person or face detection on a stored image."""
+        merged = _merge("assets.classifyFeatures", asset_id=asset_id, features=features)
+        return _load(Asset, self._c._request("POST", "/assets/" + _id(merged.get("assetId"), "assetId") + "/classify-features",
+                                            body={"features": merged["features"]}))
 
     def retry(self, *, asset_id: str, options: RequestOptions | None = None) -> Asset:
         """Reprocess an asset whose ``classification.status`` is ``failed`` and whose content is

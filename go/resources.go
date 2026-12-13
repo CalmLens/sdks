@@ -114,6 +114,15 @@ func (s *AssetsService) Update(ctx context.Context, options UpdateAssetOptions) 
 	return s.assetRequest(ctx, "PATCH", options.AssetID, "", options)
 }
 
+// ClassifyFeatures adds missing person and face detections to a retained image.
+func (s *AssetsService) ClassifyFeatures(ctx context.Context, options ClassifyFeaturesOptions) (*Asset, error) {
+	ctx, err := withCall(ctx, "assets.classifyFeatures", options.Params)
+	if err != nil {
+		return nil, err
+	}
+	return s.assetRequest(ctx, "POST", options.AssetID, "/classify-features", map[string]any{"features": options.Features})
+}
+
 // Retry processes an asset that failed to process (Processing.Status ClassificationStatusFailed)
 // again: processing returns to ClassificationStatusProcessing and moderation to
 // ModerationStatusPending.

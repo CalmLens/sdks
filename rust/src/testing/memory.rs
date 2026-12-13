@@ -164,7 +164,7 @@ pub(super) struct QueuedFailure {
 /// reports them (`assets.create`, `assets.uploadPart`, `ensureLenses`), and as every SDK's mock
 /// names them, plus the helpers that send their requests (`assets.waitForDecision`,
 /// `assets.iterate`).
-pub(super) const OPERATIONS: [&str; 113] = [
+pub(super) const OPERATIONS: [&str; 114] = [
     "assets.create",
     "assets.classify",
     "text.classify",
@@ -187,6 +187,7 @@ pub(super) const OPERATIONS: [&str; 113] = [
     "assets.listTimeline",
     "assets.iterateTimeline",
     "assets.removeContent",
+    "assets.classifyFeatures",
     "assets.retry",
     "assets.completeBundle",
     "assets.move",
@@ -5554,6 +5555,35 @@ impl Backend {
             }
             ("GET", "versions") => return self.list_versions(&asset, q),
             ("GET", "similar") => return find_similar(q),
+            ("POST", "classify-features") => {
+                let features = body.get("features").and_then(Value::as_object);
+                if asset["type"] != "image"
+                    || asset["classification"]["status"] != "completed"
+                    || features.is_none_or(|f| f.is_empty())
+                {
+                    return Err(fail(
+                        ErrorCode::ValidationInvalidRequest,
+                        "Choose a completed image and at least one feature",
+                    ));
+                }
+                if asset["content"]["status"] != "stored" {
+                    return Err(fail(
+                        ErrorCode::AssetContentUnavailable,
+                        "The content is no longer stored",
+                    ));
+                }
+                for (key, field) in [("personDetection", "people"), ("faceDetection", "faces")] {
+                    if features
+                        .and_then(|f| f.get(key))
+                        .is_some_and(|v| v["enabled"] == true)
+                        && asset["classification"][key]["status"] != "evaluated"
+                    {
+                        asset["classification"][key] = json!({"status":"evaluated",(field):[]});
+                    }
+                }
+                storage.assets.insert(id.to_owned(), asset.clone());
+                return Ok(asset);
+            }
             ("POST", "retry") => {
                 if asset["classification"]["status"] != "failed"
                     || asset["classification"]["moderation"]["decision"] != Value::Null
@@ -6363,6 +6393,7 @@ impl Backend {
             ("GET", ["assets", _, "versions"]) => "assets.listVersions",
             ("GET", ["assets", _, "similar"]) => "assets.findSimilar",
             ("DELETE", ["assets", _, "content"]) => "assets.removeContent",
+            ("POST", ["assets", _, "classify-features"]) => "assets.classifyFeatures",
             ("POST", ["assets", _, "retry"]) => "assets.retry",
             ("POST", ["assets", _, "complete"]) => "assets.completeBundle",
             ("POST", ["assets", _, "decision"]) => "assets.decide",

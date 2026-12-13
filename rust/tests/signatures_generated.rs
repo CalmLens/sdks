@@ -101,6 +101,8 @@ fn public_signatures(client: &ServerClient) {
     check(|options| async move { client.assets().list_timeline(options).await }, r###"{"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4"}"###, |options| { let _ = &options.asset_id; });
     check(|options| async move { client.assets().list_timeline(options).await }, r###"{"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4","cursor":"example"}"###, |options| { let _ = &options.cursor; });
     check(|options| async move { client.assets().list_timeline(options).await }, r###"{"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4","pageSize":1}"###, |options| { let _ = &options.page_size; });
+    check(|options| async move { client.assets().classify_features(options).await }, r###"{"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4","features":{"personDetection":{"enabled":true},"faceDetection":{"enabled":true,"ageEstimation":true}}}"###, |options| { let _ = &options.asset_id; });
+    check(|options| async move { client.assets().classify_features(options).await }, r###"{"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4","features":{"personDetection":{"enabled":true},"faceDetection":{"enabled":true,"ageEstimation":true}}}"###, |options| { let _ = &options.features; });
     check(|options| async move { client.assets().retry(options).await }, r###"{"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4"}"###, |options| { let _ = &options.asset_id; });
     check(|options| async move { client.assets().complete_bundle(options).await }, r###"{"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4"}"###, |options| { let _ = &options.asset_id; });
     check(|options| async move { client.assets().decide(options).await }, r###"{"assetId":"asset_e5Gm2Rk8XqT3wLp9VbN4","decision":"blocked","note":"Spam"}"###, |options| { let _ = &options.asset_id; });
