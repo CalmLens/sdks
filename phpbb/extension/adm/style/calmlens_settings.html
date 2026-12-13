@@ -15,10 +15,6 @@
       <dd><input type="text" class="inputbox autowidth" id="calmlens_project_id" name="calmlens_project_id" size="40" value="{{ CALMLENS_PROJECT_ID }}" /></dd>
     </dl>
     <dl>
-      <dt><label for="calmlens_site_id">{{ lang('CALMLENS_SITE_ID') ~ lang('COLON') }}</label><br /><span>{{ lang('CALMLENS_SITE_ID_EXPLAIN') }}</span></dt>
-      <dd><input type="text" class="inputbox autowidth" id="calmlens_site_id" name="calmlens_site_id" size="40" value="{{ CALMLENS_SITE_ID }}" /></dd>
-    </dl>
-    <dl>
       <dt><label for="calmlens_webhook_secret">{{ lang('CALMLENS_WEBHOOK_SECRET') ~ lang('COLON') }}</label><br /><span>{{ lang(S_CALMLENS_WEBHOOK_SECRET_SET ? 'CALMLENS_SECRET_SET' : 'CALMLENS_WEBHOOK_SECRET_EXPLAIN') }} <code>{{ U_CALMLENS_WEBHOOK }}</code></span></dt>
       <dd><input type="password" class="inputbox autowidth" id="calmlens_webhook_secret" name="calmlens_webhook_secret" size="50" autocomplete="off" value="" /></dd>
     </dl>

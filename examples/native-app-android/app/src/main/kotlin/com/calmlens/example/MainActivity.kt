@@ -43,12 +43,12 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
 /**
- * Where the app finds CalmLens and the server that signs its tokens. Without `calmlens.siteId` it
+ * Where the app finds CalmLens and the server that signs its tokens. Without `calmlens.projectId` it
  * runs against the examples' local demo server; with it, against CalmLens and your server.
  */
 private object Config {
-  val demo = BuildConfig.SITE_ID.isEmpty()
-  val siteId = if (demo) "site_demo" else BuildConfig.SITE_ID
+  val demo = BuildConfig.PROJECT_ID.isEmpty()
+  val projectId = if (demo) "proj_demo" else BuildConfig.PROJECT_ID
   val uploaderId = if (demo) "upl_demo" else BuildConfig.UPLOADER_ID
   val tokenUrl = if (demo) "${BuildConfig.DEMO_SERVER}/tokens" else BuildConfig.TOKEN_URL
   /** The API and CDN; null for CalmLens's own. */
@@ -151,7 +151,7 @@ private fun Library() {
   if (picking) {
     ModalBottomSheet(onDismissRequest = { picking = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
       CalmLensMediaPicker(
-        siteId = Config.siteId,
+        projectId = Config.projectId,
         onSelect = { assets ->
           chosen.clear()
           chosen.addAll(assets)
@@ -181,7 +181,7 @@ private fun Comments() {
   }
   Column(Modifier.verticalScroll(rememberScrollState())) {
     key(commenterToken) {
-      CalmLensComments(siteId = Config.siteId, thread = BuildConfig.THREAD, commenterToken = commenterToken)
+      CalmLensComments(projectId = Config.projectId, thread = BuildConfig.THREAD, commenterToken = commenterToken)
     }
   }
 }

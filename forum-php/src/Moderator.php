@@ -25,15 +25,11 @@ final class Moderator
     /** Asset events whose status may change what a post shows. */
     public const STATUS_EVENTS = ['asset.allowed', 'asset.limited', 'asset.age-restricted', 'asset.blocked', 'asset.purged'];
 
-    private readonly ?string $siteId;
-
     /**
      * @param string $platform the forum software, such as `xenforo`, in external and author IDs
-     * @param ?string $siteId the project's site the forum is, so its lists include the posts
      */
-    public function __construct(private readonly ServerClient $client, private readonly string $platform, ?string $siteId = null)
+    public function __construct(private readonly ServerClient $client, private readonly string $platform)
     {
-        $this->siteId = $siteId === null || $siteId === '' ? null : $siteId;
     }
 
     /** The author ID CalmLens records for a forum user, so its author rules and strikes follow them. */
@@ -161,15 +157,12 @@ final class Moderator
         )));
     }
 
-    /** @return array{authorId: string, externalId?: string, siteId?: string} */
+    /** @return array{authorId: string, externalId?: string} */
     private function uploadParams(?int $postId, string $key, int $userId): array
     {
         $params = ['authorId' => self::authorId($this->platform, $userId)];
         if ($postId !== null) {
             $params['externalId'] = ExternalId::for($this->platform, $postId, $key);
-        }
-        if ($this->siteId !== null) {
-            $params['siteId'] = $this->siteId;
         }
         return $params;
     }

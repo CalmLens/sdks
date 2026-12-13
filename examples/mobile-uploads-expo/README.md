@@ -96,12 +96,13 @@ upload. HEIC photos arrive as JPEG; JPEG and PNG files are uploaded unchanged.
 
 In the portal, open **Developer → Uploaders** and create a preset with:
 
-| Setting                           | Value                                                                                                                                   |
-| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| Who can upload?                   | **Users your server approves** (requires a token)                                                                                       |
-| File types                        | `image/*`                                                                                                                               |
-| Show the decision to the uploader | On, so the app can show the moderation status                                                                                           |
-| Allowed sites                     | **Leave empty.** Mobile apps send no `Origin` header, so a preset that lists sites refuses them with `uploader/origin-not-allowed` |
+| Setting                           | Value                                             |
+| --------------------------------- | ------------------------------------------------- |
+| Who can upload?                   | **Users your server approves** (requires a token) |
+| File types                        | `image/*`                                         |
+| Show the decision to the uploader | On, so the app can show the moderation status     |
+
+Turn on **Native apps** in the project settings so the app can upload without an `Origin` header.
 
 The token is what keeps strangers out: anyone can read the preset ID from the app, but only your
 server can sign tokens for it.
@@ -183,7 +184,7 @@ changing `.env.local`.
 | [`App.tsx`](App.tsx)                 | Picker, upload, polling, the photo card, recent uploads and the age gate           |
 | [`src/uploads.ts`](src/uploads.ts)   | Each upload's state and how its decision is shown, tested in `src/uploads.test.ts` |
 | [`src/ageCheck.ts`](src/ageCheck.ts) | Asks iOS or Android for the person's age range, with their consent                 |
-| [`src/calmlens.ts`](src/calmlens.ts) | The uploader client, token fetching and error messages                        |
+| [`src/calmlens.ts`](src/calmlens.ts) | The uploader client, token fetching and error messages                             |
 | [`server/index.ts`](server/index.ts) | Token server: signs one upload token per request                                   |
 | [`metro.config.js`](metro.config.js) | Lets Metro bundle the SDK linked from `javascript`                                 |
 

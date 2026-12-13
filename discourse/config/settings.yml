@@ -6,8 +6,6 @@ discourse_calmlens:
     secret: true
   calmlens_project_id:
     default: ""
-  calmlens_site_id:
-    default: ""
   calmlens_webhook_secret:
     default: ""
     secret: true

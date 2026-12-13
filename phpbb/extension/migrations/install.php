@@ -40,7 +40,6 @@ class install extends \phpbb\db\migration\migration
     {
         return [
             ['config.add', ['calmlens_project_id', '']],
-            ['config.add', ['calmlens_site_id', '']],
             ['config.add', ['calmlens_check_images', 1]],
             ['config.add', ['calmlens_hold_undecided', 0]],
             ['config.add', ['calmlens_check_moderators', 0]],

@@ -2,7 +2,7 @@
   "name": "calmlens-kitchen-sink",
   "version": "0.1.0",
   "private": true,
-  "description": "Every CalmLens feature in one locally runnable React app: moderation, review, events, uploaders, delivery, versions, search, hash lists, lenses, sites, Comments, Authors, avatars and data requests.",
+  "description": "Every CalmLens feature in one locally runnable React app: moderation, review, events, uploaders, delivery, versions, search, hash lists, lenses, platform settings, Comments, Authors, avatars and data requests.",
   "license": "MIT",
   "type": "module",
   "scripts": {

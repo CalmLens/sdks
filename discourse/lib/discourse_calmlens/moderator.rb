@@ -31,10 +31,8 @@ module DiscourseCalmLens
     ].freeze
 
     # @param client [CalmLens::ServerClient]
-    # @param site_id [String, nil] the project's site the forum is, so its lists include the posts
-    def initialize(client:, site_id: nil)
+    def initialize(client:)
       @client = client
-      @site_id = site_id.to_s.empty? ? nil : site_id
     end
 
     # The author ID CalmLens records for a Discourse user, so its author rules and strikes follow them.
@@ -156,7 +154,6 @@ module DiscourseCalmLens
     def upload_options(post_id, key, user_id)
       options = { author_id: Moderator.author_id(user_id) }
       options[:external_id] = ExternalId.for(post_id, key) if post_id
-      options[:site_id] = @site_id if @site_id
       options
     end
 

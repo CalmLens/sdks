@@ -1,14 +1,13 @@
-// The upload widget on the site's two uploaders, with the site's human check, and the site itself.
+// The upload widget on the project's two uploaders, with the project's human check, and the project itself.
 
 import { CalmLensAsset, CalmLensUploader } from "calmlens/react";
 import { useState } from "react";
 import { type AssetSummary, call, post } from "../api";
 import { Action, Failure, Json, Section, Status, useConfig, useLoad } from "../ui";
 
-interface SiteState {
-  site: {
-    id: string;
-    name: string;
+interface PlatformState {
+  settings: {
+    projectId: string;
     origins: string[];
     humanCheck: "off" | "invisible" | "always";
     avatarUploaderId: string | null;
@@ -19,7 +18,7 @@ interface SiteState {
 
 export function UploadsPage() {
   const config = useConfig();
-  const site = useLoad(() => call<SiteState>("/api/site"));
+  const project = useLoad(() => call<PlatformState>("/api/platform-settings"));
   const [uploaded, setUploaded] = useState<{ assetId: string; status?: string }[]>([]);
   const onUploaded = (upload: { assetId: string; status?: string }) =>
     setUploaded((items) => [{ assetId: upload.assetId, status: upload.status }, ...items]);
@@ -30,9 +29,9 @@ export function UploadsPage() {
         note={
           <>
             <code>CalmLensUploader</code> with an uploader whose access is <em>anyone</em>: the
-            browser uploads straight to CalmLens with only the uploader ID, from the site's origins.
-            The site's human check runs first (invisible unless the visitor needs to click), and the
-            uploader reveals each decision.
+            browser uploads straight to CalmLens with only the uploader ID, from the project's
+            origins. The project's human check runs first (invisible unless the visitor needs to
+            click), and the uploader reveals each decision.
           </>
         }
       >
@@ -88,40 +87,38 @@ export function UploadsPage() {
         </Section>
       ) : null}
       <Section
-        title="Sites"
+        title="Platform settings"
         note={
           <>
-            A site holds the origins its pages load from, its uploaders, comments and theme. The
-            server finds or creates this one with <code>sites.list</code>/<code>sites.create</code>,
-            ensures its uploaders by key with <code>uploaders.ensure</code>, and lists them and the
-            site's uploads with <code>sites.listUploaders</code> and <code>sites.listAssets</code>.
-            Changing the human check uses <code>sites.update</code> with the site's revision.
+            The project sets the origins, human check and theme for uploads and comments. The server
+            reads them with <code>projects.getPlatformSettings</code> and sends the revision with
+            each change to <code>projects.updatePlatformSettings</code>.
           </>
         }
       >
-        <Failure error={site.error} />
-        {site.value ? (
+        <Failure error={project.error} />
+        {project.value ? (
           <>
             <p>
-              <strong>{site.value.site.name}</strong> <code>{site.value.site.id}</code>, origins{" "}
-              {site.value.site.origins.join(", ")}
+              <code>{project.value.settings.projectId}</code>, origins{" "}
+              {project.value.settings.origins.join(", ")}
             </p>
             <fieldset className="row">
-              <legend>Human check</legend> <Status value={site.value.site.humanCheck} />
+              <legend>Human check</legend> <Status value={project.value.settings.humanCheck} />
               {(["off", "invisible", "always"] as const).map((mode) => (
                 <Action
                   key={mode}
                   label={`Set ${mode}`}
-                  disabled={site.value?.site.humanCheck === mode}
+                  disabled={project.value?.settings.humanCheck === mode}
                   onRun={async () => {
-                    await post("/api/site", { humanCheck: mode });
-                    site.reload();
+                    await post("/api/platform-settings", { humanCheck: mode });
+                    project.reload();
                   }}
                 />
               ))}
             </fieldset>
             <ul className="list" aria-label="Uploaders">
-              {site.value.uploaders.map((uploader) => (
+              {project.value.uploaders.map((uploader) => (
                 <li key={uploader.id}>
                   <span>{uploader.name}</span>
                   <code>{uploader.id}</code>
@@ -132,8 +129,8 @@ export function UploadsPage() {
               ))}
             </ul>
             <Json
-              label={`Latest uploads on the site (${site.value.assets.length})`}
-              value={site.value.assets}
+              label={`Latest uploads on the project (${project.value.assets.length})`}
+              value={project.value.assets}
             />
           </>
         ) : null}

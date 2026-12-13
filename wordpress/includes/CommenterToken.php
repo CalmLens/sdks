@@ -21,7 +21,7 @@ final class CommenterToken
      */
     public static function sign(
         #[\SensitiveParameter] string $apiKey,
-        string $siteId,
+        string $projectId,
         array $user,
         ?int $expiresInSeconds = null,
         ?int $now = null,
@@ -30,7 +30,7 @@ final class CommenterToken
         $now ??= (int) floor(microtime(true) * 1000);
         $claims = [
             'v' => 1,
-            's' => $siteId,
+            'p' => $projectId,
             'k' => self::keyPrefix($apiKey),
             'e' => $now + $ttl * 1000,
             'u' => $user['id'],

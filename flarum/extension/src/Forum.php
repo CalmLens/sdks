@@ -35,7 +35,6 @@ class Forum implements Board, PartsStore
     public const SETTINGS = [
         'api_key' => 'calmlens.api_key',
         'project_id' => 'calmlens.project_id',
-        'site_id' => 'calmlens.site_id',
         'webhook_secret' => 'calmlens.webhook_secret',
         'hold_undecided' => 'calmlens.hold_undecided',
         'check_staff' => 'calmlens.check_staff',
@@ -70,7 +69,7 @@ class Forum implements Board, PartsStore
     public function settings(): Settings
     {
         $get = fn (string $key): string => trim((string) $this->settings->get(self::SETTINGS[$key]));
-        return new Settings($get('api_key'), $get('project_id'), $get('site_id'), $get('webhook_secret'),
+        return new Settings($get('api_key'), $get('project_id'), $get('webhook_secret'),
             checkImages: false, holdUndecided: (bool) $this->settings->get(self::SETTINGS['hold_undecided']));
     }
 

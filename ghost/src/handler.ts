@@ -34,8 +34,8 @@ export interface HandlerOptions {
   ghostWebhookSecret: string;
   /** The signing secret of the CalmLens webhook connector. */
   calmLensWebhookSecret?: string;
-  /** For CalmLens Comments: the site ID, and the verifier of Ghost member identity tokens. */
-  comments?: { siteId: string; members: MemberIdentityVerifier; siteUrl: string };
+  /** For CalmLens Comments: the verifier of Ghost member identity tokens. */
+  comments?: { members: MemberIdentityVerifier; siteUrl: string };
   /**
    * Runs work after the response, as Ghost gives a webhook two seconds and never retries it.
    * Defaults to starting it without waiting; pass a platform's `waitUntil` where there is one.
@@ -133,7 +133,6 @@ export const createHandler = (options: HandlerOptions) => {
     const profile = await options.moderator.ghost.findMemberByEmail(member.email);
     if (!profile) return json(401, { ok: false, error: "not a member" }, cors);
     const { token, expiresAt } = await options.client.commenterTokens.sign({
-      siteId: comments.siteId,
       user: {
         id: memberCommenterId(profile.uuid),
         name: (profile.name?.trim() || profile.email.split("@")[0] || "Member").slice(0, 80),

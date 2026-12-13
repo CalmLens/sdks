@@ -39,8 +39,8 @@ final class Cli
      */
     public function import(array $args, array $assocArgs): void
     {
-        if (!Settings::hasSite() || Settings::apiKey() === '') {
-            \WP_CLI::error(__('Set the site ID and API key under Settings → CalmLens Comments first.', 'calmlens-comments'));
+        if (!Settings::hasProject() || Settings::apiKey() === '') {
+            \WP_CLI::error(__('Set the project ID and API key under Settings → CalmLens Comments first.', 'calmlens-comments'));
         }
         $importer = Plugin::importer();
         if (\WP_CLI\Utils\get_flag_value($assocArgs, 'restart', false)) {

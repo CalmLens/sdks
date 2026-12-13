@@ -6,8 +6,6 @@
   <phrase title="option_explain.calmlensApiKey" version_id="4800170" version_string="0.48.1"><![CDATA[The CalmLens API key the add-on uses. It needs permission to create, read and update assets.]]></phrase>
   <phrase title="option.calmlensProjectId" version_id="4800170" version_string="0.48.1"><![CDATA[Project ID]]></phrase>
   <phrase title="option_explain.calmlensProjectId" version_id="4800170" version_string="0.48.1"><![CDATA[The CalmLens project whose moderation policy decides.]]></phrase>
-  <phrase title="option.calmlensSiteId" version_id="4800170" version_string="0.48.1"><![CDATA[Site ID]]></phrase>
-  <phrase title="option_explain.calmlensSiteId" version_id="4800170" version_string="0.48.1"><![CDATA[Optional: the ID of the CalmLens site for this forum, so its checks belong to that site.]]></phrase>
   <phrase title="option.calmlensWebhookSecret" version_id="4800170" version_string="0.48.1"><![CDATA[Webhook signing secret]]></phrase>
   <phrase title="option_explain.calmlensWebhookSecret" version_id="4800170" version_string="0.48.1"><![CDATA[The signing secret of the CalmLens webhook that sends decisions to your forum's /index.php?calmlens-webhook/ address. Without it, webhook deliveries are refused.]]></phrase>
   <phrase title="option.calmlensCheckImages" version_id="4800170" version_string="0.48.1"><![CDATA[Check images]]></phrase>

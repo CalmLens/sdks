@@ -19,7 +19,7 @@ npx @calmlens/ghost                                             # serves on $POR
 | `GHOST_SITE_URL`                          | The site's public URL, when it differs from the admin URL.                 |
 | `CALMLENS_API_KEY`, `CALMLENS_PROJECT_ID` | Your CalmLens project's API key and ID.                                    |
 | `CALMLENS_WEBHOOK_SECRET`                 | The signing secret of the CalmLens webhook connector, for later decisions. |
-| `CALMLENS_COMMENTS_SITE_ID`               | The CalmLens Comments site, to sign members in.                            |
+| `CALMLENS_COMMENTS_ENABLED`               | Set to `true` to sign members into comments.                               |
 | `CALMLENS_AGE_RESTRICTED`                 | `hold` (default) or `show` age-restricted content.                         |
 | `CALMLENS_ON_ERROR`                       | `hold` (default) or `show` content when CalmLens can't be reached.         |
 | `CALMLENS_MODERATE_IMAGES`                | `false` to moderate text only.                                             |

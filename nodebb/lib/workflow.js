@@ -54,7 +54,7 @@ const pidOf = (item) => (item.startsWith("post:") ? Number(item.slice(5)) : null
 export class Workflow {
   /**
    * @param {object} options
-   * @param {{ apiKey: string, projectId: string, siteId?: string, checkImages?: boolean, holdUndecided?: boolean }} options.settings
+   * @param {{ apiKey: string, projectId: string, checkImages?: boolean, holdUndecided?: boolean }} options.settings
    * @param {(settings: object) => import("calmlens/server").CalmLensServerClient} options.connect
    * @param {object} options.store
    * @param {{ hold(item: string): Promise<void>, release(item: string): Promise<void> }} options.board
@@ -209,7 +209,6 @@ export class Workflow {
   async #upload(pid, key, uid, upload) {
     const params = { authorId: authorIdOf(uid) };
     if (pid != null) params.externalId = externalIdOf(pid, key);
-    if (this.settings.siteId) params.siteId = this.settings.siteId;
     let asset;
     try {
       asset = await upload(params);

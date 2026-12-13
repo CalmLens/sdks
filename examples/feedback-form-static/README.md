@@ -50,13 +50,12 @@ with the decision is in [`feedback.js`](feedback.js):
 
 ## 1. Create the uploader
 
-In the CalmLens portal, open [Uploaders](https://calmlens.com/portal/uploaders), choose **New preset** and set:
+In your project's platform settings, add `http://localhost:6406` to the allowed origins. Then open [Uploaders](https://calmlens.com/portal/uploaders), choose **New preset** and set:
 
 | Setting                           | Value for this example                                                                             |
 | --------------------------------- | -------------------------------------------------------------------------------------------------- |
 | Who can upload?                   | **Anyone with the preset ID**                                                                      |
 | Daily upload limit                | Required. The most uploads each client IP/address group can submit per UTC day, for example `100`. |
-| Allowed sites                     | `http://localhost:6406`                                                                            |
 | File types                        | `image/*`                                                                                          |
 | Maximum file size (MB)            | For example `10`.                                                                                  |
 | Show the decision to the uploader | On, so the page can say when a screenshot breaks your policy.                                      |
@@ -82,8 +81,8 @@ bun run dev
 
 `bun run dev` bundles the SDK's app client, upload widget and stylesheet into `sdk/` and serves
 the folder. Open http://localhost:6406, write a message, attach a screenshot and send it. Use
-`localhost` rather than `127.0.0.1`: they're different origins, and only the one in the preset's
-allowed sites can upload.
+`localhost` rather than `127.0.0.1`: they're different origins, and only the origin listed in your
+project settings can upload.
 
 To see a refusal, attach a [test image](https://calmlens.com/docs/guides/testing): download one for your
 project from **Try your policy** in the portal, and attach it unchanged.
@@ -117,9 +116,9 @@ connect Slack or email in
 - **Anyone with the preset ID can upload**, up to the daily limit. The ID is in your page's
   source, so treat it as public. The daily limit is what caps your usage; once it's reached,
   uploads fail with `uploader/daily-limit-reached` until the next UTC day.
-- **Allowed sites only stop other websites.** Browsers send an `Origin` header that CalmLens
+- **Project origins only stop other websites.** Browsers send an `Origin` header that CalmLens
   checks, but a script or command-line tool can send any header it likes. Keep the daily limit
-  even when allowed sites are set.
+  even when project origins are set.
 - **The browser can't change the rules.** The folder, visibility, metadata and processing
   options come from the preset. The page can only set the upload's name.
 - **Visitors only see their own decision**, and only when the preset shows decisions. Reports,

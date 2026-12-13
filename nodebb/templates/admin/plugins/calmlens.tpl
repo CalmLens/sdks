@@ -17,11 +17,6 @@
 						<input type="text" id="calmlens-project-id" name="projectId" class="form-control">
 					</div>
 					<div class="mb-3">
-						<label class="form-label" for="calmlens-site-id">Site ID</label>
-						<input type="text" id="calmlens-site-id" name="siteId" class="form-control">
-						<p class="form-text">Optional: the CalmLens site the forum's checks belong to.</p>
-					</div>
-					<div class="mb-3">
 						<label class="form-label" for="calmlens-webhook-secret">Webhook signing secret</label>
 						<input type="password" id="calmlens-webhook-secret" name="webhookSecret" class="form-control" autocomplete="off">
 						<p class="form-text">The signing secret of the CalmLens webhook that sends decisions to <code>{config.relative_path}{webhookPath}</code> on your forum.</p>

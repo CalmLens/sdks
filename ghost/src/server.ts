@@ -15,7 +15,7 @@ export interface Config {
   calmLensWebhookSecret?: string;
   /** The site's public URL, for CalmLens Comments sign-in; defaults to the admin URL. */
   siteUrl: string;
-  commentsSiteId?: string;
+  commentsEnabled: boolean;
   ageRestricted: "show" | "hold";
   onError: "show" | "hold";
   images: boolean;
@@ -43,7 +43,7 @@ export const configFromEnv = (env: Record<string, string | undefined> = process.
     calmLensProjectId: required("CALMLENS_PROJECT_ID"),
     calmLensWebhookSecret: env.CALMLENS_WEBHOOK_SECRET || undefined,
     siteUrl: env.GHOST_SITE_URL || ghostAdminUrl,
-    commentsSiteId: env.CALMLENS_COMMENTS_SITE_ID || undefined,
+    commentsEnabled: env.CALMLENS_COMMENTS_ENABLED === "true",
     ageRestricted: choice(env.CALMLENS_AGE_RESTRICTED, "CALMLENS_AGE_RESTRICTED"),
     onError: choice(env.CALMLENS_ON_ERROR, "CALMLENS_ON_ERROR"),
     images: env.CALMLENS_MODERATE_IMAGES !== "false",
@@ -69,9 +69,8 @@ export const handlerFor = (config: Config) => {
     client,
     ghostWebhookSecret: config.ghostWebhookSecret,
     calmLensWebhookSecret: config.calmLensWebhookSecret,
-    comments: config.commentsSiteId
+    comments: config.commentsEnabled
       ? {
-          siteId: config.commentsSiteId,
           siteUrl: config.siteUrl,
           members: new MemberIdentityVerifier(config.siteUrl),
         }

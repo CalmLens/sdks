@@ -5,13 +5,13 @@ namespace CalmLens\WordPress;
 /** The plugin's stored settings. The API key is an option that is never autoloaded or output. */
 final class Settings
 {
-    public const SITE_ID = 'calmlens_comments_site_id';
+    public const PROJECT_ID = 'calmlens_comments_project_id';
     public const API_KEY = 'calmlens_comments_api_key';
     public const IMPORT_STATE = 'calmlens_comments_import';
 
-    public static function siteId(): string
+    public static function projectId(): string
     {
-        return (string) get_option(self::SITE_ID, '');
+        return (string) get_option(self::PROJECT_ID, '');
     }
 
     public static function apiKey(): string
@@ -19,15 +19,15 @@ final class Settings
         return (string) get_option(self::API_KEY, '');
     }
 
-    /** Whether a site ID is set, which is all the comment area needs. */
-    public static function hasSite(): bool
+    /** Whether a project ID is set, which is all the comment area needs. */
+    public static function hasProject(): bool
     {
-        return self::siteId() !== '';
+        return self::projectId() !== '';
     }
 
-    public static function isValidSiteId(string $siteId): bool
+    public static function isValidProjectId(string $projectId): bool
     {
-        return preg_match('/^site_[A-Za-z0-9]{1,64}$/', $siteId) === 1;
+        return preg_match('/^proj_[A-Za-z0-9]{1,64}$/', $projectId) === 1;
     }
 
     /** The API's base URL: `CALMLENS_COMMENTS_API_URL` when defined, such as in wp-config.php. */

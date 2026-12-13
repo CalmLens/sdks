@@ -24,9 +24,9 @@ class CalmLensCommentsFormatter extends FormatterBase
     {
         /** @var CalmLens $calmLens */
         $calmLens = \Drupal::service(CalmLens::class);
-        $site = (string) $calmLens->setting('comments_site');
+        $project = (string) $calmLens->setting('project_id');
         $entity = $items->getEntity();
-        if ($site === '' || $entity->isNew() || !$entity->access('view')) {
+        if ($project === '' || $entity->isNew() || !$entity->access('view')) {
             return [];
         }
         $account = \Drupal::currentUser();
@@ -35,7 +35,7 @@ class CalmLensCommentsFormatter extends FormatterBase
             ? ['id' => $account->id(), 'name' => (string) $account->getDisplayName(), 'email' => $account->getEmail()]
             : null;
         $attributes = CommentsElement::attributes(
-            $site,
+            $project,
             CommentsElement::threadId($entity->getEntityTypeId(), (string) $entity->id()),
             $entity->toUrl('canonical', ['absolute' => TRUE])->toString(),
             (string) $entity->label(),

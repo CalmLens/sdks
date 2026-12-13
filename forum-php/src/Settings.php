@@ -10,7 +10,6 @@ final class Settings
     public function __construct(
         #[\SensitiveParameter] public readonly string $apiKey = '',
         public readonly string $projectId = '',
-        public readonly string $siteId = '',
         #[\SensitiveParameter] public readonly string $webhookSecret = '',
         public readonly bool $checkImages = true,
         public readonly bool $holdUndecided = false,

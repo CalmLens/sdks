@@ -15,7 +15,7 @@ const PAGES: { path: string; title: string; render: () => ReactNode }[] = [
   { path: "/policies", title: "Policies", render: () => <PoliciesPage /> },
   { path: "/review", title: "Review and reports", render: () => <ReviewPage /> },
   { path: "/events", title: "Events and webhooks", render: () => <EventsPage /> },
-  { path: "/uploads", title: "Uploaders and sites", render: () => <UploadsPage /> },
+  { path: "/uploads", title: "Uploaders and settings", render: () => <UploadsPage /> },
   { path: "/delivery", title: "Delivery and lenses", render: () => <DeliveryPage /> },
   { path: "/picker", title: "Media picker", render: () => <PickerPage /> },
   { path: "/versions", title: "Versions and trash", render: () => <VersionsPage /> },
@@ -82,7 +82,7 @@ export function App() {
             The server couldn't set up the project: {error}
           </p>
         ) : !config ? (
-          <p className="muted">Setting up the site, uploaders and lenses…</p>
+          <p className="muted">Setting up the project, uploaders and lenses…</p>
         ) : (
           <ConfigContext.Provider value={config}>
             {page ? (
@@ -116,10 +116,6 @@ function Home(props: {
         <dt>Project</dt>
         <dd>
           <code>{props.config.projectId}</code>
-        </dd>
-        <dt>Site</dt>
-        <dd>
-          <code>{props.config.siteId}</code>
         </dd>
         <dt>API</dt>
         <dd>{props.config.apiUrl ?? "https://api.calmlens.com/v1"}</dd>

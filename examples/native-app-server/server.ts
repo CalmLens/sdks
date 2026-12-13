@@ -13,7 +13,6 @@ import { deflateSync } from "node:zlib";
 
 const PORT = Number(process.env.PORT ?? 6480);
 const PROJECT = "proj_demo";
-const SITE = "site_demo";
 const UPLOADER = "upl_demo";
 /** How long an upload is "checked" before its decision, so the views show each stage. */
 const CHECK_MS = 1500;
@@ -124,7 +123,7 @@ const pdf = (title: string) => {
   return new TextEncoder().encode(body);
 };
 
-// ---- The site's assets ------------------------------------------------------------------
+// ---- The project's assets ------------------------------------------------------------------
 
 const assets: DemoAsset[] = [];
 let nextId = 1;
@@ -249,11 +248,11 @@ const error = (status: number, code: string, message: string) =>
   Response.json({ code, message }, { status, headers: { "access-control-allow-origin": "*" } });
 
 /**
- * `GET /v1/sites/<site>/picker/assets`: a folder's assets and subfolders, a search's assets, or the
+ * `GET /v1/projects/<project>/picker/assets`: a folder's assets and subfolders, a search's assets, or the
  * assets asked for by ID, such as the files the picker just uploaded.
  */
-const pickerList = (request: Request, site: string) => {
-  if (site !== SITE) return error(404, "site/not-found", "No such site");
+const pickerList = (request: Request, project: string) => {
+  if (project !== PROJECT) return error(404, "project/not-found", "No such project");
   if (!request.headers.get("authorization")?.startsWith("Bearer pkt_demo")) {
     return error(401, "picker/token-invalid", "The picker token is not valid");
   }
@@ -456,7 +455,7 @@ const server = Bun.serve({
     }
     if (
       request.method === "GET" &&
-      (match = path.match(/^\/v1\/sites\/([^/]+)\/picker\/assets$/))
+      (match = path.match(/^\/v1\/projects\/([^/]+)\/picker\/assets$/))
     ) {
       return pickerList(request, decodeURIComponent(match[1]!));
     }
@@ -495,6 +494,6 @@ console.log(
   [
     `CalmLens native examples' demo server on ${server.url}`,
     `  API  ${server.url}v1   CDN  ${server.url}cdn/v1`,
-    `  site ${SITE}   uploader ${UPLOADER}   asset ${assetUrl(new Request(server.url), assets[1]!)}`,
+    `  project ${PROJECT}   uploader ${UPLOADER}   asset ${assetUrl(new Request(server.url), assets[1]!)}`,
   ].join("\n"),
 );

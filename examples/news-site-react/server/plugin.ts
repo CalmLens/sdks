@@ -36,7 +36,6 @@ export const newsServer = (): Plugin => {
   const handle = createNewsApi({
     apiKey: process.env.CALMLENS_API_KEY || undefined,
     projectId: process.env.CALMLENS_PROJECT_ID || undefined,
-    siteId: process.env.CALMLENS_SITE_ID || undefined,
     apiUrl: process.env.CALMLENS_API_URL || undefined,
     siteOrigin: process.env.CALMNEWS_ORIGIN || `http://localhost:${PORT}`,
     testInputKey: process.env.CALMLENS_TEST_INPUT_KEY || undefined,

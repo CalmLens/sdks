@@ -45,8 +45,8 @@ type Action =
   | "folders:update"
   | "folders:delete"
   | "lenses:write"
-  | "sites:read"
-  | "sites:write"
+  | "settings:read"
+  | "settings:write"
   | "comments:read"
   | "comments:write"
   | "project:manage";
@@ -303,8 +303,8 @@ export const examples: Record<string, Example> = {
   "news-site-react": {
     name: "Calmnews",
     mock: false,
-    // Finding or creating its site, and signing commenter tokens for its signed-in readers.
-    grants: ["sites:read", "sites:write", "comments:write"],
+    // Configuring project origins, and signing commenter tokens for its signed-in readers.
+    grants: ["settings:read", "settings:write", "comments:write"],
     run: (credentials, args) => ({
       cwd: `${examplesDirectory}news-site-react`,
       // Vite and the news server on http://localhost:6415.
@@ -316,7 +316,7 @@ export const examples: Record<string, Example> = {
     name: "Kitchen sink",
     mock: false,
     // Every feature: uploads, decisions and reviews, delivery, versions and the trash, plus the
-    // project's configuration (site, uploaders, lenses, hash lists, policies, Comments and
+    // project's configuration (origins, uploaders, lenses, hash lists, policies, Comments and
     // authors), which project:manage covers.
     grants: [
       "assets:read",
@@ -355,8 +355,8 @@ export const examples: Record<string, Example> = {
   "wordpress-comments": {
     name: "WordPress comments",
     mock: false,
-    // Finding or creating its site, signing commenter tokens and importing WordPress comments.
-    grants: ["sites:read", "sites:write", "comments:read", "comments:write"],
+    // Configuring project origins, signing commenter tokens and importing WordPress comments.
+    grants: ["settings:read", "settings:write", "comments:read", "comments:write"],
     run: (credentials, args) => {
       const cwd = `${examplesDirectory}wordpress-comments`;
       return {
@@ -367,7 +367,6 @@ export const examples: Record<string, Example> = {
           ...calmlensEnv(credentials),
           // WordPress, inside Docker, reaches the local API through the relay on 127.0.0.1:6119.
           CALMLENS_SERVER_API_URL: "http://host.docker.internal:6119/v1",
-          CALMLENS_SITE_ID: "",
         },
         companions: [["bun", "api-relay.ts", "6119", api]],
         prepare: async () => {
@@ -390,7 +389,7 @@ export const examples: Record<string, Example> = {
       visibility: "private",
       processingOptions: { retainContent: false },
       revealDecision: true,
-      // Mobile apps send no Origin header, so the preset must not list allowed sites.
+      // Mobile apps send no Origin header, so enable native uploads for this project.
       allowedOrigins: [],
     },
     run: (credentials, args) => {
@@ -492,17 +491,16 @@ export async function provisionLocalExample(id: string): Promise<Provisioned> {
   let uploaderId: string | undefined;
   if (example.preset) {
     const presetName = `${example.name} local uploads`;
-    // An uploader belongs to a site, which holds the origins browsers may upload from.
     const { allowedOrigins: origins, ...uploader } = example.preset;
-    const siteName = `${example.name} local`;
-    type Site = { id: string; name: string };
-    const site = (
-      await request<{ items: Site[] }>(`/projects/${project.id}/sites?pageSize=100`)
-    ).items.find((item) => item.name === siteName);
-    const siteId = site
-      ? (await request<Site>(`/sites/${site.id}`, { origins }, "PATCH")).id
-      : (await request<Site>(`/projects/${project.id}/sites`, { name: siteName, origins })).id;
-    const settings = { name: presetName, enabled: true, folderId: null, siteId, ...uploader };
+    await request(
+      `/projects/${project.id}/platform-settings`,
+      {
+        origins,
+        nativeApps: origins.length === 0,
+      },
+      "PATCH",
+    );
+    const settings = { name: presetName, enabled: true, folderId: null, ...uploader };
     const existing = await find<{ id: string; name: string }>(
       `/projects/${project.id}/uploaders/page`,
       (item) => item.name === presetName,

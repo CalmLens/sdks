@@ -19,11 +19,11 @@ each article. Larkfield, its news and its readers are made up.
 - **Refused comments:** CalmLens checks every comment before it appears. A refused comment stays
   in the box with a note, so the reader can change it.
 
-The API key stays on the server: the page only ever learns the site ID.
+The API key stays on the server: the page only ever learns the project ID.
 
 ## Run it
 
-It needs a CalmLens project and an API key with **Sites: read and write** and **Comments: write**
+It needs a CalmLens project and an API key with **Settings: read and write** and **Comments: write**
 (signing commenter tokens needs Comments: write). Build the SDK from this repository, then install
 and start the site:
 
@@ -33,10 +33,9 @@ bun install
 CALMLENS_API_KEY=... CALMLENS_PROJECT_ID=... bun run dev
 ```
 
-Open http://localhost:6415. On its first request the server finds or creates a site named
-**Calmnews** in the project, with `http://localhost:6415` as an origin, single sign-on and email
-sign-in on. To use a site you set up in the portal instead, set `CALMLENS_SITE_ID` (the key then
-needs only Comments: write) and add `http://localhost:6415` to the site's origins. Set
+Open http://localhost:6415. Use a dedicated example project with comments, email sign-in and
+single sign-on enabled. The server adds the local origin to that project. The widget and counts
+use the `articles` namespace for each article's thread. Set
 `CALMNEWS_ORIGIN` if you serve the site from another address.
 
 Rebuild the SDK and run `bun install` again after changing it, because Bun copies local packages.
@@ -45,7 +44,6 @@ Rebuild the SDK and run `bun install` again after changing it, because Bun copie
 | ------------------------- | ----------------------------------------------------------------------- |
 | `CALMLENS_API_KEY`        | Signs commenter tokens; never sent to the browser                       |
 | `CALMLENS_PROJECT_ID`     | The project the site belongs to                                         |
-| `CALMLENS_SITE_ID`        | Optional: an existing site, `site_…`                                    |
 | `CALMLENS_TEST_INPUT_KEY` | Optional: shows a test code CalmLens always refuses (see below)         |
 | `CALMLENS_API_URL`        | Optional: a CalmLens instance other than the hosted one, such as `…/v1` |
 
@@ -72,7 +70,7 @@ harassment test code, and the article page offers it. It counts only as the whol
 
 | File                                   | What it shows                                                                    |
 | -------------------------------------- | -------------------------------------------------------------------------------- |
-| [`server/api.ts`](server/api.ts)       | The pretend sign-in, `commenterTokens.sign` and finding or creating the site     |
+| [`server/api.ts`](server/api.ts)       | The pretend sign-in, `commenterTokens.sign` and registering the local origin     |
 | [`src/App.tsx`](src/App.tsx)           | `CalmLensComments`, `getCommentCounts` and signing out of comments with the site |
 | [`src/styles.css`](src/styles.css)     | The page's light and dark tokens passed to the widget                            |
 | [`server/plugin.ts`](server/plugin.ts) | Serving the API inside Vite's dev and preview servers                            |

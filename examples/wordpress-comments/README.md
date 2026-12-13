@@ -25,7 +25,7 @@ made up.
 You need Docker with Compose, and [Bun](https://bun.sh) to build the comments element.
 
 1. In the [CalmLens portal](https://calmlens.com/portal), create a server API key in your project
-   with the `sites:read`, `sites:write`, `comments:read` and `comments:write` permissions.
+   with the `settings:read`, `settings:write`, `comments:read` and `comments:write` permissions.
 2. From this directory:
 
    ```sh
@@ -33,9 +33,7 @@ You need Docker with Compose, and [Bun](https://bun.sh) to build the comments el
    bun run start          # builds the element, then docker compose up
    ```
 
-   The first start finds or creates a site called "WordPress comments example" for
-   `http://localhost:6414` in your project. To use a site you created in the portal instead, set
-   `CALMLENS_SITE_ID` and add `http://localhost:6414` to its origins.
+   Use a dedicated project. Setup adds `http://localhost:6414` to its origins.
 3. Open http://localhost:6414 and sign in at http://localhost:6414/wp-login.php as `admin`, `ada`
    (an author) or `sam` (a subscriber). Their password is `WORDPRESS_ADMIN_PASSWORD` in `.env`,
    `calmlens-example` unless you change it. The site listens on 127.0.0.1 only.
@@ -55,14 +53,14 @@ You need Docker with Compose, and [Bun](https://bun.sh) to build the comments el
 5. Sign in as `ada`: her imported reply is hers, so she can edit or delete it.
 
 The widget follows the reader's light or dark setting unless you choose a colour scheme for the
-site in the portal.
+project in the portal.
 
 ## How it's put together
 
 - `compose.yaml`: MariaDB, WordPress (PHP 8.4) and the one-off `cli` setup container. The plugin's
   constants come from `.env` through `WORDPRESS_CONFIG_EXTRA`.
 - `setup/setup.sh`, `setup/seed.php` and `setup/configure.php`: installs and seeds WordPress, then
-  stores the site ID and API key in the plugin's options. The key is an option that is never
+  stores the project ID and API key in the plugin's options. The key is an option that is never
   autoloaded or shown again.
 - `mu-plugins/calmlens-example.php`: points the plugin at the comments element that
   `bun build-widget.ts` builds from this repository's JavaScript SDK into `widget/`

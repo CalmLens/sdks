@@ -4,10 +4,9 @@ An Instagram-style photo app that shows how to add content moderation to a real 
 [CalmLens](https://calmlens.com). Every photo, caption, comment and bio is checked before other
 people can see it.
 
-| Feed | Blocked upload (author's view) | Moderation queue |
-| --- | --- | --- |
+| Feed                   | Blocked upload (author's view)          | Moderation queue                               |
+| ---------------------- | --------------------------------------- | ---------------------------------------------- |
 | ![Feed](docs/feed.jpg) | ![Blocked post](docs/rejected-post.jpg) | ![Moderation queue](docs/moderation-queue.jpg) |
-
 - **Photos** go straight from the browser to CalmLens through an
   [uploader](https://calmlens.com/docs/guides/uploaders), with a single-use token the
   server signs. They stay private to their author while they're checked, then appear in the feed,
@@ -30,9 +29,9 @@ Try it at **[example.calmlens.com](https://example.calmlens.com)**. It's a singl
 
 It runs in two modes:
 
-| Mode | When | Moderation |
-| --- | --- | --- |
-| **Demo** | `CALMLENS_DEMO=1` (`bun run dev:demo`) | Simulated locally, so you can click around in 30 seconds |
+| Mode     | When                                           | Moderation                                                                       |
+| -------- | ---------------------------------------------- | -------------------------------------------------------------------------------- |
+| **Demo** | `CALMLENS_DEMO=1` (`bun run dev:demo`)         | Simulated locally, so you can click around in 30 seconds                         |
 | **Live** | `CALMLENS_API_KEY` + `CALMLENS_PROJECT_ID` set | Real CalmLens moderation and CDN. Add `CALMLENS_UPLOADER_ID` for browser uploads |
 
 Missing keys never switch demo mode on by themselves: without keys and without `CALMLENS_DEMO=1`,
@@ -73,7 +72,7 @@ Demo mode is a stand-in, not a moderation model. Use live mode to see real decis
    failed photos), deletes and shares assets, and writes lenses.
 3. **Project ID:** open the project selector, choose **Edit** on your project, and copy the
    Project ID.
-4. **Policy:** Moderation Policies → pick a preset (*General community* suits most social apps).
+4. **Policy:** Moderation Policies → pick a preset (_General community_ suits most social apps).
 5. **Uploader:** Developer → Uploaders → create one for post photos (see
    [below](#uploader)) and copy its ID.
 6. Copy `.dev.vars.example` to `.dev.vars` and fill in the key, project ID and uploader ID.
@@ -84,16 +83,15 @@ Demo mode is a stand-in, not a moderation model. Use live mode to see real decis
 With `CALMLENS_UPLOADER_ID` set, the browser uploads photos straight to CalmLens instead of
 posting them to the Worker. Create the preset with these settings:
 
-| Setting | Value |
-| --- | --- |
-| Who can upload | **Users your server approves**, so every upload needs a token Calmgram signed |
-| File types | `image/jpeg`, `image/png`, `image/webp`, `image/gif`, `image/heic` |
-| Maximum file size | 10 MB |
-| Visibility | **Public**, so allowed photos, opted-in age-restricted photos and placeholders can be served from the CDN (Calmgram never builds a content URL for anything else) |
-| Keep content after moderation | On, so allowed photos can be served and resized by the CDN |
-| Read text in images | On, to catch harmful text in screenshots and memes |
-| Show the decision to the uploader | Off. Calmgram's server reads the decision, not the browser |
-| Allowed sites | Your app's origins, such as `http://localhost:6400` and `https://<your-app>` |
+| Setting                           | Value                                                                                                                                                             |
+| --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Who can upload                    | **Users your server approves**, so every upload needs a token Calmgram signed                                                                                     |
+| File types                        | `image/jpeg`, `image/png`, `image/webp`, `image/gif`, `image/heic`                                                                                                |
+| Maximum file size                 | 10 MB                                                                                                                                                             |
+| Visibility                        | **Public**, so allowed photos, opted-in age-restricted photos and placeholders can be served from the CDN (Calmgram never builds a content URL for anything else) |
+| Keep content after moderation     | On, so allowed photos can be served and resized by the CDN                                                                                                        |
+| Read text in images               | On, to catch harmful text in screenshots and memes                                                                                                                |
+| Show the decision to the uploader | Off. Calmgram's server reads the decision, not the browser                                                                                                        |
 
 Over the API, the two switches are the preset's `processingOptions`:
 `{ retainContent: true, features: { ocr: { enabled: true } } }`. The no-JavaScript
@@ -102,7 +100,7 @@ forwarded to CalmLens, as in demo mode.
 
 ### Trying sensitive media
 
-With the *General community* policy, adult sexual content is age-restricted. Make the sexual
+With the _General community_ policy, adult sexual content is age-restricted. Make the sexual
 test image for your project with `CALMLENS_TEST_INPUT_KEY=<key> bun run test-images` (see
 [Testing moderation safely](#testing-moderation-safely)) and share it: once CalmLens
 age-restricts it, the post appears in the feed behind its blurred placeholder. Turn on **Show
@@ -164,14 +162,14 @@ which checks the caption and forwards the photo with `client.assets.create`. The
 CalmLens's **moderation policy** (set in the portal) turns each report into a moderation status,
 and a reviewer can change it later. The app only needs one field:
 
-| `classification.moderation.decision` | Calmgram does |
-| --- | --- |
-| `allowed` | Publish |
-| `limited` | Publish, like `allowed`. The CDN serves it on the plain URL; the status only marks it so an app can reduce its reach, for example by keeping it out of recommendations |
-| `age-restricted` | Publish behind a placeholder. The CDN refuses the plain URL, so viewers who turned on **Show sensitive media** get the URL with the `ageConfirmed` viewer claim; everyone else, including signed-out visitors and the author with the setting off, gets the asset's blurred `/placeholder` image and a "Sensitive content" notice. The author also sees the status |
-| `blocked` | Don't publish; tell the author which category matched (from `classification.moderation`) |
-| `purged` | As `blocked`. CalmLens has also deleted the stored content |
-| `pending` | Show only to the author with a "Checking…" placeholder |
+| `classification.moderation.decision` | Calmgram does                                                                                                                                                                                                                                                                                                                                                      |
+| ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `allowed`                            | Publish                                                                                                                                                                                                                                                                                                                                                            |
+| `limited`                            | Publish, like `allowed`. The CDN serves it on the plain URL; the status only marks it so an app can reduce its reach, for example by keeping it out of recommendations                                                                                                                                                                                             |
+| `age-restricted`                     | Publish behind a placeholder. The CDN refuses the plain URL, so viewers who turned on **Show sensitive media** get the URL with the `ageConfirmed` viewer claim; everyone else, including signed-out visitors and the author with the setting off, gets the asset's blurred `/placeholder` image and a "Sensitive content" notice. The author also sees the status |
+| `blocked`                            | Don't publish; tell the author which category matched (from `classification.moderation`)                                                                                                                                                                                                                                                                           |
+| `purged`                             | As `blocked`. CalmLens has also deleted the stored content                                                                                                                                                                                                                                                                                                         |
+| `pending`                            | Show only to the author with a "Checking…" placeholder                                                                                                                                                                                                                                                                                                             |
 
 When `classification.status` is `failed`, Calmgram doesn't publish and offers the author **Try
 again**, which calls `assets.retry` (the API key needs the `assets:update` permission for this).
@@ -181,16 +179,16 @@ like any other text that isn't `allowed` or `limited`.
 
 ### Where to look
 
-| File | What it shows |
-| --- | --- |
-| [`src/moderation/calmlens.ts`](src/moderation/calmlens.ts) | Every server-side CalmLens call: text, images, upload tokens, lenses, CDN URLs, deletion, webhook verification |
-| [`browser/upload.ts`](browser/upload.ts) | The browser upload: fetch a token, upload through the preset, submit the asset ID. Bundled to `public/upload.js` by `bun run build:client`, which `wrangler dev` and `wrangler deploy` run for you |
-| [`browser/confirm.ts`](browser/confirm.ts) | The native `<dialog>` that asks before deleting a post or starting over, bundled to `public/confirm.js` |
-| [`src/content.ts`](src/content.ts) | App logic: when to block, when to queue, checking a browser upload, the polling fallback |
-| [`src/index.tsx`](src/index.tsx) | Routes, including the upload token endpoint, the webhook handler (signature check on the raw body, idempotent by event ID) and the moderation queue |
-| [`src/sandbox.ts`](src/sandbox.ts) | The public demo's per-visitor storage and 24-hour cleanup |
-| [`src/budget.ts`](src/budget.ts) | The public demo's daily CalmLens budget |
-| [`src/moderation/demo.ts`](src/moderation/demo.ts) | The demo-mode simulator, including its stand-ins for the CDN's `ageConfirmed` viewer claim and blurred `/placeholder` image |
+| File                                                       | What it shows                                                                                                                                                                                      |
+| ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`src/moderation/calmlens.ts`](src/moderation/calmlens.ts) | Every server-side CalmLens call: text, images, upload tokens, lenses, CDN URLs, deletion, webhook verification                                                                                     |
+| [`browser/upload.ts`](browser/upload.ts)                   | The browser upload: fetch a token, upload through the preset, submit the asset ID. Bundled to `public/upload.js` by `bun run build:client`, which `wrangler dev` and `wrangler deploy` run for you |
+| [`browser/confirm.ts`](browser/confirm.ts)                 | The native `<dialog>` that asks before deleting a post or starting over, bundled to `public/confirm.js`                                                                                            |
+| [`src/content.ts`](src/content.ts)                         | App logic: when to block, when to queue, checking a browser upload, the polling fallback                                                                                                           |
+| [`src/index.tsx`](src/index.tsx)                           | Routes, including the upload token endpoint, the webhook handler (signature check on the raw body, idempotent by event ID) and the moderation queue                                                |
+| [`src/sandbox.ts`](src/sandbox.ts)                         | The public demo's per-visitor storage and 24-hour cleanup                                                                                                                                          |
+| [`src/budget.ts`](src/budget.ts)                           | The public demo's daily CalmLens budget                                                                                                                                                            |
+| [`src/moderation/demo.ts`](src/moderation/demo.ts)         | The demo-mode simulator, including its stand-ins for the CDN's `ageConfirmed` viewer claim and blurred `/placeholder` image                                                                        |
 
 ### Things worth copying
 
@@ -278,7 +276,7 @@ bunx wrangler secret put TURNSTILE_SECRET_KEY        # enables the Turnstile che
 bun run deploy
 ```
 
-Add your deployed origin to the uploader's allowed sites.
+Add your local and deployed origins to project settings, such as `http://localhost:6400` and `https://<your-app>`.
 
 The hosted CalmLens demo is deployed separately. This repository's Wrangler configuration is
 a template for your own deployment; replace the KV namespace placeholder before deploying.

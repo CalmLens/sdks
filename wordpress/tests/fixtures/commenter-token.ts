@@ -11,7 +11,7 @@ const cases = [
   {
     name: "secret key with every claim and characters JSON escapes differently",
     apiKey: "clsk_live_4f7a9c2e1b8d4f60a3e5c7b9d1f2a4c6",
-    siteId: "site_01JDXC4Q8VZ3M7K2N5P9R6T1WY",
+    projectId: "proj_01JDXC4Q8VZ3M7K2N5P9R6T1WY",
     user: {
       id: "wp-user-42",
       name: 'Zoë "Z" O\'Brien / 日本 😀     \t\n\u0001 <b>&amp;</b> \\',
@@ -23,13 +23,13 @@ const cases = [
   {
     name: "older key prefix, default lifetime, no avatar or email",
     apiKey: "cl_abcdef1234567890",
-    siteId: "site_01JDXC4Q8VZ3M7K2N5P9R6T1WY",
+    projectId: "proj_01JDXC4Q8VZ3M7K2N5P9R6T1WY",
     user: { id: "7", name: "Sam", avatarUrl: "", email: "" },
   },
   {
     name: "lifetime above the maximum is capped",
     apiKey: "clsk_test_0000000000000000000000000000",
-    siteId: "site_x",
+    projectId: "proj_x",
     user: { id: "wp-user-1", name: "admin", avatarUrl: "https://example.com/a.png" },
     expiresInSeconds: 86_400,
   },

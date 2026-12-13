@@ -205,7 +205,7 @@ final class Workflow
     private function moderate(\Closure $calls, bool $throw = false): mixed
     {
         try {
-            $moderator = new Moderator(($this->connect)($this->settings), $this->platform, $this->settings->siteId);
+            $moderator = new Moderator(($this->connect)($this->settings), $this->platform);
             return $calls($moderator);
         } catch (CalmLensException $error) {
             if ($throw) {

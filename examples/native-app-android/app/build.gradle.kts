@@ -1,6 +1,6 @@
 // An Android app with the CalmLens uploader, media picker, asset view and comments, from
 // com.calmlens:calmlens-android. It never holds an API key: your server signs commenter, upload and
-// picker tokens, which the app fetches. Without calmlens.siteId it runs against the examples' local
+// picker tokens, which the app fetches. Without calmlens.projectId it runs against the examples' local
 // demo server (examples/native-app-server).
 plugins {
   id("com.android.application")
@@ -20,7 +20,7 @@ android {
     targetSdk = 36
     versionCode = 1
     versionName = "1.0"
-    buildConfigField("String", "SITE_ID", "\"${setting("calmlens.siteId")}\"")
+    buildConfigField("String", "PROJECT_ID", "\"${setting("calmlens.projectId")}\"")
     buildConfigField("String", "THREAD", "\"${setting("calmlens.thread").ifEmpty { "native-example" }}\"")
     buildConfigField("String", "UPLOADER_ID", "\"${setting("calmlens.uploaderId")}\"")
     buildConfigField("String", "TOKEN_URL", "\"${setting("calmlens.tokenUrl")}\"")

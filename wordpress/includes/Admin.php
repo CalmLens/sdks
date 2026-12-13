@@ -2,7 +2,7 @@
 
 namespace CalmLens\WordPress;
 
-/** The Settings → CalmLens Comments page: site ID, API key, connection test and comment import. */
+/** The Settings → CalmLens Comments page: project ID, API key, connection test and comment import. */
 final class Admin
 {
     private const PAGE = 'calmlens-comments';
@@ -42,11 +42,11 @@ final class Admin
 
     public static function settings(): void
     {
-        register_setting(self::GROUP, Settings::SITE_ID, [
+        register_setting(self::GROUP, Settings::PROJECT_ID, [
             'type' => 'string',
             'default' => '',
             'show_in_rest' => false,
-            'sanitize_callback' => [self::class, 'sanitizeSiteId'],
+            'sanitize_callback' => [self::class, 'sanitizeProjectId'],
         ]);
         register_setting(self::GROUP, Settings::API_KEY, [
             'type' => 'string',
@@ -56,12 +56,12 @@ final class Admin
         ]);
     }
 
-    public static function sanitizeSiteId(mixed $value): string
+    public static function sanitizeProjectId(mixed $value): string
     {
         $value = trim((string) $value);
-        if ($value !== '' && !Settings::isValidSiteId($value)) {
-            add_settings_error(Settings::SITE_ID, 'invalid', __('A site ID starts with site_, such as site_01JDXC4Q8V.', 'calmlens-comments'));
-            return Settings::siteId();
+        if ($value !== '' && !Settings::isValidProjectId($value)) {
+            add_settings_error(Settings::PROJECT_ID, 'invalid', __('A project ID starts with proj_, such as proj_01JDXC4Q8V.', 'calmlens-comments'));
+            return Settings::projectId();
         }
         return $value;
     }
@@ -87,7 +87,7 @@ final class Admin
             'nonce' => wp_create_nonce(self::NONCE),
             'i18n' => [
                 'testing' => __('Checking…', 'calmlens-comments'),
-                /* translators: %s: the site's name in CalmLens */
+                /* translators: %s: the CalmLens project ID */
                 'connected' => __('Connected to %s.', 'calmlens-comments'),
                 /* translators: %s: the error */
                 'failed' => __('Failed: %s', 'calmlens-comments'),
@@ -115,13 +115,13 @@ final class Admin
         ?>
         <div class="wrap">
             <h1><?php esc_html_e('CalmLens Comments', 'calmlens-comments'); ?></h1>
-            <p><?php esc_html_e('Comments on your posts are shown and moderated by CalmLens. Create a site in the CalmLens portal, with this site\'s address among its origins, and an API key that can read it.', 'calmlens-comments'); ?></p>
+            <p><?php esc_html_e('Comments on your posts are shown and moderated by CalmLens. Create a project in the CalmLens portal, with this site\'s address among its origins, and an API key that can read it.', 'calmlens-comments'); ?></p>
             <form method="post" action="options.php">
                 <?php settings_fields(self::GROUP); ?>
                 <table class="form-table" role="presentation">
                     <tr>
-                        <th scope="row"><label for="calmlens-site-id"><?php esc_html_e('Site ID', 'calmlens-comments'); ?></label></th>
-                        <td><input id="calmlens-site-id" class="regular-text code" name="<?php echo esc_attr(Settings::SITE_ID); ?>" value="<?php echo esc_attr(Settings::siteId()); ?>" placeholder="site_…" autocomplete="off" /></td>
+                        <th scope="row"><label for="calmlens-project-id"><?php esc_html_e('Project ID', 'calmlens-comments'); ?></label></th>
+                        <td><input id="calmlens-project-id" class="regular-text code" name="<?php echo esc_attr(Settings::PROJECT_ID); ?>" value="<?php echo esc_attr(Settings::projectId()); ?>" placeholder="proj_…" autocomplete="off" /></td>
                     </tr>
                     <tr>
                         <th scope="row"><label for="calmlens-api-key"><?php esc_html_e('API key', 'calmlens-comments'); ?></label></th>
@@ -139,7 +139,7 @@ final class Admin
 
             <h2><?php esc_html_e('Connection', 'calmlens-comments'); ?></h2>
             <p>
-                <button type="button" class="button" id="calmlens-test" <?php disabled(!$hasKey || !Settings::hasSite()); ?>><?php esc_html_e('Test connection', 'calmlens-comments'); ?></button>
+                <button type="button" class="button" id="calmlens-test" <?php disabled(!$hasKey || !Settings::hasProject()); ?>><?php esc_html_e('Test connection', 'calmlens-comments'); ?></button>
                 <span id="calmlens-test-result" role="status"></span>
             </p>
 
@@ -149,7 +149,7 @@ final class Admin
             <p><label><input type="checkbox" id="calmlens-import-update" /> <?php esc_html_e('Apply edits, holds and trashing to comments imported before (a comment down in CalmLens stays down)', 'calmlens-comments'); ?></label></p>
             <p><label><input type="checkbox" id="calmlens-import-restart" /> <?php esc_html_e('Start from the first comment', 'calmlens-comments'); ?></label></p>
             <p>
-                <button type="button" class="button button-primary" id="calmlens-import" <?php disabled(!$hasKey || !Settings::hasSite()); ?>><?php esc_html_e('Import comments', 'calmlens-comments'); ?></button>
+                <button type="button" class="button button-primary" id="calmlens-import" <?php disabled(!$hasKey || !Settings::hasProject()); ?>><?php esc_html_e('Import comments', 'calmlens-comments'); ?></button>
                 <span id="calmlens-import-result" role="status"><?php
                 if ($state !== null) {
                     echo esc_html($state['status'] === 'done'
@@ -176,8 +176,8 @@ final class Admin
     {
         self::authorize();
         try {
-            $site = Settings::api()->getSite(Settings::siteId());
-            wp_send_json_success(['name' => (string) ($site['name'] ?? Settings::siteId())]);
+            $settings = Settings::api()->getPlatformSettings(Settings::projectId());
+            wp_send_json_success(['name' => (string) ($settings['projectId'] ?? Settings::projectId())]);
         } catch (ApiException $error) {
             wp_send_json_error(['code' => $error->errorCode, 'message' => $error->getMessage()]);
         }

@@ -7,8 +7,7 @@ class ModeratorTest < Minitest::Test
 
   def setup
     @mock = MockCalmLens.client
-    @site = @mock.sites.create(name: "Forum", origins: ["https://forum.example"])
-    @moderator = Moderator.new(client: @mock, site_id: @site.id)
+    @moderator = Moderator.new(client: @mock)
   end
 
   def image(bytes, sha1: "c" * 40, type: "image/png")
@@ -26,13 +25,12 @@ class ModeratorTest < Minitest::Test
     )
   end
 
-  def test_sends_a_new_posts_text_with_its_author_and_site
+  def test_sends_a_new_posts_text_with_its_author
     parts = check("this is blocked")
 
     assert_equal :hold, parts.outcome
     sent = JSON.parse(MockCalmLens.uploads(@mock).last.body)
     assert_equal "discourse-user-3", sent["authorId"]
-    assert_equal @site.id, sent["siteId"]
     assert_nil sent["externalId"]
   end
 

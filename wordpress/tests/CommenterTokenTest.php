@@ -20,7 +20,7 @@ final class CommenterTokenTest extends TestCase
     #[DataProvider('typeScriptTokens')]
     public function testSignsTheSameBytesAsTheTypeScriptSigner(array $input, string $expected): void
     {
-        $token = CommenterToken::sign($input['apiKey'], $input['siteId'], $input['user'], $input['expiresInSeconds'] ?? null, $input['now']);
+        $token = CommenterToken::sign($input['apiKey'], $input['projectId'], $input['user'], $input['expiresInSeconds'] ?? null, $input['now']);
 
         self::assertSame($expected, $token);
     }

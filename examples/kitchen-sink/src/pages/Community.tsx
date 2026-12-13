@@ -86,7 +86,7 @@ export function CommentsPage() {
   useEffect(() => {
     // One request from the browser for every thread's count, with no API key.
     getCommentCounts({
-      siteId: config.siteId,
+      projectId: config.projectId,
       threads: THREADS.map((item) => item.id),
       ...(config.apiUrl ? { baseUrl: config.apiUrl } : {}),
     }).then(setCounts, () => setCounts(null));
@@ -103,7 +103,7 @@ export function CommentsPage() {
             in as that reader; signed out, readers confirm an email code. Readers react, reply and
             report, every comment is moderated before it appears, and new comments arrive live in
             every open tab. Counts come from <code>getCommentCounts</code>; posting passes the
-            site's human check.
+            project's human check.
           </>
         }
       >
@@ -135,7 +135,7 @@ export function CommentsPage() {
         <CalmLensComments
           // A new session or thread starts a fresh widget.
           key={`${thread.id}-${session.reader?.id ?? "signed-out"}`}
-          site={config.siteId}
+          project={config.projectId}
           thread={thread.id}
           title={thread.title}
           url={`${window.location.origin}/comments#${thread.id}`}
@@ -154,15 +154,20 @@ export function CommentsPage() {
         title="Theme"
         note={
           <>
-            The site's theme (colour scheme, primary colour, corner radius and font) styles both the
-            comments and the uploader; <code>sites.update({"{ theme }"})</code> changes it for every
-            page that shows them. Reload the widget to see it.
+            The project's theme (colour scheme, primary colour, corner radius and font) styles both
+            the comments and the uploader;{" "}
+            <code>projects.updatePlatformSettings({"{ theme }"})</code> changes it for every page
+            that shows them. Reload the widget to see it.
           </>
         }
       >
         <div className="row">
           {Object.entries(THEMES).map(([name, theme]) => (
-            <Action key={name} label={`Use ${name}`} onRun={() => post("/api/site", { theme })} />
+            <Action
+              key={name}
+              label={`Use ${name}`}
+              onRun={() => post("/api/platform-settings", { theme })}
+            />
           ))}
         </div>
       </Section>
@@ -170,7 +175,7 @@ export function CommentsPage() {
         title="Moderating comments from the server"
         note={
           <>
-            <code>comments.list</code> reads the site's comments with their status, and{" "}
+            <code>comments.list</code> reads the project's comments with their status, and{" "}
             <code>comments.update</code> removes, restores or features one.
           </>
         }
@@ -257,8 +262,8 @@ export function AuthorsPage() {
           Every commenter (and every upload's <code>authorId</code>) is an author. Blocked content
           adds strikes; <code>authors.update</code> watches, suspends (until a time) or bans an
           author, whose new posts are then held or refused, and <code>authors.listSignals</code>{" "}
-          shows the bot and spam signals recorded for them. <code>sites.listAuthors</code> lists
-          those active on this site.
+          shows the bot and spam signals recorded for them. <code>authors.list</code> lists those
+          active on this project.
         </>
       }
     >
@@ -318,7 +323,7 @@ export function AvatarsPage() {
           signs a token for the signed-in user with an external ID of theirs, and the picture is
           shown through the <code>@{config.lenses.avatar}</code> lens (a 256×256 face-centred crop).
           In Comments, readers can also upload a picture of their own from the account menu, because
-          the site allows commenter pictures.
+          the project allows commenter pictures.
         </>
       }
     >

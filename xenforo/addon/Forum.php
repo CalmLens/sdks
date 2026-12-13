@@ -39,7 +39,6 @@ class Forum implements Board, PartsStore
         return new Settings(
             (string) $options->calmlensApiKey,
             (string) $options->calmlensProjectId,
-            (string) $options->calmlensSiteId,
             (string) $options->calmlensWebhookSecret,
             (bool) $options->calmlensCheckImages,
             (bool) $options->calmlensHoldUndecided,

@@ -68,7 +68,6 @@ services:
       WORDPRESS_ADMIN_PASSWORD: ${WORDPRESS_ADMIN_PASSWORD:-calmlens-example}
       CALMLENS_API_KEY: ${CALMLENS_API_KEY:-}
       CALMLENS_PROJECT_ID: ${CALMLENS_PROJECT_ID:-}
-      CALMLENS_SITE_ID: ${CALMLENS_SITE_ID:-}
     volumes:
       - wordpress:/var/www/html
       - ../../wordpress:/var/www/html/wp-content/plugins/calmlens-comments:ro

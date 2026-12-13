@@ -3,11 +3,11 @@ import CalmLensUI
 import Foundation
 import SwiftUI
 
-/// Where the app finds CalmLens and the server that signs its tokens. Without a site it runs
+/// Where the app finds CalmLens and the server that signs its tokens. Without a project it runs
 /// against the examples' local demo server (`examples/native-app-server`); with one, against
 /// CalmLens and your server.
 struct ExampleConfig: Sendable {
-  let siteId: String
+  let projectId: String
   let uploaderId: String
   let thread: String
   /// Your server's endpoint that signs tokens for the signed-in user: `GET <tokenURL>/commenter`,
@@ -23,15 +23,15 @@ struct ExampleConfig: Sendable {
 
   static let current: ExampleConfig = {
     let env = ProcessInfo.processInfo.environment
-    if let siteId = env["CALMLENS_SITE_ID"], let tokenURL = env["CALMLENS_TOKEN_URL"].flatMap(URL.init(string:)) {
+    if let projectId = env["CALMLENS_PROJECT_ID"], let tokenURL = env["CALMLENS_TOKEN_URL"].flatMap(URL.init(string:)) {
       return ExampleConfig(
-        siteId: siteId, uploaderId: env["CALMLENS_UPLOADER_ID"] ?? "", thread: env["CALMLENS_THREAD"] ?? "native-example",
+        projectId: projectId, uploaderId: env["CALMLENS_UPLOADER_ID"] ?? "", thread: env["CALMLENS_THREAD"] ?? "native-example",
         tokenURL: tokenURL, baseURL: nil, cdnBaseURL: nil, assetURL: env["CALMLENS_ASSET_URL"], demo: false)
     }
     // The iOS simulator and macOS reach the demo server on this Mac at localhost.
     let demo = env["CALMLENS_DEMO_SERVER"] ?? "http://localhost:6480"
     return ExampleConfig(
-      siteId: "site_demo", uploaderId: "upl_demo", thread: "native-example", tokenURL: URL(string: demo + "/tokens")!,
+      projectId: "proj_demo", uploaderId: "upl_demo", thread: "native-example", tokenURL: URL(string: demo + "/tokens")!,
       baseURL: demo + "/v1", cdnBaseURL: demo + "/cdn/v1", assetURL: demo + "/cdn/v1/assets/proj_demo/asset_demo002", demo: true)
   }()
 
@@ -131,7 +131,7 @@ struct LibraryTab: View {
       .navigationTitle("Library")
       .sheet(isPresented: $picking) {
         CalmLensMediaPicker(
-          siteId: config.siteId, pickerTokens: config.tokens("picker"), multiple: true, maxSelected: 4,
+          projectId: config.projectId, pickerTokens: config.tokens("picker"), multiple: true, maxSelected: 4,
           // New photos and files upload through the uploader, and the picker chooses them once they're allowed.
           uploaderId: config.uploaderId, uploadTokens: config.tokens("upload"), baseURL: config.baseURL,
           cdnBaseURL: config.cdnBaseURL ?? WebViewHumanCheck.defaultCDNBaseURL,
@@ -157,7 +157,7 @@ struct CommentsTab: View {
   var body: some View {
     NavigationStack {
       ScrollView {
-        CalmLensComments(siteId: config.siteId, thread: config.thread, commenterToken: commenterToken)
+        CalmLensComments(projectId: config.projectId, thread: config.thread, commenterToken: commenterToken)
           .id(commenterToken)
       }
       .navigationTitle("Comments")

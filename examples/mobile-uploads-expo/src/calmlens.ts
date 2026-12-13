@@ -87,7 +87,7 @@ const MESSAGES: Record<string, string> = {
   [CALMLENS_ERROR_CODES.UPLOADER_DAILY_LIMIT_REACHED]:
     "Today's upload limit has been reached. Try again tomorrow.",
   [CALMLENS_ERROR_CODES.UPLOADER_ORIGIN_NOT_ALLOWED]:
-    "The uploader only accepts uploads from listed websites. Apps send no website, so remove the preset's allowed sites.",
+    "Turn on Native apps in the project settings to allow uploads from this app.",
   [CALMLENS_ERROR_CODES.UPLOADER_FIELD_NOT_ALLOWED]:
     "The upload set a field that the preset controls.",
   [CALMLENS_ERROR_CODES.UPLOAD_TOKEN_INVALID]:

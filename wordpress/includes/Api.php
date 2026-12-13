@@ -53,20 +53,20 @@ final class Api
         $this->transport = $transport;
     }
 
-    /** `GET /sites/:siteId`: the site, which also checks the API key can read it. */
-    public function getSite(string $siteId): array
+    /** `GET /projects/:projectId/platform-settings`: the platform settings, which also checks the API key can read it. */
+    public function getPlatformSettings(string $projectId): array
     {
-        return $this->request('GET', '/sites/' . rawurlencode($siteId));
+        return $this->request('GET', '/projects/' . rawurlencode($projectId) . '/platform-settings');
     }
 
     /**
-     * `POST /sites/:siteId/comment-imports`: imports up to 1,000 comments, parents first. Comments
+     * `POST /projects/:projectId/comment-imports`: imports up to 1,000 comments, parents first. Comments
      * imported before are skipped, or with `$update` take their text and status from the lines.
      *
      * @param list<array<string, mixed>> $comments
      * @return array{imported: int, updated: int, skipped: int, failed: list<array{id: string, code: string}>}
      */
-    public function importComments(string $siteId, array $comments, bool $classify = false, bool $update = false): array
+    public function importComments(string $projectId, array $comments, bool $classify = false, bool $update = false): array
     {
         $body = ['comments' => $comments];
         if ($classify) {
@@ -75,22 +75,22 @@ final class Api
         if ($update) {
             $body['update'] = true;
         }
-        return $this->request('POST', '/sites/' . rawurlencode($siteId) . '/comment-imports', $body, timeout: self::IMPORT_TIMEOUT);
+        return $this->request('POST', '/projects/' . rawurlencode($projectId) . '/comment-imports', $body, timeout: self::IMPORT_TIMEOUT);
     }
 
     /**
      * The widget's counts endpoint, which needs no API key but must be asked from one of the
-     * site's origins.
+     * project's origins.
      *
      * @param list<string> $threadKeys at most `COUNTS_MAX_THREADS`.
      * @return array<array-key, int> comment counts by thread key (PHP turns numeric keys into integers); threads nobody commented on may be missing.
      */
-    public function commentCounts(string $siteId, array $threadKeys, string $origin): array
+    public function commentCounts(string $projectId, array $threadKeys, string $origin): array
     {
         $query = implode('&', array_map(static fn (string $key) => 'thread=' . rawurlencode($key), $threadKeys));
         $response = $this->request(
             'GET',
-            '/comment-sites/' . rawurlencode($siteId) . '/comment-counts?' . $query,
+            '/comment-projects/' . rawurlencode($projectId) . '/comment-counts?' . $query,
             null,
             ['Origin' => $origin],
             false,

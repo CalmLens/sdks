@@ -57,7 +57,6 @@ export const textOf = (content, title) =>
 export const readSettings = (saved = {}) => ({
   apiKey: String(saved.apiKey ?? "").trim(),
   projectId: String(saved.projectId ?? "").trim(),
-  siteId: String(saved.siteId ?? "").trim(),
   webhookSecret: String(saved.webhookSecret ?? "").trim(),
   checkImages: saved.checkImages !== "off",
   holdUndecided: saved.holdUndecided === "on",

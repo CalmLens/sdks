@@ -23,10 +23,10 @@ Comments posted to WordPress's own comment form are refused while CalmLens shows
 
 == Installation ==
 
-1. In the CalmLens portal, create a site for your blog, with your blog's address among its origins, and copy its ID.
-2. Create an API key that can read the site and import comments.
+1. In the CalmLens portal, create a project for your blog, with your blog's address among its origins, and copy its ID.
+2. Create an API key that can read project settings and import comments.
 3. Install and activate the plugin, then open **Settings → CalmLens Comments**.
-4. Enter the site ID and API key, save, and press **Test connection**.
+4. Enter the project ID and API key, save, and press **Test connection**.
 5. To bring your existing comments across, press **Import comments**, or run `wp calmlens-comments import`.
 
 == Frequently Asked Questions ==
@@ -68,7 +68,7 @@ Each comment but spam (not pingbacks or trackbacks) on a public post without a p
 
 This plugin connects to CalmLens (https://calmlens.com), which hosts and moderates the comments.
 
-* Pages with comments load the comments script from CalmLens's CDN (`cdn.calmlens.com`), which then loads the post's comments. The site ID, the post's ID, address and title are in the page.
+* Pages with comments load the comments script from CalmLens's CDN (`cdn.calmlens.com`), which then loads the post's comments. The project ID, the post's ID, address and title are in the page.
 * For a reader signed in to WordPress, the page carries a token your server signed with their commenter ID, display name, avatar address and email address, which the comments script sends to CalmLens when they comment. CalmLens fetches the avatar address once to copy and moderate the picture.
 * Comment counts are fetched from `api.calmlens.com` by your server with the post IDs.
 * The connection test and the import send requests to `api.calmlens.com` with your API key; the import sends your comments as described above.

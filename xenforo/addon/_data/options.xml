@@ -8,10 +8,6 @@
     <default_value></default_value>
     <relation group_id="calmlens" display_order="20"/>
   </option>
-  <option option_id="calmlensSiteId" edit_format="textbox" data_type="string" advanced="0">
-    <default_value></default_value>
-    <relation group_id="calmlens" display_order="30"/>
-  </option>
   <option option_id="calmlensWebhookSecret" edit_format="textbox" data_type="string" advanced="0">
     <default_value></default_value>
     <relation group_id="calmlens" display_order="40"/>

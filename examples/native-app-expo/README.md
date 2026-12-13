@@ -13,13 +13,13 @@ bun install
 bun run ios       # or: bun run android
 ```
 
-The iOS simulator reaches the demo server at `localhost:6480` and the Android emulator at `10.0.2.2:6480` (`EXPO_PUBLIC_CALMLENS_DEMO_SERVER` changes it). The demo has no comments, so the Comments tab appears only against a real site.
+The iOS simulator reaches the demo server at `localhost:6480` and the Android emulator at `10.0.2.2:6480` (`EXPO_PUBLIC_CALMLENS_DEMO_SERVER` changes it). The demo has no comments, so the Comments tab appears only against a real project.
 
 ## Run it against CalmLens
 
-1. In the portal, turn on your site's **Native apps** setting, and note the site ID and an uploader ID.
-2. Serve three endpoints on your server for the signed-in user, each answering `{ "token": "…" }`: `GET /upload` (an upload token, `uploadTokens.sign`), `GET /picker` (a picker token, `sites.createPickerToken`) and `GET /commenter` (a commenter token, `commenterTokens.sign`).
-3. Set `EXPO_PUBLIC_CALMLENS_SITE_ID`, `EXPO_PUBLIC_CALMLENS_UPLOADER_ID` and `EXPO_PUBLIC_CALMLENS_TOKEN_URL` (in `.env.local`, for example), and optionally `EXPO_PUBLIC_CALMLENS_ASSET_URL` and `EXPO_PUBLIC_CALMLENS_THREAD`, then run the app.
+1. In the portal, turn on your project's **Native apps** setting, and note the project ID and an uploader ID.
+2. Serve three endpoints on your server for the signed-in user, each answering `{ "token": "…" }`: `GET /upload` (an upload token, `uploadTokens.sign`), `GET /picker` (a picker token, `projects.createPickerToken`) and `GET /commenter` (a commenter token, `commenterTokens.sign`).
+3. Set `EXPO_PUBLIC_CALMLENS_PROJECT_ID`, `EXPO_PUBLIC_CALMLENS_UPLOADER_ID` and `EXPO_PUBLIC_CALMLENS_TOKEN_URL` (in `.env.local`, for example), and optionally `EXPO_PUBLIC_CALMLENS_ASSET_URL` and `EXPO_PUBLIC_CALMLENS_THREAD`, then run the app.
 
 ## This checkout's SDK
 

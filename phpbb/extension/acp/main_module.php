@@ -31,7 +31,6 @@ class main_module
                 trigger_error($language->lang('FORM_INVALID') . adm_back_link($this->u_action), E_USER_WARNING);
             }
             $config->set(forum::CONFIG['project_id'], trim($request->variable('calmlens_project_id', '')));
-            $config->set(forum::CONFIG['site_id'], trim($request->variable('calmlens_site_id', '')));
             $config->set(forum::CONFIG['check_images'], $request->variable('calmlens_check_images', 0));
             $config->set(forum::CONFIG['hold_undecided'], $request->variable('calmlens_hold_undecided', 0));
             $config->set(forum::CONFIG['check_moderators'], $request->variable('calmlens_check_moderators', 0));
@@ -49,7 +48,6 @@ class main_module
         $template->assign_vars([
             'U_ACTION' => $this->u_action,
             'CALMLENS_PROJECT_ID' => $config[forum::CONFIG['project_id']],
-            'CALMLENS_SITE_ID' => $config[forum::CONFIG['site_id']],
             'CALMLENS_CHECK_IMAGES' => (bool) $config[forum::CONFIG['check_images']],
             'CALMLENS_HOLD_UNDECIDED' => (bool) $config[forum::CONFIG['hold_undecided']],
             'CALMLENS_CHECK_MODERATORS' => (bool) $config[forum::CONFIG['check_moderators']],

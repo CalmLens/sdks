@@ -30,6 +30,3 @@ calmlens.settings:
     media_wait_seconds:
       type: integer
       label: 'Seconds to wait for a media decision'
-    comments_site:
-      type: string
-      label: 'CalmLens Comments site ID'

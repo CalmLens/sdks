@@ -20,24 +20,24 @@ final class CommentsElementTest extends TestCase
 
     public function testAVisitorGetsTheThreadWithoutAToken(): void
     {
-        $attributes = CommentsElement::attributes('site_abc', 'node-12', 'https://example.com/node/12', 'Hello', null, new CommenterTokens(self::API_KEY));
-        self::assertSame(['site' => 'site_abc', 'thread' => 'node-12', 'url' => 'https://example.com/node/12', 'page-title' => 'Hello'], $attributes);
+        $attributes = CommentsElement::attributes('proj_abc', 'node-12', 'https://example.com/node/12', 'Hello', null, new CommenterTokens(self::API_KEY, 'proj_abc'));
+        self::assertSame(['project' => 'proj_abc', 'thread' => 'node-12', 'url' => 'https://example.com/node/12', 'page-title' => 'Hello'], $attributes);
     }
 
     public function testASignedInUserGetsATokenForTheirDrupalAccount(): void
     {
-        $attributes = CommentsElement::attributes('site_abc', 'node-12', 'https://example.com/node/12', 'Hello',
-            ['id' => 5, 'name' => ' Ada ', 'email' => 'ada@example.com'], new CommenterTokens(self::API_KEY));
+        $attributes = CommentsElement::attributes('proj_abc', 'node-12', 'https://example.com/node/12', 'Hello',
+            ['id' => 5, 'name' => ' Ada ', 'email' => 'ada@example.com'], new CommenterTokens(self::API_KEY, 'proj_abc'));
         $claims = self::claims($attributes['token']);
-        self::assertSame(['s' => 'site_abc', 'u' => 'drupal-user-5', 'n' => 'Ada', 'm' => 'ada@example.com'],
-            array_intersect_key($claims, array_flip(['s', 'u', 'n', 'm'])));
+        self::assertSame(['p' => 'proj_abc', 'u' => 'drupal-user-5', 'n' => 'Ada', 'm' => 'ada@example.com'],
+            array_intersect_key($claims, array_flip(['p', 'u', 'n', 'm'])));
         self::assertLessThanOrEqual((time() + CommentsElement::TOKEN_SECONDS) * 1000 + 1000, $claims['e']);
     }
 
     public function testAnotherApiUrlIsPassedToTheElement(): void
     {
-        $attributes = CommentsElement::attributes('site_abc', 'node-1', 'u', 't', null, null, 'http://localhost:6201/v1');
+        $attributes = CommentsElement::attributes('proj_abc', 'node-1', 'u', 't', null, null, 'http://localhost:6201/v1');
         self::assertSame('http://localhost:6201/v1', $attributes['base-url']);
-        self::assertArrayNotHasKey('base-url', CommentsElement::attributes('site_abc', 'node-1', 'u', 't', null, null, CalmLens::DEFAULT_BASE_URL));
+        self::assertArrayNotHasKey('base-url', CommentsElement::attributes('proj_abc', 'node-1', 'u', 't', null, null, CalmLens::DEFAULT_BASE_URL));
     }
 }

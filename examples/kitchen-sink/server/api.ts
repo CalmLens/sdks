@@ -12,7 +12,7 @@ import {
   CalmLensError,
   CalmLensServerClient,
   type CreatePolicyOptions,
-  type Site,
+  type ProjectPlatformSettings,
   type SubmitAssetOptions,
 } from "calmlens/server";
 import {
@@ -33,8 +33,6 @@ import {
 } from "./samples";
 import { createWebhookReceiver } from "./webhooks";
 
-/** The site the app finds or creates, and the keys of the uploaders it ensures on it. */
-export const SITE_NAME = "Kitchen sink";
 export const UPLOADER_KEYS = {
   anyone: "kitchen-sink-anyone",
   token: "kitchen-sink-token",
@@ -64,7 +62,7 @@ export interface KitchenSinkOptions {
   apiUrl?: string;
   /** The CDN's base URL, such as `http://localhost:6130/v1`; the hosted CDN by default. */
   cdnUrl?: string;
-  /** Where the app's pages load from; the site lists it as an origin. */
+  /** Where the app's pages load from; the project lists it as an origin. */
   origin: string;
   /** The project's test input key, for test inputs CalmLens decides as their scenario says. */
   testInputKey?: string;
@@ -75,7 +73,6 @@ export interface KitchenSinkOptions {
 /** What the page needs to know: never the API key. */
 export interface KitchenSinkConfig {
   projectId: string;
-  siteId: string;
   apiUrl?: string;
   cdnUrl?: string;
   uploaders: Record<UploaderKind, string>;
@@ -168,46 +165,29 @@ const BLOCKED_SIGNAL: TestInputSignal = "harassment";
 /** The built-in presets a policy can copy. */
 type PresetId = NonNullable<Extract<CreatePolicyOptions, { presetId: unknown }>["presetId"]>;
 
-/**
- * Finds the app's site, or creates it, with the app's origin, Comments (single sign-on, email
- * codes, reactions and commenter pictures) and an invisible human check.
- */
-const ensureSite = async (client: CalmLensServerClient, origin: string): Promise<Site> => {
-  for await (const site of client.sites.list()) {
-    if (site.name !== SITE_NAME) continue;
-    if (site.origins.includes(origin)) return site;
-    return client.sites.update({
-      siteId: site.id,
-      origins: [...site.origins, origin],
-      revision: site.revision,
+/** Add the app's origin without overwriting other project settings. */
+const configureOrigin = async (client: CalmLensServerClient, origin: string) => {
+  const settings = await client.projects.getPlatformSettings();
+  if (!settings.origins.includes(origin)) {
+    await client.projects.updatePlatformSettings({
+      revision: settings.revision,
+      origins: [...settings.origins, origin],
     });
   }
-  return client.sites.create({
-    name: SITE_NAME,
-    origins: [origin],
-    humanCheck: "invisible",
-    comments: {
-      signIn: { sso: true, email: true },
-      reactions: true,
-      avatarUploads: true,
-    },
-  });
 };
 
 interface Setup {
-  site: Site;
   uploaders: Record<UploaderKind, string>;
 }
 
-/** Ensures the site, its three uploaders and the app's lenses; safe to run on every start. */
+/** Ensures the project origin, its three uploaders and the app's lenses; safe to run on every start. */
 const ensureSetup = async (client: CalmLensServerClient, origin: string): Promise<Setup> => {
-  const site = await ensureSite(client, origin);
+  await configureOrigin(client, origin);
   const { uploaders } = await client.uploaders.ensure({
     uploaders: [
       {
-        // Anyone on the site's origins may upload images, without a token, after the human check.
+        // Anyone on the project's origins may upload images, without a token, after the human check.
         key: UPLOADER_KEYS.anyone,
-        siteId: site.id,
         name: "Kitchen sink: anyone",
         access: "anyone",
         allowedContentTypes: ["image/*"],
@@ -220,7 +200,6 @@ const ensureSetup = async (client: CalmLensServerClient, origin: string): Promis
       {
         // Uploads need a token the server signs; images, video and audio, with new versions.
         key: UPLOADER_KEYS.token,
-        siteId: site.id,
         name: "Kitchen sink: signed-in",
         access: "token",
         allowedContentTypes: ["image/*", "video/*", "audio/*"],
@@ -233,7 +212,6 @@ const ensureSetup = async (client: CalmLensServerClient, origin: string): Promis
       {
         // Profile pictures: public images, one token per upload, shown through the avatar lens.
         key: UPLOADER_KEYS.avatars,
-        siteId: site.id,
         name: "Kitchen sink: avatars",
         access: "token",
         allowedContentTypes: ["image/*"],
@@ -297,7 +275,7 @@ const ensureSetup = async (client: CalmLensServerClient, origin: string): Promis
       .patch({ revision, settings: { autoTaggingEnabled: true } })
       .catch((error: unknown) => console.warn("Couldn't turn on automatic tagging:", error));
   }
-  return { site, uploaders: ids };
+  return { uploaders: ids };
 };
 
 /** Returns the request handler for `/api/*`. */
@@ -441,10 +419,9 @@ export const createKitchenSinkApi = (options: KitchenSinkOptions) => {
 
   // ---- Setup
   route("GET", "/api/config", async (_match, _request, calmlens) => {
-    const { site, uploaders } = await resolveSetup(calmlens);
+    const { uploaders } = await resolveSetup(calmlens);
     const config: KitchenSinkConfig = {
       projectId: projectId as string,
-      siteId: site.id,
       ...(options.apiUrl ? { apiUrl: options.apiUrl } : {}),
       ...(options.cdnUrl ? { cdnUrl: options.cdnUrl } : {}),
       uploaders,
@@ -549,7 +526,7 @@ export const createKitchenSinkApi = (options: KitchenSinkOptions) => {
   });
   route("GET", "/api/webhooks", async () => json(webhooks.log));
 
-  // ---- Uploaders: tokens for the signed-in uploader and the avatar uploader, and the site
+  // ---- Uploaders: tokens for the signed-in uploader and the avatar uploader, and the project
   route("POST", "/api/upload-token", async (_match, request, calmlens) => {
     const { kind, externalId } = await body<{ kind: UploaderKind; externalId?: string }>(request);
     if (kind === "anyone") return json({ code: "upload-token/not-needed" }, { status: 400 });
@@ -561,26 +538,25 @@ export const createKitchenSinkApi = (options: KitchenSinkOptions) => {
     });
     return json({ token });
   });
-  // ---- Media picker: a read-only token for this site's picker, images only, for ten minutes.
+  // ---- Media picker: a read-only token for this project's picker, images only, for ten minutes.
   // A real CMS checks that the person is a signed-in editor first.
   route("POST", "/api/picker-token", async (_match, _request, calmlens) => {
-    const { site } = await resolveSetup(calmlens);
-    const { token } = await calmlens.sites.createPickerToken({
-      siteId: site.id,
+    await resolveSetup(calmlens);
+    const { token } = await calmlens.projects.createPickerToken({
       expiresInSeconds: 600,
       accept: "image/*",
     });
     return json({ token });
   });
-  route("GET", "/api/site", async (_match, _request, calmlens) => {
-    const { site } = await resolveSetup(calmlens);
+  route("GET", "/api/platform-settings", async (_match, _request, calmlens) => {
+    await resolveSetup(calmlens);
     const [current, uploaders, assets] = await Promise.all([
-      calmlens.sites.retrieve({ siteId: site.id }),
-      calmlens.sites.listUploaders({ siteId: site.id }),
-      calmlens.sites.listAssets({ siteId: site.id, pageSize: 12 }),
+      calmlens.projects.getPlatformSettings(),
+      calmlens.uploaders.list(),
+      calmlens.assets.list({ pageSize: 12 }),
     ]);
     return json({
-      site: current,
+      settings: current,
       uploaders: uploaders.items.map((item) => ({
         id: item.id,
         key: item.key,
@@ -591,15 +567,15 @@ export const createKitchenSinkApi = (options: KitchenSinkOptions) => {
       assets: assets.items.map(summarize),
     });
   });
-  route("POST", "/api/site", async (_match, request, calmlens) => {
-    // Changes the site's human check or comment theme, sending the revision last read.
-    const change = await body<{ humanCheck?: Site["humanCheck"]; theme?: Partial<Site["theme"]> }>(
-      request,
-    );
-    const { site } = await resolveSetup(calmlens);
-    const current = await calmlens.sites.retrieve({ siteId: site.id });
-    const updated = await calmlens.sites.update({
-      siteId: site.id,
+  route("POST", "/api/platform-settings", async (_match, request, calmlens) => {
+    // Changes the project's human check or comment theme, sending the revision last read.
+    const change = await body<{
+      humanCheck?: ProjectPlatformSettings["humanCheck"];
+      theme?: Partial<ProjectPlatformSettings["theme"]>;
+    }>(request);
+    await resolveSetup(calmlens);
+    const current = await calmlens.projects.getPlatformSettings();
+    const updated = await calmlens.projects.updatePlatformSettings({
       revision: current.revision,
       ...(change.humanCheck ? { humanCheck: change.humanCheck } : {}),
       ...(change.theme ? { theme: change.theme } : {}),
@@ -798,7 +774,7 @@ export const createKitchenSinkApi = (options: KitchenSinkOptions) => {
     });
   });
 
-  // ---- Comments: reader sign-in, commenter tokens and the comments on the site
+  // ---- Comments: reader sign-in, commenter tokens and the comments on the project
   route("GET", "/api/comment-test-code", async () =>
     // A comment CalmLens always refuses, for showing a refused comment without abuse.
     json({ text: await generateTestTextCode(BLOCKED_SIGNAL, requireTestKey()) }),
@@ -820,16 +796,15 @@ export const createKitchenSinkApi = (options: KitchenSinkOptions) => {
     // Signed out: no token, so the widget offers its email sign-in instead.
     const reader = readerFrom(request);
     if (!reader) return json({ token: null });
-    const { site } = await resolveSetup(calmlens);
+    await resolveSetup(calmlens);
     const { token } = await calmlens.commenterTokens.sign({
-      siteId: site.id,
       user: { id: reader.id, name: reader.name, email: reader.email },
     });
     return json({ token });
   });
   route("GET", "/api/comments", async (_match, _request, calmlens) => {
-    const { site } = await resolveSetup(calmlens);
-    const page = await calmlens.comments.list({ siteId: site.id, pageSize: 25 });
+    await resolveSetup(calmlens);
+    const page = await calmlens.comments.list({ pageSize: 25 });
     return json({ items: page.items });
   });
   route("PATCH", "/api/comments/:commentId", async (match, request, calmlens) => {
@@ -841,8 +816,8 @@ export const createKitchenSinkApi = (options: KitchenSinkOptions) => {
 
   // ---- Authors: status, strikes, bans and signals
   route("GET", "/api/authors", async (_match, _request, calmlens) => {
-    const { site } = await resolveSetup(calmlens);
-    const page = await calmlens.sites.listAuthors({ siteId: site.id, pageSize: 25 });
+    await resolveSetup(calmlens);
+    const page = await calmlens.authors.list({ pageSize: 25 });
     return json({ items: page.items });
   });
   route("PATCH", "/api/authors/:authorId", async (match, request, calmlens) => {
@@ -863,8 +838,8 @@ export const createKitchenSinkApi = (options: KitchenSinkOptions) => {
   // ---- Readers: the authors who signed in to comment, with their pictures, export and deletion
   // (data subject requests)
   route("GET", "/api/readers", async (_match, _request, calmlens) => {
-    const { site } = await resolveSetup(calmlens);
-    const page = await calmlens.authors.list({ siteId: site.id, pageSize: 25 });
+    await resolveSetup(calmlens);
+    const page = await calmlens.authors.list({ pageSize: 25 });
     return json({
       items: page.items.flatMap((author) =>
         author.profile

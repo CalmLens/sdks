@@ -15,14 +15,12 @@ use PHPUnit\Framework\TestCase;
 final class ModeratorTest extends TestCase
 {
     private MockServerClient $mock;
-    private string $siteId;
     private Moderator $moderator;
 
     protected function setUp(): void
     {
         $this->mock = MockCalmLens::create();
-        $this->siteId = $this->mock->client()->sites->create(['name' => 'Forum', 'origins' => ['https://forum.example']])->id;
-        $this->moderator = new Moderator($this->mock->client(), 'xenforo', $this->siteId);
+        $this->moderator = new Moderator($this->mock->client(), 'xenforo');
     }
 
     private static function image(string $bytes, string $type = 'image/png', string $digest = 'cccccccccccccccccccc'): Image
@@ -39,14 +37,13 @@ final class ModeratorTest extends TestCase
         return $this->moderator->check($parts ?? new Parts(), $postId, 3, $text, $images, $context);
     }
 
-    public function testSendsANewPostsTextWithItsAuthorAndSite(): void
+    public function testSendsANewPostsTextWithItsAuthor(): void
     {
         $parts = $this->check('this is blocked');
 
         self::assertSame(Outcome::Hold, $parts->outcome());
         $sent = MockCalmLens::uploads($this->mock)[0];
         self::assertSame('xenforo-user-3', $sent['authorId']);
-        self::assertSame($this->siteId, $sent['siteId']);
         self::assertArrayNotHasKey('externalId', $sent);
     }
 

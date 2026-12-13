@@ -35,7 +35,7 @@ final class CommentsElement
      * @return array<string, string>
      */
     public static function attributes(
-        string $siteId,
+        string $projectId,
         string $threadId,
         string $url,
         string $title,
@@ -43,7 +43,7 @@ final class CommentsElement
         ?CommenterTokens $tokens,
         string $baseUrl = CalmLens::DEFAULT_BASE_URL,
     ): array {
-        $attributes = ['site' => $siteId, 'thread' => $threadId, 'url' => $url, 'page-title' => $title];
+        $attributes = ['project' => $projectId, 'thread' => $threadId, 'url' => $url, 'page-title' => $title];
         if ($baseUrl !== CalmLens::DEFAULT_BASE_URL) {
             $attributes['base-url'] = $baseUrl;
         }
@@ -53,7 +53,6 @@ final class CommentsElement
                 $commenter['email'] = $user['email'];
             }
             $attributes['token'] = $tokens->sign([
-                'siteId' => $siteId,
                 'user' => $commenter,
                 'expiresInSeconds' => self::TOKEN_SECONDS,
             ])->token;

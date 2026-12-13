@@ -3,14 +3,14 @@
 
   // Your server answers POST /api/calmlens/picker-token with { token } for a signed-in editor.
   let {
-    siteId,
+    projectId,
     onPicked,
     onClose,
-  }: { siteId: string; onPicked: (assets: PickedAsset[]) => void; onClose: () => void } = $props();
+  }: { projectId: string; onPicked: (assets: PickedAsset[]) => void; onClose: () => void } = $props();
 </script>
 
 <CalmLensMediaPicker
-  site={siteId}
+  project={projectId}
   tokenUrl="/api/calmlens/picker-token"
   accept="image/*"
   multiple

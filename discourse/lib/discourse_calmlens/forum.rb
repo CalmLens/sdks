@@ -35,7 +35,7 @@ module DiscourseCalmLens
             version: CalmLens::VERSION,
           },
         )
-      yield Moderator.new(client: client, site_id: SiteSetting.calmlens_site_id)
+      yield Moderator.new(client: client)
     ensure
       client&.close
     end

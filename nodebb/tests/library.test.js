@@ -175,7 +175,6 @@ test("reads the admin page's settings", () => {
     {
       apiKey: "key",
       projectId: "",
-      siteId: "",
       webhookSecret: "",
       checkImages: false,
       holdUndecided: true,

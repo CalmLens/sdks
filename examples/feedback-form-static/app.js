@@ -14,7 +14,7 @@ const ERROR_MESSAGES = {
   "upload/unsupported-type": "Please attach an image, such as a PNG or JPEG screenshot.",
   "upload/too-large": "That image is too large. Please attach a smaller screenshot.",
   "uploader/origin-not-allowed":
-    "Uploads aren't allowed from this site. Add it to the preset's allowed sites.",
+    "Uploads aren't allowed from this site. Add it to the project's origins.",
   "uploader/disabled": "Feedback uploads are paused right now. Please try again later.",
   "uploader/not-found": "This form isn't set up yet. Check the uploader ID and its access setting.",
   "uploader/token-required":

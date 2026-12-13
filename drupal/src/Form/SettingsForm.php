@@ -9,7 +9,7 @@ use Drupal\Core\Form\ConfigFormBase;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Url;
 
-/** The settings page: the project, what to moderate, and the comments site. */
+/** The settings page: the project, what to moderate. */
 class SettingsForm extends ConfigFormBase
 {
     protected function getEditableConfigNames(): array
@@ -98,20 +98,14 @@ class SettingsForm extends ConfigFormBase
                 '#default_value' => $config->get('held_state'),
             ];
         }
-        $form['comments_site'] = [
-            '#type' => 'textfield',
-            '#title' => $this->t('CalmLens Comments site ID'),
-            '#description' => $this->t('To show CalmLens Comments, choose the CalmLens Comments display for a comment field under Manage display. Find the site ID under Comments → Sites in the CalmLens portal.'),
-            '#default_value' => $config->get('comments_site'),
-        ];
         return parent::buildForm($form, $form_state);
     }
 
     public function validateForm(array &$form, FormStateInterface $form_state): void
     {
-        $site = trim((string) $form_state->getValue('comments_site'));
-        if ($site !== '' && preg_match('/^site_[A-Za-z0-9]{1,64}$/', $site) !== 1) {
-            $form_state->setErrorByName('comments_site', $this->t('A site ID looks like site_ followed by letters and numbers.'));
+        $project = trim((string) $form_state->getValue('project_id'));
+        if ($project !== '' && preg_match('/^proj_[A-Za-z0-9]{1,64}$/', $project) !== 1) {
+            $form_state->setErrorByName('project_id', $this->t('A project ID looks like proj_ followed by letters and numbers.'));
         }
         parent::validateForm($form, $form_state);
     }
@@ -127,7 +121,6 @@ class SettingsForm extends ConfigFormBase
             ->set('age_restricted', (string) $form_state->getValue('age_restricted'))
             ->set('on_error', (string) $form_state->getValue('on_error'))
             ->set('held_state', trim((string) ($form_state->getValue('held_state') ?? 'draft')) ?: 'draft')
-            ->set('comments_site', trim((string) $form_state->getValue('comments_site')))
             ->save();
         parent::submitForm($form, $form_state);
     }

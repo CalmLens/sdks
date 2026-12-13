@@ -19,7 +19,6 @@ module SiteSetting
     calmlens_enabled: true,
     calmlens_api_key: "clsk_test",
     calmlens_project_id: "project-1",
-    calmlens_site_id: "",
     calmlens_webhook_secret: "",
     calmlens_check_images: true,
     calmlens_hold_undecided: false,

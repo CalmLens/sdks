@@ -4,8 +4,6 @@ calmlens-moderation:
       api_key_label: API key
       api_key_help: A CalmLens API key that can create, read and update assets.
       project_id_label: Project ID
-      site_id_label: Site ID
-      site_id_help: "Optional: the CalmLens site the forum's checks belong to."
       webhook_secret_label: Webhook signing secret
       webhook_secret_help: "The signing secret of the CalmLens webhook that sends decisions to your forum's /api/calmlens/webhook address."
       hold_undecided_label: Hold undecided posts

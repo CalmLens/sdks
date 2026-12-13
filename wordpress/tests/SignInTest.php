@@ -33,7 +33,7 @@ final class SignInTest extends TestCase
         self::assertIsString($token);
         $claims = json_decode(base64_decode(strtr(explode('.', substr($token, 5))[0], '-_', '+/')), true);
         self::assertSame('wp-user-7', $claims['u']);
-        self::assertSame('site_abc', $claims['s']);
+        self::assertSame('proj_abc', $claims['p']);
     }
 
     public function testTellsTheWidgetAVisitorIsSignedOutSoItEndsAnEarlierUsersSession(): void

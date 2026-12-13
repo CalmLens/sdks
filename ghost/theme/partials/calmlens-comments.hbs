@@ -3,19 +3,19 @@
   with {{> "calmlens-comments"}}, and add the two custom settings below to the theme's package.json
   ("config" → "custom"), then set them under Settings → Design → Theme:
 
-    "calmlens_site_id": { "type": "text", "default": "" },
+    "calmlens_project_id": { "type": "text", "default": "" },
     "calmlens_service_url": { "type": "text", "default": "" }
 
-  calmlens_site_id is the site's ID in the CalmLens portal (Comments → Sites). calmlens_service_url
+  calmlens_project_id is the project's ID in the CalmLens portal (Projects). calmlens_service_url
   is where calmlens-ghost runs, such as https://calmlens-ghost.example.com: it signs Ghost members
   in to the comments. Without it, everyone comments as a guest.
 --}}
 {{#if comments}}
-{{#if @custom.calmlens_site_id}}
+{{#if @custom.calmlens_project_id}}
 <section class="calmlens-comments-area">
     <link rel="stylesheet" href="https://cdn.calmlens.com/v1/embed/comments.css">
     <calmlens-comments
-        site="{{@custom.calmlens_site_id}}"
+        project="{{@custom.calmlens_project_id}}"
         thread="{{comment_id}}"
         url="{{url absolute="true"}}"
         page-title="{{title}}"

@@ -8,7 +8,6 @@ export default [
   new Extend.Admin()
     .setting(() => ({ setting: 'calmlens.api_key', type: 'password', label: label('api_key_label'), help: label('api_key_help') }))
     .setting(() => ({ setting: 'calmlens.project_id', type: 'text', label: label('project_id_label') }))
-    .setting(() => ({ setting: 'calmlens.site_id', type: 'text', label: label('site_id_label'), help: label('site_id_help') }))
     .setting(() => ({
       setting: 'calmlens.webhook_secret',
       type: 'password',

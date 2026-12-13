@@ -74,6 +74,7 @@ const verifyAdminToken = (token: string) => {
 export const createClient = () =>
   new MockCalmLensServerClient({
     apiKey: createMockApiKey(),
+    projectId: "proj_abc",
     mockOptions: {
       moderate: ({ content }) => {
         const text = content.text ?? new TextDecoder().decode(content.bytes ?? new Uint8Array());

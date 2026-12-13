@@ -6,7 +6,7 @@
 // serve), so it runs in Vite's dev and preview servers here and in any framework that speaks
 // Fetch (Hono, Next.js route handlers, Bun.serve…).
 
-import { CalmLensServerClient, type Site } from "calmlens/server";
+import { CalmLensServerClient } from "calmlens/server";
 import { generateTestTextCode } from "calmlens/test-inputs";
 
 /** The site's readers. A real site has its own accounts; these are synthetic. */
@@ -16,26 +16,22 @@ export const READERS = [
 ] as const;
 export type Reader = (typeof READERS)[number];
 
-/** The name the server finds or creates its site under when no site ID is given. */
-export const SITE_NAME = "Calmnews";
 const READER_COOKIE = "calmnews_reader";
 
 export interface NewsApiOptions {
   apiKey?: string;
   projectId?: string;
-  /** The site's ID, `site_…`. Without it the server finds or creates a site named Calmnews. */
-  siteId?: string;
   /** The API's base URL, such as `http://localhost:6110/v1`; the hosted API by default. */
   apiUrl?: string;
-  /** Where the site's pages load from; the site must list it as an origin. */
-  siteOrigin: string;
+  /** Where the site's pages load from; the project must list it as an origin. */
+  siteOrigin?: string;
   /** The project's test input key, to offer a test code that CalmLens always refuses. */
   testInputKey?: string;
 }
 
 /** What the page needs to know: never the API key. */
 export interface NewsConfig {
-  siteId: string;
+  projectId: string;
   apiUrl?: string;
 }
 
@@ -51,27 +47,15 @@ const readerFrom = (request: Request): Reader | undefined => {
 const readerCookie = (value: string, maxAge: number) =>
   `${READER_COOKIE}=${value}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${maxAge}`;
 
-/** Finds the project's Calmnews site, or creates it, with `origin` among its origins. */
-export const ensureSite = async (client: CalmLensServerClient, origin: string): Promise<Site> => {
-  for await (const site of client.sites.list()) {
-    if (site.name !== SITE_NAME) continue;
-    if (site.origins.includes(origin)) return site;
-    return client.sites.update({
-      siteId: site.id,
-      origins: [...site.origins, origin],
-      revision: site.revision,
+/** Register the local web origin once on the example project. */
+const configureOrigin = async (client: CalmLensServerClient, origin: string) => {
+  const current = await client.projects.getPlatformSettings();
+  if (!current.origins.includes(origin)) {
+    await client.projects.updatePlatformSettings({
+      origins: [...current.origins, origin],
+      revision: current.revision,
     });
   }
-  return client.sites.create({
-    name: SITE_NAME,
-    origins: [origin],
-    comments: {
-      // Readers signed in to the site comment as themselves; anyone else can use an email code.
-      signIn: { sso: true, email: true },
-      // The theme stays at its default: the page passes its own light and dark colours and type
-      // to the widget in CSS (src/styles.css).
-    },
-  });
 };
 
 /** Returns the request handler for `/api/*`. */
@@ -85,17 +69,7 @@ export const createNewsApi = (options: NewsApiOptions) => {
           ...(options.apiUrl ? { baseUrl: options.apiUrl } : {}),
         })
       : undefined;
-  let siteId: Promise<string> | undefined;
-  const resolveSiteId = (calmlens: CalmLensServerClient) => {
-    siteId ??= options.siteId
-      ? Promise.resolve(options.siteId)
-      : ensureSite(calmlens, options.siteOrigin).then((site) => site.id);
-    // A failed lookup is tried again on the next request.
-    siteId.catch(() => {
-      siteId = undefined;
-    });
-    return siteId;
-  };
+  let setup: Promise<void> | undefined;
 
   return async (request: Request): Promise<Response | undefined> => {
     const { pathname } = new URL(request.url);
@@ -116,15 +90,22 @@ export const createNewsApi = (options: NewsApiOptions) => {
       return json({ reader: null }, { headers: { "set-cookie": readerCookie("", 0) } });
     }
 
-    if (!client) {
+    if (!client || !projectId) {
       return json(
         { code: "config/missing", message: "Set CALMLENS_API_KEY and CALMLENS_PROJECT_ID." },
         { status: 503 },
       );
     }
     if (route === "GET /api/config") {
+      if (options.siteOrigin) {
+        setup ??= configureOrigin(client, options.siteOrigin).catch((error) => {
+          setup = undefined;
+          throw error;
+        });
+        await setup;
+      }
       const config: NewsConfig = {
-        siteId: await resolveSiteId(client),
+        projectId,
         ...(options.apiUrl ? { apiUrl: options.apiUrl } : {}),
       };
       return json(config);
@@ -135,7 +116,6 @@ export const createNewsApi = (options: NewsApiOptions) => {
       if (!reader) return json({ token: null });
       // Signed locally with the API key; the token lasts ten minutes, long enough to exchange.
       const { token } = await client.commenterTokens.sign({
-        siteId: await resolveSiteId(client),
         user: { id: reader.id, name: reader.name, email: reader.email },
       });
       return json({ token });

@@ -25,7 +25,6 @@ class forum implements Board, PartsStore
     /** Config keys: plain values in `config`, secrets in `config_text`. */
     public const CONFIG = [
         'project_id' => 'calmlens_project_id',
-        'site_id' => 'calmlens_site_id',
         'check_images' => 'calmlens_check_images',
         'hold_undecided' => 'calmlens_hold_undecided',
         'check_moderators' => 'calmlens_check_moderators',
@@ -55,7 +54,6 @@ class forum implements Board, PartsStore
         return new Settings(
             (string) ($secrets[self::SECRETS['api_key']] ?? ''),
             (string) $this->config[self::CONFIG['project_id']],
-            (string) $this->config[self::CONFIG['site_id']],
             (string) ($secrets[self::SECRETS['webhook_secret']] ?? ''),
             (bool) $this->config[self::CONFIG['check_images']],
             (bool) $this->config[self::CONFIG['hold_undecided']],

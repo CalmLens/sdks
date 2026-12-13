@@ -86,9 +86,10 @@ function Home({ config, navigate }: { config: NewsConfig | undefined; navigate: 
   const [counts, setCounts] = useState<Record<string, number>>();
   useEffect(() => {
     if (!config) return;
-    // One request for every article's count, from the browser: it needs only the site ID.
+    // One request for every article's count, from the browser: it needs only the project ID.
     getCommentCounts({
-      siteId: config.siteId,
+      projectId: config.projectId,
+      namespace: "articles",
       baseUrl: config.apiUrl,
       threads: ARTICLES.map((article) => article.id),
     })
@@ -198,7 +199,8 @@ function ArticlePage({
           <CalmLensComments
             // Signing out of the site starts a fresh widget, without the old commenter session.
             key={signOutCount}
-            site={config.siteId}
+            project={config.projectId}
+            namespace="articles"
             baseUrl={config.apiUrl}
             thread={article.id}
             url={`${window.location.origin}/articles/${article.slug}`}
@@ -242,7 +244,7 @@ export function App() {
   const onSignOut = async () => {
     await signOut();
     // Signing out of the site signs the reader out of comments too.
-    if (config) writeCommenterSession(config.siteId, undefined);
+    if (config) writeCommenterSession(config.projectId, undefined);
     setReader(null);
     setSignOutCount((value) => value + 1);
   };

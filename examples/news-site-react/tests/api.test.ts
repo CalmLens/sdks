@@ -5,14 +5,12 @@ import { createNewsApi } from "../server/api";
 const apiKey = createMockApiKey([
   { actions: ["comments:write"], folderId: null, includeSubfolders: true },
 ]);
-const siteId = "site_00000000000000000001";
+const projectId = "proj_00000000000000000001";
 const origin = "http://localhost:6415";
 
 const api = (options: { withKey?: boolean } = {}) =>
   createNewsApi({
-    ...(options.withKey === false ? {} : { apiKey, projectId: "proj_00000000000000000001" }),
-    siteId,
-    siteOrigin: origin,
+    ...(options.withKey === false ? {} : { apiKey, projectId }),
   });
 
 const request = (path: string, init: RequestInit = {}) => new Request(`${origin}${path}`, init);
@@ -28,7 +26,7 @@ const signedInCookie = async (handle: ReturnType<typeof api>, readerId: string) 
 afterEach(() => setSystemTime());
 
 describe("news server", () => {
-  test("signs a commenter token for the signed-in reader with the site's ID", async () => {
+  test("signs a commenter token for the signed-in reader with the project's ID", async () => {
     const now = Date.UTC(2026, 11, 10, 12);
     setSystemTime(now);
     const handle = api();
@@ -41,7 +39,7 @@ describe("news server", () => {
     const expected = await signCommenterToken(
       apiKey,
       {
-        siteId,
+        projectId,
         user: { id: "reader-sam", name: "Sam Okafor", email: "sam@readers.example" },
       },
       { now },
@@ -86,10 +84,10 @@ describe("news server", () => {
     expect(response!.headers.getSetCookie()).toEqual([]);
   });
 
-  test("tells the page the site ID and never the API key", async () => {
+  test("tells the page the project ID and never the API key", async () => {
     const response = await api()(request("/api/config"));
     const text = await response!.text();
-    expect(JSON.parse(text)).toEqual({ siteId });
+    expect(JSON.parse(text)).toEqual({ projectId });
     expect(text).not.toContain(apiKey);
   });
 

@@ -54,7 +54,6 @@ const handlerSetup = () => {
     ghostWebhookSecret: GHOST_SECRET,
     calmLensWebhookSecret: CALMLENS_SECRET,
     comments: {
-      siteId: "site_abc",
       siteUrl: SITE,
       members: new MemberIdentityVerifier(SITE, fetchJwks),
     },
@@ -130,7 +129,7 @@ describe("CalmLens Comments sign-in", () => {
     const { token } = (await response.json()) as { token: string };
     const claims = JSON.parse(Buffer.from(token.slice(5).split(".")[0]!, "base64url").toString());
     expect(claims).toMatchObject({
-      s: "site_abc",
+      p: "proj_abc",
       u: "ghost-member-9b0e-uuid",
       n: "Ada",
       m: "ada@example.com",

@@ -33,12 +33,12 @@ final class Plugin
      */
     public static function isActiveFor(?\WP_Post $post): bool
     {
-        $active = $post !== null && Settings::hasSite() && post_type_supports($post->post_type, 'comments')
+        $active = $post !== null && Settings::hasProject() && post_type_supports($post->post_type, 'comments')
             && comments_open($post) && is_post_publicly_viewable($post) && !post_password_required($post);
         /**
          * Filters whether CalmLens Comments replaces a post's comment area.
          *
-         * @param bool     $active Whether it does: the site is set, the post's comments are open and
+         * @param bool     $active Whether it does: the project is set, the post's comments are open and
          *                         the visitor can read the post because it is public and any
          *                         password it has was entered.
          * @param ?WP_Post $post   The post.
@@ -75,7 +75,7 @@ final class Plugin
     public static function element(\WP_Post $post): string
     {
         $attributes = [
-            'site' => Settings::siteId(),
+            'project' => Settings::projectId(),
             'thread' => (string) $post->ID,
             'url' => (string) get_permalink($post),
             'page-title' => wp_strip_all_tags(get_the_title($post)),
@@ -154,7 +154,7 @@ final class Plugin
         if (!defined('DONOTCACHEPAGE')) {
             define('DONOTCACHEPAGE', true);
         }
-        return CommenterToken::sign(Settings::apiKey(), Settings::siteId(), [
+        return CommenterToken::sign(Settings::apiKey(), Settings::projectId(), [
             'id' => $commenter['id'],
             'name' => ImportLine::truncate(trim((string) ($commenter['name'] ?? '')), ImportLine::NAME_MAX_LENGTH),
             'avatarUrl' => isset($commenter['avatarUrl']) ? (string) $commenter['avatarUrl'] : null,
@@ -165,7 +165,7 @@ final class Plugin
     public static function counts(): CommentCounts
     {
         return self::$counts ??= new CommentCounts(
-            static fn (array $keys) => Settings::api()->commentCounts(Settings::siteId(), $keys, self::origin()),
+            static fn (array $keys) => Settings::api()->commentCounts(Settings::projectId(), $keys, self::origin()),
             static fn (string $key) => get_transient($key),
             static function (string $key, $value, int $ttl): void {
                 set_transient($key, $value, $ttl);
@@ -176,7 +176,7 @@ final class Plugin
         );
     }
 
-    /** The site's origin, which the counts endpoint checks against the site's origins. */
+    /** The site's origin, which the counts endpoint checks against the project's origins. */
     private static function origin(): string
     {
         $parts = wp_parse_url(home_url());
@@ -185,7 +185,7 @@ final class Plugin
 
     public static function commentsNumber(int|string $count, int $postId): int|string
     {
-        if (is_admin() || !Settings::hasSite()) {
+        if (is_admin() || !Settings::hasProject()) {
             return $count;
         }
         return self::counts()->get($postId, (int) $count);
@@ -194,7 +194,7 @@ final class Plugin
     /** Fetches the counts of a page of posts together, before the theme asks for each one. */
     public static function primeCounts(array $posts, \WP_Query $query): array
     {
-        if (!is_admin() && $query->is_main_query() && count($posts) > 1 && Settings::hasSite()) {
+        if (!is_admin() && $query->is_main_query() && count($posts) > 1 && Settings::hasProject()) {
             self::counts()->prime(array_values(array_map(static fn ($post) => (int) ($post->ID ?? $post), $posts)));
         }
         return $posts;
@@ -226,7 +226,7 @@ final class Plugin
             [WordPressComments::class, 'all'],
             [WordPressComments::class, 'importLines'],
             static function (array $lines, bool $classify, bool $update): array {
-                $result = Settings::api()->importComments(Settings::siteId(), $lines, $classify, $update);
+                $result = Settings::api()->importComments(Settings::projectId(), $lines, $classify, $update);
                 // The posts' cached counts are from before their comments arrived.
                 self::counts()->forget(array_map(static fn (array $line) => (string) $line['thread']['key'], $lines));
                 return $result;

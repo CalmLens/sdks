@@ -1,5 +1,5 @@
 // The CalmLens uploader, media picker and asset views in an Expo app, with the comment thread when
-// the app runs against a real site. Without EXPO_PUBLIC_CALMLENS_SITE_ID it runs against the
+// the app runs against a real project. Without EXPO_PUBLIC_CALMLENS_PROJECT_ID it runs against the
 // examples' local demo server (examples/native-app-server).
 import {
   CalmLensAsset,
@@ -18,12 +18,12 @@ import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 const demoServer =
   process.env.EXPO_PUBLIC_CALMLENS_DEMO_SERVER ??
   (Platform.OS === "android" ? "http://10.0.2.2:6480" : "http://localhost:6480");
-const liveSite = process.env.EXPO_PUBLIC_CALMLENS_SITE_ID;
+const liveProject = process.env.EXPO_PUBLIC_CALMLENS_PROJECT_ID;
 
-const config = liveSite
+const config = liveProject
   ? {
       demo: false,
-      siteId: liveSite,
+      projectId: liveProject,
       uploaderId: process.env.EXPO_PUBLIC_CALMLENS_UPLOADER_ID ?? "",
       thread: process.env.EXPO_PUBLIC_CALMLENS_THREAD ?? "native-example",
       tokenUrl: process.env.EXPO_PUBLIC_CALMLENS_TOKEN_URL ?? "",
@@ -33,7 +33,7 @@ const config = liveSite
     }
   : {
       demo: true,
-      siteId: "site_demo",
+      projectId: "proj_demo",
       uploaderId: "upl_demo",
       thread: "native-example",
       tokenUrl: `${demoServer}/tokens`,
@@ -138,7 +138,7 @@ function Library() {
         {/* The sheet fills the screen on Android, so keep the picker clear of the system bars. */}
         <SafeAreaView style={styles.picker}>
           <CalmLensMediaPicker
-            siteId={config.siteId}
+            projectId={config.projectId}
             pickerTokens={() => fetchToken("picker")}
             multiple
             maxSelected={4}
@@ -165,7 +165,7 @@ function Comments() {
   return (
     <ScrollView>
       <CalmLensComments
-        siteId={config.siteId}
+        projectId={config.projectId}
         thread={config.thread}
         commenterToken={() => fetchToken("commenter").catch(() => null)}
       />

@@ -20,7 +20,7 @@ namespace CalmLens\WordPress\Tests {
 
         public static function reset(): void
         {
-            self::$options = ['calmlens_comments_site_id' => 'site_abc'];
+            self::$options = ['calmlens_comments_project_id' => 'proj_abc'];
             self::$posts = [];
             self::$comments = [];
             self::$passwordEntered = false;
