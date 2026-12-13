@@ -118,7 +118,7 @@ export const buildAssetUrl = (
 /**
  * Signs the transform of a CDN URL built by this SDK with `apiKey`, locally: appends the `s`
  * signature that lets the CDN serve options beyond the project's unsigned transforms. It covers
- * the asset, resource and selector as written, so it holds for no other transform, and lasts while
+ * the asset, resource, lens and options except format and dpr (1, 2 or 3). It lasts while
  * the key is active. A URL without a selector is returned as it is.
  */
 export const signTransformedUrl = async (

@@ -2061,11 +2061,15 @@ TRANSFORM_SIGNATURE_PARAM = "s"
 
 def _sign_transform(api_key: str, project_id: str, asset_segment: str, resource: str, selector: str) -> str:
     """A transform's signature with ``api_key``: the key's grant ID, then the first 12 bytes of an
-    HMAC-SHA256 under its signing secret over the project, asset segment, resource and selector,
+    HMAC-SHA256 under its signing secret over the project, asset segment, resource and filtered selector,
     each as the URL's path writes it, base64url-encoded: 28 characters. It never expires."""
     secret = hashlib.sha256(api_key.encode("utf-8")).hexdigest()
     key_id = _base64url(hashlib.sha256((_ASSET_GRANT_KEY_ID_CONTEXT + secret).encode("utf-8")).digest()[:9])
-    message = "\n".join([_TRANSFORM_MAC_CONTEXT, project_id, asset_segment, resource, selector])
+    protected = ",".join(
+        entry for entry in selector.split(",")
+        if not entry.startswith("format=") and entry not in ("dpr=1", "dpr=2", "dpr=3")
+    )
+    message = "\n".join([_TRANSFORM_MAC_CONTEXT, project_id, asset_segment, resource, protected])
     return key_id + _base64url(hmac.new(secret.encode("utf-8"), message.encode("utf-8"), hashlib.sha256).digest()[:12])
 
 
@@ -3689,10 +3693,8 @@ class CDN:
                            asset_id: str = _UNSET, external_id: str = _UNSET, resource: CdnResource = _UNSET,
                            lens: str = _UNSET, transform: CdnTransform = _UNSET,
                            viewer_claims: ViewerClaims = _UNSET, options: RequestOptions | None = None) -> str:
-        """An asset's CDN URL, built as :meth:`get_asset_url` builds it, with its transform signed by
-        the client's API key, so the CDN serves options beyond the project's unsigned transforms (by
-        default, standard widths only). Makes no request. The signature covers that exact transform
-        and holds while the key is active: sign on your server, never in a browser."""
+        """Signs a transform locally with your API key. You can change format and dpr (1, 2 or 3)
+        without signing again. The signature works while the key is active. Sign on your server."""
         merged = _merge("cdn.signTransformUrl", project_id=project_id, asset_id=asset_id,
                         external_id=external_id, resource=resource, lens=lens, transform=transform,
                         viewer_claims=viewer_claims)

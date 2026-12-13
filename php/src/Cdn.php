@@ -117,10 +117,8 @@ final class Cdn extends Resource
     }
 
     /**
-     * Builds an asset's CDN URL as `getAssetUrl` does and signs its transform with the API key,
-     * locally, sending nothing, so the CDN serves options beyond the project's unsigned transforms
-     * (by default, standard widths only). The signature covers that exact transform and holds while
-     * the key is active: sign on your server, never in a browser.
+     * Signs a transform locally with your API key. You can change format and dpr (1, 2 or 3)
+     * without signing again. The signature works while the key is active. Sign on your server.
      *
      * @param array{projectId?: string, assetId?: string, externalId?: string, resource?: string, lens?: string,
      *   transform?: string|array<string, mixed>, viewerClaims?: ViewerClaims} $params

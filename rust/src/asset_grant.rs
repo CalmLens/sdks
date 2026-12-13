@@ -203,7 +203,7 @@ const TRANSFORM_MAC_CONTEXT: &str = "calmlens-transform:v1";
 const TRANSFORM_MAC_BYTES: usize = 12;
 
 /// Signs a transform with `api_key`: the key's ID, then the first 12 bytes of an HMAC-SHA256
-/// under its signing secret over the project, asset segment, resource and selector, each as the
+/// under its signing secret over the project, asset segment, resource and filtered selector, each as the
 /// URL's path writes it, base64url-encoded: 28 characters. It never expires.
 pub(crate) fn sign_transform(
     api_key: &str,
@@ -215,13 +215,20 @@ pub(crate) fn sign_transform(
     let secret = signing_secret(api_key);
     let mut mac =
         Hmac::<Sha256>::new_from_slice(secret.as_bytes()).expect("HMAC accepts any key length");
+    let protected = selector
+        .split(',')
+        .filter(|entry| {
+            !entry.starts_with("format=") && !matches!(*entry, "dpr=1" | "dpr=2" | "dpr=3")
+        })
+        .collect::<Vec<_>>()
+        .join(",");
     mac.update(
         [
             TRANSFORM_MAC_CONTEXT,
             project_id,
             asset_segment,
             resource,
-            selector,
+            &protected,
         ]
         .join("\n")
         .as_bytes(),
@@ -235,7 +242,7 @@ pub(crate) fn sign_transform(
 }
 
 /// `url` with its transform signed (the [`TRANSFORM_SIGNATURE_PARAM`] query parameter): the asset
-/// segment, resource and selector after `/assets/{project}/`, as written. A URL without a
+/// segment, resource and filtered selector after `/assets/{project}/`. A URL without a
 /// selector is returned as it is.
 pub(crate) fn sign_transformed_url(
     url: &str,

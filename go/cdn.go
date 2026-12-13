@@ -374,10 +374,8 @@ func signAssetURL(apiKey, cdnBaseURL, clientProjectID string, options SignAssetU
 	return &SignedAssetURL{URL: signed, ExpiresAt: expiresAt}, nil
 }
 
-// SignTransformURL builds an asset's CDN URL as GetAssetURL does and signs its transform with the
-// client's API key, without sending a request, so the CDN serves options beyond the project's
-// unsigned transforms (by default, standard widths only). The signature covers that exact
-// transform and holds while the key is active: sign on your server, never in a browser.
+// SignTransformURL signs a transform locally with your API key. You can change format
+// and dpr (1, 2 or 3) without signing again. Sign on your server while the key is active.
 func (s *CDNService) SignTransformURL(options CDNAssetURLOptions) (string, error) {
 	u, err := s.GetAssetURL(options)
 	if err != nil {
@@ -395,7 +393,7 @@ func (s *CDNService) SignTransformURL(options CDNAssetURLOptions) (string, error
 }
 
 // signTransformedURL appends the signature of u's transform (the asset segment, resource and
-// selector after /assets/{project}/, as written) to its query; a URL without a selector is
+// filtered selector after /assets/{project}/) to its query; a URL without a selector is
 // returned as it is.
 func signTransformedURL(u, project, projectID, apiKey string) string {
 	path, query, _ := strings.Cut(u, "?")

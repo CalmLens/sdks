@@ -39,7 +39,10 @@ enum Signing {
 
   static func transformSignature(apiKey: String, projectId: String, assetSegment: String, resource: String, selector: String) -> String {
     let secret = sha256Hex(apiKey)
-    let message = [transformMacContext, projectId, assetSegment, resource, selector].joined(separator: "\n")
+    let protectedSelector = selector.split(separator: ",", omittingEmptySubsequences: false)
+      .filter { !$0.hasPrefix("format=") && $0 != "dpr=1" && $0 != "dpr=2" && $0 != "dpr=3" }
+      .joined(separator: ",")
+    let message = [transformMacContext, projectId, assetSegment, resource, protectedSelector].joined(separator: "\n")
     return keyId(secret) + base64url(hmac(secret, Data(message.utf8)).prefix(12))
   }
 
@@ -137,8 +140,8 @@ extension CalmLensServerClient.Cdn {
     try ClientCore.$operation.withValue("cdn.getAssetUrl") { try assetURL(location) }
   }
 
-  /// An asset's public CDN URL with its transform signed with the API key, for projects that only
-  /// serve signed transforms.
+  /// Signs a transform locally with your API key. You can change format and dpr (1, 2 or 3)
+  /// without signing again. The signature works while the key is active.
   public func signTransformUrl(_ location: CdnAssetLocation) throws -> String {
     let projectId = location.projectId ?? client.projectId
     return Signing.signTransformedURL(

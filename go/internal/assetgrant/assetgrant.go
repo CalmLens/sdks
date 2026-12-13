@@ -152,10 +152,18 @@ const (
 )
 
 // SignTransform signs a transform with apiKey: the key's ID, then the first 12 bytes of an
-// HMAC-SHA256 under its signing secret over the project, asset segment, resource and selector,
+// HMAC-SHA256 under its signing secret over the project, asset segment, resource and filtered selector,
 // each as the URL's path writes it, base64url-encoded: 28 characters. It never expires.
 func SignTransform(apiKey, projectID, assetSegment, resource, selector string) string {
 	h := hmac.New(sha256.New, []byte(secret(apiKey)))
-	h.Write([]byte(strings.Join([]string{transformMacContext, projectID, assetSegment, resource, selector}, "\n")))
+	entries := strings.Split(selector, ",")
+	protected := entries[:0]
+	for _, entry := range entries {
+		if strings.HasPrefix(entry, "format=") || entry == "dpr=1" || entry == "dpr=2" || entry == "dpr=3" {
+			continue
+		}
+		protected = append(protected, entry)
+	}
+	h.Write([]byte(strings.Join([]string{transformMacContext, projectID, assetSegment, resource, strings.Join(protected, ",")}, "\n")))
 	return KeyID(apiKey) + base64.RawURLEncoding.EncodeToString(h.Sum(nil)[:transformMacBytes])
 }

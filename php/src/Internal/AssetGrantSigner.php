@@ -36,19 +36,22 @@ final class AssetGrantSigner
 
     /**
      * A transform's signature: the key's ID, then the first 12 bytes of an HMAC-SHA256 under its
-     * signing secret over the project, asset segment, resource and selector, each as the URL's path
+     * signing secret over the project, asset segment, resource and filtered selector, each as the URL's path
      * writes it, base64url-encoded: 28 characters. It never expires.
      */
     public static function signTransform(#[\SensitiveParameter] string $apiKey, string $projectId, string $assetSegment, string $resource, string $selector): string
     {
         $secret = hash('sha256', $apiKey);
-        $message = implode("\n", [self::TRANSFORM_MAC_CONTEXT, $projectId, $assetSegment, $resource, $selector]);
+        $protected = array_filter(explode(',', $selector), static fn (string $entry): bool =>
+            !str_starts_with($entry, 'format=') && !in_array($entry, ['dpr=1', 'dpr=2', 'dpr=3'], true)
+        );
+        $message = implode("\n", [self::TRANSFORM_MAC_CONTEXT, $projectId, $assetSegment, $resource, implode(',', $protected)]);
         return self::keyId($secret) . self::base64Url(substr(hash_hmac('sha256', $message, $secret, true), 0, 12));
     }
 
     /**
      * `$url` with its transform signed (the `s` query parameter): the asset segment, resource and
-     * selector after `/assets/{$project}/`, as written. A URL without a selector is returned as it is.
+     * filtered selector after `/assets/{$project}/`. A URL without a selector is returned as it is.
      */
     public static function signTransformedUrl(string $url, string $project, string $projectId, #[\SensitiveParameter] string $apiKey): string
     {

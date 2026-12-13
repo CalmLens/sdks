@@ -1992,7 +1992,7 @@ public final class CalmLensServerClient implements AutoCloseable {
 
   /**
    * A transform's signature with {@code apiKey}: the key's ID, then the first 12 bytes of an
-   * HMAC-SHA256 under its signing secret over the project, asset segment, resource and selector,
+   * HMAC-SHA256 under its signing secret over the project, asset segment, resource and filtered selector,
    * each as the URL's path writes it, base64url-encoded: 28 characters. It never expires.
    */
   static String signTransform(String apiKey, String projectId, String assetSegment, String resource, String selector) {
@@ -2002,7 +2002,10 @@ public final class CalmLensServerClient implements AutoCloseable {
       Base64.Encoder base64 = Base64.getUrlEncoder().withoutPadding();
       Mac mac = Mac.getInstance("HmacSHA256");
       mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
-      byte[] signature = mac.doFinal(String.join("\n", "calmlens-transform:v1", projectId, assetSegment, resource, selector).getBytes(StandardCharsets.UTF_8));
+      String protectedSelector = java.util.Arrays.stream(selector.split(",", -1))
+          .filter(entry -> !entry.startsWith("format=") && !entry.equals("dpr=1") && !entry.equals("dpr=2") && !entry.equals("dpr=3"))
+          .collect(java.util.stream.Collectors.joining(","));
+      byte[] signature = mac.doFinal(String.join("\n", "calmlens-transform:v1", projectId, assetSegment, resource, protectedSelector).getBytes(StandardCharsets.UTF_8));
       return base64.encodeToString(java.util.Arrays.copyOf(keyHash, 9)) + base64.encodeToString(java.util.Arrays.copyOf(signature, 12));
     } catch (java.security.GeneralSecurityException unavailable) {
       throw new IllegalStateException("SHA-256 or HmacSHA256 is unavailable", unavailable);
@@ -2011,7 +2014,7 @@ public final class CalmLensServerClient implements AutoCloseable {
 
   /**
    * {@code url} with its transform signed (the {@code s} query parameter): the asset segment,
-   * resource and selector after {@code /assets/{project}/}, as written. A URL without a selector is
+   * resource and filtered selector after {@code /assets/{project}/}. A URL without a selector is
    * returned as it is.
    */
   static String signTransformedUrl(String url, String projectId, String apiKey) {
@@ -4316,10 +4319,8 @@ public final class CalmLensServerClient implements AutoCloseable {
     }
 
     /**
-     * Builds an asset's CDN URL as {@link #getAssetUrl} does and signs its transform with this
-     * client's API key, without sending a request, so the CDN serves options beyond the project's
-     * unsigned transforms (by default, standard widths only). The signature covers that exact
-     * transform and holds while the key is active: sign on your server, never in a browser.
+     * Signs a transform locally with your API key. You can change format and dpr (1, 2 or 3)
+     * without signing again. The signature works while the key is active. Sign on your server.
      *
      * @param params the asset, resource, selector and viewer claims
      * @return the URL, its transform signed

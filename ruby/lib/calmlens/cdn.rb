@@ -74,17 +74,20 @@ module CalmLens
       TRANSFORM_SIGNATURE_PARAM = 's'
 
       # A transform's signature: the key's ID, then the first 12 bytes of an HMAC-SHA256 under its
-      # signing secret over the project, asset segment, resource and selector, each as the URL's
+      # signing secret over the project, asset segment, resource and filtered selector, each as the URL's
       # path writes it, base64url-encoded: 28 characters. It never expires.
       def sign_transform(api_key, project_id, asset_segment, resource, selector)
         secret = Digest::SHA256.hexdigest(api_key)
         key_id = base64url(Digest::SHA256.digest(KEY_ID_CONTEXT + secret)[0, 9])
-        message = [TRANSFORM_MAC_CONTEXT, project_id, asset_segment, resource, selector].join("\n")
+        protected_entries = selector.split(',', -1).reject do |entry|
+          entry.start_with?('format=') || %w[dpr=1 dpr=2 dpr=3].include?(entry)
+        end
+        message = [TRANSFORM_MAC_CONTEXT, project_id, asset_segment, resource, protected_entries.join(',')].join("\n")
         key_id + base64url(OpenSSL::HMAC.digest('SHA256', secret, message)[0, 12])
       end
 
       # `url` with its transform signed (the `s` query parameter): the asset segment, resource and
-      # selector after `/assets/{project}/`, as written. A URL without a selector is returned as it is.
+      # filtered selector after `/assets/{project}/`. A URL without a selector is returned as it is.
       def sign_transformed_url(url, project, project_id, api_key)
         path, query = url.split('?', 2)
         prefix = "/assets/#{project}/"
@@ -140,10 +143,8 @@ module CalmLens
       call(options, __method__) { |api, _request| asset_url(api) }
     end
 
-    # Builds an asset's CDN URL as {#get_asset_url} does and signs its transform with the client's API
-    # key, without a request, so the CDN serves options beyond the project's unsigned transforms (by
-    # default, standard widths only). The signature covers that exact transform and holds while the
-    # key is active: sign on your server, never in a browser.
+    # Signs a transform locally with your API key. You can change format and dpr (1, 2 or 3)
+    # without signing again. The signature works while the key is active. Sign on your server.
     # @option options (see #get_asset_url)
     # @return [String]
     def sign_transform_url(**options)

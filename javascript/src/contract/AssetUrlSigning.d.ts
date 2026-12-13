@@ -53,7 +53,7 @@ export declare const signAssetGrant: (claims: ApiKeyAssetGrantClaims, apiKey: st
 /** The query parameter a transform signature travels in: `?s=<signature>`. */
 export declare const TRANSFORM_SIGNATURE_PARAM = "s";
 /**
- * What a transform signature covers, each exactly as it appears in the URL's path: the project,
+ * Raw input to signing, each part as written in the URL: the project,
  * the asset segment (`asset_…`, `ext:…` or a `sig_…` grant), the resource (`rendered`, `preview`
  * or `clip`) and the selector after it, such as `@card,width=640`.
  */

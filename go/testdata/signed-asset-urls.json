@@ -106,7 +106,7 @@
         }
       },
       "expected": {
-        "url": "https://cdn.calmlens.com/v1/assets/proj_7Nc4Wq2Lm8Xt5Rk9Bv3P/sig_azEubTRzSEZaYnNPLTZ1LnM0NHgzOC5AdGh1bWJuYWlsLmFzc2V0X2U1R20yUms4WHFUM3dMcDlWYk40ESAfd_GqfzayJV1VqyoD8Q/preview/@thumbnail,format=webp,width=320?viewerClaims=%7B%22region%22%3A%22GB%22%2C%22ageConfirmed%22%3Atrue%7D&s=m4sHFZbsO-6uagmn7ZMw6ckG_RKP",
+        "url": "https://cdn.calmlens.com/v1/assets/proj_7Nc4Wq2Lm8Xt5Rk9Bv3P/sig_azEubTRzSEZaYnNPLTZ1LnM0NHgzOC5AdGh1bWJuYWlsLmFzc2V0X2U1R20yUms4WHFUM3dMcDlWYk40ESAfd_GqfzayJV1VqyoD8Q/preview/@thumbnail,format=webp,width=320?viewerClaims=%7B%22region%22%3A%22GB%22%2C%22ageConfirmed%22%3Atrue%7D&s=m4sHFZbsO-6uZJ-nFKqFc-rAG7WE",
         "expiresAt": 1700000900000,
         "token": "sig_azEubTRzSEZaYnNPLTZ1LnM0NHgzOC5AdGh1bWJuYWlsLmFzc2V0X2U1R20yUms4WHFUM3dMcDlWYk40ESAfd_GqfzayJV1VqyoD8Q",
         "signingSecret": "0f0cf99015b87fb626aac8b5174a54ffa8b571f61419a1e692d59022105218d1",
@@ -167,7 +167,7 @@
         "transform": "width=640,format=avif"
       },
       "expected": {
-        "url": "https://cdn.calmlens.com/v1/assets/proj_8fK2mQx7Lp4NvB3tRz9Y/sig_azEubTRzSEZaYnNPLTZ1LnM0NHgzOC4uYXNzZXRfZTVHbTJSazhYcVQzd0xwOVZiTjQJJMNNxrV5TI62yY1WE48R/rendered/width=640,format=avif?s=m4sHFZbsO-6udNBUI49PLtWvBoYV",
+        "url": "https://cdn.calmlens.com/v1/assets/proj_8fK2mQx7Lp4NvB3tRz9Y/sig_azEubTRzSEZaYnNPLTZ1LnM0NHgzOC4uYXNzZXRfZTVHbTJSazhYcVQzd0xwOVZiTjQJJMNNxrV5TI62yY1WE48R/rendered/width=640,format=avif?s=m4sHFZbsO-6u0SlgKD_-agcAd7-P",
         "expiresAt": 1700000900000,
         "token": "sig_azEubTRzSEZaYnNPLTZ1LnM0NHgzOC4uYXNzZXRfZTVHbTJSazhYcVQzd0xwOVZiTjQJJMNNxrV5TI62yY1WE48R",
         "signingSecret": "0f0cf99015b87fb626aac8b5174a54ffa8b571f61419a1e692d59022105218d1",
@@ -272,8 +272,8 @@
         }
       },
       "expected": {
-        "url": "https://cdn.calmlens.com/v1/assets/proj_8fK2mQx7Lp4NvB3tRz9Y/asset_e5Gm2Rk8XqT3wLp9VbN4/rendered/format=webp,width=640?s=m4sHFZbsO-6u8FeH6irim0JzaOTd",
-        "signature": "m4sHFZbsO-6u8FeH6irim0JzaOTd",
+        "url": "https://cdn.calmlens.com/v1/assets/proj_8fK2mQx7Lp4NvB3tRz9Y/asset_e5Gm2Rk8XqT3wLp9VbN4/rendered/format=webp,width=640?s=m4sHFZbsO-6uXoyOh0lrcuE7egDq",
+        "signature": "m4sHFZbsO-6uXoyOh0lrcuE7egDq",
         "target": {
           "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
           "assetSegment": "asset_e5Gm2Rk8XqT3wLp9VbN4",
@@ -281,7 +281,7 @@
           "selector": "format=webp,width=640"
         },
         "keyId": "m4sHFZbsO-6u",
-        "mac": "8FeH6irim0JzaOTd"
+        "mac": "XoyOh0lrcuE7egDq"
       }
     },
     {
@@ -293,22 +293,44 @@
         "externalId": "post.1/ünï ✓",
         "resource": "preview",
         "lens": "card",
-        "transform": "width=320,quality=auto",
+        "transform": "width=320,dpr=2,quality=auto",
         "viewerClaims": {
           "region": "GB"
         }
       },
       "expected": {
-        "url": "https://cdn.calmlens.com/v1/assets/proj_8fK2mQx7Lp4NvB3tRz9Y/ext:post.1%2F%C3%BCn%C3%AF%20%E2%9C%93/preview/@card,width=320,quality=auto?viewerClaims=%7B%22region%22%3A%22GB%22%7D&s=m4sHFZbsO-6uejae7-wnqorp28Xs",
+        "url": "https://cdn.calmlens.com/v1/assets/proj_8fK2mQx7Lp4NvB3tRz9Y/ext:post.1%2F%C3%BCn%C3%AF%20%E2%9C%93/preview/@card,width=320,dpr=2,quality=auto?viewerClaims=%7B%22region%22%3A%22GB%22%7D&s=m4sHFZbsO-6uejae7-wnqorp28Xs",
         "signature": "m4sHFZbsO-6uejae7-wnqorp28Xs",
         "target": {
           "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
           "assetSegment": "ext:post.1%2F%C3%BCn%C3%AF%20%E2%9C%93",
           "resource": "preview",
-          "selector": "@card,width=320,quality=auto"
+          "selector": "@card,width=320,dpr=2,quality=auto"
         },
         "keyId": "m4sHFZbsO-6u",
         "mac": "ejae7-wnqorp28Xs"
+      }
+    },
+    {
+      "name": "fractional density remains signed alongside rotation",
+      "apiKey": "clsk_use_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHabcdef",
+      "cdnBaseUrl": "https://cdn.calmlens.com/v1",
+      "clientProjectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+      "options": {
+        "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+        "transform": "dpr=1.5,format=png,rotate=90"
+      },
+      "expected": {
+        "url": "https://cdn.calmlens.com/v1/assets/proj_8fK2mQx7Lp4NvB3tRz9Y/asset_e5Gm2Rk8XqT3wLp9VbN4/rendered/dpr=1.5,format=png,rotate=90?s=m4sHFZbsO-6u1hSG-NJYzMJPumc8",
+        "signature": "m4sHFZbsO-6u1hSG-NJYzMJPumc8",
+        "target": {
+          "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
+          "assetSegment": "asset_e5Gm2Rk8XqT3wLp9VbN4",
+          "resource": "rendered",
+          "selector": "dpr=1.5,format=png,rotate=90"
+        },
+        "keyId": "m4sHFZbsO-6u",
+        "mac": "1hSG-NJYzMJPumc8"
       }
     },
     {

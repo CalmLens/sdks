@@ -422,12 +422,12 @@ const PUBLIC_ERROR_CODES = {
 	}),
 	TRANSFORM_SIGNATURE_REQUIRED: new ErrorCode({
 		id: "transform/signature-required",
-		defaultMessage: "Direct transform options other than `dpr` and `format` require a signed URL. Sign the URL on your server with one of the project's API keys, or use a lens.",
+		defaultMessage: "Direct transform options other than `dpr` (1, 2 or 3) and `format` require a signed URL. Sign the URL on your server with one of the project's API keys, or use a lens.",
 		status: 403
 	}),
 	TRANSFORM_SIGNATURE_INVALID: new ErrorCode({
 		id: "transform/signature-invalid",
-		defaultMessage: "The URL's transform signature wasn't made for this URL by an active API key of the project. Use the URL as signed, changing only its viewer claims.",
+		defaultMessage: "The transform signature is invalid. Generate a new signed URL if you changed the asset, resource, lens or any option other than format or dpr (1, 2 or 3).",
 		status: 403
 	}),
 	REMOTE_URL_TOO_MANY_REDIRECTS: new ErrorCode({

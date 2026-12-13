@@ -4025,11 +4025,8 @@ impl CdnClient<'_> {
             self.0.inner.config.cdn_base_url
         ))
     }
-    /// Builds an asset's CDN URL as [`get_asset_url`](Self::get_asset_url) does and signs its
-    /// transform with the client's API key, without sending a request, so the CDN serves options
-    /// beyond the project's unsigned transforms (by default, standard widths only). The signature
-    /// covers that exact transform and holds while the key is active: sign on your server, never
-    /// in a browser.
+    /// Signs a transform locally with your API key. You can change format and dpr (1, 2 or 3)
+    /// without signing again. The signature works while the key is active. Sign on your server.
     pub fn sign_transform_url(&self, options: &CdnRequest) -> Result<String> {
         let url = self.get_asset_url(options)?;
         let project_id = options

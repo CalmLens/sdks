@@ -54,6 +54,10 @@ test("the mock CDN refuses unknown lenses and unsigned transforms as the CDN doe
     transform: "width=1000",
   });
   expect(await code(signed)).toEqual([200, null]);
+  expect(await code(signed.replace("width=1000", "format=webp,width=1000,dpr=2"))).toEqual([
+    200,
+    null,
+  ]);
   expect(await code(signed.replace("width=1000", "width=1001"))).toEqual([
     403,
     "transform/signature-invalid",
