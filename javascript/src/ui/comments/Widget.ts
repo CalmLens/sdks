@@ -14,6 +14,7 @@ import {
 import { type HumanCheckRequiredDetails, humanCheckAppearance } from "../../contract/HumanCheck";
 import { floatHumanCheckFrame } from "../BrowserHumanCheck";
 import { widgetButton, widgetButtonClass } from "../Button";
+import { renderComposerView } from "../composer/View";
 import { type Child, el } from "../Dom";
 import { createIcon, createSpinner, type WidgetIcons } from "../Icons";
 import { isUploadItemBusy } from "../Messages";
@@ -1297,86 +1298,6 @@ class CommentsWidgetView implements CommentsWidget {
     attachments.controller.clear();
   }
 
-  /** The comment box's attach button and the files attached so far. */
-  #renderAttachmentPicker(key: DraftKey) {
-    if (!this.#thread?.settings.attachmentUploaderId || !this.#session) return null;
-    const m = this.#messages;
-    const items = this.#attachments.get(key)?.items ?? [];
-    const input = el("input", {
-      type: "file",
-      accept: "image/*,video/*",
-      multiple: true,
-      hidden: true,
-      tabindex: -1,
-    });
-    input.addEventListener("change", () => {
-      const files = [...(input.files ?? [])];
-      input.value = "";
-      if (files.length) void this.#attach(key, files);
-    });
-    const uploading = items.some(isUploadItemBusy);
-    return el("div", { class: "calmlens-comments__attachments" }, [
-      items.length > 0 &&
-        el(
-          "ul",
-          { class: "calmlens-comments__attachment-list" },
-          items.map((item) =>
-            el("li", { class: "calmlens-comments__attachment", "data-stage": item.stage }, [
-              el("span", { class: "calmlens-comments__thumbnail" }, [
-                item.previewUrl
-                  ? el("img", { src: item.previewUrl, alt: "", width: 48, height: 48 })
-                  : createIcon(
-                      item.file.type.startsWith("video/") ? "video" : "image",
-                      this.#options.icons,
-                    ),
-                isUploadItemBusy(item) && createSpinner(this.#options.icons),
-              ]),
-              el(
-                "span",
-                { class: "calmlens-comments__filename", title: item.file.name, dir: "auto" },
-                [item.file.name],
-              ),
-              item.stage === "failed" &&
-                el("span", { class: "calmlens-comments__error" }, [
-                  commentsErrorMessage(m, item.errorCode ?? "failed"),
-                ]),
-              button(
-                createIcon("remove", this.#options.icons),
-                () => {
-                  const bundle = this.#attachments.get(key);
-                  bundle?.controller.remove(item.key);
-                  if (bundle && !bundle.items.length) this.#dropAttachments(key);
-                  this.#focusAfterRender = `attach:${key}`;
-                },
-                {
-                  "aria-label": formatCommentsMessage(m.attachmentRemove, {
-                    name: item.file.name,
-                  }),
-                },
-              ),
-            ]),
-          ),
-        ),
-      uploading &&
-        el("p", { class: "calmlens-comments__sr", role: "status" }, [m.attachmentUploading]),
-      items.length < (this.#attachments.get(key)?.limit ?? POST_ATTACHMENTS_MAX) &&
-        button(
-          this.#busy.has(`attach:${key}`)
-            ? createSpinner(this.#options.icons)
-            : createIcon("attach", this.#options.icons),
-          () => input.click(),
-          {
-            class: widgetButtonClass("calmlens-comments__action calmlens-comments__attach"),
-            "aria-label": m.attach,
-            title: m.attach,
-            "data-focus": `attach:${key}`,
-            disabled: this.#busy.has(`attach:${key}`),
-          },
-        ),
-      input,
-    ]);
-  }
-
   /** A comment's pictures and videos, each opening at full size. */
   #renderAttachments(comment: WidgetPost) {
     const m = this.#messages;
@@ -2008,46 +1929,97 @@ class CommentsWidgetView implements CommentsWidget {
     const label = parent
       ? formatCommentsMessage(m.replyTo, { name: parent.author.name })
       : m.composerLabel;
-    const textarea = el("textarea", {
-      class: "calmlens-comments__input",
-      rows: parent ? 2 : 3,
-      maxlength: POST_BODY_MAX_LENGTH,
+    const attachmentsEnabled = Boolean(
+      this.#thread?.settings.attachmentUploaderId && this.#session,
+    );
+    const items = this.#attachments.get(key)?.items ?? [];
+
+    return renderComposerView({
+      value: this.#drafts.get(key) ?? "",
+      label,
       placeholder: parent ? m.replyPlaceholder : m.composerPlaceholder,
-      "aria-label": label,
+      rows: parent ? 2 : 3,
+      maxLength: POST_BODY_MAX_LENGTH,
       required: true,
-      "data-focus": key === "root" ? "composer" : key,
-    });
-    textarea.value = this.#drafts.get(key) ?? "";
-    textarea.addEventListener("input", () => {
-      this.#drafts.set(key, textarea.value);
-      this.#prepareHumanCheck(key);
-    });
-    const form = el("form", { class: "calmlens-comments__composer", "aria-label": label }, [
-      el("div", { class: "calmlens-comments__box" }, [
-        textarea,
-        el("div", { class: "calmlens-comments__footer" }, [
-          this.#renderAttachmentPicker(key),
-          el("div", { class: "calmlens-comments__buttons" }, [
-            parent && button(m.cancel, () => this.#closeForms(parent), widgetButton("outline")),
-            this.#submit(m.post, busy, m.posting),
-          ]),
-        ]),
-      ]),
-      this.#renderError(key),
+      busy,
+      submitLabel: m.post,
+      submittingLabel: m.posting,
+      cancelLabel: parent ? m.cancel : undefined,
+      error: this.#errors.get(key),
+      icons: this.#options.icons,
+      inputFocusKey: key === "root" ? "composer" : key,
+      errorFocusKey: `error:${key}`,
+      extraClasses: {
+        form: "calmlens-comments__composer",
+        box: "calmlens-comments__box",
+        input: "calmlens-comments__input",
+        footer: "calmlens-comments__footer",
+        buttons: "calmlens-comments__buttons",
+        attachments: "calmlens-comments__attachments",
+        attachmentList: "calmlens-comments__attachment-list",
+        attachment: "calmlens-comments__attachment",
+        thumbnail: "calmlens-comments__thumbnail",
+        filename: "calmlens-comments__filename",
+        action: "calmlens-comments__action",
+        attach: "calmlens-comments__attach",
+        error: "calmlens-comments__error",
+        sr: "calmlens-comments__sr",
+      },
+      attachments: attachmentsEnabled
+        ? {
+            enabled: true,
+            items: items.map((item) => ({
+              key: item.key,
+              file: item.file,
+              stage: item.stage,
+              previewUrl: item.previewUrl,
+              busy: isUploadItemBusy(item),
+              error:
+                item.stage === "failed"
+                  ? commentsErrorMessage(m, item.errorCode ?? "failed")
+                  : undefined,
+            })),
+            canAdd: items.length < (this.#attachments.get(key)?.limit ?? POST_ATTACHMENTS_MAX),
+            busy: this.#busy.has(`attach:${key}`),
+            accept: "image/*,video/*",
+            multiple: true,
+            attachLabel: m.attach,
+            uploadingLabel: m.attachmentUploading,
+            removeLabel: (name) => formatCommentsMessage(m.attachmentRemove, { name }),
+            focusKey: `attach:${key}`,
+            onAddFiles: (files) => {
+              void this.#attach(key, files);
+            },
+            onRemove: (itemKey) => {
+              const bundle = this.#attachments.get(key);
+              bundle?.controller.remove(itemKey);
+              if (bundle && !bundle.items.length) this.#dropAttachments(key);
+              this.#focusAfterRender = `attach:${key}`;
+            },
+          }
+        : undefined,
       // The post check, when the reader has it to answer: its frame floats over the space.
-      this.#postCheckShown &&
+      afterError:
+        this.#postCheckShown &&
         this.#postCheckKey === key &&
         el("div", { class: "calmlens-comments__human-check-prompt" }, [
           el("p", {}, [m.humanCheckPrompt]),
           el("div", { class: "calmlens-comments__human-check-space", "aria-hidden": "true" }),
         ]),
-    ]);
-    form.addEventListener("submit", (event) => {
-      event.preventDefault();
-      void this.#post(key, parent);
+      onInput: (nextValue) => {
+        this.#drafts.set(key, nextValue);
+        this.#prepareHumanCheck(key);
+      },
+      onSubmit: () => {
+        void this.#post(key, parent);
+      },
+      onCancel: parent ? () => this.#closeForms(parent) : undefined,
+      onPasteFiles: attachmentsEnabled
+        ? (files) => {
+            void this.#attach(key, files);
+          }
+        : undefined,
     });
-    this.#formKeys(form, textarea, parent);
-    return form;
   }
 
   /** Ctrl or ⌘ + Enter sends a form; Escape closes a reply, edit or report form. */

@@ -66,6 +66,7 @@ function reactButton(action: keyof typeof widgetButtons) {
 }
 
 export * from "./comments/React";
+export * from "./composer/React";
 export * from "./media/React";
 export * from "./ui";
 export type {

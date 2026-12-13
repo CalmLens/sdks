@@ -79,6 +79,7 @@ import { syncUploaderTheme, uploaderThemeKey } from "./ui/UploaderTheme";
 import type { ViewerAsset } from "./ui/viewers";
 
 export * from "./comments/Vue";
+export * from "./composer/Vue";
 export * from "./media/Vue";
 export * from "./ui";
 export type {

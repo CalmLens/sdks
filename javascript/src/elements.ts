@@ -47,6 +47,7 @@ import { syncUploaderTheme, uploaderThemeKey } from "./ui/UploaderTheme";
 import type { PdfAssetOptions, ViewerAsset } from "./ui/viewers";
 
 export * from "./comments/Elements";
+export * from "./composer/Elements";
 export * from "./media/Elements";
 export * from "./ui";
 export type {

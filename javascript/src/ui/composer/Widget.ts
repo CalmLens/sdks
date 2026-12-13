@@ -1,0 +1,683 @@
+import CalmLensAppClient from "../../client/CalmLensAppClient";
+import { CalmLensError } from "../../client/CalmLensError";
+import type { AssetModerationStatus } from "../../client/CalmLensTypes";
+import type { WidgetIcons } from "../Icons";
+import { isUploadItemBusy } from "../Messages";
+import type { SiteTheme, SiteThemeFont } from "../SiteTheme";
+import { tokenRequestHeaders } from "../TokenRequest";
+import {
+  createUploadController,
+  type UploadClient,
+  type UploadController,
+  type UploadControllerOptions,
+  type UploadItem,
+} from "../UploadController";
+import { syncUploaderTheme, uploaderThemeKey } from "../UploaderTheme";
+import { type ComposerMessages, formatComposerMessage, resolveComposerMessages } from "./Messages";
+import { type ComposerAttachmentItem, renderComposerView } from "./View";
+
+export interface ComposerAttachment {
+  file: File;
+  assetId?: string;
+  status?: AssetModerationStatus;
+}
+
+export interface ComposerSubmission {
+  text: string;
+  files: readonly File[];
+  attachments: readonly ComposerAttachment[];
+  bundleId?: string;
+}
+
+export interface ComposerSubmittedResult {
+  text: string;
+  assetId?: string;
+  status?: AssetModerationStatus;
+  bundleId?: string;
+  attachments: readonly ComposerAttachment[];
+}
+
+export interface ComposerBundleStart {
+  bundleId: string;
+  uploaderId: string;
+  tokens: readonly string[];
+}
+
+export interface ComposerOptions {
+  value?: string;
+  defaultValue?: string;
+  label?: string;
+  placeholder?: string;
+  rows?: number;
+  maxLength?: number;
+  accept?: string;
+  multiple?: boolean;
+  maxFiles?: number;
+  maxFileSize?: number;
+  allowEmpty?: boolean;
+  clearOnSubmit?: boolean;
+  disabled?: boolean;
+  submitLabel?: string;
+  cancelLabel?: string;
+  /** Whether to show attachment picking & drag/drop. Defaults to `true`. */
+  attachments?: boolean;
+  uploaderId?: string;
+  token?: UploadControllerOptions<File>["token"];
+  tokenUrl?: string;
+  baseUrl?: string;
+  cdnBaseUrl?: string;
+  humanCheck?: UploadControllerOptions<File>["humanCheck"];
+  createUploadClient?: UploadControllerOptions<File>["createClient"];
+  upload?: UploadControllerOptions<File>["upload"];
+  startAttachments?: () => Promise<ComposerBundleStart>;
+  theme?: SiteTheme | null;
+  font?: SiteThemeFont;
+  messages?: Partial<ComposerMessages>;
+  icons?: WidgetIcons;
+  onChange?: (text: string) => void;
+  onAttachmentsChange?: (files: readonly File[]) => void;
+  onSubmit?: (submission: ComposerSubmission) => void | Promise<void>;
+  onSubmitted?: (result: ComposerSubmittedResult) => void;
+  onCancel?: () => void;
+  onError?: (error: unknown) => void;
+}
+
+export const COMPOSER_OPTION_NAMES = [
+  "value",
+  "defaultValue",
+  "label",
+  "placeholder",
+  "rows",
+  "maxLength",
+  "accept",
+  "multiple",
+  "maxFiles",
+  "maxFileSize",
+  "allowEmpty",
+  "clearOnSubmit",
+  "disabled",
+  "submitLabel",
+  "cancelLabel",
+  "attachments",
+  "uploaderId",
+  "token",
+  "tokenUrl",
+  "baseUrl",
+  "cdnBaseUrl",
+  "humanCheck",
+  "createUploadClient",
+  "upload",
+  "startAttachments",
+  "theme",
+  "font",
+  "messages",
+  "icons",
+  "onChange",
+  "onAttachmentsChange",
+  "onSubmit",
+  "onSubmitted",
+  "onCancel",
+  "onError",
+] as const satisfies readonly (keyof ComposerOptions)[];
+
+export interface ComposerWidget {
+  readonly value: string;
+  readonly files: readonly File[];
+  update(options: ComposerOptions): void;
+  clear(): void;
+  focus(): void;
+  destroy(): void;
+}
+
+const DEFAULT_ACCEPT = "image/*,video/*";
+
+const isFileRejection = (code: string | undefined) =>
+  code === "file/not-accepted" || code === "file/too-large";
+
+const shallowEqualRecords = (
+  a: Record<string, unknown> | undefined,
+  b: Record<string, unknown> | undefined,
+): boolean => {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  const aKeys = Object.keys(a);
+  const bKeys = Object.keys(b);
+  if (aKeys.length !== bKeys.length) return false;
+  for (const key of aKeys) {
+    if (!Object.hasOwn(b, key) || a[key] !== b[key]) return false;
+  }
+  return true;
+};
+
+const hasVisualOptionChange = (
+  prev: ComposerOptions,
+  next: ComposerOptions,
+  prevMessages: ComposerMessages,
+  nextMessages: ComposerMessages,
+): boolean =>
+  prev.label !== next.label ||
+  prev.placeholder !== next.placeholder ||
+  prev.rows !== next.rows ||
+  prev.maxLength !== next.maxLength ||
+  prev.accept !== next.accept ||
+  prev.multiple !== next.multiple ||
+  prev.maxFiles !== next.maxFiles ||
+  prev.maxFileSize !== next.maxFileSize ||
+  prev.disabled !== next.disabled ||
+  prev.submitLabel !== next.submitLabel ||
+  prev.cancelLabel !== next.cancelLabel ||
+  prev.attachments !== next.attachments ||
+  Boolean(prev.onCancel) !== Boolean(next.onCancel) ||
+  !shallowEqualRecords(
+    prev.icons as Record<string, unknown> | undefined,
+    next.icons as Record<string, unknown> | undefined,
+  ) ||
+  !shallowEqualRecords(prevMessages, nextMessages);
+
+class ComposerWidgetView implements ComposerWidget {
+  readonly #root: HTMLElement;
+  #options: ComposerOptions;
+  #messages: ComposerMessages;
+  #value: string;
+  #busy = false;
+  #attaching = false;
+  #error: string | undefined;
+  #form: HTMLFormElement | undefined;
+  #controller: UploadController<File> | undefined;
+  #unsubscribe: (() => void) | undefined;
+  #items: readonly UploadItem<File>[] = [];
+  #bundleId: string | undefined;
+  #bundleLimit: number | undefined;
+  #bundleTokens: string[] = [];
+  #startingBundle: Promise<UploadController<File>> | undefined;
+  #themeKey = "";
+  #stopTheme: (() => void) | undefined;
+  #destroyed = false;
+
+  constructor(root: HTMLElement, options: ComposerOptions = {}) {
+    this.#root = root;
+    this.#options = options;
+    this.#messages = resolveComposerMessages(options.messages);
+    this.#value = options.value ?? options.defaultValue ?? "";
+    this.#root.classList.add("calmlens-composer-host");
+    this.#syncTheme();
+    this.#syncControllerOptions();
+    this.#render();
+  }
+
+  get value(): string {
+    return this.#value;
+  }
+
+  get files(): readonly File[] {
+    return this.#items.filter((item) => item.stage !== "failed").map((item) => item.file);
+  }
+
+  update(options: ComposerOptions): void {
+    const prev = this.#options;
+    const prevMessages = this.#messages;
+    const nextMessages = resolveComposerMessages(options.messages);
+    this.#options = options;
+    this.#messages = nextMessages;
+    let valueChanged = false;
+    if (
+      options.value !== undefined &&
+      options.value !== prev.value &&
+      options.value !== this.#value
+    ) {
+      this.#value = options.value;
+      valueChanged = true;
+    }
+    const controllerChanged =
+      prev.startAttachments !== options.startAttachments ||
+      Boolean(prev.uploaderId || prev.upload) !== Boolean(options.uploaderId || options.upload);
+    if (controllerChanged) {
+      this.#resetController();
+    } else {
+      this.#syncControllerOptions();
+    }
+    this.#syncTheme();
+    if (
+      valueChanged ||
+      controllerChanged ||
+      hasVisualOptionChange(prev, options, prevMessages, nextMessages)
+    ) {
+      this.#render();
+    }
+  }
+
+  clear(): void {
+    this.#value = "";
+    this.#error = undefined;
+    this.#resetAttachments();
+    this.#render();
+  }
+
+  focus(): void {
+    this.#form?.querySelector("textarea")?.focus();
+  }
+
+  destroy(): void {
+    this.#destroyed = true;
+    this.#stopTheme?.();
+    this.#stopTheme = undefined;
+    this.#unsubscribe?.();
+    this.#unsubscribe = undefined;
+    this.#controller?.clear();
+    this.#controller = undefined;
+    this.#root.replaceChildren();
+  }
+
+  get #autoUpload(): boolean {
+    return Boolean(
+      this.#options.startAttachments ||
+        this.#options.upload ||
+        (this.#options.uploaderId && !this.#options.onSubmit),
+    );
+  }
+
+  #errorMessage(code: string | undefined): string {
+    if (code && code in this.#messages) return this.#messages[code]!;
+    if (code === "file/not-accepted") return this.#messages.fileNotAccepted;
+    if (code === "file/too-large") return this.#messages.fileTooLarge;
+    if (code === "post-attachments/too-many") return this.#messages.tooManyAttachments;
+    return this.#messages.uploadFailed;
+  }
+
+  #createClient(tokenOverride?: UploadControllerOptions<File>["token"]): UploadClient {
+    const { uploaderId, token, tokenUrl, baseUrl, cdnBaseUrl, humanCheck, createUploadClient } =
+      this.#options;
+    const resolvedToken = tokenOverride ?? this.#resolveToken(token, tokenUrl);
+    const clientOptions = {
+      uploaderId: uploaderId ?? "",
+      token: resolvedToken as string | (() => Promise<string>) | undefined,
+      baseUrl,
+      cdnBaseUrl,
+      humanCheck,
+    };
+    return createUploadClient
+      ? createUploadClient(clientOptions)
+      : new CalmLensAppClient(clientOptions);
+  }
+
+  #resolveToken(
+    token: UploadControllerOptions<File>["token"],
+    tokenUrl: string | undefined,
+  ): (() => Promise<string>) | string | undefined {
+    if (typeof token === "string") return token;
+    if (typeof token === "function") return () => Promise.resolve(token(new File([], "")));
+    if (!tokenUrl) return undefined;
+    return async () => {
+      const response = await fetch(tokenUrl, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: tokenRequestHeaders(tokenUrl),
+        body: JSON.stringify({}),
+      });
+      if (!response.ok) {
+        throw new CalmLensError("upload/token-failed" as never, {
+          message: "Could not get an upload token",
+          status: response.status,
+        });
+      }
+      const body = (await response.json()) as { token?: string };
+      if (!body.token) {
+        throw new CalmLensError("upload/token-failed" as never, {
+          message: "Upload token response missing token",
+          status: response.status,
+        });
+      }
+      return body.token;
+    };
+  }
+
+  #syncTheme(): void {
+    const key = `${uploaderThemeKey(this.#options)} ${this.#options.uploaderId ?? ""} ${this.#options.baseUrl ?? ""}`;
+    if (key === this.#themeKey) return;
+    this.#themeKey = key;
+    this.#stopTheme?.();
+    const { theme, font, uploaderId } = this.#options;
+    if (theme === undefined && !uploaderId) {
+      this.#stopTheme = undefined;
+      return;
+    }
+    this.#stopTheme = syncUploaderTheme(this.#root, { theme, font }, async () => {
+      if (!uploaderId) return undefined;
+      const client = this.#createClient();
+      return client.getTheme ? client.getTheme() : undefined;
+    });
+  }
+
+  #controllerOptions(override?: {
+    uploaderId: string;
+    maxFiles: number;
+    token: () => string;
+  }): UploadControllerOptions<File> {
+    const o = this.#options;
+    const autoUpload = this.#autoUpload;
+    return {
+      uploaderId: override?.uploaderId ?? o.uploaderId,
+      upload: o.upload,
+      token: override?.token ?? o.token,
+      tokenUrl: override ? undefined : o.tokenUrl,
+      accept: o.accept ?? DEFAULT_ACCEPT,
+      maxFileSize: o.maxFileSize,
+      multiple: o.multiple ?? Boolean(o.startAttachments),
+      maxFiles: override?.maxFiles ?? o.maxFiles,
+      autoUpload,
+      decisionTimeoutMs: o.startAttachments ? 0 : undefined,
+      baseUrl: o.baseUrl,
+      cdnBaseUrl: o.cdnBaseUrl,
+      humanCheck: o.humanCheck,
+      element: () => this.#root,
+      createClient: o.createUploadClient,
+      onFailed: (item) => {
+        if (!autoUpload && isFileRejection(item.errorCode)) {
+          this.#error = this.#errorMessage(item.errorCode);
+          this.#controller?.remove(item.key);
+          this.#render();
+        }
+      },
+    };
+  }
+
+  #bindController(controller: UploadController<File>): void {
+    this.#unsubscribe?.();
+    this.#controller = controller;
+    let prevFilesKey = "";
+    this.#unsubscribe = controller.subscribe((snapshot) => {
+      this.#items = snapshot.items;
+      const nextFiles = this.files;
+      const filesKey = nextFiles.map((file) => `${file.name}:${file.size}:${file.type}`).join("|");
+      if (filesKey !== prevFilesKey) {
+        prevFilesKey = filesKey;
+        this.#options.onAttachmentsChange?.(nextFiles);
+      }
+      if (!this.#destroyed) this.#render();
+    });
+  }
+
+  #ensureController(): UploadController<File> {
+    if (this.#controller) return this.#controller;
+    const controller = createUploadController<File>(this.#controllerOptions());
+    this.#bindController(controller);
+    return controller;
+  }
+
+  async #ensureBundleController(): Promise<UploadController<File>> {
+    if (this.#controller) return this.#controller;
+    if (this.#startingBundle) return this.#startingBundle;
+    const start = this.#options.startAttachments;
+    if (!start) return this.#ensureController();
+    this.#startingBundle = start()
+      .then((started) => {
+        this.#bundleId = started.bundleId;
+        this.#bundleLimit = started.tokens.length;
+        this.#bundleTokens = [...started.tokens];
+        const maxFiles =
+          this.#options.maxFiles !== undefined
+            ? Math.min(this.#options.maxFiles, started.tokens.length)
+            : started.tokens.length;
+        const controller = createUploadController<File>(
+          this.#controllerOptions({
+            uploaderId: started.uploaderId,
+            maxFiles,
+            token: () => {
+              const next = this.#bundleTokens.shift();
+              if (!next) {
+                throw new CalmLensError("post-attachments/too-many" as never, {
+                  message: "No uploads left",
+                });
+              }
+              return next;
+            },
+          }),
+        );
+        this.#bindController(controller);
+        return controller;
+      })
+      .finally(() => {
+        this.#startingBundle = undefined;
+      });
+    return this.#startingBundle;
+  }
+
+  #syncControllerOptions(): void {
+    if (!this.#controller || this.#options.startAttachments) return;
+    this.#controller.setOptions(this.#controllerOptions());
+  }
+
+  #resetAttachments(): void {
+    this.#unsubscribe?.();
+    this.#unsubscribe = undefined;
+    this.#controller?.clear();
+    this.#controller = undefined;
+    this.#items = [];
+    this.#bundleId = undefined;
+    this.#bundleLimit = undefined;
+    this.#bundleTokens = [];
+    this.#options.onAttachmentsChange?.([]);
+  }
+
+  #resetController(): void {
+    this.#resetAttachments();
+  }
+
+  async #addFiles(files: File[]): Promise<void> {
+    if (!files.length || this.#options.disabled || this.#busy) return;
+    this.#error = undefined;
+    if (this.#options.startAttachments && !this.#controller) {
+      this.#attaching = true;
+      this.#render();
+      try {
+        const controller = await this.#ensureBundleController();
+        const limit = this.#bundleLimit ?? this.#options.maxFiles ?? files.length;
+        const room = limit - this.#items.length;
+        if (files.length > room) this.#error = this.#messages.tooManyAttachments;
+        const slice = files.slice(0, Math.max(0, room));
+        if (slice.length) controller.addFiles(slice);
+      } catch (error) {
+        this.#error =
+          error instanceof Error && error.message ? error.message : this.#messages.uploadFailed;
+      } finally {
+        this.#attaching = false;
+        if (!this.#destroyed) this.#render();
+      }
+      return;
+    }
+
+    const controller = this.#ensureController();
+    const multiple = this.#options.multiple ?? false;
+    const maxFiles = this.#options.maxFiles ?? 10;
+    if (multiple && this.#items.length + files.length > maxFiles) {
+      this.#error = this.#messages.tooManyAttachments;
+    }
+    controller.addFiles(files);
+  }
+
+  async #waitForUploads(): Promise<void> {
+    const controller = this.#controller;
+    if (!controller || !this.#autoUpload) return;
+    const settled = (items: readonly UploadItem<File>[]) =>
+      items.every((item) => item.stage === "complete" || item.stage === "failed");
+    if (settled(this.#items)) return;
+    await new Promise<void>((resolve) => {
+      const stop = controller.subscribe((snapshot) => {
+        if (!settled(snapshot.items)) return;
+        queueMicrotask(() => stop());
+        resolve();
+      });
+    });
+  }
+
+  async #submit(): Promise<void> {
+    if (this.#busy || this.#options.disabled) return;
+    const text = this.#value.trim();
+    const currentAttachments = this.#items.filter((item) => item.stage !== "failed");
+    if (!this.#options.allowEmpty && !text && currentAttachments.length === 0) {
+      this.#error = this.#messages.empty;
+      this.#render();
+      this.focus();
+      return;
+    }
+
+    this.#busy = true;
+    this.#error = undefined;
+    this.#render();
+
+    try {
+      await this.#waitForUploads();
+      if (this.#autoUpload && this.#items.some((item) => item.stage === "failed")) {
+        throw new Error(this.#messages.uploadFailed);
+      }
+      const attachments: ComposerAttachment[] = this.#items
+        .filter((item) => item.stage !== "failed")
+        .map((item) => ({
+          file: item.file,
+          assetId: item.assetId,
+          status: item.status,
+        }));
+      const files = attachments.map((item) => item.file);
+      const bundleId =
+        this.#bundleId && attachments.some((item) => item.assetId) ? this.#bundleId : undefined;
+
+      let assetId: string | undefined;
+      let status: AssetModerationStatus | undefined;
+
+      if (this.#options.onSubmit) {
+        await this.#options.onSubmit({ text, files, attachments, bundleId });
+      } else if (this.#options.uploaderId && text) {
+        const client = this.#createClient();
+        const uploaded = await client.assets.create({
+          name: "post.txt",
+          content: { plainText: text, type: "text/plain" },
+        });
+        assetId = uploaded.id;
+        status = uploaded.classification.moderation?.decision ?? undefined;
+      }
+
+      if (this.#options.clearOnSubmit !== false) {
+        this.#value = "";
+        this.#resetAttachments();
+      }
+      this.#options.onSubmitted?.({ text, assetId, status, bundleId, attachments });
+    } catch (error) {
+      this.#error =
+        error instanceof Error && error.message ? error.message : this.#messages.submitFailed;
+      this.#options.onError?.(error);
+    } finally {
+      this.#busy = false;
+      if (!this.#destroyed) this.#render();
+    }
+  }
+
+  #clearInlineErrorOnInput(): void {
+    if (!this.#error) return;
+    this.#error = undefined;
+    this.#form?.querySelector(".calmlens-composer__error")?.remove();
+  }
+
+  #render(): void {
+    const o = this.#options;
+    const m = this.#messages;
+    const activeElement = typeof document !== "undefined" ? document.activeElement : null;
+    const hadInputFocus = Boolean(
+      activeElement && this.#form?.contains(activeElement) && activeElement.tagName === "TEXTAREA",
+    );
+    const selectionStart =
+      hadInputFocus && activeElement instanceof HTMLTextAreaElement
+        ? activeElement.selectionStart
+        : null;
+    const selectionEnd =
+      hadInputFocus && activeElement instanceof HTMLTextAreaElement
+        ? activeElement.selectionEnd
+        : null;
+
+    const attachmentsEnabled = o.attachments !== false;
+    const multiple = o.multiple ?? Boolean(o.startAttachments);
+    const maxFiles = this.#bundleLimit ?? o.maxFiles ?? (multiple ? 10 : 1);
+    const mappedItems: ComposerAttachmentItem[] = this.#items.map((item) => ({
+      key: item.key,
+      file: item.file,
+      stage: item.stage,
+      previewUrl: item.previewUrl,
+      busy: isUploadItemBusy(item),
+      error: item.stage === "failed" ? this.#errorMessage(item.errorCode) : undefined,
+    }));
+
+    const form = renderComposerView({
+      value: this.#value,
+      label: o.label ?? m.label,
+      placeholder: o.placeholder ?? m.placeholder,
+      rows: o.rows ?? 3,
+      maxLength: o.maxLength,
+      disabled: o.disabled,
+      busy: this.#busy,
+      submitLabel: o.submitLabel ?? m.submit,
+      submittingLabel: m.submitting,
+      cancelLabel: o.cancelLabel ?? (o.onCancel ? m.cancel : undefined),
+      error: this.#error,
+      icons: o.icons,
+      attachments: attachmentsEnabled
+        ? {
+            enabled: true,
+            items: mappedItems,
+            canAdd: !multiple || mappedItems.length < maxFiles,
+            busy: this.#attaching,
+            accept: o.accept ?? DEFAULT_ACCEPT,
+            multiple,
+            attachLabel: m.attach,
+            uploadingLabel: m.attachmentUploading,
+            removeLabel: (name) => formatComposerMessage(m.attachmentRemove, { name }),
+            onAddFiles: (files) => {
+              void this.#addFiles(files);
+            },
+            onRemove: (key) => {
+              this.#controller?.remove(key);
+              if (
+                this.#options.startAttachments &&
+                this.#controller?.getSnapshot().items.length === 0
+              ) {
+                this.#resetAttachments();
+                this.#render();
+              }
+            },
+          }
+        : undefined,
+      onInput: (nextValue) => {
+        this.#value = nextValue;
+        this.#clearInlineErrorOnInput();
+        this.#options.onChange?.(nextValue);
+      },
+      onSubmit: () => {
+        void this.#submit();
+      },
+      onCancel: o.onCancel,
+      onPasteFiles: attachmentsEnabled
+        ? (files) => {
+            void this.#addFiles(files);
+          }
+        : undefined,
+    });
+
+    this.#form = form;
+    this.#root.replaceChildren(form);
+    if (hadInputFocus) {
+      const textarea = form.querySelector("textarea");
+      if (textarea) {
+        textarea.focus({ preventScroll: true });
+        if (selectionStart !== null && selectionEnd !== null) {
+          textarea.setSelectionRange(selectionStart, selectionEnd);
+        }
+      }
+    }
+  }
+}
+
+/**
+ * Mounts the shared composer into `element`, which it owns the children of: an auto-sizing
+ * textarea, optional drag-and-drop/paste/picker attachments, submit/cancel actions and inline
+ * error feedback.
+ */
+export const createComposer = (element: HTMLElement, options?: ComposerOptions): ComposerWidget =>
+  new ComposerWidgetView(element, options);

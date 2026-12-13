@@ -4,6 +4,7 @@ import type {
   CalmLensProvidedOptions,
   CommentsInitialPage,
   CommentsWidgetOptions,
+  ComposerOptions,
   CalmLensUpload as CoreCalmLensUpload,
   UploadControllerOptions as CoreUploadControllerOptions,
   UploaderProps as CoreUploaderProps,
@@ -97,6 +98,12 @@ export declare const CalmLensVideo: Component<
  * `token`, `getToken` or `tokenUrl`.
  */
 export declare const CalmLensMediaPicker: Component<MediaPickerOptions>;
+
+/**
+ * A text and media composer widget. Supports custom submit handlers, direct asset uploads via
+ * `uploaderId` and `token`, and bundle uploads via `startAttachments`.
+ */
+export declare const CalmLensComposer: Component<ComposerOptions>;
 
 /** Shows a text asset's text, escaped, in a scrolling region (preview). */
 export declare const CalmLensTextViewer: Component<TextViewerOptions>;

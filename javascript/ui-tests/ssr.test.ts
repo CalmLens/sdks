@@ -9,7 +9,7 @@ import { renderToString as renderVue } from "vue/server-renderer";
 import "../src/elements";
 import * as react from "../src/react";
 import * as svelte from "../src/svelte/index.js";
-import type { ViewerAsset } from "../src/ui";
+import { renderComposerPreview, type ViewerAsset } from "../src/ui";
 import * as vue from "../src/vue";
 import { comment, PROJECT, page, session } from "./comment-fixtures";
 
@@ -129,6 +129,12 @@ describe("public widget content", () => {
         ],
       },
     },
+    CalmLensComposer: {
+      label: "Your post",
+      placeholder: text,
+      submitLabel: "Post",
+      token,
+    },
     CalmLensMediaPicker: {
       project: "project",
       token,
@@ -169,6 +175,14 @@ describe("public widget content", () => {
         expect(screen.getByRole("cell", { name: "Apples" }).textContent).toBe("Apples");
         expect(root.textContent).not.toContain("Oranges");
         break;
+      case "CalmLensComposer": {
+        const textarea = root.querySelector("textarea");
+        expect(textarea?.getAttribute("placeholder")).toBe(text);
+        expect(textarea?.style.getPropertyValue("--calmlens-composer-rows").trim()).toBe("3");
+        expect(root.querySelector(".calmlens-composer__attach svg")).not.toBeNull();
+        expect(root.textContent).toContain("Post");
+        break;
+      }
       default:
         expect(root.textContent).toContain(text);
         expect(root.textContent).not.toContain("unpublished");
@@ -216,6 +230,14 @@ describe("public widget content", () => {
       expect((screen.getByRole("button", { name: "Browse" }) as HTMLButtonElement).disabled).toBe(
         false,
       );
+    if (name === "CalmLensComposer") {
+      expect(screen.getByRole("textbox", { name: "Your post" }).getAttribute("placeholder")).toBe(
+        text,
+      );
+      expect((screen.getByRole("button", { name: "Post" }) as HTMLButtonElement).disabled).toBe(
+        false,
+      );
+    }
     if (name === "CalmLensMediaPicker") await screen.findByRole("button", { name: text });
     checkContent(name, target);
     if (name === "CalmLensSpreadsheetViewer") {
@@ -309,4 +331,16 @@ describe("public widget content", () => {
       });
     }
   }
+
+  it("CalmLensComposer server preview matches rows and omits attach control when disabled", () => {
+    const withRows = parse(renderComposerPreview({ rows: 3 }));
+    expect(
+      withRows.querySelector("textarea")?.style.getPropertyValue("--calmlens-composer-rows").trim(),
+    ).toBe("3");
+    expect(withRows.querySelector(".calmlens-composer__attach svg")).not.toBeNull();
+
+    const withoutAttach = parse(renderComposerPreview({ rows: 2, attachments: false }));
+    expect(withoutAttach.querySelector("textarea")?.getAttribute("style")).toBeNull();
+    expect(withoutAttach.querySelector(".calmlens-composer__attach")).toBeNull();
+  });
 });

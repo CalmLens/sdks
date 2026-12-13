@@ -4,6 +4,7 @@
 export * from "../ui.js";
 export { default as CalmLensAsset } from "./CalmLensAsset.svelte";
 export { default as CalmLensComments } from "./CalmLensComments.svelte";
+export { default as CalmLensComposer } from "./CalmLensComposer.svelte";
 export { default as CalmLensDocumentViewer } from "./CalmLensDocumentViewer.svelte";
 export { default as CalmLensImage } from "./CalmLensImage.svelte";
 export { default as CalmLensMediaPicker } from "./CalmLensMediaPicker.svelte";

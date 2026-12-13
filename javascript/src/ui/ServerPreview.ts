@@ -6,7 +6,10 @@ import {
   formatCommentsMessage,
   resolveCommentsMessages,
 } from "./comments/Messages";
+import { resolveComposerMessages } from "./composer/Messages";
+import type { ComposerOptions } from "./composer/Widget";
 import { escapeHtml } from "./EscapeHtml";
+import { iconPath } from "./Icons";
 import { resolveMessages } from "./Messages";
 import type { MediaPickerOptions } from "./picker/Widget";
 import { getSpreadsheetPage, parseSpreadsheetText } from "./viewers/Spreadsheet";
@@ -24,6 +27,39 @@ interface PublicPost extends Pick<WidgetPost, "id" | "body"> {
 export interface CommentsInitialPage {
   thread: { postCount: number; status?: string };
   posts: readonly PublicPost[];
+}
+
+export function renderComposerPreview(
+  options: Pick<
+    ComposerOptions,
+    | "label"
+    | "placeholder"
+    | "rows"
+    | "submitLabel"
+    | "cancelLabel"
+    | "messages"
+    | "value"
+    | "defaultValue"
+    | "attachments"
+    | "icons"
+  > = {},
+) {
+  const m = resolveComposerMessages(options.messages);
+  const label = escapeHtml(options.label ?? m.label);
+  const placeholder = escapeHtml(options.placeholder ?? m.placeholder);
+  const rows = options.rows ?? 3;
+  const rowStyle =
+    rows !== 2 ? ` style="--calmlens-composer-rows:${escapeHtml(String(rows))}"` : "";
+  const submit = escapeHtml(options.submitLabel ?? m.submit);
+  const value = escapeHtml(options.value ?? options.defaultValue ?? "");
+  const attachments =
+    options.attachments !== false
+      ? `<div class="calmlens-composer__attachments"><span class="calmlens-button calmlens-composer__action calmlens-composer__attach" data-variant="bare"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${escapeHtml(iconPath("attach", options.icons))}"/></svg></span></div>`
+      : "";
+  const cancel = options.cancelLabel
+    ? `<span class="calmlens-button" data-variant="outline">${escapeHtml(options.cancelLabel)}</span>`
+    : "";
+  return `<div class="calmlens-composer" aria-hidden="true"><div class="calmlens-composer__box"><textarea class="calmlens-composer__input" rows="${escapeHtml(String(rows))}"${rowStyle} placeholder="${placeholder}" aria-label="${label}" disabled tabindex="-1">${value}</textarea><div class="calmlens-composer__footer">${attachments}<div class="calmlens-composer__buttons">${cancel}<span class="calmlens-button" data-variant="primary">${submit}</span></div></div></div></div>`;
 }
 
 export function renderCommentsPreview(

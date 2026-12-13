@@ -36,6 +36,8 @@ for (const [key, props] of Object.entries(
         return elements.renderUploaderPreview(props);
       case "CalmLensComments":
         return elements.renderCommentsPreview(props.initialPage as never);
+      case "CalmLensComposer":
+        return elements.renderComposerPreview(props as never);
       case "CalmLensMediaPicker":
         return elements.renderPickerPreview(props);
       case "CalmLensTextViewer":

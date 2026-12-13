@@ -1,4 +1,5 @@
 import { COMMENT_RULES } from "./comments/Styles";
+import { COMPOSER_RULES } from "./composer/Styles";
 import { MEDIA_STYLES, PICKER_STYLES } from "./MediaStyles";
 import { VIEWER_RULES } from "./viewers/ViewerStyles";
 import { WIDGET_STYLES } from "./WidgetStyles";
@@ -187,5 +188,6 @@ export const CALMLENS_STYLES = /* @__PURE__ */ [
   MEDIA_STYLES,
   PICKER_STYLES,
   VIEWER_RULES,
+  COMPOSER_RULES,
   COMMENT_RULES,
 ].join("");

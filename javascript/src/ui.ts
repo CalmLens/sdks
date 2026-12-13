@@ -11,6 +11,7 @@ export {
 export { widgetButtons } from "./ui/Button";
 export * from "./ui/Core";
 export * from "./ui/comments";
+export * from "./ui/composer";
 export type { HlsLoader, PdfLoaders } from "./ui/MediaLibraries";
 export { enableHls, enablePdf } from "./ui/MediaLibraries";
 export { MediaStreamPlayer } from "./ui/MediaStream";
