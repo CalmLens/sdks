@@ -1,5 +1,22 @@
 # @calmlens/sdk-swift
 
+## 0.50.0
+
+### Minor Changes
+
+- c8a59f8: Choose the comment order and attach pictures or videos to native comments and replies. Native uploaders and comments read their site's theme. SwiftUI and Android show PDFs, text and spreadsheets inline. React Native adds live comments, a media picker, responsive images, video and asset viewers.
+- 1654c6b: Move from sites to projects. Configure origins, native apps, comments and themes through the project's platform settings. Pass a project ID to comments and media picker widgets. Server clients use their configured project for commenter tokens, picker tokens and comment imports. Remove site IDs from uploaders, asset operations and custom domains. Use an optional thread namespace to separate discussions that share a key.
+- 223f1a2: Swift server SDK. The Swift package adds `CalmLensServer`, a server client (`CalmLensServerClient`) for Vapor, Hummingbird and other server-side Swift apps on Linux and macOS. It covers every API resource with typed models, and also handles:
+  - Retries, timeouts and deadlines
+  - Pagination (`assets.iterate` and the other iterators)
+  - Uploads in parts
+  - Typed errors (`CalmLensError` with its `kind`)
+  - Signed upload and commenter tokens
+  - Signed CDN URLs
+  - Webhook verification (`Webhooks.parseEvent`)
+
+  `CalmLensTesting` adds `MockServerClient`, an offline in-memory API for tests.
+
 ## 0.49.0
 
 ### Minor Changes
