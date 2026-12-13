@@ -54,3 +54,8 @@ export const getHlsLoader = (): HlsLoader | undefined => hls;
 
 /** The registered pdf.js loaders, if any. */
 export const getPdfLoaders = (): PdfLoaders | undefined => pdf;
+
+/** Clears recorded one-time missing-library warnings (for tests). */
+export const resetMissingLibraryWarnings = (): void => {
+  warned.clear();
+};

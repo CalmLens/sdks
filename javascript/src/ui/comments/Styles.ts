@@ -260,7 +260,7 @@ export const COMMENT_RULES = `
 .calmlens-comment__actions > .calmlens-comments__action, .calmlens-comments__more-replies .calmlens-comments__action {
   display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; font-weight: 600;
 }
-.calmlens-comment__actions > [aria-pressed]:disabled { border-color: transparent; cursor: default; }
+.calmlens-comment__actions > .calmlens-button[aria-pressed]:disabled { border-color: transparent; cursor: default; }
 .calmlens-comment__actions > [aria-pressed="true"] svg { fill: currentColor; }
 .calmlens-comments__more-replies { padding-inline-start: min(2.5rem, 10%); padding-block-end: 12px; }
 .calmlens-comments__more-replies .calmlens-comments__action { color: var(--calmlens-link); }

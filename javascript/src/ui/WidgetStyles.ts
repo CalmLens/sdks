@@ -32,8 +32,8 @@ export const WIDGET_STYLES = `
   position: absolute; inline-size: 1px; block-size: 1px; padding: 0; margin: -1px;
   overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
 }
-.calmlens-comments__select, .calmlens-comments__field :where(input), .calmlens-comments__input,
-.calmlens-comments__box, .calmlens-picker__search, .calmlens-viewer__page-field {
+:where(.calmlens-comments__select, .calmlens-comments__field :where(input), .calmlens-comments__input,
+.calmlens-comments__box, .calmlens-picker__search, .calmlens-viewer__page-field) {
   font: inherit; color: inherit; background: var(--calmlens-surface);
   border: 1px solid var(--calmlens-border); border-radius: var(--calmlens-control-radius);
 }

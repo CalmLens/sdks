@@ -25,7 +25,11 @@ export function WidgetStyles({
   return unstyled
     ? null
     : sheets.map(({ id, css }) => (
-        <style key={id} href={`calmlens-styles-${id}`} precedence="calmlens">
+        <style
+          key={id}
+          href={`calmlens-styles-${id}`}
+          precedence={id === "base" ? "calmlens-base" : "calmlens"}
+        >
           {css}
         </style>
       ));

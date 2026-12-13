@@ -185,7 +185,7 @@ for (const [colorScheme, width] of [
         });
         const url = `/hydration?framework=${framework}`;
         const open = async (path: string) => {
-          const response = await page.goto(path);
+          const response = await page.goto(path, { waitUntil: "domcontentloaded" });
           expect(response?.status()).toBe(200);
           await page.evaluate(async () => {
             await document.fonts.ready;

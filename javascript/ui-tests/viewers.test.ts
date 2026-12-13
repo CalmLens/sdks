@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, mock } from "bun:test";
 import { fireEvent, waitFor, within } from "@testing-library/dom";
 import { enablePdf, type ViewerAsset } from "../src/ui";
+import { resetMissingLibraryWarnings } from "../src/ui/MediaLibraries";
 import { makePdf } from "./pdf-fixture";
 import { type MountedViewer, VIEWER_BINDINGS } from "./viewer-bindings";
 
@@ -98,6 +99,7 @@ afterAll(() => {
 // any test registers it.
 describe("document viewer without pdf.js registered", () => {
   it("links to the PDF and tells the developer to register pdf.js", async () => {
+    resetMissingLibraryWarnings();
     const warn = mock(() => {});
     const consoleWarn = console.warn;
     console.warn = warn;

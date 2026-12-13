@@ -170,6 +170,7 @@ func main() {
 			if errors.As(err, &apiError) {
 				detail["code"], detail["status"], detail["details"] = apiError.Code, apiError.Status, apiError.Details
 				detail["requestId"] = apiError.RequestID
+				detail["traceId"] = apiError.TraceID
 				// The shared tests compare the cross-SDK message form; Error() adds code and status.
 				message := apiError.Message
 				if message == "" {
