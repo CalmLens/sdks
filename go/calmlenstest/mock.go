@@ -1876,7 +1876,7 @@ func (m *MockServerClient) jsonResponse(req *http.Request, header http.Header, r
 		if details == nil {
 			details = calmlens.JSON{}
 		}
-		result = calmlens.JSON{"code": failure.code, "message": err.Error(), "requestId": header.Get("X-Request-Id"), "details": details}
+		result = calmlens.JSON{"code": failure.code, "message": err.Error(), "requestId": header.Get("X-Request-Id"), "traceId": "mock-trace-" + string(failure.code), "details": details}
 	}
 	data, _ := json.Marshal(m.published(result))
 	return response(req, status, header, "application/json", data)

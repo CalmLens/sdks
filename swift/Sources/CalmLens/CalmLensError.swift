@@ -9,6 +9,7 @@ public struct CalmLensError: Error, Sendable, Equatable, CustomStringConvertible
   public let status: Int?
   public var details: [String: JSONValue]
   public let requestId: String?
+  public let traceId: String?
   /// How long the API asked to wait before trying again, in seconds, when it said.
   public let retryAfter: TimeInterval?
   /// The response's headers, lower-cased, when there was a response.
@@ -18,7 +19,7 @@ public struct CalmLensError: Error, Sendable, Equatable, CustomStringConvertible
   /// The attempt's milliseconds spent outside CalmLens (network, TLS, this machine), with ``serverTiming``.
   public var clientOverheadMs: Double?
 
-  public init(code: String, message: String, status: Int? = nil, details: [String: JSONValue] = [:], requestId: String? = nil,
+  public init(code: String, message: String, status: Int? = nil, details: [String: JSONValue] = [:], requestId: String? = nil, traceId: String? = nil,
     retryAfter: TimeInterval? = nil, headers: [String: String] = [:])
   {
     self.code = code
@@ -26,6 +27,7 @@ public struct CalmLensError: Error, Sendable, Equatable, CustomStringConvertible
     self.status = status
     self.details = details
     self.requestId = requestId
+    self.traceId = traceId
     self.retryAfter = retryAfter
     self.headers = headers
   }

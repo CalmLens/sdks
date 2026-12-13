@@ -1426,13 +1426,13 @@ final class MockServerClient
             json_encode($data, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
     }
 
-    /** The API's error body: `{ code, message, requestId, details }`, `requestId` as in the `X-Request-Id` header. */
+    /** The API's error body: `{ code, message, requestId, traceId, details }`, `requestId` as in the `X-Request-Id` header. */
     private function error(string $code, string $message, ?int $status = null, array $details = [], array $headers = [], ?string $requestId = null): Response
     {
         $requestId ??= $this->requestId();
         $headers = array_filter($headers, fn ($name) => strcasecmp((string) $name, 'X-Request-Id') !== 0, ARRAY_FILTER_USE_KEY);
         return $this->json($status ?? ErrorCodes::STATUSES[$code] ?? 400,
-            ['code' => $code, 'message' => $message, 'requestId' => $requestId, 'details' => (object) $details], $headers, $requestId);
+            ['code' => $code, 'message' => $message, 'requestId' => $requestId, 'traceId' => 'mock-trace-' . $code, 'details' => (object) $details], $headers, $requestId);
     }
 
     private function api(RequestInterface $request, array $parts, array $query, array $json, string $body): ?array

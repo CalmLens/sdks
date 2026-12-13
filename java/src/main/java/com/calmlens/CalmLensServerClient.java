@@ -1437,7 +1437,8 @@ public final class CalmLensServerClient implements AutoCloseable {
       details.putAll(Json.GSON.fromJson(failure.get("details"), new TypeToken<Map<String, Object>>() {}.getType()));
     String requestId = failure.get("requestId") instanceof JsonPrimitive id && id.isString() ? id.getAsString() : null;
     String message = failure.get("message") instanceof JsonPrimitive text && text.isString() ? text.getAsString() : code;
-    return CalmLensException.of(code, message, details, reply.status(), reply.headers(), requestId, raw, null);
+    String traceId = failure.get("traceId") instanceof JsonPrimitive trace && trace.isString() ? trace.getAsString() : null;
+    return CalmLensException.of(code, message, details, reply.status(), reply.headers(), requestId, traceId, raw, null);
   }
 
   /** The JSON body of a successful reply. */

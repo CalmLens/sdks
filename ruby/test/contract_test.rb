@@ -355,6 +355,7 @@ class ContractTest < Minitest::Test
       expected = spec['expected']
       want = { 'errors.code' => expected['code'], 'errors.status' => expected['status'],
                'errors.requestId' => expected['requestId'],
+               'errors.traceId' => expected['traceId'],
                'errors.retryAfter' => expected['retryAfterSeconds'] }.fetch(capability['id'])
       error = raised_error(spec)
       error.respond_to?(name) && error.public_send(name) == want

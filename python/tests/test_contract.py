@@ -923,6 +923,7 @@ def _present(capability: dict[str, Any]) -> bool:
         expected = SURFACE["errorResponse"]["expected"]
         want = {"errors.code": expected["code"], "errors.status": expected["status"],
                 "errors.requestId": expected["requestId"],
+                "errors.traceId": expected["traceId"],
                 "errors.retryAfter": expected["retryAfterSeconds"]}[capability["id"]]
         return bool(getattr(_raised_error(), name, None) == want)
     if kind == "cdn-resource":

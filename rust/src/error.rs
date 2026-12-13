@@ -158,6 +158,7 @@ struct Inner {
     details: Map<String, Value>,
     status: Option<http::StatusCode>,
     request_id: Option<String>,
+    trace_id: Option<String>,
     retry_after: Option<Duration>,
     headers: Option<http::HeaderMap>,
     raw_body: Option<String>,
@@ -271,6 +272,7 @@ impl Error {
                 details: Map::new(),
                 status: None,
                 request_id: None,
+                trace_id: None,
                 retry_after: None,
                 headers: None,
                 raw_body: None,
@@ -401,6 +403,16 @@ impl Error {
     /// body's `requestId` when the header is missing.
     pub fn request_id(&self) -> Option<&str> {
         self.inner.request_id.as_deref()
+    }
+
+    /// The stack fingerprint for grouping API errors from the same source.
+    pub fn trace_id(&self) -> Option<&str> {
+        self.inner.trace_id.as_deref()
+    }
+
+    pub(crate) fn with_trace_id(mut self, trace_id: Option<&str>) -> Self {
+        self.inner.trace_id = trace_id.map(str::to_owned);
+        self
     }
     /// The `Retry-After` delay the response sent, in seconds or as an HTTP date (rounded up to
     /// whole seconds from now, and zero once past).

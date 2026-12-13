@@ -47,6 +47,7 @@ export interface CalmLensErrorOptions {
   cause?: unknown;
   /** The `X-Request-Id` response header. */
   requestId?: string;
+  traceId?: string;
   /** The response headers, when there was a response. */
   headers?: Headers;
   /** Seconds to wait before retrying, from the `Retry-After` response header. */
@@ -187,6 +188,8 @@ export class CalmLensError extends Error {
   readonly details?: CalmLensErrorDetails;
   /** The `X-Request-Id` response header. Include it when you contact support. */
   readonly requestId?: string;
+  /** Stack fingerprint for grouping errors from the same source. */
+  readonly traceId?: string;
   /** The response headers, when the API responded. */
   readonly headers?: Headers;
   /** Seconds to wait before retrying, from the `Retry-After` response header. */
@@ -231,6 +234,7 @@ export class CalmLensError extends Error {
     this.status = options.status;
     this.details = options.details;
     this.requestId = options.requestId;
+    this.traceId = options.traceId;
     this.headers = options.headers;
     this.retryAfter = options.retryAfter;
     this.serverTiming = options.serverTiming ?? null;

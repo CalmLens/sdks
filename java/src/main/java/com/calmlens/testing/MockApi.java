@@ -589,13 +589,14 @@ final class MockApi {
     return new Transport.Response(status, headers, body);
   }
 
-  /** The API's error body, {@code {code, message, requestId, details}}, with {@code requestId} as in the header. */
+  /** The API's error body, {@code {code, message, requestId, traceId, details}}, with {@code requestId} as in the header. */
   static Transport.Response error(Failure failure) {
     String requestId = MockCalmLensServerClient.requestId();
     JsonObject body = new JsonObject();
     body.addProperty("code", failure.code);
     body.addProperty("message", failure.getMessage());
     body.addProperty("requestId", requestId);
+    body.addProperty("traceId", "mock-trace-" + failure.code);
     body.add("details", failure.details == null ? new JsonObject() : Json.WRITE.toJsonTree(failure.details));
     return respond(requestId, failure.status, "application/json", Json.write(body).getBytes(StandardCharsets.UTF_8));
   }

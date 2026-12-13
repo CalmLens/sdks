@@ -473,12 +473,12 @@ module CalmLens
         error(e.code, e.message, details: e.details, status: e.status)
       end
 
-      # An API error response, as the API sends it: `{ code, message, requestId, details }` with the
+      # An API error response, as the API sends it: `{ code, message, requestId, traceId, details }` with the
       # code's status, `requestId` matching the `x-request-id` header and `details` always an object.
       # `retry_after` is whole seconds for the `Retry-After` header.
       def error(code, message = nil, details: nil, status: nil, retry_after: nil)
         id = request_id
-        body = { 'code' => code, 'message' => message || code, 'requestId' => id, 'details' => details || {} }
+        body = { 'code' => code, 'message' => message || code, 'requestId' => id, 'traceId' => "mock-trace-#{code}", 'details' => details || {} }
         headers = retry_after.nil? ? {} : { 'retry-after' => retry_after.to_s }
         respond(status || ErrorCodes::STATUSES.fetch(code, 400), body, headers, id: id)
       end

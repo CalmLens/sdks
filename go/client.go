@@ -736,9 +736,11 @@ func responseError(res *http.Response, data []byte, now time.Time) error {
 		Message   *string `json:"message"`
 		Details   JSON    `json:"details"`
 		RequestID string  `json:"requestId"`
+		TraceID   string  `json:"traceId"`
 	}
 	if decodeJSON(data, &failure) == nil && failure.Code != nil {
 		result.Code, result.Message, result.Details = ErrorCode(*failure.Code), *failure.Code, failure.Details
+		result.TraceID = failure.TraceID
 		if result.RequestID == "" {
 			result.RequestID = failure.RequestID
 		}

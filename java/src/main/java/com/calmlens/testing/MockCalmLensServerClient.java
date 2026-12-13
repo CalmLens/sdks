@@ -763,7 +763,7 @@ public final class MockCalmLensServerClient implements AutoCloseable {
 
   /**
    * Queues the API's error response for {@code code}: its real HTTP status (from {@link
-   * ErrorCodes#httpStatus(String)}), the {@code {code, message, requestId, details}} body, the
+   * ErrorCodes#httpStatus(String)}), the {@code {code, message, requestId, traceId, details}} body, the
    * same {@code X-Request-Id} and, for {@link ErrorCodes#IDEMPOTENCY_REQUEST_IN_PROGRESS}, {@code Retry-After}.
    *
    * @param code a public API error code, such as {@link ErrorCodes#ASSET_NOT_FOUND}
@@ -776,6 +776,7 @@ public final class MockCalmLensServerClient implements AutoCloseable {
     body.addProperty("message", "Mock " + code);
     String requestId = requestId();
     body.addProperty("requestId", requestId);
+    body.addProperty("traceId", "mock-trace-" + code);
     body.add("details", new JsonObject());
     byte[] json = Json.write(body).getBytes(StandardCharsets.UTF_8);
     String retryAfter = ErrorCodes.IDEMPOTENCY_REQUEST_IN_PROGRESS.equals(code) ? "1" : null;

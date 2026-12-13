@@ -526,7 +526,7 @@ package final class ClientCore: @unchecked Sendable {
     }
     return CalmLensError(
       code: code, message: body["message"]?.string ?? code, status: response.status, details: body["details"]?.object ?? [:],
-      requestId: response.headers["x-request-id"] ?? body["requestId"]?.string, retryAfter: retryAfter, headers: response.headers)
+      requestId: response.headers["x-request-id"] ?? body["requestId"]?.string, traceId: body["traceId"]?.string, retryAfter: retryAfter, headers: response.headers)
   }
 
   /// Reports one attempt to the hook and the logger, never the API key, bodies or a CDN URL, and gives `error` the attempt's timing.

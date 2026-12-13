@@ -108,7 +108,7 @@ struct Connection: Sendable {
       message: error.string("message") ?? "HTTP \(response.status)",
       status: response.status,
       details: error.object("details") ?? [:],
-      requestId: error.string("requestId") ?? response.header("X-Request-Id"),
+      requestId: error.string("requestId") ?? response.header("X-Request-Id"), traceId: error.string("traceId"),
       retryAfter: retryAfter)
   }
 

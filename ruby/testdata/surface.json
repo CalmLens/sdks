@@ -2041,6 +2041,21 @@
       }
     },
     {
+      "id": "errors.traceId",
+      "kind": "error-field",
+      "description": "A stack fingerprint for grouping errors from the same source.",
+      "names": {
+        "javascript": "traceId",
+        "python": "trace_id",
+        "go": "TraceID",
+        "rust": "trace_id()",
+        "java": "getTraceId",
+        "ruby": "trace_id",
+        "php": "traceId",
+        "swift": "traceId"
+      }
+    },
+    {
       "id": "errors.retryAfter",
       "kind": "error-field",
       "description": "The Retry-After delay.",
@@ -2625,12 +2640,14 @@
       "code": "upload/rate-limit-reached",
       "message": "This organisation has started too many uploads in the last 10 seconds. Wait for the Retry-After period, or lower the pace of uploads.",
       "requestId": "req-surface",
+      "traceId": "trace-surface",
       "details": {}
     },
     "expected": {
       "code": "upload/rate-limit-reached",
       "status": 429,
       "requestId": "req-surface",
+      "traceId": "trace-surface",
       "retryAfterSeconds": 2
     }
   },

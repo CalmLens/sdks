@@ -26,6 +26,7 @@ module CalmLens
     attr_reader details: Hash[String, json_value]?
     attr_reader status: Integer?
     attr_reader request_id: String?
+    attr_reader trace_id: String?
     attr_reader headers: Hash[String, String]
     # The error response's body as received, at most BODY_LIMIT bytes; nil without a response.
     attr_reader body: String?
@@ -42,7 +43,7 @@ module CalmLens
     def explain: (String message, Hash[String, json_value] details) -> self
     BODY_LIMIT: Integer
     def initialize: (String code, ?String? message, ?details: Hash[String, json_value]?, ?status: Integer?,
-                     ?headers: Hash[String, String], ?request_id: String?, ?body: String?, ?http_method: String?,
+                     ?headers: Hash[String, String], ?request_id: String?, ?trace_id: String?, ?body: String?, ?http_method: String?,
                      ?url: String?) -> void
     # Whole seconds from the `Retry-After` header.
     def retry_after: () -> Integer?
@@ -50,7 +51,7 @@ module CalmLens
     def not_found?: () -> bool
     def retryable?: () -> bool
     def self.build: (String code, ?String? message, ?status: Integer?, ?details: Hash[String, json_value]?,
-                     ?headers: Hash[String, String], ?request_id: String?) -> Error
+                     ?headers: Hash[String, String], ?request_id: String?, ?trace_id: String?) -> Error
   end
   class APIError < Error end
   # How long CalmLens spent on one response, from its Server-Timing header.

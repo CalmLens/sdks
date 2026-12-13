@@ -2704,6 +2704,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
         if retry_after is not None:
             headers["Retry-After"] = str(int(retry_after))
         body = {"code": failure.code, "message": failure.message or failure.code, "requestId": request_id,
+                "traceId": f"mock-trace-{failure.code}",
                 "details": failure.details or {}}
         return self._respond(status, body, headers)
 

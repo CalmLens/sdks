@@ -214,7 +214,7 @@ public final class CalmLensAppClient {
       throw e;
     } catch (Exception e) {
       throw CalmLensException.of(HUMAN_CHECK_REQUIRED, "The human check didn't finish", refusal.getDetails(), refusal.getStatus(),
-          null, refusal.getRequestId().orElse(null), null, e);
+          null, refusal.getRequestId().orElse(null), refusal.getTraceId().orElse(null), null, e);
     }
     Map<String, String> sent = new LinkedHashMap<>(headers);
     if (token != null && !token.isEmpty()) sent.put(TURNSTILE_HEADER, token);

@@ -322,7 +322,8 @@
                 "mode": "invisible",
                 "action": "upload"
               },
-              "requestId": "req-refused"
+              "requestId": "req-refused",
+              "traceId": "trace-refused"
             }
           }
         },
@@ -436,7 +437,8 @@
                 "mode": "always",
                 "action": "upload"
               },
-              "requestId": "req-refused"
+              "requestId": "req-refused",
+              "traceId": "trace-refused"
             }
           }
         }
@@ -1732,7 +1734,8 @@
                 "mode": "always",
                 "action": "comment-post"
               },
-              "requestId": "req-refused"
+              "requestId": "req-refused",
+              "traceId": "trace-refused"
             }
           }
         },
@@ -1876,7 +1879,8 @@
             "body": {
               "code": "comment-thread/closed",
               "message": "comment-thread/closed",
-              "requestId": "req-refused"
+              "requestId": "req-refused",
+              "traceId": "trace-refused"
             }
           }
         }

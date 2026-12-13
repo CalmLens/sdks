@@ -327,6 +327,11 @@ impl MockTransport {
                         serde_json::from_slice::<Value>(&response.body)
                     {
                         error.insert("requestId".into(), request_id.clone().into());
+                        let code = error
+                            .get("code")
+                            .and_then(Value::as_str)
+                            .unwrap_or_default();
+                        error.insert("traceId".into(), format!("mock-trace-{code}").into());
                         response.body = serde_json::to_vec(&error)
                             .expect("serializable mock response")
                             .into();

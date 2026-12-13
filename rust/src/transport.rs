@@ -652,7 +652,8 @@ pub(crate) fn api_error(status: u16, headers: &HeaderMap, body: &[u8]) -> Error 
                     .unwrap_or(code)
                     .to_owned(),
             )
-            .with_details(details);
+            .with_details(details)
+            .with_trace_id(object.get("traceId").and_then(Value::as_str));
             match object.get("requestId").and_then(Value::as_str) {
                 Some(id) => error.with_request_id(id),
                 None => error,

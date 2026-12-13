@@ -63,6 +63,8 @@ type Error struct {
 	// RequestID is the X-Request-Id response header, or the error body's requestId when the
 	// header is missing; include it when contacting support.
 	RequestID string `json:"-"`
+	// TraceID groups API errors from the same source.
+	TraceID string `json:"-"`
 	// Header holds the response headers, or nil when no response was received.
 	Header http.Header `json:"-"`
 	// RetryAfter is the delay from the Retry-After header (seconds or an HTTP date), or nil when

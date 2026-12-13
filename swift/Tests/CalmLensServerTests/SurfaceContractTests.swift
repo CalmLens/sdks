@@ -121,6 +121,7 @@ import Testing
     #expect(error?.code == expected["code"]?.string)
     #expect(error?.status == expected["status"]?.int)
     #expect(error?.requestId == expected["requestId"]?.string)
+    #expect(error?.traceId == expected["traceId"]?.string)
     #expect(error?.retryAfter == expected["retryAfterSeconds"]?.double)
   }
 }

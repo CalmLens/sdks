@@ -1404,6 +1404,7 @@ class ContractTest {
           case "errors.code" -> expected.get("code").getAsString();
           case "errors.status" -> expected.get("status").getAsInt();
           case "errors.requestId" -> Optional.of(expected.get("requestId").getAsString());
+          case "errors.traceId" -> Optional.of(expected.get("traceId").getAsString());
           case "errors.retryAfter" -> Optional.of(Duration.ofSeconds(expected.get("retryAfterSeconds").getAsLong()));
           default -> throw new AssertionError(capability);
         };

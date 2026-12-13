@@ -94,7 +94,7 @@ class CalmLensError(Exception):
     """
 
     def __init__(self, code: str, message: str | None = None, details: Mapping[str, Any] | None = None,
-                 status: int | None = None, *, request_id: str | None = None,
+                 status: int | None = None, *, request_id: str | None = None, trace_id: str | None = None,
                  headers: Mapping[str, str] | None = None, retry_after: float | None = None,
                  body: str | None = None):
         self.code = code
@@ -104,6 +104,7 @@ class CalmLensError(Exception):
         self.details: dict[str, Any] = dict(details or {})
         self.status = status
         self.headers: dict[str, str] = {k.lower(): v for k, v in (headers or {}).items()}
+        self.trace_id = trace_id
         self.request_id = request_id if request_id is not None else self.headers.get("x-request-id")
         if retry_after is None:
             retry_after = _parse_retry_after(self.headers.get("retry-after"))

@@ -16,6 +16,7 @@
       "body": {
         "code": "viewer-claims/invalid",
         "message": "Supply a viewerClaims object with an optional region and boolean ageConfirmed.",
+        "traceId": "trace-error",
         "requestId": "req-viewer-claims-invalid",
         "details": {
           "reason": "viewer_claims_invalid"
@@ -49,6 +50,7 @@
       "body": {
         "code": "viewer/age-confirmation-required",
         "message": "Your application has not confirmed age-restricted delivery for this viewer.",
+        "traceId": "trace-error",
         "requestId": "req-viewer-age-confirmation-required",
         "details": {
           "reason": "viewer_age_confirmation_required"
@@ -82,6 +84,7 @@
       "body": {
         "code": "viewer-region/invalid",
         "message": "Supply the viewer's ISO country code, such as DE or GB.",
+        "traceId": "trace-error",
         "requestId": "req-viewer-region-invalid",
         "details": {
           "reason": "viewer_region_invalid"
@@ -115,6 +118,7 @@
       "body": {
         "code": "viewer/region-required",
         "message": "Supply the viewer region when regional delivery controls apply.",
+        "traceId": "trace-error",
         "requestId": "req-viewer-region-required",
         "details": {
           "reason": "viewer_region_required"
@@ -148,6 +152,7 @@
       "body": {
         "code": "asset/regional-evidence-required",
         "message": "This asset lacks the moderation evidence a rule in the viewer's jurisdiction needs.",
+        "traceId": "trace-error",
         "requestId": "req-asset-regional-evidence-required",
         "details": {
           "reason": "asset_regional_evidence_required"
@@ -181,6 +186,7 @@
       "body": {
         "code": "signed-url/expired",
         "message": "The signed URL has expired. Create a new one on your server.",
+        "traceId": "trace-error",
         "requestId": "req-signed-url-expired",
         "details": {
           "reason": "signed_url_expired"
@@ -214,6 +220,7 @@
       "body": {
         "code": "signed-url/invalid",
         "message": "The signed asset URL's grant wasn't signed for this project, or was changed after signing. Use the URL as created, adding only resources, selectors and viewer claims.",
+        "traceId": "trace-error",
         "requestId": "req-signed-url-invalid",
         "details": {
           "reason": "signed_url_invalid"
@@ -247,6 +254,7 @@
       "body": {
         "code": "signed-url/signer-cannot-share",
         "message": "The API key that signed this URL can't share the asset: serving a signed URL needs the signing key's `assets:share` permission in the asset's folder. Sign it with a key that has that permission.",
+        "traceId": "trace-error",
         "requestId": "req-signed-url-signer-cannot-share",
         "details": {
           "reason": "signed_url_signer_cannot_share"
@@ -280,6 +288,7 @@
       "body": {
         "code": "signed-url/not-granted",
         "message": "This signed asset URL doesn't grant what the request asks for: the original file needs a URL signed for the original resource, and a URL signed for a lens serves only that lens's rendered and preview images, without overlays of its own. Sign a URL for what you serve.",
+        "traceId": "trace-error",
         "requestId": "req-signed-url-not-granted",
         "details": {
           "reason": "signed_url_not_granted"
@@ -313,6 +322,7 @@
       "body": {
         "code": "validation/invalid-request",
         "message": "The request's parameters, query or body are invalid. details.issues lists each problem, with its path and issue code.",
+        "traceId": "trace-error",
         "requestId": "req-validation-invalid-request",
         "details": {
           "reason": "validation_invalid_request"
@@ -346,6 +356,7 @@
       "body": {
         "code": "validation/invalid-type",
         "message": "Issue code in details.issues: a field has the wrong type.",
+        "traceId": "trace-error",
         "requestId": "req-validation-invalid-type",
         "details": {
           "reason": "validation_invalid_type"
@@ -379,6 +390,7 @@
       "body": {
         "code": "validation/too-small",
         "message": "Issue code in details.issues: a value is below its minimum.",
+        "traceId": "trace-error",
         "requestId": "req-validation-too-small",
         "details": {
           "reason": "validation_too_small"
@@ -412,6 +424,7 @@
       "body": {
         "code": "validation/too-big",
         "message": "Issue code in details.issues: a value is above its maximum.",
+        "traceId": "trace-error",
         "requestId": "req-validation-too-big",
         "details": {
           "reason": "validation_too_big"
@@ -445,6 +458,7 @@
       "body": {
         "code": "validation/invalid-format",
         "message": "Issue code in details.issues: a string is not in the required format, such as an ID or URL.",
+        "traceId": "trace-error",
         "requestId": "req-validation-invalid-format",
         "details": {
           "reason": "validation_invalid_format"
@@ -478,6 +492,7 @@
       "body": {
         "code": "validation/invalid-value",
         "message": "Issue code in details.issues: a field has a value it cannot take.",
+        "traceId": "trace-error",
         "requestId": "req-validation-invalid-value",
         "details": {
           "reason": "validation_invalid_value"
@@ -511,6 +526,7 @@
       "body": {
         "code": "validation/unknown-field",
         "message": "Issue code in details.issues: the request has a field this endpoint does not accept.",
+        "traceId": "trace-error",
         "requestId": "req-validation-unknown-field",
         "details": {
           "reason": "validation_unknown_field"
@@ -544,6 +560,7 @@
       "body": {
         "code": "request/unsupported-content-type",
         "message": "Send the request body as application/json.",
+        "traceId": "trace-error",
         "requestId": "req-request-unsupported-content-type",
         "details": {
           "reason": "request_unsupported_content_type"
@@ -577,6 +594,7 @@
       "body": {
         "code": "filter/invalid",
         "message": "The filter has invalid syntax or names a field that can't be filtered.",
+        "traceId": "trace-error",
         "requestId": "req-filter-invalid",
         "details": {
           "reason": "filter_invalid"
@@ -610,6 +628,7 @@
       "body": {
         "code": "ordering/unsupported-field",
         "message": "The list cannot be ordered by this field.",
+        "traceId": "trace-error",
         "requestId": "req-ordering-unsupported-field",
         "details": {
           "reason": "ordering_unsupported_field"
@@ -643,6 +662,7 @@
       "body": {
         "code": "request/route-not-found",
         "message": "No endpoint matches this method and path.",
+        "traceId": "trace-error",
         "requestId": "req-request-route-not-found",
         "details": {
           "reason": "request_route_not_found"
@@ -676,6 +696,7 @@
       "body": {
         "code": "server/internal-error",
         "message": "An internal error occurred. Retry later, and quote requestId to support.",
+        "traceId": "trace-error",
         "requestId": "req-server-internal-error",
         "details": {
           "reason": "server_internal_error"
@@ -709,6 +730,7 @@
       "body": {
         "code": "auth/unauthenticated",
         "message": "Authentication required.",
+        "traceId": "trace-error",
         "requestId": "req-auth-unauthenticated",
         "details": {
           "reason": "auth_unauthenticated"
@@ -742,6 +764,7 @@
       "body": {
         "code": "session-token/expired",
         "message": "The session token has expired. Sign in again.",
+        "traceId": "trace-error",
         "requestId": "req-session-token-expired",
         "details": {
           "reason": "session_token_expired"
@@ -775,6 +798,7 @@
       "body": {
         "code": "session-token/invalid",
         "message": "The session token is invalid. Sign in again.",
+        "traceId": "trace-error",
         "requestId": "req-session-token-invalid",
         "details": {
           "reason": "session_token_invalid"
@@ -808,6 +832,7 @@
       "body": {
         "code": "search/unavailable",
         "message": "Search is temporarily unavailable. Retry later.",
+        "traceId": "trace-error",
         "requestId": "req-search-unavailable",
         "details": {
           "reason": "search_unavailable"
@@ -841,6 +866,7 @@
       "body": {
         "code": "transform/invalid",
         "message": "The transform names an unknown type or is not a valid selector.",
+        "traceId": "trace-error",
         "requestId": "req-transform-invalid",
         "details": {
           "reason": "transform_invalid"
@@ -874,6 +900,7 @@
       "body": {
         "code": "transform-options/invalid",
         "message": "The transform's options are invalid for its type.",
+        "traceId": "trace-error",
         "requestId": "req-transform-options-invalid",
         "details": {
           "reason": "transform_options_invalid"
@@ -907,6 +934,7 @@
       "body": {
         "code": "transform/signature-required",
         "message": "Direct transform options other than `dpr` (1, 2 or 3) and `format` require a signed URL. Sign the URL on your server with one of the project's API keys, or use a lens.",
+        "traceId": "trace-error",
         "requestId": "req-transform-signature-required",
         "details": {
           "reason": "transform_signature_required"
@@ -940,6 +968,7 @@
       "body": {
         "code": "transform/signature-invalid",
         "message": "The transform signature is invalid. Generate a new signed URL if you changed the asset, resource, lens or any option other than format or dpr (1, 2 or 3).",
+        "traceId": "trace-error",
         "requestId": "req-transform-signature-invalid",
         "details": {
           "reason": "transform_signature_invalid"
@@ -973,6 +1002,7 @@
       "body": {
         "code": "remote-url/too-many-redirects",
         "message": "The remote URL redirected too many times.",
+        "traceId": "trace-error",
         "requestId": "req-remote-url-too-many-redirects",
         "details": {
           "reason": "remote_url_too_many_redirects"
@@ -1006,6 +1036,7 @@
       "body": {
         "code": "cursor/invalid",
         "message": "The cursor is invalid or belongs to a different query.",
+        "traceId": "trace-error",
         "requestId": "req-cursor-invalid",
         "details": {
           "reason": "cursor_invalid"
@@ -1039,6 +1070,7 @@
       "body": {
         "code": "api-key/missing",
         "message": "Authentication required. Send your project API key in the X-Api-Key header.",
+        "traceId": "trace-error",
         "requestId": "req-api-key-missing",
         "details": {
           "reason": "api_key_missing"
@@ -1072,6 +1104,7 @@
       "body": {
         "code": "api-key/invalid",
         "message": "The API key is invalid, revoked or expired. Create a key under Developer → API Keys.",
+        "traceId": "trace-error",
         "requestId": "req-api-key-invalid",
         "details": {
           "reason": "api_key_invalid"
@@ -1105,6 +1138,7 @@
       "body": {
         "code": "api-key/project-mismatch",
         "message": "This API key belongs to a different project. Use a key created for the project that owns this resource.",
+        "traceId": "trace-error",
         "requestId": "req-api-key-project-mismatch",
         "details": {
           "reason": "api_key_project_mismatch"
@@ -1138,6 +1172,7 @@
       "body": {
         "code": "api-key/not-accepted",
         "message": "API keys are only accepted by the public API at /v1.",
+        "traceId": "trace-error",
         "requestId": "req-api-key-not-accepted",
         "details": {
           "reason": "api_key_not_accepted"
@@ -1171,6 +1206,7 @@
       "body": {
         "code": "auth/permission-denied",
         "message": "This API key lacks a permission the request needs (details.permission names it, such as assets:download for an asset's folder, and details.role the least role that includes it), or the resource belongs to another project.",
+        "traceId": "trace-error",
         "requestId": "req-auth-permission-denied",
         "details": {
           "reason": "auth_permission_denied"
@@ -1204,6 +1240,7 @@
       "body": {
         "code": "upload/too-large",
         "message": "The file is larger than allowed. details.limitBytes is the limit, and details.source says whether it is the plan's (`plan`) or the uploader's (`uploader`).",
+        "traceId": "trace-error",
         "requestId": "req-upload-too-large",
         "details": {
           "reason": "upload_too_large"
@@ -1237,6 +1274,7 @@
       "body": {
         "code": "document/too-many-items",
         "message": "The document holds more embedded images or audio and video files than can be moderated: details.limit is `images` or `media` and details.maximum the most allowed. Split it into smaller documents.",
+        "traceId": "trace-error",
         "requestId": "req-document-too-many-items",
         "details": {
           "reason": "document_too_many_items"
@@ -1270,6 +1308,7 @@
       "body": {
         "code": "media/duration-limit",
         "message": "The audio or video is longer than allowed: details.durationSeconds is what its file states and details.limitSeconds the limit. Trim it or split it into separate uploads; before billing is set up, setting it up raises the limit.",
+        "traceId": "trace-error",
         "requestId": "req-media-duration-limit",
         "details": {
           "reason": "media_duration_limit"
@@ -1303,6 +1342,7 @@
       "body": {
         "code": "image/invalid",
         "message": "The image is corrupt or cannot be decoded. Upload a valid image file.",
+        "traceId": "trace-error",
         "requestId": "req-image-invalid",
         "details": {
           "reason": "image_invalid"
@@ -1336,6 +1376,7 @@
       "body": {
         "code": "image/too-large",
         "message": "The image exceeds a processing limit: details.limit is `bytes`, `pixels` or `dimension`. Reduce its size before uploading.",
+        "traceId": "trace-error",
         "requestId": "req-image-too-large",
         "details": {
           "reason": "image_too_large"
@@ -1369,6 +1410,7 @@
       "body": {
         "code": "usage/free-uploads-exhausted",
         "message": "This project's organisation has used its free uploads. Set up billing to continue uploading.",
+        "traceId": "trace-error",
         "requestId": "req-usage-free-uploads-exhausted",
         "details": {
           "reason": "usage_free_uploads_exhausted"
@@ -1402,6 +1444,7 @@
       "body": {
         "code": "payment/billing-required",
         "message": "Set up billing to upload websites.",
+        "traceId": "trace-error",
         "requestId": "req-payment-billing-required",
         "details": {
           "reason": "payment_billing_required"
@@ -1435,6 +1478,7 @@
       "body": {
         "code": "payment/payment-method-required",
         "message": "Add a payment method in your organisation's billing before hiding the Comments by CalmLens link.",
+        "traceId": "trace-error",
         "requestId": "req-payment-payment-method-required",
         "details": {
           "reason": "payment_method_required"
@@ -1468,6 +1512,7 @@
       "body": {
         "code": "usage/uploads-paused",
         "message": "This upload would pass its organisation's usage limits, so it was refused. See details.reason; an owner can review them in Billing.",
+        "traceId": "trace-error",
         "requestId": "req-usage-uploads-paused",
         "details": {
           "reason": "usage_uploads_paused"
@@ -1501,6 +1546,7 @@
       "body": {
         "code": "upload/unsupported-type",
         "message": "The file type is not accepted. details.source is `calmlens` when CalmLens cannot store and process it (use a concrete MIME type such as image/png, application/pdf or text/plain) or `preset` when the uploader doesn't allow it (details.contentType and details.allowedContentTypes say what was sent and what it accepts).",
+        "traceId": "trace-error",
         "requestId": "req-upload-unsupported-type",
         "details": {
           "reason": "upload_unsupported_type"
@@ -1534,6 +1580,7 @@
       "body": {
         "code": "upload-payload/invalid",
         "message": "Upload payload is invalid.",
+        "traceId": "trace-error",
         "requestId": "req-upload-payload-invalid",
         "details": {
           "reason": "upload_payload_invalid"
@@ -1567,6 +1614,7 @@
       "body": {
         "code": "upload/options-in-query",
         "message": "Send the asset's name and fields in the request body (the JSON body, or the options part of a multipart/form-data upload), not in the query string.",
+        "traceId": "trace-error",
         "requestId": "req-upload-options-in-query",
         "details": {
           "reason": "upload_options_in_query"
@@ -1600,6 +1648,7 @@
       "body": {
         "code": "upload/use-upload-part",
         "message": "Use uploadPart for multipart upload parts after the first part",
+        "traceId": "trace-error",
         "requestId": "req-upload-use-upload-part",
         "details": {
           "reason": "upload_use_upload_part"
@@ -1633,6 +1682,7 @@
       "body": {
         "code": "upload/not-open",
         "message": "Asset is not accepting additional parts",
+        "traceId": "trace-error",
         "requestId": "req-upload-not-open",
         "details": {
           "reason": "upload_not_open"
@@ -1666,6 +1716,7 @@
       "body": {
         "code": "upload-part/invalid-number",
         "message": "Multipart upload part number is invalid.",
+        "traceId": "trace-error",
         "requestId": "req-upload-part-invalid-number",
         "details": {
           "reason": "upload_part_invalid_number"
@@ -1699,6 +1750,7 @@
       "body": {
         "code": "upload/missing",
         "message": "Multipart upload state is missing",
+        "traceId": "trace-error",
         "requestId": "req-upload-missing",
         "details": {
           "reason": "upload_missing"
@@ -1732,6 +1784,7 @@
       "body": {
         "code": "upload/size-mismatch",
         "message": "The uploaded parts do not add up to the totalSizeInBytes declared when the multipart upload started.",
+        "traceId": "trace-error",
         "requestId": "req-upload-size-mismatch",
         "details": {
           "reason": "upload_size_mismatch"
@@ -1765,6 +1818,7 @@
       "body": {
         "code": "idempotency/invalid-key",
         "message": "The Idempotency-Key header must be 1 to 255 printable ASCII characters, such as a UUID.",
+        "traceId": "trace-error",
         "requestId": "req-idempotency-invalid-key",
         "details": {
           "reason": "idempotency_invalid_key"
@@ -1798,6 +1852,7 @@
       "body": {
         "code": "idempotency/key-reused",
         "message": "This Idempotency-Key was already used for a different request. details.differences names the request fields that differ from the first, such as body.name, query.sizeInBytes or options.name. Use a new key for each distinct request.",
+        "traceId": "trace-error",
         "requestId": "req-idempotency-key-reused",
         "details": {
           "reason": "idempotency_key_reused"
@@ -1832,6 +1887,7 @@
       "body": {
         "code": "idempotency/request-in-progress",
         "message": "A request with this Idempotency-Key is still being processed. Retry after the Retry-After delay to receive its result.",
+        "traceId": "trace-error",
         "requestId": "req-idempotency-request-in-progress",
         "details": {
           "retryAfterSeconds": 3
@@ -1865,6 +1921,7 @@
       "body": {
         "code": "asset/no-rendered-version",
         "message": "This asset has no such resource: text and spreadsheets have no rendered version or preview, and documents, audio and video get theirs once processing makes them. Check the asset's `content.rendered` and `content.preview`, or request its original resource instead.",
+        "traceId": "trace-error",
         "requestId": "req-asset-no-rendered-version",
         "details": {
           "reason": "asset_no_rendered_version"
@@ -1898,6 +1955,7 @@
       "body": {
         "code": "asset/not-found",
         "message": "Asset not found",
+        "traceId": "trace-error",
         "requestId": "req-asset-not-found",
         "details": {
           "reason": "asset_not_found"
@@ -1931,6 +1989,7 @@
       "body": {
         "code": "asset/not-available",
         "message": "This asset isn't available to this viewer: it may still be uploading or awaiting moderation, or its delivery is blocked or restricted.",
+        "traceId": "trace-error",
         "requestId": "req-asset-not-available",
         "details": {
           "reason": "asset_not_available"
@@ -1964,6 +2023,7 @@
       "body": {
         "code": "project/not-found",
         "message": "Project not found",
+        "traceId": "trace-error",
         "requestId": "req-project-not-found",
         "details": {
           "reason": "project_not_found"
@@ -1997,6 +2057,7 @@
       "body": {
         "code": "asset/child-not-deletable",
         "message": "This is a sub-asset of the bundle or upload named by `parentId`. It can't be deleted on its own. Delete its parent instead, which deletes it too.",
+        "traceId": "trace-error",
         "requestId": "req-asset-child-not-deletable",
         "details": {
           "reason": "asset_child_not_deletable"
@@ -2030,6 +2091,7 @@
       "body": {
         "code": "asset/child-not-movable",
         "message": "This is a sub-asset of the bundle or upload named by `parentId`. It always stays in its parent's folder. Move its parent instead, which moves it too.",
+        "traceId": "trace-error",
         "requestId": "req-asset-child-not-movable",
         "details": {
           "reason": "asset_child_not_movable"
@@ -2063,6 +2125,7 @@
       "body": {
         "code": "asset/review-changed",
         "message": "The asset changed during review. Refresh and review the current decision.",
+        "traceId": "trace-error",
         "requestId": "req-asset-review-changed",
         "details": {
           "reason": "asset_review_changed"
@@ -2096,6 +2159,7 @@
       "body": {
         "code": "asset/review-note-required",
         "message": "A note is required when changing the decision.",
+        "traceId": "trace-error",
         "requestId": "req-asset-review-note-required",
         "details": {
           "reason": "asset_review_note_required"
@@ -2129,6 +2193,7 @@
       "body": {
         "code": "asset/update-failed",
         "message": "Failed to update asset",
+        "traceId": "trace-error",
         "requestId": "req-asset-update-failed",
         "details": {
           "reason": "asset_update_failed"
@@ -2162,6 +2227,7 @@
       "body": {
         "code": "asset/held",
         "message": "The asset is held and this request can't change or deliver it. details.hold is `safety` for a safety hold or `copyright` for a copyright claim.",
+        "traceId": "trace-error",
         "requestId": "req-asset-held",
         "details": {
           "reason": "asset_held"
@@ -2195,6 +2261,7 @@
       "body": {
         "code": "asset/processing",
         "message": "Wait for the asset to finish uploading and processing before deciding it.",
+        "traceId": "trace-error",
         "requestId": "req-asset-processing",
         "details": {
           "reason": "asset_processing"
@@ -2228,6 +2295,7 @@
       "body": {
         "code": "asset/decision-not-allowed",
         "message": "This asset has no moderation decision yet, so it can only be blocked or purged. Allow, limit or age-restrict it once moderation has decided it.",
+        "traceId": "trace-error",
         "requestId": "req-asset-decision-not-allowed",
         "details": {
           "reason": "asset_decision_not_allowed"
@@ -2261,6 +2329,7 @@
       "body": {
         "code": "asset/decision-unchanged",
         "message": "The asset already has this moderation status.",
+        "traceId": "trace-error",
         "requestId": "req-asset-decision-unchanged",
         "details": {
           "reason": "asset_decision_unchanged"
@@ -2294,6 +2363,7 @@
       "body": {
         "code": "asset/not-retryable",
         "message": "Only assets that failed to process (status error) can be retried.",
+        "traceId": "trace-error",
         "requestId": "req-asset-not-retryable",
         "details": {
           "reason": "asset_not_retryable"
@@ -2327,6 +2397,7 @@
       "body": {
         "code": "asset/content-unavailable",
         "message": "This asset's content is no longer stored, so it can't be processed again. Upload it again instead.",
+        "traceId": "trace-error",
         "requestId": "req-asset-content-unavailable",
         "details": {
           "reason": "asset_content_unavailable"
@@ -2360,6 +2431,7 @@
       "body": {
         "code": "asset/content-purged",
         "message": "This asset's content was purged, so it can only be blocked. Upload it again to have it moderated afresh.",
+        "traceId": "trace-error",
         "requestId": "req-asset-content-purged",
         "details": {
           "reason": "asset_content_purged"
@@ -2393,6 +2465,7 @@
       "body": {
         "code": "asset/not-reviewable",
         "message": "The human review queue can't take this asset. details.reason is `child-asset` for content extracted from another asset (report the uploaded asset instead), or `content-unavailable` when its content is no longer stored.",
+        "traceId": "trace-error",
         "requestId": "req-asset-not-reviewable",
         "details": {
           "reason": "asset_not_reviewable"
@@ -2426,6 +2499,7 @@
       "body": {
         "code": "support-ticket/not-found",
         "message": "Support ticket not found.",
+        "traceId": "trace-error",
         "requestId": "req-support-ticket-not-found",
         "details": {
           "reason": "support_ticket_not_found"
@@ -2459,6 +2533,7 @@
       "body": {
         "code": "asset/duplicate-external-id",
         "message": "An asset with this externalId already exists in the project.",
+        "traceId": "trace-error",
         "requestId": "req-asset-duplicate-external-id",
         "details": {
           "reason": "asset_duplicate_external_id"
@@ -2492,6 +2567,7 @@
       "body": {
         "code": "asset/not-trashed",
         "message": "The asset isn't in the trash, so there is nothing to restore.",
+        "traceId": "trace-error",
         "requestId": "req-asset-not-trashed",
         "details": {
           "reason": "asset_not_trashed"
@@ -2525,6 +2601,7 @@
       "body": {
         "code": "asset/version-not-restorable",
         "message": "This asset can't be made the current version: details.reason is `not-a-version` (it never replaced or was replaced by another), `not-approved` (its decision doesn't deliver it to everyone) or `content-removed`.",
+        "traceId": "trace-error",
         "requestId": "req-asset-version-not-restorable",
         "details": {
           "reason": "asset_version_not_restorable"
@@ -2558,6 +2635,7 @@
       "body": {
         "code": "asset/external-id-taken",
         "message": "Another asset now has this asset's externalId, so it can't be restored. Delete that asset or change its externalId, then restore this one.",
+        "traceId": "trace-error",
         "requestId": "req-asset-external-id-taken",
         "details": {
           "reason": "asset_external_id_taken"
@@ -2591,6 +2669,7 @@
       "body": {
         "code": "folder/not-found",
         "message": "Folder not found",
+        "traceId": "trace-error",
         "requestId": "req-folder-not-found",
         "details": {
           "reason": "folder_not_found"
@@ -2624,6 +2703,7 @@
       "body": {
         "code": "folder/duplicate-name",
         "message": "A folder with this name already exists in this location.",
+        "traceId": "trace-error",
         "requestId": "req-folder-duplicate-name",
         "details": {
           "reason": "folder_duplicate_name"
@@ -2657,6 +2737,7 @@
       "body": {
         "code": "folder/not-empty",
         "message": "Folder must be empty before it can be deleted.",
+        "traceId": "trace-error",
         "requestId": "req-folder-not-empty",
         "details": {
           "reason": "folder_not_empty"
@@ -2690,6 +2771,7 @@
       "body": {
         "code": "folder/parent-cycle",
         "message": "A folder cannot be moved inside itself or one of its descendants.",
+        "traceId": "trace-error",
         "requestId": "req-folder-parent-cycle",
         "details": {
           "reason": "folder_parent_cycle"
@@ -2723,6 +2805,7 @@
       "body": {
         "code": "lens/not-found",
         "message": "Lens not found. Check the lens ID or identifier in the portal.",
+        "traceId": "trace-error",
         "requestId": "req-lens-not-found",
         "details": {
           "reason": "lens_not_found"
@@ -2756,6 +2839,7 @@
       "body": {
         "code": "lens/identifier-taken",
         "message": "The project already has a lens with this identifier. Update that lens, or give this one another identifier.",
+        "traceId": "trace-error",
         "requestId": "req-lens-identifier-taken",
         "details": {
           "reason": "lens_identifier_taken"
@@ -2789,6 +2873,7 @@
       "body": {
         "code": "lens/identifier-reserved",
         "message": "The identifier belongs to a built-in lens. Give the lens another identifier.",
+        "traceId": "trace-error",
         "requestId": "req-lens-identifier-reserved",
         "details": {
           "reason": "lens_identifier_reserved"
@@ -2822,6 +2907,7 @@
       "body": {
         "code": "author/not-found",
         "message": "Author not found. CalmLens keeps a record of an author once an upload names them in `authorId`, or once a reader signs in to comment.",
+        "traceId": "trace-error",
         "requestId": "req-author-not-found",
         "details": {
           "reason": "author_not_found"
@@ -2855,6 +2941,7 @@
       "body": {
         "code": "author/changed",
         "message": "The author changed after you read it. Read the author again and retry with its new `revision`.",
+        "traceId": "trace-error",
         "requestId": "req-author-changed",
         "details": {
           "reason": "author_changed"
@@ -2888,6 +2975,7 @@
       "body": {
         "code": "author/status-until-invalid",
         "message": "Give `statusUntil` as a future time for a suspended author, optionally for a watched one, and not for an active or banned one.",
+        "traceId": "trace-error",
         "requestId": "req-author-status-until-invalid",
         "details": {
           "reason": "author_status_until_invalid"
@@ -2921,6 +3009,7 @@
       "body": {
         "code": "human-check/required",
         "message": "This project checks visitors are people before they comment or upload. Run the human check for `details.action`, exchange its token for a pass and retry with the pass.",
+        "traceId": "trace-error",
         "requestId": "req-human-check-required",
         "details": {
           "reason": "human_check_required"
@@ -2954,6 +3043,7 @@
       "body": {
         "code": "turnstile/failed",
         "message": "The human check's token is missing, invalid, expired, already used or for another action. Run the check again and send its new token in the `x-turnstile-token` header.",
+        "traceId": "trace-error",
         "requestId": "req-turnstile-failed",
         "details": {
           "reason": "turnstile_failed"
@@ -2987,6 +3077,7 @@
       "body": {
         "code": "turnstile/unavailable",
         "message": "The human check can't be verified right now. Retry shortly.",
+        "traceId": "trace-error",
         "requestId": "req-turnstile-unavailable",
         "details": {
           "reason": "turnstile_unavailable"
@@ -3020,6 +3111,7 @@
       "body": {
         "code": "project/platform-settings-changed",
         "message": "The platform settings changed after you read it. Read them again and retry with their new `revision`.",
+        "traceId": "trace-error",
         "requestId": "req-project-platform-settings-changed",
         "details": {
           "reason": "project_platform_settings_changed"
@@ -3053,6 +3145,7 @@
       "body": {
         "code": "custom-domain/not-found",
         "message": "Custom domain not found. Check the domain ID in the portal.",
+        "traceId": "trace-error",
         "requestId": "req-custom-domain-not-found",
         "details": {
           "reason": "custom_domain_not_found"
@@ -3086,6 +3179,7 @@
       "body": {
         "code": "custom-domain/hostname-taken",
         "message": "This hostname is already added to a CalmLens project. Delete it there first, or use another hostname.",
+        "traceId": "trace-error",
         "requestId": "req-custom-domain-hostname-taken",
         "details": {
           "reason": "custom_domain_hostname_taken"
@@ -3119,6 +3213,7 @@
       "body": {
         "code": "custom-domain/limit-reached",
         "message": "This project has the most custom domains it can have. Delete one you no longer use.",
+        "traceId": "trace-error",
         "requestId": "req-custom-domain-limit-reached",
         "details": {
           "reason": "custom_domain_limit_reached"
@@ -3152,6 +3247,7 @@
       "body": {
         "code": "custom-domain/unavailable",
         "message": "Custom domains can't be set up right now. Try again later.",
+        "traceId": "trace-error",
         "requestId": "req-custom-domain-unavailable",
         "details": {
           "reason": "custom_domain_unavailable"
@@ -3185,6 +3281,7 @@
       "body": {
         "code": "project/origin-not-allowed",
         "message": "This page's origin isn't one of the project's origins, or the request came from an app and the project doesn't accept apps. Add the origin, or turn on native apps, in the project's settings.",
+        "traceId": "trace-error",
         "requestId": "req-project-origin-not-allowed",
         "details": {
           "reason": "project_origin_not_allowed"
@@ -3218,6 +3315,7 @@
       "body": {
         "code": "picker/token-required",
         "message": "The media picker needs a picker token. Create one on your server with projects.createPickerToken and send it as `Authorization: Bearer <token>`.",
+        "traceId": "trace-error",
         "requestId": "req-picker-token-required",
         "details": {
           "reason": "picker_token_required"
@@ -3251,6 +3349,7 @@
       "body": {
         "code": "picker/token-invalid",
         "message": "The picker token isn't valid for this project, or the API key or member it acts for can no longer see these assets. Create a new one on your server.",
+        "traceId": "trace-error",
         "requestId": "req-picker-token-invalid",
         "details": {
           "reason": "picker_token_invalid"
@@ -3284,6 +3383,7 @@
       "body": {
         "code": "picker/token-expired",
         "message": "The picker token has expired. Create a new one on your server.",
+        "traceId": "trace-error",
         "requestId": "req-picker-token-expired",
         "details": {
           "reason": "picker_token_expired"
@@ -3318,6 +3418,7 @@
       "body": {
         "code": "picker/rate-limited",
         "message": "The media picker is listing too quickly. Wait a minute and try again.",
+        "traceId": "trace-error",
         "requestId": "req-picker-rate-limited",
         "details": {
           "reason": "picker_rate_limited"
@@ -3351,6 +3452,7 @@
       "body": {
         "code": "comments/disabled",
         "message": "Comments are switched off for this project.",
+        "traceId": "trace-error",
         "requestId": "req-comments-disabled",
         "details": {
           "reason": "comments_disabled"
@@ -3384,6 +3486,7 @@
       "body": {
         "code": "comment-thread/not-found",
         "message": "Comment thread not found.",
+        "traceId": "trace-error",
         "requestId": "req-comment-thread-not-found",
         "details": {
           "reason": "comment_thread_not_found"
@@ -3417,6 +3520,7 @@
       "body": {
         "code": "comment-thread/closed",
         "message": "This thread is closed to new comments.",
+        "traceId": "trace-error",
         "requestId": "req-comment-thread-closed",
         "details": {
           "reason": "comment_thread_closed"
@@ -3450,6 +3554,7 @@
       "body": {
         "code": "comment/not-found",
         "message": "Comment not found.",
+        "traceId": "trace-error",
         "requestId": "req-comment-not-found",
         "details": {
           "reason": "comment_not_found"
@@ -3483,6 +3588,7 @@
       "body": {
         "code": "comment/not-own",
         "message": "Only a comment's author can edit or delete it.",
+        "traceId": "trace-error",
         "requestId": "req-comment-not-own",
         "details": {
           "reason": "comment_not_own"
@@ -3516,6 +3622,7 @@
       "body": {
         "code": "comment/parent-not-found",
         "message": "The comment you're replying to isn't in this thread, or can't be replied to.",
+        "traceId": "trace-error",
         "requestId": "req-comment-parent-not-found",
         "details": {
           "reason": "comment_parent_not_found"
@@ -3549,6 +3656,7 @@
       "body": {
         "code": "comment/edit-refused",
         "message": "Moderation refused this edit, so the comment keeps its earlier text. `details.categories` lists the categories it broke.",
+        "traceId": "trace-error",
         "requestId": "req-comment-edit-refused",
         "details": {
           "reason": "comment_edit_refused"
@@ -3582,6 +3690,7 @@
       "body": {
         "code": "comment/removed-by-moderation",
         "message": "Moderation removed this comment, so its status follows its upload's decision. Allow the upload (`details.assetId`) with a reviewer decision to bring the comment back.",
+        "traceId": "trace-error",
         "requestId": "req-comment-removed-by-moderation",
         "details": {
           "reason": "comment_removed_by_moderation"
@@ -3616,6 +3725,7 @@
       "body": {
         "code": "comment/rate-limited",
         "message": "You're commenting too quickly. Wait a minute and try again.",
+        "traceId": "trace-error",
         "requestId": "req-comment-rate-limited",
         "details": {
           "reason": "comment_rate_limited"
@@ -3649,6 +3759,7 @@
       "body": {
         "code": "commenter/session-required",
         "message": "Sign in to comment.",
+        "traceId": "trace-error",
         "requestId": "req-commenter-session-required",
         "details": {
           "reason": "commenter_session_required"
@@ -3682,6 +3793,7 @@
       "body": {
         "code": "commenter/session-invalid",
         "message": "Your session has ended. Sign in again.",
+        "traceId": "trace-error",
         "requestId": "req-commenter-session-invalid",
         "details": {
           "reason": "commenter_session_invalid"
@@ -3715,6 +3827,7 @@
       "body": {
         "code": "commenter/token-invalid",
         "message": "The commenter token isn't valid for this project. Sign it with an active API key of the project.",
+        "traceId": "trace-error",
         "requestId": "req-commenter-token-invalid",
         "details": {
           "reason": "commenter_token_invalid"
@@ -3748,6 +3861,7 @@
       "body": {
         "code": "commenter/token-expired",
         "message": "The commenter token has expired. Sign a new one.",
+        "traceId": "trace-error",
         "requestId": "req-commenter-token-expired",
         "details": {
           "reason": "commenter_token_expired"
@@ -3781,6 +3895,7 @@
       "body": {
         "code": "commenter/erased",
         "message": "This reader's profile on the project was deleted, so a silent sign-in doesn't bring it back. Sign them in when they ask to.",
+        "traceId": "trace-error",
         "requestId": "req-commenter-erased",
         "details": {
           "reason": "commenter_erased"
@@ -3814,6 +3929,7 @@
       "body": {
         "code": "commenter/sign-in-disabled",
         "message": "This project doesn't let readers sign in this way.",
+        "traceId": "trace-error",
         "requestId": "req-commenter-sign-in-disabled",
         "details": {
           "reason": "commenter_sign_in_disabled"
@@ -3847,6 +3963,7 @@
       "body": {
         "code": "commenter/email-code-invalid",
         "message": "That code isn't right or has expired. Ask for a new one.",
+        "traceId": "trace-error",
         "requestId": "req-commenter-email-code-invalid",
         "details": {
           "reason": "commenter_email_code_invalid"
@@ -3880,6 +3997,7 @@
       "body": {
         "code": "commenter/restricted",
         "message": "You can't comment on this project right now.",
+        "traceId": "trace-error",
         "requestId": "req-commenter-restricted",
         "details": {
           "reason": "commenter_restricted"
@@ -3913,6 +4031,7 @@
       "body": {
         "code": "commenter-avatar/uploads-disabled",
         "message": "This project doesn't let readers upload a picture.",
+        "traceId": "trace-error",
         "requestId": "req-commenter-avatar-uploads-disabled",
         "details": {
           "reason": "commenter_avatar_uploads_disabled"
@@ -3946,6 +4065,7 @@
       "body": {
         "code": "comment-attachments/disabled",
         "message": "This project doesn't let readers attach pictures or videos to comments.",
+        "traceId": "trace-error",
         "requestId": "req-comment-attachments-disabled",
         "details": {
           "reason": "comment_attachments_disabled"
@@ -3979,6 +4099,7 @@
       "body": {
         "code": "comment-attachments/not-found",
         "message": "Those attachments weren't found. Use the `bundleId` Create Comment Attachments gave the signed-in reader on this project.",
+        "traceId": "trace-error",
         "requestId": "req-comment-attachments-not-found",
         "details": {
           "reason": "comment_attachments_not_found"
@@ -4012,6 +4133,7 @@
       "body": {
         "code": "comment-attachments/too-many",
         "message": "A comment can carry at most `details.limit` pictures and videos.",
+        "traceId": "trace-error",
         "requestId": "req-comment-attachments-too-many",
         "details": {
           "reason": "comment_attachments_too_many"
@@ -4045,6 +4167,7 @@
       "body": {
         "code": "author-avatar/changed",
         "message": "The picture changed in the meantime. Reload and try again.",
+        "traceId": "trace-error",
         "requestId": "req-author-avatar-changed",
         "details": {
           "reason": "author_avatar_changed"
@@ -4078,6 +4201,7 @@
       "body": {
         "code": "hash-list/not-found",
         "message": "Hash list not found. Check the list ID in the portal.",
+        "traceId": "trace-error",
         "requestId": "req-hash-list-not-found",
         "details": {
           "reason": "hash_list_not_found"
@@ -4111,6 +4235,7 @@
       "body": {
         "code": "hash-list-entry/not-found",
         "message": "Hash list entry not found.",
+        "traceId": "trace-error",
         "requestId": "req-hash-list-entry-not-found",
         "details": {
           "reason": "hash_list_entry_not_found"
@@ -4144,6 +4269,7 @@
       "body": {
         "code": "hash-list/limit-reached",
         "message": "This project has the most hash lists it can hold. Delete a list to add another.",
+        "traceId": "trace-error",
         "requestId": "req-hash-list-limit-reached",
         "details": {
           "reason": "hash_list_limit_reached"
@@ -4177,6 +4303,7 @@
       "body": {
         "code": "hash-list-entry/limit-reached",
         "message": "This project's hash lists hold the most entries they can. Remove entries to add more.",
+        "traceId": "trace-error",
         "requestId": "req-hash-list-entry-limit-reached",
         "details": {
           "reason": "hash_list_entry_limit_reached"
@@ -4210,6 +4337,7 @@
       "body": {
         "code": "hash-list-entry/quality-too-low",
         "message": "This hash cannot be matched. Use a more detailed image or a hash of higher quality.",
+        "traceId": "trace-error",
         "requestId": "req-hash-list-entry-quality-too-low",
         "details": {
           "reason": "hash_list_entry_quality_too_low"
@@ -4243,6 +4371,7 @@
       "body": {
         "code": "hash-list/asset-not-hashed",
         "message": "This asset has no perceptual hash. Only image assets that finished processing can be added.",
+        "traceId": "trace-error",
         "requestId": "req-hash-list-asset-not-hashed",
         "details": {
           "reason": "hash_list_asset_not_hashed"
@@ -4276,6 +4405,7 @@
       "body": {
         "code": "policy/not-found",
         "message": "Policy not found. Check the policy ID in the portal.",
+        "traceId": "trace-error",
         "requestId": "req-policy-not-found",
         "details": {
           "reason": "policy_not_found"
@@ -4309,6 +4439,7 @@
       "body": {
         "code": "policy/revision-conflict",
         "message": "The policy changed. Retrieve them again and retry with their current revision.",
+        "traceId": "trace-error",
         "requestId": "req-policy-revision-conflict",
         "details": {
           "reason": "policy_revision_conflict"
@@ -4342,6 +4473,7 @@
       "body": {
         "code": "policy/projects-changed",
         "message": "The projects using this policy changed. Retrieve it again and review the affected projects before saving.",
+        "traceId": "trace-error",
         "requestId": "req-policy-projects-changed",
         "details": {
           "reason": "policy_projects_changed"
@@ -4375,6 +4507,7 @@
       "body": {
         "code": "policy/in-use",
         "message": "Projects or uploaders still use this policy. Choose another policy for each of them before deleting it.",
+        "traceId": "trace-error",
         "requestId": "req-policy-in-use",
         "details": {
           "reason": "policy_in_use"
@@ -4408,6 +4541,7 @@
       "body": {
         "code": "policy/used-by-another-project",
         "message": "Another project uses this policy, so it can only be changed from the portal or that project.",
+        "traceId": "trace-error",
         "requestId": "req-policy-used-by-another-project",
         "details": {
           "reason": "policy_used_by_another_project"
@@ -4441,6 +4575,7 @@
       "body": {
         "code": "policy/no-preset",
         "message": "This policy has no preset baseline.",
+        "traceId": "trace-error",
         "requestId": "req-policy-no-preset",
         "details": {
           "reason": "policy_no_preset"
@@ -4474,6 +4609,7 @@
       "body": {
         "code": "policy/preset-version-conflict",
         "message": "The preset changed. Review the latest differences and retry with its version.",
+        "traceId": "trace-error",
         "requestId": "req-policy-preset-version-conflict",
         "details": {
           "reason": "policy_preset_version_conflict"
@@ -4507,6 +4643,7 @@
       "body": {
         "code": "policy/preset-update-unavailable",
         "message": "Only an unchanged copy of an older preset version can be updated. Reset or review your changes first.",
+        "traceId": "trace-error",
         "requestId": "req-policy-preset-update-unavailable",
         "details": {
           "reason": "policy_preset_update_unavailable"
@@ -4540,6 +4677,7 @@
       "body": {
         "code": "policy/automatic-updates-unavailable",
         "message": "Automatic updates can only be switched on for a saved copy of one of the organisation's own preset policies, and off for one that has them.",
+        "traceId": "trace-error",
         "requestId": "req-policy-automatic-updates-unavailable",
         "details": {
           "reason": "policy_automatic_updates_unavailable"
@@ -4573,6 +4711,7 @@
       "body": {
         "code": "uploader/not-found",
         "message": "Uploader not found. Check the uploader ID in the portal.",
+        "traceId": "trace-error",
         "requestId": "req-uploader-not-found",
         "details": {
           "reason": "uploader_not_found"
@@ -4606,6 +4745,7 @@
       "body": {
         "code": "uploader/disabled",
         "message": "This uploader is paused. Turn it on in the portal to accept uploads.",
+        "traceId": "trace-error",
         "requestId": "req-uploader-disabled",
         "details": {
           "reason": "uploader_disabled"
@@ -4639,6 +4779,7 @@
       "body": {
         "code": "uploader/token-required",
         "message": "This uploader only accepts uploads with an upload token. Sign one on your server with uploadTokens.sign and pass it to the client.",
+        "traceId": "trace-error",
         "requestId": "req-uploader-token-required",
         "details": {
           "reason": "uploader_token_required"
@@ -4672,6 +4813,7 @@
       "body": {
         "code": "remote-url/not-allowed",
         "message": "This project doesn't accept URLs from this domain. Change the allowed or blocked domains under Project settings.",
+        "traceId": "trace-error",
         "requestId": "req-remote-url-not-allowed",
         "details": {
           "reason": "remote_url_not_allowed"
@@ -4706,6 +4848,7 @@
       "body": {
         "code": "upload/rate-limit-reached",
         "message": "This organisation has started too many uploads in the last 10 seconds. Wait for the Retry-After period, or lower the pace of uploads.",
+        "traceId": "trace-error",
         "requestId": "req-upload-rate-limit-reached",
         "details": {
           "reason": "upload_rate_limit_reached"
@@ -4740,6 +4883,7 @@
       "body": {
         "code": "uploader/daily-limit-reached",
         "message": "You have reached this uploader's daily upload limit. Try again after midnight UTC.",
+        "traceId": "trace-error",
         "requestId": "req-uploader-daily-limit-reached",
         "details": {
           "reason": "uploader_daily_limit_reached"
@@ -4773,6 +4917,7 @@
       "body": {
         "code": "uploader/origin-not-allowed",
         "message": "This project isn't allowed to upload through this uploader.",
+        "traceId": "trace-error",
         "requestId": "req-uploader-origin-not-allowed",
         "details": {
           "reason": "uploader_origin_not_allowed"
@@ -4806,6 +4951,7 @@
       "body": {
         "code": "uploader/field-not-allowed",
         "message": "This field is set by the uploader or the upload token and can't be changed by the upload.",
+        "traceId": "trace-error",
         "requestId": "req-uploader-field-not-allowed",
         "details": {
           "reason": "uploader_field_not_allowed"
@@ -4839,6 +4985,7 @@
       "body": {
         "code": "uploader/revision-conflict",
         "message": "The uploader changed, or was created or deleted, since you read it. Retrieve them again and retry with their current revision.",
+        "traceId": "trace-error",
         "requestId": "req-uploader-revision-conflict",
         "details": {
           "reason": "uploader_revision_conflict"
@@ -4872,6 +5019,7 @@
       "body": {
         "code": "uploader/key-taken",
         "message": "Another uploader in this project has this key. Choose a different key.",
+        "traceId": "trace-error",
         "requestId": "req-uploader-key-taken",
         "details": {
           "reason": "uploader_key_taken"
@@ -4905,6 +5053,7 @@
       "body": {
         "code": "uploader/daily-limit-required",
         "message": "An uploader that anyone can upload to needs a daily upload limit.",
+        "traceId": "trace-error",
         "requestId": "req-uploader-daily-limit-required",
         "details": {
           "reason": "uploader_daily_limit_required"
@@ -4938,6 +5087,7 @@
       "body": {
         "code": "uploader/invalid-folder",
         "message": "The folder isn't in this project. Choose a folder from this project and try again.",
+        "traceId": "trace-error",
         "requestId": "req-uploader-invalid-folder",
         "details": {
           "reason": "uploader_invalid_folder"
@@ -4971,6 +5121,7 @@
       "body": {
         "code": "uploader/invalid-policy",
         "message": "The policy isn't one of this organisation's. Choose one of its policies and try again.",
+        "traceId": "trace-error",
         "requestId": "req-uploader-invalid-policy",
         "details": {
           "reason": "uploader_invalid_policy"
@@ -5004,6 +5155,7 @@
       "body": {
         "code": "project-settings/revision-conflict",
         "message": "The project's settings or metadata fields changed since you read them. Retrieve them again and retry with the current revision.",
+        "traceId": "trace-error",
         "requestId": "req-project-settings-revision-conflict",
         "details": {
           "reason": "project_settings_revision_conflict"
@@ -5037,6 +5189,7 @@
       "body": {
         "code": "search/estimate-changed",
         "message": "Turning on AI media search needs a searchIndexingBudgetUnits of at least the current indexing estimate, which details.indexingUnits gives.",
+        "traceId": "trace-error",
         "requestId": "req-search-estimate-changed",
         "details": {
           "reason": "search_estimate_changed"
@@ -5070,6 +5223,7 @@
       "body": {
         "code": "metadata-field/not-found",
         "message": "The project has no metadata field with this ID.",
+        "traceId": "trace-error",
         "requestId": "req-metadata-field-not-found",
         "details": {
           "reason": "metadata_field_not_found"
@@ -5103,6 +5257,7 @@
       "body": {
         "code": "upload-token/invalid",
         "message": "The upload token is invalid. Sign a new one on your server with an active API key for this project.",
+        "traceId": "trace-error",
         "requestId": "req-upload-token-invalid",
         "details": {
           "reason": "upload_token_invalid"
@@ -5136,6 +5291,7 @@
       "body": {
         "code": "upload-token/expired",
         "message": "The upload token has expired. Sign a new one on your server.",
+        "traceId": "trace-error",
         "requestId": "req-upload-token-expired",
         "details": {
           "reason": "upload_token_expired"
@@ -5169,6 +5325,7 @@
       "body": {
         "code": "upload-token/used",
         "message": "The upload token has already been used. Each token uploads one asset.",
+        "traceId": "trace-error",
         "requestId": "req-upload-token-used",
         "details": {
           "reason": "upload_token_used"
@@ -5202,6 +5359,7 @@
       "body": {
         "code": "remote-url/invalid",
         "message": "Remote URLs must use HTTP or HTTPS and cannot target private networks, localhost names or URL credentials.",
+        "traceId": "trace-error",
         "requestId": "req-remote-url-invalid",
         "details": {
           "reason": "remote_url_invalid"
@@ -5235,6 +5393,7 @@
       "body": {
         "code": "remote-url/unavailable",
         "message": "The URL responded with an error status. Check that it is publicly reachable.",
+        "traceId": "trace-error",
         "requestId": "req-remote-url-unavailable",
         "details": {
           "reason": "remote_url_unavailable"
@@ -5268,6 +5427,7 @@
       "body": {
         "code": "appeal/not-found",
         "message": "The appeal does not exist in this project.",
+        "traceId": "trace-error",
         "requestId": "req-appeal-not-found",
         "details": {
           "reason": "appeal_not_found"
@@ -5301,6 +5461,7 @@
       "body": {
         "code": "appeal/judgment-not-found",
         "message": "The judgment event is unavailable, belongs to another project or cannot supply an asset decision. Supply explicit context instead.",
+        "traceId": "trace-error",
         "requestId": "req-appeal-judgment-not-found",
         "details": {
           "reason": "appeal_judgment_not_found"
@@ -5334,6 +5495,7 @@
       "body": {
         "code": "bundle/not-a-bundle",
         "message": "The `parentId` names an asset that isn't a bundle. Only bundles (`type: bundle`) take sub-assets.",
+        "traceId": "trace-error",
         "requestId": "req-bundle-not-a-bundle",
         "details": {
           "reason": "bundle_not_a_bundle"
@@ -5367,6 +5529,7 @@
       "body": {
         "code": "bundle/closed",
         "message": "The bundle is no longer open: it was completed, or it expired because it wasn't completed in time. `details.status` says which. Create a new bundle for these sub-assets.",
+        "traceId": "trace-error",
         "requestId": "req-bundle-closed",
         "details": {
           "reason": "bundle_closed"
@@ -5400,6 +5563,7 @@
       "body": {
         "code": "bundle/nested",
         "message": "A bundle can't contain another bundle. Upload all the sub-assets to one bundle.",
+        "traceId": "trace-error",
         "requestId": "req-bundle-nested",
         "details": {
           "reason": "bundle_nested"
@@ -5433,6 +5597,7 @@
       "body": {
         "code": "bundle/too-many-sub-assets",
         "message": "The bundle has reached its sub-asset limit (`details.limit`). Complete it, or split the content into several bundles.",
+        "traceId": "trace-error",
         "requestId": "req-bundle-too-many-sub-assets",
         "details": {
           "reason": "bundle_too_many_sub_assets"
@@ -5466,6 +5631,7 @@
       "body": {
         "code": "bundle/empty",
         "message": "The bundle has no sub-assets. Upload at least one sub-asset with its `parentId` before completing it.",
+        "traceId": "trace-error",
         "requestId": "req-bundle-empty",
         "details": {
           "reason": "bundle_empty"
@@ -5499,6 +5665,7 @@
       "body": {
         "code": "bundle/sub-asset-field-not-allowed",
         "message": "A sub-asset can't set the field named in `details.field`. Set it on the bundle instead.",
+        "traceId": "trace-error",
         "requestId": "req-bundle-sub-asset-field-not-allowed",
         "details": {
           "reason": "bundle_sub_asset_field_not_allowed"
@@ -5532,6 +5699,7 @@
       "body": {
         "code": "context/content-not-retained",
         "message": "A context item names an asset whose content isn't retained, so CalmLens can't read it as an earlier post. Upload the posts you reference as context with retainContent: true.",
+        "traceId": "trace-error",
         "requestId": "req-context-content-not-retained",
         "details": {
           "reason": "context_content_not_retained"
@@ -5565,6 +5733,7 @@
       "body": {
         "code": "appeal/asset-not-found",
         "message": "The linked asset does not exist in this project.",
+        "traceId": "trace-error",
         "requestId": "req-appeal-asset-not-found",
         "details": {
           "reason": "appeal_asset_not_found"
@@ -5598,6 +5767,7 @@
       "body": {
         "code": "appeal/permission-denied",
         "message": "You cannot review this project's appeals.",
+        "traceId": "trace-error",
         "requestId": "req-appeal-permission-denied",
         "details": {
           "reason": "appeal_permission_denied"
@@ -5631,6 +5801,7 @@
       "body": {
         "code": "appeal/already-reviewed",
         "message": "A reviewer already resolved this appeal.",
+        "traceId": "trace-error",
         "requestId": "req-appeal-already-reviewed",
         "details": {
           "reason": "appeal_already_reviewed"
@@ -5664,6 +5835,7 @@
       "body": {
         "code": "appeal/decision-changed",
         "message": "The linked asset's decision changed after the appealed decision. Submit a new appeal for the current decision.",
+        "traceId": "trace-error",
         "requestId": "req-appeal-decision-changed",
         "details": {
           "reason": "appeal_decision_changed"
@@ -5697,6 +5869,7 @@
       "body": {
         "code": "appeal/invalid-action",
         "message": "The decision's action is not valid for this appeal.",
+        "traceId": "trace-error",
         "requestId": "req-appeal-invalid-action",
         "details": {
           "reason": "appeal_invalid_action"
@@ -5730,6 +5903,7 @@
       "body": {
         "code": "appeal/content-unavailable",
         "message": "The appeal's content is unavailable, or the asset's content was purged, so it can only be blocked.",
+        "traceId": "trace-error",
         "requestId": "req-appeal-content-unavailable",
         "details": {
           "reason": "appeal_content_unavailable"

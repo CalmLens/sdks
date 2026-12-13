@@ -41,6 +41,7 @@ class CalmLensException extends \RuntimeException implements Exception\Exception
         ?\Throwable $previous = null,
         ?string $requestId = null,
         public readonly ?string $body = null,
+        public readonly ?string $traceId = null,
     ) {
         parent::__construct($message ?: $errorCode, 0, $previous);
         $this->requestId = $requestId ?? $this->header('x-request-id');
@@ -51,7 +52,7 @@ class CalmLensException extends \RuntimeException implements Exception\Exception
      * subclass for error statuses, otherwise one chosen by the SDK code.
      */
     public static function create(string $errorCode, string $message = '', ?int $status = null, array $details = [],
-        array $headers = [], ?\Throwable $previous = null, ?string $requestId = null, ?string $body = null): self
+        array $headers = [], ?\Throwable $previous = null, ?string $requestId = null, ?string $body = null, ?string $traceId = null): self
     {
         $class = match (true) {
             $status !== null && $status >= 400 => match (true) {
@@ -76,7 +77,7 @@ class CalmLensException extends \RuntimeException implements Exception\Exception
             in_array($errorCode, [SdkErrorCodes::INVALID_WEBHOOK_SIGNATURE, SdkErrorCodes::INVALID_WEBHOOK_PAYLOAD], true) => Exception\WebhookVerificationException::class,
             default => Exception\InvalidArgumentException::class,
         };
-        return new $class($errorCode, $message, $status, $details, $headers, $previous, $requestId, $body);
+        return new $class($errorCode, $message, $status, $details, $headers, $previous, $requestId, $body, $traceId);
     }
 
     /** A response header by case-insensitive name, or null. */

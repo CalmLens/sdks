@@ -2241,6 +2241,7 @@ fn error_fields() -> BTreeMap<&'static str, Field> {
             json!(e.status().map(|status| status.as_u16()))
         }),
         ("request_id()", |e| json!(e.request_id())),
+        ("trace_id()", |e| json!(e.trace_id())),
         ("retry_after()", |e| {
             json!(e.retry_after().map(|d| d.as_secs()))
         }),
@@ -2273,6 +2274,7 @@ async fn offers_every_capability() {
         "errors.code" => expected["code"].clone(),
         "errors.status" => expected["status"].clone(),
         "errors.requestId" => expected["requestId"].clone(),
+        "errors.traceId" => expected["traceId"].clone(),
         "errors.retryAfter" => expected["retryAfterSeconds"].clone(),
         other => panic!("unknown error field {other}"),
     };

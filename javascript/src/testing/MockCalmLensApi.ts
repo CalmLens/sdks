@@ -2401,6 +2401,7 @@ export class MockCalmLensApi {
       status: failure.status,
       details: failure.details ?? {},
       requestId,
+      traceId: `mock-trace-${failure.code}`,
       headers: new Headers({ "content-type": "application/json", "x-request-id": requestId }),
     });
   }
@@ -2567,7 +2568,7 @@ export class MockCalmLensApi {
     );
   }
 
-  /** The API's error body: `{ code, message, requestId, details }`, `requestId` as in the header. */
+  /** The API's error body: `{ code, message, requestId, traceId, details }`, `requestId` as in the header. */
   private failureResponse(failure: ApiFailure, url: string, retryAfter?: number): Response {
     const requestId = `mock-request-${++this.requestCount}`;
     return this.jsonResponse(
@@ -2576,6 +2577,7 @@ export class MockCalmLensApi {
         code: failure.code,
         message: failure.message,
         requestId,
+        traceId: `mock-trace-${failure.code}`,
         details: failure.details ?? {},
       },
       url,

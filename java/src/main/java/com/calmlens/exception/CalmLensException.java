@@ -45,6 +45,7 @@ public class CalmLensException extends RuntimeException {
   private final transient Map<String, Object> details;
   private final int status;
   private final @Nullable String requestId;
+  private @Nullable String traceId;
   private final transient Map<String, List<String>> headers;
   private final @Nullable Duration retryAfter;
   private final @Nullable String body;
@@ -137,6 +138,18 @@ public class CalmLensException extends RuntimeException {
    * @return the external ID; empty for other calls and uploads without one
    */
   public Optional<String> getExternalId() { return Optional.ofNullable(externalId); }
+
+  /** @return the stack fingerprint for grouping API errors from the same source */
+  public Optional<String> getTraceId() { return Optional.ofNullable(traceId); }
+
+  /** Creates the matching exception for an API response with its diagnostic IDs. */
+  public static CalmLensException of(String code, @Nullable String message, @Nullable Map<String, Object> details,
+      int status, @Nullable Map<String, List<String>> headers, @Nullable String requestId, @Nullable String traceId,
+      @Nullable String body, @Nullable Throwable cause) {
+    CalmLensException error = of(code, message, details, status, headers, requestId, body, cause);
+    error.traceId = traceId;
+    return error;
+  }
 
   /** @return the HTTP status, or 0 when the failure did not come from an HTTP response */
   public int getStatus() { return status; }

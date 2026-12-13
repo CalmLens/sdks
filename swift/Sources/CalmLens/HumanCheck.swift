@@ -49,7 +49,7 @@ struct HumanPass: Sendable {
       throw error
     } catch {
       throw CalmLensError(code: CalmLensError.humanCheckRequired, message: "The human check didn't finish", status: refusal.status,
-        details: refusal.details, requestId: refusal.requestId)
+        details: refusal.details, requestId: refusal.requestId, traceId: refusal.traceId)
     }
     var sent = headers
     if !token.isEmpty { sent[turnstileHeader] = token }

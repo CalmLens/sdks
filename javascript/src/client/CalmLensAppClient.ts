@@ -195,6 +195,7 @@ export default class CalmLensAppClient {
             status: refusal?.status ?? 403,
             details: required,
             requestId: refusal?.requestId,
+            traceId: refusal?.traceId,
             cause,
           });
         }

@@ -1773,7 +1773,8 @@ class CalmLensServerClient:
             message = data.get("message") if isinstance(data.get("message"), str) else None
             body_request_id = data.get("requestId") if isinstance(data.get("requestId"), str) else None
             return cls(data["code"], message, details, status, headers=headers,
-                       request_id=headers.get("x-request-id") or body_request_id, body=body)
+                       request_id=headers.get("x-request-id") or body_request_id, body=body,
+                       trace_id=data.get("traceId") if isinstance(data.get("traceId"), str) else None)
         return cls(error_codes.SDK_HTTP_ERROR, f"HTTP {status}", status=status, headers=headers, body=body)
 
     @_operation("ensureLens")

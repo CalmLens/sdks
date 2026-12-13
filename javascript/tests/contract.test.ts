@@ -620,7 +620,13 @@ const surface: {
     status: number;
     headers: Record<string, string>;
     body: unknown;
-    expected: { code: string; status: number; requestId: string; retryAfterSeconds: number };
+    expected: {
+      code: string;
+      status: number;
+      requestId: string;
+      traceId: string;
+      retryAfterSeconds: number;
+    };
   };
   retryable: {
     code: string;
@@ -698,6 +704,7 @@ const present = async (capability: Capability): Promise<boolean> => {
         "errors.code": expected.code,
         "errors.status": expected.status,
         "errors.requestId": expected.requestId,
+        "errors.traceId": expected.traceId,
         "errors.retryAfter": expected.retryAfterSeconds,
       }[capability.id];
       return error instanceof server.CalmLensError && resolve(error, name) === want;

@@ -125,6 +125,7 @@ type surfaceFixture struct {
 			Code              string
 			Status            int
 			RequestID         string `json:"requestId"`
+			TraceID           string `json:"traceId"`
 			RetryAfterSeconds int
 		}
 	}
@@ -248,6 +249,7 @@ func TestSurface(t *testing.T) {
 		"errors.code":       calmlens.ErrorCode(spec.Expected.Code),
 		"errors.status":     spec.Expected.Status,
 		"errors.requestId":  spec.Expected.RequestID,
+		"errors.traceId":    spec.Expected.TraceID,
 		"errors.retryAfter": calmlens.Ptr(time.Duration(spec.Expected.RetryAfterSeconds) * time.Second),
 	}
 	used := map[string]bool{}

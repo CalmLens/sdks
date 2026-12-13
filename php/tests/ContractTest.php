@@ -1573,6 +1573,7 @@ final class ContractTest extends TestCase
                     'errors.code' => $expected['code'],
                     'errors.status' => $expected['status'],
                     'errors.requestId' => $expected['requestId'],
+                    'errors.traceId' => $expected['traceId'],
                     'errors.retryAfter' => (float) $expected['retryAfterSeconds'],
                 ][$capability['id']];
                 $error = self::raisedError($spec);

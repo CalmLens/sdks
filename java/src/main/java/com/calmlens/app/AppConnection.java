@@ -181,7 +181,7 @@ final class AppConnection {
 
   /** An API refusal: its body's code, message and details, else {@code sdk/http-error}. */
   private static CalmLensException refusal(int status, String text, Transport.Response response) {
-    String code = ErrorCodes.SDK_HTTP_ERROR, message = "HTTP " + status, requestId = null;
+    String code = ErrorCodes.SDK_HTTP_ERROR, message = "HTTP " + status, requestId = null, traceId = null;
     Map<String, Object> details = null;
     try {
       JsonElement parsed = JsonParser.parseString(text);
@@ -190,9 +190,10 @@ final class AppConnection {
         if (error.has("code") && error.get("code").isJsonPrimitive()) code = error.get("code").getAsString();
         if (error.has("message") && error.get("message").isJsonPrimitive()) message = error.get("message").getAsString();
         if (error.has("requestId") && error.get("requestId").isJsonPrimitive()) requestId = error.get("requestId").getAsString();
+        if (error.has("traceId") && error.get("traceId").isJsonPrimitive()) traceId = error.get("traceId").getAsString();
         if (error.has("details") && error.get("details").isJsonObject()) details = JsonValues.toMap(error.getAsJsonObject("details"));
       }
     } catch (JsonSyntaxException ignored) { /* no JSON body */ }
-    return CalmLensException.of(code, message, details, status, response.headers(), requestId, text, null);
+    return CalmLensException.of(code, message, details, status, response.headers(), requestId, traceId, text, null);
   }
 }

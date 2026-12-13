@@ -523,11 +523,11 @@ final class FakeAPI: @unchecked Sendable {
     }
   }
 
-  /// An API error response, as the API sends it: `{ code, message, requestId, details }` with the
+  /// An API error response, as the API sends it: `{ code, message, requestId, traceId, details }` with the
   /// code's status and `requestId` matching the `x-request-id` header.
   func error(_ code: String, _ message: String? = nil, details: J? = nil, status: Int? = nil, retryAfter: Int? = nil) -> HTTPResponse {
     let id = requestId()
-    let body: J = ["code": J(code), "message": J(message ?? code), "requestId": J(id), "details": details ?? J.object()]
+    let body: J = ["code": J(code), "message": J(message ?? code), "requestId": J(id), "traceId": J("mock-trace-" + code), "details": details ?? J.object()]
     return respond(status ?? ErrorCodes.statuses[code] ?? 400, body, retryAfter.map { ["retry-after": String($0)] } ?? [:], id: id)
   }
 

@@ -200,6 +200,7 @@ const isApiErrorPayload = (
   message?: string;
   details?: Record<string, unknown>;
   requestId?: string;
+  traceId?: string;
 } => !!value && typeof value === "object" && typeof (value as { code?: unknown }).code === "string";
 
 /** Reads at most `limit` bytes of a body, failing with `sdk/response-too-large` beyond that. */
@@ -257,11 +258,12 @@ export const toHttpError = (response: Response, bytes: Uint8Array): CalmLensErro
     data = JSON.parse(new TextDecoder().decode(bytes));
   } catch {}
   if (isApiErrorPayload(data)) {
-    const { code, message, details, requestId } = data;
+    const { code, message, details, requestId, traceId } = data;
     const info = responseInfo(response);
     return new CalmLensError(code, {
       message: message ?? code,
       ...info,
+      traceId: typeof traceId === "string" ? traceId : undefined,
       requestId: info.requestId ?? (typeof requestId === "string" ? requestId : undefined),
       details,
       body,

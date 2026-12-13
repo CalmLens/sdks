@@ -625,6 +625,7 @@ final class Session
         return CalmLensException::create($data['code'], is_string($data['message'] ?? null) ? $data['message'] : $data['code'],
             $response->getStatusCode(), is_array($data['details'] ?? null) ? $data['details'] : [], $response->getHeaders(),
             requestId: $response->hasHeader('X-Request-Id') ? $response->getHeaderLine('X-Request-Id')
-                : (is_string($data['requestId'] ?? null) ? $data['requestId'] : null), body: $body);
+                : (is_string($data['requestId'] ?? null) ? $data['requestId'] : null), body: $body,
+            traceId: is_string($data['traceId'] ?? null) ? $data['traceId'] : null);
     }
 }

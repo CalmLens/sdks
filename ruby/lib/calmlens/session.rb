@@ -482,7 +482,7 @@ module CalmLens
       message = data['message'].is_a?(String) ? data['message'] : nil
       details = data['details'].is_a?(Hash) ? data['details'] : nil
       Error.build(data['code'], message, status: response.status, details: details, headers: response.headers,
-                                         request_id: request_id, **where)
+                                         request_id: request_id, trace_id: (data['traceId'] if data['traceId'].is_a?(String)), **where)
     rescue InvalidResponseError => e
       e
     end

@@ -875,6 +875,7 @@
             "code": "upload/rate-limit-reached",
             "message": "This organisation has started too many uploads in the last 10 seconds. Wait for the Retry-After period, or lower the pace of uploads.",
             "requestId": "req-1",
+            "traceId": "trace-1",
             "details": {}
           },
           "headers": {
@@ -3676,6 +3677,7 @@
             "code": "api-key/invalid",
             "message": "The API key is invalid, revoked or expired. Create a key under Developer → API Keys.",
             "requestId": "req-1",
+            "traceId": "trace-1",
             "details": {}
           },
           "headers": {
@@ -4559,6 +4561,7 @@
             "code": "bundle/closed",
             "message": "The bundle is no longer open: it was completed, or it expired because it wasn't completed in time. `details.status` says which. Create a new bundle for these sub-assets.",
             "requestId": "req-1",
+            "traceId": "trace-1",
             "details": {
               "status": "expired"
             }
@@ -8110,6 +8113,7 @@
             "code": "upload/not-open",
             "message": "Asset is not accepting additional parts",
             "requestId": "req-1",
+            "traceId": "trace-1",
             "details": {}
           },
           "headers": {
@@ -8982,6 +8986,7 @@
             "code": "upload/too-large",
             "message": "The file is larger than allowed. details.limitBytes is the limit, and details.source says whether it is the plan's (`plan`) or the uploader's (`uploader`).",
             "requestId": "req-1",
+            "traceId": "trace-1",
             "details": {
               "limitBytes": 52428800,
               "source": "plan"
@@ -9075,6 +9080,7 @@
             "code": "upload/too-large",
             "message": "The file is larger than allowed. details.limitBytes is the limit, and details.source says whether it is the plan's (`plan`) or the uploader's (`uploader`).",
             "requestId": "req-1",
+            "traceId": "trace-1",
             "details": {
               "limitBytes": 2147483648,
               "source": "plan"
@@ -12134,6 +12140,7 @@
             "code": "upload-part/invalid-number",
             "message": "Multipart upload part number is invalid.",
             "requestId": "req-1",
+            "traceId": "trace-1",
             "details": {
               "expectedPartNumber": 4,
               "receivedPartNumber": 3
@@ -12540,6 +12547,7 @@
             "code": "upload/rate-limit-reached",
             "message": "This organisation has started too many uploads in the last 10 seconds. Wait for the Retry-After period, or lower the pace of uploads.",
             "requestId": "req-1",
+            "traceId": "trace-1",
             "details": {}
           },
           "headers": {
@@ -12759,6 +12767,7 @@
             "code": "upload/rate-limit-reached",
             "message": "This organisation has started too many uploads in the last 10 seconds. Wait for the Retry-After period, or lower the pace of uploads.",
             "requestId": "req-1",
+            "traceId": "trace-1",
             "details": {}
           },
           "headers": {
@@ -12978,6 +12987,7 @@
             "code": "upload/rate-limit-reached",
             "message": "This organisation has started too many uploads in the last 10 seconds. Wait for the Retry-After period, or lower the pace of uploads.",
             "requestId": "req-1",
+            "traceId": "trace-1",
             "details": {}
           },
           "headers": {
@@ -13040,6 +13050,7 @@
             "code": "upload/rate-limit-reached",
             "message": "This organisation has started too many uploads in the last 10 seconds. Wait for the Retry-After period, or lower the pace of uploads.",
             "requestId": "req-1",
+            "traceId": "trace-1",
             "details": {}
           },
           "headers": {
@@ -13659,6 +13670,7 @@
             "code": "idempotency/request-in-progress",
             "message": "A request with this Idempotency-Key is still being processed. Retry after the Retry-After delay to receive its result.",
             "requestId": "req-1",
+            "traceId": "trace-1",
             "details": {
               "retryAfterSeconds": 0
             }
@@ -15619,6 +15631,7 @@
             "code": "server/internal-error",
             "message": "An internal error occurred. Retry later, and quote requestId to support.",
             "requestId": "req-1",
+            "traceId": "trace-1",
             "details": {}
           },
           "headers": {
@@ -15894,6 +15907,7 @@
             "code": "idempotency/key-reused",
             "message": "This Idempotency-Key was already used for a different request. details.differences names the request fields that differ from the first, such as body.name, query.sizeInBytes or options.name. Use a new key for each distinct request.",
             "requestId": "req-1",
+            "traceId": "trace-1",
             "details": {}
           },
           "headers": {
@@ -16284,6 +16298,7 @@
             "code": "server/internal-error",
             "message": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
             "requestId": "r",
+            "traceId": "t",
             "details": {}
           },
           "headers": {
@@ -16939,6 +16954,7 @@
             "code": "validation/invalid-request",
             "message": "Invalid sort",
             "requestId": "req-validation",
+            "traceId": "trace-validation",
             "details": {
               "issues": [
                 {
@@ -17021,6 +17037,7 @@
             "code": "asset/not-found",
             "message": "Asset not found",
             "requestId": "req-body",
+            "traceId": "trace-body",
             "details": {}
           },
           "headers": {
@@ -17081,6 +17098,7 @@
             "code": "asset/not-found",
             "message": "Asset not found",
             "requestId": "req-1",
+            "traceId": "trace-1",
             "details": {}
           },
           "headers": {
@@ -17150,6 +17168,7 @@
             "code": "auth/permission-denied",
             "message": "This API key lacks a permission the request needs (details.permission names it, such as assets:download for an asset's folder, and details.role the least role that includes it), or the resource belongs to another project.",
             "requestId": "req-1",
+            "traceId": "trace-1",
             "details": {}
           },
           "headers": {
@@ -19124,6 +19143,7 @@
             "code": "asset/not-found",
             "message": "Asset not found",
             "requestId": "req-1",
+            "traceId": "trace-1",
             "details": {}
           },
           "headers": {
@@ -22689,6 +22709,7 @@
             "code": "asset/not-trashed",
             "message": "The asset isn't in the trash, so there is nothing to restore.",
             "requestId": "req-1",
+            "traceId": "trace-1",
             "details": {}
           },
           "headers": {
@@ -30274,6 +30295,7 @@
             "code": "asset/not-found",
             "message": "Asset not found",
             "requestId": "req-1",
+            "traceId": "trace-1",
             "details": {}
           },
           "headers": {
@@ -30296,7 +30318,7 @@
                 "x-request-id": "req-cdn",
                 "content-type": "application/json"
               },
-              "bodyBase64": "eyJjb2RlIjoiYXNzZXQvbm90LWZvdW5kIiwibWVzc2FnZSI6IkFzc2V0IG5vdCBmb3VuZCIsInJlcXVlc3RJZCI6InJlcS0xIiwiZGV0YWlscyI6e319"
+              "bodyBase64": "eyJjb2RlIjoiYXNzZXQvbm90LWZvdW5kIiwibWVzc2FnZSI6IkFzc2V0IG5vdCBmb3VuZCIsInJlcXVlc3RJZCI6InJlcS0xIiwidHJhY2VJZCI6InRyYWNlLTEiLCJkZXRhaWxzIjp7fX0="
             }
           }
         }

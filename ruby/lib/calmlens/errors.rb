@@ -59,18 +59,19 @@ module CalmLens
     # The most bytes of an error response body {#body} keeps.
     BODY_LIMIT = 64 * 1024
 
-    attr_reader :code, :details, :status, :request_id, :headers, :body, :http_method, :url, :server_timing,
+    attr_reader :code, :details, :status, :request_id, :trace_id, :headers, :body, :http_method, :url, :server_timing,
                 :client_overhead_ms
 
     # @param code [String]
     # @param message [String, nil] defaults to the code.
-    def initialize(code, message = nil, details: nil, status: nil, headers: {}, request_id: nil, body: nil,
+    def initialize(code, message = nil, details: nil, status: nil, headers: {}, request_id: nil, trace_id: nil, body: nil,
                    http_method: nil, url: nil)
       super(message || code)
       @code = code
       @details = details
       @status = status
       @headers = headers.freeze
+      @trace_id = trace_id
       @request_id = request_id || headers['x-request-id']
       @body = body&.byteslice(0, BODY_LIMIT)&.freeze
       @http_method = http_method
