@@ -20,17 +20,17 @@ In Sanity Manage, under API → Webhooks, create a webhook:
 - Projection: `{_id}`.
 - Secret: a random string, also set as `SANITY_WEBHOOK_SECRET`.
 
-| Variable                                  | Meaning                                                                       |
-| ----------------------------------------- | ----------------------------------------------------------------------------- |
-| `SANITY_PROJECT_ID`, `SANITY_DATASET`     | The project and dataset.                                                      |
-| `SANITY_TOKEN`                            | An API token with Editor rights, to unpublish and publish documents.          |
-| `SANITY_WEBHOOK_SECRET`                   | The Sanity webhook's secret.                                                  |
-| `CALMLENS_API_KEY`, `CALMLENS_PROJECT_ID` | Your CalmLens project's API key and ID.                                       |
-| `CALMLENS_WEBHOOK_SECRET`                 | The signing secret of the CalmLens webhook connector, for later decisions.    |
-| `CALMLENS_AGE_RESTRICTED`                 | `hold` (default) or `show` age-restricted content.                            |
-| `CALMLENS_ON_ERROR`                       | `hold` (default) or `show` content when CalmLens can't be reached.            |
-| `CALMLENS_MODERATE_IMAGES`                | `false` to moderate text only.                                                |
-| `CALMLENS_FIELDS`                         | Comma-separated top-level fields to read; by default every field is read.     |
+| Variable                                  | Meaning                                                                    |
+| ----------------------------------------- | -------------------------------------------------------------------------- |
+| `SANITY_PROJECT_ID`, `SANITY_DATASET`     | The project and dataset.                                                   |
+| `SANITY_TOKEN`                            | An API token with Editor rights, to unpublish and publish documents.       |
+| `SANITY_WEBHOOK_SECRET`                   | The Sanity webhook's secret.                                               |
+| `CALMLENS_API_KEY`, `CALMLENS_PROJECT_ID` | Your CalmLens project's API key and ID.                                    |
+| `CALMLENS_WEBHOOK_SECRET`                 | The signing secret of the CalmLens webhook connector, for later decisions. |
+| `CALMLENS_AGE_RESTRICTED`                 | `hold` (default) or `show` age-restricted content.                         |
+| `CALMLENS_ON_ERROR`                       | `hold` (default) or `show` content when CalmLens can't be reached.         |
+| `CALMLENS_MODERATE_IMAGES`                | `false` to moderate text only.                                             |
+| `CALMLENS_FIELDS`                         | Comma-separated top-level fields to read; by default every field is read.  |
 
 Point a CalmLens webhook connector at `https://<where the service runs>/calmlens/webhook` so reviewers' decisions are applied. The package also exports `createHandler`, a fetch handler for platforms with their own server.
 
