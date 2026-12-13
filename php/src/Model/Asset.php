@@ -40,7 +40,7 @@ use CalmLens\CalmLensObject;
  *   automatic tagging is off for the asset
  * @property-read self::VISIBILITY_* $visibility
  * @property-read null|AssetBundle $bundle a bundle's state; null for every asset that isn't a
- *   bundle. A bundle's parts are its children (`assets->listChildren`), each with the bundle as
+ *   bundle. A bundle's sub-assets are its children (`assets->listChildren`), each with the bundle as
  *   its `parentId`
  * @property-read AssetUpload $upload
  * @property-read AssetClassification $classification

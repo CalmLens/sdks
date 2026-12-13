@@ -1174,7 +1174,7 @@ impl ServerClient {
             unreachable!("upload fields serialize as an object")
         };
         if let Some(asset_type) = &options.asset_type {
-            // A bundle has no content of its own: its parts are uploaded next, with its ID as
+            // A bundle has no content of its own: its sub-assets are uploaded next, with its ID as
             // their parent ID.
             fields.insert("type".into(), asset_type.as_str().into());
             let request = self
@@ -2154,25 +2154,27 @@ impl AssetsClient<'_> {
             .json(&options)?;
         self.0.call(request).await
     }
-    /// Completes an open bundle: it takes no more parts, and CalmLens moderates its parts
+    /// Completes an open bundle: it takes no more sub-assets, and CalmLens moderates its sub-assets
     /// together and gives the bundle one decision. Returns the bundle, still pending: wait for
     /// its decision with [`wait_for_decision`](Self::wait_for_decision) or its decision event.
-    /// Refused with `bundle/empty` before any part is uploaded, and `bundle/closed` once
+    /// Refused with `bundle/empty` before any sub-asset is uploaded, and `bundle/closed` once
     /// completed or expired.
     pub async fn complete_bundle(&self, options: AssetId) -> Result<Asset> {
         self.0.complete_bundle(&options.asset_id, None).await
     }
-    /// Creates a bundle, uploads each of `options.parts` in order as one of its parts and
-    /// completes it, so CalmLens moderates the parts together and gives the bundle one
-    /// decision. Returns the completed bundle, still pending; its parts are its children
-    /// ([`list_children`](Self::list_children)). Refuses an empty `parts` with
+    /// Creates a bundle, uploads each of `options.sub_assets` in order as one of its sub-assets and
+    /// completes it, so CalmLens moderates the sub-assets together and gives the bundle one
+    /// decision. Returns the completed bundle, still pending; its sub-assets are its children
+    /// ([`list_children`](Self::list_children)). Refuses an empty `sub_assets` with
     /// `sdk/invalid-argument` before sending anything. A failed step returns its error at once,
     /// leaving the bundle open until it expires an hour after it was created. With an
     /// `idempotency_key`, each step sends a key derived from it, so the whole call can be
     /// retried safely.
     pub async fn create_bundle(&self, options: CreateBundle) -> Result<Asset> {
-        if options.parts.is_empty() {
-            return Err(invalid_argument("parts must list at least one part"));
+        if options.sub_assets.is_empty() {
+            return Err(invalid_argument(
+                "sub_assets must list at least one sub-asset",
+            ));
         }
         let client = self.0.for_call()?;
         let key = options
@@ -2183,8 +2185,8 @@ impl AssetsClient<'_> {
         let mut bundle = options.bundle();
         bundle.idempotency_key = step("bundle");
         let bundle = client.submit(bundle, false, "assets.create").await?;
-        for (index, part) in options.parts.into_iter().enumerate() {
-            let mut upload = part.into_upload(&bundle.id);
+        for (index, sub_asset) in options.sub_assets.into_iter().enumerate() {
+            let mut upload = sub_asset.into_upload(&bundle.id);
             upload.idempotency_key = step(&format!("part-{}", index + 1));
             client.submit(upload, false, "assets.create").await?;
         }

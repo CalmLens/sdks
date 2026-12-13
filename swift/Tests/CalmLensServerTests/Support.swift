@@ -191,8 +191,8 @@ func dispatch(_ client: CalmLensServerClient, _ operation: String, _ args: JSONV
       : try await client.assets.classify(source, options, requestOptions: requestOptions)
     return returned(asset)
   case "assets.createBundle":
-    let parts = try (args.removeValue(forKey: "parts")?.array ?? []).map { part -> BundlePart in
-      var fields = part.object ?? [:]
+    let subAssets = try (args.removeValue(forKey: "subAssets")?.array ?? []).map { subAsset -> BundleSubAsset in
+      var fields = subAsset.object ?? [:]
       let source: UploadSource
       if let url = fields.removeValue(forKey: "url") {
         source = .url(url.string ?? "")
@@ -201,10 +201,10 @@ func dispatch(_ client: CalmLensServerClient, _ operation: String, _ args: JSONV
       } else {
         throw CalmLensError.argument("Supply exactly one of content, part, or url", code: ErrorCodes.uploadPayloadInvalid)
       }
-      return BundlePart(source, try decodeOptions(AssetsCreateOptions.self, fields))
+      return BundleSubAsset(source, try decodeOptions(AssetsCreateOptions.self, fields))
     }
     return returned(
-      try await client.assets.createBundle(try decodeOptions(AssetsCreateOptions.self, args), parts: parts, requestOptions: requestOptions))
+      try await client.assets.createBundle(try decodeOptions(AssetsCreateOptions.self, args), subAssets: subAssets, requestOptions: requestOptions))
   case "assets.uploadPart":
     let assetId = try take(&args, "assetId")
     let part = args["part"] ?? .null

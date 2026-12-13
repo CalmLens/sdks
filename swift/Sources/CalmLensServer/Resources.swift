@@ -117,10 +117,10 @@ public enum UploadSource: Sendable {
   case url(String)
 }
 
-/// One part of ``CalmLensServerClient/Assets/createBundle(_:parts:requestOptions:)``: content or a
-/// URL, with its own fields. A part takes its bundle's folder and visibility and has no `externalId`
+/// One sub-asset of ``CalmLensServerClient/Assets/createBundle(_:subAssets:requestOptions:)``: content or a
+/// URL, with its own fields. A sub-asset takes its bundle's folder and visibility and has no `externalId`
 /// of its own, so it leaves those unset.
-public struct BundlePart: Sendable {
+public struct BundleSubAsset: Sendable {
   public var source: UploadSource
   public var options: AssetsCreateOptions
 
@@ -193,10 +193,10 @@ extension CalmLensServerClient.Assets {
   }
 
   /// Opens a bundle, when `options.type` is ``AssetsCreateOptions/AssetsCreateOptionsType/bundle``:
-  /// an asset with no content of its own whose parts CalmLens moderates together, giving the bundle
-  /// one decision. Upload each part with `parentId` set to the bundle's ID, then complete it with
+  /// an asset with no content of its own whose sub-assets CalmLens moderates together, giving the bundle
+  /// one decision. Upload each sub-asset with `parentId` set to the bundle's ID, then complete it with
   /// ``completeBundle(_:requestOptions:)``, or do all three with
-  /// ``createBundle(_:parts:requestOptions:)``. A bundle not completed within an hour expires.
+  /// ``createBundle(_:subAssets:requestOptions:)``. A bundle not completed within an hour expires.
   public func create(_ options: AssetsCreateOptions, requestOptions: RequestOptions = .init()) async throws -> Asset {
     try await client.call("assets.create", requestOptions) { requestOptions in
       guard options.type != nil else {
@@ -211,20 +211,20 @@ extension CalmLensServerClient.Assets {
     }
   }
 
-  /// Creates a bundle, uploads each of `parts` in order as one of its parts and completes it, so
-  /// CalmLens moderates the parts together and gives the bundle one decision. `options` are the
+  /// Creates a bundle, uploads each of `subAssets` in order as one of its sub-assets and completes it, so
+  /// CalmLens moderates the sub-assets together and gives the bundle one decision. `options` are the
   /// bundle's own fields, as ``create(_:requestOptions:)`` takes them. Returns the completed bundle,
-  /// still `pending`; its parts are its children (``listChildren(_:_:requestOptions:)``). A failed
+  /// still `pending`; its sub-assets are its children (``listChildren(_:_:requestOptions:)``). A failed
   /// step throws and sends nothing more, leaving the bundle open until it expires an hour after it
   /// was created. With an ``RequestOptions/idempotencyKey``, the steps send `<key>:bundle`,
   /// `<key>:part-<n>` (from 1) and `<key>:complete`, so the whole call can be retried safely;
   /// otherwise each step generates its own.
-  /// - Parameter parts: 1 to 20 parts, uploaded in order.
-  public func createBundle(_ options: AssetsCreateOptions, parts: [BundlePart], requestOptions: RequestOptions = .init()) async throws -> Asset {
+  /// - Parameter subAssets: 1 to 20 sub-assets, uploaded in order.
+  public func createBundle(_ options: AssetsCreateOptions, subAssets: [BundleSubAsset], requestOptions: RequestOptions = .init()) async throws -> Asset {
     try await client.call("assets.createBundle", requestOptions) { requestOptions in
-      guard !parts.isEmpty else { throw CalmLensError.argument("parts must list at least one part") }
-      for part in parts {
-        if case .part = part.source { throw CalmLensError.argument("A bundle part is content or a URL, not an upload in parts") }
+      guard !subAssets.isEmpty else { throw CalmLensError.argument("subAssets must list at least one sub-asset") }
+      for subAsset in subAssets {
+        if case .part = subAsset.source { throw CalmLensError.argument("A bundle sub-asset is content or a URL, not an upload in parts") }
       }
       let key = requestOptions.idempotencyKey
       func step(_ suffix: String) -> RequestOptions {
@@ -237,11 +237,11 @@ extension CalmLensServerClient.Assets {
       bundleOptions.parentId = nil
       bundleOptions.overwrite = nil
       let bundle = try await ClientCore.$operation.withValue("assets.create") { try await create(bundleOptions, requestOptions: step("bundle")) }
-      for (index, part) in parts.enumerated() {
-        var partFields = try fields(part.options)
-        partFields["parentId"] = .string(bundle.id)
+      for (index, subAsset) in subAssets.enumerated() {
+        var subAssetFields = try fields(subAsset.options)
+        subAssetFields["parentId"] = .string(bundle.id)
         _ = try await ClientCore.$operation.withValue("assets.create") {
-          try await submit(part.source, partFields, requestOptions: step("part-\(index + 1)"), wait: false)
+          try await submit(subAsset.source, subAssetFields, requestOptions: step("part-\(index + 1)"), wait: false)
         }
       }
       return try await ClientCore.$operation.withValue("assets.completeBundle") {

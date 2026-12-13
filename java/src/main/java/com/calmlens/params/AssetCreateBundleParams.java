@@ -7,12 +7,12 @@ import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 /**
- * Options for {@code assets().createBundle}: the bundle's own fields and its parts, uploaded in
+ * Options for {@code assets().createBundle}: the bundle's own fields and its sub-assets, uploaded in
  * order.
  */
 public final class AssetCreateBundleParams extends ApiParams {
   @Required private final @Nullable String name;
-  @Required private final @Nullable List<BundlePartParams> parts;
+  @Required private final @Nullable List<BundleSubAssetParams> subAssets;
   private final @Nullable Visibility visibility;
   private final @Nullable ProcessingOptionsParams processingOptions;
   private final @Nullable List<MetadataItemParams> metadata;
@@ -27,7 +27,7 @@ public final class AssetCreateBundleParams extends ApiParams {
   private AssetCreateBundleParams(Builder builder) {
     super(builder);
     this.name = builder.name;
-    this.parts = builder.parts;
+    this.subAssets = builder.subAssets;
     this.visibility = builder.visibility;
     this.processingOptions = builder.processingOptions;
     this.metadata = builder.metadata;
@@ -46,10 +46,10 @@ public final class AssetCreateBundleParams extends ApiParams {
   /** @return the bundle's name; empty when unset */
   public java.util.Optional<String> getName() { return java.util.Optional.ofNullable(name); }
 
-  /** @return the parts, uploaded in order: 1 to 20 of them; empty when unset */
-  public java.util.Optional<List<BundlePartParams>> getParts() { return java.util.Optional.ofNullable(parts); }
+  /** @return the sub-assets, uploaded in order: 1 to 20 of them; empty when unset */
+  public java.util.Optional<List<BundleSubAssetParams>> getSubAssets() { return java.util.Optional.ofNullable(subAssets); }
 
-  /** @return the CDN visibility of the bundle and its parts; empty when unset */
+  /** @return the CDN visibility of the bundle and its sub-assets; empty when unset */
   public java.util.Optional<Visibility> getVisibility() { return java.util.Optional.ofNullable(visibility); }
 
   /** @return processing options; empty when unset */
@@ -61,7 +61,7 @@ public final class AssetCreateBundleParams extends ApiParams {
   /** @return tags for the bundle; empty when unset */
   public java.util.Optional<List<String>> getTags() { return java.util.Optional.ofNullable(tags); }
 
-  /** @return your identifier for who wrote the content, which parts without their own take; empty when unset */
+  /** @return your identifier for who wrote the content, which sub-assets without their own take; empty when unset */
   public java.util.Optional<String> getAuthorId() { return java.util.Optional.ofNullable(authorId); }
 
   /** @return earlier posts in the conversation, oldest first; empty when unset */
@@ -73,7 +73,7 @@ public final class AssetCreateBundleParams extends ApiParams {
   /** @return your URL for the bundle; empty when unset */
   public java.util.Optional<String> getExternalUrl() { return java.util.Optional.ofNullable(externalUrl); }
 
-  /** @return the folder of the bundle and its parts: empty when unset; a cleared option is sent as null (see {@link #isCleared(String)}) */
+  /** @return the folder of the bundle and its sub-assets: empty when unset; a cleared option is sent as null (see {@link #isCleared(String)}) */
   public java.util.Optional<String> getFolderId() { return java.util.Optional.ofNullable(folderId == null ? null : folderId.get()); }
 
   /** @return the uploader to apply; empty when unset */
@@ -88,7 +88,7 @@ public final class AssetCreateBundleParams extends ApiParams {
   /** Builds {@link AssetCreateBundleParams}. */
   public static final class Builder extends ApiParams.Builder<Builder> {
     private @Nullable String name;
-    private @Nullable List<BundlePartParams> parts;
+    private @Nullable List<BundleSubAssetParams> subAssets;
     private @Nullable Visibility visibility;
     private @Nullable ProcessingOptionsParams processingOptions;
     private @Nullable List<MetadataItemParams> metadata;
@@ -109,13 +109,13 @@ public final class AssetCreateBundleParams extends ApiParams {
     public Builder setName(@Nullable String value) { this.name = value; return this; }
 
     /**
-     * @param value the parts, uploaded in order: 1 to 20 of them
+     * @param value the sub-assets, uploaded in order: 1 to 20 of them
      * @return this builder
      */
-    public Builder setParts(@Nullable List<BundlePartParams> value) { this.parts = value == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(value)); return this; }
+    public Builder setSubAssets(@Nullable List<BundleSubAssetParams> value) { this.subAssets = value == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(value)); return this; }
 
     /**
-     * @param value the CDN visibility of the bundle and its parts; null unsets it
+     * @param value the CDN visibility of the bundle and its sub-assets; null unsets it
      * @return this builder
      */
     public Builder setVisibility(@Nullable Visibility value) { this.visibility = value; return this; }
@@ -139,7 +139,7 @@ public final class AssetCreateBundleParams extends ApiParams {
     public Builder setTags(@Nullable List<String> value) { this.tags = value == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(value)); return this; }
 
     /**
-     * @param value your identifier for who wrote the content, which parts without their own take; null unsets it
+     * @param value your identifier for who wrote the content, which sub-assets without their own take; null unsets it
      * @return this builder
      */
     public Builder setAuthorId(@Nullable String value) { this.authorId = value; return this; }
@@ -163,7 +163,7 @@ public final class AssetCreateBundleParams extends ApiParams {
     public Builder setExternalUrl(@Nullable String value) { this.externalUrl = value; return this; }
 
     /**
-     * @param value the folder of the bundle and its parts; null unsets it
+     * @param value the folder of the bundle and its sub-assets; null unsets it
      * @return this builder
      */
     public Builder setFolderId(@Nullable String value) { this.folderId = value == null ? null : Patch.value(value); return this; }

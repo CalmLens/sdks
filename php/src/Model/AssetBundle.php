@@ -7,7 +7,7 @@ namespace CalmLens\Model;
 use CalmLens\CalmLensObject;
 
 /**
- * A bundle's state: `open` while it takes parts, `completed` once `assets->completeBundle` closed it
+ * A bundle's state: `open` while it takes sub-assets, `completed` once `assets->completeBundle` closed it
  * for its decision, or `expired` when it wasn't completed in time.
  *
  * @property-read self::STATUS_* $status

@@ -74,7 +74,7 @@ public final class TextClassifyParams extends ApiParams {
   /** @return whether the text is a new version of the asset holding {@code externalId}; empty when unset */
   public java.util.Optional<Boolean> getOverwrite() { return java.util.Optional.ofNullable(overwrite); }
 
-  /** @return an open bundle (an asset created with {@code type} {@code bundle}) to add the upload to as one of its parts; empty when unset */
+  /** @return an open bundle (an asset created with {@code type} {@code bundle}) to add the upload to as one of its sub-assets; empty when unset */
   public java.util.Optional<String> getParentId() { return java.util.Optional.ofNullable(parentId); }
 
   /** @return your URL for the asset; empty when unset */
@@ -176,7 +176,7 @@ public final class TextClassifyParams extends ApiParams {
 
     /**
      * Adds the upload to an open bundle (an asset created with {@code type} {@code bundle}) as one
-     * of its parts. A part takes the bundle's folder and visibility, and the bundle's author unless
+     * of its sub-assets. A sub-asset takes the bundle's folder and visibility, and the bundle's author unless
      * it names its own; it can't set {@code externalId}, {@code overwrite}, {@code folderId} or
      * {@code visibility}. It is decided with the bundle once the bundle is completed with {@code
      * assets().completeBundle}.

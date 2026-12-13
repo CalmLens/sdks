@@ -38,7 +38,7 @@ public final class UploadTokenSignParams extends ApiParams {
   public java.util.Optional<String> getAuthorId() { return java.util.Optional.ofNullable(authorId); }
 
   /**
-   * @return an open bundle the upload joins as one of its parts; must not be empty; empty when
+   * @return an open bundle the upload joins as one of its sub-assets; must not be empty; empty when
    *     unset
    */
   public java.util.Optional<String> getParentId() { return java.util.Optional.ofNullable(parentId); }
@@ -76,8 +76,8 @@ public final class UploadTokenSignParams extends ApiParams {
     public Builder setAuthorId(@Nullable String value) { this.authorId = value; return this; }
 
     /**
-     * An open bundle the upload joins as one of its parts. Create the bundle on your server with
-     * {@code assets().create} and type {@code bundle}, sign a token for each part, and complete the
+     * An open bundle the upload joins as one of its sub-assets. Create the bundle on your server with
+     * {@code assets().create} and type {@code bundle}, sign a token for each sub-asset, and complete the
      * bundle with {@code assets().completeBundle} once the browser has uploaded them.
      *
      * @param value the bundle's ID; must not be empty; null unsets it

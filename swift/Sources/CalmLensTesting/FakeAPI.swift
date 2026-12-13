@@ -244,13 +244,13 @@ final class FakeAPI: @unchecked Sendable {
   static let embedHTML = #"<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Embed</title></head><body></body></html>"#
   static let minPart = 5 * 1024 * 1024
   static let maxParts = 10_000
-  /// Like the API (`MAX_BUNDLE_PARTS`): a bundle takes at most this many parts.
-  static let maxBundleParts = 20
+  /// Like the API (`MAX_BUNDLE_SUB_ASSETS`): a bundle takes at most this many sub-assets.
+  static let maxBundleSubAssets = 20
   /// Like the API (`BUNDLE_OPEN_MS`): a bundle expires this many milliseconds after it is created
   /// unless it is completed. The mock doesn't expire bundles: they stay open until completed.
   static let bundleOpenMs = 3_600_000
   /// The fields an upload joining a bundle may not set, checked in this order.
-  static let bundlePartFieldsNotAllowed = ["externalId", "overwrite", "folderId", "visibility"]
+  static let bundleSubAssetFieldsNotAllowed = ["externalId", "overwrite", "folderId", "visibility"]
   /// The ThumbHash the mock gives every processed asset's preview.
   static let thumbhash = "1QcSHQRnh493V4dIh4eXh1h4kJUI"
   static var noRendering: [(String, J)] { [("rendered", .null), ("hls", .null), ("captions", .null), ("preview", .null)] }
@@ -493,10 +493,10 @@ final class FakeAPI: @unchecked Sendable {
     let fields: J = ["name": J(name), "uploaderId": J(uploaderId), "contentType": J(type)]
     if let claims, claims.has("x") { fields["externalId"] = claims["x"] }
     if let claims, claims.has("a") { fields["authorId"] = claims["a"] }
-    // Like the API, the token's bundle (claim `p`) takes the upload as one of its parts, queued.
+    // Like the API, the token's bundle (claim `p`) takes the upload as one of its sub-assets, queued.
     if let claims, claims.has("p") {
       fields["parentId"] = claims["p"]
-      try checkBundlePart(fields.slice(["parentId", "externalId"]))
+      try checkBundleSubAsset(fields.slice(["parentId", "externalId"]))
       queue = true
     }
     let asset = try createWhole(try applyUploader(fields, data), data, queue)

@@ -1673,9 +1673,9 @@ public final class CalmLensServerClient implements AutoCloseable {
     if (options == null) throw payloadError("Either file content, URL, or multipart part is required");
     JsonObject o = encode(options);
     if (options.getType().isPresent()) {
-      // An open bundle has no content of its own: its parts are uploaded next, with its ID as parentId.
+      // An open bundle has no content of its own: its sub-assets are uploaded next, with its ID as parentId.
       if (List.of("content", "part", "url").stream().anyMatch(k -> o.has(k) && !o.get(k).isJsonNull()))
-        throw argument("A bundle has no content, part or url: upload its parts with its ID as their parentId");
+        throw argument("A bundle has no content, part or url: upload its sub-assets with its ID as their parentId");
       JsonObject query = new JsonObject();
       query.addProperty("wait", wait);
       Transport.Body body = Transport.Body.ofBytes(Json.write(withExtras(o, extraBody)).getBytes(StandardCharsets.UTF_8));
@@ -2425,10 +2425,10 @@ public final class CalmLensServerClient implements AutoCloseable {
     }
 
     /**
-     * Completes an open bundle: it takes no more parts, and CalmLens moderates its parts together
+     * Completes an open bundle: it takes no more sub-assets, and CalmLens moderates its sub-assets together
      * and gives the bundle one decision. Returns the bundle, still pending: wait for its decision
      * with {@link #waitForDecision(String)} or its decision event. Refused with {@link
-     * ErrorCodes#BUNDLE_EMPTY} before any part is uploaded, and {@link ErrorCodes#BUNDLE_CLOSED} once
+     * ErrorCodes#BUNDLE_EMPTY} before any sub-asset is uploaded, and {@link ErrorCodes#BUNDLE_CLOSED} once
      * it was completed or expired.
      *
      * @param assetId the bundle
@@ -2447,13 +2447,13 @@ public final class CalmLensServerClient implements AutoCloseable {
     }
 
     /**
-     * Creates a bundle, uploads each of its parts in order with the bundle as their {@code
-     * parentId}, and completes it, so CalmLens moderates the parts together and gives the bundle
-     * one decision. Returns the completed bundle, still pending; its parts are its children ({@link
+     * Creates a bundle, uploads each of its sub-assets in order with the bundle as their {@code
+     * parentId}, and completes it, so CalmLens moderates the sub-assets together and gives the bundle
+     * one decision. Returns the completed bundle, still pending; its sub-assets are its children ({@link
      * #listChildren(String)}). A failed step throws its error and sends nothing more, leaving the
      * bundle open until it expires an hour after it was created.
      *
-     * @param params the bundle's own fields and its parts
+     * @param params the bundle's own fields and its sub-assets
      * @return the completed bundle
      */
     public Asset createBundle(AssetCreateBundleParams params) { return createBundle(params, null); }
@@ -2464,15 +2464,15 @@ public final class CalmLensServerClient implements AutoCloseable {
      * <key>:complete}), so the whole call can be retried safely; without one, each step gets its
      * own.
      *
-     * @param params the bundle's own fields and its parts
+     * @param params the bundle's own fields and its sub-assets
      * @param requestOptions an idempotency key, deadlines, retries and headers for this call
      * @return the completed bundle
      */
     public Asset createBundle(AssetCreateBundleParams params, @Nullable RequestOptions requestOptions) {
       if (params == null) throw argument("Params are required");
-      List<BundlePartParams> parts = params.getParts().orElse(List.of());
-      if (parts.isEmpty()) throw argument("parts must list at least one part");
-      for (BundlePartParams part : parts) if (part == null) throw argument("parts must not hold null");
+      List<BundleSubAssetParams> subAssets = params.getSubAssets().orElse(List.of());
+      if (subAssets.isEmpty()) throw argument("subAssets must list at least one sub-asset");
+      for (BundleSubAssetParams subAsset : subAssets) if (subAsset == null) throw argument("subAssets must not hold null");
       String key = key(requestOptions);
       // The call's settings and deadline cover every step; each step carries its own key.
       CalmLensServerClient c = with(requestOptions == null ? null : requestOptions.toBuilder().setIdempotencyKey(null).build(), "assets.createBundle");
@@ -2491,21 +2491,21 @@ public final class CalmLensServerClient implements AutoCloseable {
           .putAllExtraParam(params.getExtraParams());
       if (params.isCleared("folderId")) bundle.clearFolderId();
       Asset created = c.with(null, "assets.create").submit(bundle.build(), false, key == null ? null : key + ":bundle");
-      for (int i = 0; i < parts.size(); i++) {
-        BundlePartParams part = parts.get(i);
-        String name = part.getName().orElseGet(() -> part.getContent().flatMap(Content::getFile)
+      for (int i = 0; i < subAssets.size(); i++) {
+        BundleSubAssetParams subAsset = subAssets.get(i);
+        String name = subAsset.getName().orElseGet(() -> subAsset.getContent().flatMap(Content::getFile)
             .map(file -> file.getFileName() == null ? null : file.getFileName().toString()).orElse(null));
         AssetCreateParams upload = AssetCreateParams.builder().setName(name)
-            .setContent(part.getContent().orElse(null))
-            .setUrl(part.getUrl().orElse(null))
-            .setProcessingOptions(part.getProcessingOptions().orElse(null))
-            .setMetadata(part.getMetadata().orElse(null))
-            .setTags(part.getTags().orElse(null))
-            .setAuthorId(part.getAuthorId().orElse(null))
-            .setContext(part.getContext().orElse(null))
-            .setExternalUrl(part.getExternalUrl().orElse(null))
+            .setContent(subAsset.getContent().orElse(null))
+            .setUrl(subAsset.getUrl().orElse(null))
+            .setProcessingOptions(subAsset.getProcessingOptions().orElse(null))
+            .setMetadata(subAsset.getMetadata().orElse(null))
+            .setTags(subAsset.getTags().orElse(null))
+            .setAuthorId(subAsset.getAuthorId().orElse(null))
+            .setContext(subAsset.getContext().orElse(null))
+            .setExternalUrl(subAsset.getExternalUrl().orElse(null))
             .setParentId(created.getId())
-            .putAllExtraParam(part.getExtraParams())
+            .putAllExtraParam(subAsset.getExtraParams())
             .build();
         c.with(null, "assets.create").submit(upload, false, key == null ? null : key + ":part-" + (i + 1));
       }

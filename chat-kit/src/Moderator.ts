@@ -216,7 +216,7 @@ export class Moderator {
   }
 
   /**
-   * Moderates a message with images (with or without text) as one CalmLens bundle, so all parts
+   * Moderates a message with images (with or without text) as one CalmLens bundle, so all sub-assets
    * are checked together and decided as one unit.
    */
   async #moderateBundle(
@@ -269,10 +269,10 @@ export class Moderator {
     }
 
     const author = bundle.author;
-    let textPartId: string | undefined;
+    let textSubAssetId: string | undefined;
 
     if (!duplicate) {
-      const [textPart] = await Promise.all([
+      const [textSubAsset] = await Promise.all([
         text
           ? this.#client.assets.create(
               {
@@ -280,7 +280,7 @@ export class Moderator {
                 parentId: bundle.id,
                 authorId: message.authorId,
                 content: { plainText: text, type: "text/plain" },
-                // Later messages read this part as context, which needs its text kept.
+                // Later messages read this sub-asset as context, which needs its text kept.
                 ...(this.#settings.contextMessages > 0 && {
                   processingOptions: { retainContent: true },
                 }),
@@ -300,7 +300,7 @@ export class Moderator {
           ),
         ),
       ]);
-      textPartId = textPart?.id;
+      textSubAssetId = textSubAsset?.id;
       bundle = await this.#client.assets.completeBundle({ assetId: bundle.id }, requestOptions());
     }
 
@@ -314,12 +314,12 @@ export class Moderator {
     return {
       // Only the upload response carries the author's status; keep it if waitForDecision omits it.
       asset: settled.author || !author ? settled : { ...settled, author },
-      memoryAssetId: textPartId,
+      memoryAssetId: textSubAssetId,
     };
   }
 
   /**
-   * Uploads one part. A message checked before, such as one a platform delivers twice, already
+   * Uploads one sub-asset. A message checked before, such as one a platform delivers twice, already
    * has its asset: its decision is reused rather than failing on the duplicate external ID.
    */
   async #submit(

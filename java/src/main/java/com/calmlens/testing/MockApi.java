@@ -1128,7 +1128,7 @@ final class MockApi {
     fields.addProperty("uploaderId", uploaderId);
     if (claims != null && str(claims, "x") != null) fields.addProperty("externalId", str(claims, "x"));
     if (claims != null && str(claims, "a") != null) fields.addProperty("authorId", str(claims, "a"));
-    // Like the API, the upload joins the bundle its token names as one of its parts.
+    // Like the API, the upload joins the bundle its token names as one of its sub-assets.
     if (claims != null && str(claims, "p") != null) fields.addProperty("parentId", str(claims, "p"));
     JsonObject query = new JsonObject();
     query.addProperty("wait", !queue);
@@ -1222,9 +1222,9 @@ final class MockApi {
     boolean isBundle = typeValue != null && !typeValue.isJsonNull();
     if (isBundle && !(typeValue instanceof JsonPrimitive bundleType && bundleType.isString() && bundleType.getAsString().equals("bundle")))
       throw Failure.validation("validation/invalid-value", "type", typeValue);
-    // Like the API, a bundle can't be a part of another.
+    // Like the API, a bundle can't be a sub-asset of another.
     if (isBundle && str(body, "parentId") != null)
-      throw new Failure(ErrorCodes.BUNDLE_NESTED, 400, "A bundle can't be a part of another bundle. Upload its parts to the one bundle.", null);
+      throw new Failure(ErrorCodes.BUNDLE_NESTED, 400, "A bundle can't be a sub-asset of another bundle. Upload its sub-assets to the one bundle.", null);
     JsonObject o = body;
     JsonObject t = q;
     boolean multipart = upload.equals("part");
@@ -1287,12 +1287,12 @@ final class MockApi {
       Long uploadSize = !rawUpload ? null : multipart && declaredTotal != null ? Long.valueOf(declaredTotal.getAsLong()) : Long.valueOf(size);
       o = withUploader(o, rawUpload ? mime : null, uploadSize);
     }
-    boolean isPart = !isBundle && str(o, "parentId") != null;
-    if (isPart) o = asBundlePart(sent, o);
+    boolean isSubAsset = !isBundle && str(o, "parentId") != null;
+    if (isSubAsset) o = asBundleSubAsset(sent, o);
     String kind = isBundle ? "bundle" : served != null ? assetType(served.type()) : url != null ? urlAssetType(url) : assetType(mime);
     // wait=false queues the upload; the SDKs send wait=true to wait for the decision.
-    // A bundle waits until it is completed, and its parts are always queued: their bundle answers for them.
-    boolean queue = isBundle || isPart || isFalse(q, "wait"), last = !multipart || bool(t, "isFinal");
+    // A bundle waits until it is completed, and its sub-assets are always queued: their bundle answers for them.
+    boolean queue = isBundle || isSubAsset || isFalse(q, "wait"), last = !multipart || bool(t, "isFinal");
     if (multipart) {
       // In the API's order: a declared total first, then a single final part as the whole upload,
       // then the part itself (5 MiB unless it is the last).
@@ -1337,7 +1337,7 @@ final class MockApi {
     String id = createId("asset");
     asset.addProperty("id", id);
     asset.addProperty("projectId", projectId);
-    asset.add("parentId", nullable(isPart ? str(o, "parentId") : null));
+    asset.add("parentId", nullable(isSubAsset ? str(o, "parentId") : null));
     asset.add("parentPages", new JsonArray());
     asset.add("folderId", nullable(str(o, "folderId")));
     asset.add("uploaderId", nullable(str(o, "uploaderId")));
@@ -1532,69 +1532,69 @@ final class MockApi {
         EventFact.of("file-format", str(uploaded.getAsJsonObject("content"), "format"), null)));
   }
 
-  /** How long a bundle stays open for parts before it expires, as the API's {@code BUNDLE_OPEN_MS}; the mock never expires one. */
+  /** How long a bundle stays open for sub-assets before it expires, as the API's {@code BUNDLE_OPEN_MS}; the mock never expires one. */
   static final long BUNDLE_OPEN_MS = 3_600_000L;
-  /** The most parts a bundle takes, as the API's {@code MAX_BUNDLE_PARTS}. */
-  static final int MAX_BUNDLE_PARTS = 20;
+  /** The most sub-assets a bundle takes, as the API's {@code MAX_BUNDLE_SUB_ASSETS}. */
+  static final int MAX_BUNDLE_SUB_ASSETS = 20;
 
   /**
    * An upload joining the open bundle its {@code parentId} names, as the API takes one (Bundles.ts,
-   * resolveBundleForPart, and privatePostUploadAsset.ts): one of the project's bundles, still open,
-   * with room for another part; the fields the upload sent ({@code sent}) may not set its external
-   * ID, overwrite, folder or visibility. The part takes the bundle's folder and visibility, and its
+   * resolveBundleForSubAsset, and privatePostUploadAsset.ts): one of the project's bundles, still open,
+   * with room for another sub-asset; the fields the upload sent ({@code sent}) may not set its external
+   * ID, overwrite, folder or visibility. The sub-asset takes the bundle's folder and visibility, and its
    * author unless it names its own.
    */
-  private JsonObject asBundlePart(JsonObject sent, JsonObject fields) throws Failure {
+  private JsonObject asBundleSubAsset(JsonObject sent, JsonObject fields) throws Failure {
     String parentId = str(fields, "parentId");
     JsonObject bundle = storage.assets.get(parentId);
     if (bundle == null || !projectId.equals(str(bundle, "projectId")) || isTrashed(bundle))
       throw new Failure(ErrorCodes.ASSET_NOT_FOUND, 404, "Asset not found", Map.of("assetId", parentId));
     checkOpenBundle(bundle);
-    if (bundleParts(bundle) >= MAX_BUNDLE_PARTS)
-      throw new Failure(ErrorCodes.BUNDLE_TOO_MANY_PARTS, 409, "The bundle already has the most parts a bundle takes (`details.limit`). Complete it,"
-          + " or split the content into several bundles.", Map.of("limit", MAX_BUNDLE_PARTS));
+    if (bundleSubAssets(bundle) >= MAX_BUNDLE_SUB_ASSETS)
+      throw new Failure(ErrorCodes.BUNDLE_TOO_MANY_SUB_ASSETS, 409, "The bundle already has the most sub-assets a bundle takes (`details.limit`). Complete it,"
+          + " or split the content into several bundles.", Map.of("limit", MAX_BUNDLE_SUB_ASSETS));
     for (String field : List.of("externalId", "overwrite", "folderId", "visibility")) {
       JsonElement value = sent.get(field);
       if (value != null && !value.isJsonNull() && !(value instanceof JsonPrimitive flag && flag.isBoolean() && !flag.getAsBoolean()))
-        throw new Failure(ErrorCodes.BUNDLE_PART_FIELD_NOT_ALLOWED, 400, "A bundle's part can't have this field (`details.field`): a part is"
+        throw new Failure(ErrorCodes.BUNDLE_SUB_ASSET_FIELD_NOT_ALLOWED, 400, "A bundle's sub-asset can't have this field (`details.field`): a sub-asset is"
             + " reached through its bundle, and takes the bundle's folder and visibility. Set it on the bundle instead.", Map.of("field", field));
     }
-    JsonObject part = fields.deepCopy();
-    part.add("folderId", bundle.get("folderId").deepCopy());
-    part.add("visibility", bundle.get("visibility").deepCopy());
-    if (str(part, "authorId") == null) part.add("authorId", bundle.get("authorId").deepCopy());
-    return part;
+    JsonObject subAsset = fields.deepCopy();
+    subAsset.add("folderId", bundle.get("folderId").deepCopy());
+    subAsset.add("visibility", bundle.get("visibility").deepCopy());
+    if (str(subAsset, "authorId") == null) subAsset.add("authorId", bundle.get("authorId").deepCopy());
+    return subAsset;
   }
 
   /** {@code bundle/not-a-bundle} unless {@code asset} is a bundle, and {@code bundle/closed} unless it is still open. */
   private static void checkOpenBundle(JsonObject asset) throws Failure {
     if (!"bundle".equals(str(asset, "type")))
-      throw new Failure(ErrorCodes.BUNDLE_NOT_A_BUNDLE, 409, "The `parentId` names an asset that isn't a bundle. Only bundles (`type: bundle`) take parts.", null);
+      throw new Failure(ErrorCodes.BUNDLE_NOT_A_BUNDLE, 409, "The `parentId` names an asset that isn't a bundle. Only bundles (`type: bundle`) take sub-assets.", null);
     String status = asset.get("bundle") instanceof JsonObject state ? str(state, "status") : null;
     if (!"open".equals(status)) {
       Map<String, Object> details = new LinkedHashMap<>();
       details.put("status", status);
       throw new Failure(ErrorCodes.BUNDLE_CLOSED, 409, "The bundle is no longer open: it was completed, or it expired because it wasn't completed"
-          + " in time. `details.status` says which. Create a new bundle for these parts.", details);
+          + " in time. `details.status` says which. Create a new bundle for these sub-assets.", details);
     }
   }
 
-  /** How many parts {@code bundle} has. */
-  private long bundleParts(JsonObject bundle) {
+  /** How many sub-assets {@code bundle} has. */
+  private long bundleSubAssets(JsonObject bundle) {
     String id = str(bundle, "id");
     return projectAssets().stream().filter(asset -> id.equals(str(asset, "parentId"))).count();
   }
 
   /**
    * {@code POST /assets/:assetId/complete}, as the API completes a bundle (Bundles.ts,
-   * completeBundle): one that is still open and has a part. It takes no more parts and is {@code
+   * completeBundle): one that is still open and has a sub-asset. It takes no more sub-assets and is {@code
    * processing} until its decision; the mock decides it as any processing asset, with {@code
    * completeProcessing}.
    */
   private JsonObject completeBundle(JsonObject bundle, long now) throws Failure {
     checkOpenBundle(bundle);
-    if (bundleParts(bundle) == 0)
-      throw new Failure(ErrorCodes.BUNDLE_EMPTY, 409, "The bundle has no parts. Upload at least one part with its `parentId` before completing it.", null);
+    if (bundleSubAssets(bundle) == 0)
+      throw new Failure(ErrorCodes.BUNDLE_EMPTY, 409, "The bundle has no sub-assets. Upload at least one sub-asset with its `parentId` before completing it.", null);
     requireGrant("assets:create", str(bundle, "folderId"));
     bundle.getAsJsonObject("bundle").addProperty("status", "completed");
     bundle.addProperty("updatedAt", now);

@@ -97,7 +97,7 @@ public final class AssetCreateParams extends ApiParams {
   /** @return whether the upload is a new version of the asset holding {@code externalId}; empty when unset */
   public java.util.Optional<Boolean> getOverwrite() { return java.util.Optional.ofNullable(overwrite); }
 
-  /** @return an open bundle (an asset created with {@code type} {@code bundle}) to add the upload to as one of its parts; empty when unset */
+  /** @return an open bundle (an asset created with {@code type} {@code bundle}) to add the upload to as one of its sub-assets; empty when unset */
   public java.util.Optional<String> getParentId() { return java.util.Optional.ofNullable(parentId); }
 
   /** @return your URL for the asset; empty when unset */
@@ -147,7 +147,7 @@ public final class AssetCreateParams extends ApiParams {
 
     /**
      * Creates an open bundle ({@link AssetCreateType#BUNDLE}), which has no content of its own and
-     * is sent without content, part or url. Upload its parts with {@link #setParentId(String)} set
+     * is sent without content, part or url. Upload its sub-assets with {@link #setParentId(String)} set
      * to its ID, then complete it with {@code assets().completeBundle}; {@code assets().createBundle}
      * does all three. A bundle not completed within an hour expires.
      *
@@ -236,7 +236,7 @@ public final class AssetCreateParams extends ApiParams {
 
     /**
      * Adds the upload to an open bundle (an asset created with {@code type} {@code bundle}) as one
-     * of its parts. A part takes the bundle's folder and visibility, and the bundle's author unless
+     * of its sub-assets. A sub-asset takes the bundle's folder and visibility, and the bundle's author unless
      * it names its own; it can't set {@code externalId}, {@code overwrite}, {@code folderId} or
      * {@code visibility}. It is decided with the bundle once the bundle is completed with {@code
      * assets().completeBundle}.

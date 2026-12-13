@@ -17,7 +17,7 @@ public enum AssetFailureReason implements ApiEnum {
   UPLOADS_PAUSED("uploads-paused"),
   TOO_MANY_ITEMS("too-many-items"),
   WEBSITE_UNAVAILABLE("website-unavailable"),
-  /** The bundle wasn't completed in time; its parts were deleted. */
+  /** The bundle wasn't completed in time; its sub-assets were deleted. */
   BUNDLE_EXPIRED("bundle-expired"),
   PROCESSING_ERROR("processing-error"),
   /** A value this SDK version doesn't know. It can't be sent. */

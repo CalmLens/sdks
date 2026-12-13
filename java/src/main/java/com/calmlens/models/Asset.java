@@ -127,7 +127,7 @@ public final class Asset extends CalmLensObject {
   public Visibility getVisibility() { return required(visibility, "visibility"); }
 
   /**
-   * @return a bundle's state: whether it still takes parts, and until when; empty for every asset
+   * @return a bundle's state: whether it still takes sub-assets, and until when; empty for every asset
    *     that isn't a bundle
    */
   public Optional<AssetBundle> getBundle() { return Optional.ofNullable(bundle); }

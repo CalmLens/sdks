@@ -2290,7 +2290,7 @@ async fn receives_browser_uploads_through_an_uploader() {
     assert_eq!(error.code(), &ErrorCode::UploadTokenUsed);
 }
 
-/// A browser upload whose token names a bundle joins it as a part, taking the bundle's
+/// A browser upload whose token names a bundle joins it as a sub-asset, taking the bundle's
 /// visibility over the uploader's and waiting for the bundle's decision; a browser can't name a
 /// bundle its token doesn't.
 #[tokio::test]
@@ -2330,15 +2330,15 @@ async fn browser_uploads_join_the_bundle_their_token_names() {
         .upload_tokens()
         .sign(SignUploadToken::new(&photos).parent_id(&bundle.id))
         .unwrap();
-    let part = mock
+    let sub_asset = mock
         .receive_uploader_upload(png.upload_token(token.token))
         .await
         .unwrap();
     assert_eq!(
         (
-            part.parent_id.as_deref(),
-            &part.visibility,
-            &part.classification.moderation.decision
+            sub_asset.parent_id.as_deref(),
+            &sub_asset.visibility,
+            &sub_asset.classification.moderation.decision
         ),
         (Some(bundle.id.as_str()), &Visibility::Private, &None)
     );

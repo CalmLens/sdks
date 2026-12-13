@@ -26,17 +26,21 @@ const mockClient = ({ completeProcessing = true }: { completeProcessing?: boolea
       completeProcessing,
       moderate: async ({ asset, content }) => {
         if (asset.type === "bundle") {
-          const parts = (await databaseStorage.listAssets(asset.projectId)).filter(
-            (part) => part.parentId === asset.id,
+          const subAssets = (await databaseStorage.listAssets(asset.projectId)).filter(
+            (subAsset) => subAsset.parentId === asset.id,
           );
-          const decisions = parts.map((part) => part.classification.moderation.decision);
+          const decisions = subAssets.map(
+            (subAsset) => subAsset.classification.moderation.decision,
+          );
           if (decisions.some((decision) => decision === null)) return "pending";
           const strictest = decisions.reduce<Decision>((worst, next) => {
             const candidate = next as Decision;
             return STRICTNESS.indexOf(candidate) > STRICTNESS.indexOf(worst) ? candidate : worst;
           }, "allowed");
           const decision = mockDecision(strictest);
-          if (parts.some((part) => part.classification.moderation.pendingReview !== null)) {
+          if (
+            subAssets.some((subAsset) => subAsset.classification.moderation.pendingReview !== null)
+          ) {
             decision.pendingReview("sampled");
           }
           return decision;
@@ -176,7 +180,7 @@ describe("Moderator", () => {
     });
     const children = await client.assets.listChildren({ assetId: bundleId });
     expect(children.items).toHaveLength(3);
-    expect(children.items.map((part) => part.name).sort()).toEqual([
+    expect(children.items.map((subAsset) => subAsset.name).sort()).toEqual([
       "cat.png",
       "secret.png",
       "text",
@@ -185,7 +189,7 @@ describe("Moderator", () => {
     expect(client.callsTo("assets.waitForDecision").length).toBeGreaterThanOrEqual(1);
   });
 
-  test("bundles image-only messages with no text part", async () => {
+  test("bundles image-only messages with no text sub-asset", async () => {
     const client = mockClient();
     client.serveUrl("https://cdn.example/cat.png", { content: "a cat", type: "image/png" });
     const verdict = await moderator(client).moderate(
@@ -202,10 +206,10 @@ describe("Moderator", () => {
     expect(client.callsTo("assets.classify")).toHaveLength(0);
     expect(client.callsTo("assets.completeBundle")).toHaveLength(1);
     const children = await client.assets.listChildren({ assetId: verdict.assetIds[0]! });
-    expect(children.items.map((part) => part.name)).toEqual(["cat.png"]);
+    expect(children.items.map((subAsset) => subAsset.name)).toEqual(["cat.png"]);
   });
 
-  test("remembers a delivered bundle's text part as context for later messages", async () => {
+  test("remembers a delivered bundle's text sub-asset as context for later messages", async () => {
     const client = mockClient();
     client.serveUrl("https://cdn.example/cat.png", { content: "a cat", type: "image/png" });
     const chat = moderator(client);
@@ -218,13 +222,13 @@ describe("Moderator", () => {
       }),
     );
     const children = await client.assets.listChildren({ assetId: bundled.assetIds[0]! });
-    const textPart = children.items.find((part) => part.type === "plaintext-document");
-    expect(textPart).toBeDefined();
+    const textSubAsset = children.items.find((subAsset) => subAsset.type === "plaintext-document");
+    expect(textSubAsset).toBeDefined();
 
     await chat.moderate(message({ id: "m2", text: "cute" }));
     const [reply] = client.callsTo("text.classify");
     expect((reply?.body as Record<string, any> | undefined)?.context).toEqual({
-      items: [{ assetId: textPart!.id }],
+      items: [{ assetId: textSubAsset!.id }],
     });
   });
 

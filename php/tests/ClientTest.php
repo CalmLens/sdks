@@ -149,12 +149,12 @@ final class ClientTest extends TestCase
         yield [['type' => 'image', 'name' => 'x', 'content' => ['type' => 'text/plain', 'data' => 'a']], ErrorCodes::UPLOAD_PAYLOAD_INVALID];
     }
 
-    /** createBundle needs at least one part, each an array of upload options, before it creates anything. */
-    public function testCreateBundleRefusesMissingPartsBeforeSending(): void
+    /** createBundle needs at least one sub-asset, each an array of upload options, before it creates anything. */
+    public function testCreateBundleRefusesMissingSubAssetsBeforeSending(): void
     {
         $mock = new MockTransport();
-        foreach ([[], ['parts' => []], ['parts' => 'caption.txt'], ['parts' => ['a' => ['name' => 'a.txt']]], ['parts' => ['a.txt']]] as $parts) {
-            $this->error(SdkErrorCodes::INVALID_ARGUMENT, fn () => $mock->client()->assets->createBundle(['name' => 'Post'] + $parts));
+        foreach ([[], ['subAssets' => []], ['subAssets' => 'caption.txt'], ['subAssets' => ['a' => ['name' => 'a.txt']]], ['subAssets' => ['a.txt']]] as $subAssets) {
+            $this->error(SdkErrorCodes::INVALID_ARGUMENT, fn () => $mock->client()->assets->createBundle(['name' => 'Post'] + $subAssets));
         }
         self::assertSame([], $mock->requests());
     }

@@ -263,8 +263,8 @@ extension CalmLensServerClient.UploadTokens {
   ///   - expiresIn: whole seconds, 600 by default.
   ///   - externalId: the external ID the upload must carry.
   ///   - authorId: the author the upload is recorded for.
-  ///   - parentId: an open bundle the upload joins as one of its parts. Open the bundle with
-  ///     ``CalmLensServerClient/Assets/create(_:requestOptions:)``, sign a token for each part, and
+  ///   - parentId: an open bundle the upload joins as one of its sub-assets. Open the bundle with
+  ///     ``CalmLensServerClient/Assets/create(_:requestOptions:)``, sign a token for each sub-asset, and
   ///     complete it with ``CalmLensServerClient/Assets/completeBundle(_:requestOptions:)`` once the
   ///     browser has uploaded them.
   public func sign(

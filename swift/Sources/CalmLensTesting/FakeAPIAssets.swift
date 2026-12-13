@@ -365,7 +365,7 @@ extension FakeAPI {
   func createAsset(
     _ options: J, _ queue: Bool, url: String? = nil, data: Data? = nil, open: Bool = false, type: String? = nil, bundle: Bool = false
   ) throws -> J {
-    let options = options["parentId"].truthy ? asBundlePart(options) : options
+    let options = options["parentId"].truthy ? asBundleSubAsset(options) : options
     try checkUpload(options)
     if options["folderId"].truthy { try checkFolder(assetsIdText(options["folderId"])) }
     let (externalId, versionExternalId) = try resolveOverwriteExternalId(options)
@@ -507,8 +507,8 @@ extension FakeAPI {
     var queue = query["wait"].bool == false
     guard let upload = request.upload else {
       if request.json.has("type") { return try createBundle(request.json) }
-      // Like the API, a bundle's parts are always queued: their bundle answers for them.
-      if try checkBundlePart(request.json) { queue = true }
+      // Like the API, a bundle's sub-assets are always queued: their bundle answers for them.
+      if try checkBundleSubAsset(request.json) { queue = true }
       return try createFromJSON(request.json, queue)
     }
 
@@ -516,7 +516,7 @@ extension FakeAPI {
 
     try readCounts(query, ["partNumber", "sizeInBytes", "totalSizeInBytes"])
     let (options, bytes) = try formFields(request.body, request.contentType)
-    if try checkBundlePart(options) { queue = true }
+    if try checkBundleSubAsset(options) { queue = true }
     let fields = options.merging([("contentType", query["contentType"])])
     if upload == "content" {
       try checkDeclaredSize(query["sizeInBytes"], bytes)
@@ -529,7 +529,7 @@ extension FakeAPI {
   }
 
   /// `type: "bundle"` as the API creates one (privatePostUploadAsset.ts): an open bundle with no
-  /// content, queued until it is completed, that can't be a part of another.
+  /// content, queued until it is completed, that can't be a sub-asset of another.
   func createBundle(_ json: J) throws -> J {
     if json["type"].string != "bundle" { try invalid("validation/invalid-value", "type", json["type"]) }
     if !json["name"].isString { try invalid("validation/invalid-type", "name", MockValidation.at(json, "name")) }
@@ -537,12 +537,12 @@ extension FakeAPI {
     return try createAsset(applyUploader(json.except("type")), true, bundle: true)
   }
 
-  /// Whether an upload joins a bundle as one of its parts, as the API takes one (Bundles.ts,
-  /// `resolveBundleForPart`): the project's bundle `parentId` names, still open, with room for
-  /// another part; the fields the upload sent (`sent`) may not set its external ID, overwrite,
+  /// Whether an upload joins a bundle as one of its sub-assets, as the API takes one (Bundles.ts,
+  /// `resolveBundleForSubAsset`): the project's bundle `parentId` names, still open, with room for
+  /// another sub-asset; the fields the upload sent (`sent`) may not set its external ID, overwrite,
   /// folder or visibility.
   @discardableResult
-  func checkBundlePart(_ sent: J) throws -> Bool {
+  func checkBundleSubAsset(_ sent: J) throws -> Bool {
     let parentId = sent["parentId"]
     if parentId.isNull { return false }
     guard let id = parentId.string else { try invalid("validation/invalid-type", "parentId", parentId) }
@@ -551,20 +551,20 @@ extension FakeAPI {
     if bundle["type"].string != "bundle" { try fail(ErrorCodes.bundleNotABundle) }
     let status = bundle["bundle"]["status"]
     if status.string != "open" { try fail(ErrorCodes.bundleClosed, details: ["status": status]) }
-    if bundleParts(bundle).count >= FakeAPI.maxBundleParts {
-      try fail(ErrorCodes.bundleTooManyParts, details: ["limit": J(FakeAPI.maxBundleParts)])
+    if bundleSubAssets(bundle).count >= FakeAPI.maxBundleSubAssets {
+      try fail(ErrorCodes.bundleTooManySubAssets, details: ["limit": J(FakeAPI.maxBundleSubAssets)])
     }
-    if let field = FakeAPI.bundlePartFieldsNotAllowed.first(where: { !sent[$0].isNull && sent[$0].bool != false }) {
-      try fail(ErrorCodes.bundlePartFieldNotAllowed, details: ["field": J(field)])
+    if let field = FakeAPI.bundleSubAssetFieldsNotAllowed.first(where: { !sent[$0].isNull && sent[$0].bool != false }) {
+      try fail(ErrorCodes.bundleSubAssetFieldNotAllowed, details: ["field": J(field)])
     }
     return true
   }
 
-  func bundleParts(_ bundle: J) -> [J] { projectAssets().filter { $0["parentId"].string == bundle["id"].string } }
+  func bundleSubAssets(_ bundle: J) -> [J] { projectAssets().filter { $0["parentId"].string == bundle["id"].string } }
 
-  /// A part's fields as it is stored: the bundle's folder and visibility, and its author unless the
-  /// part names its own.
-  func asBundlePart(_ options: J) -> J {
+  /// A sub-asset's fields as it is stored: the bundle's folder and visibility, and its author unless the
+  /// sub-asset names its own.
+  func asBundleSubAsset(_ options: J) -> J {
     guard let bundle = ownAsset(options["parentId"].string) else { return options }
     return options.merging([
       ("folderId", bundle["folderId"]), ("visibility", bundle["visibility"]),
@@ -573,13 +573,13 @@ extension FakeAPI {
   }
 
   /// `POST /assets/:assetId/complete`, as the API completes a bundle (Bundles.ts, `completeBundle`):
-  /// one that is still open and has a part. It takes no more parts and is `processing` until its
+  /// one that is still open and has a sub-asset. It takes no more sub-assets and is `processing` until its
   /// decision, which the mock makes as for any processing asset.
   func completeBundle(_ item: J) throws -> J {
     if item["type"].string != "bundle" { try fail(ErrorCodes.bundleNotABundle) }
     let status = item["bundle"]["status"]
     if status.string != "open" { try fail(ErrorCodes.bundleClosed, details: ["status": status]) }
-    if bundleParts(item).isEmpty { try fail(ErrorCodes.bundleEmpty) }
+    if bundleSubAssets(item).isEmpty { try fail(ErrorCodes.bundleEmpty) }
     item["bundle"] = item["bundle"].merging([("status", "completed")])
     item["classification"].merge([("status", "processing"), ("updatedAt", J(now()))])
     return touch(item)

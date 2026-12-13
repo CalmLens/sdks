@@ -1092,8 +1092,8 @@ fn classifies_in_background(asset: &Value) -> bool {
 }
 /// How long a bundle stays open, in milliseconds (Asset.ts, `BUNDLE_OPEN_MS`).
 const BUNDLE_OPEN_MS: u64 = 60 * 60 * 1000;
-/// The most parts a bundle takes (Asset.ts, `MAX_BUNDLE_PARTS`).
-const MAX_BUNDLE_PARTS: usize = 20;
+/// The most sub-assets a bundle takes (Asset.ts, `MAX_BUNDLE_SUB_ASSETS`).
+const MAX_BUNDLE_SUB_ASSETS: usize = 20;
 /// Hashes with a lower PDQ quality never match (HashList.ts, `HASH_MATCH_MIN_QUALITY`).
 const HASH_MATCH_MIN_QUALITY: f64 = 50.0;
 /// Hashes this many bits apart or fewer match (HashList.ts, `HASH_MATCH_MAX_DISTANCE`).
@@ -4973,15 +4973,15 @@ impl Backend {
             (!contentless && !mime.is_empty()).then_some(mime),
             (!contentless).then(|| total.unwrap_or(raw.len() as u64)),
         )?;
-        // Like the API (privatePostUploadAsset.ts), a bundle can't be a part of another, and an
-        // upload naming a bundle joins it as a part.
+        // Like the API (privatePostUploadAsset.ts), a bundle can't be a sub-asset of another, and an
+        // upload naming a bundle joins it as a sub-asset.
         if is_bundle && parent_id.is_some() {
             return Err(fail(
                 ErrorCode::BundleNested,
-                "A bundle can't be a part of another bundle",
+                "A bundle can't be a sub-asset of another bundle",
             ));
         }
-        let is_part = match &parent_id {
+        let is_sub_asset = match &parent_id {
             Some(parent_id) => {
                 self.join_bundle(parent_id, &sent, &mut options)?;
                 true
@@ -5054,8 +5054,8 @@ impl Backend {
         }
         let (external_id, version_external_id) = self.resolve_overwrite_external_id(&options)?;
         // `wait=false` queues the work; without `wait`, the upload waits for its decision. A
-        // bundle's parts are always queued: their bundle answers for them.
-        let queue = is_part || q.get("wait").is_some_and(|value| value == "false");
+        // bundle's sub-assets are always queued: their bundle answers for them.
+        let queue = is_sub_asset || q.get("wait").is_some_and(|value| value == "false");
         let open = multipart && !is_final;
         let mut processing = options
             .get("processingOptions")
@@ -5121,7 +5121,7 @@ impl Backend {
         asset["classification"]["moderation"]["pendingReview"] = Value::Null;
         // The mock transcribes nothing, so it makes no captions.
         asset["content"]["captions"] = Value::Null;
-        // An open bundle takes parts until it is completed; the mock doesn't expire it.
+        // An open bundle takes sub-assets until it is completed; the mock doesn't expire it.
         asset["bundle"] = if is_bundle {
             json!({ "status": "open", "expiresAt": now + BUNDLE_OPEN_MS })
         } else {
@@ -5222,8 +5222,8 @@ impl Backend {
         Ok(with_author(asset))
     }
 
-    /// The number of parts bundle `bundle_id` has.
-    fn bundle_parts(&self, bundle_id: &str) -> usize {
+    /// The number of sub-assets bundle `bundle_id` has.
+    fn bundle_sub_assets(&self, bundle_id: &str) -> usize {
         self.storage
             .assets
             .values()
@@ -5234,10 +5234,10 @@ impl Backend {
             .count()
     }
 
-    /// An upload joining the open bundle `parent_id` as a part, as the API takes one (Bundles.ts,
-    /// resolveBundleForPart): one of the project's bundles, still open, with room for another
-    /// part, while the fields the upload `sent` don't set its external ID, overwrite, folder or
-    /// visibility. The part (`options`) takes the bundle's folder and visibility, and its author
+    /// An upload joining the open bundle `parent_id` as a sub-asset, as the API takes one (Bundles.ts,
+    /// resolveBundleForSubAsset): one of the project's bundles, still open, with room for another
+    /// sub-asset, while the fields the upload `sent` don't set its external ID, overwrite, folder or
+    /// visibility. The sub-asset (`options`) takes the bundle's folder and visibility, and its author
     /// unless it names its own.
     fn join_bundle(
         &self,
@@ -5262,12 +5262,12 @@ impl Backend {
             failure.details = json!({ "status": status });
             return Err(failure);
         }
-        if self.bundle_parts(parent_id) >= MAX_BUNDLE_PARTS {
+        if self.bundle_sub_assets(parent_id) >= MAX_BUNDLE_SUB_ASSETS {
             let mut failure = fail(
-                ErrorCode::BundleTooManyParts,
-                "The bundle already has the most parts a bundle takes",
+                ErrorCode::BundleTooManySubAssets,
+                "The bundle already has the most sub-assets a bundle takes",
             );
-            failure.details = json!({ "limit": MAX_BUNDLE_PARTS });
+            failure.details = json!({ "limit": MAX_BUNDLE_SUB_ASSETS });
             return Err(failure);
         }
         let set = |field: &str| {
@@ -5279,8 +5279,8 @@ impl Backend {
             .find(|field| set(field))
         {
             let mut failure = fail(
-                ErrorCode::BundlePartFieldNotAllowed,
-                "A bundle's part can't have this field",
+                ErrorCode::BundleSubAssetFieldNotAllowed,
+                "A bundle's sub-asset can't have this field",
             );
             failure.details = json!({ "field": field });
             return Err(failure);
@@ -5294,7 +5294,7 @@ impl Backend {
     }
 
     /// `POST /assets/:assetId/complete`, as the API completes a bundle (Bundles.ts,
-    /// completeBundle): one that is still open and has a part. It takes no more parts and is
+    /// completeBundle): one that is still open and has a sub-asset. It takes no more sub-assets and is
     /// `processing` until its decision; the mock decides it as any processing asset.
     fn complete_bundle(&mut self, mut bundle: Value, now: u64) -> Outcome<Value> {
         if bundle["type"] != "bundle" {
@@ -5310,8 +5310,8 @@ impl Backend {
             return Err(failure);
         }
         let id = text(&bundle["id"]).to_owned();
-        if self.bundle_parts(&id) == 0 {
-            return Err(fail(ErrorCode::BundleEmpty, "The bundle has no parts"));
+        if self.bundle_sub_assets(&id) == 0 {
+            return Err(fail(ErrorCode::BundleEmpty, "The bundle has no sub-assets"));
         }
         bundle["updatedAt"] = now.into();
         bundle["bundle"]["status"] = "completed".into();

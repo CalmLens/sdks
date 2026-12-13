@@ -129,7 +129,7 @@ pub(crate) struct TokenClaims {
     pub(crate) external_id: Option<String>,
     /// The asset's author ID (claim `a`).
     pub(crate) author_id: Option<String>,
-    /// The open bundle the upload joins as a part (claim `p`).
+    /// The open bundle the upload joins as a sub-asset (claim `p`).
     pub(crate) parent_id: Option<String>,
 }
 

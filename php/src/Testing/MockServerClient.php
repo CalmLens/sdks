@@ -144,12 +144,12 @@ final class MockServerClient
     private const CONTEXT_MAX_ITEM_CHARACTERS = 2000;
     /** Like the API: an upload has at most this many parts. */
     private const MAX_UPLOAD_PARTS = 10000;
-    /** Like the API (MAX_BUNDLE_PARTS): a bundle takes at most this many parts. */
-    private const MAX_BUNDLE_PARTS = 20;
+    /** Like the API (MAX_BUNDLE_SUB_ASSETS): a bundle takes at most this many sub-assets. */
+    private const MAX_BUNDLE_SUB_ASSETS = 20;
     /** Like the API (BUNDLE_OPEN_MS): how long a bundle stays open, in milliseconds. The mock never expires one. */
     private const BUNDLE_OPEN_MS = 3_600_000;
-    /** The fields a bundle's part may not set, in the order the API checks them. */
-    private const BUNDLE_PART_REFUSED_FIELDS = ['externalId', 'overwrite', 'folderId', 'visibility'];
+    /** The fields a bundle's sub-asset may not set, in the order the API checks them. */
+    private const BUNDLE_SUB_ASSET_REFUSED_FIELDS = ['externalId', 'overwrite', 'folderId', 'visibility'];
     /** An asset ID as the API's schema accepts it: `asset_` and 20 base62 characters. */
     private const ASSET_ID_PATTERN = '/^asset_[0-9A-Za-z]{20}$/D';
     /** A folder ID as the API's schema accepts it: `fldr_` and 20 base62 characters. */
@@ -477,7 +477,7 @@ final class MockServerClient
         if (is_string($claims['a'] ?? null)) {
             $options['authorId'] = $claims['a'];
         }
-        // Like the API, the part of a bundle the server signed into the token.
+        // Like the API, the sub-asset of a bundle the server signed into the token.
         if (is_string($claims['p'] ?? null)) {
             $options['parentId'] = $claims['p'];
         }
@@ -1975,7 +1975,7 @@ final class MockServerClient
                 if ($json['type'] !== 'bundle') {
                     self::invalid('validation/invalid-value', 'type', $json['type']);
                 }
-                // An open bundle, which has no content of its own and waits for its parts.
+                // An open bundle, which has no content of its own and waits for its sub-assets.
                 return $this->createAsset($fields, true, null, false, type: 'bundle');
             }
             if (!$multipart && !array_key_exists('content', $json)) {
@@ -2067,12 +2067,12 @@ final class MockServerClient
         $options = $this->applyUploader($options, $bytes);
         $parentId = $options['parentId'] ?? null;
         if ($isBundle && $parentId !== null) {
-            // Like the API (privatePostUploadAsset.ts), a bundle can't be a part of another.
-            self::fail(ErrorCodes::BUNDLE_NESTED, null, 'A bundle can\'t be a part of another bundle.');
+            // Like the API (privatePostUploadAsset.ts), a bundle can't be a sub-asset of another.
+            self::fail(ErrorCodes::BUNDLE_NESTED, null, 'A bundle can\'t be a sub-asset of another bundle.');
         }
         if ($parentId !== null) {
-            // A bundle's parts are always queued: their bundle answers for them.
-            $options = $this->asBundlePart($sent, $options, $parentId);
+            // A bundle's sub-assets are always queued: their bundle answers for them.
+            $options = $this->asBundleSubAsset($sent, $options, $parentId);
             $queue = true;
         }
         $mime = (string) ($options['contentType'] ?? '');
@@ -2178,12 +2178,12 @@ final class MockServerClient
 
     /**
      * An upload joining the open bundle `$parentId` names, as the API takes one (Bundles.ts,
-     * resolveBundleForPart, and privatePostUploadAsset.ts): one of the project's bundles, not in
-     * the trash, still open, with room for another part; the fields the upload sent (`$sent`) may
-     * not set its external ID, overwrite, folder or visibility. The part takes the bundle's folder
+     * resolveBundleForSubAsset, and privatePostUploadAsset.ts): one of the project's bundles, not in
+     * the trash, still open, with room for another sub-asset; the fields the upload sent (`$sent`) may
+     * not set its external ID, overwrite, folder or visibility. The sub-asset takes the bundle's folder
      * and visibility, and its author unless it names its own.
      */
-    private function asBundlePart(array $sent, array $options, mixed $parentId): array
+    private function asBundleSubAsset(array $sent, array $options, mixed $parentId): array
     {
         $bundle = is_string($parentId) ? ($this->assets[$parentId] ?? null) : null;
         if ($bundle === null || ($bundle['trashedAt'] ?? null) !== null) {
@@ -2196,28 +2196,28 @@ final class MockServerClient
         if ($status !== 'open') {
             self::fail(ErrorCodes::BUNDLE_CLOSED, null, 'The bundle is no longer open.', ['status' => $status]);
         }
-        if (count($this->partsOf($bundle['id'])) >= self::MAX_BUNDLE_PARTS) {
-            self::fail(ErrorCodes::BUNDLE_TOO_MANY_PARTS, null, 'The bundle has as many parts as it can take.', ['limit' => self::MAX_BUNDLE_PARTS]);
+        if (count($this->subAssetsOf($bundle['id'])) >= self::MAX_BUNDLE_SUB_ASSETS) {
+            self::fail(ErrorCodes::BUNDLE_TOO_MANY_SUB_ASSETS, null, 'The bundle has as many sub-assets as it can take.', ['limit' => self::MAX_BUNDLE_SUB_ASSETS]);
         }
-        foreach (self::BUNDLE_PART_REFUSED_FIELDS as $field) {
+        foreach (self::BUNDLE_SUB_ASSET_REFUSED_FIELDS as $field) {
             $value = $sent[$field] ?? null;
             if ($value !== null && $value !== false) {
-                self::fail(ErrorCodes::BUNDLE_PART_FIELD_NOT_ALLOWED, null, "A bundle's part can't set $field.", ['field' => $field]);
+                self::fail(ErrorCodes::BUNDLE_SUB_ASSET_FIELD_NOT_ALLOWED, null, "A bundle's sub-asset can't set $field.", ['field' => $field]);
             }
         }
         return ['folderId' => $bundle['folderId'] ?? null, 'visibility' => $bundle['visibility'],
             'authorId' => $options['authorId'] ?? $bundle['authorId'] ?? null] + $options;
     }
 
-    /** @return list<array> the parts uploaded into the bundle `$bundleId` */
-    private function partsOf(string $bundleId): array
+    /** @return list<array> the sub-assets uploaded into the bundle `$bundleId` */
+    private function subAssetsOf(string $bundleId): array
     {
         return array_values(array_filter($this->assets, fn (array $asset) => ($asset['parentId'] ?? null) === $bundleId));
     }
 
     /**
      * `POST /assets/:assetId/complete`, as the API completes a bundle (Bundles.ts, completeBundle):
-     * one that is still open and has a part. It takes no more parts and is `processing` until its
+     * one that is still open and has a sub-asset. It takes no more sub-assets and is `processing` until its
      * decision; the mock decides it as any processing asset, with `completeProcessing` or the
      * `completeProcessing` option.
      */
@@ -2230,8 +2230,8 @@ final class MockServerClient
         if ($status !== 'open') {
             self::fail(ErrorCodes::BUNDLE_CLOSED, null, 'The bundle is no longer open.', ['status' => $status]);
         }
-        if ($this->partsOf($bundle['id']) === []) {
-            self::fail(ErrorCodes::BUNDLE_EMPTY, null, 'Upload a part before completing the bundle.');
+        if ($this->subAssetsOf($bundle['id']) === []) {
+            self::fail(ErrorCodes::BUNDLE_EMPTY, null, 'Upload a sub-asset before completing the bundle.');
         }
         $now = ($this->now)();
         $bundle['bundle']['status'] = 'completed';

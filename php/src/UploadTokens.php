@@ -25,8 +25,8 @@ final class UploadTokens
      * `expiresIn` lifetime in seconds (1 to 3600, default 600). `expiresAt` is Unix milliseconds.
      * `authorId` is your ID for the person uploading: the uploaded asset gets it, so moderation
      * counts it towards their strikes, and the browser can't name another author. `parentId` is an
-     * open bundle the upload joins as one of its parts: create the bundle on your server with
-     * `assets->create(['type' => 'bundle', 'name' => ...])`, sign a token for each part, and complete
+     * open bundle the upload joins as one of its sub-assets: create the bundle on your server with
+     * `assets->create(['type' => 'bundle', 'name' => ...])`, sign a token for each sub-asset, and complete
      * the bundle with `assets->completeBundle` once the browser has uploaded them.
      *
      * @param array{uploaderId: string, externalId?: string, authorId?: string, parentId?: string, expiresIn?: int} $params

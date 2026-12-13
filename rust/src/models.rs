@@ -393,7 +393,7 @@ string_enum! {
         TooManyItems = "too-many-items",
         /// A website refused its page with an HTTP error, or showed a bot check instead.
         WebsiteUnavailable = "website-unavailable",
-        /// The bundle wasn't completed within an hour of being created, so its parts were
+        /// The bundle wasn't completed within an hour of being created, so its sub-assets were
         /// deleted.
         BundleExpired = "bundle-expired",
         /// Processing failed for another reason; retrying may succeed.
@@ -443,7 +443,7 @@ string_enum! {
         Website = "website",
         /// Any other file.
         File = "file",
-        /// A bundle: several parts, uploaded as its children, moderated together for one
+        /// A bundle: several sub-assets, uploaded as its children, moderated together for one
         /// decision.
         Bundle = "bundle",
     }
@@ -453,19 +453,19 @@ string_enum! {
     /// The kind of asset an upload creates without content of its own
     /// ([`SubmitAsset::asset_type`]).
     SubmitAssetType {
-        /// An open bundle: upload its parts with `parent_id` set to its ID, then complete it.
+        /// An open bundle: upload its sub-assets with `parent_id` set to its ID, then complete it.
         Bundle = "bundle",
     }
 }
 
 string_enum! {
-    /// Whether a bundle takes parts ([`AssetBundle::status`]).
+    /// Whether a bundle takes sub-assets ([`AssetBundle::status`]).
     BundleStatus {
-        /// Takes parts until it is completed or expires.
+        /// Takes sub-assets until it is completed or expires.
         Open = "open",
-        /// Completed: it takes no more parts, and its parts are moderated together.
+        /// Completed: it takes no more sub-assets, and its sub-assets are moderated together.
         Completed = "completed",
-        /// It wasn't completed in time; it failed with `bundle-expired` and its parts were
+        /// It wasn't completed in time; it failed with `bundle-expired` and its sub-assets were
         /// deleted.
         Expired = "expired",
     }
@@ -1329,7 +1329,7 @@ impl<'de> Deserialize<'de> for Content {
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct SubmitAsset {
-    /// `Bundle` creates an open bundle, which has no content of its own: upload its parts with
+    /// `Bundle` creates an open bundle, which has no content of its own: upload its sub-assets with
     /// `parent_id` set to its ID, then complete it with
     /// [`complete_bundle`](crate::AssetsClient::complete_bundle) (or do all three with
     /// [`create_bundle`](crate::AssetsClient::create_bundle)). A bundle not completed within an
@@ -1384,7 +1384,7 @@ pub struct SubmitAsset {
     #[serde(default)]
     pub overwrite: Option<bool>,
     /// An open bundle (an asset created with [`SubmitAsset::bundle`]) to add this upload to as
-    /// one of its parts. A part takes the bundle's folder and visibility and has no
+    /// one of its sub-assets. A sub-asset takes the bundle's folder and visibility and has no
     /// `external_id` of its own; it is decided with the bundle once the bundle is completed.
     #[serde(default)]
     pub parent_id: Option<String>,
@@ -1502,7 +1502,7 @@ impl SubmitAsset {
         self
     }
     /// An open bundle (an asset created with [`SubmitAsset::bundle`]) to add this upload to as
-    /// one of its parts. A part takes the bundle's folder and visibility and has no
+    /// one of its sub-assets. A sub-asset takes the bundle's folder and visibility and has no
     /// `external_id` of its own; it is decided with the bundle once the bundle is completed.
     pub fn parent_id(mut self, value: impl Into<String>) -> Self {
         self.parent_id = Some(value.into());
@@ -1571,7 +1571,7 @@ impl SubmitAsset {
             ..Self::blank()
         }
     }
-    /// An open bundle named `name`, with no content of its own: upload its parts with
+    /// An open bundle named `name`, with no content of its own: upload its sub-assets with
     /// [`parent_id`](Self::parent_id) set to its ID, then complete it with
     /// [`complete_bundle`](crate::AssetsClient::complete_bundle).
     pub fn bundle(name: impl Into<String>) -> Self {
@@ -1584,19 +1584,19 @@ impl SubmitAsset {
 }
 
 /// Options for [`AssetsClient::create_bundle`](crate::AssetsClient::create_bundle): the bundle's
-/// own fields and its parts, uploaded in order.
+/// own fields and its sub-assets, uploaded in order.
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct CreateBundle {
     /// The bundle's name.
     pub name: String,
-    /// The parts, uploaded in order: 1 to 20 of them.
-    pub parts: Vec<BundlePart>,
+    /// The sub-assets, uploaded in order: 1 to 20 of them.
+    pub sub_assets: Vec<BundleSubAsset>,
     /// Processing options for the bundle.
     #[serde(default)]
     pub processing_options: Option<ProcessingOptions>,
-    /// CDN visibility, which the parts take.
+    /// CDN visibility, which the sub-assets take.
     #[serde(default)]
     pub visibility: Option<Visibility>,
     /// Metadata items.
@@ -1605,7 +1605,7 @@ pub struct CreateBundle {
     /// Tags for the bundle.
     #[serde(default)]
     pub tags: Option<Vec<String>>,
-    /// Your identifier for who wrote the content, which the parts take unless they name their
+    /// Your identifier for who wrote the content, which the sub-assets take unless they name their
     /// own.
     #[serde(default)]
     pub author_id: Option<String>,
@@ -1618,7 +1618,7 @@ pub struct CreateBundle {
     /// A link to the bundle in your system.
     #[serde(default)]
     pub external_url: Option<String>,
-    /// The folder to put the bundle in, which the parts take.
+    /// The folder to put the bundle in, which the sub-assets take.
     #[serde(default)]
     pub folder_id: Patch<String>,
     /// The uploader to apply; see [`SubmitAsset::uploader_id`].
@@ -1631,11 +1631,14 @@ pub struct CreateBundle {
     pub idempotency_key: Option<String>,
 }
 impl CreateBundle {
-    /// A bundle named `name` of `parts`, uploaded in order.
-    pub fn new(name: impl Into<String>, parts: impl IntoIterator<Item = BundlePart>) -> Self {
+    /// A bundle named `name` of `sub_assets`, uploaded in order.
+    pub fn new(
+        name: impl Into<String>,
+        sub_assets: impl IntoIterator<Item = BundleSubAsset>,
+    ) -> Self {
         Self {
             name: name.into(),
-            parts: parts.into_iter().collect(),
+            sub_assets: sub_assets.into_iter().collect(),
             processing_options: None,
             visibility: None,
             metadata: None,
@@ -1654,7 +1657,7 @@ impl CreateBundle {
         self.processing_options = Some(value.into());
         self
     }
-    /// CDN visibility, which the parts take.
+    /// CDN visibility, which the sub-assets take.
     pub fn visibility(mut self, value: impl Into<Visibility>) -> Self {
         self.visibility = Some(value.into());
         self
@@ -1669,7 +1672,7 @@ impl CreateBundle {
         self.tags = Some(value.into());
         self
     }
-    /// Your identifier for who wrote the content, which the parts take unless they name their
+    /// Your identifier for who wrote the content, which the sub-assets take unless they name their
     /// own.
     pub fn author_id(mut self, value: impl Into<String>) -> Self {
         self.author_id = Some(value.into());
@@ -1690,7 +1693,7 @@ impl CreateBundle {
         self.external_url = Some(value.into());
         self
     }
-    /// The folder to put the bundle in, which the parts take.
+    /// The folder to put the bundle in, which the sub-assets take.
     pub fn folder_id(mut self, value: impl Into<String>) -> Self {
         self.folder_id = Patch::Value(value.into());
         self
@@ -1707,7 +1710,7 @@ impl CreateBundle {
         self
     }
     /// The open bundle [`create_bundle`](crate::AssetsClient::create_bundle) creates first, its
-    /// parts left out.
+    /// sub-assets left out.
     #[cfg(feature = "async")]
     pub(crate) fn bundle(&self) -> SubmitAsset {
         SubmitAsset {
@@ -1728,13 +1731,13 @@ impl CreateBundle {
     }
 }
 
-/// One part of [`CreateBundle`]: content or a URL, with the fields a part may have. A part takes
+/// One sub-asset of [`CreateBundle`]: content or a URL, with the fields a sub-asset may have. A sub-asset takes
 /// its bundle's folder and visibility, and has no external ID of its own.
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
-pub struct BundlePart {
-    /// The part's name, such as a file name.
+pub struct BundleSubAsset {
+    /// The sub-asset's name, such as a file name.
     pub name: String,
     /// The whole file. Supply exactly one of `content` or `url`.
     #[serde(default)]
@@ -1748,20 +1751,20 @@ pub struct BundlePart {
     /// Metadata items.
     #[serde(default)]
     pub metadata: Option<Vec<MetadataItem>>,
-    /// Tags for the part.
+    /// Tags for the sub-asset.
     #[serde(default)]
     pub tags: Option<Vec<String>>,
-    /// Your identifier for who wrote the part; defaults to the bundle's.
+    /// Your identifier for who wrote the sub-asset; defaults to the bundle's.
     #[serde(default)]
     pub author_id: Option<String>,
     /// Earlier posts in the conversation, oldest first; see [`SubmitAsset::context`].
     #[serde(default)]
     pub context: Option<ModerationContext>,
-    /// A link to the part in your system.
+    /// A link to the sub-asset in your system.
     #[serde(default)]
     pub external_url: Option<String>,
 }
-impl BundlePart {
+impl BundleSubAsset {
     fn blank(name: String) -> Self {
         Self {
             name,
@@ -1775,7 +1778,7 @@ impl BundlePart {
             external_url: None,
         }
     }
-    /// A part named `name` with `content`.
+    /// A sub-asset named `name` with `content`.
     pub fn new(name: impl Into<String>, content: Content) -> Self {
         Self {
             content: Some(content),
@@ -1786,7 +1789,7 @@ impl BundlePart {
     pub fn text(name: impl Into<String>, text: impl Into<String>) -> Self {
         Self::new(name, Content::text(text))
     }
-    /// A part CalmLens downloads from `url`.
+    /// A sub-asset CalmLens downloads from `url`.
     pub fn from_url(name: impl Into<String>, url: impl Into<String>) -> Self {
         Self {
             url: Some(url.into()),
@@ -1803,12 +1806,12 @@ impl BundlePart {
         self.metadata = Some(value.into());
         self
     }
-    /// Tags for the part.
+    /// Tags for the sub-asset.
     pub fn tags(mut self, value: impl Into<Vec<String>>) -> Self {
         self.tags = Some(value.into());
         self
     }
-    /// Your identifier for who wrote the part; defaults to the bundle's.
+    /// Your identifier for who wrote the sub-asset; defaults to the bundle's.
     pub fn author_id(mut self, value: impl Into<String>) -> Self {
         self.author_id = Some(value.into());
         self
@@ -1818,12 +1821,12 @@ impl BundlePart {
         self.context = Some(value.into());
         self
     }
-    /// A link to the part in your system.
+    /// A link to the sub-asset in your system.
     pub fn external_url(mut self, value: impl Into<String>) -> Self {
         self.external_url = Some(value.into());
         self
     }
-    /// The upload of this part into the bundle `parent_id`.
+    /// The upload of this sub-asset into the bundle `parent_id`.
     #[cfg(feature = "async")]
     pub(crate) fn into_upload(self, parent_id: &str) -> SubmitAsset {
         SubmitAsset {
@@ -4046,7 +4049,7 @@ pub struct Asset {
     pub id: String,
     /// The owning project.
     pub project_id: String,
-    /// The parent asset: the bundle a part belongs to, or the asset CalmLens extracted this
+    /// The parent asset: the bundle a sub-asset belongs to, or the asset CalmLens extracted this
     /// child from during processing.
     #[serde(default)]
     pub parent_id: Option<String>,
@@ -4233,7 +4236,7 @@ pub struct AssetUpload {
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct AssetBundle {
-    /// Whether the bundle still takes parts.
+    /// Whether the bundle still takes sub-assets.
     pub status: BundleStatus,
     /// When an open bundle expires unless it is completed, in milliseconds since the Unix epoch.
     pub expires_at: u64,
@@ -7752,7 +7755,7 @@ pub struct ClassifyText {
     /// holds fails with `asset/duplicate-external-id`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub overwrite: Option<bool>,
-    /// An open bundle to add the text to as one of its parts; see [`SubmitAsset::parent_id`].
+    /// An open bundle to add the text to as one of its sub-assets; see [`SubmitAsset::parent_id`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub parent_id: Option<String>,
     /// A link to the asset in your system.
@@ -7848,7 +7851,7 @@ impl ClassifyText {
         self.overwrite = Some(value);
         self
     }
-    /// An open bundle to add the text to as one of its parts; see [`SubmitAsset::parent_id`].
+    /// An open bundle to add the text to as one of its sub-assets; see [`SubmitAsset::parent_id`].
     pub fn parent_id(mut self, value: impl Into<String>) -> Self {
         self.parent_id = Some(value.into());
         self
@@ -7908,8 +7911,8 @@ pub struct SignUploadToken {
     /// Must not be empty.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub author_id: Option<String>,
-    /// An open bundle the upload joins as one of its parts. Create the bundle on your server
-    /// with [`SubmitAsset::bundle`], sign a token for each part, and complete the bundle with
+    /// An open bundle the upload joins as one of its sub-assets. Create the bundle on your server
+    /// with [`SubmitAsset::bundle`], sign a token for each sub-asset, and complete the bundle with
     /// [`AssetsClient::complete_bundle`](crate::AssetsClient::complete_bundle) once the browser
     /// has uploaded them. Must not be empty.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -7944,8 +7947,8 @@ impl SignUploadToken {
         self.author_id = Some(value.into());
         self
     }
-    /// An open bundle the upload joins as one of its parts. Create the bundle on your server
-    /// with [`SubmitAsset::bundle`], sign a token for each part, and complete the bundle with
+    /// An open bundle the upload joins as one of its sub-assets. Create the bundle on your server
+    /// with [`SubmitAsset::bundle`], sign a token for each sub-asset, and complete the bundle with
     /// [`AssetsClient::complete_bundle`](crate::AssetsClient::complete_bundle) once the browser
     /// has uploaded them. Must not be empty.
     pub fn parent_id(mut self, value: impl Into<String>) -> Self {
@@ -10280,7 +10283,7 @@ string_enum! {
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct CommentAttachment {
-    /// Its upload: a part of the bundle the comment was moderated as.
+    /// Its upload: a sub-asset of the bundle the comment was moderated as.
     pub asset_id: String,
     /// The attachment type (`type` on the wire).
     #[serde(rename = "type")]

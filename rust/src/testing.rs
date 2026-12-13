@@ -544,7 +544,7 @@ impl MockServerClient {
     /// or signed with another key, fails with `upload-token/invalid`, an expired one with
     /// `upload-token/expired`, and one that already uploaded an asset with `upload-token/used`.
     /// A token's external ID and author ID are the asset's, and a token's parent ID makes the upload
-    /// a part of that bundle. An upload that fails leaves its token unused. Like
+    /// a sub-asset of that bundle. An upload that fails leaves its token unused. Like
     /// CalmLens, the upload waits for its decision unless [`MockUploaderUpload::queue`] is set. The
     /// asset is returned as the project's API returns it.
     ///
@@ -562,7 +562,7 @@ impl MockServerClient {
         let (claims, nonce) = self.backend(|backend| {
             backend.check_uploader_upload(&upload.uploader_id, upload.upload_token.as_deref())
         })?;
-        // Like the API, a browser adds parts only to the bundle its server signed into its token.
+        // Like the API, a browser adds sub-assets only to the bundle its server signed into its token.
         if upload.parent_id.is_some() && upload.parent_id != claims.parent_id {
             let mut details = serde_json::Map::new();
             details.insert("field".into(), "parentId".into());
@@ -1031,7 +1031,7 @@ pub struct MockUploaderUpload {
     /// Who wrote the content.
     pub author_id: Option<String>,
     /// The bundle the browser names as the upload's parent. It must be the one its token's
-    /// `parent_id` sets, which the upload joins as a part either way.
+    /// `parent_id` sets, which the upload joins as a sub-asset either way.
     pub parent_id: Option<String>,
     /// Returns as soon as the upload is stored, with its decision pending, as an upload sent
     /// with `?wait=false` does. Without it the upload waits for its decision, as in CalmLens.

@@ -1453,8 +1453,8 @@ final class MockServerClientTest extends TestCase
         self::assertNull($mock->receiveBrowserUpload($preset['id'], $photo + ['token' => $fresh])['externalId']);
     }
 
-    /** A token signed with a bundle's ID (`parentId`, claim `p`) makes the browser's upload one of the bundle's parts. */
-    public function testABrowserUploadWithABundleTokenJoinsTheBundleAsAPart(): void
+    /** A token signed with a bundle's ID (`parentId`, claim `p`) makes the browser's upload one of the bundle's sub-assets. */
+    public function testABrowserUploadWithABundleTokenJoinsTheBundleAsASubAsset(): void
     {
         $mock = new MockServerClient();
         $client = $mock->client();
@@ -1464,17 +1464,17 @@ final class MockServerClientTest extends TestCase
             'folderId' => $folder['id']]]])['uploaders'][0];
         $bundle = $client->assets->create(['type' => 'bundle', 'name' => 'Post', 'visibility' => 'private', 'authorId' => 'user-7']);
         $photo = ['name' => 'me.png', 'data' => 'png-bytes', 'type' => 'image/png'];
-        // A part has no external ID of its own, so a token naming one is refused, and stays unused.
+        // A sub-asset has no external ID of its own, so a token naming one is refused, and stays unused.
         $withExternalId = $client->uploadTokens->sign(['uploaderId' => $preset['id'], 'parentId' => $bundle->id, 'externalId' => 'photo-1'])['token'];
-        self::assertSame(ErrorCodes::BUNDLE_PART_FIELD_NOT_ALLOWED,
+        self::assertSame(ErrorCodes::BUNDLE_SUB_ASSET_FIELD_NOT_ALLOWED,
             self::code(fn () => $mock->receiveBrowserUpload($preset['id'], $photo + ['token' => $withExternalId])));
         $token = $client->uploadTokens->sign(['uploaderId' => $preset['id'], 'parentId' => $bundle->id])['token'];
-        $part = $mock->receiveBrowserUpload($preset['id'], $photo + ['token' => $token]);
+        $subAsset = $mock->receiveBrowserUpload($preset['id'], $photo + ['token' => $token]);
         // It takes the bundle's folder, visibility and author, and waits for the bundle's decision.
         self::assertSame([$bundle->id, null, 'private', 'user-7', 'processing', null],
-            [$part['parentId'], $part['folderId'], $part['visibility'], $part['authorId'], $part['classification']['status'],
-                $part['classification']['moderation']['decision']]);
-        self::assertSame([$part['id']], array_map(fn ($child) => $child['id'], $client->assets->listChildren(['assetId' => $bundle->id])['items']));
+            [$subAsset['parentId'], $subAsset['folderId'], $subAsset['visibility'], $subAsset['authorId'], $subAsset['classification']['status'],
+                $subAsset['classification']['moderation']['decision']]);
+        self::assertSame([$subAsset['id']], array_map(fn ($child) => $child['id'], $client->assets->listChildren(['assetId' => $bundle->id])['items']));
         self::assertSame('completed', $client->assets->completeBundle(['assetId' => $bundle->id])['bundle']['status']);
     }
 

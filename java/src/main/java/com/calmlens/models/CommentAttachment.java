@@ -13,7 +13,7 @@ public final class CommentAttachment extends CalmLensObject {
 
   private CommentAttachment() {}
 
-  /** @return its upload: a part of the bundle the comment was moderated as */
+  /** @return its upload: a sub-asset of the bundle the comment was moderated as */
   public String getAssetId() { return required(assetId, "assetId"); }
 
   /** @return {@link CommentAttachmentType#IMAGE} or {@link CommentAttachmentType#VIDEO} */

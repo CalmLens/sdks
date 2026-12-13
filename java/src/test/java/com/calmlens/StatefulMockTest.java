@@ -823,7 +823,7 @@ class StatefulMockTest {
         decided.getClassification().getModeration().getPendingReview().orElseThrow().getRequestedAt());
   }
 
-  /** A browser upload whose token names a bundle joins it as a queued part, in the bundle's folder rather than the uploader's. */
+  /** A browser upload whose token names a bundle joins it as a queued sub-asset, in the bundle's folder rather than the uploader's. */
   @Test void aBrowserUploadJoinsTheBundleItsTokenNames() {
     MockCalmLensServerClient mock = new MockCalmLensServerClient(deterministic());
     Folder folder = mock.client().folders().create(FolderCreateParams.builder().setName("Avatars").build());
@@ -834,20 +834,20 @@ class StatefulMockTest {
     MockCalmLensServerClient.BrowserUpload photo = MockCalmLensServerClient.BrowserUpload.of("me.png", PNG, "image/png").withOrigin("https://app.example");
 
     String token = mock.client().uploadTokens().sign(UploadTokenSignParams.builder().setUploaderId(preset.getId()).setParentId(bundle.getId()).build()).getToken();
-    Asset part = mock.receiveBrowserUpload(preset.getId(), photo.withToken(token));
-    assertEquals(Optional.of(bundle.getId()), part.getParentId());
-    assertEquals(bundle.getFolderId(), part.getFolderId());
-    assertEquals(Optional.of("user-7"), part.getAuthorId());
-    assertSame(AssetClassificationStatus.PROCESSING, part.getClassification().getStatus());
-    assertEquals(Optional.empty(), part.getClassification().getModeration().getDecision());
+    Asset subAsset = mock.receiveBrowserUpload(preset.getId(), photo.withToken(token));
+    assertEquals(Optional.of(bundle.getId()), subAsset.getParentId());
+    assertEquals(bundle.getFolderId(), subAsset.getFolderId());
+    assertEquals(Optional.of("user-7"), subAsset.getAuthorId());
+    assertSame(AssetClassificationStatus.PROCESSING, subAsset.getClassification().getStatus());
+    assertEquals(Optional.empty(), subAsset.getClassification().getModeration().getDecision());
 
-    // A token naming an asset that isn't a bundle, or giving the part an external ID, is refused.
-    String notBundle = mock.client().uploadTokens().sign(UploadTokenSignParams.builder().setUploaderId(preset.getId()).setParentId(part.getId()).build()).getToken();
+    // A token naming an asset that isn't a bundle, or giving the sub-asset an external ID, is refused.
+    String notBundle = mock.client().uploadTokens().sign(UploadTokenSignParams.builder().setUploaderId(preset.getId()).setParentId(subAsset.getId()).build()).getToken();
     assertEquals(ErrorCodes.BUNDLE_NOT_A_BUNDLE, assertThrows(ApiException.class, () -> mock.receiveBrowserUpload(preset.getId(), photo.withToken(notBundle))).getCode());
     String external = mock.client().uploadTokens().sign(UploadTokenSignParams.builder().setUploaderId(preset.getId()).setParentId(bundle.getId())
         .setExternalId("photo-1").build()).getToken();
     ApiException refused = assertThrows(ApiException.class, () -> mock.receiveBrowserUpload(preset.getId(), photo.withToken(external)));
-    assertEquals(ErrorCodes.BUNDLE_PART_FIELD_NOT_ALLOWED, refused.getCode());
+    assertEquals(ErrorCodes.BUNDLE_SUB_ASSET_FIELD_NOT_ALLOWED, refused.getCode());
     assertEquals("externalId", refused.getDetails().get("field"));
   }
 

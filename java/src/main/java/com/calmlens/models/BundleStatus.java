@@ -1,7 +1,7 @@
 package com.calmlens.models;
 
 /**
- * Where a bundle stands ({@code bundle.status}): {@code open} while it takes parts, {@code completed}
+ * Where a bundle stands ({@code bundle.status}): {@code open} while it takes sub-assets, {@code completed}
  * once it was completed, and {@code expired} when it wasn't completed in time. A value this SDK version
  * doesn't know decodes as {@link #UNKNOWN}; the model's {@link CalmLensObject#getRawJsonObject()} still has it.
  */
