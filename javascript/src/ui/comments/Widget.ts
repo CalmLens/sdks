@@ -135,7 +135,7 @@ const skeletonComment = (lines: number) =>
  * again for a thread (such as on returning to a tab) reserves the same space while it loads.
  */
 const threadHeights = new Map<string, number>();
-const heightKey = (options: CommentsWidgetOptions) =>
+const threadKey = (options: CommentsWidgetOptions) =>
   JSON.stringify([options.baseUrl, options.project, options.namespace, options.thread]);
 
 const button = (
@@ -236,6 +236,20 @@ class CommentsWidgetView implements CommentsWidget {
   #announcer!: HTMLElement;
   #announcing?: ReturnType<typeof setTimeout>;
   #content!: HTMLElement;
+  readonly #heading = el("h2", {
+    class: "calmlens-comments__title",
+    id: this.#ids.heading,
+    tabindex: -1,
+    "data-focus": "heading",
+  });
+  readonly #sortCaption = el("span");
+  readonly #sortSelect = el("select", { class: "calmlens-comments__select", "data-focus": "sort" });
+  readonly #sortLabel = el("label", { class: "calmlens-comments__sort" }, [
+    this.#sortCaption,
+    this.#sortSelect,
+  ]);
+  readonly #header = el("div", { class: "calmlens-comments__header" }, [this.#heading]);
+  readonly #body = el("div", { class: "calmlens-comments__body" });
   /** The height the loading thread keeps, from its last visit or the thread shown before it. */
   #reserved?: number;
   /** Notes each loaded thread's height (an element being removed has none, so not at the end). */
@@ -252,6 +266,11 @@ class CommentsWidgetView implements CommentsWidget {
     root.setAttribute("role", "region");
     root.setAttribute("aria-labelledby", this.#ids.heading);
     this.#content = el("div", { class: "calmlens-comments__content" });
+    this.#sortSelect.addEventListener(
+      "change",
+      () => void this.#changeSort(this.#sortSelect.value as CommentSort),
+    );
+    this.#content.append(this.#header, this.#body);
     // The live region stays in the page across renders, so announcements are read.
     this.#announcer = el("div", {
       class: "calmlens-comments__sr",
@@ -264,7 +283,7 @@ class CommentsWidgetView implements CommentsWidget {
       this.#sizes = new ResizeObserver(([entry]) => {
         const height =
           entry?.borderBoxSize?.[0]?.blockSize ?? this.#content.getBoundingClientRect().height;
-        if (this.#state === "loaded" && height) threadHeights.set(heightKey(this.#options), height);
+        if (this.#state === "loaded" && height) threadHeights.set(threadKey(this.#options), height);
       });
       this.#sizes.observe(this.#content);
     }
@@ -302,19 +321,22 @@ class CommentsWidgetView implements CommentsWidget {
   update(options: CommentsWidgetOptions): void {
     const previous = this.#options;
     this.#options = options;
-    this.#messages = resolveCommentsMessages(options.messages);
-    const key = JSON.stringify([
-      options.project,
-      options.namespace,
-      options.thread,
-      options.baseUrl,
-      options.sort,
-    ]);
+    if (!previous || previous.messages !== options.messages) {
+      this.#messages = resolveCommentsMessages(options.messages);
+      const m = this.#messages;
+      this.#sortCaption.textContent = m.sort;
+      this.#sortSelect.replaceChildren(
+        el("option", { value: "newest" }, [m.sortNewest]),
+        el("option", { value: "oldest" }, [m.sortOldest]),
+        el("option", { value: "top" }, [m.sortTop]),
+      );
+    }
+    const key = threadKey(options);
     if (key !== this.#key) {
       // The thread shown so far keeps its height for the next one, until that one has loaded.
-      const shown = previous && threadHeights.get(heightKey(previous));
+      const shown = previous && threadHeights.get(threadKey(previous));
       this.#key = key;
-      this.#reserved = threadHeights.get(heightKey(options)) ?? shown;
+      this.#reserved = threadHeights.get(key) ?? shown;
       const projectChanged =
         previous?.namespace !== options.namespace ||
         previous?.project !== options.project ||
@@ -332,6 +354,22 @@ class CommentsWidgetView implements CommentsWidget {
         this.#tokenTried = undefined;
       }
       void this.#reload();
+      return;
+    }
+    if (previous.sort !== options.sort) {
+      if (
+        this.#thread &&
+        previous.token === options.token &&
+        previous.getToken === options.getToken &&
+        previous.live === options.live &&
+        (this.#state === "loaded" || (this.#state === "loading" && this.#comments.length))
+      ) {
+        const sort = options.sort ?? this.#thread.settings.sort;
+        this.#sortSelect.value = sort;
+        void this.#changeSort(sort);
+      } else {
+        void this.#reload();
+      }
       return;
     }
     // A `getToken` set after the widget was made, such as the element's property set from script
@@ -366,10 +404,16 @@ class CommentsWidgetView implements CommentsWidget {
 
   // ------ Loading
 
-  async #reload() {
+  #startLoad() {
     this.#load?.abort();
-    const abort = new AbortController();
-    this.#load = abort;
+    this.#busy.delete("more");
+    this.#errors.delete("more");
+    this.#load = new AbortController();
+    return this.#load;
+  }
+
+  async #reload() {
+    const abort = this.#startLoad();
     this.#state = "loading";
     this.#comments = [];
     this.#nextCursor = null;
@@ -431,11 +475,14 @@ class CommentsWidgetView implements CommentsWidget {
 
   async #changeSort(sort: CommentSort) {
     if (sort === this.#sort) return;
+    const abort = this.#startLoad();
     this.#sort = sort;
     this.#state = "loading";
-    this.#render();
+    // Keep the native select, its focus and the current page until the replacement arrives.
+    this.#root.setAttribute("aria-busy", "true");
     try {
       const page = await this.#api.listComments({ thread: this.#options.thread, sort });
+      if (abort.signal.aborted) return;
       this.#thread = page.thread;
       this.#comments = page.comments;
       this.#nextCursor = page.nextCursor;
@@ -443,14 +490,15 @@ class CommentsWidgetView implements CommentsWidget {
       this.#replyCursors.clear();
       this.#state = "loaded";
     } catch {
+      if (abort.signal.aborted) return;
       this.#state = "error";
     }
-    this.#focusAfterRender = "sort";
     this.#render();
   }
 
   async #loadMore() {
-    if (!this.#nextCursor || this.#busy.has("more")) return;
+    if (this.#state !== "loaded" || !this.#nextCursor || this.#busy.has("more")) return;
+    const load = this.#load;
     this.#busy.add("more");
     this.#render();
     try {
@@ -459,6 +507,7 @@ class CommentsWidgetView implements CommentsWidget {
         sort: this.#sort,
         cursor: this.#nextCursor,
       });
+      if (load?.signal.aborted) return;
       const known = new Set(this.#comments.map((comment) => comment.id));
       const added = page.comments.filter((comment) => !known.has(comment.id));
       this.#comments.push(...added);
@@ -466,6 +515,7 @@ class CommentsWidgetView implements CommentsWidget {
       // Focus moves to the first new comment, so keyboard readers continue where they were.
       if (added[0]) this.#focusAfterRender = `comment:${added[0].id}`;
     } catch (error) {
+      if (load?.signal.aborted) return;
       this.#errors.set("more", commentsErrorMessage(this.#messages, codeOf(error)));
     }
     this.#busy.delete("more");
@@ -1443,28 +1493,22 @@ class CommentsWidgetView implements CommentsWidget {
       this.#content.style.removeProperty("--calmlens-comments-reserved");
     }
     const count = this.#thread?.commentCount ?? 0;
-    const heading = el(
-      "h2",
-      {
-        class: "calmlens-comments__title",
-        id: this.#ids.heading,
-        tabindex: -1,
-        "data-focus": "heading",
-      },
-      [
-        this.#thread
-          ? count === 1
-            ? m.commentCountOne
-            : formatCommentsMessage(m.commentCount, { count })
-          : m.title,
-      ],
-    );
-    const header = el("div", { class: "calmlens-comments__header" }, [
-      heading,
-      this.#state === "loaded" && this.#comments.length > 0 && this.#renderSort(),
-    ]);
+    this.#heading.textContent = this.#thread
+      ? count === 1
+        ? m.commentCountOne
+        : formatCommentsMessage(m.commentCount, { count })
+      : m.title;
+    const showSort =
+      (this.#state === "loaded" || this.#state === "loading") && this.#comments.length > 0;
+    // Leave the native picker connected while its request settles, including during focus changes.
+    if (showSort) {
+      if (!this.#sortLabel.parentNode) this.#header.append(this.#sortLabel);
+      if (this.#sortSelect.value !== this.#sort) this.#sortSelect.value = this.#sort;
+    } else {
+      this.#sortLabel.remove();
+    }
 
-    const children: Child[] = [header];
+    const children: Child[] = [];
     if (this.#state === "disabled") {
       children.push(el("p", { class: "calmlens-comments__notice" }, [m.disabled]));
     } else if (this.#state === "error") {
@@ -1527,7 +1571,7 @@ class CommentsWidgetView implements CommentsWidget {
         );
       }
     }
-    this.#content.replaceChildren(
+    this.#body.replaceChildren(
       ...children.filter((child): child is Node | string => Boolean(child)),
     );
 
@@ -1602,21 +1646,6 @@ class CommentsWidgetView implements CommentsWidget {
   /** Whether focusing `key` moves the reader somewhere new (scrolling it into view). */
   #isFocusMove(key: string) {
     return key.startsWith("comment:") || key.startsWith("error:") || key === "heading";
-  }
-
-  #renderSort() {
-    const m = this.#messages;
-    const select = el("select", { class: "calmlens-comments__select", "data-focus": "sort" }, [
-      ...(
-        [
-          ["newest", m.sortNewest],
-          ["oldest", m.sortOldest],
-          ["top", m.sortTop],
-        ] as const
-      ).map(([value, label]) => el("option", { value, selected: value === this.#sort }, [label])),
-    ]);
-    select.addEventListener("change", () => void this.#changeSort(select.value as CommentSort));
-    return el("label", { class: "calmlens-comments__sort" }, [el("span", {}, [m.sort]), select]);
   }
 
   #renderAccount() {

@@ -20,6 +20,7 @@ export const COMMENT_RULES = `
 .calmlens-comments *::before, .calmlens-comments *::after { box-sizing: border-box; }
 .calmlens-comments [hidden] { display: none; }
 .calmlens-comments__content { display: grid; gap: 16px; padding: var(--calmlens-comments-padding, 0); }
+.calmlens-comments__body { display: contents; }
 .calmlens-comments__header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
 .calmlens-comments__title { margin: 0; font-size: 1.25em; font-weight: 600; }
 .calmlens-comments__title:focus { outline: none; }
@@ -30,7 +31,7 @@ export const COMMENT_RULES = `
     appearance: base-select;
   }
   .calmlens-comments__select {
-    align-items: center; gap: 12px; min-block-size: 32px; padding-inline: 10px; cursor: pointer;
+    align-items: center; gap: 12px; min-block-size: 32px; min-inline-size: 7em; padding-inline: 10px; cursor: pointer;
   }
   .calmlens-comments__select::picker-icon {
     content: ""; inline-size: 0.45em; block-size: 0.45em; margin-block-start: -0.2em;
