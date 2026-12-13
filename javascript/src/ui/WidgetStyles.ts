@@ -51,7 +51,7 @@ export const WIDGET_STYLES = `
 .calmlens-comments__field input:focus-visible {
   outline: var(--calmlens-focus-width) solid var(--calmlens-focus-ring); outline-offset: var(--calmlens-focus-offset);
 }
-.calmlens-button:hover:not(:disabled) { background: var(--calmlens-accent); filter: brightness(1.08); }
+.calmlens-button:hover:not(:disabled) { filter: brightness(1.08); }
 .calmlens-button[data-variant="outline"] { background: none; color: inherit; border-color: var(--calmlens-border); }
 .calmlens-button[data-variant="outline"]:hover:not(:disabled) {
   filter: none; background: color-mix(in srgb, var(--calmlens-accent) 8%, transparent); border-color: var(--calmlens-accent);

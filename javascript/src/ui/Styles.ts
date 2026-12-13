@@ -178,6 +178,7 @@ export const ASSET_STYLES = `
 }
 .calmlens-asset__notice strong { font-weight: 600; }
 .calmlens-asset__notice .calmlens-button { margin-top: 4px; border-color: #fff; background: #fff; color: #111; }
+.calmlens-asset__notice .calmlens-button:hover:not(:disabled) { filter: brightness(0.92); }
 .calmlens-asset[data-state="error"] .calmlens-asset__notice, .calmlens-asset[data-kind="unavailable"] .calmlens-asset__notice {
   color: inherit; background: var(--calmlens-surface);
 }
