@@ -93,5 +93,5 @@ export const playground = {
 
 export const ACCEPT = "image/*,video/*,audio/*";
 export const MAX_FILE_SIZE = 25 * 1024 * 1024;
-export const GALLERY_WIDTHS = [320, 640];
+export const GALLERY_WIDTHS = [640, 768];
 export const GALLERY_SIZES = "(min-width: 960px) 300px, (min-width: 600px) 45vw, 90vw";

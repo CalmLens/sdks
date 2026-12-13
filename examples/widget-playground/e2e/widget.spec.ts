@@ -54,7 +54,7 @@ for (const tab of TABS) {
       await expect.poll(() => loaded(image)).toBe(true);
       expect(
         await image.evaluate((img: HTMLImageElement) => new URL(img.currentSrc).pathname),
-      ).toMatch(/\/mock-cdn\/v1\/assets\/[^/]+\/[^/]+\/rendered\/width=\d+$/);
+      ).toMatch(/\/mock-cdn\/v1\/assets\/[^/]+\/[^/]+\/rendered\/@(?:sm|md|lg|xl|2xl)$/);
     });
 
     test("shows the bytes sent while a large photo uploads", async ({ page }) => {
