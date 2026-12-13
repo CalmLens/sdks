@@ -410,6 +410,7 @@ impl Error {
         self.inner.trace_id.as_deref()
     }
 
+    #[allow(dead_code)]
     pub(crate) fn with_trace_id(mut self, trace_id: Option<&str>) -> Self {
         self.inner.trace_id = trace_id.map(str::to_owned);
         self

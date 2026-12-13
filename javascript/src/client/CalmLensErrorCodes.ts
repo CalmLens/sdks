@@ -297,11 +297,11 @@ export const API_ERROR_DEFINITIONS: Record<ApiErrorCode, ApiErrorDefinition> = {
   },
   "transform/signature-required": {
     status: 403,
-    message: "Direct transform options other than `dpr` and `format` require a signed URL. Sign the URL on your server with one of the project's API keys, or use a lens.",
+    message: "Direct transform options other than `dpr` (1, 2 or 3) and `format` require a signed URL. Sign the URL on your server with one of the project's API keys, or use a lens.",
   },
   "transform/signature-invalid": {
     status: 403,
-    message: "The URL's transform signature wasn't made for this URL by an active API key of the project. Use the URL as signed, changing only its viewer claims.",
+    message: "The transform signature is invalid. Generate a new signed URL if you changed the asset, resource, lens or any option other than format or dpr (1, 2 or 3).",
   },
   "remote-url/too-many-redirects": {
     status: 400,

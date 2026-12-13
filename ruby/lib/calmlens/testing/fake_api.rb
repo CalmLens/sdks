@@ -478,7 +478,10 @@ module CalmLens
       # `retry_after` is whole seconds for the `Retry-After` header.
       def error(code, message = nil, details: nil, status: nil, retry_after: nil)
         id = request_id
-        body = { 'code' => code, 'message' => message || code, 'requestId' => id, 'traceId' => "mock-trace-#{code}", 'details' => details || {} }
+        body = {
+          'code' => code, 'message' => message || code, 'requestId' => id,
+          'traceId' => "mock-trace-#{code}", 'details' => details || {}
+        }
         headers = retry_after.nil? ? {} : { 'retry-after' => retry_after.to_s }
         respond(status || ErrorCodes::STATUSES.fetch(code, 400), body, headers, id: id)
       end
