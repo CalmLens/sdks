@@ -1,6 +1,6 @@
 {
   "name": "@calmlens/ghost",
-  "version": "0.50.0",
+  "version": "0.51.0",
   "description": "CalmLens moderation for Ghost: moderates posts and pages as they're published, applies reviewers' later decisions, and signs Ghost members in to CalmLens Comments.",
   "license": "MIT",
   "homepage": "https://calmlens.com/docs/integrations/ghost",
