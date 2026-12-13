@@ -175,7 +175,7 @@ public record AssetView(String kind, String src, List<Source> sources, Integer w
       }
       JsonObject captions = JsonValues.object(content, "captions");
       return new AssetView("video", url(base, "rendered", null, null, claims), null, size(rendered, "width"), size(rendered, "height"),
-          placeholderUrl, null, stream, preview != null ? url(base, "preview", null, null, claims) : null,
+          preview != null ? null : placeholderUrl, null, stream, preview != null ? url(base, "preview", null, null, claims) : null,
           captions != null ? new Captions(url(base, "captions", null, null, claims), JsonValues.string(captions, "language")) : null,
           null, null, null, null);
     }

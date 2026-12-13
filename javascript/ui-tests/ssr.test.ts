@@ -153,7 +153,7 @@ describe("public widget content", () => {
     switch (name) {
       case "CalmLensImage":
         expect(screen.getByRole("img", { name: "cat" }).getAttribute("src")).toBe(
-          `${SRC}/rendered/width=2560`,
+          `${SRC}/rendered/@2xl`,
         );
         break;
       case "CalmLensVideo":

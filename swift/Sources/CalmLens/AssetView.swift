@@ -132,7 +132,7 @@ public struct AssetView: Sendable, Equatable {
       if let captions = content.object("captions") { view.captions = Captions(src: try url("captions", claims), language: captions.string("language")) }
       view.width = rendered?.number("width").map { Int($0) }
       view.height = rendered?.number("height").map { Int($0) }
-      view.placeholderURL = placeholder
+      view.placeholderURL = preview != nil ? nil : placeholder
       return view
     }
     if renderedKind == "pdf" {
