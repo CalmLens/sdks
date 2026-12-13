@@ -2,6 +2,7 @@
 // components mount the same one: a project's folders and assets, a search box, and a grid to choose
 // one asset or several from, which returns each one's ID and URL.
 
+import { widgetButton } from "../Button";
 import { el } from "../Dom";
 import { getFileIcon, renderFileIconSvg } from "../FileIcons";
 import { createIcon, type WidgetIcons } from "../Icons";
@@ -175,23 +176,17 @@ class Picker implements MediaPicker {
       hidden: true,
     });
     this.#status = el("p", { class: "calmlens-picker__status", role: "status" });
-    this.#retry = el("button", { type: "button", class: "calmlens-button", hidden: true });
+    this.#retry = el("button", { ...widgetButton(), hidden: true });
     this.#retry.addEventListener("click", () => void this.#load());
     this.#more = el("button", {
-      type: "button",
-      class: "calmlens-button",
-      "data-variant": "outline",
+      ...widgetButton("outline"),
       hidden: true,
     });
     this.#more.addEventListener("click", () => void this.#load(true));
     this.#count = el("span", { class: "calmlens-picker__count", "aria-live": "polite" });
-    this.#cancel = el("button", {
-      type: "button",
-      class: "calmlens-button",
-      "data-variant": "outline",
-    });
+    this.#cancel = el("button", widgetButton("outline"));
     this.#cancel.addEventListener("click", () => this.#options.onCancel?.());
-    this.#confirm = el("button", { type: "button", class: "calmlens-button" });
+    this.#confirm = el("button", widgetButton());
     this.#confirm.addEventListener("click", () => this.#select());
 
     root.classList.add("calmlens-picker");

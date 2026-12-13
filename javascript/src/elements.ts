@@ -28,6 +28,7 @@ import type {
   UploadItem,
   UploadSnapshot,
 } from "./ui/BrowserUpload";
+import { widgetButtons } from "./ui/Button";
 import { renderFileIconSvg } from "./ui/FileIcons";
 import { createIcon, type WidgetIcons } from "./ui/Icons";
 import { MediaStreamPlayer } from "./ui/MediaStream";
@@ -386,11 +387,7 @@ export class CalmLensUploaderElement extends BaseElement {
       if (input.files) this.controller.addFiles(input.files);
       input.value = "";
     });
-    const button = el(
-      "button",
-      { type: "button", class: "calmlens-button", "data-variant": "outline", disabled },
-      [view.chooseLabel],
-    );
+    const button = el("button", { ...widgetButtons.choose, disabled }, [view.chooseLabel]);
     button.addEventListener("click", (event) => {
       event.stopPropagation();
       this.#openPicker();
@@ -415,9 +412,7 @@ export class CalmLensUploaderElement extends BaseElement {
       ? el(
           "button",
           {
-            type: "button",
-            class: "calmlens-button calmlens-camera-button",
-            "data-variant": "outline",
+            ...widgetButtons.camera,
             disabled,
           },
           [createIcon("camera", this.#icons), messages.useCamera],
@@ -480,20 +475,11 @@ export class CalmLensUploaderElement extends BaseElement {
       : fileThumbnail(view.fileIcon);
     const progress = el("progress", { class: "calmlens-progress", max: 100 });
     const status = el("p", { class: "calmlens-upload__message", role: "status" });
-    const chooseAnother = el("button", {
-      type: "button",
-      class: "calmlens-button",
-      "data-variant": "outline",
-      "data-size": "small",
-    });
+    const chooseAnother = el("button", widgetButtons.chooseAnother);
     chooseAnother.addEventListener("click", () => this.#openPicker());
-    const retry = el("button", { type: "button", class: "calmlens-icon-button" }, [
-      createIcon("retry", this.#icons),
-    ]);
+    const retry = el("button", widgetButtons.retry, [createIcon("retry", this.#icons)]);
     retry.addEventListener("click", () => this.controller.retry(item.key));
-    const remove = el("button", { type: "button", class: "calmlens-icon-button" }, [
-      createIcon("remove", this.#icons),
-    ]);
+    const remove = el("button", widgetButtons.remove, [createIcon("remove", this.#icons)]);
     remove.addEventListener("click", () => {
       const current = this.controller.getSnapshot().items.find((other) => other.key === item.key);
       if (current && isUploadItemBusy(current)) this.controller.cancel(item.key);
@@ -910,9 +896,7 @@ export class CalmLensAssetElement extends BaseElement {
       if (this.#renderAgeGate) {
         present(placeholder, this.#renderAgeGate({ placeholderUrl, confirm }));
       } else {
-        const reveal = el("button", { type: "button", class: "calmlens-button" }, [
-          messages.reveal,
-        ]);
+        const reveal = el("button", widgetButtons.reveal, [messages.reveal]);
         reveal.addEventListener("click", confirm);
         present(
           placeholder,
@@ -935,7 +919,7 @@ export class CalmLensAssetElement extends BaseElement {
             el(
               "a",
               {
-                class: "calmlens-button",
+                class: widgetButtons.website.class,
                 href: view.link,
                 target: "_blank",
                 rel: "noopener noreferrer nofollow",

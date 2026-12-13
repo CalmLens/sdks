@@ -94,11 +94,6 @@ export const UPLOADER_STYLES = `
   from, to { inline-size: 35%; margin-inline: auto; }
 }
 .calmlens-upload__actions { display: flex; gap: 8px; align-items: center; }
-.calmlens-icon-button {
-  display: grid; place-items: center; width: 30px; height: 30px; padding: 0; border-radius: var(--calmlens-control-radius); cursor: pointer;
-  border: 1px solid transparent; background: none; color: inherit;
-}
-.calmlens-icon-button:hover { background: color-mix(in srgb, var(--calmlens-accent) 8%, transparent); border-color: var(--calmlens-border); }
 @media (prefers-reduced-motion: reduce) {
   .calmlens-dropzone, .calmlens-dropzone__icon { transition: none; }
   .calmlens-progress:indeterminate {
@@ -177,8 +172,7 @@ export const ASSET_STYLES = `
   }
 }
 .calmlens-asset__notice strong { font-weight: 600; }
-.calmlens-asset__notice .calmlens-button { margin-top: 4px; border-color: #fff; background: #fff; color: #111; }
-.calmlens-asset__notice .calmlens-button:hover:not(:disabled) { filter: brightness(0.92); }
+.calmlens-asset__notice .calmlens-button { margin-top: 4px; }
 .calmlens-asset[data-state="error"] .calmlens-asset__notice, .calmlens-asset[data-kind="unavailable"] .calmlens-asset__notice {
   color: inherit; background: var(--calmlens-surface);
 }

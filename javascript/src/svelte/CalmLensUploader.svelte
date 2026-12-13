@@ -9,6 +9,7 @@
     syncUploaderTheme,
     type UploaderProps,
     uploaderThemeKey,
+    widgetButtons,
     withProvidedOptions,
   } from "../ui.js";
   import { getCalmLensContext } from "./context.js";
@@ -103,9 +104,8 @@
       </div>
       <div class="calmlens-dropzone__actions">
         <button
+          {...widgetButtons.choose}
           type="button"
-          class="calmlens-button"
-          data-variant="outline"
           {disabled}
           onclick={(event) => {
             event.stopPropagation();
@@ -116,9 +116,8 @@
         </button>
         {#if camera}
           <button
+            {...widgetButtons.camera}
             type="button"
-            class="calmlens-button calmlens-camera-button"
-            data-variant="outline"
             {disabled}
             onclick={(event) => {
               event.stopPropagation();
@@ -194,10 +193,8 @@
           <div class="calmlens-upload__actions">
             {#if !view.showDropzone}
               <button
+                {...widgetButtons.chooseAnother}
                 type="button"
-                class="calmlens-button"
-                data-variant="outline"
-                data-size="small"
                 {disabled}
                 onclick={openPicker}
               >
@@ -206,8 +203,8 @@
             {/if}
             {#if itemView.canRetry}
               <button
+                {...widgetButtons.retry}
                 type="button"
-                class="calmlens-icon-button"
                 aria-label={messages.retry}
                 title={messages.retry}
                 onclick={() => queue.retry(item.key)}
@@ -216,8 +213,8 @@
               </button>
             {/if}
             <button
+              {...widgetButtons.remove}
               type="button"
-              class="calmlens-icon-button"
               aria-label={itemView.removeLabel}
               title={itemView.removeLabel}
               onclick={() =>

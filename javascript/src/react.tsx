@@ -37,6 +37,7 @@ import type {
   UploaderProps,
   UseCalmLensUploadResult,
 } from "./ui/BrowserUpload";
+import { widgetButtons } from "./ui/Button";
 import { renderFileIconSvg } from "./ui/FileIcons";
 import { ICON_ATTRIBUTES, type IconName, iconPath, type WidgetIcons } from "./ui/Icons";
 import { MediaStreamPlayer } from "./ui/MediaStream";
@@ -57,6 +58,11 @@ import {
 import { renderViewerPreview } from "./ui/ServerPreview";
 import type { UploadFile } from "./ui/UploadController";
 import { syncUploaderTheme, uploaderThemeKey } from "./ui/UploaderTheme";
+
+function reactButton(action: keyof typeof widgetButtons) {
+  const { class: className, ...props } = widgetButtons[action];
+  return { className, ...props };
+}
 
 export * from "./comments/React";
 export * from "./media/React";
@@ -204,9 +210,7 @@ export function CalmLensUploader({
           </div>
           <div className="calmlens-dropzone__actions">
             <button
-              type="button"
-              className="calmlens-button"
-              data-variant="outline"
+              {...reactButton("choose")}
               disabled={disabled}
               onClick={(event) => {
                 event.stopPropagation();
@@ -217,9 +221,7 @@ export function CalmLensUploader({
             </button>
             {camera && (
               <button
-                type="button"
-                className="calmlens-button calmlens-camera-button"
-                data-variant="outline"
+                {...reactButton("camera")}
                 disabled={disabled}
                 onClick={(event) => {
                   event.stopPropagation();
@@ -302,10 +304,7 @@ export function CalmLensUploader({
                 <div className="calmlens-upload__actions">
                   {!view.showDropzone && (
                     <button
-                      type="button"
-                      className="calmlens-button"
-                      data-variant="outline"
-                      data-size="small"
+                      {...reactButton("chooseAnother")}
                       disabled={disabled}
                       onClick={openPicker}
                     >
@@ -314,8 +313,7 @@ export function CalmLensUploader({
                   )}
                   {itemView.canRetry && (
                     <button
-                      type="button"
-                      className="calmlens-icon-button"
+                      {...reactButton("retry")}
                       aria-label={messages.retry}
                       title={messages.retry}
                       onClick={() => upload.retry(item.key)}
@@ -324,8 +322,7 @@ export function CalmLensUploader({
                     </button>
                   )}
                   <button
-                    type="button"
-                    className="calmlens-icon-button"
+                    {...reactButton("remove")}
                     aria-label={itemView.removeLabel}
                     title={itemView.removeLabel}
                     onClick={() =>
@@ -628,7 +625,7 @@ export function CalmLensAsset(props: CalmLensAssetProps) {
           {view.link && (
             <div className="calmlens-asset__bar">
               <a
-                className="calmlens-button"
+                className={widgetButtons.website.class}
                 href={view.link}
                 target="_blank"
                 rel="noopener noreferrer nofollow"
@@ -700,7 +697,7 @@ export function CalmLensAsset(props: CalmLensAssetProps) {
             <img className="calmlens-asset__content" src={view.still} alt={alt} decoding="async" />
           )}
           <a
-            className="calmlens-button calmlens-asset__open"
+            className={widgetButtons.document.class}
             href={view.src}
             target="_blank"
             rel="noopener noreferrer"
@@ -742,7 +739,7 @@ export function CalmLensAsset(props: CalmLensAssetProps) {
             <strong>{messages.sensitiveTitle}</strong>
             <p>{messages.sensitiveBody}</p>
             {confirm && (
-              <button type="button" className="calmlens-button" onClick={confirm}>
+              <button {...reactButton("reveal")} onClick={confirm}>
                 {messages.reveal}
               </button>
             )}

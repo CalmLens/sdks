@@ -1,3 +1,4 @@
+import { BUTTON_STYLES } from "./Button";
 import { CALMLENS_THEME } from "./Theme";
 import { SCHEME_COLORS } from "./ThemeColors";
 
@@ -36,29 +37,15 @@ export const WIDGET_STYLES = `
   font: inherit; color: inherit; background: var(--calmlens-surface);
   border: 1px solid var(--calmlens-border); border-radius: var(--calmlens-control-radius);
 }
-.calmlens-button, .calmlens-icon-button { margin: 0; width: auto; text-transform: none; letter-spacing: normal; }
-.calmlens-button {
-  font: inherit; font-weight: 500; font-size: 0.875em; padding: 7px 14px; border-radius: var(--calmlens-control-radius); cursor: pointer;
-  border: 1px solid var(--calmlens-accent); background: var(--calmlens-accent); color: var(--calmlens-accent-text);
-  white-space: nowrap; transition: background-color 150ms, border-color 150ms;
-}
+${BUTTON_STYLES}
 :where(.calmlens-comments) :where(:focus-visible),
-.calmlens-button:focus-visible, .calmlens-icon-button:focus-visible,
+.calmlens-button:focus-visible,
 .calmlens-picker__search:focus-visible, .calmlens-picker__crumb:focus-visible,
 .calmlens-picker__folder:focus-visible, .calmlens-picker__item:focus-visible,
-.calmlens-comments__action:focus-visible, .calmlens-comments__account-toggle:focus-visible,
+.calmlens-comments__account-toggle:focus-visible,
 .calmlens-comments__select:focus-visible, .calmlens-comments__input:focus-visible,
 .calmlens-comments__field input:focus-visible {
   outline: var(--calmlens-focus-width) solid var(--calmlens-focus-ring); outline-offset: var(--calmlens-focus-offset);
-}
-.calmlens-button:hover:not(:disabled) { filter: brightness(1.08); }
-.calmlens-button[data-variant="outline"] { background: none; color: inherit; border-color: var(--calmlens-border); }
-.calmlens-button[data-variant="outline"]:hover:not(:disabled) {
-  filter: none; background: color-mix(in srgb, var(--calmlens-accent) 8%, transparent); border-color: var(--calmlens-accent);
-}
-.calmlens-button[data-size="small"] { padding: 4px 10px; }
-.calmlens-button:disabled {
-  cursor: not-allowed; border-style: dashed; background: none; color: var(--calmlens-muted); border-color: var(--calmlens-border);
 }
 /* Keep native controls and default text in the same scheme as the site. */
 :where(.calmlens-comments, .calmlens-uploader, .calmlens-picker):where([data-color-scheme="light"]) {

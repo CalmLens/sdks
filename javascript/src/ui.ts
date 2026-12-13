@@ -8,6 +8,7 @@ export {
   getMountedViewerOptions,
   isMountedViewerKind,
 } from "./ui/AssetViewerMount";
+export { widgetButtons } from "./ui/Button";
 export * from "./ui/Core";
 export * from "./ui/comments";
 export type { HlsLoader, PdfLoaders } from "./ui/MediaLibraries";

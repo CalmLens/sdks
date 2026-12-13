@@ -21,6 +21,7 @@
     MediaStreamPlayer,
     renderViewerPreview,
     resolveMessages,
+    widgetButtons,
   } from "../ui.js";
   import Icon from "./Icon.svelte";
 
@@ -231,7 +232,7 @@
   {:else if view.kind === "website"}
     {#if view.link}
       <div class="calmlens-asset__bar">
-        <a class="calmlens-button" href={view.link} target="_blank" rel="noopener noreferrer nofollow"
+        <a class={widgetButtons.website.class} href={view.link} target="_blank" rel="noopener noreferrer nofollow"
           >{formatMessage(messages.openWebsite, { host: new URL(view.link).host })}</a
         >
       </div>
@@ -325,7 +326,7 @@
     {#if view.still}
       <img class="calmlens-asset__content" src={view.still} {alt} decoding="async" />
     {/if}
-    <a class="calmlens-button calmlens-asset__open" href={view.src} target="_blank" rel="noopener noreferrer"
+    <a class={widgetButtons.document.class} href={view.src} target="_blank" rel="noopener noreferrer"
       >{messages.openDocument}</a
     >
   {:else if view.kind === "file"}
@@ -343,7 +344,7 @@
         <strong>{messages.sensitiveTitle}</strong>
         <p>{messages.sensitiveBody}</p>
         {#if onAgeConfirmRequest}
-          <button type="button" class="calmlens-button" onclick={onAgeConfirmRequest}>{messages.reveal}</button>
+          <button {...widgetButtons.reveal} type="button" onclick={onAgeConfirmRequest}>{messages.reveal}</button>
         {/if}
       </figcaption>
     {/if}

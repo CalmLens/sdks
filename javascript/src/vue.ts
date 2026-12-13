@@ -52,6 +52,7 @@ import type {
   UploadItem,
   UploadSnapshot,
 } from "./ui/BrowserUpload";
+import { widgetButtons } from "./ui/Button";
 import { renderFileIconSvg } from "./ui/FileIcons";
 import { ICON_ATTRIBUTES, type IconName, iconPath, type WidgetIcons } from "./ui/Icons";
 import { MediaStreamPlayer } from "./ui/MediaStream";
@@ -319,9 +320,7 @@ export const CalmLensUploader = defineComponent({
                 h(
                   "button",
                   {
-                    type: "button",
-                    class: "calmlens-button",
-                    "data-variant": "outline",
+                    ...widgetButtons.choose,
                     disabled: props.disabled,
                     onClick: (event: MouseEvent) => {
                       event.stopPropagation();
@@ -334,9 +333,7 @@ export const CalmLensUploader = defineComponent({
                   h(
                     "button",
                     {
-                      type: "button",
-                      class: "calmlens-button calmlens-camera-button",
-                      "data-variant": "outline",
+                      ...widgetButtons.camera,
                       disabled: props.disabled,
                       onClick: (event: MouseEvent) => {
                         event.stopPropagation();
@@ -418,10 +415,7 @@ export const CalmLensUploader = defineComponent({
                       h(
                         "button",
                         {
-                          type: "button",
-                          class: "calmlens-button",
-                          "data-variant": "outline",
-                          "data-size": "small",
+                          ...widgetButtons.chooseAnother,
                           disabled: props.disabled,
                           onClick: openPicker,
                         },
@@ -431,8 +425,7 @@ export const CalmLensUploader = defineComponent({
                       h(
                         "button",
                         {
-                          type: "button",
-                          class: "calmlens-icon-button",
+                          ...widgetButtons.retry,
                           "aria-label": text.retry,
                           title: text.retry,
                           onClick: () => queue.retry(item.key),
@@ -442,8 +435,7 @@ export const CalmLensUploader = defineComponent({
                     h(
                       "button",
                       {
-                        type: "button",
-                        class: "calmlens-icon-button",
+                        ...widgetButtons.remove,
                         "aria-label": itemView.removeLabel,
                         title: itemView.removeLabel,
                         onClick: () =>
@@ -751,7 +743,7 @@ export const CalmLensAsset = defineComponent({
               h(
                 "a",
                 {
-                  class: "calmlens-button",
+                  class: widgetButtons.website.class,
                   href: current.link,
                   target: "_blank",
                   rel: "noopener noreferrer nofollow",
@@ -830,7 +822,7 @@ export const CalmLensAsset = defineComponent({
             h(
               "a",
               {
-                class: "calmlens-button calmlens-asset__open",
+                class: widgetButtons.document.class,
                 href: current.src,
                 target: "_blank",
                 rel: "noopener noreferrer",
@@ -865,12 +857,7 @@ export const CalmLensAsset = defineComponent({
               notice([
                 h("strong", text.sensitiveTitle),
                 h("p", text.sensitiveBody),
-                confirm &&
-                  h(
-                    "button",
-                    { type: "button", class: "calmlens-button", onClick: confirm },
-                    text.reveal,
-                  ),
+                confirm && h("button", { ...widgetButtons.reveal, onClick: confirm }, text.reveal),
               ])),
           current.kind === "unavailable" &&
             (slots.unavailable?.() ??

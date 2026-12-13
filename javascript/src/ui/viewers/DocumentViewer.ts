@@ -1,3 +1,4 @@
+import { widgetButton, widgetButtonClass } from "../Button";
 import { el } from "../Dom";
 import { createIcon, type IconName } from "../Icons";
 import { loadPdfJs, openPdfDocument, type PdfDocument } from "./PdfLoader";
@@ -101,8 +102,7 @@ class DocumentViewer extends ViewerBase<DocumentViewerOptions> {
       el(
         "button",
         {
-          type: "button",
-          class: "calmlens-button",
+          ...widgetButton(),
           "aria-label": label,
           title: label,
           ...attributes,
@@ -128,7 +128,7 @@ class DocumentViewer extends ViewerBase<DocumentViewerOptions> {
     const open = el(
       "a",
       {
-        class: "calmlens-button calmlens-viewer__link",
+        class: widgetButtonClass("calmlens-viewer__link"),
         href: this.#url,
         target: "_blank",
         rel: "noopener noreferrer",
@@ -356,7 +356,7 @@ class DocumentViewer extends ViewerBase<DocumentViewerOptions> {
       el(
         "a",
         {
-          class: "calmlens-button calmlens-viewer__link",
+          class: widgetButtonClass("calmlens-viewer__link"),
           href: this.#url,
           target: "_blank",
           rel: "noopener noreferrer",

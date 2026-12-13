@@ -231,14 +231,8 @@ export const COMMENT_RULES = `
 }
 .calmlens-comment__actions, .calmlens-comments__confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
 .calmlens-comments__confirm p { margin: 0; }
-.calmlens-comments__action {
-  font: inherit; font-size: 0.875em; font-weight: 500; margin: 0; padding-block: 4px; padding-inline: 8px;
-  min-block-size: 32px; border-radius: var(--calmlens-control-radius); border: 1px solid transparent; background: none; color: inherit; cursor: pointer;
-}
-.calmlens-comments__action:hover:not(:disabled) { background: color-mix(in srgb, var(--calmlens-accent) 8%, transparent); }
 .calmlens-comments__action[aria-pressed="true"] { color: var(--calmlens-link); }
 .calmlens-comments__action[data-tone="danger"] { color: var(--calmlens-danger); }
-.calmlens-comments__action:disabled { cursor: not-allowed; border-style: dashed; border-color: var(--calmlens-border); color: var(--calmlens-muted); }
 .calmlens-comments__branding { margin: 0; font-size: 0.75em; text-align: end; }
 .calmlens-comments__branding a { color: var(--calmlens-comments-branding-color); text-decoration: none; }
 .calmlens-comments__branding a:hover { text-decoration: underline; }

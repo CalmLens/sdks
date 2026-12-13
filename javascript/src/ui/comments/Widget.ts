@@ -13,6 +13,7 @@ import {
 } from "../../contract/Comments";
 import { type HumanCheckRequiredDetails, humanCheckAppearance } from "../../contract/HumanCheck";
 import { floatHumanCheckFrame } from "../BrowserHumanCheck";
+import { widgetButton, widgetButtonClass } from "../Button";
 import { type Child, el } from "../Dom";
 import { createIcon, type WidgetIcons } from "../Icons";
 import { applySiteTheme } from "../SiteTheme";
@@ -142,9 +143,11 @@ const button = (
   onClick: () => void,
   attributes: Record<string, string | number | boolean | undefined> = {},
 ) => {
-  const node = el("button", { type: "button", class: "calmlens-comments__action", ...attributes }, [
-    label,
-  ]);
+  const node = el(
+    "button",
+    { ...widgetButton("bare", { className: "calmlens-comments__action" }), ...attributes },
+    [label],
+  );
   node.addEventListener("click", onClick);
   return node;
 };
@@ -1206,7 +1209,7 @@ class CommentsWidgetView implements CommentsWidget {
         el("p", { class: "calmlens-comments__note", role: "status" }, [m.attachmentUploading]),
       items.length < (this.#attachments.get(key)?.limit ?? COMMENT_ATTACHMENTS_MAX) &&
         button(createIcon("attach", this.#options.icons), () => input.click(), {
-          class: "calmlens-comments__action calmlens-comments__attach",
+          class: widgetButtonClass("calmlens-comments__action calmlens-comments__attach"),
           "aria-label": m.attach,
           title: m.attach,
           "data-focus": `attach:${key}`,
@@ -1469,8 +1472,7 @@ class CommentsWidgetView implements CommentsWidget {
         el("div", { class: "calmlens-comments__notice", role: "alert" }, [
           el("p", {}, [m.loadFailed]),
           button(m.retry, () => void this.#reload(), {
-            class: "calmlens-button",
-            "data-variant": "outline",
+            ...widgetButton("outline"),
             "data-focus": "retry",
           }),
         ]),
@@ -1507,8 +1509,7 @@ class CommentsWidgetView implements CommentsWidget {
         children.push(
           el("div", { class: "calmlens-comments__more" }, [
             button(m.loadMore, () => void this.#loadMore(), {
-              class: "calmlens-button",
-              "data-variant": "outline",
+              ...widgetButton("outline"),
               "data-focus": "more",
               disabled: this.#busy.has("more"),
             }),
@@ -1572,7 +1573,7 @@ class CommentsWidgetView implements CommentsWidget {
   #renderSkeleton() {
     const account = this.#session
       ? [bone("avatar"), bone("text"), bone("toggle")]
-      : [bone("text"), el("span", { class: "calmlens-button", "data-skeleton": true }, [" "])];
+      : [bone("text"), el("span", { class: widgetButtonClass(), "data-skeleton": true }, [" "])];
     return el(
       "div",
       {
@@ -1587,7 +1588,7 @@ class CommentsWidgetView implements CommentsWidget {
           el("div", { class: "calmlens-comments__box", "aria-hidden": "true" }, [
             el("span", { class: "calmlens-comments__input", "data-skeleton": true }),
             el("div", { class: "calmlens-comments__footer" }, [
-              el("span", { class: "calmlens-button", "data-skeleton": true }, [" "]),
+              el("span", { class: widgetButtonClass(), "data-skeleton": true }, [" "]),
             ]),
           ]),
         // One comment: between an empty thread's height and a short one's, so either moves little.
@@ -1724,11 +1725,10 @@ class CommentsWidgetView implements CommentsWidget {
         ]),
         el("div", { class: "calmlens-comments__human-check-slot" }),
         el("div", { class: "calmlens-comments__buttons" }, [
-          el("button", { type: "submit", class: "calmlens-button", disabled: busy }, [m.sendCode]),
-          button(m.cancel, () => this.#cancelSignIn(), {
-            class: "calmlens-button",
-            "data-variant": "outline",
-          }),
+          el("button", { ...widgetButton("primary", { type: "submit" }), disabled: busy }, [
+            m.sendCode,
+          ]),
+          button(m.cancel, () => this.#cancelSignIn(), widgetButton("outline")),
         ]),
         this.#renderError("sign-in"),
       ]);
@@ -1766,11 +1766,10 @@ class CommentsWidgetView implements CommentsWidget {
           }),
         ]),
         el("div", { class: "calmlens-comments__buttons" }, [
-          el("button", { type: "submit", class: "calmlens-button", disabled: busy }, [m.verify]),
-          button(m.cancel, () => this.#cancelSignIn(), {
-            class: "calmlens-button",
-            "data-variant": "outline",
-          }),
+          el("button", { ...widgetButton("primary", { type: "submit" }), disabled: busy }, [
+            m.verify,
+          ]),
+          button(m.cancel, () => this.#cancelSignIn(), widgetButton("outline")),
         ]),
         this.#renderError("sign-in"),
       ]);
@@ -1789,7 +1788,7 @@ class CommentsWidgetView implements CommentsWidget {
       el("span", {}, [m.signInPrompt]),
       canSignIn &&
         button(m.signIn, () => void this.#requestSignIn(), {
-          class: "calmlens-button",
+          ...widgetButton(),
           "data-focus": "sign-in",
         }),
       this.#renderError("sign-in"),
@@ -1869,16 +1868,11 @@ class CommentsWidgetView implements CommentsWidget {
         el("div", { class: "calmlens-comments__footer" }, [
           this.#renderAttachmentPicker(key),
           el("div", { class: "calmlens-comments__buttons" }, [
-            parent &&
-              button(m.cancel, () => this.#closeForms(parent), {
-                class: "calmlens-button",
-                "data-variant": "outline",
-              }),
+            parent && button(m.cancel, () => this.#closeForms(parent), widgetButton("outline")),
             el(
               "button",
               {
-                type: "submit",
-                class: "calmlens-button",
+                ...widgetButton("primary", { type: "submit" }),
                 disabled: busy,
                 "aria-busy": busy ? "true" : undefined,
               },
@@ -2136,11 +2130,8 @@ class CommentsWidgetView implements CommentsWidget {
     const form = el("form", { class: "calmlens-comments__composer", "aria-label": m.edit }, [
       textarea,
       el("div", { class: "calmlens-comments__buttons" }, [
-        el("button", { type: "submit", class: "calmlens-button", disabled: busy }, [m.save]),
-        button(m.cancel, () => this.#closeForms(comment), {
-          class: "calmlens-button",
-          "data-variant": "outline",
-        }),
+        el("button", { ...widgetButton("primary", { type: "submit" }), disabled: busy }, [m.save]),
+        button(m.cancel, () => this.#closeForms(comment), widgetButton("outline")),
       ]),
       this.#renderError(key),
     ]);
@@ -2168,13 +2159,12 @@ class CommentsWidgetView implements CommentsWidget {
     const form = el("form", { class: "calmlens-comments__composer", "aria-label": m.report }, [
       textarea,
       el("div", { class: "calmlens-comments__buttons" }, [
-        el("button", { type: "submit", class: "calmlens-button", disabled: this.#busy.has(key) }, [
-          m.reportSend,
-        ]),
-        button(m.cancel, () => this.#closeForms(comment), {
-          class: "calmlens-button",
-          "data-variant": "outline",
-        }),
+        el(
+          "button",
+          { ...widgetButton("primary", { type: "submit" }), disabled: this.#busy.has(key) },
+          [m.reportSend],
+        ),
+        button(m.cancel, () => this.#closeForms(comment), widgetButton("outline")),
       ]),
       this.#renderError(key),
     ]);

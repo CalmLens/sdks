@@ -1,3 +1,4 @@
+import { widgetButton } from "../Button";
 import { el } from "../Dom";
 import { getSpreadsheetPage, parseSpreadsheetText, type SpreadsheetSheet } from "./Spreadsheet";
 import type {
@@ -245,8 +246,7 @@ class SpreadsheetViewer extends ViewerBase<SpreadsheetViewerOptions> {
       const previous = el(
         "button",
         {
-          type: "button",
-          class: "calmlens-button",
+          ...widgetButton(),
           "data-pager": "previous",
           disabled: pageIndex === 0,
         },
@@ -255,8 +255,7 @@ class SpreadsheetViewer extends ViewerBase<SpreadsheetViewerOptions> {
       const next = el(
         "button",
         {
-          type: "button",
-          class: "calmlens-button",
+          ...widgetButton(),
           "data-pager": "next",
           disabled: pageIndex === page.pages - 1,
         },
