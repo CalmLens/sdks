@@ -3288,14 +3288,14 @@ public final class CalmLensServerClient implements AutoCloseable {
      * editor session on your server.
      *
      * @return the token and when it expires, 10 minutes from now
-     * @see #createPickerToken(String, PickerTokenCreateParams, RequestOptions)
+     * @see #createPickerToken(PickerTokenCreateParams, RequestOptions)
      */
     public PickerToken createPickerToken() { return createPickerToken(null, null); }
 
     /**
      * @param params the token's lifetime, folder and MIME types, or null
      * @return the token and when it expires
-     * @see #createPickerToken(String, PickerTokenCreateParams, RequestOptions)
+     * @see #createPickerToken(PickerTokenCreateParams, RequestOptions)
      */
     public PickerToken createPickerToken(@Nullable PickerTokenCreateParams params) { return createPickerToken(params, null); }
 

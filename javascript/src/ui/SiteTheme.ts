@@ -43,7 +43,14 @@ const loadFontIfUsed = (element: HTMLElement, font: NonNullable<SiteThemeFont>) 
       // Gone before its styles applied: nothing shows the font.
       if (!element.isConnected) return;
       const style = getComputedStyle(element);
-      const styled = style.getPropertyValue("--calmlens-radius").trim() !== "";
+      const styled =
+        style
+          .getPropertyValue(
+            element.classList.contains("calmlens-comments")
+              ? "--calmlens-comments-font"
+              : "--calmlens-radius",
+          )
+          .trim() !== "";
       if (styled && !style.fontFamily.includes(font.family)) return;
     }
     loadFont(font);

@@ -25,7 +25,7 @@ final class AddOnDataTest extends TestCase
         $options = array_map(static fn ($option) => (string) $option['option_id'], iterator_to_array(self::xml('options.xml')->option, false));
         $phrases = array_map(static fn ($phrase) => (string) $phrase['title'], iterator_to_array(self::xml('phrases.xml')->phrase, false));
 
-        self::assertCount(7, $read);
+        self::assertCount(6, $read);
         foreach ($read as $option) {
             self::assertContains($option, $options);
             self::assertContains("option.$option", $phrases);

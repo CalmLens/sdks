@@ -474,8 +474,8 @@ jobs:
         run: bun run check
       - name: Tests
         run: bun run test
-  # The CMS integrations (Strapi, Ghost, Sanity, Contentful): standalone Bun packages that use the
-  # published calmlens package.
+  # The CMS integrations (Strapi, Ghost, Sanity, Contentful): standalone Bun packages that run on
+  # this checkout's JavaScript SDK in CI before publishing.
   cms:
     runs-on: ubuntu-latest
     strategy:
@@ -489,15 +489,20 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.4
+      - name: Build Local SDK
+        working-directory: .
+        run: bun install --frozen-lockfile --ignore-scripts && bun run --cwd javascript build
       - name: Install
         run: bun install --frozen-lockfile
+      - name: Use Local SDK
+        run: rm -rf node_modules/calmlens && ln -s ../../javascript node_modules/calmlens
       - name: Check
         run: bun run check
       - name: Tests
         run: bun run test
       - name: Build
         run: bun run build
-  # The Drupal module, on the published calmlens/sdk package and Drupal core.
+  # The Drupal module, on this checkout's PHP SDK and Drupal core.
   drupal:
     runs-on: ubuntu-latest
     defaults:
@@ -514,8 +519,13 @@ jobs:
           coverage: none
       - name: Validate
         run: composer validate --strict
-      - name: Install
-        run: composer install --no-interaction --prefer-dist
+      - name: Use Local SDK
+        run: |
+          mkdir -p "$RUNNER_TEMP/calmlens-php-sdk"
+          cp ../composer.json ../LICENSE ../README.md "$RUNNER_TEMP/calmlens-php-sdk/"
+          cp -R ../php "$RUNNER_TEMP/calmlens-php-sdk/"
+          composer config repositories.local-sdk "{\"type\":\"path\",\"url\":\"$RUNNER_TEMP/calmlens-php-sdk\",\"options\":{\"versions\":{\"calmlens/sdk\":\"0.49.99\"}}}"
+          composer update --no-interaction --prefer-dist calmlens/sdk
       - name: Check
         run: composer check
       - name: Tests

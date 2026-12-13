@@ -8,7 +8,7 @@ import logging
 from collections import OrderedDict
 from typing import Any, Callable, Literal, Mapping, Union
 
-from calmlens import CalmLensServerClient
+from calmlens import CalmLensServerClient, RequestOptions
 from calmlens.errors import CalmLensError
 from synapse.module_api import NOT_SPAM, EventBase, ModuleApi
 from synapse.module_api.errors import Codes
@@ -72,11 +72,19 @@ class CalmLensModule:
     def __init__(self, config: Config, api: ModuleApi, client: Any = None) -> None:
         self._config = config
         self._api = api
-        self._client = client or CalmLensServerClient(
-            api_key=config.api_key,
-            project_id=config.project_id,
-            **({"base_url": config.base_url} if config.base_url else {}),
-        )
+        if client is not None:
+            self._client = client
+        elif config.base_url:
+            self._client = CalmLensServerClient(
+                api_key=config.api_key,
+                project_id=config.project_id,
+                base_url=config.base_url,
+            )
+        else:
+            self._client = CalmLensServerClient(
+                api_key=config.api_key,
+                project_id=config.project_id,
+            )
         self._memory = ConversationMemory(config.context_messages)
         api.register_spam_checker_callbacks(
             check_event_for_spam=self.check_event_for_spam,
@@ -111,20 +119,34 @@ class CalmLensModule:
         thread = relation.get("event_id") if relation.get("rel_type") == "m.thread" else None
         conversation = f"{event.room_id}/{thread}" if thread else event.room_id
         context = self._memory.context(conversation)
-        options: dict[str, Any] = {
-            "text": text,
-            "author_id": event.sender,
-            "external_id": f"matrix:{event.event_id}",
-        }
-        if context:
-            options["context"] = {"items": [{"asset_id": asset_id} for asset_id in context]}
-        if self._config.context_messages > 0:
-            options["processing_options"] = {"retain_content": True}
-        if self._config.uploader_id:
-            options["uploader_id"] = self._config.uploader_id
+        external_id = f"matrix:{event.event_id}"
+        if context and self._config.context_messages > 0 and self._config.uploader_id:
+            def call(request: RequestOptions) -> Any:
+                return self._client.text.classify(
+                    text=text,
+                    author_id=event.sender,
+                    external_id=external_id,
+                    context={"items": [{"asset_id": asset_id} for asset_id in context]},
+                    processing_options={"retain_content": True},
+                    uploader_id=self._config.uploader_id,
+                    options=request,
+                )
+        else:
+            def call(request: RequestOptions) -> Any:
+                kwargs: dict[str, Any] = {
+                    "text": text,
+                    "author_id": event.sender,
+                    "external_id": external_id,
+                }
+                if context:
+                    kwargs["context"] = {"items": [{"asset_id": asset_id} for asset_id in context]}
+                if self._config.context_messages > 0:
+                    kwargs["processing_options"] = {"retain_content": True}
+                if self._config.uploader_id:
+                    kwargs["uploader_id"] = self._config.uploader_id
+                return self._client.text.classify(**kwargs, options=request)
 
-        asset = await self._check(lambda request: self._client.text.classify(**options, options=request),
-                                  options["external_id"])
+        asset = await self._check(call, external_id)
         if asset is None:
             return self._failure(event.event_id)
         refusal = self._refusal(asset)
@@ -148,15 +170,23 @@ class CalmLensModule:
             return NOT_SPAM
         server = file_info.server_name or self._api.server_name
         external_id = f"matrix:media:{server}:{file_info.file_id}"
-        upload: dict[str, Any] = {
-            "name": file_info.file_id,
-            "content": {"data": data, "type": mime},
-            "external_id": external_id,
-        }
-        if self._config.uploader_id:
-            upload["uploader_id"] = self._config.uploader_id
-        asset = await self._check(lambda request: self._client.assets.classify(**upload, options=request),
-                                  external_id)
+        def call_media(request: RequestOptions) -> Any:
+            if self._config.uploader_id:
+                return self._client.assets.classify(
+                    name=file_info.file_id,
+                    content={"data": data, "type": mime},
+                    external_id=external_id,
+                    uploader_id=self._config.uploader_id,
+                    options=request,
+                )
+            return self._client.assets.classify(
+                name=file_info.file_id,
+                content={"data": data, "type": mime},
+                external_id=external_id,
+                options=request,
+            )
+
+        asset = await self._check(call_media, external_id)
         if asset is None:
             return self._failure(file_info.file_id)
         return self._refusal(asset) or NOT_SPAM
@@ -169,10 +199,10 @@ class CalmLensModule:
         local = sender.endswith(f":{self._api.server_name}")
         return local or self._config.moderate_federated
 
-    async def _check(self, upload: Callable[[dict[str, Any]], Any], external_id: str) -> Any:
+    async def _check(self, upload: Callable[[RequestOptions], Any], external_id: str) -> Any:
         """Runs an upload on Synapse's thread pool within the timeout. Returns the asset, or None
         when the check failed or ran out of time."""
-        request = {"deadline_ms": self._config.timeout_ms, "timeout": self._config.timeout_ms / 1000}
+        request: RequestOptions = {"deadline_ms": self._config.timeout_ms, "timeout": self._config.timeout_ms / 1000}
 
         def run() -> Any:
             try:

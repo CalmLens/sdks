@@ -248,7 +248,7 @@ private fun Composer(state: CommentsState, messages: CalmLensMessages, scope: Co
         onValueChange = { if (parent == null) state.draft = it else state.replyDraft = it },
         modifier = Modifier.fillMaxWidth().testTag(if (parent == null) "comments.composer" else "comment.$parent.reply-input"),
         placeholder = { Text(messages[if (parent == null) "composerPlaceholder" else "replyPlaceholder"]) },
-        enabled = !state.busy, minLines = 2,
+        readOnly = state.busy, minLines = 2,
       )
       files.forEachIndexed { index, file ->
         TextButton(enabled = !state.busy, onClick = { state.files[parent] = files.filterIndexed { i, _ -> i != index } }) {

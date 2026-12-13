@@ -18,7 +18,7 @@ import ViewInspector
   nonisolated static let cases = fixture["cases"]?.array ?? []
   /// How long a step may take. Waits end as soon as their condition holds, so this only bounds a
   /// failing case; CI's iOS simulators are far slower than a Mac.
-  nonisolated static let timeout: TimeInterval = 30
+  nonisolated static let timeout: TimeInterval = 90
 
   nonisolated static func load(_ name: String) -> JSONValue {
     guard let url = Bundle.module.url(forResource: name, withExtension: nil, subdirectory: "Resources"),

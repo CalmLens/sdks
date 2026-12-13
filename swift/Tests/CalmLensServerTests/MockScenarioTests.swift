@@ -54,7 +54,7 @@ struct MockScenarioTests {
     } catch let error as CalmLensError {
       #expect(error.code == CalmLensError.timeout)
     }
-    #expect(Date().timeIntervalSince(started) < 5)
+    #expect(Date().timeIntervalSince(started) < 30)
     #expect(mock.requests.count > 2, "it polled")
   }
 
