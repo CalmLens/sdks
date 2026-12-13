@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import commenterIds from "../../../wordpress/tests/fixtures/commenter-ids.json";
+import commenterIds from "../../../integrations/wordpress/tests/fixtures/commenter-ids.json";
 import {
   convertComments,
   convertDisqus,
