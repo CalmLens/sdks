@@ -81,7 +81,7 @@ import ViewInspector
         accept: props.string("accept"), folder: props.string("folder") ?? "/", uploads: uploaderId != nil, uploader: uploader,
         sources: uploaderId == nil ? [] : CalmLensFileSource.allCases, onSelect: { choices.chosen = $0.map(\.id) },
         onCancel: props["cancellable"]?.bool == true ? { choices.cancelled += 1 } : nil, onSelectionChange: nil)
-      Task { await model.loadIfNeeded() }
+      await model.loadIfNeeded()
       view = AnyView(PickerContent(model: model, messages: .uploader, imageLoader: NoImages()) { source in
         Task { model.upload(await picker.pick(from: source, multiple: model.multiple, accept: model.types.contentTypes)) }
       })
