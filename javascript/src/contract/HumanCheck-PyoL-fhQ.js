@@ -10,9 +10,9 @@ const TURNSTILE_ACTIONS = {
 	emailSignIn: "email-sign-in",
 	moderationDemo: "moderation-demo",
 	commentSignIn: "comment-sign-in",
-	/** A site's human check before a comment is posted (HumanCheck.ts). */
+	/** A project's human check before a comment is posted (HumanCheck.ts). */
 	commentPost: "comment-post",
-	/** A site's human check before a browser upload through an uploader starts (HumanCheck.ts). */
+	/** A project's human check before a browser upload through an uploader starts (HumanCheck.ts). */
 	upload: "upload",
 	commentsDemo: "comments-demo"
 };
@@ -21,7 +21,7 @@ const humanCheckAppearance = (mode) => mode === "always" ? "always" : "interacti
 /** The header a request carries its human pass in. */
 const HUMAN_PASS_HEADER = "x-calmlens-human-pass";
 /**
-* Returned (403) when the site checks visitors and the request carries no valid pass. Its details
+* Returned (403) when the project checks visitors and the request carries no valid pass. Its details
 * are `{ mode, action }`: run the check for `action`, exchange the token for a pass and retry.
 */
 const HUMAN_CHECK_REQUIRED_ERROR_CODE = "human-check/required";

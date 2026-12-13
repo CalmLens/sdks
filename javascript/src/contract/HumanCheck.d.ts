@@ -1,5 +1,5 @@
 /**
- * How a site checks that its visitors are people before they post a comment or start an upload:
+ * How a project checks that its visitors are people before they post a comment or start an upload:
  *
  * - `off`: no check.
  * - `invisible`: the check runs in the background and asks for a click only when Cloudflare
@@ -22,7 +22,7 @@ export declare const humanCheckAppearance: (mode: Exclude<HumanCheckMode, "off">
 /** The header a request carries its human pass in. */
 export declare const HUMAN_PASS_HEADER = "x-calmlens-human-pass";
 /**
- * Returned (403) when the site checks visitors and the request carries no valid pass. Its details
+ * Returned (403) when the project checks visitors and the request carries no valid pass. Its details
  * are `{ mode, action }`: run the check for `action`, exchange the token for a pass and retry.
  */
 export declare const HUMAN_CHECK_REQUIRED_ERROR_CODE = "human-check/required";
