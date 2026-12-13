@@ -129,9 +129,6 @@ extension FakeAPI {
       "remoteUrlRule": .null, "trashRetentionDays": 30,
     ]
     settings.merge(projectSettings.copy())
-    settings["unsignedTransforms"] = J([
-      ("widths", J(FakeAPI.defaultUnsignedTransformWidths.map { J($0) })), ("heights", J.array()),
-    ]).merge(objectOrEmpty(projectSettings["unsignedTransforms"]).copy())
     settings["humanReview"] = J([
       ("allowedSamplePercent", J(0)), ("restrictedSamplePercent", J(0)), ("uncertaintyMarginPercent", J(0)),
       ("reviewMissingEvidence", J(false)),

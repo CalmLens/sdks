@@ -635,7 +635,6 @@ fn settings_read_convert_to_a_definition_holding_every_setting() {
             "uncertaintyMarginPercent": 3.5,
             "reviewMissingEvidence": true,
         },
-        "unsignedTransforms": { "widths": [320, 640], "heights": [] },
         "authorRules": {
             "enabled": true,
             "strikes": 2,

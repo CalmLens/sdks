@@ -71,8 +71,6 @@ module CalmLens
       SEARCH_WORD_FIELDS = %w[name tags autoTags altText].freeze
       # The characters after which a word starts, besides the value's start.
       SEARCH_WORD_BREAKS = ' -_./"'
-      # The widths unsigned delivery URLs may ask for when a project lists none, as the API defaults them.
-      DEFAULT_UNSIGNED_TRANSFORM_WIDTHS = [320, 640, 960, 1280, 1920, 2560].freeze
       # The project settings' author rules and signals by default (Author.ts, DEFAULT_AUTHOR_RULES and
       # DEFAULT_AUTHOR_SIGNAL_RULES).
       DEFAULT_AUTHOR_RULES = { 'enabled' => false, 'strikes' => 3, 'windowDays' => 30, 'status' => 'watched',
@@ -1696,8 +1694,6 @@ module CalmLens
                      'storeSensitiveMetadata' => false,
                      'streamingEnabled' => false, 'autoTaggingEnabled' => false, 'aiMediaSearchEnabled' => false,
                      'remoteUrlRule' => nil, 'trashRetentionDays' => 30 }.merge(@project_settings)
-        settings['unsignedTransforms'] = { 'widths' => DEFAULT_UNSIGNED_TRANSFORM_WIDTHS.dup, 'heights' => [] }
-                                         .merge(@project_settings['unsignedTransforms'] || {})
         settings['humanReview'] = { 'allowedSamplePercent' => 0, 'restrictedSamplePercent' => 0, 'uncertaintyMarginPercent' => 0,
                                     'reviewMissingEvidence' => false }.merge(@project_settings['humanReview'] || {})
         # Like the API, which merges what is stored with the defaults member by member.

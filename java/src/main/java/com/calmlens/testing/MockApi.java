@@ -5172,9 +5172,6 @@ final class MockApi {
     return page(items, q, Json.write(scope), clause("createdAt", "asc"));
   }
 
-  /** The widths unsigned URLs may ask for when a project lists none, as the API's default. */
-  private static final int[] DEFAULT_UNSIGNED_TRANSFORM_WIDTHS = {320, 640, 960, 1280, 1920, 2560};
-
   /** The API's default author rule: off, with 3 strikes in 30 days watching an author for 7 days. */
   private static JsonObject defaultAuthorRules() {
     JsonObject rules = new JsonObject();
@@ -5231,15 +5228,6 @@ final class MockApi {
     if (projectSettingsValues.get("humanReview") instanceof JsonObject chosen)
       chosen.deepCopy().entrySet().forEach(entry -> humanReview.add(entry.getKey(), entry.getValue()));
     settings.add("humanReview", humanReview);
-    // Like the API (getUnsignedTransforms): the default widths and no heights, each list replaced whole.
-    JsonObject unsigned = new JsonObject();
-    JsonArray widths = new JsonArray();
-    for (int width : DEFAULT_UNSIGNED_TRANSFORM_WIDTHS) widths.add(width);
-    unsigned.add("widths", widths);
-    unsigned.add("heights", new JsonArray());
-    if (projectSettingsValues.get("unsignedTransforms") instanceof JsonObject chosen)
-      chosen.deepCopy().entrySet().forEach(entry -> unsigned.add(entry.getKey(), entry.getValue()));
-    settings.add("unsignedTransforms", unsigned);
     // Like the API, which merges a patch onto the settings with their defaults: what is stored
     // changes the defaults member by member, at every level.
     settings.add("authorRules", withDefaults(defaultAuthorRules(), projectSettingsValues.get("authorRules")));

@@ -97,8 +97,11 @@ public record AssetView(String kind, String src, List<Source> sources, Integer w
     public Options withViewerClaims(ViewerClaims claims) { return new Options(display, claims, lens, transform, widths, stream); }
   }
 
-  /** The widths images are offered at when the app gives none. */
-  public static final List<Integer> DEFAULT_IMAGE_WIDTHS = List.of(320, 640, 960, 1280, 1920, 2560);
+  /** Built-in lens widths offered for responsive images without signing URLs. */
+  public static final List<Integer> DEFAULT_IMAGE_WIDTHS = List.of(640, 768, 1024, 1280, 1536);
+
+  private static final Map<Integer, String> BUILT_IN_WIDTH_LENSES = Map.of(
+      128, "thumbnail", 640, "sm", 768, "md", 1024, "lg", 1280, "xl", 1536, "2xl");
 
   private static final Map<String, String> FILE_ICONS = Map.of(
       "image", "images", "video", "video", "audio", "audio",
@@ -227,10 +230,20 @@ public record AssetView(String kind, String src, List<Source> sources, Integer w
     Integer maxWidth = size(size, "width");
     List<Source> sources = new ArrayList<>();
     if (o.widths() != null) {
-      for (int width : new TreeSet<>(o.widths())) if (width > 0) sources.add(new Source(url(base, resource, o.lens(), withWidth(o.transform(), width), claims), width));
+      for (int width : new TreeSet<>(o.widths())) if (width > 0) {
+        String builtIn = o.lens() == null ? BUILT_IN_WIDTH_LENSES.get(width) : null;
+        sources.add(new Source(
+            url(base, resource, builtIn != null ? builtIn : o.lens(), builtIn != null ? o.transform() : withWidth(o.transform(), width), claims),
+            width));
+      }
     } else if ("rendered".equals(resource) && o.lens() == null && !hasExplicitSize(o.transform())) {
       for (int width : DEFAULT_IMAGE_WIDTHS)
-        if (maxWidth == null || maxWidth == 0 || width < maxWidth) sources.add(new Source(url(base, resource, null, withWidth(o.transform(), width), claims), width));
+        if (maxWidth == null || maxWidth == 0 || width < maxWidth) {
+          String builtIn = BUILT_IN_WIDTH_LENSES.get(width);
+          sources.add(new Source(
+              url(base, resource, builtIn, builtIn != null ? o.transform() : withWidth(o.transform(), width), claims),
+              width));
+        }
       if (maxWidth != null && maxWidth > 0 && !sources.isEmpty() && maxWidth <= DEFAULT_IMAGE_WIDTHS.get(DEFAULT_IMAGE_WIDTHS.size() - 1))
         sources.add(new Source(url(base, resource, null, o.transform(), claims), maxWidth));
     }

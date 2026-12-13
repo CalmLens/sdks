@@ -113,7 +113,6 @@ module CalmLens
   class ProjectSettingsResource::Settings::AuthorSignals < Model; end
   class ProjectSettingsResource::Settings::HumanReview < Model; end
   class ProjectSettingsResource::Settings::RemoteUrlRule < Model; end
-  class ProjectSettingsResource::Settings::UnsignedTransforms < Model; end
   class Uploader::ProcessingOptions::Feature < Model; end
   class Uploader::ProcessingOptions::Features < Model; end
   class Asset::Content::FileMetadata::Location < Model; end
@@ -874,7 +873,6 @@ module CalmLens
     auto_tagging_enabled: ["autoTaggingEnabled", nil],
     ai_media_search_enabled: ["aiMediaSearchEnabled", nil],
     remote_url_rule: ["remoteUrlRule", [:model, "CalmLens::ProjectSettingsResource::Settings::RemoteUrlRule"]],
-    unsigned_transforms: ["unsignedTransforms", [:model, "CalmLens::ProjectSettingsResource::Settings::UnsignedTransforms"]],
     human_review: ["humanReview", [:model, "CalmLens::ProjectSettingsResource::Settings::HumanReview"]],
     author_rules: ["authorRules", [:model, "CalmLens::ProjectSettingsResource::Settings::AuthorRules"]],
     author_signals: ["authorSignals", [:model, "CalmLens::ProjectSettingsResource::Settings::AuthorSignals"]]
@@ -1017,11 +1015,6 @@ module CalmLens
   ProjectSettingsResource::Settings::RemoteUrlRule.declare(
     mode: ["mode", nil],
     domains: ["domains", [:array, nil]]
-  )
-
-  ProjectSettingsResource::Settings::UnsignedTransforms.declare(
-    widths: ["widths", [:array, nil]],
-    heights: ["heights", [:array, nil]]
   )
 
   Uploader::ProcessingOptions::Feature.declare(

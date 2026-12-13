@@ -70,7 +70,7 @@ describe("getAssetView", () => {
     });
   });
 
-  it("offers default responsive widths up to 2560px for rendered images unless sized or opted out", () => {
+  it("offers default built-in lens widths up to 1536px for rendered images unless sized or opted out", () => {
     const large = info("image", {
       rendered: { kind: "image", width: 6000, height: 4000 },
       preview: { width: 400, height: 267, thumbhash: null, averageColor: null },
@@ -78,15 +78,21 @@ describe("getAssetView", () => {
     expect(view({}, large)).toMatchObject({
       kind: "image",
       src: `${SRC}/rendered`,
-      srcSet: [320, 640, 960, 1280, 1920, 2560]
-        .map((w) => `${SRC}/rendered/width=${w} ${w}w`)
+      srcSet: [
+        [640, "sm"],
+        [768, "md"],
+        [1024, "lg"],
+        [1280, "xl"],
+        [1536, "2xl"],
+      ]
+        .map(([w, lens]) => `${SRC}/rendered/@${lens} ${w}w`)
         .join(", "),
     });
-    // Capped at the image's own width when smaller than 2560px.
+    // Capped at the image's own width when smaller than 1536px.
     expect(view({}, IMAGE)).toMatchObject({
       kind: "image",
       src: `${SRC}/rendered`,
-      srcSet: `${SRC}/rendered/width=320 320w, ${SRC}/rendered/width=640 640w, ${SRC}/rendered 800w`,
+      srcSet: `${SRC}/rendered/@sm 640w, ${SRC}/rendered/@md 768w, ${SRC}/rendered 800w`,
     });
     // Opt out with widths: [], a lens, an explicit size transform, or display: "preview".
     expect(view({ image: { widths: [] } }, large)).toMatchObject({ srcSet: undefined });

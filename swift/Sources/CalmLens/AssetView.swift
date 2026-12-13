@@ -65,8 +65,12 @@ public struct AssetView: Sendable, Equatable {
   /// A view of this kind with nothing else set, such as `unavailable`.
   public init(kind: String) { self.kind = kind }
 
-  /// The widths images are offered at when the app gives none.
-  public static let defaultImageWidths = [320, 640, 960, 1280, 1920, 2560]
+  /// Built-in lens widths offered for responsive images without signing URLs.
+  public static let defaultImageWidths = [640, 768, 1024, 1280, 1536]
+
+  private static let builtInWidthLenses = [
+    128: "thumbnail", 640: "sm", 768: "md", 1024: "lg", 1280: "xl", 1536: "2xl",
+  ]
 
   private static let fileIcons = [
     "image": "images", "video": "video", "audio": "audio", "plaintext-document": "documents",
@@ -157,11 +161,17 @@ public struct AssetView: Sendable, Equatable {
     var sources: [Source] = []
     if let widths = options.widths {
       for width in Set(widths).sorted() where width > 0 {
-        sources.append(Source(src: try build(options.lens, withWidth(options.transform, width)), width: width))
+        let builtIn = options.lens == nil ? builtInWidthLenses[width] : nil
+        sources.append(Source(
+          src: try build(builtIn ?? options.lens, builtIn != nil ? options.transform : withWidth(options.transform, width)),
+          width: width))
       }
     } else if resource == "rendered" && options.lens == nil && !hasExplicitSize(options.transform) {
       for width in defaultImageWidths where maxWidth == nil || maxWidth == 0 || width < maxWidth! {
-        sources.append(Source(src: try build(nil, withWidth(options.transform, width)), width: width))
+        let builtIn = builtInWidthLenses[width]
+        sources.append(Source(
+          src: try build(builtIn, builtIn != nil ? options.transform : withWidth(options.transform, width)),
+          width: width))
       }
       if let maxWidth, maxWidth > 0, !sources.isEmpty, maxWidth <= defaultImageWidths.last! {
         sources.append(Source(src: try build(nil, options.transform), width: maxWidth))

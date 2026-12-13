@@ -6,7 +6,7 @@ import { appendAssetLocation, assetUrlOf, toUrlViewerClaims } from "../client/Ca
 import type { CdnTransform, ViewerClaims } from "../client/CalmLensTypes";
 import { serializeTransform, transformSelector } from "../client/CalmLensUtils";
 import { placeholderHashToDataURL } from "../contract/PlaceholderHashDecode.js";
-import { DEFAULT_IMAGE_WIDTHS } from "./Asset";
+import { BUILT_IN_WIDTH_LENSES, DEFAULT_IMAGE_WIDTHS, hasExplicitSize } from "./Asset";
 
 /** The options every binding's `CalmLensImage` reads. */
 export interface ImageOptions {
@@ -16,7 +16,7 @@ export interface ImageOptions {
   alt: string;
   /**
    * Widths to offer in `srcset`, so browsers fetch the smallest that fits `sizes`. Defaults to
-   * 320 to 2560 pixels, up to `width` when it's given.
+   * the built-in lenses (`sm` through `2xl`, 640 to 1536 pixels), up to `width` when it's given.
    */
   widths?: number[];
   /**
@@ -112,20 +112,31 @@ export const getImageView = (options: ImageOptions): ImageView => {
   try {
     claims = toUrlViewerClaims(options.viewerClaims ?? claimsOf(options.src));
   } catch {}
-  const build = (width?: number) =>
-    appendAssetLocation(base, {
-      lens: options.lens,
-      transform: width === undefined ? options.transform : withWidth(options.transform, width),
+  const build = (width?: number) => {
+    const builtInLens =
+      !options.lens && width !== undefined ? BUILT_IN_WIDTH_LENSES[width] : undefined;
+    return appendAssetLocation(base, {
+      lens: builtInLens ?? options.lens,
+      transform: builtInLens
+        ? options.transform
+        : width === undefined
+          ? options.transform
+          : withWidth(options.transform, width),
       viewerClaims: claims,
     });
+  };
   const maxWidth = options.width && options.width > 0 ? options.width : undefined;
-  let widths = [...new Set(options.widths ?? DEFAULT_IMAGE_WIDTHS)]
-    .filter((width) => Number.isSafeInteger(width) && width > 0)
-    .sort((a, b) => a - b);
-  // The image at its own width, offered last: built without a width, so it stays within the
-  // widths the CDN serves unsigned.
+  const suppressDefaultWidths =
+    options.widths === undefined && (Boolean(options.lens) || hasExplicitSize(options.transform));
+  let widths = suppressDefaultWidths
+    ? []
+    : [...new Set(options.widths ?? DEFAULT_IMAGE_WIDTHS)]
+        .filter((width) => Number.isSafeInteger(width) && width > 0)
+        .sort((a, b) => a - b);
+  // The image at its own width, offered last: built without a width so it serves the full asset
+  // without a signature.
   let ownWidth: number | undefined;
-  if (!options.widths && maxWidth) {
+  if (!options.widths && !suppressDefaultWidths && maxWidth) {
     // Never ask for more pixels than the image has.
     widths = widths.filter((width) => width < maxWidth);
     ownWidth = maxWidth;

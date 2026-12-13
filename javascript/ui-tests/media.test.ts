@@ -72,13 +72,13 @@ const TOP: PickerPage = {
 };
 
 describe.each(MEDIA_BINDINGS)("CalmLensImage ($name)", (binding) => {
-  it("offers each width through the CDN in srcset, largest as src, lazily", () => {
-    mounted = binding.mount("image", { src: ASSET, alt: "A cat", widths: [640, 320] });
+  it("offers each built-in lens width through the CDN in srcset, largest as src, lazily", () => {
+    mounted = binding.mount("image", { src: ASSET, alt: "A cat", widths: [768, 640] });
     const image = within(mounted.container).getByRole("img", { name: "A cat" });
     expect(image.getAttribute("srcset")).toBe(
-      `${ASSET}/rendered/width=320 320w, ${ASSET}/rendered/width=640 640w`,
+      `${ASSET}/rendered/@sm 640w, ${ASSET}/rendered/@md 768w`,
     );
-    expect(image.getAttribute("src")).toBe(`${ASSET}/rendered/width=640`);
+    expect(image.getAttribute("src")).toBe(`${ASSET}/rendered/@md`);
     expect(image.getAttribute("sizes")).toBe("auto, 100vw");
     expect(image.getAttribute("loading")).toBe("lazy");
   });
@@ -86,9 +86,9 @@ describe.each(MEDIA_BINDINGS)("CalmLensImage ($name)", (binding) => {
   it("offers the image's own width without resizing it, never a larger width", () => {
     mounted = binding.mount("image", { src: ASSET, alt: "", width: 800, height: 600 });
     const image = mounted.container.querySelector("img")!;
-    // The full-size image carries no width, which the CDN would refuse unsigned.
+    // Built-in lenses cover the smaller steps; the full-size image carries no width so it stays unsigned.
     expect(image.getAttribute("srcset")).toBe(
-      `${ASSET}/rendered/width=320 320w, ${ASSET}/rendered/width=640 640w, ${ASSET}/rendered 800w`,
+      `${ASSET}/rendered/@sm 640w, ${ASSET}/rendered/@md 768w, ${ASSET}/rendered 800w`,
     );
     expect(image.getAttribute("src")).toBe(`${ASSET}/rendered`);
     expect(image.getAttribute("width")).toBe("800");

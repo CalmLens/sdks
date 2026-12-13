@@ -43,24 +43,24 @@
         "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered",
         "sources": [
           {
-            "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered/width=320",
-            "width": 320
-          },
-          {
-            "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered/width=640",
+            "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered/@sm",
             "width": 640
           },
           {
-            "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered/width=960",
-            "width": 960
+            "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered/@md",
+            "width": 768
           },
           {
-            "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered/width=1280",
+            "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered/@lg",
+            "width": 1024
+          },
+          {
+            "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered/@xl",
             "width": 1280
           },
           {
-            "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered",
-            "width": 1600
+            "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered/@2xl",
+            "width": 1536
           }
         ],
         "width": 1600,
@@ -96,28 +96,24 @@
         "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered",
         "sources": [
           {
-            "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered/width=320",
-            "width": 320
-          },
-          {
-            "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered/width=640",
+            "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered/@sm",
             "width": 640
           },
           {
-            "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered/width=960",
-            "width": 960
+            "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered/@md",
+            "width": 768
           },
           {
-            "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered/width=1280",
+            "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered/@lg",
+            "width": 1024
+          },
+          {
+            "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered/@xl",
             "width": 1280
           },
           {
-            "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered/width=1920",
-            "width": 1920
-          },
-          {
-            "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered/width=2560",
-            "width": 2560
+            "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered/@2xl",
+            "width": 1536
           }
         ],
         "width": 4000,
@@ -304,24 +300,24 @@
         "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered?viewerClaims=%7B%22region%22%3A%22DE%22%2C%22ageConfirmed%22%3Atrue%7D",
         "sources": [
           {
-            "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered/width=320?viewerClaims=%7B%22region%22%3A%22DE%22%2C%22ageConfirmed%22%3Atrue%7D",
-            "width": 320
-          },
-          {
-            "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered/width=640?viewerClaims=%7B%22region%22%3A%22DE%22%2C%22ageConfirmed%22%3Atrue%7D",
+            "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered/@sm?viewerClaims=%7B%22region%22%3A%22DE%22%2C%22ageConfirmed%22%3Atrue%7D",
             "width": 640
           },
           {
-            "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered/width=960?viewerClaims=%7B%22region%22%3A%22DE%22%2C%22ageConfirmed%22%3Atrue%7D",
-            "width": 960
+            "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered/@md?viewerClaims=%7B%22region%22%3A%22DE%22%2C%22ageConfirmed%22%3Atrue%7D",
+            "width": 768
           },
           {
-            "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered/width=1280?viewerClaims=%7B%22region%22%3A%22DE%22%2C%22ageConfirmed%22%3Atrue%7D",
+            "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered/@lg?viewerClaims=%7B%22region%22%3A%22DE%22%2C%22ageConfirmed%22%3Atrue%7D",
+            "width": 1024
+          },
+          {
+            "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered/@xl?viewerClaims=%7B%22region%22%3A%22DE%22%2C%22ageConfirmed%22%3Atrue%7D",
             "width": 1280
           },
           {
-            "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered?viewerClaims=%7B%22region%22%3A%22DE%22%2C%22ageConfirmed%22%3Atrue%7D",
-            "width": 1600
+            "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered/@2xl?viewerClaims=%7B%22region%22%3A%22DE%22%2C%22ageConfirmed%22%3Atrue%7D",
+            "width": 1536
           }
         ],
         "width": 1600,
@@ -362,24 +358,24 @@
         "src": "https://cdn.calmlens.test/v1/assets/proj_1/sig_abc/rendered?viewerClaims=%7B%22region%22%3A%22FR%22%7D",
         "sources": [
           {
-            "src": "https://cdn.calmlens.test/v1/assets/proj_1/sig_abc/rendered/width=320?viewerClaims=%7B%22region%22%3A%22FR%22%7D",
-            "width": 320
-          },
-          {
-            "src": "https://cdn.calmlens.test/v1/assets/proj_1/sig_abc/rendered/width=640?viewerClaims=%7B%22region%22%3A%22FR%22%7D",
+            "src": "https://cdn.calmlens.test/v1/assets/proj_1/sig_abc/rendered/@sm?viewerClaims=%7B%22region%22%3A%22FR%22%7D",
             "width": 640
           },
           {
-            "src": "https://cdn.calmlens.test/v1/assets/proj_1/sig_abc/rendered/width=960?viewerClaims=%7B%22region%22%3A%22FR%22%7D",
-            "width": 960
+            "src": "https://cdn.calmlens.test/v1/assets/proj_1/sig_abc/rendered/@md?viewerClaims=%7B%22region%22%3A%22FR%22%7D",
+            "width": 768
           },
           {
-            "src": "https://cdn.calmlens.test/v1/assets/proj_1/sig_abc/rendered/width=1280?viewerClaims=%7B%22region%22%3A%22FR%22%7D",
+            "src": "https://cdn.calmlens.test/v1/assets/proj_1/sig_abc/rendered/@lg?viewerClaims=%7B%22region%22%3A%22FR%22%7D",
+            "width": 1024
+          },
+          {
+            "src": "https://cdn.calmlens.test/v1/assets/proj_1/sig_abc/rendered/@xl?viewerClaims=%7B%22region%22%3A%22FR%22%7D",
             "width": 1280
           },
           {
-            "src": "https://cdn.calmlens.test/v1/assets/proj_1/sig_abc/rendered?viewerClaims=%7B%22region%22%3A%22FR%22%7D",
-            "width": 1600
+            "src": "https://cdn.calmlens.test/v1/assets/proj_1/sig_abc/rendered/@2xl?viewerClaims=%7B%22region%22%3A%22FR%22%7D",
+            "width": 1536
           }
         ],
         "width": 1600,
@@ -731,16 +727,16 @@
         "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered",
         "sources": [
           {
-            "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered/width=320",
-            "width": 320
-          },
-          {
-            "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered/width=640",
+            "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered/@sm",
             "width": 640
           },
           {
-            "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered/width=960",
-            "width": 960
+            "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered/@md",
+            "width": 768
+          },
+          {
+            "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered/@lg",
+            "width": 1024
           },
           {
             "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered",

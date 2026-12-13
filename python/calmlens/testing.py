@@ -510,8 +510,6 @@ def _duplicate_external_id(holder: Mapping[str, Any]) -> _Failure:
     return _Failure(error_codes.ASSET_DUPLICATE_EXTERNAL_ID, details={"assetId": holder["id"]})
 
 
-#: The widths unsigned delivery URLs may ask for when a project lists none, as the API defaults them.
-_DEFAULT_UNSIGNED_TRANSFORM_WIDTHS = (320, 640, 960, 1280, 1920, 2560)
 #: The project settings' author rules and signals by default (Author.ts, DEFAULT_AUTHOR_RULES and
 #: DEFAULT_AUTHOR_SIGNAL_RULES).
 _DEFAULT_AUTHOR_RULES: dict[str, Any] = {"enabled": False, "strikes": 3, "windowDays": 30, "status": "watched",
@@ -5204,8 +5202,6 @@ class MockCalmLensServerClient(CalmLensServerClient):
             "retainContent": True, "blockUnmoderatedAssets": True, "storeSensitiveMetadata": False,
             "streamingEnabled": False, "autoTaggingEnabled": False, "aiMediaSearchEnabled": False, "remoteUrlRule": None,
             "trashRetentionDays": 30, **stored,
-            "unsignedTransforms": {"widths": list(_DEFAULT_UNSIGNED_TRANSFORM_WIDTHS), "heights": [],
-                                   **(stored.get("unsignedTransforms") or {})},
             # Like the API, which merges what is stored with the defaults member by member.
             "authorRules": _merge_patch(_DEFAULT_AUTHOR_RULES, stored.get("authorRules") or {}),
             "authorSignals": _merge_patch(_DEFAULT_AUTHOR_SIGNALS, stored.get("authorSignals") or {}),

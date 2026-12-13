@@ -64,7 +64,7 @@ __all__ = [
     "CategoryPolicySettingsPatch", "CategorySettingsPatch", "PolicySettingsPatch", "HumanReviewSettingsPatch",
     "PublicProjectSettingsPatch",
     "OcrResult", "Uploader", "UploaderAccess", "UploaderPage", "UploaderDefinition", "EnsureUploadersResponse",
-    "RemoteUrlRule", "UnsignedTransforms", "UnsignedTransformsParams", "UnsignedTransformsPatch", "AuthorRuleStatus", "AuthorSignalEffect", "AuthorRules", "AuthorRulesParams", "AuthorRulesPatch", "VelocitySignalRule", "RepetitionSignalRule", "AuthorSignalRules", "VelocitySignalRuleParams", "RepetitionSignalRuleParams", "AuthorSignalRulesParams", "VelocitySignalRulePatch", "RepetitionSignalRulePatch", "AuthorSignalRulesPatch", "HumanReviewSettings", "HumanReviewSettingsInput", "PublicProjectSettings", "PublicProjectSettingsInput",
+    "RemoteUrlRule", "AuthorRuleStatus", "AuthorSignalEffect", "AuthorRules", "AuthorRulesParams", "AuthorRulesPatch", "VelocitySignalRule", "RepetitionSignalRule", "AuthorSignalRules", "VelocitySignalRuleParams", "RepetitionSignalRuleParams", "AuthorSignalRulesParams", "VelocitySignalRulePatch", "RepetitionSignalRulePatch", "AuthorSignalRulesPatch", "HumanReviewSettings", "HumanReviewSettingsInput", "PublicProjectSettings", "PublicProjectSettingsInput",
     "ProjectSettingsResource", "MetadataFieldType", "MetadataFieldIcon", "MetadataField", "MetadataFieldDefinition", "MetadataFieldsResource",
     "AiGeneratedDetectionFeatureParams", "CategoryPolicySettingsParams", "CategorySettingsParams", "FaceDetectionFeatureParams", "LinkDetectionFeatureParams",
     "MetadataItemParams", "ModerationContextItemParams", "ModerationContextParams", "OcrFeatureParams", "PersonDetectionFeatureParams",
@@ -2351,30 +2351,6 @@ class RemoteUrlRulePatch(TypedDict, total=False):
     domains: Optional[List[str]]
 
 
-class UnsignedTransforms(CalmLensObject):
-    """The transform options a delivery URL may carry without a signature: these widths and
-    heights, any ``dpr`` of 1, 2 or 3, and any ``format``. Other options, such as ``fit`` or
-    ``quality``, need a URL signed with one of the project's API keys, or a lens."""
-    #: The widths in pixels, before ``dpr``, an unsigned URL may ask for. At most 50, each unique.
-    widths: List[int]
-    #: The heights in pixels, before ``dpr``, an unsigned URL may ask for. At most 50, each unique.
-    heights: List[int]
-
-
-class UnsignedTransformsParams(TypedDict):
-    """The widths and heights unsigned delivery URLs may ask for: up to 50 unique sizes each, 1 to
-    10000 pixels. Empty lists require a signature for every size."""
-    widths: List[int]
-    heights: List[int]
-
-
-class UnsignedTransformsPatch(TypedDict, total=False):
-    """Changes to the unsigned transforms: members left out are unchanged, and a list replaces the
-    whole list."""
-    widths: Optional[List[int]]
-    heights: Optional[List[int]]
-
-
 #: What an author rule does to an author who reaches its strikes: ``watched`` (their uploads are
 #: held for review) or ``suspended``.
 AuthorRuleStatus = Literal["watched", "suspended"]
@@ -2552,9 +2528,6 @@ class PublicProjectSettings(CalmLensObject):
     #: Days a deleted asset stays in the trash before it is deleted for good (0 to 365, default
     #: 30); 0 deletes assets at once.
     trash_retention_days: int
-    #: What delivery URLs may transform without a signature. Defaults to the widths 320, 640, 960,
-    #: 1280, 1920 and 2560 and no heights.
-    unsigned_transforms: UnsignedTransforms
     #: Preview. What happens to authors who collect strikes. Off by default.
     author_rules: AuthorRules
     #: Preview. The signals that strike or watch authors on their own. Repetition is on by default.
@@ -2574,7 +2547,6 @@ class PublicProjectSettingsInput(TypedDict, total=False):
     remote_url_rule: Optional[RemoteUrlRuleParams]
     human_review: HumanReviewSettingsInput
     trash_retention_days: int
-    unsigned_transforms: UnsignedTransformsParams
     #: Preview.
     author_rules: AuthorRulesParams
     #: Preview.
@@ -2602,7 +2574,6 @@ class PublicProjectSettingsPatch(TypedDict, total=False):
     remote_url_rule: Optional[RemoteUrlRulePatch]
     human_review: Optional[HumanReviewSettingsPatch]
     trash_retention_days: Optional[int]
-    unsigned_transforms: Optional[UnsignedTransformsPatch]
     #: Preview.
     author_rules: Optional[AuthorRulesPatch]
     #: Preview.

@@ -181,10 +181,20 @@ const decodePlaceholderHash = (hash: string | null | undefined): string | undefi
   return decodedPlaceholders.get(hash);
 };
 
-/** Default responsive widths offered for full rendered images, up to 2560px. */
-export const DEFAULT_IMAGE_WIDTHS = [320, 640, 960, 1280, 1920, 2560] as const;
+/** Built-in lens widths offered for responsive images without signing URLs. */
+export const DEFAULT_IMAGE_WIDTHS = [640, 768, 1024, 1280, 1536] as const;
 
-const hasExplicitSize = (transform: CdnTransform | undefined): boolean => {
+/** Built-in size lenses keyed by output width in pixels. */
+export const BUILT_IN_WIDTH_LENSES: Record<number, string> = {
+  128: "thumbnail",
+  640: "sm",
+  768: "md",
+  1024: "lg",
+  1280: "xl",
+  1536: "2xl",
+};
+
+export const hasExplicitSize = (transform: CdnTransform | undefined): boolean => {
   if (!transform) return false;
   if (typeof transform === "string") return /(?:^|,)\s*(?:width|height)=/i.test(transform);
   return transform.width !== undefined || transform.height !== undefined;
@@ -287,8 +297,14 @@ export const getAssetView = (
     resource: "rendered" | "preview",
     size?: { width?: number | null; height?: number | null } | null,
   ) => {
-    const build = (width?: number) =>
-      url(resource, { lens: image.lens, transform: withWidth(image.transform, width) });
+    const build = (width?: number) => {
+      const builtInLens =
+        !image.lens && width !== undefined ? BUILT_IN_WIDTH_LENSES[width] : undefined;
+      return url(resource, {
+        lens: builtInLens ?? image.lens,
+        transform: builtInLens ? image.transform : withWidth(image.transform, width),
+      });
+    };
     const explicitWidths = image.widths !== undefined;
     let sources: AssetImageSource[];
     if (explicitWidths) {

@@ -5767,8 +5767,6 @@ final class MockServerClient
     /** The API's defaults for the project settings. */
     private const DEFAULT_PROJECT_SETTINGS = ['retainContent' => true, 'blockUnmoderatedAssets' => true, 'storeSensitiveMetadata' => false,
         'streamingEnabled' => false, 'autoTaggingEnabled' => false, 'aiMediaSearchEnabled' => false, 'remoteUrlRule' => null, 'trashRetentionDays' => 30];
-    /** The widths and heights unsigned URLs may ask for when a project lists none (getUnsignedTransforms). */
-    private const DEFAULT_UNSIGNED_TRANSFORMS = ['widths' => [320, 640, 960, 1280, 1920, 2560], 'heights' => []];
     private const DEFAULT_HUMAN_REVIEW = ['allowedSamplePercent' => 0, 'restrictedSamplePercent' => 0, 'uncertaintyMarginPercent' => 0,
         'reviewMissingEvidence' => false];
     private const DEFAULT_AUTHOR_RULES = ['enabled' => false, 'strikes' => 3, 'windowDays' => 30, 'status' => 'watched', 'durationDays' => 7];
@@ -5864,11 +5862,8 @@ final class MockServerClient
     {
         $values = $this->projectSettingsValues;
         $humanReview = is_array($values['humanReview'] ?? null) ? $values['humanReview'] : [];
-        // Each list replaces its default whole.
-        $unsigned = is_array($values['unsignedTransforms'] ?? null) ? $values['unsignedTransforms'] : [];
         return ['projectId' => $this->projectId, 'revision' => $this->settingsRevision,
             'settings' => array_replace(self::DEFAULT_PROJECT_SETTINGS, $values, [
-                'unsignedTransforms' => array_replace(self::DEFAULT_UNSIGNED_TRANSFORMS, $unsigned),
                 'humanReview' => array_replace(self::DEFAULT_HUMAN_REVIEW, $humanReview),
                 // Like the API, which merges a patch with the settings' defaults: what is stored
                 // changes the defaults member by member.

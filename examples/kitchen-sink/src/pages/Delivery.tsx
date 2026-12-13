@@ -34,10 +34,11 @@ export function DeliveryPage() {
           <>
             The server uploads a sample photo once by external ID, then builds its URLs:{" "}
             <code>cdn.getAssetUrl</code> for public URLs and named lenses,{" "}
-            <code>cdn.signTransformUrl</code> for direct transforms beyond the standard widths
-            (automatic format and quality, overlays, blur), and <code>cdn.signAssetUrl</code> for a
-            private grant. <code>CalmLensImage</code> renders a responsive <code>srcset</code> with
-            a blurred placeholder; <code>CalmLensAsset</code> picks the right viewer for any type.
+            <code>cdn.signTransformUrl</code> for direct transforms (custom sizes, automatic
+            format and quality, overlays, blur), and <code>cdn.signAssetUrl</code> for a private
+            grant. <code>CalmLensImage</code> renders a responsive <code>srcset</code> using
+            built-in lenses with a blurred placeholder; <code>CalmLensAsset</code> picks the right
+            viewer for any type.
           </>
         }
       >
@@ -81,7 +82,7 @@ function Images({ delivery }: { delivery: Delivery }) {
           <CalmLensImage
             src={urls.rendered as string}
             alt={asset.altText ?? asset.name}
-            widths={[320, 640, 960]}
+            widths={[640, 1024, 1280]}
             sizes="(min-width: 900px) 320px, 100vw"
           />
           <figcaption>CalmLensImage, responsive widths</figcaption>

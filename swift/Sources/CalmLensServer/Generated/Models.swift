@@ -6816,14 +6816,13 @@ extension ProjectSettingsPatchOptions {
     public var autoTaggingEnabled: Nullable<Bool>?
     public var aiMediaSearchEnabled: Nullable<Bool>?
     public var remoteUrlRule: Nullable<ProjectSettingsPatchOptions.Settings.RemoteUrlRule>?
-    public var unsignedTransforms: Nullable<ProjectSettingsPatchOptions.Settings.UnsignedTransforms>?
     public var humanReview: Nullable<ProjectSettingsPatchOptions.Settings.HumanReview>?
     public var authorRules: Nullable<ProjectSettingsPatchOptions.Settings.AuthorRules>?
     public var authorSignals: Nullable<ProjectSettingsPatchOptions.Settings.AuthorSignals>?
     /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
     public var additionalFields: [String: JSONValue] = [:]
 
-    public init(retainContent: Nullable<Bool>? = nil, blockUnmoderatedAssets: Nullable<Bool>? = nil, trashRetentionDays: Nullable<Int>? = nil, storeSensitiveMetadata: Nullable<Bool>? = nil, streamingEnabled: Nullable<Bool>? = nil, autoTaggingEnabled: Nullable<Bool>? = nil, aiMediaSearchEnabled: Nullable<Bool>? = nil, remoteUrlRule: Nullable<ProjectSettingsPatchOptions.Settings.RemoteUrlRule>? = nil, unsignedTransforms: Nullable<ProjectSettingsPatchOptions.Settings.UnsignedTransforms>? = nil, humanReview: Nullable<ProjectSettingsPatchOptions.Settings.HumanReview>? = nil, authorRules: Nullable<ProjectSettingsPatchOptions.Settings.AuthorRules>? = nil, authorSignals: Nullable<ProjectSettingsPatchOptions.Settings.AuthorSignals>? = nil) {
+    public init(retainContent: Nullable<Bool>? = nil, blockUnmoderatedAssets: Nullable<Bool>? = nil, trashRetentionDays: Nullable<Int>? = nil, storeSensitiveMetadata: Nullable<Bool>? = nil, streamingEnabled: Nullable<Bool>? = nil, autoTaggingEnabled: Nullable<Bool>? = nil, aiMediaSearchEnabled: Nullable<Bool>? = nil, remoteUrlRule: Nullable<ProjectSettingsPatchOptions.Settings.RemoteUrlRule>? = nil, humanReview: Nullable<ProjectSettingsPatchOptions.Settings.HumanReview>? = nil, authorRules: Nullable<ProjectSettingsPatchOptions.Settings.AuthorRules>? = nil, authorSignals: Nullable<ProjectSettingsPatchOptions.Settings.AuthorSignals>? = nil) {
       self.retainContent = retainContent
       self.blockUnmoderatedAssets = blockUnmoderatedAssets
       self.trashRetentionDays = trashRetentionDays
@@ -6832,13 +6831,12 @@ extension ProjectSettingsPatchOptions {
       self.autoTaggingEnabled = autoTaggingEnabled
       self.aiMediaSearchEnabled = aiMediaSearchEnabled
       self.remoteUrlRule = remoteUrlRule
-      self.unsignedTransforms = unsignedTransforms
       self.humanReview = humanReview
       self.authorRules = authorRules
       self.authorSignals = authorSignals
     }
 
-    public static let knownKeys: Set<String> = ["retainContent", "blockUnmoderatedAssets", "trashRetentionDays", "storeSensitiveMetadata", "streamingEnabled", "autoTaggingEnabled", "aiMediaSearchEnabled", "remoteUrlRule", "unsignedTransforms", "humanReview", "authorRules", "authorSignals"]
+    public static let knownKeys: Set<String> = ["retainContent", "blockUnmoderatedAssets", "trashRetentionDays", "storeSensitiveMetadata", "streamingEnabled", "autoTaggingEnabled", "aiMediaSearchEnabled", "remoteUrlRule", "humanReview", "authorRules", "authorSignals"]
 
     public init(from decoder: any Decoder) throws {
       let container = try decoder.container(keyedBy: JSONKey.self)
@@ -6850,7 +6848,6 @@ extension ProjectSettingsPatchOptions {
       self.autoTaggingEnabled = try container.decodeNullable(Bool.self, forKey: "autoTaggingEnabled")
       self.aiMediaSearchEnabled = try container.decodeNullable(Bool.self, forKey: "aiMediaSearchEnabled")
       self.remoteUrlRule = try container.decodeNullable(ProjectSettingsPatchOptions.Settings.RemoteUrlRule.self, forKey: "remoteUrlRule")
-      self.unsignedTransforms = try container.decodeNullable(ProjectSettingsPatchOptions.Settings.UnsignedTransforms.self, forKey: "unsignedTransforms")
       self.humanReview = try container.decodeNullable(ProjectSettingsPatchOptions.Settings.HumanReview.self, forKey: "humanReview")
       self.authorRules = try container.decodeNullable(ProjectSettingsPatchOptions.Settings.AuthorRules.self, forKey: "authorRules")
       self.authorSignals = try container.decodeNullable(ProjectSettingsPatchOptions.Settings.AuthorSignals.self, forKey: "authorSignals")
@@ -6867,7 +6864,6 @@ extension ProjectSettingsPatchOptions {
       try container.encodeNullable(self.autoTaggingEnabled, forKey: "autoTaggingEnabled")
       try container.encodeNullable(self.aiMediaSearchEnabled, forKey: "aiMediaSearchEnabled")
       try container.encodeNullable(self.remoteUrlRule, forKey: "remoteUrlRule")
-      try container.encodeNullable(self.unsignedTransforms, forKey: "unsignedTransforms")
       try container.encodeNullable(self.humanReview, forKey: "humanReview")
       try container.encodeNullable(self.authorRules, forKey: "authorRules")
       try container.encodeNullable(self.authorSignals, forKey: "authorSignals")
@@ -6886,7 +6882,6 @@ extension ProjectSettingsResource {
     public var autoTaggingEnabled: Bool
     public var aiMediaSearchEnabled: Bool
     public var remoteUrlRule: ProjectSettingsResource.Settings.RemoteUrlRule?
-    public var unsignedTransforms: ProjectSettingsResource.Settings.UnsignedTransforms
     public var humanReview: ProjectSettingsResource.Settings.HumanReview
     public var authorRules: ProjectSettingsResource.Settings.AuthorRules
     public var authorSignals: ProjectSettingsResource.Settings.AuthorSignals
@@ -6895,7 +6890,7 @@ extension ProjectSettingsResource {
     /// What the API answered to the request that returned this value; it takes no part in comparisons.
     @ResponseMetadata public var lastResponse: LastResponse?
 
-    public init(retainContent: Bool, blockUnmoderatedAssets: Bool, trashRetentionDays: Int, storeSensitiveMetadata: Bool, streamingEnabled: Bool, autoTaggingEnabled: Bool, aiMediaSearchEnabled: Bool, remoteUrlRule: ProjectSettingsResource.Settings.RemoteUrlRule? = nil, unsignedTransforms: ProjectSettingsResource.Settings.UnsignedTransforms, humanReview: ProjectSettingsResource.Settings.HumanReview, authorRules: ProjectSettingsResource.Settings.AuthorRules, authorSignals: ProjectSettingsResource.Settings.AuthorSignals) {
+    public init(retainContent: Bool, blockUnmoderatedAssets: Bool, trashRetentionDays: Int, storeSensitiveMetadata: Bool, streamingEnabled: Bool, autoTaggingEnabled: Bool, aiMediaSearchEnabled: Bool, remoteUrlRule: ProjectSettingsResource.Settings.RemoteUrlRule? = nil, humanReview: ProjectSettingsResource.Settings.HumanReview, authorRules: ProjectSettingsResource.Settings.AuthorRules, authorSignals: ProjectSettingsResource.Settings.AuthorSignals) {
       self.retainContent = retainContent
       self.blockUnmoderatedAssets = blockUnmoderatedAssets
       self.trashRetentionDays = trashRetentionDays
@@ -6904,13 +6899,12 @@ extension ProjectSettingsResource {
       self.autoTaggingEnabled = autoTaggingEnabled
       self.aiMediaSearchEnabled = aiMediaSearchEnabled
       self.remoteUrlRule = remoteUrlRule
-      self.unsignedTransforms = unsignedTransforms
       self.humanReview = humanReview
       self.authorRules = authorRules
       self.authorSignals = authorSignals
     }
 
-    public static let knownKeys: Set<String> = ["retainContent", "blockUnmoderatedAssets", "trashRetentionDays", "storeSensitiveMetadata", "streamingEnabled", "autoTaggingEnabled", "aiMediaSearchEnabled", "remoteUrlRule", "unsignedTransforms", "humanReview", "authorRules", "authorSignals"]
+    public static let knownKeys: Set<String> = ["retainContent", "blockUnmoderatedAssets", "trashRetentionDays", "storeSensitiveMetadata", "streamingEnabled", "autoTaggingEnabled", "aiMediaSearchEnabled", "remoteUrlRule", "humanReview", "authorRules", "authorSignals"]
 
     public init(from decoder: any Decoder) throws {
       let container = try decoder.container(keyedBy: JSONKey.self)
@@ -6922,7 +6916,6 @@ extension ProjectSettingsResource {
       self.autoTaggingEnabled = try container.decode(Bool.self, forKey: "autoTaggingEnabled")
       self.aiMediaSearchEnabled = try container.decode(Bool.self, forKey: "aiMediaSearchEnabled")
       self.remoteUrlRule = try container.decodeIfPresent(ProjectSettingsResource.Settings.RemoteUrlRule.self, forKey: "remoteUrlRule")
-      self.unsignedTransforms = try container.decode(ProjectSettingsResource.Settings.UnsignedTransforms.self, forKey: "unsignedTransforms")
       self.humanReview = try container.decode(ProjectSettingsResource.Settings.HumanReview.self, forKey: "humanReview")
       self.authorRules = try container.decode(ProjectSettingsResource.Settings.AuthorRules.self, forKey: "authorRules")
       self.authorSignals = try container.decode(ProjectSettingsResource.Settings.AuthorSignals.self, forKey: "authorSignals")
@@ -6939,7 +6932,6 @@ extension ProjectSettingsResource {
       try container.encode(self.autoTaggingEnabled, forKey: "autoTaggingEnabled")
       try container.encode(self.aiMediaSearchEnabled, forKey: "aiMediaSearchEnabled")
       try container.encodeOrNull(self.remoteUrlRule, forKey: "remoteUrlRule")
-      try container.encode(self.unsignedTransforms, forKey: "unsignedTransforms")
       try container.encode(self.humanReview, forKey: "humanReview")
       try container.encode(self.authorRules, forKey: "authorRules")
       try container.encode(self.authorSignals, forKey: "authorSignals")
@@ -6958,14 +6950,13 @@ extension ProjectSettingsUpdateOptions {
     public var autoTaggingEnabled: Bool?
     public var aiMediaSearchEnabled: Bool?
     public var remoteUrlRule: Nullable<ProjectSettingsUpdateOptions.Settings.RemoteUrlRule>?
-    public var unsignedTransforms: ProjectSettingsUpdateOptions.Settings.UnsignedTransforms?
     public var humanReview: ProjectSettingsUpdateOptions.Settings.HumanReview?
     public var authorRules: ProjectSettingsUpdateOptions.Settings.AuthorRules?
     public var authorSignals: ProjectSettingsUpdateOptions.Settings.AuthorSignals?
     /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
     public var additionalFields: [String: JSONValue] = [:]
 
-    public init(retainContent: Bool? = nil, blockUnmoderatedAssets: Bool? = nil, trashRetentionDays: Int? = nil, storeSensitiveMetadata: Bool? = nil, streamingEnabled: Bool? = nil, autoTaggingEnabled: Bool? = nil, aiMediaSearchEnabled: Bool? = nil, remoteUrlRule: Nullable<ProjectSettingsUpdateOptions.Settings.RemoteUrlRule>? = nil, unsignedTransforms: ProjectSettingsUpdateOptions.Settings.UnsignedTransforms? = nil, humanReview: ProjectSettingsUpdateOptions.Settings.HumanReview? = nil, authorRules: ProjectSettingsUpdateOptions.Settings.AuthorRules? = nil, authorSignals: ProjectSettingsUpdateOptions.Settings.AuthorSignals? = nil) {
+    public init(retainContent: Bool? = nil, blockUnmoderatedAssets: Bool? = nil, trashRetentionDays: Int? = nil, storeSensitiveMetadata: Bool? = nil, streamingEnabled: Bool? = nil, autoTaggingEnabled: Bool? = nil, aiMediaSearchEnabled: Bool? = nil, remoteUrlRule: Nullable<ProjectSettingsUpdateOptions.Settings.RemoteUrlRule>? = nil, humanReview: ProjectSettingsUpdateOptions.Settings.HumanReview? = nil, authorRules: ProjectSettingsUpdateOptions.Settings.AuthorRules? = nil, authorSignals: ProjectSettingsUpdateOptions.Settings.AuthorSignals? = nil) {
       self.retainContent = retainContent
       self.blockUnmoderatedAssets = blockUnmoderatedAssets
       self.trashRetentionDays = trashRetentionDays
@@ -6974,13 +6965,12 @@ extension ProjectSettingsUpdateOptions {
       self.autoTaggingEnabled = autoTaggingEnabled
       self.aiMediaSearchEnabled = aiMediaSearchEnabled
       self.remoteUrlRule = remoteUrlRule
-      self.unsignedTransforms = unsignedTransforms
       self.humanReview = humanReview
       self.authorRules = authorRules
       self.authorSignals = authorSignals
     }
 
-    public static let knownKeys: Set<String> = ["retainContent", "blockUnmoderatedAssets", "trashRetentionDays", "storeSensitiveMetadata", "streamingEnabled", "autoTaggingEnabled", "aiMediaSearchEnabled", "remoteUrlRule", "unsignedTransforms", "humanReview", "authorRules", "authorSignals"]
+    public static let knownKeys: Set<String> = ["retainContent", "blockUnmoderatedAssets", "trashRetentionDays", "storeSensitiveMetadata", "streamingEnabled", "autoTaggingEnabled", "aiMediaSearchEnabled", "remoteUrlRule", "humanReview", "authorRules", "authorSignals"]
 
     public init(from decoder: any Decoder) throws {
       let container = try decoder.container(keyedBy: JSONKey.self)
@@ -6992,7 +6982,6 @@ extension ProjectSettingsUpdateOptions {
       self.autoTaggingEnabled = try container.decodeIfPresent(Bool.self, forKey: "autoTaggingEnabled")
       self.aiMediaSearchEnabled = try container.decodeIfPresent(Bool.self, forKey: "aiMediaSearchEnabled")
       self.remoteUrlRule = try container.decodeNullable(ProjectSettingsUpdateOptions.Settings.RemoteUrlRule.self, forKey: "remoteUrlRule")
-      self.unsignedTransforms = try container.decodeIfPresent(ProjectSettingsUpdateOptions.Settings.UnsignedTransforms.self, forKey: "unsignedTransforms")
       self.humanReview = try container.decodeIfPresent(ProjectSettingsUpdateOptions.Settings.HumanReview.self, forKey: "humanReview")
       self.authorRules = try container.decodeIfPresent(ProjectSettingsUpdateOptions.Settings.AuthorRules.self, forKey: "authorRules")
       self.authorSignals = try container.decodeIfPresent(ProjectSettingsUpdateOptions.Settings.AuthorSignals.self, forKey: "authorSignals")
@@ -7009,7 +6998,6 @@ extension ProjectSettingsUpdateOptions {
       try container.encodeIfPresent(self.autoTaggingEnabled, forKey: "autoTaggingEnabled")
       try container.encodeIfPresent(self.aiMediaSearchEnabled, forKey: "aiMediaSearchEnabled")
       try container.encodeNullable(self.remoteUrlRule, forKey: "remoteUrlRule")
-      try container.encodeIfPresent(self.unsignedTransforms, forKey: "unsignedTransforms")
       try container.encodeIfPresent(self.humanReview, forKey: "humanReview")
       try container.encodeIfPresent(self.authorRules, forKey: "authorRules")
       try container.encodeIfPresent(self.authorSignals, forKey: "authorSignals")
@@ -8659,34 +8647,6 @@ extension ProjectSettingsPatchOptions.Settings {
       try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
     }
   }
-
-  public struct UnsignedTransforms: CalmLensModel {
-    public var widths: Nullable<[Int]>?
-    public var heights: Nullable<[Int]>?
-    /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
-    public var additionalFields: [String: JSONValue] = [:]
-
-    public init(widths: Nullable<[Int]>? = nil, heights: Nullable<[Int]>? = nil) {
-      self.widths = widths
-      self.heights = heights
-    }
-
-    public static let knownKeys: Set<String> = ["widths", "heights"]
-
-    public init(from decoder: any Decoder) throws {
-      let container = try decoder.container(keyedBy: JSONKey.self)
-      self.widths = try container.decodeNullable([Int].self, forKey: "widths")
-      self.heights = try container.decodeNullable([Int].self, forKey: "heights")
-      self.additionalFields = try container.unknownFields(known: Self.knownKeys)
-    }
-
-    public func encode(to encoder: any Encoder) throws {
-      var container = encoder.container(keyedBy: JSONKey.self)
-      try container.encodeNullable(self.widths, forKey: "widths")
-      try container.encodeNullable(self.heights, forKey: "heights")
-      try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
-    }
-  }
 }
 
 extension ProjectSettingsResource.Settings {
@@ -8829,36 +8789,6 @@ extension ProjectSettingsResource.Settings {
       try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
     }
   }
-
-  public struct UnsignedTransforms: CalmLensResult {
-    public var widths: [Int]
-    public var heights: [Int]
-    /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
-    public var additionalFields: [String: JSONValue] = [:]
-    /// What the API answered to the request that returned this value; it takes no part in comparisons.
-    @ResponseMetadata public var lastResponse: LastResponse?
-
-    public init(widths: [Int], heights: [Int]) {
-      self.widths = widths
-      self.heights = heights
-    }
-
-    public static let knownKeys: Set<String> = ["widths", "heights"]
-
-    public init(from decoder: any Decoder) throws {
-      let container = try decoder.container(keyedBy: JSONKey.self)
-      self.widths = try container.decode([Int].self, forKey: "widths")
-      self.heights = try container.decode([Int].self, forKey: "heights")
-      self.additionalFields = try container.unknownFields(known: Self.knownKeys)
-    }
-
-    public func encode(to encoder: any Encoder) throws {
-      var container = encoder.container(keyedBy: JSONKey.self)
-      try container.encode(self.widths, forKey: "widths")
-      try container.encode(self.heights, forKey: "heights")
-      try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
-    }
-  }
 }
 
 extension ProjectSettingsUpdateOptions.Settings {
@@ -8990,34 +8920,6 @@ extension ProjectSettingsUpdateOptions.Settings {
       var container = encoder.container(keyedBy: JSONKey.self)
       try container.encode(self.mode, forKey: "mode")
       try container.encode(self.domains, forKey: "domains")
-      try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
-    }
-  }
-
-  public struct UnsignedTransforms: CalmLensModel {
-    public var widths: [Int]
-    public var heights: [Int]
-    /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
-    public var additionalFields: [String: JSONValue] = [:]
-
-    public init(widths: [Int], heights: [Int]) {
-      self.widths = widths
-      self.heights = heights
-    }
-
-    public static let knownKeys: Set<String> = ["widths", "heights"]
-
-    public init(from decoder: any Decoder) throws {
-      let container = try decoder.container(keyedBy: JSONKey.self)
-      self.widths = try container.decode([Int].self, forKey: "widths")
-      self.heights = try container.decode([Int].self, forKey: "heights")
-      self.additionalFields = try container.unknownFields(known: Self.knownKeys)
-    }
-
-    public func encode(to encoder: any Encoder) throws {
-      var container = encoder.container(keyedBy: JSONKey.self)
-      try container.encode(self.widths, forKey: "widths")
-      try container.encode(self.heights, forKey: "heights")
       try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
     }
   }

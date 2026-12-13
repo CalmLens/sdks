@@ -1305,28 +1305,27 @@ type T_shared_79 = {
   createdAt: number;
   updatedAt?: number;
 };
-type T_shared_84 = { widths: number[]; heights: number[] };
-type T_shared_85 = {
+type T_shared_84 = {
   allowedSamplePercent: number;
   restrictedSamplePercent: number;
   uncertaintyMarginPercent: number;
   reviewMissingEvidence: boolean;
 };
-type T_shared_86 = {
+type T_shared_85 = {
   enabled: boolean;
   strikes: number;
   windowDays: number;
   status: "watched" | "suspended";
   durationDays: number;
 };
-type T_shared_88 = {
+type T_shared_87 = {
   enabled: boolean;
   uploads: number;
   windowMinutes: number;
   effect: "strike" | "watch";
   durationDays: number;
 };
-type T_shared_89 = {
+type T_shared_88 = {
   enabled: boolean;
   copies: number;
   windowHours: number;
@@ -1334,7 +1333,7 @@ type T_shared_89 = {
   effect: "strike" | "watch";
   durationDays: number;
 };
-type T_shared_87 = { velocity: T_shared_88; repetition: T_shared_89 };
+type T_shared_86 = { velocity: T_shared_87; repetition: T_shared_88 };
 type T_shared_83 = {
   retainContent: boolean;
   blockUnmoderatedAssets: boolean;
@@ -1344,13 +1343,12 @@ type T_shared_83 = {
   autoTaggingEnabled: boolean;
   aiMediaSearchEnabled: boolean;
   remoteUrlRule: { mode: "allow" | "deny"; domains: string[] } | null;
-  unsignedTransforms: T_shared_84;
-  humanReview: T_shared_85;
-  authorRules: T_shared_86;
-  authorSignals: T_shared_87;
+  humanReview: T_shared_84;
+  authorRules: T_shared_85;
+  authorSignals: T_shared_86;
 };
 type T_shared_82 = { projectId: string; revision: number; settings: T_shared_83 };
-type T_shared_91 = {
+type T_shared_90 = {
   id: string;
   title: string;
   description?: string;
@@ -1358,7 +1356,7 @@ type T_shared_91 = {
   icon: "tag" | "hash" | "user" | "folder" | "layers" | "photo" | "link";
   color: string;
 };
-type T_shared_90 = { projectId: string; revision: number; fields: T_shared_91[] };
+type T_shared_89 = { projectId: string; revision: number; fields: T_shared_90[] };
 
 export function checkTypes(): void {
   noMismatches<
@@ -4682,15 +4680,14 @@ export function checkTypes(): void {
           autoTaggingEnabled?: boolean;
           aiMediaSearchEnabled?: boolean;
           remoteUrlRule?: { mode: "allow" | "deny"; domains: string[] } | null;
-          unsignedTransforms?: T_shared_84;
           humanReview?: {
             allowedSamplePercent?: number;
             restrictedSamplePercent?: number;
             uncertaintyMarginPercent?: number;
             reviewMissingEvidence?: boolean;
           };
-          authorRules?: T_shared_86;
-          authorSignals?: T_shared_87;
+          authorRules?: T_shared_85;
+          authorSignals?: T_shared_86;
         };
         searchIndexingBudgetUnits?: number;
       },
@@ -4718,7 +4715,6 @@ export function checkTypes(): void {
           autoTaggingEnabled?: boolean | null;
           aiMediaSearchEnabled?: boolean | null;
           remoteUrlRule?: { mode?: ("allow" | "deny") | null; domains?: string[] | null } | null;
-          unsignedTransforms?: { widths?: number[] | null; heights?: number[] | null } | null;
           humanReview?: {
             allowedSamplePercent?: number | null;
             restrictedSamplePercent?: number | null;
@@ -4765,7 +4761,7 @@ export function checkTypes(): void {
   noMismatches<
     Differences<
       Result<CalmLensServerClient["metadataFields"]["list"]>,
-      T_shared_90,
+      T_shared_89,
       "metadataFields.list result $"
     >
   >();
@@ -4789,7 +4785,7 @@ export function checkTypes(): void {
   noMismatches<
     Differences<
       Result<CalmLensServerClient["metadataFields"]["ensure"]>,
-      T_shared_90,
+      T_shared_89,
       "metadataFields.ensure result $"
     >
   >();

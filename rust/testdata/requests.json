@@ -8149,10 +8149,6 @@
           "reviewMissingEvidence": false
         },
         "trashRetentionDays": 0,
-        "unsignedTransforms": {
-          "widths": [],
-          "heights": []
-        },
         "authorRules": {
           "enabled": false,
           "strikes": 1,
@@ -8221,10 +8217,6 @@
           "reviewMissingEvidence": false
         },
         "trashRetentionDays": 0,
-        "unsignedTransforms": {
-          "widths": [],
-          "heights": []
-        },
         "authorRules": {
           "enabled": false,
           "strikes": 1,
@@ -8289,10 +8281,6 @@
           "reviewMissingEvidence": false
         },
         "trashRetentionDays": 0,
-        "unsignedTransforms": {
-          "widths": [],
-          "heights": []
-        },
         "authorRules": {
           "enabled": false,
           "strikes": 1,
@@ -8363,10 +8351,6 @@
           "reviewMissingEvidence": false
         },
         "trashRetentionDays": 0,
-        "unsignedTransforms": {
-          "widths": [],
-          "heights": []
-        },
         "authorRules": {
           "enabled": false,
           "strikes": 1,
@@ -167578,14 +167562,6 @@
             "example.com"
           ]
         },
-        "unsignedTransforms": {
-          "widths": [
-            1
-          ],
-          "heights": [
-            1
-          ]
-        },
         "humanReview": {
           "allowedSamplePercent": 1.5,
           "restrictedSamplePercent": 1.5,
@@ -167645,14 +167621,6 @@
             "example.com"
           ]
         },
-        "unsignedTransforms": {
-          "widths": [
-            1
-          ],
-          "heights": [
-            1
-          ]
-        },
         "humanReview": {
           "allowedSamplePercent": 1.5,
           "restrictedSamplePercent": 1.5,
@@ -167727,14 +167695,6 @@
             "example.com"
           ]
         },
-        "unsignedTransforms": {
-          "widths": [
-            1
-          ],
-          "heights": [
-            1
-          ]
-        },
         "humanReview": {
           "allowedSamplePercent": 1.5,
           "restrictedSamplePercent": 1.5,
@@ -167807,14 +167767,6 @@
           "mode": "deny",
           "domains": [
             "example.com"
-          ]
-        },
-        "unsignedTransforms": {
-          "widths": [
-            1
-          ],
-          "heights": [
-            1
           ]
         },
         "humanReview": {
@@ -167893,14 +167845,6 @@
             "example.com"
           ]
         },
-        "unsignedTransforms": {
-          "widths": [
-            1
-          ],
-          "heights": [
-            1
-          ]
-        },
         "humanReview": {
           "allowedSamplePercent": 1.5,
           "restrictedSamplePercent": 1.5,
@@ -167975,14 +167919,6 @@
           "mode": "deny",
           "domains": [
             "example.com"
-          ]
-        },
-        "unsignedTransforms": {
-          "widths": [
-            1
-          ],
-          "heights": [
-            1
           ]
         },
         "humanReview": {
@@ -197058,10 +196994,6 @@
           "reviewMissingEvidence": false
         },
         "trashRetentionDays": 0,
-        "unsignedTransforms": {
-          "widths": [],
-          "heights": []
-        },
         "authorRules": {
           "enabled": false,
           "strikes": 1,
@@ -197132,10 +197064,6 @@
           "reviewMissingEvidence": false
         },
         "trashRetentionDays": 0,
-        "unsignedTransforms": {
-          "widths": [],
-          "heights": []
-        },
         "authorRules": {
           "enabled": false,
           "strikes": 1,
@@ -197210,10 +197138,6 @@
           "reviewMissingEvidence": false
         },
         "trashRetentionDays": 0,
-        "unsignedTransforms": {
-          "widths": [],
-          "heights": []
-        },
         "authorRules": {
           "enabled": false,
           "strikes": 1,
@@ -197261,14 +197185,6 @@
           "mode": "allow",
           "domains": [
             "example.com"
-          ]
-        },
-        "unsignedTransforms": {
-          "widths": [
-            1
-          ],
-          "heights": [
-            1
           ]
         },
         "humanReview": {
@@ -197323,14 +197239,6 @@
               "example.com"
             ]
           },
-          "unsignedTransforms": {
-            "widths": [
-              1
-            ],
-            "heights": [
-              1
-            ]
-          },
           "humanReview": {
             "allowedSamplePercent": 1.5,
             "restrictedSamplePercent": 1.5,
@@ -197382,10 +197290,6 @@
           "reviewMissingEvidence": false
         },
         "trashRetentionDays": 0,
-        "unsignedTransforms": {
-          "widths": [],
-          "heights": []
-        },
         "authorRules": {
           "enabled": false,
           "strikes": 1,
@@ -197433,14 +197337,6 @@
           "mode": "deny",
           "domains": [
             "example.com"
-          ]
-        },
-        "unsignedTransforms": {
-          "widths": [
-            1
-          ],
-          "heights": [
-            1
           ]
         },
         "humanReview": {
@@ -197495,14 +197391,6 @@
               "example.com"
             ]
           },
-          "unsignedTransforms": {
-            "widths": [
-              1
-            ],
-            "heights": [
-              1
-            ]
-          },
           "humanReview": {
             "allowedSamplePercent": 1.5,
             "restrictedSamplePercent": 1.5,
@@ -197554,10 +197442,6 @@
           "reviewMissingEvidence": false
         },
         "trashRetentionDays": 0,
-        "unsignedTransforms": {
-          "widths": [],
-          "heights": []
-        },
         "authorRules": {
           "enabled": false,
           "strikes": 1,
@@ -197632,10 +197516,6 @@
           "reviewMissingEvidence": false
         },
         "trashRetentionDays": 0,
-        "unsignedTransforms": {
-          "widths": [],
-          "heights": []
-        },
         "authorRules": {
           "enabled": false,
           "strikes": 1,
@@ -197708,10 +197588,6 @@
           "reviewMissingEvidence": false
         },
         "trashRetentionDays": 0,
-        "unsignedTransforms": {
-          "widths": [],
-          "heights": []
-        },
         "authorRules": {
           "enabled": false,
           "strikes": 1,
@@ -197788,10 +197664,6 @@
           "reviewMissingEvidence": false
         },
         "trashRetentionDays": 0,
-        "unsignedTransforms": {
-          "widths": [],
-          "heights": []
-        },
         "authorRules": {
           "enabled": false,
           "strikes": 1,
@@ -197839,14 +197711,6 @@
           "mode": "allow",
           "domains": [
             "example.com"
-          ]
-        },
-        "unsignedTransforms": {
-          "widths": [
-            1
-          ],
-          "heights": [
-            1
           ]
         },
         "humanReview": {
@@ -197901,14 +197765,6 @@
               "example.com"
             ]
           },
-          "unsignedTransforms": {
-            "widths": [
-              1
-            ],
-            "heights": [
-              1
-            ]
-          },
           "humanReview": {
             "allowedSamplePercent": 1.5,
             "restrictedSamplePercent": 1.5,
@@ -197960,10 +197816,6 @@
           "reviewMissingEvidence": false
         },
         "trashRetentionDays": 0,
-        "unsignedTransforms": {
-          "widths": [],
-          "heights": []
-        },
         "authorRules": {
           "enabled": false,
           "strikes": 1,
@@ -198011,14 +197863,6 @@
           "mode": "deny",
           "domains": [
             "example.com"
-          ]
-        },
-        "unsignedTransforms": {
-          "widths": [
-            1
-          ],
-          "heights": [
-            1
           ]
         },
         "humanReview": {
@@ -198073,14 +197917,6 @@
               "example.com"
             ]
           },
-          "unsignedTransforms": {
-            "widths": [
-              1
-            ],
-            "heights": [
-              1
-            ]
-          },
           "humanReview": {
             "allowedSamplePercent": 1.5,
             "restrictedSamplePercent": 1.5,
@@ -198132,10 +197968,6 @@
           "reviewMissingEvidence": false
         },
         "trashRetentionDays": 0,
-        "unsignedTransforms": {
-          "widths": [],
-          "heights": []
-        },
         "authorRules": {
           "enabled": false,
           "strikes": 1,
@@ -198212,10 +198044,6 @@
           "reviewMissingEvidence": false
         },
         "trashRetentionDays": 0,
-        "unsignedTransforms": {
-          "widths": [],
-          "heights": []
-        },
         "authorRules": {
           "enabled": false,
           "strikes": 1,

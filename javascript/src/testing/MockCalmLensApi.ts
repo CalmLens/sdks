@@ -686,9 +686,6 @@ const fromBase64UrlBytes = (value: string): Uint8Array | undefined => {
 /** The built-in lenses' identifiers (shared/BuiltInLenses.ts), served in every project. */
 const BUILT_IN_LENSES = new Set(["avatar", "thumbnail", "sm", "md", "lg", "xl", "2xl"]);
 
-/** The widths unsigned URLs may ask for when a project lists none (shared/UnsignedTransforms.ts). */
-const DEFAULT_UNSIGNED_WIDTHS = [320, 640, 960, 1280, 1920, 2560] as const;
-
 /**
  * Reads a grant `cdn.signAssetUrl` signed with `apiKey` for `projectId`, as the CDN reads one
  * (CdnSignatureUtils.ts): `lifetime` when it would outlive the longest a URL may last (checked
@@ -6843,16 +6840,7 @@ export class MockCalmLensApi {
       );
     }
     if (hasApiKey) return;
-    const listed = this.projectSettingsValues.unsignedTransforms as
-      | { widths: number[]; heights: number[] }
-      | undefined;
-    const allowance = listed ?? { widths: [...DEFAULT_UNSIGNED_WIDTHS], heights: [] };
     const allowed = Object.entries(options).every(([key, value]) => {
-      if (key === "width")
-        return value === "auto"
-          ? allowance.widths.length > 0
-          : allowance.widths.includes(value as number);
-      if (key === "height") return allowance.heights.includes(value as number);
       if (key === "dpr") return value === 1 || value === 2 || value === 3;
       return key === "format" && typeof value === "string";
     });
@@ -6872,7 +6860,7 @@ export class MockCalmLensApi {
       {
         code: "transform/signature-required",
         message:
-          "The URL's transform options go beyond what the project lets unsigned URLs ask for. Sign the URL on your server with one of the project's API keys, or use a lens.",
+          "Direct transform options other than `dpr` and `format` require a signed URL. Sign the URL on your server with one of the project's API keys, or use a lens.",
       },
       url,
     );

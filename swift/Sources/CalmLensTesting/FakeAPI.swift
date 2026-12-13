@@ -151,8 +151,6 @@ final class FakeAPI: @unchecked Sendable {
   static let searchWordFields = ["name", "tags", "autoTags", "altText"]
   /// The characters after which a word starts, besides the value's start.
   static let searchWordBreaks = " -_./\""
-  /// The widths unsigned delivery URLs may ask for when a project lists none, as the API defaults them.
-  static let defaultUnsignedTransformWidths = [320, 640, 960, 1280, 1920, 2560]
   /// The project settings' author rules and signals by default (Author.ts).
   static var defaultAuthorRules: J { ["enabled": false, "strikes": 3, "windowDays": 30, "status": "watched", "durationDays": 7] }
   static var defaultAuthorSignals: J {

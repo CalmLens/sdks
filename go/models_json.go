@@ -592,11 +592,6 @@ func (m *RepetitionSignalRule) UnmarshalJSON(data []byte) error {
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
 }
 
-func (m *UnsignedTransforms) UnmarshalJSON(data []byte) error {
-	type plain UnsignedTransforms
-	return decodeModel(data, (*plain)(m), &m.responseJSON)
-}
-
 func (m *SafetyHold) UnmarshalJSON(data []byte) error {
 	type plain SafetyHold
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
@@ -876,8 +871,6 @@ func (m QualifierResult) String() string { return showModel(m) }
 func (m RegionalDecision) String() string { return showModel(m) }
 
 func (m RemoteURLRule) String() string { return showModel(m) }
-
-func (m UnsignedTransforms) String() string { return showModel(m) }
 
 func (m AuthorRules) String() string { return showModel(m) }
 

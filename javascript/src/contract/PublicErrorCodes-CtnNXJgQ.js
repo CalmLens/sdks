@@ -422,7 +422,7 @@ const PUBLIC_ERROR_CODES = {
 	}),
 	TRANSFORM_SIGNATURE_REQUIRED: new ErrorCode({
 		id: "transform/signature-required",
-		defaultMessage: "The URL's transform options go beyond what the project lets unsigned URLs ask for. Sign the URL on your server with one of the project's API keys, or use a lens.",
+		defaultMessage: "Direct transform options other than `dpr` and `format` require a signed URL. Sign the URL on your server with one of the project's API keys, or use a lens.",
 		status: 403
 	}),
 	TRANSFORM_SIGNATURE_INVALID: new ErrorCode({

@@ -129,10 +129,6 @@ declare const PUBLIC_PROJECT_SETTINGS_SCHEMA: zod.ZodObject<{
     }>;
     domains: zod.ZodArray<zod.ZodString>;
   }, zod.core.$strip>>>;
-  unsignedTransforms: zod.ZodDefault<zod.ZodObject<{
-    widths: zod.ZodArray<zod.ZodNumber>;
-    heights: zod.ZodArray<zod.ZodNumber>;
-  }, zod.core.$strict>>;
   humanReview: zod.ZodDefault<zod.ZodObject<{
     allowedSamplePercent: zod.ZodDefault<zod.ZodNumber>;
     restrictedSamplePercent: zod.ZodDefault<zod.ZodNumber>;
@@ -192,10 +188,6 @@ declare const PROJECT_SETTINGS_RESOURCE_SCHEMA: zod.ZodObject<{
       }>;
       domains: zod.ZodArray<zod.ZodString>;
     }, zod.core.$strip>>>;
-    unsignedTransforms: zod.ZodDefault<zod.ZodObject<{
-      widths: zod.ZodArray<zod.ZodNumber>;
-      heights: zod.ZodArray<zod.ZodNumber>;
-    }, zod.core.$strict>>;
     humanReview: zod.ZodDefault<zod.ZodObject<{
       allowedSamplePercent: zod.ZodDefault<zod.ZodNumber>;
       restrictedSamplePercent: zod.ZodDefault<zod.ZodNumber>;
@@ -255,10 +247,6 @@ declare const PUT_PROJECT_SETTINGS_BODY_SCHEMA: zod.ZodObject<{
       }>;
       domains: zod.ZodArray<zod.ZodString>;
     }, zod.core.$strip>>>;
-    unsignedTransforms: zod.ZodDefault<zod.ZodObject<{
-      widths: zod.ZodArray<zod.ZodNumber>;
-      heights: zod.ZodArray<zod.ZodNumber>;
-    }, zod.core.$strict>>;
     humanReview: zod.ZodDefault<zod.ZodObject<{
       allowedSamplePercent: zod.ZodDefault<zod.ZodNumber>;
       restrictedSamplePercent: zod.ZodDefault<zod.ZodNumber>;
@@ -317,10 +305,6 @@ declare const PATCH_PROJECT_SETTINGS_BODY_SCHEMA: zod.ZodObject<{
       mode?: "allow" | "deny" | null | undefined;
       domains?: string[] | null | undefined;
     } | null | undefined;
-    unsignedTransforms?: {
-      widths?: number[] | null | undefined;
-      heights?: number[] | null | undefined;
-    } | null | undefined;
     humanReview?: {
       allowedSamplePercent?: number | null | undefined;
       restrictedSamplePercent?: number | null | undefined;
@@ -362,10 +346,6 @@ declare const PATCH_PROJECT_SETTINGS_BODY_SCHEMA: zod.ZodObject<{
     remoteUrlRule?: {
       mode?: "allow" | "deny" | null | undefined;
       domains?: string[] | null | undefined;
-    } | null | undefined;
-    unsignedTransforms?: {
-      widths?: number[] | null | undefined;
-      heights?: number[] | null | undefined;
     } | null | undefined;
     humanReview?: {
       allowedSamplePercent?: number | null | undefined;

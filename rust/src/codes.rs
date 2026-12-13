@@ -54,7 +54,7 @@ error_codes! {
     TransformInvalid = "transform/invalid", 400;
     /// `transform-options/invalid` (HTTP 400): The transform's options are invalid for its type.
     TransformOptionsInvalid = "transform-options/invalid", 400;
-    /// `transform/signature-required` (HTTP 403): The URL's transform options go beyond what the project lets unsigned URLs ask for. Sign the URL on your server with one of the project's API keys, or use a lens.
+    /// `transform/signature-required` (HTTP 403): Direct transform options other than `dpr` and `format` require a signed URL. Sign the URL on your server with one of the project's API keys, or use a lens.
     TransformSignatureRequired = "transform/signature-required", 403;
     /// `transform/signature-invalid` (HTTP 403): The URL's transform signature wasn't made for this URL by an active API key of the project. Use the URL as signed, changing only its viewer claims.
     TransformSignatureInvalid = "transform/signature-invalid", 403;

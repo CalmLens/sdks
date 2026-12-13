@@ -293,56 +293,10 @@ type ProjectSettings struct {
 	// trash, where Assets.Restore can bring it back, before it is deleted for good. With 0,
 	// Assets.Delete deletes for good at once.
 	TrashRetentionDays int `json:"trashRetentionDays"`
-	// UnsignedTransforms are the transform options a delivery URL may carry without a signature.
-	UnsignedTransforms UnsignedTransforms `json:"unsignedTransforms"`
 	// AuthorRules (preview) give authors a status automatically when they collect enough strikes.
 	AuthorRules AuthorRules `json:"authorRules"`
 	// AuthorSignals (preview) say what CalmLens does when an author posts like a bot.
 	AuthorSignals AuthorSignalRules `json:"authorSignals"`
-}
-
-// UnsignedTransforms are the transform options a delivery URL may carry without a signature:
-// these Widths and Heights in pixels before dpr, any dpr of 1, 2 or 3, and options with a fixed
-// list of values, such as format, fit and a named quality. Other options need a URL signed with
-// one of the project's API keys (see CDNService.SignTransformURL). Empty lists require a
-// signature for every size.
-type UnsignedTransforms struct {
-	responseJSON
-	Widths  []int `json:"widths"`
-	Heights []int `json:"heights"`
-}
-
-// UnsignedTransformsInput sets the unsigned transform sizes: up to 50 unique Widths and Heights
-// each, from 1 to 10000 pixels. A nil list is sent empty. See UnsignedTransforms.
-type UnsignedTransformsInput struct {
-	Widths  []int
-	Heights []int
-}
-
-// MarshalJSON sends a nil list as an empty one, which requires a signature for every size.
-func (u UnsignedTransformsInput) MarshalJSON() ([]byte, error) {
-	body := map[string][]int{"widths": u.Widths, "heights": u.Heights}
-	for key, values := range body {
-		if values == nil {
-			body[key] = []int{}
-		}
-	}
-	return json.Marshal(body)
-}
-
-// UnsignedTransformsPatch changes some of the unsigned transform sizes; a set list replaces the
-// whole list. See UnsignedTransformsInput for the limits.
-type UnsignedTransformsPatch struct {
-	Widths  Patch[[]int]
-	Heights Patch[[]int]
-}
-
-// MarshalJSON encodes only the fields that are set.
-func (p UnsignedTransformsPatch) MarshalJSON() ([]byte, error) {
-	body := map[string]any{}
-	p.Widths.put(body, "widths")
-	p.Heights.put(body, "heights")
-	return json.Marshal(body)
 }
 
 // AuthorRules (preview) give authors a status automatically: an author who collects Strikes
@@ -537,8 +491,6 @@ type ProjectSettingsInput struct {
 	HumanReview *HumanReviewSettingsInput `json:"humanReview"`
 	// TrashRetentionDays defaults to 30.
 	TrashRetentionDays *int `json:"trashRetentionDays"`
-	// UnsignedTransforms defaults to the widths 320, 640, 960, 1280, 1920 and 2560 and no heights.
-	UnsignedTransforms *UnsignedTransformsInput `json:"unsignedTransforms"`
 	// AuthorRules (preview) defaults to off, with 3 strikes in 30 days watching an author for 7
 	// days.
 	AuthorRules *AuthorRules `json:"authorRules"`
@@ -574,9 +526,6 @@ func (s ProjectSettingsInput) MarshalJSON() ([]byte, error) {
 	}
 	if s.TrashRetentionDays != nil {
 		body["trashRetentionDays"] = *s.TrashRetentionDays
-	}
-	if s.UnsignedTransforms != nil {
-		body["unsignedTransforms"] = s.UnsignedTransforms
 	}
 	if s.AuthorRules != nil {
 		body["authorRules"] = s.AuthorRules
@@ -625,9 +574,6 @@ type ProjectSettingsPatch struct {
 	HumanReview   Patch[HumanReviewSettingsPatch]
 	// TrashRetentionDays is 0 to 365; Null returns it to 30.
 	TrashRetentionDays Patch[int]
-	// UnsignedTransforms changes the lists it sets; Null returns it to the default widths and no
-	// heights.
-	UnsignedTransforms Patch[UnsignedTransformsPatch]
 	// AuthorRules (preview) changes the fields it sets; Null returns the rule to its default.
 	AuthorRules Patch[AuthorRulesPatch]
 	// AuthorSignals (preview) changes the fields it sets in each signal; Null returns both signals
@@ -647,7 +593,6 @@ func (p ProjectSettingsPatch) MarshalJSON() ([]byte, error) {
 	p.RemoteURLRule.put(body, "remoteUrlRule")
 	p.HumanReview.put(body, "humanReview")
 	p.TrashRetentionDays.put(body, "trashRetentionDays")
-	p.UnsignedTransforms.put(body, "unsignedTransforms")
 	p.AuthorRules.put(body, "authorRules")
 	p.AuthorSignals.put(body, "authorSignals")
 	return json.Marshal(body)

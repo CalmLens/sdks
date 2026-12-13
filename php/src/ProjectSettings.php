@@ -42,7 +42,6 @@ final class ProjectSettings extends Resource
      *         storeSensitiveMetadata?: bool, streamingEnabled?: bool, autoTaggingEnabled?: bool,
      *         aiMediaSearchEnabled?: bool, trashRetentionDays?: int,
      *         remoteUrlRule?: array{mode: 'allow'|'deny', domains: list<string>}|null,
-     *         unsignedTransforms?: array{widths: list<int>, heights: list<int>},
      *         humanReview?: array{
      *             allowedSamplePercent?: int|float, restrictedSamplePercent?: int|float,
      *             uncertaintyMarginPercent?: int|float, reviewMissingEvidence?: bool,
@@ -90,7 +89,6 @@ final class ProjectSettings extends Resource
      *         storeSensitiveMetadata?: ?bool, streamingEnabled?: ?bool, autoTaggingEnabled?: ?bool,
      *         aiMediaSearchEnabled?: ?bool, trashRetentionDays?: ?int,
      *         remoteUrlRule?: array{mode?: 'allow'|'deny'|null, domains?: list<string>|null}|null,
-     *         unsignedTransforms?: array{widths?: list<int>|null, heights?: list<int>|null}|null,
      *         humanReview?: array{
      *             allowedSamplePercent?: int|float|null, restrictedSamplePercent?: int|float|null,
      *             uncertaintyMarginPercent?: int|float|null, reviewMissingEvidence?: ?bool,
@@ -127,7 +125,7 @@ final class ProjectSettings extends Resource
                     }
                 }
             }
-            foreach (['humanReview', 'unsignedTransforms', 'authorRules', 'authorSignals'] as $nested) {
+            foreach (['humanReview', 'authorRules', 'authorSignals'] as $nested) {
                 if (is_array($settings[$nested] ?? null)) {
                     $settings[$nested] = (object) $settings[$nested];
                 }

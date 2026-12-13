@@ -906,7 +906,7 @@
       },
       "body": {
         "code": "transform/signature-required",
-        "message": "The URL's transform options go beyond what the project lets unsigned URLs ask for. Sign the URL on your server with one of the project's API keys, or use a lens.",
+        "message": "Direct transform options other than `dpr` and `format` require a signed URL. Sign the URL on your server with one of the project's API keys, or use a lens.",
         "requestId": "req-transform-signature-required",
         "details": {
           "reason": "transform_signature_required"

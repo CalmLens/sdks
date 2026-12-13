@@ -664,7 +664,6 @@ module CalmLens
     def auto_tagging_enabled: () -> bool
     def ai_media_search_enabled: () -> bool
     def remote_url_rule: () -> ProjectSettingsResource::Settings::RemoteUrlRule?
-    def unsigned_transforms: () -> ProjectSettingsResource::Settings::UnsignedTransforms
     def human_review: () -> ProjectSettingsResource::Settings::HumanReview
     def author_rules: () -> ProjectSettingsResource::Settings::AuthorRules
     def author_signals: () -> ProjectSettingsResource::Settings::AuthorSignals
@@ -785,10 +784,6 @@ module CalmLens
   class ProjectSettingsResource::Settings::RemoteUrlRule < Model
     def mode: () -> ("allow" | "deny")
     def domains: () -> Array[String]
-  end
-  class ProjectSettingsResource::Settings::UnsignedTransforms < Model
-    def widths: () -> Array[Integer]
-    def heights: () -> Array[Integer]
   end
   class Uploader::ProcessingOptions::Feature < Model
     def enabled: () -> bool

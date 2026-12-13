@@ -12486,39 +12486,6 @@ impl RemoteUrlRule {
     }
 }
 
-/// The transform options a delivery URL may carry without a signature: these `widths` and
-/// `heights` in pixels before `dpr` (up to 50 unique values each, 1 to 10000), any `dpr` of 1, 2
-/// or 3, and any `format`. Other options, such as `fit` or `quality`, need a URL signed with one of
-/// the project's API keys, or a lens. Empty lists require a signature for every size.
-#[cfg_attr(
-    feature = "strict-contract",
-    macro_rules_attribute::macro_rules_derive(described)
-)]
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-#[non_exhaustive]
-pub struct UnsignedTransforms {
-    /// The widths in pixels, before `dpr`, an unsigned URL may ask for.
-    #[serde(default)]
-    pub widths: Vec<u32>,
-    /// The heights in pixels, before `dpr`, an unsigned URL may ask for.
-    #[serde(default)]
-    pub heights: Vec<u32>,
-    /// Fields this SDK version does not know.
-    #[serde(flatten, deserialize_with = "extra_fields::<UnsignedTransforms, _>")]
-    pub extra: HashMap<String, Value>,
-}
-impl UnsignedTransforms {
-    /// Unsigned URLs may ask for these widths and heights.
-    pub fn new(widths: Vec<u32>, heights: Vec<u32>) -> Self {
-        Self {
-            widths,
-            heights,
-            extra: HashMap::new(),
-        }
-    }
-}
-
 /// Which automated decisions are sampled into the human review queue. The default samples none.
 #[cfg_attr(
     feature = "strict-contract",
@@ -12754,8 +12721,6 @@ pub struct ProjectSettings {
     pub remote_url_rule: Option<RemoteUrlRule>,
     /// Which automated decisions are sampled into the human review queue.
     pub human_review: HumanReviewSettings,
-    /// The transform options a delivery URL may carry without a signature.
-    pub unsigned_transforms: UnsignedTransforms,
     /// Preview. Gives authors a status automatically when they collect enough strikes.
     pub author_rules: AuthorRules,
     /// Preview. Bot and spam signals: what CalmLens does when an author posts like a bot.
@@ -12850,10 +12815,6 @@ pub struct ProjectSettingsDefinition {
     /// Which automated decisions are sampled into the human review queue. Defaults to none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub human_review: Option<HumanReviewDefinition>,
-    /// The transform options a delivery URL may carry without a signature. Defaults to the widths
-    /// 320, 640, 960, 1280, 1920 and 2560 and no heights.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub unsigned_transforms: Option<UnsignedTransforms>,
     /// Preview. Gives authors a status automatically when they collect enough strikes within a
     /// window. Defaults to off, with 3 strikes in 30 days watching an author for 7 days.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -12929,12 +12890,6 @@ impl ProjectSettingsDefinition {
         self.human_review = Some(value.into());
         self
     }
-    /// The transform options a delivery URL may carry without a signature. Defaults to the widths
-    /// 320, 640, 960, 1280, 1920 and 2560 and no heights.
-    pub fn unsigned_transforms(mut self, value: UnsignedTransforms) -> Self {
-        self.unsigned_transforms = Some(value);
-        self
-    }
     /// Preview. Gives authors a status automatically when they collect enough strikes within a
     /// window. Defaults to off, with 3 strikes in 30 days watching an author for 7 days.
     pub fn author_rules(mut self, value: AuthorRules) -> Self {
@@ -12960,7 +12915,6 @@ impl From<ProjectSettings> for ProjectSettingsDefinition {
             ai_media_search_enabled: Some(settings.ai_media_search_enabled),
             remote_url_rule: settings.remote_url_rule.map_or(Patch::Null, Patch::Value),
             human_review: Some(settings.human_review.into()),
-            unsigned_transforms: Some(settings.unsigned_transforms),
             author_rules: Some(settings.author_rules),
             author_signals: Some(settings.author_signals),
             extra: settings.extra,
@@ -13011,10 +12965,6 @@ pub struct ProjectSettingsPatch {
     /// Which automated decisions are sampled into the human review queue.
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
     pub human_review: Patch<HumanReviewPatch>,
-    /// The transform options a delivery URL may carry without a signature; [`Patch::Null`]
-    /// returns them to the default widths and no heights.
-    #[serde(default, skip_serializing_if = "Patch::is_missing")]
-    pub unsigned_transforms: Patch<UnsignedTransformsPatch>,
     /// Preview. Gives authors a status automatically when they collect enough strikes;
     /// [`Patch::Null`] returns it to its default.
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
@@ -13079,18 +13029,6 @@ impl ProjectSettingsPatch {
         self.human_review = Patch::Value(value.into());
         self
     }
-    /// The transform options a delivery URL may carry without a signature: a whole
-    /// [`UnsignedTransforms`], or an [`UnsignedTransformsPatch`] of its lists.
-    pub fn unsigned_transforms(mut self, value: impl Into<UnsignedTransformsPatch>) -> Self {
-        self.unsigned_transforms = Patch::Value(value.into());
-        self
-    }
-    /// Clears `unsigned_transforms` (sends `null`), returning it to the default widths and no
-    /// heights.
-    pub fn clear_unsigned_transforms(mut self) -> Self {
-        self.unsigned_transforms = Patch::Null;
-        self
-    }
     /// Preview. The author rule: a whole [`AuthorRules`], or an [`AuthorRulesPatch`] of its
     /// members.
     pub fn author_rules(mut self, value: impl Into<AuthorRulesPatch>) -> Self {
@@ -13112,33 +13050,6 @@ impl ProjectSettingsPatch {
     pub fn clear_author_signals(mut self) -> Self {
         self.author_signals = Patch::Null;
         self
-    }
-}
-
-/// Changes to the [`UnsignedTransforms`] in a [`ProjectSettingsPatch`]; [`Patch::Missing`] lists
-/// are unchanged and a set list replaces the whole list.
-#[cfg_attr(
-    feature = "strict-contract",
-    macro_rules_attribute::macro_rules_derive(described)
-)]
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-#[non_exhaustive]
-pub struct UnsignedTransformsPatch {
-    /// The widths in pixels, before `dpr`, an unsigned URL may ask for.
-    #[serde(default, skip_serializing_if = "Patch::is_missing")]
-    pub widths: Patch<Vec<u32>>,
-    /// The heights in pixels, before `dpr`, an unsigned URL may ask for.
-    #[serde(default, skip_serializing_if = "Patch::is_missing")]
-    pub heights: Patch<Vec<u32>>,
-}
-impl From<UnsignedTransforms> for UnsignedTransformsPatch {
-    /// A patch that sets both lists.
-    fn from(transforms: UnsignedTransforms) -> Self {
-        Self {
-            widths: Patch::Value(transforms.widths),
-            heights: Patch::Value(transforms.heights),
-        }
     }
 }
 
