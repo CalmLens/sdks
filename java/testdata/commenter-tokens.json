@@ -8,7 +8,7 @@
       "name": "default lifetime",
       "apiKey": "clsk_use_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHabcdef",
       "options": {
-        "siteId": "site_00000000000000000001",
+        "projectId": "proj_00000000000000000001",
         "user": {
           "id": "user-42",
           "name": "Priya"
@@ -16,27 +16,27 @@
       },
       "now": 1700000000000,
       "expected": {
-        "token": "clct_eyJ2IjoxLCJzIjoic2l0ZV8wMDAwMDAwMDAwMDAwMDAwMDAwMSIsImsiOiJjbHNrX3VzZV9hYmNkIiwiZSI6MTcwMDAwMDYwMDAwMCwidSI6InVzZXItNDIiLCJuIjoiUHJpeWEifQ.0744a7efc9f916201f4055f0dac6508877a6ee87ea186cfdc7e5014bd26856da",
+        "token": "clct_eyJ2IjoxLCJwIjoicHJval8wMDAwMDAwMDAwMDAwMDAwMDAwMSIsImsiOiJjbHNrX3VzZV9hYmNkIiwiZSI6MTcwMDAwMDYwMDAwMCwidSI6InVzZXItNDIiLCJuIjoiUHJpeWEifQ.1682ad3fe4b61d4c94c7b7758f7027974e5982aabb0a8f37c2d7571354367771",
         "expiresAt": 1700000600000,
         "claims": {
           "v": 1,
-          "s": "site_00000000000000000001",
+          "p": "proj_00000000000000000001",
           "k": "clsk_use_abcd",
           "e": 1700000600000,
           "u": "user-42",
           "n": "Priya"
         },
-        "body": "eyJ2IjoxLCJzIjoic2l0ZV8wMDAwMDAwMDAwMDAwMDAwMDAwMSIsImsiOiJjbHNrX3VzZV9hYmNkIiwiZSI6MTcwMDAwMDYwMDAwMCwidSI6InVzZXItNDIiLCJuIjoiUHJpeWEifQ",
-        "bodyJson": "{\"v\":1,\"s\":\"site_00000000000000000001\",\"k\":\"clsk_use_abcd\",\"e\":1700000600000,\"u\":\"user-42\",\"n\":\"Priya\"}",
+        "body": "eyJ2IjoxLCJwIjoicHJval8wMDAwMDAwMDAwMDAwMDAwMDAwMSIsImsiOiJjbHNrX3VzZV9hYmNkIiwiZSI6MTcwMDAwMDYwMDAwMCwidSI6InVzZXItNDIiLCJuIjoiUHJpeWEifQ",
+        "bodyJson": "{\"v\":1,\"p\":\"proj_00000000000000000001\",\"k\":\"clsk_use_abcd\",\"e\":1700000600000,\"u\":\"user-42\",\"n\":\"Priya\"}",
         "signingSecret": "0f0cf99015b87fb626aac8b5174a54ffa8b571f61419a1e692d59022105218d1",
-        "signature": "0744a7efc9f916201f4055f0dac6508877a6ee87ea186cfdc7e5014bd26856da"
+        "signature": "1682ad3fe4b61d4c94c7b7758f7027974e5982aabb0a8f37c2d7571354367771"
       }
     },
     {
       "name": "avatar, email and a two-minute lifetime",
       "apiKey": "clsk_use_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHabcdef",
       "options": {
-        "siteId": "site_00000000000000000001",
+        "projectId": "proj_00000000000000000001",
         "user": {
           "id": "user-42",
           "name": "Priya",
@@ -47,11 +47,11 @@
       },
       "now": 1700000000000,
       "expected": {
-        "token": "clct_eyJ2IjoxLCJzIjoic2l0ZV8wMDAwMDAwMDAwMDAwMDAwMDAwMSIsImsiOiJjbHNrX3VzZV9hYmNkIiwiZSI6MTcwMDAwMDEyMDAwMCwidSI6InVzZXItNDIiLCJuIjoiUHJpeWEiLCJhIjoiaHR0cHM6Ly9kYWlseWJ1Z2xlLmV4YW1wbGUvYXZhdGFycy80Mi5wbmciLCJtIjoicHJpeWFAZXhhbXBsZS5jb20ifQ.37f1c69274bc46479ae6ed9060acf19f508b197b46c803b78853b1dd9f62583a",
+        "token": "clct_eyJ2IjoxLCJwIjoicHJval8wMDAwMDAwMDAwMDAwMDAwMDAwMSIsImsiOiJjbHNrX3VzZV9hYmNkIiwiZSI6MTcwMDAwMDEyMDAwMCwidSI6InVzZXItNDIiLCJuIjoiUHJpeWEiLCJhIjoiaHR0cHM6Ly9kYWlseWJ1Z2xlLmV4YW1wbGUvYXZhdGFycy80Mi5wbmciLCJtIjoicHJpeWFAZXhhbXBsZS5jb20ifQ.90bdc124436a3704d065c86536a3f7a581d9d7d4b7572b49fe8b821aec279851",
         "expiresAt": 1700000120000,
         "claims": {
           "v": 1,
-          "s": "site_00000000000000000001",
+          "p": "proj_00000000000000000001",
           "k": "clsk_use_abcd",
           "e": 1700000120000,
           "u": "user-42",
@@ -59,17 +59,17 @@
           "a": "https://dailybugle.example/avatars/42.png",
           "m": "priya@example.com"
         },
-        "body": "eyJ2IjoxLCJzIjoic2l0ZV8wMDAwMDAwMDAwMDAwMDAwMDAwMSIsImsiOiJjbHNrX3VzZV9hYmNkIiwiZSI6MTcwMDAwMDEyMDAwMCwidSI6InVzZXItNDIiLCJuIjoiUHJpeWEiLCJhIjoiaHR0cHM6Ly9kYWlseWJ1Z2xlLmV4YW1wbGUvYXZhdGFycy80Mi5wbmciLCJtIjoicHJpeWFAZXhhbXBsZS5jb20ifQ",
-        "bodyJson": "{\"v\":1,\"s\":\"site_00000000000000000001\",\"k\":\"clsk_use_abcd\",\"e\":1700000120000,\"u\":\"user-42\",\"n\":\"Priya\",\"a\":\"https://dailybugle.example/avatars/42.png\",\"m\":\"priya@example.com\"}",
+        "body": "eyJ2IjoxLCJwIjoicHJval8wMDAwMDAwMDAwMDAwMDAwMDAwMSIsImsiOiJjbHNrX3VzZV9hYmNkIiwiZSI6MTcwMDAwMDEyMDAwMCwidSI6InVzZXItNDIiLCJuIjoiUHJpeWEiLCJhIjoiaHR0cHM6Ly9kYWlseWJ1Z2xlLmV4YW1wbGUvYXZhdGFycy80Mi5wbmciLCJtIjoicHJpeWFAZXhhbXBsZS5jb20ifQ",
+        "bodyJson": "{\"v\":1,\"p\":\"proj_00000000000000000001\",\"k\":\"clsk_use_abcd\",\"e\":1700000120000,\"u\":\"user-42\",\"n\":\"Priya\",\"a\":\"https://dailybugle.example/avatars/42.png\",\"m\":\"priya@example.com\"}",
         "signingSecret": "0f0cf99015b87fb626aac8b5174a54ffa8b571f61419a1e692d59022105218d1",
-        "signature": "37f1c69274bc46479ae6ed9060acf19f508b197b46c803b78853b1dd9f62583a"
+        "signature": "90bdc124436a3704d065c86536a3f7a581d9d7d4b7572b49fe8b821aec279851"
       }
     },
     {
       "name": "empty avatar and email are left out",
       "apiKey": "clsk_use_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHabcdef",
       "options": {
-        "siteId": "site_00000000000000000001",
+        "projectId": "proj_00000000000000000001",
         "user": {
           "id": "user-42",
           "name": "Priya",
@@ -79,27 +79,27 @@
       },
       "now": 1700000000000,
       "expected": {
-        "token": "clct_eyJ2IjoxLCJzIjoic2l0ZV8wMDAwMDAwMDAwMDAwMDAwMDAwMSIsImsiOiJjbHNrX3VzZV9hYmNkIiwiZSI6MTcwMDAwMDYwMDAwMCwidSI6InVzZXItNDIiLCJuIjoiUHJpeWEifQ.0744a7efc9f916201f4055f0dac6508877a6ee87ea186cfdc7e5014bd26856da",
+        "token": "clct_eyJ2IjoxLCJwIjoicHJval8wMDAwMDAwMDAwMDAwMDAwMDAwMSIsImsiOiJjbHNrX3VzZV9hYmNkIiwiZSI6MTcwMDAwMDYwMDAwMCwidSI6InVzZXItNDIiLCJuIjoiUHJpeWEifQ.1682ad3fe4b61d4c94c7b7758f7027974e5982aabb0a8f37c2d7571354367771",
         "expiresAt": 1700000600000,
         "claims": {
           "v": 1,
-          "s": "site_00000000000000000001",
+          "p": "proj_00000000000000000001",
           "k": "clsk_use_abcd",
           "e": 1700000600000,
           "u": "user-42",
           "n": "Priya"
         },
-        "body": "eyJ2IjoxLCJzIjoic2l0ZV8wMDAwMDAwMDAwMDAwMDAwMDAwMSIsImsiOiJjbHNrX3VzZV9hYmNkIiwiZSI6MTcwMDAwMDYwMDAwMCwidSI6InVzZXItNDIiLCJuIjoiUHJpeWEifQ",
-        "bodyJson": "{\"v\":1,\"s\":\"site_00000000000000000001\",\"k\":\"clsk_use_abcd\",\"e\":1700000600000,\"u\":\"user-42\",\"n\":\"Priya\"}",
+        "body": "eyJ2IjoxLCJwIjoicHJval8wMDAwMDAwMDAwMDAwMDAwMDAwMSIsImsiOiJjbHNrX3VzZV9hYmNkIiwiZSI6MTcwMDAwMDYwMDAwMCwidSI6InVzZXItNDIiLCJuIjoiUHJpeWEifQ",
+        "bodyJson": "{\"v\":1,\"p\":\"proj_00000000000000000001\",\"k\":\"clsk_use_abcd\",\"e\":1700000600000,\"u\":\"user-42\",\"n\":\"Priya\"}",
         "signingSecret": "0f0cf99015b87fb626aac8b5174a54ffa8b571f61419a1e692d59022105218d1",
-        "signature": "0744a7efc9f916201f4055f0dac6508877a6ee87ea186cfdc7e5014bd26856da"
+        "signature": "1682ad3fe4b61d4c94c7b7758f7027974e5982aabb0a8f37c2d7571354367771"
       }
     },
     {
       "name": "names and IDs that JSON encoders escape differently",
       "apiKey": "clsk_use_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHabcdef",
       "options": {
-        "siteId": "site_00000000000000000001",
+        "projectId": "proj_00000000000000000001",
         "user": {
           "id": "usér/42 <a&b> \"q\" \\",
           "name": "Zoë 🌍  "
@@ -107,27 +107,27 @@
       },
       "now": 1700000000000,
       "expected": {
-        "token": "clct_eyJ2IjoxLCJzIjoic2l0ZV8wMDAwMDAwMDAwMDAwMDAwMDAwMSIsImsiOiJjbHNrX3VzZV9hYmNkIiwiZSI6MTcwMDAwMDYwMDAwMCwidSI6InVzw6lyLzQyIDxhJmI-IFwicVwiIFxcIiwibiI6Ilpvw6sg8J-MjSDigKgifQ.46d32a01a716db99dfc6d97784066a5acb45eb02ef6119cb886f71e870004f49",
+        "token": "clct_eyJ2IjoxLCJwIjoicHJval8wMDAwMDAwMDAwMDAwMDAwMDAwMSIsImsiOiJjbHNrX3VzZV9hYmNkIiwiZSI6MTcwMDAwMDYwMDAwMCwidSI6InVzw6lyLzQyIDxhJmI-IFwicVwiIFxcIiwibiI6Ilpvw6sg8J-MjSDigKgifQ.9f68484073f39b4bdb15a621b65f35db39d21858962da8d3e55a8a525c1cfa28",
         "expiresAt": 1700000600000,
         "claims": {
           "v": 1,
-          "s": "site_00000000000000000001",
+          "p": "proj_00000000000000000001",
           "k": "clsk_use_abcd",
           "e": 1700000600000,
           "u": "usér/42 <a&b> \"q\" \\",
           "n": "Zoë 🌍  "
         },
-        "body": "eyJ2IjoxLCJzIjoic2l0ZV8wMDAwMDAwMDAwMDAwMDAwMDAwMSIsImsiOiJjbHNrX3VzZV9hYmNkIiwiZSI6MTcwMDAwMDYwMDAwMCwidSI6InVzw6lyLzQyIDxhJmI-IFwicVwiIFxcIiwibiI6Ilpvw6sg8J-MjSDigKgifQ",
-        "bodyJson": "{\"v\":1,\"s\":\"site_00000000000000000001\",\"k\":\"clsk_use_abcd\",\"e\":1700000600000,\"u\":\"usér/42 <a&b> \\\"q\\\" \\\\\",\"n\":\"Zoë 🌍  \"}",
+        "body": "eyJ2IjoxLCJwIjoicHJval8wMDAwMDAwMDAwMDAwMDAwMDAwMSIsImsiOiJjbHNrX3VzZV9hYmNkIiwiZSI6MTcwMDAwMDYwMDAwMCwidSI6InVzw6lyLzQyIDxhJmI-IFwicVwiIFxcIiwibiI6Ilpvw6sg8J-MjSDigKgifQ",
+        "bodyJson": "{\"v\":1,\"p\":\"proj_00000000000000000001\",\"k\":\"clsk_use_abcd\",\"e\":1700000600000,\"u\":\"usér/42 <a&b> \\\"q\\\" \\\\\",\"n\":\"Zoë 🌍  \"}",
         "signingSecret": "0f0cf99015b87fb626aac8b5174a54ffa8b571f61419a1e692d59022105218d1",
-        "signature": "46d32a01a716db99dfc6d97784066a5acb45eb02ef6119cb886f71e870004f49"
+        "signature": "9f68484073f39b4bdb15a621b65f35db39d21858962da8d3e55a8a525c1cfa28"
       }
     },
     {
       "name": "empty display name",
       "apiKey": "clsk_use_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHabcdef",
       "options": {
-        "siteId": "site_00000000000000000001",
+        "projectId": "proj_00000000000000000001",
         "user": {
           "id": "user-42",
           "name": ""
@@ -135,27 +135,27 @@
       },
       "now": 1700000000000,
       "expected": {
-        "token": "clct_eyJ2IjoxLCJzIjoic2l0ZV8wMDAwMDAwMDAwMDAwMDAwMDAwMSIsImsiOiJjbHNrX3VzZV9hYmNkIiwiZSI6MTcwMDAwMDYwMDAwMCwidSI6InVzZXItNDIiLCJuIjoiIn0.e3dba29e925ac1070ab73d9a127be20910f6d539a94f77bccc09e804c7798289",
+        "token": "clct_eyJ2IjoxLCJwIjoicHJval8wMDAwMDAwMDAwMDAwMDAwMDAwMSIsImsiOiJjbHNrX3VzZV9hYmNkIiwiZSI6MTcwMDAwMDYwMDAwMCwidSI6InVzZXItNDIiLCJuIjoiIn0.6a052afb1e601e15b227082e4136c4017a584bc7974564bc115d41ef9ca0a703",
         "expiresAt": 1700000600000,
         "claims": {
           "v": 1,
-          "s": "site_00000000000000000001",
+          "p": "proj_00000000000000000001",
           "k": "clsk_use_abcd",
           "e": 1700000600000,
           "u": "user-42",
           "n": ""
         },
-        "body": "eyJ2IjoxLCJzIjoic2l0ZV8wMDAwMDAwMDAwMDAwMDAwMDAwMSIsImsiOiJjbHNrX3VzZV9hYmNkIiwiZSI6MTcwMDAwMDYwMDAwMCwidSI6InVzZXItNDIiLCJuIjoiIn0",
-        "bodyJson": "{\"v\":1,\"s\":\"site_00000000000000000001\",\"k\":\"clsk_use_abcd\",\"e\":1700000600000,\"u\":\"user-42\",\"n\":\"\"}",
+        "body": "eyJ2IjoxLCJwIjoicHJval8wMDAwMDAwMDAwMDAwMDAwMDAwMSIsImsiOiJjbHNrX3VzZV9hYmNkIiwiZSI6MTcwMDAwMDYwMDAwMCwidSI6InVzZXItNDIiLCJuIjoiIn0",
+        "bodyJson": "{\"v\":1,\"p\":\"proj_00000000000000000001\",\"k\":\"clsk_use_abcd\",\"e\":1700000600000,\"u\":\"user-42\",\"n\":\"\"}",
         "signingSecret": "0f0cf99015b87fb626aac8b5174a54ffa8b571f61419a1e692d59022105218d1",
-        "signature": "e3dba29e925ac1070ab73d9a127be20910f6d539a94f77bccc09e804c7798289"
+        "signature": "6a052afb1e601e15b227082e4136c4017a584bc7974564bc115d41ef9ca0a703"
       }
     },
     {
       "name": "key without the clsk_ prefix names its first 8 characters",
       "apiKey": "legacy-key-0123456789abcdef",
       "options": {
-        "siteId": "site_00000000000000000001",
+        "projectId": "proj_00000000000000000001",
         "user": {
           "id": "user-42",
           "name": "Priya"
@@ -163,27 +163,27 @@
       },
       "now": 1700000000000,
       "expected": {
-        "token": "clct_eyJ2IjoxLCJzIjoic2l0ZV8wMDAwMDAwMDAwMDAwMDAwMDAwMSIsImsiOiJsZWdhY3ktayIsImUiOjE3MDAwMDA2MDAwMDAsInUiOiJ1c2VyLTQyIiwibiI6IlByaXlhIn0.04cebd9a3d437015832ef3c167558c067d3c33a95cdc829c6489495b7b007fe2",
+        "token": "clct_eyJ2IjoxLCJwIjoicHJval8wMDAwMDAwMDAwMDAwMDAwMDAwMSIsImsiOiJsZWdhY3ktayIsImUiOjE3MDAwMDA2MDAwMDAsInUiOiJ1c2VyLTQyIiwibiI6IlByaXlhIn0.e2224765c6db2e584a1a3df439379b7b6d48e7ae2da0266347b26ecc08a08088",
         "expiresAt": 1700000600000,
         "claims": {
           "v": 1,
-          "s": "site_00000000000000000001",
+          "p": "proj_00000000000000000001",
           "k": "legacy-k",
           "e": 1700000600000,
           "u": "user-42",
           "n": "Priya"
         },
-        "body": "eyJ2IjoxLCJzIjoic2l0ZV8wMDAwMDAwMDAwMDAwMDAwMDAwMSIsImsiOiJsZWdhY3ktayIsImUiOjE3MDAwMDA2MDAwMDAsInUiOiJ1c2VyLTQyIiwibiI6IlByaXlhIn0",
-        "bodyJson": "{\"v\":1,\"s\":\"site_00000000000000000001\",\"k\":\"legacy-k\",\"e\":1700000600000,\"u\":\"user-42\",\"n\":\"Priya\"}",
+        "body": "eyJ2IjoxLCJwIjoicHJval8wMDAwMDAwMDAwMDAwMDAwMDAwMSIsImsiOiJsZWdhY3ktayIsImUiOjE3MDAwMDA2MDAwMDAsInUiOiJ1c2VyLTQyIiwibiI6IlByaXlhIn0",
+        "bodyJson": "{\"v\":1,\"p\":\"proj_00000000000000000001\",\"k\":\"legacy-k\",\"e\":1700000600000,\"u\":\"user-42\",\"n\":\"Priya\"}",
         "signingSecret": "c85379d1e2254c96d3c2810c77c1db914b8b7e1efa4837e4d0c3eb746ddc907a",
-        "signature": "04cebd9a3d437015832ef3c167558c067d3c33a95cdc829c6489495b7b007fe2"
+        "signature": "e2224765c6db2e584a1a3df439379b7b6d48e7ae2da0266347b26ecc08a08088"
       }
     },
     {
       "name": "longest lifetime",
       "apiKey": "clsk_use_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHabcdef",
       "options": {
-        "siteId": "site_00000000000000000001",
+        "projectId": "proj_00000000000000000001",
         "user": {
           "id": "user-42",
           "name": "Priya"
@@ -192,20 +192,20 @@
       },
       "now": 1700000000000,
       "expected": {
-        "token": "clct_eyJ2IjoxLCJzIjoic2l0ZV8wMDAwMDAwMDAwMDAwMDAwMDAwMSIsImsiOiJjbHNrX3VzZV9hYmNkIiwiZSI6MTcwMDAwMzYwMDAwMCwidSI6InVzZXItNDIiLCJuIjoiUHJpeWEifQ.42f27e5cb068f6d0b3024e3b16bfa232beb55a6c930afa1246f5614229391d45",
+        "token": "clct_eyJ2IjoxLCJwIjoicHJval8wMDAwMDAwMDAwMDAwMDAwMDAwMSIsImsiOiJjbHNrX3VzZV9hYmNkIiwiZSI6MTcwMDAwMzYwMDAwMCwidSI6InVzZXItNDIiLCJuIjoiUHJpeWEifQ.eec3c5ea066d95a2d9c8e1aa521e40976786b0f56aabe6b1b6da15756a2f6bdf",
         "expiresAt": 1700003600000,
         "claims": {
           "v": 1,
-          "s": "site_00000000000000000001",
+          "p": "proj_00000000000000000001",
           "k": "clsk_use_abcd",
           "e": 1700003600000,
           "u": "user-42",
           "n": "Priya"
         },
-        "body": "eyJ2IjoxLCJzIjoic2l0ZV8wMDAwMDAwMDAwMDAwMDAwMDAwMSIsImsiOiJjbHNrX3VzZV9hYmNkIiwiZSI6MTcwMDAwMzYwMDAwMCwidSI6InVzZXItNDIiLCJuIjoiUHJpeWEifQ",
-        "bodyJson": "{\"v\":1,\"s\":\"site_00000000000000000001\",\"k\":\"clsk_use_abcd\",\"e\":1700003600000,\"u\":\"user-42\",\"n\":\"Priya\"}",
+        "body": "eyJ2IjoxLCJwIjoicHJval8wMDAwMDAwMDAwMDAwMDAwMDAwMSIsImsiOiJjbHNrX3VzZV9hYmNkIiwiZSI6MTcwMDAwMzYwMDAwMCwidSI6InVzZXItNDIiLCJuIjoiUHJpeWEifQ",
+        "bodyJson": "{\"v\":1,\"p\":\"proj_00000000000000000001\",\"k\":\"clsk_use_abcd\",\"e\":1700003600000,\"u\":\"user-42\",\"n\":\"Priya\"}",
         "signingSecret": "0f0cf99015b87fb626aac8b5174a54ffa8b571f61419a1e692d59022105218d1",
-        "signature": "42f27e5cb068f6d0b3024e3b16bfa232beb55a6c930afa1246f5614229391d45"
+        "signature": "eec3c5ea066d95a2d9c8e1aa521e40976786b0f56aabe6b1b6da15756a2f6bdf"
       }
     }
   ],
@@ -214,7 +214,7 @@
       "name": "lifetime of 0 seconds",
       "apiKey": "clsk_use_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHabcdef",
       "options": {
-        "siteId": "site_00000000000000000001",
+        "projectId": "proj_00000000000000000001",
         "user": {
           "id": "u",
           "name": "P"
@@ -227,7 +227,7 @@
       "name": "negative lifetime",
       "apiKey": "clsk_use_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHabcdef",
       "options": {
-        "siteId": "site_00000000000000000001",
+        "projectId": "proj_00000000000000000001",
         "user": {
           "id": "u",
           "name": "P"
@@ -240,7 +240,7 @@
       "name": "fractional lifetime",
       "apiKey": "clsk_use_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHabcdef",
       "options": {
-        "siteId": "site_00000000000000000001",
+        "projectId": "proj_00000000000000000001",
         "user": {
           "id": "u",
           "name": "P"
@@ -253,7 +253,7 @@
       "name": "lifetime over an hour",
       "apiKey": "clsk_use_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHabcdef",
       "options": {
-        "siteId": "site_00000000000000000001",
+        "projectId": "proj_00000000000000000001",
         "user": {
           "id": "u",
           "name": "P"
@@ -266,7 +266,7 @@
       "name": "email that isn't an email address",
       "apiKey": "clsk_use_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHabcdef",
       "options": {
-        "siteId": "site_00000000000000000001",
+        "projectId": "proj_00000000000000000001",
         "user": {
           "id": "u",
           "name": "P",
@@ -276,22 +276,10 @@
       "error": "sdk/invalid-argument"
     },
     {
-      "name": "empty site ID",
-      "apiKey": "clsk_use_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHabcdef",
-      "options": {
-        "siteId": "",
-        "user": {
-          "id": "u",
-          "name": "P"
-        }
-      },
-      "error": "sdk/invalid-argument"
-    },
-    {
       "name": "empty user ID",
       "apiKey": "clsk_use_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHabcdef",
       "options": {
-        "siteId": "site_00000000000000000001",
+        "projectId": "proj_00000000000000000001",
         "user": {
           "id": "",
           "name": "P"
@@ -303,7 +291,7 @@
       "name": "user ID over 256 characters",
       "apiKey": "clsk_use_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHabcdef",
       "options": {
-        "siteId": "site_00000000000000000001",
+        "projectId": "proj_00000000000000000001",
         "user": {
           "id": "uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu",
           "name": "P"
@@ -315,7 +303,7 @@
       "name": "user ID over 256 UTF-16 code units",
       "apiKey": "clsk_use_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHabcdef",
       "options": {
-        "siteId": "site_00000000000000000001",
+        "projectId": "proj_00000000000000000001",
         "user": {
           "id": "🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍",
           "name": "P"

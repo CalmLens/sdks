@@ -12,7 +12,6 @@ public final class UploaderParams extends ApiParams {
   @Required private final @Nullable String key;
   private final @Nullable Integer revision;
   @Required private final @Nullable String name;
-  @Required private final @Nullable String siteId;
   private final @Nullable UploaderAccess access;
   private final @Nullable Boolean enabled;
   private final @Nullable Patch<List<String>> allowedContentTypes;
@@ -30,7 +29,6 @@ public final class UploaderParams extends ApiParams {
     this.key = builder.key;
     this.revision = builder.revision;
     this.name = builder.name;
-    this.siteId = builder.siteId;
     this.access = builder.access;
     this.enabled = builder.enabled;
     this.allowedContentTypes = builder.allowedContentTypes;
@@ -55,9 +53,6 @@ public final class UploaderParams extends ApiParams {
 
   /** @return the display name; empty when unset */
   public java.util.Optional<String> getName() { return java.util.Optional.ofNullable(name); }
-
-  /** @return the site it belongs to: browser uploads are accepted only from the site's origins; empty when unset */
-  public java.util.Optional<String> getSiteId() { return java.util.Optional.ofNullable(siteId); }
 
   /** @return who can upload through it; empty when unset */
   public java.util.Optional<UploaderAccess> getAccess() { return java.util.Optional.ofNullable(access); }
@@ -103,7 +98,6 @@ public final class UploaderParams extends ApiParams {
     private @Nullable String key;
     private @Nullable Integer revision;
     private @Nullable String name;
-    private @Nullable String siteId;
     private @Nullable UploaderAccess access;
     private @Nullable Boolean enabled;
     private @Nullable Patch<List<String>> allowedContentTypes;
@@ -135,12 +129,6 @@ public final class UploaderParams extends ApiParams {
      * @return this builder
      */
     public Builder setName(@Nullable String value) { this.name = value; return this; }
-
-    /**
-     * @param value the site it belongs to: browser uploads are accepted only from the site's origins
-     * @return this builder
-     */
-    public Builder setSiteId(@Nullable String value) { this.siteId = value; return this; }
 
     /**
      * @param value who can upload through it; null unsets it

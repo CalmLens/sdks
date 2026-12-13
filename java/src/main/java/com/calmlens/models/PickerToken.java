@@ -3,7 +3,7 @@ package com.calmlens.models;
 import com.calmlens.internal.Required;
 
 /**
- * A short-lived, read-only token for the media picker on one of a site's pages.
+ * A short-lived, read-only token for the media picker on one of a project's pages.
  */
 public final class PickerToken extends CalmLensObject {
   @Required private String token;

@@ -303,8 +303,7 @@ final class MockApi {
       "folders.list", "folders.iterate", "folders.retrieve", "folders.create", "folders.update", "folders.delete", "folders.move",
       "authors.list", "authors.retrieve", "authors.listSignals", "authors.update", "authors.delete", "authors.export",
       "authors.deleteAvatar", "authors.updateProfile", "authors.endSessions",
-      "sites.list", "sites.iterate", "sites.retrieve", "sites.create", "sites.update", "sites.delete", "sites.createPickerToken", "sites.importComments",
-      "sites.listAssets", "sites.listAuthors", "sites.listUploaders",
+      "projects.getPlatformSettings", "projects.updatePlatformSettings", "projects.createPickerToken", "projects.importComments",
       "domains.list", "domains.iterate", "domains.create", "domains.retrieve", "domains.update", "domains.delete",
       "commentThreads.list", "commentThreads.iterate", "commentThreads.retrieve", "commentThreads.update",
       "comments.list", "comments.iterate", "comments.retrieve", "comments.update",
@@ -380,14 +379,6 @@ final class MockApi {
       }
       if (parts.size() == 5 && parts.get(2).equals("assets") && parts.get(3).equals("by-external-id") && method.equals("GET"))
         return Set.of("assets.retrieveByExternalId");
-      if (parts.size() == 5 && parts.get(2).equals("sites") && method.equals("GET")) {
-        return switch (parts.get(4)) {
-          case "assets" -> Set.of("sites.listAssets");
-          case "authors" -> Set.of("sites.listAuthors");
-          case "uploaders" -> Set.of("sites.listUploaders");
-          default -> Set.of();
-        };
-      }
       return switch (route) {
         case "GET events" -> Set.of("events.list", "events.pages");
         case "PUT lenses" -> Set.of("ensureLens", "ensureLenses");
@@ -403,8 +394,12 @@ final class MockApi {
         case "GET folders" -> Set.of("folders.list", "folders.iterate");
         case "POST folders" -> Set.of("folders.create");
         case "GET authors" -> Set.of("authors.list");
-        case "GET sites" -> Set.of("sites.list", "sites.iterate");
-        case "POST sites" -> Set.of("sites.create");
+        case "GET platform-settings" -> Set.of("projects.getPlatformSettings");
+        case "PATCH platform-settings" -> Set.of("projects.updatePlatformSettings");
+        case "POST picker-tokens" -> Set.of("projects.createPickerToken");
+        case "POST comment-imports" -> Set.of("projects.importComments");
+        case "GET comment-threads" -> Set.of("commentThreads.list", "commentThreads.iterate");
+        case "GET comments" -> Set.of("comments.list", "comments.iterate");
         case "GET domains" -> Set.of("domains.list", "domains.iterate");
         case "POST domains" -> Set.of("domains.create");
         case "GET hash-lists" -> Set.of("hashLists.list", "hashLists.iterate");
@@ -464,16 +459,9 @@ final class MockApi {
       case "uploaders DELETE " -> Set.of("uploaders.delete");
       case "hash-lists POST entries" -> Set.of("hashLists.addEntry");
       case "hash-list-entries DELETE " -> Set.of("hashLists.removeEntry");
-      case "sites GET " -> Set.of("sites.retrieve");
-      case "sites PATCH " -> Set.of("sites.update");
-      case "sites DELETE " -> Set.of("sites.delete");
       case "domains GET " -> Set.of("domains.retrieve");
       case "domains PATCH " -> Set.of("domains.update");
       case "domains DELETE " -> Set.of("domains.delete");
-      case "sites POST picker-tokens" -> Set.of("sites.createPickerToken");
-      case "sites POST comment-imports" -> Set.of("sites.importComments");
-      case "sites GET comment-threads" -> Set.of("commentThreads.list", "commentThreads.iterate");
-      case "sites GET comments" -> Set.of("comments.list", "comments.iterate");
       case "comment-threads GET " -> Set.of("commentThreads.retrieve");
       case "comment-threads PATCH " -> Set.of("commentThreads.update");
       case "comments GET " -> Set.of("comments.retrieve");
@@ -563,7 +551,7 @@ final class MockApi {
       // A failed request frees its key, as the API does.
       return error(failure.forOperation(operations));
     }
-    // Like the API: deletes other than an asset's answer 200 with an empty object, a new folder, site, hash list, hash list
+    // Like the API: deletes other than an asset's answer 200 with an empty object, a new folder, hash list, hash list
     // entry or policy is 201 Created and a queued batch 202 Accepted.
     byte[] bytes = Json.write(result == null ? new JsonObject() : publish(result)).getBytes(StandardCharsets.UTF_8);
     int status = operations.contains("folders.create") || created ? 201 : operations.contains("assets.batch") ? 202 : 200;
@@ -807,7 +795,7 @@ final class MockApi {
         case "PUT lenses": return putLenses(body);
         case "GET lenses": return page(new ArrayList<>(lenses.values()), q, Json.write(new JsonPrimitive(projectId + "/lenses")), null);
         case "POST lenses": return createLens(body);
-        case "GET uploaders": return listUploaders(q, str(q, "siteId"));
+        case "GET uploaders": return listUploaders(q);
         case "PUT uploaders": return ensureUploaders(body, now);
         case "GET settings": return toProjectSettings();
         case "PUT settings": return updateProjectSettings(body);
@@ -816,9 +804,13 @@ final class MockApi {
         case "PUT metadata-fields": return ensureMetadataFields(body);
         case "GET folders": return listFolders(q);
         case "POST folders": return createFolder(body, now);
-        case "GET authors": return listAuthors(q, str(q, "siteId"));
-        case "GET sites": return listSites(q);
-        case "POST sites": return createSite(body, now);
+        case "GET authors": return listAuthors(q);
+        case "GET platform-settings": return platformSettings();
+        case "PATCH platform-settings": return updatePlatformSettings(body, now);
+        case "POST picker-tokens": return createPickerToken(body, now);
+        case "POST comment-imports": return importComments(body, now);
+        case "GET comment-threads": return listCommentThreads(q);
+        case "GET comments": return listComments(q);
         case "GET domains": return listDomains(q);
         case "POST domains": return createDomain(body, now);
         case "GET hash-lists": return page(projectHashLists(), q, Json.write(new JsonPrimitive(projectId + "/hash-lists")), null);
@@ -826,23 +818,13 @@ final class MockApi {
         case "GET policy": return toPolicy(policy(ensurePolicies()));
         case "PUT policy": return assignPolicy(body);
         case "GET assets/search": return search(q);
-        case "GET assets": return listAssets(q, str(q, "siteId"));
+        case "GET assets": return listAssets(q);
         case "POST assets": return createAsset(upload, q, body, raw, now);
         case "POST assets/batch": return batch(body, now);
         default: break;
       }
       if (parts.size() == 5 && parts.get(2).equals("assets") && parts.get(4).equals("timeline") && method.equals("GET"))
         return timeline(asset(parts.get(3)), q);
-      if (parts.size() == 5 && parts.get(2).equals("sites") && method.equals("GET")) {
-        // The site-scoped lists take their list's query without siteId: the site is in the path.
-        if (q.has("siteId")) throw Failure.unknownField("", "siteId");
-        switch (parts.get(4)) {
-          case "assets": return listAssets(q, parts.get(3));
-          case "authors": return listAuthors(q, parts.get(3));
-          case "uploaders": return listUploaders(q, parts.get(3));
-          default: break;
-        }
-      }
       if (parts.size() == 4 && parts.get(2).equals("metadata-fields") && method.equals("DELETE"))
         return deleteMetadataField(parts.get(3), q);
       if (parts.size() == 5 && parts.get(2).equals("authors") && parts.get(4).equals("signals") && method.equals("GET")) {
@@ -889,7 +871,6 @@ final class MockApi {
       if (parts.get(0).equals("assets")) return assetRoute(method, parts.get(1), suffix, q, body, raw, now);
       if (parts.get(0).equals("folders")) return folderRoute(method, parts.get(1), suffix, body, now);
       if (parts.get(0).equals("hash-lists")) return hashListRoute(method, parts.get(1), suffix, q, body, now);
-      if (parts.get(0).equals("sites")) return siteRoute(method, parts.get(1), suffix, q, body, now);
       if (parts.get(0).equals("domains") && parts.size() == 2) return domainRoute(method, parts.get(1), body, now);
       if (List.of("comment-threads", "comments").contains(parts.get(0))) return commentRoute(parts.get(0), method, parts.get(1), suffix, body, now);
       if (parts.get(0).equals("policies")) return policyRoute(method, parts.get(1), suffix, body, now);
@@ -906,13 +887,12 @@ final class MockApi {
   }
 
   /**
-   * GET /projects/:projectId/assets, and /sites/:siteId/assets for one site: newest first unless
-   * {@code sort} says otherwise, by {@code filter}, site and uploader. A site must be one of the
-   * project's. Like the API (listedAssetCondition), the trash is left out unless {@code
+   * GET /projects/:projectId/assets: newest first unless sorted.
+   * Like the API (listedAssetCondition), the trash is left out unless {@code
    * trashed=true} lists only it, and earlier versions, replaced by a newer upload with their
    * external ID, are never listed.
    */
-  private JsonObject listAssets(JsonObject q, String siteId) throws Failure {
+  private JsonObject listAssets(JsonObject q) throws Failure {
     String filter = str(q, "filter"), uploaderId = str(q, "uploaderId");
     // Like the API, the query is validated before the filter is read.
     bounded(q, "pageSize", DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE);
@@ -922,7 +902,6 @@ final class MockApi {
     if (trashedText != null && !trashedText.equals("true") && !trashedText.equals("false"))
       throw Failure.validation("validation/invalid-type", "trashed", rawTrashed);
     boolean trashed = "true".equals(trashedText);
-    if (siteId != null) site(siteId);
     // Like the API (trashListCondition): the trash lists only the folders where the key holds
     // assets:trash, and is refused when it holds it nowhere.
     boolean everyFolder = !hasGrants();
@@ -931,12 +910,11 @@ final class MockApi {
     List<JsonObject> items = projectAssets().stream()
         .filter(asset -> isTrashed(asset) == trashed && str(asset, "replacedByAssetId") == null)
         .filter(asset -> !trashed || everyFolder || hasGrant(str(asset, "folderId"), clientApiKey, "assets:trash"))
-        .filter(asset -> (siteId == null || siteId.equals(str(asset, "siteId"))) && (uploaderId == null || uploaderId.equals(str(asset, "uploaderId"))))
+        .filter(asset -> (uploaderId == null || uploaderId.equals(str(asset, "uploaderId"))))
         .collect(Collectors.toList());
     if (filter != null && !filter.isBlank()) items = items.stream().filter(rsql(filter)).collect(Collectors.toList());
     JsonArray scope = new JsonArray();
     scope.add(projectId);
-    scope.add(nullable(siteId));
     scope.add(nullable(uploaderId));
     scope.add(nullable(filter));
     scope.add(trashed);
@@ -1108,11 +1086,11 @@ final class MockApi {
   private static final long UPLOAD_TOKEN_MAX_TTL_MS = 3_600_000L, UPLOAD_TOKEN_CLOCK_SKEW_MS = 60_000L;
 
   /**
-   * Whether a site's {@code origins} include {@code origin}: an origin it lists exactly, web-view
+   * Whether a project's {@code origins} include {@code origin}: an origin it lists exactly, web-view
    * origins such as {@code capacitor://localhost} included, or a loopback host listed with {@code
    * :*}, such as {@code http://localhost:*}, on any port or none.
    */
-  private static boolean siteAllowsOrigin(JsonArray origins, String origin) {
+  private static boolean projectAllowsOrigin(JsonArray origins, String origin) {
     for (JsonElement element : origins) {
       String allowed = element.getAsString();
       if (allowed.equals(origin)) return true;
@@ -1127,7 +1105,7 @@ final class MockApi {
   /**
    * A browser upload through an uploader, as {@code POST /uploaders/:id/assets} receives
    * it (UploaderUploads.ts), in the API's order: the uploader must exist and be on, the page's
-   * origin be one of its site's (any origin when the site lists none), the token (when there is
+   * origin be one of its project's (any origin when the project lists none), the token (when there is
    * one) verify against the client's API key for this uploader and not be expired, and a {@code
    * token} uploader needs one. A token uploads one asset, and its external ID is the upload's. The
    * upload then goes through the uploader like an API-key upload
@@ -1136,9 +1114,10 @@ final class MockApi {
   JsonObject uploaderUpload(String uploaderId, String token, String origin, String name, byte[] content, String contentType, boolean queue) throws Failure {
     JsonObject uploader = uploader(uploaderId);
     if (!bool(uploader, "enabled")) throw new Failure(ErrorCodes.UPLOADER_DISABLED);
-    // Like the API, a browser must send one of the uploader's site's origins, unless it lists none.
-    JsonArray origins = uploaderSite(uploader).getAsJsonArray("origins");
-    if (!origins.isEmpty() && (origin == null || !siteAllowsOrigin(origins, origin.toLowerCase(java.util.Locale.ROOT))))
+    // Like the API, a browser must send one of the project's origins, unless it lists none.
+    JsonObject settings = platformSettings();
+    JsonArray origins = settings.getAsJsonArray("origins");
+    if (!origins.isEmpty() && (origin == null ? !bool(settings, "nativeApps") : !projectAllowsOrigin(origins, origin.toLowerCase(java.util.Locale.ROOT))))
       throw new Failure(ErrorCodes.UPLOADER_ORIGIN_NOT_ALLOWED);
     JsonObject claims = token == null ? null : verifyUploadToken(token, uploaderId);
     if ("token".equals(str(uploader, "access")) && claims == null) throw new Failure(ErrorCodes.UPLOADER_TOKEN_REQUIRED);
@@ -1307,9 +1286,6 @@ final class MockApi {
       JsonElement declaredTotal = t.get("totalSizeInBytes");
       Long uploadSize = !rawUpload ? null : multipart && declaredTotal != null ? Long.valueOf(declaredTotal.getAsLong()) : Long.valueOf(size);
       o = withUploader(o, rawUpload ? mime : null, uploadSize);
-    } else if (str(o, "siteId") != null) {
-      // Like the API, a server upload may name one of the project's sites.
-      site(str(o, "siteId"));
     }
     boolean isPart = !isBundle && str(o, "parentId") != null;
     if (isPart) o = asBundlePart(sent, o);
@@ -1364,7 +1340,6 @@ final class MockApi {
     asset.add("parentId", nullable(isPart ? str(o, "parentId") : null));
     asset.add("parentPages", new JsonArray());
     asset.add("folderId", nullable(str(o, "folderId")));
-    asset.add("siteId", nullable(str(o, "siteId")));
     asset.add("uploaderId", nullable(str(o, "uploaderId")));
     asset.addProperty("createdAt", now);
     asset.addProperty("updatedAt", now);
@@ -1479,7 +1454,7 @@ final class MockApi {
 
   /**
    * An API-key upload through an uploader, as the API applies it (applyUploader): the uploader gives
-   * the site, the folder (its own, else the one the upload names, else its site's default folder)
+   * the folder (its own, else the one the upload names, else its project's default folder)
    * and visibility, which the upload can't change, and the processing options unless the upload
    * sets its own, and refuses types and sizes it doesn't accept.
    *
@@ -1490,10 +1465,7 @@ final class MockApi {
   private JsonObject withUploader(JsonObject fields, String contentType, Long size) throws Failure {
     JsonObject uploader = uploader(str(fields, "uploaderId"));
     if (!bool(uploader, "enabled")) throw new Failure(ErrorCodes.UPLOADER_DISABLED);
-    JsonObject site = uploaderSite(uploader);
-    String siteId = str(fields, "siteId");
-    if (siteId != null && !siteId.equals(str(uploader, "siteId")))
-      throw Failure.of(ErrorCodes.UPLOADER_FIELD_NOT_ALLOWED, Map.of("field", "siteId"));
+    JsonObject settings = platformSettings();
     String uploaderFolder = str(uploader, "folderId"), folder = str(fields, "folderId");
     if (uploaderFolder != null && folder != null && !folder.equals(uploaderFolder))
       throw Failure.of(ErrorCodes.UPLOADER_FIELD_NOT_ALLOWED, Map.of("field", "folderId"));
@@ -1512,9 +1484,8 @@ final class MockApi {
     if (size != null && !uploader.get("maxSizeInBytes").isJsonNull() && uploader.get("maxSizeInBytes").getAsLong() > 0 && size > uploader.get("maxSizeInBytes").getAsLong())
       throw Failure.of(ErrorCodes.UPLOAD_TOO_LARGE, Map.of("limitBytes", uploader.get("maxSizeInBytes").getAsLong(), "source", "uploader"));
     JsonObject applied = fields.deepCopy();
-    String appliedFolder = uploaderFolder != null ? uploaderFolder : folder != null ? folder : str(site, "defaultFolderId");
+    String appliedFolder = uploaderFolder != null ? uploaderFolder : folder != null ? folder : str(settings, "defaultFolderId");
     applied.add("folderId", nullable(appliedFolder));
-    applied.addProperty("siteId", str(uploader, "siteId"));
     applied.add("visibility", uploader.get("visibility").deepCopy());
     if ((!fields.has("processingOptions") || fields.get("processingOptions").isJsonNull()) && !uploader.get("processingOptions").isJsonNull())
       applied.add("processingOptions", uploader.get("processingOptions").deepCopy());
@@ -1529,13 +1500,6 @@ final class MockApi {
   private JsonObject uploader(String uploaderId) throws Failure {
     return configuredUploaders.values().stream().filter(u -> uploaderId.equals(str(u, "id"))).findFirst()
         .orElseThrow(() -> new Failure(ErrorCodes.UPLOADER_NOT_FOUND, "Uploader not found"));
-  }
-
-  /** An uploader's site: once the site is deleted, the API reports the uploader as not found. */
-  private JsonObject uploaderSite(JsonObject uploader) throws Failure {
-    JsonObject site = storage.sites.get(str(uploader, "siteId"));
-    if (site == null || !projectId.equals(str(site, "projectId"))) throw new Failure(ErrorCodes.UPLOADER_NOT_FOUND, "Uploader not found");
-    return site;
   }
 
   /** Whether an uploader's accepted types take a file: {@code *}, {@code image/*}, {@code .png} or an exact type. */
@@ -3643,9 +3607,9 @@ final class MockApi {
     String normalized = text.toLowerCase(Locale.ROOT);
     List<String> tokens = java.util.Arrays.stream(normalized.split("\\s+")).distinct().limit(MAX_SEARCH_TOKENS).toList();
     List<JsonObject> items = new ArrayList<>();
-    String siteId = str(q, "siteId"), uploaderId = str(q, "uploaderId");
+    String uploaderId = str(q, "uploaderId");
     for (JsonObject asset : projectAssets()) {
-      if (siteId != null && !siteId.equals(str(asset, "siteId")) || uploaderId != null && !uploaderId.equals(str(asset, "uploaderId"))) continue;
+      if (uploaderId != null && !uploaderId.equals(str(asset, "uploaderId"))) continue;
       Map<String, String> values = new LinkedHashMap<>();
       for (String field : SEARCH_FIELDS) {
         // Like the API, retained text (a text upload's words, or OCR, document, website or
@@ -3976,12 +3940,12 @@ final class MockApi {
    */
   private JsonElement profileOf(String authorId) {
     JsonObject commenter = storage.commenters.get(authorId);
-    if (commenter == null) return JsonNull.INSTANCE;
+    if (commenter == null || !projectId.equals(str(commenter, "projectId"))) return JsonNull.INSTANCE;
     long published = storage.comments.values().stream()
         .filter(comment -> authorId.equals(str(comment, "commenterId")) && isVisibleStatus(str(comment, "status"))).count();
     String subject = str(commenter, "subject");
     JsonObject profile = new JsonObject();
-    profile.add("siteId", commenter.get("siteId"));
+    profile.add("projectId", commenter.get("projectId"));
     profile.add("externalId", subject.startsWith("sso:") ? new JsonPrimitive(subject.substring(4)) : JsonNull.INSTANCE);
     profile.add("name", commenter.get("name"));
     // The mock imports and moderates no pictures.
@@ -4007,6 +3971,7 @@ final class MockApi {
           JsonObject item = new JsonObject();
           item.add("id", comment.get("id"));
           item.addProperty("threadKey", thread == null ? "" : str(thread, "key"));
+          item.addProperty("threadNamespace", thread == null ? "default" : str(thread, "namespace"));
           item.add("threadUrl", thread == null ? JsonNull.INSTANCE : thread.get("url"));
           item.add("parentId", comment.get("parentId"));
           item.add("body", comment.get("body"));
@@ -4040,11 +4005,9 @@ final class MockApi {
 
   /**
    * GET /projects/:projectId/authors: most recently seen first unless {@code sort} says otherwise,
-   * filtered by stored {@code status}. With a site ({@code siteId}, or /sites/:siteId/authors) it
-   * lists the authors with uploads on that site, ordered by their activity there, each with its
-   * {@code site} counts; their status and strikes stay project-wide.
+   * filtered by stored status.
    */
-  private JsonObject listAuthors(JsonObject q, String siteId) throws Failure {
+  private JsonObject listAuthors(JsonObject q) throws Failure {
     String status = str(q, "status");
     if (status != null && !AUTHOR_STATUSES.contains(status)) throw Failure.validation(ErrorCodes.VALIDATION_INVALID_VALUE, "status", q.get("status"));
     String externalId = str(q, "externalId");
@@ -4055,35 +4018,13 @@ final class MockApi {
     if (email != null && email.length() > 320) throw Failure.validation(ErrorCodes.VALIDATION_TOO_BIG, "email", new JsonPrimitive(email));
     String filters = ":" + Objects.requireNonNullElse(externalId, "") + ":" + Objects.requireNonNullElse(email, "");
     countStrikes();
-    if (siteId == null) {
-      List<JsonObject> items = projectAuthors().values().stream()
-          .filter(a -> (status == null || status.equals(str(a, "status"))) && authorMatches(str(a, "authorId"), externalId, email))
-          .collect(Collectors.toList());
-      JsonObject page = page(items, q, Json.write(new JsonPrimitive("authors:" + projectId + ":" + Objects.requireNonNullElse(status, "") + filters)),
-          clause("lastSeenAt", "desc"), List.of("lastSeenAt", "createdAt", "strikes", "id"));
-      JsonArray views = new JsonArray();
-      page.getAsJsonArray("items").forEach(item -> views.add(toAuthor(item.getAsJsonObject(), false)));
-      page.add("items", views);
-      return page;
-    }
-    site(siteId);
-    List<JsonObject> rows = new ArrayList<>(siteAuthorRows(siteId).values());
-    rows.removeIf(row -> (status != null && !status.equals(str(projectAuthors().get(str(row, "id")), "status")))
-        || !authorMatches(str(row, "id"), externalId, email));
-    JsonObject page = page(rows, q, Json.write(new JsonPrimitive("authors:" + projectId + ":" + siteId + ":" + Objects.requireNonNullElse(status, "") + filters)),
+    List<JsonObject> items = projectAuthors().values().stream()
+        .filter(a -> (status == null || status.equals(str(a, "status"))) && authorMatches(str(a, "authorId"), externalId, email))
+        .collect(Collectors.toList());
+    JsonObject page = page(items, q, Json.write(new JsonPrimitive("authors:" + projectId + ":" + Objects.requireNonNullElse(status, "") + filters)),
         clause("lastSeenAt", "desc"), List.of("lastSeenAt", "createdAt", "strikes", "id"));
     JsonArray views = new JsonArray();
-    page.getAsJsonArray("items").forEach(item -> {
-      JsonObject row = item.getAsJsonObject();
-      JsonObject view = toAuthor(projectAuthors().get(str(row, "id")), false);
-      JsonObject site = new JsonObject();
-      site.addProperty("siteId", siteId);
-      site.add("strikes", row.get("strikes"));
-      site.add("firstSeenAt", row.get("createdAt"));
-      site.add("lastSeenAt", row.get("lastSeenAt"));
-      view.add("site", site);
-      views.add(view);
-    });
+    page.getAsJsonArray("items").forEach(item -> views.add(toAuthor(item.getAsJsonObject(), false)));
     page.add("items", views);
     return page;
   }
@@ -4115,49 +4056,6 @@ final class MockApi {
     if (commenter == null) throw new Failure(ErrorCodes.AUTHOR_NOT_FOUND, "Author not found");
     commenter.add("replyEmails", replyEmails);
     return toAuthor(author, true);
-  }
-
-  /**
-   * Each author's activity on one site, by author ID, counted from the project's uploads as the API
-   * keeps it: when their uploads there were first and last seen ({@code createdAt}, {@code
-   * lastSeenAt}) and how many of them are blocked or purged ({@code strikes}).
-   */
-  private Map<String, JsonObject> siteAuthorRows(String siteId) {
-    Map<String, JsonObject> rows = new LinkedHashMap<>();
-    for (JsonObject asset : projectAssets()) {
-      String authorId = str(asset, "authorId");
-      if (authorId == null || !siteId.equals(str(asset, "siteId")) || str(asset, "parentId") != null || !projectAuthors().containsKey(authorId)) continue;
-      long seenAt = asset.get("createdAt").getAsLong();
-      JsonObject row = rows.computeIfAbsent(authorId, id -> {
-        JsonObject created = new JsonObject();
-        created.addProperty("id", id);
-        created.addProperty("strikes", 0);
-        created.addProperty("createdAt", seenAt);
-        created.addProperty("lastSeenAt", seenAt);
-        return created;
-      });
-      row.addProperty("createdAt", Math.min(row.get("createdAt").getAsLong(), seenAt));
-      row.addProperty("lastSeenAt", Math.max(row.get("lastSeenAt").getAsLong(), seenAt));
-      String decision = str(asset.getAsJsonObject("classification").getAsJsonObject("moderation"), "decision");
-      if ("blocked".equals(decision) || "purged".equals(decision)) row.addProperty("strikes", row.get("strikes").getAsInt() + 1);
-    }
-    // A reader is seen on their site from their first sign-in or import, as AuthorModel.ensure records it.
-    for (JsonObject commenter : storage.commenters.values()) {
-      String authorId = str(commenter, "id");
-      if (!siteId.equals(str(commenter, "siteId")) || !projectAuthors().containsKey(authorId)) continue;
-      long seenAt = commenter.get("createdAt").getAsLong();
-      JsonObject row = rows.computeIfAbsent(authorId, id -> {
-        JsonObject created = new JsonObject();
-        created.addProperty("id", id);
-        created.addProperty("strikes", 0);
-        created.addProperty("createdAt", seenAt);
-        created.addProperty("lastSeenAt", seenAt);
-        return created;
-      });
-      row.addProperty("createdAt", Math.min(row.get("createdAt").getAsLong(), seenAt));
-      row.addProperty("lastSeenAt", Math.max(row.get("lastSeenAt").getAsLong(), seenAt));
-    }
-    return rows;
   }
 
   /**
@@ -4224,9 +4122,8 @@ final class MockApi {
   private static final Pattern DOMAIN_HOSTNAME = Pattern.compile("(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.){2,}[a-z]{2,63}");
   /** What every domain's CNAME record points to (CustomDomains.ts, customDomainCnameTarget). */
   private static final String DOMAIN_CNAME_TARGET = "domains.calmlens.com";
-  private static final Pattern SITE_ID = Pattern.compile("site_[0-9A-Za-z]{20}");
-  private static final List<String> DOMAIN_CREATE_KEYS = List.of("hostname", "siteId", "cloudinaryPaths");
-  private static final List<String> DOMAIN_UPDATE_KEYS = List.of("siteId", "cloudinaryPaths");
+  private static final List<String> DOMAIN_CREATE_KEYS = List.of("hostname", "cloudinaryPaths");
+  private static final List<String> DOMAIN_UPDATE_KEYS = List.of("cloudinaryPaths");
 
   /** A custom domain's hostname, trimmed and lowercased: a subdomain of up to 253 characters that isn't one of CalmLens's own. */
   private static String checkDomainHostname(JsonElement hostname) throws Failure {
@@ -4237,14 +4134,6 @@ final class MockApi {
     if (normalized.equals("calmlens.com") || normalized.endsWith(".calmlens.com"))
       throw Failure.validation(ErrorCodes.VALIDATION_INVALID_VALUE, "hostname", new JsonPrimitive(normalized));
     return normalized;
-  }
-
-  /** A body's {@code siteId}: a site ID, or null for the project as a whole. */
-  private static JsonElement checkDomainSiteId(JsonElement siteId) throws Failure {
-    if (siteId == null || siteId.isJsonNull()) return siteId;
-    if (!isString(siteId)) throw Failure.validation("validation/invalid-type", "siteId", siteId);
-    if (!SITE_ID.matcher(siteId.getAsString()).matches()) throw Failure.validation(ErrorCodes.VALIDATION_INVALID_FORMAT, "siteId", siteId);
-    return siteId;
   }
 
   private static JsonElement checkDomainCloudinaryPaths(JsonElement cloudinaryPaths) throws Failure {
@@ -4263,25 +4152,21 @@ final class MockApi {
     return storage.domains.values().stream().filter(d -> projectId.equals(str(d, "projectId"))).collect(Collectors.toList());
   }
 
-  /** GET /projects/:projectId/domains: newest first, or only a site's with {@code siteId}. */
+  /** GET /projects/:projectId/domains: newest first. */
   private JsonObject listDomains(JsonObject q) throws Failure {
-    checkCursorQuery(q, List.of("siteId"));
-    String siteId = str(q, "siteId");
-    if (siteId != null && !SITE_ID.matcher(siteId).matches()) throw Failure.validation(ErrorCodes.VALIDATION_INVALID_FORMAT, "siteId", q.get("siteId"));
-    List<JsonObject> domains = projectDomains().stream().filter(d -> siteId == null || siteId.equals(str(d, "siteId"))).collect(Collectors.toList());
-    return newestFirst(domains, q, "domains:" + projectId + ":" + Objects.requireNonNullElse(siteId, ""), JsonObject::deepCopy);
+    checkCursorQuery(q, List.of());
+    List<JsonObject> domains = new ArrayList<>(projectDomains());
+    return newestFirst(domains, q, "domains:" + projectId, JsonObject::deepCopy);
   }
 
   /**
-   * POST /projects/:projectId/domains: the site must be the project's, the 11th domain is {@code
+   * POST /projects/:projectId/domains: the 11th domain is {@code
    * custom-domain/limit-reached} and a hostname already added is {@code custom-domain/hostname-taken}.
    */
   private JsonObject createDomain(JsonObject body, long now) throws Failure {
     rejectUnknownKeys(body, "", DOMAIN_CREATE_KEYS);
     String hostname = checkDomainHostname(body.get("hostname"));
-    JsonElement siteId = checkDomainSiteId(body.get("siteId"));
     JsonElement cloudinaryPaths = checkDomainCloudinaryPaths(body.get("cloudinaryPaths"));
-    if (siteId != null && !siteId.isJsonNull()) site(siteId.getAsString());
     List<JsonObject> domains = projectDomains();
     if (domains.size() >= CUSTOM_DOMAINS_MAX_PER_PROJECT)
       throw Failure.of(ErrorCodes.CUSTOM_DOMAIN_LIMIT_REACHED, Map.of("limit", CUSTOM_DOMAINS_MAX_PER_PROJECT));
@@ -4291,7 +4176,6 @@ final class MockApi {
     String domainId = createId("dom");
     domain.addProperty("id", domainId);
     domain.addProperty("projectId", projectId);
-    domain.add("siteId", siteId == null ? JsonNull.INSTANCE : siteId.deepCopy());
     domain.addProperty("hostname", hostname);
     domain.addProperty("status", "pending-dns");
     JsonObject verificationRecord = new JsonObject();
@@ -4314,14 +4198,11 @@ final class MockApi {
     return domain;
   }
 
-  /** PATCH /domains/:domainId: changes only what the body holds; {@code siteId: null} clears it. */
+  /** PATCH /domains/:domainId changes only what the body holds. */
   private JsonObject updateDomain(String domainId, JsonObject body, long now) throws Failure {
     rejectUnknownKeys(body, "", DOMAIN_UPDATE_KEYS);
-    JsonElement siteId = checkDomainSiteId(body.get("siteId"));
     JsonElement cloudinaryPaths = checkDomainCloudinaryPaths(body.get("cloudinaryPaths"));
     JsonObject domain = domain(domainId);
-    if (siteId != null && !siteId.isJsonNull()) site(siteId.getAsString());
-    if (siteId != null) domain.add("siteId", siteId.deepCopy());
     if (cloudinaryPaths != null) domain.add("cloudinaryPaths", cloudinaryPaths.deepCopy());
     domain.addProperty("updatedAt", now);
     return domain;
@@ -4341,30 +4222,29 @@ final class MockApi {
     }
   }
 
-  // ------------------------------------------------------------------ Sites and comments
-  // Sites, threads, comments and commenters live in memory, as the API keeps them in
+  // ------------------------------------------------------------------ Platform settings and comments
+  // Platform settings, threads, comments and commenters live in memory, as the API keeps them in
   // CommentModel.ts. Comments come only from imports: the mock has no comments widget. Counts
   // (commentCount, replyCount, publishedComments) are counted when read; a comment counts when
   // readers can see it (published or limited). Imports ignore classify, keep each line's status
   // and record no likes.
 
-  /** The most sites a project has (SITES_MAX_PER_PROJECT) and origins a site has (SITE_ORIGINS_MAX). */
-  private static final int SITES_MAX_PER_PROJECT = 50, SITE_ORIGINS_MAX = 20;
+  /** Maximum allowed origins per project. */
+  private static final int PROJECT_ORIGINS_MAX = 20;
   /** The most lines an import takes (COMMENT_IMPORT_MAX_LINES) and attachments a comment may carry (COMMENT_ATTACHMENTS_MAX). */
   private static final int COMMENT_IMPORT_MAX_LINES = 1_000, COMMENT_ATTACHMENTS_MAX = 4;
   /** The earliest time an imported comment may have, 1990 (COMMENT_IMPORT_EARLIEST_CREATED_AT), and how far ahead of the clock it may be (COMMENT_IMPORT_CLOCK_SKEW_MS). */
   private static final long COMMENT_IMPORT_EARLIEST_CREATED_AT = 631_152_000_000L, COMMENT_IMPORT_CLOCK_SKEW_MS = 24L * 60 * 60 * 1000;
-  /** The longest site origin, page URL, thread title, thread key, source ID, commenter name and comment body the API takes (Site.ts, Comments.ts). */
-  private static final int SITE_ORIGIN_MAX_LENGTH = 253, HTTP_URL_MAX_LENGTH = 2048, THREAD_TITLE_MAX_LENGTH = 300,
+  /** The longest project origin, page URL, thread title, thread key, source ID, commenter name and comment body the API takes (ProjectPlatformSettings.ts, Comments.ts). */
+  private static final int PROJECT_ORIGIN_MAX_LENGTH = 253, HTTP_URL_MAX_LENGTH = 2048, THREAD_TITLE_MAX_LENGTH = 300,
       THREAD_KEY_MAX_LENGTH = 256, IMPORT_ID_MAX_LENGTH = 256, COMMENTER_NAME_MAX_LENGTH = 64, COMMENT_BODY_MAX_LENGTH = 5_000;
-  private static final Pattern SITE_ORIGIN = Pattern.compile("https?://(?:[a-z0-9.-]+(?::\\d{1,5})?|(?:localhost|127\\.0\\.0\\.1):\\*)|(?:capacitor|ionic|tauri)://[a-z0-9.-]+");
+  private static final Pattern PROJECT_ORIGIN = Pattern.compile("https?://(?:[a-z0-9.-]+(?::\\d{1,5})?|(?:localhost|127\\.0\\.0\\.1):\\*)|(?:capacitor|ionic|tauri)://[a-z0-9.-]+");
   private static final Pattern HTTP_URL = Pattern.compile("^https?://.*", Pattern.DOTALL);
   private static final Pattern HEX_COLOR = Pattern.compile("#[0-9a-fA-F]{6}");
   private static final Pattern EMAIL = Pattern.compile("[^\\s@]+@[^\\s@]+\\.[^\\s@]+");
-  private static final List<String> SITE_CREATE_KEYS = List.of("name", "origins", "defaultFolderId", "humanCheck", "nativeApps", "comments", "theme");
-  private static final List<String> SITE_UPDATE_KEYS = List.of("name", "origins", "defaultFolderId", "humanCheck", "nativeApps", "comments", "theme",
+  private static final List<String> PLATFORM_SETTINGS_KEYS = List.of("origins", "defaultFolderId", "humanCheck", "nativeApps", "comments", "theme",
       "revision");
-  /** How a site checks visitors are people (Site.ts, HUMAN_CHECK_MODES). */
+  /** How a project checks visitors are people (ProjectPlatformSettings.ts, HUMAN_CHECK_MODES). */
   private static final List<String> HUMAN_CHECK_MODES = List.of("off", "invisible", "always");
   private static final List<String> COMMENT_PREMODERATIONS = List.of("off", "new-commenters", "all");
   private static final List<String> COMMENT_SORTS = List.of("newest", "oldest", "top");
@@ -4440,23 +4320,16 @@ final class MockApi {
     return result;
   }
 
-  /** A site's name: a medium {@code saneStringField} with text other than whitespace. */
-  private static String checkSiteName(JsonElement name) throws Failure {
-    if (!isString(name)) throw Failure.validation("validation/invalid-type", "name", name);
-    checkSaneName(name, "name");
-    return name.getAsString().strip();
-  }
-
-  /** A site's default folder: null, or one of the project's folders ({@code folder/not-found} otherwise). */
-  private JsonElement checkSiteFolder(JsonElement folderId) throws Failure {
+  /** A project's default folder: null, or one of the project's folders ({@code folder/not-found} otherwise). */
+  private JsonElement checkProjectFolder(JsonElement folderId) throws Failure {
     if (folderId == null || folderId.isJsonNull()) return JsonNull.INSTANCE;
     if (!isString(folderId)) throw Failure.validation("validation/invalid-type", "defaultFolderId", folderId);
     folder(folderId.getAsString());
     return folderId.deepCopy();
   }
 
-  /** A site's origins: up to 20, each trimmed and lowercased, a scheme and host with no path. */
-  private static JsonArray checkSiteOrigins(JsonElement origins) throws Failure {
+  /** A project's origins: up to 20, each trimmed and lowercased, a scheme and host with no path. */
+  private static JsonArray checkProjectOrigins(JsonElement origins) throws Failure {
     if (origins == null || !origins.isJsonArray()) throw Failure.validation("validation/invalid-type", "origins", origins);
     JsonArray checked = new JsonArray();
     JsonArray items = origins.getAsJsonArray();
@@ -4465,11 +4338,11 @@ final class MockApi {
       JsonElement origin = items.get(index);
       if (!isString(origin)) throw Failure.validation("validation/invalid-type", path, origin);
       String normalized = origin.getAsString().strip().toLowerCase(Locale.ROOT);
-      if (normalized.length() > SITE_ORIGIN_MAX_LENGTH) throw Failure.validation("validation/too-big", path, new JsonPrimitive(normalized));
-      if (!SITE_ORIGIN.matcher(normalized).matches()) throw Failure.validation(ErrorCodes.VALIDATION_INVALID_FORMAT, path, new JsonPrimitive(normalized));
+      if (normalized.length() > PROJECT_ORIGIN_MAX_LENGTH) throw Failure.validation("validation/too-big", path, new JsonPrimitive(normalized));
+      if (!PROJECT_ORIGIN.matcher(normalized).matches()) throw Failure.validation(ErrorCodes.VALIDATION_INVALID_FORMAT, path, new JsonPrimitive(normalized));
       checked.add(normalized);
     }
-    if (checked.size() > SITE_ORIGINS_MAX) throw Failure.validation("validation/too-big", "origins", origins);
+    if (checked.size() > PROJECT_ORIGINS_MAX) throw Failure.validation("validation/too-big", "origins", origins);
     return checked;
   }
 
@@ -4552,7 +4425,7 @@ final class MockApi {
     return resolved;
   }
 
-  /** resolveCommentSettings (Site.ts): {@code settings} over {@code base}, {@code signIn} merged a level down. */
+  /** resolveCommentSettings (ProjectPlatformSettings.ts): {@code settings} over {@code base}, {@code signIn} merged a level down. */
   private static JsonObject resolveCommentSettings(JsonObject settings, JsonObject base) {
     JsonObject resolved = base.deepCopy();
     if (settings == null) return resolved;
@@ -4568,7 +4441,7 @@ final class MockApi {
   }
 
   /** An import line as COMMENT_IMPORT_LINE_SCHEMA reads it: authorId is null for an author with only an email. */
-  private record ImportLine(String id, String parentId, String threadKey, JsonElement threadUrl, JsonElement threadTitle,
+  private record ImportLine(String id, String parentId, String threadKey, String namespace, JsonElement threadUrl, JsonElement threadTitle,
       String authorId, String authorName, JsonElement authorEmail, String body, long createdAt, String status) {}
 
   private static String checkSourceId(JsonElement value, String path) throws Failure {
@@ -4610,7 +4483,8 @@ final class MockApi {
       JsonElement parent = line.get("parentId");
       String parentId = parent == null || parent.isJsonNull() ? null : checkSourceId(parent, path + ".parentId");
       JsonObject thread = checkObject(line.get("thread"), path + ".thread");
-      rejectUnknownKeys(thread, path + ".thread", List.of("key", "url", "title"));
+      rejectUnknownKeys(thread, path + ".thread", List.of("key", "url", "title", "namespace"));
+      String namespace = thread.has("namespace") ? checkString(thread.get("namespace"), path + ".thread.namespace", 1, 64) : "default";
       String key = checkString(thread.get("key"), path + ".thread.key", 1, THREAD_KEY_MAX_LENGTH);
       JsonElement url = thread.has("url") ? checkHttpUrl(thread.get("url"), path + ".thread.url") : JsonNull.INSTANCE;
       JsonElement title = thread.has("title") ? checkThreadTitle(thread.get("title"), path + ".thread.title") : JsonNull.INSTANCE;
@@ -4638,16 +4512,10 @@ final class MockApi {
       JsonElement status = line.has("status") ? line.get("status") : new JsonPrimitive("published");
       checkEnum(status, path + ".status", List.of("published", "removed", "deleted"));
       // A line with no text is a deleted placeholder, whatever its status.
-      checked.add(new ImportLine(id, parentId, key, url, title, authorId, name, email, body.getAsString(),
+      checked.add(new ImportLine(id, parentId, key, namespace, url, title, authorId, name, email, body.getAsString(),
           createdAt.getAsLong(), body.getAsString().strip().isEmpty() ? "deleted" : status.getAsString()));
     }
     return checked;
-  }
-
-  private JsonObject site(String siteId) throws Failure {
-    JsonObject site = storage.sites.get(siteId);
-    if (site == null || !projectId.equals(str(site, "projectId"))) throw new Failure(ErrorCodes.SITE_NOT_FOUND, "Site not found");
-    return site;
   }
 
   private JsonObject commentThread(String threadId) throws Failure {
@@ -4658,7 +4526,7 @@ final class MockApi {
 
   private JsonObject comment(String commentId) throws Failure {
     JsonObject comment = storage.comments.get(commentId);
-    if (comment == null || !storage.sites.containsKey(str(comment, "siteId")) || !projectId.equals(str(storage.sites.get(str(comment, "siteId")), "projectId")))
+    if (comment == null || !projectId.equals(str(comment, "projectId")))
       throw new Failure(ErrorCodes.COMMENT_NOT_FOUND, "Comment not found");
     return comment;
   }
@@ -4679,90 +4547,61 @@ final class MockApi {
     return page;
   }
 
-  /** GET /projects/:projectId/sites: newest first. */
-  private JsonObject listSites(JsonObject q) throws Failure {
-    checkCursorQuery(q, List.of());
-    List<JsonObject> sites = storage.sites.values().stream().filter(s -> projectId.equals(str(s, "projectId"))).collect(Collectors.toList());
-    return newestFirst(sites, q, "sites:" + projectId, JsonObject::deepCopy);
+  private JsonObject platformSettings() {
+    JsonObject settings = storage.platformSettings.get(projectId);
+    if (settings != null) return settings;
+    settings = new JsonObject();
+    long now = now();
+    settings.addProperty("projectId", projectId);
+    settings.add("origins", new JsonArray());
+    settings.add("defaultFolderId", JsonNull.INSTANCE);
+    settings.addProperty("humanCheck", "invisible");
+    settings.addProperty("nativeApps", false);
+    settings.add("comments", defaultCommentSettings());
+    settings.add("theme", defaultSiteTheme());
+    settings.addProperty("avatarUploaderId", createId("upl"));
+    settings.add("attachmentUploaderId", JsonNull.INSTANCE);
+    settings.addProperty("createdAt", now);
+    settings.addProperty("updatedAt", now);
+    settings.addProperty("revision", 1);
+    storage.platformSettings.put(projectId, settings);
+    return settings;
   }
 
-  /** POST /projects/:projectId/sites: the 51st site is {@code site/limit-reached}. */
-  private JsonObject createSite(JsonObject body, long now) throws Failure {
-    rejectUnknownKeys(body, "", SITE_CREATE_KEYS);
-    String name = checkSiteName(body.get("name"));
-    JsonArray origins = checkSiteOrigins(body.get("origins"));
-    JsonElement defaultFolderId = checkSiteFolder(body.get("defaultFolderId"));
-    JsonObject comments = checkCommentSettings(body.get("comments"), "comments");
-    JsonObject theme = checkSiteTheme(body.get("theme"), "theme");
-    if (body.has("humanCheck")) checkEnum(body.get("humanCheck"), "humanCheck", HUMAN_CHECK_MODES);
-    checkSiteNativeApps(body);
-    if (storage.sites.values().stream().filter(s -> projectId.equals(str(s, "projectId"))).count() >= SITES_MAX_PER_PROJECT)
-      throw new Failure(ErrorCodes.SITE_LIMIT_REACHED);
-    JsonObject site = new JsonObject();
-    site.addProperty("id", createId("site"));
-    site.addProperty("projectId", projectId);
-    site.addProperty("name", name);
-    site.add("origins", origins);
-    site.add("defaultFolderId", defaultFolderId);
-    site.addProperty("humanCheck", body.has("humanCheck") ? body.get("humanCheck").getAsString() : "invisible");
-    site.addProperty("nativeApps", bool(body, "nativeApps"));
-    site.add("comments", resolveCommentSettings(comments, defaultCommentSettings()));
-    site.add("theme", resolveSiteTheme(theme, defaultSiteTheme()));
-    // The mock makes no avatar or attachment uploader: its commenters never have pictures and its comments have no attachments.
-    site.add("avatarUploaderId", JsonNull.INSTANCE);
-    site.add("attachmentUploaderId", JsonNull.INSTANCE);
-    site.addProperty("createdAt", now);
-    site.addProperty("updatedAt", now);
-    site.addProperty("revision", 1);
-    storage.sites.put(str(site, "id"), site);
-    created = true;
-    return site;
-  }
-
-  /** A site body's {@code nativeApps}, when it has one, must be a boolean. */
-  private static void checkSiteNativeApps(JsonObject body) throws Failure {
+  /** A platform settings body's {@code nativeApps}, when it has one, must be a boolean. */
+  private static void checkProjectNativeApps(JsonObject body) throws Failure {
     JsonElement value = body.get("nativeApps");
     if (body.has("nativeApps") && !(value.isJsonPrimitive() && value.getAsJsonPrimitive().isBoolean()))
       throw Failure.validation("validation/invalid-type", "nativeApps", value);
   }
 
   /**
-   * PATCH /sites/:siteId: a {@code revision} other than the site's is {@code site/changed};
+   * PATCH project platform settings checks the revision before applying changes.
    * {@code comments} and {@code theme} change only the values they hold, {@code signIn} included.
    */
-  private JsonObject updateSite(String siteId, JsonObject body, long now) throws Failure {
-    rejectUnknownKeys(body, "", SITE_UPDATE_KEYS);
-    String name = body.has("name") ? checkSiteName(body.get("name")) : null;
-    JsonArray origins = body.has("origins") ? checkSiteOrigins(body.get("origins")) : null;
+  private JsonObject updatePlatformSettings(JsonObject body, long now) throws Failure {
+    rejectUnknownKeys(body, "", PLATFORM_SETTINGS_KEYS);
+    JsonArray origins = body.has("origins") ? checkProjectOrigins(body.get("origins")) : null;
     if (body.has("defaultFolderId") && !body.get("defaultFolderId").isJsonNull() && !isString(body.get("defaultFolderId")))
       throw Failure.validation("validation/invalid-type", "defaultFolderId", body.get("defaultFolderId"));
     JsonObject comments = checkCommentSettings(body.get("comments"), "comments");
     JsonObject theme = checkSiteTheme(body.get("theme"), "theme");
     if (body.has("humanCheck")) checkEnum(body.get("humanCheck"), "humanCheck", HUMAN_CHECK_MODES);
-    checkSiteNativeApps(body);
+    checkProjectNativeApps(body);
     JsonElement revision = body.get("revision");
     if (revision != null && !(revision instanceof JsonPrimitive number && isWhole(number)))
       throw Failure.validation("validation/invalid-type", "revision", revision);
-    JsonObject site = site(siteId);
-    if (revision != null && revision.getAsLong() != site.get("revision").getAsLong()) throw new Failure(ErrorCodes.SITE_CHANGED);
-    if (name != null) site.addProperty("name", name);
-    if (origins != null) site.add("origins", origins);
-    if (body.has("defaultFolderId")) site.add("defaultFolderId", checkSiteFolder(body.get("defaultFolderId")));
-    if (body.has("humanCheck")) site.add("humanCheck", body.get("humanCheck"));
-    if (body.has("nativeApps")) site.add("nativeApps", body.get("nativeApps"));
-    site.add("comments", resolveCommentSettings(comments, site.getAsJsonObject("comments")));
-    site.add("theme", resolveSiteTheme(theme, site.getAsJsonObject("theme")));
-    site.addProperty("updatedAt", now);
-    site.addProperty("revision", site.get("revision").getAsLong() + 1);
-    return site;
-  }
-
-  /** DELETE /sites/:siteId: its threads, comments and readers' profiles go with it; their author records stay. */
-  private void deleteSite(String siteId) throws Failure {
-    site(siteId);
-    storage.sites.remove(siteId);
-    for (Map<String, JsonObject> records : List.of(storage.commentThreads, storage.comments, storage.commenters))
-      records.values().removeIf(record -> siteId.equals(str(record, "siteId")));
+    JsonObject settings = platformSettings();
+    if (revision != null && revision.getAsLong() != settings.get("revision").getAsLong()) throw new Failure(ErrorCodes.PROJECT_PLATFORM_SETTINGS_CHANGED);
+    if (origins != null) settings.add("origins", origins);
+    if (body.has("defaultFolderId")) settings.add("defaultFolderId", checkProjectFolder(body.get("defaultFolderId")));
+    if (body.has("humanCheck")) settings.add("humanCheck", body.get("humanCheck"));
+    if (body.has("nativeApps")) settings.add("nativeApps", body.get("nativeApps"));
+    settings.add("comments", resolveCommentSettings(comments, settings.getAsJsonObject("comments")));
+    settings.add("theme", resolveSiteTheme(theme, settings.getAsJsonObject("theme")));
+    settings.addProperty("updatedAt", now);
+    settings.addProperty("revision", settings.get("revision").getAsLong() + 1);
+    return settings;
   }
 
   /** A picker token's lifetime by default and at most, in seconds, and the longest {@code accept} it takes. */
@@ -4782,11 +4621,11 @@ final class MockApi {
   }
 
   /**
-   * POST /sites/:siteId/picker-tokens, as PickerApi.ts checks it: the lifetime (an hour at most, 10
+   * POST /projects/:projectId/picker-tokens, as PickerApi.ts checks it: the lifetime (an hour at most, 10
    * minutes by default), a folder of the project and MIME types. The token is the mock's own: it
    * names nothing, and nothing serves the picker's list from it.
    */
-  private JsonObject createPickerToken(String siteId, JsonObject body, long now) throws Failure {
+  private JsonObject createPickerToken(JsonObject body, long now) throws Failure {
     rejectUnknownKeys(body, "", List.of("expiresInSeconds", "folderId", "accept"));
     JsonElement expiresIn = body.get("expiresInSeconds"), folderId = body.get("folderId"), accept = body.get("accept");
     long ttl = PICKER_TOKEN_DEFAULT_TTL_SECONDS;
@@ -4806,7 +4645,6 @@ final class MockApi {
       if (accept.getAsString().length() > PICKER_ACCEPT_MAX_LENGTH) throw Failure.validation("validation/too-big", "accept", accept);
       if (!isPickerAccept(accept.getAsString())) throw Failure.validation("validation/invalid-format", "accept", accept);
     }
-    site(siteId);
     if (folderId != null) folder(folderId.getAsString());
     created = true;
     JsonObject token = new JsonObject();
@@ -4816,14 +4654,14 @@ final class MockApi {
   }
 
   /**
-   * POST /sites/:siteId/comment-imports, line by line in order, like CommentServerApi.ts: a line
+   * POST /projects/:projectId/comment-imports, line by line in order, like CommentServerApi.ts: a line
    * imported before is skipped, or with {@code update} corrected (importedCommentChange); a line
    * with no text is a deleted placeholder; otherwise its thread is found by key (or created), a reply whose
    * parent wasn't imported into that thread fails with {@code comment/parent-not-found}, and its
-   * author is found (or created) as the site's reader {@code sso:<author ID>}, or {@code
+   * author is found (or created) as the project's reader {@code sso:<author ID>}, or {@code
    * email:<SHA-256 of the email>} for an author with no ID, and so an author.
    */
-  private JsonObject importComments(String siteId, JsonObject body, long now) throws Failure {
+  private JsonObject importComments(JsonObject body, long now) throws Failure {
     rejectUnknownKeys(body, "", List.of("comments", "classify", "update"));
     List<ImportLine> lines = checkImportLines(body.get("comments"), now);
     for (String flag : List.of("classify", "update")) {
@@ -4831,21 +4669,20 @@ final class MockApi {
       if (value != null && !(value.isJsonPrimitive() && value.getAsJsonPrimitive().isBoolean()))
         throw Failure.validation("validation/invalid-type", flag, value);
     }
-    site(siteId);
     boolean update = body.has("update") && body.get("update").getAsBoolean();
     int imported = 0, updated = 0, skipped = 0;
     JsonArray failed = new JsonArray();
     java.util.Set<String> seen = new java.util.HashSet<>();
     for (ImportLine line : lines) {
-      JsonObject existing = importedComment(siteId, line.id());
+      JsonObject existing = importedComment(line.id());
       boolean first = seen.add(line.id());
       if (existing != null) {
         if (update && first && updateImportedComment(existing, line, now)) updated++;
         else skipped++;
         continue;
       }
-      JsonObject thread = importThread(siteId, line);
-      JsonObject parent = line.parentId() == null ? null : importedComment(siteId, line.parentId());
+      JsonObject thread = importThread(line);
+      JsonObject parent = line.parentId() == null ? null : importedComment(line.parentId());
       if (line.parentId() != null && (parent == null || !str(thread, "id").equals(str(parent, "threadId")))) {
         JsonObject failure = new JsonObject();
         failure.addProperty("id", line.id());
@@ -4853,10 +4690,10 @@ final class MockApi {
         failed.add(failure);
         continue;
       }
-      JsonObject commenter = importCommenter(siteId, line);
+      JsonObject commenter = importCommenter(line);
       JsonObject comment = new JsonObject();
       comment.addProperty("id", createId("cmt"));
-      comment.addProperty("siteId", siteId);
+      comment.addProperty("projectId", projectId);
       comment.addProperty("threadId", str(thread, "id"));
       comment.add("parentId", parent == null ? JsonNull.INSTANCE : parent.get("id"));
       comment.addProperty("depth", parent == null ? 0 : parent.get("depth").getAsInt() + 1);
@@ -4906,21 +4743,21 @@ final class MockApi {
     return true;
   }
 
-  private JsonObject importedComment(String siteId, String importId) {
+  private JsonObject importedComment(String importId) {
     for (JsonObject comment : storage.comments.values())
-      if (siteId.equals(str(comment, "siteId")) && importId.equals(str(comment, "importId"))) return comment;
+      if (projectId.equals(str(comment, "projectId")) && importId.equals(str(comment, "importId"))) return comment;
     return null;
   }
 
-  /** The site's thread for the line's key, created at the line's time on first use; the line's URL and title, when it has them, replace the thread's. */
-  private JsonObject importThread(String siteId, ImportLine line) {
+  /** The project's thread for the line's key, created at the line's time on first use; the line's URL and title, when it has them, replace the thread's. */
+  private JsonObject importThread(ImportLine line) {
     JsonObject thread = storage.commentThreads.values().stream()
-        .filter(candidate -> siteId.equals(str(candidate, "siteId")) && line.threadKey().equals(str(candidate, "key"))).findFirst().orElse(null);
+        .filter(candidate -> projectId.equals(str(candidate, "projectId")) && line.namespace().equals(str(candidate, "namespace")) && line.threadKey().equals(str(candidate, "key"))).findFirst().orElse(null);
     if (thread == null) {
       thread = new JsonObject();
       thread.addProperty("id", createId("cthr"));
       thread.addProperty("projectId", projectId);
-      thread.addProperty("siteId", siteId);
+      thread.addProperty("namespace", line.namespace());
       thread.addProperty("key", line.threadKey());
       thread.add("url", JsonNull.INSTANCE);
       thread.add("title", JsonNull.INSTANCE);
@@ -4946,16 +4783,16 @@ final class MockApi {
   }
 
   /**
-   * The site's commenter for an imported author, by {@code sso:<author ID>}, or {@code
+   * The project's commenter for an imported author, by {@code sso:<author ID>}, or {@code
    * email:<lowercase hex SHA-256 of the email>} for an author with no ID: created on first use,
    * else their name is replaced, their email when the line has one, and {@code
    * lastSeenAt} rises.
    */
-  private JsonObject importCommenter(String siteId, ImportLine line) {
+  private JsonObject importCommenter(ImportLine line) {
     String subject = line.authorId() != null ? "sso:" + line.authorId() : "email:" + sha256Hex(line.authorEmail().getAsString());
     String name = line.authorName().isEmpty() ? "Reader" : line.authorName();
     JsonObject existing = storage.commenters.values().stream()
-        .filter(candidate -> siteId.equals(str(candidate, "siteId")) && subject.equals(str(candidate, "subject"))).findFirst().orElse(null);
+        .filter(candidate -> projectId.equals(str(candidate, "projectId")) && subject.equals(str(candidate, "subject"))).findFirst().orElse(null);
     if (existing != null) {
       existing.addProperty("name", name);
       if (!line.authorEmail().isJsonNull()) existing.add("email", line.authorEmail());
@@ -4964,7 +4801,7 @@ final class MockApi {
     }
     JsonObject commenter = new JsonObject();
     commenter.addProperty("id", createId("cmtr"));
-    commenter.addProperty("siteId", siteId);
+    commenter.addProperty("projectId", projectId);
     commenter.addProperty("subject", subject);
     commenter.addProperty("name", name);
     commenter.add("avatar", JsonNull.INSTANCE);
@@ -4982,7 +4819,7 @@ final class MockApi {
     long count = storage.comments.values().stream()
         .filter(comment -> str(thread, "id").equals(str(comment, "threadId")) && isVisibleStatus(str(comment, "status"))).count();
     JsonObject view = new JsonObject();
-    for (String key : List.of("id", "projectId", "siteId", "key", "url", "title", "status", "premoderation")) view.add(key, thread.get(key));
+    for (String key : List.of("id", "projectId", "namespace", "key", "url", "title", "status", "premoderation")) view.add(key, thread.get(key));
     view.addProperty("commentCount", count);
     view.add("createdAt", thread.get("createdAt"));
     view.add("lastCommentAt", thread.get("lastCommentAt"));
@@ -4990,18 +4827,18 @@ final class MockApi {
     return view;
   }
 
-  /** GET /sites/:siteId/comment-threads: newest first, by {@code status} and {@code key}. */
-  private JsonObject listCommentThreads(String siteId, JsonObject q) throws Failure {
-    checkCursorQuery(q, List.of("status", "key"));
+  /** GET /projects/:projectId/comment-threads: newest first, by {@code status} and {@code key}. */
+  private JsonObject listCommentThreads(JsonObject q) throws Failure {
+    checkCursorQuery(q, List.of("status", "key", "namespace"));
+    String namespace = q.has("namespace") ? checkString(q.get("namespace"), "namespace", 1, 64) : null;
     String status = q.has("status") ? q.get("status").getAsString() : null;
     if (status != null && !status.equals("open") && !status.equals("closed")) throw Failure.validation(ErrorCodes.VALIDATION_INVALID_VALUE, "status", q.get("status"));
     String key = q.has("key") ? q.get("key").getAsString().strip() : null;
     if (key != null && key.isEmpty()) throw Failure.validation("validation/too-small", "key", new JsonPrimitive(key));
-    site(siteId);
     List<JsonObject> threads = storage.commentThreads.values().stream()
-        .filter(thread -> siteId.equals(str(thread, "siteId")) && (status == null || status.equals(str(thread, "status")))
-            && (key == null || key.equals(str(thread, "key")))).collect(Collectors.toList());
-    return newestFirst(threads, q, "comment-threads:" + siteId + ":" + Objects.requireNonNullElse(status, "") + ":" + Objects.requireNonNullElse(key, ""),
+        .filter(thread -> projectId.equals(str(thread, "projectId")) && (status == null || status.equals(str(thread, "status")))
+            && (namespace == null || namespace.equals(str(thread, "namespace"))) && (key == null || key.equals(str(thread, "key")))).collect(Collectors.toList());
+    return newestFirst(threads, q, Json.write(Json.GSON.toJsonTree(List.of("comment-threads", projectId, Objects.requireNonNullElse(status, ""), Objects.requireNonNullElse(namespace, ""), Objects.requireNonNullElse(key, "")))),
         this::toCommentThread);
   }
 
@@ -5029,7 +4866,7 @@ final class MockApi {
     long replies = storage.comments.values().stream()
         .filter(reply -> str(comment, "id").equals(str(reply, "parentId")) && isVisibleStatus(str(reply, "status"))).count();
     JsonObject view = new JsonObject();
-    for (String key : List.of("id", "siteId", "threadId", "parentId", "depth")) view.add(key, comment.get(key));
+    for (String key : List.of("id", "projectId", "threadId", "parentId", "depth")) view.add(key, comment.get(key));
     JsonObject author = new JsonObject();
     author.add("id", comment.get("commenterId"));
     author.addProperty("name", commenter == null ? "" : str(commenter, "name"));
@@ -5046,19 +4883,18 @@ final class MockApi {
 
   private static final Pattern THREAD_ID = Pattern.compile("cthr_[0-9A-Za-z]{20}"), COMMENTER_ID = Pattern.compile("cmtr_[0-9A-Za-z]{20}");
 
-  /** GET /sites/:siteId/comments: newest first, in any status, by thread, author or status. */
-  private JsonObject listComments(String siteId, JsonObject q) throws Failure {
+  /** GET /projects/:projectId/comments: newest first, in any status, by thread, author or status. */
+  private JsonObject listComments(JsonObject q) throws Failure {
     checkCursorQuery(q, List.of("threadId", "authorId", "status"));
     String threadId = str(q, "threadId"), authorId = str(q, "authorId"), status = str(q, "status");
     if (threadId != null && !THREAD_ID.matcher(threadId).matches()) throw Failure.validation(ErrorCodes.VALIDATION_INVALID_FORMAT, "threadId", q.get("threadId"));
     if (authorId != null && !COMMENTER_ID.matcher(authorId).matches()) throw Failure.validation(ErrorCodes.VALIDATION_INVALID_FORMAT, "authorId", q.get("authorId"));
     if (status != null) checkEnum(q.get("status"), "status", COMMENT_STATUSES);
-    site(siteId);
     List<JsonObject> comments = storage.comments.values().stream()
-        .filter(comment -> siteId.equals(str(comment, "siteId")) && (threadId == null || threadId.equals(str(comment, "threadId")))
+        .filter(comment -> projectId.equals(str(comment, "projectId")) && (threadId == null || threadId.equals(str(comment, "threadId")))
             && (authorId == null || authorId.equals(str(comment, "commenterId"))) && (status == null || status.equals(str(comment, "status"))))
         .collect(Collectors.toList());
-    return newestFirst(comments, q, "comments:" + siteId + ":" + Objects.requireNonNullElse(threadId, "") + ":"
+    return newestFirst(comments, q, "comments:" + projectId + ":" + Objects.requireNonNullElse(threadId, "") + ":"
         + Objects.requireNonNullElse(authorId, "") + ":" + Objects.requireNonNullElse(status, ""), this::toComment);
   }
 
@@ -5084,19 +4920,6 @@ final class MockApi {
     }
     comment.addProperty("updatedAt", now);
     return toComment(comment);
-  }
-
-  private JsonElement siteRoute(String method, String id, String suffix, JsonObject q, JsonObject body, long now) throws Failure, IOException {
-    switch (method + " " + suffix) {
-      case "GET ": return site(id);
-      case "PATCH ": return updateSite(id, body, now);
-      case "DELETE ": deleteSite(id); return null;
-      case "POST picker-tokens": return createPickerToken(id, body, now);
-      case "POST comment-imports": return importComments(id, body, now);
-      case "GET comment-threads": return listCommentThreads(id, q);
-      case "GET comments": return listComments(id, q);
-      default: throw unsupported(method, "/sites/" + id + "/" + suffix);
-    }
   }
 
   private JsonElement commentRoute(String root, String method, String id, String suffix, JsonObject body, long now) throws Failure, IOException {
@@ -5267,8 +5090,7 @@ final class MockApi {
   }
 
   /**
-   * Like the API: every uploader's revision and settings are checked before any is saved, and each
-   * belongs to one of the project's sites ({@code uploader/invalid-site} otherwise).
+   * Every uploader revision and its settings are checked before any is saved.
    */
   private JsonObject ensureUploaders(JsonObject body, long now) throws Failure {
     List<JsonObject> plans = new ArrayList<>();
@@ -5282,7 +5104,6 @@ final class MockApi {
       String name = str(definition, "name");
       if (!isString(definition.get("name"))) throw Failure.validation("validation/invalid-type", at + ".name", definition.get("name"));
       checkSaneName(definition.get("name"), at + ".name");
-      if (!isString(definition.get("siteId"))) throw Failure.validation("validation/invalid-type", at + ".siteId", definition.get("siteId"));
       JsonObject existing = configuredUploaders.get(key);
       long current = existing == null ? 0 : existing.get("revision").getAsLong();
       JsonElement revision = definition.get("revision");
@@ -5295,7 +5116,6 @@ final class MockApi {
       JsonObject values = new JsonObject();
       values.addProperty("key", key);
       values.addProperty("name", name);
-      values.addProperty("siteId", str(definition, "siteId"));
       values.add("access", orDefault(definition, "access", new JsonPrimitive("token")));
       values.add("enabled", orDefault(definition, "enabled", new JsonPrimitive(true)));
       values.add("allowedContentTypes", distinctList(definition.get("allowedContentTypes")));
@@ -5310,8 +5130,6 @@ final class MockApi {
       JsonElement limit = values.get("dailyUploadLimit");
       if ("anyone".equals(str(values, "access")) && (limit.isJsonNull() || limit.getAsDouble() == 0))
         throw new Failure(ErrorCodes.UPLOADER_DAILY_LIMIT_REQUIRED);
-      JsonObject site = storage.sites.get(str(values, "siteId"));
-      if (site == null || !projectId.equals(str(site, "projectId"))) throw new Failure(ErrorCodes.UPLOADER_INVALID_SITE);
       plans.add(values);
     }
     JsonArray saved = new JsonArray();
@@ -5344,16 +5162,13 @@ final class MockApi {
   }
 
   /**
-   * GET /projects/:projectId/uploaders, and /sites/:siteId/uploaders for one site: oldest first
-   * unless {@code sort} says otherwise. A site must be one of the project's.
+   * GET /projects/:projectId/uploaders: oldest first unless sorted.
    */
-  private JsonObject listUploaders(JsonObject q, String siteId) throws Failure {
-    if (siteId != null) site(siteId);
-    List<JsonObject> items = configuredUploaders.values().stream().filter(u -> siteId == null || siteId.equals(str(u, "siteId"))).collect(Collectors.toList());
+  private JsonObject listUploaders(JsonObject q) throws Failure {
+    List<JsonObject> items = new ArrayList<>(configuredUploaders.values());
     JsonArray scope = new JsonArray();
     scope.add("uploaders");
     scope.add(projectId);
-    scope.add(nullable(siteId));
     return page(items, q, Json.write(scope), clause("createdAt", "asc"));
   }
 

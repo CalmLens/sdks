@@ -13,14 +13,14 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * A site's comments, as an app reads and writes them for its signed-in reader. Apps sign readers
- * in with a commenter token their server signs ({@code commenterTokens.sign}): the site needs
+ * A project's comments, as an app reads and writes them for its signed-in reader. Apps sign readers
+ * in with a commenter token their server signs ({@code commenterTokens.sign}): the project needs
  * native apps turned on and token sign-in on. It never holds an API key. Every method blocks, so
  * call it off the main thread, and throws {@link CalmLensException} on failure, with the API's
  * code, such as {@code comment-thread/closed}.
  *
  * <pre>{@code
- * CalmLensCommentsClient comments = CalmLensCommentsClient.builder("site_…").build();
+ * CalmLensCommentsClient comments = CalmLensCommentsClient.builder("proj_…").build();
  * comments.signIn(myServer.fetchCommenterToken());
  * CommentPage page = comments.list("article-1842", null, null);
  * comments.post("article-1842", null, "Great piece!");
@@ -30,7 +30,8 @@ public final class CalmLensCommentsClient {
   /** Threads counted in one request, as the API allows. */
   public static final int COUNTS_MAX_THREADS = 50;
 
-  private final String siteId;
+  private final String projectId;
+  private final String namespace;
   private final String base;
   private final AppConnection connection;
   private final HumanCheck humanCheck;
@@ -38,23 +39,24 @@ public final class CalmLensCommentsClient {
   private volatile HumanPass humanPass;
 
   private CalmLensCommentsClient(Builder b) {
-    if (b.siteId == null || b.siteId.trim().isEmpty()) throw AppConnection.config("siteId is required");
-    this.siteId = b.siteId;
+    if (b.projectId == null || b.projectId.trim().isEmpty()) throw AppConnection.config("projectId is required");
+    this.projectId = b.projectId;
+    this.namespace = b.namespace;
     this.connection = new AppConnection(b.baseUrl, b.transport, b.timeout, b.maxRetries, b.sleeper);
     // The widget paths start with the API's /v1, which the base URL already has.
-    this.base = "/comment-sites/" + CdnUrls.encodeComponent(siteId);
+    this.base = "/comment-projects/" + CdnUrls.encodeComponent(projectId);
     this.humanCheck = b.humanCheck;
     this.session = b.session;
   }
 
   /**
-   * @param siteId the site whose comments to read and write
+   * @param projectId the project whose comments to read and write
    * @return a builder
    */
-  public static Builder builder(String siteId) { return new Builder(siteId); }
+  public static Builder builder(String projectId) { return new Builder(projectId); }
 
-  /** @return the site */
-  public String siteId() { return siteId; }
+  /** @return the project */
+  public String projectId() { return projectId; }
 
   /** @return the API base URL */
   public String baseUrl() { return connection.baseUrl; }
@@ -72,7 +74,7 @@ public final class CalmLensCommentsClient {
    */
   public void setSession(String value) { session = value; humanPass = null; }
 
-  @Override public String toString() { return "CalmLensCommentsClient[siteId=" + siteId + ", baseUrl=" + connection.baseUrl + "]"; }
+  @Override public String toString() { return "CalmLensCommentsClient[projectId=" + projectId + ", baseUrl=" + connection.baseUrl + "]"; }
 
   private Map<String, String> sessionHeaders() {
     String current = session;
@@ -128,7 +130,10 @@ public final class CalmLensCommentsClient {
    * @return the {@code wss://} URL
    */
   public String liveUrl(String thread) {
-    String http = connection.baseUrl + base + "/live" + query(List.<String[]>of(new String[] {"thread", requireText(thread, "thread")}));
+    List<String[]> params = new ArrayList<>();
+    params.add(new String[] {"thread", requireText(thread, "thread")});
+    if (namespace != null) params.add(new String[] {"namespace", namespace});
+    String http = connection.baseUrl + base + "/live" + query(params);
     return (http.startsWith("http://") ? "ws://" : "wss://") + http.substring(http.indexOf("://") + 3);
   }
 
@@ -136,7 +141,7 @@ public final class CalmLensCommentsClient {
    * A page of a thread's comments, or of one comment's replies.
    *
    * @param thread the thread's key, such as your article's ID
-   * @param sort {@code newest}, {@code oldest} or {@code top}, or null for the site's default
+   * @param sort {@code newest}, {@code oldest} or {@code top}, or null for the project's default
    * @param cursor the previous page's {@code nextCursor}, or null for the first page
    * @param parentId a comment whose replies to list, or null for the thread
    * @return the page
@@ -144,17 +149,18 @@ public final class CalmLensCommentsClient {
   public CommentPage list(String thread, String sort, String cursor, String parentId) {
     List<String[]> params = new ArrayList<>();
     params.add(new String[] {"thread", requireText(thread, "thread")});
+    if (namespace != null) params.add(new String[] {"namespace", namespace});
     if (sort != null) params.add(new String[] {"sort", sort});
     if (cursor != null) params.add(new String[] {"cursor", cursor});
     if (parentId != null) params.add(new String[] {"parentId", parentId});
     return CommentPage.from(connection.json("GET", base + "/comments" + query(params), null, sessionHeaders(), true));
   }
 
-  /** The first page of a thread, in the site's order. @param thread the thread's key @return the page */
+  /** The first page of a thread, in the project's order. @param thread the thread's key @return the page */
   public CommentPage list(String thread) { return list(thread, null, null, null); }
 
   /**
-   * Posts a comment, or a reply with {@code parentId}. When the site asks for its human check, the
+   * Posts a comment, or a reply with {@code parentId}. When the project asks for its human check, the
    * client runs it, gets a pass and posts again.
    *
    * @param thread the thread's key; its first comment creates it
@@ -172,6 +178,7 @@ public final class CalmLensCommentsClient {
     JsonObject payload = new JsonObject();
     JsonObject threadJson = new JsonObject();
     threadJson.addProperty("key", requireText(thread, "thread"));
+    if (namespace != null) threadJson.addProperty("namespace", namespace);
     payload.add("thread", threadJson);
     if (parentId != null) payload.addProperty("parentId", parentId);
     payload.addProperty("body", requireText(body, "body"));
@@ -252,6 +259,7 @@ public final class CalmLensCommentsClient {
     for (String key : keys) counts.put(key, 0L);
     for (int start = 0; start < keys.size(); start += COUNTS_MAX_THREADS) {
       List<String[]> params = new ArrayList<>();
+      if (namespace != null) params.add(new String[] {"namespace", namespace});
       for (String key : keys.subList(start, Math.min(keys.size(), start + COUNTS_MAX_THREADS))) params.add(new String[] {"thread", key});
       JsonObject result = JsonValues.object(connection.json("GET", base + "/comment-counts" + query(params), null, Map.of(), true), "counts");
       if (result != null) for (String key : result.keySet()) counts.put(key, result.get(key).getAsLong());
@@ -270,7 +278,8 @@ public final class CalmLensCommentsClient {
 
   /** Builds a {@link CalmLensCommentsClient}. */
   public static final class Builder {
-    private final String siteId;
+    private final String projectId;
+    private String namespace;
     private String baseUrl;
     private Transport transport;
     private Duration timeout = Duration.ofSeconds(30);
@@ -279,7 +288,10 @@ public final class CalmLensCommentsClient {
     private String session;
     private AppConnection.Sleeper sleeper;
 
-    private Builder(String siteId) { this.siteId = siteId; }
+    private Builder(String projectId) { this.projectId = projectId; }
+
+    /** @param value thread namespace, or null for the default @return this builder */
+    public Builder namespace(String value) { this.namespace = value; return this; }
 
     /** @param value the API base URL; defaults to {@code https://api.calmlens.com/v1} @return this builder */
     public Builder baseUrl(String value) { this.baseUrl = value; return this; }
@@ -297,7 +309,7 @@ public final class CalmLensCommentsClient {
       return this;
     }
 
-    /** @param value runs the site's human check before posting, when the site asks for it @return this builder */
+    /** @param value runs the project's human check before posting, when the project asks for it @return this builder */
     public Builder humanCheck(HumanCheck value) { this.humanCheck = value; return this; }
 
     /** @param value a session kept from an earlier sign-in @return this builder */

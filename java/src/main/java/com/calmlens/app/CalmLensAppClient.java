@@ -20,7 +20,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * The CalmLens client for Android and other apps. It uploads through an uploader, with an upload
  * token from your server when the uploader requires one, and never holds an API key: API keys
  * belong on your server, in {@link com.calmlens.CalmLensServerClient}. It uploads ({@link #create},
- * {@link #classify}), checks its own uploads ({@link #retrieve}), reads the site's theme and builds
+ * {@link #classify}), checks its own uploads ({@link #retrieve}), reads the project's theme and builds
  * public CDN URLs. Every method blocks, so call it off the main thread, and throws {@link
  * CalmLensException} on failure.
  *
@@ -102,7 +102,7 @@ public final class CalmLensAppClient {
   private String uploadsPath() { return "/uploaders/" + CdnUrls.encodeComponent(uploaderId) + "/assets"; }
 
   /**
-   * The theme of the uploader's site, so the app's upload views can look like the site.
+   * The theme of the uploader's project, so the app's upload views can look like the project.
    *
    * @return the theme
    */
@@ -184,7 +184,7 @@ public final class CalmLensAppClient {
     return pass != null && pass.expiresAt() > System.currentTimeMillis() ? Map.of(HUMAN_PASS_HEADER, pass.pass()) : Map.of();
   }
 
-  /** A request that the site's human check may refuse: runs the check, gets a pass and tries once more. */
+  /** A request that the project's human check may refuse: runs the check, gets a pass and tries once more. */
   private interface Start { JsonObject send(Map<String, String> passHeaders); }
 
   private JsonObject withHumanPass(Start start) {
@@ -418,7 +418,7 @@ public final class CalmLensAppClient {
     public Builder partSizeBytes(long value) { this.partSizeBytes = value; return this; }
 
     /**
-     * Runs the site's human check when the uploader's site asks for one. Without it, those uploads
+     * Runs the project's human check when the uploader's project asks for one. Without it, those uploads
      * fail with {@code human-check/required}.
      *
      * @param value the check

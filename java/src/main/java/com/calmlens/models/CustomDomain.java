@@ -15,7 +15,6 @@ import java.util.Optional;
 public final class CustomDomain extends CalmLensObject {
   @Required private String id;
   @Required private String projectId;
-  private String siteId;
   @Required private String hostname;
   @Required private CustomDomainStatus status;
   @Required private CustomDomainDnsRecord verificationRecord;
@@ -33,9 +32,6 @@ public final class CustomDomain extends CalmLensObject {
 
   /** @return the project that owns the domain */
   public String getProjectId() { return required(projectId, "projectId"); }
-
-  /** @return the site the domain serves; empty when it serves the project as a whole */
-  public Optional<String> getSiteId() { return Optional.ofNullable(siteId); }
 
   /** @return the hostname, such as {@code images.example.com} */
   public String getHostname() { return required(hostname, "hostname"); }

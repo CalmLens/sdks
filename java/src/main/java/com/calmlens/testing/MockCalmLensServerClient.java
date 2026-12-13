@@ -43,7 +43,7 @@ import java.util.function.LongSupplier;
  * encoding, retries, error mapping) whose transport answers from an in-memory API, and records
  * every request it receives.
  *
- * <p>The in-memory API keeps assets, folders, authors, sites with their comment threads, comments and readers, custom domains, hash lists, policies, lenses, events and content: uploads create assets you can
+ * <p>The in-memory API keeps assets, folders, authors, platform settings with comment threads, comments and readers, custom domains, hash lists, policies, lenses, events and content: uploads create assets you can
  * retrieve, list (RSQL filters such as {@code classification.moderation.decision==blocked} or
  * {@code folderId==...}, {@code sort} and cursor paging), search, update, move and delete, and the CDN serves their
  * stored bytes. The project starts on the organisation's own General preset policy; presets have one release whose
@@ -340,8 +340,8 @@ public final class MockCalmLensServerClient implements AutoCloseable {
     public final Map<String, JsonObject> folders = new LinkedHashMap<>();
     /** Authors by project ID, then by author ID. */
     public final Map<String, Map<String, JsonObject>> authors = new LinkedHashMap<>();
-    /** Sites by ID. */
-    public final Map<String, JsonObject> sites = new LinkedHashMap<>();
+    /** Platform settings by project ID. */
+    public final Map<String, JsonObject> platformSettings = new LinkedHashMap<>();
     /** Custom domains by ID. */
     public final Map<String, JsonObject> domains = new LinkedHashMap<>();
     /** Comment threads by ID, without their counts, which are counted when read. */
@@ -412,13 +412,14 @@ public final class MockCalmLensServerClient implements AutoCloseable {
    * a fixed time, so a test can compare exact tokens.
    *
    * @param apiKey the API key that signs it
-   * @param options the site, the user and the lifetime
+   * @param projectId the project ID
+   * @param options the user and the lifetime
    * @param now the signing time, in milliseconds since the Unix epoch
    * @return the token and when it expires
    */
-  public static SignedCommenterToken signCommenterToken(String apiKey, CommenterTokenSignParams options, long now) {
+  public static SignedCommenterToken signCommenterToken(String apiKey, String projectId, CommenterTokenSignParams options, long now) {
     if (apiKey == null || apiKey.isEmpty()) throw CalmLensException.of(ErrorCodes.SDK_INVALID_ARGUMENT, "An API key is required");
-    return ClientAccess.Holder.get().signCommenterToken(apiKey, options, now);
+    return ClientAccess.Holder.get().signCommenterToken(apiKey, projectId, options, now);
   }
 
   /**
@@ -596,7 +597,7 @@ public final class MockCalmLensServerClient implements AutoCloseable {
 
   /**
    * Makes {@code url} answer with {@code content} and its {@code type} when a URL upload fetches it,
-   * as a site would. The upload then stores that content and is typed by {@code type} as an upload
+   * as a project would. The upload then stores that content and is typed by {@code type} as an upload
    * of the bytes would be: {@code image/png} is an image, and {@code text/html} a website, which
    * stores nothing. A URL not served this way is typed by its path's extension and has no content.
    * Registering a URL again replaces its content.
@@ -874,10 +875,10 @@ public final class MockCalmLensServerClient implements AutoCloseable {
   /**
    * Simulates a browser uploading through an uploader, as CalmLens receives it at {@code POST
    * /uploaders/:id/assets}: the uploader (made with {@code uploaders().ensure}) must be on and its
-   * site must list the page's origin (a site with no origins accepts any), its upload token must be
+   * project must list the page's origin (a project with no origins accepts any), its upload token must be
    * one this client's API key signed for the uploader and still good, and an uploader that needs a
    * token refuses an upload without one. Each token uploads one asset, under the external ID it was
-   * signed for. The asset then goes through the uploader (its site, folder, visibility, content
+   * signed for. The asset then goes through the uploader (its project, folder, visibility, content
    * types, size and processing options) and is processed
    * like any upload, with its {@code asset.uploaded} event, and waits for its decision unless the upload
    * is {@linkplain BrowserUpload#withQueue queued}. It isn't one of {@link #requests()}.

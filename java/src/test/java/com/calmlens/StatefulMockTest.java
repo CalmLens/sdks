@@ -37,14 +37,9 @@ class StatefulMockTest {
 
   private static Optional<AssetModerationDecision> decision(Asset asset) { return asset.getClassification().getModeration().getDecision(); }
 
-  /** A site of the mock's project with these origins. */
-  private static Site site(MockCalmLensServerClient mock, String... origins) {
-    return mock.client().sites().create(SiteCreateParams.builder().setName("App").setOrigins(List.of(origins)).build());
-  }
-
-  /** An uploader on a new site that accepts any origin. */
-  private static UploaderParams.Builder uploader(MockCalmLensServerClient mock, String key, String name) {
-    return UploaderParams.builder().setKey(key).setName(name).setSiteId(site(mock).getId());
+  /** An uploader configured for this project. */
+  private static UploaderParams.Builder uploader(String key, String name) {
+    return UploaderParams.builder().setKey(key).setName(name);
   }
 
   /**
@@ -832,9 +827,9 @@ class StatefulMockTest {
   @Test void aBrowserUploadJoinsTheBundleItsTokenNames() {
     MockCalmLensServerClient mock = new MockCalmLensServerClient(deterministic());
     Folder folder = mock.client().folders().create(FolderCreateParams.builder().setName("Avatars").build());
-    Site site = site(mock, "https://app.example");
+    mock.client().projects().updatePlatformSettings(ProjectPlatformSettingsUpdateParams.builder().setOrigins(List.of("https://app.example")).build());
     Uploader preset = mock.client().uploaders().ensure(List.of(UploaderParams.builder().setKey("avatars").setName("Avatars")
-        .setSiteId(site.getId()).setFolderId(folder.getId()).build())).getUploaders().get(0);
+        .setFolderId(folder.getId()).build())).getUploaders().get(0);
     Asset bundle = mock.client().assets().create(AssetCreateParams.builder().setType(AssetCreateType.BUNDLE).setName("Post").setAuthorId("user-7").build());
     MockCalmLensServerClient.BrowserUpload photo = MockCalmLensServerClient.BrowserUpload.of("me.png", PNG, "image/png").withOrigin("https://app.example");
 
@@ -860,9 +855,9 @@ class StatefulMockTest {
   @Test void aBrowserUploadThroughAnUploaderArrivesWithItsTokensRules() {
     MockCalmLensServerClient mock = new MockCalmLensServerClient(deterministic());
     Folder folder = mock.client().folders().create(FolderCreateParams.builder().setName("Avatars").build());
-    Site site = site(mock, "https://app.example");
+    mock.client().projects().updatePlatformSettings(ProjectPlatformSettingsUpdateParams.builder().setOrigins(List.of("https://app.example")).build());
     Uploader preset = mock.client().uploaders().ensure(List.of(UploaderParams.builder().setKey("avatars").setName("Avatars")
-        .setSiteId(site.getId()).setFolderId(folder.getId()).build())).getUploaders().get(0);
+        .setFolderId(folder.getId()).build())).getUploaders().get(0);
     String token = mock.client().uploadTokens().sign(UploadTokenSignParams.builder().setUploaderId(preset.getId()).setExternalId("avatar-1").setAuthorId("user-7").build()).getToken();
     MockCalmLensServerClient.BrowserUpload photo = MockCalmLensServerClient.BrowserUpload.of("me.png", PNG, "image/png").withOrigin("https://app.example");
 
@@ -872,14 +867,13 @@ class StatefulMockTest {
     assertEquals(Optional.of("avatar-1"), asset.getExternalId());
     assertEquals(Optional.of("user-7"), asset.getAuthorId());
     assertEquals(Optional.of(folder.getId()), asset.getFolderId());
-    assertEquals(Optional.of(site.getId()), asset.getSiteId());
     // The server sees it like any upload: stored and processed.
     assertEquals(asset.getId(), mock.client().assets().retrieveByExternalId("avatar-1").getId());
     Event uploaded = eventsAfter(mock, start).get(0);
     assertSame(EventType.ASSET_UPLOADED, uploaded.getType());
     assertEquals(asset.getId(), uploaded.getResource().orElseThrow().getId());
 
-    // Each token uploads one asset, a token uploader needs one, and only the site's pages may upload.
+    // Each token uploads one asset, a token uploader needs one, and only the project's pages may upload.
     assertEquals(ErrorCodes.UPLOAD_TOKEN_USED, assertThrows(ApiException.class, () -> mock.receiveBrowserUpload(preset.getId(), photo.withToken(token))).getCode());
     assertEquals(ErrorCodes.UPLOADER_TOKEN_REQUIRED, assertThrows(ApiException.class, () -> mock.receiveBrowserUpload(preset.getId(), photo)).getCode());
     String fresh = mock.client().uploadTokens().sign(UploadTokenSignParams.builder().setUploaderId(preset.getId()).build()).getToken();
@@ -897,10 +891,10 @@ class StatefulMockTest {
     assertEquals(Optional.empty(), mock.receiveBrowserUpload(preset.getId(), photo.withToken(fresh)).getExternalId());
   }
 
-  /** An uploader anyone may upload through takes a browser upload without a token, from any origin when its site lists none. */
+  /** An uploader anyone may upload through takes a browser upload without a token, from any origin when its project lists none. */
   @Test void aBrowserUploadNeedsNoTokenWhenAnyoneMayUpload() {
     MockCalmLensServerClient mock = new MockCalmLensServerClient(deterministic());
-    Uploader preset = mock.client().uploaders().ensure(List.of(uploader(mock, "open", "Open")
+    Uploader preset = mock.client().uploaders().ensure(List.of(uploader("open", "Open")
         .setAccess(UploaderAccess.ANYONE).setDailyUploadLimit(100).build())).getUploaders().get(0);
     Asset asset = mock.receiveBrowserUpload(preset.getId(), MockCalmLensServerClient.BrowserUpload.of("me.png", PNG, "image/png").withOrigin("https://anywhere.example"));
     assertEquals(Optional.of(preset.getId()), asset.getUploaderId());
@@ -912,7 +906,7 @@ class StatefulMockTest {
     MockCalmLensServerClient mock = new MockCalmLensServerClient(deterministic());
     Folder folder = mock.client().folders().create(FolderCreateParams.builder().setName("Own").build());
     Uploader preset = mock.client().uploaders().ensure(List.of(
-        uploader(mock, "plain", "Plain").build())).getUploaders().get(0);
+        uploader("plain", "Plain").build())).getUploaders().get(0);
     Asset asset = mock.client().assets().create(kept("own.png").setUploaderId(preset.getId()).setFolderId(folder.getId()).build());
     assertEquals(Optional.of(folder.getId()), asset.getFolderId());
     assertSame(Visibility.PRIVATE, asset.getVisibility());
@@ -922,97 +916,50 @@ class StatefulMockTest {
     long mib = 1 << 20;
     MockCalmLensServerClient mock = new MockCalmLensServerClient(builder().partSizeBytes(5 * mib), deterministic());
     Uploader preset = mock.client().uploaders().ensure(List.of(
-        uploader(mock, "small", "Small").setMaxSizeInBytes(6 * mib).build())).getUploaders().get(0);
+        uploader("small", "Small").setMaxSizeInBytes(6 * mib).build())).getUploaders().get(0);
     ApiException refused = assertThrows(ApiException.class, () -> mock.client().assets().create(
         AssetCreateParams.builder().setName("clip.mp4").setContent(Content.bytes(new byte[(int) (11 * mib)], "video/mp4")).setUploaderId(preset.getId()).build()));
     assertEquals(ErrorCodes.UPLOAD_TOO_LARGE, refused.getCode());
     assertEquals("uploader", refused.getDetails().get("source"));
   }
 
-  /** A browser upload goes into its uploader's folder, else its site's default folder, and records the site. */
-  @Test void aBrowserUploadGoesIntoItsSitesDefaultFolder() {
+  /** A browser upload goes into its uploader's folder, else its project's default folder, when no folder is specified. */
+  @Test void aBrowserUploadGoesIntoItsProjectsDefaultFolder() {
     MockCalmLensServerClient mock = new MockCalmLensServerClient(deterministic());
     Folder inbox = mock.client().folders().create(FolderCreateParams.builder().setName("Inbox").build());
     Folder avatars = mock.client().folders().create(FolderCreateParams.builder().setName("Avatars").build());
-    Site site = mock.client().sites().create(SiteCreateParams.builder().setName("App").setOrigins(List.of()).setDefaultFolderId(inbox.getId()).build());
-    assertEquals(Optional.of(inbox.getId()), site.getDefaultFolderId());
+    ProjectPlatformSettings settings = mock.client().projects().updatePlatformSettings(ProjectPlatformSettingsUpdateParams.builder().setDefaultFolderId(inbox.getId()).build());
+    assertEquals(Optional.of(inbox.getId()), settings.getDefaultFolderId());
     List<Uploader> uploaders = mock.client().uploaders().ensure(List.of(
-        UploaderParams.builder().setKey("open").setName("Open").setSiteId(site.getId()).setAccess(UploaderAccess.ANYONE).setDailyUploadLimit(10).build(),
-        UploaderParams.builder().setKey("avatars").setName("Avatars").setSiteId(site.getId()).setAccess(UploaderAccess.ANYONE).setDailyUploadLimit(10)
+        UploaderParams.builder().setKey("open").setName("Open").setAccess(UploaderAccess.ANYONE).setDailyUploadLimit(10).build(),
+        UploaderParams.builder().setKey("avatars").setName("Avatars").setAccess(UploaderAccess.ANYONE).setDailyUploadLimit(10)
             .setFolderId(avatars.getId()).build())).getUploaders();
     MockCalmLensServerClient.BrowserUpload photo = MockCalmLensServerClient.BrowserUpload.of("me.png", PNG, "image/png");
     Asset intoInbox = mock.receiveBrowserUpload(uploaders.get(0).getId(), photo);
     assertEquals(Optional.of(inbox.getId()), intoInbox.getFolderId());
-    assertEquals(Optional.of(site.getId()), intoInbox.getSiteId());
     assertEquals(Optional.of(avatars.getId()), mock.receiveBrowserUpload(uploaders.get(1).getId(), photo).getFolderId());
 
-    // Cleared, the site's uploads go to the project's root.
-    Site cleared = mock.client().sites().update(site.getId(), SiteUpdateParams.builder().clearDefaultFolderId().build());
+    // Cleared, the project's uploads go to the project's root.
+    ProjectPlatformSettings cleared = mock.client().projects().updatePlatformSettings(ProjectPlatformSettingsUpdateParams.builder().clearDefaultFolderId().build());
     assertEquals(Optional.empty(), cleared.getDefaultFolderId());
     assertEquals(Optional.empty(), mock.receiveBrowserUpload(uploaders.get(0).getId(), photo).getFolderId());
-    assertEquals(ErrorCodes.FOLDER_NOT_FOUND, assertThrows(ApiException.class, () -> mock.client().sites().update(site.getId(),
-        SiteUpdateParams.builder().setDefaultFolderId("fldr_7Wb3Xm9Rk2Lq4Vt8Np6C").build())).getCode());
+    assertEquals(ErrorCodes.FOLDER_NOT_FOUND, assertThrows(ApiException.class, () -> mock.client().projects().updatePlatformSettings(
+        ProjectPlatformSettingsUpdateParams.builder().setDefaultFolderId("fldr_7Wb3Xm9Rk2Lq4Vt8Np6C").build())).getCode());
   }
 
-  /** Assets record their site and uploader, and list by them, through assets and the site alike. */
-  @Test void assetsListBySiteAndUploader() {
+  @Test void assetsListByUploader() {
     MockCalmLensServerClient mock = new MockCalmLensServerClient(deterministic());
-    Site site = site(mock), other = site(mock);
     Uploader uploader = mock.client().uploaders().ensure(List.of(UploaderParams.builder().setKey("photos").setName("Photos")
-        .setSiteId(site.getId()).build())).getUploaders().get(0);
+        .build())).getUploaders().get(0);
     Asset through = mock.client().assets().create(kept("through.png").setUploaderId(uploader.getId()).build());
-    Asset named = mock.client().assets().create(kept("named.png").setSiteId(site.getId()).build());
-    Asset elsewhere = mock.client().assets().create(kept("elsewhere.png").setSiteId(other.getId()).build());
+    Asset named = mock.client().assets().create(kept("named.png").build());
     mock.client().assets().create(kept("none.png").build());
-    assertEquals(Optional.of(site.getId()), through.getSiteId());
     assertEquals(Optional.of(uploader.getId()), through.getUploaderId());
-    assertEquals(Optional.of(site.getId()), named.getSiteId());
     assertEquals(Optional.empty(), named.getUploaderId());
 
-    assertEquals(List.of(named.getId(), through.getId()), mock.client().sites().listAssets(site.getId()).getItems().stream().map(Asset::getId).toList());
-    assertEquals(List.of(elsewhere.getId()), mock.client().assets().list(AssetListParams.builder().setSiteId(other.getId()).build())
-        .getItems().stream().map(Asset::getId).toList());
-    assertEquals(List.of(through.getId()), mock.client().sites().listAssets(site.getId(), SiteAssetListParams.builder().setUploaderId(uploader.getId()).build())
-        .getItems().stream().map(Asset::getId).toList());
     assertEquals(List.of(through.getId()), mock.client().assets().list(AssetListParams.builder().setUploaderId(uploader.getId()).build())
         .getItems().stream().map(Asset::getId).toList());
 
-    // An upload through an uploader takes its site; a server upload names one of the project's.
-    assertEquals(ErrorCodes.UPLOADER_FIELD_NOT_ALLOWED, assertThrows(ApiException.class, () -> mock.client().assets().create(
-        kept("moved.png").setUploaderId(uploader.getId()).setSiteId(other.getId()).build())).getCode());
-    assertEquals(ErrorCodes.SITE_NOT_FOUND, assertThrows(ApiException.class, () -> mock.client().assets().create(
-        kept("lost.png").setSiteId("site_7Wb3Xm9Rk2Lq4Vt8Np6C").build())).getCode());
-    assertEquals(ErrorCodes.SITE_NOT_FOUND, assertThrows(ApiException.class,
-        () -> mock.client().sites().listAssets("site_7Wb3Xm9Rk2Lq4Vt8Np6C")).getCode());
-  }
-
-  /** A site's authors carry their activity on that site, while their status and strikes stay project-wide. */
-  @Test void authorsListBySiteWithTheirSiteActivity() {
-    MockCalmLensServerClient mock = new MockCalmLensServerClient(deterministic());
-    Site site = site(mock), other = site(mock);
-    Asset first = mock.client().assets().create(kept("a.png").setAuthorId("user-1").setSiteId(site.getId()).build());
-    mock.completeProcessing(first.getId(), MockDecision.of("blocked"));
-    Asset second = mock.client().assets().create(kept("b.png").setAuthorId("user-1").setSiteId(site.getId()).build());
-    mock.completeProcessing(second.getId(), MockDecision.of("allowed"));
-    Asset elsewhere = mock.client().assets().create(kept("c.png").setAuthorId("user-1").setSiteId(other.getId()).build());
-    mock.completeProcessing(elsewhere.getId(), MockDecision.of("blocked"));
-    mock.completeProcessing(mock.client().assets().create(kept("d.png").setAuthorId("user-2").setSiteId(other.getId()).build()).getId(), MockDecision.of("allowed"));
-
-    List<Author> authors = mock.client().sites().listAuthors(site.getId()).getItems();
-    assertEquals(List.of("user-1"), authors.stream().map(Author::getAuthorId).toList());
-    Author author = authors.get(0);
-    assertEquals(2, author.getStrikes());
-    AuthorSiteActivity activity = author.getSite().orElseThrow();
-    assertEquals(site.getId(), activity.getSiteId());
-    assertEquals(1, activity.getStrikes());
-    assertEquals(first.getCreatedAt(), activity.getFirstSeenAt());
-    assertEquals(second.getCreatedAt(), activity.getLastSeenAt());
-
-    List<Author> onOther = mock.client().authors().list(AuthorListParams.builder().setSiteId(other.getId()).setSort("-strikes").build()).getItems();
-    assertEquals(List.of("user-1", "user-2"), onOther.stream().map(Author::getAuthorId).toList());
-    assertEquals(1, onOther.get(0).getSite().orElseThrow().getStrikes());
-    // Without a site, authors carry no site activity.
-    assertEquals(Optional.empty(), mock.client().authors().list().getItems().get(0).getSite());
   }
 
   /**
@@ -1021,24 +968,23 @@ class StatefulMockTest {
    */
   @Test void readersAreAuthorsWithProfiles() throws Exception {
     MockCalmLensServerClient mock = new MockCalmLensServerClient(deterministic());
-    Site site = site(mock);
     java.time.Instant postedAt = java.time.Instant.ofEpochMilli(1_600_000_000_000L);
     CommentImportLineParams.Builder line = CommentImportLineParams.builder().setThread(CommentImportThreadParams.builder().setKey("post-1").setUrl("https://example.com/post-1").build())
         .setAuthor(CommentImportAuthorParams.builder().setId("user-7").setName("Ada").setEmail("ada@example.com").build());
-    mock.client().sites().importComments(site.getId(), CommentImportParams.builder().setComments(List.of(
+    mock.client().projects().importComments(CommentImportParams.builder().setComments(List.of(
         line.setId("c1").setBody("First").setCreatedAt(postedAt).build(),
         line.setId("c2").setBody("Second").setCreatedAt(postedAt.plusSeconds(60)).build())).build());
-    Comment comment = mock.client().comments().list(site.getId()).getItems().get(0);
+    Comment comment = mock.client().comments().list().getItems().get(0);
     String authorId = comment.getAuthor().getId();
-    assertEquals(List.of("Second", "First"), mock.client().comments().list(site.getId(), CommentListParams.builder().setAuthorId(authorId).build()).getItems().stream().map(Comment::getBody).toList());
-    assertEquals(List.of(), mock.client().comments().list(site.getId(), CommentListParams.builder().setAuthorId("cmtr_00000000000000000099").build()).getItems());
+    assertEquals(List.of("Second", "First"), mock.client().comments().list(CommentListParams.builder().setAuthorId(authorId).build()).getItems().stream().map(Comment::getBody).toList());
+    assertEquals(List.of(), mock.client().comments().list(CommentListParams.builder().setAuthorId("cmtr_00000000000000000099").build()).getItems());
 
     Author author = mock.client().authors().retrieve(authorId);
     AuthorProfile profile = author.getProfile().orElseThrow();
-    assertEquals(List.of(site.getId(), Optional.of("user-7"), "Ada", Optional.of("ada@example.com"), 2, postedAt, Optional.empty()),
-        List.of(profile.getSiteId(), profile.getExternalId(), profile.getName(), profile.getEmail(), profile.getPublishedComments(), profile.getCreatedAt(), profile.getAvatar()));
+    assertEquals(List.of(mock.client().getProjectId(), Optional.of("user-7"), "Ada", Optional.of("ada@example.com"), 2, postedAt, Optional.empty()),
+        List.of(profile.getProjectId(), profile.getExternalId(), profile.getName(), profile.getEmail(), profile.getPublishedComments(), profile.getCreatedAt(), profile.getAvatar()));
     assertEquals(postedAt, author.getFirstSeenAt());
-    assertEquals(List.of(authorId), mock.client().sites().listAuthors(site.getId()).getItems().stream().map(Author::getAuthorId).toList());
+    assertEquals(List.of(authorId), mock.client().authors().list().getItems().stream().map(Author::getAuthorId).toList());
 
     AuthorExport export = mock.client().async().authors().export(authorId).get();
     assertEquals(authorId, export.getAuthor().getAuthorId());
@@ -1049,7 +995,7 @@ class StatefulMockTest {
 
     mock.client().authors().delete(authorId);
     assertEquals(ErrorCodes.AUTHOR_NOT_FOUND, assertThrows(CalmLensException.class, () -> mock.client().authors().export(authorId)).getCode());
-    for (Comment erased : mock.client().comments().list(site.getId()).getItems())
+    for (Comment erased : mock.client().comments().list().getItems())
       assertEquals(List.of(CommentStatus.DELETED, ""), List.of(erased.getStatus(), erased.getBody()));
   }
 
@@ -1059,20 +1005,19 @@ class StatefulMockTest {
    */
   @Test void importedGuestsAreReadersByEmail() throws Exception {
     MockCalmLensServerClient mock = new MockCalmLensServerClient(deterministic());
-    Site site = site(mock);
     CommentImportLineParams.Builder line = CommentImportLineParams.builder().setId("c1").setBody("Hi")
         .setThread(CommentImportThreadParams.builder().setKey("post-1").build()).setCreatedAt(java.time.Instant.ofEpochMilli(1_600_000_000_000L));
-    mock.client().sites().importComments(site.getId(), CommentImportParams.builder().setComments(List.of(
+    mock.client().projects().importComments(CommentImportParams.builder().setComments(List.of(
         line.setAuthor(CommentImportAuthorParams.builder().setName("Guest").setEmail("Guest@Example.com").build()).build())).build());
     String expected = "email:" + java.util.HexFormat.of().formatHex(
         java.security.MessageDigest.getInstance("SHA-256").digest("guest@example.com".getBytes(java.nio.charset.StandardCharsets.UTF_8)));
     mock.withStorage(storage -> assertEquals(List.of(expected),
         storage.commenters.values().stream().map(commenter -> commenter.get("subject").getAsString()).toList()));
-    String authorId = mock.client().comments().list(site.getId()).getItems().get(0).getAuthor().getId();
+    String authorId = mock.client().comments().list().getItems().get(0).getAuthor().getId();
     AuthorProfile profile = mock.client().authors().retrieve(authorId).getProfile().orElseThrow();
     assertEquals(List.of(Optional.empty(), Optional.of("guest@example.com")), List.of(profile.getExternalId(), profile.getEmail()));
 
-    CalmLensException refused = assertThrows(CalmLensException.class, () -> mock.client().sites().importComments(site.getId(), CommentImportParams.builder()
+    CalmLensException refused = assertThrows(CalmLensException.class, () -> mock.client().projects().importComments(CommentImportParams.builder()
         .setComments(List.of(line.setId("c2").setAuthor(CommentImportAuthorParams.builder().setName("Nobody").build()).build())).build()));
     assertEquals(ErrorCodes.VALIDATION_INVALID_REQUEST, refused.getCode());
     assertEquals(List.of(List.of("comments.0.author.id", "validation/invalid-value")), ((List<?>) refused.getDetails().get("issues")).stream()
@@ -1139,14 +1084,14 @@ class StatefulMockTest {
     assertEquals(List.of("beach"), mock.client().assets().retrieve(asset.getId()).getAutoTags());
   }
 
-  /** Sites start with attachments off and no uploader, and imported comments validate up to four attachment URLs. */
-  @Test void commentAttachmentsAreValidatedOnImportAndDefaultOffOnSites() throws Exception {
+  /** Projects start with attachments off and no attachment uploader, and imported comments validate up to four attachment URLs. */
+  @Test void commentAttachmentsAreValidatedOnImportAndDefaultOffOnProjects() throws Exception {
     MockCalmLensServerClient mock = new MockCalmLensServerClient(deterministic());
-    Site site = site(mock);
-    assertEquals(Optional.empty(), site.getAttachmentUploaderId());
-    assertFalse(site.getComments().getAttachments());
+    ProjectPlatformSettings settings = mock.client().projects().getPlatformSettings();
+    assertEquals(Optional.empty(), settings.getAttachmentUploaderId());
+    assertFalse(settings.getComments().getAttachments());
 
-    Site enabled = mock.client().sites().update(site.getId(), SiteUpdateParams.builder()
+    ProjectPlatformSettings enabled = mock.client().projects().updatePlatformSettings(ProjectPlatformSettingsUpdateParams.builder()
         .setComments(CommentSettingsParams.builder().setAttachments(true).build()).build());
     assertTrue(enabled.getComments().getAttachments());
     assertEquals(Optional.empty(), enabled.getAttachmentUploaderId());
@@ -1157,13 +1102,13 @@ class StatefulMockTest {
         .setAuthor(CommentImportAuthorParams.builder().setId("user-1").setName("Ada").build())
         .setBody("With photo")
         .setCreatedAt(postedAt);
-    CommentImportResult result = mock.client().sites().importComments(site.getId(), CommentImportParams.builder()
+    CommentImportResult result = mock.client().projects().importComments(CommentImportParams.builder()
         .setComments(List.of(baseLine.setId("c1")
             .setAttachments(List.of(CommentImportAttachmentParams.of("https://example.com/photo.jpg"))).build()))
         .build());
     assertEquals(1, result.getImported());
 
-    Comment comment = mock.client().comments().list(site.getId()).getItems().get(0);
+    Comment comment = mock.client().comments().list().getItems().get(0);
     assertEquals(List.of(), comment.getAttachments());
     assertEquals(List.of(), mock.client().authors().export(comment.getAuthor().getId()).getComments().get(0).getAttachments());
 
@@ -1174,11 +1119,11 @@ class StatefulMockTest {
         CommentImportAttachmentParams.of("https://example.com/3.jpg"),
         CommentImportAttachmentParams.of("https://example.com/4.jpg"),
         CommentImportAttachmentParams.of("https://example.com/5.jpg"));
-    ApiException tooMany = assertThrows(ApiException.class, () -> mock.client().sites().importComments(site.getId(),
+    ApiException tooMany = assertThrows(ApiException.class, () -> mock.client().projects().importComments(
         CommentImportParams.builder().setComments(List.of(baseLine.setId("c2").setAttachments(five).build())).build()));
     assertIssue(JsonParser.parseString(tooMany.getBody().orElseThrow()).getAsJsonObject(), "comments.0.attachments", "validation/too-big");
 
-    ApiException badUrl = assertThrows(ApiException.class, () -> mock.client().sites().importComments(site.getId(),
+    ApiException badUrl = assertThrows(ApiException.class, () -> mock.client().projects().importComments(
         CommentImportParams.builder().setComments(List.of(baseLine.setId("c3")
             .setAttachments(List.of(CommentImportAttachmentParams.of("ftp://example.com/a.jpg"))).build())).build()));
     assertIssue(JsonParser.parseString(badUrl.getBody().orElseThrow()).getAsJsonObject(), "comments.0.attachments.0.url", "validation/invalid-format");

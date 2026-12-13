@@ -168,7 +168,7 @@ public fun CalmLensUploader(
   androidx.compose.runtime.LaunchedEffect(client) {
     theme = withContext(Dispatchers.IO) { runCatching { client.getTheme() }.getOrNull() }
   }
-  SiteStyle(theme) {
+  ProjectStyle(theme) {
     val style = LocalCalmLensStyle.current
     Column(modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
       if (humanCheck == null) HumanCheckHost(webCheck)

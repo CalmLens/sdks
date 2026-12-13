@@ -42,7 +42,7 @@ public enum EventType implements ApiEnum {
   COMMENT_FEATURED("comment.featured"),
   COMMENT_THREAD_CLOSED("comment-thread.closed"),
   COMMENT_THREAD_REOPENED("comment-thread.reopened"),
-  COMMENT_SITE_IMPORT_COMPLETED("comment-site.import-completed"),
+  COMMENT_IMPORT_COMPLETED("comment.import-completed"),
   API_KEY_CREATED("api-key.created"),
   API_KEY_DELETED("api-key.deleted"),
   API_KEY_REVOKED("api-key.revoked"),

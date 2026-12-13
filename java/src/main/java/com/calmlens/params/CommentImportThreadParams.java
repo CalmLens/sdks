@@ -7,20 +7,25 @@ import org.jspecify.annotations.Nullable;
 /** The thread of a comment to import, found by its key or created. */
 public final class CommentImportThreadParams extends ApiParams {
   @Required private final @Nullable String key;
+  private final @Nullable String namespace;
   private final @Nullable Patch<String> url;
   private final @Nullable Patch<String> title;
 
   private CommentImportThreadParams(Builder builder) {
     super(builder);
     this.key = builder.key;
+    this.namespace = builder.namespace;
     this.url = builder.url;
     this.title = builder.title;
   }
 
+  /** @return the thread namespace, empty when unset */
+  public java.util.Optional<String> getNamespace() { return java.util.Optional.ofNullable(namespace); }
+
   /** @return a builder with nothing set */
   public static Builder builder() { return new Builder(); }
 
-  /** @return the page's key, unique on the site; empty when unset */
+  /** @return the page's key, unique within a namespace; empty when unset */
   public java.util.Optional<String> getKey() { return java.util.Optional.ofNullable(key); }
 
   /** @return the page's URL, kept when the thread has none: empty when unset or cleared; a cleared option is sent as null (see {@link #isCleared(String)}) */
@@ -41,13 +46,17 @@ public final class CommentImportThreadParams extends ApiParams {
   /** Builds {@link CommentImportThreadParams}. */
   public static final class Builder extends ApiParams.Builder<Builder> {
     private @Nullable String key;
+    private @Nullable String namespace;
     private @Nullable Patch<String> url;
     private @Nullable Patch<String> title;
 
     private Builder() {}
 
+    /** @param value the thread namespace @return this builder */
+    public Builder setNamespace(@Nullable String value) { this.namespace = value; return this; }
+
     /**
-     * @param value the page's key, unique on the site
+     * @param value the page's key, unique within a namespace
      * @return this builder
      */
     public Builder setKey(@Nullable String value) { this.key = value; return this; }

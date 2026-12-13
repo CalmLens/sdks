@@ -13,6 +13,7 @@ import java.util.Optional;
 public final class ExportedComment extends CalmLensObject {
   @Required private String id;
   @Required private String threadKey;
+  @Required private String threadNamespace;
   private String threadUrl;
   private String parentId;
   @Required private String body;
@@ -28,6 +29,9 @@ public final class ExportedComment extends CalmLensObject {
 
   /** @return the key of the comment's thread */
   public String getThreadKey() { return required(threadKey, "threadKey"); }
+
+  /** @return the thread namespace */
+  public String getThreadNamespace() { return required(threadNamespace, "threadNamespace"); }
 
   /** @return the thread's page URL; empty when none is known */
   public Optional<String> getThreadUrl() { return Optional.ofNullable(threadUrl); }

@@ -23,7 +23,6 @@ public final class AssetCreateBundleParams extends ApiParams {
   private final @Nullable String externalUrl;
   private final @Nullable Patch<String> folderId;
   private final @Nullable String uploaderId;
-  private final @Nullable String siteId;
 
   private AssetCreateBundleParams(Builder builder) {
     super(builder);
@@ -39,7 +38,6 @@ public final class AssetCreateBundleParams extends ApiParams {
     this.externalUrl = builder.externalUrl;
     this.folderId = builder.folderId;
     this.uploaderId = builder.uploaderId;
-    this.siteId = builder.siteId;
   }
 
   /** @return a builder with nothing set */
@@ -81,9 +79,6 @@ public final class AssetCreateBundleParams extends ApiParams {
   /** @return the uploader to apply; empty when unset */
   public java.util.Optional<String> getUploaderId() { return java.util.Optional.ofNullable(uploaderId); }
 
-  /** @return the site the content came from; empty when unset */
-  public java.util.Optional<String> getSiteId() { return java.util.Optional.ofNullable(siteId); }
-
   /**
    * @param name an option's API name
    * @return whether the option is cleared: sent as null
@@ -104,7 +99,6 @@ public final class AssetCreateBundleParams extends ApiParams {
     private @Nullable String externalUrl;
     private @Nullable Patch<String> folderId;
     private @Nullable String uploaderId;
-    private @Nullable String siteId;
 
     private Builder() {}
 
@@ -186,12 +180,6 @@ public final class AssetCreateBundleParams extends ApiParams {
      * @return this builder
      */
     public Builder setUploaderId(@Nullable String value) { this.uploaderId = value; return this; }
-
-    /**
-     * @param value the site the content came from; null unsets it
-     * @return this builder
-     */
-    public Builder setSiteId(@Nullable String value) { this.siteId = value; return this; }
 
     /**
      * @return the params

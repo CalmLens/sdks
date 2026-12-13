@@ -4,7 +4,7 @@ import com.calmlens.internal.Patch;
 import com.calmlens.internal.Required;
 import org.jspecify.annotations.Nullable;
 
-/** The author of a comment to import, found by their ID or email address or created as the site's commenter. */
+/** The author of a comment to import, found by their ID or email address or created as the project's commenter. */
 public final class CommentImportAuthorParams extends ApiParams {
   private final @Nullable String id;
   @Required private final @Nullable String name;
@@ -20,7 +20,7 @@ public final class CommentImportAuthorParams extends ApiParams {
   /** @return a builder with nothing set */
   public static Builder builder() { return new Builder(); }
 
-  /** @return the author's user ID on your site, the {@code user.id} your commenter tokens give: their comments then belong to the reader who signs in with that account. Leave it out for a guest with an email address, whose comments then belong to the reader who signs in with that address by email code; empty when unset */
+  /** @return the author's user ID on your project, the {@code user.id} your commenter tokens give: their comments then belong to the reader who signs in with that account. Leave it out for a guest with an email address, whose comments then belong to the reader who signs in with that address by email code; empty when unset */
   public java.util.Optional<String> getId() { return java.util.Optional.ofNullable(id); }
 
   /** @return the name readers see, up to 64 characters once trimmed; empty when unset */
@@ -46,7 +46,7 @@ public final class CommentImportAuthorParams extends ApiParams {
     private Builder() {}
 
     /**
-     * @param value the author's user ID on your site, the {@code user.id} your commenter tokens give: their comments then belong to the reader who signs in with that account. Leave it out for a guest with an email address, whose comments then belong to the reader who signs in with that address by email code; 1 to 256 characters, null unsets it
+     * @param value the author's user ID on your project, the {@code user.id} your commenter tokens give: their comments then belong to the reader who signs in with that account. Leave it out for a guest with an email address, whose comments then belong to the reader who signs in with that address by email code; 1 to 256 characters, null unsets it
      * @return this builder
      */
     public Builder setId(@Nullable String value) { this.id = value; return this; }

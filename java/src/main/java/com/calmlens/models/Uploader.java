@@ -13,7 +13,6 @@ import java.util.Optional;
 public final class Uploader extends CalmLensObject {
   @Required private String id;
   @Required private String projectId;
-  @Required private String siteId;
   private String createdByUserId;
   @Required private String key;
   @Required private Integer revision;
@@ -40,9 +39,6 @@ public final class Uploader extends CalmLensObject {
   /** @return project it belongs to */
   public String getProjectId() { return required(projectId, "projectId"); }
 
-  /** @return the site it belongs to: browser uploads are accepted only from the site's origins, and their assets record the site */
-  public String getSiteId() { return required(siteId, "siteId"); }
-
   /** @return who created it; empty when the API sends none */
   public Optional<String> getCreatedByUserId() { return Optional.ofNullable(createdByUserId); }
 
@@ -67,7 +63,7 @@ public final class Uploader extends CalmLensObject {
   /** @return largest upload it accepts for the standard limits; empty when the API sends none */
   public Optional<Long> getMaxSizeInBytes() { return Optional.ofNullable(maxSizeInBytes); }
 
-  /** @return folder uploads go into; empty uses the site's default folder, or the project's root without one */
+  /** @return folder uploads go into; empty uses the project's default folder, or the project's root without one */
   public Optional<String> getFolderId() { return Optional.ofNullable(folderId); }
 
   /** @return moderation policy for its uploads for the project's policy; empty when the API sends none */

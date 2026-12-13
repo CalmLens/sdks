@@ -194,7 +194,7 @@ public final class CalmLensServerClient implements AutoCloseable {
   private final TextService text = new TextService();
   private final FolderService folders = new FolderService();
   private final AuthorService authors = new AuthorService();
-  private final SiteService sites = new SiteService();
+  private final ProjectService projects = new ProjectService();
   private final CustomDomainService domains = new CustomDomainService();
   private final CommentThreadService commentThreads = new CommentThreadService();
   private final CommentService comments = new CommentService();
@@ -217,13 +217,13 @@ public final class CalmLensServerClient implements AutoCloseable {
   public FolderService folders() { return folders; }
   /** @return the project's authors: each {@code authorId} its uploads name, and each reader of hosted Comments, with strikes and a status */
   public AuthorService authors() { return authors; }
-  /** @return the project's sites: the websites and apps it serves, with their CalmLens Comments settings */
-  public SiteService sites() { return sites; }
+  /** @return platform settings, picker tokens and imports */
+  public ProjectService projects() { return projects; }
   /** @return the project's custom domains: hostnames of your own that serve its assets */
   public CustomDomainService domains() { return domains; }
-  /** @return a site's comment threads */
+  /** @return a project's comment threads */
   public CommentThreadService commentThreads() { return commentThreads; }
-  /** @return a site's comments, in any status, for moderators */
+  /** @return a project's comments, in any status, for moderators */
   public CommentService comments() { return comments; }
   /** @return commenter token signing for CalmLens Comments, done locally */
   public CommenterTokenService commenterTokens() { return commenterTokens; }
@@ -327,8 +327,8 @@ public final class CalmLensServerClient implements AutoCloseable {
         return CalmLensServerClient.signUploadToken(apiKey, params, now, nonce);
       }
 
-      @Override public SignedCommenterToken signCommenterToken(String apiKey, CommenterTokenSignParams params, long now) {
-        return CalmLensServerClient.signCommenterToken(apiKey, params, now);
+      @Override public SignedCommenterToken signCommenterToken(String apiKey, String projectId, CommenterTokenSignParams params, long now) {
+        return CalmLensServerClient.signCommenterToken(apiKey, projectId, params, now);
       }
 
       @Override public String apiKey(CalmLensServerClient client) { return client.apiKey; }
@@ -2066,10 +2066,9 @@ public final class CalmLensServerClient implements AutoCloseable {
    * JSON.stringify} writes them, which the API verifies byte for byte. An empty avatar URL or email
    * is left out.
    */
-  static SignedCommenterToken signCommenterToken(String apiKey, @Nullable CommenterTokenSignParams options, long now) {
+  static SignedCommenterToken signCommenterToken(String apiKey, String projectId, @Nullable CommenterTokenSignParams options, long now) {
     if (options == null) throw argument("Params are required");
-    String siteId = options.getSiteId().orElse(null);
-    if (siteId == null || siteId.isEmpty()) throw argument("siteId is required");
+    if (projectId == null || projectId.isEmpty()) throw argument("projectId is required");
     CommenterTokenUser user = options.getUser().orElse(null);
     if (user == null) throw argument("user is required");
     String userId = user.getId().orElse(null);
@@ -2085,7 +2084,7 @@ public final class CalmLensServerClient implements AutoCloseable {
     if (email != null && (email.length() > 320 || !email.matches("[^\\s@]+@[^\\s@]+")))
       throw argument("user.email must be an email address");
     long expiresAt = now + ttl * 1000L;
-    String claims = "{\"v\":1,\"s\":" + jsonString(siteId) + ",\"k\":" + jsonString(uploadTokenKeyPrefix(apiKey)) + ",\"e\":" + expiresAt
+    String claims = "{\"v\":1,\"p\":" + jsonString(projectId) + ",\"k\":" + jsonString(uploadTokenKeyPrefix(apiKey)) + ",\"e\":" + expiresAt
         + ",\"u\":" + jsonString(userId) + ",\"n\":" + jsonString(name) + (avatarUrl == null ? "" : ",\"a\":" + jsonString(avatarUrl))
         + (email == null ? "" : ",\"m\":" + jsonString(email)) + "}";
     String body = Base64.getUrlEncoder().withoutPadding().encodeToString(claims.getBytes(StandardCharsets.UTF_8));
@@ -2489,7 +2488,6 @@ public final class CalmLensServerClient implements AutoCloseable {
           .setExternalUrl(params.getExternalUrl().orElse(null))
           .setFolderId(params.getFolderId().orElse(null))
           .setUploaderId(params.getUploaderId().orElse(null))
-          .setSiteId(params.getSiteId().orElse(null))
           .putAllExtraParam(params.getExtraParams());
       if (params.isCleared("folderId")) bundle.clearFolderId();
       Asset created = c.with(null, "assets.create").submit(bundle.build(), false, key == null ? null : key + ":bundle");
@@ -2784,7 +2782,7 @@ public final class CalmLensServerClient implements AutoCloseable {
     /** @param assetId the asset to find others like @return up to 10 assets like it, by what the content shows or says */
     public SimilarAssets findSimilar(String assetId) { return findSimilar(assetId, null, null); }
 
-    /** @param assetId the asset to find others like @param params the mode, site and how many, or null @return the closest assets, closest first */
+    /** @param assetId the asset to find others like @param params the mode and how many, or null @return the closest assets, closest first */
     public SimilarAssets findSimilar(String assetId, @Nullable AssetFindSimilarParams params) { return findSimilar(assetId, params, null); }
 
     /**
@@ -2792,7 +2790,7 @@ public final class CalmLensServerClient implements AutoCloseable {
      * images that are the same picture, resized, recompressed or lightly edited ({@code duplicates}).
      *
      * @param assetId the asset to find others like
-     * @param params the mode, site and how many, or null
+     * @param params the mode and how many, or null
      * @param requestOptions deadlines, retries and headers for this call
      * @return the closest assets, closest first, and whether the asset could be compared
      */
@@ -3083,7 +3081,7 @@ public final class CalmLensServerClient implements AutoCloseable {
     /** @return the first page of the project's authors, most recently seen first */
     public AuthorPage list() { return list(null, null); }
 
-    /** @param params cursor, page size, status, sort, site and the externalId and email filters, or null @return one page of the project's authors, most recently seen first unless {@code sort} says otherwise */
+    /** @param params cursor, page size, status, sort and the externalId and email filters, or null @return one page of the project's authors, most recently seen first unless {@code sort} says otherwise */
     public AuthorPage list(@Nullable AuthorListParams params) { return list(params, null); }
 
     /**
@@ -3213,7 +3211,7 @@ public final class CalmLensServerClient implements AutoCloseable {
     }
 
     /**
-     * Turns a reader's reply emails on or off, such as from your site's own notification settings.
+     * Turns a reader's reply emails on or off, such as from your project's own notification settings.
      * Turn them on only with the reader's consent. Only readers of hosted Comments have a profile;
      * another author is {@code author/not-found}.
      *
@@ -3238,7 +3236,7 @@ public final class CalmLensServerClient implements AutoCloseable {
     }
 
     /**
-     * Signs a reader of hosted Comments out everywhere, such as when they sign out of your site or
+     * Signs a reader of hosted Comments out everywhere, such as when they sign out of your project or
      * their account is suspended: every comments session they hold ends at once, and they can sign
      * in again. An author who isn't a reader has no sessions, so nothing changes.
      *
@@ -3247,7 +3245,7 @@ public final class CalmLensServerClient implements AutoCloseable {
     public void endSessions(String authorId) { endSessions(authorId, null); }
 
     /**
-     * Signs a reader of hosted Comments out everywhere, such as when they sign out of your site or
+     * Signs a reader of hosted Comments out everywhere, such as when they sign out of your project or
      * their account is suspended: every comments session they hold ends at once, and they can sign
      * in again. An author who isn't a reader has no sessions, so nothing changes.
      *
@@ -3261,212 +3259,73 @@ public final class CalmLensServerClient implements AutoCloseable {
   }
 
   /**
-   * Sites: the websites and apps the project serves to its visitors, each with the origins its pages load from and its CalmLens Comments settings. Reached through {@link CalmLensServerClient#sites()}.
+   * Project platform settings, media picker tokens and comment imports.
    */
-  public final class SiteService {
-    private SiteService() {}
+  public final class ProjectService {
+    private ProjectService() {}
 
-    /** @return the first page of the project's sites, newest first */
-    public SitePage list() { return list(null, null); }
+    /** @return the current project platform settings */
+    public ProjectPlatformSettings getPlatformSettings() { return getPlatformSettings(null); }
 
-    /** @param params cursor and page size, or null @return one page of the project's sites, newest first */
-    public SitePage list(@Nullable SiteListParams params) { return list(params, null); }
-
-    /**
-     * @param params cursor and page size, or null
-     * @param requestOptions deadlines, retries and headers for this call
-     * @return one page of the project's sites, newest first
-     */
-    public SitePage list(@Nullable SiteListParams params, @Nullable RequestOptions requestOptions) {
-      CalmLensServerClient c = with(requestOptions, "sites.list");
-      return c.decode(c.json("GET", project("sites"), encode(params), null), SitePage.class);
+    /** @param requestOptions per-call options @return the current project platform settings */
+    public ProjectPlatformSettings getPlatformSettings(@Nullable RequestOptions requestOptions) {
+      CalmLensServerClient c = with(requestOptions, "projects.getPlatformSettings");
+      return c.decode(c.json("GET", project("platform-settings"), null, null), ProjectPlatformSettings.class);
     }
 
-    /** @param params page size, or null @return a lazy iterable over every site of the project */
-    public AutoPager<Site> iterate(@Nullable SiteListParams params) { return iterate(params, null); }
+    /** @param params the settings to change @return the updated settings */
+    public ProjectPlatformSettings updatePlatformSettings(ProjectPlatformSettingsUpdateParams params) { return updatePlatformSettings(params, null); }
 
-    /**
-     * @param params page size, or null
-     * @param requestOptions deadlines, retries and headers for each page's request
-     * @return a lazy iterable over every site of the project
-     */
-    public AutoPager<Site> iterate(@Nullable SiteListParams params, @Nullable RequestOptions requestOptions) {
-      CalmLensServerClient c = with(requestOptions, "sites.iterate");
-      JsonObject o = encode(params);
-      String path = project("sites");
-      return pages(o, cursor -> c.page(path, o, cursor, SitePage.class));
-    }
-
-    private String sitePath(String siteId, String list) { return project("sites/" + id(siteId) + "/" + list); }
-
-    /** @param siteId the site @return the first page of the assets that came from the site, newest first */
-    public AssetPage listAssets(String siteId) { return listAssets(siteId, null, null); }
-
-    /**
-     * Lists one page of the assets that came from one site: uploaded through its uploaders,
-     * attached to its comments, or named with the site on a server upload. Takes the same filters as
-     * {@link AssetService#list(AssetListParams)}.
-     *
-     * @param siteId the site
-     * @param params page, filter, uploader and sort, or null for the first page
-     * @return one page of the site's assets
-     */
-    public AssetPage listAssets(String siteId, @Nullable SiteAssetListParams params) { return listAssets(siteId, params, null); }
-
-    /**
-     * @param siteId the site
-     * @param params page, filter, uploader and sort, or null for the first page
-     * @param requestOptions deadlines, retries and headers for this call
-     * @return one page of the site's assets
-     */
-    public AssetPage listAssets(String siteId, @Nullable SiteAssetListParams params, @Nullable RequestOptions requestOptions) {
-      CalmLensServerClient c = with(requestOptions, "sites.listAssets");
-      return c.decode(c.json("GET", sitePath(siteId, "assets"), encode(params), null), AssetPage.class);
-    }
-
-    /** @param siteId the site @return the first page of the authors with uploads or a reader profile on the site, most recently seen first */
-    public AuthorPage listAuthors(String siteId) { return listAuthors(siteId, null, null); }
-
-    /**
-     * Lists one page of the authors with uploads or a reader profile on one site, each with its {@link Author#getSite()}
-     * counts. An author's status and strikes stay project-wide, so a ban applies on every site.
-     *
-     * @param siteId the site
-     * @param params cursor, page size, status and sort, or null
-     * @return one page of the site's authors
-     */
-    public AuthorPage listAuthors(String siteId, @Nullable SiteAuthorListParams params) { return listAuthors(siteId, params, null); }
-
-    /**
-     * @param siteId the site
-     * @param params cursor, page size, status and sort, or null
-     * @param requestOptions deadlines, retries and headers for this call
-     * @return one page of the site's authors
-     */
-    public AuthorPage listAuthors(String siteId, @Nullable SiteAuthorListParams params, @Nullable RequestOptions requestOptions) {
-      CalmLensServerClient c = with(requestOptions, "sites.listAuthors");
-      return c.decode(c.json("GET", sitePath(siteId, "authors"), encode(params), null), AuthorPage.class);
-    }
-
-    /** @param siteId the site @return the first page of the site's uploaders, oldest first */
-    public UploaderPage listUploaders(String siteId) { return listUploaders(siteId, null, null); }
-
-    /** @param siteId the site @param params cursor, page size and sort, or null @return one page of the site's uploaders, oldest first unless {@code sort} says otherwise */
-    public UploaderPage listUploaders(String siteId, @Nullable SiteUploaderListParams params) { return listUploaders(siteId, params, null); }
-
-    /**
-     * @param siteId the site
-     * @param params cursor, page size and sort, or null
-     * @param requestOptions deadlines, retries and headers for this call
-     * @return one page of the site's uploaders
-     */
-    public UploaderPage listUploaders(String siteId, @Nullable SiteUploaderListParams params, @Nullable RequestOptions requestOptions) {
-      CalmLensServerClient c = with(requestOptions, "sites.listUploaders");
-      return c.decode(c.json("GET", sitePath(siteId, "uploaders"), encode(params), null), UploaderPage.class);
-    }
-
-    /** @param siteId the site @return the site */
-    public Site retrieve(String siteId) { return retrieve(siteId, null); }
-
-    /**
-     * @param siteId the site
-     * @param requestOptions deadlines, retries and headers for this call
-     * @return the site
-     */
-    public Site retrieve(String siteId, @Nullable RequestOptions requestOptions) {
-      CalmLensServerClient c = with(requestOptions, "sites.retrieve");
-      return c.decode(c.json("GET", "/sites/" + id(siteId), null, null), Site.class);
-    }
-
-    /** @param params the name, origins and comments settings @return the new site */
-    public Site create(SiteCreateParams params) { return create(params, null); }
-
-    /**
-     * @param params the name, origins and comments settings
-     * @param requestOptions deadlines, retries, headers and an idempotency key for this call
-     * @return the new site
-     */
-    public Site create(SiteCreateParams params, @Nullable RequestOptions requestOptions) {
-      CalmLensServerClient c = with(requestOptions, "sites.create");
-      return c.decode(c.json("POST", project("sites"), null, encode(required(params))), Site.class);
-    }
-
-    /** @param siteId the site @param params the name, origins and comments settings to change, and the revision you read @return the site */
-    public Site update(String siteId, SiteUpdateParams params) { return update(siteId, params, null); }
-
-    /**
-     * @param siteId the site
-     * @param params the name, origins and comments settings to change, and the revision you read
-     * @param requestOptions deadlines, retries, headers and an idempotency key for this call
-     * @return the site
-     */
-    public Site update(String siteId, SiteUpdateParams params, @Nullable RequestOptions requestOptions) {
-      CalmLensServerClient c = with(requestOptions, "sites.update");
-      return c.decode(c.json("PATCH", "/sites/" + id(siteId), null, encode(required(params))), Site.class);
-    }
-
-    /** Deletes a site with its comment threads, comments and readers' profiles. The comments' uploads and the authors stay in the project. @param siteId the site */
-    public void delete(String siteId) { delete(siteId, null); }
-
-    /**
-     * Deletes a site with its comment threads, comments and readers' profiles. The comments' uploads and the authors stay in the project.
-     *
-     * @param siteId the site
-     * @param requestOptions deadlines, retries, headers and an idempotency key for this call
-     */
-    public void delete(String siteId, @Nullable RequestOptions requestOptions) {
-      CalmLensServerClient c = with(requestOptions, "sites.delete");
-      success(c.json("DELETE", "/sites/" + id(siteId), null, null));
+    /** @param params the settings to change @param requestOptions per-call options @return the updated settings */
+    public ProjectPlatformSettings updatePlatformSettings(ProjectPlatformSettingsUpdateParams params, @Nullable RequestOptions requestOptions) {
+      CalmLensServerClient c = with(requestOptions, "projects.updatePlatformSettings");
+      return c.decode(c.json("PATCH", project("platform-settings"), null, encode(required(params))), ProjectPlatformSettings.class);
     }
 
     /**
-     * Creates a short-lived, read-only token that lets the media picker on one of the site's pages
-     * list the site's allowed assets and folders, without an API key in the browser. Create one per
+     * Creates a short-lived, read-only token that lets the media picker on one of the project's pages
+     * list the project's allowed assets and folders, without an API key in the browser. Create one per
      * editor session on your server.
      *
-     * @param siteId the site
      * @return the token and when it expires, 10 minutes from now
      * @see #createPickerToken(String, PickerTokenCreateParams, RequestOptions)
      */
-    public PickerToken createPickerToken(String siteId) { return createPickerToken(siteId, null, null); }
+    public PickerToken createPickerToken() { return createPickerToken(null, null); }
 
     /**
-     * @param siteId the site
      * @param params the token's lifetime, folder and MIME types, or null
      * @return the token and when it expires
      * @see #createPickerToken(String, PickerTokenCreateParams, RequestOptions)
      */
-    public PickerToken createPickerToken(String siteId, @Nullable PickerTokenCreateParams params) { return createPickerToken(siteId, params, null); }
+    public PickerToken createPickerToken(@Nullable PickerTokenCreateParams params) { return createPickerToken(params, null); }
 
     /**
-     * Creates a short-lived, read-only token that lets the media picker on one of the site's pages
-     * list the site's allowed assets and folders, without an API key in the browser. The token acts
+     * Creates a short-lived, read-only token that lets the media picker on one of the project's pages
+     * list the project's allowed assets and folders, without an API key in the browser. The token acts
      * for this client's API key: the key needs {@code assets:read} (in the folder, when you limit the
      * token to one), and the picker stops listing once the key is revoked or loses it. Create one per
      * editor session on your server.
      *
-     * @param siteId the site
      * @param params the token's lifetime (1 to 3600 seconds, default 600), folder and MIME types, or null
      * @param requestOptions deadlines, retries, headers and an idempotency key for this call
      * @return the token and when it expires
      */
-    public PickerToken createPickerToken(String siteId, @Nullable PickerTokenCreateParams params, @Nullable RequestOptions requestOptions) {
-      CalmLensServerClient c = with(requestOptions, "sites.createPickerToken");
-      return c.decode(c.json("POST", "/sites/" + id(siteId) + "/picker-tokens", null, encode(params)), PickerToken.class);
+    public PickerToken createPickerToken(@Nullable PickerTokenCreateParams params, @Nullable RequestOptions requestOptions) {
+      CalmLensServerClient c = with(requestOptions, "projects.createPickerToken");
+      return c.decode(c.json("POST", project("picker-tokens"), null, encode(params)), PickerToken.class);
     }
 
-    /** @param siteId the site @param params up to 1,000 comments, parents before their replies @return how many were imported, updated and skipped, and which failed */
-    public CommentImportResult importComments(String siteId, CommentImportParams params) { return importComments(siteId, params, null); }
+    /** @param params up to 1,000 comments, parents before their replies @return how many were imported, updated and skipped, and which failed */
+    public CommentImportResult importComments(CommentImportParams params) { return importComments(params, null); }
 
     /**
-     * @param siteId the site
      * @param params up to 1,000 comments, parents before their replies
      * @param requestOptions deadlines, retries, headers and an idempotency key for this call
      * @return how many were imported, updated and skipped, and which failed
      */
-    public CommentImportResult importComments(String siteId, CommentImportParams params, @Nullable RequestOptions requestOptions) {
-      CalmLensServerClient c = with(requestOptions, "sites.importComments");
-      return c.decode(c.json("POST", "/sites/" + id(siteId) + "/comment-imports", null, encode(required(params))), CommentImportResult.class);
+    public CommentImportResult importComments(CommentImportParams params, @Nullable RequestOptions requestOptions) {
+      CalmLensServerClient c = with(requestOptions, "projects.importComments");
+      return c.decode(c.json("POST", project("comment-imports"), null, encode(required(params))), CommentImportResult.class);
     }
   }
 
@@ -3481,24 +3340,24 @@ public final class CalmLensServerClient implements AutoCloseable {
     /** @return the first page of the project's custom domains, newest first */
     public CustomDomainPage list() { return list(null, null); }
 
-    /** @param params cursor, page size and site, or null @return one page of the project's custom domains, newest first */
+    /** @param params cursor, page size, or null @return one page of the project's custom domains, newest first */
     public CustomDomainPage list(@Nullable CustomDomainListParams params) { return list(params, null); }
 
     /**
-     * @param params cursor, page size and site, or null
+     * @param params cursor, page size, or null
      * @param requestOptions deadlines, retries, headers and an idempotency key for this call
-     * @return one page of the project's custom domains, newest first, or only a site's with {@code siteId}
+     * @return one page of the project's custom domains, newest first
      */
     public CustomDomainPage list(@Nullable CustomDomainListParams params, @Nullable RequestOptions requestOptions) {
       CalmLensServerClient c = with(requestOptions, "domains.list");
       return c.decode(c.json("GET", project("domains"), encode(params), null), CustomDomainPage.class);
     }
 
-    /** @param params page size and site, or null @return a lazy iterable over every custom domain of the project */
+    /** @param params page size, or null @return a lazy iterable over every custom domain of the project */
     public AutoPager<CustomDomain> iterate(@Nullable CustomDomainListParams params) { return iterate(params, null); }
 
     /**
-     * @param params page size and site, or null
+     * @param params page size, or null
      * @param requestOptions deadlines, retries, headers and an idempotency key for each page's request
      * @return a lazy iterable over every custom domain of the project
      */
@@ -3522,7 +3381,7 @@ public final class CalmLensServerClient implements AutoCloseable {
       return c.decode(c.json("GET", "/domains/" + id(domainId), null, null), CustomDomain.class);
     }
 
-    /** @param params the hostname, and optionally its site and whether it serves Cloudinary-style paths @return the new domain, waiting for its DNS record */
+    /** @param params the hostname, and whether it serves Cloudinary-style paths @return the new domain, waiting for its DNS record */
     public CustomDomain create(CustomDomainCreateParams params) { return create(params, null); }
 
     /**
@@ -3531,7 +3390,7 @@ public final class CalmLensServerClient implements AutoCloseable {
      * provider; the domain becomes {@link CustomDomainStatus#ACTIVE active} once both are found and its certificate is
      * issued.
      *
-     * @param params the hostname, and optionally its site and whether it serves Cloudinary-style paths
+     * @param params the hostname, and whether it serves Cloudinary-style paths
      * @param requestOptions deadlines, retries, headers and an idempotency key for this call
      * @return the new domain, waiting for its DNS record
      */
@@ -3540,14 +3399,14 @@ public final class CalmLensServerClient implements AutoCloseable {
       return c.decode(c.json("POST", project("domains"), null, encode(required(params))), CustomDomain.class);
     }
 
-    /** @param domainId the custom domain @param params the site and Cloudinary-style paths setting to change @return the domain */
+    /** @param domainId the custom domain @param params the Cloudinary-style paths setting to change @return the domain */
     public CustomDomain update(String domainId, CustomDomainUpdateParams params) { return update(domainId, params, null); }
 
     /**
-     * Changes a custom domain's site, or whether it serves Cloudinary-style paths.
+     * Changes whether a custom domain serves Cloudinary-style paths.
      *
      * @param domainId the custom domain
-     * @param params the site and Cloudinary-style paths setting to change
+     * @param params the Cloudinary-style paths setting to change
      * @param requestOptions deadlines, retries, headers and an idempotency key for this call
      * @return the domain
      */
@@ -3572,41 +3431,39 @@ public final class CalmLensServerClient implements AutoCloseable {
   }
 
   /**
-   * A site's comment threads: one per page that shows comments, found by its {@code key}. Reached through {@link CalmLensServerClient#commentThreads()}.
+   * A project's comment threads: one per page that shows comments, found by its {@code key}. Reached through {@link CalmLensServerClient#commentThreads()}.
    */
   public final class CommentThreadService {
     private CommentThreadService() {}
 
-    /** @param siteId the site @return the first page of the site's threads, newest first */
-    public CommentThreadPage list(String siteId) { return list(siteId, null, null); }
+    /** @return the first page of the project's threads, newest first */
+    public CommentThreadPage list() { return list(null, null); }
 
-    /** @param siteId the site @param params cursor, page size, status and key, or null @return one page of the site's threads, newest first */
-    public CommentThreadPage list(String siteId, @Nullable CommentThreadListParams params) { return list(siteId, params, null); }
+    /** @param params cursor, page size, namespace, status and key, or null @return one page of the project's threads, newest first */
+    public CommentThreadPage list(@Nullable CommentThreadListParams params) { return list(params, null); }
 
     /**
-     * @param siteId the site
-     * @param params cursor, page size, status and key, or null
+     * @param params cursor, page size, namespace, status and key, or null
      * @param requestOptions deadlines, retries and headers for this call
-     * @return one page of the site's threads, newest first
+     * @return one page of the project's threads, newest first
      */
-    public CommentThreadPage list(String siteId, @Nullable CommentThreadListParams params, @Nullable RequestOptions requestOptions) {
+    public CommentThreadPage list(@Nullable CommentThreadListParams params, @Nullable RequestOptions requestOptions) {
       CalmLensServerClient c = with(requestOptions, "commentThreads.list");
-      return c.decode(c.json("GET", "/sites/" + id(siteId) + "/comment-threads", encode(params), null), CommentThreadPage.class);
+      return c.decode(c.json("GET", project("comment-threads"), encode(params), null), CommentThreadPage.class);
     }
 
-    /** @param siteId the site @param params page size, status and key, or null @return a lazy iterable over every thread of the site */
-    public AutoPager<CommentThread> iterate(String siteId, @Nullable CommentThreadListParams params) { return iterate(siteId, params, null); }
+    /** @param params page size, namespace, status and key, or null @return a lazy iterable over every thread of the project */
+    public AutoPager<CommentThread> iterate(@Nullable CommentThreadListParams params) { return iterate(params, null); }
 
     /**
-     * @param siteId the site
-     * @param params page size, status and key, or null
+     * @param params page size, namespace, status and key, or null
      * @param requestOptions deadlines, retries and headers for each page's request
-     * @return a lazy iterable over every thread of the site
+     * @return a lazy iterable over every thread of the project
      */
-    public AutoPager<CommentThread> iterate(String siteId, @Nullable CommentThreadListParams params, @Nullable RequestOptions requestOptions) {
+    public AutoPager<CommentThread> iterate(@Nullable CommentThreadListParams params, @Nullable RequestOptions requestOptions) {
       CalmLensServerClient c = with(requestOptions, "commentThreads.iterate");
       JsonObject o = encode(params);
-      String path = "/sites/" + id(siteId) + "/comment-threads";
+      String path = project("comment-threads");
       return pages(o, cursor -> c.page(path, o, cursor, CommentThreadPage.class));
     }
 
@@ -3639,41 +3496,39 @@ public final class CalmLensServerClient implements AutoCloseable {
   }
 
   /**
-   * A site's comments, in any status, for moderators. Reached through {@link CalmLensServerClient#comments()}.
+   * A project's comments, in any status, for moderators. Reached through {@link CalmLensServerClient#comments()}.
    */
   public final class CommentService {
     private CommentService() {}
 
-    /** @param siteId the site @return the first page of the site's comments, newest first */
-    public CommentPage list(String siteId) { return list(siteId, null, null); }
+    /** @return the first page of the project's comments, newest first */
+    public CommentPage list() { return list(null, null); }
 
-    /** @param siteId the site @param params cursor, page size, thread, author and status, or null @return one page of the site's comments, newest first */
-    public CommentPage list(String siteId, @Nullable CommentListParams params) { return list(siteId, params, null); }
+    /** @param params cursor, page size, thread, author and status, or null @return one page of the project's comments, newest first */
+    public CommentPage list(@Nullable CommentListParams params) { return list(params, null); }
 
     /**
-     * @param siteId the site
      * @param params cursor, page size, thread, author and status, or null
      * @param requestOptions deadlines, retries and headers for this call
-     * @return one page of the site's comments, newest first
+     * @return one page of the project's comments, newest first
      */
-    public CommentPage list(String siteId, @Nullable CommentListParams params, @Nullable RequestOptions requestOptions) {
+    public CommentPage list(@Nullable CommentListParams params, @Nullable RequestOptions requestOptions) {
       CalmLensServerClient c = with(requestOptions, "comments.list");
-      return c.decode(c.json("GET", "/sites/" + id(siteId) + "/comments", encode(params), null), CommentPage.class);
+      return c.decode(c.json("GET", project("comments"), encode(params), null), CommentPage.class);
     }
 
-    /** @param siteId the site @param params page size, thread, author and status, or null @return a lazy iterable over every comment of the site */
-    public AutoPager<Comment> iterate(String siteId, @Nullable CommentListParams params) { return iterate(siteId, params, null); }
+    /** @param params page size, thread, author and status, or null @return a lazy iterable over every comment of the project */
+    public AutoPager<Comment> iterate(@Nullable CommentListParams params) { return iterate(params, null); }
 
     /**
-     * @param siteId the site
      * @param params page size, thread, author and status, or null
      * @param requestOptions deadlines, retries and headers for each page's request
-     * @return a lazy iterable over every comment of the site
+     * @return a lazy iterable over every comment of the project
      */
-    public AutoPager<Comment> iterate(String siteId, @Nullable CommentListParams params, @Nullable RequestOptions requestOptions) {
+    public AutoPager<Comment> iterate(@Nullable CommentListParams params, @Nullable RequestOptions requestOptions) {
       CalmLensServerClient c = with(requestOptions, "comments.iterate");
       JsonObject o = encode(params);
-      String path = "/sites/" + id(siteId) + "/comments";
+      String path = project("comments");
       return pages(o, cursor -> c.page(path, o, cursor, CommentPage.class));
     }
 
@@ -3713,14 +3568,14 @@ public final class CalmLensServerClient implements AutoCloseable {
     private CommenterTokenService() {}
 
     /**
-     * Signs a commenter token for a user on a site with this client's API key. Makes no request.
+     * Signs a commenter token for a user on this project with this client's API key. Makes no request.
      * Give the token to the comments widget on your page.
      *
-     * @param params the site, the user and the lifetime ({@code expiresInSeconds}, 1 to 3600, default 600)
+     * @param params the user and the lifetime ({@code expiresInSeconds}, 1 to 3600, default 600)
      * @return the token and when it expires
      */
     public SignedCommenterToken sign(CommenterTokenSignParams params) {
-      return signCommenterToken(apiKey, params, currentTimeMillis.getAsLong());
+      return signCommenterToken(apiKey, projectId, params, currentTimeMillis.getAsLong());
     }
   }
 

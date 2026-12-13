@@ -2,7 +2,7 @@ package com.calmlens.params;
 
 import org.jspecify.annotations.Nullable;
 
-/** Options for {@code sites().createPickerToken}: how long the token lives, and what the picker may list. */
+/** Options for {@code projects().createPickerToken}: how long the token lives, and what the picker may list. */
 public final class PickerTokenCreateParams extends ApiParams {
   private final @Nullable Integer expiresInSeconds;
   private final @Nullable String folderId;

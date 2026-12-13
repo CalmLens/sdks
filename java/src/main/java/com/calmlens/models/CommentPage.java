@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * One page of a site's comments.
+ * One page of a project's comments.
  */
 public final class CommentPage extends CalmLensObject implements CursorPage<Comment> {
   @Required private List<Comment> items;

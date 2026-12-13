@@ -3,7 +3,7 @@ package com.calmlens.app;
 import com.google.gson.JsonObject;
 
 /**
- * One of a site's assets, as the media picker lists it and returns it once chosen.
+ * One of a project's assets, as the media picker lists it and returns it once chosen.
  *
  * @param id the asset's ID
  * @param name its file name

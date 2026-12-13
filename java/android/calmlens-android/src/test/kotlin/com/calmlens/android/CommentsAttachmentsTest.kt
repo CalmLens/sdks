@@ -89,7 +89,7 @@ class CommentsAttachmentsTest {
     compose.setContent {
       CompositionLocalProvider(LocalUriHandler provides uriHandler) {
         CalmLensComments(
-          siteId = "site_1",
+          projectId = "proj_1",
           thread = "article-1",
           commenterToken = null,
           baseUrl = "https://api.calmlens.test/v1",

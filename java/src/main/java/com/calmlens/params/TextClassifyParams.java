@@ -22,7 +22,6 @@ public final class TextClassifyParams extends ApiParams {
   private final @Nullable String externalUrl;
   private final @Nullable Patch<String> folderId;
   private final @Nullable String uploaderId;
-  private final @Nullable String siteId;
 
   private TextClassifyParams(Builder builder) {
     super(builder);
@@ -40,7 +39,6 @@ public final class TextClassifyParams extends ApiParams {
     this.externalUrl = builder.externalUrl;
     this.folderId = builder.folderId;
     this.uploaderId = builder.uploaderId;
-    this.siteId = builder.siteId;
   }
 
   /** @return a builder with nothing set */
@@ -82,7 +80,7 @@ public final class TextClassifyParams extends ApiParams {
   /** @return your URL for the asset; empty when unset */
   public java.util.Optional<String> getExternalUrl() { return java.util.Optional.ofNullable(externalUrl); }
 
-  /** @return the folder; the uploader's folder, else its site's default folder, when unset, and the project root when cleared: empty when unset; a cleared option is sent as null (see {@link #isCleared(String)}) */
+  /** @return the folder; the uploader's folder, else its project's default folder, when unset, and the project root when cleared: empty when unset; a cleared option is sent as null (see {@link #isCleared(String)}) */
   public java.util.Optional<String> getFolderId() { return java.util.Optional.ofNullable(folderId == null ? null : folderId.get()); }
 
   /** @return the uploader to apply: its folder, visibility, file types, size limit, moderation policy and processing options; empty when unset */
@@ -93,9 +91,6 @@ public final class TextClassifyParams extends ApiParams {
    * @return whether the option is cleared: sent as null
    */
   public boolean isCleared(String name) { return (name.equals("folderId") && folderId != null && folderId.isClear()); }
-
-  /** @return the site the text came from, one of the project's sites, so the site's lists include it; uploads through an uploader take its site; empty when unset */
-  public java.util.Optional<String> getSiteId() { return java.util.Optional.ofNullable(siteId); }
 
   /** Builds {@link TextClassifyParams}. */
   public static final class Builder extends ApiParams.Builder<Builder> {
@@ -113,7 +108,6 @@ public final class TextClassifyParams extends ApiParams {
     private @Nullable String externalUrl;
     private @Nullable Patch<String> folderId;
     private @Nullable String uploaderId;
-    private @Nullable String siteId;
 
     private Builder() {}
 
@@ -199,7 +193,7 @@ public final class TextClassifyParams extends ApiParams {
     public Builder setExternalUrl(@Nullable String value) { this.externalUrl = value; return this; }
 
     /**
-     * @param value the folder; the uploader's folder, else its site's default folder, when unset, and the project root when cleared; null unsets it
+     * @param value the folder; the uploader's folder, else its project's default folder, when unset, and the project root when cleared; null unsets it
      * @return this builder
      */
     public Builder setFolderId(@Nullable String value) { this.folderId = value == null ? null : Patch.value(value); return this; }
@@ -216,12 +210,6 @@ public final class TextClassifyParams extends ApiParams {
      * @return this builder
      */
     public Builder setUploaderId(@Nullable String value) { this.uploaderId = value; return this; }
-
-    /**
-     * @param value the site the text came from, one of the project's sites, so the site's lists include it; uploads through an uploader take its site; null unsets it
-     * @return this builder
-     */
-    public Builder setSiteId(@Nullable String value) { this.siteId = value; return this; }
 
     /**
      * @return the params

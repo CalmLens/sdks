@@ -17,7 +17,7 @@ import androidx.compose.ui.unit.dp
  *
  * ```kotlin
  * CompositionLocalProvider(LocalCalmLensStyle provides CalmLensStyle(accent = Color(0xFF635BFF))) {
- *   CalmLensComments(siteId = "site_…", thread = "article-1", commenterToken = token)
+ *   CalmLensComments(projectId = "proj_…", thread = "article-1", commenterToken = token)
  * }
  * ```
  *
@@ -71,23 +71,23 @@ public val LocalCalmLensStyle: androidx.compose.runtime.ProvidableCompositionLoc
   staticCompositionLocalOf { CalmLensStyle() }
 
 @Composable
-internal fun SiteStyle(theme: com.calmlens.app.UploaderTheme?, content: @Composable () -> Unit) {
-  // Keep picker and input identity stable while the site theme loads.
-  val site = theme ?: com.calmlens.app.UploaderTheme.DEFAULT
+internal fun ProjectStyle(theme: com.calmlens.app.UploaderTheme?, content: @Composable () -> Unit) {
+  // Keep picker and input identity stable while the project theme loads.
+  val project = theme ?: com.calmlens.app.UploaderTheme.DEFAULT
   val app = LocalCalmLensStyle.current
   fun color(value: String?): Color? = value?.let { runCatching { Color(android.graphics.Color.parseColor(it)) }.getOrNull() }
-  val scheme = when (site.colorScheme()) {
+  val scheme = when (project.colorScheme()) {
     "dark" -> androidx.compose.material3.darkColorScheme()
     "light" -> androidx.compose.material3.lightColorScheme()
     else -> MaterialTheme.colorScheme
   }
-  val accent = app.accent ?: color(site.primary())
+  val accent = app.accent ?: color(project.primary())
   val style = app.copy(
     accent = accent,
     accentText = app.accentText ?: accent?.let { if (it.luminance() > 0.179f) Color.Black else Color.White },
-    background = app.background ?: color(site.background()) ?: scheme.background,
-    surface = app.surface ?: color(site.surface()),
-    radius = if (app.radius == 12.dp) site.radius()?.dp ?: app.radius else app.radius,
+    background = app.background ?: color(project.background()) ?: scheme.background,
+    surface = app.surface ?: color(project.surface()),
+    radius = if (app.radius == 12.dp) project.radius()?.dp ?: app.radius else app.radius,
   )
   MaterialTheme(colorScheme = scheme) {
     androidx.compose.runtime.CompositionLocalProvider(LocalCalmLensStyle provides style, content = content)

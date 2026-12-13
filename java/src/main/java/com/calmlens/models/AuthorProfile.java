@@ -10,7 +10,7 @@ import java.util.Optional;
  * The profile hosted Comments keeps for a reader: their display name, picture and reply-email setting.
  */
 public final class AuthorProfile extends CalmLensObject {
-  @Required private String siteId;
+  @Required private String projectId;
   private String externalId;
   @Required private String name;
   private AuthorAvatar avatar;
@@ -21,8 +21,8 @@ public final class AuthorProfile extends CalmLensObject {
 
   private AuthorProfile() {}
 
-  /** @return the site they comment on */
-  public String getSiteId() { return required(siteId, "siteId"); }
+  /** @return the project they comment on */
+  public String getProjectId() { return required(projectId, "projectId"); }
 
   /** @return your user's ID, for a reader signed in with a commenter token; empty otherwise */
   public Optional<String> getExternalId() { return Optional.ofNullable(externalId); }

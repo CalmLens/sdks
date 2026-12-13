@@ -533,7 +533,7 @@ class ContractTest {
     CommenterTokenUser.Builder typedUser = CommenterTokenUser.builder().setId(user.get("id").getAsString()).setName(user.get("name").getAsString());
     if (user.has("avatarUrl")) typedUser.setAvatarUrl(user.get("avatarUrl").getAsString());
     if (user.has("email")) typedUser.setEmail(user.get("email").getAsString());
-    CommenterTokenSignParams.Builder typed = CommenterTokenSignParams.builder().setSiteId(options.get("siteId").getAsString()).setUser(typedUser.build());
+    CommenterTokenSignParams.Builder typed = CommenterTokenSignParams.builder().setUser(typedUser.build());
     if (options.has("expiresInSeconds")) typed.setExpiresInSeconds(Integer.parseInt(options.get("expiresInSeconds").getAsString()));
     return typed.build();
   }
@@ -549,7 +549,7 @@ class ContractTest {
     String context = fixture.get("signingContext").getAsString();
     return cases(fixture.getAsJsonArray("signing"), c -> c.get("name").getAsString(), c -> {
       JsonObject expected = c.getAsJsonObject("expected");
-      SignedCommenterToken signed = MockCalmLensServerClient.signCommenterToken(c.get("apiKey").getAsString(),
+      SignedCommenterToken signed = MockCalmLensServerClient.signCommenterToken(c.get("apiKey").getAsString(), c.getAsJsonObject("options").get("projectId").getAsString(),
           commenterTokenOptions(c.getAsJsonObject("options")), c.get("now").getAsLong());
       assertEquals(expected.get("token").getAsString(), signed.getToken());
       assertEquals(expected.get("expiresAt").getAsLong(), signed.getExpiresAt());
@@ -565,7 +565,7 @@ class ContractTest {
   @TestFactory Stream<DynamicTest> commenterTokensSignWithTheClientsClock() throws Exception {
     return cases(array("commenter-tokens.json", "signing"), c -> c.get("name").getAsString(), c -> {
       JsonObject expected = c.getAsJsonObject("expected");
-      CalmLensServerClient client = CalmLensServerClient.builder().apiKey(c.get("apiKey").getAsString()).projectId("project-1")
+      CalmLensServerClient client = CalmLensServerClient.builder().apiKey(c.get("apiKey").getAsString()).projectId(c.getAsJsonObject("options").get("projectId").getAsString())
           .transport(request -> fail("Sent " + request.uri())).build();
       long before = System.currentTimeMillis();
       SignedCommenterToken signed = client.commenterTokens().sign(commenterTokenOptions(c.getAsJsonObject("options")));
@@ -591,33 +591,33 @@ class ContractTest {
       CalmLensServerClient client = CalmLensServerClient.builder().apiKey(apiKey).projectId("project-1").transport(request -> fail("Sent " + request.uri())).build();
       assertEquals(c.get("error").getAsString(), assertThrows(CalmLensException.class, () -> client.commenterTokens().sign(commenterTokenOptions(options))).getCode());
       assertEquals(c.get("error").getAsString(), assertThrows(CalmLensException.class,
-          () -> MockCalmLensServerClient.signCommenterToken(apiKey, commenterTokenOptions(options), 0)).getCode());
+          () -> MockCalmLensServerClient.signCommenterToken(apiKey, "project-1", commenterTokenOptions(options), 0)).getCode());
     });
   }
 
   /** A lifetime over an hour is refused rather than shortened. */
   @Test void commenterTokensRefuseALifetimeOverAnHour() {
     CommenterTokenUser user = CommenterTokenUser.builder().setId("user-1").setName("Priya").build();
-    CommenterTokenSignParams.Builder params = CommenterTokenSignParams.builder().setSiteId("site-1").setUser(user);
-    assertEquals(3_600_000L, MockCalmLensServerClient.signCommenterToken("clsk_test_key", params.setExpiresInSeconds(3600).build(), 0).getExpiresAt());
+    CommenterTokenSignParams.Builder params = CommenterTokenSignParams.builder().setUser(user);
+    assertEquals(3_600_000L, MockCalmLensServerClient.signCommenterToken("clsk_test_key", "project-1", params.setExpiresInSeconds(3600).build(), 0).getExpiresAt());
     CalmLensServerClient client = CalmLensServerClient.builder().apiKey("clsk_test_key").projectId("project-1").transport(request -> fail("Sent " + request.uri())).build();
     for (int ttl : new int[] {3601, 7200}) {
       CommenterTokenSignParams options = params.setExpiresInSeconds(ttl).build();
       assertEquals("sdk/invalid-argument", assertThrows(CalmLensException.class, () -> client.commenterTokens().sign(options)).getCode());
-      assertEquals("sdk/invalid-argument", assertThrows(CalmLensException.class, () -> MockCalmLensServerClient.signCommenterToken("clsk_test_key", options, 0)).getCode());
+      assertEquals("sdk/invalid-argument", assertThrows(CalmLensException.class, () -> MockCalmLensServerClient.signCommenterToken("clsk_test_key", "project-1", options, 0)).getCode());
     }
   }
 
   /** A commenter's email must be an email address. */
   @Test void commenterTokensRefuseAnEmailThatIsNotAnEmailAddress() {
     for (String email : new String[] {"priya", "priya@", "@example.com", "pri ya@example.com", "a@b@c", "a".repeat(310) + "@example.com"}) {
-      CommenterTokenSignParams options = CommenterTokenSignParams.builder().setSiteId("site-1")
+      CommenterTokenSignParams options = CommenterTokenSignParams.builder()
           .setUser(CommenterTokenUser.builder().setId("user-1").setName("Priya").setEmail(email).build()).build();
-      assertEquals("sdk/invalid-argument", assertThrows(CalmLensException.class, () -> MockCalmLensServerClient.signCommenterToken("clsk_test_key", options, 0)).getCode(), email);
+      assertEquals("sdk/invalid-argument", assertThrows(CalmLensException.class, () -> MockCalmLensServerClient.signCommenterToken("clsk_test_key", "project-1", options, 0)).getCode(), email);
     }
-    CommenterTokenSignParams options = CommenterTokenSignParams.builder().setSiteId("site-1")
+    CommenterTokenSignParams options = CommenterTokenSignParams.builder()
         .setUser(CommenterTokenUser.builder().setId("user-1").setName("Priya").setEmail("priya@example.com").build()).build();
-    assertEquals(600_000L, MockCalmLensServerClient.signCommenterToken("clsk_test_key", options, 0).getExpiresAt());
+    assertEquals(600_000L, MockCalmLensServerClient.signCommenterToken("clsk_test_key", "project-1", options, 0).getExpiresAt());
   }
 
   /** The server's verification rules: a well-formed token decodes and its signature verifies with the key's hash. */

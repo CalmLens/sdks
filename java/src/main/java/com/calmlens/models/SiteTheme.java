@@ -4,7 +4,7 @@ import com.calmlens.internal.Required;
 import java.util.Optional;
 
 /**
- * How a site's comments and uploaders look. Each value left empty keeps the default; the widgets work
+ * How a project's comments and uploaders look. Each value left empty keeps the default; the widgets work
  * out text and border colours from these so they always read clearly.
  */
 public final class SiteTheme extends CalmLensObject {

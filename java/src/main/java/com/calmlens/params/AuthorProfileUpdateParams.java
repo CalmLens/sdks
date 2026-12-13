@@ -28,7 +28,7 @@ public final class AuthorProfileUpdateParams extends ApiParams {
     private Builder() {}
 
     /**
-     * @param value whether the reader gets an email when someone replies to their comments, such as from your site's own notification settings; null unsets it
+     * @param value whether the reader gets an email when someone replies to their comments, such as from your project's own notification settings; null unsets it
      * @return this builder
      */
     public Builder setReplyEmails(@Nullable Boolean value) { this.replyEmails = value; return this; }

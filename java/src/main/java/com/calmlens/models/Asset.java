@@ -19,7 +19,6 @@ public final class Asset extends CalmLensObject {
   @Required private List<MetadataItem> metadata;
   private String parentId;
   @Required private List<Integer> parentPages;
-  private String siteId;
   private String uploaderId;
   @Required @JsonAdapter(EpochMillis.class) private Instant createdAt;
   @JsonAdapter(EpochMillis.class) private Instant updatedAt;
@@ -68,9 +67,6 @@ public final class Asset extends CalmLensObject {
 
   /** @return the pages of the parent document a child shows, numbered from 1; empty when its page isn't known or it has no parent document */
   public List<Integer> getParentPages() { return required(parentPages, "parentPages"); }
-
-  /** @return the site the asset came from: through one of its uploaders, in a comment, or named on a server upload; empty when none */
-  public Optional<String> getSiteId() { return Optional.ofNullable(siteId); }
 
   /** @return uploader the asset was uploaded through, if any; empty when the API sends none */
   public Optional<String> getUploaderId() { return Optional.ofNullable(uploaderId); }

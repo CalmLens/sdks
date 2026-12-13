@@ -19,7 +19,7 @@ class AttachedReplyTest {
       }
       Transport.Response(201, mapOf("content-type" to listOf("application/json")), response.toByteArray())
     }
-    val client = CalmLensCommentsClient.builder("site_1").session("reader").transport(transport).build()
+    val client = CalmLensCommentsClient.builder("proj_1").session("reader").transport(transport).build()
     val reply = client.post("news", "cmt_parent", "Look", listOf(
       AppUpload.ofBytes("cat.jpg", "image/jpeg", byteArrayOf(1)),
       AppUpload.ofBytes("dog.mp4", "video/mp4", byteArrayOf(2)),

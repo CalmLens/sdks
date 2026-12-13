@@ -76,16 +76,9 @@ class ConfigurationTest {
     return JsonParser.parseString(requests.get(requests.size() - 1).bodyText()).getAsJsonObject();
   }
 
-  /** The mock's site for uploaders, made on first use. */
-  private static String site(MockCalmLensServerClient mock) {
-    List<com.calmlens.models.Site> sites = mock.client().sites().list().getItems();
-    if (!sites.isEmpty()) return sites.get(0).getId();
-    return mock.client().sites().create(com.calmlens.params.SiteCreateParams.builder().setName("App").setOrigins(List.of()).build()).getId();
-  }
-
-  /** An uploader on the mock's site. */
-  private static UploaderParams.Builder uploader(MockCalmLensServerClient mock, String key, String name) {
-    return UploaderParams.builder().setKey(key).setName(name).setSiteId(site(mock));
+  /** A project uploader. */
+  private static UploaderParams.Builder uploader(String key, String name) {
+    return UploaderParams.builder().setKey(key).setName(name);
   }
 
   private static List<Uploader> ensure(MockCalmLensServerClient mock, UploaderParams.Builder... uploaders) {
@@ -199,13 +192,11 @@ class ConfigurationTest {
 
   @Test void everyUploaderSetterReachesTheStoredUploader() {
     MockCalmLensServerClient mock = mock();
-    String site = site(mock);
     ProcessingOptionsParams processing = ProcessingOptionsParams.builder().setRetainContent(true).build();
-    Uploader uploader = ensure(mock, uploader(mock, "form", "Form").setSiteId(site)
+    Uploader uploader = ensure(mock, uploader("form", "Form")
         .setRevision(0).setAccess(UploaderAccess.ANYONE).setEnabled(false).setAllowedContentTypes(List.of("image/*", "image/*")).setMaxSizeInBytes(5_000_000_000L)
         .setFolderId("fldr_1").setPolicyId("pol_1").setVisibility(Visibility.PUBLIC).setProcessingOptions(processing)
         .setRevealDecision(true).setDailyUploadLimit(20)).get(0);
-    assertEquals(site, uploader.getSiteId());
     assertEquals("form", uploader.getKey());
     assertEquals(1, uploader.getRevision());
     assertEquals("Form", uploader.getName());
@@ -221,30 +212,10 @@ class ConfigurationTest {
     assertEquals(20, uploader.getDailyUploadLimit().orElseThrow());
   }
 
-  @Test void anUploaderMustBelongToOneOfTheProjectsSites() {
-    MockCalmLensServerClient mock = mock();
-    CalmLensException refused = assertThrows(CalmLensException.class,
-        () -> ensure(mock, uploader(mock, "avatars", "Avatars").setSiteId("site_7Wb3Xm9Rk2Lq4Vt8Np6C")));
-    assertEquals(ErrorCodes.UPLOADER_INVALID_SITE, refused.getCode());
-    assertEquals(List.of(), mock.client().uploaders().list().getItems());
-  }
-
-  @Test void uploadersAreListedBySite() {
-    MockCalmLensServerClient mock = mock();
-    String first = site(mock);
-    String second = mock.client().sites().create(com.calmlens.params.SiteCreateParams.builder().setName("Shop").setOrigins(List.of()).build()).getId();
-    ensure(mock, uploader(mock, "avatars", "Avatars").setSiteId(first), uploader(mock, "products", "Products").setSiteId(second));
-    assertEquals(List.of("products"), mock.client().uploaders().list(UploaderListParams.builder().setSiteId(second).build())
-        .getItems().stream().map(Uploader::getKey).toList());
-    assertEquals(List.of("avatars"), mock.client().sites().listUploaders(first).getItems().stream().map(Uploader::getKey).toList());
-    assertEquals(ErrorCodes.SITE_NOT_FOUND, assertThrows(CalmLensException.class,
-        () -> mock.client().sites().listUploaders("site_7Wb3Xm9Rk2Lq4Vt8Np6C")).getCode());
-  }
-
   @Test void anUploaderReplacedWithoutAFieldReturnsItToItsDefault() {
     MockCalmLensServerClient mock = mock();
-    ensure(mock, uploader(mock, "avatars", "Avatars").setFolderId("fldr_1").setRevealDecision(true));
-    Uploader replaced = ensure(mock, uploader(mock, "avatars", "Avatars")).get(0);
+    ensure(mock, uploader("avatars", "Avatars").setFolderId("fldr_1").setRevealDecision(true));
+    Uploader replaced = ensure(mock, uploader("avatars", "Avatars")).get(0);
     assertEquals(2, replaced.getRevision());
     assertEquals(java.util.Optional.empty(), replaced.getFolderId());
     assertFalse(replaced.getRevealDecision());
@@ -252,7 +223,7 @@ class ConfigurationTest {
 
   @Test void aClearedUploaderFieldIsSentAsNull() {
     MockCalmLensServerClient mock = mock();
-    ensure(mock, uploader(mock, "avatars", "Avatars").clearFolderId());
+    ensure(mock, uploader("avatars", "Avatars").clearFolderId());
     JsonObject sent = lastBody(mock).getAsJsonArray("uploaders").get(0).getAsJsonObject();
     assertTrue(sent.get("folderId").isJsonNull());
     assertFalse(sent.has("policyId"));
@@ -260,8 +231,8 @@ class ConfigurationTest {
 
   @Test void aRevisionConflictNamesTheUploaderAndItsRevision() {
     MockCalmLensServerClient mock = mock();
-    ensure(mock, uploader(mock, "avatars", "Avatars"));
-    CalmLensException conflict = assertThrows(CalmLensException.class, () -> ensure(mock, uploader(mock, "avatars", "Renamed").setRevision(5)));
+    ensure(mock, uploader("avatars", "Avatars"));
+    CalmLensException conflict = assertThrows(CalmLensException.class, () -> ensure(mock, uploader("avatars", "Renamed").setRevision(5)));
     assertEquals(ErrorCodes.UPLOADER_REVISION_CONFLICT, conflict.getCode());
     assertEquals("avatars", conflict.getDetails().get("key"));
     assertEquals(1, ((Number) conflict.getDetails().get("revision")).intValue());
@@ -270,14 +241,14 @@ class ConfigurationTest {
   @Test void noUploaderIsSavedWhenALaterOneIsRefused() {
     MockCalmLensServerClient mock = mock();
     CalmLensException refused = assertThrows(CalmLensException.class,
-        () -> ensure(mock, uploader(mock, "good", "Good"), uploader(mock, "open", "Open").setAccess(UploaderAccess.ANYONE)));
+        () -> ensure(mock, uploader("good", "Good"), uploader("open", "Open").setAccess(UploaderAccess.ANYONE)));
     assertEquals(ErrorCodes.UPLOADER_DAILY_LIMIT_REQUIRED, refused.getCode());
     assertEquals(List.of(), mock.client().uploaders().list().getItems());
   }
 
   @Test void iterateYieldsEveryUploaderOldestFirst() {
     MockCalmLensServerClient mock = mock();
-    for (String key : List.of("first", "second", "third")) ensure(mock, uploader(mock, key, key));
+    for (String key : List.of("first", "second", "third")) ensure(mock, uploader(key, key));
     List<String> keys = new ArrayList<>();
     mock.client().uploaders().iterate(UploaderListParams.builder().setPageSize(2).build()).forEach(uploader -> keys.add(uploader.getKey()));
     assertEquals(List.of("first", "second", "third"), keys);

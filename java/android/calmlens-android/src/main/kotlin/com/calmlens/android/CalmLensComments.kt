@@ -77,8 +77,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * A comment thread for a site with native apps on: the thread's comments and replies, likes, edits,
- * reports, a composer for signed-in readers, and the site's human check when it asks for one.
+ * A comment thread for a project with native apps on: the thread's comments and replies, likes, edits,
+ * reports, a composer for signed-in readers, and the project's human check when it asks for one.
  *
  * Readers sign in with a commenter token your server signs for its signed-in user
  * (`commenterTokens.sign`); without one the thread is read-only. While it's shown, the view keeps a
@@ -87,7 +87,8 @@ import kotlinx.coroutines.withContext
  * IDs) follow the SDK's UI contract: `comments.composer`, `comments.post`, `comment.<id>.like` and
  * so on.
  *
- * @param siteId the comment site
+ * @param projectId the project ID
+ * @param namespace thread namespace within this project, or null for the default
  * @param thread the thread's key, such as the article's ID
  * @param commenterToken the reader's commenter token (`clct_…`), or null for a signed-out reader
  * @param baseUrl the API, `https://api.calmlens.com/v1` by default
@@ -104,10 +105,11 @@ import kotlinx.coroutines.withContext
  */
 @Composable
 public fun CalmLensComments(
-  siteId: String,
+  projectId: String,
   thread: String,
   commenterToken: String?,
   modifier: Modifier = Modifier,
+  namespace: String? = null,
   baseUrl: String? = null,
   cdnBaseUrl: String = WebViewHumanCheck.DEFAULT_CDN_BASE_URL,
   messages: CalmLensMessages = CalmLensMessages.comments,
@@ -118,9 +120,9 @@ public fun CalmLensComments(
   imageLoader: CalmLensImageLoader = HttpImageLoader,
   onCommentPosted: (Comment) -> Unit = {},
 ) {
-  val webCheck = remember(cdnBaseUrl, siteId) { WebViewHumanCheck(cdnBaseUrl, siteId) }
-  val client = remember(siteId, baseUrl, transport, humanCheck, commenterToken) {
-    CalmLensCommentsClient.builder(siteId).baseUrl(baseUrl).transport(transport).humanCheck(humanCheck ?: webCheck).build()
+  val webCheck = remember(cdnBaseUrl, projectId) { WebViewHumanCheck(cdnBaseUrl, projectId) }
+  val client = remember(projectId, namespace, baseUrl, transport, humanCheck, commenterToken) {
+    CalmLensCommentsClient.builder(projectId).namespace(namespace).baseUrl(baseUrl).transport(transport).humanCheck(humanCheck ?: webCheck).build()
   }
   val state = remember(client, thread) { CommentsState(client, thread) }
   val scope = rememberCoroutineScope()
@@ -130,7 +132,7 @@ public fun CalmLensComments(
     if (live) state.listen(liveTransport ?: OkHttpLiveTransport)
   }
 
-  SiteStyle(state.thread?.theme()) {
+  ProjectStyle(state.thread?.theme()) {
     val style = LocalCalmLensStyle.current
     Column(
       modifier.fillMaxWidth().background(style.background ?: Color.Transparent).padding(16.dp),

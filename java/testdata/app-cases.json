@@ -258,7 +258,7 @@
       ]
     },
     {
-      "name": "a site's human check runs once and the upload is sent again with its pass",
+      "name": "a project's human check runs once and the upload is sent again with its pass",
       "client": "uploader",
       "options": {
         "uploaderId": "upl_human",
@@ -390,7 +390,7 @@
       ]
     },
     {
-      "name": "without a human check the site's refusal is the error",
+      "name": "without a human check the project's refusal is the error",
       "client": "uploader",
       "options": {
         "uploaderId": "upl_nocheck"
@@ -1151,7 +1151,7 @@
       ]
     },
     {
-      "name": "getTheme reads the uploader's site theme",
+      "name": "getTheme reads the uploader's project theme",
       "client": "uploader",
       "options": {
         "uploaderId": "upl_theme"
@@ -1295,7 +1295,7 @@
       "name": "sign in with a commenter token, then list a thread with the session",
       "client": "comments",
       "options": {
-        "siteId": "site_C"
+        "projectId": "proj_C"
       },
       "steps": [
         {
@@ -1353,7 +1353,7 @@
         {
           "request": {
             "method": "POST",
-            "path": "/v1/comment-sites/site_C/sessions/sso",
+            "path": "/v1/comment-projects/proj_C/sessions/sso",
             "query": [],
             "headers": {
               "authorization": {
@@ -1372,7 +1372,7 @@
               "expiresAt": 4102444800000,
               "commenter": {
                 "id": "cmtr_reader1",
-                "siteId": "site_C",
+                "projectId": "proj_C",
                 "externalId": "user-7",
                 "name": "Ada",
                 "avatar": null,
@@ -1388,7 +1388,7 @@
         {
           "request": {
             "method": "GET",
-            "path": "/v1/comment-sites/site_C/comments",
+            "path": "/v1/comment-projects/proj_C/comments",
             "query": [
               [
                 "thread",
@@ -1499,7 +1499,7 @@
         {
           "request": {
             "method": "GET",
-            "path": "/v1/comment-sites/site_C/comments",
+            "path": "/v1/comment-projects/proj_C/comments",
             "query": [
               [
                 "thread",
@@ -1558,7 +1558,7 @@
       "name": "reading a thread signed out sends no session",
       "client": "comments",
       "options": {
-        "siteId": "site_C"
+        "projectId": "proj_C"
       },
       "steps": [
         {
@@ -1580,7 +1580,7 @@
         {
           "request": {
             "method": "GET",
-            "path": "/v1/comment-sites/site_C/comments",
+            "path": "/v1/comment-projects/proj_C/comments",
             "query": [
               [
                 "thread",
@@ -1630,10 +1630,10 @@
       ]
     },
     {
-      "name": "posting runs the site's human check, then posts again with its pass",
+      "name": "posting runs the project's human check, then posts again with its pass",
       "client": "comments",
       "options": {
-        "siteId": "site_C",
+        "projectId": "proj_C",
         "session": "clcs_session1",
         "humanCheckToken": "turnstile-post"
       },
@@ -1676,7 +1676,7 @@
         {
           "request": {
             "method": "POST",
-            "path": "/v1/comment-sites/site_C/comments",
+            "path": "/v1/comment-projects/proj_C/comments",
             "headers": {
               "authorization": "Bearer clcs_session1",
               "x-calmlens-human-pass": {
@@ -1707,7 +1707,7 @@
         {
           "request": {
             "method": "POST",
-            "path": "/v1/comment-sites/site_C/human-check",
+            "path": "/v1/comment-projects/proj_C/human-check",
             "headers": {
               "authorization": "Bearer clcs_session1",
               "x-turnstile-token": "turnstile-post"
@@ -1725,7 +1725,7 @@
         {
           "request": {
             "method": "POST",
-            "path": "/v1/comment-sites/site_C/comments",
+            "path": "/v1/comment-projects/proj_C/comments",
             "headers": {
               "authorization": "Bearer clcs_session1",
               "x-calmlens-human-pass": "hp_comment"
@@ -1764,7 +1764,7 @@
         {
           "request": {
             "method": "POST",
-            "path": "/v1/comment-sites/site_C/comments",
+            "path": "/v1/comment-projects/proj_C/comments",
             "headers": {
               "authorization": "Bearer clcs_session1",
               "x-calmlens-human-pass": "hp_comment"
@@ -1807,7 +1807,7 @@
       "name": "a closed thread's refusal is the error",
       "client": "comments",
       "options": {
-        "siteId": "site_C",
+        "projectId": "proj_C",
         "session": "clcs_session1"
       },
       "steps": [
@@ -1829,7 +1829,7 @@
         {
           "request": {
             "method": "POST",
-            "path": "/v1/comment-sites/site_C/comments",
+            "path": "/v1/comment-projects/proj_C/comments",
             "json": {
               "thread": {
                 "key": "article-2"
@@ -1852,7 +1852,7 @@
       "name": "likes, edits, reports and deletes the reader's comments",
       "client": "comments",
       "options": {
-        "siteId": "site_C",
+        "projectId": "proj_C",
         "session": "clcs_session1"
       },
       "steps": [
@@ -1917,7 +1917,7 @@
         {
           "request": {
             "method": "PUT",
-            "path": "/v1/comment-sites/site_C/comments/cmt_2/like",
+            "path": "/v1/comment-projects/proj_C/comments/cmt_2/like",
             "headers": {
               "authorization": "Bearer clcs_session1"
             },
@@ -1934,7 +1934,7 @@
         {
           "request": {
             "method": "DELETE",
-            "path": "/v1/comment-sites/site_C/comments/cmt_2/like",
+            "path": "/v1/comment-projects/proj_C/comments/cmt_2/like",
             "headers": {
               "authorization": "Bearer clcs_session1"
             },
@@ -1951,7 +1951,7 @@
         {
           "request": {
             "method": "PATCH",
-            "path": "/v1/comment-sites/site_C/comments/cmt_1",
+            "path": "/v1/comment-projects/proj_C/comments/cmt_1",
             "headers": {
               "authorization": "Bearer clcs_session1"
             },
@@ -1986,7 +1986,7 @@
         {
           "request": {
             "method": "POST",
-            "path": "/v1/comment-sites/site_C/comments/cmt_2/reports",
+            "path": "/v1/comment-projects/proj_C/comments/cmt_2/reports",
             "headers": {
               "authorization": "Bearer clcs_session1"
             },
@@ -2002,7 +2002,7 @@
         {
           "request": {
             "method": "DELETE",
-            "path": "/v1/comment-sites/site_C/comments/cmt_1",
+            "path": "/v1/comment-projects/proj_C/comments/cmt_1",
             "headers": {
               "authorization": "Bearer clcs_session1"
             },
@@ -2019,7 +2019,7 @@
       "name": "counts ask for at most 50 threads a request and count missing threads as 0",
       "client": "comments",
       "options": {
-        "siteId": "site_C"
+        "projectId": "proj_C"
       },
       "steps": [
         {
@@ -2140,7 +2140,7 @@
         {
           "request": {
             "method": "GET",
-            "path": "/v1/comment-sites/site_C/comment-counts",
+            "path": "/v1/comment-projects/proj_C/comment-counts",
             "query": [
               [
                 "thread",
@@ -2362,7 +2362,7 @@
         {
           "request": {
             "method": "GET",
-            "path": "/v1/comment-sites/site_C/comment-counts",
+            "path": "/v1/comment-projects/proj_C/comment-counts",
             "query": [
               [
                 "thread",
@@ -2386,7 +2386,7 @@
       "name": "me reads the reader and deleteMe erases them and signs out",
       "client": "comments",
       "options": {
-        "siteId": "site_C",
+        "projectId": "proj_C",
         "session": "clcs_session1"
       },
       "steps": [
@@ -2413,7 +2413,7 @@
         {
           "request": {
             "method": "GET",
-            "path": "/v1/comment-sites/site_C/me",
+            "path": "/v1/comment-projects/proj_C/me",
             "headers": {
               "authorization": "Bearer clcs_session1"
             },
@@ -2423,7 +2423,7 @@
             "status": 200,
             "body": {
               "id": "cmtr_reader1",
-              "siteId": "site_C",
+              "projectId": "proj_C",
               "externalId": "user-7",
               "name": "Ada",
               "avatar": null,
@@ -2438,7 +2438,7 @@
         {
           "request": {
             "method": "DELETE",
-            "path": "/v1/comment-sites/site_C/me",
+            "path": "/v1/comment-projects/proj_C/me",
             "headers": {
               "authorization": "Bearer clcs_session1"
             },
@@ -2455,7 +2455,7 @@
       "name": "signOut ends the reader's sessions on the server and forgets this one",
       "client": "comments",
       "options": {
-        "siteId": "site_C",
+        "projectId": "proj_C",
         "session": "clcs_session1"
       },
       "steps": [
@@ -2472,7 +2472,7 @@
         {
           "request": {
             "method": "DELETE",
-            "path": "/v1/comment-sites/site_C/sessions/current",
+            "path": "/v1/comment-projects/proj_C/sessions/current",
             "headers": {
               "authorization": "Bearer clcs_session1"
             },

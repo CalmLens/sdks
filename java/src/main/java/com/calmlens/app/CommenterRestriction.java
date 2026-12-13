@@ -5,7 +5,7 @@ import com.google.gson.JsonObject;
 import java.util.Map;
 
 /**
- * Why a signed-in reader can't comment for now: the site suspended or banned them.
+ * Why a signed-in reader can't comment for now: the project suspended or banned them.
  *
  * @param status {@code suspended} or {@code banned}
  * @param until when a suspension ends, in milliseconds since the epoch; null for a ban

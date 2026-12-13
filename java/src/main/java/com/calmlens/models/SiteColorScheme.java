@@ -1,7 +1,7 @@
 package com.calmlens.models;
 
 /**
- * A site theme's colour scheme. A value this SDK version doesn't know decodes as {@link #UNKNOWN}; the model's {@link
+ * A project theme's colour scheme. A value this SDK version doesn't know decodes as {@link #UNKNOWN}; the model's {@link
  * CalmLensObject#getRawJsonObject()} still has it.
  */
 public enum SiteColorScheme implements ApiEnum {

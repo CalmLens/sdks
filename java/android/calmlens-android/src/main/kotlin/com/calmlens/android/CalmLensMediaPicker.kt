@@ -66,12 +66,12 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /**
- * Lets the reader choose one or several of a site's assets: its folders, a search across every
+ * Lets the reader choose one or several of a project's assets: its folders, a search across every
  * folder, and a grid of files to choose from. It returns each chosen asset's ID and CDN URL, to show
- * with [CalmLensAsset] or keep. It lists with a picker token your server creates for the site
- * (`sites.createPickerToken`), never an API key.
+ * with [CalmLensAsset] or keep. It lists with a picker token your server creates for the project
+ * (`projects.createPickerToken`), never an API key.
  *
- * With an uploader of the site, the reader can also add new files: a photo from the camera, the
+ * With an uploader of the project, the reader can also add new files: a photo from the camera, the
  * photo picker, or the system's document picker, which holds the device's files and its cloud
  * drives. Each uploads through the uploader, and the picker chooses it once moderation allows it for
  * everyone. If your app declares the `CAMERA` permission, it must hold it for the camera to open.
@@ -81,15 +81,15 @@ import kotlinx.coroutines.withContext
  * `picker.count`, `picker.select`, `picker.cancel` and `picker.add.<source>`, with the uploader's
  * `uploader.file.<n>` rows for uploads it doesn't list yet.
  *
- * @param siteId the site whose assets are listed
- * @param pickerToken a picker token from your server (`sites.createPickerToken`)
+ * @param projectId the project whose assets are listed
+ * @param pickerToken a picker token from your server (`projects.createPickerToken`)
  * @param pickerTokens fetches a fresh picker token from your server, when there's no [pickerToken]
  *   and once it expires
  * @param multiple whether the reader can choose several assets
  * @param maxSelected the most assets that can be chosen with [multiple]
  * @param accept the file types to list, as in an HTML `accept` attribute: `image/ *`, `video/mp4`
  * @param folder the folder shown first, `/` (the top) by default
- * @param uploaderId an uploader of the site, to let the reader add new files through it
+ * @param uploaderId an uploader of the project, to let the reader add new files through it
  * @param uploadToken a token your server signed for the reader (`uploadTokens.sign`), when the
  *   uploader needs one
  * @param uploadTokens fetches a new upload token from your server for each upload, instead of
@@ -103,7 +103,7 @@ import kotlinx.coroutines.withContext
  */
 @Composable
 public fun CalmLensMediaPicker(
-  siteId: String,
+  projectId: String,
   onSelect: (List<PickedAsset>) -> Unit,
   modifier: Modifier = Modifier,
   pickerToken: String? = null,
@@ -126,9 +126,9 @@ public fun CalmLensMediaPicker(
   onCancel: (() -> Unit)? = null,
   onSelectionChange: ((List<PickedAsset>) -> Unit)? = null,
 ) {
-  val client = remember(siteId, pickerToken, pickerTokens, baseUrl, transport) {
+  val client = remember(projectId, pickerToken, pickerTokens, baseUrl, transport) {
     runCatching {
-      CalmLensPickerClient.builder(siteId).token(pickerToken).tokens(pickerTokens).baseUrl(baseUrl).transport(transport).build()
+      CalmLensPickerClient.builder(projectId).token(pickerToken).tokens(pickerTokens).baseUrl(baseUrl).transport(transport).build()
     }.getOrNull()
   }
   val webCheck = remember(cdnBaseUrl) { WebViewHumanCheck(cdnBaseUrl) }

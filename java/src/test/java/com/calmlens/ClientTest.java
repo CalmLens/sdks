@@ -501,10 +501,10 @@ class ClientTest {
     item.put("distance", 3);
     String body = Fixtures.WITH_NULLS.toJson(Map.of("mode", "duplicates", "items", List.of(item), "status", "ready"));
     SimilarAssets similar = client(request -> { sent.add(request.uri()); return Fixtures.json(200, body); }).assets().findSimilar("asset 1",
-        AssetFindSimilarParams.builder().setMode(SimilarAssetsMode.DUPLICATES).setSiteId("site-1").setPageSize(5).build());
+        AssetFindSimilarParams.builder().setMode(SimilarAssetsMode.DUPLICATES).setPageSize(5).build());
     assertEquals(1, sent.size());
     assertEquals("/v1/assets/asset%201/similar", sent.get(0).getRawPath());
-    assertEquals(java.util.Set.of("mode=duplicates", "siteId=site-1", "pageSize=5"), java.util.Set.of(sent.get(0).getRawQuery().split("&")));
+    assertEquals(java.util.Set.of("mode=duplicates", "pageSize=5"), java.util.Set.of(sent.get(0).getRawQuery().split("&")));
     assertEquals(SimilarAssetsMode.DUPLICATES, similar.getMode());
     assertEquals(SimilarAssetsStatus.READY, similar.getStatus());
     assertEquals(1, similar.getItems().size());

@@ -67,7 +67,7 @@ public final class CommentThreadUpdateParams extends ApiParams {
     public Builder setPremoderation(@Nullable CommentPremoderation value) { this.premoderation = value == null ? null : Patch.value(value); return this; }
 
     /**
-     * Sends null for premoderation: the thread follows the site's.
+     * Sends null for premoderation: the thread follows the project's.
      *
      * @return this builder
      */

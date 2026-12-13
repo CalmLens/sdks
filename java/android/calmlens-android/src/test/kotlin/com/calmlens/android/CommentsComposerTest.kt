@@ -45,7 +45,7 @@ class CommentsComposerTest {
     InstrumentationRegistry.getInstrumentation().setInTouchMode(true)
     ActivityScenario.launch(ComponentActivity::class.java).onActivity { it.setContent {
       CalmLensComments(
-        siteId = "site_1",
+        projectId = "proj_1",
         thread = "article-1",
         commenterToken = "clct_1",
         baseUrl = "https://api.calmlens.test/v1",

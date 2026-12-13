@@ -14,7 +14,7 @@ public final class AuthorAvatar extends CalmLensObject {
 
   private AuthorAvatar() {}
 
-  /** @return the picture's upload, through the site's avatar uploader */
+  /** @return the picture's upload, through the project's avatar uploader */
   public String getAssetId() { return required(assetId, "assetId"); }
 
   /** @return where the picture came from */

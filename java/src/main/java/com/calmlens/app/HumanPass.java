@@ -3,7 +3,7 @@ package com.calmlens.app;
 import com.google.gson.JsonObject;
 
 /**
- * A pass from a site's human check, sent with requests until it expires.
+ * A pass from a project's human check, sent with requests until it expires.
  *
  * @param pass the pass, sent as {@code x-calmlens-human-pass}
  * @param expiresAt when it expires, in milliseconds since the Unix epoch

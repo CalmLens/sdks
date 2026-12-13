@@ -3,12 +3,13 @@ package com.calmlens.params;
 import com.calmlens.models.CommentThreadStatus;
 import org.jspecify.annotations.Nullable;
 
-/** Options for {@code commentThreads().list}: a page of a site's threads, newest first. */
+/** Options for {@code commentThreads().list}: a page of a project's threads, newest first. */
 public final class CommentThreadListParams extends ApiParams {
   private final @Nullable String cursor;
   private final @Nullable Integer pageSize;
   private final @Nullable CommentThreadStatus status;
   private final @Nullable String key;
+  private final @Nullable String namespace;
 
   private CommentThreadListParams(Builder builder) {
     super(builder);
@@ -16,7 +17,11 @@ public final class CommentThreadListParams extends ApiParams {
     this.pageSize = builder.pageSize;
     this.status = builder.status;
     this.key = builder.key;
+    this.namespace = builder.namespace;
   }
+
+  /** @return the thread namespace, empty when unset */
+  public java.util.Optional<String> getNamespace() { return java.util.Optional.ofNullable(namespace); }
 
   /** @return a builder with nothing set */
   public static Builder builder() { return new Builder(); }
@@ -39,8 +44,12 @@ public final class CommentThreadListParams extends ApiParams {
     private @Nullable Integer pageSize;
     private @Nullable CommentThreadStatus status;
     private @Nullable String key;
+    private @Nullable String namespace;
 
     private Builder() {}
+
+    /** @param value the thread namespace @return this builder */
+    public Builder setNamespace(@Nullable String value) { this.namespace = value; return this; }
 
     /**
      * @param value the previous page's {@code nextCursor}; null unsets it

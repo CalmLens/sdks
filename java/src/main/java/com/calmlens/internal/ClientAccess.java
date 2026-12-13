@@ -58,7 +58,7 @@ public interface ClientAccess {
    * @param now epoch milliseconds
    * @return the token
    */
-  com.calmlens.models.SignedCommenterToken signCommenterToken(String apiKey, com.calmlens.params.CommenterTokenSignParams params, long now);
+  com.calmlens.models.SignedCommenterToken signCommenterToken(String apiKey, String projectId, com.calmlens.params.CommenterTokenSignParams params, long now);
 
   /**
    * @param client a client

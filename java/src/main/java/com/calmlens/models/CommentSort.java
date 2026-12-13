@@ -1,7 +1,7 @@
 package com.calmlens.models;
 
 /**
- * The order a site's threads open in. A value this SDK version doesn't know decodes as {@link #UNKNOWN}; the model's {@link
+ * The order a project's threads open in. A value this SDK version doesn't know decodes as {@link #UNKNOWN}; the model's {@link
  * CalmLensObject#getRawJsonObject()} still has it.
  */
 public enum CommentSort implements ApiEnum {

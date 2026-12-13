@@ -4,7 +4,7 @@ import com.calmlens.internal.Patch;
 import com.calmlens.models.SiteColorScheme;
 import org.jspecify.annotations.Nullable;
 
-/** Theme values to set; anything left unset stays as it is, or takes its default on a new site. A cleared value keeps the default. */
+/** Theme values to set; anything left unset stays as it is, or takes its default on a new project. A cleared value keeps the default. */
 public final class SiteThemeParams extends ApiParams {
   private final @Nullable SiteColorScheme colorScheme;
   private final @Nullable Patch<String> primary;

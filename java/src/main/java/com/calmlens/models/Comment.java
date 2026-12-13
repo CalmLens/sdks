@@ -8,11 +8,11 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * A comment on a site's thread, in any status.
+ * A comment on a project's thread, in any status.
  */
 public final class Comment extends CalmLensObject {
   @Required private String id;
-  @Required private String siteId;
+  @Required private String projectId;
   @Required private String threadId;
   private String parentId;
   @Required private Integer depth;
@@ -34,8 +34,8 @@ public final class Comment extends CalmLensObject {
   /** @return comment ID */
   public String getId() { return required(id, "id"); }
 
-  /** @return the site the comment is on */
-  public String getSiteId() { return required(siteId, "siteId"); }
+  /** @return the project the comment is on */
+  public String getProjectId() { return required(projectId, "projectId"); }
 
   /** @return the thread the comment is in */
   public String getThreadId() { return required(threadId, "threadId"); }

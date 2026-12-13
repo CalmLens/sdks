@@ -8,9 +8,9 @@ import java.util.List;
 
 /**
  * A page of a thread's comments, or of one comment's replies, with what the view needs about the
- * thread and its site.
+ * thread and its project.
  *
- * @param thread the thread and its site's settings
+ * @param thread the thread and its project's settings
  * @param comments the comments, top-level ones with their first replies
  * @param nextCursor the next page's cursor, or null on the last page
  * @param restriction the signed-in reader's suspension or ban, when they can't comment; null otherwise

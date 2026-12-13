@@ -201,16 +201,14 @@ public final class ErrorCodes {
   public static final String AUTHOR_CHANGED = "author/changed";
   /** {@code author/status-until-invalid} (HTTP 422). */
   public static final String AUTHOR_STATUS_UNTIL_INVALID = "author/status-until-invalid";
-  /** {@code site/not-found} (HTTP 404). */
-  public static final String SITE_NOT_FOUND = "site/not-found";
   /** {@code human-check/required} (HTTP 403). */
   public static final String HUMAN_CHECK_REQUIRED = "human-check/required";
   /** {@code turnstile/failed} (HTTP 403). */
   public static final String TURNSTILE_FAILED = "turnstile/failed";
   /** {@code turnstile/unavailable} (HTTP 503). */
   public static final String TURNSTILE_UNAVAILABLE = "turnstile/unavailable";
-  /** {@code site/changed} (HTTP 409). */
-  public static final String SITE_CHANGED = "site/changed";
+  /** {@code project/platform-settings-changed} (HTTP 409). */
+  public static final String PROJECT_PLATFORM_SETTINGS_CHANGED = "project/platform-settings-changed";
   /** {@code custom-domain/not-found} (HTTP 404). */
   public static final String CUSTOM_DOMAIN_NOT_FOUND = "custom-domain/not-found";
   /** {@code custom-domain/hostname-taken} (HTTP 409). */
@@ -219,10 +217,8 @@ public final class ErrorCodes {
   public static final String CUSTOM_DOMAIN_LIMIT_REACHED = "custom-domain/limit-reached";
   /** {@code custom-domain/unavailable} (HTTP 503). */
   public static final String CUSTOM_DOMAIN_UNAVAILABLE = "custom-domain/unavailable";
-  /** {@code site/limit-reached} (HTTP 409). */
-  public static final String SITE_LIMIT_REACHED = "site/limit-reached";
-  /** {@code site/origin-not-allowed} (HTTP 403). */
-  public static final String SITE_ORIGIN_NOT_ALLOWED = "site/origin-not-allowed";
+  /** {@code project/origin-not-allowed} (HTTP 403). */
+  public static final String PROJECT_ORIGIN_NOT_ALLOWED = "project/origin-not-allowed";
   /** {@code picker/token-required} (HTTP 401). */
   public static final String PICKER_TOKEN_REQUIRED = "picker/token-required";
   /** {@code picker/token-invalid} (HTTP 401). */
@@ -329,8 +325,6 @@ public final class ErrorCodes {
   public static final String UPLOADER_DAILY_LIMIT_REQUIRED = "uploader/daily-limit-required";
   /** {@code uploader/invalid-folder} (HTTP 400). */
   public static final String UPLOADER_INVALID_FOLDER = "uploader/invalid-folder";
-  /** {@code uploader/invalid-site} (HTTP 400): the site isn't one of the project's. */
-  public static final String UPLOADER_INVALID_SITE = "uploader/invalid-site";
   /** {@code uploader/invalid-policy} (HTTP 400). */
   public static final String UPLOADER_INVALID_POLICY = "uploader/invalid-policy";
   /** {@code project-settings/revision-conflict} (HTTP 409). */
@@ -492,17 +486,15 @@ public final class ErrorCodes {
       Map.entry(AUTHOR_NOT_FOUND, 404),
       Map.entry(AUTHOR_CHANGED, 409),
       Map.entry(AUTHOR_STATUS_UNTIL_INVALID, 422),
-      Map.entry(SITE_NOT_FOUND, 404),
       Map.entry(HUMAN_CHECK_REQUIRED, 403),
       Map.entry(TURNSTILE_FAILED, 403),
       Map.entry(TURNSTILE_UNAVAILABLE, 503),
-      Map.entry(SITE_CHANGED, 409),
+      Map.entry(PROJECT_PLATFORM_SETTINGS_CHANGED, 409),
       Map.entry(CUSTOM_DOMAIN_NOT_FOUND, 404),
       Map.entry(CUSTOM_DOMAIN_HOSTNAME_TAKEN, 409),
       Map.entry(CUSTOM_DOMAIN_LIMIT_REACHED, 409),
       Map.entry(CUSTOM_DOMAIN_UNAVAILABLE, 503),
-      Map.entry(SITE_LIMIT_REACHED, 409),
-      Map.entry(SITE_ORIGIN_NOT_ALLOWED, 403),
+      Map.entry(PROJECT_ORIGIN_NOT_ALLOWED, 403),
       Map.entry(PICKER_TOKEN_REQUIRED, 401),
       Map.entry(PICKER_TOKEN_INVALID, 401),
       Map.entry(PICKER_TOKEN_EXPIRED, 401),
@@ -556,7 +548,6 @@ public final class ErrorCodes {
       Map.entry(UPLOADER_KEY_TAKEN, 409),
       Map.entry(UPLOADER_DAILY_LIMIT_REQUIRED, 400),
       Map.entry(UPLOADER_INVALID_FOLDER, 400),
-      Map.entry(UPLOADER_INVALID_SITE, 400),
       Map.entry(UPLOADER_INVALID_POLICY, 400),
       Map.entry(PROJECT_SETTINGS_REVISION_CONFLICT, 409),
       Map.entry(SEARCH_ESTIMATE_CHANGED, 409),

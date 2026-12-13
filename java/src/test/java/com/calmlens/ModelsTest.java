@@ -155,7 +155,7 @@ class ModelsTest {
         """, Lens.class);
     ImageTransformOptions options = lens.getTransform().orElseThrow();
     assertEquals("webp", options.format());
-    assertEquals(640, options.width());
+    assertEquals(ImageWidth.of(640), options.width());
     assertEquals(Quality.level("medium"), options.quality());
     assertEquals(1.5, options.dpr());
     assertEquals(false, options.anim());
@@ -363,7 +363,7 @@ class ModelsTest {
           : "{}";
       return new Transport.Response(200, Map.of("content-type", List.of("application/json")), body.getBytes(StandardCharsets.UTF_8));
     };
-    var commentsClient = com.calmlens.app.CalmLensCommentsClient.builder("site_1").transport(transport).build();
+    var commentsClient = com.calmlens.app.CalmLensCommentsClient.builder("proj_1").transport(transport).build();
     var page = commentsClient.list("article-1");
     assertEquals("upl_att1", page.thread().attachmentUploaderId());
     var appAttachment = page.comments().get(0).attachments().get(0);

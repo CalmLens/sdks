@@ -154,7 +154,7 @@ class AppCasesTest {
   }
 
   private static Caller comments(JsonObject options, Script script, HumanCheck humanCheck, String baseUrl) {
-    CalmLensCommentsClient client = CalmLensCommentsClient.builder(string(options, "siteId"))
+    CalmLensCommentsClient client = CalmLensCommentsClient.builder(string(options, "projectId")).namespace(string(options, "namespace"))
         .baseUrl(baseUrl).transport(script).humanCheck(humanCheck).session(string(options, "session")).build();
     return (call, args) -> switch (call) {
       case "signIn" -> {

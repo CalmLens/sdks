@@ -9,7 +9,6 @@ public final class AuthorListParams extends ApiParams {
   private final @Nullable Integer pageSize;
   private final @Nullable AuthorStatus status;
   private final @Nullable String sort;
-  private final @Nullable String siteId;
   private final @Nullable String externalId;
   private final @Nullable String email;
 
@@ -19,7 +18,6 @@ public final class AuthorListParams extends ApiParams {
     this.pageSize = builder.pageSize;
     this.status = builder.status;
     this.sort = builder.sort;
-    this.siteId = builder.siteId;
     this.externalId = builder.externalId;
     this.email = builder.email;
   }
@@ -39,13 +37,10 @@ public final class AuthorListParams extends ApiParams {
   /** @return comma-separated fields from {@code lastSeenAt}, {@code createdAt}, {@code strikes} and {@code id}, each ascending unless prefixed with {@code -}; empty when unset */
   public java.util.Optional<String> getSort() { return java.util.Optional.ofNullable(sort); }
 
-  /** @return only authors with uploads on this site, each with its {@code site} counts; authors and their status stay project-wide; empty when unset */
-  public java.util.Optional<String> getSiteId() { return java.util.Optional.ofNullable(siteId); }
-
-  /** @return only the author your uploads name with this {@code authorId} and the readers your site's sign-in gave this user ID, on any site; empty when unset */
+  /** @return only the author your uploads name with this {@code authorId} and the readers your project's sign-in gave this user ID,; empty when unset */
   public java.util.Optional<String> getExternalId() { return java.util.Optional.ofNullable(externalId); }
 
-  /** @return only the readers with this email address in their profile, on any site; empty when unset */
+  /** @return only the readers with this email address in their profile,; empty when unset */
   public java.util.Optional<String> getEmail() { return java.util.Optional.ofNullable(email); }
 
   /** Builds {@link AuthorListParams}. */
@@ -54,7 +49,6 @@ public final class AuthorListParams extends ApiParams {
     private @Nullable Integer pageSize;
     private @Nullable AuthorStatus status;
     private @Nullable String sort;
-    private @Nullable String siteId;
     private @Nullable String externalId;
     private @Nullable String email;
 
@@ -88,19 +82,13 @@ public final class AuthorListParams extends ApiParams {
     public Builder setSort(@Nullable String value) { this.sort = value; return this; }
 
     /**
-     * @param value only authors with uploads on this site, each with its {@code site} counts; authors and their status stay project-wide; null unsets it
-     * @return this builder
-     */
-    public Builder setSiteId(@Nullable String value) { this.siteId = value; return this; }
-
-    /**
-     * @param value only the author your uploads name with this {@code authorId}, and the readers your site's sign-in gave this user ID (their {@code profile.externalId}) on any site, such as to find a person for a data request; null unsets it
+     * @param value only the author your uploads name with this {@code authorId}, and the readers your project's sign-in gave this user ID (their {@code profile.externalId}), such as to find a person for a data request; null unsets it
      * @return this builder
      */
     public Builder setExternalId(@Nullable String value) { this.externalId = value; return this; }
 
     /**
-     * @param value only the readers with this email address in their profile, on any site; with {@code externalId}, readers must match both; null unsets it
+     * @param value only the readers with this email address in their profile,; with {@code externalId}, readers must match both; null unsets it
      * @return this builder
      */
     public Builder setEmail(@Nullable String value) { this.email = value; return this; }

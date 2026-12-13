@@ -5,7 +5,7 @@ import com.calmlens.models.CommentPremoderation;
 import com.calmlens.models.CommentSort;
 import org.jspecify.annotations.Nullable;
 
-/** CalmLens Comments settings to set; anything left unset stays as it is, or takes its default on a new site. */
+/** CalmLens Comments settings to set; anything left unset stays as it is, or takes its default on a new project. */
 public final class CommentSettingsParams extends ApiParams {
   private final @Nullable Boolean enabled;
   private final @Nullable CommentSignInParams signIn;
@@ -37,7 +37,7 @@ public final class CommentSettingsParams extends ApiParams {
   /** @return a builder with nothing set */
   public static Builder builder() { return new Builder(); }
 
-  /** @return whether the site's threads accept and show comments; empty when unset */
+  /** @return whether the project's threads accept and show comments; empty when unset */
   public java.util.Optional<Boolean> getEnabled() { return java.util.Optional.ofNullable(enabled); }
 
   /** @return how readers sign in to comment; empty when unset */
@@ -95,7 +95,7 @@ public final class CommentSettingsParams extends ApiParams {
     private Builder() {}
 
     /**
-     * @param value whether the site's threads accept and show comments; null unsets it
+     * @param value whether the project's threads accept and show comments; null unsets it
      * @return this builder
      */
     public Builder setEnabled(@Nullable Boolean value) { this.enabled = value; return this; }

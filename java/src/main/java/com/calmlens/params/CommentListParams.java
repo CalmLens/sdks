@@ -3,7 +3,7 @@ package com.calmlens.params;
 import com.calmlens.models.CommentStatus;
 import org.jspecify.annotations.Nullable;
 
-/** Options for {@code comments().list}: a page of a site's comments in any status, newest first. */
+/** Options for {@code comments().list}: a page of a project's comments in any status, newest first. */
 public final class CommentListParams extends ApiParams {
   private final @Nullable String cursor;
   private final @Nullable Integer pageSize;

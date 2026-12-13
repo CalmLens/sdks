@@ -10,7 +10,6 @@ public final class AssetSearchParams extends ApiParams {
   @Required private final @Nullable String query;
   private final @Nullable Integer pageSize;
   private final @Nullable SearchMode mode;
-  private final @Nullable String siteId;
   private final @Nullable String uploaderId;
 
   private AssetSearchParams(Builder builder) {
@@ -18,7 +17,6 @@ public final class AssetSearchParams extends ApiParams {
     this.query = builder.query;
     this.pageSize = builder.pageSize;
     this.mode = builder.mode;
-    this.siteId = builder.siteId;
     this.uploaderId = builder.uploaderId;
   }
 
@@ -34,9 +32,6 @@ public final class AssetSearchParams extends ApiParams {
   /** @return how to search; {@code hybrid} when unset; empty when unset */
   public java.util.Optional<SearchMode> getMode() { return java.util.Optional.ofNullable(mode); }
 
-  /** @return only assets that came from this site; empty when unset */
-  public java.util.Optional<String> getSiteId() { return java.util.Optional.ofNullable(siteId); }
-
   /** @return only assets uploaded through this uploader; empty when unset */
   public java.util.Optional<String> getUploaderId() { return java.util.Optional.ofNullable(uploaderId); }
 
@@ -45,7 +40,6 @@ public final class AssetSearchParams extends ApiParams {
     private @Nullable String query;
     private @Nullable Integer pageSize;
     private @Nullable SearchMode mode;
-    private @Nullable String siteId;
     private @Nullable String uploaderId;
 
     private Builder() {}
@@ -67,12 +61,6 @@ public final class AssetSearchParams extends ApiParams {
      * @return this builder
      */
     public Builder setMode(@Nullable SearchMode value) { this.mode = value; return this; }
-
-    /**
-     * @param value only assets that came from this site; null unsets it
-     * @return this builder
-     */
-    public Builder setSiteId(@Nullable String value) { this.siteId = value; return this; }
 
     /**
      * @param value only assets uploaded through this uploader; null unsets it

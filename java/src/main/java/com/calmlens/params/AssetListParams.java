@@ -11,7 +11,6 @@ public final class AssetListParams extends ApiParams {
   private final @Nullable String sort;
   private final @Nullable String filter;
   private final @Nullable Boolean trashed;
-  private final @Nullable String siteId;
   private final @Nullable String uploaderId;
 
   private AssetListParams(Builder builder) {
@@ -21,7 +20,6 @@ public final class AssetListParams extends ApiParams {
     this.sort = builder.sort;
     this.filter = builder.filter;
     this.trashed = builder.trashed;
-    this.siteId = builder.siteId;
     this.uploaderId = builder.uploaderId;
   }
 
@@ -43,9 +41,6 @@ public final class AssetListParams extends ApiParams {
   /** @return true to list only the assets in the trash (in the folders where the key holds {@code assets:trash}), false or unset for the others; empty when unset */
   public java.util.Optional<Boolean> getTrashed() { return java.util.Optional.ofNullable(trashed); }
 
-  /** @return only assets that came from this site; empty when unset */
-  public java.util.Optional<String> getSiteId() { return java.util.Optional.ofNullable(siteId); }
-
   /** @return only assets uploaded through this uploader; empty when unset */
   public java.util.Optional<String> getUploaderId() { return java.util.Optional.ofNullable(uploaderId); }
 
@@ -56,7 +51,6 @@ public final class AssetListParams extends ApiParams {
     private @Nullable String sort;
     private @Nullable String filter;
     private @Nullable Boolean trashed;
-    private @Nullable String siteId;
     private @Nullable String uploaderId;
 
     private Builder() {}
@@ -93,12 +87,6 @@ public final class AssetListParams extends ApiParams {
      * @return this builder
      */
     public Builder setTrashed(@Nullable Boolean value) { this.trashed = value; return this; }
-
-    /**
-     * @param value only assets that came from this site; null unsets it
-     * @return this builder
-     */
-    public Builder setSiteId(@Nullable String value) { this.siteId = value; return this; }
 
     /**
      * @param value only assets uploaded through this uploader; null unsets it

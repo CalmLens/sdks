@@ -63,8 +63,9 @@ class UiCasesTest(private val name: String) {
     compose.setContent {
       when (case.get("view").asString) {
         "comments" -> CalmLensComments(
-          siteId = props.get("siteId").asString,
+          projectId = props.get("projectId").asString,
           thread = props.get("thread").asString,
+          namespace = props.get("namespace")?.asString,
           commenterToken = props.get("commenterToken")?.takeUnless { it.isJsonNull }?.asString,
           baseUrl = baseUrl,
           humanCheck = humanCheck,
@@ -90,7 +91,7 @@ class UiCasesTest(private val name: String) {
           player = if (props.get("player")?.asBoolean == true) { source -> FakePlayer(source) { player = it } } else null,
         )
         "picker" -> CalmLensMediaPicker(
-          siteId = props.get("siteId").asString,
+          projectId = props.get("projectId").asString,
           onSelect = { assets -> chosen = assets.map { it.id() } },
           pickerToken = props.get("pickerToken")?.asString,
           pickerTokens = props.get("freshPickerToken")?.asString?.let { fresh -> com.calmlens.app.CalmLensPickerClient.TokenProvider { fresh } },

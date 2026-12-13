@@ -4,7 +4,7 @@ import com.calmlens.internal.Required;
 import java.util.Optional;
 
 /**
- * How CalmLens Comments works on a site.
+ * How CalmLens Comments works on a project.
  */
 public final class CommentSettings extends CalmLensObject {
   @Required private Boolean enabled;
@@ -21,7 +21,7 @@ public final class CommentSettings extends CalmLensObject {
 
   private CommentSettings() {}
 
-  /** @return whether the site's threads accept and show comments */
+  /** @return whether the project's threads accept and show comments */
   public boolean getEnabled() { return required(enabled, "enabled"); }
 
   /** @return how readers sign in to comment */

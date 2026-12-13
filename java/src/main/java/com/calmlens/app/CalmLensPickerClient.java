@@ -11,14 +11,14 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Lists a site's assets and folders for the media picker with a picker token: a short-lived,
- * read-only grant your server creates for one site ({@code sites.createPickerToken}). The app never
+ * Lists a project's assets and folders for the media picker with a picker token: a short-lived,
+ * read-only grant your server creates for one project ({@code projects.createPickerToken}). The app never
  * holds an API key. When the token expires, it asks {@link Builder#tokens} for a new one and lists
  * again. {@link #list} blocks, so call it off the main thread; it throws {@link CalmLensException}
  * with the API's code, such as {@code picker/token-expired}.
  *
  * <pre>{@code
- * CalmLensPickerClient picker = CalmLensPickerClient.builder("site_…")
+ * CalmLensPickerClient picker = CalmLensPickerClient.builder("proj_…")
  *     .tokens(() -> myServer.fetchPickerToken())
  *     .build();
  * PickerPage page = picker.list(PickerQuery.folder("/"));
@@ -34,7 +34,7 @@ public final class CalmLensPickerClient {
   @FunctionalInterface
   public interface TokenProvider {
     /**
-     * @return a token your server created with {@code sites.createPickerToken}
+     * @return a token your server created with {@code projects.createPickerToken}
      * @throws Exception when it can't be fetched; listing fails with it as the cause
      */
     String get() throws Exception;
@@ -59,25 +59,25 @@ public final class CalmLensPickerClient {
     public static PickerQuery ids(List<String> ids) { return new PickerQuery("/", null, List.copyOf(ids), null, null, PAGE_SIZE); }
   }
 
-  private final String siteId;
+  private final String projectId;
   private final AppConnection connection;
   private final TokenProvider tokens;
   private volatile String token;
 
   private CalmLensPickerClient(Builder b) {
-    if (b.siteId == null || b.siteId.trim().isEmpty()) throw AppConnection.config("siteId is required");
+    if (b.projectId == null || b.projectId.trim().isEmpty()) throw AppConnection.config("projectId is required");
     if (b.token == null && b.tokens == null) throw AppConnection.config("Pass a picker token or a token provider");
-    this.siteId = b.siteId;
+    this.projectId = b.projectId;
     this.token = b.token;
     this.tokens = b.tokens;
     this.connection = new AppConnection(b.baseUrl, b.transport, b.timeout, 0, null);
   }
 
-  /** @param siteId the site whose assets the picker lists @return a builder */
-  public static Builder builder(String siteId) { return new Builder(siteId); }
+  /** @param projectId the project whose assets the picker lists @return a builder */
+  public static Builder builder(String projectId) { return new Builder(projectId); }
 
-  /** @return the site */
-  public String siteId() { return siteId; }
+  /** @return the project */
+  public String projectId() { return projectId; }
 
   /**
    * One page of assets and the folder's subfolders (none while searching or looking up ids).
@@ -94,7 +94,7 @@ public final class CalmLensPickerClient {
     if (query.accept() != null && !query.accept().isEmpty()) params.add(new String[] {"accept", query.accept()});
     if (query.cursor() != null) params.add(new String[] {"cursor", query.cursor()});
     params.add(new String[] {"limit", String.valueOf(query.limit())});
-    StringBuilder path = new StringBuilder("/sites/").append(CdnUrls.encodeComponent(siteId)).append("/picker/assets");
+    StringBuilder path = new StringBuilder("/projects/").append(CdnUrls.encodeComponent(projectId)).append("/picker/assets");
     for (String[] param : params) {
       path.append(path.indexOf("?") < 0 ? '?' : '&').append(CdnUrls.encodeComponent(param[0])).append('=').append(CdnUrls.encodeComponent(param[1]));
     }
@@ -127,14 +127,14 @@ public final class CalmLensPickerClient {
 
   /** Builds a {@link CalmLensPickerClient}. */
   public static final class Builder {
-    private final String siteId;
+    private final String projectId;
     private String baseUrl;
     private Transport transport;
     private Duration timeout = Duration.ofSeconds(30);
     private String token;
     private TokenProvider tokens;
 
-    private Builder(String siteId) { this.siteId = siteId; }
+    private Builder(String projectId) { this.projectId = projectId; }
 
     /** @param value a picker token from your server; pass {@link #tokens} too, to renew it @return this builder */
     public Builder token(String value) { this.token = value; return this; }

@@ -4,7 +4,7 @@ import com.calmlens.internal.Required;
 import java.util.List;
 import org.jspecify.annotations.Nullable;
 
-/** Options for {@code sites().importComments}. */
+/** Options for {@code projects().importComments}. */
 public final class CommentImportParams extends ApiParams {
   @Required private final @Nullable List<CommentImportLineParams> comments;
   private final @Nullable Boolean classify;

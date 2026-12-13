@@ -232,7 +232,7 @@ class MockClientTest {
     assertEquals(unretained, refused.getDetails().get("assetId"));
   }
 
-  /** The shared scenarios serve bytes; Java also serves text, as UTF-8, and refuses a URL or type no site could answer with. */
+  /** The shared scenarios serve bytes; Java also serves text, as UTF-8, and refuses a URL or type no project could answer with. */
   @Test void aServedUrlsTextIsItsUtf8Bytes() {
     byte[][] seen = new byte[1][];
     MockCalmLensServerClient mock = new MockCalmLensServerClient(new MockCalmLensServerClient.Options().moderate(input -> {

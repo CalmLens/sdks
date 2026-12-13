@@ -30,17 +30,17 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 
 /**
- * Runs CalmLens's human check (Cloudflare Turnstile on the CDN's own page) in a WebView, for sites
+ * Runs CalmLens's human check (Cloudflare Turnstile on the CDN's own page) in a WebView, for projects
  * and uploaders whose human check is on. The views create one themselves; render
  * [HumanCheckHost] for it, as they do. Turnstile usually passes without the reader doing anything;
  * when it needs a click, the check shows in a dialog.
  *
  * @param cdnBaseUrl the CDN, `https://cdn.calmlens.com/v1` by default
- * @param siteId the comment site, for a comments view; null for an uploader
+ * @param projectId the project ID, for a comments view; null for an uploader
  */
 public class WebViewHumanCheck(
   private val cdnBaseUrl: String = DEFAULT_CDN_BASE_URL,
-  private val siteId: String? = null,
+  private val projectId: String? = null,
 ) : HumanCheck {
   internal class Pending(val url: String, val result: CompletableFuture<String>) {
     var interactive by mutableStateOf(false)
@@ -51,7 +51,7 @@ public class WebViewHumanCheck(
   /** Blocks until the reader passes the check; the views call it off the main thread. */
   override fun run(required: HumanCheck.Required): String {
     val query = buildList {
-      if (siteId != null) add("site=" + Uri.encode(siteId))
+      if (projectId != null) add("project=" + Uri.encode(projectId))
       add("action=" + Uri.encode(required.action() ?: "upload"))
       add("channel=native")
       if (required.mode() == "always") add("appearance=always")

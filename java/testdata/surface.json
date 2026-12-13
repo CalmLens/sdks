@@ -208,7 +208,7 @@
     {
       "id": "assets.findSimilar",
       "kind": "method",
-      "description": "List the project's assets most like an asset: by what they show, say or read (`similar`), or images that are the same picture (`duplicates`). Only assets you can read are listed, optionally only those from one site.",
+      "description": "List the project's assets most like an asset: by what they show, say or read (`similar`), or images that are the same picture (`duplicates`). Only assets you can read are listed.",
       "names": {
         "javascript": "assets.findSimilar",
         "python": "assets.find_similar",
@@ -611,21 +611,6 @@
       }
     },
     {
-      "id": "sites.listAuthors",
-      "kind": "method",
-      "description": "Get a page of the authors with uploads on one site, each with its `site` counts. An author's status and strikes stay project-wide, so a ban applies on every site.",
-      "names": {
-        "javascript": "sites.listAuthors",
-        "python": "sites.list_authors",
-        "go": "Sites.ListAuthors",
-        "rust": "sites().list_authors",
-        "java": "sites().listAuthors",
-        "ruby": "sites.list_authors",
-        "php": "sites->listAuthors",
-        "swift": "sites.listAuthors"
-      }
-    },
-    {
       "id": "authors.export",
       "kind": "method",
       "description": "Get everything CalmLens holds about an author: their record and profile, and their comments and likes on hosted Comments, such as for a data access request",
@@ -673,7 +658,7 @@
     {
       "id": "authors.endSessions",
       "kind": "method",
-      "description": "Sign a reader of hosted Comments out everywhere, such as when they sign out of your site or their account is suspended. Every comments session they hold ends at once; they can sign in again. An author who isn't a reader has no sessions, so nothing changes.",
+      "description": "Sign a reader of hosted Comments out everywhere, such as when they sign out of your project or their account is suspended. Every comments session they hold ends at once; they can sign in again. An author who isn't a reader has no sessions, so nothing changes.",
       "names": {
         "javascript": "authors.endSessions",
         "python": "authors.end_sessions",
@@ -686,99 +671,54 @@
       }
     },
     {
-      "id": "sites.list",
+      "id": "projects.getPlatformSettings",
       "kind": "method",
-      "description": "Get a page of the project's sites, newest first",
+      "description": "Get the project’s platform settings",
       "names": {
-        "javascript": "sites.list",
-        "python": "sites.list",
-        "go": "Sites.List",
-        "rust": "sites().list",
-        "java": "sites().list",
-        "ruby": "sites.list",
-        "php": "sites->list",
-        "swift": "sites.list"
+        "javascript": "projects.getPlatformSettings",
+        "python": "projects.get_platform_settings",
+        "go": "Projects.GetPlatformSettings",
+        "rust": "projects().get_platform_settings",
+        "java": "projects().getPlatformSettings",
+        "ruby": "projects.get_platform_settings",
+        "php": "projects->getPlatformSettings",
+        "swift": "projects.getPlatformSettings"
       }
     },
     {
-      "id": "sites.create",
+      "id": "projects.updatePlatformSettings",
       "kind": "method",
-      "description": "Add a website or app the project serves to its visitors, with the origins its pages load from",
+      "description": "Change project origins, native access, upload defaults, theme or comment settings",
       "names": {
-        "javascript": "sites.create",
-        "python": "sites.create",
-        "go": "Sites.Create",
-        "rust": "sites().create",
-        "java": "sites().create",
-        "ruby": "sites.create",
-        "php": "sites->create",
-        "swift": "sites.create"
+        "javascript": "projects.updatePlatformSettings",
+        "python": "projects.update_platform_settings",
+        "go": "Projects.UpdatePlatformSettings",
+        "rust": "projects().update_platform_settings",
+        "java": "projects().updatePlatformSettings",
+        "ruby": "projects.update_platform_settings",
+        "php": "projects->updatePlatformSettings",
+        "swift": "projects.updatePlatformSettings"
       }
     },
     {
-      "id": "sites.retrieve",
+      "id": "projects.createPickerToken",
       "kind": "method",
-      "description": "Get a site by ID",
+      "description": "Create a short-lived, read-only token that lets the media picker on one of the project's pages list the project's allowed assets and folders, without an API key in the browser. The token acts for the API key that created it: the key needs `assets:read` (in the folder, when you limit the token to one), and the picker stops listing once the key is revoked or loses it. Create one per editor session on your server.",
       "names": {
-        "javascript": "sites.retrieve",
-        "python": "sites.retrieve",
-        "go": "Sites.Retrieve",
-        "rust": "sites().retrieve",
-        "java": "sites().retrieve",
-        "ruby": "sites.retrieve",
-        "php": "sites->retrieve",
-        "swift": "sites.retrieve"
-      }
-    },
-    {
-      "id": "sites.update",
-      "kind": "method",
-      "description": "Change a site's name, origins or comments settings",
-      "names": {
-        "javascript": "sites.update",
-        "python": "sites.update",
-        "go": "Sites.Update",
-        "rust": "sites().update",
-        "java": "sites().update",
-        "ruby": "sites.update",
-        "php": "sites->update",
-        "swift": "sites.update"
-      }
-    },
-    {
-      "id": "sites.delete",
-      "kind": "method",
-      "description": "Delete a site with its comment threads, comments, uploaders and readers' profiles. The comments' uploads and the readers' author records stay in the project. Assets uploaded through the site stay too and keep its `siteId`, so a `siteId` filter still finds them after the site is gone.",
-      "names": {
-        "javascript": "sites.delete",
-        "python": "sites.delete",
-        "go": "Sites.Delete",
-        "rust": "sites().delete",
-        "java": "sites().delete",
-        "ruby": "sites.delete",
-        "php": "sites->delete",
-        "swift": "sites.delete"
-      }
-    },
-    {
-      "id": "sites.createPickerToken",
-      "kind": "method",
-      "description": "Create a short-lived, read-only token that lets the media picker on one of the site's pages list the site's allowed assets and folders, without an API key in the browser. The token acts for the API key that created it: the key needs `assets:read` (in the folder, when you limit the token to one), and the picker stops listing once the key is revoked or loses it. Create one per editor session on your server.",
-      "names": {
-        "javascript": "sites.createPickerToken",
-        "python": "sites.create_picker_token",
-        "go": "Sites.CreatePickerToken",
-        "rust": "sites().create_picker_token",
-        "java": "sites().createPickerToken",
-        "ruby": "sites.create_picker_token",
-        "php": "sites->createPickerToken",
-        "swift": "sites.createPickerToken"
+        "javascript": "projects.createPickerToken",
+        "python": "projects.create_picker_token",
+        "go": "Projects.CreatePickerToken",
+        "rust": "projects().create_picker_token",
+        "java": "projects().createPickerToken",
+        "ruby": "projects.create_picker_token",
+        "php": "projects->createPickerToken",
+        "swift": "projects.createPickerToken"
       }
     },
     {
       "id": "commentThreads.list",
       "kind": "method",
-      "description": "Get a page of a site's comment threads, newest first",
+      "description": "Get a page of a project's comment threads, newest first",
       "names": {
         "javascript": "commentThreads.list",
         "python": "comment_threads.list",
@@ -823,7 +763,7 @@
     {
       "id": "comments.list",
       "kind": "method",
-      "description": "Get a page of a site's comments, newest first, in any status",
+      "description": "Get a page of a project's comments, newest first, in any status",
       "names": {
         "javascript": "comments.list",
         "python": "comments.list",
@@ -866,18 +806,18 @@
       }
     },
     {
-      "id": "sites.importComments",
+      "id": "projects.importComments",
       "kind": "method",
       "description": "Import up to 1,000 comments from another comment system, with their threads, replies and authors. Send a large export in batches, parents first; comments imported before are skipped, or updated with `update`.",
       "names": {
-        "javascript": "sites.importComments",
-        "python": "sites.import_comments",
-        "go": "Sites.ImportComments",
-        "rust": "sites().import_comments",
-        "java": "sites().importComments",
-        "ruby": "sites.import_comments",
-        "php": "sites->importComments",
-        "swift": "sites.importComments"
+        "javascript": "projects.importComments",
+        "python": "projects.import_comments",
+        "go": "Projects.ImportComments",
+        "rust": "projects().import_comments",
+        "java": "projects().importComments",
+        "ruby": "projects.import_comments",
+        "php": "projects->importComments",
+        "swift": "projects.importComments"
       }
     },
     {
@@ -928,7 +868,7 @@
     {
       "id": "domains.update",
       "kind": "method",
-      "description": "Change a custom domain's site, or whether it serves Cloudinary-style paths",
+      "description": "Change whether a custom domain serves Cloudinary-style paths",
       "names": {
         "javascript": "domains.update",
         "python": "domains.update",
@@ -1241,21 +1181,6 @@
       }
     },
     {
-      "id": "sites.listUploaders",
-      "kind": "method",
-      "description": "List a page of one site's uploaders, oldest first.",
-      "names": {
-        "javascript": "sites.listUploaders",
-        "python": "sites.list_uploaders",
-        "go": "Sites.ListUploaders",
-        "rust": "sites().list_uploaders",
-        "java": "sites().listUploaders",
-        "ruby": "sites.list_uploaders",
-        "php": "sites->listUploaders",
-        "swift": "sites.listUploaders"
-      }
-    },
-    {
       "id": "uploaders.ensure",
       "kind": "method",
       "description": "Create each uploader, or replace it with the definition sent, by key. Fields left out take their defaults. An unchanged uploader is returned as it is, with the same revision, so deploys can send their uploaders every time. Every uploader is checked before any is saved.",
@@ -1283,21 +1208,6 @@
         "ruby": "uploaders.delete",
         "php": "uploaders->delete",
         "swift": "uploaders.delete"
-      }
-    },
-    {
-      "id": "sites.listAssets",
-      "kind": "method",
-      "description": "List a page of the assets that came from one site: uploaded through its uploaders, attached to its comments, or named with the site on a server upload. Takes the same filters as List Assets.",
-      "names": {
-        "javascript": "sites.listAssets",
-        "python": "sites.list_assets",
-        "go": "Sites.ListAssets",
-        "rust": "sites().list_assets",
-        "java": "sites().listAssets",
-        "ruby": "sites.list_assets",
-        "php": "sites->listAssets",
-        "swift": "sites.listAssets"
       }
     },
     {
@@ -1676,21 +1586,6 @@
       }
     },
     {
-      "id": "sites.iterate",
-      "kind": "method",
-      "description": "Iterates every site of the project across pages.",
-      "names": {
-        "javascript": "sites.list",
-        "python": "sites.iter",
-        "go": "Sites.ListAll",
-        "rust": "sites().iterate",
-        "java": "sites().iterate",
-        "ruby": "sites.list",
-        "php": "sites->each",
-        "swift": "sites.iterate"
-      }
-    },
-    {
       "id": "domains.iterate",
       "kind": "method",
       "description": "Iterates every custom domain of the project across pages.",
@@ -1708,7 +1603,7 @@
     {
       "id": "commentThreads.iterate",
       "kind": "method",
-      "description": "Iterates every comment thread of a site across pages.",
+      "description": "Iterates every comment thread of a project across pages.",
       "names": {
         "javascript": "commentThreads.list",
         "python": "comment_threads.iter",
@@ -1723,7 +1618,7 @@
     {
       "id": "comments.iterate",
       "kind": "method",
-      "description": "Iterates every comment of a site across pages.",
+      "description": "Iterates every comment of a project across pages.",
       "names": {
         "javascript": "comments.list",
         "python": "comments.iter",
@@ -3476,13 +3371,6 @@
       "kind": "unprocessable-entity"
     },
     {
-      "code": "site/not-found",
-      "status": 404,
-      "retryable": false,
-      "local": false,
-      "kind": "not-found"
-    },
-    {
       "code": "human-check/required",
       "status": 403,
       "retryable": false,
@@ -3504,7 +3392,7 @@
       "kind": "server"
     },
     {
-      "code": "site/changed",
+      "code": "project/platform-settings-changed",
       "status": 409,
       "retryable": false,
       "local": false,
@@ -3539,14 +3427,7 @@
       "kind": "server"
     },
     {
-      "code": "site/limit-reached",
-      "status": 409,
-      "retryable": false,
-      "local": false,
-      "kind": "conflict"
-    },
-    {
-      "code": "site/origin-not-allowed",
+      "code": "project/origin-not-allowed",
       "status": 403,
       "retryable": false,
       "local": false,
@@ -3918,13 +3799,6 @@
     },
     {
       "code": "uploader/invalid-folder",
-      "status": 400,
-      "retryable": false,
-      "local": false,
-      "kind": "bad-request"
-    },
-    {
-      "code": "uploader/invalid-site",
       "status": 400,
       "retryable": false,
       "local": false,

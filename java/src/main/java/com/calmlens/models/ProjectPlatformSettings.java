@@ -8,17 +8,15 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * A website or app the project serves to its visitors, with the origins its pages load from, its CalmLens Comments settings and its theme.
+ * Project origins, native app access, comment settings and theme.
  */
-public final class Site extends CalmLensObject {
-  @Required private String id;
+public final class ProjectPlatformSettings extends CalmLensObject {
   @Required private String projectId;
-  @Required private String name;
   @Required private List<String> origins;
   private String defaultFolderId;
   @Required private CommentSettings comments;
   @Required private SiteTheme theme;
-  @Required private SiteHumanCheck humanCheck;
+  @Required private ProjectHumanCheck humanCheck;
   @Required private Boolean nativeApps;
   private String avatarUploaderId;
   private String attachmentUploaderId;
@@ -26,52 +24,46 @@ public final class Site extends CalmLensObject {
   @JsonAdapter(EpochMillis.class) private Instant updatedAt;
   @Required private Integer revision;
 
-  private Site() {}
+  private ProjectPlatformSettings() {}
 
-  /** @return site ID */
-  public String getId() { return required(id, "id"); }
-
-  /** @return the project that owns the site */
+  /** @return the project ID */
   public String getProjectId() { return required(projectId, "projectId"); }
 
-  /** @return display name */
-  public String getName() { return required(name, "name"); }
-
-  /** @return origins the site's pages load from, such as {@code https://example.com}; requests from visitors are accepted only from these */
+  /** @return origins the project's pages load from, such as {@code https://example.com}; requests from visitors are accepted only from these */
   public List<String> getOrigins() { return required(origins, "origins"); }
 
-  /** @return the folder new uploads from the site's visitors go into, unless an uploader names its own; empty for the project's root */
+  /** @return the folder new uploads from the project's visitors go into, unless an uploader names its own; empty for the project's root */
   public Optional<String> getDefaultFolderId() { return Optional.ofNullable(defaultFolderId); }
 
-  /** @return how CalmLens Comments works on the site */
+  /** @return how CalmLens Comments works on the project */
   public CommentSettings getComments() { return required(comments, "comments"); }
 
-  /** @return how the site's comments and uploaders look */
+  /** @return how the project's comments and uploaders look */
   public SiteTheme getTheme() { return required(theme, "theme"); }
 
   /**
-   * @return how the site checks visitors are people before they post a comment or start an upload
+   * @return how the project checks visitors are people before they post a comment or start an upload
    *     through one of its uploaders: {@code off}, {@code invisible} (runs in the background and asks
    *     for a click only when needed) or {@code always}; server uploads with an API key are never
    *     checked
    */
-  public SiteHumanCheck getHumanCheck() { return required(humanCheck, "humanCheck"); }
+  public ProjectHumanCheck getHumanCheck() { return required(humanCheck, "humanCheck"); }
 
-  /** @return whether the site's native and React Native apps, which send no {@code Origin}, may upload and comment */
+  /** @return whether the project's native and React Native apps, which send no {@code Origin}, may upload and comment */
   public boolean getNativeApps() { return required(nativeApps, "nativeApps"); }
 
-  /** @return the uploader commenters' profile pictures go through; empty until the site has one */
+  /** @return the uploader commenters' profile pictures go through; empty until the project has one */
   public Optional<String> getAvatarUploaderId() { return Optional.ofNullable(avatarUploaderId); }
 
   /** @return the uploader readers' comment attachments go through; empty until {@code comments.attachments} is turned on */
   public Optional<String> getAttachmentUploaderId() { return Optional.ofNullable(attachmentUploaderId); }
 
-  /** @return when the site was created */
+  /** @return when the project was created */
   public Instant getCreatedAt() { return required(createdAt, "createdAt"); }
 
-  /** @return when the site was last updated; empty when the API sends none */
+  /** @return when the project was last updated; empty when the API sends none */
   public Optional<Instant> getUpdatedAt() { return Optional.ofNullable(updatedAt); }
 
-  /** @return changes with every update; send it with an update to refuse it if the site changed since */
+  /** @return changes with every update; send it with an update to refuse it if the project changed since */
   public int getRevision() { return required(revision, "revision"); }
 }

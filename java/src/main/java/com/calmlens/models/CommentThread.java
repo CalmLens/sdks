@@ -7,12 +7,12 @@ import java.time.Instant;
 import java.util.Optional;
 
 /**
- * A site's comment thread: one per page that shows comments, found by its {@code key}.
+ * A project's comment thread: one per page that shows comments, found by its {@code key}.
  */
 public final class CommentThread extends CalmLensObject {
   @Required private String id;
   @Required private String projectId;
-  @Required private String siteId;
+  @Required private String namespace;
   @Required private String key;
   private String url;
   private String title;
@@ -31,10 +31,10 @@ public final class CommentThread extends CalmLensObject {
   /** @return the project that owns the thread */
   public String getProjectId() { return required(projectId, "projectId"); }
 
-  /** @return the site the thread belongs to */
-  public String getSiteId() { return required(siteId, "siteId"); }
+  /** @return the thread namespace */
+  public String getNamespace() { return required(namespace, "namespace"); }
 
-  /** @return the page's key, unique on the site */
+  /** @return the page's key, unique within a namespace */
   public String getKey() { return required(key, "key"); }
 
   /** @return the page's URL; empty when none is known */
@@ -46,7 +46,7 @@ public final class CommentThread extends CalmLensObject {
   /** @return whether the thread takes new comments */
   public CommentThreadStatus getStatus() { return required(status, "status"); }
 
-  /** @return the thread's own pre-moderation; empty when it follows the site's */
+  /** @return the thread's own pre-moderation; empty when it follows the project's */
   public Optional<CommentPremoderation> getPremoderation() { return Optional.ofNullable(premoderation); }
 
   /** @return the comments readers can see */
