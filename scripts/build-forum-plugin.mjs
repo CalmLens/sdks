@@ -1,6 +1,6 @@
-// Builds the installable zip of a forum plugin (discourse/, …) for its GitHub release: the plugin's
+// Builds the installable zip of a forum plugin (integrations/discourse/, …) for its GitHub release: the plugin's
 // runtime files in the folder the forum software installs it from, with the licence and, for PHP
-// add-ons, the shared forum logic (forum-php/src) and their Composer packages (installed without
+// add-ons, the shared forum logic (integrations/forum-php/src) and their Composer packages (installed without
 // dev dependencies). Tests, tooling and dev dependencies are left out. A plugin installed from npm
 // (NodeBB's) is released as its `npm pack` tarball instead. Each plugin is released with
 // the SDK it is built on and takes its version (version-sdks.mjs keeps every field that names it on
@@ -107,6 +107,8 @@ export const PLUGINS = {
   },
 };
 
+const pluginDir = (root, plugin) => join(root, "integrations", plugin);
+
 /** Packs an npm package plugin into `<outputDirectory>/<name>-<version>.tgz` and returns its path. */
 function packPlugin(root, plugin, outputDirectory, version) {
   const spec = PLUGINS[plugin];
@@ -116,14 +118,14 @@ function packPlugin(root, plugin, outputDirectory, version) {
   execFileSync(
     "npm",
     ["pack", "--ignore-scripts", "--pack-destination", resolve(outputDirectory)],
-    { cwd: join(root, plugin), stdio: ["ignore", "ignore", "inherit"] },
+    { cwd: pluginDir(root, plugin), stdio: ["ignore", "ignore", "inherit"] },
   );
   return tarball;
 }
 
 /** Builds the Flarum extension's admin settings bundle into `<target>/js/dist`. */
 function buildFlarumAdmin(root, target) {
-  const js = join(root, "flarum", "extension", "js");
+  const js = join(pluginDir(root, "flarum"), "extension", "js");
   const npm = (args) => execFileSync("npm", args, { cwd: js, stdio: "inherit" });
   npm(["ci", "--no-audit", "--no-fund"]);
   npm(["run", "build"]);
@@ -132,17 +134,17 @@ function buildFlarumAdmin(root, target) {
 
 /**
  * Writes a Composer project in `work` that installs a PHP add-on's runtime packages: the CalmLens
- * SDK and the shared forum logic (forum-php) from this repository, staged with only their package
- * files, and what they need from Packagist. Returns the project's directory.
+ * SDK and the shared forum logic (integrations/forum-php) from this repository, staged with only
+ * their package files, and what they need from Packagist. Returns the project's directory.
  */
 function composerProject(root, plugin, work, vendorDir = "vendor") {
-  const manifest = JSON.parse(readFileSync(join(root, plugin, "composer.json"), "utf8"));
+  const manifest = JSON.parse(readFileSync(join(pluginDir(root, plugin), "composer.json"), "utf8"));
   const sdk = join(work, "sdk");
   for (const file of ["composer.json", "LICENSE", "php/src"])
     cpSync(join(root, file), join(sdk, file), { recursive: true });
   const forum = join(work, "forum-php");
   for (const file of ["composer.json", "src"])
-    cpSync(join(root, "forum-php", file), join(forum, file), { recursive: true });
+    cpSync(join(pluginDir(root, "forum-php"), file), join(forum, file), { recursive: true });
   const { "require-dev": _dev, "autoload-dev": _autoload, scripts: _scripts, ...rest } = manifest;
   const app = join(work, "app");
   mkdirSync(app);
@@ -190,11 +192,11 @@ export function installScopedComposerPackages(root, plugin, target) {
     composer(["install", "--no-dev", "--no-interaction", "--no-progress"], app);
     const scoped = join(work, "scoped");
     execFileSync(
-      join(root, plugin, "vendor", "bin", "php-scoper"),
+      join(pluginDir(root, plugin), "vendor", "bin", "php-scoper"),
       [
         "add-prefix",
         `--working-dir=${app}`,
-        `--config=${join(root, plugin, "scoper.inc.php")}`,
+        `--config=${join(pluginDir(root, plugin), "scoper.inc.php")}`,
         `--output-dir=${scoped}`,
         "--force",
         "--no-interaction",
@@ -213,9 +215,9 @@ export function installScopedComposerPackages(root, plugin, target) {
 export function pluginVersion(root, plugin) {
   const { versionFields } = PLUGINS[plugin];
   const versions = versionFields.map(([file, pattern]) => {
-    const version = pattern.exec(readFileSync(join(root, plugin, file), "utf8"))?.[1];
+    const version = pattern.exec(readFileSync(join(pluginDir(root, plugin), file), "utf8"))?.[1];
     if (!version || !/^\d+\.\d+\.\d+$/.test(version))
-      throw new Error(`${plugin}/${file} does not name a release version`);
+      throw new Error(`integrations/${plugin}/${file} does not name a release version`);
     return version;
   });
   if (new Set(versions).size !== 1)
@@ -236,7 +238,9 @@ export function buildPlugin(root, plugin, outputDirectory, tag) {
     const target = join(staging, spec.folder);
     mkdirSync(target, { recursive: true });
     for (const file of spec.files)
-      cpSync(join(root, plugin, spec.source ?? "", file), join(target, file), { recursive: true });
+      cpSync(join(pluginDir(root, plugin), spec.source ?? "", file), join(target, file), {
+        recursive: true,
+      });
     cpSync(join(root, "LICENSE"), join(target, "LICENSE"));
     spec.prepare?.(root, target);
     mkdirSync(outputDirectory, { recursive: true });

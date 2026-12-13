@@ -27,20 +27,26 @@ test("version synchronization updates every native SDK without changing dependen
       join(source, "examples/native-app-android/app/build.gradle.kts"),
       join(root, "examples/native-app-android/app/build.gradle.kts"),
     );
-    mkdirSync(join(root, "wordpress"), { recursive: true });
-    for (const file of ["wordpress/calmlens-comments.php", "wordpress/readme.txt"])
+    for (const file of [
+      "integrations/wordpress/calmlens-comments.php",
+      "integrations/wordpress/readme.txt",
+      "integrations/xenforo/addon/addon.json",
+      "integrations/xenforo/addon/Forum.php",
+      "integrations/phpbb/extension/composer.json",
+      "integrations/phpbb/extension/forum.php",
+      "integrations/flarum/extension/composer.json",
+      "integrations/flarum/extension/src/Forum.php",
+      "integrations/discourse/plugin.rb",
+      "integrations/nodebb/package.json",
+      "integrations/nodebb/library.js",
+      "integrations/drupal/calmlens.info.yml",
+      ...["strapi", "ghost", "sanity", "contentful"].map(
+        (name) => `integrations/${name}/package.json`,
+      ),
+    ]) {
+      mkdirSync(join(root, file, ".."), { recursive: true });
       cpSync(join(source, file), join(root, file));
-    mkdirSync(join(root, "xenforo/addon"), { recursive: true });
-    for (const file of ["xenforo/addon/addon.json", "xenforo/addon/Forum.php"])
-      cpSync(join(source, file), join(root, file));
-    mkdirSync(join(root, "phpbb/extension"), { recursive: true });
-    for (const file of ["phpbb/extension/composer.json", "phpbb/extension/forum.php"])
-      cpSync(join(source, file), join(root, file));
-    mkdirSync(join(root, "flarum/extension/src"), { recursive: true });
-    for (const file of ["flarum/extension/composer.json", "flarum/extension/src/Forum.php"])
-      cpSync(join(source, file), join(root, file));
-    mkdirSync(join(root, "discourse"), { recursive: true });
-    cpSync(join(source, "discourse/plugin.rb"), join(root, "discourse/plugin.rb"));
+    }
     mkdirSync(join(root, "react-native"), { recursive: true });
     cpSync(join(source, "react-native/package.json"), join(root, "react-native/package.json"));
     mkdirSync(join(root, "examples/marketplace-listing-java"), { recursive: true });
@@ -50,15 +56,6 @@ test("version synchronization updates every native SDK without changing dependen
     );
     mkdirSync(join(root, "javascript"), { recursive: true });
     writeFileSync(join(root, "javascript/package.json"), JSON.stringify({ version: "2.3.4" }));
-    for (const file of [
-      ...["strapi", "ghost", "sanity", "contentful"].map((name) => `${name}/package.json`),
-      "nodebb/package.json",
-      "nodebb/library.js",
-      "drupal/calmlens.info.yml",
-    ]) {
-      mkdirSync(join(root, file, ".."), { recursive: true });
-      cpSync(join(source, file), join(root, file));
-    }
     assert.throws(() => syncVersions(root, true), /disagrees/);
     mkdirSync(join(root, "examples/media-library-rust"), { recursive: true });
     cpSync(
@@ -89,37 +86,41 @@ test("version synchronization updates every native SDK without changing dependen
       readFileSync(join(root, "examples/native-app-android/app/build.gradle.kts"), "utf8"),
       /implementation\("com\.calmlens:calmlens-android:1\.2\.3"\)/,
     );
-    const plugin = readFileSync(join(root, "wordpress/calmlens-comments.php"), "utf8");
+    const plugin = readFileSync(join(root, "integrations/wordpress/calmlens-comments.php"), "utf8");
     assert.match(plugin, /^ \* Version: +1\.2\.3$/m);
     assert.match(plugin, /^define\('CALMLENS_COMMENTS_VERSION', '1\.2\.3'\);$/m);
     assert.match(
-      readFileSync(join(root, "wordpress/readme.txt"), "utf8"),
+      readFileSync(join(root, "integrations/wordpress/readme.txt"), "utf8"),
       /^Stable tag: 1\.2\.3$/m,
     );
-    const xenforo = JSON.parse(readFileSync(join(root, "xenforo/addon/addon.json"), "utf8"));
+    const xenforo = JSON.parse(
+      readFileSync(join(root, "integrations/xenforo/addon/addon.json"), "utf8"),
+    );
     assert.equal(xenforo.version_string, "1.2.3");
     assert.equal(xenforo.version_id, 1020370);
     assert.match(
-      readFileSync(join(root, "xenforo/addon/Forum.php"), "utf8"),
+      readFileSync(join(root, "integrations/xenforo/addon/Forum.php"), "utf8"),
       /public const VERSION = '1\.2\.3';/,
     );
     assert.equal(
-      JSON.parse(readFileSync(join(root, "phpbb/extension/composer.json"), "utf8")).version,
+      JSON.parse(readFileSync(join(root, "integrations/phpbb/extension/composer.json"), "utf8"))
+        .version,
       "1.2.3",
     );
     assert.match(
-      readFileSync(join(root, "phpbb/extension/forum.php"), "utf8"),
+      readFileSync(join(root, "integrations/phpbb/extension/forum.php"), "utf8"),
       /public const VERSION = '1\.2\.3';/,
     );
     assert.equal(
-      JSON.parse(readFileSync(join(root, "flarum/extension/composer.json"), "utf8")).version,
+      JSON.parse(readFileSync(join(root, "integrations/flarum/extension/composer.json"), "utf8"))
+        .version,
       "1.2.3",
     );
     assert.match(
-      readFileSync(join(root, "flarum/extension/src/Forum.php"), "utf8"),
+      readFileSync(join(root, "integrations/flarum/extension/src/Forum.php"), "utf8"),
       /public const VERSION = '1\.2\.3';/,
     );
-    const discourse = readFileSync(join(root, "discourse/plugin.rb"), "utf8");
+    const discourse = readFileSync(join(root, "integrations/discourse/plugin.rb"), "utf8");
     assert.match(discourse, /^# version: 1\.2\.3$/m);
     assert.match(discourse, /^gem "calmlens", "1\.2\.3"$/m);
     const reactNative = JSON.parse(readFileSync(join(root, "react-native/package.json"), "utf8"));
@@ -129,20 +130,20 @@ test("version synchronization updates every native SDK without changing dependen
     assert.match(example, /<calmlens\.sdk\.version>1\.2\.3<\/calmlens\.sdk\.version>/);
     assert.match(
       readFileSync(join(root, "java/pom.xml"), "utf8"),
-      /<artifactId>gson<\/artifactId><version>2.11.0<\/version>/,
+      /<artifactId>gson<\/artifactId><version>2\.11\.0<\/version>/,
     );
     assert.match(
-      readFileSync(join(root, "nodebb/library.js"), "utf8"),
+      readFileSync(join(root, "integrations/nodebb/library.js"), "utf8"),
       /^const VERSION = "2\.3\.4";$/m,
     );
     for (const name of ["strapi", "ghost", "sanity", "contentful", "nodebb"])
       assert.equal(
-        JSON.parse(readFileSync(join(root, name, "package.json"), "utf8")).version,
+        JSON.parse(readFileSync(join(root, "integrations", name, "package.json"), "utf8")).version,
         "2.3.4",
         name,
       );
     assert.match(
-      readFileSync(join(root, "drupal/calmlens.info.yml"), "utf8"),
+      readFileSync(join(root, "integrations/drupal/calmlens.info.yml"), "utf8"),
       /^version: '1\.2\.3'$/m,
     );
     syncVersions(root, true);

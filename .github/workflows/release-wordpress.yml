@@ -1,6 +1,6 @@
 name: Release WordPress plugin
 
-# The CalmLens Comments WordPress plugin (wordpress/) is released with the PHP SDK and takes its
+# The CalmLens Comments WordPress plugin (integrations/wordpress/) is released with the PHP SDK and takes its
 # version (scripts/version-sdks.mjs keeps the plugin header, its version constant and readme.txt's
 # stable tag on it). Each release is a `wordpress/v<version>` GitHub release in this repository with
 # the installable zip, calmlens-comments-<version>.zip, which scripts/build-wordpress-plugin.mjs

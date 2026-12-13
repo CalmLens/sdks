@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -12,7 +12,8 @@ const source = fileURLToPath(new URL("../", import.meta.url));
 /** A copy of the repository's module, without its vendor directory. */
 const copy = () => {
   const root = mkdtempSync(join(tmpdir(), "calmlens-drupal-test-"));
-  cpSync(join(source, "drupal"), join(root, "drupal"), {
+  mkdirSync(join(root, "integrations"));
+  cpSync(join(source, "integrations", "drupal"), join(root, "integrations", "drupal"), {
     recursive: true,
     filter: (path) => !/[/\\](vendor|\.phpunit\.cache)$/.test(path),
   });
@@ -22,7 +23,7 @@ const copy = () => {
 test("the zip holds the module's runtime files in a calmlens folder and no development files", () => {
   const root = copy();
   try {
-    const version = moduleVersion(join(root, "drupal"));
+    const version = moduleVersion(join(root, "integrations", "drupal"));
     const { zip } = buildModule(root, join(root, "out"), `drupal/v${version}`);
     assert.equal(zip, join(root, "out", `calmlens-drupal-${version}.zip`));
     const files = execFileSync("unzip", ["-Z1", zip], { encoding: "utf8" }).trim().split("\n");
@@ -50,7 +51,7 @@ test("a tag naming another version, or an info file without one, stops the build
   const root = copy();
   try {
     assert.throws(() => buildModule(root, join(root, "out"), "drupal/v9.9.9"), /doesn't name/);
-    const info = join(root, "drupal", "calmlens.info.yml");
+    const info = join(root, "integrations", "drupal", "calmlens.info.yml");
     writeFileSync(info, readFileSync(info, "utf8").replace(/^version: .*$/m, ""));
     assert.throws(() => buildModule(root, join(root, "out")), /does not name/);
   } finally {

@@ -1,0 +1,22 @@
+{
+  "name": "@calmlens/chat-kit",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The moderation core the CalmLens chat integrations share: decisions, conversation context, timeouts and settings.",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "check": "tsc --noEmit -p . && biome check .",
+    "check:fix": "tsc --noEmit -p . && biome check --write .",
+    "test": "bun test tests"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.5.15",
+    "@types/bun": "^1.4.4",
+    "calmlens": "file:../../javascript",
+    "typescript": "5.9.3"
+  }
+}

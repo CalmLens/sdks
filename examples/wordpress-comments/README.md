@@ -1,6 +1,6 @@
 # WordPress comments
 
-A local WordPress site that uses the [CalmLens Comments plugin](../../wordpress) in place of
+A local WordPress site that uses the [CalmLens Comments plugin](../../integrations/wordpress) in place of
 WordPress's own comments. It shows the three things the plugin does:
 
 - **Signed-in WordPress users comment as themselves.** The plugin signs an author token for the
@@ -16,7 +16,7 @@ Every comment posted through the widget is moderated before anyone else sees it:
 breaks the community guidelines is refused, and its author is told so.
 
 `docker compose up` starts MariaDB and WordPress, then a WP-CLI container installs WordPress,
-activates the plugin from `../../wordpress` (mounted, so plugin changes show at once), sets it up
+activates the plugin from `../../integrations/wordpress` (mounted, so plugin changes show at once), sets it up
 from `.env` and, the first time, seeds three posts, two users and six comments. All content is
 made up.
 

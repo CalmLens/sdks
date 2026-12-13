@@ -1,4 +1,4 @@
-// Builds the CalmLens Drupal module zip from drupal/: a `calmlens/` folder with the module's runtime
+// Builds the CalmLens Drupal module zip from integrations/drupal/: a `calmlens/` folder with the module's runtime
 // files, its composer.json (Composer installs the CalmLens PHP SDK it requires) and the licence.
 // Tests, tooling and vendor packages are left out. calmlens.info.yml names the version
 // (version-sdks.mjs keeps it on the PHP SDK's version), and a release tag, when passed, must be
@@ -25,7 +25,7 @@ import { fileURLToPath } from "node:url";
 export const MODULE = "calmlens";
 export const TAG_PREFIX = "drupal/v";
 
-/** What the installed module needs, relative to drupal/: its YAML files, config and classes. */
+/** What the installed module needs, relative to integrations/drupal/: its YAML files, config and classes. */
 export const runtimeFiles = (moduleDirectory) => [
   ...readdirSync(moduleDirectory).filter((file) => /^calmlens\.[a-z_.]+\.yml$/.test(file)),
   "config",
@@ -39,13 +39,13 @@ export function moduleVersion(moduleDirectory) {
   const info = readFileSync(join(moduleDirectory, `${MODULE}.info.yml`), "utf8");
   const version = /^version: '([^']+)'$/m.exec(info)?.[1];
   if (!version || !/^\d+\.\d+\.\d+$/.test(version))
-    throw new Error("drupal/calmlens.info.yml does not name a release version");
+    throw new Error("integrations/drupal/calmlens.info.yml does not name a release version");
   return version;
 }
 
 /** Builds `<outputDirectory>/calmlens-drupal-<version>.zip` and returns its path and version. */
 export function buildModule(root, outputDirectory, tag) {
-  const moduleDirectory = join(root, "drupal");
+  const moduleDirectory = join(root, "integrations", "drupal");
   const version = moduleVersion(moduleDirectory);
   if (tag !== undefined && tag !== `${TAG_PREFIX}${version}`)
     throw new Error(`Tag ${tag} doesn't name the module's version ${version}`);

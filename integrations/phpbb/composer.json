@@ -1,0 +1,38 @@
+{
+  "name": "calmlens/phpbb-moderation",
+  "description": "CalmLens moderation for phpBB: the extension's runtime packages and its development tools",
+  "type": "project",
+  "license": "GPL-2.0-only",
+  "require": {
+    "php": "^8.2",
+    "calmlens/forum-moderation": "*",
+    "calmlens/sdk": "*",
+    "guzzlehttp/guzzle": "^7.9"
+  },
+  "require-dev": {
+    "humbug/php-scoper": "^0.18",
+    "phpunit/phpunit": "^11.5"
+  },
+  "repositories": [
+    { "type": "path", "url": "../forum-php", "options": { "versions": { "calmlens/forum-moderation": "0.0.0-dev" } } },
+    { "type": "path", "url": "../..", "options": { "versions": { "calmlens/sdk": "0.0.0-dev" } } }
+  ],
+  "minimum-stability": "dev",
+  "prefer-stable": true,
+  "autoload-dev": {
+    "psr-4": {
+      "calmlens\\moderation\\": "extension/",
+      "CalmLens\\Phpbb\\Tests\\": "tests/"
+    }
+  },
+  "scripts": {
+    "test": "phpunit",
+    "check": "find extension tests -name '*.php' -print0 | xargs -0 -n1 php -l > /dev/null"
+  },
+  "config": {
+    "sort-packages": true,
+    "allow-plugins": {
+      "php-http/discovery": false
+    }
+  }
+}

@@ -1,4 +1,4 @@
-// Packs the CMS integrations (strapi/, ghost/, sanity/, contentful/) as npm package tarballs for
+// Packs the CMS integrations (integrations/{strapi,ghost,sanity,contentful}) as npm package tarballs for
 // their `cms/v<version>` GitHub release. Each is released with the JavaScript SDK and takes its
 // version (version-sdks.mjs keeps them on it); a release tag, when passed, must be
 // `cms/v<that version>`. Each package is installed from its own lockfile, linked against this
@@ -23,8 +23,10 @@ const versionOf = (directory) =>
 export function cmsVersion(root) {
   const version = versionOf(join(root, "javascript"));
   for (const name of INTEGRATIONS)
-    if (versionOf(join(root, name)) !== version)
-      throw new Error(`${name}/package.json disagrees with the JavaScript SDK version ${version}`);
+    if (versionOf(join(root, "integrations", name)) !== version)
+      throw new Error(
+        `integrations/${name}/package.json disagrees with the JavaScript SDK version ${version}`,
+      );
   return version;
 }
 
@@ -61,7 +63,7 @@ export function packIntegrations(root, outputDirectory, tag) {
     stdio: "inherit",
   });
   const tarballs = INTEGRATIONS.map((name) => {
-    const cwd = join(root, name);
+    const cwd = join(root, "integrations", name);
     execFileSync("bun", ["install", "--frozen-lockfile"], { cwd, stdio: "inherit" });
     linkLocalSdk(root, cwd);
     execFileSync("bun", ["run", "build"], { cwd, stdio: "inherit" });

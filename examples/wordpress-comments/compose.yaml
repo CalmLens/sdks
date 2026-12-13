@@ -1,5 +1,5 @@
 # A local WordPress site with the CalmLens Comments plugin. `docker compose up` starts MariaDB and
-# WordPress, then the cli service installs WordPress, activates the plugin from ../../wordpress
+# WordPress, then the cli service installs WordPress, activates the plugin from ../../integrations/wordpress
 # (mounted, not copied), sets it up from .env and seeds synthetic posts, users and comments.
 name: calmlens-wordpress-comments
 
@@ -21,7 +21,7 @@ x-wordpress-environment: &wordpress-environment
 
 x-wordpress-volumes: &wordpress-volumes
   - wordpress:/var/www/html
-  - ../../wordpress:/var/www/html/wp-content/plugins/calmlens-comments:ro
+  - ../../integrations/wordpress:/var/www/html/wp-content/plugins/calmlens-comments:ro
   - ./mu-plugins:/var/www/html/wp-content/mu-plugins:ro
   - ./widget:/var/www/html/wp-content/calmlens-widget:ro
 
@@ -70,7 +70,7 @@ services:
       CALMLENS_PROJECT_ID: ${CALMLENS_PROJECT_ID:-}
     volumes:
       - wordpress:/var/www/html
-      - ../../wordpress:/var/www/html/wp-content/plugins/calmlens-comments:ro
+      - ../../integrations/wordpress:/var/www/html/wp-content/plugins/calmlens-comments:ro
       - ./mu-plugins:/var/www/html/wp-content/mu-plugins:ro
       - ./widget:/var/www/html/wp-content/calmlens-widget:ro
       - ./setup:/setup:ro

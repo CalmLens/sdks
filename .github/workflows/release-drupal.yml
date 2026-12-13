@@ -1,6 +1,6 @@
 name: Release Drupal module
 
-# The CalmLens Drupal module (drupal/) is released with the PHP SDK and takes its version
+# The CalmLens Drupal module (integrations/drupal/) is released with the PHP SDK and takes its version
 # (scripts/version-sdks.mjs keeps calmlens.info.yml on it). Each release is a `drupal/v<version>`
 # GitHub release in this repository with calmlens-drupal-<version>.zip, which
 # scripts/build-drupal-module.mjs builds: the module's runtime files and composer.json in a

@@ -1,6 +1,6 @@
 name: Release CMS integrations
 
-# The CMS integrations (strapi/, ghost/, sanity/, contentful/) are released with the JavaScript SDK
+# The CMS integrations (integrations/{strapi,ghost,sanity,contentful}) are released with the JavaScript SDK
 # and take its version (scripts/version-sdks.mjs keeps their package.json files on it). Each release
 # is a `cms/v<version>` GitHub release in this repository with each integration's npm package
 # tarball, which scripts/pack-cms-integrations.mjs installs, builds and packs. They aren't published

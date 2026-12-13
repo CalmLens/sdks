@@ -31,8 +31,8 @@ jobs:
           tools: composer:v2
       - name: Install the forum extensions' build tools
         run: |
-          composer install --no-interaction --prefer-dist --working-dir=phpbb
-          composer install --no-interaction --prefer-dist --working-dir=flarum
+          composer install --no-interaction --prefer-dist --working-dir=integrations/phpbb
+          composer install --no-interaction --prefer-dist --working-dir=integrations/flarum
       - name: Release Check
         run: bun run release:check
       - name: Release Tests
@@ -293,7 +293,7 @@ jobs:
           - "4.0"
     defaults:
       run:
-        working-directory: discourse
+        working-directory: integrations/discourse
     steps:
       - uses: actions/checkout@v4
       - uses: ruby/setup-ruby@v1
@@ -319,7 +319,7 @@ jobs:
             package: flarum
     defaults:
       run:
-        working-directory: ${{ matrix.package }}
+        working-directory: integrations/${{ matrix.package }}
     steps:
       - uses: actions/checkout@v6
       - uses: shivammathur/setup-php@v2
@@ -340,7 +340,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: nodebb
+        working-directory: integrations/nodebb
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-node@v5
@@ -392,7 +392,7 @@ jobs:
         php: ["8.2.35", "8.5.12"]
     defaults:
       run:
-        working-directory: wordpress
+        working-directory: integrations/wordpress
     steps:
       - uses: actions/checkout@v6
       - uses: shivammathur/setup-php@v2
@@ -418,7 +418,7 @@ jobs:
         package: [chat-kit, stream-chat, sendbird, discord, telegram]
     defaults:
       run:
-        working-directory: ${{ matrix.package }}
+        working-directory: integrations/${{ matrix.package }}
     steps:
       - uses: actions/checkout@v6
       - uses: oven-sh/setup-bun@v2
@@ -442,14 +442,14 @@ jobs:
         python: ["3.11", "3.13"]
     defaults:
       run:
-        working-directory: matrix
+        working-directory: integrations/matrix
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
       - name: Install
-        run: python -m pip install ../python '.[test]' mypy==2.4.0
+        run: python -m pip install ../../python '.[test]' mypy==2.4.0
       - name: Tests
         run: python -m unittest discover -s tests -v
       - name: Type-check (mypy --strict)
@@ -462,7 +462,7 @@ jobs:
         package: [live-chat, twitch, youtube-live, kick]
     defaults:
       run:
-        working-directory: ${{ matrix.package }}
+        working-directory: integrations/${{ matrix.package }}
     steps:
       - uses: actions/checkout@v6
       - uses: oven-sh/setup-bun@v2
@@ -486,7 +486,7 @@ jobs:
         package: [strapi, ghost, sanity, contentful]
     defaults:
       run:
-        working-directory: ${{ matrix.package }}
+        working-directory: integrations/${{ matrix.package }}
     steps:
       - uses: actions/checkout@v6
       - uses: oven-sh/setup-bun@v2
@@ -498,7 +498,7 @@ jobs:
       - name: Install
         run: bun install --frozen-lockfile
       - name: Use Local SDK
-        run: rm -rf node_modules/calmlens && ln -s ../../javascript node_modules/calmlens
+        run: rm -rf node_modules/calmlens && ln -s ../../../javascript node_modules/calmlens
       - name: Check
         run: bun run check
       - name: Tests
@@ -510,7 +510,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: drupal
+        working-directory: integrations/drupal
     steps:
       - uses: actions/checkout@v6
       - uses: shivammathur/setup-php@v2
@@ -525,8 +525,8 @@ jobs:
       - name: Use Local SDK
         run: |
           mkdir -p "$RUNNER_TEMP/calmlens-php-sdk"
-          cp ../composer.json ../LICENSE ../README.md "$RUNNER_TEMP/calmlens-php-sdk/"
-          cp -R ../php "$RUNNER_TEMP/calmlens-php-sdk/"
+          cp ../../composer.json ../../LICENSE ../../README.md "$RUNNER_TEMP/calmlens-php-sdk/"
+          cp -R ../../php "$RUNNER_TEMP/calmlens-php-sdk/"
           composer config repositories.local-sdk "{\"type\":\"path\",\"url\":\"$RUNNER_TEMP/calmlens-php-sdk\",\"options\":{\"versions\":{\"calmlens/sdk\":\"0.49.99\"}}}"
           composer update --no-interaction --prefer-dist calmlens/sdk
       - name: Check

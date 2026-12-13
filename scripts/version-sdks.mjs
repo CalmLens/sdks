@@ -31,87 +31,87 @@ const cargoLock = /(\[\[package\]\]\nname = "calmlens"\nversion = ")[^"]+(")/;
  * SDK version before versioning, and `--check` reports the message when it does not.
  */
 export const companions = {
-  // The CMS integrations (strapi/, ghost/, sanity/, contentful/) are released with the JavaScript
-  // SDK, as npm package tarballs on a `cms/v<version>` GitHub release (release-cms.yml).
+  // The CMS integrations (integrations/{strapi,ghost,sanity,contentful}) are released with the
+  // JavaScript SDK, as npm package tarballs on a `cms/v<version>` GitHub release (release-cms.yml).
   javascript: [
     ...["strapi", "ghost", "sanity", "contentful"].map((name) => [
-      `${name}/package.json`,
+      `integrations/${name}/package.json`,
       /^( {2}"version": ")[^"]+(")/m,
       `The ${name} integration's version disagrees with the JavaScript SDK version`,
     ]),
-    // The NodeBB plugin (nodebb/) is released with the JavaScript SDK (release-forum-plugins.yml).
+    // The NodeBB plugin (integrations/nodebb/) is released with the JavaScript SDK (release-forum-plugins.yml).
     [
-      "nodebb/package.json",
+      "integrations/nodebb/package.json",
       /^( {2}"version": ")[^"]+(")/m,
       "The NodeBB plugin's version disagrees with the JavaScript SDK version",
     ],
     [
-      "nodebb/library.js",
+      "integrations/nodebb/library.js",
       /^(const VERSION = ")[^"]+(";)/m,
       "The NodeBB plugin's version constant disagrees with the JavaScript SDK version",
     ],
   ],
-  // The WordPress plugin (wordpress/) is released with the PHP SDK, as a zip on its own
+  // The WordPress plugin (integrations/wordpress/) is released with the PHP SDK, as a zip on its own
   // `wordpress/v<version>` GitHub release (release-wordpress.yml).
   php: [
-    // The XenForo add-on (xenforo/) is released with the PHP SDK (release-forum-plugins.yml).
+    // The XenForo add-on (integrations/xenforo/) is released with the PHP SDK (release-forum-plugins.yml).
     [
-      "xenforo/addon/addon.json",
+      "integrations/xenforo/addon/addon.json",
       /^( {4}"version_string": ")[^"]+(")/m,
       "The XenForo add-on's version disagrees with the PHP SDK version",
     ],
     [
-      "xenforo/addon/addon.json",
+      "integrations/xenforo/addon/addon.json",
       /^( {4}"version_id": )\d+(,)/m,
       "The XenForo add-on's version ID disagrees with the PHP SDK version",
       xenforoVersionId,
     ],
     [
-      "xenforo/addon/Forum.php",
+      "integrations/xenforo/addon/Forum.php",
       /^( {4}public const VERSION = ')[^']+(';)/m,
       "The XenForo add-on's version constant disagrees with the PHP SDK version",
     ],
-    // The phpBB extension (phpbb/) is released with the PHP SDK (release-forum-plugins.yml).
+    // The phpBB extension (integrations/phpbb/) is released with the PHP SDK (release-forum-plugins.yml).
     [
-      "phpbb/extension/composer.json",
+      "integrations/phpbb/extension/composer.json",
       /^( {2}"version": ")[^"]+(")/m,
       "The phpBB extension's version disagrees with the PHP SDK version",
     ],
     [
-      "phpbb/extension/forum.php",
+      "integrations/phpbb/extension/forum.php",
       /^( {4}public const VERSION = ')[^']+(';)/m,
       "The phpBB extension's version constant disagrees with the PHP SDK version",
     ],
-    // The Flarum extension (flarum/) is released with the PHP SDK (release-forum-plugins.yml).
+    // The Flarum extension (integrations/flarum/) is released with the PHP SDK (release-forum-plugins.yml).
     [
-      "flarum/extension/composer.json",
+      "integrations/flarum/extension/composer.json",
       /^( {2}"version": ")[^"]+(")/m,
       "The Flarum extension's version disagrees with the PHP SDK version",
     ],
     [
-      "flarum/extension/src/Forum.php",
+      "integrations/flarum/extension/src/Forum.php",
       /^( {4}public const VERSION = ')[^']+(';)/m,
       "The Flarum extension's version constant disagrees with the PHP SDK version",
     ],
     [
-      "wordpress/calmlens-comments.php",
+      "integrations/wordpress/calmlens-comments.php",
       /^( \* Version:\s+)\S+()$/m,
       "The WordPress plugin's header disagrees with the PHP SDK version",
     ],
     [
-      "wordpress/calmlens-comments.php",
+      "integrations/wordpress/calmlens-comments.php",
       /^(define\('CALMLENS_COMMENTS_VERSION', ')[^']+('\);)$/m,
       "The WordPress plugin's version constant disagrees with the PHP SDK version",
     ],
     [
-      "wordpress/readme.txt",
+      "integrations/wordpress/readme.txt",
       /^(Stable tag:\s+)\S+()$/m,
       "The WordPress plugin's readme.txt stable tag disagrees with the PHP SDK version",
     ],
-    // The Drupal module (drupal/) is released with the PHP SDK, as a zip on its own
+    // The Drupal module (integrations/drupal/) is released with the PHP SDK, as a zip on its own
     // `drupal/v<version>` GitHub release (release-drupal.yml).
     [
-      "drupal/calmlens.info.yml",
+      "integrations/drupal/calmlens.info.yml",
       /^(version: ')[^']+(')$/m,
       "The Drupal module's version disagrees with the PHP SDK version",
     ],
@@ -130,15 +130,15 @@ export const companions = {
       /^(\s+calmlens \()[^)]+(\))$/gm,
       "Ruby lockfile version disagrees with gem",
     ],
-    // The Discourse plugin (discourse/) is released with the Ruby SDK and pins the gem of the same
-    // release (release-forum-plugins.yml).
+    // The Discourse plugin (integrations/discourse/) is released with the Ruby SDK and pins the gem
+    // of the same release (release-forum-plugins.yml).
     [
-      "discourse/plugin.rb",
+      "integrations/discourse/plugin.rb",
       /^(# version: )\S+()$/m,
       "The Discourse plugin's version disagrees with the Ruby SDK version",
     ],
     [
-      "discourse/plugin.rb",
+      "integrations/discourse/plugin.rb",
       /^(gem "calmlens", ")[^"]+(")$/m,
       "The Discourse plugin's calmlens gem pin disagrees with the Ruby SDK version",
     ],

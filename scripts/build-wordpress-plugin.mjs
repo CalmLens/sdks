@@ -1,4 +1,4 @@
-// Builds the installable CalmLens Comments plugin zip from wordpress/: a `calmlens-comments/`
+// Builds the installable CalmLens Comments plugin zip from integrations/wordpress/: a `calmlens-comments/`
 // folder with the plugin's runtime files, the licence and, when composer.json requires packages,
 // their vendor directory (installed without dev dependencies). Tests, tooling and dev
 // dependencies are left out. The plugin header, its version constant and readme.txt's stable tag
@@ -25,7 +25,7 @@ import { fileURLToPath } from "node:url";
 
 export const SLUG = "calmlens-comments";
 export const TAG_PREFIX = "wordpress/v";
-/** What the installed plugin needs, relative to wordpress/. */
+/** What the installed plugin needs, relative to integrations/wordpress/. */
 export const RUNTIME_FILES = [
   "calmlens-comments.php",
   "uninstall.php",
@@ -46,7 +46,7 @@ export function pluginVersion(pluginDirectory) {
   const versions = VERSION_FIELDS.map(([file, pattern]) => {
     const version = pattern.exec(readFileSync(join(pluginDirectory, file), "utf8"))?.[1];
     if (!version || !/^\d+\.\d+\.\d+$/.test(version))
-      throw new Error(`wordpress/${file} does not name a release version`);
+      throw new Error(`integrations/wordpress/${file} does not name a release version`);
     return version;
   });
   if (new Set(versions).size !== 1)
@@ -62,7 +62,7 @@ const runtimePackages = (pluginDirectory) =>
 
 /** Builds `<outputDirectory>/calmlens-comments-<version>.zip` and returns its path and version. */
 export function buildPlugin(root, outputDirectory, tag) {
-  const pluginDirectory = join(root, "wordpress");
+  const pluginDirectory = join(root, "integrations", "wordpress");
   const version = pluginVersion(pluginDirectory);
   if (tag !== undefined && tag !== `${TAG_PREFIX}${version}`)
     throw new Error(`Tag ${tag} doesn't name the plugin's version ${version}`);

@@ -2,9 +2,10 @@ name: Release forum plugins
 
 # The CalmLens forum plugins are released with the SDK each is built on and take its version
 # (scripts/version-sdks.mjs keeps every field that names it on that SDK's version): the Discourse
-# plugin (discourse/) with the Ruby SDK, the XenForo add-on (xenforo/), phpBB extension (phpbb/) and
-# Flarum extension (flarum/) with the PHP SDK, and the NodeBB plugin (nodebb/) with the JavaScript
-# SDK. Each release is a `<plugin>/v<version>` GitHub release in this repository with the plugin's
+# plugin (integrations/discourse/) with the Ruby SDK, the XenForo add-on (integrations/xenforo/),
+# phpBB extension (integrations/phpbb/) and Flarum extension (integrations/flarum/) with the PHP SDK,
+# and the NodeBB plugin (integrations/nodebb/) with the JavaScript SDK. Each release is a
+# `<plugin>/v<version>` GitHub release in this repository with the plugin's
 # installable zip (the NodeBB plugin's npm tarball), which scripts/build-forum-plugin.mjs builds.
 #
 # When a merged release plan includes a plugin's SDK and its commit's SDK Tests and SDK examples runs
@@ -85,10 +86,10 @@ jobs:
       # The phpBB and Flarum builds run PHP-Scoper from the extensions' development installs.
       - name: Install the phpBB build tools
         run: composer install --no-interaction --prefer-dist
-        working-directory: phpbb
+        working-directory: integrations/phpbb
       - name: Install the Flarum build tools
         run: composer install --no-interaction --prefer-dist
-        working-directory: flarum
+        working-directory: integrations/flarum
       - name: Require passed SDK Tests and SDK examples runs
         if: startsWith(github.ref, 'refs/tags/')
         run: node scripts/release-checks.mjs "$GITHUB_SHA"

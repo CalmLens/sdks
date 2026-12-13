@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -15,7 +23,12 @@ const source = fileURLToPath(new URL("../", import.meta.url));
  */
 const copy = () => {
   const root = mkdtempSync(join(tmpdir(), "calmlens-forum-plugin-test-"));
-  for (const directory of [...Object.keys(PLUGINS), "forum-php", "php/src", "composer.json"])
+  mkdirSync(join(root, "integrations"));
+  for (const directory of [
+    ...[...Object.keys(PLUGINS), "forum-php"].map((name) => `integrations/${name}`),
+    "php/src",
+    "composer.json",
+  ])
     cpSync(join(source, directory), join(root, directory), {
       recursive: true,
       filter: (path) => !/[/\\](vendor|node_modules|\.phpunit\.cache|\.bundle)$/.test(path),
@@ -89,7 +102,10 @@ test("the phpBB zip holds the extension with its packages moved under CalmLensVe
   const root = copy();
   try {
     // The build runs PHP-Scoper from the extension's development install.
-    symlinkSync(join(source, "phpbb", "vendor"), join(root, "phpbb", "vendor"));
+    symlinkSync(
+      join(source, "integrations", "phpbb", "vendor"),
+      join(root, "integrations", "phpbb", "vendor"),
+    );
     const version = pluginVersion(root, "phpbb");
     const { zip } = buildPlugin(root, "phpbb", join(root, "out"), `phpbb/v${version}`);
     const files = entries(zip);
@@ -129,7 +145,10 @@ test("the phpBB zip holds the extension with its packages moved under CalmLensVe
 test("the Flarum zip is a Composer package with its admin bundle and scoped packages", () => {
   const root = copy();
   try {
-    symlinkSync(join(source, "flarum", "vendor"), join(root, "flarum", "vendor"));
+    symlinkSync(
+      join(source, "integrations", "flarum", "vendor"),
+      join(root, "integrations", "flarum", "vendor"),
+    );
     const version = pluginVersion(root, "flarum");
     const { zip } = buildPlugin(root, "flarum", join(root, "out"), `flarum/v${version}`);
     const files = entries(zip);
@@ -197,7 +216,7 @@ test("a tag or a version field naming another version stops the build", () => {
       () => buildPlugin(root, "discourse", join(root, "out"), "discourse/v9.9.9"),
       /doesn't name/,
     );
-    const plugin = join(root, "discourse", "plugin.rb");
+    const plugin = join(root, "integrations", "discourse", "plugin.rb");
     writeFileSync(
       plugin,
       readFileSync(plugin, "utf8").replace(
