@@ -4465,11 +4465,11 @@ impl Backend {
                     && status.is_none_or(|status| author["status"] == status.as_str())
                     && matches(author["authorId"].as_str().unwrap_or_default())
             })
-            .filter_map(|author| {
+            .map(|author| {
                 let mut sortable = author.clone();
                 sortable["strikes"] = self.author_strikes(author).0.into();
                 sortable["public"] = self.author_json(author);
-                Some(sortable)
+                sortable
             })
             .collect();
         let scope = format!(

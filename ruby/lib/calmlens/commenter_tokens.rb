@@ -35,7 +35,9 @@ module CalmLens
     #   (default 600)
     # @return [SignedCommenterToken] `token` and `expires_at` (milliseconds since the Unix epoch)
     def sign(**options)
-      call(options, __method__) { CommenterTokens.sign_at(@api_key, options.merge(project_id: @session.project_id), now: (Time.now.to_f * 1000).to_i) }
+      call(options, __method__) do
+        CommenterTokens.sign_at(@api_key, options.merge(project_id: @session.project_id), now: (Time.now.to_f * 1000).to_i)
+      end
     end
 
     # Signs like {#sign} at a fixed time. {MockServerClient.sign_commenter_token} exposes it to tests

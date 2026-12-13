@@ -420,7 +420,10 @@ describe("<calmlens-comments>", () => {
   });
 
   it("replaces the saved session when the page signs in another user", async () => {
-    localStorage.setItem(`calmlens-comments:${PROJECT}`, JSON.stringify(session("Grace", "user-1")));
+    localStorage.setItem(
+      `calmlens-comments:${PROJECT}`,
+      JSON.stringify(session("Grace", "user-1")),
+    );
     const api = serve({
       "POST /sessions/sso": () => session("Linus", "user-2"),
       "GET /comments": () => page([]),

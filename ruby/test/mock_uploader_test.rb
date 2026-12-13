@@ -81,7 +81,6 @@ class MockUploaderTest < Minitest::Test
     assert_equal [CalmLens::ErrorCodes::BUNDLE_PART_FIELD_NOT_ALLOWED, { 'field' => 'externalId' }], [error.code, error.details]
   end
 
-
   def test_a_browser_upload_follows_the_uploaders_rules
     mock = CalmLens::MockServerClient.new
     definition = { key: 'notes', name: 'Notes', access: 'anyone', daily_upload_limit: 10, max_size_in_bytes: 4,

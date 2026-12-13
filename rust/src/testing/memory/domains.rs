@@ -56,7 +56,6 @@ fn check_hostname(value: Option<&Value>) -> Outcome<String> {
     Ok(hostname)
 }
 
-
 /// A body's `cloudinaryPaths`: a boolean; `None` when left out.
 fn check_cloudinary_paths(value: Option<&Value>) -> Outcome<Option<bool>> {
     match value {

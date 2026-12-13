@@ -356,7 +356,7 @@ public final class MockServerClient: @unchecked Sendable {
     let operations: [String: [String]] = [
       "assets": [
         "search", "list", "retrieve", "retrieveByExternalId", "listChildren", "listVersions", "findSimilar", "listTimeline", "update", "create",
-        "classify", "uploadPart", "move", "retry", "completeBundle", "createBundle", "decide", "requestReview", "waitForDecision", "removeContent", "delete", "restore", "rollback",
+        "classify", "classifyFeatures", "uploadPart", "move", "retry", "completeBundle", "createBundle", "decide", "requestReview", "waitForDecision", "removeContent", "delete", "restore", "rollback",
         "batch",
       ],
       "folders": ["list", "retrieve", "create", "update", "delete", "move"],

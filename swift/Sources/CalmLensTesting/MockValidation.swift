@@ -42,6 +42,7 @@ enum MockValidation {
     ("POST assets/*/decision", "assets.decide"),
     ("POST assets/*/review-requests", "assets.requestReview"),
     ("POST assets/*/move", "assets.move"),
+    ("POST assets/*/classify-features", "assets.classifyFeatures"),
     ("POST assets/*/part", "assets.uploadPart"),
     ("GET folders", "folders.list"),
     ("PATCH folders/*", "folders.update"),

@@ -230,7 +230,7 @@ extension FakeAPI {
     let status = statusValue.string
     let key = query["key"].string.map(strip)
     if let key, key.isEmpty { try invalid("validation/too-small", "key", J(key)) }
-    let namespace = query["namespace"].string.map(strip)
+    let namespace = query.has("namespace") ? try checkText(query["namespace"], "namespace", 1, 64) : nil
     let threads = state.commentThreads.values.filter { thread in
       thread["projectId"].string == projectId && (status == nil || thread["status"].string == status)
         && (namespace == nil || thread["namespace"].string == namespace)

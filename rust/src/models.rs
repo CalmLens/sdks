@@ -9269,7 +9269,7 @@ impl ProjectPlatformSettings {
     feature = "strict-contract",
     macro_rules_attribute::macro_rules_derive(described)
 )]
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct UpdatePlatformSettings {
@@ -9916,7 +9916,7 @@ pub struct CommentImportResult {
     feature = "strict-contract",
     macro_rules_attribute::macro_rules_derive(described)
 )]
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct CreatePickerToken {
@@ -10063,7 +10063,7 @@ pub struct CommentThreadPage {
     feature = "strict-contract",
     macro_rules_attribute::macro_rules_derive(described)
 )]
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct ListCommentThreads {
@@ -10396,7 +10396,7 @@ pub struct CommentPage {
     feature = "strict-contract",
     macro_rules_attribute::macro_rules_derive(described)
 )]
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct ListComments {

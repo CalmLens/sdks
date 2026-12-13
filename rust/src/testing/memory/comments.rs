@@ -1103,7 +1103,10 @@ impl Backend {
         if key.as_deref() == Some("") {
             return Err(query_validation(IssueCode::TooSmall, "key", key.as_ref()));
         }
-        let namespace = q.get("namespace").map(|v| v.trim());
+        let namespace = q
+            .get("namespace")
+            .map(|v| check_string(Some(&Value::from(v.as_str())), "namespace", 1, 64))
+            .transpose()?;
         let threads = self
             .comments
             .threads
@@ -1111,7 +1114,9 @@ impl Backend {
             .filter(|thread| {
                 thread["projectId"] == project_id
                     && status.is_none_or(|status| thread["status"] == status.as_str())
-                    && namespace.is_none_or(|ns| thread["namespace"] == ns)
+                    && namespace
+                        .as_deref()
+                        .is_none_or(|ns| thread["namespace"] == ns)
                     && key.as_deref().is_none_or(|key| thread["key"] == key)
             })
             .collect();

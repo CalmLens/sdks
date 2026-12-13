@@ -26,7 +26,6 @@ module CalmLens
     # is saved. Send each uploader's `revision` (0 for one that must not exist yet) to refuse a change
     # made since with `uploader/revision-conflict`.
 
-
     # @return [UploadersEnsured] `uploaders`: the stored uploaders, in the order sent.
     def ensure(**options)
       call(options, __method__) do |api, request|

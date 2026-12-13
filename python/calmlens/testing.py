@@ -1966,7 +1966,7 @@ def _check_import_lines(lines: Any, now: int) -> list[dict[str, Any]]:
         parent_id = line.get("parentId")
         parent_id = None if parent_id is None else _check_source_id(parent_id, f"{path}.parentId")
         thread = _check_object(line.get("thread", _ABSENT), f"{path}.thread")
-        _reject_unknown_keys(thread, f"{path}.thread", ("key", "url", "title","namespace"))
+        _reject_unknown_keys(thread, f"{path}.thread", ("key", "url", "title", "namespace"))
         key = _check_string(thread.get("key", _ABSENT), f"{path}.thread.key", 1, _THREAD_KEY_MAX_LENGTH)
         url = _check_http_url(thread["url"], f"{path}.thread.url") if "url" in thread else None
         title = _check_thread_title(thread["title"], f"{path}.thread.title") if "title" in thread else None
@@ -4529,7 +4529,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
         lifetime = _PICKER_TOKEN_DEFAULT_TTL_SECONDS if expires_in is _ABSENT else int(expires_in)
         return {"token": f"clpt_mock.{uuid.uuid4().hex}", "expiresAt": self.now() + lifetime * 1000}
 
-    def _import_comments(self, project_id:str, body: dict[str, Any]) -> dict[str, Any]:
+    def _import_comments(self, project_id: str, body: dict[str, Any]) -> dict[str, Any]:
         """``POST /projects/:projectId/comment-imports``, line by line in order, like CommentServerApi.ts:
         a line imported before is skipped, or with ``update`` corrected (importedCommentChange); a
         line with no text is a deleted placeholder; otherwise its thread is found by key (or created), and a
@@ -4590,17 +4590,17 @@ class MockCalmLensServerClient(CalmLensServerClient):
         comment.update(status=status, body=text, updatedAt=self.now())
         return True
 
-    def _imported_comment(self, project_id:str, import_id: str) -> dict[str, Any] | None:
+    def _imported_comment(self, project_id: str, import_id: str) -> dict[str, Any] | None:
         return next((comment for comment in self._comments.values()
                      if comment["projectId"] == project_id and comment["importId"] == import_id), None)
 
-    def _import_thread(self, project_id:str, line_thread: Mapping[str, Any], created_at: int) -> dict[str, Any]:
+    def _import_thread(self, project_id: str, line_thread: Mapping[str, Any], created_at: int) -> dict[str, Any]:
         """The project's thread for the line's key, created at ``created_at`` on first use; the line's
         URL and title, when it has them, replace the thread's."""
         thread = next((candidate for candidate in self._comment_threads.values()
                        if candidate["projectId"] == project_id and candidate["key"] == line_thread["key"] and candidate["namespace"] == line_thread["namespace"]), None)
         if thread is None:
-            thread = {"id": self.create_id("cthr"), "projectId": self.project_id, "namespace":line_thread["namespace"],
+            thread = {"id": self.create_id("cthr"), "projectId": self.project_id, "namespace": line_thread["namespace"],
                       "key": line_thread["key"], "url": None, "title": None, "status": "open", "premoderation": None,
                       "createdAt": created_at, "lastCommentAt": None, "revision": 1}
             self._comment_threads[thread["id"]] = thread
@@ -4610,7 +4610,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
             thread["title"] = line_thread["title"]
         return thread
 
-    def _import_commenter(self, project_id:str, author: Mapping[str, Any], seen_at: int) -> dict[str, Any]:
+    def _import_commenter(self, project_id: str, author: Mapping[str, Any], seen_at: int) -> dict[str, Any]:
         """The project's commenter for an imported author, by ``sso:<author ID>``, or
         ``email:<lowercase hex SHA-256 of the email>`` for an author with no ID: created on first
         use, else their name is replaced, their email when the line has one, and
@@ -4637,7 +4637,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
                     if comment["threadId"] == thread["id"] and _is_visible_comment(comment))
         return {**thread, "commentCount": count}
 
-    def _list_comment_threads(self, project_id:str, query: dict[str, Any]) -> dict[str, Any]:
+    def _list_comment_threads(self, project_id: str, query: dict[str, Any]) -> dict[str, Any]:
         """``GET /projects/:projectId/comment-threads``: newest first, by ``status`` and ``key``."""
         self._cursor_page_query(query, ("status", "key", "namespace"))
         status = query.get("status")
@@ -4646,7 +4646,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
         key = str(query["key"]).strip() if "key" in query else None
         if key is not None and not key:
             raise _invalid_field("validation/too-small", "key", key)
-        namespace=query.get("namespace")
+        namespace = _check_string(query["namespace"], "namespace", 1, 64) if "namespace" in query else None
         threads = [thread for thread in self._comment_threads.values() if thread["projectId"] == project_id and (namespace is None or thread["namespace"] == namespace)
                    and (status is None or thread["status"] == status) and (key is None or thread["key"] == key)]
         page = self._page(threads, query, f"comment-threads:{project_id}:{namespace}:{status or ''}:{key or ''}")
@@ -4682,7 +4682,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 "assetId": None, "featured": comment["featured"], "likes": comment["likes"], "replyCount": replies,
                 "source": comment["source"], "createdAt": comment["createdAt"], "editedAt": comment["editedAt"]}
 
-    def _list_comments(self, project_id:str, query: dict[str, Any]) -> dict[str, Any]:
+    def _list_comments(self, project_id: str, query: dict[str, Any]) -> dict[str, Any]:
         """``GET /projects/:projectId/comments``: newest first, in any status, by thread, author or status."""
         self._cursor_page_query(query, ("threadId", "authorId", "status"))
         thread_id, author_id, status = query.get("threadId"), query.get("authorId"), query.get("status")

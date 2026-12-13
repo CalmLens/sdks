@@ -1620,9 +1620,7 @@ describe("MockCalmLensAppClient", () => {
     const {
       uploaders: [uploader],
     } = await server.uploaders.ensure({
-      uploaders: [
-        { key: "photos", name: "Photos", access: "anyone", dailyUploadLimit: 10 },
-      ],
+      uploaders: [{ key: "photos", name: "Photos", access: "anyone", dailyUploadLimit: 10 }],
     });
     const app = new MockCalmLensAppClient({ uploaderId: uploader!.id, mockOptions: { server } });
     const upload = await app.assets.create({ name: "a.png", content: photo });

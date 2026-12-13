@@ -3825,7 +3825,9 @@ export class MockCalmLensApi {
       throw invalidField("validation/invalid-value", "status", status);
     const key = query.get("key")?.trim() ?? null;
     if (key !== null && !key) throw invalidField("validation/too-small", "key", key);
-    const namespace = query.get("namespace")?.trim();
+    const namespace = query.has("namespace")
+      ? checkString(query.get("namespace"), "namespace", 1, 64)
+      : undefined;
     const threads = [...this.commentThreads.values()].filter(
       (thread) =>
         thread.projectId === projectId &&

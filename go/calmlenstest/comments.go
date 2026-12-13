@@ -797,13 +797,20 @@ func (m *MockServerClient) listCommentThreads(projectID string, q url.Values) (a
 	if q.Has("key") && key == "" {
 		return nil, validation("validation/too-small", "key", key)
 	}
+	namespace := ""
+	if q.Has("namespace") {
+		namespace, err = checkString(q.Get("namespace"), "namespace", 1, 64)
+		if err != nil {
+			return nil, err
+		}
+	}
 	items := []calmlens.JSON{}
 	for _, thread := range m.DatabaseStorage.CommentThreads {
-		if thread["projectId"] == projectID && (!q.Has("namespace") || thread["namespace"] == q.Get("namespace")) && (!q.Has("status") || thread["status"] == status) && (!q.Has("key") || thread["key"] == key) {
+		if thread["projectId"] == projectID && (namespace == "" || thread["namespace"] == namespace) && (!q.Has("status") || thread["status"] == status) && (!q.Has("key") || thread["key"] == key) {
 			items = append(items, thread)
 		}
 	}
-	page, err := keysetPage(items, newestFirstOrdering, q.Get("cursor"), "comment-threads:"+projectID+":"+status+":"+key+":"+q.Get("namespace"), size)
+	page, err := keysetPage(items, newestFirstOrdering, q.Get("cursor"), "comment-threads:"+projectID+":"+status+":"+key+":"+namespace, size)
 	if err != nil {
 		return nil, err
 	}

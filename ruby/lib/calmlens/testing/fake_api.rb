@@ -1034,13 +1034,8 @@ module CalmLens
         in ['POST', ['lenses']] then create_lens(json)
         in ['GET', ['folders']] then folder_page(query)
         in ['POST', ['folders']] then create_folder(json)
-        in [_, ['authors', *] | ['domains']] then project_people(method, parts, query, json)
-        in ['GET', ['platform-settings']] then deep_copy(platform_settings)
-        in ['PATCH', ['platform-settings']] then update_platform_settings(json)
-        in ['POST', ['picker-tokens']] then create_picker_token(json)
-        in ['POST', ['comment-imports']] then import_comments(@project_id, json)
-        in ['GET', ['comment-threads']] then list_comment_threads(@project_id, query)
-        in ['GET', ['comments']] then list_comments(@project_id, query)
+        in [_, ['authors', *] | ['domains' | 'platform-settings' | 'picker-tokens' | 'comment-imports' | 'comment-threads' | 'comments']]
+          project_people(method, parts, query, json)
         in ['GET', ['hash-lists']] then page(project_hash_lists, query, JSON.generate([@project_id]))
         in ['POST', ['hash-lists']] then create_hash_list(json)
         in ['GET', ['policy']] then show_policy(find_policy(ensure_policies))
@@ -1055,9 +1050,15 @@ module CalmLens
         end
       end
 
-      # A project's authors and custom domains.
+      # Project platform settings, comments, authors and domains.
       def project_people(method, parts, query, json)
         case [method, parts[2..]]
+        in ['GET', ['platform-settings']] then deep_copy(platform_settings)
+        in ['PATCH', ['platform-settings']] then update_platform_settings(json)
+        in ['POST', ['picker-tokens']] then create_picker_token(json)
+        in ['POST', ['comment-imports']] then import_comments(@project_id, json)
+        in ['GET', ['comment-threads']] then list_comment_threads(@project_id, query)
+        in ['GET', ['comments']] then list_comments(@project_id, query)
         in ['GET', ['authors']] then list_authors(query)
         in [_, ['authors', String => author_id]] then author(method, author_id, json)
         in ['GET', ['authors', String => author_id, 'signals']] then author_signals(author_id)
@@ -2098,9 +2099,7 @@ module CalmLens
       # types and sizes it doesn't accept. A server upload without one may name one of the
       # project's projects.
       def apply_uploader(fields, data = nil)
-        unless fields['uploaderId']
-          return fields
-        end
+        return fields unless fields['uploaderId']
 
         uploader = @uploaders.values.find { |item| item['id'] == fields['uploaderId'] }
         fail!(ErrorCodes::UPLOADER_NOT_FOUND) unless uploader
@@ -2656,6 +2655,20 @@ module CalmLens
         end
       end
 
+      def classify_features(item, json)
+        result = item['classification']
+        features = json['features']
+        fail!(ErrorCodes::VALIDATION_INVALID_REQUEST) unless item['type'] == 'image' && result['status'] == 'completed' &&
+                                                             features && !features.empty?
+        fail!(ErrorCodes::ASSET_CONTENT_UNAVAILABLE) unless item['content']['status'] == 'stored'
+        { 'personDetection' => 'people', 'faceDetection' => 'faces' }.each do |key, field|
+          next unless features.dig(key, 'enabled') && result.dig(key, 'status') != 'evaluated'
+
+          result[key] = { 'status' => 'evaluated', field => [] }
+        end
+        item
+      end
+
       def asset(method, parts, query, json, body)
         id = parts[1]
         check_asset_body(method, parts[2], json)
@@ -2670,17 +2683,7 @@ module CalmLens
         in ['DELETE', 'content'] then remove_content(item)
         in ['GET', 'children'] then page(project_assets.select { |child| child['parentId'] == id }, query, id)
         in ['GET', 'similar'] then find_similar(query)
-        in ['POST', 'classify-features']
-          result = item['classification']
-          features = json['features']
-          fail!(ErrorCodes::VALIDATION_INVALID_REQUEST) unless item['type'] == 'image' && result['status'] == 'completed' && features && !features.empty?
-          fail!(ErrorCodes::ASSET_CONTENT_UNAVAILABLE) unless item['content']['status'] == 'stored'
-          { 'personDetection' => 'people', 'faceDetection' => 'faces' }.each do |key, field|
-            next unless features.dig(key, 'enabled') && result.dig(key, 'status') != 'evaluated'
-
-            result[key] = { 'status' => 'evaluated', field => [] }
-          end
-          item
+        in ['POST', 'classify-features'] then classify_features(item, json)
         in ['POST', 'retry'] then retry_asset(item)
         in ['POST', 'complete'] then complete_bundle(item)
         in ['POST', 'decision'] then decide_request(item, json)
@@ -3124,7 +3127,8 @@ module CalmLens
         { 'author' => author,
           'comments' => comments.map do |comment|
             thread = @state.comment_threads[comment['threadId']]
-            { 'id' => comment['id'], 'threadNamespace' => thread ? thread['namespace'] : 'default', 'threadKey' => thread ? thread['key'] : '', 'threadUrl' => thread&.fetch('url'),
+            { 'id' => comment['id'], 'threadNamespace' => thread ? thread['namespace'] : 'default',
+              'threadKey' => thread ? thread['key'] : '', 'threadUrl' => thread&.fetch('url'),
               'parentId' => comment['parentId'], 'body' => comment['body'], 'attachments' => [],
               'status' => comment['status'], 'createdAt' => comment['createdAt'], 'editedAt' => comment['editedAt'] }
           end,
@@ -3204,7 +3208,6 @@ module CalmLens
         commenter['replyEmails'] = reply_emails
         show_author(stored)
       end
-
 
       def author(method, author_id, json)
         case method
@@ -3419,14 +3422,15 @@ module CalmLens
       def platform_settings
         now = @now.call
         @state.platform_settings[@project_id] ||= {
-                 'projectId' => @project_id, 'origins' => [],
-                 'defaultFolderId' => nil, 'humanCheck' => 'invisible',
-                 'nativeApps' => false, 'comments' => resolve_comment_settings({}),
-                 'theme' => DEFAULT_SITE_THEME.dup,
-                 # The mock makes no avatar or attachment uploader: its readers never have pictures or attachments.
-                 'avatarUploaderId' => nil,
-                 'attachmentUploaderId' => nil,
-                 'createdAt' => now, 'updatedAt' => now, 'revision' => 1 }
+          'projectId' => @project_id, 'origins' => [],
+          'defaultFolderId' => nil, 'humanCheck' => 'invisible',
+          'nativeApps' => false, 'comments' => resolve_comment_settings({}),
+          'theme' => DEFAULT_SITE_THEME.dup,
+          # The mock makes no avatar or attachment uploader: its readers never have pictures or attachments.
+          'avatarUploaderId' => nil,
+          'attachmentUploaderId' => nil,
+          'createdAt' => now, 'updatedAt' => now, 'revision' => 1
+        }
       end
 
       def check_native_apps(json)
@@ -3495,7 +3499,6 @@ module CalmLens
         invalid!('validation/invalid-type', 'defaultFolderId', folder_id) unless folder_id.is_a?(String)
         check_folder(folder_id)['id']
       end
-
 
       # Custom domains, like CustomDomains.ts. They live in memory; the mock has no edge provider, so
       # a new domain waits for its DNS record (`pending-dns`) and stays there.
@@ -3637,7 +3640,8 @@ module CalmLens
       def check_import_thread(value, path)
         thread = check_object(value, path)
         reject_unknown_keys(thread, path, %w[key url title namespace])
-        { 'namespace' => check_text(thread.fetch('namespace', 'default'), "#{path}.namespace", 1, 64), 'key' => check_text(MockValidation.at(thread, 'key'), "#{path}.key", 1, THREAD_KEY_MAX_LENGTH),
+        { 'namespace' => check_text(thread.fetch('namespace', 'default'), "#{path}.namespace", 1, 64),
+          'key' => check_text(MockValidation.at(thread, 'key'), "#{path}.key", 1, THREAD_KEY_MAX_LENGTH),
           'url' => check_http_url(thread['url'], "#{path}.url"), 'title' => check_thread_title(thread['title'], "#{path}.title") }
       end
 
@@ -3729,9 +3733,12 @@ module CalmLens
       # The project's thread for `key`, created at `created_at` on first use; a line's URL and title,
       # when it has them, replace the thread's.
       def import_thread(project_id, line_thread, created_at)
-        thread = @state.comment_threads.each_value.find { |item| item['projectId'] == project_id && item['namespace'] == line_thread['namespace'] && item['key'] == line_thread['key'] }
+        thread = @state.comment_threads.each_value.find do |item|
+          item['projectId'] == project_id && item['namespace'] == line_thread['namespace'] && item['key'] == line_thread['key']
+        end
         unless thread
-          thread = { 'id' => @create_id.call('cthr'), 'projectId' => @project_id, 'namespace' => line_thread['namespace'], 'key' => line_thread['key'],
+          thread = { 'id' => @create_id.call('cthr'), 'projectId' => @project_id, 'namespace' => line_thread['namespace'],
+                     'key' => line_thread['key'],
                      'url' => nil, 'title' => nil, 'status' => 'open', 'premoderation' => nil, 'createdAt' => created_at,
                      'lastCommentAt' => nil, 'revision' => 1 }
           @state.comment_threads[thread['id']] = thread
@@ -3776,10 +3783,12 @@ module CalmLens
         invalid!('validation/invalid-value', 'status', status) unless status.nil? || %w[open closed].include?(status)
         key = query['key']&.strip
         invalid!('validation/too-small', 'key', key) if key && key.empty?
+        namespace = check_text(query['namespace'], 'namespace', 1, 64) if query.key?('namespace')
         threads = @state.comment_threads.values.select do |thread|
-          thread['projectId'] == project_id && (!query['namespace'] || query['namespace'] == thread['namespace']) && (status.nil? || thread['status'] == status) && (key.nil? || thread['key'] == key)
+          thread['projectId'] == project_id && (namespace.nil? || namespace == thread['namespace']) &&
+            (status.nil? || thread['status'] == status) && (key.nil? || thread['key'] == key)
         end
-        result = page(threads, query, "comment-threads:#{project_id}:#{query['namespace']}:#{status}:#{key}")
+        result = page(threads, query, "comment-threads:#{project_id}:#{namespace}:#{status}:#{key}")
         result.merge('items' => result['items'].map { |thread| show_comment_thread(thread) })
       end
 

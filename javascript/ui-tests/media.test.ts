@@ -302,7 +302,12 @@ describe.each(MEDIA_BINDINGS)("CalmLensMediaPicker ($name)", (binding) => {
 
   it("lists the project's assets and folders with the picker token", async () => {
     const api = fakeApi({ "/": TOP });
-    mounted = binding.mount("picker", { project: PROJECT, token: "pick_1", messages, fetch: api.fetch });
+    mounted = binding.mount("picker", {
+      project: PROJECT,
+      token: "pick_1",
+      messages,
+      fetch: api.fetch,
+    });
     const list = await waitFor(() => grid(mounted!.container));
     await waitFor(() => expect(within(list).getAllByRole("option")).toHaveLength(3));
     within(list).getByRole("option", { name: "ast_a.jpg" });
@@ -318,7 +323,12 @@ describe.each(MEDIA_BINDINGS)("CalmLensMediaPicker ($name)", (binding) => {
       "/": TOP,
       "/products": { items: [asset("ast_shoe", "/products")], folders: [], nextCursor: null },
     });
-    mounted = binding.mount("picker", { project: PROJECT, token: "pick_1", messages, fetch: api.fetch });
+    mounted = binding.mount("picker", {
+      project: PROJECT,
+      token: "pick_1",
+      messages,
+      fetch: api.fetch,
+    });
     const { container } = mounted;
     fireEvent.click(await within(container).findByRole("button", { name: "products" }));
     await within(container).findByRole("option", { name: "ast_shoe.jpg" });
@@ -399,7 +409,12 @@ describe.each(MEDIA_BINDINGS)("CalmLensMediaPicker ($name)", (binding) => {
       "/": TOP,
       shoe: { items: [asset("ast_shoe", "/products")], folders: [], nextCursor: null },
     });
-    mounted = binding.mount("picker", { project: PROJECT, token: "pick_1", messages, fetch: api.fetch });
+    mounted = binding.mount("picker", {
+      project: PROJECT,
+      token: "pick_1",
+      messages,
+      fetch: api.fetch,
+    });
     const { container } = mounted;
     await within(container).findByRole("option", { name: "ast_a.jpg" });
     const search = within(container).getByRole("searchbox", { name: messages.pickerSearch });
@@ -415,7 +430,12 @@ describe.each(MEDIA_BINDINGS)("CalmLensMediaPicker ($name)", (binding) => {
       "/": { ...TOP, nextCursor: "page2" },
       page2: { items: [asset("ast_d")], folders: [], nextCursor: null },
     });
-    mounted = binding.mount("picker", { project: PROJECT, token: "pick_1", messages, fetch: api.fetch });
+    mounted = binding.mount("picker", {
+      project: PROJECT,
+      token: "pick_1",
+      messages,
+      fetch: api.fetch,
+    });
     const { container } = mounted;
     fireEvent.click(
       await within(container).findByRole("button", { name: messages.pickerLoadMore }),
@@ -477,7 +497,12 @@ describe.each(MEDIA_BINDINGS)("CalmLensMediaPicker ($name)", (binding) => {
   it("shows the refusal's message with a retry", async () => {
     let refuse = true;
     const api = fakeApi({ "/": TOP }, () => (refuse ? "picker/token-invalid" : undefined));
-    mounted = binding.mount("picker", { project: PROJECT, token: "pick_1", messages, fetch: api.fetch });
+    mounted = binding.mount("picker", {
+      project: PROJECT,
+      token: "pick_1",
+      messages,
+      fetch: api.fetch,
+    });
     const { container } = mounted;
     await waitFor(() =>
       expect(within(container).getByRole("status").textContent).toBe(
@@ -502,7 +527,12 @@ describe.each(MEDIA_BINDINGS)("CalmLensMediaPicker ($name)", (binding) => {
     fireEvent.click(within(mounted.container).getByRole("button", { name: messages.pickerCancel }));
     expect(onCancel).toHaveBeenCalledTimes(1);
     mounted.unmount();
-    mounted = binding.mount("picker", { project: PROJECT, token: "pick_1", messages, fetch: api.fetch });
+    mounted = binding.mount("picker", {
+      project: PROJECT,
+      token: "pick_1",
+      messages,
+      fetch: api.fetch,
+    });
     expect(
       within(mounted.container).queryByRole("button", { name: messages.pickerCancel }),
     ).toBeNull();

@@ -1558,7 +1558,8 @@
       "name": "reading a thread signed out sends no session",
       "client": "comments",
       "options": {
-        "projectId": "proj_C"
+        "projectId": "proj_C",
+        "namespace": "news"
       },
       "steps": [
         {
@@ -1585,6 +1586,10 @@
               [
                 "thread",
                 "article-2"
+              ],
+              [
+                "namespace",
+                "news"
               ]
             ],
             "headers": {
@@ -1634,6 +1639,7 @@
       "client": "comments",
       "options": {
         "projectId": "proj_C",
+        "namespace": "news",
         "session": "clcs_session1",
         "humanCheckToken": "turnstile-post"
       },
@@ -1686,7 +1692,8 @@
             },
             "json": {
               "thread": {
-                "key": "article-1"
+                "key": "article-1",
+                "namespace": "news"
               },
               "body": "Great piece"
             }
@@ -1732,7 +1739,8 @@
             },
             "json": {
               "thread": {
-                "key": "article-1"
+                "key": "article-1",
+                "namespace": "news"
               },
               "body": "Great piece"
             }
@@ -1771,7 +1779,8 @@
             },
             "json": {
               "thread": {
-                "key": "article-1"
+                "key": "article-1",
+                "namespace": "news"
               },
               "parentId": "cmt_9",
               "body": "Thanks!"

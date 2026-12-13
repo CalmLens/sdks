@@ -122,8 +122,8 @@ client.authors.list_signals('user-42').map { |signal| [signal.kind, signal.outco
 client.authors.delete('user-42')
 
 site = client.projects.update_platform_settings(origins: ['https://dailybugle.example'], human_check: 'off',
-                           comments: { premoderation: 'new-commenters', sign_in: { sso: true, email: false },
-                                       avatar_uploads: false, attachments: true })
+                                                comments: { premoderation: 'new-commenters', sign_in: { sso: true, email: false },
+                                                            avatar_uploads: false, attachments: true })
 site.comments.sign_in.email
 [site.comments.avatar_uploads, site.comments.attachments, site.avatar_uploader_id, site.attachment_uploader_id]
 client.projects.update_platform_settings(comments: { close_after_days: nil }, revision: site.revision)
@@ -133,14 +133,14 @@ client.projects.get_platform_settings.origins
 picker_token = client.projects.create_picker_token(expires_in_seconds: 300, folder_id: 'fldr_1', accept: 'image/*')
 [picker_token.token, picker_token.expires_at]
 imported = client.projects.import_comments(comments: [
-                                          { id: 'c-1', thread: { key: 'article-1', url: 'https://dailybugle.example/1' },
-                                            author: { id: 'u-7', name: 'Priya', email: nil }, body: 'Great piece.',
-                                            created_at: 1_765_000_000_000,
-                                            attachments: [{ url: 'https://dailybugle.example/pic.jpg' }] },
-                                          { id: 'c-2', parent_id: 'c-1', thread: { key: 'article-1' },
-                                            author: { id: 'u-8', name: 'Sam' }, body: 'Agreed.', created_at: 1_765_000_001_000,
-                                            status: 'removed' }
-                                        ], classify: false)
+                                             { id: 'c-1', thread: { key: 'article-1', url: 'https://dailybugle.example/1' },
+                                               author: { id: 'u-7', name: 'Priya', email: nil }, body: 'Great piece.',
+                                               created_at: 1_765_000_000_000,
+                                               attachments: [{ url: 'https://dailybugle.example/pic.jpg' }] },
+                                             { id: 'c-2', parent_id: 'c-1', thread: { key: 'article-1' },
+                                               author: { id: 'u-8', name: 'Sam' }, body: 'Agreed.', created_at: 1_765_000_001_000,
+                                               status: 'removed' }
+                                           ], classify: false)
 imported.failed.map(&:code)
 thread = client.comment_threads.list(status: 'open', key: 'article-1').items.first
 client.comment_threads.update(thread.id, status: 'closed', premoderation: nil, title: 'Council votes', url: nil) if thread

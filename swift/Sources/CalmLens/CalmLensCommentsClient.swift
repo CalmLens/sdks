@@ -108,8 +108,9 @@ public actor CalmLensCommentsClient {
   /// Posts a comment, or a reply with `parentId`. Its status is `published`, `limited`, `pending`,
   /// or `removed` when moderation refused it.
   public func post(thread: String, parentId: String? = nil, body: String, attachments: [AppUpload] = []) async throws -> Comment {
-    var payload: [String: JSONValue] = ["thread": ["key": .string(try Self.requireText(thread, "thread"))]]
-    if let namespace { payload["thread"] = ["key": .string(thread), "namespace": .string(namespace)] }
+    var target: [String: JSONValue] = ["key": .string(try Self.requireText(thread, "thread"))]
+    if let namespace { target["namespace"] = .string(namespace) }
+    var payload: [String: JSONValue] = ["thread": .object(target)]
     if let parentId { payload["parentId"] = .string(parentId) }
     payload["body"] = .string(try Self.requireText(body, "body"))
     let reader = session

@@ -229,6 +229,7 @@ const runComments = (
   const { projectId, session, humanCheckToken } = appCase.options;
   const api = new CommentsApi({
     projectId: projectId as string,
+    namespace: appCase.options.namespace as string | undefined,
     baseUrl: fixture.baseUrl,
     fetch: (url, init) => fetchImpl(url, init),
   });

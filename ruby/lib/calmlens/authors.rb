@@ -97,7 +97,7 @@ module CalmLens
     def update_profile(author_id, **options)
       call(with_ids(options, author_id: author_id), __method__) do |api, request|
         build(Author, request('PATCH', "#{author_path(api)}/profile", body: without(api, 'authorId'),
-                                                                     request_options: request))
+                                                                      request_options: request))
       end
     end
 

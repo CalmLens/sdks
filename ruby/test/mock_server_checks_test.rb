@@ -84,12 +84,12 @@ class MockServerChecksTest < Minitest::Test
     line = { id: 'c1', thread: { key: 'post-1' }, body: 'Hello', created_at: 1_700_000_000_000,
              author: { name: 'Guest', email: 'Guest@Example.com' } }
     assert_equal 1, mock.projects.import_comments(comments: [line])['imported']
-    assert_equal ["email:#{Digest::SHA256.hexdigest('guest@example.com')}"], mock.state.commenters.values.map { |item| item['subject'] }
+    assert_equal(["email:#{Digest::SHA256.hexdigest('guest@example.com')}"], mock.state.commenters.values.map { |item| item['subject'] })
     error = assert_raises(CalmLens::APIError) do
       mock.projects.import_comments(comments: [line.merge(id: 'c2', author: { name: 'Nobody' })])
     end
-    assert_equal [['comments.0.author.id', 'validation/invalid-value']],
-                 error.details['issues'].map { |issue| issue.values_at('path', 'code') }
+    assert_equal([['comments.0.author.id', 'validation/invalid-value']],
+                 error.details['issues'].map { |issue| issue.values_at('path', 'code') })
   end
 
   def test_sites_handle_attachment_settings
@@ -107,7 +107,7 @@ class MockServerChecksTest < Minitest::Test
 
   def test_comment_imports_validate_attachments
     mock = CalmLens::MockServerClient.new
-    site = mock.projects.get_platform_settings
+    mock.projects.get_platform_settings
     base = { id: 'c1', thread: { key: 'post-1' }, body: 'Look', created_at: 1_700_000_000_000,
              author: { id: 'u-1', name: 'Ada' } }
     urls = (0...4).map { |n| { url: "https://example.com/#{n}.jpg" } }

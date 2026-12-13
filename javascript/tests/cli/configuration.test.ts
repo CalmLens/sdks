@@ -19,7 +19,7 @@ const newClient = async () => {
     apiKey: createMockApiKey(),
     projectId: EXAMPLE_IDS.proj,
   });
-  return {client};
+  return { client };
 };
 
 const configFor = (): ConfigurationFile => ({
