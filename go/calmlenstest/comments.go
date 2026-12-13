@@ -15,8 +15,8 @@ import (
 	"calmlens.com/go/calmlens"
 )
 
-// ---- Sites and comments ---------------------------------------------------------------------
-// Sites, threads, comments and commenters live in DatabaseStorage, as the API keeps them in
+// ---- Settings and comments ---------------------------------------------------------------------
+// Settings, threads, comments and commenters live in DatabaseStorage, as the API keeps them in
 // CommentModel.ts. Comments come only from imports: the mock has no comments widget. Counts
 // (commentCount, replyCount, publishedComments) are counted when read; a comment counts when
 // readers can see it (published or limited). Imports ignore classify and record no likes.
@@ -25,7 +25,7 @@ const (
 	// sitesMaxPerProject and siteOriginsMax are the API's limits (Site.ts).
 	sitesMaxPerProject = 50
 	siteOriginsMax     = 20
-	// The longest site origin, page URL, thread title, thread key, import ID, commenter name and
+	// The longest project origin, page URL, thread title, thread key, import ID, commenter name and
 	// comment body the API takes (Site.ts, Comments.ts), in UTF-16 code units.
 	siteOriginMaxLength    = 253
 	httpURLMaxLength       = 2048
@@ -63,7 +63,7 @@ var (
 	newestFirstOrdering = []sortRule{{Field: "createdAt", Direction: sortDescending}, {Field: "id", Direction: sortDescending}}
 )
 
-// defaultCommentSettings are a new site's comments settings (DEFAULT_COMMENT_SETTINGS).
+// defaultCommentSettings are a new project's comments settings (DEFAULT_COMMENT_SETTINGS).
 func defaultCommentSettings() calmlens.JSON {
 	return calmlens.JSON{
 		"enabled": true, "signIn": calmlens.JSON{"sso": true, "email": true}, "premoderation": "off",
@@ -83,7 +83,7 @@ func resolveCommentSettings(settings, base calmlens.JSON) calmlens.JSON {
 	return resolved
 }
 
-// defaultSiteTheme is a new site's theme (DEFAULT_SITE_THEME).
+// defaultSiteTheme is a new project's theme (DEFAULT_SITE_THEME).
 func defaultSiteTheme() calmlens.JSON {
 	return calmlens.JSON{"colorScheme": "auto", "primary": nil, "background": nil, "surface": nil, "radius": nil, "fontFamily": nil}
 }
@@ -159,7 +159,7 @@ func checkInteger(value any, path string, low, high float64) error {
 	return nil
 }
 
-// checkSiteOrigins checks a site's origins: up to 20, each trimmed and lowercased, a scheme and
+// checkSiteOrigins checks a project's origins: up to 20, each trimmed and lowercased, a scheme and
 // host with no path. An http or https origin may have a port, localhost and 127.0.0.1 may take
 // any port with ":*", and an app's capacitor://, ionic:// or tauri:// origin has none.
 func checkSiteOrigins(value any) ([]any, error) {
@@ -327,11 +327,11 @@ func checkSiteTheme(value any, path string) (calmlens.JSON, error) {
 
 // importLine is an import line as COMMENT_IMPORT_LINE_SCHEMA reads it.
 type importLine struct {
-	id, parentID, key, body, status string
-	url, title                      any
-	authorID, name                  string // authorID is empty for an author with only an email
-	email                           any
-	createdAt                       int64
+	id, parentID, namespace, key, body, status string
+	url, title                                 any
+	authorID, name                             string // authorID is empty for an author with only an email
+	email                                      any
+	createdAt                                  int64
 }
 
 func checkSourceID(value any, path string) (string, error) {
@@ -409,8 +409,14 @@ func checkImportLines(value any, now int64) ([]importLine, error) {
 		if err != nil {
 			return nil, err
 		}
-		if err = rejectUnknownKeys(thread, path+".thread", []string{"key", "url", "title"}); err != nil {
+		if err = rejectUnknownKeys(thread, path+".thread", []string{"key", "url", "title", "namespace"}); err != nil {
 			return nil, err
+		}
+		result.namespace = "default"
+		if value, ok := thread["namespace"]; ok {
+			if result.namespace, err = checkString(value, path+".thread.namespace", 1, 64); err != nil {
+				return nil, err
+			}
 		}
 		if result.key, err = checkString(field(thread, "key"), path+".thread.key", 1, threadKeyMaxLength); err != nil {
 			return nil, err
@@ -492,14 +498,6 @@ func cursorPageQuery(q url.Values, filters ...string) (int, error) {
 	return intRange(q, "pageSize", defaultPageSize, 1, maxPageSize)
 }
 
-func (m *MockServerClient) findSite(id string) (calmlens.JSON, error) {
-	site := m.DatabaseStorage.Sites[id]
-	if site == nil || site["projectId"] != m.options.ProjectID {
-		return nil, fail(calmlens.CodeSiteNotFound)
-	}
-	return site, nil
-}
-
 func (m *MockServerClient) findCommentThread(id string) (calmlens.JSON, error) {
 	thread := m.DatabaseStorage.CommentThreads[id]
 	if thread == nil || thread["projectId"] != m.options.ProjectID {
@@ -510,89 +508,21 @@ func (m *MockServerClient) findCommentThread(id string) (calmlens.JSON, error) {
 
 func (m *MockServerClient) findComment(id string) (calmlens.JSON, error) {
 	comment := m.DatabaseStorage.Comments[id]
-	if comment == nil || m.DatabaseStorage.Sites[text(comment["siteId"])] == nil {
+	if comment == nil || comment["projectId"] != m.options.ProjectID {
 		return nil, fail(calmlens.CodeCommentNotFound)
 	}
 	return comment, nil
 }
 
-// listSites pages the project's sites, newest first.
-func (m *MockServerClient) listSites(q url.Values) (any, error) {
-	size, err := cursorPageQuery(q)
-	if err != nil {
-		return nil, err
+func (m *MockServerClient) platformSettings(now int64) calmlens.JSON {
+	id := m.options.ProjectID
+	if m.DatabaseStorage.PlatformSettings[id] == nil {
+		m.DatabaseStorage.PlatformSettings[id] = calmlens.JSON{"projectId": id, "origins": []string{}, "defaultFolderId": nil, "humanCheck": "invisible", "nativeApps": false, "comments": defaultCommentSettings(), "theme": defaultSiteTheme(), "avatarUploaderId": nil, "attachmentUploaderId": nil, "createdAt": now, "updatedAt": now, "revision": int64(1)}
 	}
-	items := []calmlens.JSON{}
-	for _, site := range m.DatabaseStorage.Sites {
-		if site["projectId"] == m.options.ProjectID {
-			items = append(items, site)
-		}
-	}
-	return keysetPage(items, newestFirstOrdering, q.Get("cursor"), "sites:"+m.options.ProjectID, size)
+	return m.DatabaseStorage.PlatformSettings[id]
 }
 
-// createSite creates a site like the API: the 51st site is site/limit-reached.
-func (m *MockServerClient) createSite(body calmlens.JSON, now int64) (any, error) {
-	if err := rejectUnknownKeys(body, "", []string{"name", "origins", "defaultFolderId", "comments", "theme", "humanCheck", "nativeApps"}); err != nil {
-		return nil, err
-	}
-	name, err := saneName("name", field(body, "name"))
-	if err != nil {
-		return nil, err
-	}
-	origins, err := checkSiteOrigins(field(body, "origins"))
-	if err != nil {
-		return nil, err
-	}
-	defaultFolderID, err := m.siteDefaultFolder(body["defaultFolderId"])
-	if err != nil {
-		return nil, err
-	}
-	comments, err := checkCommentSettings(field(body, "comments"), "comments")
-	if err != nil {
-		return nil, err
-	}
-	theme, err := checkSiteTheme(field(body, "theme"), "theme")
-	if err != nil {
-		return nil, err
-	}
-	humanCheck, hasHumanCheck := body["humanCheck"]
-	if hasHumanCheck {
-		if err := checkEnum(humanCheck, "humanCheck", siteHumanChecks); err != nil {
-			return nil, err
-		}
-	} else {
-		humanCheck = "invisible"
-	}
-	nativeApps, hasNativeApps := body["nativeApps"]
-	if hasNativeApps {
-		if _, ok := nativeApps.(bool); !ok {
-			return nil, validation("validation/invalid-type", "nativeApps", nativeApps)
-		}
-	} else {
-		nativeApps = false
-	}
-	count := 0
-	for _, site := range m.DatabaseStorage.Sites {
-		if site["projectId"] == m.options.ProjectID {
-			count++
-		}
-	}
-	if count >= sitesMaxPerProject {
-		return nil, fail(calmlens.CodeSiteLimitReached)
-	}
-	site := calmlens.JSON{
-		"id": m.options.CreateID("site"), "projectId": m.options.ProjectID, "name": name, "origins": origins,
-		"defaultFolderId": defaultFolderID, "humanCheck": humanCheck, "nativeApps": nativeApps, "comments": resolveCommentSettings(comments, defaultCommentSettings()),
-		"theme": resolveSiteTheme(theme, defaultSiteTheme()),
-		// The mock makes no avatar or attachment uploader: its commenters never have pictures or attachments.
-		"avatarUploaderId": nil, "attachmentUploaderId": nil, "createdAt": now, "updatedAt": now, "revision": int64(1),
-	}
-	m.DatabaseStorage.Sites[text(site["id"])] = site
-	return site, nil
-}
-
-// siteDefaultFolder checks a site's defaultFolderId: null or absent, or one of the project's
+// siteDefaultFolder checks a project's defaultFolderId: null or absent, or one of the project's
 // folders.
 func (m *MockServerClient) siteDefaultFolder(value any) (any, error) {
 	if value == nil {
@@ -608,40 +538,12 @@ func (m *MockServerClient) siteDefaultFolder(value any) (any, error) {
 	return id, nil
 }
 
-func (m *MockServerClient) siteRoute(method, id, suffix string, body calmlens.JSON, q url.Values, now int64) (any, error) {
-	switch {
-	case method == "GET" && suffix == "":
-		return m.findSite(id)
-	case method == "PATCH" && suffix == "":
-		return m.updateSite(id, body, now)
-	case method == "DELETE" && suffix == "":
-		return m.deleteSite(id)
-	case method == "POST" && suffix == "comment-imports":
-		return m.importComments(id, body, now)
-	case method == "POST" && suffix == "picker-tokens":
-		return m.createPickerToken(id, body, now)
-	case method == "GET" && suffix == "comment-threads":
-		return m.listCommentThreads(id, q)
-	case method == "GET" && suffix == "comments":
-		return m.listComments(id, q)
-	}
-	return nil, errUnknownRoute
-}
-
-// updateSite changes a site like the API: a revision other than the site's is site/changed, and
-// comments and theme change only the values they hold, signIn included.
-func (m *MockServerClient) updateSite(id string, body calmlens.JSON, now int64) (any, error) {
-	if err := rejectUnknownKeys(body, "", []string{"name", "origins", "defaultFolderId", "comments", "theme", "humanCheck", "nativeApps", "revision"}); err != nil {
+func (m *MockServerClient) updatePlatformSettings(body calmlens.JSON, now int64) (any, error) {
+	if err := rejectUnknownKeys(body, "", []string{"origins", "defaultFolderId", "comments", "theme", "humanCheck", "nativeApps", "revision"}); err != nil {
 		return nil, err
 	}
-	var name string
 	var origins []any
 	var err error
-	if value, ok := body["name"]; ok {
-		if name, err = saneName("name", value); err != nil {
-			return nil, err
-		}
-	}
 	if value, ok := body["origins"]; ok {
 		if origins, err = checkSiteOrigins(value); err != nil {
 			return nil, err
@@ -673,55 +575,36 @@ func (m *MockServerClient) updateSite(id string, body calmlens.JSON, now int64) 
 	if hasRevision && !isInteger(revision) {
 		return nil, validation("validation/invalid-type", "revision", revision)
 	}
-	site, err := m.findSite(id)
-	if err != nil {
-		return nil, err
-	}
-	if hasRevision && number(revision) != number(site["revision"]) {
-		return nil, fail(calmlens.CodeSiteChanged)
-	}
-	if _, ok := body["name"]; ok {
-		site["name"] = name
+	settings := m.platformSettings(now)
+	if hasRevision && number(revision) != number(settings["revision"]) {
+		return nil, fail(calmlens.CodeProjectPlatformSettingsChanged)
 	}
 	if origins != nil {
-		site["origins"] = origins
+		settings["origins"] = origins
 	}
 	if _, ok := body["defaultFolderId"]; ok {
-		site["defaultFolderId"] = defaultFolderID
+		settings["defaultFolderId"] = defaultFolderID
 	}
 	if hasHumanCheck {
-		site["humanCheck"] = humanCheck
+		settings["humanCheck"] = humanCheck
 	}
 	if hasNativeApps {
-		site["nativeApps"] = nativeApps
+		settings["nativeApps"] = nativeApps
 	}
-	site["comments"] = resolveCommentSettings(comments, asJSON(site["comments"]))
-	site["theme"] = resolveSiteTheme(theme, asJSON(site["theme"]))
-	site["updatedAt"] = now
-	site["revision"] = int64(number(site["revision"])) + 1
-	return site, nil
-}
-
-// deleteSite deletes a site with its threads, comments and readers' profiles (commenters); their
-// author records stay.
-func (m *MockServerClient) deleteSite(id string) (any, error) {
-	if _, err := m.findSite(id); err != nil {
-		return nil, err
-	}
-	delete(m.DatabaseStorage.Sites, id)
-	for _, records := range []map[string]calmlens.JSON{m.DatabaseStorage.CommentThreads, m.DatabaseStorage.Comments, m.DatabaseStorage.Commenters} {
-		maps.DeleteFunc(records, func(_ string, record calmlens.JSON) bool { return record["siteId"] == id })
-	}
-	return calmlens.JSON{}, nil
+	settings["comments"] = resolveCommentSettings(comments, asJSON(settings["comments"]))
+	settings["theme"] = resolveSiteTheme(theme, asJSON(settings["theme"]))
+	settings["updatedAt"] = now
+	settings["revision"] = int64(number(settings["revision"])) + 1
+	return settings, nil
 }
 
 // importComments imports lines like the API (CommentServerApi.ts), in order: a line imported
 // before is skipped, or with update corrected (importedCommentChange); a line with no text is a
 // deleted placeholder; otherwise its thread is found by key (or created); a reply whose parent
 // isn't imported in that thread fails with comment/parent-not-found; and its author is found
-// (or created) as the site's commenter "sso:<author ID>", or "email:<SHA-256 of the email>" for an
+// (or created) as the project's commenter "sso:<author ID>", or "email:<SHA-256 of the email>" for an
 // author with no ID, a reader with an author record of the same ID.
-func (m *MockServerClient) importComments(siteID string, body calmlens.JSON, now int64) (any, error) {
+func (m *MockServerClient) importComments(projectID string, body calmlens.JSON, now int64) (any, error) {
 	if err := rejectUnknownKeys(body, "", []string{"comments", "classify", "update"}); err != nil {
 		return nil, err
 	}
@@ -736,9 +619,6 @@ func (m *MockServerClient) importComments(siteID string, body calmlens.JSON, now
 			}
 		}
 	}
-	if _, err = m.findSite(siteID); err != nil {
-		return nil, err
-	}
 	update := body["update"] == true
 	imported, updated, skipped, failed := 0, 0, 0, []any{}
 	seen := map[string]bool{}
@@ -746,7 +626,7 @@ func (m *MockServerClient) importComments(siteID string, body calmlens.JSON, now
 		if strings.TrimSpace(line.body) == "" {
 			line.status = "deleted"
 		}
-		existing := m.importedComment(siteID, line.id)
+		existing := m.importedComment(projectID, line.id)
 		first := !seen[line.id]
 		seen[line.id] = true
 		if existing != nil {
@@ -757,18 +637,18 @@ func (m *MockServerClient) importComments(siteID string, body calmlens.JSON, now
 			}
 			continue
 		}
-		thread := m.importThread(siteID, line)
+		thread := m.importThread(projectID, line)
 		var parent calmlens.JSON
 		if line.parentID != "" {
-			parent = m.importedComment(siteID, line.parentID)
+			parent = m.importedComment(projectID, line.parentID)
 			if parent == nil || parent["threadId"] != thread["id"] {
 				failed = append(failed, calmlens.JSON{"id": line.id, "code": string(calmlens.CodeCommentParentNotFound)})
 				continue
 			}
 		}
-		commenter := m.importCommenter(siteID, line)
+		commenter := m.importCommenter(projectID, line)
 		comment := calmlens.JSON{
-			"id": m.options.CreateID("cmt"), "siteId": siteID, "threadId": thread["id"], "parentId": nil, "depth": int64(0),
+			"id": m.options.CreateID("cmt"), "projectId": projectID, "threadId": thread["id"], "parentId": nil, "depth": int64(0),
 			"commenterId": commenter["id"], "body": line.body, "status": line.status, "removedBy": nil, "featured": false,
 			"likes": int64(0), "source": "imported", "importId": line.id, "createdAt": line.createdAt, "editedAt": nil, "updatedAt": now,
 		}
@@ -825,28 +705,28 @@ func updateImportedComment(comment calmlens.JSON, line importLine, now int64) bo
 	return true
 }
 
-// importedComment is the site's comment imported with source ID importID, or nil.
-func (m *MockServerClient) importedComment(siteID, importID string) calmlens.JSON {
+// importedComment is the project's comment imported with source ID importID, or nil.
+func (m *MockServerClient) importedComment(projectID, importID string) calmlens.JSON {
 	for _, comment := range m.DatabaseStorage.Comments {
-		if comment["siteId"] == siteID && comment["importId"] == importID {
+		if comment["projectId"] == projectID && comment["importId"] == importID {
 			return comment
 		}
 	}
 	return nil
 }
 
-// importThread is the site's thread for the line's key, created at the line's createdAt on first
+// importThread is the project's thread for the line's key, created at the line's createdAt on first
 // use; the line's URL and title, when it has them, replace the thread's.
-func (m *MockServerClient) importThread(siteID string, line importLine) calmlens.JSON {
+func (m *MockServerClient) importThread(projectID string, line importLine) calmlens.JSON {
 	var thread calmlens.JSON
 	for _, candidate := range m.DatabaseStorage.CommentThreads {
-		if candidate["siteId"] == siteID && candidate["key"] == line.key {
+		if candidate["projectId"] == projectID && candidate["namespace"] == line.namespace && candidate["key"] == line.key {
 			thread = candidate
 		}
 	}
 	if thread == nil {
 		thread = calmlens.JSON{
-			"id": m.options.CreateID("cthr"), "projectId": m.options.ProjectID, "siteId": siteID, "key": line.key,
+			"id": m.options.CreateID("cthr"), "projectId": m.options.ProjectID, "namespace": line.namespace, "key": line.key,
 			"url": nil, "title": nil, "status": "open", "premoderation": nil, "createdAt": line.createdAt,
 			"lastCommentAt": nil, "revision": int64(1),
 		}
@@ -861,10 +741,10 @@ func (m *MockServerClient) importThread(siteID string, line importLine) calmlens
 	return thread
 }
 
-// importCommenter is the site's commenter for the line's author, by "sso:<author ID>", or
+// importCommenter is the project's commenter for the line's author, by "sso:<author ID>", or
 // "email:<lowercase hex SHA-256 of the email>" for an author with no ID: created on first use, with an author record of the same ID first and last seen at the line's createdAt,
 // else their name is replaced, their email when the line has one, and lastSeenAt rises.
-func (m *MockServerClient) importCommenter(siteID string, line importLine) calmlens.JSON {
+func (m *MockServerClient) importCommenter(projectID string, line importLine) calmlens.JSON {
 	subject := "sso:" + line.authorID
 	if line.authorID == "" {
 		digest := sha256.Sum256([]byte(line.email.(string)))
@@ -872,7 +752,7 @@ func (m *MockServerClient) importCommenter(siteID string, line importLine) calml
 	}
 	name := cmp.Or(line.name, "Reader")
 	for _, commenter := range m.DatabaseStorage.Commenters {
-		if commenter["siteId"] == siteID && commenter["subject"] == subject {
+		if commenter["projectId"] == projectID && commenter["subject"] == subject {
 			commenter["name"] = name
 			if line.email != nil {
 				commenter["email"] = line.email
@@ -882,7 +762,7 @@ func (m *MockServerClient) importCommenter(siteID string, line importLine) calml
 		}
 	}
 	commenter := calmlens.JSON{
-		"id": m.options.CreateID("cmtr"), "siteId": siteID, "subject": subject, "name": name, "avatar": nil,
+		"id": m.options.CreateID("cmtr"), "projectId": projectID, "subject": subject, "name": name, "avatar": nil,
 		"email": line.email, "replyEmails": true, "createdAt": line.createdAt, "lastSeenAt": line.createdAt,
 	}
 	m.DatabaseStorage.Commenters[text(commenter["id"])] = commenter
@@ -903,9 +783,9 @@ func (m *MockServerClient) toCommentThread(thread calmlens.JSON) calmlens.JSON {
 	return view
 }
 
-// listCommentThreads pages a site's threads, newest first, by status and key.
-func (m *MockServerClient) listCommentThreads(siteID string, q url.Values) (any, error) {
-	size, err := cursorPageQuery(q, "status", "key")
+// listCommentThreads pages a project's threads, newest first, by status and key.
+func (m *MockServerClient) listCommentThreads(projectID string, q url.Values) (any, error) {
+	size, err := cursorPageQuery(q, "status", "key", "namespace")
 	if err != nil {
 		return nil, err
 	}
@@ -917,16 +797,13 @@ func (m *MockServerClient) listCommentThreads(siteID string, q url.Values) (any,
 	if q.Has("key") && key == "" {
 		return nil, validation("validation/too-small", "key", key)
 	}
-	if _, err = m.findSite(siteID); err != nil {
-		return nil, err
-	}
 	items := []calmlens.JSON{}
 	for _, thread := range m.DatabaseStorage.CommentThreads {
-		if thread["siteId"] == siteID && (!q.Has("status") || thread["status"] == status) && (!q.Has("key") || thread["key"] == key) {
+		if thread["projectId"] == projectID && (!q.Has("namespace") || thread["namespace"] == q.Get("namespace")) && (!q.Has("status") || thread["status"] == status) && (!q.Has("key") || thread["key"] == key) {
 			items = append(items, thread)
 		}
 	}
-	page, err := keysetPage(items, newestFirstOrdering, q.Get("cursor"), "comment-threads:"+siteID+":"+status+":"+key, size)
+	page, err := keysetPage(items, newestFirstOrdering, q.Get("cursor"), "comment-threads:"+projectID+":"+status+":"+key+":"+q.Get("namespace"), size)
 	if err != nil {
 		return nil, err
 	}
@@ -1015,15 +892,15 @@ func (m *MockServerClient) toComment(comment calmlens.JSON) calmlens.JSON {
 		}
 	}
 	view := calmlens.JSON{"author": author, "assetId": nil, "attachments": []any{}, "replyCount": replies}
-	for _, key := range []string{"id", "siteId", "threadId", "parentId", "depth", "body", "status", "removedBy", "featured", "likes", "source", "createdAt", "editedAt"} {
+	for _, key := range []string{"id", "projectId", "threadId", "parentId", "depth", "body", "status", "removedBy", "featured", "likes", "source", "createdAt", "editedAt"} {
 		view[key] = comment[key]
 	}
 	return view
 }
 
-// listComments pages a site's comments in any status, newest first, by thread, author and
+// listComments pages a project's comments in any status, newest first, by thread, author and
 // status.
-func (m *MockServerClient) listComments(siteID string, q url.Values) (any, error) {
+func (m *MockServerClient) listComments(projectID string, q url.Values) (any, error) {
 	size, err := cursorPageQuery(q, "threadId", "authorId", "status")
 	if err != nil {
 		return nil, err
@@ -1038,17 +915,14 @@ func (m *MockServerClient) listComments(siteID string, q url.Values) (any, error
 	if q.Has("status") && !contains(commentStatuses, status) {
 		return nil, validation("validation/invalid-value", "status", status)
 	}
-	if _, err = m.findSite(siteID); err != nil {
-		return nil, err
-	}
 	items := []calmlens.JSON{}
 	for _, comment := range m.DatabaseStorage.Comments {
-		if comment["siteId"] == siteID && (!q.Has("threadId") || comment["threadId"] == threadID) &&
+		if comment["projectId"] == projectID && (!q.Has("threadId") || comment["threadId"] == threadID) &&
 			(!q.Has("authorId") || comment["commenterId"] == authorID) && (!q.Has("status") || comment["status"] == status) {
 			items = append(items, comment)
 		}
 	}
-	page, err := keysetPage(items, newestFirstOrdering, q.Get("cursor"), "comments:"+siteID+":"+threadID+":"+authorID+":"+status, size)
+	page, err := keysetPage(items, newestFirstOrdering, q.Get("cursor"), "comments:"+projectID+":"+threadID+":"+authorID+":"+status, size)
 	if err != nil {
 		return nil, err
 	}
@@ -1122,29 +996,9 @@ func (m *MockServerClient) authorProfile(authorID string) any {
 		externalID = subject
 	}
 	return calmlens.JSON{
-		"siteId": commenter["siteId"], "externalId": externalID, "name": commenter["name"], "avatar": nil,
+		"projectId": commenter["projectId"], "externalId": externalID, "name": commenter["name"], "avatar": nil,
 		"email": commenter["email"], "replyEmails": commenter["replyEmails"], "publishedComments": published,
 		"createdAt": commenter["createdAt"],
-	}
-}
-
-// readerSiteActivity adds each reader of the site who has an author record to activity, as the
-// API records them from their first sign-in or import: seen at their createdAt, merged with
-// their uploads there.
-func (m *MockServerClient) readerSiteActivity(siteID string, activity map[string]calmlens.JSON) {
-	for id, commenter := range m.DatabaseStorage.Commenters {
-		key := m.authorKey(id)
-		if commenter["siteId"] != siteID || m.DatabaseStorage.Authors[key] == nil {
-			continue
-		}
-		at := int64(number(commenter["createdAt"]))
-		site := activity[key]
-		if site == nil {
-			activity[key] = calmlens.JSON{"siteId": siteID, "strikes": 0, "firstSeenAt": at, "lastSeenAt": at}
-			continue
-		}
-		site["firstSeenAt"] = min(site["firstSeenAt"].(int64), at)
-		site["lastSeenAt"] = max(site["lastSeenAt"].(int64), at)
 	}
 }
 
@@ -1168,7 +1022,7 @@ func (m *MockServerClient) exportAuthor(authorID string) (any, error) {
 	for i, comment := range own {
 		thread := m.DatabaseStorage.CommentThreads[text(comment["threadId"])]
 		comments[i] = calmlens.JSON{
-			"id": comment["id"], "threadKey": text(thread["key"]), "threadUrl": thread["url"], "parentId": comment["parentId"],
+			"id": comment["id"], "threadNamespace": text(thread["namespace"]), "threadKey": text(thread["key"]), "threadUrl": thread["url"], "parentId": comment["parentId"],
 			"body": comment["body"], "attachments": []any{}, "status": comment["status"], "createdAt": comment["createdAt"], "editedAt": comment["editedAt"],
 		}
 	}

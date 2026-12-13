@@ -41,7 +41,7 @@ const (
 	EventCommentFeatured           EventType = "comment.featured"
 	EventCommentThreadClosed       EventType = "comment-thread.closed"
 	EventCommentThreadReopened     EventType = "comment-thread.reopened"
-	EventCommentSiteImportComplete EventType = "comment-site.import-completed"
+	EventCommentImportComplete     EventType = "comment.import-completed"
 	EventUsageFreeUploadsExhausted EventType = "usage.free-uploads-exhausted"
 	EventUsageUploadsPaused        EventType = "usage.uploads-paused"
 	EventUploaderDailyLimitReached EventType = "uploader.daily-limit-reached"
@@ -107,7 +107,6 @@ const (
 	FactReason                   EventFactKey = "reason"
 	FactUploaderID               EventFactKey = "uploader-id"
 	FactUploaderName             EventFactKey = "uploader-name"
-	FactSiteID                   EventFactKey = "site-id"
 	FactDailyLimit               EventFactKey = "daily-limit"
 	FactPreviousRole             EventFactKey = "previous-role"
 	FactKeyID                    EventFactKey = "key-id"
@@ -151,6 +150,7 @@ const (
 	FactReplyEmails              EventFactKey = "reply-emails"
 	FactDeletedBy                EventFactKey = "deleted-by"
 	FactThreadID                 EventFactKey = "thread-id"
+	FactThreadNamespace          EventFactKey = "thread-namespace"
 	FactThreadKey                EventFactKey = "thread-key"
 	FactCommentID                EventFactKey = "comment-id"
 	FactParentID                 EventFactKey = "parent-id"
@@ -445,7 +445,6 @@ type AuthorSignalDetectedFacts struct {
 // and ReplyEmails are the profile after the change.
 type AuthorProfileChangedFacts struct {
 	AuthorID    string   `json:"author-id"`
-	SiteID      string   `json:"site-id"`
 	Changes     []string `json:"changes"`
 	Source      string   `json:"source"`
 	Name        string   `json:"name"`
@@ -454,12 +453,10 @@ type AuthorProfileChangedFacts struct {
 }
 
 // AuthorDeletedFacts are the facts of EventAuthorDeleted, sent when an author was deleted, with
-// a reader's profile and comments. SiteID is the reader's site, nil for an author only uploads
-// name; DeletedBy is "reader" or "project".
+// a reader's profile and comments.
 type AuthorDeletedFacts struct {
-	AuthorID  string  `json:"author-id"`
-	SiteID    *string `json:"site-id"`
-	DeletedBy string  `json:"deleted-by"`
+	AuthorID  string `json:"author-id"`
+	DeletedBy string `json:"deleted-by"`
 }
 
 // CommentFacts are the facts of EventCommentPosted, EventCommentPublished, EventCommentDeleted,
@@ -472,14 +469,14 @@ type AuthorDeletedFacts struct {
 // after the change, as readers see it. AttachmentCount, on comment.posted and comment.published, is
 // how many attachments the comment carries.
 type CommentFacts struct {
-	SiteID    string  `json:"site-id"`
-	ThreadID  string  `json:"thread-id"`
-	ThreadKey string  `json:"thread-key"`
-	CommentID string  `json:"comment-id"`
-	AuthorID  string  `json:"author-id"`
-	ParentID  *string `json:"parent-id,omitempty"`
-	Status    string  `json:"status,omitempty"`
-	RemovedBy string  `json:"removed-by,omitempty"`
+	ThreadID        string  `json:"thread-id"`
+	ThreadNamespace string  `json:"thread-namespace"`
+	ThreadKey       string  `json:"thread-key"`
+	CommentID       string  `json:"comment-id"`
+	AuthorID        string  `json:"author-id"`
+	ParentID        *string `json:"parent-id,omitempty"`
+	Status          string  `json:"status,omitempty"`
+	RemovedBy       string  `json:"removed-by,omitempty"`
 	// CommentCount is nil on comment.featured, which doesn't change the count.
 	CommentCount *int64 `json:"comment-count,omitempty"`
 	// AttachmentCount is set on comment.posted and comment.published.
@@ -488,19 +485,18 @@ type CommentFacts struct {
 
 // CommentThreadFacts are the facts of EventCommentThreadClosed and EventCommentThreadReopened.
 type CommentThreadFacts struct {
-	SiteID    string `json:"site-id"`
-	ThreadID  string `json:"thread-id"`
-	ThreadKey string `json:"thread-key"`
+	ThreadID        string `json:"thread-id"`
+	ThreadNamespace string `json:"thread-namespace"`
+	ThreadKey       string `json:"thread-key"`
 }
 
-// CommentSiteImportCompletedFacts are the facts of EventCommentSiteImportComplete, sent when a
-// batch of comments imported into a site finished: how many were imported, skipped as imported
+// CommentImportCompletedFacts are the facts of EventCommentImportComplete, sent when a
+// batch of comments imported into a project finished: how many were imported, skipped as imported
 // before, or failed.
-type CommentSiteImportCompletedFacts struct {
-	SiteID   string `json:"site-id"`
-	Imported int64  `json:"imported"`
-	Skipped  int64  `json:"skipped"`
-	Failed   int64  `json:"failed"`
+type CommentImportCompletedFacts struct {
+	Imported int64 `json:"imported"`
+	Skipped  int64 `json:"skipped"`
+	Failed   int64 `json:"failed"`
 }
 
 // AssetRemovedFacts are the facts of EventAssetDeleted, EventAssetContentRemoved,
@@ -534,9 +530,7 @@ type UsageUploadsPausedFacts struct {
 type UploaderDailyLimitReachedFacts struct {
 	UploaderID   string `json:"uploader-id"`
 	UploaderName string `json:"uploader-name"`
-	// SiteID is the uploader's site.
-	SiteID     *string `json:"site-id"`
-	DailyLimit int64   `json:"daily-limit"`
+	DailyLimit   int64  `json:"daily-limit"`
 }
 
 // ProjectMemberRemovedFacts are the facts of EventProjectMemberRemoved, when someone removed a

@@ -17,7 +17,7 @@ import Foundation
 /// reword them:
 ///
 /// ```swift
-/// CalmLensComments(siteId: "site_…", thread: "article-1", messages: .comments.with(["post": "Send"]))
+/// CalmLensComments(projectId: "proj_…", thread: "article-1", messages: .comments.with(["post": "Send"]))
 /// ```
 public struct CalmLensMessages: Sendable, Equatable {
   private let values: [String: String]

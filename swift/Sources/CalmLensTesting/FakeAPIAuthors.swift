@@ -86,7 +86,7 @@ extension FakeAPI {
     let published = state.comments.values.filter { $0["commenterId"].string == authorId && visibleComment($0) }.count
     let subject = commenter["subject"].string ?? ""
     return J([
-      ("siteId", commenter["siteId"]),
+      ("projectId", commenter["projectId"]),
       ("externalId", subject.hasPrefix("sso:") ? J(String(subject.dropFirst(4))) : .null),
       ("name", commenter["name"]), ("avatar", .null), ("email", commenter["email"]),
       ("replyEmails", commenter["replyEmails"]), ("publishedComments", J(published)), ("createdAt", commenter["createdAt"]),
@@ -109,7 +109,7 @@ extension FakeAPI {
       ("comments", J(comments.map { comment -> J in
         let thread = state.commentThreads[comment["threadId"].string ?? ""]
         return J([
-          ("id", comment["id"]), ("threadKey", thread.isNull ? J("") : thread["key"]),
+          ("id", comment["id"]), ("threadNamespace", thread.isNull ? J("default") : thread["namespace"]), ("threadKey", thread.isNull ? J("") : thread["key"]),
           ("threadUrl", thread.isNull ? .null : thread["url"]),
           ("parentId", comment["parentId"]), ("body", comment["body"]), ("attachments", J.array()), ("status", comment["status"]),
           ("createdAt", comment["createdAt"]), ("editedAt", comment["editedAt"]),
@@ -135,7 +135,7 @@ extension FakeAPI {
   }
 
   /// `GET /projects/:projectId/authors`: most recently seen first unless `sort` says otherwise,
-  /// filtered by stored `status`. With `siteId`, only authors with uploads or a profile on the site,
+  /// filtered by stored `status`. With `projectId`, only authors with uploads or a profile on the project,
   /// each with its `site` counts: like the API, those counts order the page, while each author's
   /// status and strikes stay project-wide.
   func listAuthors(_ query: J) throws -> J {
@@ -144,26 +144,14 @@ extension FakeAPI {
       try invalid("validation/invalid-value", "status", statusValue)
     }
     let status = statusValue.string
-    let siteId = query["siteId"].string
-    if let siteId { _ = try findSite(siteId) }
     let (externalId, email) = try authorFilters(query)
     countStrikes()
-    let activity = siteId.map { siteAuthorActivity($0) } ?? J.object()
-    var items = state.authors.values.filter { stored in
+    let items = state.authors.values.filter { stored in
       (status == nil || stored["status"].string == status)
         && authorMatches(stored["authorId"].string ?? "", externalId, email)
     }
-    if siteId != nil {
-      items = items.compactMap { stored in
-        let site = activity[stored["authorId"].string ?? ""]
-        if site.isNull { return nil }
-        return stored.merging([
-          ("strikes", site["strikes"]), ("createdAt", site["firstSeenAt"]), ("lastSeenAt", site["lastSeenAt"]),
-        ])
-      }
-    }
     let result = try page(
-      items, query, "authors:\(projectId):\(status ?? ""):\(siteId ?? ""):\(externalId ?? ""):\(email ?? "")",
+      items, query, "authors:\(projectId):\(status ?? ""):\(externalId ?? ""):\(email ?? "")",
       fields: ["lastSeenAt", "createdAt", "strikes", "id"],
       default: J([("field", J("lastSeenAt")), ("direction", J("desc"))])
     )
@@ -171,7 +159,7 @@ extension FakeAPI {
       ("items", J(result["items"].items.map { row -> J in
         let authorId = row["authorId"].string ?? ""
         let shown = showAuthor(state.authors[authorId], counted: true)
-        return siteId != nil ? shown.merging([("site", activity[authorId])]) : shown
+        return shown
       })),
     ])
   }
@@ -220,48 +208,6 @@ extension FakeAPI {
     return showAuthor(stored)
   }
 
-  /// Each author's uploads on a site, counted from the project's uploads since the author's record
-  /// began: `siteId`, `strikes` (decided blocked or purged), `firstSeenAt` and `lastSeenAt`. A
-  /// reader of the site is seen there from their first sign-in or import, as AuthorModel.ensure
-  /// records it. An object by author ID.
-  func siteAuthorActivity(_ siteId: String) -> J {
-    let activity = uploadAuthorActivity(siteId)
-    for commenter in state.commenters.values {
-      guard commenter["siteId"].string == siteId, let id = commenter["id"].string, state.authors.has(id) else { continue }
-
-      let seenAt = commenter["createdAt"]
-      if !activity.has(id) {
-        activity[id] = J([("siteId", J(siteId)), ("strikes", J(0)), ("firstSeenAt", seenAt), ("lastSeenAt", seenAt)])
-      }
-      let site = activity[id]
-      site["firstSeenAt"] = earlierOf(site["firstSeenAt"], seenAt)
-      site["lastSeenAt"] = laterOf(site["lastSeenAt"], seenAt)
-    }
-    return activity
-  }
-
-  func uploadAuthorActivity(_ siteId: String) -> J {
-    let activity = J.object()
-    for item in projectAssets() {
-      guard let authorId = item["authorId"].string else { continue }
-      let stored = state.authors[authorId]
-      guard !stored.isNull, item["parentId"].isNull, item["siteId"].string == siteId,
-        (item["createdAt"].double ?? 0) >= (stored["createdAt"].double ?? 0)
-      else { continue }
-
-      let key = stored["authorId"].string ?? authorId
-      if !activity.has(key) {
-        activity[key] = J([
-          ("siteId", J(siteId)), ("strikes", J(0)), ("firstSeenAt", item["createdAt"]), ("lastSeenAt", item["createdAt"]),
-        ])
-      }
-      let site = activity[key]
-      site["firstSeenAt"] = earlierOf(site["firstSeenAt"], item["createdAt"])
-      site["lastSeenAt"] = laterOf(site["lastSeenAt"], item["createdAt"])
-      if authorStrike(item) { site["strikes"] = J((site["strikes"].int ?? 0) + 1) }
-    }
-    return activity
-  }
 
   func author(_ method: String, _ authorId: String, _ json: J) throws -> J {
     switch method {

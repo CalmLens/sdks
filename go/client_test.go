@@ -158,7 +158,7 @@ func TestTextAndRawUploads(t *testing.T) {
 			}
 		}
 	}
-	_, err = c.Assets.Classify(ctx, SubmitAssetOptions{Name: "site", URL: "https://example.com", Metadata: []MetadataItem{{ID: "a", Value: 1}}})
+	_, err = c.Assets.Classify(ctx, SubmitAssetOptions{Name: "project", URL: "https://example.com", Metadata: []MetadataItem{{ID: "a", Value: 1}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -790,14 +790,14 @@ func TestFindSimilarSendsItsQueryAndDecodesTheMatches(t *testing.T) {
 	h.result = JSON{"mode": "duplicates", "status": "ready", "items": []JSON{
 		{"asset": JSON{"id": "b", "autoTags": []string{"beach"}, "altText": "A beach"}, "score": nil, "distance": 3},
 	}}
-	got, err := c.Assets.FindSimilar(context.Background(), FindSimilarAssetsOptions{AssetID: "a/b", Mode: SimilarAssetsModeDuplicates, SiteID: "s", PageSize: 5})
+	got, err := c.Assets.FindSimilar(context.Background(), FindSimilarAssetsOptions{AssetID: "a/b", Mode: SimilarAssetsModeDuplicates, PageSize: 5})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if call := h.last(); call.Method != "GET" || !strings.HasSuffix(call.URL.EscapedPath(), "/assets/a%2Fb/similar") || strings.Contains(call.URL.Path, "projects") {
 		t.Fatal(call.Method, call.URL)
 	}
-	if q := h.last().URL.Query(); q.Get("mode") != "duplicates" || q.Get("siteId") != "s" || q.Get("pageSize") != "5" || len(q) != 3 {
+	if q := h.last().URL.Query(); q.Get("mode") != "duplicates" || q.Get("pageSize") != "5" || len(q) != 2 {
 		t.Fatal(q)
 	}
 	if got.Mode != SimilarAssetsModeDuplicates || got.Status != SimilarAssetsStatusReady || len(got.Items) != 1 {

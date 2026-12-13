@@ -11,7 +11,6 @@ use CalmLens\CalmLensObject;
  *
  * @property-read string $id
  * @property-read string $projectId
- * @property-read string $siteId the project's site the uploader belongs to, whose origins it accepts uploads from
  * @property-read null|string $createdByUserId
  * @property-read string $key
  * @property-read int $revision

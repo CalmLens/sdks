@@ -944,14 +944,14 @@ const commenterTokens: {
   signing: {
     name: string;
     apiKey: string;
-    options: server.SignCommenterTokenOptions;
+    options: server.SignCommenterTokenOptions & {projectId:string};
     now: number;
     expected: { token: string; expiresAt: number };
   }[];
   rejections: {
     name: string;
     apiKey: string;
-    options: server.SignCommenterTokenOptions;
+    options: server.SignCommenterTokenOptions & {projectId:string};
     error: string;
   }[];
 } = testdata("commenter-tokens.json");
@@ -966,9 +966,9 @@ describe("commenter token signing", () => {
     });
 
     test(`signs through the server client: ${name}`, async () => {
-      const client = new server.CalmLensServerClient({ apiKey, projectId: "project-1" });
+      const client = new server.CalmLensServerClient({ apiKey, projectId: options.projectId });
       const before = Date.now();
-      const { expiresAt } = await client.commenterTokens.sign(options);
+      const { expiresAt } = await client.commenterTokens.sign({user:options.user,expiresInSeconds:options.expiresInSeconds});
       const lifetime = expected.expiresAt - now;
       expect(expiresAt - before).toBeGreaterThanOrEqual(lifetime);
       expect(expiresAt - Date.now()).toBeLessThanOrEqual(lifetime);
@@ -977,30 +977,30 @@ describe("commenter token signing", () => {
 
   for (const { name, apiKey, options, error } of commenterTokens.rejections) {
     test(`refuses ${name}`, async () => {
-      const client = new server.CalmLensServerClient({ apiKey, projectId: "project-1" });
+      const client = new server.CalmLensServerClient({ apiKey, projectId: options.projectId });
       const code = (promise: Promise<unknown>) =>
         promise.then(
           () => "signed",
           (failure: CalmLensError) => failure.code,
         );
-      expect(await code(client.commenterTokens.sign(options))).toBe(error);
+      expect(await code(client.commenterTokens.sign({user:options.user,expiresInSeconds:options.expiresInSeconds}))).toBe(error);
       expect(await code(testing.signCommenterToken(apiKey, options, { now: 0 }))).toBe(error);
     });
   }
 
   const user = { id: "user-1", name: "Priya" };
-  const signed = (options: server.SignCommenterTokenOptions) =>
+  const signed = (options: server.SignCommenterTokenOptions & {projectId:string}) =>
     testing.signCommenterToken("clsk_test_key", options, { now: 0 }).then(
       ({ expiresAt }) => expiresAt,
       (failure: CalmLensError) => failure.code,
     );
 
   test("refuses a lifetime over an hour rather than shortening it", async () => {
-    expect(await signed({ siteId: "site-1", user, expiresInSeconds: 3600 })).toBe(3_600_000);
-    expect(await signed({ siteId: "site-1", user, expiresInSeconds: 3601 })).toBe(
+    expect(await signed({ projectId:"proj_1", user, expiresInSeconds: 3600 })).toBe(3_600_000);
+    expect(await signed({ projectId:"proj_1", user, expiresInSeconds: 3601 })).toBe(
       "sdk/invalid-argument",
     );
-    expect(await signed({ siteId: "site-1", user, expiresInSeconds: 7200 })).toBe(
+    expect(await signed({ projectId:"proj_1", user, expiresInSeconds: 7200 })).toBe(
       "sdk/invalid-argument",
     );
   });
@@ -1014,10 +1014,10 @@ describe("commenter token signing", () => {
       "a@b@c",
       `${"a".repeat(310)}@example.com`,
     ])
-      expect(await signed({ siteId: "site-1", user: { ...user, email } })).toBe(
+      expect(await signed({ projectId:"proj_1", user: { ...user, email } })).toBe(
         "sdk/invalid-argument",
       );
-    expect(await signed({ siteId: "site-1", user: { ...user, email: "priya@example.com" } })).toBe(
+    expect(await signed({ projectId:"proj_1", user: { ...user, email: "priya@example.com" } })).toBe(
       600_000,
     );
   });

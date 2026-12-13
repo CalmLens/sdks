@@ -22,11 +22,8 @@ const (
 // the project, and Revision changes with every saved change.
 type Uploader struct {
 	responseJSON
-	ID        string `json:"id"`
-	ProjectID string `json:"projectId"`
-	// SiteID is the site the uploader belongs to. Browser uploads are accepted only from the
-	// site's origins, and their assets record the site.
-	SiteID          string  `json:"siteId"`
+	ID              string  `json:"id"`
+	ProjectID       string  `json:"projectId"`
 	CreatedByUserID *string `json:"createdByUserId"`
 	Key             string  `json:"key"`
 	Revision        int     `json:"revision"`
@@ -40,7 +37,7 @@ type Uploader struct {
 	AllowedContentTypes []string `json:"allowedContentTypes"`
 	// MaxSizeInBytes is the largest upload the uploader accepts; nil uses the standard limits.
 	MaxSizeInBytes *int64 `json:"maxSizeInBytes"`
-	// FolderID is the folder uploads go into; nil uses the site's default folder, or the project's root without one.
+	// FolderID is the folder uploads go into; nil uses the project's default folder, or the project's root without one.
 	FolderID *string `json:"folderId"`
 	// PolicyID is the moderation policy for uploads through the uploader; nil uses the project's.
 	PolicyID *string `json:"policyId"`
@@ -68,9 +65,7 @@ type ListUploadersOptions struct {
 	Cursor   string `json:"cursor,omitempty"`
 	PageSize int    `json:"pageSize,omitempty"`
 	Sort     string `json:"sort,omitempty"`
-	// SiteID lists only the site's uploaders.
-	SiteID string `json:"siteId,omitempty"`
-	Params `json:"-"`
+	Params   `json:"-"`
 }
 
 // UploaderPage is one page of the project's uploaders.
@@ -86,9 +81,6 @@ type UploaderPage struct {
 // required; fields left unset take their defaults, so the stored uploader matches what was sent.
 type UploaderDefinition struct {
 	Key string `json:"key"`
-	// SiteID is the site the uploader belongs to (required): browser uploads are accepted only
-	// from its origins.
-	SiteID string `json:"siteId"`
 	// Revision is the revision you last read. An uploader changed since is refused with
 	// CodeUploaderRevisionConflict; Ptr(0) creates it only if no uploader has this key. Nil
 	// creates or replaces the uploader whatever its revision.
@@ -104,7 +96,7 @@ type UploaderDefinition struct {
 	AllowedContentTypes []string `json:"allowedContentTypes"`
 	// MaxSizeInBytes is the largest upload the uploader accepts; nil uses the standard limits.
 	MaxSizeInBytes *int64 `json:"maxSizeInBytes"`
-	// FolderID is the folder uploads go into; unset or null uses the site's default folder, or the project's root without one.
+	// FolderID is the folder uploads go into; unset or null uses the project's default folder, or the project's root without one.
 	FolderID Patch[string] `json:"folderId"`
 	// PolicyID is the moderation policy for uploads through the uploader; unset or null uses the
 	// project's.
@@ -126,7 +118,7 @@ type UploaderDefinition struct {
 
 // MarshalJSON encodes the definition with only the fields that are set.
 func (d UploaderDefinition) MarshalJSON() ([]byte, error) {
-	body := map[string]any{"key": d.Key, "siteId": d.SiteID, "name": d.Name}
+	body := map[string]any{"key": d.Key, "name": d.Name}
 	if d.Revision != nil {
 		body["revision"] = *d.Revision
 	}

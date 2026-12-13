@@ -9,7 +9,7 @@ import CalmLens
 /// Anything left out keeps the system's colour, so the views follow light and dark mode:
 ///
 /// ```swift
-/// CalmLensComments(siteId: "site_…", thread: "article-1")
+/// CalmLensComments(projectId: "proj_…", thread: "article-1")
 ///   .calmLensStyle(CalmLensStyle(accent: .indigo, radius: 16))
 /// ```
 public struct CalmLensStyle: Sendable, Equatable {
@@ -89,18 +89,18 @@ private struct SiteStyle: ViewModifier {
   let theme: CalmLensTheme?
 
   func body(content: Content) -> some View {
-    let site = theme ?? .default
-    let scheme: ColorScheme = site.colorScheme == "dark" ? .dark : site.colorScheme == "light" ? .light : system
-    content.calmLensStyle(merged(site)).environment(\.colorScheme, scheme)
+    let project = theme ?? .default
+    let scheme: ColorScheme = project.colorScheme == "dark" ? .dark : project.colorScheme == "light" ? .light : system
+    content.calmLensStyle(merged(project)).environment(\.colorScheme, scheme)
   }
 
-  private func merged(_ site: CalmLensTheme) -> CalmLensStyle {
+  private func merged(_ project: CalmLensTheme) -> CalmLensStyle {
     func colour(_ hex: String?) -> Color? {
       guard let hex, hex.count == 7, let rgb = Int(hex.dropFirst(), radix: 16) else { return nil }
       return Color(red: Double(rgb >> 16) / 255, green: Double((rgb >> 8) & 255) / 255, blue: Double(rgb & 255) / 255)
     }
     var result = current.style
-    if result.accent == nil, let accent = colour(site.primary), let hex = site.primary, let rgb = Int(hex.dropFirst(), radix: 16) {
+    if result.accent == nil, let accent = colour(project.primary), let hex = project.primary, let rgb = Int(hex.dropFirst(), radix: 16) {
       result.accent = accent
       func linear(_ channel: Int) -> Double {
         let value = Double(channel & 255) / 255
@@ -109,9 +109,9 @@ private struct SiteStyle: ViewModifier {
       let luminance = 0.2126 * linear(rgb >> 16) + 0.7152 * linear(rgb >> 8) + 0.0722 * linear(rgb)
       result.accentText = result.accentText ?? (luminance > 0.179 ? .black : .white)
     }
-    result.background = result.background ?? colour(site.background)
-    result.surface = result.surface ?? colour(site.surface)
-    if result.radius == 12, let radius = site.radius { result.radius = CGFloat(radius) }
+    result.background = result.background ?? colour(project.background)
+    result.surface = result.surface ?? colour(project.surface)
+    if result.radius == 12, let radius = project.radius { result.radius = CGFloat(radius) }
     return result
   }
 }

@@ -232,9 +232,6 @@ type Asset struct {
 	// its page isn't known or it has no parent document.
 	ParentPages []int   `json:"parentPages"`
 	FolderID    *string `json:"folderId"`
-	// SiteID is the site the asset came from: through one of its uploaders, in a comment, or
-	// named on a server upload.
-	SiteID *string `json:"siteId"`
 	// UploaderID is the uploader the asset was uploaded through, if any.
 	UploaderID  *string `json:"uploaderId"`
 	CreatedAt   int64   `json:"createdAt"`
@@ -1193,8 +1190,6 @@ type ListAssetsOptions struct {
 	Filter   *string `json:"filter,omitempty"`
 	// Trashed lists only the assets in the project's trash; otherwise they are left out.
 	Trashed bool `json:"trashed,omitempty"`
-	// SiteID lists only the assets that came from this site.
-	SiteID string `json:"siteId,omitempty"`
 	// UploaderID lists only the assets uploaded through this uploader.
 	UploaderID string `json:"uploaderId,omitempty"`
 	Params     `json:"-"`
@@ -1387,8 +1382,6 @@ type FindSimilarAssetsOptions struct {
 	AssetID string `json:"assetId"`
 	// Mode is SimilarAssetsModeSimilar (the default when empty) or SimilarAssetsModeDuplicates.
 	Mode SimilarAssetsMode `json:"mode,omitempty"`
-	// SiteID limits the results to assets that came from this site.
-	SiteID string `json:"siteId,omitempty"`
 	// PageSize is how many of the closest assets to return, 1 to 20; 0 means 10.
 	PageSize int `json:"pageSize,omitempty"`
 	Params   `json:"-"`
@@ -1499,9 +1492,6 @@ type SubmitAssetOptions struct {
 	ParentID    *string `json:"parentId,omitempty"`
 	ExternalURL *string `json:"externalUrl,omitempty"`
 	FolderID    *string `json:"folderId,omitempty"`
-	// SiteID is the site the content came from, one of the project's sites, so the site's lists
-	// include it. Uploads through an uploader take its site.
-	SiteID *string `json:"siteId,omitempty"`
 	// UploaderID applies an uploader: its folder, visibility, file types, size limit,
 	// moderation policy and processing options apply to the upload. ProcessingOptions, when
 	// set, replace the uploader's.
@@ -1527,7 +1517,6 @@ type CreateBundleOptions struct {
 	ExternalURL *string
 	// FolderID is the bundle's folder; the parts take it.
 	FolderID   *string
-	SiteID     *string
 	UploaderID *string
 	// Parts are the bundle's parts, uploaded in order: 1 to 20 of them.
 	Parts []BundlePart
@@ -1805,9 +1794,6 @@ type Author struct {
 	// Revision increases with every update; send it in UpdateAuthorOptions.Revision to refuse an
 	// update when the author changed since you read it.
 	Revision int `json:"revision"`
-	// Site is the author's uploads on one site, present when the list is filtered by site.
-	// Status and Strikes above stay project-wide.
-	Site *AuthorSiteActivity `json:"site,omitempty"`
 	// Profile is a reader's hosted Comments profile, nil for an author only uploads name.
 	Profile *AuthorProfile `json:"profile"`
 	APIResource
@@ -1817,8 +1803,8 @@ type Author struct {
 // and reply-email setting.
 type AuthorProfile struct {
 	responseJSON
-	// SiteID is the site the reader comments on.
-	SiteID string `json:"siteId"`
+	// ProjectID is the project the reader comments on.
+	ProjectID string `json:"projectId"`
 	// ExternalID is your user's ID for a reader signed in with a commenter token, nil otherwise.
 	ExternalID *string `json:"externalId"`
 	Name       string  `json:"name"`
@@ -1858,7 +1844,7 @@ const (
 // AuthorAvatar is a reader's profile picture.
 type AuthorAvatar struct {
 	responseJSON
-	// AssetID is the picture's upload, through the site's avatar uploader.
+	// AssetID is the picture's upload, through the project's avatar uploader.
 	AssetID string             `json:"assetId"`
 	Source  AuthorAvatarSource `json:"source"`
 	Status  AuthorAvatarStatus `json:"status"`
@@ -1869,15 +1855,16 @@ type AuthorAvatar struct {
 // ExportedComment is one of an exported author's comments, with its thread's key and URL.
 type ExportedComment struct {
 	responseJSON
-	ID          string              `json:"id"`
-	ThreadKey   string              `json:"threadKey"`
-	ThreadURL   *string             `json:"threadUrl"`
-	ParentID    *string             `json:"parentId"`
-	Body        string              `json:"body"`
-	Attachments []CommentAttachment `json:"attachments"`
-	Status      CommentStatus       `json:"status"`
-	CreatedAt   int64               `json:"createdAt"`
-	EditedAt    *int64              `json:"editedAt"`
+	ID              string              `json:"id"`
+	ThreadNamespace string              `json:"threadNamespace"`
+	ThreadKey       string              `json:"threadKey"`
+	ThreadURL       *string             `json:"threadUrl"`
+	ParentID        *string             `json:"parentId"`
+	Body            string              `json:"body"`
+	Attachments     []CommentAttachment `json:"attachments"`
+	Status          CommentStatus       `json:"status"`
+	CreatedAt       int64               `json:"createdAt"`
+	EditedAt        *int64              `json:"editedAt"`
 }
 
 // ExportedLike is a comment an exported author liked, and when.
@@ -1895,17 +1882,6 @@ type AuthorExport struct {
 	Comments []ExportedComment `json:"comments"`
 	Likes    []ExportedLike    `json:"likes"`
 	APIResource
-}
-
-// AuthorSiteActivity is an author's uploads on one site.
-type AuthorSiteActivity struct {
-	responseJSON
-	SiteID string `json:"siteId"`
-	// Strikes counts the author's uploads on the site whose current decision blocks or purges
-	// them.
-	Strikes     int   `json:"strikes"`
-	FirstSeenAt int64 `json:"firstSeenAt"`
-	LastSeenAt  int64 `json:"lastSeenAt"`
 }
 
 // AuthorPage is one page of a project's authors.
@@ -1974,12 +1950,10 @@ type ListAuthorsOptions struct {
 	PageSize int          `json:"pageSize,omitempty"`
 	Status   AuthorStatus `json:"status,omitempty"`
 	Sort     string       `json:"sort,omitempty"`
-	// SiteID lists only the authors with uploads on this site, each with its Site counts.
-	SiteID string `json:"siteId,omitempty"`
 	// ExternalID lists only the author your uploads name with this authorId, and the readers your
-	// site's sign-in gave this user ID (their Profile.ExternalID) on any site.
+	// project's sign-in gave this user ID (their Profile.ExternalID).
 	ExternalID string `json:"externalId,omitempty"`
-	// Email lists only the readers with this email address in their profile, on any site. With
+	// Email lists only the readers with this email address in their profile,. With
 	// ExternalID, readers must match both.
 	Email  string `json:"email,omitempty"`
 	Params `json:"-"`
@@ -2441,8 +2415,7 @@ type ClassifyTextOptions struct {
 	ParentID    *string
 	ExternalURL *string
 	FolderID    *string
-	// SiteID works as in SubmitAssetOptions.
-	SiteID     *string
+	// ProjectID works as in SubmitAssetOptions.
 	UploaderID *string
 	Params     `json:"-"`
 }
@@ -2495,8 +2468,6 @@ type SearchAssetsOptions struct {
 	Mode  SearchMode `json:"mode,omitempty"`
 	// PageSize is how many of the best matches to return, 1 to 20 (0 for the API's default of 10).
 	PageSize int `json:"pageSize,omitempty"`
-	// SiteID searches only the assets that came from this site.
-	SiteID string `json:"siteId,omitempty"`
 	// UploaderID searches only the assets uploaded through this uploader.
 	UploaderID string `json:"uploaderId,omitempty"`
 	Params     `json:"-"`

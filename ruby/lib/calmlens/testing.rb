@@ -91,7 +91,7 @@ module CalmLens
                               remove_content delete restore rollback batch],
                    folders: %i[list retrieve create update delete move],
                    authors: %i[list retrieve update delete list_signals export delete_avatar update_profile end_sessions],
-                   sites: %i[list create retrieve update delete list_assets list_authors list_uploaders create_picker_token
+                   projects: %i[get_platform_settings update_platform_settings create_picker_token
                              import_comments],
                    domains: %i[list create retrieve update delete],
                    comment_threads: %i[list retrieve update],
@@ -279,7 +279,7 @@ module CalmLens
     # server does with uploads it never makes itself (its `asset.*` events, webhooks or lookups).
     # Like the API, an uploader with `access: 'token'` needs an `upload_token` from
     # {UploadTokens#sign}, each token uploads one asset, and the asset takes the token's external
-    # ID. The uploader's site, folder, visibility, processing options, accepted types and size limit
+    # ID. The uploader's project, folder, visibility, processing options, accepted types and size limit
     # apply.
     # It arrives as a file, as browsers send them: a UTF-8 String is a `text/plain` file unless
     # `content_type` says otherwise.
@@ -351,7 +351,7 @@ module CalmLens
     end
 
     # Makes `url` answer with `content` and its content `type` when a URL upload fetches it, as a
-    # site would. The upload then stores that content and is typed by `type`, as an upload of the
+    # project would. The upload then stores that content and is typed by `type`, as an upload of the
     # bytes would be: `image/png` is an image, and `text/html` a website, which stores nothing. A URL
     # not served this way is typed by its path's extension and has no content. Serving a URL again
     # replaces its content.

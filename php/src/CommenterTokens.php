@@ -20,24 +20,25 @@ final class CommenterTokens
     /** The longest token lifetime, in seconds: a longer one is refused. */
     public const MAX_EXPIRES_IN = 3600;
 
-    public function __construct(#[\SensitiveParameter] private string $apiKey) {}
+    public function __construct(#[\SensitiveParameter] private string $apiKey, private string $projectId) {}
     public function __debugInfo(): array { return ['apiKey' => '[REDACTED]']; }
 
     /**
      * Signs a token for `user` (your user's `id`, the `name` readers see, and an optional
-     * `avatarUrl` and `email` for reply emails) on the site `siteId`, lasting `expiresInSeconds`
+     * `avatarUrl` and `email` for reply emails) on the project, lasting `expiresInSeconds`
      * (1 to 3600, 600 by default). Give `token` to the comments widget
      * on your page; `expiresAt` is Unix milliseconds. CalmLens imports the `avatarUrl` picture
      * once per URL, moderates it and serves it from its CDN; a picture the commenter uploaded
      * themselves takes precedence.
      *
      * @param array{
-     *     siteId: string, user: array{id: string, name: string, avatarUrl?: ?string, email?: ?string},
+     *     user: array{id: string, name: string, avatarUrl?: ?string, email?: ?string},
      *     expiresInSeconds?: int,
      * } $params
      */
     public function sign(array $params): CommenterToken
     {
-        return CommenterTokenSigner::sign($this->apiKey, $params, (int) floor(microtime(true) * 1000));
+        \CalmLens\Internal\Values::knownOptions($params, 'commenterTokens.sign');
+        return CommenterTokenSigner::sign($this->apiKey, ['projectId' => $this->projectId] + $params, (int) floor(microtime(true) * 1000));
     }
 }

@@ -5,17 +5,6 @@
       "mock": {},
       "steps": [
         {
-          "operation": "sites.create",
-          "args": {
-            "name": "Site",
-            "origins": []
-          },
-          "save": "site",
-          "expect": {
-            "httpStatus": 201
-          }
-        },
-        {
           "operation": "assets.classify",
           "args": {
             "name": "default.png",
@@ -66,9 +55,6 @@
             "uploaders": [
               {
                 "key": "retain",
-                "siteId": {
-                  "$ref": "site.id"
-                },
                 "name": "Retain",
                 "processingOptions": {
                   "retainContent": true
@@ -223,25 +209,11 @@
       "mock": {},
       "steps": [
         {
-          "operation": "sites.create",
-          "args": {
-            "name": "Site",
-            "origins": []
-          },
-          "save": "site",
-          "expect": {
-            "httpStatus": 201
-          }
-        },
-        {
           "operation": "uploaders.ensure",
           "args": {
             "uploaders": [
               {
                 "key": "open",
-                "siteId": {
-                  "$ref": "site.id"
-                },
                 "name": "Open",
                 "access": "anyone",
                 "dailyUploadLimit": 100
@@ -4978,13 +4950,12 @@
       ]
     },
     {
-      "name": "sites keep their origins and comments settings, with revisions",
+      "name": "projects keep their origins and comments settings, with revisions",
       "mock": {},
       "steps": [
         {
-          "operation": "sites.create",
+          "operation": "projects.updatePlatformSettings",
           "args": {
-            "name": "  Daily Bugle  ",
             "origins": [
               " HTTPS://DailyBugle.example "
             ],
@@ -4993,14 +4964,9 @@
               "closeAfterDays": 30
             }
           },
-          "save": "site",
           "expect": {
-            "httpStatus": 201,
+            "httpStatus": 200,
             "result": {
-              "id": {
-                "$id": "site"
-              },
-              "name": "Daily Bugle",
               "origins": [
                 "https://dailybugle.example"
               ],
@@ -5014,16 +4980,13 @@
               },
               "comments.sort": "newest",
               "theme.colorScheme": "auto",
-              "revision": 1
+              "revision": 2
             }
           }
         },
         {
-          "operation": "sites.update",
+          "operation": "projects.updatePlatformSettings",
           "args": {
-            "siteId": {
-              "$ref": "site.id"
-            },
             "humanCheck": "always",
             "comments": {
               "signIn": {
@@ -5034,12 +4997,11 @@
             "theme": {
               "primary": "#0b6e4f"
             },
-            "revision": 1
+            "revision": 2
           },
           "expect": {
             "httpStatus": 200,
             "result": {
-              "name": "Daily Bugle",
               "humanCheck": "always",
               "comments.signIn": {
                 "sso": true,
@@ -5049,128 +5011,41 @@
               "comments.closeAfterDays": 30,
               "theme.primary": "#0b6e4f",
               "theme.colorScheme": "auto",
-              "revision": 2
+              "revision": 3
             }
           }
         },
         {
-          "operation": "sites.update",
+          "operation": "projects.updatePlatformSettings",
           "args": {
-            "siteId": {
-              "$ref": "site.id"
-            },
-            "name": "Bugle",
+            "nativeApps": true,
             "revision": 1
           },
           "expect": {
             "error": {
-              "code": "site/changed",
+              "code": "project/platform-settings-changed",
               "status": 409,
               "kind": "conflict"
             }
           }
         },
         {
-          "operation": "sites.retrieve",
-          "args": {
-            "siteId": {
-              "$ref": "site.id"
-            }
-          },
+          "operation": "projects.getPlatformSettings",
+          "args": {},
           "expect": {
             "httpStatus": 200,
             "result": {
-              "name": "Daily Bugle",
               "humanCheck": "always",
-              "revision": 2
-            }
-          }
-        },
-        {
-          "operation": "sites.create",
-          "args": {
-            "name": "Other",
-            "origins": []
-          },
-          "save": "other",
-          "expect": {
-            "httpStatus": 201
-          }
-        },
-        {
-          "operation": "sites.list",
-          "args": {},
-          "expect": {
-            "httpStatus": 200,
-            "result": {
-              "items.length": 2,
-              "items.0.id": {
-                "$ref": "other.id"
-              },
-              "items.1.id": {
-                "$ref": "site.id"
-              },
-              "hasMore": false,
-              "nextCursor": null
-            }
-          }
-        },
-        {
-          "operation": "sites.delete",
-          "args": {
-            "siteId": {
-              "$ref": "other.id"
-            }
-          },
-          "expect": {
-            "httpStatus": 200
-          }
-        },
-        {
-          "operation": "sites.retrieve",
-          "args": {
-            "siteId": {
-              "$ref": "other.id"
-            }
-          },
-          "expect": {
-            "error": {
-              "code": "site/not-found",
-              "status": 404,
-              "kind": "not-found"
-            }
-          }
-        },
-        {
-          "operation": "sites.list",
-          "args": {},
-          "expect": {
-            "httpStatus": 200,
-            "result": {
-              "items.length": 1,
-              "items.0.id": {
-                "$ref": "site.id"
-              }
+              "revision": 3
             }
           }
         }
       ]
     },
     {
-      "name": "custom domains are added once, by site, and wait for their DNS record",
+      "name": "custom domains are added once, and wait for their DNS record",
       "mock": {},
       "steps": [
-        {
-          "operation": "sites.create",
-          "args": {
-            "name": "Bugle",
-            "origins": []
-          },
-          "save": "site",
-          "expect": {
-            "httpStatus": 201
-          }
-        },
         {
           "operation": "domains.create",
           "args": {
@@ -5185,7 +5060,6 @@
                 "$id": "dom"
               },
               "projectId": "project-1",
-              "siteId": null,
               "hostname": "images.dailybugle.example",
               "status": "pending-dns",
               "dnsRecord": {
@@ -5220,32 +5094,12 @@
         {
           "operation": "domains.create",
           "args": {
-            "hostname": "media.dailybugle.example",
-            "siteId": "site_7Wb3Xm9Rk2Lq4Vt8Np6C"
-          },
-          "expect": {
-            "error": {
-              "code": "site/not-found",
-              "status": 404,
-              "kind": "not-found"
-            }
-          }
-        },
-        {
-          "operation": "domains.create",
-          "args": {
-            "hostname": "media.dailybugle.example",
-            "siteId": {
-              "$ref": "site.id"
-            }
+            "hostname": "media.dailybugle.example"
           },
           "save": "media",
           "expect": {
             "httpStatus": 201,
             "result": {
-              "siteId": {
-                "$ref": "site.id"
-              },
               "cloudinaryPaths": false
             }
           }
@@ -5269,56 +5123,16 @@
           }
         },
         {
-          "operation": "domains.list",
-          "args": {
-            "siteId": {
-              "$ref": "site.id"
-            }
-          },
-          "expect": {
-            "httpStatus": 200,
-            "result": {
-              "items.length": 1,
-              "items.0.id": {
-                "$ref": "media.id"
-              }
-            }
-          }
-        },
-        {
-          "operation": "domains.update",
-          "args": {
-            "domainId": {
-              "$ref": "domain.id"
-            },
-            "siteId": {
-              "$ref": "site.id"
-            }
-          },
-          "expect": {
-            "httpStatus": 200,
-            "result": {
-              "siteId": {
-                "$ref": "site.id"
-              },
-              "cloudinaryPaths": true,
-              "hostname": "images.dailybugle.example"
-            }
-          }
-        },
-        {
           "operation": "domains.update",
           "args": {
             "domainId": {
               "$ref": "media.id"
             },
-            "siteId": null,
             "cloudinaryPaths": true
           },
           "expect": {
             "httpStatus": 200,
             "result": {
-              "siteId": null,
               "cloudinaryPaths": true
             }
           }
@@ -5333,26 +5147,8 @@
           "expect": {
             "httpStatus": 200,
             "result": {
-              "siteId": null,
               "cloudinaryPaths": true,
               "status": "pending-dns"
-            }
-          }
-        },
-        {
-          "operation": "domains.list",
-          "args": {
-            "siteId": {
-              "$ref": "site.id"
-            }
-          },
-          "expect": {
-            "httpStatus": 200,
-            "result": {
-              "items.length": 1,
-              "items.0.id": {
-                "$ref": "domain.id"
-              }
             }
           }
         },
@@ -5424,7 +5220,6 @@
               "id": {
                 "$id": "dom"
               },
-              "siteId": null,
               "cloudinaryPaths": false
             }
           }
@@ -5592,27 +5387,79 @@
               "kind": "bad-request"
             }
           }
-        },
+        }
+      ]
+    },
+    {
+      "name": "a thread key can be reused across namespaces without mixing the discussions",
+      "mock": {},
+      "steps": [
         {
-          "operation": "domains.list",
+          "operation": "projects.importComments",
           "args": {
-            "siteId": "not-a-site"
+            "comments": [
+              {
+                "id": "x",
+                "thread": {
+                  "key": "t"
+                },
+                "author": {
+                  "id": "u",
+                  "name": "A"
+                },
+                "body": "Hi",
+                "createdAt": 1765000000000
+              },
+              {
+                "id": "y",
+                "thread": {
+                  "key": "t",
+                  "namespace": "articles"
+                },
+                "author": {
+                  "id": "u",
+                  "name": "A"
+                },
+                "body": "Hi",
+                "createdAt": 1765000001000
+              }
+            ]
           },
           "expect": {
-            "error": {
-              "code": "validation/invalid-request",
-              "status": 400,
-              "message": "siteId: Must be a valid ID: \"site_\" followed by 20 letters or digits",
-              "details": {
-                "issues": [
-                  {
-                    "path": "siteId",
-                    "message": "Must be a valid ID: \"site_\" followed by 20 letters or digits",
-                    "code": "validation/invalid-format"
-                  }
-                ]
-              },
-              "kind": "bad-request"
+            "httpStatus": 200,
+            "result": {
+              "imported": 2,
+              "skipped": 0,
+              "failed.length": 0
+            }
+          }
+        },
+        {
+          "operation": "commentThreads.list",
+          "args": {
+            "key": "t"
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 2,
+              "items.0.namespace": "articles",
+              "items.1.namespace": "default"
+            }
+          }
+        },
+        {
+          "operation": "commentThreads.list",
+          "args": {
+            "key": "t",
+            "namespace": "articles"
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "items.length": 1,
+              "items.0.namespace": "articles",
+              "items.0.commentCount": 1
             }
           }
         }
@@ -5623,24 +5470,8 @@
       "mock": {},
       "steps": [
         {
-          "operation": "sites.create",
+          "operation": "projects.importComments",
           "args": {
-            "name": "Daily Bugle",
-            "origins": [
-              "https://dailybugle.example"
-            ]
-          },
-          "save": "site",
-          "expect": {
-            "httpStatus": 201
-          }
-        },
-        {
-          "operation": "sites.importComments",
-          "args": {
-            "siteId": {
-              "$ref": "site.id"
-            },
             "comments": [
               {
                 "id": "c-1",
@@ -5713,11 +5544,8 @@
           }
         },
         {
-          "operation": "sites.importComments",
+          "operation": "projects.importComments",
           "args": {
-            "siteId": {
-              "$ref": "site.id"
-            },
             "comments": [
               {
                 "id": "c-1",
@@ -5758,11 +5586,7 @@
         },
         {
           "operation": "commentThreads.list",
-          "args": {
-            "siteId": {
-              "$ref": "site.id"
-            }
-          },
+          "args": {},
           "save": "threads",
           "expect": {
             "httpStatus": 200,
@@ -5785,9 +5609,6 @@
         {
           "operation": "commentThreads.list",
           "args": {
-            "siteId": {
-              "$ref": "site.id"
-            },
             "key": "article-1842"
           },
           "expect": {
@@ -5802,11 +5623,7 @@
         },
         {
           "operation": "comments.list",
-          "args": {
-            "siteId": {
-              "$ref": "site.id"
-            }
-          },
+          "args": {},
           "save": "comments",
           "expect": {
             "httpStatus": 200,
@@ -5857,9 +5674,6 @@
         {
           "operation": "comments.list",
           "args": {
-            "siteId": {
-              "$ref": "site.id"
-            },
             "threadId": {
               "$ref": "threads.items.1.id"
             }
@@ -5874,9 +5688,6 @@
         {
           "operation": "comments.list",
           "args": {
-            "siteId": {
-              "$ref": "site.id"
-            },
             "status": "removed"
           },
           "expect": {
@@ -5951,11 +5762,7 @@
         },
         {
           "operation": "authors.list",
-          "args": {
-            "siteId": {
-              "$ref": "site.id"
-            }
-          },
+          "args": {},
           "save": "authors",
           "expect": {
             "httpStatus": 200,
@@ -5971,12 +5778,6 @@
               "items.1.status": "active",
               "items.1.strikes": 0,
               "items.1.firstSeenAt": 1765000000000,
-              "items.1.site.siteId": {
-                "$ref": "site.id"
-              },
-              "items.1.profile.siteId": {
-                "$ref": "site.id"
-              },
               "items.1.profile.name": "Priya",
               "items.1.profile.email": "priya@example.com",
               "items.1.profile.externalId": "u-7",
@@ -6044,9 +5845,6 @@
         {
           "operation": "authors.list",
           "args": {
-            "siteId": {
-              "$ref": "site.id"
-            },
             "externalId": "u-7",
             "email": "sam@example.com"
           },
@@ -6138,9 +5936,6 @@
         {
           "operation": "commentThreads.list",
           "args": {
-            "siteId": {
-              "$ref": "site.id"
-            },
             "status": "closed"
           },
           "expect": {
@@ -6223,97 +6018,23 @@
               "profile.publishedComments": 1
             }
           }
-        },
-        {
-          "operation": "sites.delete",
-          "args": {
-            "siteId": {
-              "$ref": "site.id"
-            }
-          },
-          "expect": {
-            "httpStatus": 200
-          }
-        },
-        {
-          "operation": "comments.retrieve",
-          "args": {
-            "commentId": {
-              "$ref": "comments.items.1.id"
-            }
-          },
-          "expect": {
-            "error": {
-              "code": "comment/not-found",
-              "status": 404,
-              "kind": "not-found"
-            }
-          }
-        },
-        {
-          "operation": "commentThreads.retrieve",
-          "args": {
-            "threadId": {
-              "$ref": "threads.items.1.id"
-            }
-          },
-          "expect": {
-            "error": {
-              "code": "comment-thread/not-found",
-              "status": 404,
-              "kind": "not-found"
-            }
-          }
-        },
-        {
-          "operation": "authors.retrieve",
-          "args": {
-            "authorId": {
-              "$ref": "authors.items.0.authorId"
-            }
-          },
-          "expect": {
-            "httpStatus": 200,
-            "result": {
-              "authorId": {
-                "$ref": "authors.items.0.authorId"
-              },
-              "profile": null
-            }
-          }
-        },
-        {
-          "operation": "comments.list",
-          "args": {
-            "siteId": {
-              "$ref": "site.id"
-            }
-          },
-          "expect": {
-            "error": {
-              "code": "site/not-found",
-              "status": 404,
-              "kind": "not-found"
-            }
-          }
         }
       ]
     },
     {
-      "name": "a site accepts a localhost origin on any port",
+      "name": "a project accepts a localhost origin on any port",
       "mock": {},
       "steps": [
         {
-          "operation": "sites.create",
+          "operation": "projects.updatePlatformSettings",
           "args": {
-            "name": "Local",
             "origins": [
               "http://localhost:*",
               "http://127.0.0.1:*"
             ]
           },
           "expect": {
-            "httpStatus": 201,
+            "httpStatus": 200,
             "result": {
               "origins": [
                 "http://localhost:*",
@@ -6323,9 +6044,8 @@
           }
         },
         {
-          "operation": "sites.create",
+          "operation": "projects.updatePlatformSettings",
           "args": {
-            "name": "Site",
             "origins": [
               "https://example.com:*"
             ]
@@ -6351,14 +6071,13 @@
       ]
     },
     {
-      "name": "site, thread and comment requests are checked like the API's schema",
+      "name": "project, thread and comment requests are checked like the API's schema",
       "untypedArgs": "Values the API doesn't define can't be held by the SDK's option types.",
       "mock": {},
       "steps": [
         {
-          "operation": "sites.create",
+          "operation": "projects.updatePlatformSettings",
           "args": {
-            "name": "Site",
             "origins": [
               "https://example.com/news"
             ]
@@ -6382,9 +6101,8 @@
           }
         },
         {
-          "operation": "sites.create",
+          "operation": "projects.updatePlatformSettings",
           "args": {
-            "name": "Site",
             "origins": [],
             "comments": {
               "premoderation": "sometimes"
@@ -6409,22 +6127,8 @@
           }
         },
         {
-          "operation": "sites.create",
-          "args": {
-            "name": "Site",
-            "origins": []
-          },
-          "save": "site",
-          "expect": {
-            "httpStatus": 201
-          }
-        },
-        {
           "operation": "commentThreads.list",
           "args": {
-            "siteId": {
-              "$ref": "site.id"
-            },
             "status": "archived"
           },
           "expect": {
@@ -6446,11 +6150,8 @@
           }
         },
         {
-          "operation": "sites.importComments",
+          "operation": "projects.importComments",
           "args": {
-            "siteId": {
-              "$ref": "site.id"
-            },
             "comments": []
           },
           "expect": {
@@ -6472,11 +6173,8 @@
           }
         },
         {
-          "operation": "sites.importComments",
+          "operation": "projects.importComments",
           "args": {
-            "siteId": {
-              "$ref": "site.id"
-            },
             "comments": [
               {
                 "id": "x",
@@ -6511,11 +6209,8 @@
           }
         },
         {
-          "operation": "sites.importComments",
+          "operation": "projects.importComments",
           "args": {
-            "siteId": {
-              "$ref": "site.id"
-            },
             "comments": [
               {
                 "id": "x",
@@ -6549,11 +6244,8 @@
           }
         },
         {
-          "operation": "sites.importComments",
+          "operation": "projects.importComments",
           "args": {
-            "siteId": {
-              "$ref": "site.id"
-            },
             "comments": [
               {
                 "id": "guest",
@@ -6586,22 +6278,8 @@
       "mock": {},
       "steps": [
         {
-          "operation": "sites.create",
+          "operation": "projects.importComments",
           "args": {
-            "name": "Site",
-            "origins": []
-          },
-          "save": "site",
-          "expect": {
-            "httpStatus": 201
-          }
-        },
-        {
-          "operation": "sites.importComments",
-          "args": {
-            "siteId": {
-              "$ref": "site.id"
-            },
             "comments": [
               {
                 "id": "a",
@@ -6653,11 +6331,8 @@
           }
         },
         {
-          "operation": "sites.importComments",
+          "operation": "projects.importComments",
           "args": {
-            "siteId": {
-              "$ref": "site.id"
-            },
             "update": true,
             "comments": [
               {
@@ -6725,11 +6400,7 @@
         },
         {
           "operation": "comments.list",
-          "args": {
-            "siteId": {
-              "$ref": "site.id"
-            }
-          },
+          "args": {},
           "expect": {
             "httpStatus": 200,
             "result": {
@@ -6748,11 +6419,7 @@
         },
         {
           "operation": "commentThreads.list",
-          "args": {
-            "siteId": {
-              "$ref": "site.id"
-            }
-          },
+          "args": {},
           "expect": {
             "httpStatus": 200,
             "result": {
@@ -6762,11 +6429,8 @@
           }
         },
         {
-          "operation": "sites.importComments",
+          "operation": "projects.importComments",
           "args": {
-            "siteId": {
-              "$ref": "site.id"
-            },
             "update": true,
             "comments": [
               {
@@ -6794,11 +6458,8 @@
           }
         },
         {
-          "operation": "sites.importComments",
+          "operation": "projects.importComments",
           "args": {
-            "siteId": {
-              "$ref": "site.id"
-            },
             "comments": [
               {
                 "id": "a",
@@ -6825,11 +6486,8 @@
           }
         },
         {
-          "operation": "sites.importComments",
+          "operation": "projects.importComments",
           "args": {
-            "siteId": {
-              "$ref": "site.id"
-            },
             "comments": [
               {
                 "id": "e",
@@ -6858,9 +6516,6 @@
         {
           "operation": "comments.list",
           "args": {
-            "siteId": {
-              "$ref": "site.id"
-            },
             "status": "deleted"
           },
           "expect": {
@@ -6875,20 +6530,9 @@
       ]
     },
     {
-      "name": "picker tokens are created for a site, at most an hour, in a folder of the project",
+      "name": "picker tokens are created for a project, at most an hour, in a folder of the project",
       "mock": {},
       "steps": [
-        {
-          "operation": "sites.create",
-          "args": {
-            "name": "Site",
-            "origins": []
-          },
-          "save": "site",
-          "expect": {
-            "httpStatus": 201
-          }
-        },
         {
           "operation": "folders.create",
           "args": {
@@ -6900,11 +6544,8 @@
           }
         },
         {
-          "operation": "sites.createPickerToken",
+          "operation": "projects.createPickerToken",
           "args": {
-            "siteId": {
-              "$ref": "site.id"
-            },
             "expiresInSeconds": 300,
             "folderId": {
               "$ref": "folder.id"
@@ -6916,11 +6557,8 @@
           }
         },
         {
-          "operation": "sites.createPickerToken",
+          "operation": "projects.createPickerToken",
           "args": {
-            "siteId": {
-              "$ref": "site.id"
-            },
             "expiresInSeconds": 3601
           },
           "expect": {
@@ -6942,42 +6580,13 @@
           }
         },
         {
-          "operation": "sites.createPickerToken",
+          "operation": "projects.createPickerToken",
           "args": {
-            "siteId": {
-              "$ref": "site.id"
-            },
             "folderId": "fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P"
           },
           "expect": {
             "error": {
               "code": "folder/not-found",
-              "status": 404,
-              "kind": "not-found"
-            }
-          }
-        },
-        {
-          "operation": "sites.delete",
-          "args": {
-            "siteId": {
-              "$ref": "site.id"
-            }
-          },
-          "expect": {
-            "httpStatus": 200
-          }
-        },
-        {
-          "operation": "sites.createPickerToken",
-          "args": {
-            "siteId": {
-              "$ref": "site.id"
-            }
-          },
-          "expect": {
-            "error": {
-              "code": "site/not-found",
               "status": 404,
               "kind": "not-found"
             }
@@ -6990,25 +6599,11 @@
       "mock": {},
       "steps": [
         {
-          "operation": "sites.create",
-          "args": {
-            "name": "Site",
-            "origins": []
-          },
-          "save": "site",
-          "expect": {
-            "httpStatus": 201
-          }
-        },
-        {
           "operation": "uploaders.ensure",
           "args": {
             "uploaders": [
               {
                 "key": "avatars",
-                "siteId": {
-                  "$ref": "site.id"
-                },
                 "revision": 0,
                 "name": "Avatars"
               }
@@ -7039,9 +6634,6 @@
             "uploaders": [
               {
                 "key": "avatars",
-                "siteId": {
-                  "$ref": "site.id"
-                },
                 "name": "Avatars"
               }
             ]
@@ -7062,9 +6654,6 @@
             "uploaders": [
               {
                 "key": "avatars",
-                "siteId": {
-                  "$ref": "site.id"
-                },
                 "revision": 0,
                 "name": "Avatars"
               }
@@ -7084,16 +6673,10 @@
             "uploaders": [
               {
                 "key": "banners",
-                "siteId": {
-                  "$ref": "site.id"
-                },
                 "name": "Banners"
               },
               {
                 "key": "open",
-                "siteId": {
-                  "$ref": "site.id"
-                },
                 "name": "Open",
                 "access": "anyone"
               }
@@ -7113,9 +6696,6 @@
             "uploaders": [
               {
                 "key": "avatars",
-                "siteId": {
-                  "$ref": "site.id"
-                },
                 "revision": 1,
                 "name": "Profile pictures",
                 "enabled": false
@@ -20276,17 +19856,6 @@
       "mock": {},
       "steps": [
         {
-          "operation": "sites.create",
-          "args": {
-            "name": "Site",
-            "origins": []
-          },
-          "save": "site",
-          "expect": {
-            "httpStatus": 201
-          }
-        },
-        {
           "operation": "folders.create",
           "args": {
             "name": "Avatars"
@@ -20312,9 +19881,6 @@
             "uploaders": [
               {
                 "key": "public-kept",
-                "siteId": {
-                  "$ref": "site.id"
-                },
                 "name": "Public and kept",
                 "visibility": "public",
                 "folderId": {
@@ -20330,17 +19896,11 @@
               },
               {
                 "key": "tiny",
-                "siteId": {
-                  "$ref": "site.id"
-                },
                 "name": "Tiny",
                 "maxSizeInBytes": 4
               },
               {
                 "key": "paused",
-                "siteId": {
-                  "$ref": "site.id"
-                },
                 "name": "Paused",
                 "enabled": false
               }
@@ -20585,32 +20145,15 @@
       "mock": {},
       "steps": [
         {
-          "operation": "sites.create",
-          "args": {
-            "name": "Site",
-            "origins": []
-          },
-          "save": "site",
-          "expect": {
-            "httpStatus": 201
-          }
-        },
-        {
           "operation": "uploaders.ensure",
           "args": {
             "uploaders": [
               {
                 "key": "fixed",
-                "siteId": {
-                  "$ref": "site.id"
-                },
                 "name": "Fixed"
               },
               {
                 "key": "replacing",
-                "siteId": {
-                  "$ref": "site.id"
-                },
                 "name": "Replacing",
                 "allowOverwrite": true
               }
@@ -21513,13 +21056,6 @@
           "operation": "mock.failNext",
           "args": {
             "failure": "transport-error",
-            "operation": "sites.listAuthors"
-          }
-        },
-        {
-          "operation": "mock.failNext",
-          "args": {
-            "failure": "transport-error",
             "operation": "authors.export"
           }
         },
@@ -21548,42 +21084,21 @@
           "operation": "mock.failNext",
           "args": {
             "failure": "transport-error",
-            "operation": "sites.list"
+            "operation": "projects.getPlatformSettings"
           }
         },
         {
           "operation": "mock.failNext",
           "args": {
             "failure": "transport-error",
-            "operation": "sites.create"
+            "operation": "projects.updatePlatformSettings"
           }
         },
         {
           "operation": "mock.failNext",
           "args": {
             "failure": "transport-error",
-            "operation": "sites.retrieve"
-          }
-        },
-        {
-          "operation": "mock.failNext",
-          "args": {
-            "failure": "transport-error",
-            "operation": "sites.update"
-          }
-        },
-        {
-          "operation": "mock.failNext",
-          "args": {
-            "failure": "transport-error",
-            "operation": "sites.delete"
-          }
-        },
-        {
-          "operation": "mock.failNext",
-          "args": {
-            "failure": "transport-error",
-            "operation": "sites.createPickerToken"
+            "operation": "projects.createPickerToken"
           }
         },
         {
@@ -21632,7 +21147,7 @@
           "operation": "mock.failNext",
           "args": {
             "failure": "transport-error",
-            "operation": "sites.importComments"
+            "operation": "projects.importComments"
           }
         },
         {
@@ -21807,13 +21322,6 @@
           "operation": "mock.failNext",
           "args": {
             "failure": "transport-error",
-            "operation": "sites.listUploaders"
-          }
-        },
-        {
-          "operation": "mock.failNext",
-          "args": {
-            "failure": "transport-error",
             "operation": "uploaders.ensure"
           }
         },
@@ -21822,13 +21330,6 @@
           "args": {
             "failure": "transport-error",
             "operation": "uploaders.delete"
-          }
-        },
-        {
-          "operation": "mock.failNext",
-          "args": {
-            "failure": "transport-error",
-            "operation": "sites.listAssets"
           }
         },
         {
@@ -22055,25 +21556,11 @@
       "mock": {},
       "steps": [
         {
-          "operation": "sites.create",
-          "args": {
-            "name": "Site",
-            "origins": []
-          },
-          "save": "site",
-          "expect": {
-            "httpStatus": 201
-          }
-        },
-        {
           "operation": "uploaders.ensure",
           "args": {
             "uploaders": [
               {
                 "key": "avatars",
-                "siteId": {
-                  "$ref": "site.id"
-                },
                 "name": "Avatars",
                 "processingOptions": {
                   "retainContent": true,
@@ -22103,9 +21590,6 @@
             "uploaders": [
               {
                 "key": "avatars",
-                "siteId": {
-                  "$ref": "site.id"
-                },
                 "name": "Avatars",
                 "processingOptions": {
                   "features": {
@@ -25444,17 +24928,6 @@
       "name": "an image with the bytes of a hash-listed image takes its list's action, with source hash-list",
       "mock": {},
       "steps": [
-        {
-          "operation": "sites.create",
-          "args": {
-            "name": "Site",
-            "origins": []
-          },
-          "save": "site",
-          "expect": {
-            "httpStatus": 201
-          }
-        },
         {
           "operation": "assets.classify",
           "args": {

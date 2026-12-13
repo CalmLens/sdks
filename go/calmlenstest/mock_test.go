@@ -141,12 +141,12 @@ func TestUploaderAppliesToAMultipartFirstPart(t *testing.T) {
 	}
 	ctx := context.Background()
 	limit := int64(10)
-	site, err := c.Sites.Create(ctx, calmlens.CreateSiteOptions{Name: "Shop", Origins: []string{}})
+	_, err = c.Projects.GetPlatformSettings(ctx, calmlens.GetPlatformSettingsOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	uploaders, err := c.Uploaders.Ensure(ctx, calmlens.EnsureUploadersOptions{Uploaders: []calmlens.UploaderDefinition{
-		{Key: "small", SiteID: site.ID, Name: "Small", Visibility: calmlens.VisibilityPublic, MaxSizeInBytes: &limit, AllowedContentTypes: []string{"image/*"}},
+		{Key: "small", Name: "Small", Visibility: calmlens.VisibilityPublic, MaxSizeInBytes: &limit, AllowedContentTypes: []string{"image/*"}},
 	}})
 	if err != nil {
 		t.Fatal(err)
@@ -601,7 +601,7 @@ func TestMockRendersEachTypeAtUploadAndAtDecision(t *testing.T) {
 		{file("a.ogg", "audio/ogg"), &rendering{kind: "audio", format: "audio/ogg"}},
 		{file("a.mov", "video/quicktime"), nil},
 		{file("a.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"), nil},
-		{calmlens.SubmitAssetOptions{Name: "site", URL: "https://example.com"}, nil},
+		{calmlens.SubmitAssetOptions{Name: "project", URL: "https://example.com"}, nil},
 	} {
 		check(submit(true, tc.options), tc.want, false)
 	}
@@ -611,7 +611,7 @@ func TestMockRendersEachTypeAtUploadAndAtDecision(t *testing.T) {
 		want    *rendering
 	}{
 		{file("b.png", "image/png"), &rendering{kind: "image", format: "image/png", preview: true}},
-		{calmlens.SubmitAssetOptions{Name: "site", URL: "https://example.com"}, &rendering{kind: "image", format: "image/png", preview: true}},
+		{calmlens.SubmitAssetOptions{Name: "project", URL: "https://example.com"}, &rendering{kind: "image", format: "image/png", preview: true}},
 		{file("b.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"), &rendering{kind: "pdf", format: "application/pdf", preview: true}},
 		{file("b.xlsx", "application/vnd.ms-excel"), nil},
 		{file("b.mov", "video/quicktime"), &rendering{kind: "video", format: "video/mp4"}},
@@ -1061,10 +1061,10 @@ func TestMockValidatesRequestsTheClientCannotSend(t *testing.T) {
 		{"hash list name too long", "POST", "/projects/project-1/hash-lists", "", jsonHeader, `{"name":"` + strings.Repeat("x", 200) + `","action":"flag"}`, calmlens.CodeValidationInvalidRequest, issue("validation/invalid-value", "name")},
 		{"hash list without an action", "POST", "/projects/project-1/hash-lists", "", jsonHeader, `{"name":"List"}`, calmlens.CodeValidationInvalidRequest, issue("validation/invalid-value", "action")},
 		{"form whose sizeInBytes isn't its file's", "POST", assets, "contentType=text%2Fplain&sizeInBytes=99", upload("content"), form(`{"name":"x"}`), calmlens.CodeUploadPayloadInvalid, map[string]any{}},
-		{"picker token option the API doesn't know", "POST", "/sites/missing/picker-tokens", "", jsonHeader, `{"scope":"write"}`, calmlens.CodeValidationInvalidRequest, issue("validation/unknown-field", "")},
-		{"picker token lifetime that isn't whole", "POST", "/sites/missing/picker-tokens", "", jsonHeader, `{"expiresInSeconds":1.5}`, calmlens.CodeValidationInvalidRequest, issue("validation/invalid-type", "expiresInSeconds")},
-		{"picker token folder that isn't text", "POST", "/sites/missing/picker-tokens", "", jsonHeader, `{"folderId":7}`, calmlens.CodeValidationInvalidRequest, issue("validation/invalid-type", "folderId")},
-		{"picker token accept that isn't text", "POST", "/sites/missing/picker-tokens", "", jsonHeader, `{"accept":["image/*"]}`, calmlens.CodeValidationInvalidRequest, issue("validation/invalid-type", "accept")},
+		{"picker token option the API doesn't know", "POST", "/projects/project-1/picker-tokens", "", jsonHeader, `{"scope":"write"}`, calmlens.CodeValidationInvalidRequest, issue("validation/unknown-field", "")},
+		{"picker token lifetime that isn't whole", "POST", "/projects/project-1/picker-tokens", "", jsonHeader, `{"expiresInSeconds":1.5}`, calmlens.CodeValidationInvalidRequest, issue("validation/invalid-type", "expiresInSeconds")},
+		{"picker token folder that isn't text", "POST", "/projects/project-1/picker-tokens", "", jsonHeader, `{"folderId":7}`, calmlens.CodeValidationInvalidRequest, issue("validation/invalid-type", "folderId")},
+		{"picker token accept that isn't text", "POST", "/projects/project-1/picker-tokens", "", jsonHeader, `{"accept":["image/*"]}`, calmlens.CodeValidationInvalidRequest, issue("validation/invalid-type", "accept")},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -1180,7 +1180,7 @@ func TestMockStoresUploadTagsAndKeepsProcessingOptionsOutOfTheAsset(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	site, err := c.Assets.Create(ctx, calmlens.SubmitAssetOptions{Name: "site", URL: "https://example.com", Tags: []string{"landing"}})
+	project, err := c.Assets.Create(ctx, calmlens.SubmitAssetOptions{Name: "project", URL: "https://example.com", Tags: []string{"landing"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1188,7 +1188,7 @@ func TestMockStoresUploadTagsAndKeepsProcessingOptionsOutOfTheAsset(t *testing.T
 	if err != nil {
 		t.Fatal(err)
 	}
-	retrieved, err := c.Assets.Retrieve(ctx, calmlens.RetrieveAssetOptions{AssetID: site.ID})
+	retrieved, err := c.Assets.Retrieve(ctx, calmlens.RetrieveAssetOptions{AssetID: project.ID})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1869,13 +1869,13 @@ func TestMockReceivesUploaderUploads(t *testing.T) {
 	}
 	ctx := context.Background()
 	limit := int64(10)
-	site, err := c.Sites.Create(ctx, calmlens.CreateSiteOptions{Name: "Shop", Origins: []string{}})
+	_, err = c.Projects.GetPlatformSettings(ctx, calmlens.GetPlatformSettingsOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	uploaders, err := c.Uploaders.Ensure(ctx, calmlens.EnsureUploadersOptions{Uploaders: []calmlens.UploaderDefinition{
-		{Key: "avatar", SiteID: site.ID, Name: "Avatar", Visibility: calmlens.VisibilityPublic, MaxSizeInBytes: &limit, AllowedContentTypes: []string{"image/*"}},
-		{Key: "open", SiteID: site.ID, Name: "Open", Access: calmlens.UploaderAccessAnyone, DailyUploadLimit: calmlens.Ptr(5)},
+		{Key: "avatar", Name: "Avatar", Visibility: calmlens.VisibilityPublic, MaxSizeInBytes: &limit, AllowedContentTypes: []string{"image/*"}},
+		{Key: "open", Name: "Open", Access: calmlens.UploaderAccessAnyone, DailyUploadLimit: calmlens.Ptr(5)},
 	}})
 	if err != nil {
 		t.Fatal(err)
@@ -1944,12 +1944,12 @@ func TestMockUploaderUploadsJoinTheTokensBundle(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := context.Background()
-	site, err := c.Sites.Create(ctx, calmlens.CreateSiteOptions{Name: "Shop", Origins: []string{}})
+	_, err = c.Projects.GetPlatformSettings(ctx, calmlens.GetPlatformSettingsOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	uploaders, err := c.Uploaders.Ensure(ctx, calmlens.EnsureUploadersOptions{Uploaders: []calmlens.UploaderDefinition{
-		{Key: "post", SiteID: site.ID, Name: "Post", Visibility: calmlens.VisibilityPublic},
+		{Key: "post", Name: "Post", Visibility: calmlens.VisibilityPublic},
 	}})
 	if err != nil {
 		t.Fatal(err)
@@ -2059,138 +2059,9 @@ func fixtureValue(t *testing.T, cases []map[string]any, operation, variant strin
 	return ""
 }
 
-// Uploads record their site, from the uploader or named on a server upload; the site's lists and
-// the project's lists filtered by site or uploader hold them, and an uploader without a folder of
-// its own uses its site's default folder.
-func TestMockSiteListsHoldTheSitesUploads(t *testing.T) {
-	c, err := NewServerClient(Options{})
-	if err != nil {
-		t.Fatal(err)
-	}
-	ctx := context.Background()
-	folder, err := c.Folders.Create(ctx, calmlens.CreateFolderOptions{Name: "Visitors"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	shop, err := c.Sites.Create(ctx, calmlens.CreateSiteOptions{Name: "Shop", Origins: []string{}, DefaultFolderID: &folder.ID})
-	if err != nil || shop.DefaultFolderID == nil || *shop.DefaultFolderID != folder.ID {
-		t.Fatalf("site %+v %v", shop, err)
-	}
-	blog, err := c.Sites.Create(ctx, calmlens.CreateSiteOptions{Name: "Blog", Origins: []string{}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	ensured, err := c.Uploaders.Ensure(ctx, calmlens.EnsureUploadersOptions{Uploaders: []calmlens.UploaderDefinition{
-		{Key: "shop", SiteID: shop.ID, Name: "Shop"},
-		{Key: "blog", SiteID: blog.ID, Name: "Blog"},
-	}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	shopUploader, blogUploader := ensured.Uploaders[0], ensured.Uploaders[1]
-	if shopUploader.SiteID != shop.ID || blogUploader.SiteID != blog.ID {
-		t.Fatalf("uploader sites %q %q", shopUploader.SiteID, blogUploader.SiteID)
-	}
-	code := func(err error) calmlens.ErrorCode {
-		var sdkErr *calmlens.Error
-		if !errors.As(err, &sdkErr) {
-			return ""
-		}
-		return sdkErr.Code
-	}
-	if _, err = c.Uploaders.Ensure(ctx, calmlens.EnsureUploadersOptions{Uploaders: []calmlens.UploaderDefinition{{Key: "lost", SiteID: "site_missing", Name: "Lost"}}}); code(err) != calmlens.CodeUploaderInvalidSite {
-		t.Fatalf("an uploader of an unknown site: %v", err)
-	}
-	classify := func(options calmlens.ClassifyTextOptions) *calmlens.Asset {
-		t.Helper()
-		options.Text = "hello"
-		asset, err := c.Text.Classify(ctx, options)
-		if err != nil {
-			t.Fatal(err)
-		}
-		return asset
-	}
-	throughShop := classify(calmlens.ClassifyTextOptions{UploaderID: &shopUploader.ID, AuthorID: calmlens.Ptr("alice")})
-	throughBlog := classify(calmlens.ClassifyTextOptions{UploaderID: &blogUploader.ID, AuthorID: calmlens.Ptr("bob")})
-	namedShop := classify(calmlens.ClassifyTextOptions{SiteID: &shop.ID, AuthorID: calmlens.Ptr("carol")})
-	if throughShop.SiteID == nil || *throughShop.SiteID != shop.ID || throughShop.FolderID == nil || *throughShop.FolderID != folder.ID {
-		t.Fatalf("an upload through the shop's uploader: site %v folder %v", throughShop.SiteID, throughShop.FolderID)
-	}
-	if namedShop.SiteID == nil || *namedShop.SiteID != shop.ID || namedShop.UploaderID != nil || namedShop.FolderID != nil {
-		t.Fatalf("a server upload naming the shop: site %v uploader %v folder %v", namedShop.SiteID, namedShop.UploaderID, namedShop.FolderID)
-	}
-	if _, err = c.Text.Classify(ctx, calmlens.ClassifyTextOptions{Text: "x", UploaderID: &shopUploader.ID, SiteID: &blog.ID}); code(err) != calmlens.CodeUploaderFieldNotAllowed {
-		t.Fatalf("another site than the uploader's: %v", err)
-	}
-	if _, err = c.Text.Classify(ctx, calmlens.ClassifyTextOptions{Text: "x", SiteID: calmlens.Ptr("site_missing")}); code(err) != calmlens.CodeSiteNotFound {
-		t.Fatalf("an unknown site: %v", err)
-	}
-	ids := func(assets []calmlens.Asset) []string {
-		listed := []string{}
-		for _, asset := range assets {
-			listed = append(listed, asset.ID)
-		}
-		slices.Sort(listed)
-		return listed
-	}
-	sorted := func(values ...string) []string {
-		slices.Sort(values)
-		return values
-	}
-	shopAssets, err := c.Sites.ListAssets(ctx, calmlens.ListSiteAssetsOptions{SiteID: shop.ID})
-	if err != nil || !slices.Equal(ids(shopAssets.Items), sorted(throughShop.ID, namedShop.ID)) {
-		t.Fatalf("the shop's assets %v %v", shopAssets, err)
-	}
-	byUploader, err := c.Sites.ListAssets(ctx, calmlens.ListSiteAssetsOptions{SiteID: shop.ID, UploaderID: shopUploader.ID})
-	if err != nil || !slices.Equal(ids(byUploader.Items), []string{throughShop.ID}) {
-		t.Fatalf("the shop's assets through its uploader %v %v", byUploader, err)
-	}
-	blogAssets, err := c.Assets.List(ctx, calmlens.ListAssetsOptions{SiteID: blog.ID})
-	if err != nil || !slices.Equal(ids(blogAssets.Items), []string{throughBlog.ID}) {
-		t.Fatalf("assets filtered by the blog %v %v", blogAssets, err)
-	}
-	blogUploads, err := c.Assets.List(ctx, calmlens.ListAssetsOptions{UploaderID: blogUploader.ID})
-	if err != nil || !slices.Equal(ids(blogUploads.Items), []string{throughBlog.ID}) {
-		t.Fatalf("assets filtered by the blog's uploader %v %v", blogUploads, err)
-	}
-	if _, err = c.Sites.ListAssets(ctx, calmlens.ListSiteAssetsOptions{SiteID: "site_missing"}); code(err) != calmlens.CodeSiteNotFound {
-		t.Fatalf("assets of an unknown site: %v", err)
-	}
-	authors, err := c.Sites.ListAuthors(ctx, calmlens.ListSiteAuthorsOptions{SiteID: shop.ID})
-	if err != nil {
-		t.Fatal(err)
-	}
-	shopAuthors := []string{}
-	for _, author := range authors.Items {
-		if author.Site == nil || author.Site.SiteID != shop.ID || author.Site.FirstSeenAt == 0 || author.Site.LastSeenAt < author.Site.FirstSeenAt {
-			t.Fatalf("author %s site activity %+v", author.AuthorID, author.Site)
-		}
-		shopAuthors = append(shopAuthors, author.AuthorID)
-	}
-	if !slices.Equal(sorted(shopAuthors...), []string{"alice", "carol"}) {
-		t.Fatalf("the shop's authors %v", shopAuthors)
-	}
-	everyone, err := c.Authors.List(ctx, calmlens.ListAuthorsOptions{})
-	if err != nil || len(everyone.Items) != 3 || everyone.Items[0].Site != nil {
-		t.Fatalf("the project's authors %v %v", everyone, err)
-	}
-	shopUploaders, err := c.Sites.ListUploaders(ctx, calmlens.ListSiteUploadersOptions{SiteID: shop.ID})
-	if err != nil || len(shopUploaders.Items) != 1 || shopUploaders.Items[0].ID != shopUploader.ID {
-		t.Fatalf("the shop's uploaders %v %v", shopUploaders, err)
-	}
-	blogUploaders, err := c.Uploaders.List(ctx, calmlens.ListUploadersOptions{SiteID: blog.ID})
-	if err != nil || len(blogUploaders.Items) != 1 || blogUploaders.Items[0].ID != blogUploader.ID {
-		t.Fatalf("uploaders filtered by the blog %v %v", blogUploaders, err)
-	}
-	cleared, err := c.Sites.Update(ctx, calmlens.UpdateSiteOptions{SiteID: shop.ID, DefaultFolderID: calmlens.Null[string]()})
-	if err != nil || cleared.DefaultFolderID != nil {
-		t.Fatalf("clearing the default folder %+v %v", cleared, err)
-	}
-}
-
-// Picker tokens are checked as the API checks them: a lifetime of 1 to 3600 seconds (600 when
-// left out), a project folder ID and up to 20 MIME types or patterns; the token expires on the
-// mock clock.
+// Uploads record their project, from the uploader or named on a server upload; the project's lists and
+// the project's lists filtered by project or uploader hold them, and an uploader without a folder of
+// its own uses its project's default folder.
 func TestMockCreatesPickerTokens(t *testing.T) {
 	now := time.Now().UnixMilli()
 	c, err := NewServerClient(Options{Now: func() int64 { return now }})
@@ -2198,18 +2069,18 @@ func TestMockCreatesPickerTokens(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := context.Background()
-	site, err := c.Sites.Create(ctx, calmlens.CreateSiteOptions{Name: "Shop", Origins: []string{}})
+	_, err = c.Projects.GetPlatformSettings(ctx, calmlens.GetPlatformSettingsOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	first, err := c.Sites.CreatePickerToken(ctx, calmlens.CreatePickerTokenOptions{SiteID: site.ID})
+	first, err := c.Projects.CreatePickerToken(ctx, calmlens.CreatePickerTokenOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !strings.HasPrefix(first.Token, "clpt_") || first.ExpiresAt != now+600_000 {
 		t.Fatalf("token %+v", first)
 	}
-	second, err := c.Sites.CreatePickerToken(ctx, calmlens.CreatePickerTokenOptions{SiteID: site.ID, ExpiresInSeconds: calmlens.Ptr(3600), Accept: calmlens.Ptr(" Image/* , video/mp4,image/*")})
+	second, err := c.Projects.CreatePickerToken(ctx, calmlens.CreatePickerTokenOptions{ExpiresInSeconds: calmlens.Ptr(3600), Accept: calmlens.Ptr(" Image/* , video/mp4,image/*")})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -2217,7 +2088,7 @@ func TestMockCreatesPickerTokens(t *testing.T) {
 		t.Fatalf("tokens %+v and %+v", first, second)
 	}
 	types := strings.TrimSuffix(strings.Repeat("image/png,", 20), ",")
-	if _, err = c.Sites.CreatePickerToken(ctx, calmlens.CreatePickerTokenOptions{SiteID: site.ID, Accept: &types}); err != nil {
+	if _, err = c.Projects.CreatePickerToken(ctx, calmlens.CreatePickerTokenOptions{Accept: &types}); err != nil {
 		t.Fatalf("20 types: %v", err)
 	}
 	tooMany := ""
@@ -2239,8 +2110,7 @@ func TestMockCreatesPickerTokens(t *testing.T) {
 		{"over 500 characters", calmlens.CreatePickerTokenOptions{Accept: calmlens.Ptr("image/" + strings.Repeat("x", 495))}, "validation/too-big", "accept"},
 	}
 	for _, r := range refused {
-		r.options.SiteID = site.ID
-		_, err := c.Sites.CreatePickerToken(ctx, r.options)
+		_, err := c.Projects.CreatePickerToken(ctx, r.options)
 		var sdkErr *calmlens.Error
 		if !errors.As(err, &sdkErr) || sdkErr.Code != calmlens.CodeValidationInvalidRequest {
 			t.Fatalf("%s: %v", r.name, err)
@@ -2253,10 +2123,7 @@ func TestMockCreatesPickerTokens(t *testing.T) {
 		}
 	}
 	var notFound *calmlens.Error
-	if _, err = c.Sites.CreatePickerToken(ctx, calmlens.CreatePickerTokenOptions{SiteID: site.ID, FolderID: calmlens.Ptr("fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P")}); !errors.As(err, &notFound) || notFound.Code != calmlens.CodeFolderNotFound {
-		t.Fatal(err)
-	}
-	if _, err = c.Sites.CreatePickerToken(ctx, calmlens.CreatePickerTokenOptions{SiteID: "site_7Wb3Xm9Rk2Lq4Vt8Np6C"}); !errors.As(err, &notFound) || notFound.Code != calmlens.CodeSiteNotFound {
+	if _, err = c.Projects.CreatePickerToken(ctx, calmlens.CreatePickerTokenOptions{FolderID: calmlens.Ptr("fldr_7Nc4Wq2Lm8Xt5Rk9Bv3P")}); !errors.As(err, &notFound) || notFound.Code != calmlens.CodeFolderNotFound {
 		t.Fatal(err)
 	}
 }
@@ -2353,7 +2220,7 @@ func TestMockImportsAGuestByEmailAndRefusesAnAuthorWithNeither(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := context.Background()
-	site, err := c.Sites.Create(ctx, calmlens.CreateSiteOptions{Name: "Blog", Origins: []string{}})
+	_, err = c.Projects.GetPlatformSettings(ctx, calmlens.GetPlatformSettingsOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -2361,7 +2228,7 @@ func TestMockImportsAGuestByEmailAndRefusesAnAuthorWithNeither(t *testing.T) {
 		ID: "c1", Thread: calmlens.CommentImportThread{Key: "post-1"}, Body: "Hello", CreatedAt: 1_700_000_000_000,
 		Author: calmlens.CommentImportAuthor{Name: "Guest", Email: calmlens.Set("Guest@Example.com")},
 	}
-	result, err := c.Sites.ImportComments(ctx, calmlens.ImportCommentsOptions{SiteID: site.ID, Comments: []calmlens.CommentImportLine{line}})
+	result, err := c.Projects.ImportComments(ctx, calmlens.ImportCommentsOptions{Comments: []calmlens.CommentImportLine{line}})
 	if err != nil || result.Imported != 1 {
 		t.Fatalf("import %+v %v", result, err)
 	}
@@ -2375,7 +2242,7 @@ func TestMockImportsAGuestByEmailAndRefusesAnAuthorWithNeither(t *testing.T) {
 	}
 
 	line.ID, line.Author = "c2", calmlens.CommentImportAuthor{Name: "Nobody"}
-	_, err = c.Sites.ImportComments(ctx, calmlens.ImportCommentsOptions{SiteID: site.ID, Comments: []calmlens.CommentImportLine{line}})
+	_, err = c.Projects.ImportComments(ctx, calmlens.ImportCommentsOptions{Comments: []calmlens.CommentImportLine{line}})
 	var apiErr *calmlens.Error
 	if !errors.As(err, &apiErr) || apiErr.Code != calmlens.CodeValidationInvalidRequest ||
 		!reflect.DeepEqual(withoutIssueMessages(apiErr.Details), issue("validation/invalid-value", "comments.0.author.id")) {
@@ -2390,32 +2257,22 @@ func TestMockCommentAttachmentsSettingAndImportValidation(t *testing.T) {
 	}
 	ctx := context.Background()
 
-	site, err := c.Sites.Create(ctx, calmlens.CreateSiteOptions{Name: "Blog", Origins: []string{}})
+	project, err := c.Projects.GetPlatformSettings(ctx, calmlens.GetPlatformSettingsOptions{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if site.Comments.Attachments || site.AttachmentUploaderID != nil {
-		t.Fatalf("default site attachments = %v uploader = %v, want false / nil", site.Comments.Attachments, site.AttachmentUploaderID)
+	if project.Comments.Attachments || project.AttachmentUploaderID != nil {
+		t.Fatalf("default project attachments = %v uploader = %v, want false / nil", project.Comments.Attachments, project.AttachmentUploaderID)
 	}
 
-	updated, err := c.Sites.Update(ctx, calmlens.UpdateSiteOptions{
-		SiteID:   site.ID,
+	updated, err := c.Projects.UpdatePlatformSettings(ctx, calmlens.UpdatePlatformSettingsOptions{
 		Comments: &calmlens.CommentSettingsUpdate{Attachments: calmlens.Ptr(true)},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !updated.Comments.Attachments || updated.AttachmentUploaderID != nil {
-		t.Fatalf("updated site attachments = %v uploader = %v, want true / nil", updated.Comments.Attachments, updated.AttachmentUploaderID)
-	}
-
-	withAttachments, err := c.Sites.Create(ctx, calmlens.CreateSiteOptions{
-		Name:     "Photos",
-		Origins:  []string{},
-		Comments: &calmlens.CommentSettingsUpdate{Attachments: calmlens.Ptr(true)},
-	})
-	if err != nil || !withAttachments.Comments.Attachments || withAttachments.AttachmentUploaderID != nil {
-		t.Fatalf("created site with attachments: %+v %v", withAttachments, err)
+		t.Fatalf("updated project attachments = %v uploader = %v, want true / nil", updated.Comments.Attachments, updated.AttachmentUploaderID)
 	}
 
 	line := calmlens.CommentImportLine{
@@ -2431,12 +2288,12 @@ func TestMockCommentAttachmentsSettingAndImportValidation(t *testing.T) {
 			{URL: "https://example.com/4.webp"},
 		},
 	}
-	result, err := c.Sites.ImportComments(ctx, calmlens.ImportCommentsOptions{SiteID: site.ID, Comments: []calmlens.CommentImportLine{line}})
+	result, err := c.Projects.ImportComments(ctx, calmlens.ImportCommentsOptions{Comments: []calmlens.CommentImportLine{line}})
 	if err != nil || result.Imported != 1 {
 		t.Fatalf("import with 4 attachments: %+v %v", result, err)
 	}
 
-	comments, err := c.Comments.List(ctx, calmlens.ListCommentsOptions{SiteID: site.ID})
+	comments, err := c.Comments.List(ctx, calmlens.ListCommentsOptions{})
 	if err != nil || len(comments.Items) != 1 || comments.Items[0].Attachments == nil || len(comments.Items[0].Attachments) != 0 {
 		t.Fatalf("listed comment attachments: %+v %v", comments, err)
 	}
@@ -2461,18 +2318,18 @@ func TestMockCommentAttachmentsSettingAndImportValidation(t *testing.T) {
 	tooMany := line
 	tooMany.ID = "c2"
 	tooMany.Attachments = append(slices.Clone(line.Attachments), calmlens.CommentImportAttachment{URL: "https://example.com/5.png"})
-	_, err = c.Sites.ImportComments(ctx, calmlens.ImportCommentsOptions{SiteID: site.ID, Comments: []calmlens.CommentImportLine{tooMany}})
+	_, err = c.Projects.ImportComments(ctx, calmlens.ImportCommentsOptions{Comments: []calmlens.CommentImportLine{tooMany}})
 	expectValidation("too many attachments", err, "validation/too-big", "comments.0.attachments")
 
 	badScheme := line
 	badScheme.ID = "c3"
 	badScheme.Attachments = []calmlens.CommentImportAttachment{{URL: "ftp://example.com/1.png"}}
-	_, err = c.Sites.ImportComments(ctx, calmlens.ImportCommentsOptions{SiteID: site.ID, Comments: []calmlens.CommentImportLine{badScheme}})
+	_, err = c.Projects.ImportComments(ctx, calmlens.ImportCommentsOptions{Comments: []calmlens.CommentImportLine{badScheme}})
 	expectValidation("non-http attachment url", err, "validation/invalid-format", "comments.0.attachments.0.url")
 
 	_, err = c.Request(ctx, calmlens.RequestOptions{
 		Method: "POST",
-		Path:   "/sites/" + site.ID + "/comment-imports",
+		Path:   "/projects/" + project.ProjectID + "/comment-imports",
 		Body: map[string]any{
 			"comments": []any{map[string]any{
 				"id":          "c4",
@@ -2488,7 +2345,7 @@ func TestMockCommentAttachmentsSettingAndImportValidation(t *testing.T) {
 
 	_, err = c.Request(ctx, calmlens.RequestOptions{
 		Method: "POST",
-		Path:   "/sites/" + site.ID + "/comment-imports",
+		Path:   "/projects/" + project.ProjectID + "/comment-imports",
 		Body: map[string]any{
 			"comments": []any{map[string]any{
 				"id":          "c5",

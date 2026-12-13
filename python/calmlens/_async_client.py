@@ -113,17 +113,17 @@ class AsyncAssets:
     def __init__(self, sync: _client.Assets):
         self._sync = sync
 
-    async def search(self, *, query: str, page_size: int = _UNSET, mode: SearchMode = _UNSET, site_id: str = _UNSET, uploader_id: str = _UNSET, options: RequestOptions | None = None) -> AssetSearchResponse:
+    async def search(self, *, query: str, page_size: int = _UNSET, mode: SearchMode = _UNSET, uploader_id: str = _UNSET, options: RequestOptions | None = None) -> AssetSearchResponse:
         """Like :meth:`calmlens.client.Assets.search`, awaitable."""
-        return await _run(lambda: self._sync.search(query=query, page_size=page_size, mode=mode, site_id=site_id, uploader_id=uploader_id, options=options))
+        return await _run(lambda: self._sync.search(query=query, page_size=page_size, mode=mode, uploader_id=uploader_id, options=options))
 
-    async def list(self, *, cursor: str = _UNSET, page_size: int = _UNSET, sort: str = _UNSET, filter: str = _UNSET, site_id: str = _UNSET, uploader_id: str = _UNSET, trashed: bool = _UNSET, options: RequestOptions | None = None) -> AssetPage:
+    async def list(self, *, cursor: str = _UNSET, page_size: int = _UNSET, sort: str = _UNSET, filter: str = _UNSET, uploader_id: str = _UNSET, trashed: bool = _UNSET, options: RequestOptions | None = None) -> AssetPage:
         """Like :meth:`calmlens.client.Assets.list`, awaitable."""
-        return await _run(lambda: self._sync.list(cursor=cursor, page_size=page_size, sort=sort, filter=filter, site_id=site_id, uploader_id=uploader_id, trashed=trashed, options=options))
+        return await _run(lambda: self._sync.list(cursor=cursor, page_size=page_size, sort=sort, filter=filter, uploader_id=uploader_id, trashed=trashed, options=options))
 
-    def iter(self, *, page_size: int = _UNSET, sort: str = _UNSET, filter: str = _UNSET, site_id: str = _UNSET, uploader_id: str = _UNSET, options: RequestOptions | None = None) -> AsyncIterator[Asset]:
+    def iter(self, *, page_size: int = _UNSET, sort: str = _UNSET, filter: str = _UNSET, uploader_id: str = _UNSET, options: RequestOptions | None = None) -> AsyncIterator[Asset]:
         """Like :meth:`calmlens.client.Assets.iter`, for ``async for``."""
-        return _aiter(lambda: self._sync.iter(page_size=page_size, sort=sort, filter=filter, site_id=site_id, uploader_id=uploader_id, options=options))
+        return _aiter(lambda: self._sync.iter(page_size=page_size, sort=sort, filter=filter, uploader_id=uploader_id, options=options))
 
     async def retrieve(self, *, asset_id: str, wait_for: Literal["decision"] = _UNSET, wait_timeout: int = _UNSET, include_trashed: bool = _UNSET, options: RequestOptions | None = None) -> Asset:
         """Like :meth:`calmlens.client.Assets.retrieve`, awaitable."""
@@ -145,9 +145,9 @@ class AsyncAssets:
         """Like :meth:`calmlens.client.Assets.list_children`, awaitable."""
         return await _run(lambda: self._sync.list_children(asset_id=asset_id, cursor=cursor, page_size=page_size, sort=sort, options=options))
 
-    async def find_similar(self, *, asset_id: str, mode: SimilarAssetsMode = _UNSET, site_id: str = _UNSET, page_size: int = _UNSET, options: RequestOptions | None = None) -> SimilarAssets:
+    async def find_similar(self, *, asset_id: str, mode: SimilarAssetsMode = _UNSET, page_size: int = _UNSET, options: RequestOptions | None = None) -> SimilarAssets:
         """Like :meth:`calmlens.client.Assets.find_similar`, awaitable."""
-        return await _run(lambda: self._sync.find_similar(asset_id=asset_id, mode=mode, site_id=site_id, page_size=page_size, options=options))
+        return await _run(lambda: self._sync.find_similar(asset_id=asset_id, mode=mode, page_size=page_size, options=options))
 
     def iter_children(self, *, asset_id: str, page_size: int = _UNSET, sort: str = _UNSET, options: RequestOptions | None = None) -> AsyncIterator[Asset]:
         """Like :meth:`calmlens.client.Assets.iter_children`, for ``async for``."""
@@ -169,13 +169,13 @@ class AsyncAssets:
         """Like :meth:`calmlens.client.Assets.iter_timeline`, for ``async for``."""
         return _aiter(lambda: self._sync.iter_timeline(asset_id=asset_id, page_size=page_size, options=options))
 
-    async def create(self, *, name: str, content: Content = _UNSET, part: Content = _UNSET, url: str = _UNSET, type: Literal["bundle"] = _UNSET, processing_options: ProcessingParams = _UNSET, visibility: Visibility = _UNSET, metadata: List[MetadataItemParams] = _UNSET, tags: List[str] = _UNSET, author_id: str = _UNSET, context: ModerationContextParams = _UNSET, external_id: str = _UNSET, external_url: str = _UNSET, folder_id: str | None = _UNSET, uploader_id: str = _UNSET, site_id: str = _UNSET, total_size_in_bytes: int = _UNSET, overwrite: bool = _UNSET, parent_id: str | None = _UNSET, options: RequestOptions | None = None) -> Asset:
+    async def create(self, *, name: str, content: Content = _UNSET, part: Content = _UNSET, url: str = _UNSET, type: Literal["bundle"] = _UNSET, processing_options: ProcessingParams = _UNSET, visibility: Visibility = _UNSET, metadata: List[MetadataItemParams] = _UNSET, tags: List[str] = _UNSET, author_id: str = _UNSET, context: ModerationContextParams = _UNSET, external_id: str = _UNSET, external_url: str = _UNSET, folder_id: str | None = _UNSET, uploader_id: str = _UNSET, total_size_in_bytes: int = _UNSET, overwrite: bool = _UNSET, parent_id: str | None = _UNSET, options: RequestOptions | None = None) -> Asset:
         """Like :meth:`calmlens.client.Assets.create`, awaitable."""
-        return await _run(lambda: self._sync.create(name=name, content=content, part=part, url=url, type=type, processing_options=processing_options, visibility=visibility, metadata=metadata, tags=tags, author_id=author_id, context=context, external_id=external_id, external_url=external_url, folder_id=folder_id, uploader_id=uploader_id, site_id=site_id, total_size_in_bytes=total_size_in_bytes, overwrite=overwrite, parent_id=parent_id, options=options))
+        return await _run(lambda: self._sync.create(name=name, content=content, part=part, url=url, type=type, processing_options=processing_options, visibility=visibility, metadata=metadata, tags=tags, author_id=author_id, context=context, external_id=external_id, external_url=external_url, folder_id=folder_id, uploader_id=uploader_id, total_size_in_bytes=total_size_in_bytes, overwrite=overwrite, parent_id=parent_id, options=options))
 
-    async def classify(self, *, name: str = _UNSET, content: Content = _UNSET, part: Content = _UNSET, url: str = _UNSET, processing_options: ProcessingParams = _UNSET, visibility: Visibility = _UNSET, metadata: List[MetadataItemParams] = _UNSET, tags: List[str] = _UNSET, author_id: str = _UNSET, context: ModerationContextParams = _UNSET, external_id: str = _UNSET, external_url: str = _UNSET, folder_id: str | None = _UNSET, uploader_id: str = _UNSET, site_id: str = _UNSET, total_size_in_bytes: int = _UNSET, overwrite: bool = _UNSET, parent_id: str | None = _UNSET, options: RequestOptions | None = None) -> Asset:
+    async def classify(self, *, name: str = _UNSET, content: Content = _UNSET, part: Content = _UNSET, url: str = _UNSET, processing_options: ProcessingParams = _UNSET, visibility: Visibility = _UNSET, metadata: List[MetadataItemParams] = _UNSET, tags: List[str] = _UNSET, author_id: str = _UNSET, context: ModerationContextParams = _UNSET, external_id: str = _UNSET, external_url: str = _UNSET, folder_id: str | None = _UNSET, uploader_id: str = _UNSET, total_size_in_bytes: int = _UNSET, overwrite: bool = _UNSET, parent_id: str | None = _UNSET, options: RequestOptions | None = None) -> Asset:
         """Like :meth:`calmlens.client.Assets.classify`, awaitable."""
-        return await _run(lambda: self._sync.classify(name=name, content=content, part=part, url=url, processing_options=processing_options, visibility=visibility, metadata=metadata, tags=tags, author_id=author_id, context=context, external_id=external_id, external_url=external_url, folder_id=folder_id, uploader_id=uploader_id, site_id=site_id, total_size_in_bytes=total_size_in_bytes, overwrite=overwrite, parent_id=parent_id, options=options))
+        return await _run(lambda: self._sync.classify(name=name, content=content, part=part, url=url, processing_options=processing_options, visibility=visibility, metadata=metadata, tags=tags, author_id=author_id, context=context, external_id=external_id, external_url=external_url, folder_id=folder_id, uploader_id=uploader_id, total_size_in_bytes=total_size_in_bytes, overwrite=overwrite, parent_id=parent_id, options=options))
 
     async def upload_part(self, *, asset_id: str, part: PartContent = _UNSET, wait: bool = _UNSET, options: RequestOptions | None = None) -> Asset:
         """Like :meth:`calmlens.client.Assets.upload_part`, awaitable."""
@@ -198,10 +198,10 @@ class AsyncAssets:
         """Like :meth:`calmlens.client.Assets.complete_bundle`, awaitable."""
         return await _run(lambda: self._sync.complete_bundle(asset_id=asset_id, options=options))
 
-    async def create_bundle(self, *, name: str, parts: List[BundlePartParams], processing_options: ProcessingParams = _UNSET, visibility: Visibility = _UNSET, metadata: List[MetadataItemParams] = _UNSET, tags: List[str] = _UNSET, author_id: str = _UNSET, context: ModerationContextParams = _UNSET, external_id: str = _UNSET, external_url: str = _UNSET, folder_id: str | None = _UNSET, uploader_id: str = _UNSET, site_id: str = _UNSET, options: RequestOptions | None = None) -> Asset:
+    async def create_bundle(self, *, name: str, parts: List[BundlePartParams], processing_options: ProcessingParams = _UNSET, visibility: Visibility = _UNSET, metadata: List[MetadataItemParams] = _UNSET, tags: List[str] = _UNSET, author_id: str = _UNSET, context: ModerationContextParams = _UNSET, external_id: str = _UNSET, external_url: str = _UNSET, folder_id: str | None = _UNSET, uploader_id: str = _UNSET, options: RequestOptions | None = None) -> Asset:
         """Like :meth:`calmlens.client.Assets.create_bundle`, awaitable. Cancelling it stops before
         the next step, leaving the bundle open until it expires."""
-        return await _run(lambda: self._sync.create_bundle(name=name, parts=parts, processing_options=processing_options, visibility=visibility, metadata=metadata, tags=tags, author_id=author_id, context=context, external_id=external_id, external_url=external_url, folder_id=folder_id, uploader_id=uploader_id, site_id=site_id, options=options))
+        return await _run(lambda: self._sync.create_bundle(name=name, parts=parts, processing_options=processing_options, visibility=visibility, metadata=metadata, tags=tags, author_id=author_id, context=context, external_id=external_id, external_url=external_url, folder_id=folder_id, uploader_id=uploader_id, options=options))
 
     async def decide(self, *, asset_id: str, decision: Literal["allowed", "limited", "age-restricted", "blocked", "purged"], note: str, categories: List[ModerationCategory] = _UNSET, confirm_purge: Literal[True] = _UNSET, options: RequestOptions | None = None) -> Asset:
         """Like :meth:`calmlens.client.Assets.decide`, awaitable."""
@@ -274,9 +274,9 @@ class AsyncAuthors:
     def __init__(self, sync: _client.Authors):
         self._sync = sync
 
-    async def list(self, *, cursor: str = _UNSET, page_size: int = _UNSET, status: AuthorStatus = _UNSET, sort: str = _UNSET, site_id: str = _UNSET, external_id: str = _UNSET, email: str = _UNSET, options: RequestOptions | None = None) -> AuthorPage:
+    async def list(self, *, cursor: str = _UNSET, page_size: int = _UNSET, status: AuthorStatus = _UNSET, sort: str = _UNSET, external_id: str = _UNSET, email: str = _UNSET, options: RequestOptions | None = None) -> AuthorPage:
         """Like :meth:`calmlens.client.Authors.list`, awaitable."""
-        return await _run(lambda: self._sync.list(cursor=cursor, page_size=page_size, status=status, sort=sort, site_id=site_id, external_id=external_id, email=email, options=options))
+        return await _run(lambda: self._sync.list(cursor=cursor, page_size=page_size, status=status, sort=sort, external_id=external_id, email=email, options=options))
 
     async def retrieve(self, *, author_id: str, options: RequestOptions | None = None) -> Author:
         """Like :meth:`calmlens.client.Authors.retrieve`, awaitable."""
@@ -375,60 +375,32 @@ class AsyncCommenterTokens:
     def __init__(self, sync: _client.CommenterTokens):
         self._sync = sync
 
-    def sign(self, *, site_id: str = _UNSET, user: CommenterTokenUser = _UNSET, expires_in_seconds: int = _UNSET, options: RequestOptions | None = None) -> SignedCommenterToken:
+    def sign(self, *, user: CommenterTokenUser = _UNSET, expires_in_seconds: int = _UNSET, options: RequestOptions | None = None) -> SignedCommenterToken:
         """:meth:`calmlens.client.CommenterTokens.sign`; it sends nothing, so it isn't awaited."""
-        return self._sync.sign(site_id=site_id, user=user, expires_in_seconds=expires_in_seconds, options=options)
+        return self._sync.sign(user=user, expires_in_seconds=expires_in_seconds, options=options)
 
 
-class AsyncSites:
-    """``client.sites`` of :class:`AsyncCalmLensServerClient`: :class:`calmlens.client.Sites`, awaitable."""
+class AsyncProjects:
+    """``client.projects`` of :class:`AsyncCalmLensServerClient`: :class:`calmlens.client.Projects`, awaitable."""
 
-    def __init__(self, sync: _client.Sites):
+    def __init__(self, sync: _client.Projects):
         self._sync = sync
 
-    async def list(self, *, cursor: str = _UNSET, page_size: int = _UNSET, options: RequestOptions | None = None) -> SitePage:
-        """Like :meth:`calmlens.client.Sites.list`, awaitable."""
-        return await _run(lambda: self._sync.list(cursor=cursor, page_size=page_size, options=options))
+    async def get_platform_settings(self, *, options: RequestOptions | None = None) -> ProjectPlatformSettings:
+        """Like :meth:`calmlens.client.Projects.get_platform_settings`, awaitable."""
+        return await _run(lambda: self._sync.get_platform_settings( options=options))
 
-    def iter(self, *, page_size: int = _UNSET, options: RequestOptions | None = None) -> AsyncIterator[Site]:
-        """Like :meth:`calmlens.client.Sites.iter`, for ``async for``."""
-        return _aiter(lambda: self._sync.iter(page_size=page_size, options=options))
+    async def update_platform_settings(self, *, origins: List[str] = _UNSET, default_folder_id: str | None = _UNSET, human_check: HumanCheckMode = _UNSET, native_apps: bool = _UNSET, comments: CommentSettingsParams = _UNSET, theme: SiteThemeParams = _UNSET, revision: int = _UNSET, options: RequestOptions | None = None) -> ProjectPlatformSettings:
+        """Like :meth:`calmlens.client.Projects.update_platform_settings`, awaitable."""
+        return await _run(lambda: self._sync.update_platform_settings( origins=origins, default_folder_id=default_folder_id, human_check=human_check, native_apps=native_apps, comments=comments, theme=theme, revision=revision, options=options))
 
-    async def create(self, *, name: str, origins: List[str], default_folder_id: str | None = _UNSET, human_check: HumanCheckMode = _UNSET, native_apps: bool = _UNSET, comments: CommentSettingsParams = _UNSET, theme: SiteThemeParams = _UNSET, options: RequestOptions | None = None) -> Site:
-        """Like :meth:`calmlens.client.Sites.create`, awaitable."""
-        return await _run(lambda: self._sync.create(name=name, origins=origins, default_folder_id=default_folder_id, human_check=human_check, native_apps=native_apps, comments=comments, theme=theme, options=options))
+    async def create_picker_token(self, *, expires_in_seconds: int = _UNSET, folder_id: str = _UNSET, accept: str = _UNSET, options: RequestOptions | None = None) -> PickerToken:
+        """Like :meth:`calmlens.client.Projects.create_picker_token`, awaitable."""
+        return await _run(lambda: self._sync.create_picker_token(expires_in_seconds=expires_in_seconds, folder_id=folder_id, accept=accept, options=options))
 
-    async def retrieve(self, *, site_id: str, options: RequestOptions | None = None) -> Site:
-        """Like :meth:`calmlens.client.Sites.retrieve`, awaitable."""
-        return await _run(lambda: self._sync.retrieve(site_id=site_id, options=options))
-
-    async def update(self, *, site_id: str, name: str = _UNSET, origins: List[str] = _UNSET, default_folder_id: str | None = _UNSET, human_check: HumanCheckMode = _UNSET, native_apps: bool = _UNSET, comments: CommentSettingsParams = _UNSET, theme: SiteThemeParams = _UNSET, revision: int = _UNSET, options: RequestOptions | None = None) -> Site:
-        """Like :meth:`calmlens.client.Sites.update`, awaitable."""
-        return await _run(lambda: self._sync.update(site_id=site_id, name=name, origins=origins, default_folder_id=default_folder_id, human_check=human_check, native_apps=native_apps, comments=comments, theme=theme, revision=revision, options=options))
-
-    async def delete(self, *, site_id: str, options: RequestOptions | None = None) -> None:
-        """Like :meth:`calmlens.client.Sites.delete`, awaitable."""
-        return await _run(lambda: self._sync.delete(site_id=site_id, options=options))
-
-    async def list_assets(self, *, site_id: str, cursor: str = _UNSET, page_size: int = _UNSET, sort: str = _UNSET, filter: str = _UNSET, uploader_id: str = _UNSET, trashed: bool = _UNSET, options: RequestOptions | None = None) -> AssetPage:
-        """Like :meth:`calmlens.client.Sites.list_assets`, awaitable."""
-        return await _run(lambda: self._sync.list_assets(site_id=site_id, cursor=cursor, page_size=page_size, sort=sort, filter=filter, uploader_id=uploader_id, trashed=trashed, options=options))
-
-    async def list_authors(self, *, site_id: str, cursor: str = _UNSET, page_size: int = _UNSET, status: AuthorStatus = _UNSET, sort: str = _UNSET, external_id: str = _UNSET, email: str = _UNSET, options: RequestOptions | None = None) -> AuthorPage:
-        """Like :meth:`calmlens.client.Sites.list_authors`, awaitable."""
-        return await _run(lambda: self._sync.list_authors(site_id=site_id, cursor=cursor, page_size=page_size, status=status, sort=sort, external_id=external_id, email=email, options=options))
-
-    async def list_uploaders(self, *, site_id: str, cursor: str = _UNSET, page_size: int = _UNSET, sort: str = _UNSET, options: RequestOptions | None = None) -> UploaderPage:
-        """Like :meth:`calmlens.client.Sites.list_uploaders`, awaitable."""
-        return await _run(lambda: self._sync.list_uploaders(site_id=site_id, cursor=cursor, page_size=page_size, sort=sort, options=options))
-
-    async def create_picker_token(self, *, site_id: str, expires_in_seconds: int = _UNSET, folder_id: str = _UNSET, accept: str = _UNSET, options: RequestOptions | None = None) -> PickerToken:
-        """Like :meth:`calmlens.client.Sites.create_picker_token`, awaitable."""
-        return await _run(lambda: self._sync.create_picker_token(site_id=site_id, expires_in_seconds=expires_in_seconds, folder_id=folder_id, accept=accept, options=options))
-
-    async def import_comments(self, *, site_id: str, comments: List[CommentImportLineParams], classify: bool = _UNSET, update: bool = _UNSET, options: RequestOptions | None = None) -> CommentImportResult:
-        """Like :meth:`calmlens.client.Sites.import_comments`, awaitable."""
-        return await _run(lambda: self._sync.import_comments(site_id=site_id, comments=comments, classify=classify, update=update, options=options))
+    async def import_comments(self, *, comments: List[CommentImportLineParams], classify: bool = _UNSET, update: bool = _UNSET, options: RequestOptions | None = None) -> CommentImportResult:
+        """Like :meth:`calmlens.client.Projects.import_comments`, awaitable."""
+        return await _run(lambda: self._sync.import_comments(comments=comments, classify=classify, update=update, options=options))
 
 
 class AsyncDomains:
@@ -437,25 +409,25 @@ class AsyncDomains:
     def __init__(self, sync: _client.Domains):
         self._sync = sync
 
-    async def list(self, *, cursor: str = _UNSET, page_size: int = _UNSET, site_id: str = _UNSET, options: RequestOptions | None = None) -> CustomDomainPage:
+    async def list(self, *, cursor: str = _UNSET, page_size: int = _UNSET, options: RequestOptions | None = None) -> CustomDomainPage:
         """Like :meth:`calmlens.client.Domains.list`, awaitable."""
-        return await _run(lambda: self._sync.list(cursor=cursor, page_size=page_size, site_id=site_id, options=options))
+        return await _run(lambda: self._sync.list(cursor=cursor, page_size=page_size, options=options))
 
-    def iter(self, *, page_size: int = _UNSET, site_id: str = _UNSET, options: RequestOptions | None = None) -> AsyncIterator[CustomDomain]:
+    def iter(self, *, page_size: int = _UNSET, options: RequestOptions | None = None) -> AsyncIterator[CustomDomain]:
         """Like :meth:`calmlens.client.Domains.iter`, for ``async for``."""
-        return _aiter(lambda: self._sync.iter(page_size=page_size, site_id=site_id, options=options))
+        return _aiter(lambda: self._sync.iter(page_size=page_size, options=options))
 
-    async def create(self, *, hostname: str, site_id: str | None = _UNSET, cloudinary_paths: bool = _UNSET, options: RequestOptions | None = None) -> CustomDomain:
+    async def create(self, *, hostname: str, cloudinary_paths: bool = _UNSET, options: RequestOptions | None = None) -> CustomDomain:
         """Like :meth:`calmlens.client.Domains.create`, awaitable."""
-        return await _run(lambda: self._sync.create(hostname=hostname, site_id=site_id, cloudinary_paths=cloudinary_paths, options=options))
+        return await _run(lambda: self._sync.create(hostname=hostname, cloudinary_paths=cloudinary_paths, options=options))
 
     async def retrieve(self, *, domain_id: str, options: RequestOptions | None = None) -> CustomDomain:
         """Like :meth:`calmlens.client.Domains.retrieve`, awaitable."""
         return await _run(lambda: self._sync.retrieve(domain_id=domain_id, options=options))
 
-    async def update(self, *, domain_id: str, site_id: str | None = _UNSET, cloudinary_paths: bool = _UNSET, options: RequestOptions | None = None) -> CustomDomain:
+    async def update(self, *, domain_id: str, cloudinary_paths: bool = _UNSET, options: RequestOptions | None = None) -> CustomDomain:
         """Like :meth:`calmlens.client.Domains.update`, awaitable."""
-        return await _run(lambda: self._sync.update(domain_id=domain_id, site_id=site_id, cloudinary_paths=cloudinary_paths, options=options))
+        return await _run(lambda: self._sync.update(domain_id=domain_id, cloudinary_paths=cloudinary_paths, options=options))
 
     async def delete(self, *, domain_id: str, options: RequestOptions | None = None) -> None:
         """Like :meth:`calmlens.client.Domains.delete`, awaitable."""
@@ -468,13 +440,13 @@ class AsyncCommentThreads:
     def __init__(self, sync: _client.CommentThreads):
         self._sync = sync
 
-    async def list(self, *, site_id: str, cursor: str = _UNSET, page_size: int = _UNSET, status: CommentThreadStatus = _UNSET, key: str = _UNSET, options: RequestOptions | None = None) -> CommentThreadPage:
+    async def list(self, *, cursor: str = _UNSET, page_size: int = _UNSET, status: CommentThreadStatus = _UNSET, key: str = _UNSET, namespace: str = _UNSET, options: RequestOptions | None = None) -> CommentThreadPage:
         """Like :meth:`calmlens.client.CommentThreads.list`, awaitable."""
-        return await _run(lambda: self._sync.list(site_id=site_id, cursor=cursor, page_size=page_size, status=status, key=key, options=options))
+        return await _run(lambda: self._sync.list(cursor=cursor, page_size=page_size, status=status, key=key, namespace=namespace, options=options))
 
-    def iter(self, *, site_id: str, page_size: int = _UNSET, status: CommentThreadStatus = _UNSET, key: str = _UNSET, options: RequestOptions | None = None) -> AsyncIterator[CommentThread]:
+    def iter(self, *, page_size: int = _UNSET, status: CommentThreadStatus = _UNSET, key: str = _UNSET, namespace: str = _UNSET, options: RequestOptions | None = None) -> AsyncIterator[CommentThread]:
         """Like :meth:`calmlens.client.CommentThreads.iter`, for ``async for``."""
-        return _aiter(lambda: self._sync.iter(site_id=site_id, page_size=page_size, status=status, key=key, options=options))
+        return _aiter(lambda: self._sync.iter(page_size=page_size, status=status, key=key, namespace=namespace, options=options))
 
     async def retrieve(self, *, thread_id: str, options: RequestOptions | None = None) -> CommentThread:
         """Like :meth:`calmlens.client.CommentThreads.retrieve`, awaitable."""
@@ -491,13 +463,13 @@ class AsyncComments:
     def __init__(self, sync: _client.Comments):
         self._sync = sync
 
-    async def list(self, *, site_id: str, cursor: str = _UNSET, page_size: int = _UNSET, thread_id: str = _UNSET, author_id: str = _UNSET, status: CommentStatus = _UNSET, options: RequestOptions | None = None) -> CommentPage:
+    async def list(self, *, cursor: str = _UNSET, page_size: int = _UNSET, thread_id: str = _UNSET, author_id: str = _UNSET, status: CommentStatus = _UNSET, options: RequestOptions | None = None) -> CommentPage:
         """Like :meth:`calmlens.client.Comments.list`, awaitable."""
-        return await _run(lambda: self._sync.list(site_id=site_id, cursor=cursor, page_size=page_size, thread_id=thread_id, author_id=author_id, status=status, options=options))
+        return await _run(lambda: self._sync.list(cursor=cursor, page_size=page_size, thread_id=thread_id, author_id=author_id, status=status, options=options))
 
-    def iter(self, *, site_id: str, page_size: int = _UNSET, thread_id: str = _UNSET, author_id: str = _UNSET, status: CommentStatus = _UNSET, options: RequestOptions | None = None) -> AsyncIterator[Comment]:
+    def iter(self, *, page_size: int = _UNSET, thread_id: str = _UNSET, author_id: str = _UNSET, status: CommentStatus = _UNSET, options: RequestOptions | None = None) -> AsyncIterator[Comment]:
         """Like :meth:`calmlens.client.Comments.iter`, for ``async for``."""
-        return _aiter(lambda: self._sync.iter(site_id=site_id, page_size=page_size, thread_id=thread_id, author_id=author_id, status=status, options=options))
+        return _aiter(lambda: self._sync.iter(page_size=page_size, thread_id=thread_id, author_id=author_id, status=status, options=options))
 
     async def retrieve(self, *, comment_id: str, options: RequestOptions | None = None) -> Comment:
         """Like :meth:`calmlens.client.Comments.retrieve`, awaitable."""
@@ -596,13 +568,13 @@ class AsyncUploaders:
     def __init__(self, sync: _client.Uploaders):
         self._sync = sync
 
-    async def list(self, *, cursor: str = _UNSET, page_size: int = _UNSET, sort: str = _UNSET, site_id: str = _UNSET, options: RequestOptions | None = None) -> UploaderPage:
+    async def list(self, *, cursor: str = _UNSET, page_size: int = _UNSET, sort: str = _UNSET, options: RequestOptions | None = None) -> UploaderPage:
         """Like :meth:`calmlens.client.Uploaders.list`, awaitable."""
-        return await _run(lambda: self._sync.list(cursor=cursor, page_size=page_size, sort=sort, site_id=site_id, options=options))
+        return await _run(lambda: self._sync.list(cursor=cursor, page_size=page_size, sort=sort, options=options))
 
-    def iter(self, *, page_size: int = _UNSET, sort: str = _UNSET, site_id: str = _UNSET, options: RequestOptions | None = None) -> AsyncIterator[Uploader]:
+    def iter(self, *, page_size: int = _UNSET, sort: str = _UNSET, options: RequestOptions | None = None) -> AsyncIterator[Uploader]:
         """Like :meth:`calmlens.client.Uploaders.iter`, for ``async for``."""
-        return _aiter(lambda: self._sync.iter(page_size=page_size, sort=sort, site_id=site_id, options=options))
+        return _aiter(lambda: self._sync.iter(page_size=page_size, sort=sort, options=options))
 
     async def ensure(self, *, uploaders: List[UploaderDefinition], options: RequestOptions | None = None) -> EnsureUploadersResponse:
         """Like :meth:`calmlens.client.Uploaders.ensure`, awaitable."""
@@ -657,9 +629,9 @@ class AsyncText:
     def __init__(self, sync: _client.Text):
         self._sync = sync
 
-    async def classify(self, *, text: str = _UNSET, name: str = _UNSET, processing_options: ProcessingParams = _UNSET, visibility: Visibility = _UNSET, metadata: List[MetadataItemParams] = _UNSET, tags: List[str] = _UNSET, author_id: str = _UNSET, context: ModerationContextParams = _UNSET, external_id: str = _UNSET, external_url: str = _UNSET, folder_id: str | None = _UNSET, uploader_id: str = _UNSET, site_id: str = _UNSET, overwrite: bool = _UNSET, parent_id: str | None = _UNSET, options: RequestOptions | None = None) -> Asset:
+    async def classify(self, *, text: str = _UNSET, name: str = _UNSET, processing_options: ProcessingParams = _UNSET, visibility: Visibility = _UNSET, metadata: List[MetadataItemParams] = _UNSET, tags: List[str] = _UNSET, author_id: str = _UNSET, context: ModerationContextParams = _UNSET, external_id: str = _UNSET, external_url: str = _UNSET, folder_id: str | None = _UNSET, uploader_id: str = _UNSET, overwrite: bool = _UNSET, parent_id: str | None = _UNSET, options: RequestOptions | None = None) -> Asset:
         """Like :meth:`calmlens.client.Text.classify`, awaitable."""
-        return await _run(lambda: self._sync.classify(text=text, name=name, processing_options=processing_options, visibility=visibility, metadata=metadata, tags=tags, author_id=author_id, context=context, external_id=external_id, external_url=external_url, folder_id=folder_id, uploader_id=uploader_id, site_id=site_id, overwrite=overwrite, parent_id=parent_id, options=options))
+        return await _run(lambda: self._sync.classify(text=text, name=name, processing_options=processing_options, visibility=visibility, metadata=metadata, tags=tags, author_id=author_id, context=context, external_id=external_id, external_url=external_url, folder_id=folder_id, uploader_id=uploader_id, overwrite=overwrite, parent_id=parent_id, options=options))
 
 
 class AsyncEvents:
@@ -756,7 +728,7 @@ class AsyncCalmLensServerClient:
         self.assets, self.folders = AsyncAssets(sync.assets), AsyncFolders(sync.folders)
         self.hash_lists, self.upload_tokens = AsyncHashLists(sync.hash_lists), AsyncUploadTokens(sync.upload_tokens)
         self.authors = AsyncAuthors(sync.authors)
-        self.commenter_tokens, self.sites = AsyncCommenterTokens(sync.commenter_tokens), AsyncSites(sync.sites)
+        self.commenter_tokens, self.projects = AsyncCommenterTokens(sync.commenter_tokens), AsyncProjects(sync.projects)
         self.domains = AsyncDomains(sync.domains)
         self.comment_threads = AsyncCommentThreads(sync.comment_threads)
         self.comments = AsyncComments(sync.comments)

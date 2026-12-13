@@ -1,8 +1,8 @@
 //! Custom domains in the in-memory API, as the API keeps them (CustomDomains.ts). The mock has no
 //! edge provider: a new domain waits for its DNS record (`pending-dns`) and is never checked, so
-//! it stays there. Deleting a site leaves its domains alone, as the API does.
-use super::comments::{is_id, reject_unknown_keys};
-use super::{fail, query_validation, unknown_route, validation, Backend, IssueCode, Outcome};
+//! it stays there.
+use super::comments::reject_unknown_keys;
+use super::{fail, unknown_route, validation, Backend, IssueCode, Outcome};
 use crate::error::ErrorCode;
 use regex_lite::Regex;
 use serde_json::{json, Map, Value};
@@ -18,8 +18,8 @@ const CALMLENS_DOMAIN: &str = "calmlens.com";
 /// What every domain's CNAME record points to (CustomDomains.ts, `customDomainCnameTarget`).
 const CNAME_TARGET: &str = "domains.calmlens.com";
 
-const DOMAIN_CREATE_KEYS: [&str; 3] = ["hostname", "siteId", "cloudinaryPaths"];
-const DOMAIN_UPDATE_KEYS: [&str; 2] = ["siteId", "cloudinaryPaths"];
+const DOMAIN_CREATE_KEYS: [&str; 2] = ["hostname", "cloudinaryPaths"];
+const DOMAIN_UPDATE_KEYS: [&str; 1] = ["cloudinaryPaths"];
 
 /// The mock's custom domains, oldest first.
 #[derive(Default)]
@@ -56,16 +56,6 @@ fn check_hostname(value: Option<&Value>) -> Outcome<String> {
     Ok(hostname)
 }
 
-/// A body's `siteId`: a site ID, or `null` for the project as a whole; `None` when left out.
-fn check_site_id(value: Option<&Value>) -> Outcome<Option<Value>> {
-    match value {
-        None => Ok(None),
-        Some(Value::Null) => Ok(Some(Value::Null)),
-        Some(Value::String(id)) if is_id(id, "site") => Ok(Some(id.as_str().into())),
-        Some(Value::String(_)) => Err(validation(IssueCode::InvalidFormat, "siteId", value)),
-        Some(_) => Err(validation(IssueCode::InvalidType, "siteId", value)),
-    }
-}
 
 /// A body's `cloudinaryPaths`: a boolean; `None` when left out.
 fn check_cloudinary_paths(value: Option<&Value>) -> Outcome<Option<bool>> {
@@ -86,40 +76,27 @@ impl Backend {
             .ok_or_else(|| fail(ErrorCode::CustomDomainNotFound, "Custom domain not found"))
     }
 
-    /// `GET /projects/:projectId/domains`: newest first, or only a site's with `siteId`.
+    /// `GET /projects/:projectId/domains`: newest first.
     pub(super) fn list_domains(&self, q: &HashMap<String, String>) -> Outcome<Value> {
-        let size = Self::cursor_page_size(q, &["siteId"])?;
-        let site_id = q.get("siteId");
-        if let Some(site_id) = site_id.filter(|site_id| !is_id(site_id, "site")) {
-            return Err(query_validation(
-                IssueCode::InvalidFormat,
-                "siteId",
-                Some(site_id),
-            ));
-        }
+        let size = Self::cursor_page_size(q, &[])?;
         let project = self.options.project_id.as_str();
         let domains = self
             .domains
             .domains
             .iter()
             .filter(|domain| domain["projectId"] == project)
-            .filter(|domain| site_id.is_none_or(|site_id| domain["siteId"] == site_id.as_str()))
             .collect();
-        let scope = format!("domains:{project}:{}", site_id.map_or("", String::as_str));
+        let scope = format!("domains:{project}");
         self.newest_first_page(domains, q, &scope, size, |_, domain| domain.clone())
     }
 
-    /// `POST /projects/:projectId/domains`: the site must be the project's, the 11th domain is
+    /// `POST /projects/:projectId/domains`: the project must be the project's, the 11th domain is
     /// `custom-domain/limit-reached` and a hostname already added is
     /// `custom-domain/hostname-taken`.
     pub(super) fn create_domain(&mut self, body: Map<String, Value>, now: u64) -> Outcome<Value> {
         reject_unknown_keys(&body, "", &DOMAIN_CREATE_KEYS)?;
         let hostname = check_hostname(body.get("hostname"))?;
-        let site_id = check_site_id(body.get("siteId"))?.unwrap_or(Value::Null);
         let cloudinary_paths = check_cloudinary_paths(body.get("cloudinaryPaths"))?;
-        if let Some(site_id) = site_id.as_str() {
-            self.site_index(site_id)?;
-        }
         let project = self.options.project_id.clone();
         let count = self
             .domains
@@ -152,7 +129,6 @@ impl Backend {
         let domain = json!({
             "id": id,
             "projectId": project,
-            "siteId": site_id,
             "hostname": hostname,
             "status": "pending-dns",
             "verificationRecord": {
@@ -191,7 +167,7 @@ impl Backend {
         }
     }
 
-    /// `PATCH /domains/:domainId`: changes only what the body holds; `siteId: null` clears it.
+    /// `PATCH /domains/:domainId`: changes only what the body holds.
     fn update_domain(
         &mut self,
         domain_id: &str,
@@ -199,16 +175,9 @@ impl Backend {
         now: u64,
     ) -> Outcome<Value> {
         reject_unknown_keys(&body, "", &DOMAIN_UPDATE_KEYS)?;
-        let site_id = check_site_id(body.get("siteId"))?;
         let cloudinary_paths = check_cloudinary_paths(body.get("cloudinaryPaths"))?;
         let index = self.domain_index(domain_id)?;
-        if let Some(site_id) = site_id.as_ref().and_then(Value::as_str) {
-            self.site_index(site_id)?;
-        }
         let domain = &mut self.domains.domains[index];
-        if let Some(site_id) = site_id {
-            domain["siteId"] = site_id;
-        }
         if let Some(cloudinary_paths) = cloudinary_paths {
             domain["cloudinaryPaths"] = cloudinary_paths.into();
         }

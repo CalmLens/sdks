@@ -2905,39 +2905,6 @@
     }
   },
   {
-    "code": "site/not-found",
-    "status": 404,
-    "kind": "not-found",
-    "operation": "assets.retrieve",
-    "args": {
-      "assetId": "asset-1"
-    },
-    "response": {
-      "status": 404,
-      "headers": {
-        "content-type": "application/json",
-        "x-request-id": "req-site-not-found"
-      },
-      "body": {
-        "code": "site/not-found",
-        "message": "Site not found. Check the site ID in the portal.",
-        "requestId": "req-site-not-found",
-        "details": {
-          "reason": "site_not_found"
-        }
-      }
-    },
-    "expected": {
-      "code": "site/not-found",
-      "status": 404,
-      "requestId": "req-site-not-found",
-      "retryAfter": null,
-      "details": {
-        "reason": "site_not_found"
-      }
-    }
-  },
-  {
     "code": "human-check/required",
     "status": 403,
     "kind": "permission-denied",
@@ -2953,7 +2920,7 @@
       },
       "body": {
         "code": "human-check/required",
-        "message": "This site checks visitors are people before they comment or upload. Run the human check for `details.action`, exchange its token for a pass and retry with the pass.",
+        "message": "This project checks visitors are people before they comment or upload. Run the human check for `details.action`, exchange its token for a pass and retry with the pass.",
         "requestId": "req-human-check-required",
         "details": {
           "reason": "human_check_required"
@@ -3037,7 +3004,7 @@
     }
   },
   {
-    "code": "site/changed",
+    "code": "project/platform-settings-changed",
     "status": 409,
     "kind": "conflict",
     "operation": "assets.retrieve",
@@ -3048,24 +3015,24 @@
       "status": 409,
       "headers": {
         "content-type": "application/json",
-        "x-request-id": "req-site-changed"
+        "x-request-id": "req-project-platform-settings-changed"
       },
       "body": {
-        "code": "site/changed",
-        "message": "The site changed after you read it. Read it again and retry with its new `revision`.",
-        "requestId": "req-site-changed",
+        "code": "project/platform-settings-changed",
+        "message": "The platform settings changed after you read it. Read them again and retry with their new `revision`.",
+        "requestId": "req-project-platform-settings-changed",
         "details": {
-          "reason": "site_changed"
+          "reason": "project_platform_settings_changed"
         }
       }
     },
     "expected": {
-      "code": "site/changed",
+      "code": "project/platform-settings-changed",
       "status": 409,
-      "requestId": "req-site-changed",
+      "requestId": "req-project-platform-settings-changed",
       "retryAfter": null,
       "details": {
-        "reason": "site_changed"
+        "reason": "project_platform_settings_changed"
       }
     }
   },
@@ -3202,40 +3169,7 @@
     }
   },
   {
-    "code": "site/limit-reached",
-    "status": 409,
-    "kind": "conflict",
-    "operation": "assets.retrieve",
-    "args": {
-      "assetId": "asset-1"
-    },
-    "response": {
-      "status": 409,
-      "headers": {
-        "content-type": "application/json",
-        "x-request-id": "req-site-limit-reached"
-      },
-      "body": {
-        "code": "site/limit-reached",
-        "message": "This project has the most sites it can have. Delete one you no longer use.",
-        "requestId": "req-site-limit-reached",
-        "details": {
-          "reason": "site_limit_reached"
-        }
-      }
-    },
-    "expected": {
-      "code": "site/limit-reached",
-      "status": 409,
-      "requestId": "req-site-limit-reached",
-      "retryAfter": null,
-      "details": {
-        "reason": "site_limit_reached"
-      }
-    }
-  },
-  {
-    "code": "site/origin-not-allowed",
+    "code": "project/origin-not-allowed",
     "status": 403,
     "kind": "permission-denied",
     "operation": "assets.retrieve",
@@ -3246,24 +3180,24 @@
       "status": 403,
       "headers": {
         "content-type": "application/json",
-        "x-request-id": "req-site-origin-not-allowed"
+        "x-request-id": "req-project-origin-not-allowed"
       },
       "body": {
-        "code": "site/origin-not-allowed",
-        "message": "This page's origin isn't one of the site's origins, or the request came from an app and the site doesn't accept apps. Add the origin, or turn on native apps, in the site's settings.",
-        "requestId": "req-site-origin-not-allowed",
+        "code": "project/origin-not-allowed",
+        "message": "This page's origin isn't one of the project's origins, or the request came from an app and the project doesn't accept apps. Add the origin, or turn on native apps, in the project's settings.",
+        "requestId": "req-project-origin-not-allowed",
         "details": {
-          "reason": "site_origin_not_allowed"
+          "reason": "project_origin_not_allowed"
         }
       }
     },
     "expected": {
-      "code": "site/origin-not-allowed",
+      "code": "project/origin-not-allowed",
       "status": 403,
-      "requestId": "req-site-origin-not-allowed",
+      "requestId": "req-project-origin-not-allowed",
       "retryAfter": null,
       "details": {
-        "reason": "site_origin_not_allowed"
+        "reason": "project_origin_not_allowed"
       }
     }
   },
@@ -3283,7 +3217,7 @@
       },
       "body": {
         "code": "picker/token-required",
-        "message": "The media picker needs a picker token. Create one on your server with sites.createPickerToken and send it as `Authorization: Bearer <token>`.",
+        "message": "The media picker needs a picker token. Create one on your server with projects.createPickerToken and send it as `Authorization: Bearer <token>`.",
         "requestId": "req-picker-token-required",
         "details": {
           "reason": "picker_token_required"
@@ -3316,7 +3250,7 @@
       },
       "body": {
         "code": "picker/token-invalid",
-        "message": "The picker token isn't valid for this site, or the API key or member it acts for can no longer see these assets. Create a new one on your server.",
+        "message": "The picker token isn't valid for this project, or the API key or member it acts for can no longer see these assets. Create a new one on your server.",
         "requestId": "req-picker-token-invalid",
         "details": {
           "reason": "picker_token_invalid"
@@ -3416,7 +3350,7 @@
       },
       "body": {
         "code": "comments/disabled",
-        "message": "Comments are switched off for this site.",
+        "message": "Comments are switched off for this project.",
         "requestId": "req-comments-disabled",
         "details": {
           "reason": "comments_disabled"
@@ -3780,7 +3714,7 @@
       },
       "body": {
         "code": "commenter/token-invalid",
-        "message": "The commenter token isn't valid for this site. Sign it with an active API key of the site's project.",
+        "message": "The commenter token isn't valid for this project. Sign it with an active API key of the project.",
         "requestId": "req-commenter-token-invalid",
         "details": {
           "reason": "commenter_token_invalid"
@@ -3846,7 +3780,7 @@
       },
       "body": {
         "code": "commenter/erased",
-        "message": "This reader's profile on the site was deleted, so a silent sign-in doesn't bring it back. Sign them in when they ask to.",
+        "message": "This reader's profile on the project was deleted, so a silent sign-in doesn't bring it back. Sign them in when they ask to.",
         "requestId": "req-commenter-erased",
         "details": {
           "reason": "commenter_erased"
@@ -3879,7 +3813,7 @@
       },
       "body": {
         "code": "commenter/sign-in-disabled",
-        "message": "This site doesn't let readers sign in this way.",
+        "message": "This project doesn't let readers sign in this way.",
         "requestId": "req-commenter-sign-in-disabled",
         "details": {
           "reason": "commenter_sign_in_disabled"
@@ -3945,7 +3879,7 @@
       },
       "body": {
         "code": "commenter/restricted",
-        "message": "You can't comment on this site right now.",
+        "message": "You can't comment on this project right now.",
         "requestId": "req-commenter-restricted",
         "details": {
           "reason": "commenter_restricted"
@@ -3978,7 +3912,7 @@
       },
       "body": {
         "code": "commenter-avatar/uploads-disabled",
-        "message": "This site doesn't let readers upload a picture.",
+        "message": "This project doesn't let readers upload a picture.",
         "requestId": "req-commenter-avatar-uploads-disabled",
         "details": {
           "reason": "commenter_avatar_uploads_disabled"
@@ -4011,7 +3945,7 @@
       },
       "body": {
         "code": "comment-attachments/disabled",
-        "message": "This site doesn't let readers attach pictures or videos to comments.",
+        "message": "This project doesn't let readers attach pictures or videos to comments.",
         "requestId": "req-comment-attachments-disabled",
         "details": {
           "reason": "comment_attachments_disabled"
@@ -4044,7 +3978,7 @@
       },
       "body": {
         "code": "comment-attachments/not-found",
-        "message": "Those attachments weren't found. Use the `bundleId` Create Comment Attachments gave the signed-in reader on this site.",
+        "message": "Those attachments weren't found. Use the `bundleId` Create Comment Attachments gave the signed-in reader on this project.",
         "requestId": "req-comment-attachments-not-found",
         "details": {
           "reason": "comment_attachments_not_found"
@@ -4374,7 +4308,7 @@
       },
       "body": {
         "code": "policy/revision-conflict",
-        "message": "The policy changed. Retrieve it again and retry with its current revision.",
+        "message": "The policy changed. Retrieve them again and retry with their current revision.",
         "requestId": "req-policy-revision-conflict",
         "details": {
           "reason": "policy_revision_conflict"
@@ -4838,7 +4772,7 @@
       },
       "body": {
         "code": "uploader/origin-not-allowed",
-        "message": "This site isn't allowed to upload through this uploader.",
+        "message": "This project isn't allowed to upload through this uploader.",
         "requestId": "req-uploader-origin-not-allowed",
         "details": {
           "reason": "uploader_origin_not_allowed"
@@ -4904,7 +4838,7 @@
       },
       "body": {
         "code": "uploader/revision-conflict",
-        "message": "The uploader changed, or was created or deleted, since you read it. Retrieve it again and retry with its current revision.",
+        "message": "The uploader changed, or was created or deleted, since you read it. Retrieve them again and retry with their current revision.",
         "requestId": "req-uploader-revision-conflict",
         "details": {
           "reason": "uploader_revision_conflict"
@@ -5017,39 +4951,6 @@
       "retryAfter": null,
       "details": {
         "reason": "uploader_invalid_folder"
-      }
-    }
-  },
-  {
-    "code": "uploader/invalid-site",
-    "status": 400,
-    "kind": "bad-request",
-    "operation": "assets.retrieve",
-    "args": {
-      "assetId": "asset-1"
-    },
-    "response": {
-      "status": 400,
-      "headers": {
-        "content-type": "application/json",
-        "x-request-id": "req-uploader-invalid-site"
-      },
-      "body": {
-        "code": "uploader/invalid-site",
-        "message": "The site isn't in this project. Choose one of the project's sites and try again.",
-        "requestId": "req-uploader-invalid-site",
-        "details": {
-          "reason": "uploader_invalid_site"
-        }
-      }
-    },
-    "expected": {
-      "code": "uploader/invalid-site",
-      "status": 400,
-      "requestId": "req-uploader-invalid-site",
-      "retryAfter": null,
-      "details": {
-        "reason": "uploader_invalid_site"
       }
     }
   },

@@ -27,10 +27,9 @@ var (
 	// domainHostname is a custom domain's hostname: a subdomain, ending in an alphabetic
 	// top-level domain (CustomDomain.ts).
 	domainHostname = regexp.MustCompile(`^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.){2,}[a-z]{2,63}$`)
-	siteIDValue    = regexp.MustCompile(`^site_[0-9A-Za-z]{20}$`)
 
-	domainCreateKeys = []string{"hostname", "siteId", "cloudinaryPaths"}
-	domainUpdateKeys = []string{"siteId", "cloudinaryPaths"}
+	domainCreateKeys = []string{"hostname", "cloudinaryPaths"}
+	domainUpdateKeys = []string{"cloudinaryPaths"}
 )
 
 // checkDomainHostname checks a custom domain's hostname, returning it trimmed and lowercased: a
@@ -52,21 +51,6 @@ func checkDomainHostname(value any) (string, error) {
 	return normalized, nil
 }
 
-// checkDomainSiteID checks a body's siteId: a site ID, or null for the project as a whole.
-func checkDomainSiteID(value any) error {
-	if value == absent || value == nil {
-		return nil
-	}
-	siteID, ok := value.(string)
-	if !ok {
-		return validation("validation/invalid-type", "siteId", value)
-	}
-	if !siteIDValue.MatchString(siteID) {
-		return validation("validation/invalid-format", "siteId", siteID)
-	}
-	return nil
-}
-
 func checkDomainCloudinaryPaths(value any) error {
 	if _, ok := value.(bool); !ok && value != absent {
 		return validation("validation/invalid-type", "cloudinaryPaths", value)
@@ -82,26 +66,20 @@ func (m *MockServerClient) findDomain(id string) (calmlens.JSON, error) {
 	return domain, nil
 }
 
-// listDomains pages the project's custom domains, newest first, or only a site's with siteId.
+// listDomains pages the project's custom domains, newest first, or only a project's with projectId.
 func (m *MockServerClient) listDomains(q url.Values) (any, error) {
-	size, err := cursorPageQuery(q, "siteId")
+	size, err := cursorPageQuery(q)
 	if err != nil {
 		return nil, err
 	}
-	siteID := q.Get("siteId")
-	if q.Has("siteId") && !siteIDValue.MatchString(siteID) {
-		return nil, validation("validation/invalid-format", "siteId", siteID)
-	}
 	items := []calmlens.JSON{}
 	for _, domain := range m.domains {
-		if !q.Has("siteId") || domain["siteId"] == siteID {
-			items = append(items, domain)
-		}
+		items = append(items, domain)
 	}
-	return keysetPage(items, newestFirstOrdering, q.Get("cursor"), "domains:"+m.options.ProjectID+":"+siteID, size)
+	return keysetPage(items, newestFirstOrdering, q.Get("cursor"), "domains:"+m.options.ProjectID, size)
 }
 
-// createDomain adds a custom domain like the API: the site must be the project's, the 11th
+// createDomain adds a custom domain like the API: the project must be the project's, the 11th
 // domain is custom-domain/limit-reached and a hostname already added is
 // custom-domain/hostname-taken.
 func (m *MockServerClient) createDomain(body calmlens.JSON, now int64) (any, error) {
@@ -112,20 +90,9 @@ func (m *MockServerClient) createDomain(body calmlens.JSON, now int64) (any, err
 	if err != nil {
 		return nil, err
 	}
-	siteID := field(body, "siteId")
-	if err = checkDomainSiteID(siteID); err != nil {
-		return nil, err
-	}
 	cloudinaryPaths := field(body, "cloudinaryPaths")
 	if err = checkDomainCloudinaryPaths(cloudinaryPaths); err != nil {
 		return nil, err
-	}
-	if id, ok := siteID.(string); ok {
-		if _, err = m.findSite(id); err != nil {
-			return nil, err
-		}
-	} else {
-		siteID = nil
 	}
 	if len(m.domains) >= customDomainsMaxPerProject {
 		return nil, failWith(calmlens.CodeCustomDomainLimitReached, calmlens.JSON{"limit": customDomainsMaxPerProject})
@@ -141,7 +108,7 @@ func (m *MockServerClient) createDomain(body calmlens.JSON, now int64) (any, err
 	id := m.options.CreateID("dom")
 	// The mock has no DNS to look in, so the domain never leaves pending-dns.
 	domain := calmlens.JSON{
-		"id": id, "projectId": m.options.ProjectID, "siteId": siteID, "hostname": hostname,
+		"id": id, "projectId": m.options.ProjectID, "hostname": hostname,
 		"status": "pending-dns", "dnsRecord": calmlens.JSON{"type": "CNAME", "name": hostname, "value": domainCNAMETarget},
 		"verificationRecord": calmlens.JSON{"type": "TXT", "name": "_calmlens-verification." + hostname, "value": "calmlens-verification=" + id},
 		"problems":           []any{}, "cloudinaryPaths": cloudinaryPaths, "checkedAt": nil, "createdAt": now, "updatedAt": now,
@@ -166,13 +133,9 @@ func (m *MockServerClient) domainRoute(method, id, suffix string, body calmlens.
 	return nil, errUnknownRoute
 }
 
-// updateDomain changes only what the body holds; siteId null clears it.
+// updateDomain changes only what the body holds; projectId null clears it.
 func (m *MockServerClient) updateDomain(id string, body calmlens.JSON, now int64) (any, error) {
 	if err := rejectUnknownKeys(body, "", domainUpdateKeys); err != nil {
-		return nil, err
-	}
-	siteID := field(body, "siteId")
-	if err := checkDomainSiteID(siteID); err != nil {
 		return nil, err
 	}
 	cloudinaryPaths := field(body, "cloudinaryPaths")
@@ -182,14 +145,6 @@ func (m *MockServerClient) updateDomain(id string, body calmlens.JSON, now int64
 	domain, err := m.findDomain(id)
 	if err != nil {
 		return nil, err
-	}
-	if id, ok := siteID.(string); ok {
-		if _, err = m.findSite(id); err != nil {
-			return nil, err
-		}
-	}
-	if siteID != absent {
-		domain["siteId"] = siteID
 	}
 	if cloudinaryPaths != absent {
 		domain["cloudinaryPaths"] = cloudinaryPaths

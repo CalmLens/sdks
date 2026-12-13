@@ -25,12 +25,6 @@ pub(crate) const ASSET_FILTER_FIELDS: &[(&str, &str, bool, &[&str])] = &[
         &["==", "!=", ">", ">=", "<", "<=", "=in=", "=out="],
     ),
     (
-        "siteId",
-        "text",
-        true,
-        &["==", "!=", ">", ">=", "<", "<=", "=in=", "=out="],
-    ),
-    (
         "uploaderId",
         "text",
         true,

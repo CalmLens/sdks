@@ -1,20 +1,12 @@
 import CalmLensServer
 import Foundation
 
-// Sites and custom domains, from Ruby `fake_api.rb` (`find_site` to `delete_domain`).
-//
-// Sites and comments, like CommentModel.ts. Sites, threads, comments and commenters live in
+// Platform settings, threads, comments and commenters live in
 // memory; comments come only from imports, as the mock has no comments widget. Counts
 // (`commentCount`, `replyCount`, `publishedComments`) are counted when read: a comment counts when
 // readers can see it (`published` or `limited`). Imports ignore `classify`, keep each line's status
 // and record no likes.
 extension FakeAPI {
-  @discardableResult
-  func findSite(_ siteId: String) throws -> J {
-    let site = state.sites[siteId]
-    if site.isNull { try fail(ErrorCodes.siteNotFound) }
-    return site
-  }
 
   @discardableResult
   func findCommentThread(_ threadId: String) throws -> J {
@@ -72,13 +64,7 @@ extension FakeAPI {
   /// JavaScript's `length`: UTF-16 code units.
   func jsLength(_ text: String) -> Int { text.utf16.count }
 
-  /// A site's name: a medium saneStringField with text other than whitespace.
-  func checkSiteName(_ name: J?) throws -> String {
-    try checkSaneName("name", name ?? .null)
-    return strip(name?.string ?? "")
-  }
-
-  /// A site's origins: up to `siteOriginsMax`, each trimmed and lowercased, a scheme and host with no path.
+  /// A project's origins: up to `siteOriginsMax`, each trimmed and lowercased, a scheme and host with no path.
   func checkSiteOrigins(_ origins: J?) throws -> [String] {
     guard let origins, let list = origins.array else { try invalid("validation/invalid-type", "origins", origins) }
     var checked: [String] = []
@@ -182,41 +168,23 @@ extension FakeAPI {
     }
   }
 
-  /// `GET /projects/:projectId/sites`: newest first.
-  func listSites(_ query: J) throws -> J {
-    try checkListQuery(query)
-    return try page(state.sites.values.filter { $0["projectId"].string == projectId }, query, "sites:\(projectId)")
-  }
-
-  /// `POST /projects/:projectId/sites`: the 51st site is `site/limit-reached`.
-  func createSite(_ json: J) throws -> HTTPResponse {
-    if !json.isObject { try invalid("validation/invalid-type", "", json) }
-    try rejectUnknownKeys(json, "", ["name", "origins", "defaultFolderId", "humanCheck", "nativeApps", "comments", "theme"])
-    let name = try checkSiteName(MockValidation.at(json, "name"))
-    let origins = try checkSiteOrigins(MockValidation.at(json, "origins"))
-    let comments = try checkCommentSettings(json, "comments")
-    let theme = try checkSiteTheme(json, "theme")
-    if json.has("humanCheck") { try checkEnum(json["humanCheck"], "humanCheck", FakeAPI.humanCheckModes) }
-    try checkNativeApps(json)
-    if state.sites.values.filter({ $0["projectId"].string == projectId }).count >= FakeAPI.sitesMaxPerProject {
-      try fail(ErrorCodes.siteLimitReached)
-    }
-    let defaultFolder = try siteFolderId(json["defaultFolderId"])
+  func platformSettings() -> J {
+    if state.platformSettings.has(projectId) { return state.platformSettings[projectId] }
     let time = now()
     let site = J([
-      ("id", J(createId("site"))), ("projectId", J(projectId)), ("name", J(name)), ("origins", J(origins)),
-      ("defaultFolderId", defaultFolder), ("humanCheck", json.has("humanCheck") ? json["humanCheck"] : J("invisible")),
-      ("nativeApps", json.has("nativeApps") ? json["nativeApps"] : J(false)),
-      ("comments", resolveCommentSettings(comments)),
-      ("theme", FakeAPI.defaultSiteTheme.merging(theme ?? J.object()).copy()),
+      ("projectId", J(projectId)), ("origins", J.array()),
+      ("defaultFolderId", .null), ("humanCheck", J("invisible")),
+      ("nativeApps", J(false)),
+      ("comments", resolveCommentSettings(nil)),
+      ("theme", FakeAPI.defaultSiteTheme.copy()),
       // The mock makes no avatar uploader: its readers never have pictures.
       ("avatarUploaderId", .null),
       // Nor an attachment uploader: its readers attach nothing.
       ("attachmentUploaderId", .null),
       ("createdAt", J(time)), ("updatedAt", J(time)), ("revision", J(1)),
     ])
-    state.sites[site["id"].string!] = site
-    return respond(201, site.copy())
+    state.platformSettings[projectId] = site
+    return site
   }
 
   func checkNativeApps(_ json: J) throws {
@@ -226,25 +194,10 @@ extension FakeAPI {
     if !nativeApps.isBool { try invalid("validation/invalid-type", "nativeApps", nativeApps) }
   }
 
-  func site(_ method: String, _ parts: [String], _ query: J, _ json: J) throws -> Reply {
-    let siteId = parts.count > 1 ? parts[1] : ""
-    let rest = Array(parts.dropFirst(2))
-    switch (method, rest) {
-    case ("GET", []): return .json(try findSite(siteId))
-    case ("PATCH", []): return .json(try updateSite(siteId, json))
-    case ("DELETE", []): return .json(try deleteSite(siteId))
-    case ("POST", ["picker-tokens"]): return .http(try createPickerToken(siteId, json))
-    case ("POST", ["comment-imports"]): return .json(try importComments(siteId, json))
-    case ("GET", ["comment-threads"]): return .json(try listCommentThreads(siteId, query))
-    case ("GET", ["comments"]): return .json(try listComments(siteId, query))
-    default: try routeNotFound(method, parts)
-    }
-  }
-
-  /// `POST /sites/:siteId/picker-tokens`, as PickerApi.ts checks it: the lifetime (an hour at most,
+  /// `POST /projects/:projectId/picker-tokens`, as PickerApi.ts checks it: the lifetime (an hour at most,
   /// 10 minutes by default), a folder of the project and MIME types. The token is the mock's own:
   /// it names nothing, and nothing serves the picker's list from it.
-  func createPickerToken(_ siteId: String, _ json: J) throws -> HTTPResponse {
+  func createPickerToken(_ json: J) throws -> HTTPResponse {
     if !json.isObject { try invalid("validation/invalid-type", "", json) }
     try rejectUnknownKeys(json, "", ["expiresInSeconds", "folderId", "accept"])
     var ttl = FakeAPI.defaultPickerTokenExpiresIn
@@ -262,7 +215,6 @@ extension FakeAPI {
       if jsLength(text) > FakeAPI.maxPickerAcceptLength { try invalid("validation/too-big", "accept", accept) }
       if !pickerAccept(text) { try invalid("validation/invalid-format", "accept", accept) }
     }
-    _ = try findSite(siteId)
     if let id = folderId.string { try checkFolder(id) }
     let hex = (0..<16).map { _ in String(format: "%02x", UInt8.random(in: 0...255)) }.joined()
     return respond(201, J([("token", J("clpt_mock.\(hex)")), ("expiresAt", J(now() + ttl * 1000))]))
@@ -280,14 +232,13 @@ extension FakeAPI {
       && types.allSatisfy { matches($0, FakeAPI.pickerMimePattern) }
   }
 
-  /// `PATCH /sites/:siteId`: a `revision` other than the site's is `site/changed`; `comments`
+  /// `PATCH /projects/:projectId/platform-settings`: a `revision` other than the project's is `project/platform-settings-changed`; `comments`
   /// and `theme` change only the values they hold, `signIn` included.
-  func updateSite(_ siteId: String, _ json: J) throws -> J {
+  func updatePlatformSettings(_ json: J) throws -> J {
     if !json.isObject { try invalid("validation/invalid-type", "", json) }
     try rejectUnknownKeys(
-      json, "", ["name", "origins", "defaultFolderId", "humanCheck", "nativeApps", "comments", "theme", "revision"]
+      json, "", ["origins", "defaultFolderId", "humanCheck", "nativeApps", "comments", "theme", "revision"]
     )
-    let name: String? = try json.has("name") ? checkSiteName(json["name"]) : nil
     let origins: [String]? = try json.has("origins") ? checkSiteOrigins(json["origins"]) : nil
     let comments = try checkCommentSettings(json, "comments")
     let theme = try checkSiteTheme(json, "theme")
@@ -295,10 +246,9 @@ extension FakeAPI {
     try checkNativeApps(json)
     let revision = json["revision"]
     if json.has("revision") && !wholeNumber(revision) { try invalid("validation/invalid-type", "revision", revision) }
-    let site = try findSite(siteId)
-    if json.has("revision") && revision != site["revision"] { try fail(ErrorCodes.siteChanged) }
+    let site = platformSettings()
+    if json.has("revision") && revision != site["revision"] { try fail(ErrorCodes.projectPlatformSettingsChanged) }
     if json.has("defaultFolderId") { site["defaultFolderId"] = try siteFolderId(json["defaultFolderId"]) }
-    if let name { site["name"] = J(name) }
     if let origins { site["origins"] = J(origins) }
     if json.has("humanCheck") { site["humanCheck"] = json["humanCheck"] }
     if json.has("nativeApps") { site["nativeApps"] = json["nativeApps"] }
@@ -309,23 +259,12 @@ extension FakeAPI {
     ])
   }
 
-  /// A site's default folder: null (the project's root) or one of the project's folders.
+  /// A project's default folder: null (the project's root) or one of the project's folders.
   func siteFolderId(_ folderId: J) throws -> J {
     if folderId.isNull { return .null }
 
     guard let id = folderId.string else { try invalid("validation/invalid-type", "defaultFolderId", folderId) }
     return try checkFolder(id)["id"]
-  }
-
-  /// `DELETE /sites/:siteId`: its threads, comments and readers' profiles go with it; their author
-  /// records stay.
-  func deleteSite(_ siteId: String) throws -> J {
-    _ = try findSite(siteId)
-    state.sites.delete(siteId)
-    for records in [state.commentThreads, state.comments, state.commenters] {
-      for (key, record) in records.entries where record["siteId"].string == siteId { records.delete(key) }
-    }
-    return J.object()
   }
 
   // Custom domains, like CustomDomains.ts. They live in memory; the mock has no edge provider, so
@@ -350,14 +289,6 @@ extension FakeAPI {
     return normalized
   }
 
-  /// A body's `siteId`: a site ID, or nil for the project as a whole.
-  func checkDomainSiteId(_ siteId: J) throws -> String? {
-    if siteId.isNull { return nil }
-
-    guard let text = siteId.string else { try invalid("validation/invalid-type", "siteId", siteId) }
-    if !matches(text, FakeAPI.siteIdPattern) { try invalid("validation/invalid-format", "siteId", siteId) }
-    return text
-  }
 
   func checkDomainCloudinaryPaths(_ json: J) throws -> Bool? {
     let value = json["cloudinaryPaths"]
@@ -365,26 +296,22 @@ extension FakeAPI {
     return value.bool
   }
 
-  /// `GET /projects/:projectId/domains`: newest first, or only a site's with `siteId`.
+  /// `GET /projects/:projectId/domains`: newest first.
   func listDomains(_ query: J) throws -> J {
-    try checkListQuery(query, ["siteId"])
-    let siteId = query["siteId"].string
-    if let siteId, !matches(siteId, FakeAPI.siteIdPattern) { try invalid("validation/invalid-format", "siteId", J(siteId)) }
+    try checkListQuery(query)
     let domains = state.domains.values.filter { domain in
-      domain["projectId"].string == projectId && (siteId == nil || domain["siteId"].string == siteId)
+      domain["projectId"].string == projectId
     }
-    return try page(domains, query, "domains:\(projectId):\(siteId ?? "")")
+    return try page(domains, query, "domains:\(projectId)")
   }
 
-  /// `POST /projects/:projectId/domains`: the site must be the project's, the 11th domain is
+  /// `POST /projects/:projectId/domains`: the project must be the project's, the 11th domain is
   /// `custom-domain/limit-reached` and a hostname already added is `custom-domain/hostname-taken`.
   func createDomain(_ json: J) throws -> HTTPResponse {
     if !json.isObject { try invalid("validation/invalid-type", "", json) }
     try rejectUnknownKeys(json, "", FakeAPI.domainCreateKeys)
     let hostname = try checkDomainHostname(MockValidation.at(json, "hostname"))
-    let siteId = try checkDomainSiteId(json["siteId"])
     let cloudinaryPaths = try checkDomainCloudinaryPaths(json)
-    if let siteId { _ = try findSite(siteId) }
     if state.domains.values.filter({ $0["projectId"].string == projectId }).count >= FakeAPI.customDomainsMaxPerProject {
       try fail(ErrorCodes.customDomainLimitReached, details: J([("limit", J(FakeAPI.customDomainsMaxPerProject))]))
     }
@@ -394,7 +321,7 @@ extension FakeAPI {
     let time = now()
     let domainId = createId("dom")
     let domain = J([
-      ("id", J(domainId)), ("projectId", J(projectId)), ("siteId", J(siteId)), ("hostname", J(hostname)),
+      ("id", J(domainId)), ("projectId", J(projectId)), ("hostname", J(hostname)),
       ("status", J("pending-dns")),
       ("verificationRecord", J([
         ("type", J("TXT")), ("name", J("_calmlens-verification.\(hostname)")),
@@ -418,15 +345,12 @@ extension FakeAPI {
     }
   }
 
-  /// `PATCH /domains/:domainId`: changes only what the body holds; `siteId: null` clears it.
+  /// `PATCH /domains/:domainId`: changes only what the body holds.
   func updateDomain(_ domainId: String, _ json: J) throws -> J {
     if !json.isObject { try invalid("validation/invalid-type", "", json) }
     try rejectUnknownKeys(json, "", FakeAPI.domainUpdateKeys)
-    let siteId = try checkDomainSiteId(json["siteId"])
     let cloudinaryPaths = try checkDomainCloudinaryPaths(json)
     let domain = try findDomain(domainId)
-    if let siteId { _ = try findSite(siteId) }
-    if json.has("siteId") { domain["siteId"] = J(siteId) }
     if json.has("cloudinaryPaths") { domain["cloudinaryPaths"] = J(cloudinaryPaths) }
     domain["updatedAt"] = J(now())
     return domain

@@ -138,7 +138,7 @@ class ClientTests(ClientTestCase):
             self.assertEqual(self.form(), {"options": {"name": "x"}, "type": "text/plain", "bytes": b"abc"})
             self.assertEqual(self.query(), {"wait": ["false"], "contentType": ["text/plain"], "sizeInBytes": ["3"]})
             self.assertEqual(self.calls[-1].get_header("Content-length"), str(len(self.bodies[-1])))
-        self.client.assets.classify(name='site', url='https://example.com', metadata=[{'id': 'a', 'value': 1}], tags=['landing'])
+        self.client.assets.classify(name='project', url='https://example.com', metadata=[{'id': 'a', 'value': 1}], tags=['landing'])
         sent = json.loads(self.calls[-1].body)
         self.assertEqual((sent["metadata"], sent["tags"]), ([{"id": "a", "value": 1}], ["landing"]))
         self.assertTrue(urlsplit(self.calls[-1].url).path.endswith("/assets"))
@@ -808,10 +808,10 @@ class FindSimilarTests(ClientTestCase):
         match = {**ASSET, "id": "a2", "autoTags": ["beach"], "altText": "A beach"}
         self.result = {"mode": "duplicates", "status": "ready",
                        "items": [{"asset": match, "score": None, "distance": 3}]}
-        result = self.client.assets.find_similar(asset_id="a 1", mode="duplicates", site_id="site_1", page_size=5)
+        result = self.client.assets.find_similar(asset_id="a 1", mode="duplicates", page_size=5)
         url = urlsplit(self.calls[-1].url)
         self.assertEqual((self.calls[-1].method, url.path), ("GET", "/v1/assets/a%201/similar"))
-        self.assertEqual(self.query(), {"mode": ["duplicates"], "siteId": ["site_1"], "pageSize": ["5"]})
+        self.assertEqual(self.query(), {"mode": ["duplicates"], "pageSize": ["5"]})
         self.assertIsInstance(result, SimilarAssets)
         self.assertEqual((result.mode, result.status), ("duplicates", "ready"))
         self.assertIsInstance(result.items[0], SimilarAsset)
@@ -1018,7 +1018,7 @@ class AsyncClientTests(unittest.TestCase):
         import inspect
         sync = CalmLensServerClient(api_key="k", project_id="p")
         async_client = calmlens.AsyncCalmLensServerClient.from_client(sync)
-        namespaces = ["assets", "folders", "hash_lists", "authors", "upload_tokens", "commenter_tokens", "sites",
+        namespaces = ["assets", "folders", "hash_lists", "authors", "upload_tokens", "commenter_tokens", "projects",
                       "comment_threads", "comments", "policies", "lenses", "uploaders",
                       "project_settings", "metadata_fields", "text", "events", "cdn"]
         pairs = [(sync, async_client, name) for name in ("ensure_lens", "ensure_lenses", "request")]

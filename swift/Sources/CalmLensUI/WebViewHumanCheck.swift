@@ -14,7 +14,7 @@ import WebKit
 public final class WebViewHumanCheck: ObservableObject, HumanCheck {
   public nonisolated static let defaultCDNBaseURL = "https://cdn.calmlens.com/v1"
   public nonisolated let cdnBaseURL: String
-  public nonisolated let siteId: String?
+  public nonisolated let projectId: String?
   /// The page the host shows, while a check runs.
   @Published var page: URL?
   /// Whether the check needs the reader, so the host shows it.
@@ -23,10 +23,10 @@ public final class WebViewHumanCheck: ObservableObject, HumanCheck {
 
   /// - Parameters:
   ///   - cdnBaseURL: the CDN that serves the check's page
-  ///   - siteId: the comment site, for comments; nil for an uploader, whose site the API knows
-  public nonisolated init(cdnBaseURL: String = WebViewHumanCheck.defaultCDNBaseURL, siteId: String? = nil) {
+  ///   - projectId: the comment project, for comments; nil for an uploader, whose project the API knows
+  public nonisolated init(cdnBaseURL: String = WebViewHumanCheck.defaultCDNBaseURL, projectId: String? = nil) {
     self.cdnBaseURL = cdnBaseURL
-    self.siteId = siteId
+    self.projectId = projectId
   }
 
   public nonisolated func run(_ required: HumanCheckRequired) async throws -> String { try await start(required) }
@@ -34,7 +34,7 @@ public final class WebViewHumanCheck: ObservableObject, HumanCheck {
   private func start(_ required: HumanCheckRequired) async throws -> String {
     var components = URLComponents(string: cdnBaseURL + "/embed/human-check")!
     var query = [URLQueryItem(name: "action", value: required.action), URLQueryItem(name: "channel", value: "native")]
-    if let siteId { query.insert(URLQueryItem(name: "site", value: siteId), at: 0) }
+    if let projectId { query.insert(URLQueryItem(name: "project", value: projectId), at: 0) }
     if required.mode == "always" { query.append(URLQueryItem(name: "appearance", value: "always")) }
     components.queryItems = query
     finish(.failure(CalmLensError(code: CalmLensError.humanCheckRequired, message: "A newer human check replaced this one")))

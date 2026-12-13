@@ -14,27 +14,24 @@ import { EXAMPLE_IDS } from "../../src/contract/Ids.js";
 import { CalmLensError } from "../../src/server";
 import { createMockApiKey, MockCalmLensServerClient } from "../../src/testing";
 
-/** A mock project with the site its uploaders belong to. */
 const newClient = async () => {
   const client = new MockCalmLensServerClient({
     apiKey: createMockApiKey(),
     projectId: EXAMPLE_IDS.proj,
   });
-  const site = await client.sites.create({ name: "App", origins: [] });
-  return { client, siteId: site.id };
+  return {client};
 };
 
-const configFor = (siteId: string): ConfigurationFile => ({
+const configFor = (): ConfigurationFile => ({
   policies: { "Kids section": { presetId: "children-platform" } },
   policy: "Kids section",
   uploaders: {
     avatars: {
-      siteId,
       name: "Avatars",
       allowedContentTypes: ["image/*"],
       policy: "Kids section",
     },
-    feedback: { siteId, name: "Feedback", access: "anyone", dailyUploadLimit: 20 },
+    feedback: { name: "Feedback", access: "anyone", dailyUploadLimit: 20 },
   },
   lenses: { card: { name: "Card", transform: { width: 640, format: "webp" } } },
   metadataFields: {
@@ -51,8 +48,8 @@ const apply = async (client: MockCalmLensServerClient, file: ConfigurationFile, 
 };
 
 test("apply makes what the file lists, then plan finds nothing to change", async () => {
-  const { client, siteId } = await newClient();
-  const config = configFor(siteId);
+  const { client } = await newClient();
+  const config = configFor();
   const first = planConfiguration(config, await readConfigurationState(client, config));
   expect(first.changes.map(({ kind, action, name }) => `${action} ${kind} ${name}`)).toEqual([
     "create policy Kids section",
@@ -83,8 +80,8 @@ test("apply makes what the file lists, then plan finds nothing to change", async
 });
 
 test("a changed file updates only what differs, and prune deletes only when asked", async () => {
-  const { client, siteId } = await newClient();
-  const config = configFor(siteId);
+  const { client } = await newClient();
+  const config = configFor();
   await apply(client, config);
   const changed: ConfigurationFile = {
     ...config,
@@ -113,8 +110,8 @@ test("a changed file updates only what differs, and prune deletes only when aske
 });
 
 test("prune treats a stored avatar lens and customer uploaders like any other configuration", async () => {
-  const { client, siteId } = await newClient();
-  const config = configFor(siteId);
+  const { client } = await newClient();
+  const config = configFor();
   await apply(client, config);
   const pruning: ConfigurationFile = { uploaders: {}, lenses: {} };
   const state = await readConfigurationState(client, pruning);
@@ -134,17 +131,17 @@ test("prune treats a stored avatar lens and customer uploaders like any other co
 });
 
 test("apply refuses a change made after the project was read", async () => {
-  const { client, siteId } = await newClient();
-  await apply(client, configFor(siteId));
+  const { client } = await newClient();
+  await apply(client, configFor());
   const changed: ConfigurationFile = {
-    uploaders: { avatars: { siteId, name: "From the file" } },
+    uploaders: { avatars: { name: "From the file" } },
     settings: { blockUnmoderatedAssets: true },
   };
   const state = await readConfigurationState(client, changed);
   const plan = planConfiguration(changed, state);
   // Someone saves in the meantime.
   await client.uploaders.ensure({
-    uploaders: [{ key: "avatars", siteId, name: "From the portal" }],
+    uploaders: [{ key: "avatars", name: "From the portal" }],
   });
 
   const error = await applyConfiguration(client, changed, state, plan).catch((caught) => caught);
@@ -158,7 +155,7 @@ test("the file must name known sections and policies", async () => {
   expect(() => parseConfiguration("[]")).toThrow(ConfigurationError);
   expect(() => parseConfiguration('{"policies": {"Empty": {}}}')).toThrow(ConfigurationError);
   const file = {
-    uploaders: { avatars: { siteId: EXAMPLE_IDS.site, name: "A", policy: "Missing" } },
+    uploaders: { avatars: { name: "A", policy: "Missing" } },
   };
   const state = await readConfigurationState((await newClient()).client, file);
   expect(() => planConfiguration(file, state)).toThrow(ConfigurationError);

@@ -31,8 +31,8 @@ module CalmLens
       'events.list' => 'EventPage',
       'authors.list' => 'AuthorPage', 'authors.retrieve' => 'Author', 'authors.listSignals' => 'AuthorSignalList',
       'authors.export' => 'AuthorExport', 'authors.deleteAvatar' => 'Author', 'authors.updateProfile' => 'Author',
-      'sites.list' => 'SitePage', 'sites.retrieve' => 'Site', 'sites.importComments' => 'CommentImportResult',
-      'sites.createPickerToken' => 'PickerToken',
+      'projects.getPlatformSettings' => 'ProjectPlatformSettings', 'projects.importComments' => 'CommentImportResult',
+      'projects.createPickerToken' => 'PickerToken',
       'domains.list' => 'CustomDomainPage', 'domains.retrieve' => 'CustomDomain',
       'commentThreads.list' => 'CommentThreadPage', 'commentThreads.retrieve' => 'CommentThread',
       'comments.list' => 'CommentPage', 'comments.retrieve' => 'Comment',
@@ -64,7 +64,7 @@ module CalmLens
       'CategoryReport.qualifiers' => 'QualifierResult',
       'Classification::PersonDetection.people' => 'Classification::PersonDetection::Person',
       'Asset.metadata' => 'MetadataItem',
-      'Site.comments' => 'CommentSettings',
+      'ProjectPlatformSettings.comments' => 'CommentSettings',
       'Comment.attachments' => 'CommentAttachment',
       'AuthorExport::Comment.attachments' => 'CommentAttachment',
       'Asset::Content.metadata' => 'Asset::Content::FileMetadata',
@@ -76,7 +76,7 @@ module CalmLens
     ENUMS = {
       'sexual-pornographic-media' => 'moderation_qualifier',
       'asset.uploaded' => 'event_type',
-      'site-id' => 'event_fact_key',
+      'asset-name' => 'event_fact_key',
       'sexual' => 'event_fact_list_item'
     }.freeze
     LONG_ENUM = 10

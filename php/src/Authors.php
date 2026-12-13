@@ -26,14 +26,13 @@ final class Authors extends Resource
      * One page of the project's authors, most recently seen first unless `sort` (`lastSeenAt`,
      * `createdAt`, `strikes` and `id`, descending when prefixed with `-`) says otherwise. `status`
      * matches the stored status, so check each author's `status`. Pass the page's `nextCursor` as
-     * `cursor` and a `pageSize` (1 to 100, 50 by default). `siteId` keeps the authors seen on that
-     * site, its readers included. `externalId` keeps the author your uploads name with that
-     * `authorId` and the readers your site's sign-in gave that user ID, on any site; `email` the
+     * `cursor` and a `pageSize` (1 to 100, 50 by default). `externalId` keeps the author
+     * your uploads name with that `authorId` and readers signed in with that user ID. `email` keeps
      * readers with that email address in their profile. With both, readers must match both.
      *
      * @param array{
      *     cursor?: string, pageSize?: int, status?: 'active'|'watched'|'suspended'|'banned', sort?: string,
-     *     siteId?: string, externalId?: string, email?: string,
+     *     externalId?: string, email?: string,
      * } $params
      * @param RequestOptions $requestOptions
      * @return Collection<Author>

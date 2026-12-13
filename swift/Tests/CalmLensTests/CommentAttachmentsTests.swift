@@ -95,7 +95,7 @@ private actor BundleTransport: CalmLensTransport {
 
 @Test func uploadsBeforePostingAnAttachedReply() async throws {
   let transport = BundleTransport()
-  let client = try CalmLensCommentsClient(siteId: "site_1", session: "reader", transport: transport)
+  let client = try CalmLensCommentsClient(projectId: "proj_1", session: "reader", transport: transport)
   let reply = try await client.post(thread: "news", parentId: "cmt_parent", body: "Look", attachments: [
     .data(Data([1]), name: "cat.jpg", contentType: "image/jpeg"),
     .data(Data([2]), name: "dog.mp4", contentType: "video/mp4"),

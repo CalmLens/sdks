@@ -661,8 +661,8 @@ func TestUploadTokenContract(t *testing.T) {
 // ---- commenter-tokens.json ------------------------------------------------------------------
 
 type commenterTokenOptions struct {
-	SiteID string `json:"siteId"`
-	User   struct {
+	ProjectID string `json:"projectId"`
+	User      struct {
 		ID        string `json:"id"`
 		Name      string `json:"name"`
 		AvatarURL string `json:"avatarUrl"`
@@ -674,7 +674,7 @@ type commenterTokenOptions struct {
 // typed converts fixture commenter token options. reason names a lifetime Go's int field cannot
 // express: a fraction, or 0, which means the default lifetime.
 func (o commenterTokenOptions) typed() (options SignCommenterTokenOptions, reason string) {
-	options = SignCommenterTokenOptions{SiteID: o.SiteID, User: CommenterTokenUser{ID: o.User.ID, Name: o.User.Name, AvatarURL: o.User.AvatarURL, Email: o.User.Email}}
+	options = SignCommenterTokenOptions{User: CommenterTokenUser{ID: o.User.ID, Name: o.User.Name, AvatarURL: o.User.AvatarURL, Email: o.User.Email}}
 	if o.ExpiresInSeconds != nil {
 		switch seconds := *o.ExpiresInSeconds; {
 		case seconds != float64(int(seconds)):
@@ -727,7 +727,7 @@ func TestCommenterTokenContract(t *testing.T) {
 			t.Fatalf("%s: %s", c.Name, reason)
 		}
 		t.Run("signs exactly: "+c.Name, func(t *testing.T) {
-			signed, err := signCommenterToken(c.APIKey, options, time.UnixMilli(c.Now))
+			signed, err := signCommenterToken(c.APIKey, c.Options.ProjectID, options, time.UnixMilli(c.Now))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -748,7 +748,7 @@ func TestCommenterTokenContract(t *testing.T) {
 			}
 		})
 		t.Run("signs with the clock: "+c.Name, func(t *testing.T) {
-			client, err := NewServerClient(Options{APIKey: c.APIKey, ProjectID: "project-1"})
+			client, err := NewServerClient(Options{APIKey: c.APIKey, ProjectID: c.Options.ProjectID})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -789,14 +789,14 @@ func TestCommenterTokenContract(t *testing.T) {
 				}
 				t.Skip(reason)
 			}
-			client, err := NewServerClient(Options{APIKey: c.APIKey, ProjectID: "project-1"})
+			client, err := NewServerClient(Options{APIKey: c.APIKey, ProjectID: c.Options.ProjectID})
 			if err != nil {
 				t.Fatal(err)
 			}
 			if _, err = client.CommenterTokens.Sign(context.Background(), options); string(CodeOf(err)) != c.Error {
 				t.Fatalf("Sign: %v, want %s", err, c.Error)
 			}
-			if _, err = signCommenterToken(c.APIKey, options, time.UnixMilli(0)); string(CodeOf(err)) != c.Error {
+			if _, err = signCommenterToken(c.APIKey, c.Options.ProjectID, options, time.UnixMilli(0)); string(CodeOf(err)) != c.Error {
 				t.Fatalf("signing at a fixed time: %v, want %s", err, c.Error)
 			}
 		})
@@ -807,7 +807,7 @@ func TestCommenterTokenContract(t *testing.T) {
 func TestCommenterTokenLimits(t *testing.T) {
 	user := CommenterTokenUser{ID: "user-1", Name: "Priya"}
 	sign := func(user CommenterTokenUser, ttl int) (*SignedCommenterToken, error) {
-		return signCommenterToken("clsk_test_key", SignCommenterTokenOptions{SiteID: "site-1", User: user, ExpiresInSeconds: ttl}, time.UnixMilli(0))
+		return signCommenterToken("clsk_test_key", "project-1", SignCommenterTokenOptions{User: user, ExpiresInSeconds: ttl}, time.UnixMilli(0))
 	}
 	if signed, err := sign(user, 3600); err != nil || signed.ExpiresAt != 3_600_000 {
 		t.Fatalf("an hour: %+v, %v", signed, err)

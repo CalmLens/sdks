@@ -5,12 +5,12 @@
 #endif
 import SwiftUI
 
-/// Lets the reader choose one or several of a site's assets: its folders, a search across every
+/// Lets the reader choose one or several of a project's assets: its folders, a search across every
 /// folder, and a grid of files to choose from. It returns each chosen asset's ID and CDN URL, to
 /// show with ``CalmLensAsset`` or keep. It lists with a picker token your server creates for the
-/// site (`sites.createPickerToken`), never an API key.
+/// project (`projects.createPickerToken`), never an API key.
 ///
-/// With an uploader of the site, the reader can also add new files: a photo or video from the
+/// With an uploader of the project, the reader can also add new files: a photo or video from the
 /// camera, the photo library, or the system's document picker, which holds the device's files and
 /// its cloud drives. Each uploads through the uploader, and the picker chooses it once moderation
 /// allows it for everyone. Taking photos needs `NSCameraUsageDescription` in your app's
@@ -30,14 +30,14 @@ public struct CalmLensMediaPicker: View {
   private let filePicker: (any CalmLensFilePicker)?
 
   /// - Parameters:
-  ///   - siteId: the site whose assets are listed
-  ///   - pickerToken: a picker token from your server (`sites.createPickerToken`)
+  ///   - projectId: the project whose assets are listed
+  ///   - pickerToken: a picker token from your server (`projects.createPickerToken`)
   ///   - pickerTokens: fetches a fresh picker token from your server, when there's no `pickerToken` and once it expires
   ///   - multiple: whether the reader can choose several assets
   ///   - maxSelected: the most assets that can be chosen with `multiple`
   ///   - accept: the file types to list, as in an HTML `accept` attribute: `image/*`, `video/mp4`
   ///   - folder: the folder shown first, `/` (the top) by default
-  ///   - uploaderId: an uploader of the site, to let the reader add new files through it
+  ///   - uploaderId: an uploader of the project, to let the reader add new files through it
   ///   - uploadToken: a token your server signed for the reader (`uploadTokens.sign`), when the uploader needs one
   ///   - uploadTokens: fetches a new upload token from your server for each upload, instead of `uploadToken`
   ///   - sources: where the reader can add files from, with an uploader; the camera shows only on
@@ -46,7 +46,7 @@ public struct CalmLensMediaPicker: View {
   ///   - onSelect: called with the chosen assets when the reader presses the select button
   ///   - onCancel: called when the reader presses the cancel button, which shows only with it
   ///   - onSelectionChange: called whenever the chosen assets change
-  public init(siteId: String, pickerToken: String? = nil, pickerTokens: (@Sendable () async throws -> String)? = nil,
+  public init(projectId: String, pickerToken: String? = nil, pickerTokens: (@Sendable () async throws -> String)? = nil,
     multiple: Bool = false, maxSelected: Int? = nil, accept: String? = nil, folder: String = "/", uploaderId: String? = nil,
     uploadToken: String? = nil, uploadTokens: (@Sendable () async throws -> String)? = nil,
     sources: [CalmLensFileSource] = CalmLensFileSource.allCases, baseURL: String? = nil,
@@ -57,7 +57,7 @@ public struct CalmLensMediaPicker: View {
   {
     let webCheck = WebViewHumanCheck(cdnBaseURL: cdnBaseURL)
     _webCheck = StateObject(wrappedValue: webCheck)
-    let client = try? CalmLensPickerClient(siteId: siteId, token: pickerToken, getToken: pickerTokens, baseURL: baseURL,
+    let client = try? CalmLensPickerClient(projectId: projectId, token: pickerToken, getToken: pickerTokens, baseURL: baseURL,
       transport: transport)
     let uploader = uploaderId.flatMap {
       try? CalmLensAppClient(uploaderId: $0, uploadToken: uploadToken, uploadTokens: uploadTokens, baseURL: baseURL,

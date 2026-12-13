@@ -7,11 +7,11 @@ namespace CalmLens\Model;
 use CalmLens\CalmLensObject;
 
 /**
- * A page's comments on a site, found by its `key`. `premoderation` overrides the site's when set.
+ * A page's comments on a project, found by its `key`. `premoderation` overrides the project's when set.
  *
  * @property-read string $id
  * @property-read string $projectId
- * @property-read string $siteId
+ * @property-read string $namespace
  * @property-read string $key
  * @property-read null|string $url
  * @property-read null|string $title

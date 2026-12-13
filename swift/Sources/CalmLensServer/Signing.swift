@@ -315,12 +315,12 @@ public struct CommenterUser: Sendable, Hashable {
 extension CalmLensServerClient.CommenterTokens {
   /// Signs a commenter token locally, signing your user in to CalmLens Comments on a site.
   /// - Parameter expiresInSeconds: 1 to 3600, 600 by default.
-  public func sign(siteId: String, user: CommenterUser, expiresInSeconds: Int = defaultTtlSeconds) throws -> SignedToken {
-    try Self.sign(apiKey: client.signingKey, siteId: siteId, user: user, expiresInSeconds: expiresInSeconds, now: client.clock.epochMilliseconds())
+  public func sign(user: CommenterUser, expiresInSeconds: Int = defaultTtlSeconds) throws -> SignedToken {
+    try Self.sign(apiKey: client.signingKey, projectId: client.projectId, user: user, expiresInSeconds: expiresInSeconds, now: client.clock.epochMilliseconds())
   }
 
-  package static func sign(apiKey: String, siteId: String, user: CommenterUser, expiresInSeconds: Int, now: Int64) throws -> SignedToken {
-    guard !siteId.isEmpty else { throw CalmLensError.argument("siteId is required") }
+  package static func sign(apiKey: String, projectId: String, user: CommenterUser, expiresInSeconds: Int, now: Int64) throws -> SignedToken {
+    guard !projectId.isEmpty else { throw CalmLensError.argument("projectId is required") }
     guard !user.id.isEmpty, user.id.utf16.count <= 256 else { throw CalmLensError.argument("user.id must be a string of 1 to 256 characters") }
     guard (1...maxTtlSeconds).contains(expiresInSeconds) else {
       throw CalmLensError.argument("expiresInSeconds must be a whole number of seconds, 1 to \(maxTtlSeconds)")
@@ -332,7 +332,7 @@ extension CalmLensServerClient.CommenterTokens {
     }
     let expiresAt = now + Int64(expiresInSeconds) * 1000
     var claims: [(String, JSONValue)] = [
-      ("v", 1), ("s", .string(siteId)), ("k", .string(Signing.keyPrefix(apiKey))), ("e", .number(Double(expiresAt))), ("u", .string(user.id)),
+      ("v", 1), ("p", .string(projectId)), ("k", .string(Signing.keyPrefix(apiKey))), ("e", .number(Double(expiresAt))), ("u", .string(user.id)),
       ("n", .string(user.name)),
     ]
     if let avatar { claims.append(("a", .string(avatar))) }

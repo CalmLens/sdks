@@ -662,8 +662,8 @@ string_enum! {
         CommentThreadClosed = "comment-thread.closed",
         /// `comment-thread.reopened`.
         CommentThreadReopened = "comment-thread.reopened",
-        /// `comment-site.import-completed`: a batch of imported comments finished.
-        CommentSiteImportCompleted = "comment-site.import-completed",
+        /// `comment.import-completed`: a batch of imported comments finished.
+        CommentImportCompleted = "comment.import-completed",
         /// `project.member-joined`.
         ProjectMemberJoined = "project.member-joined",
         /// `project.member-removed`.
@@ -1398,10 +1398,6 @@ pub struct SubmitAsset {
     /// policy and processing options. `processing_options`, when set, replace the uploader's.
     #[serde(default)]
     pub uploader_id: Option<String>,
-    /// The site the content came from, one of the project's sites, so the site's lists include
-    /// it. Uploads through an uploader take its site.
-    #[serde(default)]
-    pub site_id: Option<String>,
     /// For a multipart upload, the size of the whole file; CalmLens then refuses an upload
     /// that could never finish, and parts that overshoot or fall short.
     #[serde(default)]
@@ -1432,7 +1428,6 @@ impl SubmitAsset {
             external_url: Default::default(),
             folder_id: Default::default(),
             uploader_id: Default::default(),
-            site_id: Default::default(),
             total_size_in_bytes: Default::default(),
             idempotency_key: Default::default(),
         }
@@ -1534,12 +1529,6 @@ impl SubmitAsset {
         self.uploader_id = Some(value.into());
         self
     }
-    /// The site the content came from, one of the project's sites, so the site's lists include
-    /// it. Uploads through an uploader take its site.
-    pub fn site_id(mut self, value: impl Into<String>) -> Self {
-        self.site_id = Some(value.into());
-        self
-    }
     /// For a multipart upload, the size of the whole file; CalmLens then refuses an upload
     /// that could never finish, and parts that overshoot or fall short.
     pub fn total_size_in_bytes(mut self, value: u64) -> Self {
@@ -1635,9 +1624,6 @@ pub struct CreateBundle {
     /// The uploader to apply; see [`SubmitAsset::uploader_id`].
     #[serde(default)]
     pub uploader_id: Option<String>,
-    /// The site the content came from; see [`SubmitAsset::site_id`].
-    #[serde(default)]
-    pub site_id: Option<String>,
     /// The base of the `Idempotency-Key` of each request: `<key>:bundle`, `<key>:part-<n>`
     /// (from 1) and `<key>:complete`, so the whole call can be retried safely. Without it, each
     /// request gets a key of its own.
@@ -1660,7 +1646,6 @@ impl CreateBundle {
             external_url: None,
             folder_id: Patch::Missing,
             uploader_id: None,
-            site_id: None,
             idempotency_key: None,
         }
     }
@@ -1715,11 +1700,6 @@ impl CreateBundle {
         self.uploader_id = Some(value.into());
         self
     }
-    /// The site the content came from; see [`SubmitAsset::site_id`].
-    pub fn site_id(mut self, value: impl Into<String>) -> Self {
-        self.site_id = Some(value.into());
-        self
-    }
     /// The base of each request's `Idempotency-Key`; see
     /// [`idempotency_key`](Self::idempotency_key).
     pub fn idempotency_key(mut self, value: impl Into<String>) -> Self {
@@ -1743,7 +1723,6 @@ impl CreateBundle {
             external_url: self.external_url.clone(),
             folder_id: self.folder_id.clone(),
             uploader_id: self.uploader_id.clone(),
-            site_id: self.site_id.clone(),
             ..SubmitAsset::blank()
         }
     }
@@ -2299,9 +2278,6 @@ pub struct ListAssets {
     /// `true` lists only the assets in the project's trash; `false` or unset leaves them out.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub trashed: Option<bool>,
-    /// Only assets that came from this site.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub site_id: Option<String>,
     /// Only assets uploaded through this uploader.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub uploader_id: Option<String>,
@@ -2323,89 +2299,6 @@ impl ListAssets {
     }
     /// A filter such as `classification.moderation.decision==allowed`, or `folderId==fldr_…`
     /// (`folderId==null` for the project root) for the assets directly in one folder.
-    pub fn filter(mut self, value: impl Into<String>) -> Self {
-        self.filter = Some(value.into());
-        self
-    }
-    /// The sort: `createdAt` and `id`, comma-separated, each descending when prefixed with `-`,
-    /// such as `-createdAt,id`. Newest first by default.
-    pub fn sort(mut self, value: impl Into<String>) -> Self {
-        self.sort = Some(value.into());
-        self
-    }
-    /// `true` lists only the assets in the project's trash; `false` or unset leaves them out.
-    pub fn trashed(mut self, value: bool) -> Self {
-        self.trashed = Some(value);
-        self
-    }
-    /// Only assets that came from this site.
-    pub fn site_id(mut self, value: impl Into<String>) -> Self {
-        self.site_id = Some(value.into());
-        self
-    }
-    /// Only assets uploaded through this uploader.
-    pub fn uploader_id(mut self, value: impl Into<String>) -> Self {
-        self.uploader_id = Some(value.into());
-        self
-    }
-}
-
-/// Options for one page of the assets that came from one site, with the same filters as
-/// [`ListAssets`].
-#[cfg_attr(
-    feature = "strict-contract",
-    macro_rules_attribute::macro_rules_derive(described)
-)]
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-#[non_exhaustive]
-pub struct ListSiteAssets {
-    /// The site.
-    pub site_id: String,
-    /// The cursor returned by the previous page.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub cursor: Option<String>,
-    /// Items per page, 1 to 100.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub page_size: Option<u32>,
-    /// A filter such as `classification.moderation.decision==allowed`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub filter: Option<String>,
-    /// The sort: `createdAt` and `id`, comma-separated, each descending when prefixed with `-`,
-    /// such as `-createdAt,id`. Newest first by default.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub sort: Option<String>,
-    /// `true` lists only the assets in the project's trash; `false` or unset leaves them out.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub trashed: Option<bool>,
-    /// Only assets uploaded through this uploader.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub uploader_id: Option<String>,
-}
-impl ListSiteAssets {
-    /// The first page of site `site_id`'s assets; set the rest with the methods below.
-    pub fn new(site_id: impl Into<String>) -> Self {
-        Self {
-            site_id: site_id.into(),
-            cursor: None,
-            page_size: None,
-            filter: None,
-            sort: None,
-            trashed: None,
-            uploader_id: None,
-        }
-    }
-    /// The cursor returned by the previous page.
-    pub fn cursor(mut self, value: impl Into<String>) -> Self {
-        self.cursor = Some(value.into());
-        self
-    }
-    /// Items per page, 1 to 100.
-    pub fn page_size(mut self, value: u32) -> Self {
-        self.page_size = Some(value);
-        self
-    }
-    /// A filter such as `classification.moderation.decision==allowed`.
     pub fn filter(mut self, value: impl Into<String>) -> Self {
         self.filter = Some(value.into());
         self
@@ -2543,9 +2436,6 @@ pub struct FindSimilar {
     /// How to compare; defaults to `Similar`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mode: Option<SimilarAssetsMode>,
-    /// Only assets that came from this site.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub site_id: Option<String>,
     /// How many of the closest assets to return, 1 to 20 (the API's default is 10).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub page_size: Option<u32>,
@@ -2557,7 +2447,6 @@ impl FindSimilar {
         Self {
             asset_id: Default::default(),
             mode: Default::default(),
-            site_id: Default::default(),
             page_size: Default::default(),
         }
     }
@@ -2573,11 +2462,6 @@ impl FindSimilar {
     /// How to compare; defaults to `Similar`.
     pub fn mode(mut self, value: impl Into<SimilarAssetsMode>) -> Self {
         self.mode = Some(value.into());
-        self
-    }
-    /// Only assets that came from this site.
-    pub fn site_id(mut self, value: impl Into<String>) -> Self {
-        self.site_id = Some(value.into());
         self
     }
     /// How many of the closest assets to return, 1 to 20 (the API's default is 10).
@@ -4173,10 +4057,6 @@ pub struct Asset {
     /// The folder, or `None` at the project root.
     #[serde(default)]
     pub folder_id: Option<String>,
-    /// The site the asset came from: through one of its uploaders, in a comment, or named on a
-    /// server upload.
-    #[serde(default)]
-    pub site_id: Option<String>,
     /// The uploader the asset was uploaded through.
     #[serde(default)]
     pub uploader_id: Option<String>,
@@ -5813,8 +5693,8 @@ string_enum! {
         UploaderId = "uploader-id",
         /// The `uploader-name` fact.
         UploaderName = "uploader-name",
-        /// The `site-id` fact.
-        SiteId = "site-id",
+        /// The `thread-namespace` fact.
+        ThreadNamespace = "thread-namespace",
         /// The `daily-limit` fact.
         DailyLimit = "daily-limit",
         /// The `member-user-id` fact.
@@ -7884,9 +7764,6 @@ pub struct ClassifyText {
     /// The uploader to apply.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub uploader_id: Option<String>,
-    /// The site the text came from, one of the project's sites, so the site's lists include it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub site_id: Option<String>,
     /// The `Idempotency-Key`. The SDK generates one when it is `None`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub idempotency_key: Option<String>,
@@ -7910,7 +7787,6 @@ impl ClassifyText {
             external_url: Default::default(),
             folder_id: Default::default(),
             uploader_id: Default::default(),
-            site_id: Default::default(),
             idempotency_key: Default::default(),
         }
     }
@@ -7995,11 +7871,6 @@ impl ClassifyText {
     /// The uploader to apply.
     pub fn uploader_id(mut self, value: impl Into<String>) -> Self {
         self.uploader_id = Some(value.into());
-        self
-    }
-    /// The site the text came from, one of the project's sites, so the site's lists include it.
-    pub fn site_id(mut self, value: impl Into<String>) -> Self {
-        self.site_id = Some(value.into());
         self
     }
     /// The `Idempotency-Key`. The SDK generates one when it is `None`.
@@ -8128,9 +7999,6 @@ pub struct SearchAssets {
     /// How many of the best matches to return, 1 to 20 (the API's default is 10).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub page_size: Option<u32>,
-    /// Only assets that came from this site.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub site_id: Option<String>,
     /// Only assets uploaded through this uploader.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub uploader_id: Option<String>,
@@ -8143,7 +8011,6 @@ impl SearchAssets {
             query: Default::default(),
             mode: Default::default(),
             page_size: Default::default(),
-            site_id: Default::default(),
             uploader_id: Default::default(),
         }
     }
@@ -8155,11 +8022,6 @@ impl SearchAssets {
             query: query.into(),
             ..Self::blank()
         }
-    }
-    /// Only assets that came from this site.
-    pub fn site_id(mut self, value: impl Into<String>) -> Self {
-        self.site_id = Some(value.into());
-        self
     }
     /// Only assets uploaded through this uploader.
     pub fn uploader_id(mut self, value: impl Into<String>) -> Self {
@@ -8464,10 +8326,6 @@ pub struct Author {
     pub last_seen_at: u64,
     /// The author's revision; send it with an update to refuse it if the author changed since.
     pub revision: u64,
-    /// The author's uploads on one site, present when the list is filtered by site. Status and
-    /// strikes above stay project-wide.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub site: Option<AuthorSiteActivity>,
     /// The profile hosted Comments keeps for a reader, or None for an author only uploads
     /// name.
     #[serde(default)]
@@ -8502,30 +8360,6 @@ impl Author {
     }
 }
 
-/// An author's uploads on one site.
-#[cfg_attr(
-    feature = "strict-contract",
-    macro_rules_attribute::macro_rules_derive(described)
-)]
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-#[non_exhaustive]
-pub struct AuthorSiteActivity {
-    /// The site ID.
-    pub site_id: String,
-    /// The author's uploads on this site whose current decision blocks or purges them.
-    pub strikes: u64,
-    /// When CalmLens first saw an upload by the author on this site, in milliseconds since the
-    /// Unix epoch.
-    pub first_seen_at: u64,
-    /// When CalmLens last saw an upload by the author on this site, in milliseconds since the
-    /// Unix epoch.
-    pub last_seen_at: u64,
-    /// Fields this SDK version does not know.
-    #[serde(flatten, deserialize_with = "extra_fields::<AuthorSiteActivity, _>")]
-    pub extra: HashMap<String, Value>,
-}
-
 string_enum! {
     /// Where a reader's profile picture came from.
     AuthorAvatarSource {
@@ -8557,7 +8391,7 @@ string_enum! {
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct AuthorAvatar {
-    /// The picture's upload, through the site's avatar uploader.
+    /// The picture's upload, through the project's avatar uploader.
     pub asset_id: String,
     /// Where it came from.
     pub source: AuthorAvatarSource,
@@ -8578,8 +8412,8 @@ pub struct AuthorAvatar {
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct AuthorProfile {
-    /// The site they comment on.
-    pub site_id: String,
+    /// The project they comment on.
+    pub project_id: String,
     /// Your user's ID for a reader who signed in with a commenter token, else None.
     #[serde(default)]
     pub external_id: Option<String>,
@@ -8610,6 +8444,8 @@ pub struct AuthorProfile {
 pub struct ExportedComment {
     /// The comment ID.
     pub id: String,
+    /// Its thread's namespace.
+    pub thread_namespace: String,
     /// Its thread's key.
     pub thread_key: String,
     /// Its thread's URL, or None.
@@ -8813,15 +8649,11 @@ pub struct ListAuthors {
     /// by default.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sort: Option<String>,
-    /// Only authors with uploads on this site, each with its `site` counts. Authors and their
-    /// status stay project-wide.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub site_id: Option<String>,
     /// Only the author your uploads name with this `author_id`, and the readers your site's
-    /// sign-in gave this user ID (their `profile.external_id`) on any site.
+    /// sign-in gave this user ID (their `profile.external_id`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub external_id: Option<String>,
-    /// Only the readers with this email address in their profile, on any site. With
+    /// Only the readers with this email address in their profile. With
     /// `external_id`, readers must match both.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub email: Option<String>,
@@ -8852,98 +8684,13 @@ impl ListAuthors {
         self.sort = Some(value.into());
         self
     }
-    /// Only authors with uploads on this site, each with its `site` counts.
-    pub fn site_id(mut self, value: impl Into<String>) -> Self {
-        self.site_id = Some(value.into());
-        self
-    }
     /// Only the author your uploads name with this `author_id`, and the readers your site's
-    /// sign-in gave this user ID, on any site.
+    /// sign-in gave this user ID.
     pub fn external_id(mut self, value: impl Into<String>) -> Self {
         self.external_id = Some(value.into());
         self
     }
-    /// Only the readers with this email address in their profile, on any site.
-    pub fn email(mut self, value: impl Into<String>) -> Self {
-        self.email = Some(value.into());
-        self
-    }
-}
-
-/// Options for one page of the authors with uploads on one site, each with its `site` counts.
-#[cfg_attr(
-    feature = "strict-contract",
-    macro_rules_attribute::macro_rules_derive(described)
-)]
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-#[non_exhaustive]
-pub struct ListSiteAuthors {
-    /// The site.
-    pub site_id: String,
-    /// The previous page's `next_cursor`; omit for the first page.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub cursor: Option<String>,
-    /// Authors per page, 1 to 100 (the API's default is 50).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub page_size: Option<u32>,
-    /// Only authors with this stored status.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub status: Option<AuthorStatus>,
-    /// The sort: up to two of `lastSeenAt`, `createdAt`, `strikes` and `id`, comma-separated,
-    /// each descending when prefixed with `-`. Most recently seen first by default.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub sort: Option<String>,
-    /// Only the author your uploads name with this `author_id`, and the readers your site's
-    /// sign-in gave this user ID, on any site.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub external_id: Option<String>,
-    /// Only the readers with this email address in their profile, on any site. With
-    /// `external_id`, readers must match both.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub email: Option<String>,
-}
-impl ListSiteAuthors {
-    /// The first page of site `site_id`'s authors; set the rest with the methods below.
-    pub fn new(site_id: impl Into<String>) -> Self {
-        Self {
-            site_id: site_id.into(),
-            cursor: None,
-            page_size: None,
-            status: None,
-            sort: None,
-            external_id: None,
-            email: None,
-        }
-    }
-    /// The previous page's `next_cursor`; omit for the first page.
-    pub fn cursor(mut self, value: impl Into<String>) -> Self {
-        self.cursor = Some(value.into());
-        self
-    }
-    /// Authors per page, 1 to 100 (the API's default is 50).
-    pub fn page_size(mut self, value: u32) -> Self {
-        self.page_size = Some(value);
-        self
-    }
-    /// Only authors with this stored status.
-    pub fn status(mut self, value: impl Into<AuthorStatus>) -> Self {
-        self.status = Some(value.into());
-        self
-    }
-    /// The sort: up to two of `lastSeenAt`, `createdAt`, `strikes` and `id`, comma-separated,
-    /// each descending when prefixed with `-`.
-    pub fn sort(mut self, value: impl Into<String>) -> Self {
-        self.sort = Some(value.into());
-        self
-    }
-    /// Only the author your uploads name with this `author_id`, and the readers your site's
-    /// sign-in gave this user ID, on any site.
-    pub fn external_id(mut self, value: impl Into<String>) -> Self {
-        self.external_id = Some(value.into());
-        self
-    }
-    /// Only the readers with this email address in their profile, on any site.
+    /// Only the readers with this email address in their profile.
     pub fn email(mut self, value: impl Into<String>) -> Self {
         self.email = Some(value.into());
         self
@@ -9115,7 +8862,7 @@ string_enum! {
     CommentPremoderation {
         /// None: comments show once moderation allows them.
         Off = "off",
-        /// The comments of commenters with fewer published comments than the site's
+        /// The comments of commenters with fewer published comments than the project's
         /// `new_commenter_comments`.
         NewCommenters = "new-commenters",
         /// Every comment.
@@ -9136,7 +8883,7 @@ string_enum! {
 }
 
 string_enum! {
-    /// The color scheme of a site's comments and uploaders.
+    /// The color scheme of a project's comments and uploaders.
     SiteColorScheme {
         /// Follows the visitor's system setting.
         Auto = "auto",
@@ -9168,7 +8915,7 @@ impl CommentSignIn {
     }
 }
 
-/// How a site's comments and uploaders look. Colors are `#rrggbb`; `None` uses the default.
+/// How a project's comments and uploaders look. Colors are `#rrggbb`; `None` uses the default.
 #[cfg_attr(
     feature = "strict-contract",
     macro_rules_attribute::macro_rules_derive(described)
@@ -9197,7 +8944,7 @@ pub struct SiteTheme {
     pub font_family: Option<String>,
 }
 
-/// Theme values to change: each one set changes, the rest stay (on a new site, the defaults).
+/// Theme values to change: each one set changes, the rest stay (on a new project, the defaults).
 #[cfg_attr(
     feature = "strict-contract",
     macro_rules_attribute::macro_rules_derive(described)
@@ -9294,7 +9041,7 @@ impl SiteThemeUpdate {
     }
 }
 
-/// A site's CalmLens Comments settings.
+/// A project's CalmLens Comments settings.
 #[cfg_attr(
     feature = "strict-contract",
     macro_rules_attribute::macro_rules_derive(described)
@@ -9303,7 +9050,7 @@ impl SiteThemeUpdate {
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct CommentSettings {
-    /// Whether the site shows comments.
+    /// Whether the project shows comments.
     pub enabled: bool,
     /// The ways readers can sign in.
     pub sign_in: CommentSignIn,
@@ -9321,7 +9068,7 @@ pub struct CommentSettings {
     /// Whether commenters can upload their own profile picture.
     pub avatar_uploads: bool,
     /// Whether readers can attach pictures and videos to their comments, up to 4 each.
-    /// Turning it on creates the site's attachment uploader.
+    /// Turning it on creates the project's attachment uploader.
     pub attachments: bool,
     /// Days after a thread's creation when it closes to new comments, or None to keep it open.
     #[serde(default)]
@@ -9331,7 +9078,7 @@ pub struct CommentSettings {
     pub branding: bool,
 }
 
-/// Comments settings to change: each one set changes, the rest stay (on a new site, the
+/// Comments settings to change: each one set changes, the rest stay (on a new project, the
 /// defaults). `sign_in` is replaced whole.
 #[cfg_attr(
     feature = "strict-contract",
@@ -9341,7 +9088,7 @@ pub struct CommentSettings {
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct CommentSettingsUpdate {
-    /// Whether the site shows comments.
+    /// Whether the project shows comments.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub enabled: Option<bool>,
     /// The ways readers can sign in.
@@ -9381,7 +9128,7 @@ impl CommentSettingsUpdate {
     pub fn new() -> Self {
         Self::default()
     }
-    /// Whether the site shows comments.
+    /// Whether the project shows comments.
     pub fn enabled(mut self, value: bool) -> Self {
         self.enabled = Some(value);
         self
@@ -9440,7 +9187,7 @@ impl CommentSettingsUpdate {
 }
 
 string_enum! {
-    /// How a site checks visitors are people before they post a comment or start an upload
+    /// How a project checks visitors are people before they post a comment or start an upload
     /// through one of its uploaders. Server uploads with an API key are never checked.
     SiteHumanCheck {
         /// Never checks.
@@ -9461,31 +9208,27 @@ string_enum! {
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
-pub struct Site {
-    /// The site ID.
-    pub id: String,
+pub struct ProjectPlatformSettings {
     /// The owning project.
     pub project_id: String,
-    /// The name.
-    pub name: String,
-    /// The origins the site's pages load from, such as `https://example.com`.
+    /// The origins the project's pages load from, such as `https://example.com`.
     #[serde(default)]
     pub origins: Vec<String>,
-    /// The folder new uploads from the site's visitors go into, through its uploaders and
+    /// The folder new uploads from the project's visitors go into, through its uploaders and
     /// comments, unless an uploader names its own folder; `None` puts them in the project's root.
     #[serde(default)]
     pub default_folder_id: Option<String>,
-    /// How the site checks visitors are people before they post a comment or start an upload
+    /// How the project checks visitors are people before they post a comment or start an upload
     /// through one of its uploaders. Server uploads with an API key are never checked.
     pub human_check: SiteHumanCheck,
-    /// Whether the site's native and React Native apps, which send no `Origin`, may upload and
+    /// Whether the project's native and React Native apps, which send no `Origin`, may upload and
     /// comment.
     pub native_apps: bool,
     /// The CalmLens Comments settings.
     pub comments: CommentSettings,
-    /// How the site's comments and uploaders look.
+    /// How the project's comments and uploaders look.
     pub theme: SiteTheme,
-    /// The uploader commenters' profile pictures go through; `None` until the site has one.
+    /// The uploader commenters' profile pictures go through; `None` until the project has one.
     #[serde(default)]
     pub avatar_uploader_id: Option<String>,
     /// The uploader readers' comment attachments go through, created when
@@ -9497,202 +9240,30 @@ pub struct Site {
     /// Milliseconds since the Unix epoch.
     #[serde(default)]
     pub updated_at: Option<u64>,
-    /// The site's revision; send it with an update to refuse it if the site changed since.
+    /// The project's revision; send it with an update to refuse it if the project changed since.
     pub revision: u64,
     /// Fields this SDK version does not know.
-    #[serde(flatten, deserialize_with = "extra_fields::<Site, _>")]
+    #[serde(
+        flatten,
+        deserialize_with = "extra_fields::<ProjectPlatformSettings, _>"
+    )]
     pub extra: HashMap<String, Value>,
     /// The HTTP response this came from, read with `last_response()`.
     #[serde(skip)]
     pub(crate) last_response: ResponseSlot,
 }
-impl Site {
-    /// A site with `id` and `name`, e.g. for a mock response.
-    pub fn new(id: impl Into<String>, name: impl Into<String>) -> Self {
+impl ProjectPlatformSettings {
+    /// The settings for a project.
+    pub fn new(project_id: impl Into<String>) -> Self {
         Self {
-            id: id.into(),
-            name: name.into(),
+            project_id: project_id.into(),
             revision: 1,
             ..Self::default()
         }
     }
 }
 
-/// A page of a project's sites, newest first.
-#[cfg_attr(
-    feature = "strict-contract",
-    macro_rules_attribute::macro_rules_derive(described)
-)]
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-#[non_exhaustive]
-pub struct SitePage {
-    /// The sites on this page.
-    #[serde(default)]
-    pub items: Vec<Site>,
-    /// The cursor for the next page, or None.
-    #[serde(default)]
-    pub next_cursor: Option<String>,
-    /// Whether another page follows.
-    pub has_more: bool,
-    /// Fields this SDK version does not know.
-    #[serde(flatten, deserialize_with = "extra_fields::<SitePage, _>")]
-    pub extra: HashMap<String, Value>,
-    /// The HTTP response this came from, read with `last_response()`.
-    #[serde(skip)]
-    pub(crate) last_response: ResponseSlot,
-}
-
-/// Options for one page of a project's sites, newest first.
-#[cfg_attr(
-    feature = "strict-contract",
-    macro_rules_attribute::macro_rules_derive(described)
-)]
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-#[non_exhaustive]
-pub struct ListSites {
-    /// The previous page's `next_cursor`; omit for the first page.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub cursor: Option<String>,
-    /// Sites per page, 1 to 100 (the API's default is 50).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub page_size: Option<u32>,
-}
-impl ListSites {
-    /// Options with nothing set; set them with the methods below.
-    pub fn new() -> Self {
-        Self::default()
-    }
-    /// The previous page's `next_cursor`; omit for the first page.
-    pub fn cursor(mut self, value: impl Into<String>) -> Self {
-        self.cursor = Some(value.into());
-        self
-    }
-    /// Sites per page, 1 to 100 (the API's default is 50).
-    pub fn page_size(mut self, value: u32) -> Self {
-        self.page_size = Some(value);
-        self
-    }
-}
-
-/// Options for creating a site.
-#[cfg_attr(
-    feature = "strict-contract",
-    macro_rules_attribute::macro_rules_derive(described)
-)]
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-#[non_exhaustive]
-pub struct CreateSite {
-    /// The name.
-    pub name: String,
-    /// Up to 20 origins the site's pages load from, such as `https://example.com`, without a
-    /// path. Visitors' requests are accepted only from these.
-    pub origins: Vec<String>,
-    /// The folder new uploads from the site's visitors go into, unless an uploader names its
-    /// own folder. Left out or `null` puts them in the project's root.
-    #[serde(default, skip_serializing_if = "Patch::is_missing")]
-    pub default_folder_id: Patch<String>,
-    /// How the site checks visitors are people before they post a comment or start an upload
-    /// through one of its uploaders. Server uploads with an API key are never checked. The API's default is `Invisible`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub human_check: Option<SiteHumanCheck>,
-    /// Whether the site's native and React Native apps, which send no `Origin`, may upload and
-    /// comment. The API's default is `false`.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub native_apps: Option<bool>,
-    /// Comments settings that differ from the defaults.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub comments: Option<CommentSettingsUpdate>,
-    /// Theme values that differ from the defaults.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub theme: Option<SiteThemeUpdate>,
-}
-impl CreateSite {
-    /// Options with `name` and `origins`; set the rest with the methods below.
-    pub fn new<I, S>(name: impl Into<String>, origins: I) -> Self
-    where
-        I: IntoIterator<Item = S>,
-        S: Into<String>,
-    {
-        Self {
-            name: name.into(),
-            origins: origins.into_iter().map(Into::into).collect(),
-            default_folder_id: Patch::Missing,
-            human_check: None,
-            native_apps: None,
-            comments: None,
-            theme: None,
-        }
-    }
-    /// How the site checks visitors are people before they post a comment or start an upload
-    /// through one of its uploaders; `Invisible` unless set.
-    pub fn human_check(mut self, value: impl Into<SiteHumanCheck>) -> Self {
-        self.human_check = Some(value.into());
-        self
-    }
-    /// Whether the site's native and React Native apps, which send no `Origin`, may upload and
-    /// comment; `false` unless set.
-    pub fn native_apps(mut self, value: bool) -> Self {
-        self.native_apps = Some(value);
-        self
-    }
-    /// The folder new uploads from the site's visitors go into, unless an uploader names its
-    /// own folder.
-    pub fn default_folder_id(mut self, value: impl Into<String>) -> Self {
-        self.default_folder_id = Patch::Value(value.into());
-        self
-    }
-    /// Comments settings that differ from the defaults.
-    pub fn comments(mut self, value: CommentSettingsUpdate) -> Self {
-        self.comments = Some(value);
-        self
-    }
-    /// Theme values that differ from the defaults.
-    pub fn theme(mut self, value: SiteThemeUpdate) -> Self {
-        self.theme = Some(value);
-        self
-    }
-}
-
-/// Identifies a site.
-#[cfg_attr(
-    feature = "strict-contract",
-    macro_rules_attribute::macro_rules_derive(described)
-)]
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-#[non_exhaustive]
-pub struct SiteId {
-    /// The site ID.
-    pub site_id: String,
-}
-impl SiteId {
-    /// Identifies site `site_id`.
-    pub fn new(site_id: impl Into<String>) -> Self {
-        Self {
-            site_id: site_id.into(),
-        }
-    }
-}
-impl From<&str> for SiteId {
-    fn from(value: &str) -> Self {
-        Self::new(value)
-    }
-}
-impl From<String> for SiteId {
-    fn from(value: String) -> Self {
-        Self::new(value)
-    }
-}
-impl From<&String> for SiteId {
-    fn from(value: &String) -> Self {
-        Self::new(value)
-    }
-}
-
-/// Changes to a site: its name, origins, comments settings or theme. Comments settings and theme
+/// Changes to project settings: origins, comments settings or theme. Comments settings and theme
 /// values left out stay.
 #[cfg_attr(
     feature = "strict-contract",
@@ -9701,25 +9272,19 @@ impl From<&String> for SiteId {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
-pub struct UpdateSite {
-    /// The site ID.
-    #[serde(skip_serializing)]
-    pub site_id: String,
-    /// The new name.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub name: Option<String>,
+pub struct UpdatePlatformSettings {
     /// The new origins, replacing the current ones.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub origins: Option<Vec<String>>,
-    /// The folder new uploads from the site's visitors go into; `null` puts them in the
+    /// The folder new uploads from the project's visitors go into; `null` puts them in the
     /// project's root.
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
     pub default_folder_id: Patch<String>,
-    /// How the site checks visitors are people before they post a comment or start an upload
+    /// How the project checks visitors are people before they post a comment or start an upload
     /// through one of its uploaders. Server uploads with an API key are never checked.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub human_check: Option<SiteHumanCheck>,
-    /// Whether the site's native and React Native apps, which send no `Origin`, may upload and
+    /// Whether the project's native and React Native apps, which send no `Origin`, may upload and
     /// comment.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub native_apps: Option<bool>,
@@ -9729,17 +9294,15 @@ pub struct UpdateSite {
     /// Theme values to change.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub theme: Option<SiteThemeUpdate>,
-    /// The site's `revision` you last read; the update is refused with `site/changed` if the
-    /// site changed since.
+    /// The project's `revision` you last read; the update is refused with `project/platform-settings-changed` if the
+    /// project changed since.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub revision: Option<u64>,
 }
-impl UpdateSite {
-    /// Options with `site_id`; set the changes with the methods below.
-    pub fn new(site_id: impl Into<String>) -> Self {
+impl UpdatePlatformSettings {
+    /// Platform settings; set the changes with the methods below.
+    pub fn new() -> Self {
         Self {
-            site_id: site_id.into(),
-            name: None,
             origins: None,
             default_folder_id: Patch::Missing,
             human_check: None,
@@ -9749,19 +9312,19 @@ impl UpdateSite {
             revision: None,
         }
     }
-    /// How the site checks visitors are people before they post a comment or start an upload
+    /// How the project checks visitors are people before they post a comment or start an upload
     /// through one of its uploaders.
     pub fn human_check(mut self, value: impl Into<SiteHumanCheck>) -> Self {
         self.human_check = Some(value.into());
         self
     }
-    /// Whether the site's native and React Native apps, which send no `Origin`, may upload and
+    /// Whether the project's native and React Native apps, which send no `Origin`, may upload and
     /// comment.
     pub fn native_apps(mut self, value: bool) -> Self {
         self.native_apps = Some(value);
         self
     }
-    /// The folder new uploads from the site's visitors go into.
+    /// The folder new uploads from the project's visitors go into.
     pub fn default_folder_id(mut self, value: impl Into<String>) -> Self {
         self.default_folder_id = Patch::Value(value.into());
         self
@@ -9770,11 +9333,6 @@ impl UpdateSite {
     /// where leaving it out keeps the current value.
     pub fn clear_default_folder_id(mut self) -> Self {
         self.default_folder_id = Patch::Null;
-        self
-    }
-    /// The new name.
-    pub fn name(mut self, value: impl Into<String>) -> Self {
-        self.name = Some(value.into());
         self
     }
     /// The new origins, replacing the current ones.
@@ -9796,7 +9354,7 @@ impl UpdateSite {
         self.theme = Some(value);
         self
     }
-    /// The site's `revision` you last read.
+    /// The project's `revision` you last read.
     pub fn revision(mut self, value: u64) -> Self {
         self.revision = Some(value);
         self
@@ -9859,9 +9417,6 @@ pub struct CustomDomain {
     pub id: String,
     /// The project whose assets the domain serves.
     pub project_id: String,
-    /// The site the domain belongs to, or `None` for the project as a whole.
-    #[serde(default)]
-    pub site_id: Option<String>,
     /// The hostname, a subdomain such as `images.example.com`.
     pub hostname: String,
     /// `PendingDns` until the DNS record points the hostname at CalmLens, `PendingCertificate`
@@ -9961,9 +9516,6 @@ pub struct ListCustomDomains {
     /// Domains per page, 1 to 100 (the API's default is 50).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub page_size: Option<u32>,
-    /// Only the domains of this site.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub site_id: Option<String>,
 }
 impl ListCustomDomains {
     /// Options with nothing set; set them with the methods below.
@@ -9980,11 +9532,6 @@ impl ListCustomDomains {
         self.page_size = Some(value);
         self
     }
-    /// Only the domains of this site.
-    pub fn site_id(mut self, value: impl Into<String>) -> Self {
-        self.site_id = Some(value.into());
-        self
-    }
 }
 
 /// Options for adding a custom domain.
@@ -9999,10 +9546,6 @@ pub struct CreateCustomDomain {
     /// The hostname, a subdomain such as `images.example.com`. Apex domains (`example.com`)
     /// aren't supported, because they can't have a CNAME record.
     pub hostname: String,
-    /// The site in the project the domain belongs to. Left out or `null`, it belongs to the
-    /// project as a whole.
-    #[serde(default, skip_serializing_if = "Patch::is_missing")]
-    pub site_id: Patch<String>,
     /// Also serve Cloudinary-style delivery paths, finding each asset by its external ID (the
     /// API's default is `false`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -10013,14 +9556,8 @@ impl CreateCustomDomain {
     pub fn new(hostname: impl Into<String>) -> Self {
         Self {
             hostname: hostname.into(),
-            site_id: Patch::Missing,
             cloudinary_paths: None,
         }
-    }
-    /// The site in the project the domain belongs to.
-    pub fn site_id(mut self, value: impl Into<String>) -> Self {
-        self.site_id = Patch::Value(value.into());
-        self
     }
     /// Also serve Cloudinary-style delivery paths, finding each asset by its external ID.
     pub fn cloudinary_paths(mut self, value: bool) -> Self {
@@ -10065,7 +9602,7 @@ impl From<&String> for CustomDomainId {
     }
 }
 
-/// Changes to a custom domain: its site, or whether it serves Cloudinary-style paths. Fields
+/// Changes to a custom domain: its project, or whether it serves Cloudinary-style paths. Fields
 /// left out stay.
 #[cfg_attr(
     feature = "strict-contract",
@@ -10078,9 +9615,6 @@ pub struct UpdateCustomDomain {
     /// The custom domain ID.
     #[serde(skip_serializing)]
     pub domain_id: String,
-    /// The site the domain belongs to; `null` makes it the project's as a whole.
-    #[serde(default, skip_serializing_if = "Patch::is_missing")]
-    pub site_id: Patch<String>,
     /// Whether the domain also serves Cloudinary-style delivery paths.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cloudinary_paths: Option<bool>,
@@ -10090,20 +9624,8 @@ impl UpdateCustomDomain {
     pub fn new(domain_id: impl Into<String>) -> Self {
         Self {
             domain_id: domain_id.into(),
-            site_id: Patch::Missing,
             cloudinary_paths: None,
         }
-    }
-    /// The site the domain belongs to.
-    pub fn site_id(mut self, value: impl Into<String>) -> Self {
-        self.site_id = Patch::Value(value.into());
-        self
-    }
-    /// Clears `site_id`, so the domain belongs to the project as a whole: sends `null`, where
-    /// leaving it out keeps the current value.
-    pub fn clear_site_id(mut self) -> Self {
-        self.site_id = Patch::Null;
-        self
     }
     /// Whether the domain also serves Cloudinary-style delivery paths.
     pub fn cloudinary_paths(mut self, value: bool) -> Self {
@@ -10135,6 +9657,9 @@ string_enum! {
 pub struct CommentImportThread {
     /// The thread's key, up to 256 characters: the same key the page's comments widget uses.
     pub key: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /// The namespace for the thread key.
+    pub namespace: Option<String>,
     /// The page's URL; fills in a thread without one.
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
     pub url: Patch<String>,
@@ -10143,10 +9668,16 @@ pub struct CommentImportThread {
     pub title: Patch<String>,
 }
 impl CommentImportThread {
+    /// Sets the namespace for the thread key.
+    pub fn namespace(mut self, value: impl Into<String>) -> Self {
+        self.namespace = Some(value.into());
+        self
+    }
     /// The thread with `key`; set the rest with the methods below.
     pub fn new(key: impl Into<String>) -> Self {
         Self {
             key: key.into(),
+            namespace: None,
             url: Patch::Missing,
             title: Patch::Missing,
         }
@@ -10163,7 +9694,7 @@ impl CommentImportThread {
     }
 }
 
-/// The author of an imported comment, found or created as the site's commenter by `id`, or by
+/// The author of an imported comment, found or created as the project's commenter by `id`, or by
 /// `email` for an author without one.
 #[cfg_attr(
     feature = "strict-contract",
@@ -10298,7 +9829,7 @@ impl CommentImportLine {
     }
 }
 
-/// Up to 1,000 comments to import into a site, parents before their replies.
+/// Up to 1,000 comments to import into a project, parents before their replies.
 #[cfg_attr(
     feature = "strict-contract",
     macro_rules_attribute::macro_rules_derive(described)
@@ -10307,9 +9838,6 @@ impl CommentImportLine {
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct ImportComments {
-    /// The site ID.
-    #[serde(skip_serializing)]
-    pub site_id: String,
     /// The comments, 1 to 1,000, parents before their replies.
     pub comments: Vec<CommentImportLine>,
     /// Whether to moderate the imported comments.
@@ -10321,10 +9849,9 @@ pub struct ImportComments {
     pub update: Option<bool>,
 }
 impl ImportComments {
-    /// Imports `comments` into site `site_id`.
-    pub fn new(site_id: impl Into<String>, comments: Vec<CommentImportLine>) -> Self {
+    /// Imports `comments` into this project.
+    pub fn new(comments: Vec<CommentImportLine>) -> Self {
         Self {
-            site_id: site_id.into(),
             comments,
             classify: None,
             update: None,
@@ -10384,7 +9911,7 @@ pub struct CommentImportResult {
     pub(crate) last_response: ResponseSlot,
 }
 
-/// A read-only token for a site's media picker. Every option is optional.
+/// A read-only token for a project's media picker. Every option is optional.
 #[cfg_attr(
     feature = "strict-contract",
     macro_rules_attribute::macro_rules_derive(described)
@@ -10393,9 +9920,6 @@ pub struct CommentImportResult {
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct CreatePickerToken {
-    /// The site ID.
-    #[serde(skip_serializing)]
-    pub site_id: String,
     /// How long the token works, 1 to 3,600 seconds. Defaults to 600.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub expires_in_seconds: Option<u32>,
@@ -10407,10 +9931,9 @@ pub struct CreatePickerToken {
     pub accept: Option<String>,
 }
 impl CreatePickerToken {
-    /// A picker token for site `site_id`.
-    pub fn new(site_id: impl Into<String>) -> Self {
+    /// A picker token for this project.
+    pub fn new() -> Self {
         Self {
-            site_id: site_id.into(),
             expires_in_seconds: None,
             folder_id: None,
             accept: None,
@@ -10433,7 +9956,7 @@ impl CreatePickerToken {
     }
 }
 
-/// A media picker token, for the picker on one of the site's pages.
+/// A media picker token, for the picker on one of the project's pages.
 #[cfg_attr(
     feature = "strict-contract",
     macro_rules_attribute::macro_rules_derive(described)
@@ -10464,7 +9987,7 @@ string_enum! {
     }
 }
 
-/// A site's comment thread: one per page that shows comments, found by its `key`.
+/// A project's comment thread: one per page that shows comments, found by its `key`.
 #[cfg_attr(
     feature = "strict-contract",
     macro_rules_attribute::macro_rules_derive(described)
@@ -10477,8 +10000,8 @@ pub struct CommentThread {
     pub id: String,
     /// The owning project.
     pub project_id: String,
-    /// The site.
-    pub site_id: String,
+    /// The thread namespace.
+    pub namespace: String,
     /// The page's key.
     pub key: String,
     /// The page's URL, or None.
@@ -10489,7 +10012,7 @@ pub struct CommentThread {
     pub title: Option<String>,
     /// Whether it takes new comments.
     pub status: CommentThreadStatus,
-    /// Its own pre-moderation, or None to use the site's.
+    /// Its own pre-moderation, or None to use the project's.
     #[serde(default)]
     pub premoderation: Option<CommentPremoderation>,
     /// The comments readers can see.
@@ -10510,7 +10033,7 @@ pub struct CommentThread {
     pub(crate) last_response: ResponseSlot,
 }
 
-/// A page of a site's comment threads, newest first.
+/// A page of a project's comment threads, newest first.
 #[cfg_attr(
     feature = "strict-contract",
     macro_rules_attribute::macro_rules_derive(described)
@@ -10535,7 +10058,7 @@ pub struct CommentThreadPage {
     pub(crate) last_response: ResponseSlot,
 }
 
-/// Options for one page of a site's comment threads, newest first.
+/// Options for one page of a project's comment threads, newest first.
 #[cfg_attr(
     feature = "strict-contract",
     macro_rules_attribute::macro_rules_derive(described)
@@ -10544,8 +10067,9 @@ pub struct CommentThreadPage {
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct ListCommentThreads {
-    /// The site.
-    pub site_id: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /// The namespace for the thread key.
+    pub namespace: Option<String>,
     /// The previous page's `next_cursor`; omit for the first page.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cursor: Option<String>,
@@ -10560,10 +10084,15 @@ pub struct ListCommentThreads {
     pub key: Option<String>,
 }
 impl ListCommentThreads {
-    /// The first page of site `site_id`'s threads; set the rest with the methods below.
-    pub fn new(site_id: impl Into<String>) -> Self {
+    /// Sets the namespace for the thread key.
+    pub fn namespace(mut self, value: impl Into<String>) -> Self {
+        self.namespace = Some(value.into());
+        self
+    }
+    /// The first page of threads.
+    pub fn new() -> Self {
         Self {
-            site_id: site_id.into(),
+            namespace: None,
             cursor: None,
             page_size: None,
             status: None,
@@ -10643,7 +10172,7 @@ pub struct UpdateCommentThread {
     /// Open or close the thread.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub status: Option<CommentThreadStatus>,
-    /// The thread's own pre-moderation; `Patch::Null` uses the site's.
+    /// The thread's own pre-moderation; `Patch::Null` uses the project's.
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
     pub premoderation: Patch<CommentPremoderation>,
     /// The page's title, up to 300 characters; `Patch::Null` clears it.
@@ -10793,7 +10322,7 @@ pub struct Comment {
     /// The comment ID.
     pub id: String,
     /// The site.
-    pub site_id: String,
+    pub project_id: String,
     /// The thread.
     pub thread_id: String,
     /// The comment it replies to, or None.
@@ -10837,7 +10366,7 @@ pub struct Comment {
     pub(crate) last_response: ResponseSlot,
 }
 
-/// A page of a site's comments, newest first.
+/// A page of a project's comments, newest first.
 #[cfg_attr(
     feature = "strict-contract",
     macro_rules_attribute::macro_rules_derive(described)
@@ -10862,7 +10391,7 @@ pub struct CommentPage {
     pub(crate) last_response: ResponseSlot,
 }
 
-/// Options for one page of a site's comments in any status, newest first.
+/// Options for one page of a project's comments in any status, newest first.
 #[cfg_attr(
     feature = "strict-contract",
     macro_rules_attribute::macro_rules_derive(described)
@@ -10871,8 +10400,6 @@ pub struct CommentPage {
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct ListComments {
-    /// The site.
-    pub site_id: String,
     /// The previous page's `next_cursor`; omit for the first page.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cursor: Option<String>,
@@ -10890,10 +10417,9 @@ pub struct ListComments {
     pub status: Option<CommentStatus>,
 }
 impl ListComments {
-    /// The first page of site `site_id`'s comments; set the rest with the methods below.
-    pub fn new(site_id: impl Into<String>) -> Self {
+    /// The first page of the project's comments; set the rest with the methods below.
+    pub fn new() -> Self {
         Self {
-            site_id: site_id.into(),
             cursor: None,
             page_size: None,
             thread_id: None,
@@ -11006,8 +10532,7 @@ impl UpdateComment {
 }
 
 responded_models!(
-    Site,
-    SitePage,
+    ProjectPlatformSettings,
     CommentImportResult,
     PickerToken,
     CommentThread,
@@ -11069,8 +10594,6 @@ impl CommenterTokenUser {
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct SignCommenterToken {
-    /// The site the user comments on.
-    pub site_id: String,
     /// The user.
     pub user: CommenterTokenUser,
     /// How long the token can sign in, from 1 to 3600 seconds. Defaults to 600 (10 minutes).
@@ -11078,10 +10601,9 @@ pub struct SignCommenterToken {
     pub expires_in_seconds: Option<u32>,
 }
 impl SignCommenterToken {
-    /// A token for `user` on site `site_id` with the default lifetime.
-    pub fn new(site_id: impl Into<String>, user: CommenterTokenUser) -> Self {
+    /// A token for `user` with the default lifetime.
+    pub fn new(user: CommenterTokenUser) -> Self {
         Self {
-            site_id: site_id.into(),
             user,
             expires_in_seconds: None,
         }
@@ -12475,9 +11997,6 @@ pub struct Uploader {
     pub id: String,
     /// The owning project.
     pub project_id: String,
-    /// The site the uploader belongs to. Browser uploads are accepted only from the site's
-    /// origins, and their assets record the site.
-    pub site_id: String,
     /// Who created the uploader, when a person did.
     #[serde(default)]
     pub created_by_user_id: Option<String>,
@@ -12497,7 +12016,7 @@ pub struct Uploader {
     /// The largest upload the uploader accepts, in bytes; `None` uses the standard upload limits.
     #[serde(default)]
     pub max_size_in_bytes: Option<u64>,
-    /// The folder uploads go into; `None` uses the site's default folder, or the project's root without one.
+    /// The folder uploads go into; `None` uses the project's default folder, or the project's root without one.
     #[serde(default)]
     pub folder_id: Option<String>,
     /// The moderation policy for uploads through the uploader; `None` uses the project's policy.
@@ -12582,69 +12101,11 @@ pub struct ListUploaders {
     /// such as `-createdAt`. Oldest first by default.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sort: Option<String>,
-    /// Only the site's uploaders.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub site_id: Option<String>,
 }
 impl ListUploaders {
     /// Options with nothing set; set them with the methods below.
     pub fn new() -> Self {
         Self::default()
-    }
-    /// The previous page's `next_cursor`; omit for the first page.
-    pub fn cursor(mut self, value: impl Into<String>) -> Self {
-        self.cursor = Some(value.into());
-        self
-    }
-    /// Uploaders per page, 1 to 100 (the API's default is 50).
-    pub fn page_size(mut self, value: u32) -> Self {
-        self.page_size = Some(value);
-        self
-    }
-    /// The sort: `createdAt` and `id`, comma-separated, each descending when prefixed with `-`,
-    /// such as `-createdAt`. Oldest first by default.
-    pub fn sort(mut self, value: impl Into<String>) -> Self {
-        self.sort = Some(value.into());
-        self
-    }
-    /// Only the site's uploaders.
-    pub fn site_id(mut self, value: impl Into<String>) -> Self {
-        self.site_id = Some(value.into());
-        self
-    }
-}
-
-/// Options for one page of a site's uploaders, oldest first.
-#[cfg_attr(
-    feature = "strict-contract",
-    macro_rules_attribute::macro_rules_derive(described)
-)]
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-#[non_exhaustive]
-pub struct ListSiteUploaders {
-    /// The site.
-    pub site_id: String,
-    /// The previous page's `next_cursor`; omit for the first page.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub cursor: Option<String>,
-    /// Uploaders per page, 1 to 100 (the API's default is 50).
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub page_size: Option<u32>,
-    /// The sort: `createdAt` and `id`, comma-separated, each descending when prefixed with `-`,
-    /// such as `-createdAt`. Oldest first by default.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub sort: Option<String>,
-}
-impl ListSiteUploaders {
-    /// The first page of site `site_id`'s uploaders; set the rest with the methods below.
-    pub fn new(site_id: impl Into<String>) -> Self {
-        Self {
-            site_id: site_id.into(),
-            cursor: None,
-            page_size: None,
-            sort: None,
-        }
     }
     /// The previous page's `next_cursor`; omit for the first page.
     pub fn cursor(mut self, value: impl Into<String>) -> Self {
@@ -12686,8 +12147,6 @@ pub struct UploaderDefinition {
     pub revision: Option<u64>,
     /// The display name.
     pub name: String,
-    /// The site the uploader belongs to: browser uploads are accepted only from its origins.
-    pub site_id: String,
     /// Who can upload from a browser or app. Defaults to `token`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub access: Option<UploaderAccess>,
@@ -12701,7 +12160,7 @@ pub struct UploaderDefinition {
     /// The largest upload the uploader accepts, in bytes. Left out uses the standard upload limits.
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
     pub max_size_in_bytes: Patch<u64>,
-    /// The folder uploads go into. Left out uses the site's default folder, or the project's root without one.
+    /// The folder uploads go into. Left out uses the project's default folder, or the project's root without one.
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
     pub folder_id: Patch<String>,
     /// The moderation policy for uploads through the uploader, one of the organisation's policies.
@@ -12735,7 +12194,6 @@ impl UploaderDefinition {
             key: Default::default(),
             revision: Default::default(),
             name: Default::default(),
-            site_id: Default::default(),
             access: Default::default(),
             enabled: Default::default(),
             allowed_content_types: Default::default(),
@@ -12789,7 +12247,7 @@ impl UploaderDefinition {
         self.max_size_in_bytes = Patch::Null;
         self
     }
-    /// The folder uploads go into. Left out uses the site's default folder, or the project's root without one.
+    /// The folder uploads go into. Left out uses the project's default folder, or the project's root without one.
     pub fn folder_id(mut self, value: impl Into<String>) -> Self {
         self.folder_id = Patch::Value(value.into());
         self
@@ -12850,16 +12308,11 @@ impl UploaderDefinition {
     }
 }
 impl UploaderDefinition {
-    /// An uploader `key` named `name` on site `site_id`, with every other field at its default.
-    pub fn new(
-        key: impl Into<String>,
-        name: impl Into<String>,
-        site_id: impl Into<String>,
-    ) -> Self {
+    /// An uploader `key` named `name`, with every other field at its default.
+    pub fn new(key: impl Into<String>, name: impl Into<String>) -> Self {
         Self {
             key: key.into(),
             name: name.into(),
-            site_id: site_id.into(),
             ..Self::blank()
         }
     }

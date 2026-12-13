@@ -7,11 +7,11 @@ namespace CalmLens\Model;
 use CalmLens\CalmLensObject;
 
 /**
- * The profile hosted Comments keeps for a reader: the site they comment on, their display name,
+ * The profile hosted Comments keeps for a reader: the project they comment on, their display name,
  * picture and reply-email setting. `externalId` is your user's ID when they signed in with a
  * commenter token.
  *
- * @property-read string $siteId
+ * @property-read string $projectId
  * @property-read null|string $externalId
  * @property-read string $name
  * @property-read null|AuthorAvatar $avatar their profile picture; null when they have none

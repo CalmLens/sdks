@@ -114,7 +114,7 @@ it("renders public content across React, Vue, Svelte and plain HTML without brow
     CalmLensAsset: { src: SRC, info: asset },
     CalmLensUploader: { uploaderId: "upload", token, messages: { chooseFile: "Browse" } },
     CalmLensComments: {
-      site: "site",
+      project: "project",
       thread: "thread",
       token,
       initialPage: {
@@ -126,7 +126,7 @@ it("renders public content across React, Vue, Svelte and plain HTML without brow
       },
     },
     CalmLensMediaPicker: {
-      site: "site",
+      project: "project",
       token,
       initialPage: { items: [{ name: text }], folders: [], nextCursor: null },
     },

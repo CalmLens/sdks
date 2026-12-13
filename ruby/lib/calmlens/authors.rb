@@ -18,7 +18,7 @@ module CalmLens
     #   stored status, so check each author's `status`
     # @option options [String] :sort `lastSeenAt`, `createdAt`, `strikes` and `id`, at most two,
     #   comma-separated, descending when prefixed with `-`; `-lastSeenAt` by default
-    # @option options [String] :site_id only authors with uploads on this site or a profile there,
+
     #   each with its `site` counts; status and strikes stay project-wide
     # @option options [String] :external_id only the author your uploads name with this `author_id`
     #   and the readers your site's sign-in gave this user ID, on any site

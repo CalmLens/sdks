@@ -23,7 +23,6 @@ use CalmLens\CalmLensObject;
  * @property-read int $firstSeenAt
  * @property-read int $lastSeenAt
  * @property-read int $revision
- * @property-read null|AuthorSiteActivity $site the author's activity on one site, when listed for that site
  * @property-read null|AuthorProfile $profile a reader's hosted Comments profile; null for an author only uploads name
  */
 final class Author extends CalmLensObject
@@ -35,7 +34,6 @@ final class Author extends CalmLensObject
 
     protected const FIELDS = [
         'statusActor' => AuthorStatusActor::class,
-        'site' => AuthorSiteActivity::class,
         'profile' => AuthorProfile::class,
     ];
 }

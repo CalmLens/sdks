@@ -716,18 +716,18 @@ impl ServerClient {
     }
     /// Site operations: the websites and apps the project serves, with their origins and
     /// CalmLens Comments settings.
-    pub fn sites(&self) -> SitesClient<'_> {
-        SitesClient(self)
+    pub fn projects(&self) -> ProjectsClient<'_> {
+        ProjectsClient(self)
     }
     /// Custom domain operations: hostnames of your own that serve the project's assets.
     pub fn domains(&self) -> DomainsClient<'_> {
         DomainsClient(self)
     }
-    /// A site's comment threads: one per page that shows comments.
+    /// A project's comment threads: one per page that shows comments.
     pub fn comment_threads(&self) -> CommentThreadsClient<'_> {
         CommentThreadsClient(self)
     }
-    /// A site's comments, in any status, for moderators.
+    /// A project's comments, in any status, for moderators.
     pub fn comments(&self) -> CommentsClient<'_> {
         CommentsClient(self)
     }
@@ -1168,7 +1168,6 @@ impl ServerClient {
                 _ => None,
             },
             uploader_id: options.uploader_id.as_ref(),
-            site_id: options.site_id.as_ref(),
         })
         .map_err(|cause| invalid_argument(cause.to_string()).with_source(cause))?;
         let serde_json::Value::Object(mut fields) = fields else {
@@ -1222,8 +1221,6 @@ impl ServerClient {
                 folder_id: &'a Patch<String>,
                 #[serde(skip_serializing_if = "Option::is_none")]
                 uploader_id: Option<&'a String>,
-                #[serde(skip_serializing_if = "Option::is_none")]
-                site_id: Option<&'a String>,
             }
             let request = self
                 .prepare_for(
@@ -1248,7 +1245,6 @@ impl ServerClient {
                     external_url: options.external_url.as_ref(),
                     folder_id: &options.folder_id,
                     uploader_id: options.uploader_id.as_ref(),
-                    site_id: options.site_id.as_ref(),
                 })?;
             return self.call_upload(request).await;
         }
@@ -1585,7 +1581,6 @@ impl ServerClient {
         query.opt("filter", options.filter.as_ref());
         query.opt("sort", options.sort.as_ref());
         query.opt("trashed", options.trashed);
-        query.opt("siteId", options.site_id.as_ref());
         query.opt("uploaderId", options.uploader_id.as_ref());
         self.call(self.prepare_for(
             "assets.list",
@@ -1594,18 +1589,6 @@ impl ServerClient {
             &query.0,
         )?)
         .await
-    }
-    async fn site_assets_page(&self, options: &ListSiteAssets) -> Result<AssetPage> {
-        let path = self.project_path(&format!("sites/{}/assets", id(&options.site_id)?))?;
-        let mut query = Query::default();
-        query.opt("cursor", options.cursor.as_deref());
-        query.opt("pageSize", options.page_size);
-        query.opt("filter", options.filter.as_ref());
-        query.opt("sort", options.sort.as_ref());
-        query.opt("trashed", options.trashed);
-        query.opt("uploaderId", options.uploader_id.as_ref());
-        self.call(self.prepare_for("sites.listAssets", Method::GET, &path, &query.0)?)
-            .await
     }
     async fn children_page(&self, options: &ListChildren) -> Result<AssetPage> {
         let path = format!("/assets/{}/children", id(&options.asset_id)?);
@@ -1747,8 +1730,6 @@ struct UploadFields<'a> {
     folder_id: Option<&'a String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     uploader_id: Option<&'a String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    site_id: Option<&'a String>,
 }
 
 /// An upload form: `multipart/form-data` with the asset's `fields` as the JSON `options` part,
@@ -1864,7 +1845,6 @@ impl AssetsClient<'_> {
         query.push("query", &options.query);
         query.opt("mode", options.mode.as_ref());
         query.opt("pageSize", options.page_size);
-        query.opt("siteId", options.site_id.as_ref());
         query.opt("uploaderId", options.uploader_id.as_ref());
         self.0
             .call(self.0.prepare_for(
@@ -1915,7 +1895,6 @@ impl AssetsClient<'_> {
         let path = format!("/assets/{}/similar", id(&options.asset_id)?);
         let mut query = Query::default();
         query.opt("mode", options.mode.as_ref());
-        query.opt("siteId", options.site_id.as_ref());
         query.opt("pageSize", options.page_size);
         self.0
             .call(
@@ -2543,9 +2522,7 @@ impl AuthorsClient<'_> {
         self.0.project_path(&format!("authors/{}", id(author_id)?))
     }
     /// One page of the project's authors, most recently seen first unless `sort` says
-    /// otherwise. `status` matches the stored status, so check each author's `status`; `site_id`
-    /// keeps the authors with uploads or a reader's profile on that site, each with its `site`
-    /// counts. Pass the
+    /// otherwise. `status` matches the stored status. Pass the
     /// page's `next_cursor` as `cursor` for the next page.
     pub async fn list(&self, options: ListAuthors) -> Result<AuthorPage> {
         let mut query = Query::default();
@@ -2553,7 +2530,6 @@ impl AuthorsClient<'_> {
         query.opt("pageSize", options.page_size);
         query.opt("status", options.status.as_ref().map(AuthorStatus::as_str));
         query.opt("sort", options.sort.as_ref());
-        query.opt("siteId", options.site_id.as_ref());
         query.opt("externalId", options.external_id.as_ref());
         query.opt("email", options.email.as_ref());
         let request = self.0.prepare_for(
@@ -2660,155 +2636,52 @@ impl AuthorsClient<'_> {
     }
 }
 
-/// Site operations. Get it from [`ServerClient::sites`].
-///
-/// Sites are the websites and apps the project serves to its visitors, each with the origins its
-/// pages load from and its CalmLens Comments settings.
+/// Project platform operations. Get them from [`ServerClient::projects`].
 #[derive(Debug, Clone, Copy)]
-pub struct SitesClient<'a>(&'a ServerClient);
-impl SitesClient<'_> {
-    fn path(site_id: &str) -> Result<String> {
-        Ok(format!("/sites/{}", id(site_id)?))
-    }
-    /// One page of the project's sites, newest first. Pass the page's `next_cursor` as `cursor`
-    /// for the next page.
-    pub async fn list(&self, options: ListSites) -> Result<SitePage> {
-        let mut query = Query::default();
-        query.opt("cursor", options.cursor.as_ref());
-        query.opt("pageSize", options.page_size);
-        let request = self.0.prepare_for(
-            "sites.list",
-            Method::GET,
-            &self.0.project_path("sites")?,
-            &query.0,
-        )?;
-        self.0.call(request).await
-    }
-    /// Every site of the project from `options.cursor` on, ending and failing like
-    /// [`AssetsClient::iterate`].
-    pub fn iterate(&self, options: ListSites) -> BoxStream<'static, Result<Site>> {
-        let client = self.0.clone();
-        paginate(
-            options,
-            |options| options.cursor.clone(),
-            move |options| {
-                let client = client.clone();
-                async move {
-                    let page = client.sites().list(options.clone()).await?;
-                    let next =
-                        next_cursor(&page.items, page.has_more, &page.next_cursor).map(|cursor| {
-                            ListSites {
-                                cursor: Some(cursor),
-                                ..options
-                            }
-                        });
-                    Ok((page.items, next))
-                }
-            },
-        )
-    }
-    /// Adds a website or app the project serves, with the origins its pages load from. A
-    /// project has at most 50 sites (`site/limit-reached`).
-    pub async fn create(&self, options: CreateSite) -> Result<Site> {
-        let request = self
-            .0
-            .prepare_for(
-                "sites.create",
-                Method::POST,
-                &self.0.project_path("sites")?,
-                &[],
-            )?
-            .json(&options)?;
-        self.0.call(request).await
-    }
-    /// Retrieves a site.
-    pub async fn retrieve(&self, options: SiteId) -> Result<Site> {
-        let path = Self::path(&options.site_id)?;
+pub struct ProjectsClient<'a>(&'a ServerClient);
+impl ProjectsClient<'_> {
+    /// Reads this project's platform settings.
+    pub async fn get_platform_settings(&self) -> Result<ProjectPlatformSettings> {
+        let path = self.0.project_path("platform-settings")?;
         self.0
             .call(
                 self.0
-                    .prepare_for("sites.retrieve", Method::GET, &path, &[])?,
+                    .prepare_for("projects.getPlatformSettings", Method::GET, &path, &[])?,
             )
             .await
     }
-    /// Changes a site's name, origins, default folder, human check or comments settings;
+    /// Changes the project's origins, default folder, human check or comments settings;
     /// comments settings left out stay.
-    pub async fn update(&self, options: UpdateSite) -> Result<Site> {
-        let path = Self::path(&options.site_id)?;
+    pub async fn update_platform_settings(
+        &self,
+        options: UpdatePlatformSettings,
+    ) -> Result<ProjectPlatformSettings> {
+        let path = self.0.project_path("platform-settings")?;
         let request = self
             .0
-            .prepare_for("sites.update", Method::PATCH, &path, &[])?
+            .prepare_for("projects.updatePlatformSettings", Method::PATCH, &path, &[])?
             .json(&options)?;
-        self.0.call(request).await
-    }
-    /// Deletes a site with its comment threads, comments and readers' profiles. The comments'
-    /// uploads and the readers' author records stay in the project.
-    pub async fn delete(&self, options: SiteId) -> Result<()> {
-        let path = Self::path(&options.site_id)?;
-        self.0
-            .call_empty(
-                self.0
-                    .prepare_for("sites.delete", Method::DELETE, &path, &[])?,
-            )
-            .await
-    }
-    /// One page of the assets that came from a site: uploaded through its uploaders, attached to
-    /// its comments, or named with the site on a server upload. Takes the same filters as
-    /// [`AssetsClient::list`].
-    pub async fn list_assets(&self, options: ListSiteAssets) -> Result<AssetPage> {
-        self.0.site_assets_page(&options).await
-    }
-    /// One page of the authors with uploads on a site, each with its `site` counts. An author's
-    /// status and strikes stay project-wide, so a ban applies on every site.
-    pub async fn list_authors(&self, options: ListSiteAuthors) -> Result<AuthorPage> {
-        let path = self
-            .0
-            .project_path(&format!("sites/{}/authors", id(&options.site_id)?))?;
-        let mut query = Query::default();
-        query.opt("cursor", options.cursor.as_ref());
-        query.opt("pageSize", options.page_size);
-        query.opt("status", options.status.as_ref().map(AuthorStatus::as_str));
-        query.opt("sort", options.sort.as_ref());
-        query.opt("externalId", options.external_id.as_ref());
-        query.opt("email", options.email.as_ref());
-        let request = self
-            .0
-            .prepare_for("sites.listAuthors", Method::GET, &path, &query.0)?;
-        self.0.call(request).await
-    }
-    /// One page of a site's uploaders, oldest first unless `sort` says otherwise.
-    pub async fn list_uploaders(&self, options: ListSiteUploaders) -> Result<UploaderPage> {
-        let path = self
-            .0
-            .project_path(&format!("sites/{}/uploaders", id(&options.site_id)?))?;
-        let mut query = Query::default();
-        query.opt("cursor", options.cursor.as_ref());
-        query.opt("pageSize", options.page_size);
-        query.opt("sort", options.sort.as_ref());
-        let request = self
-            .0
-            .prepare_for("sites.listUploaders", Method::GET, &path, &query.0)?;
         self.0.call(request).await
     }
     /// Imports up to 1,000 comments from another comment system, with their threads, replies
     /// and authors, parents before their replies. Comments imported before are skipped, so a
     /// failed import can be sent again, or corrected with `update`.
     pub async fn import_comments(&self, options: ImportComments) -> Result<CommentImportResult> {
-        let path = format!("{}/comment-imports", Self::path(&options.site_id)?);
+        let path = self.0.project_path("comment-imports")?;
         let request = self
             .0
-            .prepare_for("sites.importComments", Method::POST, &path, &[])?
+            .prepare_for("projects.importComments", Method::POST, &path, &[])?
             .json(&options)?;
         self.0.call(request).await
     }
-    /// Creates a short-lived, read-only token for the media picker on one of the site's pages,
-    /// which lists the site's allowed assets and folders without an API key in the browser. It
+    /// Creates a short-lived, read-only token for the media picker on one of the project's pages,
+    /// which lists the project's allowed assets and folders without an API key in the browser. It
     /// acts for this API key, which needs `assets:read`; create one per editor session.
     pub async fn create_picker_token(&self, options: CreatePickerToken) -> Result<PickerToken> {
-        let path = format!("{}/picker-tokens", Self::path(&options.site_id)?);
+        let path = self.0.project_path("picker-tokens")?;
         let request = self
             .0
-            .prepare_for("sites.createPickerToken", Method::POST, &path, &[])?
+            .prepare_for("projects.createPickerToken", Method::POST, &path, &[])?
             .json(&options)?;
         self.0.call(request).await
     }
@@ -2826,13 +2699,12 @@ impl DomainsClient<'_> {
     fn path(domain_id: &str) -> Result<String> {
         Ok(format!("/domains/{}", id(domain_id)?))
     }
-    /// One page of the project's custom domains, newest first; `site_id` keeps a site's. Pass
+    /// One page of the project's custom domains, newest first. Pass
     /// the page's `next_cursor` as `cursor` for the next page.
     pub async fn list(&self, options: ListCustomDomains) -> Result<CustomDomainPage> {
         let mut query = Query::default();
         query.opt("cursor", options.cursor.as_ref());
         query.opt("pageSize", options.page_size);
-        query.opt("siteId", options.site_id.as_ref());
         let request = self.0.prepare_for(
             "domains.list",
             Method::GET,
@@ -2890,7 +2762,7 @@ impl DomainsClient<'_> {
             )
             .await
     }
-    /// Changes a custom domain's site, or whether it serves Cloudinary-style paths; fields left
+    /// Changes whether a custom domain serves Cloudinary-style paths; fields left
     /// out stay.
     pub async fn update(&self, options: UpdateCustomDomain) -> Result<CustomDomain> {
         let path = Self::path(&options.domain_id)?;
@@ -2915,28 +2787,29 @@ impl DomainsClient<'_> {
 
 /// Comment thread operations. Get it from [`ServerClient::comment_threads`].
 ///
-/// A site's comment threads: one per page that shows comments, found by its `key`.
+/// A project's comment threads: one per page that shows comments, found by its `key`.
 #[derive(Debug, Clone, Copy)]
 pub struct CommentThreadsClient<'a>(&'a ServerClient);
 impl CommentThreadsClient<'_> {
     fn path(thread_id: &str) -> Result<String> {
         Ok(format!("/comment-threads/{}", id(thread_id)?))
     }
-    /// One page of a site's threads, newest first. Pass the page's `next_cursor` as `cursor`
+    /// One page of a project's threads, newest first. Pass the page's `next_cursor` as `cursor`
     /// for the next page.
     pub async fn list(&self, options: ListCommentThreads) -> Result<CommentThreadPage> {
-        let path = format!("{}/comment-threads", SitesClient::path(&options.site_id)?);
+        let path = self.0.project_path("comment-threads")?;
         let mut query = Query::default();
         query.opt("cursor", options.cursor.as_ref());
         query.opt("pageSize", options.page_size);
         query.opt("status", options.status.as_ref());
+        query.opt("namespace", options.namespace.as_ref());
         query.opt("key", options.key.as_ref());
         let request = self
             .0
             .prepare_for("commentThreads.list", Method::GET, &path, &query.0)?;
         self.0.call(request).await
     }
-    /// Every thread of a site from `options.cursor` on, ending and failing like
+    /// Every thread of a project from `options.cursor` on, ending and failing like
     /// [`AssetsClient::iterate`].
     pub fn iterate(
         &self,
@@ -2985,17 +2858,17 @@ impl CommentThreadsClient<'_> {
 
 /// Comment operations. Get it from [`ServerClient::comments`].
 ///
-/// A site's comments, in any status, for moderators.
+/// A project's comments, in any status, for moderators.
 #[derive(Debug, Clone, Copy)]
 pub struct CommentsClient<'a>(&'a ServerClient);
 impl CommentsClient<'_> {
     fn path(comment_id: &str) -> Result<String> {
         Ok(format!("/comments/{}", id(comment_id)?))
     }
-    /// One page of a site's comments in any status, newest first. Pass the page's
+    /// One page of a project's comments in any status, newest first. Pass the page's
     /// `next_cursor` as `cursor` for the next page.
     pub async fn list(&self, options: ListComments) -> Result<CommentPage> {
-        let path = format!("{}/comments", SitesClient::path(&options.site_id)?);
+        let path = self.0.project_path("comments")?;
         let mut query = Query::default();
         query.opt("cursor", options.cursor.as_ref());
         query.opt("pageSize", options.page_size);
@@ -3007,7 +2880,7 @@ impl CommentsClient<'_> {
             .prepare_for("comments.list", Method::GET, &path, &query.0)?;
         self.0.call(request).await
     }
-    /// Every comment of a site from `options.cursor` on, ending and failing like
+    /// Every comment of a project from `options.cursor` on, ending and failing like
     /// [`AssetsClient::iterate`].
     pub fn iterate(&self, options: ListComments) -> BoxStream<'static, Result<Comment>> {
         let client = self.0.clone();
@@ -3349,8 +3222,8 @@ impl PoliciesClient<'_> {
 }
 
 /// The project's uploaders: the rules for uploads from browsers and apps. Get it from
-/// [`ServerClient::uploaders`]. Each uploader belongs to a site, and browser uploads through it are
-/// accepted only from the site's origins. [`UploadersClient::ensure`] creates or replaces
+/// [`ServerClient::uploaders`]. Each uploader belongs to a project, and browser uploads through it are
+/// accepted only from the project's origins. [`UploadersClient::ensure`] creates or replaces
 /// uploaders by key, for deploys that declare them in code; send each uploader's `revision` to
 /// refuse a change made since you read it.
 #[derive(Debug, Clone, Copy)]
@@ -3363,7 +3236,6 @@ impl UploadersClient<'_> {
         query.opt("cursor", options.cursor.as_ref());
         query.opt("pageSize", options.page_size);
         query.opt("sort", options.sort.as_ref());
-        query.opt("siteId", options.site_id.as_ref());
         let path = self.0.project_path("uploaders")?;
         self.0
             .call(
@@ -3848,12 +3720,12 @@ pub(crate) fn sign_upload_token(
 #[derive(Debug, Clone, Copy)]
 pub struct CommenterTokensClient<'a>(&'a ServerClient);
 impl CommenterTokensClient<'_> {
-    /// Signs a token for `options.user` on `options.site_id`. Give its `token` to the comments
+    /// Signs a token for `options.user` on this project. Give its `token` to the comments
     /// widget on your page.
     pub fn sign(&self, options: SignCommenterToken) -> Result<SignedCommenterToken> {
         let api_key = String::from_utf8_lossy(self.0.inner.config.api_key.as_bytes()).into_owned();
         let now = self.0.inner.transport.epoch_millis();
-        sign_commenter_token(&api_key, options, now)
+        sign_commenter_token(&api_key, self.0.project_id(), options, now)
     }
 }
 
@@ -3881,6 +3753,7 @@ fn is_email_address(text: &str) -> bool {
 /// Signs a commenter token for `api_key` at `now` (epoch milliseconds).
 pub(crate) fn sign_commenter_token(
     api_key: &str,
+    project_id: &str,
     options: SignCommenterToken,
     now: u64,
 ) -> Result<SignedCommenterToken> {
@@ -3888,9 +3761,6 @@ pub(crate) fn sign_commenter_token(
     use hmac::{Hmac, Mac};
     use sha2::{Digest, Sha256};
 
-    if options.site_id.is_empty() {
-        return Err(invalid_argument("site_id is required"));
-    }
     let user = &options.user;
     let id_length = user.id.encode_utf16().count();
     if id_length == 0 || id_length > COMMENTER_TOKEN_USER_ID_MAX_LENGTH {
@@ -3918,7 +3788,7 @@ pub(crate) fn sign_commenter_token(
     #[derive(Serialize)]
     struct Claims<'a> {
         v: u8,
-        s: &'a str,
+        p: &'a str,
         k: &'a str,
         e: u64,
         u: &'a str,
@@ -3930,7 +3800,7 @@ pub(crate) fn sign_commenter_token(
     }
     let claims = Claims {
         v: 1,
-        s: &options.site_id,
+        p: project_id,
         k: &prefix,
         e: expires_at,
         u: &user.id,
@@ -3985,7 +3855,6 @@ impl TextClient<'_> {
             external_url: options.external_url,
             folder_id: options.folder_id,
             uploader_id: options.uploader_id,
-            site_id: options.site_id,
             idempotency_key: options.idempotency_key,
             ..SubmitAsset::blank()
         };

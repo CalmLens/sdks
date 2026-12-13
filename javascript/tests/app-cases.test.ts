@@ -226,9 +226,9 @@ const runComments = (
   fetchImpl: typeof fetch,
   checks: { mode: string; action: string }[],
 ) => {
-  const { siteId, session, humanCheckToken } = appCase.options;
+  const { projectId, session, humanCheckToken } = appCase.options;
   const api = new CommentsApi({
-    siteId: siteId as string,
+    projectId: projectId as string,
     baseUrl: fixture.baseUrl,
     fetch: (url, init) => fetchImpl(url, init),
   });

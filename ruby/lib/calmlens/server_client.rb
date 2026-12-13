@@ -39,8 +39,8 @@ module CalmLens
     attr_reader :folders
     # @return [Authors]
     attr_reader :authors
-    # @return [Sites]
-    attr_reader :sites
+    # @return [Projects]
+    attr_reader :projects
     # @return [Domains]
     attr_reader :domains
     # @return [CommentThreads]
@@ -268,7 +268,7 @@ module CalmLens
       @assets = Assets.new(@session)
       @folders = Folders.new(@session)
       @authors = Authors.new(@session)
-      @sites = Sites.new(@session)
+      @projects = Projects.new(@session)
       @domains = Domains.new(@session)
       @comment_threads = CommentThreads.new(@session)
       @comments = Comments.new(@session)

@@ -7,14 +7,13 @@ namespace CalmLens\Model;
 use CalmLens\CalmLensObject;
 
 /**
- * A hostname of your own that serves the project's assets, for the project as a whole or for one
- * site. Add its `verificationRecord` (TXT) and `dnsRecord` (CNAME) at your DNS provider; `status`
+ * A hostname of your own that serves the project's assets.
+ * Add its `verificationRecord` (TXT) and `dnsRecord` (CNAME) at your DNS provider; `status`
  * becomes `active` once both are found and its certificate is issued, and `problems` says what
  * stops it until then. A domain whose ownership isn't proven within three days is removed.
  *
  * @property-read string $id
  * @property-read string $projectId
- * @property-read null|string $siteId
  * @property-read string $hostname
  * @property-read self::STATUS_* $status
  * @property-read CustomDomainDnsRecord $verificationRecord

@@ -310,7 +310,7 @@ module CalmLens
   # What an author signal does when it fires: count a strike or watch the author.
   type author_signal_effect = "strike" | "watch"
 
-  # ---- Sites and comments (Site.ts, Comments.ts) ------------------------------------------------
+  # ---- Projects and comments (Site.ts, Comments.ts) ------------------------------------------------
 
   type comment_premoderation = "off" | "new-commenters" | "all"
   type human_check_mode = "off" | "invisible" | "always"
@@ -350,7 +350,7 @@ module CalmLens
   type comment_import_line = {
     id: String,
     ?parent_id: String?,
-    thread: { key: String, ?url: String?, ?title: String? },
+    thread: { key: String, ?namespace: String, ?url: String?, ?title: String? },
     # `id`, `email` or both: an author with only an email belongs to whoever signs in with it.
     author: { ?id: String?, name: String, ?email: String? },
     body: String,
@@ -420,8 +420,8 @@ module CalmLens
                          | { type: String, data: String | Transport::_Reader, ?is_final: bool, ?size_in_bytes: Integer }
   # One part of {Assets#create_bundle}: content or a URL, with the fields a part may have. A part
   # takes its bundle's folder and visibility and has no external ID of its own.
-  type bundle_part = { name: String, content: upload_content, ?metadata: Array[metadata_item_input]?, ?tags: Array[String]?, ?author_id: String, ?context: moderation_context_input, ?external_url: String?, ?site_id: String, ?processing_options: processing_options_input? }
-                   | { name: String, url: String, ?metadata: Array[metadata_item_input]?, ?tags: Array[String]?, ?author_id: String, ?context: moderation_context_input, ?external_url: String?, ?site_id: String, ?processing_options: processing_options_input? }
+  type bundle_part = { name: String, content: upload_content, ?metadata: Array[metadata_item_input]?, ?tags: Array[String]?, ?author_id: String, ?context: moderation_context_input, ?external_url: String?, ?processing_options: processing_options_input? }
+                   | { name: String, url: String, ?metadata: Array[metadata_item_input]?, ?tags: Array[String]?, ?author_id: String, ?context: moderation_context_input, ?external_url: String?, ?processing_options: processing_options_input? }
   # A later part of a multipart upload; part numbers start at 2.
   type upload_part = { part_number: Integer, plain_text: String, ?is_final: bool, ?size_in_bytes: Integer }
                    | { part_number: Integer, base64: String, ?is_final: bool, ?size_in_bytes: Integer }
@@ -442,7 +442,7 @@ module CalmLens
 
   # Options of {CommenterTokens#sign}.
   type sign_commenter_token_options = {
-    site_id: String,
+    project_id: String,
     user: commenter_token_user,
     # Seconds the token can sign in, 1 or more; 600 by default, and at most 3600 is signed.
     ?expires_in_seconds: Integer,
@@ -496,7 +496,6 @@ module CalmLens
   # `revision` you read (0 for an uploader that must not exist yet) to refuse a change made since.
   type uploader_definition = {
     key: String,
-    site_id: String,
     name: String,
     ?revision: Integer,
     ?access: uploader_access,

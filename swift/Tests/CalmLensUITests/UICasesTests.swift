@@ -50,7 +50,7 @@ import ViewInspector
     defer { listening?.cancel() }
     switch c["view"]?.string {
     case "comments":
-      let model = CommentsModel(siteId: props.string("siteId")!, thread: props.string("thread")!, baseURL: baseURL, humanCheck: humanCheck,
+      let model = CommentsModel(projectId: props.string("projectId")!, thread: props.string("thread")!, baseURL: baseURL, humanCheck: humanCheck,
         transport: script, liveTransport: liveSocket)
       listening = Task { await model.run(props.string("commenterToken"), live: true) }
       view = AnyView(CommentsContent(model: model, messages: .comments, imageLoader: NoImages()))
@@ -70,7 +70,7 @@ import ViewInspector
         imageLoader: NoImages(), onOpen: { _ in }, player: props["player"]?.bool == true ? { player.play($0) } : nil))
     case "picker":
       let fresh = props.string("freshPickerToken")
-      let client = try CalmLensPickerClient(siteId: props.string("siteId")!, token: props.string("pickerToken"),
+      let client = try CalmLensPickerClient(projectId: props.string("projectId")!, token: props.string("pickerToken"),
         getToken: fresh.map { token in { @Sendable in token } }, baseURL: baseURL, transport: script)
       let uploaderId = props.string("uploaderId")
       let uploader = try uploaderId.map {

@@ -31,7 +31,7 @@ import Testing
       run = { call, args in try await Self.uploader(client, call, args) }
     } else {
       let client = try CalmLensCommentsClient(
-        siteId: options.string("siteId")!, baseURL: fixture["baseUrl"]!.string!, session: options.string("session"), humanCheck: humanCheck,
+        projectId: options.string("projectId")!, baseURL: fixture["baseUrl"]!.string!, session: options.string("session"), humanCheck: humanCheck,
         transport: script, retryBaseDelay: 0)
       run = { call, args in try await Self.comments(client, call, args) }
     }

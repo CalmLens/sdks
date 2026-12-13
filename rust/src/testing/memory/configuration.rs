@@ -73,24 +73,6 @@ fn uploader_values(definition: &Value, index: usize) -> Outcome<Map<String, Valu
         }
     }
     check_sane_name(&format!("{path}.name"), definition.get("name"))?;
-    let site_id = definition.get("siteId");
-    match site_id {
-        Some(Value::String(id)) if super::comments::is_id(id, "site") => {}
-        Some(Value::String(_)) => {
-            return Err(validation(
-                IssueCode::InvalidFormat,
-                &format!("{path}.siteId"),
-                site_id,
-            ))
-        }
-        _ => {
-            return Err(validation(
-                IssueCode::InvalidType,
-                &format!("{path}.siteId"),
-                site_id,
-            ))
-        }
-    }
     let or = |key: &str, default: Value| match &definition[key] {
         Value::Null => default,
         value => value.clone(),
@@ -98,7 +80,6 @@ fn uploader_values(definition: &Value, index: usize) -> Outcome<Map<String, Valu
     let values = json!({
         "key": definition["key"],
         "name": definition["name"],
-        "siteId": definition["siteId"],
         "access": or("access", "token".into()),
         "enabled": or("enabled", true.into()),
         "allowedContentTypes": unique_list(definition.get("allowedContentTypes")),
@@ -218,10 +199,10 @@ impl Backend {
         Ok((claimed, Some(nonce)))
     }
 
-    /// An API-key upload through an uploader, as the API applies it: the uploader gives the site,
-    /// folder (else its site's default folder) and visibility, which the upload can't change, and
+    /// An API-key upload through an uploader, as the API applies it: the uploader gives the
+    /// folder (else its project's default folder) and visibility, which the upload can't change, and
     /// the processing options unless the upload sets its own, and refuses types and sizes it
-    /// doesn't accept. Without an uploader, a `siteId` must name one of the project's sites.
+    /// doesn't accept.
     /// `content_type` and `size` are `None` for an upload without content of its own.
     pub(super) fn apply_uploader(
         &self,
@@ -230,20 +211,6 @@ impl Backend {
         size: Option<u64>,
     ) -> Outcome<()> {
         let Some(id) = options.get("uploaderId").and_then(Value::as_str) else {
-            match options.get("siteId") {
-                None | Some(Value::Null) => {}
-                Some(Value::String(site_id)) if super::comments::is_id(site_id, "site") => {
-                    self.site_index(site_id)?;
-                }
-                Some(Value::String(_)) => {
-                    return Err(validation(
-                        IssueCode::InvalidFormat,
-                        "siteId",
-                        options.get("siteId"),
-                    ))
-                }
-                sent => return Err(validation(IssueCode::InvalidType, "siteId", sent)),
-            }
             return Ok(());
         };
         let uploader = self
@@ -263,12 +230,8 @@ impl Backend {
                 .get(field)
                 .is_some_and(|sent| !sent.is_null() && *sent != uploader[field])
         };
-        // Like the API, uploads stop once the uploader's site is deleted.
-        let site = self
-            .site(uploader["siteId"].as_str().unwrap_or_default())
-            .cloned()
-            .map_err(|_| fail(ErrorCode::UploaderNotFound, "Uploader not found"))?;
-        let not_allowed = ["siteId", "folderId", "visibility"]
+        let site = self.comments.settings.clone().unwrap_or_default();
+        let not_allowed = ["folderId", "visibility"]
             .into_iter()
             .filter(|field| !uploader[*field].is_null())
             .find(|field| differs(field))
@@ -311,7 +274,6 @@ impl Backend {
                 return Err(failure);
             }
         }
-        options.insert("siteId".into(), site["id"].clone());
         if !uploader["folderId"].is_null() {
             options.insert("folderId".into(), uploader["folderId"].clone());
         } else if options.get("folderId").is_none_or(Value::is_null)
@@ -344,23 +306,13 @@ impl Backend {
         Ok(())
     }
 
-    /// A page of the project's uploaders, oldest first unless `sort` says otherwise; with
-    /// `siteId` (or a site route's `site`), only the site's.
-    pub(super) fn list_uploaders(
-        &self,
-        q: &HashMap<String, String>,
-        site: Option<&String>,
-    ) -> Outcome<Value> {
+    /// Project uploaders, oldest first unless `sort` says otherwise.
+    pub(super) fn list_uploaders(&self, q: &HashMap<String, String>) -> Outcome<Value> {
         let size = bounded(q.get("pageSize"), 50, 1, 100, "pageSize")?;
         let ordering = cursor_ordering(q, ("createdAt", true))?;
-        let site_id = self.site_filter(q, site)?;
-        let scope = json!(["uploaders", self.options.project_id, site_id]).to_string();
+        let scope = json!(["uploaders", self.options.project_id]).to_string();
         keyset_page(
-            self.configuration
-                .uploaders
-                .iter()
-                .filter(|uploader| site_id.is_none_or(|site| uploader["siteId"] == site.as_str()))
-                .collect(),
+            self.configuration.uploaders.iter().collect(),
             &ordering,
             q.get("cursor"),
             &scope,
@@ -384,15 +336,6 @@ impl Backend {
         let mut plans = Vec::with_capacity(definitions.len());
         for (index, definition) in definitions.iter().enumerate() {
             let values = uploader_values(definition, index)?;
-            if self
-                .site_index(values["siteId"].as_str().unwrap_or_default())
-                .is_err()
-            {
-                return Err(fail(
-                    ErrorCode::UploaderInvalidSite,
-                    "The site isn't in this project. Choose one of the project's sites and try again.",
-                ));
-            }
             let existing = self
                 .configuration
                 .uploaders
@@ -447,13 +390,6 @@ impl Backend {
             saved.push(uploader);
         }
         Ok(json!({ "uploaders": saved }))
-    }
-
-    /// Deletes the uploaders of site `site_id`, as deleting the site does.
-    pub(super) fn delete_site_uploaders(&mut self, site_id: &str) {
-        self.configuration
-            .uploaders
-            .retain(|uploader| uploader["siteId"] != site_id);
     }
 
     pub(super) fn delete_uploader(&mut self, id: &str) -> Outcome<Value> {

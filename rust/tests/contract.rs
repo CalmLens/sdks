@@ -15,8 +15,8 @@ use calmlens::testing::{
 use calmlens::{
     AssetsClient, AuthorsClient, CdnClient, CommentThreadsClient, CommenterTokensClient,
     CommentsClient, DomainsClient, ErrorCode, EventsClient, FoldersClient, HashListsClient,
-    LensesClient, MetadataFieldsClient, PoliciesClient, ProjectSettingsClient, ServerClient,
-    SitesClient, TextClient, UploadTokensClient, UploadersClient,
+    LensesClient, MetadataFieldsClient, PoliciesClient, ProjectSettingsClient, ProjectsClient,
+    ServerClient, TextClient, UploadTokensClient, UploadersClient,
 };
 use common::{compare_typed, fixture, input, invoke, iterator, typed, whole_numbers};
 use futures_util::FutureExt;
@@ -994,6 +994,7 @@ async fn commenter_token_signing_contracts() {
             let expected = &c["expected"];
             let signed = testing::sign_commenter_token(
                 api_key,
+                c["options"]["projectId"].as_str().unwrap(),
                 commenter_token_options(&c["options"]).unwrap(),
                 c["now"].as_u64().unwrap(),
             )
@@ -1017,7 +1018,8 @@ async fn commenter_token_signing_contracts() {
                 .duration_since(std::time::UNIX_EPOCH)
                 .unwrap()
                 .as_millis() as u64;
-            let client = ServerClient::new(api_key, "project-1").unwrap();
+            let client =
+                ServerClient::new(api_key, c["options"]["projectId"].as_str().unwrap()).unwrap();
             let live = client
                 .commenter_tokens()
                 .sign(commenter_token_options(&c["options"]).unwrap())
@@ -1083,6 +1085,7 @@ async fn commenter_token_rejection_contracts() {
             assert_eq!(error.code().as_str(), c["error"], "{name}");
             let error = testing::sign_commenter_token(
                 api_key,
+                c["options"]["projectId"].as_str().unwrap(),
                 commenter_token_options(&c["options"]).unwrap(),
                 0,
             )
@@ -1098,13 +1101,14 @@ async fn commenter_token_rejection_contracts() {
 #[test]
 fn commenter_token_limits() {
     let user = || CommenterTokenUser::new("user-1", "Priya");
-    let sign =
-        |options: SignCommenterToken| testing::sign_commenter_token("clsk_test_key", options, 0);
-    let hour = sign(SignCommenterToken::new("site-1", user()).expires_in_seconds(3600)).unwrap();
+    let sign = |options: SignCommenterToken| {
+        testing::sign_commenter_token("clsk_test_key", "project-1", options, 0)
+    };
+    let hour = sign(SignCommenterToken::new(user()).expires_in_seconds(3600)).unwrap();
     assert_eq!(hour.expires_at, 3_600_000);
     let client = ServerClient::new("clsk_test_key", "project-1").unwrap();
     for ttl in [3601, 7200] {
-        let options = SignCommenterToken::new("site-1", user()).expires_in_seconds(ttl);
+        let options = SignCommenterToken::new(user()).expires_in_seconds(ttl);
         let error = client.commenter_tokens().sign(options.clone()).unwrap_err();
         assert_eq!(error.code().as_str(), "sdk/invalid-argument", "{ttl}");
         let error = sign(options).unwrap_err();
@@ -1119,14 +1123,10 @@ fn commenter_token_limits() {
         "a@b@c",
         &long,
     ] {
-        let error = sign(SignCommenterToken::new("site-1", user().email(email))).unwrap_err();
+        let error = sign(SignCommenterToken::new(user().email(email))).unwrap_err();
         assert_eq!(error.code().as_str(), "sdk/invalid-argument", "{email}");
     }
-    let signed = sign(SignCommenterToken::new(
-        "site-1",
-        user().email("priya@example.com"),
-    ))
-    .unwrap();
+    let signed = sign(SignCommenterToken::new(user().email("priya@example.com"))).unwrap();
     assert_eq!(signed.expires_at, 600_000);
 }
 
@@ -2021,17 +2021,10 @@ fn references() -> BTreeSet<&'static str> {
         "authors().delete_avatar" => ServerClient::authors, AuthorsClient::delete_avatar;
         "authors().update_profile" => ServerClient::authors, AuthorsClient::update_profile;
         "authors().end_sessions" => ServerClient::authors, AuthorsClient::end_sessions;
-        "sites().list" => ServerClient::sites, SitesClient::list;
-        "sites().iterate" => ServerClient::sites, SitesClient::iterate;
-        "sites().create" => ServerClient::sites, SitesClient::create;
-        "sites().retrieve" => ServerClient::sites, SitesClient::retrieve;
-        "sites().update" => ServerClient::sites, SitesClient::update;
-        "sites().delete" => ServerClient::sites, SitesClient::delete;
-        "sites().import_comments" => ServerClient::sites, SitesClient::import_comments;
-        "sites().create_picker_token" => ServerClient::sites, SitesClient::create_picker_token;
-        "sites().list_assets" => ServerClient::sites, SitesClient::list_assets;
-        "sites().list_authors" => ServerClient::sites, SitesClient::list_authors;
-        "sites().list_uploaders" => ServerClient::sites, SitesClient::list_uploaders;
+        "projects().get_platform_settings" => ServerClient::projects, ProjectsClient::get_platform_settings;
+        "projects().update_platform_settings" => ServerClient::projects, ProjectsClient::update_platform_settings;
+        "projects().import_comments" => ServerClient::projects, ProjectsClient::import_comments;
+        "projects().create_picker_token" => ServerClient::projects, ProjectsClient::create_picker_token;
         "domains().list" => ServerClient::domains, DomainsClient::list;
         "domains().iterate" => ServerClient::domains, DomainsClient::iterate;
         "domains().create" => ServerClient::domains, DomainsClient::create;

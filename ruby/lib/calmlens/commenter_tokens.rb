@@ -24,8 +24,8 @@ module CalmLens
       @api_key = api_key
     end
 
-    # Signs a token for `user` on `site_id`. Give `token` to the comments widget on your page.
-    # @option options [String] :site_id the site the user comments on
+    # Signs a token for `user` on `project_id`. Give `token` to the comments widget on your page.
+    # @option options [String] :project_id the project the user comments on
     # @option options [Hash] :user `{id:, name:, avatar_url:, email:}`: your user's ID (the same ID
     #   signs in as the same commenter, 1 to 256 characters), the name readers see, and optionally a
     #   picture's URL and an email address for reply emails. CalmLens imports the picture once per
@@ -35,7 +35,7 @@ module CalmLens
     #   (default 600)
     # @return [SignedCommenterToken] `token` and `expires_at` (milliseconds since the Unix epoch)
     def sign(**options)
-      call(options, __method__) { CommenterTokens.sign_at(@api_key, options, now: (Time.now.to_f * 1000).to_i) }
+      call(options, __method__) { CommenterTokens.sign_at(@api_key, options.merge(project_id: @session.project_id), now: (Time.now.to_f * 1000).to_i) }
     end
 
     # Signs like {#sign} at a fixed time. {MockServerClient.sign_commenter_token} exposes it to tests
@@ -43,8 +43,8 @@ module CalmLens
     # @api private
     def self.sign_at(api_key, options, now:)
       api, = Internal.options(options)
-      site_id, user = api.values_at('siteId', 'user')
-      raise Internal.invalid('siteId is required') unless site_id.is_a?(String) && !site_id.empty?
+      project_id, user = api.values_at('projectId', 'user')
+      raise Internal.invalid('projectId is required') unless project_id.is_a?(String) && !project_id.empty?
       raise Internal.invalid('user is required') unless user.is_a?(Hash)
 
       user_id, name = user.values_at('id', 'name')
@@ -63,7 +63,7 @@ module CalmLens
       raise Internal.invalid('user.email must be an email address') if email && !email_address?(email)
 
       expires_at = now + (ttl * 1000)
-      claims = { 'v' => 1, 's' => site_id, 'k' => UploadTokens.key_prefix(api_key), 'e' => expires_at, 'u' => user_id, 'n' => name }
+      claims = { 'v' => 1, 'p' => project_id, 'k' => UploadTokens.key_prefix(api_key), 'e' => expires_at, 'u' => user_id, 'n' => name }
       claims['a'] = avatar_url if avatar_url
       claims['m'] = email if email
       SignedCommenterToken.new({ 'token' => UploadTokens.seal(api_key, TOKEN_PREFIX, SIGNING_CONTEXT, claims),

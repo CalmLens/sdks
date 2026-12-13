@@ -698,7 +698,7 @@ impl MockServerClient {
         self.queue_failure(failure, options, None)
     }
     /// Makes `url` answer with `served`'s content and content type when a URL upload fetches it,
-    /// as a site would; registering it again replaces them. A URL upload of it then stores the
+    /// as a project would; registering it again replaces them. A URL upload of it then stores the
     /// content (`content.format` is the content type, `content.size_in_bytes` its length, the
     /// CDN's original serves it and `moderate` receives it) and is typed by the content type as
     /// an upload of the bytes would be: `image/png` is an image, while `text/html` and
@@ -937,10 +937,11 @@ pub fn sign_upload_token(
 /// token.
 pub fn sign_commenter_token(
     api_key: &str,
+    project_id: &str,
     options: crate::models::SignCommenterToken,
     now: u64,
 ) -> Result<crate::models::SignedCommenterToken> {
-    crate::client::sign_commenter_token(api_key, options, now)
+    crate::client::sign_commenter_token(api_key, project_id, options, now)
 }
 
 /// Signs an asset URL exactly as [`CdnClient::sign_asset_url`](crate::CdnClient::sign_asset_url)

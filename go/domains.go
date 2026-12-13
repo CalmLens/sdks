@@ -49,12 +49,10 @@ type CustomDomainDNSRecord struct {
 // CalmLens and its certificate is issued.
 type CustomDomain struct {
 	responseJSON
-	ID        string `json:"id"`
-	ProjectID string `json:"projectId"`
-	// SiteID is the site the domain belongs to, or nil for the project as a whole.
-	SiteID   *string            `json:"siteId"`
-	Hostname string             `json:"hostname"`
-	Status   CustomDomainStatus `json:"status"`
+	ID        string             `json:"id"`
+	ProjectID string             `json:"projectId"`
+	Hostname  string             `json:"hostname"`
+	Status    CustomDomainStatus `json:"status"`
 	// DNSRecord is the CNAME record that points the hostname at CalmLens.
 	DNSRecord CustomDomainDNSRecord `json:"dnsRecord"`
 	// VerificationRecord is the TXT record that proves the hostname is yours. A domain whose
@@ -81,24 +79,22 @@ type CustomDomainPage struct {
 	APIResource
 }
 
-// ListDomainsOptions selects a page of a project's custom domains, newest first. SiteID keeps
-// only that site's domains. Cursor is the previous page's NextCursor; PageSize is 1 to 100 (0
+// ListDomainsOptions selects a page of a project's custom domains, newest first.
+// Cursor is the previous page's NextCursor; PageSize is 1 to 100 (0
 // for the API's default of 50).
 type ListDomainsOptions struct {
 	Cursor   string `json:"cursor,omitempty"`
 	PageSize int    `json:"pageSize,omitempty"`
-	SiteID   string `json:"siteId,omitempty"`
 	Params   `json:"-"`
 }
 
 // CreateDomainOptions adds a custom domain. Hostname is a subdomain such as
-// "images.example.com"; apex domains can't have the CNAME record it needs. SiteID makes it a
-// site's domain (nil for the project as a whole), and CloudinaryPaths also serves
+// "images.example.com"; apex domains can't have the CNAME record it needs.
+// CloudinaryPaths also serves
 // Cloudinary-style delivery paths (false when nil).
 type CreateDomainOptions struct {
-	Hostname        string  `json:"hostname"`
-	SiteID          *string `json:"siteId,omitempty"`
-	CloudinaryPaths *bool   `json:"cloudinaryPaths,omitempty"`
+	Hostname        string `json:"hostname"`
+	CloudinaryPaths *bool  `json:"cloudinaryPaths,omitempty"`
 	Params          `json:"-"`
 }
 
@@ -108,19 +104,16 @@ type DomainIDOptions struct {
 	Params   `json:"-"`
 }
 
-// UpdateDomainOptions changes a custom domain. Fields left unset are unchanged;
-// calmlens.Null clears SiteID, making it the project's domain as a whole.
+// UpdateDomainOptions changes a custom domain. Fields left unset are unchanged.
 type UpdateDomainOptions struct {
-	DomainID        string        `json:"domainId"`
-	SiteID          Patch[string] `json:"siteId"`
-	CloudinaryPaths *bool         `json:"cloudinaryPaths"`
+	DomainID        string `json:"domainId"`
+	CloudinaryPaths *bool  `json:"cloudinaryPaths"`
 	Params          `json:"-"`
 }
 
 // MarshalJSON encodes the request body: only the fields that are set, without DomainID.
 func (o UpdateDomainOptions) MarshalJSON() ([]byte, error) {
 	body := map[string]any{}
-	o.SiteID.put(body, "siteId")
 	if o.CloudinaryPaths != nil {
 		body["cloudinaryPaths"] = *o.CloudinaryPaths
 	}
@@ -173,7 +166,7 @@ func (s *DomainsService) Retrieve(ctx context.Context, options DomainIDOptions) 
 	return s.domainRequest(ctx, "GET", options.DomainID, nil)
 }
 
-// Update changes a custom domain's site, or whether it serves Cloudinary-style paths.
+// Update changes a custom domain's project, or whether it serves Cloudinary-style paths.
 func (s *DomainsService) Update(ctx context.Context, options UpdateDomainOptions) (*CustomDomain, error) {
 	ctx, paramsErr := withCall(ctx, "domains.update", options.Params)
 	if paramsErr != nil {

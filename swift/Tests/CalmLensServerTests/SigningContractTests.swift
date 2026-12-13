@@ -83,7 +83,7 @@ import Testing
     let entry = Self.commenterTokens["signing"]![index]!
     let options = entry["options"]!
     let signed = try CalmLensServerClient.CommenterTokens.sign(
-      apiKey: entry["apiKey"]!.string!, siteId: options["siteId"]!.string!, user: Self.commenter(options["user"]!),
+      apiKey: entry["apiKey"]!.string!, projectId: options["projectId"]!.string!, user: Self.commenter(options["user"]!),
       expiresInSeconds: options["expiresInSeconds"]?.int ?? Self.commenterTokens["defaultExpiresInSeconds"]!.int!, now: Int64(entry["now"]!.int!))
     #expect(signed.token == entry["expected"]!["token"]!.string!, "\(entry["name"]!)")
     #expect(signed.expiresAt == Int64(entry["expected"]!["expiresAt"]!.int!), "\(entry["name"]!)")
@@ -95,7 +95,7 @@ import Testing
     let expiresIn = options["expiresInSeconds"]?.int ?? Self.commenterTokens["defaultExpiresInSeconds"]!.int!
     let client = try Self.offline(apiKey: entry["apiKey"]!.string!)
     let code = Self.code {
-      _ = try client.commenterTokens.sign(siteId: options["siteId"]!.string!, user: Self.commenter(options["user"]!), expiresInSeconds: expiresIn)
+      _ = try client.commenterTokens.sign(user: Self.commenter(options["user"]!), expiresInSeconds: expiresIn)
     }
     #expect(code == entry["error"]!.string!, "\(entry["name"]!)")
   }

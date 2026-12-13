@@ -1,4 +1,4 @@
-//! Sites, comment threads, comments and readers in the in-memory API, as the API keeps them
+//! Platform settings, comment threads, comments and readers in the in-memory API, as the API keeps them
 //! (CommentModel.ts). Comments come only from imports: the mock has no comments widget. Counts
 //! (`commentCount`, `replyCount`, `publishedComments`) are counted when read; a comment counts
 //! when readers can see it (`published` or `limited`). Imports ignore `classify`, keep each line's
@@ -14,11 +14,9 @@ use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
-/// The most sites a project has (`SITES_MAX_PER_PROJECT`).
-const SITES_MAX_PER_PROJECT: usize = 50;
-/// The most origins a site has (`SITE_ORIGINS_MAX`).
+/// The most origins a project has (`SITE_ORIGINS_MAX`).
 const SITE_ORIGINS_MAX: usize = 20;
-/// The longest site origin, page URL, thread title and key, source ID, commenter name and
+/// The longest project origin, page URL, thread title and key, source ID, commenter name and
 /// comment body the API takes (Site.ts, Comments.ts).
 const SITE_ORIGIN_MAX_LENGTH: usize = 253;
 const HTTP_URL_MAX_LENGTH: usize = 2048;
@@ -39,17 +37,7 @@ const COMMENT_IMPORT_CLOCK_SKEW_MS: i64 = 24 * 60 * 60 * 1000;
 /// The name an imported author without one gets, as the API gives it.
 const DEFAULT_COMMENTER_NAME: &str = "Reader";
 
-const SITE_CREATE_KEYS: [&str; 7] = [
-    "name",
-    "origins",
-    "defaultFolderId",
-    "humanCheck",
-    "nativeApps",
-    "comments",
-    "theme",
-];
-const SITE_UPDATE_KEYS: [&str; 8] = [
-    "name",
+const PLATFORM_UPDATE_KEYS: [&str; 7] = [
     "origins",
     "defaultFolderId",
     "humanCheck",
@@ -58,7 +46,7 @@ const SITE_UPDATE_KEYS: [&str; 8] = [
     "theme",
     "revision",
 ];
-/// How a site can check visitors are people (`humanCheck`).
+/// How a project can check visitors are people (`humanCheck`).
 const HUMAN_CHECK_MODES: [&str; 3] = ["off", "invisible", "always"];
 const COMMENT_SETTING_KEYS: [&str; 11] = [
     "enabled",
@@ -95,18 +83,18 @@ const COMMENT_SORTS: [&str; 3] = ["newest", "oldest", "top"];
 const COMMENT_STATUSES: [&str; 5] = ["published", "limited", "pending", "removed", "deleted"];
 const THREAD_STATUSES: [&str; 2] = ["open", "closed"];
 
-/// The mock's sites, threads, comments and readers, oldest first. Threads keep their stored
+/// The mock's projects, threads, comments and readers, oldest first. Threads keep their stored
 /// fields (no `commentCount`); comments keep `commenterId`, `importId` and `updatedAt`;
 /// commenters keep their `subject`, `sso:<user ID>`.
 #[derive(Default)]
 pub(super) struct Comments {
-    sites: Vec<Value>,
+    pub(super) settings: Option<Value>,
     threads: Vec<Value>,
     comments: Vec<Value>,
     commenters: Vec<Value>,
 }
 
-/// The settings a new site starts with (`DEFAULT_COMMENT_SETTINGS`).
+/// The settings a new project starts with (`DEFAULT_COMMENT_SETTINGS`).
 fn default_comment_settings() -> Value {
     json!({
         "enabled": true,
@@ -123,7 +111,7 @@ fn default_comment_settings() -> Value {
     })
 }
 
-/// The theme a new site starts with (`DEFAULT_SITE_THEME`).
+/// The theme a new project starts with (`DEFAULT_SITE_THEME`).
 fn default_site_theme() -> Value {
     json!({
         "colorScheme": "auto", "primary": null, "background": null, "surface": null,
@@ -284,7 +272,7 @@ fn check_integer(value: Option<&Value>, path: &str, min: f64, max: f64) -> Outco
     Ok(())
 }
 
-/// A site's origins: up to 20, each trimmed and lowercased, a scheme and host with no path.
+/// A project's origins: up to 20, each trimmed and lowercased, a scheme and host with no path.
 fn check_site_origins(origins: Option<&Value>) -> Outcome<Vec<String>> {
     static ORIGIN: OnceLock<Regex> = OnceLock::new();
     let Some(list) = origins.and_then(Value::as_array) else {
@@ -456,6 +444,7 @@ fn check_source_id(value: Option<&Value>, path: &str) -> Outcome<String> {
 struct ImportLine {
     id: String,
     parent_id: Option<String>,
+    namespace: String,
     key: String,
     url: Value,
     title: Value,
@@ -543,7 +532,17 @@ fn check_import_lines(value: Option<&Value>, now: i64) -> Outcome<Vec<ImportLine
         };
         let thread_path = at("thread");
         let thread = check_object(line.get("thread"), &thread_path)?;
-        reject_unknown_keys(thread, &thread_path, &["key", "url", "title"])?;
+        reject_unknown_keys(thread, &thread_path, &["key", "url", "title", "namespace"])?;
+        let namespace = if thread.contains_key("namespace") {
+            check_string(
+                thread.get("namespace"),
+                &format!("{thread_path}.namespace"),
+                1,
+                64,
+            )?
+        } else {
+            "default".to_owned()
+        };
         let key = check_string(
             thread.get("key"),
             &format!("{thread_path}.key"),
@@ -637,6 +636,7 @@ fn check_import_lines(value: Option<&Value>, now: i64) -> Outcome<Vec<ImportLine
         checked.push(ImportLine {
             id,
             parent_id,
+            namespace,
             key,
             url,
             title,
@@ -690,18 +690,6 @@ fn update_imported_comment(comment: &mut Value, line: &ImportLine, now: u64) -> 
 }
 
 impl Backend {
-    /// The project's site `site_id`, else `site/not-found`.
-    pub(super) fn site(&self, site_id: &str) -> Outcome<&Value> {
-        Ok(&self.comments.sites[self.site_index(site_id)?])
-    }
-    pub(super) fn site_index(&self, site_id: &str) -> Outcome<usize> {
-        let project = self.options.project_id.as_str();
-        self.comments
-            .sites
-            .iter()
-            .position(|site| site["id"] == site_id && site["projectId"] == project)
-            .ok_or_else(|| fail(ErrorCode::SiteNotFound, "Site not found"))
-    }
     fn thread_index(&self, thread_id: &str) -> Outcome<usize> {
         self.comments
             .threads
@@ -754,20 +742,6 @@ impl Backend {
         Ok(page)
     }
 
-    /// `GET /projects/:projectId/sites`: newest first.
-    pub(super) fn list_sites(&self, q: &HashMap<String, String>) -> Outcome<Value> {
-        let size = Self::cursor_page_size(q, &[])?;
-        let project = self.options.project_id.as_str();
-        let sites = self
-            .comments
-            .sites
-            .iter()
-            .filter(|site| site["projectId"] == project)
-            .collect();
-        let scope = format!("sites:{project}");
-        self.newest_first_page(sites, q, &scope, size, |_, site| site.clone())
-    }
-
     /// A body's `defaultFolderId`: one of the project's folders (`folder/not-found` otherwise),
     /// or `null` for the project's root; `None` when left out.
     fn check_site_folder_id(&self, sent: Option<&Value>) -> Outcome<Option<Value>> {
@@ -787,42 +761,18 @@ impl Backend {
         }
     }
 
-    /// `POST /projects/:projectId/sites`: the 51st site is `site/limit-reached`.
-    pub(super) fn create_site(&mut self, body: Map<String, Value>, now: u64) -> Outcome<Value> {
-        reject_unknown_keys(&body, "", &SITE_CREATE_KEYS)?;
-        let name = super::check_sane_name("name", body.get("name"))?.to_owned();
-        let origins = check_site_origins(body.get("origins"))?;
-        let default_folder_id = self
-            .check_site_folder_id(body.get("defaultFolderId"))?
-            .unwrap_or(Value::Null);
-        let human_check =
-            check_human_check(body.get("humanCheck"))?.unwrap_or_else(|| "invisible".into());
-        let native_apps = check_native_apps(body.get("nativeApps"))?.unwrap_or(false);
-        let settings = check_comment_settings(body.get("comments"), "comments")?;
-        let theme = check_site_theme(body.get("theme"), "theme")?;
-        let project = self.options.project_id.clone();
-        let count = self
-            .comments
-            .sites
-            .iter()
-            .filter(|site| site["projectId"] == project.as_str())
-            .count();
-        if count >= SITES_MAX_PER_PROJECT {
-            return Err(fail(
-                ErrorCode::SiteLimitReached,
-                "This project has the most sites it can have",
-            ));
+    pub(super) fn platform_settings(&mut self, now: u64) -> Value {
+        if let Some(settings) = &self.comments.settings {
+            return settings.clone();
         }
         let site = json!({
-            "id": self.create_id("site"),
-            "projectId": project,
-            "name": name,
-            "origins": origins,
-            "defaultFolderId": default_folder_id,
-            "humanCheck": human_check,
-            "nativeApps": native_apps,
-            "comments": resolve_comment_settings(settings.as_ref(), &default_comment_settings()),
-            "theme": resolve_site_theme(theme.as_ref(), &default_site_theme()),
+            "projectId": self.options.project_id,
+            "origins": [],
+            "defaultFolderId": null,
+            "humanCheck": "invisible",
+            "nativeApps": false,
+            "comments": default_comment_settings(),
+            "theme": default_site_theme(),
             // The mock makes no avatar or attachment uploader: its commenters never have pictures or attachments.
             "avatarUploaderId": null,
             "attachmentUploaderId": null,
@@ -830,54 +780,15 @@ impl Backend {
             "updatedAt": now,
             "revision": 1,
         });
-        self.comments.sites.push(site.clone());
-        Ok(site)
+        self.comments.settings = Some(site.clone());
+        site
     }
-
-    /// `/sites/:siteId` and the routes under it.
-    pub(super) fn site_route(
+    pub(super) fn update_platform_settings(
         &mut self,
-        method: &str,
-        site_id: &str,
-        suffix: &str,
         body: Map<String, Value>,
-        q: &HashMap<String, String>,
         now: u64,
     ) -> Outcome<Value> {
-        match (method, suffix) {
-            ("GET", "") => Ok(self.comments.sites[self.site_index(site_id)?].clone()),
-            ("PATCH", "") => self.update_site(site_id, body, now),
-            ("DELETE", "") => {
-                let index = self.site_index(site_id)?;
-                self.comments.sites.remove(index);
-                // Like the API, the site's uploaders go with it.
-                self.delete_site_uploaders(site_id);
-                let comments = &mut self.comments;
-                for records in [
-                    &mut comments.threads,
-                    &mut comments.comments,
-                    &mut comments.commenters,
-                ] {
-                    records.retain(|record| record["siteId"] != site_id);
-                }
-                Ok(json!({}))
-            }
-            ("POST", "picker-tokens") => self.create_picker_token(site_id, body, now),
-            ("POST", "comment-imports") => self.import_comments(site_id, body),
-            ("GET", "comment-threads") => self.list_comment_threads(site_id, q),
-            ("GET", "comments") => self.list_comments(site_id, q),
-            _ => Err(unknown_route()),
-        }
-    }
-
-    /// `PATCH /sites/:siteId`: a `revision` other than the site's is `site/changed`; `comments`
-    /// and `theme` change only the values they hold, `signIn` included.
-    fn update_site(&mut self, site_id: &str, body: Map<String, Value>, now: u64) -> Outcome<Value> {
-        reject_unknown_keys(&body, "", &SITE_UPDATE_KEYS)?;
-        let name = match body.get("name") {
-            None => None,
-            sent => Some(super::check_sane_name("name", sent)?.to_owned()),
-        };
+        reject_unknown_keys(&body, "", &PLATFORM_UPDATE_KEYS)?;
         let origins = match body.get("origins") {
             None => None,
             sent => Some(check_site_origins(sent)?),
@@ -891,16 +802,12 @@ impl Backend {
         if revision.is_some() && !is_integer(revision) {
             return Err(validation(IssueCode::InvalidType, "revision", revision));
         }
-        let index = self.site_index(site_id)?;
-        let site = &mut self.comments.sites[index];
+        let mut site = self.platform_settings(now);
         if revision.is_some_and(|revision| revision.as_f64() != site["revision"].as_f64()) {
             return Err(fail(
-                ErrorCode::SiteChanged,
-                "The site changed after you read it",
+                ErrorCode::ProjectPlatformSettingsChanged,
+                "The platform settings changed after you read it",
             ));
-        }
-        if let Some(name) = name {
-            site["name"] = name.into();
         }
         if let Some(origins) = origins {
             site["origins"] = origins.into();
@@ -918,15 +825,15 @@ impl Backend {
         site["theme"] = resolve_site_theme(theme.as_ref(), &site["theme"]);
         site["updatedAt"] = now.into();
         site["revision"] = (site["revision"].as_u64().unwrap_or_default() + 1).into();
-        Ok(site.clone())
+        self.comments.settings = Some(site.clone());
+        Ok(site)
     }
 
-    /// `POST /sites/:siteId/picker-tokens`: a read-only token for the site's media picker, for
+    /// `POST /projects/:projectId/picker-tokens`: a read-only token for the project's media picker, for
     /// `expiresInSeconds` (1 to 3,600, ten minutes by default), in one of the project's folders
     /// when `folderId` is sent and for the MIME patterns `accept` lists.
-    fn create_picker_token(
+    pub(super) fn create_picker_token(
         &mut self,
-        site_id: &str,
         body: Map<String, Value>,
         now: u64,
     ) -> Outcome<Value> {
@@ -977,7 +884,6 @@ impl Backend {
             Some(Value::String(_)) => {}
             Some(_) => return Err(validation(IssueCode::InvalidType, "accept", accept)),
         }
-        self.site_index(site_id)?;
         if let Some(Value::String(id)) = folder_id {
             self.folder(id)?;
         }
@@ -989,21 +895,24 @@ impl Backend {
         }))
     }
 
-    fn imported_comment(&self, site_id: &str, import_id: &str) -> Option<usize> {
-        self.comments
-            .comments
-            .iter()
-            .position(|comment| comment["siteId"] == site_id && comment["importId"] == import_id)
+    fn imported_comment(&self, project_id: &str, import_id: &str) -> Option<usize> {
+        self.comments.comments.iter().position(|comment| {
+            comment["projectId"] == project_id && comment["importId"] == import_id
+        })
     }
 
-    /// `POST /sites/:siteId/comment-imports`, line by line in order, like CommentServerApi.ts: a
+    /// `POST /projects/:projectId/comment-imports`, line by line in order, like CommentServerApi.ts: a
     /// line imported before is skipped, or with `update` corrected (importedCommentChange); a line
     /// with no text is a deleted placeholder; otherwise its thread is found by key (or created),
     /// and a reply whose parent isn't imported in that thread fails with
     /// `comment/parent-not-found`.
-    /// Each source author is a reader of the site for their ID, as if they had signed in with
+    /// Each source author is a reader of the project for their ID, as if they had signed in with
     /// it, and so an author.
-    fn import_comments(&mut self, site_id: &str, body: Map<String, Value>) -> Outcome<Value> {
+    pub(super) fn import_comments(
+        &mut self,
+        project_id: &str,
+        body: Map<String, Value>,
+    ) -> Outcome<Value> {
         reject_unknown_keys(&body, "", &["comments", "classify", "update"])?;
         let lines = check_import_lines(body.get("comments"), self.now() as i64)?;
         for flag in ["classify", "update"] {
@@ -1011,13 +920,12 @@ impl Backend {
                 return Err(validation(IssueCode::InvalidType, flag, Some(value)));
             }
         }
-        self.site_index(site_id)?;
         let update = body.get("update") == Some(&Value::Bool(true));
         let (mut imported, mut updated, mut skipped, mut failed) = (0, 0, 0, Vec::new());
         let mut seen = std::collections::HashSet::new();
         for line in lines {
             let first = seen.insert(line.id.clone());
-            if let Some(index) = self.imported_comment(site_id, &line.id) {
+            if let Some(index) = self.imported_comment(project_id, &line.id) {
                 let now = self.now();
                 if update
                     && first
@@ -1029,13 +937,13 @@ impl Backend {
                 }
                 continue;
             }
-            let thread = self.import_thread(site_id, &line);
+            let thread = self.import_thread(project_id, &line);
             let thread_id = self.comments.threads[thread]["id"].clone();
             let parent = match &line.parent_id {
                 None => None,
                 Some(parent_id) => {
                     match self
-                        .imported_comment(site_id, parent_id)
+                        .imported_comment(project_id, parent_id)
                         .map(|index| &self.comments.comments[index])
                         .filter(|parent| parent["threadId"] == thread_id)
                     {
@@ -1050,11 +958,11 @@ impl Backend {
                     }
                 }
             };
-            let commenter_id = self.import_commenter(site_id, &line);
+            let commenter_id = self.import_commenter(project_id, &line);
             let deleted = line.status == "deleted";
             let comment = json!({
                 "id": self.create_id("cmt"),
-                "siteId": site_id,
+                "projectId": project_id,
                 "threadId": thread_id,
                 "parentId": parent.as_ref().map_or(Value::Null, |parent| parent["id"].clone()),
                 "depth": parent
@@ -1085,20 +993,21 @@ impl Backend {
         )
     }
 
-    /// The position of the site's thread for the line's key, created at the line's `createdAt`
+    /// The position of the project's thread for the line's key, created at the line's `createdAt`
     /// on first use; the line's URL and title, when it has them, replace the thread's.
-    fn import_thread(&mut self, site_id: &str, line: &ImportLine) -> usize {
-        let found =
-            self.comments.threads.iter().position(|thread| {
-                thread["siteId"] == site_id && thread["key"] == line.key.as_str()
-            });
+    fn import_thread(&mut self, project_id: &str, line: &ImportLine) -> usize {
+        let found = self.comments.threads.iter().position(|thread| {
+            thread["projectId"] == project_id
+                && thread["key"] == line.key.as_str()
+                && thread["namespace"] == line.namespace.as_str()
+        });
         let index = match found {
             Some(index) => index,
             None => {
                 let thread = json!({
                     "id": self.create_id("cthr"),
                     "projectId": self.options.project_id,
-                    "siteId": site_id,
+                    "namespace": line.namespace,
                     "key": line.key,
                     "url": null,
                     "title": null,
@@ -1121,11 +1030,11 @@ impl Backend {
         index
     }
 
-    /// The ID of the site's reader for an imported author, by `sso:<author ID>`, or
+    /// The ID of the project's reader for an imported author, by `sso:<author ID>`, or
     /// `email:<lowercase hex SHA-256 of the email>` for an author with no ID: created on
     /// first use, with an author record seen at the line's `createdAt`, else their name is
     /// replaced, their email when the line has one, and `lastSeenAt` rises.
-    fn import_commenter(&mut self, site_id: &str, line: &ImportLine) -> Value {
+    fn import_commenter(&mut self, project_id: &str, line: &ImportLine) -> Value {
         let subject = match &line.author_id {
             Some(id) => format!("sso:{id}"),
             None => {
@@ -1140,7 +1049,7 @@ impl Backend {
             line.name.as_str()
         };
         if let Some(existing) = self.comments.commenters.iter_mut().find(|commenter| {
-            commenter["siteId"] == site_id && commenter["subject"] == subject.as_str()
+            commenter["projectId"] == project_id && commenter["subject"] == subject.as_str()
         }) {
             existing["name"] = name.into();
             if line.email.as_str().is_some_and(|email| !email.is_empty()) {
@@ -1153,7 +1062,7 @@ impl Backend {
         let id = self.create_id("cmtr");
         self.comments.commenters.push(json!({
             "id": id,
-            "siteId": site_id,
+            "projectId": project_id,
             "subject": subject,
             "name": name,
             "avatar": null,
@@ -1179,9 +1088,13 @@ impl Backend {
         thread
     }
 
-    /// `GET /sites/:siteId/comment-threads`: newest first, by `status` and `key`.
-    fn list_comment_threads(&self, site_id: &str, q: &HashMap<String, String>) -> Outcome<Value> {
-        let size = Self::cursor_page_size(q, &["status", "key"])?;
+    /// `GET /projects/:projectId/comment-threads`: newest first, by `status` and `key`.
+    pub(super) fn list_comment_threads(
+        &self,
+        project_id: &str,
+        q: &HashMap<String, String>,
+    ) -> Outcome<Value> {
+        let size = Self::cursor_page_size(q, &["status", "key", "namespace"])?;
         let status = q.get("status");
         if status.is_some_and(|status| !THREAD_STATUSES.contains(&status.as_str())) {
             return Err(query_validation(IssueCode::InvalidValue, "status", status));
@@ -1190,19 +1103,20 @@ impl Backend {
         if key.as_deref() == Some("") {
             return Err(query_validation(IssueCode::TooSmall, "key", key.as_ref()));
         }
-        self.site_index(site_id)?;
+        let namespace = q.get("namespace").map(|v| v.trim());
         let threads = self
             .comments
             .threads
             .iter()
             .filter(|thread| {
-                thread["siteId"] == site_id
+                thread["projectId"] == project_id
                     && status.is_none_or(|status| thread["status"] == status.as_str())
+                    && namespace.is_none_or(|ns| thread["namespace"] == ns)
                     && key.as_deref().is_none_or(|key| thread["key"] == key)
             })
             .collect();
         let scope = format!(
-            "comment-threads:{site_id}:{}:{}",
+            "comment-threads:{project_id}:{namespace:?}:{}:{}",
             status.map(String::as_str).unwrap_or_default(),
             key.as_deref().unwrap_or_default()
         );
@@ -1285,7 +1199,7 @@ impl Backend {
             .count();
         json!({
             "id": comment["id"],
-            "siteId": comment["siteId"],
+            "projectId": comment["projectId"],
             "threadId": comment["threadId"],
             "parentId": comment["parentId"],
             "depth": comment["depth"],
@@ -1308,8 +1222,12 @@ impl Backend {
         })
     }
 
-    /// `GET /sites/:siteId/comments`: newest first, in any status, by thread, author or status.
-    fn list_comments(&self, site_id: &str, q: &HashMap<String, String>) -> Outcome<Value> {
+    /// `GET /projects/:projectId/comments`: newest first, in any status, by thread, author or status.
+    pub(super) fn list_comments(
+        &self,
+        project_id: &str,
+        q: &HashMap<String, String>,
+    ) -> Outcome<Value> {
         let size = Self::cursor_page_size(q, &["threadId", "authorId", "status"])?;
         let thread_id = q.get("threadId");
         if thread_id.is_some_and(|id| !is_id(id, "cthr")) {
@@ -1331,7 +1249,6 @@ impl Backend {
         if status.is_some_and(|status| !COMMENT_STATUSES.contains(&status.as_str())) {
             return Err(query_validation(IssueCode::InvalidValue, "status", status));
         }
-        self.site_index(site_id)?;
         let matches = |field: &Value, wanted: Option<&String>| {
             wanted.is_none_or(|wanted| field == wanted.as_str())
         };
@@ -1340,7 +1257,7 @@ impl Backend {
             .comments
             .iter()
             .filter(|comment| {
-                comment["siteId"] == site_id
+                comment["projectId"] == project_id
                     && matches(&comment["threadId"], thread_id)
                     && matches(&comment["commenterId"], author_id)
                     && matches(&comment["status"], status)
@@ -1350,7 +1267,7 @@ impl Backend {
             value.map_or("", String::as_str)
         }
         let scope = format!(
-            "comments:{site_id}:{}:{}:{}",
+            "comments:{project_id}:{}:{}:{}",
             part(thread_id),
             part(author_id),
             part(status)
@@ -1437,7 +1354,7 @@ impl Backend {
             .and_then(|subject| subject.strip_prefix("sso:"))
             .map_or(Value::Null, Value::from);
         json!({
-            "siteId": reader["siteId"],
+            "projectId": reader["projectId"],
             "externalId": external_id,
             "name": reader["name"],
             // The mock imports and moderates no pictures.
@@ -1461,20 +1378,6 @@ impl Backend {
         };
         reader["replyEmails"] = reply_emails.into();
         true
-    }
-
-    /// When the reader `author_id` of site `site_id` signed in or was imported, if they are one.
-    pub(super) fn site_reader_created_at(
-        &self,
-        author_id: Option<&str>,
-        site_id: &str,
-    ) -> Option<u64> {
-        let author_id = author_id?;
-        self.comments
-            .commenters
-            .iter()
-            .find(|reader| reader["id"] == author_id && reader["siteId"] == site_id)
-            .and_then(|reader| reader["createdAt"].as_u64())
     }
 
     /// Erases the reader `author_id`, if they are one, as deleting their author does: their
@@ -1524,6 +1427,7 @@ impl Backend {
                     .find(|thread| thread["id"] == comment["threadId"]);
                 json!({
                     "id": comment["id"],
+                    "threadNamespace": thread.map_or(Value::from("default"), |thread| thread["namespace"].clone()),
                     "threadKey": thread.map_or(Value::from(""), |thread| thread["key"].clone()),
                     "threadUrl": thread.map_or(Value::Null, |thread| thread["url"].clone()),
                     "parentId": comment["parentId"],

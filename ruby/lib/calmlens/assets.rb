@@ -20,11 +20,10 @@ module CalmLens
     # an upload form for files. They never go in the URL, which proxies and servers log, and the
     # API refuses them there.
     UPLOAD_OPTION_KEYS = %w[name processingOptions visibility metadata tags authorId context externalId overwrite
-                            parentId externalUrl folderId uploaderId siteId].freeze
+                            parentId externalUrl folderId uploaderId].freeze
     # The options of one of {#create_bundle}'s parts: content or a URL, with the fields a part may
     # have. A part takes its bundle's folder and visibility and has no external ID of its own.
-    BUNDLE_PART_OPTION_KEYS = %w[name content url sizeInBytes metadata tags authorId context processingOptions externalUrl
-                                 siteId].freeze
+    BUNDLE_PART_OPTION_KEYS = %w[name content url sizeInBytes metadata tags authorId context processingOptions externalUrl].freeze
     # The longest `idempotency_key` of an upload sent in parts: each part's key adds `:part-<n>`.
     MAX_SPLIT_IDEMPOTENCY_KEY_LENGTH = 240
     # The classification statuses of a settled asset: `completed` (with its decision in
@@ -47,7 +46,7 @@ module CalmLens
     # @option options [String] :query
     # @option options [String] :mode `hybrid`, `semantic` or `keyword`
     # @option options [Integer] :page_size how many results, 1 to 20 (default 10)
-    # @option options [String] :site_id only assets that came from this site
+
     # @option options [String] :uploader_id only assets uploaded through this uploader
     # @return [AssetSearchResult] enumerable over its `items` (each with `asset`, `score` and `matched_fields`), with `query` and
     #   `semantic_status`
@@ -66,7 +65,7 @@ module CalmLens
     #   with `-`, such as `-createdAt,id`; `-createdAt` by default
     # @option options [Boolean] :trashed `true` lists only the assets in the project's trash;
     #   otherwise they are left out. Previous versions are never listed: see {#list_versions}.
-    # @option options [String] :site_id only assets that came from this site
+
     # @option options [String] :uploader_id only assets uploaded through this uploader
     # @return [AssetPage] {Page#auto_paging_each} fetches the rest.
     def list(**options)
@@ -106,7 +105,7 @@ module CalmLens
     # (`similar`), or images that are the same picture (`duplicates`). The asset itself is never listed.
     # @param asset_id [String]
     # @option options [String] :mode `similar` (the default) or `duplicates`
-    # @option options [String] :site_id only assets that came from this site
+
     # @option options [Integer] :page_size how many results, 1 to 20 (default 10)
     # @return [SimilarAssets] enumerable over its `items` (each with `asset`, `score` and `distance`), with
     #   `mode` and `status`: `ready`, or why the list may be empty (`indexing`, `not-supported`, `unavailable`)
@@ -396,8 +395,8 @@ module CalmLens
     #   oldest first, as references to their assets in this project. CalmLens reads each post's text
     #   and author from its asset and uses the most recent ones it needs.
     # @option options [String] :uploader_id an uploader whose rules apply to the upload
-    # @option options [String] :site_id the project's site the content came from, so the site's lists
-    #   include it; an upload through an uploader takes the uploader's site
+
+    #   include it; an upload through an uploader takes the uploader's project
     # @option options [String] :parent_id an open bundle to add the upload to as one of its parts. A
     #   part takes the bundle's folder and visibility, has no `external_id` of its own, and is decided
     #   with the bundle once the bundle is completed ({#complete_bundle}).
@@ -447,7 +446,7 @@ module CalmLens
     # @option options [String] :name the bundle's name
     # @option options [Array<Hash>] :parts 1 to 20 parts, uploaded in order: each has `content:` or
     #   `url:`, with `name:`, `metadata:`, `tags:`, `author_id:`, `context:`, `processing_options:`,
-    #   `external_url:`, `site_id:` and `size_in_bytes:` as for {#create}
+
     # @return [Asset] the bundle, with `bundle.status` `completed`
     def create_bundle(**options)
       call(options, __method__) do |api, request|

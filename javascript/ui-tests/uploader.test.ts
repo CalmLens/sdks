@@ -461,15 +461,14 @@ for (const binding of BINDINGS) {
         apiKey: createMockApiKey(),
         projectId: "proj_8fK2mQx7Lp4NvB3tRz9Y",
       });
-      const site = await server.sites.create({
-        name: "Bugle",
+      await server.projects.updatePlatformSettings({
         origins: [],
         theme: { colorScheme: "dark", primary: "#ff6600", radius: 4 },
       });
       const {
         uploaders: [uploader],
       } = await server.uploaders.ensure({
-        uploaders: [{ key: "photos", siteId: site.id, name: "Photos", access: "token" }],
+        uploaders: [{ key: "photos", name: "Photos", access: "token" }],
       });
       return {
         uploaderId: uploader!.id,

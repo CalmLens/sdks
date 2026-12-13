@@ -185,7 +185,7 @@ func (s *AssetsService) CreateBundle(ctx context.Context, options CreateBundleOp
 		Type: AssetTypeBundle, Name: options.Name, ProcessingOptions: options.ProcessingOptions,
 		Visibility: options.Visibility, Metadata: options.Metadata, Tags: options.Tags,
 		AuthorID: options.AuthorID, Context: options.Context, ExternalID: options.ExternalID,
-		ExternalURL: options.ExternalURL, FolderID: options.FolderID, SiteID: options.SiteID,
+		ExternalURL: options.ExternalURL, FolderID: options.FolderID,
 		UploaderID: options.UploaderID, Params: Params{IdempotencyKey: step("bundle")},
 	}, false)
 	if err != nil {
@@ -541,9 +541,8 @@ func (s *AssetsService) FindSimilar(ctx context.Context, options FindSimilarAsse
 	}
 	params, err := query(struct {
 		Mode     SimilarAssetsMode `json:"mode,omitempty"`
-		SiteID   string            `json:"siteId,omitempty"`
 		PageSize int               `json:"pageSize,omitempty"`
-	}{options.Mode, options.SiteID, options.PageSize})
+	}{options.Mode, options.PageSize})
 	if err != nil {
 		return nil, err
 	}
@@ -719,7 +718,7 @@ func (s *TextService) Classify(ctx context.Context, options ClassifyTextOptions)
 		}
 	}
 	// Assets.Classify's upload, sent under this call's text.classify operation.
-	return s.c.Assets.submit(ctx, SubmitAssetOptions{Name: options.Name, Content: &Content{Type: "text/plain", PlainText: &options.Text}, Visibility: options.Visibility, ProcessingOptions: options.ProcessingOptions, Metadata: options.Metadata, Tags: options.Tags, AuthorID: options.AuthorID, Context: options.Context, ExternalID: options.ExternalID, Overwrite: options.Overwrite, ParentID: options.ParentID, ExternalURL: options.ExternalURL, FolderID: options.FolderID, SiteID: options.SiteID, UploaderID: options.UploaderID, Params: options.Params}, true)
+	return s.c.Assets.submit(ctx, SubmitAssetOptions{Name: options.Name, Content: &Content{Type: "text/plain", PlainText: &options.Text}, Visibility: options.Visibility, ProcessingOptions: options.ProcessingOptions, Metadata: options.Metadata, Tags: options.Tags, AuthorID: options.AuthorID, Context: options.Context, ExternalID: options.ExternalID, Overwrite: options.Overwrite, ParentID: options.ParentID, ExternalURL: options.ExternalURL, FolderID: options.FolderID, UploaderID: options.UploaderID, Params: options.Params}, true)
 }
 
 // AuthorsService manages the project's authors: its record of each authorId its uploads name,
@@ -838,7 +837,7 @@ func (s *AuthorsService) DeleteAvatar(ctx context.Context, options AuthorIDOptio
 	return &result, nil
 }
 
-// UpdateProfile turns a reader's reply emails on or off, such as from your site's own
+// UpdateProfile turns a reader's reply emails on or off, such as from your project's own
 // notification settings, and returns the author. Turn them on only with the reader's consent. Only
 // readers of hosted Comments have a profile; another author is author/not-found. It records an
 // author.profile-changed event when the setting changes.
@@ -859,7 +858,7 @@ func (s *AuthorsService) UpdateProfile(ctx context.Context, options UpdateAuthor
 }
 
 // EndSessions signs a reader of hosted Comments out everywhere, such as when they sign out of
-// your site or their account is suspended: every comments session they hold ends at once, and
+// your project or their account is suspended: every comments session they hold ends at once, and
 // they can sign in again. An author who isn't a reader has no sessions, so nothing changes.
 func (s *AuthorsService) EndSessions(ctx context.Context, options AuthorIDOptions) error {
 	ctx, paramsErr := withCall(ctx, "authors.endSessions", options.Params)

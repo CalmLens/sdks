@@ -85,9 +85,9 @@ use Psr\Log\LoggerInterface;
  * `createApiKey()`, or call `setApiKeyGrants()`, to grant downloads or limit sharing.
  *
  * An API-key upload naming an `uploaderId` applies the uploader from `uploaders->ensure`, as
- * the API does: it gives the site, folder and visibility, which the upload can't change, and the
+ * the API does: it gives the folder and visibility, which the upload can't change, and the
  * processing options unless the upload sets its own, and refuses types and sizes it doesn't accept.
- * An upload from a site without a folder of its own goes into the site's `defaultFolderId`.
+ * An upload from a project without a folder of its own goes into the project's `defaultFolderId`.
  *
  * Waits (retry backoff and `assets->waitForDecision`) take no real time: they advance a virtual
  * clock, so a decision that never comes times out at once.
@@ -181,8 +181,8 @@ final class MockServerClient
         'assets.uploadPart', 'assets.move', 'assets.classifyFeatures', 'assets.retry', 'assets.completeBundle', 'assets.decide', 'assets.requestReview', 'assets.removeContent', 'assets.delete',
         'assets.restore', 'assets.rollback', 'assets.listVersions', 'assets.eachVersion', 'assets.batch', 'text.classify', 'cdn.serve', 'cdn.getAssetInfo', 'events.list', 'events.retrieveAsset', 'folders.list', 'folders.each',
         'folders.retrieve', 'folders.create', 'folders.update', 'folders.delete', 'folders.move', 'authors.list',
-        'authors.retrieve', 'authors.listSignals', 'authors.update', 'authors.delete', 'authors.export', 'authors.deleteAvatar', 'authors.updateProfile', 'authors.endSessions', 'sites.list', 'sites.each', 'sites.create', 'sites.retrieve',
-        'sites.update', 'sites.delete', 'sites.listAssets', 'sites.listAuthors', 'sites.listUploaders', 'sites.createPickerToken', 'sites.importComments', 'domains.list', 'domains.each', 'domains.create', 'domains.retrieve',
+        'authors.retrieve', 'authors.listSignals', 'authors.update', 'authors.delete', 'authors.export', 'authors.deleteAvatar', 'authors.updateProfile', 'authors.endSessions', 'projects.getPlatformSettings', 'projects.updatePlatformSettings',
+        'projects.createPickerToken', 'projects.importComments', 'domains.list', 'domains.each', 'domains.create', 'domains.retrieve',
         'domains.update', 'domains.delete', 'commentThreads.list', 'commentThreads.each', 'commentThreads.retrieve',
         'commentThreads.update', 'comments.list', 'comments.each', 'comments.retrieve', 'comments.update', 'hashLists.list', 'hashLists.each',
         'hashLists.retrieve', 'hashLists.create', 'hashLists.update', 'hashLists.delete', 'hashLists.listEntries', 'hashLists.eachEntry',
@@ -226,8 +226,8 @@ final class MockServerClient
      *   and the record's start as `createdAt`. Strikes are counted from `assets` when read.
      */
     public array $authors = [];
-    /** @var array<string, array> Sites by ID, oldest first, as the API returns them. */
-    public array $sites = [];
+    /** @var array|null Platform settings, initialized on first access. */
+    public ?array $platformSettings = null;
     /** @var array<string, array> Custom domains by ID, oldest first, as the API returns them. */
     public array $domains = [];
     /** @var array<string, array> Comment threads by ID, oldest first: the API's fields but `commentCount`, counted when read. */
@@ -327,7 +327,7 @@ final class MockServerClient
      * @param ?string $apiKey the client's API key. Its grants, from `createApiKey()`, decide CDN
      *   downloads of private and age-restricted content; the default key has none.
      * @param ?callable $createId receives the prefix of the new object's ID (`asset`, `fldr`, `hl`,
-     *   `hle`, `pol`, `lens`, `upl`, `site`, `dom`, `cthr`, `cmt`, `cmtr`, `evt`, `rev`, `batch` or `dlv` for a webhook delivery) and returns the ID; by default, like the API, the prefix, `_`
+     *   `hle`, `pol`, `lens`, `upl`, `dom`, `cthr`, `cmt`, `cmtr`, `evt`, `rev`, `batch` or `dlv` for a webhook delivery) and returns the ID; by default, like the API, the prefix, `_`
      *   and 20 random base62 characters, such as `asset_e5Gm2Rk8XqT3wLp9VbN4`.
      * @param int $maxRetries retries for the mock's client; 0 by default so enqueued failures surface.
      * @param int $maxResponseBytes the largest response body the mock's client reads, as for `ServerClient`.
@@ -425,7 +425,7 @@ final class MockServerClient
      * clock (`now`, epoch milliseconds), so tests can compare exact tokens.
      *
      * @param array{
-     *     siteId: string, user: array{id: string, name: string, avatarUrl?: ?string, email?: ?string},
+     *     projectId: string, user: array{id: string, name: string, avatarUrl?: ?string, email?: ?string},
      *     expiresInSeconds?: int,
      * } $options
      */
@@ -436,12 +436,12 @@ final class MockServerClient
 
     /**
      * Simulates a browser uploading through an uploader, as CalmLens receives it at `POST
-     * /uploaders/:id/assets`: the uploader (made with `uploaders->ensure`) must be on, its site
-     * must accept the page's `origin` (a site without origins accepts any), its `token` must be one
+     * /uploaders/:id/assets`: the uploader (made with `uploaders->ensure`) must be on, its project
+     * must accept the page's `origin` (a project without origins accepts any), its `token` must be one
      * this client's API key signed for the uploader (`uploadTokens->sign`) and still good, and an
      * uploader that needs a token refuses an upload without one. Each token uploads one asset,
      * under the external ID and author ID it was signed for. The asset then goes through the uploader (its
-     * site, folder, visibility, content types, size and
+     * folder, visibility, content types, size and
      * processing options) and is processed like any upload, with its `asset.uploaded` event. It
      * isn't one of `requests()`. A refused upload throws the API's error, such as
      * `uploader/token-required`, `upload-token/invalid`, `upload-token/expired`,
@@ -455,8 +455,8 @@ final class MockServerClient
     public function receiveBrowserUpload(string $uploaderId, array $upload): Asset
     {
         $uploader = $this->uploader($uploaderId);
-        // Like the API, a site with no origins accepts uploads from anywhere.
-        $origins = ($this->sites[$uploader['siteId']] ?? null)['origins'] ?? [];
+        // Like the API, a project with no origins accepts uploads from anywhere.
+        $origins = $this->platformSettings()['origins'];
         $origin = $upload['origin'] ?? null;
         if ($origins !== [] && ($origin === null || !self::originAllowed($origins, $origin))) {
             self::fail(ErrorCodes::UPLOADER_ORIGIN_NOT_ALLOWED, null, 'This page may not upload through this uploader.');
@@ -495,7 +495,7 @@ final class MockServerClient
     }
 
     /**
-     * Whether `$origin` is one of a site's origins, as the API matches them: exactly, or on any port
+     * Whether `$origin` is one of a project's origins, as the API matches them: exactly, or on any port
      * (or none) of a loopback origin listed with `:*`, such as `http://localhost:*`.
      *
      * @param list<string> $origins
@@ -633,7 +633,7 @@ final class MockServerClient
 
     /**
      * Makes `$url` answer with `$content` and its content `$type` when a URL upload fetches it, as
-     * a site would. The upload then stores that content and is typed by `$type`, as an upload of the
+     * a project would. The upload then stores that content and is typed by `$type`, as an upload of the
      * bytes would be: `image/png` is an image, and `text/html` a website, which stores nothing. A
      * URL not served this way is typed by its path's extension and has no content. Serving a URL
      * again replaces its content. Throws `InvalidArgumentException` (`sdk/invalid-argument`) for a
@@ -1052,9 +1052,6 @@ final class MockServerClient
             if (self::isExternalIdRoute($method, $parts)) {
                 return ['assets.retrieveByExternalId'];
             }
-            if (self::isSiteListRoute($method, $parts)) {
-                return ['sites.list' . ucfirst($parts[4])];
-            }
             $route = $method . ' ' . implode('/', array_slice($parts, 2));
             return match ($route) {
                 'GET events' => ['events.list'],
@@ -1064,8 +1061,12 @@ final class MockServerClient
                 'GET folders' => ['folders.list', 'folders.each'],
                 'POST folders' => ['folders.create'],
                 'GET authors' => ['authors.list'],
-                'GET sites' => ['sites.list', 'sites.each'],
-                'POST sites' => ['sites.create'],
+                'GET platform-settings' => ['projects.getPlatformSettings'],
+                'PATCH platform-settings' => ['projects.updatePlatformSettings'],
+                'POST picker-tokens' => ['projects.createPickerToken'],
+                'POST comment-imports' => ['projects.importComments'],
+                'GET comment-threads' => ['commentThreads.list', 'commentThreads.each'],
+                'GET comments' => ['comments.list', 'comments.each'],
                 'GET domains' => ['domains.list', 'domains.each'],
                 'POST domains' => ['domains.create'],
                 'GET hash-lists' => ['hashLists.list', 'hashLists.each'],
@@ -1114,11 +1115,8 @@ final class MockServerClient
         if ($resource === 'hash-list-entries' && isset($parts[1])) {
             return $method === 'DELETE' && $suffix === '' ? ['hashLists.removeEntry'] : [];
         }
-        if (in_array($resource, ['sites', 'comment-threads', 'comments'], true) && isset($parts[1]) && count($parts) <= 3) {
+        if (in_array($resource, ['comment-threads', 'comments'], true) && isset($parts[1]) && count($parts) <= 3) {
             $name = match ($resource) {
-                'sites' => ['GET ' => ['sites.retrieve'], 'PATCH ' => ['sites.update'], 'DELETE ' => ['sites.delete'],
-                    'POST picker-tokens' => ['sites.createPickerToken'], 'POST comment-imports' => ['sites.importComments'], 'GET comment-threads' => ['commentThreads.list', 'commentThreads.each'],
-                    'GET comments' => ['comments.list', 'comments.each']],
                 'comment-threads' => ['GET ' => ['commentThreads.retrieve'], 'PATCH ' => ['commentThreads.update']],
                 default => ['GET ' => ['comments.retrieve'], 'PATCH ' => ['comments.update']],
             };
@@ -1477,9 +1475,6 @@ final class MockServerClient
             if (self::isExternalIdRoute($method, $parts)) {
                 return $this->assetByExternalId($parts[4]);
             }
-            if (self::isSiteListRoute($method, $parts)) {
-                return $this->listSiteResource($parts[3], $parts[4], $query);
-            }
             $route = $method . ' ' . implode('/', array_slice($parts, 2));
             return match (true) {
                 $route === 'GET events' => $this->listEvents($query),
@@ -1496,11 +1491,12 @@ final class MockServerClient
                 $route === 'GET folders' => $this->listFolders($query),
                 $route === 'POST folders' => $this->createFolder($json),
                 $route === 'GET authors' => $this->listAuthors($query),
-                $route === 'GET sites' => (function () use ($query): array {
-                    self::checkCursorQuery($query);
-                    return $this->page($this->sites, $query, "sites:{$this->projectId}");
-                })(),
-                $route === 'POST sites' => $this->createSite($json),
+                $route === 'GET platform-settings' => $this->platformSettings(),
+                $route === 'PATCH platform-settings' => $this->updatePlatformSettings($json),
+                $route === 'POST picker-tokens' => $this->createPickerToken($json),
+                $route === 'POST comment-imports' => $this->importComments($this->projectId, $json),
+                $route === 'GET comment-threads' => $this->listCommentThreads($this->projectId, $query),
+                $route === 'GET comments' => $this->listComments($this->projectId, $query),
                 $route === 'GET domains' => $this->listDomains($query),
                 $route === 'POST domains' => $this->createDomain($json),
                 $route === 'GET hash-lists' => $this->page($this->hashLists, $query, $this->projectId . '/hash-lists'),
@@ -1535,9 +1531,6 @@ final class MockServerClient
         }
         if (($parts[0] ?? null) === 'hash-lists' && isset($parts[1])) {
             return $this->hashListRoute($method, $parts[1], $parts[2] ?? '', $query, $json);
-        }
-        if (($parts[0] ?? null) === 'sites' && isset($parts[1]) && count($parts) <= 3) {
-            return $this->siteRoute($method, $parts[1], $parts[2] ?? '', $query, $json);
         }
         if (($parts[0] ?? null) === 'domains' && isset($parts[1]) && !isset($parts[2])) {
             return $this->domainRoute($method, $parts[1], $json);
@@ -1682,12 +1675,6 @@ final class MockServerClient
     }
 
     /** `GET /projects/:projectId/assets/by-external-id/:externalId`. */
-    /** Whether the request lists one of a site's assets, authors or uploaders. */
-    private static function isSiteListRoute(string $method, array $parts): bool
-    {
-        return $method === 'GET' && count($parts) === 5 && $parts[2] === 'sites' && in_array($parts[4], ['assets', 'authors', 'uploaders'], true);
-    }
-
     private static function isExternalIdRoute(string $method, array $parts): bool
     {
         return $method === 'GET' && count($parts) === 5 && $parts[2] === 'assets' && $parts[3] === 'by-external-id';
@@ -2130,7 +2117,7 @@ final class MockServerClient
         $asset = [
             'id' => ($this->createId)('asset'), 'projectId' => $this->projectId, 'parentId' => $parentId, 'parentPages' => [],
             'folderId' => $options['folderId'] ?? null, 'uploaderId' => $options['uploaderId'] ?? null,
-            'siteId' => $options['siteId'] ?? null, 'createdAt' => $now, 'updatedAt' => $now, 'name' => $options['name'] ?? null,
+            'createdAt' => $now, 'updatedAt' => $now, 'name' => $options['name'] ?? null,
             'externalId' => $externalId,
             'externalUrl' => $url ?? ($multipart ? null : ($options['externalUrl'] ?? null)),
             'trashedAt' => null, 'versionExternalId' => $versionExternalId, 'previousAssetId' => null, 'replacedByAssetId' => null,
@@ -2375,26 +2362,16 @@ final class MockServerClient
     }
 
     /**
-     * An upload's site and uploader, as the API applies them: a named `siteId` must be one of the
-     * project's sites, and an uploader gives its site, folder and visibility, which the upload
-     * can't change, and the processing options unless the upload sets its own, and refuses types
-     * and sizes it doesn't accept. An upload from a site goes into the site's `defaultFolderId`
-     * when neither the uploader nor the upload names a folder.
+     * The uploader fixes the visibility and folder and sets processing defaults.
+     * Use the project's default folder when neither the upload nor the uploader names one.
      */
     private function applyUploader(array $options, ?string $bytes): array
     {
-        $siteId = $options['siteId'] ?? null;
-        if ($siteId !== null) {
-            $this->site($siteId);
-        }
         $id = $options['uploaderId'] ?? null;
         if ($id === null) {
-            return $siteId === null ? $options : self::withSiteFolder($options, $this->sites[$siteId]);
+            return $options;
         }
         $uploader = $this->uploader($id);
-        if ($siteId !== null && $siteId !== $uploader['siteId']) {
-            self::fail(ErrorCodes::UPLOADER_FIELD_NOT_ALLOWED, null, 'The uploader sets the site.', ['field' => 'siteId']);
-        }
         if ($uploader['folderId'] !== null && isset($options['folderId']) && $options['folderId'] !== $uploader['folderId']) {
             self::fail(ErrorCodes::UPLOADER_FIELD_NOT_ALLOWED, null, 'The uploader sets the folder.', ['field' => 'folderId']);
         }
@@ -2416,9 +2393,7 @@ final class MockServerClient
                 ['limitBytes' => $uploader['maxSizeInBytes'], 'source' => 'uploader']);
         }
         $options['folderId'] = $uploader['folderId'] ?? $options['folderId'] ?? null;
-        $options['siteId'] = $uploader['siteId'];
-        $site = $this->sites[$uploader['siteId']] ?? null;
-        $options = $site === null ? $options : self::withSiteFolder($options, $site);
+        $options = self::withDefaultFolder($options, $this->platformSettings());
         $options['visibility'] = $uploader['visibility'];
         $options['processingOptions'] = $options['processingOptions'] ?? $uploader['processingOptions'] ?? [];
         $options['processingOptions']['retainContent'] = $options['processingOptions']['retainContent'] ?? $uploader['processingOptions']['retainContent'] ?? null;
@@ -2426,7 +2401,7 @@ final class MockServerClient
     }
 
     /** Upload options going into `$site`'s default folder when they name no folder. */
-    private static function withSiteFolder(array $options, array $site): array
+    private static function withDefaultFolder(array $options, array $site): array
     {
         $options['folderId'] ??= $site['defaultFolderId'] ?? null;
         return $options;
@@ -3502,11 +3477,7 @@ final class MockServerClient
         if ($trashed !== null && $trashed !== 'true' && $trashed !== 'false') {
             self::invalid('validation/invalid-type', 'trashed', $trashed);
         }
-        $siteId = $query['siteId'] ?? null;
         $uploaderId = $query['uploaderId'] ?? null;
-        if ($siteId !== null) {
-            $this->site((string) $siteId);
-        }
         // Like the API (trashListCondition): the trash lists only the folders where the key holds
         // `assets:trash`, and is refused when it holds it nowhere.
         $grants = $this->grants ?? [];
@@ -3515,42 +3486,19 @@ final class MockServerClient
         }
         $listed = array_filter($this->assets, fn (array $asset): bool => (($asset['trashedAt'] ?? null) !== null) === ($trashed === 'true')
             && ($trashed !== 'true' || $grants === [] || $this->hasGrant($asset['folderId'] ?? null, 'assets:trash'))
-            && ($asset['replacedByAssetId'] ?? null) === null && self::fromSiteAndUploader($asset, $query));
-        return $this->page($listed, $query, Values::json([$this->projectId, $query['filter'] ?? null, $trashed === 'true', $siteId, $uploaderId]));
+            && ($asset['replacedByAssetId'] ?? null) === null && self::fromUploader($asset, $query));
+        return $this->page($listed, $query, Values::json([$this->projectId, $query['filter'] ?? null, $trashed === 'true', $uploaderId]));
     }
 
-    /** Whether an asset came from the query's `siteId` and through its `uploaderId`, when it names them. */
-    private static function fromSiteAndUploader(array $asset, array $query): bool
+    private static function fromUploader(array $asset, array $query): bool
     {
-        return (!isset($query['siteId']) || ($asset['siteId'] ?? null) === $query['siteId'])
-            && (!isset($query['uploaderId']) || ($asset['uploaderId'] ?? null) === $query['uploaderId']);
+        return !isset($query['uploaderId']) || ($asset['uploaderId'] ?? null) === $query['uploaderId'];
     }
 
-    /**
-     * `GET /projects/:projectId/sites/:siteId/{assets,authors,uploaders}`: the project-wide list,
-     * kept to the site. The site comes from the path, so the query can't name one.
-     */
-    private function listSiteResource(string $siteId, string $list, array $query): array
-    {
-        if (array_key_exists('siteId', $query)) {
-            self::unknownField('', 'siteId');
-        }
-        $this->site($siteId);
-        $query['siteId'] = $siteId;
-        return match ($list) {
-            'assets' => $this->listAssets($query),
-            'authors' => $this->listAuthors($query),
-            default => $this->listUploaders($query),
-        };
-    }
-
-    /** `GET /projects/:projectId/uploaders`: oldest first, the `siteId`'s alone when the query names one. */
     private function listUploaders(array $query): array
     {
-        $siteId = $query['siteId'] ?? null;
-        unset($query['siteId']);
-        $uploaders = array_filter($this->uploaders, fn (array $uploader) => $siteId === null || $uploader['siteId'] === $siteId);
-        return $this->page($uploaders, $query, Values::json(['uploaders', $this->projectId, $siteId]),
+        $uploaders = $this->uploaders;
+        return $this->page($uploaders, $query, Values::json(['uploaders', $this->projectId]),
             [['field' => 'createdAt', 'direction' => 'asc']]);
     }
 
@@ -3938,7 +3886,7 @@ final class MockServerClient
         $tokens = array_slice(array_values(array_unique(preg_split('/\s+/', $normalized))), 0, 8);
         $items = [];
         foreach ($this->assets as $asset) {
-            if (!self::fromSiteAndUploader($asset, $query)) {
+            if (!self::fromUploader($asset, $query)) {
                 continue;
             }
             $values = [];
@@ -4218,7 +4166,7 @@ final class MockServerClient
                 $published++;
             }
         }
-        return ['siteId' => $commenter['siteId'],
+        return ['projectId' => $commenter['projectId'],
             'externalId' => str_starts_with($commenter['subject'], 'sso:') ? substr($commenter['subject'], 4) : null,
             // The mock imports and moderates no pictures.
             'name' => $commenter['name'], 'avatar' => null, 'email' => $commenter['email'],
@@ -4236,7 +4184,7 @@ final class MockServerClient
             && $comment['status'] !== 'deleted'));
         usort($comments, fn (array $a, array $b) => [$a['createdAt'], $a['id']] <=> [$b['createdAt'], $b['id']]);
         return ['author' => $author, 'comments' => array_map(fn (array $comment) => [
-            'id' => $comment['id'], 'threadKey' => $this->commentThreads[$comment['threadId']]['key'] ?? '',
+            'id' => $comment['id'],  'threadNamespace' => $this->commentThreads[$comment['threadId']]['namespace'] ?? 'default', 'threadKey' => $this->commentThreads[$comment['threadId']]['key'] ?? '',
             'threadUrl' => $this->commentThreads[$comment['threadId']]['url'] ?? null, 'parentId' => $comment['parentId'],
             'body' => $comment['body'], 'attachments' => [], 'status' => $comment['status'], 'createdAt' => $comment['createdAt'],
             'editedAt' => $comment['editedAt']], $comments), 'likes' => []];
@@ -4244,20 +4192,13 @@ final class MockServerClient
 
     /**
      * `GET /projects/:projectId/authors`: most recently seen first unless `sort` (`lastSeenAt`,
-     * `createdAt`, `strikes` and `id`) says otherwise, filtered by stored `status`. With `siteId`,
-     * only the authors with uploads from the site or a profile there, each with its `site` counts: like the API, those
-     * counts order the page, while each author's status and strikes stay project-wide.
+     * `createdAt`, `strikes` and `id`) says otherwise, filtered by stored `status`.
      */
     private function listAuthors(array $query): array
     {
         $status = $query['status'] ?? null;
         if ($status !== null && !in_array($status, self::AUTHOR_STATUSES, true)) {
             self::invalid(ErrorCodes::VALIDATION_INVALID_VALUE, 'status', $status);
-        }
-        $siteId = isset($query['siteId']) ? (string) $query['siteId'] : null;
-        unset($query['siteId']);
-        if ($siteId !== null) {
-            $this->site($siteId);
         }
         $externalId = isset($query['externalId']) ? (string) $query['externalId'] : null;
         if ($externalId === '') {
@@ -4274,19 +4215,14 @@ final class MockServerClient
             self::invalid(ErrorCodes::VALIDATION_TOO_BIG, 'email', $email);
         }
         unset($query['externalId'], $query['email']);
-        $activity = $siteId === null ? [] : $this->siteAuthorActivity($siteId);
         $authors = array_filter($this->authors, fn (array $author) => ($status === null || $author['status'] === $status)
-            && ($siteId === null || isset($activity[$author['authorId']]))
             && $this->authorMatches((string) $author['authorId'], $externalId, $email));
         $authors = array_map(fn (array $author) => $this->strikes($author) + $author, $authors);
-        // The site's own counts order its list.
-        $rows = array_map(fn (array $author) => $siteId === null ? $author : ['strikes' => $activity[$author['authorId']]['strikes'],
-            'createdAt' => $activity[$author['authorId']]['firstSeenAt'], 'lastSeenAt' => $activity[$author['authorId']]['lastSeenAt']] + $author,
-            $authors);
-        $page = $this->page($rows, $query, Values::json(['authors', $this->projectId, $status ?? '', $siteId ?? '', $externalId ?? '', $email ?? '']),
+        $rows = $authors;
+        $page = $this->page($rows, $query, Values::json(['authors', $this->projectId, $status ?? '', $externalId ?? '', $email ?? '']),
             [['field' => 'lastSeenAt', 'direction' => 'desc']], ['lastSeenAt', 'createdAt', 'strikes', 'id']);
         $page['items'] = array_map(fn (array $row) => $this->toAuthor($this->authors[$row['authorId']])
-            + ($siteId === null ? [] : ['site' => $activity[$row['authorId']]]), $page['items']);
+            , $page['items']);
         return $page;
     }
 
@@ -4327,44 +4263,6 @@ final class MockServerClient
         }
         $this->commenters[$authorId]['replyEmails'] = $json['replyEmails'];
         return $this->toAuthor($author);
-    }
-
-    /**
-     * Each author's uploads from a site since the author's record began, and the site's readers:
-     * when they were first and last seen there, and their strikes there.
-     *
-     * @return array<string, array{siteId: string, strikes: int, firstSeenAt: int, lastSeenAt: int}>
-     */
-    private function siteAuthorActivity(string $siteId): array
-    {
-        $activity = [];
-        foreach ($this->assets as $asset) {
-            $author = $this->authors[$asset['authorId'] ?? ''] ?? null;
-            if ($author === null || ($asset['parentId'] ?? null) !== null || ($asset['siteId'] ?? null) !== $siteId
-                || $asset['createdAt'] < $author['createdAt']) {
-                continue;
-            }
-            $seen = $activity[$author['authorId']] ?? ['siteId' => $siteId, 'strikes' => 0, 'firstSeenAt' => $asset['createdAt'],
-                'lastSeenAt' => $asset['createdAt']];
-            $seen['firstSeenAt'] = min($seen['firstSeenAt'], $asset['createdAt']);
-            $seen['lastSeenAt'] = max($seen['lastSeenAt'], $asset['createdAt']);
-            if (in_array($asset['classification']['moderation']['decision'] ?? null, ['blocked', 'purged'], true)) {
-                $seen['strikes']++;
-            }
-            $activity[$author['authorId']] = $seen;
-        }
-        // A reader is seen on their site from their first sign-in or import.
-        foreach ($this->commenters as $commenter) {
-            if ($commenter['siteId'] !== $siteId || !isset($this->authors[$commenter['id']])) {
-                continue;
-            }
-            $seen = $activity[$commenter['id']] ?? ['siteId' => $siteId, 'strikes' => 0, 'firstSeenAt' => $commenter['createdAt'],
-                'lastSeenAt' => $commenter['createdAt']];
-            $seen['firstSeenAt'] = min($seen['firstSeenAt'], $commenter['createdAt']);
-            $seen['lastSeenAt'] = max($seen['lastSeenAt'], $commenter['createdAt']);
-            $activity[$commenter['id']] = $seen;
-        }
-        return $activity;
     }
 
     /** `GET /projects/:projectId/authors/:authorId/signals`. */
@@ -4462,13 +4360,11 @@ final class MockServerClient
         return $result;
     }
 
-    // Sites and comments, like the API's (CommentModel.ts). Comments come only from imports: the
+    // Platform settings and comments, like the API's (CommentModel.ts). Comments come only from imports: the
     // mock has no comments widget. Counts (`commentCount`, `replyCount`, `publishedComments`) are
     // counted when read; a comment counts when readers can see it (`published` or `limited`).
     // Imports ignore `classify`, keep each line's status and record no likes.
 
-    /** The most sites a project has, like the API's. */
-    private const SITES_MAX_PER_PROJECT = 50;
     /** The most origins a site has, like the API's. */
     private const SITE_ORIGINS_MAX = 20;
     /** The longest site origin, page URL, thread title, thread key, source ID, commenter name and comment body the API takes. */
@@ -4779,8 +4675,9 @@ final class MockServerClient
             }
             $parentId = ($line['parentId'] ?? null) === null ? null : self::checkSourceId($line['parentId'], "$path.parentId");
             $thread = self::checkObject(self::member($line, 'thread'), "$path.thread");
-            self::rejectUnknownKeys($thread, "$path.thread", ['key', 'url', 'title']);
+            self::rejectUnknownKeys($thread, "$path.thread", ['key', 'url', 'title', 'namespace']);
             $key = self::checkString(self::member($thread, 'key'), "$path.thread.key", 1, self::THREAD_KEY_MAX_LENGTH);
+            $namespace = array_key_exists('namespace', $thread) ? self::checkString($thread['namespace'], "$path.thread.namespace", 1, 64) : 'default';
             $url = array_key_exists('url', $thread) ? self::checkHttpUrl($thread['url'], "$path.thread.url") : null;
             $title = array_key_exists('title', $thread) ? self::checkThreadTitle($thread['title'], "$path.thread.title") : null;
             $author = self::checkObject(self::member($line, 'author'), "$path.author");
@@ -4821,7 +4718,7 @@ final class MockServerClient
             if (preg_match('/^[\s\x{FEFF}]*$/Du', $body)) {
                 $status = 'deleted';
             }
-            $checked[] = ['id' => $id, 'parentId' => $parentId, 'thread' => ['key' => $key, 'url' => $url, 'title' => $title],
+            $checked[] = ['id' => $id, 'parentId' => $parentId, 'thread' => ['namespace' => $namespace, 'key' => $key, 'url' => $url, 'title' => $title],
                 'author' => ['id' => $authorId, 'name' => $name, 'email' => $email],
                 'body' => $body, 'createdAt' => $createdAt, 'status' => $status];
         }
@@ -4832,11 +4729,6 @@ final class MockServerClient
     private static function isVisibleStatus(string $status): bool
     {
         return $status === 'published' || $status === 'limited';
-    }
-
-    private function site(string $siteId): array
-    {
-        return $this->sites[$siteId] ?? self::fail(ErrorCodes::SITE_NOT_FOUND, null, 'Site not found.');
     }
 
     private function commentThread(string $threadId): array
@@ -4863,35 +4755,21 @@ final class MockServerClient
         self::size($query, 'pageSize', self::DEFAULT_PAGE_SIZE, self::MAX_PAGE_SIZE);
     }
 
-    /** `POST /projects/:projectId/sites`: the 51st site is `site/limit-reached`. */
-    private function createSite(array $json): array
+    private function platformSettings(): array
     {
-        self::rejectUnknownKeys($json, '', ['name', 'origins', 'defaultFolderId', 'comments', 'theme', 'humanCheck', 'nativeApps']);
-        $name = self::saneName($json['name'] ?? null, '', $json);
-        $origins = self::checkSiteOrigins(self::member($json, 'origins'));
-        $folderId = $this->siteFolderId($json) ?? null;
-        $comments = self::checkCommentSettings($json);
-        $theme = self::checkSiteTheme($json);
-        $humanCheck = self::siteHumanCheck($json) ?? 'invisible';
-        $nativeApps = self::siteNativeApps($json) ?? false;
-        if (count($this->sites) >= self::SITES_MAX_PER_PROJECT) {
-            self::fail(ErrorCodes::SITE_LIMIT_REACHED, null, 'The project has the most sites it can have.');
-        }
+        if ($this->platformSettings !== null) { return $this->platformSettings; }
         $now = ($this->now)();
-        $site = ['id' => ($this->createId)('site'), 'projectId' => $this->projectId, 'name' => $name, 'origins' => $origins,
-            'defaultFolderId' => $folderId, 'humanCheck' => $humanCheck, 'nativeApps' => $nativeApps,
-            'comments' => self::resolveCommentSettings($comments),
-            'theme' => array_replace(self::DEFAULT_SITE_THEME, $theme ?? []),
+        $site = ['projectId' => $this->projectId, 'origins' => [], 'defaultFolderId' => null,
+            'humanCheck' => 'invisible', 'nativeApps' => false, 'comments' => self::resolveCommentSettings(null),
+            'theme' => self::DEFAULT_SITE_THEME,
             // The mock makes no avatar or attachment uploader: its readers never have pictures or attachments.
             'avatarUploaderId' => null, 'attachmentUploaderId' => null, 'createdAt' => $now, 'updatedAt' => $now,
             'revision' => 1];
-        // Like the API, a new site is 201 Created.
-        $this->status = 201;
-        return $this->sites[$site['id']] = $site;
+        return $this->platformSettings = $site;
     }
 
     /** A site body's `humanCheck`: one of the modes, or null when the body leaves it out. */
-    private static function siteHumanCheck(array $json): ?string
+    private static function platformHumanCheck(array $json): ?string
     {
         if (!array_key_exists('humanCheck', $json)) {
             return null;
@@ -4901,7 +4779,7 @@ final class MockServerClient
     }
 
     /** A site body's `nativeApps`: a boolean, or null when the body leaves it out. */
-    private static function siteNativeApps(array $json): ?bool
+    private static function platformNativeApps(array $json): ?bool
     {
         if (!array_key_exists('nativeApps', $json)) {
             return null;
@@ -4913,7 +4791,7 @@ final class MockServerClient
     }
 
     /** A site body's `defaultFolderId`: one of the project's folders, or null for none. */
-    private function siteFolderId(array $json): ?string
+    private function defaultFolderId(array $json): ?string
     {
         $folderId = $json['defaultFolderId'] ?? null;
         if ($folderId === null) {
@@ -4926,62 +4804,29 @@ final class MockServerClient
         return $folderId;
     }
 
-    /** GET, PATCH and DELETE /sites/:siteId, its import and its lists, like the API. */
-    private function siteRoute(string $method, string $siteId, string $suffix, array $query, array $json): ?array
+    private function updatePlatformSettings(array $json): array
     {
-        switch ($method . ' ' . $suffix) {
-            case 'GET ':
-                return $this->site($siteId);
-            case 'PATCH ':
-                return $this->updateSite($siteId, $json);
-            case 'DELETE ':
-                $this->site($siteId);
-                unset($this->sites[$siteId]);
-                $others = fn (array $record) => $record['siteId'] !== $siteId;
-                $this->commentThreads = array_filter($this->commentThreads, $others);
-                $this->comments = array_filter($this->comments, $others);
-                $this->commenters = array_filter($this->commenters, $others);
-                return null;
-            case 'POST picker-tokens':
-                return $this->createPickerToken($siteId, $json);
-            case 'POST comment-imports':
-                return $this->importComments($siteId, $json);
-            case 'GET comment-threads':
-                return $this->listCommentThreads($siteId, $query);
-            case 'GET comments':
-                return $this->listComments($siteId, $query);
-        }
-        throw new \LogicException("MockServerClient does not emulate $method $suffix for a site; enqueue a response for it");
-    }
-
-    /**
-     * `PATCH /sites/:siteId`: a `revision` other than the site's is `site/changed`; `comments`
-     * and `theme` change only the values they hold, `signIn` included.
-     */
-    private function updateSite(string $siteId, array $json): array
-    {
-        self::rejectUnknownKeys($json, '', ['name', 'origins', 'defaultFolderId', 'comments', 'theme', 'humanCheck', 'nativeApps', 'revision']);
-        $name = array_key_exists('name', $json) ? self::saneName($json['name'], '', $json) : null;
+        self::rejectUnknownKeys($json, '', ['origins', 'defaultFolderId', 'comments', 'theme', 'humanCheck', 'nativeApps', 'revision']);
         $origins = array_key_exists('origins', $json) ? self::checkSiteOrigins($json['origins']) : null;
-        $folderId = $this->siteFolderId($json);
+        $folderId = $this->defaultFolderId($json);
         $comments = self::checkCommentSettings($json);
         $theme = self::checkSiteTheme($json);
-        $humanCheck = self::siteHumanCheck($json);
-        $nativeApps = self::siteNativeApps($json);
+        $humanCheck = self::platformHumanCheck($json);
+        $nativeApps = self::platformNativeApps($json);
         if (array_key_exists('revision', $json) && !is_int($json['revision'])) {
             self::invalid('validation/invalid-type', 'revision', $json['revision']);
         }
-        $site = $this->site($siteId);
+        $site = $this->platformSettings();
         if (array_key_exists('revision', $json) && $json['revision'] !== $site['revision']) {
-            self::fail(ErrorCodes::SITE_CHANGED, null, 'The site changed after you read it.');
+            self::fail(ErrorCodes::PROJECT_PLATFORM_SETTINGS_CHANGED, null, 'The platform settings changed after you read it.');
         }
-        $site = ['name' => $name ?? $site['name'], 'origins' => $origins ?? $site['origins'],
+        $site = ['origins' => $origins ?? $site['origins'],
             'defaultFolderId' => array_key_exists('defaultFolderId', $json) ? $folderId : ($site['defaultFolderId'] ?? null),
             'humanCheck' => $humanCheck ?? $site['humanCheck'], 'nativeApps' => $nativeApps ?? $site['nativeApps'],
             'comments' => self::resolveCommentSettings($comments, $site['comments']),
             'theme' => array_replace($site['theme'], $theme ?? []), 'updatedAt' => ($this->now)(),
             'revision' => $site['revision'] + 1] + $site;
-        return $this->sites[$siteId] = $site;
+        return $this->platformSettings = $site;
     }
 
     // Custom domains, like the API's (CustomDomains.ts). The mock has no edge provider: a new
@@ -4994,7 +4839,6 @@ final class MockServerClient
     private const DOMAIN_HOSTNAME_MAX_LENGTH = 253;
     /** What every domain's CNAME record points to, like the API's. */
     private const DOMAIN_CNAME_TARGET = 'domains.calmlens.com';
-    private const SITE_ID_PATTERN = '/^site_[0-9A-Za-z]{20}$/D';
     private const PICKER_TOKEN_DEFAULT_TTL_SECONDS = 600;
     private const PICKER_TOKEN_MAX_TTL_SECONDS = 3600;
     private const PICKER_ACCEPT_MAX_LENGTH = 500;
@@ -5025,22 +4869,6 @@ final class MockServerClient
         return $normalized;
     }
 
-    /** A body's `siteId`: a site ID, or null for the project as a whole; absent() when left out. */
-    private static function checkDomainSiteId(array $json): mixed
-    {
-        $siteId = self::member($json, 'siteId');
-        if ($siteId === self::absent() || $siteId === null) {
-            return $siteId;
-        }
-        if (!is_string($siteId)) {
-            self::invalid('validation/invalid-type', 'siteId', $siteId);
-        }
-        if (!preg_match(self::SITE_ID_PATTERN, $siteId)) {
-            self::invalid(ErrorCodes::VALIDATION_INVALID_FORMAT, 'siteId', $siteId);
-        }
-        return $siteId;
-    }
-
     private static function checkDomainCloudinaryPaths(array $json): ?bool
     {
         if (array_key_exists('cloudinaryPaths', $json) && !is_bool($json['cloudinaryPaths'])) {
@@ -5049,32 +4877,21 @@ final class MockServerClient
         return $json['cloudinaryPaths'] ?? null;
     }
 
-    /** `GET /projects/:projectId/domains`: newest first, or only a site's with `siteId`. */
     private function listDomains(array $query): array
     {
-        self::checkCursorQuery($query, ['siteId']);
-        $siteId = $query['siteId'] ?? null;
-        if ($siteId !== null && (!is_string($siteId) || !preg_match(self::SITE_ID_PATTERN, $siteId))) {
-            self::invalid(ErrorCodes::VALIDATION_INVALID_FORMAT, 'siteId', $siteId);
-        }
-        $domains = array_filter($this->domains, fn (array $domain) => $siteId === null || $domain['siteId'] === $siteId);
-        return $this->page($domains, $query, "domains:{$this->projectId}:" . ($siteId ?? ''));
+        self::checkCursorQuery($query);
+        return $this->page($this->domains, $query, "domains:{$this->projectId}");
     }
 
     /**
-     * `POST /projects/:projectId/domains`: the site must be the project's, the 11th domain is
+     * `POST /projects/:projectId/domains`: the project must be the project's, the 11th domain is
      * `custom-domain/limit-reached` and a hostname already added is `custom-domain/hostname-taken`.
      */
     private function createDomain(array $json): array
     {
-        self::rejectUnknownKeys($json, '', ['hostname', 'siteId', 'cloudinaryPaths']);
+        self::rejectUnknownKeys($json, '', ['hostname', 'cloudinaryPaths']);
         $hostname = self::checkDomainHostname(self::member($json, 'hostname'));
-        $siteId = self::checkDomainSiteId($json);
         $cloudinaryPaths = self::checkDomainCloudinaryPaths($json);
-        $siteId = is_string($siteId) ? $siteId : null;
-        if ($siteId !== null) {
-            $this->site($siteId);
-        }
         if (count($this->domains) >= self::DOMAINS_MAX_PER_PROJECT) {
             self::fail(ErrorCodes::CUSTOM_DOMAIN_LIMIT_REACHED, null, 'The project has the most custom domains it can have.',
                 ['limit' => self::DOMAINS_MAX_PER_PROJECT]);
@@ -5086,7 +4903,7 @@ final class MockServerClient
         }
         $now = ($this->now)();
         $domainId = ($this->createId)('dom');
-        $domain = ['id' => $domainId, 'projectId' => $this->projectId, 'siteId' => $siteId, 'hostname' => $hostname,
+        $domain = ['id' => $domainId, 'projectId' => $this->projectId, 'hostname' => $hostname,
             'status' => 'pending-dns',
             'verificationRecord' => ['type' => 'TXT', 'name' => '_calmlens-verification.' . $hostname, 'value' => 'calmlens-verification=' . $domainId],
             'dnsRecord' => ['type' => 'CNAME', 'name' => $hostname, 'value' => self::DOMAIN_CNAME_TARGET],
@@ -5113,19 +4930,12 @@ final class MockServerClient
         throw new \LogicException("MockServerClient does not emulate $method for a custom domain; enqueue a response for it");
     }
 
-    /** `PATCH /domains/:domainId`: changes only what the body holds; `siteId: null` clears it. */
+    /** `PATCH /domains/:domainId`: changes only what the body holds; `projectId: null` clears it. */
     private function updateDomain(string $domainId, array $json): array
     {
-        self::rejectUnknownKeys($json, '', ['siteId', 'cloudinaryPaths']);
-        $siteId = self::checkDomainSiteId($json);
+        self::rejectUnknownKeys($json, '', ['cloudinaryPaths']);
         $cloudinaryPaths = self::checkDomainCloudinaryPaths($json);
         $domain = $this->domain($domainId);
-        if (is_string($siteId)) {
-            $this->site($siteId);
-        }
-        if ($siteId !== self::absent()) {
-            $domain['siteId'] = $siteId;
-        }
         if ($cloudinaryPaths !== null) {
             $domain['cloudinaryPaths'] = $cloudinaryPaths;
         }
@@ -5134,13 +4944,13 @@ final class MockServerClient
     }
 
     /**
-     * `POST /sites/:siteId/picker-tokens`, as the API checks it: the lifetime (an hour at most, 10
+     * `POST /projects/:projectId/picker-tokens`, as the API checks it: the lifetime (an hour at most, 10
      * minutes by default), a folder of the project and MIME types. The token is the mock's own: it
-     * names no site or expiry, and nothing serves the picker's list from it.
+     * names no project or expiry, and nothing serves the picker's list from it.
      *
      * @return array{token: string, expiresAt: int}
      */
-    private function createPickerToken(string $siteId, array $json): array
+    private function createPickerToken(array $json): array
     {
         self::rejectUnknownKeys($json, '', ['expiresInSeconds', 'folderId', 'accept']);
         $expiresIn = $json['expiresInSeconds'] ?? null;
@@ -5176,7 +4986,6 @@ final class MockServerClient
                 self::invalid(ErrorCodes::VALIDATION_INVALID_FORMAT, 'accept', $accept);
             }
         }
-        $this->site($siteId);
         if ($folderId !== null) {
             $this->folder($folderId);
         }
@@ -5208,13 +5017,13 @@ final class MockServerClient
     }
 
     /**
-     * `POST /sites/:siteId/comment-imports`, line by line in order, like the API: a line imported
+     * `POST /projects/:projectId/comment-imports`, line by line in order, like the API: a line imported
      * before is skipped, or with `update` corrected (importedCommentChange); a line with no text is
      * a deleted placeholder; otherwise its thread is found by key (or created), and a reply whose
      * parent isn't imported in that thread fails with `comment/parent-not-found`. Each source
-     * author is a reader of the site for their ID, as if they had signed in with it, and so an author.
+     * author is a reader of the project for their ID, as if they had signed in with it, and so an author.
      */
-    private function importComments(string $siteId, array $json): array
+    private function importComments(string $projectId, array $json): array
     {
         self::rejectUnknownKeys($json, '', ['comments', 'classify', 'update']);
         $lines = self::checkImportLines(self::member($json, 'comments'), ($this->now)());
@@ -5223,14 +5032,13 @@ final class MockServerClient
                 self::invalid('validation/invalid-type', $flag, $json[$flag]);
             }
         }
-        $this->site($siteId);
         $update = ($json['update'] ?? null) === true;
         $result = ['imported' => 0, 'updated' => 0, 'skipped' => 0, 'failed' => []];
         $seen = [];
         foreach ($lines as $line) {
             $first = !isset($seen[$line['id']]);
             $seen[$line['id']] = true;
-            $existing = $this->importedComment($siteId, $line['id']);
+            $existing = $this->importedComment($projectId, $line['id']);
             if ($existing !== null) {
                 if ($update && $first && $this->updateImportedComment($existing, $line)) {
                     $result['updated']++;
@@ -5239,14 +5047,14 @@ final class MockServerClient
                 }
                 continue;
             }
-            $threadId = $this->importThread($siteId, $line['thread'], $line['createdAt']);
-            $parent = $line['parentId'] === null ? null : $this->importedComment($siteId, $line['parentId']);
+            $threadId = $this->importThread($projectId, $line['thread'], $line['createdAt']);
+            $parent = $line['parentId'] === null ? null : $this->importedComment($projectId, $line['parentId']);
             if ($line['parentId'] !== null && ($parent['threadId'] ?? null) !== $threadId) {
                 $result['failed'][] = ['id' => $line['id'], 'code' => ErrorCodes::COMMENT_PARENT_NOT_FOUND];
                 continue;
             }
-            $commenterId = $this->importCommenter($siteId, $line['author'], $line['createdAt']);
-            $comment = ['id' => ($this->createId)('cmt'), 'siteId' => $siteId, 'threadId' => $threadId, 'parentId' => $parent['id'] ?? null,
+            $commenterId = $this->importCommenter($projectId, $line['author'], $line['createdAt']);
+            $comment = ['id' => ($this->createId)('cmt'), 'projectId' => $projectId, 'threadId' => $threadId, 'parentId' => $parent['id'] ?? null,
                 'depth' => $parent === null ? 0 : $parent['depth'] + 1, 'commenterId' => $commenterId, 'body' => $line['status'] === 'deleted' ? '' : $line['body'],
                 'status' => $line['status'], 'removedBy' => $line['status'] === 'removed' ? 'moderator' : null, 'featured' => false,
                 'likes' => 0, 'source' => 'imported', 'importId' => $line['id'], 'createdAt' => $line['createdAt'], 'editedAt' => null,
@@ -5286,10 +5094,10 @@ final class MockServerClient
         return true;
     }
 
-    private function importedComment(string $siteId, string $importId): ?array
+    private function importedComment(string $projectId, string $importId): ?array
     {
         foreach ($this->comments as $comment) {
-            if ($comment['siteId'] === $siteId && $comment['importId'] === $importId) {
+            if ($comment['projectId'] === $projectId && $comment['importId'] === $importId) {
                 return $comment;
             }
         }
@@ -5297,21 +5105,21 @@ final class MockServerClient
     }
 
     /**
-     * The ID of the site's thread for the line's key, created at `$createdAt` on first use; the
+     * The ID of the project's thread for the line's key, created at `$createdAt` on first use; the
      * line's URL and title, when it has them, replace the thread's.
      */
-    private function importThread(string $siteId, array $line, int $createdAt): string
+    private function importThread(string $projectId, array $line, int $createdAt): string
     {
         $id = null;
         foreach ($this->commentThreads as $candidate) {
-            if ($candidate['siteId'] === $siteId && $candidate['key'] === $line['key']) {
+            if ($candidate['projectId'] === $projectId && $candidate['key'] === $line['key'] && $candidate['namespace'] === $line['namespace']) {
                 $id = $candidate['id'];
                 break;
             }
         }
         if ($id === null) {
             $id = ($this->createId)('cthr');
-            $this->commentThreads[$id] = ['id' => $id, 'projectId' => $this->projectId, 'siteId' => $siteId, 'key' => $line['key'],
+            $this->commentThreads[$id] = ['id' => $id, 'projectId' => $this->projectId, 'namespace' => $line['namespace'], 'key' => $line['key'],
                 'url' => null, 'title' => null, 'status' => 'open', 'premoderation' => null, 'createdAt' => $createdAt,
                 'lastCommentAt' => null, 'revision' => 1];
         }
@@ -5324,17 +5132,17 @@ final class MockServerClient
     }
 
     /**
-     * The ID of the site's commenter for an imported author, by `sso:<author ID>`, or
+     * The ID of the project's commenter for an imported author, by `sso:<author ID>`, or
      * `email:<lowercase hex SHA-256 of the email>` for an author with no ID: created on first
      * use (named "Reader" without a name), else their name is replaced, their email
      * when the line has one, and `lastSeenAt` rises.
      */
-    private function importCommenter(string $siteId, array $author, int $seenAt): string
+    private function importCommenter(string $projectId, array $author, int $seenAt): string
     {
         $subject = $author['id'] !== null ? 'sso:' . $author['id'] : 'email:' . hash('sha256', (string) $author['email']);
         $name = $author['name'] === '' ? 'Reader' : $author['name'];
         foreach ($this->commenters as $id => $candidate) {
-            if ($candidate['siteId'] === $siteId && $candidate['subject'] === $subject) {
+            if ($candidate['projectId'] === $projectId && $candidate['subject'] === $subject) {
                 $this->commenters[$id] = ['name' => $name,
                     'email' => ($author['email'] ?? '') !== '' ? $author['email'] : $candidate['email'],
                     'lastSeenAt' => max($candidate['lastSeenAt'], $seenAt)] + $candidate;
@@ -5342,7 +5150,7 @@ final class MockServerClient
             }
         }
         $id = ($this->createId)('cmtr');
-        $this->commenters[$id] = ['id' => $id, 'siteId' => $siteId, 'subject' => $subject, 'name' => $name,
+        $this->commenters[$id] = ['id' => $id, 'projectId' => $projectId, 'subject' => $subject, 'name' => $name,
             'email' => $author['email'], 'replyEmails' => true, 'createdAt' => $seenAt, 'lastSeenAt' => $seenAt];
         $this->touchAuthor($id, $seenAt);
         return $id;
@@ -5363,10 +5171,10 @@ final class MockServerClient
         return ['commentCount' => $count] + $thread;
     }
 
-    /** `GET /sites/:siteId/comment-threads`: newest first, by `status` and `key`. */
-    private function listCommentThreads(string $siteId, array $query): array
+    /** `GET /projects/:projectId/comment-threads`: newest first, by `status` and `key`. */
+    private function listCommentThreads(string $projectId, array $query): array
     {
-        self::checkCursorQuery($query, ['status', 'key']);
+        self::checkCursorQuery($query, ['status', 'key', 'namespace']);
         $status = $query['status'] ?? null;
         if ($status !== null && $status !== 'open' && $status !== 'closed') {
             self::invalid(ErrorCodes::VALIDATION_INVALID_VALUE, 'status', $status);
@@ -5379,10 +5187,10 @@ final class MockServerClient
         if ($key === '') {
             self::invalid('validation/too-small', 'key', $key);
         }
-        $this->site($siteId);
-        $threads = array_filter($this->commentThreads, fn (array $thread) => $thread['siteId'] === $siteId
+        $namespace = isset($query['namespace']) ? self::checkString($query['namespace'], 'namespace', 1, 64) : null;
+        $threads = array_filter($this->commentThreads, fn (array $thread) => $thread['projectId'] === $projectId && ($namespace === null || $thread['namespace'] === $namespace)
             && ($status === null || $thread['status'] === $status) && ($key === null || $thread['key'] === $key));
-        $page = $this->page($threads, $query, "comment-threads:$siteId:" . ($status ?? '') . ':' . ($key ?? ''));
+        $page = $this->page($threads, $query, "comment-threads:$projectId:$namespace:" . ($status ?? '') . ':' . ($key ?? ''));
         $page['items'] = array_map(fn (array $thread) => $this->toCommentThread($thread), $page['items']);
         return $page;
     }
@@ -5427,7 +5235,7 @@ final class MockServerClient
                 $replies++;
             }
         }
-        return ['id' => $comment['id'], 'siteId' => $comment['siteId'], 'threadId' => $comment['threadId'], 'parentId' => $comment['parentId'],
+        return ['id' => $comment['id'], 'projectId' => $comment['projectId'], 'threadId' => $comment['threadId'], 'parentId' => $comment['parentId'],
             'depth' => $comment['depth'], 'author' => ['id' => $comment['commenterId'], 'name' => $commenter['name'] ?? '',
                 'avatarUrl' => null],
             'body' => $comment['body'], 'attachments' => [], 'status' => $comment['status'],
@@ -5436,8 +5244,8 @@ final class MockServerClient
             'createdAt' => $comment['createdAt'], 'editedAt' => $comment['editedAt']];
     }
 
-    /** `GET /sites/:siteId/comments`: newest first, in any status, by thread, author or status. */
-    private function listComments(string $siteId, array $query): array
+    /** `GET /projects/:projectId/comments`: newest first, in any status, by thread, author or status. */
+    private function listComments(string $projectId, array $query): array
     {
         self::checkCursorQuery($query, ['threadId', 'authorId', 'status']);
         $threadId = $query['threadId'] ?? null;
@@ -5452,12 +5260,11 @@ final class MockServerClient
         if ($status !== null) {
             self::checkEnum($status, 'status', self::COMMENT_STATUSES);
         }
-        $this->site($siteId);
-        $comments = array_filter($this->comments, fn (array $comment) => $comment['siteId'] === $siteId
+        $comments = array_filter($this->comments, fn (array $comment) => $comment['projectId'] === $projectId
             && ($threadId === null || $comment['threadId'] === $threadId)
             && ($authorId === null || $comment['commenterId'] === $authorId)
             && ($status === null || $comment['status'] === $status));
-        $page = $this->page($comments, $query, "comments:$siteId:" . ($threadId ?? '') . ':' . ($authorId ?? '') . ':' . ($status ?? ''));
+        $page = $this->page($comments, $query, "comments:$projectId:" . ($threadId ?? '') . ':' . ($authorId ?? '') . ':' . ($status ?? ''));
         $page['items'] = array_map(fn (array $comment) => $this->toComment($comment), $page['items']);
         return $page;
     }
@@ -5977,7 +5784,7 @@ final class MockServerClient
 
     /**
      * Creates or replaces each uploader by key, like the API: every uploader's revision (0 for one
-     * that must not exist), site and settings are checked before any is saved, fields left out
+     * that must not exist), project and settings are checked before any is saved, fields left out
      * return to their defaults, and an unchanged uploader keeps its revision.
      */
     private function ensureUploaders(array $json): array
@@ -6001,9 +5808,6 @@ final class MockServerClient
             if ($definition['key'] === '') {
                 self::invalid('validation/too-small', "uploaders.$index.key", '');
             }
-            if (!is_string($definition['siteId'] ?? null)) {
-                self::invalidMember('validation/invalid-type', "uploaders.$index", $definition, 'siteId');
-            }
             self::saneName($definition['name'] ?? null, "uploaders.$index", $definition);
             $existing = $this->uploaders[$definition['key']] ?? null;
             if (array_key_exists('revision', $definition) && $definition['revision'] !== ($existing['revision'] ?? 0)) {
@@ -6012,7 +5816,6 @@ final class MockServerClient
             }
             $values = [
                 'key' => $definition['key'],
-                'siteId' => $definition['siteId'],
                 'name' => $definition['name'],
                 'access' => $definition['access'] ?? 'token',
                 'enabled' => $definition['enabled'] ?? true,
@@ -6028,9 +5831,6 @@ final class MockServerClient
             ];
             if ($values['access'] === 'anyone' && !$values['dailyUploadLimit']) {
                 self::fail(ErrorCodes::UPLOADER_DAILY_LIMIT_REQUIRED, null, 'An uploader anyone can upload through needs a daily upload limit.');
-            }
-            if (!isset($this->sites[$values['siteId']])) {
-                self::fail(ErrorCodes::UPLOADER_INVALID_SITE, null, "The uploader's site is not one of the project's sites.");
             }
             $plans[] = [$existing, $values];
         }

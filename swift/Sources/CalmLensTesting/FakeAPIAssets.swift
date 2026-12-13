@@ -35,14 +35,11 @@ extension FakeAPI {
 
   // MARK: Uploaders
 
-  /// A page of the project's uploaders, oldest first unless `sort` says otherwise, kept to one
-  /// site's with `siteId`.
+  /// Project uploaders, oldest first unless `sort` says otherwise.
   func uploaderPage(_ query: J) throws -> J {
-    let siteId = query["siteId"]
-    if siteId.truthy { try findSite(assetsIdText(siteId)) }
-    let items = uploaders.values.filter { siteId.isNull || $0["siteId"] == siteId }
+    let items = uploaders.values
     return try page(
-      items, query, J([J("uploaders"), J(projectId), siteId]).jsonText,
+      items, query, J([J("uploaders"), J(projectId)]).jsonText,
       default: ["field": "createdAt", "direction": "asc"])
   }
 
@@ -69,10 +66,6 @@ extension FakeAPI {
       let daily = values["dailyUploadLimit"]
       let limited = !(daily.isNull || daily.double == 0)
       if values["access"].string == "anyone" && !limited { try fail(ErrorCodes.uploaderDailyLimitRequired) }
-      // Like the API, an uploader belongs to one of the project's sites.
-      if state.sites[values["siteId"].string ?? ""]["projectId"].string != projectId {
-        try fail(ErrorCodes.uploaderInvalidSite)
-      }
       plans.append((existing, values))
     }
     return ["uploaders": J(plans.map { saveUploader($0.0, $0.1) })]
@@ -88,7 +81,7 @@ extension FakeAPI {
       return J(unique)
     }
     return [
-      "key": definition["key"], "siteId": definition["siteId"], "name": definition["name"],
+      "key": definition["key"], "name": definition["name"],
       "access": given("access", "token"),
       "enabled": given("enabled", true), "allowedContentTypes": list("allowedContentTypes"),
       "maxSizeInBytes": given("maxSizeInBytes"), "folderId": given("folderId"),
@@ -158,14 +151,12 @@ extension FakeAPI {
     try fail(ErrorCodes.projectSettingsRevisionConflict)
   }
 
-  /// Like the API's schema: an uploader's `key` is 1 or more characters, it names a `siteId` and
+  /// Like the API's schema: an uploader's `key` is 1 or more characters and
   /// its `name` isn't empty.
   func checkUploaderNames(_ definition: J, _ index: Int) throws {
     let key = MockValidation.at(definition, "key")
     guard let keyText = key?.string else { try invalid("validation/invalid-type", "uploaders.\(index).key", key) }
     if keyText.isEmpty { try invalid("validation/too-small", "uploaders.\(index).key", key) }
-    let siteId = MockValidation.at(definition, "siteId")
-    if siteId?.string == nil { try invalid("validation/invalid-type", "uploaders.\(index).siteId", siteId) }
     try checkSaneName("uploaders.\(index).name", MockValidation.at(definition, "name") ?? .null)
   }
 
@@ -283,7 +274,7 @@ extension FakeAPI {
     tokens = Array(tokens.prefix(FakeAPI.maxSearchTokens))
     var results: [(result: J, score: Int, createdAt: Int, index: Int)] = []
     for item in projectAssets() {
-      guard fromSiteAndUploader(item, query) else { continue }
+      guard fromUploader(item, query) else { continue }
 
       // An undecided asset's decision is searched as `pending`, as the API does.
       var values: [(String, String)] = FakeAPI.searchFields.map { field, path in
@@ -395,7 +386,7 @@ extension FakeAPI {
     // Fields the API returns as null when they are not set.
     let asset = J([
       ("id", J(createId("asset"))), ("projectId", J(projectId)), ("parentId", options["parentId"]), ("parentPages", .array()),
-      ("folderId", options["folderId"]), ("siteId", options["siteId"]), ("uploaderId", options["uploaderId"]),
+      ("folderId", options["folderId"]), ("uploaderId", options["uploaderId"]),
       ("trashedAt", .null), ("versionExternalId", J(versionExternalId)), ("previousAssetId", .null),
       ("replacedByAssetId", .null), ("createdAt", J(now)), ("updatedAt", J(now)), ("name", options["name"]),
       ("externalId", J(externalId)), ("externalUrl", url.map { J($0) } ?? options["externalUrl"]),
@@ -597,14 +588,12 @@ extension FakeAPI {
     return touch(item)
   }
 
-  /// An API-key upload through an uploader, as the API applies it: the uploader gives the site,
-  /// folder (else the one the upload names, else the site's default) and visibility, which the
+  /// An API-key upload through an uploader, as the API applies it: the uploader gives the
+  /// folder (else the one the upload names, else the project's default) and visibility, which the
   /// upload can't change, and the processing options unless the upload sets its own, and refuses
-  /// types and sizes it doesn't accept. A server upload without one may name one of the
-  /// project's sites.
+  /// types and sizes it doesn't accept.
   func applyUploader(_ fields: J, _ data: Data? = nil) throws -> J {
     guard fields["uploaderId"].truthy else {
-      if fields["siteId"].truthy { try findSite(assetsIdText(fields["siteId"])) }
       return fields
     }
 
@@ -616,10 +605,9 @@ extension FakeAPI {
     try checkUploaderLimits(uploader, fields, data)
     var retain = fields["processingOptions"]["retainContent"]
     if retain.isNull { retain = uploader["processingOptions"]["retainContent"] }
-    let defaultFolder = state.sites[uploader["siteId"].string ?? ""]["defaultFolderId"]
+    let defaultFolder = platformSettings()["defaultFolderId"]
     let processing = or(fields["processingOptions"], or(uploader["processingOptions"].copy(), .object()))
     return fields.merging([
-      ("siteId", uploader["siteId"]),
       ("folderId", or(uploader["folderId"], or(fields["folderId"], defaultFolder))),
       ("visibility", uploader["visibility"]),
       ("processingOptions", processing.merging([("retainContent", retain)])),
@@ -627,9 +615,6 @@ extension FakeAPI {
   }
 
   func checkUploaderFields(_ uploader: J, _ fields: J) throws {
-    if fields["siteId"].truthy && fields["siteId"] != uploader["siteId"] {
-      try fail(ErrorCodes.uploaderFieldNotAllowed, details: ["field": "siteId"])
-    }
     if uploader["folderId"].truthy && fields["folderId"].truthy && fields["folderId"] != uploader["folderId"] {
       try fail(ErrorCodes.uploaderFieldNotAllowed, details: ["field": "folderId"])
     }
@@ -1500,7 +1485,7 @@ private enum FakeAPIAssetsKeys {
   /// The asset fields an upload sends in its body (Ruby `Assets::UPLOAD_OPTION_KEYS`).
   static let uploadOptionKeys = [
     "name", "processingOptions", "visibility", "metadata", "tags", "authorId", "context", "externalId", "overwrite", "parentId",
-    "externalUrl", "folderId", "uploaderId", "siteId",
+    "externalUrl", "folderId", "uploaderId",
   ]
 
   /// A path segment percent-encoded, as `encodeURIComponent` does.

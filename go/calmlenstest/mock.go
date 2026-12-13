@@ -63,7 +63,7 @@ type StoredContent struct {
 	Parts map[int][]byte
 }
 
-// InMemoryDatabaseStorage holds assets, folders, authors, hash lists, hash list entries, sites,
+// InMemoryDatabaseStorage holds assets, folders, authors, hash lists, hash list entries, settings,
 // comment threads, comments and commenters (readers' profiles) as API-shaped JSON maps. An asset's
 // processing, moderation and content objects are nested calmlens.JSON maps, so a test can change
 // them in place, such as
@@ -77,15 +77,15 @@ type InMemoryDatabaseStorage struct {
 	Authors         map[string]calmlens.JSON
 	HashLists       map[string]calmlens.JSON
 	HashListEntries map[string]calmlens.JSON
-	// Sites, CommentThreads, Comments and Commenters are keyed by ID. A thread's commentCount, a
+	// CommentThreads, Comments and Commenters are keyed by ID. A thread's commentCount, a
 	// comment's author and replyCount and an author's profile (from the commenter with the
 	// author's ID) are derived when the mock reads them. A comment also holds commenterId,
 	// importId (its source ID in an import) and updatedAt; a commenter holds subject
 	// ("sso:<user ID>").
-	Sites          map[string]calmlens.JSON
-	CommentThreads map[string]calmlens.JSON
-	Comments       map[string]calmlens.JSON
-	Commenters     map[string]calmlens.JSON
+	PlatformSettings map[string]calmlens.JSON
+	CommentThreads   map[string]calmlens.JSON
+	Comments         map[string]calmlens.JSON
+	Commenters       map[string]calmlens.JSON
 }
 
 // InMemoryImageStorage holds uploaded content by asset ID.
@@ -121,7 +121,7 @@ type Options struct {
 	DatabaseStorage *InMemoryDatabaseStorage
 	ImageStorage    *InMemoryImageStorage
 	// CreateID returns a new ID for an object of the kind prefix names ("asset", "fldr", "hl",
-	// "hle", "lens", "evt", "rev", "site", "dom", "cthr", "cmt" or "cmtr"). The default is like the API's: the prefix, "_" and 20
+	// "hle", "lens", "evt", "rev", "project", "dom", "cthr", "cmt" or "cmtr"). The default is like the API's: the prefix, "_" and 20
 	// random base62 characters, such as asset_e5Gm2Rk8XqT3wLp9VbN4.
 	CreateID func(prefix string) string
 	// Now returns the current time in unix milliseconds. The default clock is the wall clock,
@@ -396,7 +396,7 @@ type servedURL struct {
 }
 
 // ServeURL makes rawURL, an absolute URL, answer with content and contentType (such as
-// "image/png") when a URL upload fetches it, as a site would: the upload stores those bytes
+// "image/png") when a URL upload fetches it, as a project would: the upload stores those bytes
 // (Content.Format is contentType, Content.SizeInBytes their length, the CDN's original serves them
 // and Options.Moderate receives them) and is typed by contentType as an upload of the bytes would
 // be. A text/html or application/xhtml+xml page is a website, which stores nothing, as any URL
@@ -1301,7 +1301,7 @@ func NewServerClient(options Options) (*MockServerClient, error) {
 	if db.HashListEntries == nil {
 		db.HashListEntries = map[string]calmlens.JSON{}
 	}
-	for _, records := range []*map[string]calmlens.JSON{&db.Sites, &db.CommentThreads, &db.Comments, &db.Commenters} {
+	for _, records := range []*map[string]calmlens.JSON{&db.PlatformSettings, &db.CommentThreads, &db.Comments, &db.Commenters} {
 		if *records == nil {
 			*records = map[string]calmlens.JSON{}
 		}
@@ -1360,8 +1360,8 @@ func SignUploadToken(apiKey string, options calmlens.SignUploadTokenOptions, now
 
 // SignCommenterToken signs a commenter token with apiKey as CommenterTokens.Sign does (with the
 // same checks), but at now, so a test can compare exact tokens.
-func SignCommenterToken(apiKey string, options calmlens.SignCommenterTokenOptions, now time.Time) (*calmlens.SignedCommenterToken, error) {
-	signed, err := clock.SignCommenterToken(apiKey, options, now)
+func SignCommenterToken(apiKey, projectID string, options calmlens.SignCommenterTokenOptions, now time.Time) (*calmlens.SignedCommenterToken, error) {
+	signed, err := clock.SignCommenterToken(apiKey, projectID, options, now)
 	if err != nil {
 		return nil, err
 	}
@@ -1662,20 +1662,22 @@ func operationsOf(method string, parts []string, q url.Values, body calmlens.JSO
 			return []string{"hashLists.list", "hashLists.iterate"}
 		case route == "hash-lists":
 			return []string{"hashLists.create"}
-		case route == "sites" && method == "GET":
-			return []string{"sites.list", "sites.iterate"}
-		case route == "sites":
-			return []string{"sites.create"}
+		case route == "platform-settings" && method == "GET":
+			return []string{"projects.getPlatformSettings"}
+		case route == "platform-settings":
+			return []string{"projects.updatePlatformSettings"}
+		case route == "picker-tokens":
+			return []string{"projects.createPickerToken"}
+		case route == "comment-imports":
+			return []string{"projects.importComments"}
+		case route == "comment-threads":
+			return []string{"commentThreads.list", "commentThreads.iterate"}
+		case route == "comments":
+			return []string{"comments.list", "comments.iterate"}
 		case route == "domains" && method == "GET":
 			return []string{"domains.list", "domains.iterate"}
 		case route == "domains":
 			return []string{"domains.create"}
-		case len(parts) == 5 && parts[2] == "sites" && parts[4] == "assets":
-			return []string{"sites.listAssets"}
-		case len(parts) == 5 && parts[2] == "sites" && parts[4] == "authors":
-			return []string{"sites.listAuthors"}
-		case len(parts) == 5 && parts[2] == "sites" && parts[4] == "uploaders":
-			return []string{"sites.listUploaders"}
 		case route == "uploaders" && method == "GET":
 			return []string{"uploaders.list", "uploaders.iterate"}
 		case route == "uploaders":
@@ -1768,22 +1770,6 @@ func operationsOf(method string, parts []string, q url.Values, body calmlens.JSO
 		return []string{"hashLists.delete"}
 	}
 	switch {
-	case parts[0] == "sites" && suffix == "" && method == "GET":
-		return []string{"sites.retrieve"}
-	case parts[0] == "sites" && suffix == "" && method == "PATCH":
-		return []string{"sites.update"}
-	case parts[0] == "sites" && suffix == "":
-		return []string{"sites.delete"}
-	case parts[0] == "sites" && suffix == "comment-imports":
-		return []string{"sites.importComments"}
-	case parts[0] == "sites" && suffix == "picker-tokens":
-		return []string{"sites.createPickerToken"}
-	case parts[0] == "sites" && suffix == "comment-threads":
-		return []string{"commentThreads.list", "commentThreads.iterate"}
-	case parts[0] == "sites" && suffix == "comments":
-		return []string{"comments.list", "comments.iterate"}
-	case parts[0] == "sites":
-		return nil
 	case parts[0] == "comment-threads" && method == "GET":
 		return []string{"commentThreads.retrieve"}
 	case parts[0] == "comment-threads":
@@ -1857,9 +1843,8 @@ var mockOperations = []string{
 	"assets.batch", "text.classify", "cdn.serve", "cdn.getAssetInfo",
 	"events.list", "events.pages", "events.retrieveAsset", "folders.list", "folders.iterate", "folders.retrieve",
 	"folders.create", "folders.update", "folders.delete", "folders.move", "authors.list",
-	"authors.retrieve", "authors.update", "authors.delete", "authors.listSignals", "authors.export", "authors.deleteAvatar", "authors.updateProfile", "authors.endSessions", "sites.list", "sites.iterate",
-	"sites.create", "sites.retrieve", "sites.update", "sites.delete", "sites.createPickerToken", "sites.importComments",
-	"sites.listAssets", "sites.listAuthors", "sites.listUploaders",
+	"authors.retrieve", "authors.update", "authors.delete", "authors.listSignals", "authors.export", "authors.deleteAvatar", "authors.updateProfile", "authors.endSessions",
+	"projects.getPlatformSettings", "projects.updatePlatformSettings", "projects.createPickerToken", "projects.importComments",
 	"domains.list", "domains.iterate", "domains.create", "domains.retrieve", "domains.update", "domains.delete",
 	"commentThreads.list", "commentThreads.iterate", "commentThreads.retrieve", "commentThreads.update",
 	"comments.list", "comments.iterate", "comments.retrieve", "comments.update",
@@ -1898,11 +1883,11 @@ func (m *MockServerClient) jsonResponse(req *http.Request, header http.Header, r
 }
 
 // successStatus is the status the API answers a successful request with: 201 Created for a new
-// folder, hash list, policy, lens, site, custom domain or picker token, 202 Accepted for a queued batch, otherwise 200 OK.
+// folder, hash list, policy, lens, project, custom domain or picker token, 202 Accepted for a queued batch, otherwise 200 OK.
 // Adding a hash list entry sets its own status.
 func successStatus(operations []string) int {
 	switch {
-	case contains(operations, "folders.create"), contains(operations, "hashLists.create"), contains(operations, "policies.create"), contains(operations, "lenses.create"), contains(operations, "sites.create"), contains(operations, "domains.create"), contains(operations, "sites.createPickerToken"):
+	case contains(operations, "folders.create"), contains(operations, "hashLists.create"), contains(operations, "policies.create"), contains(operations, "lenses.create"), contains(operations, "domains.create"), contains(operations, "projects.createPickerToken"):
 		return http.StatusCreated
 	case contains(operations, "assets.batch"):
 		return http.StatusAccepted
@@ -2198,12 +2183,18 @@ func (m *MockServerClient) dispatch(method string, parts []string, q url.Values,
 			return m.listHashLists(q)
 		case route == "hash-lists" && method == "POST":
 			return m.createHashList(body, now)
-		case len(parts) == 5 && parts[2] == "sites" && method == "GET":
-			return m.listSiteResources(parts[3], parts[4], q)
-		case route == "sites" && method == "GET":
-			return m.listSites(q)
-		case route == "sites" && method == "POST":
-			return m.createSite(body, now)
+		case route == "platform-settings" && method == "GET":
+			return m.platformSettings(now), nil
+		case route == "platform-settings" && method == "PATCH":
+			return m.updatePlatformSettings(body, now)
+		case route == "picker-tokens" && method == "POST":
+			return m.createPickerToken(body, now)
+		case route == "comment-imports" && method == "POST":
+			return m.importComments(m.options.ProjectID, body, now)
+		case route == "comment-threads" && method == "GET":
+			return m.listCommentThreads(m.options.ProjectID, q)
+		case route == "comments" && method == "GET":
+			return m.listComments(m.options.ProjectID, q)
 		case route == "domains" && method == "GET":
 			return m.listDomains(q)
 		case route == "domains" && method == "POST":
@@ -2242,8 +2233,6 @@ func (m *MockServerClient) dispatch(method string, parts []string, q url.Values,
 		return m.lensRoute(method, id, suffix, body, now)
 	case "uploaders":
 		return m.uploaderRoute(method, id, suffix)
-	case "sites":
-		return m.siteRoute(method, id, suffix, body, q, now)
 	case "domains":
 		return m.domainRoute(method, id, suffix, body, now)
 	case "comment-threads":
@@ -2839,7 +2828,7 @@ func (m *MockServerClient) createAsset(headers http.Header, body calmlens.JSON, 
 	// Fields the API returns as null when they are not set.
 	a := calmlens.JSON{
 		"id": id, "projectId": m.options.ProjectID, "parentId": orNull("parentId"), "parentPages": []any{},
-		"folderId": orNull("folderId"), "siteId": orNull("siteId"), "uploaderId": orNull("uploaderId"),
+		"folderId": orNull("folderId"), "uploaderId": orNull("uploaderId"),
 		"createdAt": now, "updatedAt": now, "name": options["name"],
 		"externalId": externalID, "externalUrl": externalURL, "versionExternalId": versionExternalID,
 		"trashedAt": nil, "previousAssetId": nil, "replacedByAssetId": nil,
@@ -4262,12 +4251,7 @@ func (m *MockServerClient) listAssets(q url.Values) (any, error) {
 			return nil, validation("validation/invalid-type", "trashed", q.Get("trashed"))
 		}
 	}
-	siteID, uploaderID := q.Get("siteId"), q.Get("uploaderId")
-	if siteID != "" {
-		if _, err := m.findSite(siteID); err != nil {
-			return nil, err
-		}
-	}
+	uploaderID := q.Get("uploaderId")
 	// Like the API (trashListCondition): the trash lists only the folders where the key holds
 	// assets:trash, and is refused when it holds it nowhere.
 	if trashed && len(m.grants) > 0 && !slices.ContainsFunc(m.grants, func(g Grant) bool { return contains(g.Actions, "assets:trash") }) {
@@ -4278,27 +4262,8 @@ func (m *MockServerClient) listAssets(q url.Values) (any, error) {
 	return m.page(func(a calmlens.JSON) bool {
 		return (a["trashedAt"] != nil) == trashed && a["replacedByAssetId"] == nil &&
 			(!trashed || m.requireGrant("assets:trash", text(a["folderId"])) == nil) &&
-			(siteID == "" || a["siteId"] == siteID) && (uploaderID == "" || a["uploaderId"] == uploaderID)
-	}, q, fmt.Sprintf("assets:%s:%t:%s:%s", q.Get("filter"), trashed, siteID, uploaderID))
-}
-
-// listSiteResources answers the lists scoped to one site (/projects/:projectId/sites/:siteId/…):
-// the project's list of assets, authors or uploaders, filtered by the site.
-func (m *MockServerClient) listSiteResources(siteID, list string, q url.Values) (any, error) {
-	if _, err := m.findSite(siteID); err != nil {
-		return nil, err
-	}
-	scoped := maps.Clone(q)
-	scoped.Set("siteId", siteID)
-	switch list {
-	case "assets":
-		return m.listAssets(scoped)
-	case "authors":
-		return m.listAuthors(scoped)
-	case "uploaders":
-		return m.listUploaders(scoped)
-	}
-	return nil, errUnknownRoute
+			(uploaderID == "" || a["uploaderId"] == uploaderID)
+	}, q, fmt.Sprintf("assets:%s:%t:%s", q.Get("filter"), trashed, uploaderID))
 }
 
 // listVersions answers GET /assets/:id/versions like the API (listAssetVersions): newest first,
@@ -4998,9 +4963,9 @@ func (m *MockServerClient) search(q url.Values) (any, error) {
 		fields []string
 	}
 	matches := []match{}
-	siteID, uploaderID := q.Get("siteId"), q.Get("uploaderId")
+	uploaderID := q.Get("uploaderId")
 	for _, a := range m.DatabaseStorage.Assets {
-		if a["projectId"] != m.options.ProjectID || (siteID != "" && a["siteId"] != siteID) || (uploaderID != "" && a["uploaderId"] != uploaderID) {
+		if a["projectId"] != m.options.ProjectID || (uploaderID != "" && a["uploaderId"] != uploaderID) {
 			continue
 		}
 		values := map[string]string{}
@@ -5667,46 +5632,7 @@ func (m *MockServerClient) toAuthor(author calmlens.JSON, strikes map[string][2]
 	return view
 }
 
-// authorSiteActivity is each author's activity on one site, by author key: strikes counted as
-// authorStrikes counts them, and when the first and latest uploads were seen, merged with the
-// site's readers (readerSiteActivity).
-func (m *MockServerClient) authorSiteActivity(siteID string) map[string]calmlens.JSON {
-	activity := map[string]calmlens.JSON{}
-	for _, a := range m.DatabaseStorage.Assets {
-		authorID := text(a["authorId"])
-		if authorID == "" || a["projectId"] != m.options.ProjectID || a["parentId"] != nil || a["siteId"] != siteID {
-			continue
-		}
-		key := m.authorKey(authorID)
-		at := int64(number(a["createdAt"]))
-		site := activity[key]
-		if site == nil {
-			site = calmlens.JSON{"siteId": siteID, "strikes": 0, "firstSeenAt": at, "lastSeenAt": at}
-			activity[key] = site
-		}
-		site["firstSeenAt"] = min(site["firstSeenAt"].(int64), at)
-		site["lastSeenAt"] = max(site["lastSeenAt"].(int64), at)
-		decision := text(asJSON(section(a, "classification")["moderation"])["decision"])
-		if decision == string(calmlens.ModerationDecisionBlocked) || decision == string(calmlens.ModerationDecisionPurged) {
-			site["strikes"] = site["strikes"].(int) + 1
-		}
-	}
-	m.readerSiteActivity(siteID, activity)
-	return activity
-}
-
-// listAuthors pages the project's authors, most recently seen first unless sort says otherwise,
-// filtered by stored status, and with siteId only those with uploads or a reader's profile on the
-// site, each with its site activity.
 func (m *MockServerClient) listAuthors(q url.Values) (any, error) {
-	siteID := q.Get("siteId")
-	var siteActivity map[string]calmlens.JSON
-	if siteID != "" {
-		if _, err := m.findSite(siteID); err != nil {
-			return nil, err
-		}
-		siteActivity = m.authorSiteActivity(siteID)
-	}
 	status := q.Get("status")
 	if q.Has("status") && !contains(authorStatuses, status) {
 		return nil, validation("validation/invalid-value", "status", status)
@@ -5735,9 +5661,6 @@ func (m *MockServerClient) listAuthors(q url.Values) (any, error) {
 	strikes := m.authorStrikes()
 	items := []calmlens.JSON{}
 	for _, author := range m.DatabaseStorage.Authors {
-		if siteActivity != nil && siteActivity[m.authorKey(text(author["authorId"]))] == nil {
-			continue
-		}
 		if (q.Has("externalId") || q.Has("email")) && !m.authorMatches(text(author["authorId"]), q.Has("externalId"), externalID, q.Has("email"), email) {
 			continue
 		}
@@ -5748,7 +5671,7 @@ func (m *MockServerClient) listAuthors(q url.Values) (any, error) {
 			items = append(items, item)
 		}
 	}
-	page, err := keysetPage(items, ordering, q.Get("cursor"), "authors:"+m.options.ProjectID+":"+status+":"+siteID+":"+externalID+":"+email, size)
+	page, err := keysetPage(items, ordering, q.Get("cursor"), "authors:"+m.options.ProjectID+":"+status+":"+externalID+":"+email, size)
 	if err != nil {
 		return nil, err
 	}
@@ -5756,9 +5679,6 @@ func (m *MockServerClient) listAuthors(q url.Values) (any, error) {
 	views := make([]calmlens.JSON, len(listed))
 	for i, author := range listed {
 		views[i] = m.toAuthor(author, strikes)
-		if siteActivity != nil {
-			views[i]["site"] = siteActivity[m.authorKey(text(author["authorId"]))]
-		}
 	}
 	page["items"] = views
 	return page, nil

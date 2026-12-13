@@ -12,13 +12,13 @@ class CommenterTokensTest < Minitest::Test
   end
 
   def sign(user: USER, **)
-    CalmLens::MockServerClient.sign_commenter_token(API_KEY, { site_id: 'site-1', user: user, ** }, now: 0)
+    CalmLens::MockServerClient.sign_commenter_token(API_KEY, { project_id: 'project-1', user: user, ** }, now: 0)
   end
 
   def test_a_lifetime_over_an_hour_is_refused
     assert_equal 3_600_000, sign(expires_in_seconds: 3600).expires_at
     [3601, 7200].each do |ttl|
-      [-> { client.commenter_tokens.sign(site_id: 'site-1', user: USER, expires_in_seconds: ttl) },
+      [-> { client.commenter_tokens.sign(user: USER, expires_in_seconds: ttl) },
        -> { sign(expires_in_seconds: ttl) }].each do |signing|
         assert_equal 'sdk/invalid-argument', assert_raises(CalmLens::Error) { signing.call }.code, ttl
       end

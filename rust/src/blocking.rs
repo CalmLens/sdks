@@ -194,9 +194,9 @@ impl ServerClient {
     pub fn authors(&self) -> AuthorsClient<'_> {
         AuthorsClient(self)
     }
-    /// Site operations. See [`crate::SitesClient`].
-    pub fn sites(&self) -> SitesClient<'_> {
-        SitesClient(self)
+    /// Site operations. See [`crate::ProjectsClient`].
+    pub fn projects(&self) -> ProjectsClient<'_> {
+        ProjectsClient(self)
     }
     /// Custom domain operations. See [`crate::DomainsClient`].
     pub fn domains(&self) -> DomainsClient<'_> {
@@ -423,38 +423,19 @@ blocking_methods!(AuthorsClient => authors {
     fn end_sessions(options: AuthorId) -> Result<()>;
 });
 
-/// Site operations. See [`crate::SitesClient`].
+/// Site operations. See [`crate::ProjectsClient`].
 #[derive(Debug, Clone, Copy)]
-pub struct SitesClient<'a>(&'a ServerClient);
-blocking_methods!(SitesClient => sites {
-    /// See [`crate::SitesClient::list`].
-    fn list(options: ListSites) -> Result<SitePage>;
-    /// See [`crate::SitesClient::create`].
-    fn create(options: CreateSite) -> Result<Site>;
-    /// See [`crate::SitesClient::retrieve`].
-    fn retrieve(options: SiteId) -> Result<Site>;
-    /// See [`crate::SitesClient::update`].
-    fn update(options: UpdateSite) -> Result<Site>;
-    /// See [`crate::SitesClient::delete`].
-    fn delete(options: SiteId) -> Result<()>;
-    /// See [`crate::SitesClient::import_comments`].
+pub struct ProjectsClient<'a>(&'a ServerClient);
+blocking_methods!(ProjectsClient => projects {
+    /// See [`crate::ProjectsClient::get_platform_settings`].
+    fn get_platform_settings() -> Result<ProjectPlatformSettings>;
+    /// See [`crate::ProjectsClient::update_platform_settings`].
+    fn update_platform_settings(options: UpdatePlatformSettings) -> Result<ProjectPlatformSettings>;
+    /// See [`crate::ProjectsClient::import_comments`].
     fn import_comments(options: ImportComments) -> Result<CommentImportResult>;
-    /// See [`crate::SitesClient::create_picker_token`].
+    /// See [`crate::ProjectsClient::create_picker_token`].
     fn create_picker_token(options: CreatePickerToken) -> Result<PickerToken>;
-    /// See [`crate::SitesClient::list_assets`].
-    fn list_assets(options: ListSiteAssets) -> Result<AssetPage>;
-    /// See [`crate::SitesClient::list_authors`].
-    fn list_authors(options: ListSiteAuthors) -> Result<AuthorPage>;
-    /// See [`crate::SitesClient::list_uploaders`].
-    fn list_uploaders(options: ListSiteUploaders) -> Result<UploaderPage>;
 });
-impl SitesClient<'_> {
-    /// Every site of the project from `options.cursor` on, fetching pages as the iterator is
-    /// read.
-    pub fn iterate(&self, options: ListSites) -> Iter<Result<Site>> {
-        self.0.iter(self.0.client.sites().iterate(options))
-    }
-}
 
 /// Custom domain operations. See [`crate::DomainsClient`].
 #[derive(Debug, Clone, Copy)]
@@ -491,7 +472,7 @@ blocking_methods!(CommentThreadsClient => comment_threads {
     fn update(options: UpdateCommentThread) -> Result<CommentThread>;
 });
 impl CommentThreadsClient<'_> {
-    /// Every thread of a site from `options.cursor` on, fetching pages as the iterator is read.
+    /// Every thread of a project from `options.cursor` on, fetching pages as the iterator is read.
     pub fn iterate(&self, options: ListCommentThreads) -> Iter<Result<CommentThread>> {
         self.0
             .iter(self.0.client.comment_threads().iterate(options))
@@ -510,7 +491,7 @@ blocking_methods!(CommentsClient => comments {
     fn update(options: UpdateComment) -> Result<Comment>;
 });
 impl CommentsClient<'_> {
-    /// Every comment of a site from `options.cursor` on, fetching pages as the iterator is read.
+    /// Every comment of a project from `options.cursor` on, fetching pages as the iterator is read.
     pub fn iterate(&self, options: ListComments) -> Iter<Result<Comment>> {
         self.0.iter(self.0.client.comments().iterate(options))
     }

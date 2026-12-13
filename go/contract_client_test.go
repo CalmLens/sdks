@@ -524,18 +524,10 @@ func invoke(t *testing.T, ctx context.Context, c *ServerClient, operation string
 		return one(c.Authors.UpdateProfile(ctx, into[UpdateAuthorProfileOptions](t, args)))
 	case "authors.endSessions":
 		return fixtureCall{}, c.Authors.EndSessions(ctx, into[AuthorIDOptions](t, args))
-	case "sites.list":
-		return one(c.Sites.List(ctx, into[ListSitesOptions](t, args)))
-	case "sites.iterate":
-		return collect(ctx, c.Sites.ListAll(into[ListSitesOptions](t, args)))
-	case "sites.create":
-		return one(c.Sites.Create(ctx, into[CreateSiteOptions](t, args)))
-	case "sites.retrieve":
-		return one(c.Sites.Retrieve(ctx, into[SiteIDOptions](t, args)))
-	case "sites.update":
-		return one(c.Sites.Update(ctx, into[UpdateSiteOptions](t, args)))
-	case "sites.delete":
-		return fixtureCall{}, c.Sites.Delete(ctx, into[SiteIDOptions](t, args))
+	case "projects.getPlatformSettings":
+		return one(c.Projects.GetPlatformSettings(ctx, GetPlatformSettingsOptions{}))
+	case "projects.updatePlatformSettings":
+		return one(c.Projects.UpdatePlatformSettings(ctx, into[UpdatePlatformSettingsOptions](t, args)))
 	case "domains.list":
 		return one(c.Domains.List(ctx, into[ListDomainsOptions](t, args)))
 	case "domains.iterate":
@@ -548,16 +540,10 @@ func invoke(t *testing.T, ctx context.Context, c *ServerClient, operation string
 		return one(c.Domains.Update(ctx, into[UpdateDomainOptions](t, args)))
 	case "domains.delete":
 		return fixtureCall{}, c.Domains.Delete(ctx, into[DomainIDOptions](t, args))
-	case "sites.listAssets":
-		return one(c.Sites.ListAssets(ctx, into[ListSiteAssetsOptions](t, args)))
-	case "sites.listAuthors":
-		return one(c.Sites.ListAuthors(ctx, into[ListSiteAuthorsOptions](t, args)))
-	case "sites.listUploaders":
-		return one(c.Sites.ListUploaders(ctx, into[ListSiteUploadersOptions](t, args)))
-	case "sites.importComments":
-		return one(c.Sites.ImportComments(ctx, into[ImportCommentsOptions](t, args)))
-	case "sites.createPickerToken":
-		return one(c.Sites.CreatePickerToken(ctx, into[CreatePickerTokenOptions](t, args)))
+	case "projects.importComments":
+		return one(c.Projects.ImportComments(ctx, into[ImportCommentsOptions](t, args)))
+	case "projects.createPickerToken":
+		return one(c.Projects.CreatePickerToken(ctx, into[CreatePickerTokenOptions](t, args)))
 	case "commentThreads.list":
 		return one(c.CommentThreads.List(ctx, into[ListCommentThreadsOptions](t, args)))
 	case "commentThreads.iterate":

@@ -160,14 +160,12 @@ type ServerClient struct {
 	CDN *CDNService
 	// UploadTokens signs upload tokens for uploaders, locally.
 	UploadTokens *UploadTokensService
-	// Sites manages the websites and apps the project serves, with their CalmLens Comments
-	// settings, and imports comments into them.
-	Sites *SitesService
+	Projects     *ProjectsService
 	// Domains manages the project's custom domains: hostnames of your own that serve its assets.
 	Domains *DomainsService
-	// CommentThreads manages a site's comment threads.
+	// CommentThreads manages a project's comment threads.
 	CommentThreads *CommentThreadsService
-	// Comments moderates a site's comments.
+	// Comments moderates a project's comments.
 	Comments *CommentsService
 	// CommenterTokens signs commenter tokens for CalmLens Comments, locally.
 	CommenterTokens *CommenterTokensService
@@ -299,7 +297,7 @@ func (c *ServerClient) services() {
 	c.Folders, c.Events, c.CDN = &FoldersService{c}, &EventsService{c}, &CDNService{c}
 	c.UploadTokens, c.HashLists, c.Policies = &UploadTokensService{c}, &HashListsService{c}, &PoliciesService{c}
 	c.Lenses, c.Authors = &LensesService{c}, &AuthorsService{c}
-	c.Sites, c.CommentThreads, c.Comments = &SitesService{c}, &CommentThreadsService{c}, &CommentsService{c}
+	c.Projects, c.CommentThreads, c.Comments = &ProjectsService{c}, &CommentThreadsService{c}, &CommentsService{c}
 	c.CommenterTokens, c.Domains = &CommenterTokensService{c}, &DomainsService{c}
 	c.Uploaders, c.ProjectSettings, c.MetadataFields = &UploadersService{c}, &ProjectSettingsService{c}, &MetadataFieldsService{c}
 }

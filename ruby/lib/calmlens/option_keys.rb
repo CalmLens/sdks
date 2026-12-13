@@ -9,22 +9,22 @@ module CalmLens
       'assets.batch' => %w[assetIds folderId metadata operation tags].freeze,
       'assets.classify' => %w[
         authorId content context externalId externalUrl folderId isFinal metadata name overwrite parentId part
-        processingOptions siteId sizeInBytes tags totalSizeInBytes type uploaderId url visibility
+        processingOptions sizeInBytes tags totalSizeInBytes type uploaderId url visibility
       ].freeze,
       'assets.classifyFeatures' => %w[assetId features].freeze,
       'assets.completeBundle' => %w[assetId].freeze,
       'assets.create' => %w[
         authorId content context externalId externalUrl folderId isFinal metadata name overwrite parentId part
-        processingOptions siteId sizeInBytes tags totalSizeInBytes type uploaderId url visibility
+        processingOptions sizeInBytes tags totalSizeInBytes type uploaderId url visibility
       ].freeze,
       'assets.decide' => %w[assetId categories confirmPurge decision note].freeze,
       'assets.delete' => %w[assetId permanent].freeze,
-      'assets.each' => %w[cursor filter pageSize siteId sort trashed uploaderId].freeze,
+      'assets.each' => %w[cursor filter pageSize sort trashed uploaderId].freeze,
       'assets.eachChild' => %w[assetId cursor pageSize sort].freeze,
       'assets.eachTimelineSegment' => %w[assetId cursor pageSize].freeze,
       'assets.eachVersion' => %w[assetId cursor pageSize].freeze,
-      'assets.findSimilar' => %w[assetId mode pageSize siteId].freeze,
-      'assets.list' => %w[cursor filter pageSize siteId sort trashed uploaderId].freeze,
+      'assets.findSimilar' => %w[assetId mode pageSize].freeze,
+      'assets.list' => %w[cursor filter pageSize sort trashed uploaderId].freeze,
       'assets.listChildren' => %w[assetId cursor pageSize sort].freeze,
       'assets.listTimeline' => %w[assetId cursor pageSize].freeze,
       'assets.listVersions' => %w[assetId cursor pageSize].freeze,
@@ -36,14 +36,14 @@ module CalmLens
       'assets.retrieveByExternalId' => %w[externalId].freeze,
       'assets.retry' => %w[assetId].freeze,
       'assets.rollback' => %w[assetId].freeze,
-      'assets.search' => %w[mode pageSize query siteId uploaderId].freeze,
+      'assets.search' => %w[mode pageSize query uploaderId].freeze,
       'assets.update' => %w[altText assetId autoTags externalId externalUrl metadata name tags visibility].freeze,
       'assets.uploadPart' => %w[assetId part wait].freeze,
       'authors.delete' => %w[authorId].freeze,
       'authors.deleteAvatar' => %w[authorId].freeze,
       'authors.endSessions' => %w[authorId].freeze,
       'authors.export' => %w[authorId].freeze,
-      'authors.list' => %w[cursor email externalId pageSize siteId sort status].freeze,
+      'authors.list' => %w[cursor email externalId pageSize sort status].freeze,
       'authors.listSignals' => %w[authorId].freeze,
       'authors.retrieve' => %w[authorId].freeze,
       'authors.update' => %w[authorId reason revision status statusUntil].freeze,
@@ -51,17 +51,17 @@ module CalmLens
       'cdn.signAssetUrl' => %w[
         assetId expiresIn externalId lens lens projectId resource resource transform viewerClaims
       ].freeze,
-      'comments.list' => %w[authorId cursor pageSize siteId status threadId].freeze,
+      'comments.list' => %w[authorId cursor pageSize status threadId].freeze,
       'comments.retrieve' => %w[commentId].freeze,
       'comments.update' => %w[commentId featured status].freeze,
-      'commentThreads.list' => %w[cursor key pageSize siteId status].freeze,
+      'commentThreads.list' => %w[cursor key namespace pageSize status].freeze,
       'commentThreads.retrieve' => %w[threadId].freeze,
       'commentThreads.update' => %w[premoderation status threadId title url].freeze,
-      'domains.create' => %w[cloudinaryPaths hostname siteId].freeze,
+      'domains.create' => %w[cloudinaryPaths hostname].freeze,
       'domains.delete' => %w[domainId].freeze,
-      'domains.list' => %w[cursor pageSize siteId].freeze,
+      'domains.list' => %w[cursor pageSize].freeze,
       'domains.retrieve' => %w[domainId].freeze,
-      'domains.update' => %w[cloudinaryPaths domainId siteId].freeze,
+      'domains.update' => %w[cloudinaryPaths domainId].freeze,
       'ensureLens' => %w[active description identifier name transform type].freeze,
       'ensureLenses' => %w[lenses].freeze,
       'events.each' => %w[assetId cursor pageSize since types].freeze,
@@ -104,27 +104,23 @@ module CalmLens
       'policies.setAutomaticUpdates' => %w[enabled policyId presetVersion revision].freeze,
       'policies.update' => %w[description name policyId revision settings].freeze,
       'policies.upgrade' => %w[policyId presetVersion revision].freeze,
+      'projects.createPickerToken' => %w[accept expiresInSeconds folderId].freeze,
+      'projects.getPlatformSettings' => %w[].freeze,
+      'projects.importComments' => %w[classify comments update].freeze,
+      'projects.updatePlatformSettings' => %w[
+        comments defaultFolderId humanCheck nativeApps origins revision theme
+      ].freeze,
       'projectSettings.get' => %w[].freeze,
       'projectSettings.patch' => %w[revision searchIndexingBudgetUnits settings].freeze,
       'projectSettings.update' => %w[revision searchIndexingBudgetUnits settings].freeze,
-      'sites.create' => %w[comments defaultFolderId humanCheck name nativeApps origins theme].freeze,
-      'sites.createPickerToken' => %w[accept expiresInSeconds folderId siteId].freeze,
-      'sites.delete' => %w[siteId].freeze,
-      'sites.importComments' => %w[classify comments siteId update].freeze,
-      'sites.list' => %w[cursor pageSize].freeze,
-      'sites.listAssets' => %w[cursor filter pageSize siteId sort trashed uploaderId].freeze,
-      'sites.listAuthors' => %w[cursor email externalId pageSize siteId sort status].freeze,
-      'sites.listUploaders' => %w[cursor pageSize siteId sort].freeze,
-      'sites.retrieve' => %w[siteId].freeze,
-      'sites.update' => %w[comments defaultFolderId humanCheck name nativeApps origins revision siteId theme].freeze,
       'text.classify' => %w[
         authorId context externalId externalUrl folderId metadata name overwrite parentId processingOptions
-        siteId tags text uploaderId visibility
+        tags text uploaderId visibility
       ].freeze,
       'uploaders.delete' => %w[uploaderId].freeze,
-      'uploaders.each' => %w[cursor pageSize siteId sort].freeze,
+      'uploaders.each' => %w[cursor pageSize sort].freeze,
       'uploaders.ensure' => %w[uploaders].freeze,
-      'uploaders.list' => %w[cursor pageSize siteId sort].freeze
+      'uploaders.list' => %w[cursor pageSize sort].freeze
     }.freeze
 
     # The option keys each method sends as null when given nil; any other option given as nil
@@ -132,12 +128,12 @@ module CalmLens
     NULLABLE_OPTION_KEYS = {
       'assets.batch' => %w[folderId].freeze,
       'assets.classify' => %w[
-        authorId context externalId folderId metadata overwrite parentId processingOptions siteId tags
-        uploaderId visibility
+        authorId context externalId folderId metadata overwrite parentId processingOptions tags uploaderId
+        visibility
       ].freeze,
       'assets.create' => %w[
-        authorId context externalId folderId metadata overwrite parentId processingOptions siteId tags
-        uploaderId visibility
+        authorId context externalId folderId metadata overwrite parentId processingOptions tags uploaderId
+        visibility
       ].freeze,
       'assets.each' => %w[filter].freeze,
       'assets.list' => %w[filter].freeze,
@@ -145,8 +141,6 @@ module CalmLens
       'assets.update' => %w[altText autoTags externalId externalUrl metadata tags visibility].freeze,
       'authors.update' => %w[reason statusUntil].freeze,
       'commentThreads.update' => %w[premoderation title url].freeze,
-      'domains.create' => %w[siteId].freeze,
-      'domains.update' => %w[siteId].freeze,
       'folders.create' => %w[parentId].freeze,
       'folders.move' => %w[parentId].freeze,
       'hashLists.addEntry' => %w[label quality].freeze,
@@ -154,12 +148,10 @@ module CalmLens
       'hashLists.update' => %w[description].freeze,
       'lenses.create' => %w[description transform].freeze,
       'lenses.update' => %w[description transform].freeze,
-      'sites.create' => %w[defaultFolderId].freeze,
-      'sites.listAssets' => %w[filter].freeze,
-      'sites.update' => %w[defaultFolderId].freeze,
+      'projects.updatePlatformSettings' => %w[defaultFolderId].freeze,
       'text.classify' => %w[
-        authorId context externalId folderId metadata overwrite parentId processingOptions siteId tags
-        uploaderId visibility
+        authorId context externalId folderId metadata overwrite parentId processingOptions tags uploaderId
+        visibility
       ].freeze
     }.freeze
 

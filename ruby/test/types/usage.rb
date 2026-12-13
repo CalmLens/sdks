@@ -111,9 +111,9 @@ client.folders.delete(folder.id)
 authors = client.authors.list(status: 'watched', sort: '-strikes', page_size: 20)
 authors.map(&:strikes)
 client.authors.list.auto_paging_each.map(&:author_id)
-client.authors.list(site_id: 'site_1').map { |author| author.site&.last_seen_at }
+client.authors.list.map(&:last_seen_at)
 client.authors.list(external_id: 'user-42', email: 'priya@example.com').map(&:author_id)
-client.assets.search(query: 'cat', site_id: 'site_1', uploader_id: 'upl_1').map { |match| match.asset.uploader_id }
+client.assets.search(query: 'cat', uploader_id: 'upl_1').map { |match| match.asset.uploader_id }
 record = client.authors.retrieve('user-42')
 client.authors.update(record.author_id, status: 'suspended', status_until: 1_767_225_600_000, reason: 'Spam',
                                         revision: record.revision)
@@ -121,18 +121,18 @@ client.authors.update('user-42', status: 'active', reason: nil)
 client.authors.list_signals('user-42').map { |signal| [signal.kind, signal.outcome, signal.asset_id, signal.created_at] }
 client.authors.delete('user-42')
 
-site = client.sites.create(name: 'Daily Bugle', origins: ['https://dailybugle.example'], human_check: 'off',
+site = client.projects.update_platform_settings(origins: ['https://dailybugle.example'], human_check: 'off',
                            comments: { premoderation: 'new-commenters', sign_in: { sso: true, email: false },
                                        avatar_uploads: false, attachments: true })
 site.comments.sign_in.email
 [site.comments.avatar_uploads, site.comments.attachments, site.avatar_uploader_id, site.attachment_uploader_id]
-client.sites.update(site.id, comments: { close_after_days: nil }, revision: site.revision)
-updated_site = client.sites.update(site.id, human_check: 'always', native_apps: true)
+client.projects.update_platform_settings(comments: { close_after_days: nil }, revision: site.revision)
+updated_site = client.projects.update_platform_settings(human_check: 'always', native_apps: true)
 [updated_site.human_check, updated_site.native_apps]
-client.sites.list(page_size: 20).auto_paging_each.map(&:origins)
-picker_token = client.sites.create_picker_token(site.id, expires_in_seconds: 300, folder_id: 'fldr_1', accept: 'image/*')
+client.projects.get_platform_settings.origins
+picker_token = client.projects.create_picker_token(expires_in_seconds: 300, folder_id: 'fldr_1', accept: 'image/*')
 [picker_token.token, picker_token.expires_at]
-imported = client.sites.import_comments(site.id, comments: [
+imported = client.projects.import_comments(comments: [
                                           { id: 'c-1', thread: { key: 'article-1', url: 'https://dailybugle.example/1' },
                                             author: { id: 'u-7', name: 'Priya', email: nil }, body: 'Great piece.',
                                             created_at: 1_765_000_000_000,
@@ -142,16 +142,16 @@ imported = client.sites.import_comments(site.id, comments: [
                                             status: 'removed' }
                                         ], classify: false)
 imported.failed.map(&:code)
-thread = client.comment_threads.list(site.id, status: 'open', key: 'article-1').items.first
+thread = client.comment_threads.list(status: 'open', key: 'article-1').items.first
 client.comment_threads.update(thread.id, status: 'closed', premoderation: nil, title: 'Council votes', url: nil) if thread
-comment = client.comments.list(site.id, status: 'published').auto_paging_each.first
+comment = client.comments.list(status: 'published').auto_paging_each.first
 client.comments.update(comment.id, featured: true, status: 'removed').removed_by if comment
 client.comments.retrieve('cmt_1').author.name
 client.comments.retrieve('cmt_1').attachments.map(&:url)
-client.comments.list(site.id, author_id: 'cmtr_1').map(&:body)
+client.comments.list(author_id: 'cmtr_1').map(&:body)
 reader = client.authors.retrieve('cmtr_1')
 reader.profile&.then do |profile|
-  [profile.site_id, profile.external_id, profile.name, profile.email, profile.reply_emails, profile.published_comments,
+  [profile.project_id, profile.external_id, profile.name, profile.email, profile.reply_emails, profile.published_comments,
    profile.created_at]
 end
 exported = client.authors.export(reader.author_id)
@@ -162,14 +162,13 @@ avatar = client.authors.delete_avatar(reader.author_id).profile&.avatar
 client.authors.update_profile(reader.author_id, reply_emails: false).profile&.reply_emails
 client.authors.end_sessions(reader.author_id)
 client.authors.delete(reader.author_id)
-domain = client.domains.create(hostname: 'images.dailybugle.example', site_id: site.id, cloudinary_paths: true)
+domain = client.domains.create(hostname: 'images.dailybugle.example', cloudinary_paths: true)
 domain.dns_record.value
 domain.verification_record.name
-client.domains.update(domain.id, site_id: nil, cloudinary_paths: false).status
+client.domains.update(domain.id, cloudinary_paths: false).status
 client.domains.retrieve(domain.id).problems
-client.domains.list(site_id: site.id, page_size: 10).auto_paging_each.map(&:hostname)
+client.domains.list(page_size: 10).auto_paging_each.map(&:hostname)
 client.domains.delete(domain.id)
-client.sites.delete(site.id)
 
 hash_list = client.hash_lists.create(name: 'Removed images', action: 'block', description: nil)
 client.hash_lists.update(hash_list.id, action: 'flag', description: nil)
@@ -213,15 +212,10 @@ client.policies.set_automatic_updates(policy.id, enabled: false, revision: polic
 client.policies.assign(policy_id: kids.id)
 client.policies.delete(custom.id)
 uploaders = client.uploaders.ensure(
-  uploaders: [{ key: 'avatars', site_id: 'site_1', name: 'Avatars', revision: 0, allowed_content_types: ['image/*'], folder_id: nil }]
+  uploaders: [{ key: 'avatars', name: 'Avatars', revision: 0, allowed_content_types: ['image/*'], folder_id: nil }]
 )
 avatars = uploaders.uploaders.first
-client.uploaders.list(page_size: 10, sort: '-createdAt', site_id: 'site_1').map(&:key)
-avatars&.site_id
-client.sites.list_assets('site_1', page_size: 10, uploader_id: 'upl_1').map(&:site_id)
-client.sites.list_authors('site_1', status: 'banned').map { |author| author.site&.strikes }
-client.sites.list_uploaders('site_1', sort: '-createdAt').auto_paging_each.map(&:key)
-client.sites.update('site_1', default_folder_id: nil).default_folder_id
+client.uploaders.list(page_size: 10, sort: '-createdAt').map(&:key)
 client.uploaders.list.auto_paging_each.map(&:revision)
 client.uploaders.delete(avatars&.id || 'upl_1')
 project_settings = client.project_settings.get
@@ -237,10 +231,10 @@ sampled_percent = project_settings.settings.human_review.allowed_sample_percent
 fields = client.metadata_fields.ensure(fields: [{ id: 'userId', title: 'User', type: 'string', icon: 'user', color: '#2563eb' }])
 client.metadata_fields.list.fields.map(&:id)
 client.metadata_fields.delete('userId', revision: fields.revision)
-commenter_token = client.commenter_tokens.sign(site_id: 'site_1', expires_in_seconds: 300,
+commenter_token = client.commenter_tokens.sign(expires_in_seconds: 300,
                                                user: { id: 'user-42', name: 'Priya', avatar_url: 'https://example.com/42.png' })
 commenter_token.expires_at
-CalmLens::MockServerClient.sign_commenter_token('clsk_test', { site_id: 'site_1', user: { id: 'u', name: 'P' } }, now: 0).token
+CalmLens::MockServerClient.sign_commenter_token('clsk_test', { user: { id: 'u', name: 'P' } }, now: 0).token
 token = client.upload_tokens.sign(uploader_id: 'upl_1', external_id: 'post-42', author_id: 'user-42', expires_in: 120).token
 part_token = client.upload_tokens.sign(uploader_id: 'upl_1', parent_id: bundle.id).token
 

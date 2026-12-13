@@ -190,11 +190,6 @@ func dispatchGenerated(
       let authorId = try take(&rest, "authorId")
       try noOptions(rest)
       return returned(try await client.authors.listSignals(authorId, requestOptions: requestOptions))
-    case "sites.listAuthors":
-      var rest = args
-      let siteId = try take(&rest, "siteId")
-      let options = try decodeOptions(SitesListAuthorsOptions.self, rest)
-      return returned(try await client.sites.listAuthors(siteId, options, requestOptions: requestOptions))
     case "authors.export":
       var rest = args
       let authorId = try take(&rest, "authorId")
@@ -216,49 +211,26 @@ func dispatchGenerated(
       try noOptions(rest)
       try await client.authors.endSessions(authorId, requestOptions: requestOptions)
       return .void
-    case "sites.list":
+    case "projects.getPlatformSettings":
       let rest = args
-      let options = try decodeOptions(SitesListOptions.self, rest)
-      return returned(try await client.sites.list(options, requestOptions: requestOptions))
-    case "sites.iterate":
-      let rest = args
-      let options = try decodeOptions(SitesListOptions.self, rest)
-      return .items(try await collect(client.sites.iterate(options, requestOptions: requestOptions), stopAfter: stopAfter))
-    case "sites.create":
-      let rest = args
-      let options = try decodeOptions(SitesCreateOptions.self, rest)
-      return returned(try await client.sites.create(options, requestOptions: requestOptions))
-    case "sites.retrieve":
-      var rest = args
-      let siteId = try take(&rest, "siteId")
       try noOptions(rest)
-      return returned(try await client.sites.retrieve(siteId, requestOptions: requestOptions))
-    case "sites.update":
-      var rest = args
-      let siteId = try take(&rest, "siteId")
-      let options = try decodeOptions(SitesUpdateOptions.self, rest)
-      return returned(try await client.sites.update(siteId, options, requestOptions: requestOptions))
-    case "sites.delete":
-      var rest = args
-      let siteId = try take(&rest, "siteId")
-      try noOptions(rest)
-      try await client.sites.delete(siteId, requestOptions: requestOptions)
-      return .void
-    case "sites.createPickerToken":
-      var rest = args
-      let siteId = try take(&rest, "siteId")
-      let options = try decodeOptions(SitesCreatePickerTokenOptions.self, rest)
-      return returned(try await client.sites.createPickerToken(siteId, options, requestOptions: requestOptions))
+      return returned(try await client.projects.getPlatformSettings(requestOptions: requestOptions))
+    case "projects.updatePlatformSettings":
+      let rest = args
+      let options = try decodeOptions(ProjectsUpdatePlatformSettingsOptions.self, rest)
+      return returned(try await client.projects.updatePlatformSettings(options, requestOptions: requestOptions))
+    case "projects.createPickerToken":
+      let rest = args
+      let options = try decodeOptions(ProjectsCreatePickerTokenOptions.self, rest)
+      return returned(try await client.projects.createPickerToken(options, requestOptions: requestOptions))
     case "commentThreads.list":
-      var rest = args
-      let siteId = try take(&rest, "siteId")
+      let rest = args
       let options = try decodeOptions(CommentThreadsListOptions.self, rest)
-      return returned(try await client.commentThreads.list(siteId, options, requestOptions: requestOptions))
+      return returned(try await client.commentThreads.list(options, requestOptions: requestOptions))
     case "commentThreads.iterate":
-      var rest = args
-      let siteId = try take(&rest, "siteId")
+      let rest = args
       let options = try decodeOptions(CommentThreadsListOptions.self, rest)
-      return .items(try await collect(client.commentThreads.iterate(siteId, options, requestOptions: requestOptions), stopAfter: stopAfter))
+      return .items(try await collect(client.commentThreads.iterate(options, requestOptions: requestOptions), stopAfter: stopAfter))
     case "commentThreads.retrieve":
       var rest = args
       let threadId = try take(&rest, "threadId")
@@ -270,15 +242,13 @@ func dispatchGenerated(
       let options = try decodeOptions(CommentThreadsUpdateOptions.self, rest)
       return returned(try await client.commentThreads.update(threadId, options, requestOptions: requestOptions))
     case "comments.list":
-      var rest = args
-      let siteId = try take(&rest, "siteId")
+      let rest = args
       let options = try decodeOptions(CommentsListOptions.self, rest)
-      return returned(try await client.comments.list(siteId, options, requestOptions: requestOptions))
+      return returned(try await client.comments.list(options, requestOptions: requestOptions))
     case "comments.iterate":
-      var rest = args
-      let siteId = try take(&rest, "siteId")
+      let rest = args
       let options = try decodeOptions(CommentsListOptions.self, rest)
-      return .items(try await collect(client.comments.iterate(siteId, options, requestOptions: requestOptions), stopAfter: stopAfter))
+      return .items(try await collect(client.comments.iterate(options, requestOptions: requestOptions), stopAfter: stopAfter))
     case "comments.retrieve":
       var rest = args
       let commentId = try take(&rest, "commentId")
@@ -289,11 +259,10 @@ func dispatchGenerated(
       let commentId = try take(&rest, "commentId")
       let options = try decodeOptions(CommentsUpdateOptions.self, rest)
       return returned(try await client.comments.update(commentId, options, requestOptions: requestOptions))
-    case "sites.importComments":
-      var rest = args
-      let siteId = try take(&rest, "siteId")
-      let options = try decodeOptions(SitesImportCommentsOptions.self, rest)
-      return returned(try await client.sites.importComments(siteId, options, requestOptions: requestOptions))
+    case "projects.importComments":
+      let rest = args
+      let options = try decodeOptions(ProjectsImportCommentsOptions.self, rest)
+      return returned(try await client.projects.importComments(options, requestOptions: requestOptions))
     case "domains.list":
       let rest = args
       let options = try decodeOptions(DomainsListOptions.self, rest)
@@ -430,11 +399,6 @@ func dispatchGenerated(
       let rest = args
       let options = try decodeOptions(UploadersListOptions.self, rest)
       return .items(try await collect(client.uploaders.iterate(options, requestOptions: requestOptions), stopAfter: stopAfter))
-    case "sites.listUploaders":
-      var rest = args
-      let siteId = try take(&rest, "siteId")
-      let options = try decodeOptions(SitesListUploadersOptions.self, rest)
-      return returned(try await client.sites.listUploaders(siteId, options, requestOptions: requestOptions))
     case "uploaders.ensure":
       let rest = args
       let options = try decodeOptions(UploadersEnsureOptions.self, rest)
@@ -445,11 +409,6 @@ func dispatchGenerated(
       try noOptions(rest)
       try await client.uploaders.delete(uploaderId, requestOptions: requestOptions)
       return .void
-    case "sites.listAssets":
-      var rest = args
-      let siteId = try take(&rest, "siteId")
-      let options = try decodeOptions(SitesListAssetsOptions.self, rest)
-      return returned(try await client.sites.listAssets(siteId, options, requestOptions: requestOptions))
     case "projectSettings.get":
       let rest = args
       try noOptions(rest)

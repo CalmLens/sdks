@@ -190,9 +190,9 @@ class ContractWebhooksTest < Minitest::Test
                  [json, JSON.parse(json), body, signature]
     assert_equal OpenSSL::HMAC.hexdigest('SHA256', expected['signingSecret'], COMMENTER_TOKENS['signingContext'] + body), signature
 
-    client = CalmLens::ServerClient.new(api_key: entry['apiKey'], project_id: 'project-1', transport: ->(_) { flunk 'sent a request' })
+    client = CalmLens::ServerClient.new(api_key: entry['apiKey'], project_id: entry['options']['projectId'], transport: ->(_) { flunk 'sent a request' })
     before = (Time.now.to_f * 1000).to_i
-    signed = call_operation(client, 'commenterTokens.sign', entry['options'], nested: :snake)
+    signed = call_operation(client, 'commenterTokens.sign', entry['options'].except('projectId'), nested: :snake)
     after = (Time.now.to_f * 1000).to_i
     lifetime = expected['expiresAt'] - entry['now']
     json, body, signature = decode_commenter_token(signed.token)
@@ -204,8 +204,8 @@ class ContractWebhooksTest < Minitest::Test
 
   # Every rejection raises before signing, from the client and the testing signer alike.
   def replay_commenter_token_rejection(entry)
-    client = CalmLens::ServerClient.new(api_key: entry['apiKey'], project_id: 'project-1', transport: ->(_) { flunk 'sent a request' })
-    [-> { call_operation(client, 'commenterTokens.sign', entry['options'], nested: :snake) },
+    client = CalmLens::ServerClient.new(api_key: entry['apiKey'], project_id: entry['options']['projectId'], transport: ->(_) { flunk 'sent a request' })
+    [-> { call_operation(client, 'commenterTokens.sign', entry['options'].except('projectId'), nested: :snake) },
      -> { CalmLens::MockServerClient.sign_commenter_token(entry['apiKey'], entry['options'], now: 0) }].each do |sign|
       assert_equal entry['error'], assert_raises(CalmLens::Error) { sign.call }.code, entry['name']
     end

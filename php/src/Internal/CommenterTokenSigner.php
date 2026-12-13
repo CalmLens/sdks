@@ -17,10 +17,10 @@ final class CommenterTokenSigner
      */
     public static function sign(#[\SensitiveParameter] string $apiKey, array $options, int $now): CommenterToken
     {
-        Values::knownOptions($options, 'commenterTokens.sign');
-        $siteId = $options['siteId'] ?? null;
-        if (!is_string($siteId) || $siteId === '') {
-            Values::invalid('siteId is required');
+        Values::knownOptions(array_diff_key($options, ['projectId' => true]), 'commenterTokens.sign');
+        $projectId = $options['projectId'] ?? null;
+        if (!is_string($projectId) || $projectId === '') {
+            Values::invalid('projectId is required');
         }
         $user = $options['user'] ?? null;
         if (!is_array($user) || ($user !== [] && array_is_list($user))) {
@@ -45,7 +45,7 @@ final class CommenterTokenSigner
             Values::invalid('user.email must be an email address');
         }
         $expiresAt = $now + $ttl * 1000;
-        $claims = ['v' => 1, 's' => $siteId, 'k' => substr($apiKey, 0, str_starts_with($apiKey, 'clsk_') ? 13 : 8), 'e' => $expiresAt,
+        $claims = ['v' => 1, 'p' => $projectId, 'k' => substr($apiKey, 0, str_starts_with($apiKey, 'clsk_') ? 13 : 8), 'e' => $expiresAt,
             'u' => $id, 'n' => $user['name']];
         if ($avatarUrl !== null) {
             $claims['a'] = $avatarUrl;

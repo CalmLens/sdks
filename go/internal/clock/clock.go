@@ -17,7 +17,7 @@ var SignUploadToken func(apiKey string, options any, now time.Time, nonce string
 
 // SignCommenterToken signs a commenter token (options is a calmlens.SignCommenterTokenOptions)
 // at now, returning a *calmlens.SignedCommenterToken; the calmlens package installs it.
-var SignCommenterToken func(apiKey string, options any, now time.Time) (any, error)
+var SignCommenterToken func(apiKey, projectID string, options any, now time.Time) (any, error)
 
 // SignAssetURL signs an asset URL (options is a calmlens.SignAssetURLOptions) with apiKey at now,
 // for the client project projectID and CDN cdnBaseURL, returning a *calmlens.SignedAssetURL; the

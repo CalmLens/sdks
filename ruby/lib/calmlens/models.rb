@@ -50,13 +50,12 @@ module CalmLens
   class PolicyPage < Page; end
   class PolicyRule < Model; end
   class PolicySettings < Model; end
+  class ProjectPlatformSettings < Model; end
   class ProjectSettingsResource < Model; end
   class QualifierResult < Model; end
   class SignedAssetUrl < Model; end
   class SimilarAsset < Model; end
   class SimilarAssets < ItemList; end
-  class Site < Model; end
-  class SitePage < Page; end
   class Uploader < Model; end
   class UploaderPage < Page; end
   class UploadersEnsured < Model; end
@@ -66,7 +65,6 @@ module CalmLens
   class Asset::Context < Model; end
   class Asset::Upload < Model; end
   class AssetSearchResult::Item < Model; end
-  class Author::Site < Model; end
   class AuthorExport::Comment < Model; end
   class AuthorExport::Like < Model; end
   class CategoryPolicyScore::Source < Model; end
@@ -91,8 +89,8 @@ module CalmLens
   class Moderation::Review < Model; end
   class Moderation::Timeline < Model; end
   class Policy::Preset < Model; end
+  class ProjectPlatformSettings::Theme < Model; end
   class ProjectSettingsResource::Settings < Model; end
-  class Site::Theme < Model; end
   class Uploader::ProcessingOptions < Model; end
   class Asset::Content::Captions < Model; end
   class Asset::Content::Checksums < Model; end
@@ -132,7 +130,6 @@ module CalmLens
     project_id: ["projectId", nil],
     parent_id: ["parentId", nil],
     folder_id: ["folderId", nil],
-    site_id: ["siteId", nil],
     uploader_id: ["uploaderId", nil],
     trashed_at: ["trashedAt", nil],
     version_external_id: ["versionExternalId", nil],
@@ -206,7 +203,6 @@ module CalmLens
     first_seen_at: ["firstSeenAt", nil],
     last_seen_at: ["lastSeenAt", nil],
     revision: ["revision", nil],
-    site: ["site", [:model, "CalmLens::Author::Site"]],
     profile: ["profile", [:model, "CalmLens::AuthorProfile"]]
   )
 
@@ -230,7 +226,7 @@ module CalmLens
   )
 
   AuthorProfile.declare(
-    site_id: ["siteId", nil],
+    project_id: ["projectId", nil],
     external_id: ["externalId", nil],
     name: ["name", nil],
     avatar: ["avatar", [:model, "CalmLens::AuthorAvatar"]],
@@ -313,7 +309,7 @@ module CalmLens
 
   Comment.declare(
     id: ["id", nil],
-    site_id: ["siteId", nil],
+    project_id: ["projectId", nil],
     thread_id: ["threadId", nil],
     parent_id: ["parentId", nil],
     depth: ["depth", nil],
@@ -368,7 +364,7 @@ module CalmLens
   CommentThread.declare(
     id: ["id", nil],
     project_id: ["projectId", nil],
-    site_id: ["siteId", nil],
+    namespace: ["namespace", nil],
     key: ["key", nil],
     url: ["url", nil],
     title: ["title", nil],
@@ -389,7 +385,6 @@ module CalmLens
   CustomDomain.declare(
     id: ["id", nil],
     project_id: ["projectId", nil],
-    site_id: ["siteId", nil],
     hostname: ["hostname", nil],
     status: ["status", nil],
     dns_record: ["dnsRecord", [:model, "CalmLens::CustomDomain::DnsRecord"]],
@@ -564,6 +559,21 @@ module CalmLens
     category_settings: ["categorySettings", [:model, "CalmLens::CategorySettings"]]
   )
 
+  ProjectPlatformSettings.declare(
+    project_id: ["projectId", nil],
+    origins: ["origins", [:array, nil]],
+    default_folder_id: ["defaultFolderId", nil],
+    human_check: ["humanCheck", nil],
+    native_apps: ["nativeApps", nil],
+    avatar_uploader_id: ["avatarUploaderId", nil],
+    attachment_uploader_id: ["attachmentUploaderId", nil],
+    comments: ["comments", [:model, "CalmLens::CommentSettings"]],
+    theme: ["theme", [:model, "CalmLens::ProjectPlatformSettings::Theme"]],
+    created_at: ["createdAt", nil],
+    updated_at: ["updatedAt", nil],
+    revision: ["revision", nil]
+  )
+
   ProjectSettingsResource.declare(
     project_id: ["projectId", nil],
     revision: ["revision", nil],
@@ -595,33 +605,9 @@ module CalmLens
     status: ["status", nil]
   )
 
-  Site.declare(
-    id: ["id", nil],
-    project_id: ["projectId", nil],
-    name: ["name", nil],
-    origins: ["origins", [:array, nil]],
-    default_folder_id: ["defaultFolderId", nil],
-    human_check: ["humanCheck", nil],
-    native_apps: ["nativeApps", nil],
-    avatar_uploader_id: ["avatarUploaderId", nil],
-    attachment_uploader_id: ["attachmentUploaderId", nil],
-    comments: ["comments", [:model, "CalmLens::CommentSettings"]],
-    theme: ["theme", [:model, "CalmLens::Site::Theme"]],
-    created_at: ["createdAt", nil],
-    updated_at: ["updatedAt", nil],
-    revision: ["revision", nil]
-  )
-
-  SitePage.declare(
-    items: ["items", [:array, [:model, "CalmLens::Site"]]],
-    next_cursor: ["nextCursor", nil],
-    has_more: ["hasMore", nil]
-  )
-
   Uploader.declare(
     id: ["id", nil],
     project_id: ["projectId", nil],
-    site_id: ["siteId", nil],
     created_by_user_id: ["createdByUserId", nil],
     key: ["key", nil],
     revision: ["revision", nil],
@@ -701,15 +687,9 @@ module CalmLens
     matched_fields: ["matchedFields", [:array, nil]]
   )
 
-  Author::Site.declare(
-    site_id: ["siteId", nil],
-    strikes: ["strikes", nil],
-    first_seen_at: ["firstSeenAt", nil],
-    last_seen_at: ["lastSeenAt", nil]
-  )
-
   AuthorExport::Comment.declare(
     id: ["id", nil],
+    thread_namespace: ["threadNamespace", nil],
     thread_key: ["threadKey", nil],
     thread_url: ["threadUrl", nil],
     parent_id: ["parentId", nil],
@@ -876,6 +856,15 @@ module CalmLens
     mode: ["mode", nil]
   )
 
+  ProjectPlatformSettings::Theme.declare(
+    color_scheme: ["colorScheme", nil],
+    primary: ["primary", nil],
+    background: ["background", nil],
+    surface: ["surface", nil],
+    radius: ["radius", nil],
+    font_family: ["fontFamily", nil]
+  )
+
   ProjectSettingsResource::Settings.declare(
     retain_content: ["retainContent", nil],
     block_unmoderated_assets: ["blockUnmoderatedAssets", nil],
@@ -889,15 +878,6 @@ module CalmLens
     human_review: ["humanReview", [:model, "CalmLens::ProjectSettingsResource::Settings::HumanReview"]],
     author_rules: ["authorRules", [:model, "CalmLens::ProjectSettingsResource::Settings::AuthorRules"]],
     author_signals: ["authorSignals", [:model, "CalmLens::ProjectSettingsResource::Settings::AuthorSignals"]]
-  )
-
-  Site::Theme.declare(
-    color_scheme: ["colorScheme", nil],
-    primary: ["primary", nil],
-    background: ["background", nil],
-    surface: ["surface", nil],
-    radius: ["radius", nil],
-    font_family: ["fontFamily", nil]
   )
 
   Uploader::ProcessingOptions.declare(

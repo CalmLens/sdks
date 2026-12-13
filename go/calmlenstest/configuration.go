@@ -56,15 +56,9 @@ func uniqueList(value any) any {
 	return unique
 }
 
-// listUploaders pages the project's uploaders, or with siteId one site's, oldest first unless
+// listUploaders pages the project's uploaders, or with projectId one project's, oldest first unless
 // sort says otherwise.
 func (m *MockServerClient) listUploaders(q url.Values) (any, error) {
-	siteID := q.Get("siteId")
-	if siteID != "" {
-		if _, err := m.findSite(siteID); err != nil {
-			return nil, err
-		}
-	}
 	size, err := intRange(q, "pageSize", defaultPageSize, 1, maxPageSize)
 	if err != nil {
 		return nil, err
@@ -75,11 +69,9 @@ func (m *MockServerClient) listUploaders(q url.Values) (any, error) {
 	}
 	items := []calmlens.JSON{}
 	for _, uploader := range m.config.uploaders {
-		if siteID == "" || uploader["siteId"] == siteID {
-			items = append(items, uploader)
-		}
+		items = append(items, uploader)
 	}
-	return keysetPage(items, ordering, q.Get("cursor"), "uploaders:"+m.options.ProjectID+":"+siteID, size)
+	return keysetPage(items, ordering, q.Get("cursor"), "uploaders:"+m.options.ProjectID, size)
 }
 
 // ensureUploaders creates or replaces uploaders by key. Like the API, every uploader's revision and
@@ -112,13 +104,6 @@ func (m *MockServerClient) ensureUploaders(body calmlens.JSON, now int64) (any, 
 		if err != nil {
 			return nil, err
 		}
-		siteID, isSiteID := definition["siteId"].(string)
-		if !isSiteID {
-			return nil, validation("validation/invalid-type", fmt.Sprintf("uploaders.%d.siteId", index), field(definition, "siteId"))
-		}
-		if _, err := m.findSite(siteID); err != nil {
-			return nil, fail(calmlens.CodeUploaderInvalidSite)
-		}
 		existing := m.config.uploaders[key]
 		current := 0.0
 		if existing != nil {
@@ -130,7 +115,7 @@ func (m *MockServerClient) ensureUploaders(body calmlens.JSON, now int64) (any, 
 			return nil, failure
 		}
 		values := calmlens.JSON{
-			"key": key, "siteId": siteID, "name": name,
+			"key": key, "name": name,
 			"access":              orDefault(definition["access"], string(calmlens.UploaderAccessToken)),
 			"enabled":             orDefault(definition["enabled"], true),
 			"allowedContentTypes": uniqueList(definition["allowedContentTypes"]),
@@ -183,12 +168,6 @@ func (m *MockServerClient) ensureUploaders(body calmlens.JSON, now int64) (any, 
 func (m *MockServerClient) applyUploader(options calmlens.JSON, hasContent bool, mime string, size int64) (calmlens.JSON, error) {
 	id := text(options["uploaderId"])
 	if id == "" {
-		// A server upload may name one of the project's sites.
-		if siteID := text(options["siteId"]); siteID != "" {
-			if _, err := m.findSite(siteID); err != nil {
-				return nil, err
-			}
-		}
 		return options, nil
 	}
 	var uploader calmlens.JSON
@@ -207,14 +186,6 @@ func (m *MockServerClient) applyUploader(options calmlens.JSON, hasContent bool,
 		failure := fail(calmlens.CodeUploaderFieldNotAllowed).(*apiError)
 		failure.details = calmlens.JSON{"field": field}
 		return failure
-	}
-	// The upload takes the uploader's site, which must still be in the project.
-	site, err := m.findSite(text(uploader["siteId"]))
-	if err != nil {
-		return nil, err
-	}
-	if siteID := text(options["siteId"]); siteID != "" && siteID != site["id"] {
-		return nil, notAllowed("siteId")
 	}
 	if folder := text(uploader["folderId"]); folder != "" && text(options["folderId"]) != "" && options["folderId"] != folder {
 		return nil, notAllowed("folderId")
@@ -241,12 +212,11 @@ func (m *MockServerClient) applyUploader(options calmlens.JSON, hasContent bool,
 	}
 	applied := maps.Clone(options)
 	applied["visibility"] = uploader["visibility"]
-	applied["siteId"] = site["id"]
-	// The uploader's folder, else the one the upload names, else the site's default folder.
+	// The uploader's folder, else the one the upload names, else the project's default folder.
 	if uploader["folderId"] != nil {
 		applied["folderId"] = uploader["folderId"]
 	} else if text(options["folderId"]) == "" {
-		applied["folderId"] = site["defaultFolderId"]
+		applied["folderId"] = m.DatabaseStorage.PlatformSettings[m.options.ProjectID]["defaultFolderId"]
 	}
 	if applied["processingOptions"] == nil && uploader["processingOptions"] != nil {
 		applied["processingOptions"] = uploader["processingOptions"]

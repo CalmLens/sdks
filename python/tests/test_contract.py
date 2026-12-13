@@ -944,7 +944,7 @@ def _present(capability: dict[str, Any]) -> bool:
 
 
 #: The client's resource classes, whose public methods the stale-method check lists.
-_RESOURCE_CLASSES = {"Assets", "Folders", "HashLists", "Authors", "UploadTokens", "CommenterTokens", "Sites", "Domains",
+_RESOURCE_CLASSES = {"Assets", "Folders", "HashLists", "Authors", "UploadTokens", "CommenterTokens", "Projects", "Domains",
                      "CommentThreads", "Comments", "Policies", "Lenses", "Uploaders",
                      "ProjectSettings", "MetadataFields", "Text", "Events", "CDN"}
 
@@ -1137,9 +1137,9 @@ class CommenterTokenTests(unittest.TestCase):
         for case in self.fixture["signing"]:
             with self.subTest(case["name"]):
                 expected = case["expected"]
-                c = CalmLensServerClient(api_key=case["apiKey"], project_id="project-1")
+                c = CalmLensServerClient(api_key=case["apiKey"], project_id=case["options"]["projectId"])
                 before = int(time.time() * 1000)
-                signed = c.commenter_tokens.sign(**_python_options(case["options"]))
+                signed = c.commenter_tokens.sign(**{k:v for k,v in _python_options(case["options"]).items() if k != "project_id"})
                 after = int(time.time() * 1000)
                 body, signature = signed["token"].removeprefix(self.fixture["prefix"]).split(".")
                 claims = json.loads(base64.urlsafe_b64decode(body + "=" * (-len(body) % 4)))
@@ -1154,9 +1154,9 @@ class CommenterTokenTests(unittest.TestCase):
     def test_rejections(self) -> None:
         for case in self.fixture["rejections"]:
             with self.subTest(case["name"]):
-                c = CalmLensServerClient(api_key=case["apiKey"], project_id="project-1")
+                c = CalmLensServerClient(api_key=case["apiKey"], project_id=case["options"]["projectId"])
                 with self.assertRaises(CalmLensError) as raised:
-                    c.commenter_tokens.sign(**_python_options(case["options"]))
+                    c.commenter_tokens.sign(**{k:v for k,v in _python_options(case["options"]).items() if k != "project_id"})
                 self.assertEqual(raised.exception.code, case["error"])
                 with self.assertRaises(CalmLensError) as raised:
                     sign_commenter_token(case["apiKey"], **_python_options(case["options"]), now=0)
@@ -1164,20 +1164,20 @@ class CommenterTokenTests(unittest.TestCase):
 
     def test_refuses_a_lifetime_over_an_hour(self) -> None:
         user = {"id": "user-1", "name": "Priya"}
-        signed = sign_commenter_token("clsk_test_key", site_id="site-1", user=user, expires_in_seconds=3600, now=0)
+        signed = sign_commenter_token("clsk_test_key", project_id="project-1", user=user, expires_in_seconds=3600, now=0)
         self.assertEqual(signed["expiresAt"], 3_600_000)
         for ttl in (3601, 7200):
             with self.subTest(ttl), self.assertRaises(CalmLensError) as raised:
-                sign_commenter_token("clsk_test_key", site_id="site-1", user=user, expires_in_seconds=ttl, now=0)
+                sign_commenter_token("clsk_test_key", project_id="project-1", user=user, expires_in_seconds=ttl, now=0)
             self.assertEqual(raised.exception.code, "sdk/invalid-argument")
 
     def test_refuses_an_email_that_is_not_an_email_address(self) -> None:
         for email in ("priya", "priya@", "@example.com", "pri ya@example.com", "a@b@c", "a" * 310 + "@example.com"):
             with self.subTest(email), self.assertRaises(CalmLensError) as raised:
-                sign_commenter_token("clsk_test_key", site_id="site-1", user={"id": "user-1", "name": "Priya", "email": email},
+                sign_commenter_token("clsk_test_key", project_id="project-1", user={"id": "user-1", "name": "Priya", "email": email},
                                      now=0)
             self.assertEqual(raised.exception.code, "sdk/invalid-argument")
-        signed = sign_commenter_token("clsk_test_key", site_id="site-1",
+        signed = sign_commenter_token("clsk_test_key", project_id="project-1",
                                       user={"id": "user-1", "name": "Priya", "email": "priya@example.com"}, now=0)
         self.assertEqual(signed["expiresAt"], 600_000)
 

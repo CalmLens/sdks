@@ -14,7 +14,6 @@ use CalmLens\CalmLensObject;
  * @property-read null|string $parentId
  * @property-read null|string $folderId
  * @property-read null|string $uploaderId
- * @property-read null|string $siteId the site the asset came from: through one of its uploaders, attached to
  *   its comments, or named on a server upload
  * @property-read int $createdAt
  * @property-read null|int $updatedAt

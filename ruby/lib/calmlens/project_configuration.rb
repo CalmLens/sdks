@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
 module CalmLens
-  # The project's uploaders: the rules for uploads made from browsers and apps, each belonging to
-  # one of the project's sites. {#ensure} creates or replaces uploaders by `key`, for applications
+  # The project's uploaders: the rules for uploads made from browsers and apps.
+  # {#ensure} creates or replaces uploaders by `key`, for applications
   # that declare theirs in code or configuration. Reach it through {ServerClient#uploaders}.
   class Uploaders < Resource
     # The prefix of this resource's operations in Internal::OPTION_KEYS.
@@ -13,7 +13,7 @@ module CalmLens
     # @option options [Integer] :page_size 1 to 100, default 50
     # @option options [String] :sort `createdAt` and `id`, comma-separated, descending when prefixed
     #   with `-`; `createdAt` by default
-    # @option options [String] :site_id only the site's uploaders
+
     # @return [UploaderPage] {Page#auto_paging_each} fetches the rest.
     def list(**options)
       call(options, __method__) do |api, request|
@@ -25,8 +25,8 @@ module CalmLens
     # their defaults; an unchanged uploader keeps its revision. Every uploader is checked before any
     # is saved. Send each uploader's `revision` (0 for one that must not exist yet) to refuse a change
     # made since with `uploader/revision-conflict`.
-    # @option options [Array<Hash>] :uploaders `[{key:, site_id:, name:, revision:, access:, enabled:, ...}]`,
-    #   at most 50; `site_id` is the project's site the uploader belongs to
+
+
     # @return [UploadersEnsured] `uploaders`: the stored uploaders, in the order sent.
     def ensure(**options)
       call(options, __method__) do |api, request|

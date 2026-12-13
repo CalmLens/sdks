@@ -58,7 +58,7 @@ const ATTRIBUTES: Record<string, string> = {
   height: "height",
   fetchPriority: "fetch-priority",
   placeholder: "placeholder",
-  site: "site",
+  project: "project",
   token: "token",
   tokenUrl: "token-url",
   maxSelected: "max-selected",

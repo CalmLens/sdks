@@ -317,7 +317,7 @@ describe("sendCommentImport", () => {
       // The second batch fails, as a dropped connection would.
       await expect(
         sendCommentImport({
-          site: "site_1",
+          project: "proj_1",
           from: "openweb",
           lines,
           statePath,
@@ -337,7 +337,7 @@ describe("sendCommentImport", () => {
 
       sent.length = 0;
       const result = await sendCommentImport({
-        site: "site_1",
+        project: "proj_1",
         from: "openweb",
         lines,
         statePath,
@@ -375,14 +375,14 @@ describe("sendCommentImport", () => {
     }
   });
 
-  test("starts over when the saved progress is for another site", async () => {
+  test("starts over when the saved progress is for another project", async () => {
     const directory = await mkdtemp(join(tmpdir(), "calmlens-import-"));
     const statePath = join(directory, "state.json");
     try {
       await Bun.write(
         statePath,
         JSON.stringify({
-          site: "site_other",
+          project: "proj_other",
           from: "openweb",
           lines: 2_500,
           first: "c0",
@@ -391,7 +391,7 @@ describe("sendCommentImport", () => {
       );
       const firsts: (string | undefined)[] = [];
       await sendCommentImport({
-        site: "site_1",
+        project: "proj_1",
         from: "openweb",
         lines,
         statePath,
@@ -411,7 +411,7 @@ describe("sendCommentImport", () => {
     try {
       const sent: { size: number; classify?: boolean; update?: boolean }[] = [];
       const result = await sendCommentImport({
-        site: "site_1",
+        project: "proj_1",
         from: "openweb",
         lines: lines.slice(0, 250),
         classify: true,

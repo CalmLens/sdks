@@ -26,7 +26,7 @@ use Psr\Http\Message\StreamInterface;
  *     metadata?: list<array{id: string, value: MetadataValue}>|null, tags?: list<string>|null,
  *     externalId?: ?string, overwrite?: bool|string|null, parentId?: ?string, folderId?: ?string, authorId?: ?string,
  *     context?: ?AssetContextParams,
- *     uploaderId?: ?string, siteId?: ?string,
+ *     uploaderId?: ?string,
  *     processingOptions?: array{
  *         retainContent?: bool|string|null, storeSensitiveMetadata?: bool|string|null,
  *         features?: array{
@@ -41,7 +41,7 @@ use Psr\Http\Message\StreamInterface;
  * }
  * @phpstan-type BundlePartOptions array{
  *     name: string, externalUrl?: ?string, metadata?: list<array{id: string, value: MetadataValue}>|null,
- *     tags?: list<string>|null, authorId?: ?string, context?: ?AssetContextParams, siteId?: ?string,
+ *     tags?: list<string>|null, authorId?: ?string, context?: ?AssetContextParams,
  *     processingOptions?: array<string, mixed>|null, content?: UploadContent, url?: string,
  * }
  *
@@ -115,11 +115,10 @@ final class Assets extends Resource
      * At most `pageSize` matches (1 to 20, 10 by default) for a keyword or natural-language `query`.
      * A hybrid search lists exact ID, external ID or name matches first, then keyword and semantic
      * matches in turn, since their scores are on different scales. Search has no cursor: refine the
-     * query, or list with a filter, for more. `siteId` and `uploaderId` keep matches that came from
-     * that site or through that uploader.
+     * query, or list with a filter, for more. `uploaderId` keeps matches from that uploader.
      *
      * @param array{
-     *     query: string, pageSize?: int, mode?: 'keyword'|'semantic'|'hybrid', siteId?: string, uploaderId?: string,
+     *     query: string, pageSize?: int, mode?: 'keyword'|'semantic'|'hybrid', uploaderId?: string,
      * } $params
      * @param RequestOptions $requestOptions
      * @return AssetSearchResults
@@ -136,11 +135,10 @@ final class Assets extends Resource
      * descending when prefixed with `-` (`-createdAt` by default). Pass the page's `nextCursor` as
      * `cursor` for the next page; `pageSize` is 1 to 100 (50 by default). Trashed assets are left
      * out unless `trashed` is true, which lists only the trash; previous versions are never listed.
-     * `siteId` keeps the assets that came from that site, and `uploaderId` those uploaded through
-     * that uploader.
+     * `uploaderId` keeps the assets uploaded through that uploader.
      *
      * @param array{
-     *     cursor?: string, pageSize?: int, sort?: string, filter?: ?string, trashed?: bool, siteId?: string,
+     *     cursor?: string, pageSize?: int, sort?: string, filter?: ?string, trashed?: bool,
      *     uploaderId?: string,
      * } $params
      * @param RequestOptions $requestOptions
@@ -155,10 +153,9 @@ final class Assets extends Resource
     /**
      * Up to `pageSize` assets (1 to 20, 10 by default) like the given one, closest first: with
      * `mode` `similar` (the default) by what the content shows or says, with `duplicates` images that
-     * are the same picture, resized, recompressed or lightly edited. `siteId` keeps assets that came
-     * from that site. `status` says whether the asset could be compared.
+     * are the same picture, resized, recompressed or lightly edited. `status` says whether it could be compared.
      *
-     * @param array{assetId: string, mode?: 'similar'|'duplicates', siteId?: string, pageSize?: int} $params
+     * @param array{assetId: string, mode?: 'similar'|'duplicates', pageSize?: int} $params
      * @param RequestOptions $requestOptions
      * @return SimilarAssets
      */
@@ -219,7 +216,7 @@ final class Assets extends Resource
     /** Yields every asset `list` would, fetching pages as needed. */
     /**
      * @param array{
-     *     cursor?: string, pageSize?: int, sort?: string, filter?: ?string, trashed?: bool, siteId?: string,
+     *     cursor?: string, pageSize?: int, sort?: string, filter?: ?string, trashed?: bool,
      *     uploaderId?: string,
      * } $params
      * @param RequestOptions $requestOptions
@@ -563,7 +560,7 @@ final class Assets extends Resource
      *     name: string, visibility?: 'public'|'private'|null,
      *     metadata?: list<array{id: string, value: MetadataValue}>|null, tags?: list<string>|null,
      *     externalId?: ?string, externalUrl?: ?string, folderId?: ?string, authorId?: ?string,
-     *     context?: ?AssetContextParams, uploaderId?: ?string, siteId?: ?string,
+     *     context?: ?AssetContextParams, uploaderId?: ?string,
      *     processingOptions?: array<string, mixed>|null, parts: list<BundlePartOptions>,
      * } $params
      * @param RequestOptions $requestOptions

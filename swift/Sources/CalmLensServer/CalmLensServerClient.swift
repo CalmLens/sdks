@@ -43,7 +43,7 @@ public final class CalmLensServerClient: Sendable {
   public let uploadTokens: UploadTokens
   public let commenterTokens: CommenterTokens
   public let authors: Authors
-  public let sites: Sites
+  public let projects: Projects
   public let domains: Domains
   public let commentThreads: CommentThreads
   public let comments: Comments
@@ -132,7 +132,7 @@ public final class CalmLensServerClient: Sendable {
     uploadTokens = UploadTokens(client: core)
     commenterTokens = CommenterTokens(client: core)
     authors = Authors(client: core)
-    sites = Sites(client: core)
+    projects = Projects(client: core)
     domains = Domains(client: core)
     commentThreads = CommentThreads(client: core)
     comments = Comments(client: core)

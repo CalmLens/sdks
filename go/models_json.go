@@ -172,11 +172,6 @@ func (m *AuthorSignalList) UnmarshalJSON(data []byte) error {
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
 }
 
-func (m *AuthorSiteActivity) UnmarshalJSON(data []byte) error {
-	type plain AuthorSiteActivity
-	return decodeModel(data, (*plain)(m), &m.responseJSON)
-}
-
 func (m *BatchAssetsResponse) UnmarshalJSON(data []byte) error {
 	type plain BatchAssetsResponse
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
@@ -617,13 +612,8 @@ func (m *SimilarAssets) UnmarshalJSON(data []byte) error {
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
 }
 
-func (m *Site) UnmarshalJSON(data []byte) error {
-	type plain Site
-	return decodeModel(data, (*plain)(m), &m.responseJSON)
-}
-
-func (m *SitePage) UnmarshalJSON(data []byte) error {
-	type plain SitePage
+func (m *ProjectPlatformSettings) UnmarshalJSON(data []byte) error {
+	type plain ProjectPlatformSettings
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
 }
 
@@ -726,8 +716,6 @@ func (m AuthorProfile) String() string { return showModel(m) }
 func (m AuthorSignal) String() string { return showModel(m) }
 
 func (m AuthorSignalList) String() string { return showModel(m) }
-
-func (m AuthorSiteActivity) String() string { return showModel(m) }
 
 func (m BatchAssetsResponse) String() string { return showModel(m) }
 
@@ -905,9 +893,7 @@ func (m SimilarAsset) String() string { return showModel(m) }
 
 func (m SimilarAssets) String() string { return showModel(m) }
 
-func (m Site) String() string { return showModel(m) }
-
-func (m SitePage) String() string { return showModel(m) }
+func (m ProjectPlatformSettings) String() string { return showModel(m) }
 
 func (m StreamingFeatureOptions) String() string { return showModel(m) }
 

@@ -104,9 +104,8 @@ class MockTests(unittest.TestCase):
         self.assertIn(len(c.requests), (2, 3, 4))
 
     def test_a_first_part_declaring_more_than_its_preset_allows_is_refused(self):
-        site = self.client.sites.create(name="Site", origins=[])
         preset = self.client.uploaders.ensure(
-            uploaders=[{"key": "tiny", "siteId": site["id"], "name": "Tiny", "maxSizeInBytes": 4}])["uploaders"][0]
+            uploaders=[{"key": "tiny", "name": "Tiny", "maxSizeInBytes": 4}])["uploaders"][0]
         with self.assertRaises(CalmLensAPIError) as raised:
             self.client.assets.create(name="a.png", uploader_id=preset["id"], total_size_in_bytes=5,
                                       part={"data": b"png", "type": "image/png", "isFinal": False})
@@ -136,9 +135,9 @@ class MockTests(unittest.TestCase):
         c = self.client
         uploaded = c.assets.create(name="photo.txt", content={"plainText": "hi", "type": "text/plain"},
                                    tags=["catalogue", "backpacks"])
-        site = c.assets.create(name="site", url="https://example.com", tags=["landing"])
+        project = c.assets.create(name="project", url="https://example.com", tags=["landing"])
         self.assertEqual(uploaded["tags"], ["catalogue", "backpacks"])
-        self.assertEqual(c.assets.retrieve(asset_id=site["id"])["tags"], ["landing"])
+        self.assertEqual(c.assets.retrieve(asset_id=project["id"])["tags"], ["landing"])
 
     def test_a_decision_through_the_api_records_the_api_key_and_no_personal_data(self):
         c = self.client
@@ -999,50 +998,46 @@ class MockProjectConfigurationTests(unittest.TestCase):
 
     def setUp(self) -> None:
         self.client = MockCalmLensServerClient()
-        self.site = self.client.sites.create(name="Site", origins=[])["id"]
 
     def test_replacing_an_uploader_resets_the_fields_left_out(self) -> None:
         first = self.client.uploaders.ensure(uploaders=[{
-            "key": "avatars", "siteId": self.site, "name": "Avatars", "visibility": "public",
+            "key": "avatars", "name": "Avatars", "visibility": "public",
             "maxSizeInBytes": 10}])["uploaders"][0]
-        self.assertEqual((first["siteId"], first["id"][:4]), (self.site, "upl_"))
+        self.assertEqual(first["id"][:4], "upl_")
         replaced = self.client.uploaders.ensure(
-            uploaders=[{"key": "avatars", "siteId": self.site, "name": "Avatars"}])["uploaders"][0]
+            uploaders=[{"key": "avatars", "name": "Avatars"}])["uploaders"][0]
         self.assertEqual((replaced["id"], replaced["revision"]), (first["id"], 2))
         self.assertEqual((replaced["visibility"], replaced["maxSizeInBytes"]), ("private", None))
 
     def test_an_imported_guest_with_only_an_email_is_a_reader_by_that_email(self) -> None:
         line = {"id": "c1", "thread": {"key": "post-1"}, "body": "Hello", "created_at": 1_700_000_000_000,
                 "author": {"name": "Guest", "email": "Guest@Example.com"}}
-        self.assertEqual(self.client.sites.import_comments(site_id=self.site, comments=[line])["imported"], 1)
+        self.assertEqual(self.client.projects.import_comments(comments=[line])["imported"], 1)
         readers = self.client.authors.list(email="guest@example.com")["items"]
         self.assertEqual([(reader["profile"]["name"], reader["profile"]["externalId"]) for reader in readers],
                          [("Guest", None)])
         with self.assertRaises(CalmLensAPIError) as raised:
-            self.client.sites.import_comments(site_id=self.site, comments=[
+            self.client.projects.import_comments(comments=[
                 {**line, "id": "c2", "author": {"name": "Nobody"}}])
         self.assertEqual([(issue["path"], issue["code"]) for issue in raised.exception.details["issues"]],
                          [("comments.0.author.id", "validation/invalid-value")])
 
-    def test_sites_and_comment_imports_handle_attachments(self) -> None:
-        created = self.client.sites.create(name="With default", origins=[])
+    def test_platform_settings_and_comment_imports_handle_attachments(self) -> None:
+        created = self.client.projects.get_platform_settings()
         self.assertIsNone(created.attachment_uploader_id)
         self.assertFalse(created.comments.attachments)
-        updated = self.client.sites.update(site_id=created.id, comments={"attachments": True})
+        updated = self.client.projects.update_platform_settings(comments={"attachments": True})
         self.assertTrue(updated.comments.attachments)
-        enabled = self.client.sites.create(name="Enabled", origins=[], comments={"attachments": True})
-        self.assertTrue(enabled.comments.attachments)
         with self.assertRaises(CalmLensAPIError) as raised:
-            self.client.sites.update(site_id=created.id, comments={"attachments": "yes"})  # type: ignore[typeddict-item]
+            self.client.projects.update_platform_settings(comments={"attachments": "yes"})  # type: ignore[typeddict-item]
         self.assertEqual([(i["path"], i["code"]) for i in raised.exception.details["issues"]],
                          [("comments.attachments", "validation/invalid-type")])
 
         base = {"id": "c1", "thread": {"key": "post-1"}, "body": "Look", "created_at": 1_700_000_000_000,
                 "author": {"id": "u-1", "name": "Ada"}}
-        self.assertEqual(self.client.sites.import_comments(
-            site_id=created.id,
+        self.assertEqual(self.client.projects.import_comments(
             comments=[{**base, "attachments": [{"url": f"https://example.com/{n}.jpg"} for n in range(4)]}])["imported"], 1)
-        comment = self.client.comments.list(site_id=created.id).items[0]
+        comment = self.client.comments.list().items[0]
         self.assertEqual(comment.attachments, [])
         exported = self.client.authors.export(author_id=comment.author.id)
         self.assertEqual(exported.comments[0].attachments, [])
@@ -1058,81 +1053,40 @@ class MockProjectConfigurationTests(unittest.TestCase):
         ]
         for attachments, expected_path, expected_code in bad_cases:
             with self.subTest(attachments=attachments), self.assertRaises(CalmLensAPIError) as raised:
-                self.client.sites.import_comments(site_id=created.id, comments=[{**base, "id": "c2", "attachments": attachments}])
+                self.client.projects.import_comments(comments=[{**base, "id": "c2", "attachments": attachments}])
             self.assertEqual([(i["path"], i["code"]) for i in raised.exception.details["issues"]],
                              [(expected_path, expected_code)])
 
-    def test_an_uploader_must_belong_to_one_of_the_projects_sites(self) -> None:
-        with self.assertRaises(CalmLensAPIError) as raised:
-            self.client.uploaders.ensure(uploaders=[{"key": "avatars", "siteId": "site_missing", "name": "Avatars"}])
-        self.assertEqual(raised.exception.code, error_codes.UPLOADER_INVALID_SITE)
-        self.assertEqual(list(self.client.uploaders.iter()), [])
-
     def test_a_picker_token_expires_by_the_mock_clock_and_takes_only_mime_types(self) -> None:
         client = MockCalmLensServerClient(mock_options={"now": lambda: 1_000})
-        site = client.sites.create(name="Site", origins=[])["id"]
-        default, hour = (client.sites.create_picker_token(site_id=site, **lifetime)
+        default, hour = (client.projects.create_picker_token(**lifetime)
                          for lifetime in ({}, {"expires_in_seconds": 3600}))
         self.assertEqual((default.expires_at, hour.expires_at), (601_000, 3_601_000))
         self.assertTrue(default.token.startswith("clpt_mock."))
         self.assertNotEqual(default.token, hour.token)
-        client.sites.create_picker_token(site_id=site, accept=" Image/* , video/mp4,")
+        client.projects.create_picker_token(accept=" Image/* , video/mp4,")
         for accept in (".jpg", "image", ",".join(f"image/x-{i}" for i in range(21)), ","):
             with self.subTest(accept=accept), self.assertRaises(CalmLensAPIError) as raised:
-                client.sites.create_picker_token(site_id=site, accept=accept)
+                client.projects.create_picker_token(accept=accept)
             self.assertEqual(raised.exception.details["issues"][0]["code"], "validation/invalid-format")
         with self.assertRaises(CalmLensAPIError) as raised:
-            client.sites.create_picker_token(site_id=site, folder_id="fldr-1")
+            client.projects.create_picker_token(folder_id="fldr-1")
         issue = raised.exception.details["issues"][0]
         self.assertEqual((issue["path"], issue["code"]), ("folderId", "validation/invalid-format"))
 
-    def test_a_sites_lists_hold_only_its_uploaders_assets_and_authors(self) -> None:
-        other = self.client.sites.create(name="Other", origins=[])["id"]
-        folder = self.client.folders.create(name="Visitors")["id"]
-        self.client.sites.update(site_id=self.site, default_folder_id=folder)
-        mine, theirs = (self.client.uploaders.ensure(uploaders=[{"key": key, "siteId": site, "name": key}])["uploaders"][0]
-                        for key, site in (("mine", self.site), ("theirs", other)))
-        through = self.client.assets.classify(name="a.txt", content={"plain_text": "hi", "type": "text/plain"},
-                                              uploader_id=mine["id"], author_id="ada")
-        named = self.client.assets.classify(name="b.txt", content={"plain_text": "hi", "type": "text/plain"},
-                                            site_id=self.site, author_id="ada")
-        self.client.assets.classify(name="c.txt", content={"plain_text": "hi", "type": "text/plain"},
-                                    uploader_id=theirs["id"], author_id="bob")
-        # An upload through an uploader takes its site, and its folder when the uploader has none.
-        self.assertEqual((through["siteId"], through["folderId"], named["siteId"], named["folderId"]),
-                         (self.site, folder, self.site, None))
-        self.assertEqual(sorted(a["id"] for a in self.client.sites.list_assets(site_id=self.site).auto_paging_iter()),
-                         sorted([named["id"], through["id"]]))
-        self.assertEqual([a["id"] for a in self.client.assets.list(site_id=self.site, uploader_id=mine["id"])["items"]],
-                         [through["id"]])
-        self.assertEqual([u["id"] for u in self.client.sites.list_uploaders(site_id=self.site)["items"]], [mine["id"]])
-        self.assertEqual([u["id"] for u in self.client.uploaders.list(site_id=other)["items"]], [theirs["id"]])
-        authors = self.client.sites.list_authors(site_id=self.site)["items"]
-        self.assertEqual([(a["authorId"], a["site"]["siteId"], a["site"]["firstSeenAt"], a["site"]["lastSeenAt"])
-                          for a in authors], [("ada", self.site, through["createdAt"], named["createdAt"])])
-        self.assertNotIn("site", self.client.authors.list()["items"][0].to_dict())
-        with self.assertRaises(CalmLensAPIError) as raised:
-            self.client.assets.create(name="d.txt", content={"plain_text": "hi", "type": "text/plain"},
-                                      uploader_id=mine["id"], site_id=other)
-        self.assertEqual((raised.exception.code, raised.exception.details),
-                         (error_codes.UPLOADER_FIELD_NOT_ALLOWED, {"field": "siteId"}))
-        with self.assertRaises(CalmLensAPIError) as raised:
-            self.client.sites.list_assets(site_id="site_missing")
-        self.assertEqual(raised.exception.code, error_codes.SITE_NOT_FOUND)
-
     def test_a_revision_conflict_gives_the_key_and_current_revision_and_saves_nothing(self) -> None:
-        self.client.uploaders.ensure(uploaders=[{"key": "avatars", "siteId": self.site, "name": "Avatars"}])
+        self.client.uploaders.ensure(uploaders=[{"key": "avatars", "name": "Avatars"}])
         with self.assertRaises(CalmLensAPIError) as raised:
             self.client.uploaders.ensure(uploaders=[
-                {"key": "banners", "siteId": self.site, "name": "Banners"},
-                {"key": "avatars", "siteId": self.site, "revision": 7, "name": "Changed"}])
+                {"key": "banners", "name": "Banners"},
+                {"key": "avatars", "revision": 7, "name": "Changed"}])
         self.assertEqual(raised.exception.code, error_codes.UPLOADER_REVISION_CONFLICT)
         self.assertEqual(raised.exception.details, {"key": "avatars", "revision": 1})
         self.assertEqual([preset["name"] for preset in self.client.uploaders.iter()], ["Avatars"])
 
     def test_a_browser_upload_through_a_token_preset_arrives_once_per_token(self) -> None:
         preset = self.client.uploaders.ensure(uploaders=[{
-            "key": "avatars", "siteId": self.site, "name": "Avatars", "visibility": "public",
+            "key": "avatars", "name": "Avatars", "visibility": "public",
             "access": "token"}])["uploaders"][0]
         with self.assertRaises(CalmLensAPIError) as raised:
             self.client.receive_uploader_upload(preset["id"], b"\x89PNG", name="a.png", content_type="image/png")
@@ -1156,7 +1110,7 @@ class MockProjectConfigurationTests(unittest.TestCase):
 
     def test_a_browser_upload_joins_the_bundle_its_token_names(self) -> None:
         preset = self.client.uploaders.ensure(uploaders=[{
-            "key": "posts", "siteId": self.site, "name": "Posts", "visibility": "public",
+            "key": "posts", "name": "Posts", "visibility": "public",
             "access": "token"}])["uploaders"][0]
         bundle = self.client.assets.create(type="bundle", name="Post", author_id="user-7")
         token = self.client.upload_tokens.sign(uploader_id=preset["id"], parent_id=bundle["id"])["token"]
@@ -1181,7 +1135,7 @@ class MockProjectConfigurationTests(unittest.TestCase):
 
     def test_an_upload_token_lasting_over_an_hour_is_refused_with_the_longest_lifetime(self) -> None:
         preset = self.client.uploaders.ensure(uploaders=[{
-            "key": "avatars", "siteId": self.site, "name": "Avatars", "access": "token"}])["uploaders"][0]
+            "key": "avatars", "name": "Avatars", "access": "token"}])["uploaders"][0]
         token = self.client.upload_tokens.sign(uploader_id=preset["id"], expires_in=7200)["token"]
         with self.assertRaises(CalmLensAPIError) as raised:
             self.client.receive_uploader_upload(preset["id"], "hi", name="a.txt", upload_token=token)
@@ -1191,7 +1145,7 @@ class MockProjectConfigurationTests(unittest.TestCase):
 
     def test_a_browser_upload_follows_the_presets_rules(self) -> None:
         preset = self.client.uploaders.ensure(uploaders=[{
-            "key": "notes", "siteId": self.site, "name": "Notes", "access": "anyone", "dailyUploadLimit": 10, "maxSizeInBytes": 4,
+            "key": "notes", "name": "Notes", "access": "anyone", "dailyUploadLimit": 10, "maxSizeInBytes": 4,
             "allowedContentTypes": ["text/plain"]}])["uploaders"][0]
         with self.assertRaises(CalmLensAPIError) as raised:
             self.client.receive_uploader_upload(preset["id"], "too long", name="a.txt")
@@ -1208,7 +1162,7 @@ class MockProjectConfigurationTests(unittest.TestCase):
     def test_presets_page_oldest_first_unless_sorted(self) -> None:
         keys = ["first", "second", "third"]
         for key in keys:
-            self.client.uploaders.ensure(uploaders=[{"key": key, "siteId": self.site, "name": key}])
+            self.client.uploaders.ensure(uploaders=[{"key": key, "name": key}])
         self.assertEqual([preset["key"] for preset in self.client.uploaders.iter(page_size=1)], keys)
         newest = self.client.uploaders.list(sort="-createdAt", page_size=2)
         self.assertEqual([preset["key"] for preset in newest["items"]], ["third", "second"])

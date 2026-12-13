@@ -10,6 +10,7 @@ use CalmLens\CalmLensObject;
  * One of an exported author's comments, with its thread's key and URL.
  *
  * @property-read string $id
+ * @property-read string $threadNamespace
  * @property-read string $threadKey
  * @property-read null|string $threadUrl
  * @property-read null|string $parentId

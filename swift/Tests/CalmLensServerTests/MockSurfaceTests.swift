@@ -29,7 +29,7 @@ struct MockSurfaceTests {
       _ = try MockServerClient.signAssetUrl(apiKey: "key", CdnAssetLocation(assetId: "asset-1"), projectId: "project-1", now: 0)
     },
     "MockServerClient.signCommenterToken": {
-      _ = try MockServerClient.signCommenterToken(apiKey: "key", siteId: "site-1", user: CommenterUser(id: "user-1", name: "User"), now: 0)
+      _ = try MockServerClient.signCommenterToken(apiKey: "key", projectId: "project-1", user: CommenterUser(id: "user-1", name: "User"), now: 0)
     },
     "MockServerClient.signUploadToken": {
       _ = try MockServerClient.signUploadToken(apiKey: "key", uploaderId: "uploader-1", now: 0, nonce: "nonce")

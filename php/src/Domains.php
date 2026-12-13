@@ -18,10 +18,10 @@ final class Domains extends Resource
     protected const OPERATIONS = 'domains';
 
     /**
-     * One page of the project's custom domains, newest first, or only a site's with `siteId`. Pass
+     * One page of the project's custom domains, newest first. Pass
      * the page's `nextCursor` as `cursor` and a `pageSize` (1 to 100, 50 by default).
      *
-     * @param array{cursor?: string, pageSize?: int, siteId?: string} $params
+     * @param array{cursor?: string, pageSize?: int} $params
      * @param RequestOptions $requestOptions
      * @return Collection<CustomDomain>
      */
@@ -33,9 +33,9 @@ final class Domains extends Resource
     }
 
     /**
-     * Yields every custom domain of the project, or a site's with `siteId`, fetching pages as needed.
+     * Yields every custom domain of the project, fetching pages as needed.
      *
-     * @param array{cursor?: string, pageSize?: int, siteId?: string} $params
+     * @param array{cursor?: string, pageSize?: int} $params
      * @param RequestOptions $requestOptions
      * @return \Generator<int, CustomDomain>
      */
@@ -46,11 +46,11 @@ final class Domains extends Resource
 
     /**
      * Adds a custom domain from its `hostname` (a subdomain such as `images.example.com`), for the
-     * project as a whole or for one site with `siteId`. Set `cloudinaryPaths` to also serve
+     * project. Set `cloudinaryPaths` to also serve
      * Cloudinary-style delivery paths. The domain starts `pending-dns`: add its `verificationRecord`
      * and `dnsRecord` at your DNS provider.
      *
-     * @param array{hostname: string, siteId?: null|string, cloudinaryPaths?: bool} $params
+     * @param array{hostname: string, cloudinaryPaths?: bool} $params
      * @param RequestOptions $requestOptions
      * @return CustomDomain
      */
@@ -72,10 +72,9 @@ final class Domains extends Resource
     }
 
     /**
-     * Changes a custom domain's site or `cloudinaryPaths`; fields left out stay. `siteId: null`
-     * makes the domain the project's as a whole.
+     * Changes whether a custom domain serves Cloudinary-style paths.
      *
-     * @param array{domainId: string, siteId?: null|string, cloudinaryPaths?: bool} $params
+     * @param array{domainId: string, cloudinaryPaths?: bool} $params
      * @param RequestOptions $requestOptions
      * @return CustomDomain
      */

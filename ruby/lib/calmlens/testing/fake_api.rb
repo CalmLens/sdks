@@ -42,7 +42,6 @@ module CalmLens
     #   API's `firstSeenAt`) and the ID as `id`; strikes are counted when an author is read.
     # @!attribute hash_lists [Hash{String => Hash}] hash lists by ID.
     # @!attribute hash_list_entries [Hash{String => Hash}] hash list entries by ID.
-    # @!attribute sites [Hash{String => Hash}] sites by ID.
     # @!attribute domains [Hash{String => Hash}] custom domains by ID.
     # @!attribute comment_threads [Hash{String => Hash}] comment threads by ID, without their counts.
     # @!attribute comments [Hash{String => Hash}] comments by ID, with their `commenterId` and the
@@ -51,7 +50,7 @@ module CalmLens
     #   `sso:<user ID>` (an import's source author ID) or `email:<SHA-256 of the email>` (an import's
     #   author with only an email).
     State = Struct.new(:assets, :folders, :content, :events, :lenses, :uploads, :idempotency, :authors, :hash_lists,
-                       :hash_list_entries, :sites, :domains, :comment_threads, :comments, :commenters, keyword_init: true)
+                       :hash_list_entries, :platform_settings, :domains, :comment_threads, :comments, :commenters, keyword_init: true)
 
     # A stateful stand-in for the CalmLens API and CDN. It stores assets and folders, applies
     # filters and sorting, serves stored bytes, and answers errors with the API's codes, statuses,
@@ -101,25 +100,22 @@ module CalmLens
       AUTHOR_UPDATE_KEYS = %w[status statusUntil reason revision].freeze
       # The longest reason an author update takes (AUTHOR_STATUS_REASON_MAX_LENGTH).
       AUTHOR_REASON_MAX_LENGTH = 500
-      # The most sites a project has, and origins a site has (Site.ts).
-      SITES_MAX_PER_PROJECT = 50
       SITE_ORIGINS_MAX = 20
-      # An origin a site's pages load from (SITE_ORIGIN_SCHEMA): scheme, host and optional port, any
+      # An origin a project's pages load from (SITE_ORIGIN_SCHEMA): scheme, host and optional port, any
       # port of localhost or 127.0.0.1 (`:*`), or a native app's capacitor, ionic or tauri origin.
       SITE_ORIGIN_PATTERN = %r{\A(?:https?://(?:[a-z0-9.-]+(?::\d{1,5})?|(?:localhost|127\.0\.0\.1):\*)
                               |(?:capacitor|ionic|tauri)://[a-z0-9.-]+)\z}x
-      SITE_ID_PATTERN = /\Asite_[0-9A-Za-z]{20}\z/
       # The most custom domains a project has (CUSTOM_DOMAINS_MAX_PER_PROJECT), the fields a domain's
       # create and update bodies take, and its hostname: a subdomain ending in an alphabetic top-level
       # domain, of up to 253 characters (CustomDomain.ts).
       CUSTOM_DOMAINS_MAX_PER_PROJECT = 10
-      DOMAIN_CREATE_KEYS = %w[hostname siteId cloudinaryPaths].freeze
-      DOMAIN_UPDATE_KEYS = %w[siteId cloudinaryPaths].freeze
+      DOMAIN_CREATE_KEYS = %w[hostname cloudinaryPaths].freeze
+      DOMAIN_UPDATE_KEYS = %w[cloudinaryPaths].freeze
       DOMAIN_HOSTNAME_PATTERN = /\A(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.){2,}[a-z]{2,63}\z/
       DOMAIN_HOSTNAME_MAX_LENGTH = 253
       # What every domain's CNAME record points to (customDomainCnameTarget).
       DOMAIN_CNAME_TARGET = 'domains.calmlens.com'
-      # The longest site origin, page URL, thread title, thread key, import source ID, commenter
+      # The longest project origin, page URL, thread title, thread key, import source ID, commenter
       # name and comment body the API takes (Site.ts, Comments.ts).
       SITE_ORIGIN_MAX_LENGTH = 253
       HTTP_URL_MAX_LENGTH = 2048
@@ -138,18 +134,18 @@ module CalmLens
       COMMENT_IMPORT_CLOCK_SKEW_MS = 24 * 60 * 60 * 1000
       COMMENT_STATUSES = %w[published limited pending removed deleted].freeze
       COMMENT_PREMODERATIONS = %w[off new-commenters all].freeze
-      # How a site checks visitors are people (HumanCheck.ts); `invisible` when a new site leaves it out.
+      # How a project checks visitors are people (HumanCheck.ts); `invisible` when a new project leaves it out.
       HUMAN_CHECK_MODES = %w[off invisible always].freeze
       COMMENT_SORTS = %w[newest oldest top].freeze
       COMMENT_SETTING_BOOLEANS = %w[enabled reactions replyEmails avatarUploads attachments branding].freeze
       SITE_THEME_COLORS = %w[primary background surface].freeze
-      # A new site's comments settings (DEFAULT_COMMENT_SETTINGS).
+      # A new project's comments settings (DEFAULT_COMMENT_SETTINGS).
       DEFAULT_COMMENT_SETTINGS = {
         'enabled' => true, 'signIn' => { 'sso' => true, 'email' => true }.freeze, 'premoderation' => 'off',
         'newCommenterComments' => 3, 'sort' => 'newest', 'reactions' => true, 'replyEmails' => true, 'avatarUploads' => true,
         'attachments' => false, 'closeAfterDays' => nil, 'branding' => true
       }.freeze
-      # A new site's theme (DEFAULT_SITE_THEME).
+      # A new project's theme (DEFAULT_SITE_THEME).
       DEFAULT_SITE_THEME = {
         'colorScheme' => 'auto', 'primary' => nil, 'background' => nil, 'surface' => nil, 'radius' => nil,
         'fontFamily' => nil
@@ -303,7 +299,7 @@ module CalmLens
         @moderate = moderate
         @grants = grants
         @state = State.new(assets: {}, folders: {}, content: {}, events: [], lenses: {}, uploads: {}, idempotency: {},
-                           authors: {}, hash_lists: {}, hash_list_entries: {}, sites: {}, domains: {}, comment_threads: {},
+                           authors: {}, hash_lists: {}, hash_list_entries: {}, platform_settings: {}, domains: {}, comment_threads: {},
                            comments: {}, commenters: {})
         # Stored policies (the API's shape without `projectIds` and `preset.latestVersion`, plus their
         # reset `baseline`) and the one the project moderates with.
@@ -1015,7 +1011,6 @@ module CalmLens
                when 'folders' then folder(method, parts, json)
                when 'hash-lists' then hash_list(method, parts, query, json)
                when 'hash-list-entries' then remove_hash_list_entry(method, parts)
-               when 'sites' then site(method, parts, query, json)
                when 'domains' then domain(method, parts, json)
                when 'comment-threads' then comment_thread(method, parts, json)
                when 'comments' then comment(method, parts, json)
@@ -1039,8 +1034,13 @@ module CalmLens
         in ['POST', ['lenses']] then create_lens(json)
         in ['GET', ['folders']] then folder_page(query)
         in ['POST', ['folders']] then create_folder(json)
-        in [_, ['authors', *] | ['sites'] | ['domains']] then project_people(method, parts, query, json)
-        in ['GET', ['sites', String => site_id, 'assets' | 'authors' | 'uploaders' => list]] then site_list(site_id, list, query)
+        in [_, ['authors', *] | ['domains']] then project_people(method, parts, query, json)
+        in ['GET', ['platform-settings']] then deep_copy(platform_settings)
+        in ['PATCH', ['platform-settings']] then update_platform_settings(json)
+        in ['POST', ['picker-tokens']] then create_picker_token(json)
+        in ['POST', ['comment-imports']] then import_comments(@project_id, json)
+        in ['GET', ['comment-threads']] then list_comment_threads(@project_id, query)
+        in ['GET', ['comments']] then list_comments(@project_id, query)
         in ['GET', ['hash-lists']] then page(project_hash_lists, query, JSON.generate([@project_id]))
         in ['POST', ['hash-lists']] then create_hash_list(json)
         in ['GET', ['policy']] then show_policy(find_policy(ensure_policies))
@@ -1055,7 +1055,7 @@ module CalmLens
         end
       end
 
-      # A project's authors, sites and custom domains.
+      # A project's authors and custom domains.
       def project_people(method, parts, query, json)
         case [method, parts[2..]]
         in ['GET', ['authors']] then list_authors(query)
@@ -1067,24 +1067,9 @@ module CalmLens
         in ['PATCH', ['authors', String => author_id, 'profile']] then update_author_profile(author_id, json)
         # The mock keeps no comments sessions, so there is none to end.
         in ['DELETE', ['authors', String => author_id, 'sessions']] then find_author(author_id) && {}
-        in ['GET', ['sites']] then list_sites(query)
-        in ['POST', ['sites']] then create_site(json)
         in ['GET', ['domains']] then list_domains(query)
         in ['POST', ['domains']] then create_domain(json)
         else route_not_found!(method, parts)
-        end
-      end
-
-      # `GET /projects/:projectId/sites/:siteId/{assets,authors,uploaders}`: the project's list,
-      # kept to the site. The site's lists take no `siteId` of their own.
-      def site_list(site_id, list, query)
-        invalid!('validation/unknown-field', '', query, key: 'siteId') if query.key?('siteId')
-        find_site(site_id)
-        scoped = query.merge('siteId' => site_id)
-        case list
-        when 'assets' then list(scoped)
-        when 'authors' then list_authors(scoped)
-        else uploader_page(scoped)
         end
       end
 
@@ -1470,20 +1455,18 @@ module CalmLens
         end
         # Like the API: the query schema is checked before the filter.
         page_query(query)
-        site_id, uploader_id = query.values_at('siteId', 'uploaderId')
-        find_site(site_id) if site_id
+        uploader_id = query['uploaderId']
         listed = project_assets.select do |item|
-          !item['trashedAt'] == !trashed && !item['replacedByAssetId'] && from_site_and_uploader?(item, query) &&
+          !item['trashedAt'] == !trashed && !item['replacedByAssetId'] && from_uploader?(item, query) &&
             (!trashed || @grants.empty? || permits?('assets:trash', item['folderId']))
         end
-        scope = JSON.generate([@project_id, query['filter'], trashed, site_id, uploader_id])
+        scope = JSON.generate([@project_id, query['filter'], trashed, uploader_id])
         page(RSQL.filter(listed, query['filter']), query, scope)
       end
 
-      # Whether an asset came from the query's `siteId` and through its `uploaderId`, when it names them.
-      def from_site_and_uploader?(item, query)
-        site_id, uploader_id = query.values_at('siteId', 'uploaderId')
-        (site_id.nil? || item['siteId'] == site_id) && (uploader_id.nil? || item['uploaderId'] == uploader_id)
+      # Whether an asset came from the query's `projectId` and through its `uploaderId`, when it names them.
+      def from_uploader?(item, query)
+        !query['uploaderId'] || item['uploaderId'] == query['uploaderId']
       end
 
       # Like the API: one keyset page of a parent's child folders, optionally matching `search`, by
@@ -1643,13 +1626,10 @@ module CalmLens
         end
       end
 
-      # A page of the project's uploaders, oldest first unless `sort` says otherwise, kept to one
-      # site's with `siteId`.
+      # The project's uploaders, oldest first unless `sort` says otherwise.
       def uploader_page(query)
-        site_id = query['siteId']
-        find_site(site_id) if site_id
-        items = @uploaders.values.select { |item| site_id.nil? || item['siteId'] == site_id }
-        page(items, query, JSON.generate(['uploaders', @project_id, site_id]),
+        items = @uploaders.values
+        page(items, query, JSON.generate(['uploaders', @project_id]),
              default: { 'field' => 'createdAt', 'direction' => 'asc' })
       end
 
@@ -1671,8 +1651,6 @@ module CalmLens
           values = uploader_values(definition)
           limited = ![nil, 0].include?(values['dailyUploadLimit'])
           fail!(ErrorCodes::UPLOADER_DAILY_LIMIT_REQUIRED) if values['access'] == 'anyone' && !limited
-          # Like the API, an uploader belongs to one of the project's sites.
-          fail!(ErrorCodes::UPLOADER_INVALID_SITE) unless @state.sites.dig(values['siteId'], 'projectId') == @project_id
 
           [existing, values]
         end
@@ -1683,7 +1661,7 @@ module CalmLens
       def uploader_values(definition)
         given = ->(field, default = nil) { definition[field].nil? ? default : definition[field] }
         list = ->(field) { definition[field].is_a?(Array) && !definition[field].empty? ? definition[field].uniq : nil }
-        { 'key' => definition['key'], 'siteId' => definition['siteId'], 'name' => definition['name'],
+        { 'key' => definition['key'], 'name' => definition['name'],
           'access' => given.call('access', 'token'),
           'enabled' => given.call('enabled', true), 'allowedContentTypes' => list.call('allowedContentTypes'),
           'maxSizeInBytes' => given.call('maxSizeInBytes'), 'folderId' => given.call('folderId'),
@@ -1734,14 +1712,12 @@ module CalmLens
         fail!(ErrorCodes::PROJECT_SETTINGS_REVISION_CONFLICT)
       end
 
-      # Like the API's schema: an uploader's `key` is 1 or more characters, it names a `siteId` and
+      # Like the API's schema: an uploader's `key` is 1 or more characters, it names a `projectId` and
       # its `name` isn't empty.
       def check_uploader_names(definition, index)
         key = MockValidation.at(definition, 'key')
         invalid!('validation/invalid-type', "uploaders.#{index}.key", key) unless key.is_a?(String)
         invalid!('validation/too-small', "uploaders.#{index}.key", key) if key.empty?
-        site_id = MockValidation.at(definition, 'siteId')
-        invalid!('validation/invalid-type', "uploaders.#{index}.siteId", site_id) unless site_id.is_a?(String)
         check_sane_name("uploaders.#{index}.name", MockValidation.at(definition, 'name'))
       end
 
@@ -1831,7 +1807,7 @@ module CalmLens
         normalized = text.downcase
         tokens = normalized.split(/\s+/).uniq.first(MAX_SEARCH_TOKENS)
         items = project_assets.filter_map do |item|
-          next unless from_site_and_uploader?(item, query)
+          next unless from_uploader?(item, query)
 
           # An undecided asset's decision is searched as `pending`, as the API does.
           values = SEARCH_FIELDS.to_h do |field, path|
@@ -1935,7 +1911,7 @@ module CalmLens
         context = options['context'].is_a?(Hash) ? select_context(options['context'].fetch('items', [])) : nil
         # Fields the API returns as null when they are not set.
         asset = { 'id' => @create_id.call('asset'), 'projectId' => @project_id, 'parentId' => options['parentId'], 'parentPages' => [],
-                  'folderId' => options['folderId'], 'siteId' => options['siteId'], 'uploaderId' => options['uploaderId'],
+                  'folderId' => options['folderId'], 'uploaderId' => options['uploaderId'],
                   'trashedAt' => nil, 'versionExternalId' => version_external_id, 'previousAssetId' => nil,
                   'replacedByAssetId' => nil, 'createdAt' => now, 'updatedAt' => now, 'name' => options['name'],
                   'externalId' => external_id, 'externalUrl' => url || options['externalUrl'],
@@ -2116,14 +2092,13 @@ module CalmLens
         touch(item)
       end
 
-      # An API-key upload through an uploader, as the API applies it: the uploader gives the site,
-      # folder (else the one the upload names, else the site's default) and visibility, which the
+      # An API-key upload through an uploader, as the API applies it: the uploader gives the
+      # folder (else the one the upload names, else the project's default) and visibility, which the
       # upload can't change, and the processing options unless the upload sets its own, and refuses
       # types and sizes it doesn't accept. A server upload without one may name one of the
-      # project's sites.
+      # project's projects.
       def apply_uploader(fields, data = nil)
         unless fields['uploaderId']
-          find_site(fields['siteId']) if fields['siteId']
           return fields
         end
 
@@ -2134,8 +2109,8 @@ module CalmLens
         check_uploader_limits(uploader, fields, data)
         retain = fields.dig('processingOptions', 'retainContent')
         retain = uploader.dig('processingOptions', 'retainContent') if retain.nil?
-        default_folder = @state.sites.dig(uploader['siteId'], 'defaultFolderId')
-        fields.merge('siteId' => uploader['siteId'], 'folderId' => uploader['folderId'] || fields['folderId'] || default_folder,
+        default_folder = platform_settings['defaultFolderId']
+        fields.merge('folderId' => uploader['folderId'] || fields['folderId'] || default_folder,
                      'visibility' => uploader['visibility'],
                      'processingOptions' => (fields['processingOptions'] || deep_copy(uploader['processingOptions']) || {}).merge(
                        'retainContent' => retain
@@ -2143,9 +2118,6 @@ module CalmLens
       end
 
       def check_uploader_fields(uploader, fields)
-        if fields['siteId'] && fields['siteId'] != uploader['siteId']
-          fail!(ErrorCodes::UPLOADER_FIELD_NOT_ALLOWED, details: { 'field' => 'siteId' })
-        end
         if uploader['folderId'] && fields['folderId'] && fields['folderId'] != uploader['folderId']
           fail!(ErrorCodes::UPLOADER_FIELD_NOT_ALLOWED, details: { 'field' => 'folderId' })
         end
@@ -3138,7 +3110,7 @@ module CalmLens
 
         published = @state.comments.each_value.count { |comment| comment['commenterId'] == author_id && visible_comment?(comment) }
         subject = commenter['subject']
-        { 'siteId' => commenter['siteId'], 'externalId' => subject.start_with?('sso:') ? subject.delete_prefix('sso:') : nil,
+        { 'projectId' => commenter['projectId'], 'externalId' => subject.start_with?('sso:') ? subject.delete_prefix('sso:') : nil,
           'name' => commenter['name'], 'avatar' => nil, 'email' => commenter['email'],
           'replyEmails' => commenter['replyEmails'], 'publishedComments' => published, 'createdAt' => commenter['createdAt'] }
       end
@@ -3152,7 +3124,7 @@ module CalmLens
         { 'author' => author,
           'comments' => comments.map do |comment|
             thread = @state.comment_threads[comment['threadId']]
-            { 'id' => comment['id'], 'threadKey' => thread ? thread['key'] : '', 'threadUrl' => thread&.fetch('url'),
+            { 'id' => comment['id'], 'threadNamespace' => thread ? thread['namespace'] : 'default', 'threadKey' => thread ? thread['key'] : '', 'threadUrl' => thread&.fetch('url'),
               'parentId' => comment['parentId'], 'body' => comment['body'], 'attachments' => [],
               'status' => comment['status'], 'createdAt' => comment['createdAt'], 'editedAt' => comment['editedAt'] }
           end,
@@ -3176,31 +3148,20 @@ module CalmLens
       end
 
       # `GET /projects/:projectId/authors`: most recently seen first unless `sort` says otherwise,
-      # filtered by stored `status`. With `siteId`, only authors with uploads or a profile on the site, each with
-      # its `site` counts: like the API, those counts order the page, while each author's status and
-      # strikes stay project-wide.
+      # filtered by stored `status`.
       def list_authors(query)
         status = query['status']
         invalid!('validation/invalid-value', 'status', status) unless status.nil? || AUTHOR_STATUSES.include?(status)
-        site_id = query['siteId']
-        find_site(site_id) if site_id
         external_id, email = author_filters(query)
         count_strikes
-        activity = site_id ? site_author_activity(site_id) : {}
         items = @state.authors.values.select do |stored|
           (status.nil? || stored['status'] == status) && author_matches?(stored['authorId'], external_id, email)
         end
-        if site_id
-          items = items.filter_map do |stored|
-            site = activity[stored['authorId']]
-            site && stored.merge('strikes' => site['strikes'], 'createdAt' => site['firstSeenAt'], 'lastSeenAt' => site['lastSeenAt'])
-          end
-        end
-        result = page(items, query, "authors:#{@project_id}:#{status}:#{site_id}:#{external_id}:#{email}",
+        result = page(items, query, "authors:#{@project_id}:#{status}:#{external_id}:#{email}",
                       fields: %w[lastSeenAt createdAt strikes id], default: { 'field' => 'lastSeenAt', 'direction' => 'desc' })
         result.merge('items' => result['items'].map do |row|
           shown = show_author(@state.authors[row['authorId']], counted: true)
-          site_id ? shown.merge('site' => activity[row['authorId']]) : shown
+          shown
         end)
       end
 
@@ -3244,35 +3205,6 @@ module CalmLens
         show_author(stored)
       end
 
-      # Each author's uploads on a site, counted from the project's uploads since the author's record
-      # began: `siteId`, `strikes` (decided blocked or purged), `firstSeenAt` and `lastSeenAt`. A
-      # reader of the site is seen there from their first sign-in or import, as AuthorModel.ensure
-      # records it.
-      def site_author_activity(site_id)
-        activity = upload_author_activity(site_id)
-        @state.commenters.each_value do |commenter|
-          next unless commenter['siteId'] == site_id && @state.authors.key?(commenter['id'])
-
-          seen_at = commenter['createdAt']
-          site = activity[commenter['id']] ||= { 'siteId' => site_id, 'strikes' => 0, 'firstSeenAt' => seen_at, 'lastSeenAt' => seen_at }
-          site['firstSeenAt'] = [site['firstSeenAt'], seen_at].min
-          site['lastSeenAt'] = [site['lastSeenAt'], seen_at].max
-        end
-        activity
-      end
-
-      def upload_author_activity(site_id)
-        project_assets.each_with_object({}) do |item, activity|
-          stored = item['authorId'] && @state.authors[item['authorId']]
-          next unless stored && item['parentId'].nil? && item['siteId'] == site_id && item['createdAt'] >= stored['createdAt']
-
-          site = activity[stored['authorId']] ||=
-            { 'siteId' => site_id, 'strikes' => 0, 'firstSeenAt' => item['createdAt'], 'lastSeenAt' => item['createdAt'] }
-          site['firstSeenAt'] = [site['firstSeenAt'], item['createdAt']].min
-          site['lastSeenAt'] = [site['lastSeenAt'], item['createdAt']].max
-          site['strikes'] += 1 if %w[blocked purged].include?(item.dig('classification', 'moderation', 'decision'))
-        end
-      end
 
       def author(method, author_id, json)
         case method
@@ -3346,13 +3278,12 @@ module CalmLens
                               { 'key' => 'strikes', 'value' => stored['strikes'] }])
       end
 
-      # Sites and comments, like CommentModel.ts. Sites, threads, comments and commenters live in
+      # Projects and comments, like CommentModel.ts. Projects, threads, comments and commenters live in
       # memory; comments come only from imports, as the mock has no comments widget. Counts
       # (`commentCount`, `replyCount`, `publishedComments`) are counted when read: a comment counts
       # when readers can see it (`published` or `limited`). Imports ignore `classify`, keep each
       # line's status and record no likes.
 
-      def find_site(site_id) = @state.sites[site_id] || fail!(ErrorCodes::SITE_NOT_FOUND)
       def find_comment_thread(thread_id) = @state.comment_threads[thread_id] || fail!(ErrorCodes::COMMENT_THREAD_NOT_FOUND)
       def find_comment(comment_id) = @state.comments[comment_id] || fail!(ErrorCodes::COMMENT_NOT_FOUND)
 
@@ -3394,13 +3325,6 @@ module CalmLens
 
       def js_length(text) = text.encode(Encoding::UTF_16LE).bytesize / 2
 
-      # A site's name: a medium saneStringField with text other than whitespace.
-      def check_site_name(name)
-        check_sane_name('name', name)
-        name.strip
-      end
-
-      # A site's origins: up to SITE_ORIGINS_MAX, each trimmed and lowercased, a scheme and host with no path.
       def check_site_origins(origins)
         invalid!('validation/invalid-type', 'origins', origins) unless origins.is_a?(Array)
         checked = origins.each_with_index.map do |origin, index|
@@ -3492,38 +3416,17 @@ module CalmLens
         invalid!('validation/unknown-field', '', {}, key: unknown) if unknown
       end
 
-      # `GET /projects/:projectId/sites`: newest first.
-      def list_sites(query)
-        check_list_query(query)
-        page(@state.sites.values.select { |site| site['projectId'] == @project_id }, query, "sites:#{@project_id}")
-      end
-
-      # `POST /projects/:projectId/sites`: the 51st site is `site/limit-reached`.
-      def create_site(json)
-        invalid!('validation/invalid-type', '', json) unless json.is_a?(Hash)
-        reject_unknown_keys(json, '', %w[name origins defaultFolderId humanCheck nativeApps comments theme])
-        name = check_site_name(MockValidation.at(json, 'name'))
-        origins = check_site_origins(MockValidation.at(json, 'origins'))
-        comments = check_comment_settings(json, 'comments')
-        theme = check_site_theme(json, 'theme')
-        check_enum(json['humanCheck'], 'humanCheck', HUMAN_CHECK_MODES) if json.key?('humanCheck')
-        check_native_apps(json)
-        fail!(ErrorCodes::SITE_LIMIT_REACHED) if @state.sites.values.count do |site|
-          site['projectId'] == @project_id
-        end >= SITES_MAX_PER_PROJECT
-        default_folder = site_folder_id(json['defaultFolderId'])
+      def platform_settings
         now = @now.call
-        site = { 'id' => @create_id.call('site'), 'projectId' => @project_id, 'name' => name, 'origins' => origins,
-                 'defaultFolderId' => default_folder, 'humanCheck' => json.fetch('humanCheck', 'invisible'),
-                 'nativeApps' => json.fetch('nativeApps', false),
-                 'comments' => resolve_comment_settings(comments),
-                 'theme' => DEFAULT_SITE_THEME.merge(theme || {}),
+        @state.platform_settings[@project_id] ||= {
+                 'projectId' => @project_id, 'origins' => [],
+                 'defaultFolderId' => nil, 'humanCheck' => 'invisible',
+                 'nativeApps' => false, 'comments' => resolve_comment_settings({}),
+                 'theme' => DEFAULT_SITE_THEME.dup,
                  # The mock makes no avatar or attachment uploader: its readers never have pictures or attachments.
                  'avatarUploaderId' => nil,
                  'attachmentUploaderId' => nil,
                  'createdAt' => now, 'updatedAt' => now, 'revision' => 1 }
-        @state.sites[site['id']] = site
-        respond(201, deep_copy(site))
       end
 
       def check_native_apps(json)
@@ -3533,24 +3436,10 @@ module CalmLens
         invalid!('validation/invalid-type', 'nativeApps', native_apps) unless [true, false].include?(native_apps)
       end
 
-      def site(method, parts, query, json)
-        site_id = parts[1]
-        case [method, parts[2..]]
-        in ['GET', []] then find_site(site_id)
-        in ['PATCH', []] then update_site(site_id, json)
-        in ['DELETE', []] then delete_site(site_id)
-        in ['POST', ['picker-tokens']] then create_picker_token(site_id, json)
-        in ['POST', ['comment-imports']] then import_comments(site_id, json)
-        in ['GET', ['comment-threads']] then list_comment_threads(site_id, query)
-        in ['GET', ['comments']] then list_comments(site_id, query)
-        else route_not_found!(method, parts)
-        end
-      end
-
-      # `POST /sites/:siteId/picker-tokens`, as PickerApi.ts checks it: the lifetime (an hour at most,
+      # `POST /projects/:projectId/picker-tokens`, as PickerApi.ts checks it: the lifetime (an hour at most,
       # 10 minutes by default), a folder of the project and MIME types. The token is the mock's own:
       # it names nothing, and nothing serves the picker's list from it.
-      def create_picker_token(site_id, json)
+      def create_picker_token(json)
         invalid!('validation/invalid-type', '', json) unless json.is_a?(Hash)
         reject_unknown_keys(json, '', %w[expiresInSeconds folderId accept])
         ttl = DEFAULT_PICKER_TOKEN_EXPIRES_IN
@@ -3566,7 +3455,6 @@ module CalmLens
           invalid!('validation/too-big', 'accept', accept) if js_length(accept) > MAX_PICKER_ACCEPT_LENGTH
           invalid!('validation/invalid-format', 'accept', accept) unless picker_accept?(accept)
         end
-        find_site(site_id)
         check_folder(folder_id) if folder_id
         respond(201, { 'token' => "clpt_mock.#{SecureRandom.hex(16)}", 'expiresAt' => @now.call + (ttl * 1000) })
       end
@@ -3578,13 +3466,10 @@ module CalmLens
         types.size.between?(1, MAX_PICKER_ACCEPT_TYPES) && types.all? { _1.match?(PICKER_MIME_PATTERN) }
       end
 
-      # `PATCH /sites/:siteId`: a `revision` other than the site's is `site/changed`; `comments`
-      # and `theme` change only the values they hold, `signIn` included.
-      def update_site(site_id, json)
+      def update_platform_settings(json)
         invalid!('validation/invalid-type', '', json) unless json.is_a?(Hash)
-        reject_unknown_keys(json, '', %w[name origins defaultFolderId humanCheck nativeApps comments theme
+        reject_unknown_keys(json, '', %w[origins defaultFolderId humanCheck nativeApps comments theme
                                          revision])
-        name = json.key?('name') ? check_site_name(json['name']) : nil
         origins = json.key?('origins') ? check_site_origins(json['origins']) : nil
         comments = check_comment_settings(json, 'comments')
         theme = check_site_theme(json, 'theme')
@@ -3592,10 +3477,9 @@ module CalmLens
         check_native_apps(json)
         revision = json['revision']
         invalid!('validation/invalid-type', 'revision', revision) if json.key?('revision') && !whole_number?(revision)
-        site = find_site(site_id)
-        fail!(ErrorCodes::SITE_CHANGED) if json.key?('revision') && revision != site['revision']
+        site = platform_settings
+        fail!(ErrorCodes::PROJECT_PLATFORM_SETTINGS_CHANGED) if json.key?('revision') && revision != site['revision']
         site['defaultFolderId'] = site_folder_id(json['defaultFolderId']) if json.key?('defaultFolderId')
-        site['name'] = name if name
         site['origins'] = origins if origins
         site['humanCheck'] = json['humanCheck'] if json.key?('humanCheck')
         site['nativeApps'] = json['nativeApps'] if json.key?('nativeApps')
@@ -3604,7 +3488,7 @@ module CalmLens
                     'revision' => site['revision'] + 1)
       end
 
-      # A site's default folder: nil (the project's root) or one of the project's folders.
+      # A project's default folder: nil (the project's root) or one of the project's folders.
       def site_folder_id(folder_id)
         return nil if folder_id.nil?
 
@@ -3612,16 +3496,6 @@ module CalmLens
         check_folder(folder_id)['id']
       end
 
-      # `DELETE /sites/:siteId`: its threads, comments and readers' profiles go with it; their author
-      # records stay.
-      def delete_site(site_id)
-        find_site(site_id)
-        @state.sites.delete(site_id)
-        [@state.comment_threads, @state.comments, @state.commenters].each do |records|
-          records.delete_if { |_, record| record['siteId'] == site_id }
-        end
-        {}
-      end
 
       # Custom domains, like CustomDomains.ts. They live in memory; the mock has no edge provider, so
       # a new domain waits for its DNS record (`pending-dns`) and stays there.
@@ -3640,41 +3514,28 @@ module CalmLens
         normalized
       end
 
-      # A body's `siteId`: a site ID, or nil for the project as a whole.
-      def check_domain_site_id(site_id)
-        return site_id if site_id.nil?
-
-        invalid!('validation/invalid-type', 'siteId', site_id) unless site_id.is_a?(String)
-        invalid!('validation/invalid-format', 'siteId', site_id) unless site_id.match?(SITE_ID_PATTERN)
-        site_id
-      end
-
       def check_domain_cloudinary_paths(json)
         value = json['cloudinaryPaths']
         invalid!('validation/invalid-type', 'cloudinaryPaths', value) if json.key?('cloudinaryPaths') && !boolean?(value)
         value
       end
 
-      # `GET /projects/:projectId/domains`: newest first, or only a site's with `siteId`.
+      # `GET /projects/:projectId/domains`: newest first.
       def list_domains(query)
-        check_list_query(query, %w[siteId])
-        site_id = query['siteId']
-        invalid!('validation/invalid-format', 'siteId', site_id) if site_id && !site_id.match?(SITE_ID_PATTERN)
+        check_list_query(query)
         domains = @state.domains.values.select do |domain|
-          domain['projectId'] == @project_id && (site_id.nil? || domain['siteId'] == site_id)
+          domain['projectId'] == @project_id
         end
-        page(domains, query, "domains:#{@project_id}:#{site_id}")
+        page(domains, query, "domains:#{@project_id}")
       end
 
-      # `POST /projects/:projectId/domains`: the site must be the project's, the 11th domain is
+      # `POST /projects/:projectId/domains`: the 11th domain is
       # `custom-domain/limit-reached` and a hostname already added is `custom-domain/hostname-taken`.
       def create_domain(json)
         invalid!('validation/invalid-type', '', json) unless json.is_a?(Hash)
         reject_unknown_keys(json, '', DOMAIN_CREATE_KEYS)
         hostname = check_domain_hostname(MockValidation.at(json, 'hostname'))
-        site_id = check_domain_site_id(json['siteId'])
         cloudinary_paths = check_domain_cloudinary_paths(json)
-        find_site(site_id) if site_id
         if @state.domains.values.count { |domain| domain['projectId'] == @project_id } >= CUSTOM_DOMAINS_MAX_PER_PROJECT
           fail!(ErrorCodes::CUSTOM_DOMAIN_LIMIT_REACHED, details: { 'limit' => CUSTOM_DOMAINS_MAX_PER_PROJECT })
         end
@@ -3683,7 +3544,7 @@ module CalmLens
         end
         now = @now.call
         domain_id = @create_id.call('dom')
-        domain = { 'id' => domain_id, 'projectId' => @project_id, 'siteId' => site_id, 'hostname' => hostname,
+        domain = { 'id' => domain_id, 'projectId' => @project_id, 'hostname' => hostname,
                    'status' => 'pending-dns',
                    'verificationRecord' => { 'type' => 'TXT', 'name' => "_calmlens-verification.#{hostname}",
                                              'value' => "calmlens-verification=#{domain_id}" },
@@ -3704,15 +3565,12 @@ module CalmLens
         end
       end
 
-      # `PATCH /domains/:domainId`: changes only what the body holds; `siteId: null` clears it.
+      # `PATCH /domains/:domainId`: changes only what the body holds; `projectId: null` clears it.
       def update_domain(domain_id, json)
         invalid!('validation/invalid-type', '', json) unless json.is_a?(Hash)
         reject_unknown_keys(json, '', DOMAIN_UPDATE_KEYS)
-        site_id = check_domain_site_id(json['siteId'])
         cloudinary_paths = check_domain_cloudinary_paths(json)
         domain = find_domain(domain_id)
-        find_site(site_id) if site_id
-        domain['siteId'] = site_id if json.key?('siteId')
         domain['cloudinaryPaths'] = cloudinary_paths if json.key?('cloudinaryPaths')
         domain['updatedAt'] = @now.call
         domain
@@ -3778,8 +3636,8 @@ module CalmLens
 
       def check_import_thread(value, path)
         thread = check_object(value, path)
-        reject_unknown_keys(thread, path, %w[key url title])
-        { 'key' => check_text(MockValidation.at(thread, 'key'), "#{path}.key", 1, THREAD_KEY_MAX_LENGTH),
+        reject_unknown_keys(thread, path, %w[key url title namespace])
+        { 'namespace' => check_text(thread.fetch('namespace', 'default'), "#{path}.namespace", 1, 64), 'key' => check_text(MockValidation.at(thread, 'key'), "#{path}.key", 1, THREAD_KEY_MAX_LENGTH),
           'url' => check_http_url(thread['url'], "#{path}.url"), 'title' => check_thread_title(thread['title'], "#{path}.title") }
       end
 
@@ -3798,37 +3656,36 @@ module CalmLens
         { 'id' => id, 'name' => name, 'email' => email }
       end
 
-      # `POST /sites/:siteId/comment-imports`, line by line in order, like CommentServerApi.ts: a line
+      # `POST /projects/:projectId/comment-imports`, line by line in order, like CommentServerApi.ts: a line
       # imported before is skipped, or with `update` corrected (importedCommentChange); a line with no
       # text is a deleted placeholder; otherwise its thread is found by key (or created), and a reply
       # whose parent isn't imported in that thread fails with `comment/parent-not-found`. Each source
-      # author is a reader of the site for their ID, as if they had signed in with it, and so an author.
-      def import_comments(site_id, json)
+      # author is a reader of the project for their ID, as if they had signed in with it, and so an author.
+      def import_comments(project_id, json)
         invalid!('validation/invalid-type', '', json) unless json.is_a?(Hash)
         reject_unknown_keys(json, '', %w[comments classify update])
         lines = check_import_lines(MockValidation.at(json, 'comments'), @now.call)
         %w[classify update].each do |flag|
           invalid!('validation/invalid-type', flag, json[flag]) if json.key?(flag) && !boolean?(json[flag])
         end
-        find_site(site_id)
         result = { 'imported' => 0, 'updated' => 0, 'skipped' => 0, 'failed' => [] }
         seen = Set.new
         lines.each do |line|
           first = seen.add?(line['id'])
-          existing = imported_comment(site_id, line['id'])
+          existing = imported_comment(project_id, line['id'])
           if existing
             changed = json['update'] == true && first && update_imported_comment(existing, line)
             result[changed ? 'updated' : 'skipped'] += 1
             next
           end
 
-          thread = import_thread(site_id, line['thread'], line['createdAt'])
-          parent = line['parentId'] && imported_comment(site_id, line['parentId'])
+          thread = import_thread(project_id, line['thread'], line['createdAt'])
+          parent = line['parentId'] && imported_comment(project_id, line['parentId'])
           if line['parentId'] && parent&.fetch('threadId') != thread['id']
             result['failed'] << { 'id' => line['id'], 'code' => ErrorCodes::COMMENT_PARENT_NOT_FOUND }
             next
           end
-          import_comment(site_id, line, thread, parent)
+          import_comment(project_id, line, thread, parent)
           result['imported'] += 1
         end
         result
@@ -3852,10 +3709,10 @@ module CalmLens
         comment.merge!('status' => status, 'body' => text, 'updatedAt' => @now.call)
       end
 
-      def import_comment(site_id, line, thread, parent)
-        commenter = import_commenter(site_id, line['author'], line['createdAt'])
+      def import_comment(project_id, line, thread, parent)
+        commenter = import_commenter(project_id, line['author'], line['createdAt'])
         deleted = line['status'] == 'deleted'
-        comment = { 'id' => @create_id.call('cmt'), 'siteId' => site_id, 'threadId' => thread['id'],
+        comment = { 'id' => @create_id.call('cmt'), 'projectId' => project_id, 'threadId' => thread['id'],
                     'parentId' => parent&.fetch('id'), 'depth' => parent ? parent['depth'] + 1 : 0,
                     'commenterId' => commenter['id'], 'body' => deleted ? '' : line['body'], 'status' => line['status'],
                     'removedBy' => line['status'] == 'removed' ? 'moderator' : nil, 'featured' => false, 'likes' => 0,
@@ -3865,16 +3722,16 @@ module CalmLens
         thread['lastCommentAt'] = [thread['lastCommentAt'] || 0, comment['createdAt']].max if visible_comment?(comment)
       end
 
-      def imported_comment(site_id, import_id)
-        @state.comments.each_value.find { |comment| comment['siteId'] == site_id && comment['importId'] == import_id }
+      def imported_comment(project_id, import_id)
+        @state.comments.each_value.find { |comment| comment['projectId'] == project_id && comment['importId'] == import_id }
       end
 
-      # The site's thread for `key`, created at `created_at` on first use; a line's URL and title,
+      # The project's thread for `key`, created at `created_at` on first use; a line's URL and title,
       # when it has them, replace the thread's.
-      def import_thread(site_id, line_thread, created_at)
-        thread = @state.comment_threads.each_value.find { |item| item['siteId'] == site_id && item['key'] == line_thread['key'] }
+      def import_thread(project_id, line_thread, created_at)
+        thread = @state.comment_threads.each_value.find { |item| item['projectId'] == project_id && item['namespace'] == line_thread['namespace'] && item['key'] == line_thread['key'] }
         unless thread
-          thread = { 'id' => @create_id.call('cthr'), 'projectId' => @project_id, 'siteId' => site_id, 'key' => line_thread['key'],
+          thread = { 'id' => @create_id.call('cthr'), 'projectId' => @project_id, 'namespace' => line_thread['namespace'], 'key' => line_thread['key'],
                      'url' => nil, 'title' => nil, 'status' => 'open', 'premoderation' => nil, 'createdAt' => created_at,
                      'lastCommentAt' => nil, 'revision' => 1 }
           @state.comment_threads[thread['id']] = thread
@@ -3884,20 +3741,20 @@ module CalmLens
         thread
       end
 
-      # The site's commenter for an imported author, by `sso:<author ID>`, or
+      # The project's commenter for an imported author, by `sso:<author ID>`, or
       # `email:<lowercase hex SHA-256 of the email>` for an author with no ID: created on first use,
       # else their name is replaced, their email when the line has one, and `lastSeenAt` rises.
-      def import_commenter(site_id, author, seen_at)
+      def import_commenter(project_id, author, seen_at)
         subject = author['id'] ? "sso:#{author['id']}" : "email:#{Digest::SHA256.hexdigest(author['email'])}"
         name = author['name'].empty? ? 'Reader' : author['name']
-        existing = @state.commenters.each_value.find { |item| item['siteId'] == site_id && item['subject'] == subject }
+        existing = @state.commenters.each_value.find { |item| item['projectId'] == project_id && item['subject'] == subject }
         if existing
           existing.merge!('name' => name, 'lastSeenAt' => [existing['lastSeenAt'], seen_at].max)
           existing['email'] = author['email'] if author['email']
           return existing
         end
 
-        commenter = { 'id' => @create_id.call('cmtr'), 'siteId' => site_id, 'subject' => subject, 'name' => name,
+        commenter = { 'id' => @create_id.call('cmtr'), 'projectId' => project_id, 'subject' => subject, 'name' => name,
                       'avatar' => nil, 'email' => author['email'], 'replyEmails' => true,
                       'createdAt' => seen_at, 'lastSeenAt' => seen_at }
         @state.commenters[commenter['id']] = commenter
@@ -3912,18 +3769,17 @@ module CalmLens
         thread.merge('commentCount' => count)
       end
 
-      # `GET /sites/:siteId/comment-threads`: newest first, by `status` and `key`.
-      def list_comment_threads(site_id, query)
-        check_list_query(query, %w[status key])
+      # `GET /projects/:projectId/comment-threads`: newest first, by `status` and `key`.
+      def list_comment_threads(project_id, query)
+        check_list_query(query, %w[status key namespace])
         status = query['status']
         invalid!('validation/invalid-value', 'status', status) unless status.nil? || %w[open closed].include?(status)
         key = query['key']&.strip
         invalid!('validation/too-small', 'key', key) if key && key.empty?
-        find_site(site_id)
         threads = @state.comment_threads.values.select do |thread|
-          thread['siteId'] == site_id && (status.nil? || thread['status'] == status) && (key.nil? || thread['key'] == key)
+          thread['projectId'] == project_id && (!query['namespace'] || query['namespace'] == thread['namespace']) && (status.nil? || thread['status'] == status) && (key.nil? || thread['key'] == key)
         end
-        result = page(threads, query, "comment-threads:#{site_id}:#{status}:#{key}")
+        result = page(threads, query, "comment-threads:#{project_id}:#{query['namespace']}:#{status}:#{key}")
         result.merge('items' => result['items'].map { |thread| show_comment_thread(thread) })
       end
 
@@ -3954,7 +3810,7 @@ module CalmLens
       def show_comment(comment)
         commenter = @state.commenters[comment['commenterId']]
         replies = @state.comments.each_value.count { |reply| reply['parentId'] == comment['id'] && visible_comment?(reply) }
-        { 'id' => comment['id'], 'siteId' => comment['siteId'], 'threadId' => comment['threadId'],
+        { 'id' => comment['id'], 'projectId' => comment['projectId'], 'threadId' => comment['threadId'],
           'parentId' => comment['parentId'], 'depth' => comment['depth'],
           'author' => { 'id' => comment['commenterId'], 'name' => commenter ? commenter['name'] : '',
                         'avatarUrl' => nil },
@@ -3964,19 +3820,18 @@ module CalmLens
           'source' => comment['source'], 'createdAt' => comment['createdAt'], 'editedAt' => comment['editedAt'] }
       end
 
-      # `GET /sites/:siteId/comments`: newest first, in any status, by thread, author or status.
-      def list_comments(site_id, query)
+      # `GET /projects/:projectId/comments`: newest first, in any status, by thread, author or status.
+      def list_comments(project_id, query)
         check_list_query(query, %w[threadId authorId status])
         thread_id, author_id, status = query.values_at('threadId', 'authorId', 'status')
         invalid!('validation/invalid-format', 'threadId', thread_id) unless thread_id.nil? || thread_id.match?(/\Acthr_[0-9A-Za-z]{20}\z/)
         invalid!('validation/invalid-format', 'authorId', author_id) unless author_id.nil? || author_id.match?(/\Acmtr_[0-9A-Za-z]{20}\z/)
         check_enum(status, 'status', COMMENT_STATUSES) unless status.nil?
-        find_site(site_id)
         comments = @state.comments.values.select do |comment|
-          comment['siteId'] == site_id && (thread_id.nil? || comment['threadId'] == thread_id) &&
+          comment['projectId'] == project_id && (thread_id.nil? || comment['threadId'] == thread_id) &&
             (author_id.nil? || comment['commenterId'] == author_id) && (status.nil? || comment['status'] == status)
         end
-        result = page(comments, query, "comments:#{site_id}:#{thread_id}:#{author_id}:#{status}")
+        result = page(comments, query, "comments:#{project_id}:#{thread_id}:#{author_id}:#{status}")
         result.merge('items' => result['items'].map { |comment| show_comment(comment) })
       end
 

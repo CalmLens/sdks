@@ -38,10 +38,10 @@ func validPickerAccept(accept string) bool {
 	return len(seen) > 0 && len(seen) <= pickerAcceptMaxTypes
 }
 
-// createPickerToken answers POST /sites/:siteId/picker-tokens as PickerApi.ts checks it: the
+// createPickerToken answers POST /projects/:projectId/picker-tokens as PickerApi.ts checks it: the
 // lifetime (an hour at most, 10 minutes by default), a folder of the project and MIME types. The
 // token is the mock's own, clpt_mock. and random hex; nothing serves the picker's list from it.
-func (m *MockServerClient) createPickerToken(siteID string, body calmlens.JSON, now int64) (any, error) {
+func (m *MockServerClient) createPickerToken(body calmlens.JSON, now int64) (any, error) {
 	if err := rejectUnknownKeys(body, "", []string{"expiresInSeconds", "folderId", "accept"}); err != nil {
 		return nil, err
 	}
@@ -72,9 +72,6 @@ func (m *MockServerClient) createPickerToken(siteID string, body calmlens.JSON, 
 		case !validPickerAccept(accept):
 			return nil, validation("validation/invalid-format", "accept", value)
 		}
-	}
-	if _, err := m.findSite(siteID); err != nil {
-		return nil, err
 	}
 	if folderSent {
 		if _, err := m.folder(folderID.(string)); err != nil {

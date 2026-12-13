@@ -43,9 +43,7 @@ type CommenterTokenUser struct {
 
 // SignCommenterTokenOptions describes one commenter token.
 type SignCommenterTokenOptions struct {
-	// SiteID is the site the user comments on (required).
-	SiteID string
-	User   CommenterTokenUser
+	User CommenterTokenUser
 	// ExpiresInSeconds is how long the token can sign in, 1 to 3600 (an hour). Zero means 600
 	// (10 minutes).
 	ExpiresInSeconds int
@@ -59,23 +57,23 @@ type SignedCommenterToken struct {
 	ExpiresAt int64 `json:"expiresAt"`
 }
 
-// Sign signs a token for options.User on options.SiteID with the client's API key, so CalmLens
+// Sign signs a token for options.User on projectID with the client's API key, so CalmLens
 // Comments signs your signed-in user in without a second account. Give the token to the comments
 // widget on your page.
 func (s *CommenterTokensService) Sign(_ context.Context, options SignCommenterTokenOptions) (*SignedCommenterToken, error) {
-	return signCommenterToken(s.c.options.APIKey, options, time.Now())
+	return signCommenterToken(s.c.options.APIKey, s.c.options.ProjectID, options, time.Now())
 }
 
 func init() {
-	clock.SignCommenterToken = func(apiKey string, options any, now time.Time) (any, error) {
-		return signCommenterToken(apiKey, options.(SignCommenterTokenOptions), now)
+	clock.SignCommenterToken = func(apiKey, projectID string, options any, now time.Time) (any, error) {
+		return signCommenterToken(apiKey, projectID, options.(SignCommenterTokenOptions), now)
 	}
 }
 
 // signCommenterToken signs a token at now, after the checks Sign makes.
-func signCommenterToken(apiKey string, options SignCommenterTokenOptions, now time.Time) (*SignedCommenterToken, error) {
-	if options.SiteID == "" {
-		return nil, invalid(CodeSDKInvalidArgument, "SiteID is required")
+func signCommenterToken(apiKey, projectID string, options SignCommenterTokenOptions, now time.Time) (*SignedCommenterToken, error) {
+	if projectID == "" {
+		return nil, invalid(CodeSDKInvalidArgument, "ProjectID is required")
 	}
 	if options.User.ID == "" || len(utf16.Encode([]rune(options.User.ID))) > commenterUserIDMaxLength {
 		return nil, invalid(CodeSDKInvalidArgument, "User.ID must be 1 to 256 characters")
@@ -98,7 +96,7 @@ func signCommenterToken(apiKey string, options SignCommenterTokenOptions, now ti
 	expiresAt := now.UnixMilli() + int64(ttl)*1000
 	// The claims in their fixed order, encoded as JSON.stringify writes them.
 	var claims strings.Builder
-	claims.WriteString(`{"v":1,"s":` + jsonString(options.SiteID) + `,"k":` + jsonString(apiKey[:prefixLength]))
+	claims.WriteString(`{"v":1,"p":` + jsonString(projectID) + `,"k":` + jsonString(apiKey[:prefixLength]))
 	claims.WriteString(`,"e":` + strconv.FormatInt(expiresAt, 10) + `,"u":` + jsonString(options.User.ID) + `,"n":` + jsonString(options.User.Name))
 	if options.User.AvatarURL != "" {
 		claims.WriteString(`,"a":` + jsonString(options.User.AvatarURL))

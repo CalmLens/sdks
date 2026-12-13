@@ -64,7 +64,7 @@ final class Event extends CalmLensObject
     public const TYPE_COMMENT_FEATURED = 'comment.featured';
     public const TYPE_COMMENT_THREAD_CLOSED = 'comment-thread.closed';
     public const TYPE_COMMENT_THREAD_REOPENED = 'comment-thread.reopened';
-    public const TYPE_COMMENT_SITE_IMPORT_COMPLETED = 'comment-site.import-completed';
+    public const TYPE_COMMENT_IMPORT_COMPLETED = 'comment.import-completed';
     public const TYPE_PROJECT_MEMBER_JOINED = 'project.member-joined';
     public const TYPE_PROJECT_MEMBER_REMOVED = 'project.member-removed';
     public const TYPE_PROJECT_MEMBER_LEFT = 'project.member-left';

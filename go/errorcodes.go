@@ -181,16 +181,14 @@ const (
 	CodeAuthorChanged ErrorCode = "author/changed"
 	// CodeAuthorStatusUntilInvalid is returned with HTTP 422.
 	CodeAuthorStatusUntilInvalid ErrorCode = "author/status-until-invalid"
-	// CodeSiteNotFound is returned with HTTP 404.
-	CodeSiteNotFound ErrorCode = "site/not-found"
 	// CodeHumanCheckRequired is returned with HTTP 403.
 	CodeHumanCheckRequired ErrorCode = "human-check/required"
 	// CodeTurnstileFailed is returned with HTTP 403.
 	CodeTurnstileFailed ErrorCode = "turnstile/failed"
 	// CodeTurnstileUnavailable is returned with HTTP 503.
 	CodeTurnstileUnavailable ErrorCode = "turnstile/unavailable"
-	// CodeSiteChanged is returned with HTTP 409.
-	CodeSiteChanged ErrorCode = "site/changed"
+	// CodeProjectPlatformSettingsChanged is returned with HTTP 409.
+	CodeProjectPlatformSettingsChanged ErrorCode = "project/platform-settings-changed"
 	// CodeCustomDomainNotFound is returned with HTTP 404.
 	CodeCustomDomainNotFound ErrorCode = "custom-domain/not-found"
 	// CodeCustomDomainHostnameTaken is returned with HTTP 409.
@@ -199,10 +197,8 @@ const (
 	CodeCustomDomainLimitReached ErrorCode = "custom-domain/limit-reached"
 	// CodeCustomDomainUnavailable is returned with HTTP 503.
 	CodeCustomDomainUnavailable ErrorCode = "custom-domain/unavailable"
-	// CodeSiteLimitReached is returned with HTTP 409.
-	CodeSiteLimitReached ErrorCode = "site/limit-reached"
-	// CodeSiteOriginNotAllowed is returned with HTTP 403.
-	CodeSiteOriginNotAllowed ErrorCode = "site/origin-not-allowed"
+	// CodeProjectOriginNotAllowed is returned with HTTP 403.
+	CodeProjectOriginNotAllowed ErrorCode = "project/origin-not-allowed"
 	// CodePickerTokenRequired is returned with HTTP 401.
 	CodePickerTokenRequired ErrorCode = "picker/token-required"
 	// CodePickerTokenInvalid is returned with HTTP 401.
@@ -309,8 +305,6 @@ const (
 	CodeUploaderDailyLimitRequired ErrorCode = "uploader/daily-limit-required"
 	// CodeUploaderInvalidFolder is returned with HTTP 400.
 	CodeUploaderInvalidFolder ErrorCode = "uploader/invalid-folder"
-	// CodeUploaderInvalidSite is returned with HTTP 400.
-	CodeUploaderInvalidSite ErrorCode = "uploader/invalid-site"
 	// CodeUploaderInvalidPolicy is returned with HTTP 400.
 	CodeUploaderInvalidPolicy ErrorCode = "uploader/invalid-policy"
 	// CodeProjectSettingsRevisionConflict is returned with HTTP 409.
@@ -450,17 +444,15 @@ var publicErrorStatuses = map[ErrorCode]int{
 	CodeAuthorNotFound:                    404,
 	CodeAuthorChanged:                     409,
 	CodeAuthorStatusUntilInvalid:          422,
-	CodeSiteNotFound:                      404,
 	CodeHumanCheckRequired:                403,
 	CodeTurnstileFailed:                   403,
 	CodeTurnstileUnavailable:              503,
-	CodeSiteChanged:                       409,
+	CodeProjectPlatformSettingsChanged:    409,
 	CodeCustomDomainNotFound:              404,
 	CodeCustomDomainHostnameTaken:         409,
 	CodeCustomDomainLimitReached:          409,
 	CodeCustomDomainUnavailable:           503,
-	CodeSiteLimitReached:                  409,
-	CodeSiteOriginNotAllowed:              403,
+	CodeProjectOriginNotAllowed:           403,
 	CodePickerTokenRequired:               401,
 	CodePickerTokenInvalid:                401,
 	CodePickerTokenExpired:                401,
@@ -514,7 +506,6 @@ var publicErrorStatuses = map[ErrorCode]int{
 	CodeUploaderKeyTaken:                  409,
 	CodeUploaderDailyLimitRequired:        400,
 	CodeUploaderInvalidFolder:             400,
-	CodeUploaderInvalidSite:               400,
 	CodeUploaderInvalidPolicy:             400,
 	CodeProjectSettingsRevisionConflict:   409,
 	CodeSearchEstimateChanged:             409,

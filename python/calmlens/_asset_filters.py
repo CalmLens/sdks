@@ -12,7 +12,6 @@ ASSET_FILTER_FIELDS: Dict[str, Tuple[str, bool, Tuple[str, ...]]] = {
     "id": ("text", False, ("==", "!=", ">", ">=", "<", "<=", "=in=", "=out=")),
     "parentId": ("text", True, ("==", "!=", ">", ">=", "<", "<=", "=in=", "=out=")),
     "folderId": ("text", True, ("==", "!=", ">", ">=", "<", "<=", "=in=", "=out=")),
-    "siteId": ("text", True, ("==", "!=", ">", ">=", "<", "<=", "=in=", "=out=")),
     "uploaderId": ("text", True, ("==", "!=", ">", ">=", "<", "<=", "=in=", "=out=")),
     "createdAt": ("number", False, ("==", "!=", ">", ">=", "<", "<=", "=in=", "=out=")),
     "updatedAt": ("number", False, ("==", "!=", ">", ">=", "<", "<=", "=in=", "=out=")),

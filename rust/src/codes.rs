@@ -176,16 +176,14 @@ error_codes! {
     AuthorChanged = "author/changed", 409;
     /// `author/status-until-invalid` (HTTP 422): Give `statusUntil` as a future time for a suspended author, optionally for a watched one, and not for an active or banned one.
     AuthorStatusUntilInvalid = "author/status-until-invalid", 422;
-    /// `site/not-found` (HTTP 404): Site not found. Check the site ID in the portal.
-    SiteNotFound = "site/not-found", 404;
-    /// `human-check/required` (HTTP 403): This site checks visitors are people before they comment or upload. Run the human check for `details.action`, exchange its token for a pass and retry with the pass.
+    /// `human-check/required` (HTTP 403): This project checks visitors are people before they comment or upload. Run the human check for `details.action`, exchange its token for a pass and retry with the pass.
     HumanCheckRequired = "human-check/required", 403;
     /// `turnstile/failed` (HTTP 403): The human check's token is missing, invalid, expired, already used or for another action. Run the check again and send its new token in the `x-turnstile-token` header.
     TurnstileFailed = "turnstile/failed", 403;
     /// `turnstile/unavailable` (HTTP 503): The human check can't be verified right now. Retry shortly.
     TurnstileUnavailable = "turnstile/unavailable", 503;
-    /// `site/changed` (HTTP 409): The site changed after you read it. Read it again and retry with its new `revision`.
-    SiteChanged = "site/changed", 409;
+    /// `project/platform-settings-changed` (HTTP 409): The platform settings changed after you read it. Read them again and retry with their new `revision`.
+    ProjectPlatformSettingsChanged = "project/platform-settings-changed", 409;
     /// `custom-domain/not-found` (HTTP 404): Custom domain not found. Check the domain ID in the portal.
     CustomDomainNotFound = "custom-domain/not-found", 404;
     /// `custom-domain/hostname-taken` (HTTP 409): This hostname is already added to a CalmLens project. Delete it there first, or use another hostname.
@@ -194,19 +192,17 @@ error_codes! {
     CustomDomainLimitReached = "custom-domain/limit-reached", 409;
     /// `custom-domain/unavailable` (HTTP 503): Custom domains can't be set up right now. Try again later.
     CustomDomainUnavailable = "custom-domain/unavailable", 503;
-    /// `site/limit-reached` (HTTP 409): This project has the most sites it can have. Delete one you no longer use.
-    SiteLimitReached = "site/limit-reached", 409;
-    /// `site/origin-not-allowed` (HTTP 403): This page's origin isn't one of the site's origins, or the request came from an app and the site doesn't accept apps. Add the origin, or turn on native apps, in the site's settings.
-    SiteOriginNotAllowed = "site/origin-not-allowed", 403;
-    /// `picker/token-required` (HTTP 401): The media picker needs a picker token. Create one on your server with sites.createPickerToken and send it as `Authorization: Bearer <token>`.
+    /// `project/origin-not-allowed` (HTTP 403): This page's origin isn't one of the project's origins, or the request came from an app and the project doesn't accept apps. Add the origin, or turn on native apps, in the project's settings.
+    ProjectOriginNotAllowed = "project/origin-not-allowed", 403;
+    /// `picker/token-required` (HTTP 401): The media picker needs a picker token. Create one on your server with projects.createPickerToken and send it as `Authorization: Bearer <token>`.
     PickerTokenRequired = "picker/token-required", 401;
-    /// `picker/token-invalid` (HTTP 401): The picker token isn't valid for this site, or the API key or member it acts for can no longer see these assets. Create a new one on your server.
+    /// `picker/token-invalid` (HTTP 401): The picker token isn't valid for this project, or the API key or member it acts for can no longer see these assets. Create a new one on your server.
     PickerTokenInvalid = "picker/token-invalid", 401;
     /// `picker/token-expired` (HTTP 401): The picker token has expired. Create a new one on your server.
     PickerTokenExpired = "picker/token-expired", 401;
     /// `picker/rate-limited` (HTTP 429): The media picker is listing too quickly. Wait a minute and try again.
     PickerRateLimited = "picker/rate-limited", 429;
-    /// `comments/disabled` (HTTP 403): Comments are switched off for this site.
+    /// `comments/disabled` (HTTP 403): Comments are switched off for this project.
     CommentsDisabled = "comments/disabled", 403;
     /// `comment-thread/not-found` (HTTP 404): Comment thread not found.
     CommentThreadNotFound = "comment-thread/not-found", 404;
@@ -228,23 +224,23 @@ error_codes! {
     CommenterSessionRequired = "commenter/session-required", 401;
     /// `commenter/session-invalid` (HTTP 401): Your session has ended. Sign in again.
     CommenterSessionInvalid = "commenter/session-invalid", 401;
-    /// `commenter/token-invalid` (HTTP 401): The commenter token isn't valid for this site. Sign it with an active API key of the site's project.
+    /// `commenter/token-invalid` (HTTP 401): The commenter token isn't valid for this project. Sign it with an active API key of the project.
     CommenterTokenInvalid = "commenter/token-invalid", 401;
     /// `commenter/token-expired` (HTTP 401): The commenter token has expired. Sign a new one.
     CommenterTokenExpired = "commenter/token-expired", 401;
-    /// `commenter/erased` (HTTP 409): This reader's profile on the site was deleted, so a silent sign-in doesn't bring it back. Sign them in when they ask to.
+    /// `commenter/erased` (HTTP 409): This reader's profile on the project was deleted, so a silent sign-in doesn't bring it back. Sign them in when they ask to.
     CommenterErased = "commenter/erased", 409;
-    /// `commenter/sign-in-disabled` (HTTP 403): This site doesn't let readers sign in this way.
+    /// `commenter/sign-in-disabled` (HTTP 403): This project doesn't let readers sign in this way.
     CommenterSignInDisabled = "commenter/sign-in-disabled", 403;
     /// `commenter/email-code-invalid` (HTTP 400): That code isn't right or has expired. Ask for a new one.
     CommenterEmailCodeInvalid = "commenter/email-code-invalid", 400;
-    /// `commenter/restricted` (HTTP 403): You can't comment on this site right now.
+    /// `commenter/restricted` (HTTP 403): You can't comment on this project right now.
     CommenterRestricted = "commenter/restricted", 403;
-    /// `commenter-avatar/uploads-disabled` (HTTP 403): This site doesn't let readers upload a picture.
+    /// `commenter-avatar/uploads-disabled` (HTTP 403): This project doesn't let readers upload a picture.
     CommenterAvatarUploadsDisabled = "commenter-avatar/uploads-disabled", 403;
-    /// `comment-attachments/disabled` (HTTP 403): This site doesn't let readers attach pictures or videos to comments.
+    /// `comment-attachments/disabled` (HTTP 403): This project doesn't let readers attach pictures or videos to comments.
     CommentAttachmentsDisabled = "comment-attachments/disabled", 403;
-    /// `comment-attachments/not-found` (HTTP 404): Those attachments weren't found. Use the `bundleId` Create Comment Attachments gave the signed-in reader on this site.
+    /// `comment-attachments/not-found` (HTTP 404): Those attachments weren't found. Use the `bundleId` Create Comment Attachments gave the signed-in reader on this project.
     CommentAttachmentsNotFound = "comment-attachments/not-found", 404;
     /// `comment-attachments/too-many` (HTTP 409): A comment can carry at most `details.limit` pictures and videos.
     CommentAttachmentsTooMany = "comment-attachments/too-many", 409;
@@ -264,7 +260,7 @@ error_codes! {
     HashListAssetNotHashed = "hash-list/asset-not-hashed", 409;
     /// `policy/not-found` (HTTP 404): Policy not found. Check the policy ID in the portal.
     PolicyNotFound = "policy/not-found", 404;
-    /// `policy/revision-conflict` (HTTP 409): The policy changed. Retrieve it again and retry with its current revision.
+    /// `policy/revision-conflict` (HTTP 409): The policy changed. Retrieve them again and retry with their current revision.
     PolicyRevisionConflict = "policy/revision-conflict", 409;
     /// `policy/projects-changed` (HTTP 409): The projects using this policy changed. Retrieve it again and review the affected projects before saving.
     PolicyProjectsChanged = "policy/projects-changed", 409;
@@ -292,11 +288,11 @@ error_codes! {
     UploadRateLimitReached = "upload/rate-limit-reached", 429;
     /// `uploader/daily-limit-reached` (HTTP 429): You have reached this uploader's daily upload limit. Try again after midnight UTC.
     UploaderDailyLimitReached = "uploader/daily-limit-reached", 429;
-    /// `uploader/origin-not-allowed` (HTTP 403): This site isn't allowed to upload through this uploader.
+    /// `uploader/origin-not-allowed` (HTTP 403): This project isn't allowed to upload through this uploader.
     UploaderOriginNotAllowed = "uploader/origin-not-allowed", 403;
     /// `uploader/field-not-allowed` (HTTP 400): This field is set by the uploader or the upload token and can't be changed by the upload.
     UploaderFieldNotAllowed = "uploader/field-not-allowed", 400;
-    /// `uploader/revision-conflict` (HTTP 409): The uploader changed, or was created or deleted, since you read it. Retrieve it again and retry with its current revision.
+    /// `uploader/revision-conflict` (HTTP 409): The uploader changed, or was created or deleted, since you read it. Retrieve them again and retry with their current revision.
     UploaderRevisionConflict = "uploader/revision-conflict", 409;
     /// `uploader/key-taken` (HTTP 409): Another uploader in this project has this key. Choose a different key.
     UploaderKeyTaken = "uploader/key-taken", 409;
@@ -304,8 +300,6 @@ error_codes! {
     UploaderDailyLimitRequired = "uploader/daily-limit-required", 400;
     /// `uploader/invalid-folder` (HTTP 400): The folder isn't in this project. Choose a folder from this project and try again.
     UploaderInvalidFolder = "uploader/invalid-folder", 400;
-    /// `uploader/invalid-site` (HTTP 400): The site isn't in this project. Choose one of the project's sites and try again.
-    UploaderInvalidSite = "uploader/invalid-site", 400;
     /// `uploader/invalid-policy` (HTTP 400): The policy isn't one of this organisation's. Choose one of its policies and try again.
     UploaderInvalidPolicy = "uploader/invalid-policy", 400;
     /// `project-settings/revision-conflict` (HTTP 409): The project's settings or metadata fields changed since you read them. Retrieve them again and retry with the current revision.

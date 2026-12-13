@@ -226,6 +226,10 @@ public enum ErrorCodes {
   public static let policyUsedByAnotherProject = "policy/used-by-another-project"
   /// HTTP 404.
   public static let projectNotFound = "project/not-found"
+  /// HTTP 403.
+  public static let projectOriginNotAllowed = "project/origin-not-allowed"
+  /// HTTP 409.
+  public static let projectPlatformSettingsChanged = "project/platform-settings-changed"
   /// HTTP 409.
   public static let projectSettingsRevisionConflict = "project-settings/revision-conflict"
   /// HTTP 400.
@@ -258,14 +262,6 @@ public enum ErrorCodes {
   public static let signedUrlNotGranted = "signed-url/not-granted"
   /// HTTP 403.
   public static let signedUrlSignerCannotShare = "signed-url/signer-cannot-share"
-  /// HTTP 409.
-  public static let siteChanged = "site/changed"
-  /// HTTP 409.
-  public static let siteLimitReached = "site/limit-reached"
-  /// HTTP 404.
-  public static let siteNotFound = "site/not-found"
-  /// HTTP 403.
-  public static let siteOriginNotAllowed = "site/origin-not-allowed"
   /// HTTP 404.
   public static let supportTicketNotFound = "support-ticket/not-found"
   /// HTTP 400.
@@ -318,8 +314,6 @@ public enum ErrorCodes {
   public static let uploaderInvalidFolder = "uploader/invalid-folder"
   /// HTTP 400.
   public static let uploaderInvalidPolicy = "uploader/invalid-policy"
-  /// HTTP 400.
-  public static let uploaderInvalidSite = "uploader/invalid-site"
   /// HTTP 409.
   public static let uploaderKeyTaken = "uploader/key-taken"
   /// HTTP 404.
@@ -471,6 +465,8 @@ public enum ErrorCodes {
     "policy/revision-conflict": 409,
     "policy/used-by-another-project": 409,
     "project/not-found": 404,
+    "project/origin-not-allowed": 403,
+    "project/platform-settings-changed": 409,
     "project-settings/revision-conflict": 409,
     "remote-url/invalid": 400,
     "remote-url/not-allowed": 403,
@@ -487,10 +483,6 @@ public enum ErrorCodes {
     "signed-url/invalid": 403,
     "signed-url/not-granted": 403,
     "signed-url/signer-cannot-share": 403,
-    "site/changed": 409,
-    "site/limit-reached": 409,
-    "site/not-found": 404,
-    "site/origin-not-allowed": 403,
     "support-ticket/not-found": 404,
     "transform/invalid": 400,
     "transform-options/invalid": 400,
@@ -517,7 +509,6 @@ public enum ErrorCodes {
     "uploader/field-not-allowed": 400,
     "uploader/invalid-folder": 400,
     "uploader/invalid-policy": 400,
-    "uploader/invalid-site": 400,
     "uploader/key-taken": 409,
     "uploader/not-found": 404,
     "uploader/origin-not-allowed": 403,

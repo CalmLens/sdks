@@ -69,7 +69,7 @@ final class MockState: @unchecked Sendable {
   let authors = J.object()
   let hashLists = J.object()
   let hashListEntries = J.object()
-  let sites = J.object()
+  let platformSettings = J.object()
   let domains = J.object()
   let commentThreads = J.object()
   let comments = J.object()
@@ -175,15 +175,13 @@ final class FakeAPI: @unchecked Sendable {
   static let authorStatuses = ["active", "watched", "suspended", "banned"]
   static let authorUpdateKeys = ["status", "statusUntil", "reason", "revision"]
   static let authorReasonMaxLength = 500
-  static let sitesMaxPerProject = 50
   static let siteOriginsMax = 20
-  /// An origin a site's pages load from (SITE_ORIGIN_SCHEMA).
+  /// An origin a project's pages load from (SITE_ORIGIN_SCHEMA).
   static let siteOriginPattern =
     #"\A(?:https?://(?:[a-z0-9.-]+(?::\d{1,5})?|(?:localhost|127\.0\.0\.1):\*)|(?:capacitor|ionic|tauri)://[a-z0-9.-]+)\z"#
-  static let siteIdPattern = #"\Asite_[0-9A-Za-z]{20}\z"#
   static let customDomainsMaxPerProject = 10
-  static let domainCreateKeys = ["hostname", "siteId", "cloudinaryPaths"]
-  static let domainUpdateKeys = ["siteId", "cloudinaryPaths"]
+  static let domainCreateKeys = ["hostname", "cloudinaryPaths"]
+  static let domainUpdateKeys = ["cloudinaryPaths"]
   static let domainHostnamePattern = #"\A(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.){2,}[a-z]{2,63}\z"#
   static let domainHostnameMaxLength = 253
   static let domainCnameTarget = "domains.calmlens.com"
@@ -203,7 +201,7 @@ final class FakeAPI: @unchecked Sendable {
   static let commentSorts = ["newest", "oldest", "top"]
   static let commentSettingBooleans = ["enabled", "reactions", "replyEmails", "avatarUploads", "attachments", "branding"]
   static let siteThemeColors = ["primary", "background", "surface"]
-  /// A new site's comments settings (DEFAULT_COMMENT_SETTINGS).
+  /// A new project's comments settings (DEFAULT_COMMENT_SETTINGS).
   static var defaultCommentSettings: J {
     [
       "enabled": true, "signIn": ["sso": true, "email": true], "premoderation": "off", "newCommenterComments": 3, "sort": "newest",
@@ -211,7 +209,7 @@ final class FakeAPI: @unchecked Sendable {
       "closeAfterDays": .null, "branding": true,
     ]
   }
-  /// A new site's theme (DEFAULT_SITE_THEME).
+  /// A new project's theme (DEFAULT_SITE_THEME).
   static var defaultSiteTheme: J {
     ["colorScheme": "auto", "primary": .null, "background": .null, "surface": .null, "radius": .null, "fontFamily": .null]
   }
@@ -1102,7 +1100,6 @@ final class FakeAPI: @unchecked Sendable {
     case "folders": return reply(try folder(method, parts, json))
     case "hash-lists": return reply(try hashList(method, parts, query, json))
     case "hash-list-entries": return reply(try removeHashListEntry(method, parts))
-    case "sites": return reply(try site(method, parts, query, json))
     case "domains": return reply(try domain(method, parts, json))
     case "comment-threads": return reply(try commentThread(method, parts, json))
     case "comments": return reply(try comment(method, parts, json))
@@ -1130,10 +1127,13 @@ final class FakeAPI: @unchecked Sendable {
     if method == "POST" && route(rest, ["lenses"]) { return reply(try createLens(json)) }
     if get && route(rest, ["folders"]) { return reply(try folderPage(query)) }
     if method == "POST" && route(rest, ["folders"]) { return reply(try createFolder(json)) }
-    if rest.first == "authors" || route(rest, ["sites"]) || route(rest, ["domains"]) { return try projectPeople(method, parts, query, json) }
-    if get && route(rest, ["sites", nil, nil]) && ["assets", "authors", "uploaders"].contains(rest[2]) {
-      return reply(try siteList(rest[1], rest[2], query))
-    }
+    if rest.first == "authors" || route(rest, ["domains"]) { return try projectPeople(method, parts, query, json) }
+    if get && route(rest, ["platform-settings"]) { return reply(platformSettings().copy()) }
+    if method == "PATCH" && route(rest, ["platform-settings"]) { return reply(try updatePlatformSettings(json)) }
+    if method == "POST" && route(rest, ["picker-tokens"]) { return reply(try createPickerToken(json)) }
+    if method == "POST" && route(rest, ["comment-imports"]) { return reply(try importComments(projectId, json)) }
+    if get && route(rest, ["comment-threads"]) { return reply(try listCommentThreads(projectId, query)) }
+    if get && route(rest, ["comments"]) { return reply(try listComments(projectId, query)) }
     if get && route(rest, ["hash-lists"]) { return reply(try page(projectHashLists(), query, J([projectId]).jsonText)) }
     if method == "POST" && route(rest, ["hash-lists"]) { return reply(try createHashList(json)) }
     if get && route(rest, ["policy"]) { return reply(showPolicy(try findPolicy(ensurePolicies()))) }
@@ -1147,7 +1147,7 @@ final class FakeAPI: @unchecked Sendable {
     return try configuration(method, parts, query, json)
   }
 
-  /// A project's authors, sites and custom domains.
+  /// A project's authors and custom domains.
   func projectPeople(_ method: String, _ parts: [String], _ query: J, _ json: J) throws -> HTTPResponse {
     let rest = Array(parts.dropFirst(2))
     if method == "GET" && route(rest, ["authors"]) { return reply(try listAuthors(query)) }
@@ -1162,25 +1162,10 @@ final class FakeAPI: @unchecked Sendable {
       _ = try findAuthor(rest[1])
       return reply(J.object())
     }
-    if method == "GET" && route(rest, ["sites"]) { return reply(try listSites(query)) }
-    if method == "POST" && route(rest, ["sites"]) { return reply(try createSite(json)) }
     if method == "GET" && route(rest, ["domains"]) { return reply(try listDomains(query)) }
     if method == "POST" && route(rest, ["domains"]) { return reply(try createDomain(json)) }
     try routeNotFound(method, parts)
   }
-
-  /// `GET /projects/:projectId/sites/:siteId/{assets,authors,uploaders}`: the project's list, kept to the site.
-  func siteList(_ siteId: String, _ list: String, _ query: J) throws -> J {
-    if query.has("siteId") { try invalid("validation/unknown-field", "", query, key: "siteId") }
-    _ = try findSite(siteId)
-    let scoped = query.merging([("siteId", J(siteId))])
-    switch list {
-    case "assets": return try self.list(scoped)
-    case "authors": return try listAuthors(scoped)
-    default: return try uploaderPage(scoped)
-    }
-  }
-
   /// `GET /projects/:projectId/assets/by-external-id/:externalId`.
   func byExternalId(_ externalId: String) throws -> J {
     guard let holder = externalIdHolder(externalId) else { try fail(ErrorCodes.assetNotFound) }
@@ -1520,22 +1505,18 @@ final class FakeAPI: @unchecked Sendable {
     }
     // Like the API: the query schema is checked before the filter.
     _ = try pageQuery(query)
-    let siteId = query["siteId"].string
     let uploaderId = query["uploaderId"].string
-    if let siteId { _ = try findSite(siteId) }
     let listed = projectAssets().filter { item in
-      item["trashedAt"].truthy == trashed && !item["replacedByAssetId"].truthy && fromSiteAndUploader(item, query)
+      item["trashedAt"].truthy == trashed && !item["replacedByAssetId"].truthy && fromUploader(item, query)
         && (!trashed || grants.isEmpty || permits("assets:trash", item["folderId"].string))
     }
-    let scope = J([J(projectId), query["filter"], J(trashed), J(siteId), J(uploaderId)]).jsonText
+    let scope = J([J(projectId), query["filter"], J(trashed), J(uploaderId)]).jsonText
     return try page(try RSQL.filter(listed, query["filter"].string), query, scope)
   }
 
-  /// Whether an asset came from the query's `siteId` and through its `uploaderId`, when it names them.
-  func fromSiteAndUploader(_ item: J, _ query: J) -> Bool {
-    let siteId = query["siteId"].string
+  func fromUploader(_ item: J, _ query: J) -> Bool {
     let uploaderId = query["uploaderId"].string
-    return (siteId == nil || item["siteId"].string == siteId) && (uploaderId == nil || item["uploaderId"].string == uploaderId)
+    return (uploaderId == nil || item["uploaderId"].string == uploaderId)
   }
 
   /// Like the API: one keyset page of a parent's child folders, optionally matching `search`, and

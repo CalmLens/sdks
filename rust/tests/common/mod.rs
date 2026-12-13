@@ -54,7 +54,6 @@ pub fn iterator(
             stream(input(options).map(|o| values(client.assets().iterate_timeline(o))))
         }
         "folders.iterate" => stream(input(options).map(|o| values(client.folders().iterate(o)))),
-        "sites.iterate" => stream(input(options).map(|o| values(client.sites().iterate(o)))),
         "domains.iterate" => stream(input(options).map(|o| values(client.domains().iterate(o)))),
         "commentThreads.iterate" => {
             stream(input(options).map(|o| values(client.comment_threads().iterate(o))))
@@ -105,7 +104,7 @@ pub async fn invoke(
     options: Value,
 ) -> calmlens::Result<Value> {
     match operation.split_once('.').map(|(resource, _)| resource) {
-        Some("sites" | "domains" | "commentThreads" | "comments") => {
+        Some("projects" | "domains" | "commentThreads" | "comments") => {
             invoke_comments(client, operation, options).await
         }
         _ => invoke_operation(client, operation, options).await,
@@ -119,21 +118,19 @@ fn invoke_comments<'a>(
     options: Value,
 ) -> Call<'a> {
     match operation {
-        "sites.list" => call!(client.sites().list(input(options)?)),
-        "sites.create" => call!(client.sites().create(input(options)?)),
-        "sites.retrieve" => call!(client.sites().retrieve(input(options)?)),
-        "sites.update" => call!(client.sites().update(input(options)?)),
-        "sites.delete" => call!(client.sites().delete(input(options)?)),
-        "sites.importComments" => call!(client.sites().import_comments(input(options)?)),
-        "sites.createPickerToken" => call!(client.sites().create_picker_token(input(options)?)),
+        "projects.getPlatformSettings" => call!(client.projects().get_platform_settings()),
+        "projects.updatePlatformSettings" => {
+            call!(client.projects().update_platform_settings(input(options)?))
+        }
+        "projects.importComments" => call!(client.projects().import_comments(input(options)?)),
+        "projects.createPickerToken" => {
+            call!(client.projects().create_picker_token(input(options)?))
+        }
         "domains.list" => call!(client.domains().list(input(options)?)),
         "domains.create" => call!(client.domains().create(input(options)?)),
         "domains.retrieve" => call!(client.domains().retrieve(input(options)?)),
         "domains.update" => call!(client.domains().update(input(options)?)),
         "domains.delete" => call!(client.domains().delete(input(options)?)),
-        "sites.listAssets" => call!(client.sites().list_assets(input(options)?)),
-        "sites.listAuthors" => call!(client.sites().list_authors(input(options)?)),
-        "sites.listUploaders" => call!(client.sites().list_uploaders(input(options)?)),
         "commentThreads.list" => call!(client.comment_threads().list(input(options)?)),
         "commentThreads.retrieve" => call!(client.comment_threads().retrieve(input(options)?)),
         "commentThreads.update" => call!(client.comment_threads().update(input(options)?)),

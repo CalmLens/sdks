@@ -6,7 +6,7 @@
       "name": "a signed-out reader sees the thread and the sign-in prompt, not the composer",
       "view": "comments",
       "props": {
-        "siteId": "site_ui",
+        "projectId": "proj_ui",
         "thread": "article-ui",
         "commenterToken": null
       },
@@ -14,7 +14,7 @@
         {
           "request": {
             "method": "GET",
-            "path": "/v1/comment-sites/site_ui/comments",
+            "path": "/v1/comment-projects/proj_ui/comments",
             "query": [
               [
                 "thread",
@@ -211,7 +211,7 @@
       "name": "an empty thread says so",
       "view": "comments",
       "props": {
-        "siteId": "site_ui",
+        "projectId": "proj_ui",
         "thread": "article-ui",
         "commenterToken": "clct_ui"
       },
@@ -219,7 +219,7 @@
         {
           "request": {
             "method": "POST",
-            "path": "/v1/comment-sites/site_ui/sessions/sso",
+            "path": "/v1/comment-projects/proj_ui/sessions/sso",
             "json": {
               "token": "clct_ui"
             }
@@ -231,7 +231,7 @@
               "expiresAt": 4102444800000,
               "commenter": {
                 "id": "cmtr_reader",
-                "siteId": "site_ui",
+                "projectId": "proj_ui",
                 "externalId": "user-1",
                 "name": "Reader",
                 "avatar": null,
@@ -247,7 +247,7 @@
         {
           "request": {
             "method": "GET",
-            "path": "/v1/comment-sites/site_ui/comments",
+            "path": "/v1/comment-projects/proj_ui/comments",
             "query": [
               [
                 "thread",
@@ -314,7 +314,7 @@
       "name": "a comment's pictures and videos show with it, each named by its kind",
       "view": "comments",
       "props": {
-        "siteId": "site_ui",
+        "projectId": "proj_ui",
         "thread": "article-ui",
         "commenterToken": null
       },
@@ -322,7 +322,7 @@
         {
           "request": {
             "method": "GET",
-            "path": "/v1/comment-sites/site_ui/comments",
+            "path": "/v1/comment-projects/proj_ui/comments",
             "query": [
               [
                 "thread",
@@ -435,7 +435,7 @@
       "name": "a reader posts a comment that waits for a moderator",
       "view": "comments",
       "props": {
-        "siteId": "site_ui",
+        "projectId": "proj_ui",
         "thread": "article-ui",
         "commenterToken": "clct_ui"
       },
@@ -443,7 +443,7 @@
         {
           "request": {
             "method": "POST",
-            "path": "/v1/comment-sites/site_ui/sessions/sso",
+            "path": "/v1/comment-projects/proj_ui/sessions/sso",
             "json": {
               "token": "clct_ui"
             }
@@ -455,7 +455,7 @@
               "expiresAt": 4102444800000,
               "commenter": {
                 "id": "cmtr_reader",
-                "siteId": "site_ui",
+                "projectId": "proj_ui",
                 "externalId": "user-1",
                 "name": "Reader",
                 "avatar": null,
@@ -471,7 +471,7 @@
         {
           "request": {
             "method": "GET",
-            "path": "/v1/comment-sites/site_ui/comments",
+            "path": "/v1/comment-projects/proj_ui/comments",
             "query": [
               [
                 "thread",
@@ -540,7 +540,7 @@
         {
           "request": {
             "method": "POST",
-            "path": "/v1/comment-sites/site_ui/comments",
+            "path": "/v1/comment-projects/proj_ui/comments",
             "headers": {
               "authorization": "Bearer clcs_ui"
             },
@@ -652,7 +652,7 @@
       "name": "a post moderation refused keeps its text with a notice and isn't shown or counted",
       "view": "comments",
       "props": {
-        "siteId": "site_ui",
+        "projectId": "proj_ui",
         "thread": "article-ui",
         "commenterToken": "clct_ui"
       },
@@ -660,7 +660,7 @@
         {
           "request": {
             "method": "POST",
-            "path": "/v1/comment-sites/site_ui/sessions/sso",
+            "path": "/v1/comment-projects/proj_ui/sessions/sso",
             "json": {
               "token": "clct_ui"
             }
@@ -672,7 +672,7 @@
               "expiresAt": 4102444800000,
               "commenter": {
                 "id": "cmtr_reader",
-                "siteId": "site_ui",
+                "projectId": "proj_ui",
                 "externalId": "user-1",
                 "name": "Reader",
                 "avatar": null,
@@ -688,7 +688,7 @@
         {
           "request": {
             "method": "GET",
-            "path": "/v1/comment-sites/site_ui/comments",
+            "path": "/v1/comment-projects/proj_ui/comments",
             "query": [
               [
                 "thread",
@@ -757,7 +757,7 @@
         {
           "request": {
             "method": "POST",
-            "path": "/v1/comment-sites/site_ui/comments",
+            "path": "/v1/comment-projects/proj_ui/comments",
             "json": {
               "thread": {
                 "key": "article-ui"
@@ -834,10 +834,10 @@
       ]
     },
     {
-      "name": "posting runs the site's human check first when the site asks for it",
+      "name": "posting runs the project's human check first when the project asks for it",
       "view": "comments",
       "props": {
-        "siteId": "site_ui",
+        "projectId": "proj_ui",
         "thread": "article-ui",
         "commenterToken": "clct_ui",
         "humanCheckToken": "turnstile-ui"
@@ -852,7 +852,7 @@
         {
           "request": {
             "method": "POST",
-            "path": "/v1/comment-sites/site_ui/sessions/sso",
+            "path": "/v1/comment-projects/proj_ui/sessions/sso",
             "json": {
               "token": "clct_ui"
             }
@@ -864,7 +864,7 @@
               "expiresAt": 4102444800000,
               "commenter": {
                 "id": "cmtr_reader",
-                "siteId": "site_ui",
+                "projectId": "proj_ui",
                 "externalId": "user-1",
                 "name": "Reader",
                 "avatar": null,
@@ -880,7 +880,7 @@
         {
           "request": {
             "method": "GET",
-            "path": "/v1/comment-sites/site_ui/comments",
+            "path": "/v1/comment-projects/proj_ui/comments",
             "query": [
               [
                 "thread",
@@ -928,7 +928,7 @@
         {
           "request": {
             "method": "POST",
-            "path": "/v1/comment-sites/site_ui/comments",
+            "path": "/v1/comment-projects/proj_ui/comments",
             "json": {
               "thread": {
                 "key": "article-ui"
@@ -951,7 +951,7 @@
         {
           "request": {
             "method": "POST",
-            "path": "/v1/comment-sites/site_ui/human-check",
+            "path": "/v1/comment-projects/proj_ui/human-check",
             "headers": {
               "x-turnstile-token": "turnstile-ui",
               "authorization": "Bearer clcs_ui"
@@ -968,7 +968,7 @@
         {
           "request": {
             "method": "POST",
-            "path": "/v1/comment-sites/site_ui/comments",
+            "path": "/v1/comment-projects/proj_ui/comments",
             "headers": {
               "x-calmlens-human-pass": "hp_ui"
             },
@@ -1034,7 +1034,7 @@
       "name": "a refused post shows the error's own message and keeps the text",
       "view": "comments",
       "props": {
-        "siteId": "site_ui",
+        "projectId": "proj_ui",
         "thread": "article-ui",
         "commenterToken": "clct_ui"
       },
@@ -1042,7 +1042,7 @@
         {
           "request": {
             "method": "POST",
-            "path": "/v1/comment-sites/site_ui/sessions/sso",
+            "path": "/v1/comment-projects/proj_ui/sessions/sso",
             "json": {
               "token": "clct_ui"
             }
@@ -1054,7 +1054,7 @@
               "expiresAt": 4102444800000,
               "commenter": {
                 "id": "cmtr_reader",
-                "siteId": "site_ui",
+                "projectId": "proj_ui",
                 "externalId": "user-1",
                 "name": "Reader",
                 "avatar": null,
@@ -1070,7 +1070,7 @@
         {
           "request": {
             "method": "GET",
-            "path": "/v1/comment-sites/site_ui/comments",
+            "path": "/v1/comment-projects/proj_ui/comments",
             "query": [
               [
                 "thread",
@@ -1118,7 +1118,7 @@
         {
           "request": {
             "method": "POST",
-            "path": "/v1/comment-sites/site_ui/comments",
+            "path": "/v1/comment-projects/proj_ui/comments",
             "json": {
               "thread": {
                 "key": "article-ui"
@@ -1165,7 +1165,7 @@
       "name": "a reader likes a comment and the count updates",
       "view": "comments",
       "props": {
-        "siteId": "site_ui",
+        "projectId": "proj_ui",
         "thread": "article-ui",
         "commenterToken": "clct_ui"
       },
@@ -1173,7 +1173,7 @@
         {
           "request": {
             "method": "POST",
-            "path": "/v1/comment-sites/site_ui/sessions/sso",
+            "path": "/v1/comment-projects/proj_ui/sessions/sso",
             "json": {
               "token": "clct_ui"
             }
@@ -1185,7 +1185,7 @@
               "expiresAt": 4102444800000,
               "commenter": {
                 "id": "cmtr_reader",
-                "siteId": "site_ui",
+                "projectId": "proj_ui",
                 "externalId": "user-1",
                 "name": "Reader",
                 "avatar": null,
@@ -1201,7 +1201,7 @@
         {
           "request": {
             "method": "GET",
-            "path": "/v1/comment-sites/site_ui/comments",
+            "path": "/v1/comment-projects/proj_ui/comments",
             "query": [
               [
                 "thread",
@@ -1270,7 +1270,7 @@
         {
           "request": {
             "method": "PUT",
-            "path": "/v1/comment-sites/site_ui/comments/cmt_1/like",
+            "path": "/v1/comment-projects/proj_ui/comments/cmt_1/like",
             "headers": {
               "authorization": "Bearer clcs_ui"
             }
@@ -1311,7 +1311,7 @@
       "name": "a closed thread shows the notice and no composer",
       "view": "comments",
       "props": {
-        "siteId": "site_ui",
+        "projectId": "proj_ui",
         "thread": "article-ui",
         "commenterToken": "clct_ui"
       },
@@ -1319,7 +1319,7 @@
         {
           "request": {
             "method": "POST",
-            "path": "/v1/comment-sites/site_ui/sessions/sso",
+            "path": "/v1/comment-projects/proj_ui/sessions/sso",
             "json": {
               "token": "clct_ui"
             }
@@ -1331,7 +1331,7 @@
               "expiresAt": 4102444800000,
               "commenter": {
                 "id": "cmtr_reader",
-                "siteId": "site_ui",
+                "projectId": "proj_ui",
                 "externalId": "user-1",
                 "name": "Reader",
                 "avatar": null,
@@ -1347,7 +1347,7 @@
         {
           "request": {
             "method": "GET",
-            "path": "/v1/comment-sites/site_ui/comments",
+            "path": "/v1/comment-projects/proj_ui/comments",
             "query": [
               [
                 "thread",
@@ -1443,7 +1443,7 @@
       "name": "a thread with CalmLens branding shows the CalmLens link at its foot",
       "view": "comments",
       "props": {
-        "siteId": "site_ui",
+        "projectId": "proj_ui",
         "thread": "article-ui",
         "commenterToken": null
       },
@@ -1451,7 +1451,7 @@
         {
           "request": {
             "method": "GET",
-            "path": "/v1/comment-sites/site_ui/comments",
+            "path": "/v1/comment-projects/proj_ui/comments",
             "query": [
               [
                 "thread",
@@ -1535,7 +1535,7 @@
       "name": "a thread without CalmLens branding shows no CalmLens link",
       "view": "comments",
       "props": {
-        "siteId": "site_ui",
+        "projectId": "proj_ui",
         "thread": "article-ui",
         "commenterToken": null
       },
@@ -1543,7 +1543,7 @@
         {
           "request": {
             "method": "GET",
-            "path": "/v1/comment-sites/site_ui/comments",
+            "path": "/v1/comment-projects/proj_ui/comments",
             "query": [
               [
                 "thread",
@@ -1633,7 +1633,7 @@
       "name": "a banned reader sees the notice in place of the composer and can't reply",
       "view": "comments",
       "props": {
-        "siteId": "site_ui",
+        "projectId": "proj_ui",
         "thread": "article-ui",
         "commenterToken": "clct_ui"
       },
@@ -1641,7 +1641,7 @@
         {
           "request": {
             "method": "POST",
-            "path": "/v1/comment-sites/site_ui/sessions/sso",
+            "path": "/v1/comment-projects/proj_ui/sessions/sso",
             "json": {
               "token": "clct_ui"
             }
@@ -1653,7 +1653,7 @@
               "expiresAt": 4102444800000,
               "commenter": {
                 "id": "cmtr_reader",
-                "siteId": "site_ui",
+                "projectId": "proj_ui",
                 "externalId": "user-1",
                 "name": "Reader",
                 "avatar": null,
@@ -1669,7 +1669,7 @@
         {
           "request": {
             "method": "GET",
-            "path": "/v1/comment-sites/site_ui/comments",
+            "path": "/v1/comment-projects/proj_ui/comments",
             "query": [
               [
                 "thread",
@@ -1775,7 +1775,7 @@
       "name": "a reader suspended since the thread loaded sees the notice when they post",
       "view": "comments",
       "props": {
-        "siteId": "site_ui",
+        "projectId": "proj_ui",
         "thread": "article-ui",
         "commenterToken": "clct_ui"
       },
@@ -1783,7 +1783,7 @@
         {
           "request": {
             "method": "POST",
-            "path": "/v1/comment-sites/site_ui/sessions/sso",
+            "path": "/v1/comment-projects/proj_ui/sessions/sso",
             "json": {
               "token": "clct_ui"
             }
@@ -1795,7 +1795,7 @@
               "expiresAt": 4102444800000,
               "commenter": {
                 "id": "cmtr_reader",
-                "siteId": "site_ui",
+                "projectId": "proj_ui",
                 "externalId": "user-1",
                 "name": "Reader",
                 "avatar": null,
@@ -1811,7 +1811,7 @@
         {
           "request": {
             "method": "GET",
-            "path": "/v1/comment-sites/site_ui/comments",
+            "path": "/v1/comment-projects/proj_ui/comments",
             "query": [
               [
                 "thread",
@@ -1860,7 +1860,7 @@
         {
           "request": {
             "method": "POST",
-            "path": "/v1/comment-sites/site_ui/comments",
+            "path": "/v1/comment-projects/proj_ui/comments",
             "json": {
               "thread": {
                 "key": "article-ui"
@@ -1872,7 +1872,7 @@
             "status": 403,
             "body": {
               "code": "commenter/restricted",
-              "message": "You can't comment on this site right now.",
+              "message": "You can't comment on this project right now.",
               "details": {
                 "status": "suspended",
                 "until": 4102444800000
@@ -1922,7 +1922,7 @@
       "name": "a suspended reader sees when the suspension ends",
       "view": "comments",
       "props": {
-        "siteId": "site_ui",
+        "projectId": "proj_ui",
         "thread": "article-ui",
         "commenterToken": "clct_ui"
       },
@@ -1930,7 +1930,7 @@
         {
           "request": {
             "method": "POST",
-            "path": "/v1/comment-sites/site_ui/sessions/sso",
+            "path": "/v1/comment-projects/proj_ui/sessions/sso",
             "json": {
               "token": "clct_ui"
             }
@@ -1942,7 +1942,7 @@
               "expiresAt": 4102444800000,
               "commenter": {
                 "id": "cmtr_reader",
-                "siteId": "site_ui",
+                "projectId": "proj_ui",
                 "externalId": "user-1",
                 "name": "Reader",
                 "avatar": null,
@@ -1958,7 +1958,7 @@
         {
           "request": {
             "method": "GET",
-            "path": "/v1/comment-sites/site_ui/comments",
+            "path": "/v1/comment-projects/proj_ui/comments",
             "query": [
               [
                 "thread",
@@ -2055,7 +2055,7 @@
       "name": "comments others post, edit and remove, the count and the thread closing appear live",
       "view": "comments",
       "props": {
-        "siteId": "site_ui",
+        "projectId": "proj_ui",
         "thread": "article-ui",
         "commenterToken": null
       },
@@ -2063,7 +2063,7 @@
         {
           "request": {
             "method": "GET",
-            "path": "/v1/comment-sites/site_ui/comments",
+            "path": "/v1/comment-projects/proj_ui/comments",
             "query": [
               [
                 "thread",
@@ -2163,7 +2163,7 @@
         },
         {
           "live": {
-            "path": "/v1/comment-sites/site_ui/live",
+            "path": "/v1/comment-projects/proj_ui/live",
             "query": [
               [
                 "thread",
@@ -2213,7 +2213,7 @@
         },
         {
           "live": {
-            "path": "/v1/comment-sites/site_ui/live",
+            "path": "/v1/comment-projects/proj_ui/live",
             "query": [
               [
                 "thread",
@@ -2239,7 +2239,7 @@
         },
         {
           "live": {
-            "path": "/v1/comment-sites/site_ui/live",
+            "path": "/v1/comment-projects/proj_ui/live",
             "query": [
               [
                 "thread",
@@ -2281,7 +2281,7 @@
         },
         {
           "live": {
-            "path": "/v1/comment-sites/site_ui/live",
+            "path": "/v1/comment-projects/proj_ui/live",
             "query": [
               [
                 "thread",
@@ -2329,7 +2329,7 @@
         },
         {
           "live": {
-            "path": "/v1/comment-sites/site_ui/live",
+            "path": "/v1/comment-projects/proj_ui/live",
             "query": [
               [
                 "thread",
@@ -2350,7 +2350,7 @@
         },
         {
           "live": {
-            "path": "/v1/comment-sites/site_ui/live",
+            "path": "/v1/comment-projects/proj_ui/live",
             "query": [
               [
                 "thread",
@@ -2384,7 +2384,7 @@
         },
         {
           "live": {
-            "path": "/v1/comment-sites/site_ui/live",
+            "path": "/v1/comment-projects/proj_ui/live",
             "query": [
               [
                 "thread",
@@ -2417,7 +2417,7 @@
       "name": "a thread that couldn't load offers to try again",
       "view": "comments",
       "props": {
-        "siteId": "site_ui",
+        "projectId": "proj_ui",
         "thread": "article-ui",
         "commenterToken": null
       },
@@ -2425,20 +2425,20 @@
         {
           "request": {
             "method": "GET",
-            "path": "/v1/comment-sites/site_ui/comments"
+            "path": "/v1/comment-projects/proj_ui/comments"
           },
           "response": {
             "status": 404,
             "body": {
-              "code": "site/not-found",
-              "message": "No such site"
+              "code": "project/not-found",
+              "message": "No such project"
             }
           }
         },
         {
           "request": {
             "method": "GET",
-            "path": "/v1/comment-sites/site_ui/comments",
+            "path": "/v1/comment-projects/proj_ui/comments",
             "query": [
               [
                 "thread",
@@ -2539,7 +2539,7 @@
       "name": "more comments load from the next page",
       "view": "comments",
       "props": {
-        "siteId": "site_ui",
+        "projectId": "proj_ui",
         "thread": "article-ui",
         "commenterToken": null
       },
@@ -2547,7 +2547,7 @@
         {
           "request": {
             "method": "GET",
-            "path": "/v1/comment-sites/site_ui/comments",
+            "path": "/v1/comment-projects/proj_ui/comments",
             "query": [
               [
                 "thread",
@@ -2638,7 +2638,7 @@
         {
           "request": {
             "method": "GET",
-            "path": "/v1/comment-sites/site_ui/comments",
+            "path": "/v1/comment-projects/proj_ui/comments",
             "query": [
               [
                 "thread",
@@ -2747,7 +2747,7 @@
       "name": "removed and deleted comments show their placeholders",
       "view": "comments",
       "props": {
-        "siteId": "site_ui",
+        "projectId": "proj_ui",
         "thread": "article-ui",
         "commenterToken": null
       },
@@ -2755,7 +2755,7 @@
         {
           "request": {
             "method": "GET",
-            "path": "/v1/comment-sites/site_ui/comments",
+            "path": "/v1/comment-projects/proj_ui/comments",
             "query": [
               [
                 "thread",
@@ -3274,7 +3274,7 @@
       ]
     },
     {
-      "name": "the uploader runs the site's human check and uploads with its pass",
+      "name": "the uploader runs the project's human check and uploads with its pass",
       "view": "uploader",
       "props": {
         "uploaderId": "upl_ui",
@@ -4063,14 +4063,14 @@
       "name": "the picker lists the top folder's folders and files, and returns the file chosen",
       "view": "picker",
       "props": {
-        "siteId": "site_ui",
+        "projectId": "proj_ui",
         "pickerToken": "pkt_ui"
       },
       "exchanges": [
         {
           "request": {
             "method": "GET",
-            "path": "/v1/sites/site_ui/picker/assets",
+            "path": "/v1/projects/proj_ui/picker/assets",
             "query": [
               [
                 "folder",
@@ -4212,7 +4212,7 @@
       "name": "choosing another file in a single-choice picker replaces the first",
       "view": "picker",
       "props": {
-        "siteId": "site_ui",
+        "projectId": "proj_ui",
         "pickerToken": "pkt_ui",
         "cancellable": true
       },
@@ -4220,7 +4220,7 @@
         {
           "request": {
             "method": "GET",
-            "path": "/v1/sites/site_ui/picker/assets",
+            "path": "/v1/projects/proj_ui/picker/assets",
             "query": [
               [
                 "folder",
@@ -4313,7 +4313,7 @@
       "name": "a multiple-choice picker chooses up to its maximum, and tapping a chosen file clears it",
       "view": "picker",
       "props": {
-        "siteId": "site_ui",
+        "projectId": "proj_ui",
         "pickerToken": "pkt_ui",
         "multiple": true,
         "maxSelected": 2
@@ -4322,7 +4322,7 @@
         {
           "request": {
             "method": "GET",
-            "path": "/v1/sites/site_ui/picker/assets",
+            "path": "/v1/projects/proj_ui/picker/assets",
             "query": [
               [
                 "folder",
@@ -4444,14 +4444,14 @@
       "name": "opening a folder lists it, and the path goes back to the top",
       "view": "picker",
       "props": {
-        "siteId": "site_ui",
+        "projectId": "proj_ui",
         "pickerToken": "pkt_ui"
       },
       "exchanges": [
         {
           "request": {
             "method": "GET",
-            "path": "/v1/sites/site_ui/picker/assets",
+            "path": "/v1/projects/proj_ui/picker/assets",
             "query": [
               [
                 "folder",
@@ -4498,7 +4498,7 @@
         {
           "request": {
             "method": "GET",
-            "path": "/v1/sites/site_ui/picker/assets",
+            "path": "/v1/projects/proj_ui/picker/assets",
             "query": [
               [
                 "folder",
@@ -4540,7 +4540,7 @@
         {
           "request": {
             "method": "GET",
-            "path": "/v1/sites/site_ui/picker/assets",
+            "path": "/v1/projects/proj_ui/picker/assets",
             "query": [
               [
                 "folder",
@@ -4638,14 +4638,14 @@
       "name": "a search covers every folder and says when nothing matches",
       "view": "picker",
       "props": {
-        "siteId": "site_ui",
+        "projectId": "proj_ui",
         "pickerToken": "pkt_ui"
       },
       "exchanges": [
         {
           "request": {
             "method": "GET",
-            "path": "/v1/sites/site_ui/picker/assets",
+            "path": "/v1/projects/proj_ui/picker/assets",
             "query": [
               [
                 "folder",
@@ -4692,7 +4692,7 @@
         {
           "request": {
             "method": "GET",
-            "path": "/v1/sites/site_ui/picker/assets",
+            "path": "/v1/projects/proj_ui/picker/assets",
             "query": [
               [
                 "search",
@@ -4761,7 +4761,7 @@
       "name": "an empty folder says there are no files, and the accepted types filter the list",
       "view": "picker",
       "props": {
-        "siteId": "site_ui",
+        "projectId": "proj_ui",
         "pickerToken": "pkt_ui",
         "accept": "image/*"
       },
@@ -4769,7 +4769,7 @@
         {
           "request": {
             "method": "GET",
-            "path": "/v1/sites/site_ui/picker/assets",
+            "path": "/v1/projects/proj_ui/picker/assets",
             "query": [
               [
                 "folder",
@@ -4819,14 +4819,14 @@
       "name": "a list that fails to load can be tried again",
       "view": "picker",
       "props": {
-        "siteId": "site_ui",
+        "projectId": "proj_ui",
         "pickerToken": "pkt_ui"
       },
       "exchanges": [
         {
           "request": {
             "method": "GET",
-            "path": "/v1/sites/site_ui/picker/assets",
+            "path": "/v1/projects/proj_ui/picker/assets",
             "query": [
               [
                 "folder",
@@ -4852,7 +4852,7 @@
         {
           "request": {
             "method": "GET",
-            "path": "/v1/sites/site_ui/picker/assets",
+            "path": "/v1/projects/proj_ui/picker/assets",
             "query": [
               [
                 "folder",
@@ -4922,14 +4922,14 @@
       "name": "a further page loads beneath the first",
       "view": "picker",
       "props": {
-        "siteId": "site_ui",
+        "projectId": "proj_ui",
         "pickerToken": "pkt_ui"
       },
       "exchanges": [
         {
           "request": {
             "method": "GET",
-            "path": "/v1/sites/site_ui/picker/assets",
+            "path": "/v1/projects/proj_ui/picker/assets",
             "query": [
               [
                 "folder",
@@ -4971,7 +4971,7 @@
         {
           "request": {
             "method": "GET",
-            "path": "/v1/sites/site_ui/picker/assets",
+            "path": "/v1/projects/proj_ui/picker/assets",
             "query": [
               [
                 "folder",
@@ -5043,7 +5043,7 @@
       "name": "an expired picker token is renewed by the app and the list asked for again",
       "view": "picker",
       "props": {
-        "siteId": "site_ui",
+        "projectId": "proj_ui",
         "pickerToken": "pkt_ui",
         "freshPickerToken": "pkt_fresh"
       },
@@ -5051,7 +5051,7 @@
         {
           "request": {
             "method": "GET",
-            "path": "/v1/sites/site_ui/picker/assets",
+            "path": "/v1/projects/proj_ui/picker/assets",
             "query": [
               [
                 "folder",
@@ -5077,7 +5077,7 @@
         {
           "request": {
             "method": "GET",
-            "path": "/v1/sites/site_ui/picker/assets",
+            "path": "/v1/projects/proj_ui/picker/assets",
             "query": [
               [
                 "folder",
@@ -5130,14 +5130,14 @@
       "name": "a refused picker token shows its message when the app can't renew it",
       "view": "picker",
       "props": {
-        "siteId": "site_ui",
+        "projectId": "proj_ui",
         "pickerToken": "pkt_ui"
       },
       "exchanges": [
         {
           "request": {
             "method": "GET",
-            "path": "/v1/sites/site_ui/picker/assets",
+            "path": "/v1/projects/proj_ui/picker/assets",
             "query": [
               [
                 "folder",
@@ -5176,7 +5176,7 @@
       "name": "a file added from the device uploads, and the picker chooses it once it lists it",
       "view": "picker",
       "props": {
-        "siteId": "site_ui",
+        "projectId": "proj_ui",
         "pickerToken": "pkt_ui",
         "uploaderId": "upl_ui",
         "uploadToken": "upt_ui"
@@ -5185,7 +5185,7 @@
         {
           "request": {
             "method": "GET",
-            "path": "/v1/sites/site_ui/picker/assets",
+            "path": "/v1/projects/proj_ui/picker/assets",
             "query": [
               [
                 "folder",
@@ -5270,7 +5270,7 @@
         {
           "request": {
             "method": "GET",
-            "path": "/v1/sites/site_ui/picker/assets",
+            "path": "/v1/projects/proj_ui/picker/assets",
             "query": [
               [
                 "ids",
@@ -5377,7 +5377,7 @@
       "name": "an upload the picker doesn't list stays as a row that says so",
       "view": "picker",
       "props": {
-        "siteId": "site_ui",
+        "projectId": "proj_ui",
         "pickerToken": "pkt_ui",
         "uploaderId": "upl_ui",
         "uploadToken": "upt_ui"
@@ -5386,7 +5386,7 @@
         {
           "request": {
             "method": "GET",
-            "path": "/v1/sites/site_ui/picker/assets",
+            "path": "/v1/projects/proj_ui/picker/assets",
             "query": [
               [
                 "folder",
@@ -5453,7 +5453,7 @@
         {
           "request": {
             "method": "GET",
-            "path": "/v1/sites/site_ui/picker/assets",
+            "path": "/v1/projects/proj_ui/picker/assets",
             "query": [
               [
                 "ids",
@@ -5525,7 +5525,7 @@
       "name": "a blocked upload shows its decision and isn't looked up",
       "view": "picker",
       "props": {
-        "siteId": "site_ui",
+        "projectId": "proj_ui",
         "pickerToken": "pkt_ui",
         "uploaderId": "upl_ui",
         "uploadToken": "upt_ui"
@@ -5534,7 +5534,7 @@
         {
           "request": {
             "method": "GET",
-            "path": "/v1/sites/site_ui/picker/assets",
+            "path": "/v1/projects/proj_ui/picker/assets",
             "query": [
               [
                 "folder",

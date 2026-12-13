@@ -23,15 +23,6 @@ fn kept(name: &str, bytes: &'static [u8]) -> SubmitAsset {
 fn named(name: &str) -> SubmitAsset {
     SubmitAsset::new(name, Content::text(name))
 }
-/// A new site of the mock's project, open to uploads from any origin.
-async fn site(mock: &MockServerClient) -> String {
-    mock.sites()
-        .create(CreateSite::new("Shop", Vec::<String>::new()))
-        .await
-        .unwrap()
-        .id
-}
-/// The mock client takes the real client's upload timeout and response size limit, and the
 /// limit applies to the mock's answers as to the API's.
 #[tokio::test]
 async fn applies_the_upload_timeout_and_response_size_limit() {
@@ -1040,12 +1031,11 @@ async fn an_undecodable_stored_asset_never_reaches_moderate() {
 #[tokio::test]
 async fn ensuring_an_uploader_replaces_it_and_reports_the_revision_it_conflicts_with() {
     let mock = MockServerClient::in_memory(options()).unwrap();
-    let site = site(&mock).await;
     let ensure = |definition: UploaderDefinition| EnsureUploaders::new(vec![definition]);
     let created = mock
         .uploaders()
         .ensure(ensure(
-            UploaderDefinition::new("avatars", "Avatars", &site)
+            UploaderDefinition::new("avatars", "Avatars")
                 .enabled(false)
                 .visibility(Visibility::Public)
                 .folder_id("fldr_1")
@@ -1059,7 +1049,7 @@ async fn ensuring_an_uploader_replaces_it_and_reports_the_revision_it_conflicts_
 
     let replaced = mock
         .uploaders()
-        .ensure(ensure(UploaderDefinition::new("avatars", "Avatars", &site)))
+        .ensure(ensure(UploaderDefinition::new("avatars", "Avatars")))
         .await
         .unwrap()
         .uploaders
@@ -1074,7 +1064,7 @@ async fn ensuring_an_uploader_replaces_it_and_reports_the_revision_it_conflicts_
     let error = mock
         .uploaders()
         .ensure(ensure(
-            UploaderDefinition::new("avatars", "Avatars", &site).revision(1),
+            UploaderDefinition::new("avatars", "Avatars").revision(1),
         ))
         .await
         .unwrap_err();
@@ -1086,12 +1076,11 @@ async fn ensuring_an_uploader_replaces_it_and_reports_the_revision_it_conflicts_
 #[tokio::test]
 async fn iterating_uploaders_pages_oldest_first_and_fails_with_the_listing() {
     let mock = MockServerClient::in_memory(options()).unwrap();
-    let site = site(&mock).await;
     let keys = ["first", "second", "third"];
     for key in keys {
         mock.uploaders()
             .ensure(EnsureUploaders::new(vec![UploaderDefinition::new(
-                key, key, &site,
+                key, key,
             )]))
             .await
             .unwrap();
@@ -2258,11 +2247,10 @@ async fn an_upload_error_names_its_key_and_external_id() {
 #[tokio::test]
 async fn receives_browser_uploads_through_an_uploader() {
     let mock = MockServerClient::in_memory(options()).unwrap();
-    let site = site(&mock).await;
     let uploaders = mock
         .uploaders()
         .ensure(EnsureUploaders::new(vec![UploaderDefinition::new(
-            "avatar", "Avatar", &site,
+            "avatar", "Avatar",
         )
         .visibility(Visibility::Public)]))
         .await
@@ -2290,14 +2278,12 @@ async fn receives_browser_uploads_through_an_uploader() {
             asset.author_id.as_deref(),
             &asset.visibility,
             asset.uploader_id.as_deref(),
-            asset.site_id.as_deref()
         ),
         (
             Some("user-42"),
             Some("author-42"),
             &Visibility::Public,
             Some(avatar.as_str()),
-            Some(site.as_str())
         )
     );
     let error = mock.receive_uploader_upload(with_token).await.unwrap_err();
@@ -2310,11 +2296,10 @@ async fn receives_browser_uploads_through_an_uploader() {
 #[tokio::test]
 async fn browser_uploads_join_the_bundle_their_token_names() {
     let mock = MockServerClient::in_memory(options()).unwrap();
-    let site = site(&mock).await;
     let uploaders = mock
         .uploaders()
         .ensure(EnsureUploaders::new(vec![UploaderDefinition::new(
-            "photos", "Photos", &site,
+            "photos", "Photos",
         )
         .visibility(Visibility::Public)]))
         .await
@@ -2359,162 +2344,11 @@ async fn browser_uploads_join_the_bundle_their_token_names() {
     );
 }
 
-/// A site gathers what its visitors upload: uploads through its uploaders and server uploads
-/// naming it are listed under the site, its authors carry their counts there, and uploaders
-/// without a folder of their own use the site's default folder.
-#[tokio::test]
-async fn site_lists_hold_the_site_uploads_authors_and_uploaders() {
-    let mock = MockServerClient::in_memory(options()).unwrap();
-    let folder = mock
-        .folders()
-        .create(CreateFolder::new("Visitors"))
-        .await
-        .unwrap()
-        .id;
-    let shop = mock
-        .sites()
-        .create(CreateSite::new("Shop", Vec::<String>::new()).default_folder_id(&folder))
-        .await
-        .unwrap();
-    assert_eq!(shop.default_folder_id.as_deref(), Some(folder.as_str()));
-    let blog = site(&mock).await;
-    let uploaders = mock
-        .uploaders()
-        .ensure(EnsureUploaders::new(vec![
-            UploaderDefinition::new("photos", "Photos", &shop.id),
-            UploaderDefinition::new("posts", "Posts", &blog),
-        ]))
-        .await
-        .unwrap()
-        .uploaders;
-    let photos = &uploaders[0];
-    assert_eq!(photos.site_id, shop.id);
-
-    let through_uploader = mock
-        .assets()
-        .classify(named("a.txt").uploader_id(&photos.id).author_id("ann"))
-        .await
-        .unwrap();
-    assert_eq!(through_uploader.site_id.as_deref(), Some(shop.id.as_str()));
-    assert_eq!(through_uploader.folder_id.as_deref(), Some(folder.as_str()));
-    let named_site = mock
-        .assets()
-        .classify(named("b.txt").site_id(&shop.id).author_id("bob"))
-        .await
-        .unwrap();
-    mock.assets()
-        .classify(named("c.txt").site_id(&blog).author_id("cat"))
-        .await
-        .unwrap();
-    mock.assets().classify(named("d.txt")).await.unwrap();
-
-    let ids = |page: AssetPage| {
-        let mut ids: Vec<String> = page.items.into_iter().map(|asset| asset.id).collect();
-        ids.sort();
-        ids
-    };
-    let mut expected = vec![through_uploader.id.clone(), named_site.id.clone()];
-    expected.sort();
-    let site_assets = mock
-        .sites()
-        .list_assets(ListSiteAssets::new(&shop.id))
-        .await
-        .unwrap();
-    assert_eq!(ids(site_assets), expected);
-    let filtered = mock
-        .assets()
-        .list(ListAssets::new().site_id(&shop.id))
-        .await
-        .unwrap();
-    assert_eq!(ids(filtered), expected);
-    let by_uploader = mock
-        .assets()
-        .list(ListAssets::new().uploader_id(&photos.id))
-        .await
-        .unwrap();
-    assert_eq!(ids(by_uploader), vec![through_uploader.id.clone()]);
-
-    let authors = mock
-        .sites()
-        .list_authors(ListSiteAuthors::new(&shop.id))
-        .await
-        .unwrap();
-    let mut names: Vec<(String, String)> = authors
-        .items
-        .iter()
-        .map(|author| {
-            let site = author.site.as_ref().expect("site counts");
-            (author.author_id.clone(), site.site_id.clone())
-        })
-        .collect();
-    names.sort();
-    assert_eq!(
-        names,
-        vec![
-            ("ann".into(), shop.id.clone()),
-            ("bob".into(), shop.id.clone())
-        ]
-    );
-    let everyone = mock.authors().list(ListAuthors::new()).await.unwrap();
-    assert_eq!(everyone.items.len(), 3);
-    assert!(everyone.items.iter().all(|author| author.site.is_none()));
-
-    let site_uploaders = mock
-        .sites()
-        .list_uploaders(ListSiteUploaders::new(&blog))
-        .await
-        .unwrap();
-    assert_eq!(
-        site_uploaders
-            .items
-            .iter()
-            .map(|uploader| uploader.key.as_str())
-            .collect::<Vec<_>>(),
-        ["posts"]
-    );
-    let filtered = mock
-        .uploaders()
-        .list(ListUploaders::new().site_id(&shop.id))
-        .await
-        .unwrap();
-    assert_eq!(filtered.items.len(), 1);
-    assert_eq!(filtered.items[0].key, "photos");
-
-    let error = mock
-        .uploaders()
-        .ensure(EnsureUploaders::new(vec![UploaderDefinition::new(
-            "lost",
-            "Lost",
-            "site_00000000000000000999",
-        )]))
-        .await
-        .unwrap_err();
-    assert_eq!(error.code(), &ErrorCode::UploaderInvalidSite);
-    let error = mock
-        .sites()
-        .list_assets(ListSiteAssets::new("site_00000000000000000999"))
-        .await
-        .unwrap_err();
-    assert_eq!(error.code(), &ErrorCode::SiteNotFound);
-
-    mock.sites().delete(SiteId::new(&blog)).await.unwrap();
-    let remaining = mock.uploaders().list(ListUploaders::new()).await.unwrap();
-    assert_eq!(
-        remaining
-            .items
-            .iter()
-            .map(|uploader| uploader.key.as_str())
-            .collect::<Vec<_>>(),
-        ["photos"]
-    );
-}
-
 /// An imported guest known only by their email address is the reader of that address, and an
 /// author needs an ID, an email address or both.
 #[tokio::test]
 async fn imports_a_guest_by_email_and_refuses_an_author_with_neither() {
     let mock = MockServerClient::in_memory(MockOptions::new()).unwrap();
-    let site_id = site(&mock).await;
     let line = |id: &str, author: CommentImportAuthor| {
         CommentImportLine::new(
             id,
@@ -2526,11 +2360,8 @@ async fn imports_a_guest_by_email_and_refuses_an_author_with_neither() {
     };
     let guest = CommentImportAuthor::guest("Guest", "Guest@Example.com");
     let imported = mock
-        .sites()
-        .import_comments(ImportComments::new(
-            site_id.clone(),
-            vec![line("c1", guest)],
-        ))
+        .projects()
+        .import_comments(ImportComments::new(vec![line("c1", guest)]))
         .await
         .unwrap();
     assert_eq!(imported.imported, 1);
@@ -2552,8 +2383,8 @@ async fn imports_a_guest_by_email_and_refuses_an_author_with_neither() {
     let mut nobody = CommentImportAuthor::guest("Nobody", "x@example.com");
     nobody.email = Default::default();
     let error = mock
-        .sites()
-        .import_comments(ImportComments::new(site_id, vec![line("c2", nobody)]))
+        .projects()
+        .import_comments(ImportComments::new(vec![line("c2", nobody)]))
         .await
         .unwrap_err();
     assert_eq!(
@@ -2573,34 +2404,19 @@ async fn imports_a_guest_by_email_and_refuses_an_author_with_neither() {
 #[tokio::test]
 async fn comment_attachments_setting_and_import_validation() {
     let mock = MockServerClient::in_memory(MockOptions::new()).unwrap();
-    let site = mock
-        .sites()
-        .create(CreateSite::new("Blog", Vec::<String>::new()))
-        .await
-        .unwrap();
+    let site = mock.projects().get_platform_settings().await.unwrap();
     assert!(!site.comments.attachments);
     assert_eq!(site.attachment_uploader_id, None);
 
     let updated = mock
-        .sites()
-        .update(
-            UpdateSite::new(&site.id).comments(CommentSettingsUpdate::new().attachments(true)),
+        .projects()
+        .update_platform_settings(
+            UpdatePlatformSettings::new().comments(CommentSettingsUpdate::new().attachments(true)),
         )
         .await
         .unwrap();
     assert!(updated.comments.attachments);
     assert_eq!(updated.attachment_uploader_id, None);
-
-    let created_on = mock
-        .sites()
-        .create(
-            CreateSite::new("Photos", Vec::<String>::new())
-                .comments(CommentSettingsUpdate::new().attachments(true)),
-        )
-        .await
-        .unwrap();
-    assert!(created_on.comments.attachments);
-    assert_eq!(created_on.attachment_uploader_id, None);
 
     let four = vec![
         CommentImportAttachment::new("https://example.com/1.png"),
@@ -2619,20 +2435,13 @@ async fn comment_attachments_setting_and_import_validation() {
         .attachments(attachments)
     };
     let imported = mock
-        .sites()
-        .import_comments(ImportComments::new(
-            &site.id,
-            vec![import_line("c1", four.clone())],
-        ))
+        .projects()
+        .import_comments(ImportComments::new(vec![import_line("c1", four.clone())]))
         .await
         .unwrap();
     assert_eq!(imported.imported, 1);
 
-    let listed = mock
-        .comments()
-        .list(ListComments::new(&site.id))
-        .await
-        .unwrap();
+    let listed = mock.comments().list(ListComments::new()).await.unwrap();
     assert_eq!(listed.items.len(), 1);
     assert!(listed.items[0].attachments.is_empty());
     let retrieved = mock
@@ -2663,21 +2472,18 @@ async fn comment_attachments_setting_and_import_validation() {
     let mut five = four;
     five.push(CommentImportAttachment::new("https://example.com/5.png"));
     let err = mock
-        .sites()
-        .import_comments(ImportComments::new(&site.id, vec![import_line("c2", five)]))
+        .projects()
+        .import_comments(ImportComments::new(vec![import_line("c2", five)]))
         .await
         .unwrap_err();
     expect_issue(err, "comments.0.attachments", ErrorCode::ValidationTooBig);
 
     let err = mock
-        .sites()
-        .import_comments(ImportComments::new(
-            &site.id,
-            vec![import_line(
-                "c3",
-                vec![CommentImportAttachment::new("ftp://example.com/1.png")],
-            )],
-        ))
+        .projects()
+        .import_comments(ImportComments::new(vec![import_line(
+            "c3",
+            vec![CommentImportAttachment::new("ftp://example.com/1.png")],
+        )]))
         .await
         .unwrap_err();
     expect_issue(
@@ -2689,7 +2495,7 @@ async fn comment_attachments_setting_and_import_validation() {
     let err = mock
         .request(
             http::Method::POST,
-            &format!("/sites/{}/comment-imports", site.id),
+            &format!("/projects/{}/comment-imports", site.project_id),
             Some(&json!({
                 "comments": [{
                     "id": "c4",
@@ -2712,7 +2518,7 @@ async fn comment_attachments_setting_and_import_validation() {
     let err = mock
         .request(
             http::Method::POST,
-            &format!("/sites/{}/comment-imports", site.id),
+            &format!("/projects/{}/comment-imports", site.project_id),
             Some(&json!({
                 "comments": [{
                     "id": "c5",

@@ -116,11 +116,11 @@ final class ClientTest extends TestCase
         $mock->enqueueJson(['mode' => 'duplicates', 'status' => 'ready', 'items' => [
             ['asset' => self::ASSET + ['autoTags' => ['beach'], 'altText' => 'A beach'], 'score' => null, 'distance' => 3],
         ]]);
-        $similar = $mock->client()->assets->findSimilar(['assetId' => 'asset-1', 'mode' => 'duplicates', 'siteId' => 'site-1', 'pageSize' => 5]);
+        $similar = $mock->client()->assets->findSimilar(['assetId' => 'asset-1', 'mode' => 'duplicates', 'pageSize' => 5]);
         self::assertSame('GET', $mock->requests()[0]->request->getMethod());
         self::assertSame('/assets/asset-1/similar', $mock->requests()[0]->path);
         parse_str($mock->requests()[0]->request->getUri()->getQuery(), $query);
-        self::assertEquals(['mode' => 'duplicates', 'siteId' => 'site-1', 'pageSize' => '5'], $query);
+        self::assertEquals(['mode' => 'duplicates', 'pageSize' => '5'], $query);
         self::assertInstanceOf(\CalmLens\Model\SimilarAssets::class, $similar);
         self::assertSame(\CalmLens\Model\SimilarAssets::MODE_DUPLICATES, $similar->mode);
         self::assertSame(\CalmLens\Model\SimilarAssets::STATUS_READY, $similar->status);

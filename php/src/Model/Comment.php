@@ -7,11 +7,11 @@ namespace CalmLens\Model;
 use CalmLens\CalmLensObject;
 
 /**
- * A comment on a site's thread, in any status: `published`, `limited` (shown below published
+ * A comment on a project's thread, in any status: `published`, `limited` (shown below published
  * comments), `pending`, `removed` (by moderation or a moderator, as `removedBy` says) or `deleted`.
  *
  * @property-read string $id
- * @property-read string $siteId
+ * @property-read string $projectId
  * @property-read string $threadId
  * @property-read null|string $parentId
  * @property-read int $depth

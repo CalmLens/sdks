@@ -61,8 +61,8 @@ class ClientRequestsTest < Minitest::Test
     match = JSON.parse(OK).merge('id' => 'a2', 'autoTags' => ['beach'], 'altText' => 'A beach')
     result = { 'mode' => 'duplicates', 'status' => 'ready', 'items' => [{ 'asset' => match, 'score' => nil, 'distance' => 3 }] }
     client, sent = scripted([200, JSON.generate(result)])
-    similar = client.assets.find_similar('a 1', mode: 'duplicates', site_id: 'site_1', page_size: 5)
-    assert_equal ['GET', '/v1/assets/a%201/similar', { 'mode' => 'duplicates', 'siteId' => 'site_1', 'pageSize' => '5' }],
+    similar = client.assets.find_similar('a 1', mode: 'duplicates', page_size: 5)
+    assert_equal ['GET', '/v1/assets/a%201/similar', { 'mode' => 'duplicates', 'pageSize' => '5' }],
                  [sent[0].method, URI(sent[0].url).path, URI.decode_www_form(URI(sent[0].url).query.to_s).to_h]
     assert_instance_of CalmLens::SimilarAssets, similar
     assert_equal %w[duplicates ready], [similar.mode, similar.status]

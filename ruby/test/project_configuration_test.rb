@@ -10,25 +10,24 @@ class ProjectConfigurationTest < Minitest::Test
   def test_uploaders_take_snake_case_definitions_and_iterate_oldest_first
     clock = 0
     mock = CalmLens::MockServerClient.new(now: -> { clock += 1 })
-    site = mock.sites.create(name: 'Site', origins: [])['id']
-    stored = mock.uploaders.ensure(uploaders: [{ key: 'a', site_id: site, name: 'A', allowed_content_types: %w[image/* image/*],
+    stored = mock.uploaders.ensure(uploaders: [{ key: 'a', name: 'A', allowed_content_types: %w[image/* image/*],
                                                  daily_upload_limit: 5, access: 'anyone' }])
     first = stored['uploaders'].first
-    assert_equal [site, %w[image/*], 5, 'anyone'], first.to_h.values_at('siteId', 'allowedContentTypes', 'dailyUploadLimit', 'access')
+    assert_equal [%w[image/*], 5, 'anyone'], first.to_h.values_at('allowedContentTypes', 'dailyUploadLimit', 'access')
     assert_match(/\Aupl_/, first['id'])
 
-    mock.uploaders.ensure(uploaders: [{ key: 'b', site_id: site, name: 'B' }])
+    mock.uploaders.ensure(uploaders: [{ key: 'b', name: 'B' }])
     assert_equal(%w[a b], mock.uploaders.list.auto_paging_each.map { |item| item['key'] })
     assert_equal(%w[b a], mock.uploaders.list(sort: '-createdAt')['items'].map { |item| item['key'] })
 
-    conflict = assert_raises(CalmLens::Error) { mock.uploaders.ensure(uploaders: [{ key: 'a', site_id: site, name: 'A', revision: 0 }]) }
+    conflict = assert_raises(CalmLens::Error) { mock.uploaders.ensure(uploaders: [{ key: 'a', name: 'A', revision: 0 }]) }
     assert_equal({ 'key' => 'a', 'revision' => 1 }, conflict.details)
     # A failed batch saves nothing, and a replacement resets what it leaves out.
     assert_raises(CalmLens::Error) do
-      mock.uploaders.ensure(uploaders: [{ key: 'c', site_id: site, name: 'C' }, { key: 'a', site_id: site, name: 'A', revision: 9 }])
+      mock.uploaders.ensure(uploaders: [{ key: 'c', name: 'C' }, { key: 'a', name: 'A', revision: 9 }])
     end
     assert_equal(%w[a b], mock.uploaders.list.auto_paging_each.map { |item| item['key'] })
-    replaced = mock.uploaders.ensure(uploaders: [{ key: 'a', site_id: site, name: 'A' }])['uploaders'].first
+    replaced = mock.uploaders.ensure(uploaders: [{ key: 'a', name: 'A' }])['uploaders'].first
     assert_equal [first['id'], 2, nil, 'token'], replaced.to_h.values_at('id', 'revision', 'allowedContentTypes', 'access')
   end
 

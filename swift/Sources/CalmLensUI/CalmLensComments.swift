@@ -6,8 +6,8 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
-/// A comment thread for a site with native apps on: the thread's comments and replies, likes,
-/// edits, reports, a composer for signed-in readers, and the site's human check when it asks for
+/// A comment thread for a project with native apps on: the thread's comments and replies, likes,
+/// edits, reports, a composer for signed-in readers, and the project's human check when it asks for
 /// one.
 ///
 /// Readers sign in with a commenter token your server signs for its signed-in user
@@ -26,7 +26,7 @@ public struct CalmLensComments: View {
   private let onCommentPosted: (Comment) -> Void
 
   /// - Parameters:
-  ///   - siteId: the comment site
+  ///   - projectId: the comment project
   ///   - thread: the thread's key, such as the article's ID
   ///   - commenterToken: the reader's commenter token (`clct_…`), or nil for a signed-out reader
   ///   - baseURL: the API, `https://api.calmlens.com/v1` by default
@@ -39,15 +39,15 @@ public struct CalmLensComments: View {
   ///   - onCommentPosted: called with each comment the reader posts, with its `status`: `published`,
   ///     `limited`, `pending`, or `removed` when moderation refused it. A refused comment isn't
   ///     shown: its text stays in the comment box with a notice.
-  public init(siteId: String, thread: String, commenterToken: String? = nil, baseURL: String? = nil,
+  public init(projectId: String, thread: String, namespace: String? = nil, commenterToken: String? = nil, baseURL: String? = nil,
     cdnBaseURL: String = WebViewHumanCheck.defaultCDNBaseURL, messages: CalmLensMessages = .comments, humanCheck: (any HumanCheck)? = nil,
     transport: (any CalmLensTransport)? = nil, live: Bool = true, liveTransport: (any CalmLensLiveTransport)? = nil,
     imageLoader: any CalmLensImageLoader = URLSessionImageLoader(),
     onCommentPosted: @escaping (Comment) -> Void = { _ in })
   {
-    let webCheck = WebViewHumanCheck(cdnBaseURL: cdnBaseURL, siteId: siteId)
+    let webCheck = WebViewHumanCheck(cdnBaseURL: cdnBaseURL, projectId: projectId)
     _webCheck = StateObject(wrappedValue: webCheck)
-    _model = StateObject(wrappedValue: CommentsModel(siteId: siteId, thread: thread, baseURL: baseURL, humanCheck: humanCheck ?? webCheck,
+    _model = StateObject(wrappedValue: CommentsModel(projectId: projectId, thread: thread, namespace: namespace, baseURL: baseURL, humanCheck: humanCheck ?? webCheck,
       transport: transport, liveTransport: liveTransport))
     self.commenterToken = commenterToken
     self.messages = messages
@@ -373,10 +373,10 @@ final class CommentsModel: ObservableObject {
   @Published var restriction: CommenterRestriction?
   private(set) var commenterToken: String?
 
-  init(siteId: String, thread: String, baseURL: String?, humanCheck: any HumanCheck, transport: (any CalmLensTransport)?,
+  init(projectId: String, thread: String, namespace: String? = nil, baseURL: String?, humanCheck: any HumanCheck, transport: (any CalmLensTransport)?,
     liveTransport: (any CalmLensLiveTransport)? = nil)
   {
-    client = try? CalmLensCommentsClient(siteId: siteId, baseURL: baseURL, humanCheck: humanCheck, transport: transport,
+    client = try? CalmLensCommentsClient(projectId: projectId, namespace: namespace, baseURL: baseURL, humanCheck: humanCheck, transport: transport,
       liveTransport: liveTransport)
     threadKey = thread
   }

@@ -369,8 +369,7 @@ _INT_QUERY = {"pageSize", "partNumber", "sizeInBytes", "totalSizeInBytes", "revi
 _BOOL_QUERY = {"wait", "isFinal", "trashed", "includeTrashed", "permanent"}
 #: The asset fields an upload carries in its body: the API refuses them in the query string.
 _UPLOAD_OPTION_KEYS = ("name", "processingOptions", "visibility", "metadata", "tags", "authorId",
-                       "context", "externalId", "overwrite", "parentId", "externalUrl", "folderId", "uploaderId",
-                       "siteId")
+                       "context", "externalId", "overwrite", "parentId", "externalUrl", "folderId", "uploaderId")
 _MIB = 1024 * 1024
 #: Like the API (BUNDLE_OPEN_MS): how long a bundle stays open for parts, in milliseconds.
 _BUNDLE_OPEN_MS = 60 * 60 * 1000
@@ -406,14 +405,14 @@ def sign_upload_token(api_key: str, *, now: int, nonce: str,
     return _sign_upload_token(api_key, merged, now, nonce)
 
 
-def sign_commenter_token(api_key: str, *, now: int, site_id: str = _UNSET, user: CommenterTokenUser = _UNSET,
+def sign_commenter_token(api_key: str, *, now: int, project_id: str, user: CommenterTokenUser = _UNSET,
                          expires_in_seconds: int = _UNSET) -> SignedCommenterToken:
     """Sign a commenter token like ``client.commenter_tokens.sign``, with the same validation, at a
     fixed ``now`` (milliseconds since the epoch), so the token is the same every time, for
     comparing with known tokens in tests. Options are the same keyword arguments as
     ``commenter_tokens.sign``."""
-    merged = _merge("commenterTokens.sign", site_id=site_id, user=user, expires_in_seconds=expires_in_seconds)
-    return _sign_commenter_token(api_key, merged, now)
+    merged = _merge("commenterTokens.sign", user=user, expires_in_seconds=expires_in_seconds)
+    return _sign_commenter_token(api_key, {**merged,"projectId":project_id}, now)
 
 
 def sign_asset_url(api_key: str, *, project_id: str, now: int, cdn_base_url: str = "https://cdn.calmlens.com/v1",
@@ -949,24 +948,20 @@ _AUTHOR_UPDATE_KEYS = ("status", "statusUntil", "reason", "revision")
 _ASSET_UPDATE_KEYS = ("name", "externalId", "externalUrl", "metadata", "tags", "autoTags", "altText", "visibility")
 #: The longest reason an author update takes, once trimmed (AUTHOR_STATUS_REASON_MAX_LENGTH).
 _AUTHOR_REASON_MAX_LENGTH = 500
-#: The most sites a project can have (Site.ts, SITES_MAX_PER_PROJECT), and origins a site can list.
-_SITES_MAX_PER_PROJECT = 50
 _SITE_ORIGINS_MAX = 20
 #: An origin as the API accepts it once trimmed and lowercased: a scheme and host, with no path. An
 #: ``http(s)`` host may name a port, and ``localhost`` or ``127.0.0.1`` any port (``:*``); an app's
 #: ``capacitor``, ``ionic`` or ``tauri`` scheme names a host only.
 _SITE_ORIGIN = re.compile(
     r"https?://(?:[a-z0-9.-]+(?::[0-9]{1,5})?|(?:localhost|127\.0\.0\.1):\*)|(?:capacitor|ionic|tauri)://[a-z0-9.-]+")
-_SITE_CREATE_KEYS = ("name", "origins", "defaultFolderId", "humanCheck", "nativeApps", "comments", "theme")
-_SITE_UPDATE_KEYS = ("name", "origins", "defaultFolderId", "humanCheck", "nativeApps", "comments", "theme",
+_SITE_UPDATE_KEYS = ( "origins", "defaultFolderId", "humanCheck", "nativeApps", "comments", "theme",
                      "revision")
-#: How a site checks visitors are people (HumanCheck.ts); ``invisible`` when a new site leaves it out.
+#: How a project checks visitors are people (HumanCheck.ts); ``invisible`` when a new project leaves it out.
 _HUMAN_CHECK_MODES = ("off", "invisible", "always")
-_SITE_ID = re.compile(r"site_[0-9A-Za-z]{20}")
 #: The most custom domains a project can have (CustomDomain.ts, CUSTOM_DOMAINS_MAX_PER_PROJECT).
 _CUSTOM_DOMAINS_MAX_PER_PROJECT = 10
-_DOMAIN_CREATE_KEYS = ("hostname", "siteId", "cloudinaryPaths")
-_DOMAIN_UPDATE_KEYS = ("siteId", "cloudinaryPaths")
+_DOMAIN_CREATE_KEYS = ("hostname", "cloudinaryPaths")
+_DOMAIN_UPDATE_KEYS = ("cloudinaryPaths",)
 #: A custom domain's hostname once trimmed and lowercased: a subdomain, ending in an alphabetic
 #: top-level domain (CustomDomain.ts), of up to 253 characters.
 _DOMAIN_HOSTNAME = re.compile(r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.){2,}[a-z]{2,63}")
@@ -978,16 +973,16 @@ _COMMENT_SORTS = ("newest", "oldest", "top")
 _COMMENT_STATUSES = ("published", "limited", "pending", "removed", "deleted")
 _COMMENT_SETTING_BOOLEANS = ("enabled", "reactions", "replyEmails", "avatarUploads", "attachments", "branding")
 _SITE_THEME_COLORS = ("primary", "background", "surface")
-#: A new site's comments settings (Comments.ts, DEFAULT_COMMENT_SETTINGS).
+#: A new project's comments settings (Comments.ts, DEFAULT_COMMENT_SETTINGS).
 _DEFAULT_COMMENT_SETTINGS: dict[str, Any] = {
     "enabled": True, "signIn": {"sso": True, "email": True}, "premoderation": "off", "newCommenterComments": 3,
     "sort": "newest", "reactions": True, "replyEmails": True, "avatarUploads": True, "attachments": False,
     "closeAfterDays": None, "branding": True}
-#: A new site's theme (SiteTheme.ts, DEFAULT_SITE_THEME).
+#: A new project's theme (SiteTheme.ts, DEFAULT_SITE_THEME).
 _DEFAULT_SITE_THEME: dict[str, Any] = {"colorScheme": "auto", "primary": None, "background": None, "surface": None,
                                        "radius": None, "fontFamily": None}
-#: The longest site origin, page URL, thread title and key, source ID, commenter name and comment
-#: the API takes (Site.ts, Comments.ts), and the most lines an import takes.
+#: The longest project origin, page URL, thread title and key, source ID, commenter name and comment
+#: the API takes (ProjectPlatformSettings.ts, Comments.ts), and the most lines an import takes.
 _SITE_ORIGIN_MAX_LENGTH = 253
 _HTTP_URL_MAX_LENGTH = 2048
 _THREAD_TITLE_MAX_LENGTH = 300
@@ -1030,8 +1025,7 @@ _OPERATIONS = frozenset({
     "authors.delete", "authors.export", "authors.deleteAvatar", "authors.updateProfile", "authors.endSessions",
     "hashLists.list", "hashLists.iterate", "hashLists.retrieve", "hashLists.create",
     "hashLists.update", "hashLists.delete", "hashLists.listEntries", "hashLists.iterateEntries", "hashLists.addEntry",
-    "hashLists.removeEntry", "sites.list", "sites.iterate", "sites.create", "sites.retrieve", "sites.update",
-    "sites.delete", "sites.createPickerToken", "sites.importComments", "sites.listAssets", "sites.listAuthors", "sites.listUploaders",
+    "hashLists.removeEntry", "projects.getPlatformSettings","projects.updatePlatformSettings","projects.createPickerToken","projects.importComments",
     "domains.list", "domains.iterate", "domains.create", "domains.retrieve", "domains.update", "domains.delete",
     "commentThreads.list", "commentThreads.iterate", "commentThreads.retrieve",
     "commentThreads.update", "comments.list", "comments.iterate", "comments.retrieve", "comments.update",
@@ -1832,7 +1826,7 @@ def _check_domain_hostname(hostname: Any) -> str:
 
 
 def _check_site_origins(origins: Any) -> list[str]:
-    """A site's origins: up to 20, each trimmed and lowercased, a scheme and host with no path."""
+    """A project's origins: up to 20, each trimmed and lowercased, a scheme and host with no path."""
     if not isinstance(origins, list):
         raise _invalid_field("validation/invalid-type", "origins", origins)
     checked: list[str] = []
@@ -1899,7 +1893,7 @@ def _check_comment_settings(value: Any, path: str) -> dict[str, Any] | None:
 
 def _resolve_comment_settings(settings: Mapping[str, Any] | None,
                               base: Mapping[str, Any] = _DEFAULT_COMMENT_SETTINGS) -> dict[str, Any]:
-    """``settings`` merged over ``base``, ``signIn`` key by key (Site.ts)."""
+    """``settings`` merged over ``base``, ``signIn`` key by key (ProjectPlatformSettings.ts)."""
     given = settings or {}
     return copy.deepcopy({**base, **given, "signIn": {**base["signIn"], **given.get("signIn", {})}})
 
@@ -1972,7 +1966,7 @@ def _check_import_lines(lines: Any, now: int) -> list[dict[str, Any]]:
         parent_id = line.get("parentId")
         parent_id = None if parent_id is None else _check_source_id(parent_id, f"{path}.parentId")
         thread = _check_object(line.get("thread", _ABSENT), f"{path}.thread")
-        _reject_unknown_keys(thread, f"{path}.thread", ("key", "url", "title"))
+        _reject_unknown_keys(thread, f"{path}.thread", ("key", "url", "title","namespace"))
         key = _check_string(thread.get("key", _ABSENT), f"{path}.thread.key", 1, _THREAD_KEY_MAX_LENGTH)
         url = _check_http_url(thread["url"], f"{path}.thread.url") if "url" in thread else None
         title = _check_thread_title(thread["title"], f"{path}.thread.title") if "title" in thread else None
@@ -2006,7 +2000,7 @@ def _check_import_lines(lines: Any, now: int) -> list[dict[str, Any]]:
         # A line with no text is a deleted placeholder, whatever its status.
         if not body.strip():
             status = "deleted"
-        checked.append({"id": line_id, "parentId": parent_id, "thread": {"key": key, "url": url, "title": title},
+        checked.append({"id": line_id, "parentId": parent_id, "thread": {"namespace": _check_string(thread.get("namespace", "default"),f"{path}.thread.namespace",1,64), "key": key, "url": url, "title": title},
                         "author": {"id": author_id, "name": name, "email": email},
                         "body": body, "createdAt": int(created_at), "status": status})
     return checked
@@ -2075,9 +2069,9 @@ class MockCalmLensServerClient(CalmLensServerClient):
         self._settings_revision = 1
         self._project_settings_values: dict[str, Any] = {}
         self._metadata_field_list: list[dict[str, Any]] = []
-        # Sites, comment threads, comments and commenters by ID, as the API keeps them: a stored
+        # Projects, comment threads, comments and commenters by ID, as the API keeps them: a stored
         # comment adds ``importId`` and ``updatedAt``, a commenter its ``subject``.
-        self._sites: dict[str, dict[str, Any]] = {}
+        self._platform: dict[str, Any] = {}
         # Custom domains by ID. The mock has no edge provider: a new domain waits for its DNS
         # record (``pending-dns``) and is never checked, so it stays there.
         self._domains: dict[str, dict[str, Any]] = {}
@@ -2723,10 +2717,16 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 return [f"{kind}.list", f"{kind}.iterate"] if method == "GET" else [f"{kind}.create"]
             if route == "authors":
                 return ["authors.list"]
-            if route == "sites":
-                return ["sites.list", "sites.iterate"] if method == "GET" else ["sites.create"]
-            if len(parts) == 5 and parts[2] == "sites" and parts[4] in ("assets", "authors", "uploaders"):
-                return ["sites.list" + parts[4].capitalize()]
+            if route == "platform-settings":
+                return ["projects.getPlatformSettings" if method == "GET" else "projects.updatePlatformSettings"]
+            if route == "comment-imports":
+                return ["projects.importComments"]
+            if route == "picker-tokens":
+                return ["projects.createPickerToken"]
+            if route == "comments":
+                return ["comments.list", "comments.iterate"]
+            if route == "comment-threads":
+                return ["commentThreads.list", "commentThreads.iterate"]
             if route == "domains":
                 return ["domains.list", "domains.iterate"] if method == "GET" else ["domains.create"]
             if len(parts) == 5 and parts[2] == "authors":
@@ -2786,15 +2786,6 @@ class MockCalmLensServerClient(CalmLensServerClient):
             return ["hashLists." + by_method.get(method, "")]
         if resource == "hash-list-entries":
             return ["hashLists.removeEntry"]
-        if resource == "sites":
-            lists = {"comment-threads": "commentThreads", "comments": "comments"}
-            if suffix in lists:
-                return [f"{lists[suffix]}.list", f"{lists[suffix]}.iterate"]
-            if suffix == "comment-imports":
-                return ["sites.importComments"]
-            if suffix == "picker-tokens":
-                return ["sites.createPickerToken"]
-            return [] if suffix else ["sites." + by_method.get(method, "")]
         if resource in ("comment-threads", "comments"):
             kind = "commentThreads" if resource == "comment-threads" else "comments"
             return [] if suffix else [f"{kind}." + by_method.get(method, "")]
@@ -2945,7 +2936,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 return self._failure_response(failure_response.for_operation(operation))
             # Like the API: a new folder or hash list is 201 Created, a queued batch 202 Accepted,
             # and deletes answer 200 with an empty object.
-            status = {"folders.create": 201, "hashLists.create": 201, "sites.create": 201, "sites.createPickerToken": 201, "domains.create": 201, "policies.create": 201, "lenses.create": 201,
+            status = {"folders.create": 201, "hashLists.create": 201, "projects.createPickerToken": 201, "domains.create": 201, "policies.create": 201, "lenses.create": 201,
                       "assets.batch": 202}.get(operation, 200)
             if isinstance(result, _Answer):
                 status, result = result.status, result.body
@@ -3010,7 +3001,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
             return self._dispatch_asset(method, identifier, suffix, query, body, raw)
         if resource == "hash-lists":
             return self._dispatch_hash_list(method, identifier, suffix, query, body)
-        if resource in ("sites", "comment-threads", "comments"):
+        if resource in ("comment-threads", "comments"):
             return self._dispatch_comments(method, parts, query, body)
         if resource == "domains":
             if suffix or method not in ("GET", "PATCH", "DELETE"):
@@ -3106,10 +3097,19 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 return self._update_author(parts[1], body)
             self._delete_author(parts[1])
             return None
-        if resource == "sites" and len(parts) == 1:
-            return self._list_sites(query) if method == "GET" else self._create_site(body)
-        if resource == "sites" and len(parts) == 3 and method == "GET" and parts[2] in ("assets", "authors", "uploaders"):
-            return self._list_site_resource(parts[1], parts[2], query)
+        if len(parts)==1:
+            if resource=="platform-settings" and method=="GET":
+                return self._platform_settings()
+            if resource=="platform-settings" and method=="PATCH":
+                return self._update_platform_settings(body)
+            if resource=="comment-imports" and method=="POST":
+                return self._import_comments(self.project_id,body)
+            if resource=="picker-tokens" and method=="POST":
+                return self._create_picker_token(body)
+            if resource=="comments" and method=="GET":
+                return self._list_comments(self.project_id,query)
+            if resource=="comment-threads" and method=="GET":
+                return self._list_comment_threads(self.project_id,query)
         if resource == "domains":
             if len(parts) > 1 or method not in ("GET", "POST"):
                 raise _Failure(error_codes.REQUEST_ROUTE_NOT_FOUND, f"No route for {method} /{'/'.join(parts)}")
@@ -3133,12 +3133,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
             return self._list_assets(query)
         return self._create_asset(upload, content_type, query, body, raw, now)
 
-    def _list_assets(self, query: dict[str, Any], site_id: str | None = None) -> dict[str, Any]:
-        """``GET /projects/:projectId/assets`` (or a site's, ``site_id``): one page of the project's
-        assets, kept to those from ``siteId`` and through ``uploaderId`` when the query names them."""
-        site_id = site_id or query.get("siteId")
-        if query.get("siteId"):
-            self._site(query["siteId"])
+    def _list_assets(self, query: dict[str, Any]) -> dict[str, Any]:
         uploader_id = query.get("uploaderId")
         # Like the API (listedAssetCondition): the trash is left out unless ``trashed=true`` lists
         # only it, and previous versions, replaced by a newer upload with their external ID, never are.
@@ -3152,32 +3147,13 @@ class MockCalmLensServerClient(CalmLensServerClient):
         assets = [a for a in self._project_assets()
                   if bool(a.get("trashedAt")) == trashed and not a.get("replacedByAssetId")
                   and (not trashed or not self._grants or self._permits("assets:trash", a.get("folderId")))
-                  and (not site_id or a.get("siteId") == site_id) and (not uploader_id or a.get("uploaderId") == uploader_id)]
-        page_query = {k: v for k, v in query.items() if k not in ("siteId", "uploaderId", "trashed")}
-        return self._page(assets, page_query, [self.project_id, query.get("filter"), site_id, uploader_id, trashed])
+                  and (not uploader_id or a.get("uploaderId") == uploader_id)]
+        page_query = {k: v for k, v in query.items() if k not in ("uploaderId", "trashed")}
+        return self._page(assets, page_query, [self.project_id, query.get("filter"), uploader_id, trashed])
 
-    def _list_uploaders(self, query: dict[str, Any], site_id: str | None = None) -> dict[str, Any]:
-        """``GET /projects/:projectId/uploaders`` (or a site's, ``site_id``): oldest first, kept to
-        the site's when the query names ``siteId``."""
-        site_id = site_id or query.get("siteId")
-        if query.get("siteId"):
-            self._site(query["siteId"])
-        uploaders = [u for u in self._uploaders.values() if not site_id or u["siteId"] == site_id]
-        page_query = {k: v for k, v in query.items() if k != "siteId"}
-        return self._page(uploaders, page_query, ["uploaders", self.project_id, site_id],
+    def _list_uploaders(self, query: dict[str, Any]) -> dict[str, Any]:
+        return self._page(list(self._uploaders.values()), query, ["uploaders", self.project_id],
                           default=[{"field": "createdAt", "direction": "asc"}])
-
-    def _list_site_resource(self, site_id: str, resource: str, query: dict[str, Any]) -> dict[str, Any]:
-        """``GET /projects/:projectId/sites/:siteId/{assets,authors,uploaders}``: the project's list,
-        kept to the site. The site query takes no ``siteId`` of its own."""
-        if "siteId" in query:
-            raise _invalid_field("validation/unknown-field", "", query, "siteId")
-        self._site(site_id)
-        if resource == "assets":
-            return self._list_assets(query, site_id)
-        if resource == "authors":
-            return self._list_authors(query, site_id)
-        return self._list_uploaders(query, site_id)
 
     def _folders_list(self, query: dict[str, Any]) -> dict[str, Any]:
         """Like the API: one keyset page of a parent's child folders, optionally matching ``search``,
@@ -3340,7 +3316,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
         # Fields the API returns as null when they are not set.
         asset: dict[str, Any] = {
             "id": self.create_id("asset"), "projectId": self.project_id, "parentId": parent_id, "parentPages": [],
-            "folderId": options.get("folderId"), "siteId": options.get("siteId"), "uploaderId": options.get("uploaderId"),
+            "folderId": options.get("folderId"), "uploaderId": options.get("uploaderId"),
             "createdAt": now, "updatedAt": now, "name": options.get("name"),
             "externalId": external_id, "externalUrl": options.get("url", options.get("externalUrl")), "type": kind,
             "trashedAt": None, "versionExternalId": version_external_id, "previousAssetId": None,
@@ -3466,19 +3442,14 @@ class MockCalmLensServerClient(CalmLensServerClient):
         its own, and refuses types and sizes it doesn't accept."""
         uploader_id = options.get("uploaderId")
         if not uploader_id:
-            # A server upload may name one of the project's sites.
-            if options.get("siteId"):
-                self._site(options["siteId"])
             return options
         uploader = next((uploader for uploader in self._uploaders.values() if uploader["id"] == uploader_id), None)
         if uploader is None:
             raise _Failure(error_codes.UPLOADER_NOT_FOUND)
         if not uploader["enabled"]:
             raise _Failure(error_codes.UPLOADER_DISABLED)
-        # An upload through an uploader takes its site.
-        if options.get("siteId") and options["siteId"] != uploader["siteId"]:
-            raise _Failure(error_codes.UPLOADER_FIELD_NOT_ALLOWED, details={"field": "siteId"})
-        site = self._sites.get(uploader["siteId"]) or {}
+        # An upload through an uploader takes its project.
+        settings = self._platform_settings()
         if uploader["folderId"] and options.get("folderId") and options["folderId"] != uploader["folderId"]:
             raise _Failure(error_codes.UPLOADER_FIELD_NOT_ALLOWED, details={"field": "folderId"})
         if options.get("visibility") and options["visibility"] != uploader["visibility"]:
@@ -3498,9 +3469,9 @@ class MockCalmLensServerClient(CalmLensServerClient):
         processing = dict(own if own is not None else uploader["processingOptions"] or {})
         if processing.get("retainContent") is None:
             processing["retainContent"] = (uploader["processingOptions"] or {}).get("retainContent")
-        # Like the API: the uploader's folder, else the one the upload names, else the site's default.
-        return {**options, "siteId": uploader["siteId"],
-                "folderId": uploader["folderId"] or options.get("folderId") or site.get("defaultFolderId"),
+        # Like the API: the uploader's folder, else the one the upload names, else the project's default.
+        return {**options,
+                "folderId": uploader["folderId"] or options.get("folderId") or settings.get("defaultFolderId"),
                 "visibility": uploader["visibility"],
                 "processingOptions": processing}
 
@@ -4376,17 +4347,11 @@ class MockCalmLensServerClient(CalmLensServerClient):
         folder["updatedAt"] = self.now()
         return folder
 
-    # Sites and comments: sites, threads, comments and commenters live in memory, as the API keeps
+    # Projects and comments: threads, comments and commenters live in memory, as the API keeps
     # them. Comments come only from imports: the mock has no comments widget. Counts
     # (``commentCount``, ``replyCount``, ``publishedComments``) are counted when read; a comment
     # counts when readers can see it (``published`` or ``limited``). Imports ignore ``classify``,
     # keep each line's status and record no likes.
-
-    def _site(self, site_id: str) -> dict[str, Any]:
-        site = self._sites.get(site_id)
-        if site is None:
-            raise _Failure(error_codes.SITE_NOT_FOUND)
-        return site
 
     def _comment_thread(self, thread_id: str) -> dict[str, Any]:
         thread = self._comment_threads.get(thread_id)
@@ -4410,23 +4375,9 @@ class MockCalmLensServerClient(CalmLensServerClient):
         _bounded_int(query.get("pageSize", _DEFAULT_PAGE_SIZE), "pageSize", _MAX_PAGE_SIZE)
 
     def _dispatch_comments(self, method: str, parts: list[str], query: dict[str, Any], body: dict[str, Any]) -> Any:
-        """The routes under ``/sites/:siteId``, ``/comment-threads`` and ``/comments``."""
+        """The routes under ``/projects/:projectId``, ``/comment-threads`` and ``/comments``."""
         resource, identifier, rest = parts[0], parts[1], parts[2:]
         route = f"{method} {resource}/{'/'.join(rest)}"
-        if route == "GET sites/":
-            return self._site(identifier)
-        if route == "PATCH sites/":
-            return self._update_site(identifier, body)
-        if route == "DELETE sites/":
-            return self._delete_site(identifier)
-        if route == "POST sites/comment-imports":
-            return self._import_comments(identifier, body)
-        if route == "POST sites/picker-tokens":
-            return self._create_picker_token(identifier, body)
-        if route == "GET sites/comment-threads":
-            return self._list_comment_threads(identifier, query)
-        if route == "GET sites/comments":
-            return self._list_comments(identifier, query)
         if route == "GET comment-threads/":
             return self._comment_thread_view(self._comment_thread(identifier))
         if route == "PATCH comment-threads/":
@@ -4437,44 +4388,22 @@ class MockCalmLensServerClient(CalmLensServerClient):
             return self._update_comment(identifier, body)
         raise _Failure(error_codes.REQUEST_ROUTE_NOT_FOUND, f"No route for {method} /{'/'.join(parts)}")
 
-    def _list_sites(self, query: dict[str, Any]) -> dict[str, Any]:
-        """``GET /projects/:projectId/sites``: newest first."""
-        self._cursor_page_query(query)
-        return self._page(list(self._sites.values()), query, f"sites:{self.project_id}")
-
-    def _create_site(self, body: dict[str, Any]) -> dict[str, Any]:
-        """``POST /projects/:projectId/sites``: the 51st site is ``site/limit-reached``."""
-        _reject_unknown_keys(body, "", _SITE_CREATE_KEYS)
-        name = _sane_name(body.get("name", _ABSENT), "name")
-        origins = _check_site_origins(body.get("origins", _ABSENT))
-        comments = _check_comment_settings(body.get("comments", _ABSENT), "comments")
-        theme = _check_site_theme(body.get("theme", _ABSENT), "theme")
-        human_check = body.get("humanCheck", "invisible")
-        _check_enum(human_check, "humanCheck", _HUMAN_CHECK_MODES)
-        native_apps = body.get("nativeApps", False)
-        if not isinstance(native_apps, bool):
-            raise _invalid_field("validation/invalid-type", "nativeApps", native_apps)
-        if len(self._sites) >= _SITES_MAX_PER_PROJECT:
-            raise _Failure(error_codes.SITE_LIMIT_REACHED)
-        default_folder_id = self._site_folder_id(body.get("defaultFolderId"))
+    def _platform_settings(self) -> dict[str, Any]:
+        if self._platform:
+            return self._platform
         now = self.now()
-        site: dict[str, Any] = {"id": self.create_id("site"), "projectId": self.project_id, "name": name, "origins": origins,
-                                "defaultFolderId": default_folder_id, "humanCheck": human_check,
-                                "nativeApps": native_apps,
-                                "comments": _resolve_comment_settings(comments),
-                                "theme": {**_DEFAULT_SITE_THEME, **(theme or {})},
+        self._platform = {"projectId":self.project_id,"origins":[], "defaultFolderId":None,"humanCheck":"invisible",
+                          "nativeApps":False, "comments":_resolve_comment_settings({}), "theme":dict(_DEFAULT_SITE_THEME),
                                 # The mock makes no avatar or attachment uploader: its commenters never have pictures
                                 # or attachments.
                                 "avatarUploaderId": None, "attachmentUploaderId": None, "createdAt": now,
                                 "updatedAt": now, "revision": 1}
-        self._sites[site["id"]] = site
-        return site
+        return self._platform
 
-    def _update_site(self, site_id: str, body: dict[str, Any]) -> dict[str, Any]:
-        """``PATCH /sites/:siteId``: a ``revision`` other than the site's is ``site/changed``;
+    def _update_platform_settings(self, body: dict[str,Any]) -> dict[str,Any]:
+        """``PATCH /projects/:projectId``: a ``revision`` other than the project's is ``project/platform-settings-changed``;
         ``comments`` and ``theme`` change only the values they hold, ``signIn`` included."""
         _reject_unknown_keys(body, "", _SITE_UPDATE_KEYS)
-        name = _sane_name(body["name"], "name") if "name" in body else None
         origins = _check_site_origins(body["origins"]) if "origins" in body else None
         comments = _check_comment_settings(body.get("comments", _ABSENT), "comments")
         theme = _check_site_theme(body.get("theme", _ABSENT), "theme")
@@ -4485,44 +4414,33 @@ class MockCalmLensServerClient(CalmLensServerClient):
         revision = body.get("revision", _ABSENT)
         if revision is not _ABSENT and not _is_whole_number(revision):
             raise _invalid_field("validation/invalid-type", "revision", revision)
-        site = self._site(site_id)
-        if revision is not _ABSENT and revision != site["revision"]:
-            raise _Failure(error_codes.SITE_CHANGED)
+        project = self._platform_settings()
+        if revision is not _ABSENT and revision != project["revision"]:
+            raise _Failure(error_codes.PROJECT_PLATFORM_SETTINGS_CHANGED)
         if "defaultFolderId" in body:
-            site["defaultFolderId"] = self._site_folder_id(body["defaultFolderId"])
+            project["defaultFolderId"] = self._site_folder_id(body["defaultFolderId"])
         if "humanCheck" in body:
-            site["humanCheck"] = body["humanCheck"]
+            project["humanCheck"] = body["humanCheck"]
         if "nativeApps" in body:
-            site["nativeApps"] = body["nativeApps"]
-        if name is not None:
-            site["name"] = name
+            project["nativeApps"] = body["nativeApps"]
         if origins is not None:
-            site["origins"] = origins
+            project["origins"] = origins
         if theme is not None:
-            site["theme"] = {**site["theme"], **theme}
-        site.update(comments=_resolve_comment_settings(comments, site["comments"]), updatedAt=self.now(),
-                    revision=site["revision"] + 1)
-        return site
+            project["theme"] = {**project["theme"], **theme}
+        project.update(comments=_resolve_comment_settings(comments, project["comments"]), updatedAt=self.now(),
+                    revision=project["revision"] + 1)
+        return project
 
     def _site_folder_id(self, folder_id: Any) -> str | None:
-        """A site's default folder: ``None`` (the project's root) or one of the project's folders."""
+        """A project's default folder: ``None`` (the project's root) or one of the project's folders."""
         if folder_id is None:
             return None
         if not isinstance(folder_id, str):
             raise _invalid_field("validation/invalid-type", "defaultFolderId", folder_id)
         return cast(str, self._folder(folder_id)["id"])
 
-    def _delete_site(self, site_id: str) -> None:
-        """``DELETE /sites/:siteId``: its threads, comments and readers' profiles go with it; their
-        author records stay."""
-        self._site(site_id)
-        del self._sites[site_id]
-        for records in (self._comment_threads, self._comments, self._commenters):
-            for record_id in [key for key, record in records.items() if record["siteId"] == site_id]:
-                del records[record_id]
-
     # Custom domains live in memory, as CustomDomains.ts keeps them, and are never checked: each
-    # stays ``pending-dns``. Deleting a site leaves its domains.
+    # stays ``pending-dns``. Deleting a project leaves its domains.
 
     def _domain(self, domain_id: str) -> dict[str, Any]:
         domain = self._domains.get(domain_id)
@@ -4530,16 +4448,6 @@ class MockCalmLensServerClient(CalmLensServerClient):
             raise _Failure(error_codes.CUSTOM_DOMAIN_NOT_FOUND)
         return domain
 
-    @staticmethod
-    def _check_domain_site_id(site_id: Any) -> Any:
-        """A body's ``siteId``: a site ID, or ``None`` for the project as a whole."""
-        if site_id is _ABSENT or site_id is None:
-            return site_id
-        if not isinstance(site_id, str):
-            raise _invalid_field("validation/invalid-type", "siteId", site_id)
-        if not _SITE_ID.fullmatch(site_id):
-            raise _invalid_field("validation/invalid-format", "siteId", site_id)
-        return site_id
 
     @staticmethod
     def _check_domain_cloudinary_paths(cloudinary_paths: Any) -> Any:
@@ -4548,25 +4456,16 @@ class MockCalmLensServerClient(CalmLensServerClient):
         return cloudinary_paths
 
     def _list_domains(self, query: dict[str, Any]) -> dict[str, Any]:
-        """``GET /projects/:projectId/domains``: newest first, or only a site's with ``siteId``."""
-        self._cursor_page_query(query, ("siteId",))
-        site_id = query.get("siteId")
-        if site_id is not None and not (isinstance(site_id, str) and _SITE_ID.fullmatch(site_id)):
-            raise _invalid_field("validation/invalid-format", "siteId", site_id)
-        domains = [d for d in self._domains.values() if site_id is None or d["siteId"] == site_id]
-        page_query = {k: v for k, v in query.items() if k != "siteId"}
-        return self._page(domains, page_query, f"domains:{self.project_id}:{site_id or ''}")
+        self._cursor_page_query(query)
+        return self._page(list(self._domains.values()),query,f"domains:{self.project_id}")
 
     def _create_domain(self, body: dict[str, Any]) -> dict[str, Any]:
-        """``POST /projects/:projectId/domains``: the site must be the project's, the 11th domain
+        """``POST /projects/:projectId/domains``: the project must be the project's, the 11th domain
         is ``custom-domain/limit-reached`` and a hostname already added is
         ``custom-domain/hostname-taken``."""
         _reject_unknown_keys(body, "", _DOMAIN_CREATE_KEYS)
         hostname = _check_domain_hostname(body.get("hostname", _ABSENT))
-        site_id = self._check_domain_site_id(body.get("siteId", _ABSENT))
         cloudinary_paths = self._check_domain_cloudinary_paths(body.get("cloudinaryPaths", _ABSENT))
-        if isinstance(site_id, str):
-            self._site(site_id)
         if len(self._domains) >= _CUSTOM_DOMAINS_MAX_PER_PROJECT:
             raise _Failure(error_codes.CUSTOM_DOMAIN_LIMIT_REACHED, details={"limit": _CUSTOM_DOMAINS_MAX_PER_PROJECT})
         if any(domain["hostname"] == hostname for domain in self._domains.values()):
@@ -4574,7 +4473,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
         now = self.now()
         domain_id = self.create_id("dom")
         domain: dict[str, Any] = {
-            "id": domain_id, "projectId": self.project_id, "siteId": site_id if isinstance(site_id, str) else None,
+            "id": domain_id, "projectId": self.project_id,
             "hostname": hostname, "status": "pending-dns",
             "verificationRecord": {"type": "TXT", "name": f"_calmlens-verification.{hostname}", "value": f"calmlens-verification={domain_id}"},
             "dnsRecord": {"type": "CNAME", "name": hostname, "value": _DOMAIN_CNAME_TARGET}, "problems": [],
@@ -4584,15 +4483,10 @@ class MockCalmLensServerClient(CalmLensServerClient):
         return domain
 
     def _update_domain(self, domain_id: str, body: dict[str, Any]) -> dict[str, Any]:
-        """``PATCH /domains/:domainId``: changes only what the body holds; ``siteId: null`` clears it."""
+        """``PATCH /domains/:domainId``: changes only what the body holds; ``projectId: null`` clears it."""
         _reject_unknown_keys(body, "", _DOMAIN_UPDATE_KEYS)
-        site_id = self._check_domain_site_id(body.get("siteId", _ABSENT))
         cloudinary_paths = self._check_domain_cloudinary_paths(body.get("cloudinaryPaths", _ABSENT))
         domain = self._domain(domain_id)
-        if isinstance(site_id, str):
-            self._site(site_id)
-        if site_id is not _ABSENT:
-            domain["siteId"] = site_id
         if cloudinary_paths is not _ABSENT:
             domain["cloudinaryPaths"] = cloudinary_paths
         domain["updatedAt"] = self.now()
@@ -4603,10 +4497,10 @@ class MockCalmLensServerClient(CalmLensServerClient):
         self._domain(domain_id)
         del self._domains[domain_id]
 
-    def _create_picker_token(self, site_id: str, body: dict[str, Any]) -> dict[str, Any]:
-        """``POST /sites/:siteId/picker-tokens``, as PickerApi.ts checks it: the lifetime (an hour at
+    def _create_picker_token(self, body: dict[str, Any]) -> dict[str, Any]:
+        """``POST /projects/:projectId/picker-tokens``, as PickerApi.ts checks it: the lifetime (an hour at
         most, 10 minutes by default), a folder of the project and MIME types. The token is the
-        mock's own: it names no site or expiry, and nothing serves the picker's list from it."""
+        mock's own: it names no project or expiry, and nothing serves the picker's list from it."""
         _reject_unknown_keys(body, "", ("expiresInSeconds", "folderId", "accept"))
         expires_in = body.get("expiresInSeconds", _ABSENT)
         if expires_in is not _ABSENT:
@@ -4630,30 +4524,28 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 raise _invalid_field("validation/too-big", "accept", accept)
             if _parse_picker_accept(accept) is None:
                 raise _invalid_field("validation/invalid-format", "accept", accept)
-        self._site(site_id)
         if folder_id is not _ABSENT:
             self._folder(cast(str, folder_id))
         lifetime = _PICKER_TOKEN_DEFAULT_TTL_SECONDS if expires_in is _ABSENT else int(expires_in)
         return {"token": f"clpt_mock.{uuid.uuid4().hex}", "expiresAt": self.now() + lifetime * 1000}
 
-    def _import_comments(self, site_id: str, body: dict[str, Any]) -> dict[str, Any]:
-        """``POST /sites/:siteId/comment-imports``, line by line in order, like CommentServerApi.ts:
+    def _import_comments(self, project_id:str, body: dict[str, Any]) -> dict[str, Any]:
+        """``POST /projects/:projectId/comment-imports``, line by line in order, like CommentServerApi.ts:
         a line imported before is skipped, or with ``update`` corrected (importedCommentChange); a
         line with no text is a deleted placeholder; otherwise its thread is found by key (or created), and a
         reply whose parent isn't imported in that thread fails with ``comment/parent-not-found``.
-        Each source author is a reader of the site for their ID, as if they had signed in with it,
+        Each source author is a reader of the project for their ID, as if they had signed in with it,
         and so an author."""
         _reject_unknown_keys(body, "", ("comments", "classify", "update"))
         lines = _check_import_lines(body.get("comments", _ABSENT), self.now())
         for flag in ("classify", "update"):
             if flag in body and not isinstance(body[flag], bool):
                 raise _invalid_field("validation/invalid-type", flag, body[flag])
-        self._site(site_id)
         update = body.get("update") is True
         result: dict[str, Any] = {"imported": 0, "updated": 0, "skipped": 0, "failed": []}
         seen: set[str] = set()
         for line in lines:
-            existing = self._imported_comment(site_id, line["id"])
+            existing = self._imported_comment(project_id, line["id"])
             first = line["id"] not in seen
             seen.add(line["id"])
             if existing is not None:
@@ -4662,13 +4554,13 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 else:
                     result["skipped"] += 1
                 continue
-            thread = self._import_thread(site_id, line["thread"], line["createdAt"])
-            parent = self._imported_comment(site_id, cast(str, line["parentId"])) if line["parentId"] else None
+            thread = self._import_thread(project_id, line["thread"], line["createdAt"])
+            parent = self._imported_comment(project_id, cast(str, line["parentId"])) if line["parentId"] else None
             if line["parentId"] and (parent is None or parent["threadId"] != thread["id"]):
                 result["failed"].append({"id": line["id"], "code": error_codes.COMMENT_PARENT_NOT_FOUND})
                 continue
-            commenter = self._import_commenter(site_id, line["author"], line["createdAt"])
-            comment = {"id": self.create_id("cmt"), "siteId": site_id, "threadId": thread["id"],
+            commenter = self._import_commenter(project_id, line["author"], line["createdAt"])
+            comment = {"id": self.create_id("cmt"), "projectId": project_id, "threadId": thread["id"],
                        "parentId": parent["id"] if parent else None, "depth": parent["depth"] + 1 if parent else 0,
                        "commenterId": commenter["id"], "body": "" if line["status"] == "deleted" else line["body"],
                        "status": line["status"], "removedBy": "moderator" if line["status"] == "removed" else None,
@@ -4698,17 +4590,17 @@ class MockCalmLensServerClient(CalmLensServerClient):
         comment.update(status=status, body=text, updatedAt=self.now())
         return True
 
-    def _imported_comment(self, site_id: str, import_id: str) -> dict[str, Any] | None:
+    def _imported_comment(self, project_id:str, import_id: str) -> dict[str, Any] | None:
         return next((comment for comment in self._comments.values()
-                     if comment["siteId"] == site_id and comment["importId"] == import_id), None)
+                     if comment["projectId"] == project_id and comment["importId"] == import_id), None)
 
-    def _import_thread(self, site_id: str, line_thread: Mapping[str, Any], created_at: int) -> dict[str, Any]:
-        """The site's thread for the line's key, created at ``created_at`` on first use; the line's
+    def _import_thread(self, project_id:str, line_thread: Mapping[str, Any], created_at: int) -> dict[str, Any]:
+        """The project's thread for the line's key, created at ``created_at`` on first use; the line's
         URL and title, when it has them, replace the thread's."""
         thread = next((candidate for candidate in self._comment_threads.values()
-                       if candidate["siteId"] == site_id and candidate["key"] == line_thread["key"]), None)
+                       if candidate["projectId"] == project_id and candidate["key"] == line_thread["key"] and candidate["namespace"] == line_thread["namespace"]), None)
         if thread is None:
-            thread = {"id": self.create_id("cthr"), "projectId": self.project_id, "siteId": site_id,
+            thread = {"id": self.create_id("cthr"), "projectId": self.project_id, "namespace":line_thread["namespace"],
                       "key": line_thread["key"], "url": None, "title": None, "status": "open", "premoderation": None,
                       "createdAt": created_at, "lastCommentAt": None, "revision": 1}
             self._comment_threads[thread["id"]] = thread
@@ -4718,8 +4610,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
             thread["title"] = line_thread["title"]
         return thread
 
-    def _import_commenter(self, site_id: str, author: Mapping[str, Any], seen_at: int) -> dict[str, Any]:
-        """The site's commenter for an imported author, by ``sso:<author ID>``, or
+    def _import_commenter(self, project_id:str, author: Mapping[str, Any], seen_at: int) -> dict[str, Any]:
+        """The project's commenter for an imported author, by ``sso:<author ID>``, or
         ``email:<lowercase hex SHA-256 of the email>`` for an author with no ID: created on first
         use, else their name is replaced, their email when the line has one, and
         ``lastSeenAt`` rises."""
@@ -4727,13 +4619,13 @@ class MockCalmLensServerClient(CalmLensServerClient):
             else "email:" + hashlib.sha256(author["email"].encode()).hexdigest()
         name = author["name"] or "Reader"
         existing = next((candidate for candidate in self._commenters.values()
-                         if candidate["siteId"] == site_id and candidate["subject"] == subject), None)
+                         if candidate["projectId"] == project_id and candidate["subject"] == subject), None)
         if existing is not None:
             existing.update(name=name, lastSeenAt=max(existing["lastSeenAt"], seen_at))
             if author["email"]:
                 existing["email"] = author["email"]
             return existing
-        commenter = {"id": self.create_id("cmtr"), "siteId": site_id, "subject": subject, "name": name,
+        commenter = {"id": self.create_id("cmtr"), "projectId": project_id, "subject": subject, "name": name,
                      "avatar": None, "email": author["email"], "replyEmails": True,
                      "createdAt": seen_at, "lastSeenAt": seen_at}
         self._commenters[commenter["id"]] = commenter
@@ -4745,19 +4637,19 @@ class MockCalmLensServerClient(CalmLensServerClient):
                     if comment["threadId"] == thread["id"] and _is_visible_comment(comment))
         return {**thread, "commentCount": count}
 
-    def _list_comment_threads(self, site_id: str, query: dict[str, Any]) -> dict[str, Any]:
-        """``GET /sites/:siteId/comment-threads``: newest first, by ``status`` and ``key``."""
-        self._cursor_page_query(query, ("status", "key"))
+    def _list_comment_threads(self, project_id:str, query: dict[str, Any]) -> dict[str, Any]:
+        """``GET /projects/:projectId/comment-threads``: newest first, by ``status`` and ``key``."""
+        self._cursor_page_query(query, ("status", "key", "namespace"))
         status = query.get("status")
         if status is not None and status not in ("open", "closed"):
             raise _invalid_field("validation/invalid-value", "status", status)
         key = str(query["key"]).strip() if "key" in query else None
         if key is not None and not key:
             raise _invalid_field("validation/too-small", "key", key)
-        self._site(site_id)
-        threads = [thread for thread in self._comment_threads.values() if thread["siteId"] == site_id
+        namespace=query.get("namespace")
+        threads = [thread for thread in self._comment_threads.values() if thread["projectId"] == project_id and (namespace is None or thread["namespace"] == namespace)
                    and (status is None or thread["status"] == status) and (key is None or thread["key"] == key)]
-        page = self._page(threads, query, f"comment-threads:{site_id}:{status or ''}:{key or ''}")
+        page = self._page(threads, query, f"comment-threads:{project_id}:{namespace}:{status or ''}:{key or ''}")
         page["items"] = [self._comment_thread_view(thread) for thread in page["items"]]
         return page
 
@@ -4781,7 +4673,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
         commenter = self._commenters.get(comment["commenterId"])
         replies = sum(1 for reply in self._comments.values()
                       if reply["parentId"] == comment["id"] and _is_visible_comment(reply))
-        return {"id": comment["id"], "siteId": comment["siteId"], "threadId": comment["threadId"],
+        return {"id": comment["id"], "projectId": comment["projectId"], "threadId": comment["threadId"],
                 "parentId": comment["parentId"], "depth": comment["depth"],
                 "author": {"id": comment["commenterId"], "name": commenter["name"] if commenter else "",
                            "avatarUrl": None},
@@ -4790,8 +4682,8 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 "assetId": None, "featured": comment["featured"], "likes": comment["likes"], "replyCount": replies,
                 "source": comment["source"], "createdAt": comment["createdAt"], "editedAt": comment["editedAt"]}
 
-    def _list_comments(self, site_id: str, query: dict[str, Any]) -> dict[str, Any]:
-        """``GET /sites/:siteId/comments``: newest first, in any status, by thread, author or status."""
+    def _list_comments(self, project_id:str, query: dict[str, Any]) -> dict[str, Any]:
+        """``GET /projects/:projectId/comments``: newest first, in any status, by thread, author or status."""
         self._cursor_page_query(query, ("threadId", "authorId", "status"))
         thread_id, author_id, status = query.get("threadId"), query.get("authorId"), query.get("status")
         if thread_id is not None and not _THREAD_ID.fullmatch(str(thread_id)):
@@ -4800,13 +4692,12 @@ class MockCalmLensServerClient(CalmLensServerClient):
             raise _invalid_field("validation/invalid-format", "authorId", author_id)
         if status is not None:
             _check_enum(status, "status", _COMMENT_STATUSES)
-        self._site(site_id)
-        comments = [comment for comment in self._comments.values() if comment["siteId"] == site_id
+        comments = [comment for comment in self._comments.values() if comment["projectId"] == project_id
                     and (thread_id is None or comment["threadId"] == thread_id)
                     and (author_id is None or comment["commenterId"] == author_id)
                     and (status is None or comment["status"] == status)]
         page = self._page(comments, query,
-                          f"comments:{site_id}:{thread_id or ''}:{author_id or ''}:{status or ''}")
+                          f"comments:{project_id}:{thread_id or ''}:{author_id or ''}:{status or ''}")
         page["items"] = [self._comment_view(comment) for comment in page["items"]]
         return page
 
@@ -4839,7 +4730,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
                         if comment["commenterId"] == commenter["id"] and _is_visible_comment(comment))
         subject = commenter["subject"]
         # The mock imports and moderates no pictures.
-        return {"siteId": commenter["siteId"], "externalId": subject[4:] if subject.startswith("sso:") else None,
+        return {"projectId": commenter["projectId"], "externalId": subject[4:] if subject.startswith("sso:") else None,
                 "name": commenter["name"], "avatar": None, "email": commenter["email"],
                 "replyEmails": commenter["replyEmails"], "publishedComments": published,
                 "createdAt": commenter["createdAt"]}
@@ -4854,7 +4745,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
         exported = []
         for comment in comments:
             thread = self._comment_threads.get(comment["threadId"])
-            exported.append({"id": comment["id"], "threadKey": thread["key"] if thread else "",
+            exported.append({"id": comment["id"], "threadNamespace": thread["namespace"] if thread else "default", "threadKey": thread["key"] if thread else "",
                              "threadUrl": thread["url"] if thread else None, "parentId": comment["parentId"],
                              "body": comment["body"], "attachments": [], "status": comment["status"],
                              "createdAt": comment["createdAt"], "editedAt": comment["editedAt"]})
@@ -4928,18 +4819,12 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 "firstSeenAt": author["createdAt"], "lastSeenAt": author["lastSeenAt"], "revision": author["revision"],
                 "profile": self._profile_of(author["authorId"])}
 
-    def _list_authors(self, query: dict[str, Any], site_id: str | None = None) -> dict[str, Any]:
+    def _list_authors(self, query: dict[str, Any]) -> dict[str, Any]:
         """``GET /projects/:projectId/authors``: most recently seen first unless ``sort`` says
-        otherwise, filtered by stored ``status``. With ``siteId`` (or a site's list, ``site_id``),
-        only authors with uploads or a reader's profile on the site, each with its ``site`` counts:
-        like the API, those counts and the site's ``lastSeenAt``, ``createdAt`` and ``strikes`` order the page, while
-        each author's status and strikes stay project-wide."""
+        otherwise, filtered by stored status."""
         status = query.get("status")
         if status is not None and status not in _AUTHOR_STATUSES:
             raise _invalid_field(error_codes.VALIDATION_INVALID_VALUE, "status", status)
-        site_id = site_id or query.get("siteId")
-        if query.get("siteId"):
-            self._site(query["siteId"])
         external_id = query.get("externalId")
         if external_id is not None and _js_length(external_id) < 1:
             raise _invalid_field(error_codes.VALIDATION_TOO_SMALL, "externalId", external_id)
@@ -4965,50 +4850,14 @@ class MockCalmLensServerClient(CalmLensServerClient):
         self._count_strikes()
         authors = [a for a in self._project_authors().values()
                    if (status is None or a["status"] == status) and matches(a["authorId"])]
-        activity = self._site_author_activity(site_id) if site_id else {}
-        rows = [{**a, **activity[a["authorId"]]["row"]} if site_id else a
-                for a in authors if not site_id or a["authorId"] in activity]
-        page_query = {k: v for k, v in query.items() if k not in ("siteId", "externalId", "email")}
+        rows=authors
+        page_query = {k: v for k, v in query.items() if k not in ("externalId", "email")}
         page = self._page(rows, page_query,
-                          f"authors:{self.project_id}:{status or ''}:{site_id or ''}:{external_id or ''}:{email or ''}",
+                          f"authors:{self.project_id}:{status or ''}:{external_id or ''}:{email or ''}",
                           fields=("lastSeenAt", "createdAt", "strikes", "id"),
                           default=[{"field": "lastSeenAt", "direction": "desc"}])
-        page["items"] = [{**self._author_view(self._project_authors()[row["authorId"]], counted=True),
-                          **({"site": activity[row["authorId"]]["site"]} if site_id else {})}
-                         for row in page["items"]]
+        page["items"] = [self._author_view(self._project_authors()[row["authorId"]], counted=True) for row in page["items"]]
         return page
-
-    def _site_author_activity(self, site_id: str) -> dict[str, dict[str, Any]]:
-        """Each author's uploads on a site, counted from the project's uploads since the author's
-        record began, and each reader of the site: the public ``site`` counts and the values the
-        site's list sorts by."""
-        authors = self._project_authors()
-        activity: dict[str, dict[str, Any]] = {}
-        for asset in self._project_assets():
-            owner = authors.get(asset.get("authorId") or "")
-            if owner is None or asset.get("parentId") or asset.get("siteId") != site_id \
-                    or asset["createdAt"] < owner["createdAt"]:
-                continue
-            site = activity.setdefault(owner["authorId"], {"siteId": site_id, "strikes": 0,
-                                                          "firstSeenAt": asset["createdAt"],
-                                                          "lastSeenAt": asset["createdAt"]})
-            site["firstSeenAt"] = min(site["firstSeenAt"], asset["createdAt"])
-            site["lastSeenAt"] = max(site["lastSeenAt"], asset["createdAt"])
-            if asset["classification"]["moderation"]["decision"] in ("blocked", "purged"):
-                site["strikes"] += 1
-        # A reader is seen on their site from their first sign-in or import, as AuthorModel.ensure
-        # records it.
-        for commenter in self._commenters.values():
-            if commenter["siteId"] != site_id or commenter["id"] not in authors:
-                continue
-            site = activity.setdefault(commenter["id"], {"siteId": site_id, "strikes": 0,
-                                                        "firstSeenAt": commenter["createdAt"],
-                                                        "lastSeenAt": commenter["createdAt"]})
-            site["firstSeenAt"] = min(site["firstSeenAt"], commenter["createdAt"])
-            site["lastSeenAt"] = max(site["lastSeenAt"], commenter["createdAt"])
-        return {author_id: {"site": site, "row": {"strikes": site["strikes"], "createdAt": site["firstSeenAt"],
-                                                  "lastSeenAt": site["lastSeenAt"]}}
-                for author_id, site in activity.items()}
 
     def _update_author_profile(self, author_id: str, body: dict[str, Any]) -> dict[str, Any]:
         """``PATCH /projects/:projectId/authors/:authorId/profile``: sets a reader's
@@ -5310,9 +5159,6 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 raise _invalid_field("validation/invalid-type", f"uploaders.{index}.key", key)
             if not key:
                 raise _invalid_field("validation/too-small", f"uploaders.{index}.key", key)
-            site_id = definition.get("siteId", _ABSENT)
-            if not isinstance(site_id, str):
-                raise _invalid_field("validation/invalid-type", f"uploaders.{index}.siteId", site_id)
             _sane_name(definition.get("name", _ABSENT), f"uploaders.{index}.name")
             existing = self._uploaders.get(definition["key"])
             current = existing["revision"] if existing else 0
@@ -5320,7 +5166,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
                 raise _Failure(error_codes.UPLOADER_REVISION_CONFLICT,
                                details={"key": definition["key"], "revision": current})
             values = {
-                "key": definition["key"], "siteId": site_id, "name": definition["name"],
+                "key": definition["key"], "name": definition["name"],
                 "access": definition.get("access", "token"),
                 "enabled": definition.get("enabled", True),
                 "allowedContentTypes": unique(definition.get("allowedContentTypes")),
@@ -5333,9 +5179,6 @@ class MockCalmLensServerClient(CalmLensServerClient):
             }
             if values["access"] == "anyone" and not values["dailyUploadLimit"]:
                 raise _Failure(error_codes.UPLOADER_DAILY_LIMIT_REQUIRED)
-            # Like the API, an uploader belongs to one of the project's sites.
-            if site_id not in self._sites:
-                raise _Failure(error_codes.UPLOADER_INVALID_SITE)
             plans.append((existing, values))
 
         def save(existing: dict[str, Any] | None, values: dict[str, Any]) -> dict[str, Any]:
@@ -5599,8 +5442,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
         tokens = list(dict.fromkeys(normalized.split()))[:_MAX_SEARCH_TOKENS]
         items: list[dict[str, Any]] = []
         for asset in self._project_assets():
-            if (query.get("siteId") and asset.get("siteId") != query["siteId"]) \
-                    or (query.get("uploaderId") and asset.get("uploaderId") != query["uploaderId"]):
+            if query.get("uploaderId") and asset.get("uploaderId") != query["uploaderId"]:
                 continue
             content = asset.get("content") or {}
             fields = {

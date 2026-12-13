@@ -57,9 +57,9 @@ __all__ = [
     "SemanticStatus", "ServeInit", "SignedAssetUrl", "StoredExtractedText", "SignedUploadToken", "Visibility",
     "WebhookEventPayload", "ImageTransformRedaction", "TextRegion", "DetectedQrCode", "DetectedLink", "EvaluatedLinkDetectionResult", "LinkDetectionResult",
     "ProvenanceSignal", "EvaluatedAiGeneratedDetectionResult", "AiGeneratedDetectionResult", "LinkDetectionFeatureOptions", "AiGeneratedDetectionFeatureOptions", "HashMatch", "HashListAction", "HashList", "HashListEntry",
-    "HashListPage", "HashListEntryPage", "AuthorStatus", "AuthorSiteActivity", "AuthorAvatar", "AuthorProfile", "Author", "AuthorPage", "UploadAuthor",
+    "HashListPage", "HashListEntryPage", "AuthorStatus", "AuthorAvatar", "AuthorProfile", "Author", "AuthorPage", "UploadAuthor",
     "AuthorSignalKind", "AuthorSignalOutcome", "AuthorSignal", "AuthorSignalList", "HumanCheckMode",
-    "CommentPremoderation", "CommentSort", "CommentThreadStatus", "CommentStatus", "CommentImportStatus", "CommentAttachmentType", "SiteColorScheme", "SiteTheme", "CommentSignIn", "CommentSettings", "Site", "SitePage", "CustomDomainStatus", "CustomDomainDnsRecord", "CustomDomain", "CustomDomainPage", "CommentSignInParams", "SiteThemeParams", "CommentSettingsParams", "CommentImportThreadParams", "CommentImportAuthorParams", "CommentImportAttachmentParams", "CommentImportLineParams", "CommentImportFailure", "CommentImportResult", "PickerToken", "CommentThread", "CommentThreadPage", "CommentAuthor", "CommentAttachment", "Comment", "CommentPage", "ExportedComment", "ExportedLike", "AuthorExport", "CommenterTokenUser", "SignedCommenterToken", "PolicyPresetId", "CategoryPolicySettings", "CategorySettings", "PolicySettings",
+    "CommentPremoderation", "CommentSort", "CommentThreadStatus", "CommentStatus", "CommentImportStatus", "CommentAttachmentType", "SiteColorScheme", "SiteTheme", "CommentSignIn", "CommentSettings", "ProjectPlatformSettings", "CustomDomainStatus", "CustomDomainDnsRecord", "CustomDomain", "CustomDomainPage", "CommentSignInParams", "SiteThemeParams", "CommentSettingsParams", "CommentImportThreadParams", "CommentImportAuthorParams", "CommentImportAttachmentParams", "CommentImportLineParams", "CommentImportFailure", "CommentImportResult", "PickerToken", "CommentThread", "CommentThreadPage", "CommentAuthor", "CommentAttachment", "Comment", "CommentPage", "ExportedComment", "ExportedLike", "AuthorExport", "CommenterTokenUser", "SignedCommenterToken", "PolicyPresetId", "CategoryPolicySettings", "CategorySettings", "PolicySettings",
     "PolicyPresetMode", "PolicyPreset", "Policy", "PolicyPage", "LensPage", "EvaluatedOcrResult",
     "CategoryPolicySettingsPatch", "CategorySettingsPatch", "PolicySettingsPatch", "HumanReviewSettingsPatch",
     "PublicProjectSettingsPatch",
@@ -180,7 +180,7 @@ KnownEventType = Literal["asset.uploaded", "asset.classified", "asset.region-res
                          "author.status-changed", "author.signal-detected", "author.profile-changed", "author.deleted",
                          "comment.posted", "comment.published", "comment.deleted", "comment.removed",
                          "comment.restored", "comment.featured",
-                         "comment-thread.closed", "comment-thread.reopened", "comment-site.import-completed",
+                         "comment-thread.closed", "comment-thread.reopened", "comment.import-completed",
                          "project.member-joined", "project.member-removed", "project.member-left",
                          "project.member-role-changed", "project.invitation-sent", "project.transferred",
                          "api-key.created", "api-key.revoked", "api-key.deleted", "connector.disabled",
@@ -193,7 +193,7 @@ EventSeverity = Union[Literal["low", "high"], str]
 #: Slack and email deliveries and the public events feed leave out facts that hold personal or
 #: account data (names, email addresses, the organisation's ID).
 EventFactKey = Union[Literal[
-    "site-id", "asset-name", "asset-type", "file-format", "parent-asset", "flagged-categories", "moderation-status",
+    "asset-name", "asset-type", "file-format", "parent-asset", "flagged-categories", "moderation-status",
     "automated-status", "region", "rule", "status", "note", "previous-status", "failure-reason",
     "completed-sections", "total-sections", "batch-id", "review-reason", "uncertain-categories", "child-asset",
     "child-status", "review-id", "decision", "applied-to-asset", "reviewer-name", "reviewer-categories",
@@ -205,7 +205,7 @@ EventFactKey = Union[Literal[
     "key-id", "key-name", "created-by-name", "revoked-by-name", "deleted-by-name", "connector-id",
     "connector-name", "connector-type", "consecutive-failures", "last-error", "author-id", "status-until",
     "strikes", "signal", "outcome", "asset-id", "replaced-by-asset-id", "changes", "source", "name", "avatar-url",
-    "reply-emails", "deleted-by", "thread-id", "thread-key", "comment-id", "parent-id", "comment-count", "attachment-count", "removed-by", "imported", "skipped",
+    "reply-emails", "deleted-by", "thread-id", "thread-key", "thread-namespace", "comment-id", "parent-id", "comment-count", "attachment-count", "removed-by", "imported", "skipped",
     "failed", "connection-id", "platform", "connection-name", "actions", "channel-id", "message-url",
     "timed-out-until", "test",
 ], str]
@@ -229,7 +229,7 @@ AuthorSignalKind = Union[Literal["velocity", "repetition"], str]
 #: ``none``. New outcomes may be added.
 AuthorSignalOutcome = Union[Literal["strike", "watch", "none"], str]
 
-#: How a site checks visitors are people before they post a comment or start an upload through one
+#: How a project checks visitors are people before they post a comment or start an upload through one
 #: of its uploaders (request values): ``off``, ``invisible`` (runs in the background and asks for a
 #: click only when needed) or ``always``. Server uploads with an API key are never checked.
 #: Responses may add others.
@@ -239,7 +239,7 @@ HumanCheckMode = Literal["off", "invisible", "always"]
 #: ``new-commenters`` or ``all``. Responses may add others.
 CommentPremoderation = Literal["off", "new-commenters", "all"]
 
-#: The order a site's threads open in (request values). Responses may add others.
+#: The order a project's threads open in (request values). Responses may add others.
 CommentSort = Literal["newest", "oldest", "top"]
 
 #: Whether a comment thread takes new comments (request values). Responses may add others.
@@ -1216,9 +1216,6 @@ class Asset(CalmLensObject):
     visibility: Union[Visibility, str]
     parent_id: Optional[str]
     folder_id: Optional[str]
-    #: The site the asset came from: through one of its uploaders, in a comment, or named on a
-    #: server upload; ``None`` otherwise.
-    site_id: Optional[str]
     #: The uploader the asset was uploaded through, or ``None``.
     uploader_id: Optional[str]
     updated_at: Optional[int]
@@ -1766,18 +1763,10 @@ class EventsPage(ListObject[Event]):
 # ---- Authors ----------------------------------------------------------------------------------
 
 
-class AuthorSiteActivity(CalmLensObject):
-    """An author's uploads on one site."""
-    site_id: str
-    #: Uploads by the author on this site whose current decision blocks or purges them.
-    strikes: int
-    first_seen_at: int
-    last_seen_at: int
-
 
 class AuthorAvatar(CalmLensObject):
     """A reader's profile picture."""
-    #: The picture's upload, through the site's avatar uploader.
+    #: The picture's upload, through the project's avatar uploader.
     asset_id: str
     #: ``upload`` when the reader uploaded it, ``sso`` when it was imported from your sign-in
     #: token's ``avatar_url``.
@@ -1789,9 +1778,9 @@ class AuthorAvatar(CalmLensObject):
 
 
 class AuthorProfile(CalmLensObject):
-    """The profile hosted Comments keeps for an author who reads and comments on a site: their
+    """The profile hosted Comments keeps for an author who reads and comments on a project: their
     display name, picture and reply-email setting."""
-    site_id: str
+    project_id: str
     #: Your user's ID when they signed in with a commenter token.
     external_id: Optional[str]
     name: str
@@ -1825,9 +1814,6 @@ class Author(CalmLensObject):
     last_seen_at: int
     #: Changes with each update: pass it as ``revision`` to refuse an update if the author changed.
     revision: int
-    #: The author's uploads on one site, present when the list is filtered by site. ``status`` and
-    #: ``strikes`` above stay project-wide.
-    site: Optional[AuthorSiteActivity]
     #: A reader's hosted Comments profile; ``None`` for an author only uploads name.
     profile: Optional[AuthorProfile]
 
@@ -1857,11 +1843,11 @@ class AuthorSignalList(CalmLensObject):
     items: List[AuthorSignal]
 
 
-# ---- Sites and comments -----------------------------------------------------------------------
+# ---- Projects and comments -----------------------------------------------------------------------
 
 
 class SiteTheme(CalmLensObject):
-    """How the site's comments and uploaders look. Each value left ``None`` keeps the default; the
+    """How the project's comments and uploaders look. Each value left ``None`` keeps the default; the
     widgets work out text and border colours from these so they always read clearly."""
     color_scheme: Union[SiteColorScheme, str]
     primary: Optional[str]
@@ -1883,7 +1869,7 @@ class CommentSignIn(CalmLensObject):
 
 
 class CommentSettings(CalmLensObject):
-    """How CalmLens Comments works on a site."""
+    """How CalmLens Comments works on a project."""
     enabled: bool
     sign_in: CommentSignIn
     premoderation: Union[CommentPremoderation, str]
@@ -1895,7 +1881,7 @@ class CommentSettings(CalmLensObject):
     #: Whether commenters can upload their own profile picture.
     avatar_uploads: bool
     #: Whether readers can attach pictures and videos to their comments, up to 4 each. Turning it
-    #: on creates the site's attachment uploader.
+    #: on creates the project's attachment uploader.
     attachments: bool
     #: Threads close to new comments this many days after their first; ``None`` never.
     close_after_days: Optional[int]
@@ -1904,41 +1890,33 @@ class CommentSettings(CalmLensObject):
     branding: bool
 
 
-class Site(CalmLensObject):
+class ProjectPlatformSettings(CalmLensObject):
     """A website or app the project serves to its visitors, with the origins its pages load from."""
-    id: str
     project_id: str
-    name: str
     #: Origins such as ``https://example.com``; requests from visitors are accepted only from these.
     origins: List[str]
-    #: Folder that new uploads from the site's visitors go into, unless an uploader names its own;
+    #: Folder that new uploads from the project's visitors go into, unless an uploader names its own;
     #: ``None`` puts them in the project's root.
     default_folder_id: Optional[str]
-    #: How the site checks visitors are people before they post a comment or start an upload
+    #: How the project checks visitors are people before they post a comment or start an upload
     #: through one of its uploaders.
     human_check: Union[HumanCheckMode, str]
-    #: Whether the site's native and React Native apps, which send no ``Origin``, may upload and
+    #: Whether the project's native and React Native apps, which send no ``Origin``, may upload and
     #: comment.
     native_apps: bool
     comments: CommentSettings
-    #: How the site's comments and uploaders look.
+    #: How the project's comments and uploaders look.
     theme: SiteTheme
-    #: The uploader commenters' profile pictures go through; ``None`` until the site has one.
+    #: The uploader commenters' profile pictures go through; ``None`` until the project has one.
     avatar_uploader_id: Optional[str]
     #: The uploader readers' comment attachments go through; ``None`` until ``comments.attachments``
     #: is first turned on.
     attachment_uploader_id: Optional[str]
     created_at: int
     updated_at: Optional[int]
-    #: Changes with every update: pass it as ``revision`` to refuse an update if the site changed.
+    #: Changes with every update: pass it as ``revision`` to refuse an update if the project changed.
     revision: int
 
-
-class SitePage(ListObject[Site]):
-    """One page of the project's sites, newest first."""
-    items: List[Site]
-    has_more: bool
-    next_cursor: Optional[str]
 
 
 #: ``pending-dns`` until the DNS record points the hostname at CalmLens, ``pending-certificate``
@@ -1964,8 +1942,6 @@ class CustomDomain(CalmLensObject):
     is issued."""
     id: str
     project_id: str
-    #: The site the domain belongs to; ``None`` for the project as a whole.
-    site_id: Optional[str]
     hostname: str
     status: Union[CustomDomainStatus, str]
     #: The TXT record that proves you own the hostname. CalmLens routes nothing to the domain
@@ -1997,7 +1973,7 @@ class CommentSignInParams(TypedDict):
 
 
 class SiteThemeParams(TypedDict, total=False):
-    """Theme values to set: those left out take their default on a new site, and stay as they are
+    """Theme values to set: those left out take their default on a new project, and stay as they are
     on an update; ``None`` keeps a value's default."""
     color_scheme: SiteColorScheme
     primary: Optional[str]
@@ -2008,7 +1984,7 @@ class SiteThemeParams(TypedDict, total=False):
 
 
 class CommentSettingsParams(TypedDict, total=False):
-    """Comments settings to set: those left out take their default on a new site, and stay as they
+    """Comments settings to set: those left out take their default on a new project, and stay as they
     are on an update."""
     enabled: bool
     sign_in: CommentSignInParams
@@ -2029,6 +2005,7 @@ class _CommentImportThreadRequired(TypedDict):
 
 
 class CommentImportThreadParams(_CommentImportThreadRequired, total=False):
+    namespace: str
     url: Optional[str]
     title: Optional[str]
 
@@ -2039,7 +2016,7 @@ class _CommentImportAuthorRequired(TypedDict):
 
 class CommentImportAuthorParams(_CommentImportAuthorRequired, total=False):
     """An imported comment's author: their ``id``, their ``email``, or both."""
-    #: The author's user ID on your site, the ``user.id`` your commenter tokens give: their
+    #: The author's user ID on your project, the ``user.id`` your commenter tokens give: their
     #: comments then belong to the reader who signs in with that account. Leave it out for a guest
     #: with an email address, whose comments then belong to the reader who signs in with that
     #: address by email code.
@@ -2091,7 +2068,7 @@ class CommentImportResult(CalmLensObject):
 
 
 class PickerToken(CalmLensObject):
-    """A picker token for the media picker on your page, from ``sites.create_picker_token``."""
+    """A picker token for the media picker on your page, from ``projects.create_picker_token``."""
     token: str
     #: When the token expires, in milliseconds since the epoch.
     expires_at: int
@@ -2101,12 +2078,12 @@ class CommentThread(CalmLensObject):
     """A page's comments, found by its ``key``."""
     id: str
     project_id: str
-    site_id: str
+    namespace: str
     key: str
     url: Optional[str]
     title: Optional[str]
     status: Union[CommentThreadStatus, str]
-    #: Overrides the site's pre-moderation; ``None`` uses the site's.
+    #: Overrides the project's pre-moderation; ``None`` uses the project's.
     premoderation: Optional[Union[CommentPremoderation, str]]
     #: Comments readers can see.
     comment_count: int
@@ -2116,7 +2093,7 @@ class CommentThread(CalmLensObject):
 
 
 class CommentThreadPage(ListObject[CommentThread]):
-    """One page of a site's comment threads, newest first."""
+    """One page of a project's comment threads, newest first."""
     items: List[CommentThread]
     has_more: bool
     next_cursor: Optional[str]
@@ -2142,7 +2119,7 @@ class CommentAttachment(CalmLensObject):
 
 class Comment(CalmLensObject):
     id: str
-    site_id: str
+    project_id: str
     thread_id: str
     parent_id: Optional[str]
     depth: int
@@ -2165,7 +2142,7 @@ class Comment(CalmLensObject):
 
 
 class CommentPage(ListObject[Comment]):
-    """One page of a site's comments in any status, newest first."""
+    """One page of a project's comments in any status, newest first."""
     items: List[Comment]
     has_more: bool
     next_cursor: Optional[str]
@@ -2174,6 +2151,7 @@ class CommentPage(ListObject[Comment]):
 class ExportedComment(CalmLensObject):
     """One of a reader's comments in :class:`AuthorExport`."""
     id: str
+    thread_namespace: str
     thread_key: str
     thread_url: Optional[str]
     parent_id: Optional[str]
@@ -2279,9 +2257,6 @@ class Uploader(CalmLensObject):
     """An uploader: the rules for uploads made from browsers and apps."""
     id: str
     project_id: str
-    #: The site the uploader belongs to: browser uploads are accepted only from its origins, and
-    #: their assets record the site.
-    site_id: str
     #: Identifies the uploader within its project, for ``uploaders.ensure``.
     key: str
     #: Counts changes to the uploader, starting at 1. Send it back with a change, so a change made
@@ -2320,8 +2295,6 @@ class UploaderPage(ListObject[Uploader]):
 
 class _UploaderDefinitionRequired(TypedDict):
     key: str
-    #: The site the uploader belongs to: browser uploads are accepted only from its origins.
-    site_id: str
     name: str
 
 

@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 )
 
-// ---- Sites ----------------------------------------------------------------------------------
+// ---- Platform settings ----------------------------------------------------------------------------------
 
 // CommentPremoderation is which comments wait for a moderator before they appear.
 type CommentPremoderation string
@@ -30,7 +30,7 @@ const (
 	CommentSortTop    CommentSort = "top"
 )
 
-// SiteColorScheme is the light or dark look of a site's comments and uploaders.
+// SiteColorScheme is the light or dark look of a project's comments and uploaders.
 type SiteColorScheme string
 
 // Color schemes.
@@ -51,7 +51,7 @@ type CommentSignIn struct {
 	Email bool `json:"email"`
 }
 
-// SiteTheme is how a site's comments and uploaders look. A nil color, Radius or FontFamily uses
+// SiteTheme is how a project's comments and uploaders look. A nil color, Radius or FontFamily uses
 // the default or the page's font.
 type SiteTheme struct {
 	responseJSON
@@ -69,7 +69,7 @@ type SiteTheme struct {
 }
 
 // SiteThemeUpdate is the theme values to change; fields left unset stay as they are (or take
-// their default on a new site). calmlens.Null clears a color, Radius or FontFamily.
+// their default on a new project). calmlens.Null clears a color, Radius or FontFamily.
 type SiteThemeUpdate struct {
 	ColorScheme SiteColorScheme `json:"colorScheme"`
 	Primary     Patch[string]   `json:"primary"`
@@ -93,10 +93,10 @@ func (o SiteThemeUpdate) MarshalJSON() ([]byte, error) {
 	return json.Marshal(body)
 }
 
-// CommentSettings is how CalmLens Comments works on a site.
+// CommentSettings is how CalmLens Comments works on a project.
 type CommentSettings struct {
 	responseJSON
-	// Enabled is whether the site's threads accept and show comments.
+	// Enabled is whether the project's threads accept and show comments.
 	Enabled bool          `json:"enabled"`
 	SignIn  CommentSignIn `json:"signIn"`
 	// Premoderation is which comments wait for a moderator before they appear.
@@ -110,7 +110,7 @@ type CommentSettings struct {
 	// AvatarUploads is whether commenters can upload their own profile picture.
 	AvatarUploads bool `json:"avatarUploads"`
 	// Attachments is whether readers can attach pictures and videos to their comments, up to 4
-	// each. Turning it on creates the site's attachment uploader.
+	// each. Turning it on creates the project's attachment uploader.
 	Attachments bool `json:"attachments"`
 	// CloseAfterDays closes threads this many days after they start, nil to keep them open.
 	CloseAfterDays *int `json:"closeAfterDays"`
@@ -120,7 +120,7 @@ type CommentSettings struct {
 }
 
 // CommentSettingsUpdate is the comments settings to change; fields left unset stay as they are
-// (or take their default on a new site). SignIn replaces the whole object.
+// (or take their default on a new project). SignIn replaces the whole object.
 // CloseAfterDays: calmlens.Null[int]() keeps threads open.
 type CommentSettingsUpdate struct {
 	Enabled              *bool                `json:"enabled"`
@@ -173,126 +173,76 @@ func (o CommentSettingsUpdate) MarshalJSON() ([]byte, error) {
 	return json.Marshal(body)
 }
 
-// SiteHumanCheck is how a site checks visitors are people before they post a comment or start
+// ProjectHumanCheck is how a project checks visitors are people before they post a comment or start
 // an upload through one of its uploaders. Server uploads with an API key are never checked.
-type SiteHumanCheck string
+type ProjectHumanCheck string
 
 // Human check modes.
 const (
-	// SiteHumanCheckOff never checks visitors.
-	SiteHumanCheckOff SiteHumanCheck = "off"
-	// SiteHumanCheckInvisible runs in the background and asks for a click only when needed.
-	SiteHumanCheckInvisible SiteHumanCheck = "invisible"
-	// SiteHumanCheckAlways always asks visitors to confirm they are people.
-	SiteHumanCheckAlways SiteHumanCheck = "always"
+	// ProjectHumanCheckOff never checks visitors.
+	ProjectHumanCheckOff ProjectHumanCheck = "off"
+	// ProjectHumanCheckInvisible runs in the background and asks for a click only when needed.
+	ProjectHumanCheckInvisible ProjectHumanCheck = "invisible"
+	// ProjectHumanCheckAlways always asks visitors to confirm they are people.
+	ProjectHumanCheckAlways ProjectHumanCheck = "always"
 )
 
-// Site is a website or app the project serves to its visitors.
-type Site struct {
+// ProjectPlatformSettings configures web and native clients.
+type ProjectPlatformSettings struct {
 	responseJSON
-	ID        string `json:"id"`
 	ProjectID string `json:"projectId"`
-	Name      string `json:"name"`
 	// Origins are the scheme, host and port its pages load from, such as
 	// "https://dailybugle.example".
 	Origins []string `json:"origins"`
-	// DefaultFolderID is the folder new uploads from the site's visitors go into, through its
+	// DefaultFolderID is the folder new uploads from the project's visitors go into, through its
 	// uploaders and comments, unless an uploader names its own folder; nil puts them in the
 	// project's root.
 	DefaultFolderID *string         `json:"defaultFolderId"`
 	Comments        CommentSettings `json:"comments"`
-	// Theme is how the site's comments and uploaders look.
+	// Theme is how the project's comments and uploaders look.
 	Theme SiteTheme `json:"theme"`
-	// HumanCheck is how the site checks visitors are people before they post a comment or start
+	// HumanCheck is how the project checks visitors are people before they post a comment or start
 	// an upload through one of its uploaders.
-	HumanCheck SiteHumanCheck `json:"humanCheck"`
-	// NativeApps is whether the site's native and React Native apps, which send no Origin, may
+	HumanCheck ProjectHumanCheck `json:"humanCheck"`
+	// NativeApps is whether the project's native and React Native apps, which send no Origin, may
 	// upload and comment.
 	NativeApps bool `json:"nativeApps"`
 	// AvatarUploaderID is the uploader commenters' profile pictures go through; nil until the
-	// site has one.
+	// project has one.
 	AvatarUploaderID *string `json:"avatarUploaderId"`
 	// AttachmentUploaderID is the uploader readers' comment attachments go through, created when
 	// Comments.Attachments is first turned on; nil until then.
 	AttachmentUploaderID *string `json:"attachmentUploaderId"`
-	CreatedAt        int64   `json:"createdAt"`
-	UpdatedAt        *int64  `json:"updatedAt"`
-	// Revision increases with every update; send it in UpdateSiteOptions.Revision to refuse an
-	// update when the site changed since you read it.
+	CreatedAt            int64   `json:"createdAt"`
+	UpdatedAt            *int64  `json:"updatedAt"`
+	// Revision increases with every update; send it in UpdatePlatformSettingsOptions.Revision to refuse an
+	// update when the project changed since you read it.
 	Revision int `json:"revision"`
 	APIResource
 }
 
-// SitePage is one page of a project's sites.
-type SitePage struct {
-	responseJSON
-	Items      []Site  `json:"items"`
-	HasMore    bool    `json:"hasMore"`
-	NextCursor *string `json:"nextCursor"`
-	APIResource
-}
-
-// ListSitesOptions selects a page of a project's sites, newest first. Cursor is the previous
-// page's NextCursor; PageSize is 1 to 100 (0 for the API's default of 50).
-type ListSitesOptions struct {
-	Cursor   string `json:"cursor,omitempty"`
-	PageSize int    `json:"pageSize,omitempty"`
-	Params   `json:"-"`
-}
-
-// CreateSiteOptions creates a site. Origins are up to 20 origins such as
-// "https://dailybugle.example", without a path. Comments settings and theme values left unset
-// take their defaults.
-type CreateSiteOptions struct {
-	Name    string   `json:"name"`
-	Origins []string `json:"origins"`
-	// DefaultFolderID is the folder new uploads from the site's visitors go into; nil puts them
-	// in the project's root.
-	DefaultFolderID *string                `json:"defaultFolderId,omitempty"`
-	Comments        *CommentSettingsUpdate `json:"comments,omitempty"`
-	Theme           *SiteThemeUpdate       `json:"theme,omitempty"`
-	// HumanCheck is how the site checks visitors are people; empty takes the default,
-	// SiteHumanCheckInvisible.
-	HumanCheck SiteHumanCheck `json:"humanCheck,omitempty"`
-	// NativeApps lets the site's native and React Native apps, which send no Origin, upload and
-	// comment; false by default.
-	NativeApps bool `json:"nativeApps,omitempty"`
-	Params     `json:"-"`
-}
-
-// SiteIDOptions identifies a site.
-type SiteIDOptions struct {
-	SiteID string
-	Params `json:"-"`
-}
-
-// UpdateSiteOptions changes a site. Fields left unset (nil) are unchanged, and Comments and Theme
+// UpdatePlatformSettingsOptions changes a project. Fields left unset (nil) are unchanged, and Comments and Theme
 // change only the values they set. Send the Revision you last read to refuse the update with
-// site/changed if the site changed since.
-type UpdateSiteOptions struct {
-	SiteID  string   `json:"siteId"`
-	Name    *string  `json:"name"`
+// project/platform-settings-changed if the project changed since.
+type UpdatePlatformSettingsOptions struct {
 	Origins []string `json:"origins"`
-	// DefaultFolderID changes the folder new uploads from the site's visitors go into:
+	// DefaultFolderID changes the folder new uploads from the project's visitors go into:
 	// Set(folderID), or Null to put them in the project's root.
 	DefaultFolderID Patch[string]          `json:"defaultFolderId"`
 	Comments        *CommentSettingsUpdate `json:"comments"`
 	Theme           *SiteThemeUpdate       `json:"theme"`
-	// HumanCheck changes how the site checks visitors are people; empty leaves it unchanged.
-	HumanCheck SiteHumanCheck `json:"humanCheck"`
-	// NativeApps turns the site's native apps on or off; nil leaves it unchanged.
+	// HumanCheck changes how the project checks visitors are people; empty leaves it unchanged.
+	HumanCheck ProjectHumanCheck `json:"humanCheck"`
+	// NativeApps turns the project's native apps on or off; nil leaves it unchanged.
 	NativeApps *bool `json:"nativeApps"`
 	Revision   *int  `json:"revision"`
 	Params     `json:"-"`
 }
 
-// MarshalJSON encodes the request body: only the fields that are set, without SiteID. A non-nil
+// MarshalJSON encodes the request body: only the fields that are set, . A non-nil
 // empty Origins removes every origin.
-func (o UpdateSiteOptions) MarshalJSON() ([]byte, error) {
+func (o UpdatePlatformSettingsOptions) MarshalJSON() ([]byte, error) {
 	body := map[string]any{}
-	if o.Name != nil {
-		body["name"] = *o.Name
-	}
 	if o.Origins != nil {
 		body["origins"] = o.Origins
 	}
@@ -315,63 +265,29 @@ func (o UpdateSiteOptions) MarshalJSON() ([]byte, error) {
 	return json.Marshal(body)
 }
 
-// ListSiteAssetsOptions selects a page of the assets that came from one site. The other fields
-// work as in ListAssetsOptions.
-type ListSiteAssetsOptions struct {
-	SiteID   string  `json:"siteId"`
-	Cursor   string  `json:"cursor,omitempty"`
-	PageSize int     `json:"pageSize,omitempty"`
-	Sort     string  `json:"sort,omitempty"`
-	Filter   *string `json:"filter,omitempty"`
-	// Trashed lists only the site's assets in the project's trash; otherwise they are left out.
-	Trashed bool `json:"trashed,omitempty"`
-	// UploaderID lists only the assets uploaded through this uploader.
-	UploaderID string `json:"uploaderId,omitempty"`
-	Params     `json:"-"`
-}
-
-// ListSiteAuthorsOptions selects a page of the authors with uploads on one site. The other
-// fields work as in ListAuthorsOptions.
-type ListSiteAuthorsOptions struct {
-	SiteID     string       `json:"siteId"`
-	Cursor     string       `json:"cursor,omitempty"`
-	PageSize   int          `json:"pageSize,omitempty"`
-	Status     AuthorStatus `json:"status,omitempty"`
-	Sort       string       `json:"sort,omitempty"`
-	ExternalID string       `json:"externalId,omitempty"`
-	Email      string       `json:"email,omitempty"`
-	Params     `json:"-"`
-}
-
-// ListSiteUploadersOptions selects a page of one site's uploaders. The other fields work as in
-// ListUploadersOptions.
-type ListSiteUploadersOptions struct {
-	SiteID   string `json:"siteId"`
-	Cursor   string `json:"cursor,omitempty"`
-	PageSize int    `json:"pageSize,omitempty"`
-	Sort     string `json:"sort,omitempty"`
-	Params   `json:"-"`
-}
-
 // ---- Comment imports ------------------------------------------------------------------------
 
 // CommentImportThread is the page an imported comment belongs to: the thread with Key, created
 // on first use. URL and Title fill in a thread that has none.
 type CommentImportThread struct {
-	Key   string        `json:"key"`
-	URL   Patch[string] `json:"url"`
-	Title Patch[string] `json:"title"`
+	Namespace string        `json:"namespace,omitempty"`
+	Key       string        `json:"key"`
+	URL       Patch[string] `json:"url"`
+	Title     Patch[string] `json:"title"`
 }
 
 // MarshalJSON encodes Key and the fields that are set.
 func (o CommentImportThread) MarshalJSON() ([]byte, error) {
 	body := map[string]any{"key": o.Key}
+	if o.Namespace != "" {
+		body["namespace"] = o.Namespace
+	}
 	o.URL.put(body, "url")
 	o.Title.put(body, "title")
 	return json.Marshal(body)
 }
 
-// CommentImportAuthor is an imported comment's author. ID is the author's user ID on your site,
+// CommentImportAuthor is an imported comment's author. ID is the author's user ID on your project,
 // the user.id your commenter tokens give: their comments then belong to the reader who signs in
 // with that account. Leave it empty for a guest with an email address, whose comments then belong
 // to the reader who signs in with that address by email code. Email is their email address, for
@@ -426,30 +342,27 @@ func (o CommentImportLine) MarshalJSON() ([]byte, error) {
 	return json.Marshal(body)
 }
 
-// ImportCommentsOptions imports up to 1,000 comments into a site, parents before their
+// ImportCommentsOptions imports up to 1,000 comments into a project, parents before their
 // replies. Classify moderates the imported comments like new ones. Update corrects comments
 // imported before from their lines again, rather than skipping them.
 type ImportCommentsOptions struct {
-	SiteID   string              `json:"siteId"`
 	Comments []CommentImportLine `json:"comments"`
 	Classify *bool               `json:"classify,omitempty"`
 	Update   *bool               `json:"update,omitempty"`
 	Params   `json:"-"`
 }
 
-// CreatePickerTokenOptions asks for a picker token for one of the project's sites. Every field
-// but SiteID is optional: ExpiresInSeconds is the token's lifetime, 1 to 3600 seconds (10
+// CreatePickerTokenOptions configures a picker token. ExpiresInSeconds is its lifetime (10
 // minutes when nil); FolderID limits the picker to that folder and its subfolders; Accept limits
 // it to file types, as MIME types or patterns such as "image/*,video/mp4", comma-separated.
 type CreatePickerTokenOptions struct {
-	SiteID           string  `json:"siteId"`
 	ExpiresInSeconds *int    `json:"expiresInSeconds,omitempty"`
 	FolderID         *string `json:"folderId,omitempty"`
 	Accept           *string `json:"accept,omitempty"`
 	Params           `json:"-"`
 }
 
-// PickerToken is a short-lived, read-only token the media picker sends to list one site's
+// PickerToken is a short-lived, read-only token the media picker sends to list one project's
 // assets, with when it expires in Unix milliseconds.
 type PickerToken struct {
 	responseJSON
@@ -489,17 +402,17 @@ const (
 	CommentThreadStatusClosed CommentThreadStatus = "closed"
 )
 
-// CommentThread is the comments of one page of a site, found by its Key.
+// CommentThread is the comments of one page of a project, found by its Key.
 type CommentThread struct {
 	responseJSON
 	ID        string              `json:"id"`
 	ProjectID string              `json:"projectId"`
-	SiteID    string              `json:"siteId"`
+	Namespace string              `json:"namespace"`
 	Key       string              `json:"key"`
 	URL       *string             `json:"url"`
 	Title     *string             `json:"title"`
 	Status    CommentThreadStatus `json:"status"`
-	// Premoderation overrides the site's pre-moderation; nil uses the site's.
+	// Premoderation overrides the project's pre-moderation; nil uses the project's.
 	Premoderation *CommentPremoderation `json:"premoderation"`
 	// CommentCount counts the comments readers can see.
 	CommentCount int   `json:"commentCount"`
@@ -510,7 +423,7 @@ type CommentThread struct {
 	APIResource
 }
 
-// CommentThreadPage is one page of a site's comment threads.
+// CommentThreadPage is one page of a project's comment threads.
 type CommentThreadPage struct {
 	responseJSON
 	Items      []CommentThread `json:"items"`
@@ -519,15 +432,15 @@ type CommentThreadPage struct {
 	APIResource
 }
 
-// ListCommentThreadsOptions selects a page of a site's threads, newest first. Status and Key
-// keep only matching threads; Cursor and PageSize work as in ListSitesOptions.
+// ListCommentThreadsOptions selects a page of a project's threads, newest first. Status and Key
+// keep only matching threads; Cursor and PageSize work as in ListCommentsOptions.
 type ListCommentThreadsOptions struct {
-	SiteID   string              `json:"siteId"`
-	Cursor   string              `json:"cursor,omitempty"`
-	PageSize int                 `json:"pageSize,omitempty"`
-	Status   CommentThreadStatus `json:"status,omitempty"`
-	Key      string              `json:"key,omitempty"`
-	Params   `json:"-"`
+	Namespace string              `json:"namespace,omitempty"`
+	Cursor    string              `json:"cursor,omitempty"`
+	PageSize  int                 `json:"pageSize,omitempty"`
+	Status    CommentThreadStatus `json:"status,omitempty"`
+	Key       string              `json:"key,omitempty"`
+	Params    `json:"-"`
 }
 
 // CommentThreadIDOptions identifies a comment thread.
@@ -537,7 +450,7 @@ type CommentThreadIDOptions struct {
 }
 
 // UpdateCommentThreadOptions closes or reopens a thread, or changes its pre-moderation, title or
-// URL. Fields left unset are unchanged; calmlens.Null clears Premoderation (to use the site's),
+// URL. Fields left unset are unchanged; calmlens.Null clears Premoderation (to use the project's),
 // Title or URL.
 type UpdateCommentThreadOptions struct {
 	ThreadID      string                      `json:"threadId"`
@@ -629,12 +542,12 @@ type CommentAuthor struct {
 	AvatarURL *string `json:"avatarUrl"`
 }
 
-// Comment is a comment on a site's thread, in any status.
+// Comment is a comment on a project's thread, in any status.
 type Comment struct {
 	responseJSON
-	ID       string `json:"id"`
-	SiteID   string `json:"siteId"`
-	ThreadID string `json:"threadId"`
+	ID        string `json:"id"`
+	ProjectID string `json:"projectId"`
+	ThreadID  string `json:"threadId"`
 	// ParentID is the comment this one replies to, nil for a top-level comment.
 	ParentID *string `json:"parentId"`
 	// Depth is 0 for a top-level comment and one more for each reply level.
@@ -649,7 +562,7 @@ type Comment struct {
 	// Attachments are the comment's pictures and videos, moderated with its text as one bundle.
 	Attachments []CommentAttachment `json:"attachments"`
 	Featured    bool                `json:"featured"`
-	Likes    int     `json:"likes"`
+	Likes       int                 `json:"likes"`
 	// ReplyCount counts the direct replies readers can see.
 	ReplyCount int           `json:"replyCount"`
 	Source     CommentSource `json:"source"`
@@ -658,7 +571,7 @@ type Comment struct {
 	APIResource
 }
 
-// CommentPage is one page of a site's comments.
+// CommentPage is one page of a project's comments.
 type CommentPage struct {
 	responseJSON
 	Items      []Comment `json:"items"`
@@ -667,11 +580,10 @@ type CommentPage struct {
 	APIResource
 }
 
-// ListCommentsOptions selects a page of a site's comments in any status, newest first. ThreadID,
+// ListCommentsOptions selects a page of a project's comments in any status, newest first. ThreadID,
 // AuthorID (a reader's author ID) and Status keep only matching comments; Cursor and PageSize work as in
-// ListSitesOptions.
+// ListCommentsOptions.
 type ListCommentsOptions struct {
-	SiteID   string        `json:"siteId"`
 	Cursor   string        `json:"cursor,omitempty"`
 	PageSize int           `json:"pageSize,omitempty"`
 	ThreadID string        `json:"threadId,omitempty"`
@@ -710,111 +622,26 @@ func (o UpdateCommentOptions) MarshalJSON() ([]byte, error) {
 
 // ---- Services -------------------------------------------------------------------------------
 
-// SitesService manages sites: the websites and apps the project serves to its visitors, each
-// with the origins its pages load from and its CalmLens Comments settings.
-type SitesService struct{ c *ServerClient }
+// ProjectsService manages platform settings, picker tokens and comment imports.
+type ProjectsService struct{ c *ServerClient }
 
-// List returns one page of the project's sites, newest first. Use ListAll to iterate over every
-// page.
-func (s *SitesService) List(ctx context.Context, options ListSitesOptions) (*SitePage, error) {
-	ctx, paramsErr := withCall(ctx, "sites.list", options.Params)
-	if paramsErr != nil {
-		return nil, paramsErr
-	}
-	params, err := query(options)
+type GetPlatformSettingsOptions struct {
+	Params `json:"-"`
+}
+
+func (s *ProjectsService) GetPlatformSettings(ctx context.Context, options GetPlatformSettingsOptions) (*ProjectPlatformSettings, error) {
+	return s.settingsRequest(ctx, "projects.getPlatformSettings", "GET", options.Params, nil)
+}
+func (s *ProjectsService) UpdatePlatformSettings(ctx context.Context, options UpdatePlatformSettingsOptions) (*ProjectPlatformSettings, error) {
+	return s.settingsRequest(ctx, "projects.updatePlatformSettings", "PATCH", options.Params, options)
+}
+func (s *ProjectsService) settingsRequest(ctx context.Context, op, method string, params Params, body any) (*ProjectPlatformSettings, error) {
+	ctx, err := withCall(ctx, op, params)
 	if err != nil {
 		return nil, err
 	}
-	var result SitePage
-	if err := s.c.request(ctx, "GET", s.c.project("sites"), params, nil, &result); err != nil {
-		return nil, err
-	}
-	return &result, nil
-}
-
-// Create adds a website or app with the origins its pages load from. A project has up to 50
-// sites.
-func (s *SitesService) Create(ctx context.Context, options CreateSiteOptions) (*Site, error) {
-	ctx, paramsErr := withCall(ctx, "sites.create", options.Params)
-	if paramsErr != nil {
-		return nil, paramsErr
-	}
-	var result Site
-	if err := s.c.request(ctx, "POST", s.c.project("sites"), nil, options, &result); err != nil {
-		return nil, err
-	}
-	return &result, nil
-}
-
-// Retrieve returns a site.
-func (s *SitesService) Retrieve(ctx context.Context, options SiteIDOptions) (*Site, error) {
-	ctx, paramsErr := withCall(ctx, "sites.retrieve", options.Params)
-	if paramsErr != nil {
-		return nil, paramsErr
-	}
-	return s.siteRequest(ctx, "GET", options.SiteID, nil)
-}
-
-// Update changes a site's name, origins or comments settings; comments settings left unset stay.
-func (s *SitesService) Update(ctx context.Context, options UpdateSiteOptions) (*Site, error) {
-	ctx, paramsErr := withCall(ctx, "sites.update", options.Params)
-	if paramsErr != nil {
-		return nil, paramsErr
-	}
-	return s.siteRequest(ctx, "PATCH", options.SiteID, options)
-}
-
-// Delete deletes a site with its threads, comments and readers' profiles. The comments' uploads
-// and the readers' author records stay in the project.
-func (s *SitesService) Delete(ctx context.Context, options SiteIDOptions) error {
-	ctx, paramsErr := withCall(ctx, "sites.delete", options.Params)
-	if paramsErr != nil {
-		return paramsErr
-	}
-	path, err := resourcePath("sites", options.SiteID, "")
-	if err != nil {
-		return err
-	}
-	return s.c.request(ctx, "DELETE", path, nil, nil, nil)
-}
-
-// ListAssets returns one page of the assets that came from a site: uploaded through its
-// uploaders, attached to its comments, or named with the site on a server upload.
-func (s *SitesService) ListAssets(ctx context.Context, options ListSiteAssetsOptions) (*AssetPage, error) {
-	ctx, paramsErr := withCall(ctx, "sites.listAssets", options.Params)
-	if paramsErr != nil {
-		return nil, paramsErr
-	}
-	var result AssetPage
-	if err := s.c.projectSiteListRequest(ctx, options.SiteID, "/assets", options, &result); err != nil {
-		return nil, err
-	}
-	return &result, nil
-}
-
-// ListAuthors returns one page of the authors with uploads on a site, each with its Site counts.
-// An author's status and strikes stay project-wide, so a ban applies on every site.
-func (s *SitesService) ListAuthors(ctx context.Context, options ListSiteAuthorsOptions) (*AuthorPage, error) {
-	ctx, paramsErr := withCall(ctx, "sites.listAuthors", options.Params)
-	if paramsErr != nil {
-		return nil, paramsErr
-	}
-	var result AuthorPage
-	if err := s.c.projectSiteListRequest(ctx, options.SiteID, "/authors", options, &result); err != nil {
-		return nil, err
-	}
-	return &result, nil
-}
-
-// ListUploaders returns one page of a site's uploaders, oldest first unless options.Sort says
-// otherwise.
-func (s *SitesService) ListUploaders(ctx context.Context, options ListSiteUploadersOptions) (*UploaderPage, error) {
-	ctx, paramsErr := withCall(ctx, "sites.listUploaders", options.Params)
-	if paramsErr != nil {
-		return nil, paramsErr
-	}
-	var result UploaderPage
-	if err := s.c.projectSiteListRequest(ctx, options.SiteID, "/uploaders", options, &result); err != nil {
+	var result ProjectPlatformSettings
+	if err = s.c.request(ctx, method, s.c.project("platform-settings"), nil, body, &result); err != nil {
 		return nil, err
 	}
 	return &result, nil
@@ -823,100 +650,61 @@ func (s *SitesService) ListUploaders(ctx context.Context, options ListSiteUpload
 // ImportComments imports up to 1,000 comments from another comment system, parents before their
 // replies. Comments imported before are skipped, so a failed import can be sent again, or
 // corrected with Update.
-func (s *SitesService) ImportComments(ctx context.Context, options ImportCommentsOptions) (*CommentImportResult, error) {
-	ctx, paramsErr := withCall(ctx, "sites.importComments", options.Params)
+func (s *ProjectsService) ImportComments(ctx context.Context, options ImportCommentsOptions) (*CommentImportResult, error) {
+	ctx, paramsErr := withCall(ctx, "projects.importComments", options.Params)
 	if paramsErr != nil {
 		return nil, paramsErr
 	}
-	path, err := resourcePath("sites", options.SiteID, "/comment-imports")
-	if err != nil {
-		return nil, err
-	}
+	path := s.c.project("comment-imports")
 	body := struct {
 		Comments []CommentImportLine `json:"comments"`
 		Classify *bool               `json:"classify,omitempty"`
 		Update   *bool               `json:"update,omitempty"`
 	}{options.Comments, options.Classify, options.Update}
 	var result CommentImportResult
-	if err = s.c.request(ctx, "POST", path, nil, body, &result); err != nil {
+	if err := s.c.request(ctx, "POST", path, nil, body, &result); err != nil {
 		return nil, err
 	}
 	return &result, nil
 }
 
 // CreatePickerToken creates a short-lived, read-only token that lets the media picker on one of
-// the site's pages list the site's allowed assets and folders, without an API key in the browser.
+// the project's pages list the project's allowed assets and folders, without an API key in the browser.
 // The token acts for the API key that created it: the key needs assets:read (in the folder, when
 // you limit the token to one), and the picker stops listing once the key is revoked or loses it.
 // Create one per editor session on your server.
-func (s *SitesService) CreatePickerToken(ctx context.Context, options CreatePickerTokenOptions) (*PickerToken, error) {
-	ctx, paramsErr := withCall(ctx, "sites.createPickerToken", options.Params)
+func (s *ProjectsService) CreatePickerToken(ctx context.Context, options CreatePickerTokenOptions) (*PickerToken, error) {
+	ctx, paramsErr := withCall(ctx, "projects.createPickerToken", options.Params)
 	if paramsErr != nil {
 		return nil, paramsErr
 	}
-	path, err := resourcePath("sites", options.SiteID, "/picker-tokens")
-	if err != nil {
-		return nil, err
-	}
+	path := s.c.project("picker-tokens")
 	body := struct {
 		ExpiresInSeconds *int    `json:"expiresInSeconds,omitempty"`
 		FolderID         *string `json:"folderId,omitempty"`
 		Accept           *string `json:"accept,omitempty"`
 	}{options.ExpiresInSeconds, options.FolderID, options.Accept}
 	var result PickerToken
-	if err = s.c.request(ctx, "POST", path, nil, body, &result); err != nil {
+	if err := s.c.request(ctx, "POST", path, nil, body, &result); err != nil {
 		return nil, err
 	}
 	return &result, nil
 }
 
-func (s *SitesService) siteRequest(ctx context.Context, method, id string, body any) (*Site, error) {
-	path, err := resourcePath("sites", id, "")
-	if err != nil {
-		return nil, err
-	}
-	var result Site
-	if err = s.c.request(ctx, method, path, nil, body, &result); err != nil {
-		return nil, err
-	}
-	return &result, nil
-}
-
-// projectSiteListRequest gets a page of one of a site's project-scoped lists
-// (/projects/:projectId/sites/:siteId + suffix), sending options as the query without siteId.
-func (c *ServerClient) projectSiteListRequest(ctx context.Context, siteID, suffix string, options, result any) error {
-	escaped, err := segment(siteID)
-	if err != nil {
-		return err
-	}
+func (c *ServerClient) projectCommentsList(ctx context.Context, suffix string, options, result any) error {
+	path := c.project(suffix)
 	params, err := query(options)
 	if err != nil {
 		return err
 	}
-	params.Del("siteId")
-	return c.request(ctx, "GET", c.project("sites/"+escaped+suffix), params, nil, result)
-}
-
-// siteListRequest gets a page of one of a site's lists (suffix), sending options as the query
-// without siteId.
-func (c *ServerClient) siteListRequest(ctx context.Context, siteID, suffix string, options, result any) error {
-	path, err := resourcePath("sites", siteID, suffix)
-	if err != nil {
-		return err
-	}
-	params, err := query(options)
-	if err != nil {
-		return err
-	}
-	params.Del("siteId")
 	return c.request(ctx, "GET", path, params, nil, result)
 }
 
-// CommentThreadsService manages a site's comment threads: one per page that shows comments,
+// CommentThreadsService manages a project's comment threads: one per page that shows comments,
 // found by its key.
 type CommentThreadsService struct{ c *ServerClient }
 
-// List returns one page of a site's threads, newest first. Use ListAll to iterate over every
+// List returns one page of a project's threads, newest first. Use ListAll to iterate over every
 // page.
 func (s *CommentThreadsService) List(ctx context.Context, options ListCommentThreadsOptions) (*CommentThreadPage, error) {
 	ctx, paramsErr := withCall(ctx, "commentThreads.list", options.Params)
@@ -924,7 +712,7 @@ func (s *CommentThreadsService) List(ctx context.Context, options ListCommentThr
 		return nil, paramsErr
 	}
 	var result CommentThreadPage
-	if err := s.c.siteListRequest(ctx, options.SiteID, "/comment-threads", options, &result); err != nil {
+	if err := s.c.projectCommentsList(ctx, "comment-threads", options, &result); err != nil {
 		return nil, err
 	}
 	return &result, nil
@@ -960,10 +748,10 @@ func (s *CommentThreadsService) threadRequest(ctx context.Context, method, id st
 	return &result, nil
 }
 
-// CommentsService moderates a site's comments, in any status.
+// CommentsService moderates a project's comments, in any status.
 type CommentsService struct{ c *ServerClient }
 
-// List returns one page of a site's comments, newest first. Use ListAll to iterate over every
+// List returns one page of a project's comments, newest first. Use ListAll to iterate over every
 // page.
 func (s *CommentsService) List(ctx context.Context, options ListCommentsOptions) (*CommentPage, error) {
 	ctx, paramsErr := withCall(ctx, "comments.list", options.Params)
@@ -971,7 +759,7 @@ func (s *CommentsService) List(ctx context.Context, options ListCommentsOptions)
 		return nil, paramsErr
 	}
 	var result CommentPage
-	if err := s.c.siteListRequest(ctx, options.SiteID, "/comments", options, &result); err != nil {
+	if err := s.c.projectCommentsList(ctx, "comments", options, &result); err != nil {
 		return nil, err
 	}
 	return &result, nil

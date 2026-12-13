@@ -520,19 +520,6 @@
               ]
             }
           },
-          "siteId": {
-            "location": "body",
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            }
-          },
           "overwrite": {
             "location": "body",
             "schema": {
@@ -778,16 +765,6 @@
             ]
           },
           "folderId": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "siteId": {
             "anyOf": [
               {
                 "type": "string"
@@ -1092,16 +1069,6 @@
               }
             ]
           },
-          "siteId": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "uploaderId": {
             "anyOf": [
               {
@@ -1391,12 +1358,6 @@
               "type": "boolean"
             }
           },
-          "siteId": {
-            "location": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
           "uploaderId": {
             "location": "query",
             "schema": {
@@ -1432,16 +1393,6 @@
                   ]
                 },
                 "folderId": {
-                  "anyOf": [
-                    {
-                      "type": "string"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                },
-                "siteId": {
                   "anyOf": [
                     {
                       "type": "string"
@@ -1744,12 +1695,6 @@
               ]
             }
           },
-          "siteId": {
-            "location": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
           "uploaderId": {
             "location": "query",
             "schema": {
@@ -1793,16 +1738,6 @@
                       ]
                     },
                     "folderId": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
-                    },
-                    "siteId": {
                       "anyOf": [
                         {
                           "type": "string"
@@ -2176,16 +2111,6 @@
               }
             ]
           },
-          "siteId": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "uploaderId": {
             "anyOf": [
               {
@@ -2470,16 +2395,6 @@
             ]
           },
           "folderId": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "siteId": {
             "anyOf": [
               {
                 "type": "string"
@@ -2805,16 +2720,6 @@
                     }
                   ]
                 },
-                "siteId": {
-                  "anyOf": [
-                    {
-                      "type": "string"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                },
                 "uploaderId": {
                   "anyOf": [
                     {
@@ -3101,12 +3006,6 @@
               ]
             }
           },
-          "siteId": {
-            "location": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
           "pageSize": {
             "location": "query",
             "schema": {
@@ -3154,16 +3053,6 @@
                       ]
                     },
                     "folderId": {
-                      "anyOf": [
-                        {
-                          "type": "string"
-                        },
-                        {
-                          "type": "null"
-                        }
-                      ]
-                    },
-                    "siteId": {
                       "anyOf": [
                         {
                           "type": "string"
@@ -3716,16 +3605,6 @@
               }
             ]
           },
-          "siteId": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "uploaderId": {
             "anyOf": [
               {
@@ -4010,16 +3889,6 @@
             ]
           },
           "folderId": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "siteId": {
             "anyOf": [
               {
                 "type": "string"
@@ -4333,16 +4202,6 @@
                       }
                     ]
                   },
-                  "siteId": {
-                    "anyOf": [
-                      {
-                        "type": "string"
-                      },
-                      {
-                        "type": "null"
-                      }
-                    ]
-                  },
                   "uploaderId": {
                     "anyOf": [
                       {
@@ -4638,16 +4497,6 @@
             ]
           },
           "folderId": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "siteId": {
             "anyOf": [
               {
                 "type": "string"
@@ -4958,16 +4807,6 @@
                   ]
                 },
                 "folderId": {
-                  "anyOf": [
-                    {
-                      "type": "string"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                },
-                "siteId": {
                   "anyOf": [
                     {
                       "type": "string"
@@ -5288,16 +5127,6 @@
               }
             ]
           },
-          "siteId": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "uploaderId": {
             "anyOf": [
               {
@@ -5596,16 +5425,6 @@
             ]
           },
           "folderId": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "siteId": {
             "anyOf": [
               {
                 "type": "string"
@@ -6252,16 +6071,6 @@
               }
             ]
           },
-          "siteId": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
           "uploaderId": {
             "anyOf": [
               {
@@ -6546,16 +6355,6 @@
             ]
           },
           "folderId": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "siteId": {
             "anyOf": [
               {
                 "type": "string"
@@ -6904,16 +6703,6 @@
             ]
           },
           "folderId": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "siteId": {
             "anyOf": [
               {
                 "type": "string"
@@ -7804,7 +7593,7 @@
                   "comment.featured",
                   "comment-thread.closed",
                   "comment-thread.reopened",
-                  "comment-site.import-completed",
+                  "comment.import-completed",
                   "project.member-joined",
                   "project.member-removed",
                   "project.member-left",
@@ -7907,26 +7696,6 @@
                       "type": "array",
                       "items": {
                         "oneOf": [
-                          {
-                            "type": "object",
-                            "properties": {
-                              "key": {
-                                "type": "string",
-                                "const": "site-id"
-                              },
-                              "value": {
-                                "type": "string"
-                              },
-                              "url": {
-                                "type": "string"
-                              }
-                            },
-                            "required": [
-                              "key",
-                              "value"
-                            ],
-                            "additionalProperties": false
-                          },
                           {
                             "type": "object",
                             "properties": {
@@ -8116,26 +7885,6 @@
                               "key": {
                                 "type": "string",
                                 "const": "parent-asset"
-                              },
-                              "value": {
-                                "type": "string"
-                              },
-                              "url": {
-                                "type": "string"
-                              }
-                            },
-                            "required": [
-                              "key",
-                              "value"
-                            ],
-                            "additionalProperties": false
-                          },
-                          {
-                            "type": "object",
-                            "properties": {
-                              "key": {
-                                "type": "string",
-                                "const": "site-id"
                               },
                               "value": {
                                 "type": "string"
@@ -8367,26 +8116,6 @@
                             "properties": {
                               "key": {
                                 "type": "string",
-                                "const": "site-id"
-                              },
-                              "value": {
-                                "type": "string"
-                              },
-                              "url": {
-                                "type": "string"
-                              }
-                            },
-                            "required": [
-                              "key",
-                              "value"
-                            ],
-                            "additionalProperties": false
-                          },
-                          {
-                            "type": "object",
-                            "properties": {
-                              "key": {
-                                "type": "string",
                                 "const": "region"
                               },
                               "value": {
@@ -8596,26 +8325,6 @@
                               "key": {
                                 "type": "string",
                                 "const": "parent-asset"
-                              },
-                              "value": {
-                                "type": "string"
-                              },
-                              "url": {
-                                "type": "string"
-                              }
-                            },
-                            "required": [
-                              "key",
-                              "value"
-                            ],
-                            "additionalProperties": false
-                          },
-                          {
-                            "type": "object",
-                            "properties": {
-                              "key": {
-                                "type": "string",
-                                "const": "site-id"
                               },
                               "value": {
                                 "type": "string"
@@ -8860,26 +8569,6 @@
                             "additionalProperties": false
                           },
                           {
-                            "type": "object",
-                            "properties": {
-                              "key": {
-                                "type": "string",
-                                "const": "site-id"
-                              },
-                              "value": {
-                                "type": "string"
-                              },
-                              "url": {
-                                "type": "string"
-                              }
-                            },
-                            "required": [
-                              "key",
-                              "value"
-                            ],
-                            "additionalProperties": false
-                          },
-                          {
                             "$ref": "#/definitions/shared.55"
                           },
                           {
@@ -9094,26 +8783,6 @@
                               "key": {
                                 "type": "string",
                                 "const": "parent-asset"
-                              },
-                              "value": {
-                                "type": "string"
-                              },
-                              "url": {
-                                "type": "string"
-                              }
-                            },
-                            "required": [
-                              "key",
-                              "value"
-                            ],
-                            "additionalProperties": false
-                          },
-                          {
-                            "type": "object",
-                            "properties": {
-                              "key": {
-                                "type": "string",
-                                "const": "site-id"
                               },
                               "value": {
                                 "type": "string"
@@ -9358,26 +9027,6 @@
                             "additionalProperties": false
                           },
                           {
-                            "type": "object",
-                            "properties": {
-                              "key": {
-                                "type": "string",
-                                "const": "site-id"
-                              },
-                              "value": {
-                                "type": "string"
-                              },
-                              "url": {
-                                "type": "string"
-                              }
-                            },
-                            "required": [
-                              "key",
-                              "value"
-                            ],
-                            "additionalProperties": false
-                          },
-                          {
                             "$ref": "#/definitions/shared.55"
                           },
                           {
@@ -9592,26 +9241,6 @@
                               "key": {
                                 "type": "string",
                                 "const": "parent-asset"
-                              },
-                              "value": {
-                                "type": "string"
-                              },
-                              "url": {
-                                "type": "string"
-                              }
-                            },
-                            "required": [
-                              "key",
-                              "value"
-                            ],
-                            "additionalProperties": false
-                          },
-                          {
-                            "type": "object",
-                            "properties": {
-                              "key": {
-                                "type": "string",
-                                "const": "site-id"
                               },
                               "value": {
                                 "type": "string"
@@ -9860,26 +9489,6 @@
                             "properties": {
                               "key": {
                                 "type": "string",
-                                "const": "site-id"
-                              },
-                              "value": {
-                                "type": "string"
-                              },
-                              "url": {
-                                "type": "string"
-                              }
-                            },
-                            "required": [
-                              "key",
-                              "value"
-                            ],
-                            "additionalProperties": false
-                          },
-                          {
-                            "type": "object",
-                            "properties": {
-                              "key": {
-                                "type": "string",
                                 "const": "previous-status"
                               },
                               "value": {
@@ -10052,26 +9661,6 @@
                       "type": "array",
                       "items": {
                         "oneOf": [
-                          {
-                            "type": "object",
-                            "properties": {
-                              "key": {
-                                "type": "string",
-                                "const": "site-id"
-                              },
-                              "value": {
-                                "type": "string"
-                              },
-                              "url": {
-                                "type": "string"
-                              }
-                            },
-                            "required": [
-                              "key",
-                              "value"
-                            ],
-                            "additionalProperties": false
-                          },
                           {
                             "type": "object",
                             "properties": {
@@ -10277,26 +9866,6 @@
                             "properties": {
                               "key": {
                                 "type": "string",
-                                "const": "site-id"
-                              },
-                              "value": {
-                                "type": "string"
-                              },
-                              "url": {
-                                "type": "string"
-                              }
-                            },
-                            "required": [
-                              "key",
-                              "value"
-                            ],
-                            "additionalProperties": false
-                          },
-                          {
-                            "type": "object",
-                            "properties": {
-                              "key": {
-                                "type": "string",
                                 "const": "test"
                               },
                               "value": {
@@ -10425,26 +9994,6 @@
                           },
                           {
                             "$ref": "#/definitions/shared.54"
-                          },
-                          {
-                            "type": "object",
-                            "properties": {
-                              "key": {
-                                "type": "string",
-                                "const": "site-id"
-                              },
-                              "value": {
-                                "type": "string"
-                              },
-                              "url": {
-                                "type": "string"
-                              }
-                            },
-                            "required": [
-                              "key",
-                              "value"
-                            ],
-                            "additionalProperties": false
                           },
                           {
                             "type": "object",
@@ -10605,26 +10154,6 @@
                             "properties": {
                               "key": {
                                 "type": "string",
-                                "const": "site-id"
-                              },
-                              "value": {
-                                "type": "string"
-                              },
-                              "url": {
-                                "type": "string"
-                              }
-                            },
-                            "required": [
-                              "key",
-                              "value"
-                            ],
-                            "additionalProperties": false
-                          },
-                          {
-                            "type": "object",
-                            "properties": {
-                              "key": {
-                                "type": "string",
                                 "const": "test"
                               },
                               "value": {
@@ -10760,26 +10289,6 @@
                               "key": {
                                 "type": "string",
                                 "const": "batch-id"
-                              },
-                              "value": {
-                                "type": "string"
-                              },
-                              "url": {
-                                "type": "string"
-                              }
-                            },
-                            "required": [
-                              "key",
-                              "value"
-                            ],
-                            "additionalProperties": false
-                          },
-                          {
-                            "type": "object",
-                            "properties": {
-                              "key": {
-                                "type": "string",
-                                "const": "site-id"
                               },
                               "value": {
                                 "type": "string"
@@ -11395,26 +10904,6 @@
                             "properties": {
                               "key": {
                                 "type": "string",
-                                "const": "site-id"
-                              },
-                              "value": {
-                                "type": "string"
-                              },
-                              "url": {
-                                "type": "string"
-                              }
-                            },
-                            "required": [
-                              "key",
-                              "value"
-                            ],
-                            "additionalProperties": false
-                          },
-                          {
-                            "type": "object",
-                            "properties": {
-                              "key": {
-                                "type": "string",
                                 "const": "test"
                               },
                               "value": {
@@ -11550,26 +11039,6 @@
                               "key": {
                                 "type": "string",
                                 "const": "parent-asset"
-                              },
-                              "value": {
-                                "type": "string"
-                              },
-                              "url": {
-                                "type": "string"
-                              }
-                            },
-                            "required": [
-                              "key",
-                              "value"
-                            ],
-                            "additionalProperties": false
-                          },
-                          {
-                            "type": "object",
-                            "properties": {
-                              "key": {
-                                "type": "string",
-                                "const": "site-id"
                               },
                               "value": {
                                 "type": "string"
@@ -11803,26 +11272,6 @@
                             "properties": {
                               "key": {
                                 "type": "string",
-                                "const": "site-id"
-                              },
-                              "value": {
-                                "type": "string"
-                              },
-                              "url": {
-                                "type": "string"
-                              }
-                            },
-                            "required": [
-                              "key",
-                              "value"
-                            ],
-                            "additionalProperties": false
-                          },
-                          {
-                            "type": "object",
-                            "properties": {
-                              "key": {
-                                "type": "string",
                                 "const": "asset-name"
                               },
                               "value": {
@@ -12050,26 +11499,6 @@
                               "key": {
                                 "type": "string",
                                 "const": "parent-asset"
-                              },
-                              "value": {
-                                "type": "string"
-                              },
-                              "url": {
-                                "type": "string"
-                              }
-                            },
-                            "required": [
-                              "key",
-                              "value"
-                            ],
-                            "additionalProperties": false
-                          },
-                          {
-                            "type": "object",
-                            "properties": {
-                              "key": {
-                                "type": "string",
-                                "const": "site-id"
                               },
                               "value": {
                                 "type": "string"
@@ -12340,26 +11769,6 @@
                               "key": {
                                 "type": "string",
                                 "const": "parent-asset"
-                              },
-                              "value": {
-                                "type": "string"
-                              },
-                              "url": {
-                                "type": "string"
-                              }
-                            },
-                            "required": [
-                              "key",
-                              "value"
-                            ],
-                            "additionalProperties": false
-                          },
-                          {
-                            "type": "object",
-                            "properties": {
-                              "key": {
-                                "type": "string",
-                                "const": "site-id"
                               },
                               "value": {
                                 "type": "string"
@@ -12901,26 +12310,6 @@
                               "key": {
                                 "type": "string",
                                 "const": "uploader-id"
-                              },
-                              "value": {
-                                "type": "string"
-                              },
-                              "url": {
-                                "type": "string"
-                              }
-                            },
-                            "required": [
-                              "key",
-                              "value"
-                            ],
-                            "additionalProperties": false
-                          },
-                          {
-                            "type": "object",
-                            "properties": {
-                              "key": {
-                                "type": "string",
-                                "const": "site-id"
                               },
                               "value": {
                                 "type": "string"
@@ -13575,26 +12964,6 @@
                             "properties": {
                               "key": {
                                 "type": "string",
-                                "const": "site-id"
-                              },
-                              "value": {
-                                "type": "string"
-                              },
-                              "url": {
-                                "type": "string"
-                              }
-                            },
-                            "required": [
-                              "key",
-                              "value"
-                            ],
-                            "additionalProperties": false
-                          },
-                          {
-                            "type": "object",
-                            "properties": {
-                              "key": {
-                                "type": "string",
                                 "const": "changes"
                               },
                               "value": {
@@ -13839,33 +13208,6 @@
                             "properties": {
                               "key": {
                                 "type": "string",
-                                "const": "site-id"
-                              },
-                              "value": {
-                                "anyOf": [
-                                  {
-                                    "type": "string"
-                                  },
-                                  {
-                                    "type": "null"
-                                  }
-                                ]
-                              },
-                              "url": {
-                                "type": "string"
-                              }
-                            },
-                            "required": [
-                              "key",
-                              "value"
-                            ],
-                            "additionalProperties": false
-                          },
-                          {
-                            "type": "object",
-                            "properties": {
-                              "key": {
-                                "type": "string",
                                 "const": "deleted-by"
                               },
                               "value": {
@@ -13998,26 +13340,6 @@
                             "properties": {
                               "key": {
                                 "type": "string",
-                                "const": "site-id"
-                              },
-                              "value": {
-                                "type": "string"
-                              },
-                              "url": {
-                                "type": "string"
-                              }
-                            },
-                            "required": [
-                              "key",
-                              "value"
-                            ],
-                            "additionalProperties": false
-                          },
-                          {
-                            "type": "object",
-                            "properties": {
-                              "key": {
-                                "type": "string",
                                 "const": "thread-id"
                               },
                               "value": {
@@ -14039,6 +13361,26 @@
                               "key": {
                                 "type": "string",
                                 "const": "thread-key"
+                              },
+                              "value": {
+                                "type": "string"
+                              },
+                              "url": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "value"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string",
+                                "const": "thread-namespace"
                               },
                               "value": {
                                 "type": "string"
@@ -14276,26 +13618,6 @@
                             "properties": {
                               "key": {
                                 "type": "string",
-                                "const": "site-id"
-                              },
-                              "value": {
-                                "type": "string"
-                              },
-                              "url": {
-                                "type": "string"
-                              }
-                            },
-                            "required": [
-                              "key",
-                              "value"
-                            ],
-                            "additionalProperties": false
-                          },
-                          {
-                            "type": "object",
-                            "properties": {
-                              "key": {
-                                "type": "string",
                                 "const": "thread-id"
                               },
                               "value": {
@@ -14317,6 +13639,26 @@
                               "key": {
                                 "type": "string",
                                 "const": "thread-key"
+                              },
+                              "value": {
+                                "type": "string"
+                              },
+                              "url": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "value"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string",
+                                "const": "thread-namespace"
                               },
                               "value": {
                                 "type": "string"
@@ -14527,26 +13869,6 @@
                             "properties": {
                               "key": {
                                 "type": "string",
-                                "const": "site-id"
-                              },
-                              "value": {
-                                "type": "string"
-                              },
-                              "url": {
-                                "type": "string"
-                              }
-                            },
-                            "required": [
-                              "key",
-                              "value"
-                            ],
-                            "additionalProperties": false
-                          },
-                          {
-                            "type": "object",
-                            "properties": {
-                              "key": {
-                                "type": "string",
                                 "const": "thread-id"
                               },
                               "value": {
@@ -14568,6 +13890,26 @@
                               "key": {
                                 "type": "string",
                                 "const": "thread-key"
+                              },
+                              "value": {
+                                "type": "string"
+                              },
+                              "url": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "value"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string",
+                                "const": "thread-namespace"
                               },
                               "value": {
                                 "type": "string"
@@ -14755,26 +14097,6 @@
                             "properties": {
                               "key": {
                                 "type": "string",
-                                "const": "site-id"
-                              },
-                              "value": {
-                                "type": "string"
-                              },
-                              "url": {
-                                "type": "string"
-                              }
-                            },
-                            "required": [
-                              "key",
-                              "value"
-                            ],
-                            "additionalProperties": false
-                          },
-                          {
-                            "type": "object",
-                            "properties": {
-                              "key": {
-                                "type": "string",
                                 "const": "thread-id"
                               },
                               "value": {
@@ -14796,6 +14118,26 @@
                               "key": {
                                 "type": "string",
                                 "const": "thread-key"
+                              },
+                              "value": {
+                                "type": "string"
+                              },
+                              "url": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "value"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string",
+                                "const": "thread-namespace"
                               },
                               "value": {
                                 "type": "string"
@@ -15007,26 +14349,6 @@
                             "properties": {
                               "key": {
                                 "type": "string",
-                                "const": "site-id"
-                              },
-                              "value": {
-                                "type": "string"
-                              },
-                              "url": {
-                                "type": "string"
-                              }
-                            },
-                            "required": [
-                              "key",
-                              "value"
-                            ],
-                            "additionalProperties": false
-                          },
-                          {
-                            "type": "object",
-                            "properties": {
-                              "key": {
-                                "type": "string",
                                 "const": "thread-id"
                               },
                               "value": {
@@ -15048,6 +14370,26 @@
                               "key": {
                                 "type": "string",
                                 "const": "thread-key"
+                              },
+                              "value": {
+                                "type": "string"
+                              },
+                              "url": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "value"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string",
+                                "const": "thread-namespace"
                               },
                               "value": {
                                 "type": "string"
@@ -15238,26 +14580,6 @@
                             "properties": {
                               "key": {
                                 "type": "string",
-                                "const": "site-id"
-                              },
-                              "value": {
-                                "type": "string"
-                              },
-                              "url": {
-                                "type": "string"
-                              }
-                            },
-                            "required": [
-                              "key",
-                              "value"
-                            ],
-                            "additionalProperties": false
-                          },
-                          {
-                            "type": "object",
-                            "properties": {
-                              "key": {
-                                "type": "string",
                                 "const": "thread-id"
                               },
                               "value": {
@@ -15279,6 +14601,26 @@
                               "key": {
                                 "type": "string",
                                 "const": "thread-key"
+                              },
+                              "value": {
+                                "type": "string"
+                              },
+                              "url": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "value"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string",
+                                "const": "thread-namespace"
                               },
                               "value": {
                                 "type": "string"
@@ -15446,26 +14788,6 @@
                             "properties": {
                               "key": {
                                 "type": "string",
-                                "const": "site-id"
-                              },
-                              "value": {
-                                "type": "string"
-                              },
-                              "url": {
-                                "type": "string"
-                              }
-                            },
-                            "required": [
-                              "key",
-                              "value"
-                            ],
-                            "additionalProperties": false
-                          },
-                          {
-                            "type": "object",
-                            "properties": {
-                              "key": {
-                                "type": "string",
                                 "const": "thread-id"
                               },
                               "value": {
@@ -15487,6 +14809,26 @@
                               "key": {
                                 "type": "string",
                                 "const": "thread-key"
+                              },
+                              "value": {
+                                "type": "string"
+                              },
+                              "url": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "value"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string",
+                                "const": "thread-namespace"
                               },
                               "value": {
                                 "type": "string"
@@ -15614,26 +14956,6 @@
                             "properties": {
                               "key": {
                                 "type": "string",
-                                "const": "site-id"
-                              },
-                              "value": {
-                                "type": "string"
-                              },
-                              "url": {
-                                "type": "string"
-                              }
-                            },
-                            "required": [
-                              "key",
-                              "value"
-                            ],
-                            "additionalProperties": false
-                          },
-                          {
-                            "type": "object",
-                            "properties": {
-                              "key": {
-                                "type": "string",
                                 "const": "thread-id"
                               },
                               "value": {
@@ -15655,6 +14977,26 @@
                               "key": {
                                 "type": "string",
                                 "const": "thread-key"
+                              },
+                              "value": {
+                                "type": "string"
+                              },
+                              "url": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "value"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string",
+                                "const": "thread-namespace"
                               },
                               "value": {
                                 "type": "string"
@@ -15745,7 +15087,7 @@
                     },
                     "type": {
                       "type": "string",
-                      "const": "comment-site.import-completed"
+                      "const": "comment.import-completed"
                     },
                     "severity": {
                       "type": "string",
@@ -15777,26 +15119,6 @@
                       "type": "array",
                       "items": {
                         "oneOf": [
-                          {
-                            "type": "object",
-                            "properties": {
-                              "key": {
-                                "type": "string",
-                                "const": "site-id"
-                              },
-                              "value": {
-                                "type": "string"
-                              },
-                              "url": {
-                                "type": "string"
-                              }
-                            },
-                            "required": [
-                              "key",
-                              "value"
-                            ],
-                            "additionalProperties": false
-                          },
                           {
                             "type": "object",
                             "properties": {
@@ -18367,7 +17689,7 @@
                 "comment.featured",
                 "comment-thread.closed",
                 "comment-thread.reopened",
-                "comment-site.import-completed",
+                "comment.import-completed",
                 "project.member-joined",
                 "project.member-removed",
                 "project.member-left",
@@ -18421,12 +17743,6 @@
               "type": "integer"
             }
           },
-          "siteId": {
-            "location": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
           "status": {
             "location": "query",
             "schema": {
@@ -18463,7 +17779,30 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.61"
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/definitions/shared.61"
+            }
+          },
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "hasMore": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor",
+          "hasMore"
+        ],
+        "additionalProperties": false
       }
     },
     {
@@ -18494,7 +17833,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.62"
+        "$ref": "#/definitions/shared.61"
       }
     },
     {
@@ -18570,7 +17909,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.62"
+        "$ref": "#/definitions/shared.61"
       }
     },
     {
@@ -18680,80 +18019,6 @@
       }
     },
     {
-      "id": "sites.listAuthors",
-      "method": "GET",
-      "names": {
-        "javascript": "sites.listAuthors",
-        "python": "sites.list_authors",
-        "go": "Sites.ListAuthors",
-        "rust": "sites().list_authors",
-        "java": "sites().listAuthors",
-        "ruby": "sites.list_authors",
-        "php": "sites->listAuthors",
-        "swift": "sites.listAuthors"
-      },
-      "options": {
-        "properties": {
-          "siteId": {
-            "location": "params",
-            "schema": {
-              "type": "string"
-            }
-          },
-          "cursor": {
-            "location": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          "pageSize": {
-            "location": "query",
-            "schema": {
-              "type": "integer"
-            }
-          },
-          "status": {
-            "location": "query",
-            "schema": {
-              "type": "string",
-              "enum": [
-                "active",
-                "watched",
-                "suspended",
-                "banned"
-              ]
-            }
-          },
-          "externalId": {
-            "location": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          "email": {
-            "location": "query",
-            "schema": {
-              "type": "string",
-              "format": "email"
-            }
-          },
-          "sort": {
-            "location": "query",
-            "schema": {
-              "type": "string"
-            }
-          }
-        },
-        "required": [
-          "siteId"
-        ],
-        "clientOptions": []
-      },
-      "result": {
-        "$ref": "#/definitions/shared.61"
-      }
-    },
-    {
       "id": "authors.export",
       "method": "GET",
       "names": {
@@ -18784,7 +18049,7 @@
         "type": "object",
         "properties": {
           "author": {
-            "$ref": "#/definitions/shared.62"
+            "$ref": "#/definitions/shared.61"
           },
           "comments": {
             "type": "array",
@@ -18792,6 +18057,9 @@
               "type": "object",
               "properties": {
                 "id": {
+                  "type": "string"
+                },
+                "threadNamespace": {
                   "type": "string"
                 },
                 "threadKey": {
@@ -18819,7 +18087,7 @@
                 "attachments": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/definitions/shared.66"
+                    "$ref": "#/definitions/shared.64"
                   }
                 },
                 "status": {
@@ -18848,6 +18116,7 @@
               },
               "required": [
                 "id",
+                "threadNamespace",
                 "threadKey",
                 "threadUrl",
                 "parentId",
@@ -18916,7 +18185,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.62"
+        "$ref": "#/definitions/shared.61"
       }
     },
     {
@@ -18954,7 +18223,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.62"
+        "$ref": "#/definitions/shared.61"
       }
     },
     {
@@ -18987,204 +18256,42 @@
       "result": null
     },
     {
-      "id": "sites.list",
+      "id": "projects.getPlatformSettings",
       "method": "GET",
       "names": {
-        "javascript": "sites.list",
-        "python": "sites.list",
-        "go": "Sites.List",
-        "rust": "sites().list",
-        "java": "sites().list",
-        "ruby": "sites.list",
-        "php": "sites->list",
-        "swift": "sites.list"
+        "javascript": "projects.getPlatformSettings",
+        "python": "projects.get_platform_settings",
+        "go": "Projects.GetPlatformSettings",
+        "rust": "projects().get_platform_settings",
+        "java": "projects().getPlatformSettings",
+        "ruby": "projects.get_platform_settings",
+        "php": "projects->getPlatformSettings",
+        "swift": "projects.getPlatformSettings"
       },
       "options": {
-        "properties": {
-          "cursor": {
-            "location": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          "pageSize": {
-            "location": "query",
-            "schema": {
-              "type": "integer"
-            }
-          }
-        },
+        "properties": {},
         "required": [],
         "clientOptions": []
       },
       "result": {
-        "type": "object",
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/definitions/shared.67"
-            }
-          },
-          "nextCursor": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "hasMore": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "items",
-          "nextCursor",
-          "hasMore"
-        ],
-        "additionalProperties": false
+        "$ref": "#/definitions/shared.65"
       }
     },
     {
-      "id": "sites.create",
-      "method": "POST",
-      "names": {
-        "javascript": "sites.create",
-        "python": "sites.create",
-        "go": "Sites.Create",
-        "rust": "sites().create",
-        "java": "sites().create",
-        "ruby": "sites.create",
-        "php": "sites->create",
-        "swift": "sites.create"
-      },
-      "options": {
-        "properties": {
-          "name": {
-            "location": "body",
-            "schema": {
-              "type": "string"
-            }
-          },
-          "origins": {
-            "location": "body",
-            "schema": {
-              "type": "array",
-              "items": {
-                "type": "string"
-              }
-            }
-          },
-          "defaultFolderId": {
-            "location": "body",
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            }
-          },
-          "humanCheck": {
-            "location": "body",
-            "schema": {
-              "type": "string",
-              "enum": [
-                "off",
-                "invisible",
-                "always"
-              ]
-            }
-          },
-          "nativeApps": {
-            "location": "body",
-            "schema": {
-              "type": "boolean"
-            }
-          },
-          "comments": {
-            "location": "body",
-            "schema": {
-              "$ref": "#/definitions/shared.70"
-            }
-          },
-          "theme": {
-            "location": "body",
-            "schema": {
-              "$ref": "#/definitions/shared.71"
-            }
-          }
-        },
-        "required": [
-          "name",
-          "origins"
-        ],
-        "clientOptions": []
-      },
-      "result": {
-        "$ref": "#/definitions/shared.67"
-      }
-    },
-    {
-      "id": "sites.retrieve",
-      "method": "GET",
-      "names": {
-        "javascript": "sites.retrieve",
-        "python": "sites.retrieve",
-        "go": "Sites.Retrieve",
-        "rust": "sites().retrieve",
-        "java": "sites().retrieve",
-        "ruby": "sites.retrieve",
-        "php": "sites->retrieve",
-        "swift": "sites.retrieve"
-      },
-      "options": {
-        "properties": {
-          "siteId": {
-            "location": "params",
-            "schema": {
-              "type": "string"
-            }
-          }
-        },
-        "required": [
-          "siteId"
-        ],
-        "clientOptions": []
-      },
-      "result": {
-        "$ref": "#/definitions/shared.67"
-      }
-    },
-    {
-      "id": "sites.update",
+      "id": "projects.updatePlatformSettings",
       "method": "PATCH",
       "names": {
-        "javascript": "sites.update",
-        "python": "sites.update",
-        "go": "Sites.Update",
-        "rust": "sites().update",
-        "java": "sites().update",
-        "ruby": "sites.update",
-        "php": "sites->update",
-        "swift": "sites.update"
+        "javascript": "projects.updatePlatformSettings",
+        "python": "projects.update_platform_settings",
+        "go": "Projects.UpdatePlatformSettings",
+        "rust": "projects().update_platform_settings",
+        "java": "projects().updatePlatformSettings",
+        "ruby": "projects.update_platform_settings",
+        "php": "projects->updatePlatformSettings",
+        "swift": "projects.updatePlatformSettings"
       },
       "options": {
         "properties": {
-          "siteId": {
-            "location": "params",
-            "schema": {
-              "type": "string"
-            }
-          },
-          "name": {
-            "location": "body",
-            "schema": {
-              "type": "string"
-            }
-          },
           "origins": {
             "location": "body",
             "schema": {
@@ -19227,13 +18334,140 @@
           "comments": {
             "location": "body",
             "schema": {
-              "$ref": "#/definitions/shared.70"
+              "type": "object",
+              "properties": {
+                "enabled": {
+                  "type": "boolean"
+                },
+                "signIn": {
+                  "type": "object",
+                  "properties": {
+                    "sso": {
+                      "type": "boolean"
+                    },
+                    "email": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "sso",
+                    "email"
+                  ],
+                  "additionalProperties": false
+                },
+                "premoderation": {
+                  "type": "string",
+                  "enum": [
+                    "off",
+                    "new-commenters",
+                    "all"
+                  ]
+                },
+                "newCommenterComments": {
+                  "type": "integer"
+                },
+                "sort": {
+                  "type": "string",
+                  "enum": [
+                    "newest",
+                    "oldest",
+                    "top"
+                  ]
+                },
+                "reactions": {
+                  "type": "boolean"
+                },
+                "replyEmails": {
+                  "type": "boolean"
+                },
+                "avatarUploads": {
+                  "type": "boolean"
+                },
+                "attachments": {
+                  "type": "boolean"
+                },
+                "closeAfterDays": {
+                  "anyOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "branding": {
+                  "type": "boolean"
+                }
+              },
+              "additionalProperties": false
             }
           },
           "theme": {
             "location": "body",
             "schema": {
-              "$ref": "#/definitions/shared.71"
+              "type": "object",
+              "properties": {
+                "colorScheme": {
+                  "type": "string",
+                  "enum": [
+                    "auto",
+                    "light",
+                    "dark"
+                  ]
+                },
+                "primary": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "background": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "surface": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "radius": {
+                  "anyOf": [
+                    {
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "fontFamily": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "additionalProperties": false
             }
           },
           "revision": {
@@ -19243,65 +18477,28 @@
             }
           }
         },
-        "required": [
-          "siteId"
-        ],
+        "required": [],
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.67"
+        "$ref": "#/definitions/shared.65"
       }
     },
     {
-      "id": "sites.delete",
-      "method": "DELETE",
-      "names": {
-        "javascript": "sites.delete",
-        "python": "sites.delete",
-        "go": "Sites.Delete",
-        "rust": "sites().delete",
-        "java": "sites().delete",
-        "ruby": "sites.delete",
-        "php": "sites->delete",
-        "swift": "sites.delete"
-      },
-      "options": {
-        "properties": {
-          "siteId": {
-            "location": "params",
-            "schema": {
-              "type": "string"
-            }
-          }
-        },
-        "required": [
-          "siteId"
-        ],
-        "clientOptions": []
-      },
-      "result": null
-    },
-    {
-      "id": "sites.createPickerToken",
+      "id": "projects.createPickerToken",
       "method": "POST",
       "names": {
-        "javascript": "sites.createPickerToken",
-        "python": "sites.create_picker_token",
-        "go": "Sites.CreatePickerToken",
-        "rust": "sites().create_picker_token",
-        "java": "sites().createPickerToken",
-        "ruby": "sites.create_picker_token",
-        "php": "sites->createPickerToken",
-        "swift": "sites.createPickerToken"
+        "javascript": "projects.createPickerToken",
+        "python": "projects.create_picker_token",
+        "go": "Projects.CreatePickerToken",
+        "rust": "projects().create_picker_token",
+        "java": "projects().createPickerToken",
+        "ruby": "projects.create_picker_token",
+        "php": "projects->createPickerToken",
+        "swift": "projects.createPickerToken"
       },
       "options": {
         "properties": {
-          "siteId": {
-            "location": "params",
-            "schema": {
-              "type": "string"
-            }
-          },
           "expiresInSeconds": {
             "location": "body",
             "schema": {
@@ -19321,9 +18518,7 @@
             }
           }
         },
-        "required": [
-          "siteId"
-        ],
+        "required": [],
         "clientOptions": []
       },
       "result": {
@@ -19358,12 +18553,6 @@
       },
       "options": {
         "properties": {
-          "siteId": {
-            "location": "params",
-            "schema": {
-              "type": "string"
-            }
-          },
           "cursor": {
             "location": "query",
             "schema": {
@@ -19386,6 +18575,12 @@
               ]
             }
           },
+          "namespace": {
+            "location": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
           "key": {
             "location": "query",
             "schema": {
@@ -19393,9 +18588,7 @@
             }
           }
         },
-        "required": [
-          "siteId"
-        ],
+        "required": [],
         "clientOptions": []
       },
       "result": {
@@ -19404,7 +18597,7 @@
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/definitions/shared.72"
+              "$ref": "#/definitions/shared.68"
             }
           },
           "nextCursor": {
@@ -19453,7 +18646,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.72"
+        "$ref": "#/definitions/shared.68"
       }
     },
     {
@@ -19538,7 +18731,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.72"
+        "$ref": "#/definitions/shared.68"
       }
     },
     {
@@ -19556,12 +18749,6 @@
       },
       "options": {
         "properties": {
-          "siteId": {
-            "location": "params",
-            "schema": {
-              "type": "string"
-            }
-          },
           "cursor": {
             "location": "query",
             "schema": {
@@ -19600,9 +18787,7 @@
             }
           }
         },
-        "required": [
-          "siteId"
-        ],
+        "required": [],
         "clientOptions": []
       },
       "result": {
@@ -19611,7 +18796,7 @@
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/definitions/shared.73"
+              "$ref": "#/definitions/shared.69"
             }
           },
           "nextCursor": {
@@ -19660,7 +18845,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.73"
+        "$ref": "#/definitions/shared.69"
       }
     },
     {
@@ -19707,30 +18892,24 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.73"
+        "$ref": "#/definitions/shared.69"
       }
     },
     {
-      "id": "sites.importComments",
+      "id": "projects.importComments",
       "method": "POST",
       "names": {
-        "javascript": "sites.importComments",
-        "python": "sites.import_comments",
-        "go": "Sites.ImportComments",
-        "rust": "sites().import_comments",
-        "java": "sites().importComments",
-        "ruby": "sites.import_comments",
-        "php": "sites->importComments",
-        "swift": "sites.importComments"
+        "javascript": "projects.importComments",
+        "python": "projects.import_comments",
+        "go": "Projects.ImportComments",
+        "rust": "projects().import_comments",
+        "java": "projects().importComments",
+        "ruby": "projects.import_comments",
+        "php": "projects->importComments",
+        "swift": "projects.importComments"
       },
       "options": {
         "properties": {
-          "siteId": {
-            "location": "params",
-            "schema": {
-              "type": "string"
-            }
-          },
           "comments": {
             "location": "body",
             "schema": {
@@ -19754,6 +18933,9 @@
                   "thread": {
                     "type": "object",
                     "properties": {
+                      "namespace": {
+                        "type": "string"
+                      },
                       "key": {
                         "type": "string"
                       },
@@ -19871,7 +19053,6 @@
           }
         },
         "required": [
-          "siteId",
           "comments"
         ],
         "clientOptions": []
@@ -19943,12 +19124,6 @@
             "schema": {
               "type": "integer"
             }
-          },
-          "siteId": {
-            "location": "query",
-            "schema": {
-              "type": "string"
-            }
           }
         },
         "required": [],
@@ -19960,7 +19135,7 @@
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/definitions/shared.74"
+              "$ref": "#/definitions/shared.70"
             }
           },
           "nextCursor": {
@@ -20002,19 +19177,6 @@
               "type": "string"
             }
           },
-          "siteId": {
-            "location": "body",
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            }
-          },
           "cloudinaryPaths": {
             "location": "body",
             "schema": {
@@ -20028,7 +19190,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.74"
+        "$ref": "#/definitions/shared.70"
       }
     },
     {
@@ -20059,7 +19221,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.74"
+        "$ref": "#/definitions/shared.70"
       }
     },
     {
@@ -20083,19 +19245,6 @@
               "type": "string"
             }
           },
-          "siteId": {
-            "location": "body",
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            }
-          },
           "cloudinaryPaths": {
             "location": "body",
             "schema": {
@@ -20109,7 +19258,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.74"
+        "$ref": "#/definitions/shared.70"
       }
     },
     {
@@ -20184,7 +19333,7 @@
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/definitions/shared.75"
+              "$ref": "#/definitions/shared.71"
             }
           },
           "nextCursor": {
@@ -20233,7 +19382,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.75"
+        "$ref": "#/definitions/shared.71"
       }
     },
     {
@@ -20284,7 +19433,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.75"
+        "$ref": "#/definitions/shared.71"
       }
     },
     {
@@ -20340,7 +19489,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.75"
+        "$ref": "#/definitions/shared.71"
       }
     },
     {
@@ -20423,7 +19572,7 @@
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/definitions/shared.76"
+              "$ref": "#/definitions/shared.72"
             }
           },
           "nextCursor": {
@@ -20506,7 +19655,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.76"
+        "$ref": "#/definitions/shared.72"
       }
     },
     {
@@ -20581,7 +19730,7 @@
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/definitions/shared.77"
+              "$ref": "#/definitions/shared.73"
             }
           },
           "nextCursor": {
@@ -20630,7 +19779,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.77"
+        "$ref": "#/definitions/shared.73"
       }
     },
     {
@@ -20663,7 +19812,7 @@
           "settings": {
             "location": "body",
             "schema": {
-              "$ref": "#/definitions/shared.78"
+              "$ref": "#/definitions/shared.74"
             }
           },
           "presetId": {
@@ -20683,7 +19832,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.77"
+        "$ref": "#/definitions/shared.73"
       }
     },
     {
@@ -20738,7 +19887,7 @@
                         "sexual": {
                           "anyOf": [
                             {
-                              "$ref": "#/definitions/shared.82"
+                              "$ref": "#/definitions/shared.78"
                             },
                             {
                               "type": "null"
@@ -20748,7 +19897,7 @@
                         "violence": {
                           "anyOf": [
                             {
-                              "$ref": "#/definitions/shared.82"
+                              "$ref": "#/definitions/shared.78"
                             },
                             {
                               "type": "null"
@@ -20758,7 +19907,7 @@
                         "self-harm": {
                           "anyOf": [
                             {
-                              "$ref": "#/definitions/shared.82"
+                              "$ref": "#/definitions/shared.78"
                             },
                             {
                               "type": "null"
@@ -20768,7 +19917,7 @@
                         "harassment": {
                           "anyOf": [
                             {
-                              "$ref": "#/definitions/shared.82"
+                              "$ref": "#/definitions/shared.78"
                             },
                             {
                               "type": "null"
@@ -20778,7 +19927,7 @@
                         "hate": {
                           "anyOf": [
                             {
-                              "$ref": "#/definitions/shared.82"
+                              "$ref": "#/definitions/shared.78"
                             },
                             {
                               "type": "null"
@@ -20788,7 +19937,7 @@
                         "criminal-activity": {
                           "anyOf": [
                             {
-                              "$ref": "#/definitions/shared.82"
+                              "$ref": "#/definitions/shared.78"
                             },
                             {
                               "type": "null"
@@ -20798,7 +19947,7 @@
                         "personal-information": {
                           "anyOf": [
                             {
-                              "$ref": "#/definitions/shared.82"
+                              "$ref": "#/definitions/shared.78"
                             },
                             {
                               "type": "null"
@@ -20808,7 +19957,7 @@
                         "profanity": {
                           "anyOf": [
                             {
-                              "$ref": "#/definitions/shared.82"
+                              "$ref": "#/definitions/shared.78"
                             },
                             {
                               "type": "null"
@@ -20818,7 +19967,7 @@
                         "spam": {
                           "anyOf": [
                             {
-                              "$ref": "#/definitions/shared.82"
+                              "$ref": "#/definitions/shared.78"
                             },
                             {
                               "type": "null"
@@ -20845,7 +19994,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.77"
+        "$ref": "#/definitions/shared.73"
       }
     },
     {
@@ -20890,7 +20039,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.77"
+        "$ref": "#/definitions/shared.73"
       }
     },
     {
@@ -20935,7 +20084,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.77"
+        "$ref": "#/definitions/shared.73"
       }
     },
     {
@@ -20987,7 +20136,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.77"
+        "$ref": "#/definitions/shared.73"
       }
     },
     {
@@ -21038,7 +20187,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.77"
+        "$ref": "#/definitions/shared.73"
       }
     },
     {
@@ -21069,7 +20218,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.77"
+        "$ref": "#/definitions/shared.73"
       }
     },
     {
@@ -21099,12 +20248,6 @@
               "type": "integer"
             }
           },
-          "siteId": {
-            "location": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
           "sort": {
             "location": "query",
             "schema": {
@@ -21116,56 +20259,30 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.83"
-      }
-    },
-    {
-      "id": "sites.listUploaders",
-      "method": "GET",
-      "names": {
-        "javascript": "sites.listUploaders",
-        "python": "sites.list_uploaders",
-        "go": "Sites.ListUploaders",
-        "rust": "sites().list_uploaders",
-        "java": "sites().listUploaders",
-        "ruby": "sites.list_uploaders",
-        "php": "sites->listUploaders",
-        "swift": "sites.listUploaders"
-      },
-      "options": {
+        "type": "object",
         "properties": {
-          "siteId": {
-            "location": "params",
-            "schema": {
-              "type": "string"
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/definitions/shared.79"
             }
           },
-          "cursor": {
-            "location": "query",
-            "schema": {
-              "type": "string"
-            }
+          "nextCursor": {
+            "type": [
+              "string",
+              "null"
+            ]
           },
-          "pageSize": {
-            "location": "query",
-            "schema": {
-              "type": "integer"
-            }
-          },
-          "sort": {
-            "location": "query",
-            "schema": {
-              "type": "string"
-            }
+          "hasMore": {
+            "type": "boolean"
           }
         },
         "required": [
-          "siteId"
+          "items",
+          "nextCursor",
+          "hasMore"
         ],
-        "clientOptions": []
-      },
-      "result": {
-        "$ref": "#/definitions/shared.83"
+        "additionalProperties": false
       }
     },
     {
@@ -21195,9 +20312,6 @@
                   },
                   "revision": {
                     "type": "integer"
-                  },
-                  "siteId": {
-                    "type": "string"
                   },
                   "name": {
                     "type": "string"
@@ -21265,7 +20379,7 @@
                   "processingOptions": {
                     "anyOf": [
                       {
-                        "$ref": "#/definitions/shared.85"
+                        "$ref": "#/definitions/shared.80"
                       },
                       {
                         "type": "null"
@@ -21291,7 +20405,6 @@
                 },
                 "required": [
                   "key",
-                  "siteId",
                   "name"
                 ],
                 "additionalProperties": false
@@ -21310,7 +20423,7 @@
           "uploaders": {
             "type": "array",
             "items": {
-              "$ref": "#/definitions/shared.84"
+              "$ref": "#/definitions/shared.79"
             }
           }
         },
@@ -21350,375 +20463,6 @@
       "result": null
     },
     {
-      "id": "sites.listAssets",
-      "method": "GET",
-      "names": {
-        "javascript": "sites.listAssets",
-        "python": "sites.list_assets",
-        "go": "Sites.ListAssets",
-        "rust": "sites().list_assets",
-        "java": "sites().listAssets",
-        "ruby": "sites.list_assets",
-        "php": "sites->listAssets",
-        "swift": "sites.listAssets"
-      },
-      "options": {
-        "properties": {
-          "siteId": {
-            "location": "params",
-            "schema": {
-              "type": "string"
-            }
-          },
-          "cursor": {
-            "location": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          "pageSize": {
-            "location": "query",
-            "schema": {
-              "type": "integer"
-            }
-          },
-          "sort": {
-            "location": "query",
-            "schema": {
-              "type": "string"
-            }
-          },
-          "filter": {
-            "location": "query",
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            }
-          },
-          "trashed": {
-            "location": "query",
-            "schema": {
-              "type": "boolean"
-            }
-          },
-          "uploaderId": {
-            "location": "query",
-            "schema": {
-              "type": "string"
-            }
-          }
-        },
-        "required": [
-          "siteId"
-        ],
-        "clientOptions": []
-      },
-      "result": {
-        "type": "object",
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "type": "object",
-              "properties": {
-                "id": {
-                  "type": "string"
-                },
-                "projectId": {
-                  "type": "string"
-                },
-                "parentId": {
-                  "anyOf": [
-                    {
-                      "type": "string"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                },
-                "folderId": {
-                  "anyOf": [
-                    {
-                      "type": "string"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                },
-                "siteId": {
-                  "anyOf": [
-                    {
-                      "type": "string"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                },
-                "uploaderId": {
-                  "anyOf": [
-                    {
-                      "type": "string"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                },
-                "trashedAt": {
-                  "anyOf": [
-                    {
-                      "type": "integer"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                },
-                "versionExternalId": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                },
-                "previousAssetId": {
-                  "anyOf": [
-                    {
-                      "type": "string"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                },
-                "replacedByAssetId": {
-                  "anyOf": [
-                    {
-                      "type": "string"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                },
-                "createdAt": {
-                  "type": "integer"
-                },
-                "updatedAt": {
-                  "type": "integer"
-                },
-                "type": {
-                  "type": "string",
-                  "enum": [
-                    "image",
-                    "video",
-                    "audio",
-                    "plaintext-document",
-                    "multimedia-document",
-                    "website",
-                    "file",
-                    "bundle"
-                  ]
-                },
-                "name": {
-                  "type": "string"
-                },
-                "externalId": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                },
-                "externalUrl": {
-                  "anyOf": [
-                    {
-                      "type": "string",
-                      "format": "uri"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                },
-                "authorId": {
-                  "anyOf": [
-                    {
-                      "type": "string"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                },
-                "context": {
-                  "anyOf": [
-                    {
-                      "$ref": "#/definitions/shared.2"
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                },
-                "parentPages": {
-                  "type": "array",
-                  "items": {
-                    "type": "integer"
-                  }
-                },
-                "metadata": {
-                  "type": "array",
-                  "items": {
-                    "type": "object",
-                    "properties": {
-                      "id": {
-                        "type": "string"
-                      },
-                      "value": {
-                        "$ref": "#/definitions/sites.listAssets.__schema0"
-                      }
-                    },
-                    "required": [
-                      "id",
-                      "value"
-                    ],
-                    "additionalProperties": false
-                  }
-                },
-                "tags": {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
-                },
-                "autoTags": {
-                  "type": "array",
-                  "items": {
-                    "type": "string"
-                  }
-                },
-                "altText": {
-                  "type": [
-                    "string",
-                    "null"
-                  ]
-                },
-                "autoTaggingStatus": {
-                  "anyOf": [
-                    {
-                      "type": "string",
-                      "enum": [
-                        "pending",
-                        "done",
-                        "skipped",
-                        "failed"
-                      ]
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                },
-                "visibility": {
-                  "type": "string",
-                  "enum": [
-                    "public",
-                    "private"
-                  ]
-                },
-                "bundle": {
-                  "anyOf": [
-                    {
-                      "type": "object",
-                      "properties": {
-                        "status": {
-                          "type": "string",
-                          "enum": [
-                            "open",
-                            "completed",
-                            "expired"
-                          ]
-                        },
-                        "expiresAt": {
-                          "type": "integer"
-                        }
-                      },
-                      "required": [
-                        "status",
-                        "expiresAt"
-                      ],
-                      "additionalProperties": false
-                    },
-                    {
-                      "type": "null"
-                    }
-                  ]
-                },
-                "upload": {
-                  "$ref": "#/definitions/shared.3"
-                },
-                "classification": {
-                  "$ref": "#/definitions/shared.4"
-                },
-                "content": {
-                  "$ref": "#/definitions/shared.43"
-                },
-                "author": {
-                  "$ref": "#/definitions/shared.51"
-                },
-                "sequence": {
-                  "type": "integer"
-                }
-              },
-              "required": [
-                "id",
-                "projectId",
-                "createdAt",
-                "type",
-                "name",
-                "parentPages",
-                "metadata",
-                "tags",
-                "autoTags",
-                "altText",
-                "autoTaggingStatus",
-                "visibility",
-                "bundle",
-                "upload",
-                "classification",
-                "content",
-                "sequence"
-              ],
-              "additionalProperties": false
-            }
-          },
-          "nextCursor": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "hasMore": {
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "items",
-          "nextCursor",
-          "hasMore"
-        ],
-        "additionalProperties": false
-      }
-    },
-    {
       "id": "projectSettings.get",
       "method": "GET",
       "names": {
@@ -21737,7 +20481,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.87"
+        "$ref": "#/definitions/shared.82"
       }
     },
     {
@@ -21817,7 +20561,7 @@
                   ]
                 },
                 "unsignedTransforms": {
-                  "$ref": "#/definitions/shared.89"
+                  "$ref": "#/definitions/shared.84"
                 },
                 "humanReview": {
                   "type": "object",
@@ -21838,10 +20582,10 @@
                   "additionalProperties": false
                 },
                 "authorRules": {
-                  "$ref": "#/definitions/shared.91"
+                  "$ref": "#/definitions/shared.86"
                 },
                 "authorSignals": {
-                  "$ref": "#/definitions/shared.92"
+                  "$ref": "#/definitions/shared.87"
                 }
               },
               "additionalProperties": false
@@ -21860,7 +20604,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.87"
+        "$ref": "#/definitions/shared.82"
       }
     },
     {
@@ -22303,7 +21047,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.87"
+        "$ref": "#/definitions/shared.82"
       }
     },
     {
@@ -22325,7 +21069,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.95"
+        "$ref": "#/definitions/shared.90"
       }
     },
     {
@@ -22408,7 +21152,7 @@
         "clientOptions": []
       },
       "result": {
-        "$ref": "#/definitions/shared.95"
+        "$ref": "#/definitions/shared.90"
       }
     },
     {
@@ -23299,37 +22043,6 @@
           },
           "additionalProperties": {
             "$ref": "#/definitions/assets.batch.metadata.0.__schema0"
-          }
-        }
-      ]
-    },
-    "sites.listAssets.__schema0": {
-      "anyOf": [
-        {
-          "type": "string"
-        },
-        {
-          "type": "number"
-        },
-        {
-          "type": "boolean"
-        },
-        {
-          "type": "null"
-        },
-        {
-          "type": "array",
-          "items": {
-            "$ref": "#/definitions/sites.listAssets.__schema0"
-          }
-        },
-        {
-          "type": "object",
-          "propertyNames": {
-            "type": "string"
-          },
-          "additionalProperties": {
-            "$ref": "#/definitions/sites.listAssets.__schema0"
           }
         }
       ]
@@ -26594,30 +25307,6 @@
     "shared.63": {
       "type": "object",
       "properties": {
-        "siteId": {
-          "type": "string"
-        },
-        "strikes": {
-          "type": "integer"
-        },
-        "firstSeenAt": {
-          "type": "integer"
-        },
-        "lastSeenAt": {
-          "type": "integer"
-        }
-      },
-      "required": [
-        "siteId",
-        "strikes",
-        "firstSeenAt",
-        "lastSeenAt"
-      ],
-      "additionalProperties": false
-    },
-    "shared.65": {
-      "type": "object",
-      "properties": {
         "assetId": {
           "type": "string"
         },
@@ -26651,10 +25340,10 @@
       ],
       "additionalProperties": false
     },
-    "shared.64": {
+    "shared.62": {
       "type": "object",
       "properties": {
-        "siteId": {
+        "projectId": {
           "type": "string"
         },
         "externalId": {
@@ -26669,7 +25358,7 @@
         "avatar": {
           "anyOf": [
             {
-              "$ref": "#/definitions/shared.65"
+              "$ref": "#/definitions/shared.63"
             },
             {
               "type": "null"
@@ -26693,7 +25382,7 @@
         }
       },
       "required": [
-        "siteId",
+        "projectId",
         "externalId",
         "name",
         "avatar",
@@ -26704,7 +25393,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.62": {
+    "shared.61": {
       "type": "object",
       "properties": {
         "authorId": {
@@ -26799,13 +25488,10 @@
         "revision": {
           "type": "integer"
         },
-        "site": {
-          "$ref": "#/definitions/shared.63"
-        },
         "profile": {
           "anyOf": [
             {
-              "$ref": "#/definitions/shared.64"
+              "$ref": "#/definitions/shared.62"
             },
             {
               "type": "null"
@@ -26828,33 +25514,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.61": {
-      "type": "object",
-      "properties": {
-        "items": {
-          "type": "array",
-          "items": {
-            "$ref": "#/definitions/shared.62"
-          }
-        },
-        "nextCursor": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "hasMore": {
-          "type": "boolean"
-        }
-      },
-      "required": [
-        "items",
-        "nextCursor",
-        "hasMore"
-      ],
-      "additionalProperties": false
-    },
-    "shared.66": {
+    "shared.64": {
       "type": "object",
       "properties": {
         "assetId": {
@@ -26882,7 +25542,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.68": {
+    "shared.66": {
       "type": "object",
       "properties": {
         "enabled": {
@@ -26964,7 +25624,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.69": {
+    "shared.67": {
       "type": "object",
       "properties": {
         "colorScheme": {
@@ -27036,16 +25696,10 @@
       ],
       "additionalProperties": false
     },
-    "shared.67": {
+    "shared.65": {
       "type": "object",
       "properties": {
-        "id": {
-          "type": "string"
-        },
         "projectId": {
-          "type": "string"
-        },
-        "name": {
           "type": "string"
         },
         "origins": {
@@ -27096,10 +25750,10 @@
           ]
         },
         "comments": {
-          "$ref": "#/definitions/shared.68"
+          "$ref": "#/definitions/shared.66"
         },
         "theme": {
-          "$ref": "#/definitions/shared.69"
+          "$ref": "#/definitions/shared.67"
         },
         "createdAt": {
           "type": "integer"
@@ -27112,9 +25766,7 @@
         }
       },
       "required": [
-        "id",
         "projectId",
-        "name",
         "origins",
         "humanCheck",
         "nativeApps",
@@ -27127,140 +25779,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.70": {
-      "type": "object",
-      "properties": {
-        "enabled": {
-          "type": "boolean"
-        },
-        "signIn": {
-          "type": "object",
-          "properties": {
-            "sso": {
-              "type": "boolean"
-            },
-            "email": {
-              "type": "boolean"
-            }
-          },
-          "required": [
-            "sso",
-            "email"
-          ],
-          "additionalProperties": false
-        },
-        "premoderation": {
-          "type": "string",
-          "enum": [
-            "off",
-            "new-commenters",
-            "all"
-          ]
-        },
-        "newCommenterComments": {
-          "type": "integer"
-        },
-        "sort": {
-          "type": "string",
-          "enum": [
-            "newest",
-            "oldest",
-            "top"
-          ]
-        },
-        "reactions": {
-          "type": "boolean"
-        },
-        "replyEmails": {
-          "type": "boolean"
-        },
-        "avatarUploads": {
-          "type": "boolean"
-        },
-        "attachments": {
-          "type": "boolean"
-        },
-        "closeAfterDays": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "branding": {
-          "type": "boolean"
-        }
-      },
-      "additionalProperties": false
-    },
-    "shared.71": {
-      "type": "object",
-      "properties": {
-        "colorScheme": {
-          "type": "string",
-          "enum": [
-            "auto",
-            "light",
-            "dark"
-          ]
-        },
-        "primary": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "background": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "surface": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "radius": {
-          "anyOf": [
-            {
-              "type": "integer"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        },
-        "fontFamily": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
-        }
-      },
-      "additionalProperties": false
-    },
-    "shared.72": {
+    "shared.68": {
       "type": "object",
       "properties": {
         "id": {
@@ -27269,7 +25788,7 @@
         "projectId": {
           "type": "string"
         },
-        "siteId": {
+        "namespace": {
           "type": "string"
         },
         "key": {
@@ -27340,7 +25859,7 @@
       "required": [
         "id",
         "projectId",
-        "siteId",
+        "namespace",
         "key",
         "url",
         "title",
@@ -27353,13 +25872,13 @@
       ],
       "additionalProperties": false
     },
-    "shared.73": {
+    "shared.69": {
       "type": "object",
       "properties": {
         "id": {
           "type": "string"
         },
-        "siteId": {
+        "projectId": {
           "type": "string"
         },
         "threadId": {
@@ -27441,7 +25960,7 @@
         "attachments": {
           "type": "array",
           "items": {
-            "$ref": "#/definitions/shared.66"
+            "$ref": "#/definitions/shared.64"
           }
         },
         "featured": {
@@ -27476,7 +25995,7 @@
       },
       "required": [
         "id",
-        "siteId",
+        "projectId",
         "threadId",
         "parentId",
         "depth",
@@ -27495,7 +26014,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.74": {
+    "shared.70": {
       "type": "object",
       "properties": {
         "id": {
@@ -27503,16 +26022,6 @@
         },
         "projectId": {
           "type": "string"
-        },
-        "siteId": {
-          "anyOf": [
-            {
-              "type": "string"
-            },
-            {
-              "type": "null"
-            }
-          ]
         },
         "hostname": {
           "type": "string"
@@ -27603,7 +26112,6 @@
       "required": [
         "id",
         "projectId",
-        "siteId",
         "hostname",
         "status",
         "dnsRecord",
@@ -27615,7 +26123,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.75": {
+    "shared.71": {
       "type": "object",
       "properties": {
         "id": {
@@ -27656,7 +26164,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.76": {
+    "shared.72": {
       "type": "object",
       "properties": {
         "id": {
@@ -27711,7 +26219,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.80": {
+    "shared.76": {
       "type": "object",
       "properties": {
         "allowances": {
@@ -27744,35 +26252,35 @@
       ],
       "additionalProperties": false
     },
-    "shared.79": {
+    "shared.75": {
       "type": "object",
       "properties": {
         "sexual": {
-          "$ref": "#/definitions/shared.80"
+          "$ref": "#/definitions/shared.76"
         },
         "violence": {
-          "$ref": "#/definitions/shared.80"
+          "$ref": "#/definitions/shared.76"
         },
         "self-harm": {
-          "$ref": "#/definitions/shared.80"
+          "$ref": "#/definitions/shared.76"
         },
         "harassment": {
-          "$ref": "#/definitions/shared.80"
+          "$ref": "#/definitions/shared.76"
         },
         "hate": {
-          "$ref": "#/definitions/shared.80"
+          "$ref": "#/definitions/shared.76"
         },
         "criminal-activity": {
-          "$ref": "#/definitions/shared.80"
+          "$ref": "#/definitions/shared.76"
         },
         "personal-information": {
-          "$ref": "#/definitions/shared.80"
+          "$ref": "#/definitions/shared.76"
         },
         "profanity": {
-          "$ref": "#/definitions/shared.80"
+          "$ref": "#/definitions/shared.76"
         },
         "spam": {
-          "$ref": "#/definitions/shared.80"
+          "$ref": "#/definitions/shared.76"
         }
       },
       "required": [
@@ -27788,11 +26296,11 @@
       ],
       "additionalProperties": false
     },
-    "shared.78": {
+    "shared.74": {
       "type": "object",
       "properties": {
         "categorySettings": {
-          "$ref": "#/definitions/shared.79"
+          "$ref": "#/definitions/shared.75"
         }
       },
       "required": [
@@ -27800,7 +26308,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.81": {
+    "shared.77": {
       "type": "object",
       "properties": {
         "id": {
@@ -27835,7 +26343,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.77": {
+    "shared.73": {
       "type": "object",
       "properties": {
         "id": {
@@ -27848,7 +26356,7 @@
           "type": "string"
         },
         "settings": {
-          "$ref": "#/definitions/shared.78"
+          "$ref": "#/definitions/shared.74"
         },
         "revision": {
           "type": "integer"
@@ -27856,7 +26364,7 @@
         "preset": {
           "anyOf": [
             {
-              "$ref": "#/definitions/shared.81"
+              "$ref": "#/definitions/shared.77"
             },
             {
               "type": "null"
@@ -27888,7 +26396,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.82": {
+    "shared.78": {
       "type": "object",
       "properties": {
         "allowances": {
@@ -27937,7 +26445,7 @@
       },
       "additionalProperties": false
     },
-    "shared.86": {
+    "shared.81": {
       "type": "object",
       "properties": {
         "ocr": {
@@ -28060,7 +26568,7 @@
       },
       "additionalProperties": false
     },
-    "shared.85": {
+    "shared.80": {
       "type": "object",
       "properties": {
         "retainContent": {
@@ -28078,7 +26586,7 @@
         "features": {
           "anyOf": [
             {
-              "$ref": "#/definitions/shared.86"
+              "$ref": "#/definitions/shared.81"
             },
             {
               "type": "null"
@@ -28088,16 +26596,13 @@
       },
       "additionalProperties": false
     },
-    "shared.84": {
+    "shared.79": {
       "type": "object",
       "properties": {
         "id": {
           "type": "string"
         },
         "projectId": {
-          "type": "string"
-        },
-        "siteId": {
           "type": "string"
         },
         "createdByUserId": {
@@ -28182,7 +26687,7 @@
         "processingOptions": {
           "anyOf": [
             {
-              "$ref": "#/definitions/shared.85"
+              "$ref": "#/definitions/shared.80"
             },
             {
               "type": "null"
@@ -28215,7 +26720,6 @@
       "required": [
         "id",
         "projectId",
-        "siteId",
         "key",
         "revision",
         "name",
@@ -28228,33 +26732,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.83": {
-      "type": "object",
-      "properties": {
-        "items": {
-          "type": "array",
-          "items": {
-            "$ref": "#/definitions/shared.84"
-          }
-        },
-        "nextCursor": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
-        "hasMore": {
-          "type": "boolean"
-        }
-      },
-      "required": [
-        "items",
-        "nextCursor",
-        "hasMore"
-      ],
-      "additionalProperties": false
-    },
-    "shared.89": {
+    "shared.84": {
       "type": "object",
       "properties": {
         "widths": {
@@ -28276,7 +26754,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.90": {
+    "shared.85": {
       "type": "object",
       "properties": {
         "allowedSamplePercent": {
@@ -28300,7 +26778,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.91": {
+    "shared.86": {
       "type": "object",
       "properties": {
         "enabled": {
@@ -28332,7 +26810,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.93": {
+    "shared.88": {
       "type": "object",
       "properties": {
         "enabled": {
@@ -28364,7 +26842,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.94": {
+    "shared.89": {
       "type": "object",
       "properties": {
         "enabled": {
@@ -28400,14 +26878,14 @@
       ],
       "additionalProperties": false
     },
-    "shared.92": {
+    "shared.87": {
       "type": "object",
       "properties": {
         "velocity": {
-          "$ref": "#/definitions/shared.93"
+          "$ref": "#/definitions/shared.88"
         },
         "repetition": {
-          "$ref": "#/definitions/shared.94"
+          "$ref": "#/definitions/shared.89"
         }
       },
       "required": [
@@ -28416,7 +26894,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.88": {
+    "shared.83": {
       "type": "object",
       "properties": {
         "retainContent": {
@@ -28471,16 +26949,16 @@
           ]
         },
         "unsignedTransforms": {
-          "$ref": "#/definitions/shared.89"
+          "$ref": "#/definitions/shared.84"
         },
         "humanReview": {
-          "$ref": "#/definitions/shared.90"
+          "$ref": "#/definitions/shared.85"
         },
         "authorRules": {
-          "$ref": "#/definitions/shared.91"
+          "$ref": "#/definitions/shared.86"
         },
         "authorSignals": {
-          "$ref": "#/definitions/shared.92"
+          "$ref": "#/definitions/shared.87"
         }
       },
       "required": [
@@ -28499,7 +26977,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.87": {
+    "shared.82": {
       "type": "object",
       "properties": {
         "projectId": {
@@ -28509,7 +26987,7 @@
           "type": "integer"
         },
         "settings": {
-          "$ref": "#/definitions/shared.88"
+          "$ref": "#/definitions/shared.83"
         }
       },
       "required": [
@@ -28519,7 +26997,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.96": {
+    "shared.91": {
       "type": "object",
       "properties": {
         "id": {
@@ -28566,7 +27044,7 @@
       ],
       "additionalProperties": false
     },
-    "shared.95": {
+    "shared.90": {
       "type": "object",
       "properties": {
         "projectId": {
@@ -28578,7 +27056,7 @@
         "fields": {
           "type": "array",
           "items": {
-            "$ref": "#/definitions/shared.96"
+            "$ref": "#/definitions/shared.91"
           }
         }
       },

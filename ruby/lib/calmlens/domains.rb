@@ -11,7 +11,7 @@ module CalmLens
     # Lists one page of the project's custom domains, newest first.
     # @option options [String] :cursor the previous page's `next_cursor`
     # @option options [Integer] :page_size 1 to 100, default 50
-    # @option options [String] :site_id only the domains of this site
+
     # @return [CustomDomainPage] {Page#auto_paging_each} fetches the rest.
     def list(**options)
       call(options, __method__) do |api, request|
@@ -21,7 +21,7 @@ module CalmLens
 
     # Adds a domain of your own to serve the project's assets from.
     # @option options [String] :hostname a subdomain such as `images.example.com`
-    # @option options [String, nil] :site_id the site whose assets it serves; nil for the whole project
+
     # @option options [Boolean] :cloudinary_paths whether it also serves Cloudinary-style paths
     # @return [CustomDomain]
     def create(**options)
@@ -39,9 +39,9 @@ module CalmLens
       end
     end
 
-    # Changes a domain's site, or whether it serves Cloudinary-style paths; options left out stay.
+    # Changes a domain's project, or whether it serves Cloudinary-style paths; options left out stay.
     # @param domain_id [String]
-    # @option options [String, nil] :site_id nil serves the whole project
+
     # @option options [Boolean] :cloudinary_paths
     # @return [CustomDomain]
     def update(domain_id, **options)

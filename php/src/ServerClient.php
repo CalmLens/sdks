@@ -38,7 +38,7 @@ final class ServerClient
     public readonly Assets $assets;
     public readonly Folders $folders;
     public readonly Authors $authors;
-    public readonly Sites $sites;
+    public readonly Projects $projects;
     public readonly Domains $domains;
     public readonly CommentThreads $commentThreads;
     public readonly Comments $comments;
@@ -127,7 +127,7 @@ final class ServerClient
         $this->assets = new Assets($this->session);
         $this->folders = new Folders($this->session);
         $this->authors = new Authors($this->session);
-        $this->sites = new Sites($this->session);
+        $this->projects = new Projects($this->session);
         $this->domains = new Domains($this->session);
         $this->commentThreads = new CommentThreads($this->session);
         $this->comments = new Comments($this->session);
@@ -141,7 +141,7 @@ final class ServerClient
         $this->text = new Text($this->assets);
         $this->cdn = new Cdn($this->session, $apiKey);
         $this->uploadTokens = new UploadTokens($apiKey);
-        $this->commenterTokens = new CommenterTokens($apiKey);
+        $this->commenterTokens = new CommenterTokens($apiKey, $this->projectId);
     }
 
     public function __debugInfo(): array { return ['projectId' => $this->projectId]; }

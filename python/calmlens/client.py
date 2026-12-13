@@ -52,7 +52,7 @@ from .types import (IMAGE_TRANSFORM_COLOUR_KEYS, Asset, AssetBatchOperation, Bun
                     Author, AuthorExport, AuthorPage, AuthorSignalList, AuthorStatus, HumanCheckMode,
                     Comment, CommenterTokenUser, CommentImportLineParams,
                     CommentImportResult, CommentPage, CommentPremoderation, CommentSettingsParams, CommentStatus, SiteThemeParams,
-                    CommentThread, CommentThreadPage, CommentThreadStatus, SignedCommenterToken, Site, SitePage,
+                    CommentThread, CommentThreadPage, CommentThreadStatus, SignedCommenterToken, ProjectPlatformSettings,
                     CustomDomain, CustomDomainPage, PickerToken,
                     PolicySettings, LensPage, AssetTimelineSegment, EnsureUploadersResponse,
                     MetadataFieldDefinition, MetadataFieldsResource, ProjectSettingsResource,
@@ -1540,7 +1540,7 @@ class CalmLensServerClient:
     def _bind(self) -> None:
         self.assets, self.folders, self.hash_lists = Assets(self), Folders(self), HashLists(self)
         self.upload_tokens, self.authors = UploadTokens(self), Authors(self)
-        self.commenter_tokens, self.sites = CommenterTokens(self), Sites(self)
+        self.commenter_tokens, self.projects = CommenterTokens(self), Projects(self)
         self.domains = Domains(self)
         self.comment_threads, self.comments = CommentThreads(self), Comments(self)
         self.policies, self.lenses = Policies(self), Lenses(self)
@@ -1955,10 +1955,10 @@ def _optional_text(value: object, name: str) -> str | None:
 
 def _sign_commenter_token(api_key: str, options: Mapping[str, Any], now: int) -> SignedCommenterToken:
     """Sign a commenter token at ``now`` (milliseconds since the epoch)."""
-    site_id, user = options.get("siteId"), options.get("user")
+    project_id, user = options.get("projectId"), options.get("user")
     ttl = options.get("expiresInSeconds", DEFAULT_COMMENTER_TOKEN_EXPIRES_IN)
-    if not isinstance(site_id, str) or not site_id:
-        raise _invalid("site_id is required")
+    if not isinstance(project_id, str) or not project_id:
+        raise _invalid("project_id is required")
     if not isinstance(user, Mapping):
         raise _invalid("user is required")
     user_id, name = user.get("id"), user.get("name")
@@ -1975,7 +1975,7 @@ def _sign_commenter_token(api_key: str, options: Mapping[str, Any], now: int) ->
     if email is not None and not _is_email_address(email):
         raise _invalid("user['email'] must be an email address")
     expires_at = now + ttl * 1000
-    claims: dict[str, Any] = {"v": 1, "s": site_id, "k": _key_prefix(api_key), "e": expires_at, "u": user_id,
+    claims: dict[str, Any] = {"v": 1, "p": project_id, "k": _key_prefix(api_key), "e": expires_at, "u": user_id,
                               "n": name}
     if avatar_url is not None:
         claims["a"] = avatar_url
@@ -1993,9 +1993,9 @@ class CommenterTokens:
     def __init__(self, client: CalmLensServerClient):
         self._c = client
 
-    def sign(self, *, site_id: str = _UNSET, user: CommenterTokenUser = _UNSET, expires_in_seconds: int = _UNSET,
+    def sign(self, *, user: CommenterTokenUser = _UNSET, expires_in_seconds: int = _UNSET,
              options: RequestOptions | None = None) -> SignedCommenterToken:
-        """Sign a commenter token for ``user`` on ``site_id`` with the client's API key. Makes no
+        """Sign a commenter token for ``user`` on ``project_id`` with the client's API key. Makes no
         request; give the token to the comments widget on your page.
 
         ``user`` is ``{"id": ..., "name": ..., "avatar_url": ..., "email": ...}`` (the avatar and
@@ -2003,8 +2003,8 @@ class CommenterTokens:
         for ``expires_in_seconds``, 1 to 3600 (default 600); a longer lifetime is refused.
         Returns ``{"token": ..., "expiresAt": <ms since epoch>}``.
         """
-        merged = _merge("commenterTokens.sign", site_id=site_id, user=user, expires_in_seconds=expires_in_seconds)
-        return _sign_commenter_token(self._c.api_key, merged, int(time.time() * 1000))
+        merged = _merge("commenterTokens.sign", user=user, expires_in_seconds=expires_in_seconds)
+        return _sign_commenter_token(self._c.api_key, {**merged,"projectId":self._c.project_id}, int(time.time() * 1000))
 
 
 _ASSET_GRANT_KEY_ID_CONTEXT = "calmlens-asset-grant-key-id:v1:"
@@ -2183,8 +2183,7 @@ def _is_asset_info(data: Any) -> bool:
 #: The asset fields an upload carries in its body (the JSON body or the form's ``options`` part):
 #: the API refuses them in the query string.
 _UPLOAD_OPTION_KEYS = ("name", "processingOptions", "visibility", "metadata", "tags", "authorId",
-                       "context", "externalId", "overwrite", "parentId", "externalUrl", "folderId", "uploaderId",
-                       "siteId")
+                       "context", "externalId", "overwrite", "parentId", "externalUrl", "folderId", "uploaderId")
 
 
 @_resource("assets")
@@ -2195,39 +2194,39 @@ class Assets:
         self._c = client
 
     def search(self, *, query: str,
-               page_size: int = _UNSET, mode: SearchMode = _UNSET, site_id: str = _UNSET, uploader_id: str = _UNSET,
+               page_size: int = _UNSET, mode: SearchMode = _UNSET, uploader_id: str = _UNSET,
                options: RequestOptions | None = None) -> AssetSearchResponse:
         """Search the project's assets by keyword and/or meaning (``mode``: ``keyword``,
         ``semantic`` or ``hybrid``), returning the best ``page_size`` matches (1 to 20, default 10).
-        ``site_id`` and ``uploader_id`` keep to assets from that site or uploaded through that
+        ``project_id`` and ``uploader_id`` keep to assets from that project or uploaded through that
         uploader."""
-        merged = _merge("assets.search", query=query, page_size=page_size, mode=mode, site_id=site_id,
+        merged = _merge("assets.search", query=query, page_size=page_size, mode=mode,
                         uploader_id=uploader_id)
         return _load(AssetSearchResponse, self._c._request("GET", self._c._project("assets/search"), query=merged))
 
     def list(self, *, cursor: str = _UNSET,
-             page_size: int = _UNSET, sort: str = _UNSET, filter: str = _UNSET, site_id: str = _UNSET,
+             page_size: int = _UNSET, sort: str = _UNSET, filter: str = _UNSET,
              uploader_id: str = _UNSET, trashed: bool = _UNSET, options: RequestOptions | None = None) -> AssetPage:
         """One page of the project's assets (``cursor`` resumes a previous page). ``filter`` is RSQL,
         such as ``classification.moderation.decision==allowed`` or ``folderId==fldr_…`` (``folderId==null``
         for the project root). ``sort`` is comma-separated ``createdAt`` and ``id``, each descending
-        when prefixed with ``-``; the default is ``-createdAt``. ``site_id`` and ``uploader_id`` keep
-        to assets from that site or uploaded through that uploader. ``trashed=True`` lists only the
+        when prefixed with ``-``; the default is ``-createdAt``. ``project_id`` and ``uploader_id`` keep
+        to assets from that project or uploaded through that uploader. ``trashed=True`` lists only the
         assets in the project's trash, which are otherwise left out; previous versions are never
         listed (see :meth:`list_versions`). Use :meth:`iter` to walk every page."""
-        merged = _merge("assets.list", cursor=cursor, page_size=page_size, sort=sort, filter=filter, site_id=site_id,
+        merged = _merge("assets.list", cursor=cursor, page_size=page_size, sort=sort, filter=filter,
                         uploader_id=uploader_id, trashed=trashed)
         query = merged
         return _page(AssetPage, lambda cursor: self._c._request("GET", self._c._project("assets"), query=_at_cursor(query, cursor)),
                      query.get("cursor"))
 
     def iter(self, *, page_size: int = _UNSET,
-             sort: str = _UNSET, filter: str = _UNSET, site_id: str = _UNSET, uploader_id: str = _UNSET,
+             sort: str = _UNSET, filter: str = _UNSET, uploader_id: str = _UNSET,
              options: RequestOptions | None = None) -> Iterator[Asset]:
         """Yield every matching asset, requesting pages lazily as you iterate."""
-        merged = _merge("assets.each", page_size=page_size, sort=sort, filter=filter, site_id=site_id,
+        merged = _merge("assets.each", page_size=page_size, sort=sort, filter=filter,
                         uploader_id=uploader_id)
-        return _lazy(lambda: self.list(page_size=page_size, sort=sort, filter=filter, site_id=site_id,
+        return _lazy(lambda: self.list(page_size=page_size, sort=sort, filter=filter,
                                        uploader_id=uploader_id).auto_paging_iter())
 
     def retrieve(self, *, asset_id: str, wait_for: Literal["decision"] = _UNSET, wait_timeout: int = _UNSET,
@@ -2343,13 +2342,13 @@ class Assets:
         return _page(AssetPage, lambda cursor: self._c._request("GET", "/assets/" + _id(merged.get("assetId"), "assetId") + "/children", query=_at_cursor(query, cursor)),
                      query.get("cursor"))
 
-    def find_similar(self, *, asset_id: str, mode: SimilarAssetsMode = _UNSET, site_id: str = _UNSET,
+    def find_similar(self, *, asset_id: str, mode: SimilarAssetsMode = _UNSET,
                      page_size: int = _UNSET, options: RequestOptions | None = None) -> SimilarAssets:
         """The project's assets most like this one, closest first: by what they show, say or read
         (``mode="similar"``, the default), or images that are the same picture (``"duplicates"``).
-        ``site_id`` keeps those from one site; ``page_size`` is 1 to 20 (default 10). ``status``
+        ``project_id`` keeps those from one project; ``page_size`` is 1 to 20 (default 10). ``status``
         says why the list may be empty: ``indexing``, ``not-supported`` or ``unavailable``."""
-        merged = _merge("assets.findSimilar", asset_id=asset_id, mode=mode, site_id=site_id, page_size=page_size)
+        merged = _merge("assets.findSimilar", asset_id=asset_id, mode=mode, page_size=page_size)
         query = {k: v for k, v in merged.items() if k != "assetId"}
         return _load(SimilarAssets, self._c._request(
             "GET", "/assets/" + _id(merged.get("assetId"), "assetId") + "/similar", query=query))
@@ -2401,7 +2400,7 @@ class Assets:
                processing_options: ProcessingParams = _UNSET, visibility: Visibility = _UNSET,
                metadata: List[MetadataItemParams] = _UNSET, tags: List[str] = _UNSET, author_id: str = _UNSET,
                context: ModerationContextParams = _UNSET, external_id: str = _UNSET, external_url: str = _UNSET,
-               folder_id: str | None = _UNSET, uploader_id: str = _UNSET, site_id: str = _UNSET,
+               folder_id: str | None = _UNSET, uploader_id: str = _UNSET,
                total_size_in_bytes: int = _UNSET, overwrite: bool = _UNSET, parent_id: str | None = _UNSET,
                options: RequestOptions | None = None) -> Asset:
         """Upload content (or submit a ``url``) and return without waiting for its decision
@@ -2423,8 +2422,8 @@ class Assets:
         moderates only the content and uses them to read it in context. Only the posts CalmLens
         uses are sent: the most recent 5 that fit in 2,000 characters.
 
-        ``site_id`` names the project's site the content came from, so the site's lists include it;
-        an upload through an uploader takes the uploader's site.
+        ``project_id`` names the project's project the content came from, so the project's lists include it;
+        an upload through an uploader takes the uploader's project.
 
         ``overwrite=True`` uploads a new version of the asset that holds ``external_id`` instead of
         raising ``asset/duplicate-external-id``. The upload is a new asset; once it is approved it
@@ -2445,7 +2444,7 @@ class Assets:
         merged = _merge("assets.create", name=name, content=content, part=part, url=url, type=type,
                         processing_options=processing_options, visibility=visibility, metadata=metadata, tags=tags,
                         author_id=author_id, context=context, external_id=external_id, external_url=external_url, folder_id=folder_id,
-                        uploader_id=uploader_id, site_id=site_id, total_size_in_bytes=total_size_in_bytes,
+                        uploader_id=uploader_id, total_size_in_bytes=total_size_in_bytes,
                         overwrite=overwrite, parent_id=parent_id)
         return self._submit(merged, False, _call_options().get("idempotency_key"))
 
@@ -2454,7 +2453,7 @@ class Assets:
                  processing_options: ProcessingParams = _UNSET, visibility: Visibility = _UNSET,
                  metadata: List[MetadataItemParams] = _UNSET, tags: List[str] = _UNSET, author_id: str = _UNSET,
                  context: ModerationContextParams = _UNSET, external_id: str = _UNSET, external_url: str = _UNSET,
-                 folder_id: str | None = _UNSET, uploader_id: str = _UNSET, site_id: str = _UNSET,
+                 folder_id: str | None = _UNSET, uploader_id: str = _UNSET,
                  total_size_in_bytes: int = _UNSET, overwrite: bool = _UNSET, parent_id: str | None = _UNSET,
                  options: RequestOptions | None = None) -> Asset:
         """Like :meth:`create`, but waits for the decision where supported (audio and video
@@ -2463,7 +2462,7 @@ class Assets:
         merged = _merge("assets.classify", name=name, content=content, part=part, url=url,
                         processing_options=processing_options, visibility=visibility, metadata=metadata, tags=tags,
                         author_id=author_id, context=context, external_id=external_id, external_url=external_url, folder_id=folder_id,
-                        uploader_id=uploader_id, site_id=site_id, total_size_in_bytes=total_size_in_bytes,
+                        uploader_id=uploader_id, total_size_in_bytes=total_size_in_bytes,
                         overwrite=overwrite, parent_id=parent_id)
         return self._classify(merged, _call_options().get("idempotency_key"))
 
@@ -2688,7 +2687,7 @@ class Assets:
                       processing_options: ProcessingParams = _UNSET, visibility: Visibility = _UNSET,
                       metadata: List[MetadataItemParams] = _UNSET, tags: List[str] = _UNSET, author_id: str = _UNSET,
                       context: ModerationContextParams = _UNSET, external_id: str = _UNSET, external_url: str = _UNSET,
-                      folder_id: str | None = _UNSET, uploader_id: str = _UNSET, site_id: str = _UNSET,
+                      folder_id: str | None = _UNSET, uploader_id: str = _UNSET,
                       options: RequestOptions | None = None) -> Asset:
         """Create a bundle, upload each of ``parts`` in order as one of its parts and complete it,
         so CalmLens moderates the parts together and gives the bundle one decision. Returns the
@@ -2707,7 +2706,7 @@ class Assets:
         merged = _merge("assets.createBundle", name=name, parts=parts, processing_options=processing_options,
                         visibility=visibility, metadata=metadata, tags=tags, author_id=author_id, context=context,
                         external_id=external_id, external_url=external_url, folder_id=folder_id,
-                        uploader_id=uploader_id, site_id=site_id)
+                        uploader_id=uploader_id)
         bundle_parts = merged.pop("parts", None)
         if not isinstance(bundle_parts, list) or not bundle_parts:
             raise _invalid("parts must list at least one part")
@@ -2897,17 +2896,16 @@ class Authors:
         return self._c._project("authors/" + _id(author_id, "authorId"))
 
     def list(self, *, cursor: str = _UNSET, page_size: int = _UNSET, status: AuthorStatus = _UNSET,
-             sort: str = _UNSET, site_id: str = _UNSET, external_id: str = _UNSET, email: str = _UNSET,
+             sort: str = _UNSET, external_id: str = _UNSET, email: str = _UNSET,
              options: RequestOptions | None = None) -> AuthorPage:
         """One page of the project's authors, most recently seen first unless ``sort``
         (comma-separated ``lastSeenAt``, ``createdAt``, ``strikes`` and ``id``, descending when
         prefixed with ``-``) says otherwise. ``status`` matches the stored status, so check each
-        author's ``status``. ``site_id`` keeps to authors with uploads or a reader's profile on that
-        site, each with its ``site`` counts. ``external_id`` keeps to the author your uploads name with
-        that ``authorId`` and the readers your site's sign-in gave that user ID, on any site;
+        author's status. ``external_id`` keeps to the author your uploads name with
+        that ``authorId`` and the readers your project's sign-in gave that user ID, on any project;
         ``email`` to the readers with that email address in their profile. With both, readers must
         match both. Pass the previous page's ``nextCursor`` as ``cursor`` for the next."""
-        merged = _merge("authors.list", cursor=cursor, page_size=page_size, status=status, sort=sort, site_id=site_id,
+        merged = _merge("authors.list", cursor=cursor, page_size=page_size, status=status, sort=sort,
                         external_id=external_id, email=email)
         query = merged
         return _page(AuthorPage, lambda cursor: self._c._request("GET", self._c._project("authors"), query=_at_cursor(query, cursor)),
@@ -2956,7 +2954,7 @@ class Authors:
         return _load(Author, self._c._request("DELETE", self._path(merged.get("authorId")) + "/avatar"))
 
     def update_profile(self, *, author_id: str, reply_emails: bool, options: RequestOptions | None = None) -> Author:
-        """Turn a reader's reply emails on or off, such as from your site's own notification
+        """Turn a reader's reply emails on or off, such as from your project's own notification
         settings. Turn them on only with the reader's consent. Only readers of hosted Comments have
         a profile; another author is ``author/not-found``."""
         merged = _merge("authors.updateProfile", author_id=author_id, reply_emails=reply_emails)
@@ -2964,7 +2962,7 @@ class Authors:
                                              body={k: v for k, v in merged.items() if k != "authorId"}))
 
     def end_sessions(self, *, author_id: str, options: RequestOptions | None = None) -> None:
-        """Sign a reader of hosted Comments out everywhere, such as when they sign out of your site
+        """Sign a reader of hosted Comments out everywhere, such as when they sign out of your project
         or their account is suspended: every comments session they hold ends at once, and they can
         sign in again. An author who isn't a reader has no sessions, so nothing changes."""
         merged = _merge("authors.endSessions", author_id=author_id)
@@ -2976,129 +2974,54 @@ def _without(merged: Mapping[str, Any], key: str) -> dict[str, Any]:
     return {k: v for k, v in merged.items() if k != key}
 
 
-@_resource("sites")
-class Sites:
-    """``client.sites``: the websites and apps the project serves to its visitors, each with the
-    origins its pages load from and its CalmLens Comments settings."""
+@_resource("projects")
+class Projects:
+    """Project platform settings, picker tokens and comment imports."""
 
     def __init__(self, client: CalmLensServerClient):
         self._c = client
 
-    @staticmethod
-    def _path(site_id: object) -> str:
-        return "/sites/" + _id(site_id, "siteId")
+    def get_platform_settings(self, *, options: RequestOptions | None = None) -> ProjectPlatformSettings:
+        """Read the project's settings for web and native clients."""
+        return _load(ProjectPlatformSettings, self._c._request("GET", self._c._project("platform-settings")))
 
-    def list(self, *, cursor: str = _UNSET, page_size: int = _UNSET,
-             options: RequestOptions | None = None) -> SitePage:
-        """One page of the project's sites, newest first; pass the previous page's ``nextCursor``
-        as ``cursor`` for the next."""
-        query = _merge("sites.list", cursor=cursor, page_size=page_size)
-        return _page(SitePage, lambda cursor: self._c._request("GET", self._c._project("sites"), query=_at_cursor(query, cursor)),
-                     query.get("cursor"))
-
-    def iter(self, *, page_size: int = _UNSET, options: RequestOptions | None = None) -> Iterator[Site]:
-        """Yield every site of the project, requesting pages lazily."""
-        return _lazy(lambda: self.list(page_size=page_size).auto_paging_iter())
-
-    def create(self, *, name: str, origins: List[str], default_folder_id: str | None = _UNSET,
-               human_check: HumanCheckMode = _UNSET, native_apps: bool = _UNSET,
-               comments: CommentSettingsParams = _UNSET, theme: SiteThemeParams = _UNSET,
-               options: RequestOptions | None = None) -> Site:
-        """Add a site with the ``origins`` its pages load from, such as ``https://example.com``.
-        ``default_folder_id`` is the folder new uploads from its visitors go into unless an
-        uploader names its own (``None``, the default, is the project's root). ``human_check`` is
-        how the site checks visitors are people before they post a comment or start an upload
-        through one of its uploaders: ``off``, ``invisible`` (the default: runs in the background
-        and asks for a click only when needed) or ``always``; server uploads with an API key are
-        never checked. ``native_apps`` lets its native and React Native apps, which send no
-        ``Origin``, upload and comment (``False`` by default). ``theme`` is how its comments and
-        uploaders look. Comments settings and theme values left out take their defaults."""
-        merged = _merge("sites.create", name=name, origins=origins, default_folder_id=default_folder_id,
-                        human_check=human_check, native_apps=native_apps, comments=comments, theme=theme)
-        return _load(Site, self._c._request("POST", self._c._project("sites"), body=merged))
-
-    def retrieve(self, *, site_id: str, options: RequestOptions | None = None) -> Site:
-        """Fetch a site by ID."""
-        merged = _merge("sites.retrieve", site_id=site_id)
-        return _load(Site, self._c._request("GET", self._path(merged.get("siteId"))))
-
-    def update(self, *, site_id: str, name: str = _UNSET, origins: List[str] = _UNSET,
+    def update_platform_settings(self, *, origins: List[str] = _UNSET,
                default_folder_id: str | None = _UNSET, human_check: HumanCheckMode = _UNSET,
                native_apps: bool = _UNSET, comments: CommentSettingsParams = _UNSET,
                theme: SiteThemeParams = _UNSET, revision: int = _UNSET,
-               options: RequestOptions | None = None) -> Site:
-        """Change a site's name, origins, default folder (``None`` for the project's root), how it
+               options: RequestOptions | None = None) -> ProjectPlatformSettings:
+        """Change a project's name, origins, default folder (``None`` for the project's root), how it
         checks visitors are people (``human_check``), whether its native apps may upload and comment
         (``native_apps``), comments settings or theme; comments settings
-        and theme values left out stay. Pass the ``revision`` you last read to refuse the update if the site changed
+        and theme values left out stay. Pass the ``revision`` you last read to refuse the update if the project changed
         since."""
-        merged = _merge("sites.update", site_id=site_id, name=name, origins=origins,
+        merged = _merge("projects.updatePlatformSettings", origins=origins,
                         default_folder_id=default_folder_id, human_check=human_check,
                         native_apps=native_apps, comments=comments, theme=theme, revision=revision)
-        return _load(Site, self._c._request("PATCH", self._path(merged.get("siteId")), body=_without(merged, "siteId")))
+        return _load(ProjectPlatformSettings, self._c._request("PATCH", self._c._project("platform-settings"), body=merged))
 
-    def delete(self, *, site_id: str, options: RequestOptions | None = None) -> None:
-        """Delete a site with its threads, comments and readers' profiles. Uploads and authors stay."""
-        merged = _merge("sites.delete", site_id=site_id)
-        self._c._request("DELETE", self._path(merged.get("siteId")))
-
-    def list_assets(self, *, site_id: str, cursor: str = _UNSET, page_size: int = _UNSET, sort: str = _UNSET,
-                    filter: str = _UNSET, uploader_id: str = _UNSET, trashed: bool = _UNSET,
-                    options: RequestOptions | None = None) -> AssetPage:
-        """One page of the assets that came from a site: uploaded through its uploaders, attached
-        to its comments, or named with the site on a server upload. Takes the same options as
-        :meth:`Assets.list`."""
-        merged = _merge("sites.listAssets", site_id=site_id, cursor=cursor, page_size=page_size, sort=sort,
-                        filter=filter, uploader_id=uploader_id, trashed=trashed)
-        path = self._c._project("sites/" + _id(merged.get("siteId"), "siteId") + "/assets")
-        query = _without(merged, "siteId")
-        return _page(AssetPage, lambda cursor: self._c._request("GET", path, query=_at_cursor(query, cursor)),
-                     query.get("cursor"))
-
-    def list_authors(self, *, site_id: str, cursor: str = _UNSET, page_size: int = _UNSET,
-                     status: AuthorStatus = _UNSET, sort: str = _UNSET, external_id: str = _UNSET,
-                     email: str = _UNSET, options: RequestOptions | None = None) -> AuthorPage:
-        """One page of the authors with uploads on a site, each with its ``site`` counts. An
-        author's status and strikes stay project-wide. Takes the same options as
-        :meth:`Authors.list`."""
-        merged = _merge("sites.listAuthors", site_id=site_id, cursor=cursor, page_size=page_size, status=status,
-                        sort=sort, external_id=external_id, email=email)
-        path = self._c._project("sites/" + _id(merged.get("siteId"), "siteId") + "/authors")
-        query = _without(merged, "siteId")
-        return _page(AuthorPage, lambda cursor: self._c._request("GET", path, query=_at_cursor(query, cursor)),
-                     query.get("cursor"))
-
-    def list_uploaders(self, *, site_id: str, cursor: str = _UNSET, page_size: int = _UNSET, sort: str = _UNSET,
-                       options: RequestOptions | None = None) -> UploaderPage:
-        """One page of a site's uploaders, oldest first unless ``sort`` says otherwise."""
-        merged = _merge("sites.listUploaders", site_id=site_id, cursor=cursor, page_size=page_size, sort=sort)
-        path = self._c._project("sites/" + _id(merged.get("siteId"), "siteId") + "/uploaders")
-        query = _without(merged, "siteId")
-        return _page(UploaderPage, lambda cursor: self._c._request("GET", path, query=_at_cursor(query, cursor)),
-                     query.get("cursor"))
-
-    def create_picker_token(self, *, site_id: str, expires_in_seconds: int = _UNSET, folder_id: str = _UNSET,
+    def create_picker_token(self, *, expires_in_seconds: int = _UNSET, folder_id: str = _UNSET,
                             accept: str = _UNSET, options: RequestOptions | None = None) -> PickerToken:
-        """Create a short-lived, read-only token that lets the media picker on one of the site's
-        pages list the site's allowed assets and folders, without an API key in the browser. The
+        """Create a short-lived, read-only token that lets the media picker on one of the project's
+        pages list the project's allowed assets and folders, without an API key in the browser. The
         token acts for this client's API key, which needs ``assets:read`` (in the folder, when you
         limit the token to one). ``expires_in_seconds`` is its lifetime (1 to 3600, default 600),
         ``folder_id`` the folder it lists and ``accept`` the file types it lists, as comma-separated
         MIME types or patterns such as ``"image/*,video/mp4"``. Create one per editor session."""
-        merged = _merge("sites.createPickerToken", site_id=site_id, expires_in_seconds=expires_in_seconds,
+        merged = _merge("projects.createPickerToken", expires_in_seconds=expires_in_seconds,
                         folder_id=folder_id, accept=accept)
         return _load(PickerToken, self._c._request(
-            "POST", self._path(merged.get("siteId")) + "/picker-tokens", body=_without(merged, "siteId")))
+            "POST", self._c._project("picker-tokens"), body=merged))
 
-    def import_comments(self, *, site_id: str, comments: List[CommentImportLineParams], classify: bool = _UNSET,
+    def import_comments(self, *, comments: List[CommentImportLineParams], classify: bool = _UNSET,
                         update: bool = _UNSET, options: RequestOptions | None = None) -> CommentImportResult:
         """Import up to 1,000 comments from another comment system, parents before their replies.
         Comments imported before are skipped, so a failed import can be sent again, or corrected
         with ``update``, which applies their text and status again (an import never brings back a
         comment that is down). ``classify`` moderates each one as an upload, billed as one."""
-        merged = _merge("sites.importComments", site_id=site_id, comments=comments, classify=classify, update=update)
+        merged = _merge("projects.importComments", comments=comments, classify=classify, update=update)
         return _load(CommentImportResult, self._c._request(
-            "POST", self._path(merged.get("siteId")) + "/comment-imports", body=_without(merged, "siteId")))
+            "POST", self._c._project("comment-imports"), body=merged))
 
 
 @_resource("domains")
@@ -3114,27 +3037,27 @@ class Domains:
     def _path(domain_id: object) -> str:
         return "/domains/" + _id(domain_id, "domainId")
 
-    def list(self, *, cursor: str = _UNSET, page_size: int = _UNSET, site_id: str = _UNSET,
+    def list(self, *, cursor: str = _UNSET, page_size: int = _UNSET,
              options: RequestOptions | None = None) -> CustomDomainPage:
-        """One page of the project's custom domains, newest first, or only a site's with
-        ``site_id``; pass the previous page's ``nextCursor`` as ``cursor`` for the next."""
-        query = _merge("domains.list", cursor=cursor, page_size=page_size, site_id=site_id)
+        """One page of the project's custom domains, newest first, or only a project's with
+        ``project_id``; pass the previous page's ``nextCursor`` as ``cursor`` for the next."""
+        query = _merge("domains.list", cursor=cursor, page_size=page_size)
         return _page(CustomDomainPage,
                      lambda cursor: self._c._request("GET", self._c._project("domains"), query=_at_cursor(query, cursor)),
                      query.get("cursor"))
 
-    def iter(self, *, page_size: int = _UNSET, site_id: str = _UNSET,
+    def iter(self, *, page_size: int = _UNSET,
              options: RequestOptions | None = None) -> Iterator[CustomDomain]:
-        """Yield every custom domain of the project (or of a site, ``site_id``), requesting pages lazily."""
-        return _lazy(lambda: self.list(page_size=page_size, site_id=site_id).auto_paging_iter())
+        """Yield every custom domain of the project (or of a project, ``project_id``), requesting pages lazily."""
+        return _lazy(lambda: self.list(page_size=page_size).auto_paging_iter())
 
-    def create(self, *, hostname: str, site_id: str | None = _UNSET, cloudinary_paths: bool = _UNSET,
+    def create(self, *, hostname: str, cloudinary_paths: bool = _UNSET,
                options: RequestOptions | None = None) -> CustomDomain:
         """Add a domain of your own, a subdomain such as ``images.example.com``, to serve the
-        project's assets from. ``site_id`` names the site it belongs to (``None``, the default, is
+        project's assets from. ``project_id`` names the project it belongs to (``None``, the default, is
         the project as a whole); ``cloudinary_paths`` also serves Cloudinary-style delivery paths,
         finding each asset by its external ID. The new domain waits for its ``dns_record``."""
-        merged = _merge("domains.create", hostname=hostname, site_id=site_id, cloudinary_paths=cloudinary_paths)
+        merged = _merge("domains.create", hostname=hostname, cloudinary_paths=cloudinary_paths)
         return _load(CustomDomain, self._c._request("POST", self._c._project("domains"), body=merged))
 
     def retrieve(self, *, domain_id: str, options: RequestOptions | None = None) -> CustomDomain:
@@ -3142,11 +3065,11 @@ class Domains:
         merged = _merge("domains.retrieve", domain_id=domain_id)
         return _load(CustomDomain, self._c._request("GET", self._path(merged.get("domainId"))))
 
-    def update(self, *, domain_id: str, site_id: str | None = _UNSET, cloudinary_paths: bool = _UNSET,
+    def update(self, *, domain_id: str, cloudinary_paths: bool = _UNSET,
                options: RequestOptions | None = None) -> CustomDomain:
-        """Change a domain's site (``None`` for the project as a whole) or whether it serves
+        """Change a domain's project (``None`` for the project as a whole) or whether it serves
         Cloudinary-style paths; options left out stay."""
-        merged = _merge("domains.update", domain_id=domain_id, site_id=site_id, cloudinary_paths=cloudinary_paths)
+        merged = _merge("domains.update", domain_id=domain_id, cloudinary_paths=cloudinary_paths)
         return _load(CustomDomain, self._c._request("PATCH", self._path(merged.get("domainId")),
                                                     body=_without(merged, "domainId")))
 
@@ -3158,7 +3081,7 @@ class Domains:
 
 @_resource("commentThreads")
 class CommentThreads:
-    """``client.comment_threads``: a site's comment threads, one per page that shows comments,
+    """``client.comment_threads``: a project's comment threads, one per page that shows comments,
     found by its ``key``."""
 
     def __init__(self, client: CalmLensServerClient):
@@ -3168,23 +3091,22 @@ class CommentThreads:
     def _path(thread_id: object) -> str:
         return "/comment-threads/" + _id(thread_id, "threadId")
 
-    def list(self, *, site_id: str, cursor: str = _UNSET, page_size: int = _UNSET,
-             status: CommentThreadStatus = _UNSET, key: str = _UNSET,
+    def list(self, *, cursor: str = _UNSET, page_size: int = _UNSET,
+             status: CommentThreadStatus = _UNSET, key: str = _UNSET, namespace: str = _UNSET,
              options: RequestOptions | None = None) -> CommentThreadPage:
-        """One page of a site's threads, newest first, by ``status`` or a page's ``key``; pass the
+        """One page of a project's threads, newest first, by ``status`` or a page's ``key``; pass the
         previous page's ``nextCursor`` as ``cursor`` for the next."""
-        merged = _merge("commentThreads.list", site_id=site_id, cursor=cursor, page_size=page_size, status=status,
-                        key=key)
-        path = Sites._path(merged.get("siteId")) + "/comment-threads"
-        query = _without(merged, "siteId")
+        merged = _merge("commentThreads.list", cursor=cursor, page_size=page_size, status=status,
+                        key=key, namespace=namespace)
+        path = self._c._project("comment-threads")
+        query = merged
         return _page(CommentThreadPage, lambda cursor: self._c._request("GET", path, query=_at_cursor(query, cursor)),
                      query.get("cursor"))
 
-    def iter(self, *, site_id: str, page_size: int = _UNSET, status: CommentThreadStatus = _UNSET,
-             key: str = _UNSET, options: RequestOptions | None = None) -> Iterator[CommentThread]:
-        """Yield every thread of a site, requesting pages lazily."""
-        _id(site_id, "siteId")
-        return _lazy(lambda: self.list(site_id=site_id, page_size=page_size, status=status, key=key).auto_paging_iter())
+    def iter(self, *, page_size: int = _UNSET, status: CommentThreadStatus = _UNSET,
+             key: str = _UNSET, namespace: str = _UNSET, options: RequestOptions | None = None) -> Iterator[CommentThread]:
+        """Yield every thread of a project, requesting pages lazily."""
+        return _lazy(lambda: self.list(page_size=page_size, status=status, key=key, namespace=namespace).auto_paging_iter())
 
     def retrieve(self, *, thread_id: str, options: RequestOptions | None = None) -> CommentThread:
         """Fetch a thread by ID."""
@@ -3194,7 +3116,7 @@ class CommentThreads:
     def update(self, *, thread_id: str, status: CommentThreadStatus = _UNSET,
                premoderation: CommentPremoderation | None = _UNSET, title: str | None = _UNSET, url: str | None = _UNSET,
                options: RequestOptions | None = None) -> CommentThread:
-        """Close or reopen a thread, or change its pre-moderation (``None`` uses the site's),
+        """Close or reopen a thread, or change its pre-moderation (``None`` uses the project's),
         title or page ``url``."""
         merged = _merge("commentThreads.update", thread_id=thread_id, status=status, premoderation=premoderation,
                         title=title, url=url)
@@ -3204,7 +3126,7 @@ class CommentThreads:
 
 @_resource("comments")
 class Comments:
-    """``client.comments``: a site's comments, in any status, for moderators."""
+    """``client.comments``: a project's comments, in any status, for moderators."""
 
     def __init__(self, client: CalmLensServerClient):
         self._c = client
@@ -3213,23 +3135,22 @@ class Comments:
     def _path(comment_id: object) -> str:
         return "/comments/" + _id(comment_id, "commentId")
 
-    def list(self, *, site_id: str, cursor: str = _UNSET, page_size: int = _UNSET, thread_id: str = _UNSET,
+    def list(self, *, cursor: str = _UNSET, page_size: int = _UNSET, thread_id: str = _UNSET,
              author_id: str = _UNSET, status: CommentStatus = _UNSET,
              options: RequestOptions | None = None) -> CommentPage:
-        """One page of a site's comments in any status, newest first, by thread, author or
+        """One page of a project's comments in any status, newest first, by thread, author or
         status; pass the previous page's ``nextCursor`` as ``cursor`` for the next."""
-        merged = _merge("comments.list", site_id=site_id, cursor=cursor, page_size=page_size, thread_id=thread_id,
+        merged = _merge("comments.list", cursor=cursor, page_size=page_size, thread_id=thread_id,
                         author_id=author_id, status=status)
-        path = Sites._path(merged.get("siteId")) + "/comments"
-        query = _without(merged, "siteId")
+        path = self._c._project("comments")
+        query = merged
         return _page(CommentPage, lambda cursor: self._c._request("GET", path, query=_at_cursor(query, cursor)),
                      query.get("cursor"))
 
-    def iter(self, *, site_id: str, page_size: int = _UNSET, thread_id: str = _UNSET, author_id: str = _UNSET,
+    def iter(self, *, page_size: int = _UNSET, thread_id: str = _UNSET, author_id: str = _UNSET,
              status: CommentStatus = _UNSET, options: RequestOptions | None = None) -> Iterator[Comment]:
-        """Yield every comment of a site, requesting pages lazily."""
-        _id(site_id, "siteId")
-        return _lazy(lambda: self.list(site_id=site_id, page_size=page_size, thread_id=thread_id,
+        """Yield every comment of a project, requesting pages lazily."""
+        return _lazy(lambda: self.list(page_size=page_size, thread_id=thread_id,
                                        author_id=author_id, status=status).auto_paging_iter())
 
     def retrieve(self, *, comment_id: str, options: RequestOptions | None = None) -> Comment:
@@ -3433,7 +3354,7 @@ class Policies:
 @_resource("uploaders")
 class Uploaders:
     """``client.uploaders``: the project's uploaders, the rules for uploads from browsers
-    and apps, each belonging to one of the project's sites. :meth:`ensure` creates or replaces
+    and apps, each belonging to one of the project's projects. :meth:`ensure` creates or replaces
     uploaders by key, for deploys that declare them in code; send each uploader's ``revision`` to
     refuse a change made since you read it."""
 
@@ -3441,26 +3362,26 @@ class Uploaders:
         self._c = client
 
     def list(self, *, cursor: str = _UNSET,
-             page_size: int = _UNSET, sort: str = _UNSET, site_id: str = _UNSET,
+             page_size: int = _UNSET, sort: str = _UNSET,
              options: RequestOptions | None = None) -> UploaderPage:
         """One page of the project's uploaders, oldest first unless ``sort`` (comma-separated
-        ``createdAt`` and ``id``, descending when prefixed with ``-``) says otherwise. ``site_id``
-        keeps to that site's uploaders."""
-        merged = _merge("uploaders.list", cursor=cursor, page_size=page_size, sort=sort, site_id=site_id)
+        ``createdAt`` and ``id``, descending when prefixed with ``-``) says otherwise. ``project_id``
+        keeps to that project's uploaders."""
+        merged = _merge("uploaders.list", cursor=cursor, page_size=page_size, sort=sort)
         query = merged
         return _page(UploaderPage, lambda cursor: self._c._request("GET", self._c._project("uploaders"), query=_at_cursor(query, cursor)),
                      query.get("cursor"))
 
     def iter(self, *, page_size: int = _UNSET,
-             sort: str = _UNSET, site_id: str = _UNSET, options: RequestOptions | None = None) -> Iterator[Uploader]:
+             sort: str = _UNSET, options: RequestOptions | None = None) -> Iterator[Uploader]:
         """Yield every uploader of the project, requesting pages lazily."""
-        merged = _merge("uploaders.each", page_size=page_size, sort=sort, site_id=site_id)
-        return _lazy(lambda: self.list(page_size=page_size, sort=sort, site_id=site_id).auto_paging_iter())
+        merged = _merge("uploaders.each", page_size=page_size, sort=sort)
+        return _lazy(lambda: self.list(page_size=page_size, sort=sort).auto_paging_iter())
 
     def ensure(self, *,
                uploaders: List[UploaderDefinition], options: RequestOptions | None = None) -> EnsureUploadersResponse:
         """Create each uploader, or replace it with the definition sent, by key; fields left out take
-        their defaults. Each names the ``site_id`` it belongs to. Every uploader is checked before
+        their defaults. Each names the ``project_id`` it belongs to. Every uploader is checked before
         any is saved, and an unchanged uploader keeps its revision. Returns the stored uploaders in
         the order sent."""
         merged = _merge("uploaders.ensure", uploaders=uploaders)
@@ -4008,16 +3929,16 @@ class Text:
                  processing_options: ProcessingParams = _UNSET, visibility: Visibility = _UNSET,
                  metadata: List[MetadataItemParams] = _UNSET, tags: List[str] = _UNSET, author_id: str = _UNSET,
                  context: ModerationContextParams = _UNSET, external_id: str = _UNSET, external_url: str = _UNSET,
-                 folder_id: str | None = _UNSET, uploader_id: str = _UNSET, site_id: str = _UNSET,
+                 folder_id: str | None = _UNSET, uploader_id: str = _UNSET,
                  overwrite: bool = _UNSET, parent_id: str | None = _UNSET,
                  options: RequestOptions | None = None) -> Asset:
         """Classify UTF-8 text and wait for the decision. The asset's name defaults to its
         ``external_id``, else ``text``.
-        ``author_id``, ``context``, ``uploader_id``, ``site_id``, ``overwrite`` and ``parent_id``
+        ``author_id``, ``context``, ``uploader_id``, ``project_id``, ``overwrite`` and ``parent_id``
         work as in :meth:`Assets.create`; a bundle's part is queued, to be decided with its bundle."""
         merged = _merge("text.classify", text=text, name=name, processing_options=processing_options,
                         visibility=visibility, metadata=metadata, tags=tags, author_id=author_id, context=context, external_id=external_id,
-                        external_url=external_url, folder_id=folder_id, uploader_id=uploader_id, site_id=site_id,
+                        external_url=external_url, folder_id=folder_id, uploader_id=uploader_id,
                         overwrite=overwrite, parent_id=parent_id)
         value = merged.pop("text", None)
         if not isinstance(value, str):

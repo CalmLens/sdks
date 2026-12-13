@@ -8,8 +8,7 @@ use CalmLens\Model\EnsuredUploaders;
 use CalmLens\Model\Uploader;
 
 /**
- * The project's uploaders: the rules for uploads from browsers and apps, each on one of the
- * project's sites (`siteId`), which accepts uploads from the site's origins. `ensure` creates or
+ * The project's uploaders control uploads from browsers and apps. `ensure` creates or
  * replaces uploaders by `key`, for deploys that declare them in code; send each uploader's
  * `revision` (0 for one that must not exist yet) to refuse a change made since you read it.
  *
@@ -23,9 +22,9 @@ final class Uploaders extends Resource
     /**
      * One page of the project's uploaders, oldest first unless `sort` (`createdAt` and `id`,
      * descending when prefixed with `-`) says otherwise. Pass the page's `nextCursor` as `cursor`
-     * and a `pageSize` (1 to 100, 50 by default). `siteId` keeps that site's uploaders.
+     * and a `pageSize` (1 to 100, 50 by default).
      *
-     * @param array{cursor?: string, pageSize?: int, sort?: string, siteId?: string} $params
+     * @param array{cursor?: string, pageSize?: int, sort?: string} $params
      * @param RequestOptions $requestOptions
      * @return Collection<Uploader>
      */
@@ -39,7 +38,7 @@ final class Uploaders extends Resource
     /**
      * Yields every uploader of the project, fetching pages as needed.
      *
-     * @param array{cursor?: string, pageSize?: int, sort?: string, siteId?: string} $params
+     * @param array{cursor?: string, pageSize?: int, sort?: string} $params
      * @param RequestOptions $requestOptions
      * @return \Generator<int, Uploader>
      */
@@ -50,13 +49,13 @@ final class Uploaders extends Resource
 
     /**
      * Creates each uploader in `uploaders`, or replaces it with the definition sent, by `key`.
-     * Each names the project's site it belongs to (`siteId`). Fields left out return to their
+     * Fields left out return to their
      * defaults; an unchanged uploader keeps its `revision`. Every uploader is checked before any is
      * saved. Returns `['uploaders' => [...]]`, the stored uploaders in the order sent.
      *
      * @param array{
      *     uploaders: list<array{
-     *         key: string, siteId: string, revision?: int, name: string, access?: 'token'|'anyone', enabled?: bool,
+     *         key: string, revision?: int, name: string, access?: 'token'|'anyone', enabled?: bool,
      *         allowedContentTypes?: list<string>|null, maxSizeInBytes?: ?int, folderId?: ?string,
      *         policyId?: ?string, visibility?: 'public'|'private', processingOptions?: ?ProcessingOptionsParams,
      *         revealDecision?: bool, allowOverwrite?: bool, dailyUploadLimit?: ?int,

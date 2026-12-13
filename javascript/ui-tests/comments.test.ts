@@ -22,7 +22,7 @@ import {
 import { COMMENTS_STYLES } from "../src/ui/comments/Styles";
 import * as vue from "../src/vue";
 
-const SITE = "site_7Hq2Lm9Xp4Rt6Vb3Nc8K";
+const PROJECT = "proj_7Hq2Lm9Xp4Rt6Vb3Nc8K";
 const THREAD = "article-1842";
 
 // Messages named after their keys, so the tests find controls without pinning copy.
@@ -142,7 +142,7 @@ const session = (name = "Grace", externalId: string | null = "user-1"): Commente
   expiresAt: Date.now() + 60_000,
   commenter: {
     id: "cmtr_me",
-    siteId: SITE,
+    projectId: PROJECT,
     externalId,
     name,
     avatar: null,
@@ -157,7 +157,7 @@ const session = (name = "Grace", externalId: string | null = "user-1"): Commente
 /** A commenter token for `user`: the widget reads its user ID to tell users apart. */
 const EXPIRES = Date.now() + 3_600_000;
 const token = (user: string, profile: { n?: string; a?: string } = {}) =>
-  `clct_${btoa(JSON.stringify({ v: 1, s: SITE, k: "clsk_x", e: EXPIRES, u: user, n: user, ...profile })).replaceAll("=", "")}.${"a".repeat(64)}`;
+  `clct_${btoa(JSON.stringify({ v: 1, p: PROJECT, k: "clsk_x", e: EXPIRES, u: user, n: user, ...profile })).replaceAll("=", "")}.${"a".repeat(64)}`;
 
 interface Sent {
   method: string;
@@ -167,14 +167,14 @@ interface Sent {
   body: unknown;
 }
 
-/** Serves the widget API from `routes`, keyed `METHOD /path` (below the site), recording each request. */
+/** Serves the widget API from `routes`, keyed `METHOD /path` (below the project), recording each request. */
 const serve = (routes: Record<string, (sent: Sent) => unknown>) => {
   const sent: Sent[] = [];
   const fetch = mock(async (url: string, init: RequestInit) => {
     const parsed = new URL(url);
     const request: Sent = {
       method: init.method ?? "GET",
-      path: parsed.pathname.replace(`/v1/comment-sites/${SITE}`, ""),
+      path: parsed.pathname.replace(`/v1/comment-projects/${PROJECT}`, ""),
       query: parsed.searchParams,
       headers: { ...(init.headers as Record<string, string>) },
       body: init.body ? JSON.parse(String(init.body)) : undefined,
@@ -231,7 +231,7 @@ const mountElement = (
   properties: Partial<CommentsWidgetOptions> = {},
 ) => {
   const element = document.createElement("calmlens-comments");
-  element.setAttribute("site", SITE);
+  element.setAttribute("project", PROJECT);
   element.setAttribute("thread", THREAD);
   for (const [name, value] of Object.entries(attributes)) element.setAttribute(name, value);
   Object.assign(element, {
@@ -306,7 +306,7 @@ describe("<calmlens-comments>", () => {
   });
 
   it("keeps the comment box out of reach while a signed-in reader's thread loads", async () => {
-    localStorage.setItem(`calmlens-comments:${SITE}`, JSON.stringify(session()));
+    localStorage.setItem(`calmlens-comments:${PROJECT}`, JSON.stringify(session()));
     const first = held(page([]));
     const element = mountElement(serve({ "GET /comments": first.respond }));
     await within(element).findByRole("status", { name: "msg:loading" });
@@ -356,13 +356,13 @@ describe("<calmlens-comments>", () => {
     const original = console.warn;
     console.warn = warn;
     try {
-      const api = serve({ "GET /comments": () => refuse("site/origin-not-allowed", 403) });
+      const api = serve({ "GET /comments": () => refuse("project/origin-not-allowed", 403) });
       const element = mountElement(api);
       const failure = await new Promise<{ code: string; status?: number }>((resolve) =>
         element.addEventListener("calmlens-load-error", (event) => resolve(event.detail)),
       );
-      expect([failure.code, failure.status]).toEqual(["site/origin-not-allowed", 403]);
-      expect(String(warn.mock.calls[0]?.[0])).toContain("site/origin-not-allowed");
+      expect([failure.code, failure.status]).toEqual(["project/origin-not-allowed", 403]);
+      expect(String(warn.mock.calls[0]?.[0])).toContain("project/origin-not-allowed");
       // A refusal isn't tried again.
       expect(api.find("GET /comments")).toHaveLength(1);
     } finally {
@@ -391,7 +391,7 @@ describe("<calmlens-comments>", () => {
     expect(within(hidden).queryByRole("link", { name: "msg:powered-by" })).toBeNull();
   });
 
-  it("exchanges the page's commenter token for a session it keeps per site", async () => {
+  it("exchanges the page's commenter token for a session it keeps per project", async () => {
     const api = serve({
       "POST /sessions/sso": () => session(),
       "GET /comments": () => page([]),
@@ -411,7 +411,7 @@ describe("<calmlens-comments>", () => {
     expect(sessions).toEqual(["Grace"]);
     element.remove();
 
-    // Another page of the site: the saved session is used, and the same user's token isn't sent again.
+    // Another page of the project: the saved session is used, and the same user's token isn't sent again.
     const again = serve({ "GET /comments": () => page([]) });
     const next = mountElement(again, { token: token("user-1") });
     await within(next).findByRole("textbox", { name: "msg:composer" });
@@ -420,7 +420,7 @@ describe("<calmlens-comments>", () => {
   });
 
   it("replaces the saved session when the page signs in another user", async () => {
-    localStorage.setItem(`calmlens-comments:${SITE}`, JSON.stringify(session("Grace", "user-1")));
+    localStorage.setItem(`calmlens-comments:${PROJECT}`, JSON.stringify(session("Grace", "user-1")));
     const api = serve({
       "POST /sessions/sso": () => session("Linus", "user-2"),
       "GET /comments": () => page([]),
@@ -430,7 +430,7 @@ describe("<calmlens-comments>", () => {
     expect(api.find("POST /sessions/sso")).toHaveLength(1);
   });
 
-  it("follows the site's sign-in when it changes the reader's name or picture, keeping the session", async () => {
+  it("follows the project's sign-in when it changes the reader's name or picture, keeping the session", async () => {
     const renamed = token("user-1", { n: "Grace Hopper", a: "https://example.com/grace.png" });
     const first = serve({
       "POST /sessions/sso": () => session("Grace"),
@@ -447,7 +447,7 @@ describe("<calmlens-comments>", () => {
     expect(same.find("POST /me/sso-profile")).toHaveLength(0);
     unchanged.remove();
 
-    // The site's sign-in now has a new name and picture: the profile follows in the background.
+    // The project's sign-in now has a new name and picture: the profile follows in the background.
     const api = serve({
       "POST /me/sso-profile": () => session("Grace Hopper").commenter,
       "GET /comments": () => page([]),
@@ -466,7 +466,7 @@ describe("<calmlens-comments>", () => {
     expect(after.find("POST /me/sso-profile")).toHaveLength(0);
   });
 
-  it("follows the site's sign-in through a getToken set after the widget was made", async () => {
+  it("follows the project's sign-in through a getToken set after the widget was made", async () => {
     const first = serve({
       "POST /sessions/sso": () => session("Grace"),
       "GET /comments": () => page([]),
@@ -518,7 +518,7 @@ describe("<calmlens-comments>", () => {
     expect(api.find("POST /sessions/sso")).toHaveLength(1);
   });
 
-  it("asks the page to sign the reader in when the site has only its own sign-in", async () => {
+  it("asks the page to sign the reader in when the project has only its own sign-in", async () => {
     const api = serve({
       "GET /comments": () => page([], null, [{}, { signIn: { sso: true, email: false } }]),
     });
@@ -576,7 +576,7 @@ describe("<calmlens-comments>", () => {
       code: "123456",
       name: "Ada",
     });
-    expect(JSON.parse(localStorage.getItem(`calmlens-comments:${SITE}`) ?? "{}").session).toBe(
+    expect(JSON.parse(localStorage.getItem(`calmlens-comments:${PROJECT}`) ?? "{}").session).toBe(
       "sess_Ada",
     );
   });
@@ -617,7 +617,7 @@ describe("<calmlens-comments>", () => {
 
   describe("signed in", () => {
     beforeEach(() => {
-      localStorage.setItem(`calmlens-comments:${SITE}`, JSON.stringify(session()));
+      localStorage.setItem(`calmlens-comments:${PROJECT}`, JSON.stringify(session()));
     });
 
     const post = async (element: HTMLElement, text: string, box = "msg:composer") => {
@@ -696,7 +696,7 @@ describe("<calmlens-comments>", () => {
       expect(posted.mock.calls[0]?.[0].detail).toMatchObject({ id: "cmt_new" });
     });
 
-    it("passes the site's human check before posting, then reuses the pass", async () => {
+    it("passes the project's human check before posting, then reuses the pass", async () => {
       const PASS = { pass: "clhp_ok", expiresAt: Date.now() + 600_000 };
       const api = serve({
         "GET /comments": () => page([]),
@@ -717,7 +717,7 @@ describe("<calmlens-comments>", () => {
       const element = mountElement(api, { "cdn-base-url": "https://cdn.test/v1" });
       await post(element, "first");
 
-      // The check for posting, shown because the site always shows it.
+      // The check for posting, shown because the project always shows it.
       // It floats over a space under the comment box, with a prompt saying what it's for.
       const frame = (await within(document.body).findByTitle(
         "msg:human-check",
@@ -1043,7 +1043,7 @@ describe("<calmlens-comments>", () => {
       await waitFor(() => expect(api.find("DELETE /comments/cmt_1/like")).toHaveLength(1));
     });
 
-    it("has no like button when the site turned reactions off", async () => {
+    it("has no like button when the project turned reactions off", async () => {
       const api = serve({
         "GET /comments": () => page([comment("cmt_1")], null, [{}, { reactions: false }]),
       });
@@ -1099,7 +1099,7 @@ describe("<calmlens-comments>", () => {
       const element = mountElement(api);
       await post(element, "Hi");
       await within(element).findByRole("button", { name: "msg:sign-in" });
-      expect(localStorage.getItem(`calmlens-comments:${SITE}`)).toBeNull();
+      expect(localStorage.getItem(`calmlens-comments:${PROJECT}`)).toBeNull();
     });
 
     it("signs out on the server, and stays out on later pages until the reader presses Sign in", async () => {
@@ -1116,10 +1116,10 @@ describe("<calmlens-comments>", () => {
       expect(api.find("DELETE /sessions/current")[0]?.headers.authorization).toBe(
         "Bearer sess_Grace",
       );
-      expect(localStorage.getItem(`calmlens-comments:${SITE}`)).toBeNull();
+      expect(localStorage.getItem(`calmlens-comments:${PROJECT}`)).toBeNull();
       element.remove();
 
-      // The next page still has the site's token, but the reader chose to sign out.
+      // The next page still has the project's token, but the reader chose to sign out.
       const next = mountElement(api, { token: token("user-1", { n: "Grace" }) });
       await within(next).findByRole("button", { name: "msg:sign-in" });
       expect(api.find("POST /sessions/sso")).toHaveLength(0);
@@ -1136,7 +1136,7 @@ describe("<calmlens-comments>", () => {
       const getToken = mock(async () => null);
       const element = mountElement(api, {}, { getToken });
       await within(element).findByRole("button", { name: "msg:sign-in" });
-      expect(localStorage.getItem(`calmlens-comments:${SITE}`)).toBeNull();
+      expect(localStorage.getItem(`calmlens-comments:${PROJECT}`)).toBeNull();
       // The session ends on the server too, so the next person on this browser can't use it.
       await waitFor(() => expect(api.find("DELETE /sessions/current")).toHaveLength(1));
       expect(api.find("DELETE /sessions/current")[0]?.headers.authorization).toBe(
@@ -1146,10 +1146,10 @@ describe("<calmlens-comments>", () => {
       expect(api.find("GET /comments").at(-1)?.headers.authorization).toBeUndefined();
       element.remove();
 
-      localStorage.setItem(`calmlens-comments:${SITE}`, JSON.stringify(session("Ada", null)));
+      localStorage.setItem(`calmlens-comments:${PROJECT}`, JSON.stringify(session("Ada", null)));
       const emailReader = mountElement(api, {}, { getToken });
       await within(emailReader).findByRole("button", { name: "msg:account" });
-      expect(localStorage.getItem(`calmlens-comments:${SITE}`)).not.toBeNull();
+      expect(localStorage.getItem(`calmlens-comments:${PROJECT}`)).not.toBeNull();
     });
 
     it("loads the thread signed out when the saved session has ended, signing in again from the page's token", async () => {
@@ -1168,7 +1168,7 @@ describe("<calmlens-comments>", () => {
     });
 
     it("loads the thread signed out when an email reader's session has ended", async () => {
-      localStorage.setItem(`calmlens-comments:${SITE}`, JSON.stringify(session("Ada", null)));
+      localStorage.setItem(`calmlens-comments:${PROJECT}`, JSON.stringify(session("Ada", null)));
       const api = serve({
         "GET /comments": (sent) =>
           sent.headers.authorization ? refuse("commenter/session-invalid", 401) : page([]),
@@ -1176,7 +1176,7 @@ describe("<calmlens-comments>", () => {
       const element = mountElement(api);
       await within(element).findByRole("button", { name: "msg:sign-in" });
       expect(api.find("GET /comments").at(-1)?.headers.authorization).toBeUndefined();
-      expect(localStorage.getItem(`calmlens-comments:${SITE}`)).toBeNull();
+      expect(localStorage.getItem(`calmlens-comments:${PROJECT}`)).toBeNull();
     });
 
     it("drops the previous reader's Edit and Delete when the page signs in someone else", async () => {
@@ -1227,12 +1227,12 @@ describe("<calmlens-comments>", () => {
       fireEvent.click(within(element).getByRole("button", { name: "msg:delete-account" }));
       expect(api.find("DELETE /me")).toHaveLength(0);
       const confirm = within(element).getByRole("group", { name: "msg:delete-account" });
-      // The reader signed in through the site, so the confirmation says they stay signed in there.
+      // The reader signed in through the project, so the confirmation says they stay signed in there.
       expect(within(confirm).getByText("msg:delete-account-confirm-sso")).toBeTruthy();
       fireEvent.click(within(confirm).getByRole("button", { name: "msg:delete-account" }));
       await within(element).findByRole("button", { name: "msg:sign-in" });
       expect(api.find("DELETE /me")).toHaveLength(1);
-      expect(localStorage.getItem(`calmlens-comments:${SITE}`)).toBeNull();
+      expect(localStorage.getItem(`calmlens-comments:${PROJECT}`)).toBeNull();
       expect(api.find("POST /sessions/sso")).toHaveLength(0);
       // Nor does the next page they open.
       const reopened = mountElement(api, {}, { getToken });
@@ -1248,7 +1248,7 @@ describe("<calmlens-comments>", () => {
   });
 
   it("opens the account menu as a dropdown that Escape and an outside click close", async () => {
-    localStorage.setItem(`calmlens-comments:${SITE}`, JSON.stringify(session()));
+    localStorage.setItem(`calmlens-comments:${PROJECT}`, JSON.stringify(session()));
     const api = serve({ "GET /comments": () => page([]) });
     const element = mountElement(api);
     const toggle = await within(element).findByRole("button", { name: "msg:account" });
@@ -1300,8 +1300,8 @@ describe("<calmlens-comments>", () => {
       fireEvent.change(input);
     };
 
-    it("uploads a picked picture through the site's avatar uploader, shows the initial while it's checked and the picture once allowed", async () => {
-      localStorage.setItem(`calmlens-comments:${SITE}`, JSON.stringify(session()));
+    it("uploads a picked picture through the project's avatar uploader, shows the initial while it's checked and the picture once allowed", async () => {
+      localStorage.setItem(`calmlens-comments:${PROJECT}`, JSON.stringify(session()));
       const api = serve({
         "GET /comments": () => page([], null, [{}, { avatarUploaderId: UPLOADER }]),
         "POST /me/avatar/upload-token": () => ({
@@ -1348,7 +1348,7 @@ describe("<calmlens-comments>", () => {
     }, 10_000);
 
     it("says a picked picture moderation refused can't be used, without saving it", async () => {
-      localStorage.setItem(`calmlens-comments:${SITE}`, JSON.stringify(session()));
+      localStorage.setItem(`calmlens-comments:${PROJECT}`, JSON.stringify(session()));
       const api = serve({
         "GET /comments": () => page([], null, [{}, { avatarUploaderId: UPLOADER }]),
         "POST /me/avatar/upload-token": () => ({
@@ -1381,7 +1381,7 @@ describe("<calmlens-comments>", () => {
 
     it("keeps the initial for a blocked picture and removes the picture on request", async () => {
       localStorage.setItem(
-        `calmlens-comments:${SITE}`,
+        `calmlens-comments:${PROJECT}`,
         JSON.stringify({ ...session(), commenter: withAvatar("blocked") }),
       );
       const api = serve({
@@ -1399,8 +1399,8 @@ describe("<calmlens-comments>", () => {
       expect(within(element).queryByRole("button", { name: "msg:avatar-remove" })).toBeNull();
     });
 
-    it("offers no picture upload when the site doesn't allow it", async () => {
-      localStorage.setItem(`calmlens-comments:${SITE}`, JSON.stringify(session()));
+    it("offers no picture upload when the project doesn't allow it", async () => {
+      localStorage.setItem(`calmlens-comments:${PROJECT}`, JSON.stringify(session()));
       const api = serve({ "GET /comments": () => page([]) });
       const element = mountElement(api);
       fireEvent.click(await within(element).findByText("msg:account"));
@@ -1464,7 +1464,7 @@ describe("<calmlens-comments>", () => {
     });
 
     it("hides the attach button when attachmentUploaderId is null and shows it when set", async () => {
-      localStorage.setItem(`calmlens-comments:${SITE}`, JSON.stringify(session()));
+      localStorage.setItem(`calmlens-comments:${PROJECT}`, JSON.stringify(session()));
       const withoutAttachments = mountElement(serve({ "GET /comments": () => page([]) }));
       await within(withoutAttachments).findByRole("textbox", { name: "msg:composer" });
       expect(within(withoutAttachments).queryByRole("button", { name: "msg:attach" })).toBeNull();
@@ -1477,7 +1477,7 @@ describe("<calmlens-comments>", () => {
     });
 
     it("starts a bundle, uploads attachments, lets the reader remove one, and posts with bundleId", async () => {
-      localStorage.setItem(`calmlens-comments:${SITE}`, JSON.stringify(session()));
+      localStorage.setItem(`calmlens-comments:${PROJECT}`, JSON.stringify(session()));
       const api = serve({
         "GET /comments": () => page([], null, [{}, { attachmentUploaderId: UPLOADER }]),
         "POST /comment-attachments": () => ({
@@ -1555,7 +1555,7 @@ describe("<calmlens-comments>", () => {
     });
 
     it("waits for an in-flight attachment upload before posting", async () => {
-      localStorage.setItem(`calmlens-comments:${SITE}`, JSON.stringify(session()));
+      localStorage.setItem(`calmlens-comments:${PROJECT}`, JSON.stringify(session()));
       let releaseUpload!: () => void;
       const uploadHeld = new Promise<void>((resolve) => {
         releaseUpload = resolve;
@@ -1608,8 +1608,8 @@ describe("<calmlens-comments>", () => {
       });
     });
 
-    it("enforces the site limit from the upload tokens and shows comment-attachments/disabled", async () => {
-      localStorage.setItem(`calmlens-comments:${SITE}`, JSON.stringify(session()));
+    it("enforces the project limit from the upload tokens and shows comment-attachments/disabled", async () => {
+      localStorage.setItem(`calmlens-comments:${PROJECT}`, JSON.stringify(session()));
       const api = serve({
         "GET /comments": () => page([], null, [{}, { attachmentUploaderId: UPLOADER }]),
         "POST /comment-attachments": () => ({
@@ -1655,7 +1655,7 @@ describe("<calmlens-comments>", () => {
     });
 
     it("drops a stale bundle on comment-attachments/not-found and attaches in a reply composer", async () => {
-      localStorage.setItem(`calmlens-comments:${SITE}`, JSON.stringify(session()));
+      localStorage.setItem(`calmlens-comments:${PROJECT}`, JSON.stringify(session()));
       let postCalls = 0;
       const api = serve({
         "GET /comments": () =>
@@ -1721,7 +1721,7 @@ describe("<calmlens-comments>", () => {
     await waitFor(() => expect(articles(element)).toEqual(["cmt_1", "cmt_2"]));
     const socket = FakeSocket.latest!;
     expect(socket.url).toBe(
-      `wss://api.calmlens.com/v1/comment-sites/${SITE}/live?thread=${THREAD}`,
+      `wss://api.calmlens.com/v1/comment-projects/${PROJECT}/live?thread=${THREAD}`,
     );
 
     socket.send({ type: "comment", comment: comment("cmt_3") });
@@ -1747,7 +1747,7 @@ describe("<calmlens-comments>", () => {
     expect(socket.closed).toBe(true);
   });
 
-  it("draws the site's theme in readable colours, following the reader's light or dark setting", async () => {
+  it("draws the project's theme in readable colours, following the reader's light or dark setting", async () => {
     // A page that follows the reader's setting, which changes below as a browser would.
     document.documentElement.style.colorScheme = "light dark";
     let dark = false;
@@ -1885,7 +1885,7 @@ describe("fillCommentCounts", () => {
       }),
     });
     const counts = await fillCommentCounts({
-      siteId: SITE,
+      projectId: PROJECT,
       fetch: api.fetch,
       root: list,
       messages,
@@ -1900,7 +1900,7 @@ describe("fillCommentCounts", () => {
 
 describe("framework components", () => {
   const props = (api: ReturnType<typeof serve>, onCommentPosted = mock()) => ({
-    site: SITE,
+    project: PROJECT,
     thread: THREAD,
     fetch: api.fetch,
     WebSocket: FakeSocket as unknown as typeof WebSocket,
@@ -1999,7 +1999,7 @@ describe("framework components", () => {
 
   for (const binding of BINDINGS) {
     it(`${binding.name} loads the thread and posts as the signed-in commenter`, async () => {
-      localStorage.setItem(`calmlens-comments:${SITE}`, JSON.stringify(session()));
+      localStorage.setItem(`calmlens-comments:${PROJECT}`, JSON.stringify(session()));
       const api = serve({
         "GET /comments": () => page([comment("cmt_1")]),
         "POST /comments": () => comment("cmt_new", { own: true }),
@@ -2020,7 +2020,7 @@ describe("framework components", () => {
 
 describe("CommentsApi", () => {
   const listing = (fetch: (url: string, init: RequestInit) => Promise<Response>) =>
-    new CommentsApi({ siteId: SITE, fetch, timeoutMs: 50 }).listComments({ thread: THREAD });
+    new CommentsApi({ projectId: PROJECT, fetch, timeoutMs: 50 }).listComments({ thread: THREAD });
 
   it("tries a read again after an outage or a network failure, and then answers", async () => {
     const answers = [
@@ -2049,7 +2049,7 @@ describe("CommentsApi", () => {
   it("doesn't send a comment twice", async () => {
     let calls = 0;
     const failure = await new CommentsApi({
-      siteId: SITE,
+      projectId: PROJECT,
       fetch: () => {
         calls++;
         return Promise.resolve(new Response("{}", { status: 503 }));

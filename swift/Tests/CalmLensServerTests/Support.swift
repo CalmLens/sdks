@@ -272,7 +272,6 @@ func dispatch(_ client: CalmLensServerClient, _ operation: String, _ args: JSONV
   case "commenterTokens.sign":
     let user = args["user"] ?? [:]
     let signed = try client.commenterTokens.sign(
-      siteId: args["siteId"]?.string ?? "",
       user: CommenterUser(id: user["id"]?.string ?? "", name: user["name"]?.string ?? "", avatarUrl: user["avatarUrl"]?.string, email: user["email"]?.string),
       expiresInSeconds: args["expiresInSeconds"]?.int ?? CalmLensServerClient.CommenterTokens.defaultTtlSeconds)
     return .value(["token": .string(signed.token), "expiresAt": .number(Double(signed.expiresAt))])

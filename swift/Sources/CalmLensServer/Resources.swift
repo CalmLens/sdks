@@ -29,8 +29,8 @@ extension CalmLensServerClient {
   public struct Lenses: Sendable { let client: ClientCore }
   /// The people who post content, as your app names them.
   public struct Authors: Sendable { let client: ClientCore }
-  /// The sites content comes from.
-  public struct Sites: Sendable { let client: ClientCore }
+  /// The projects content comes from.
+  public struct Projects: Sendable { let client: ClientCore }
   /// Custom domains that serve the project's content.
   public struct Domains: Sendable { let client: ClientCore }
   /// Hosted Comments threads.
@@ -251,7 +251,7 @@ extension CalmLensServerClient.Assets {
   }
 
   /// Uploads content and waits for the moderation decision where the content type supports it.
-  /// Documents, websites, audio, video, large text and files sent in parts finish in the background:
+  /// Documents, webprojects, audio, video, large text and files sent in parts finish in the background:
   /// they return `queued` or `processing`, with no decision yet. Show an asset to everyone only when
   /// `classification.moderation.decision` is `allowed` or `limited`.
   public func classify(_ source: UploadSource, _ options: AssetsCreateOptions, requestOptions: RequestOptions = .init()) async throws -> Asset {

@@ -1,6 +1,6 @@
 import Foundation
 
-/// One of a site's assets, as the media picker lists it and returns it once chosen.
+/// One of a project's assets, as the media picker lists it and returns it once chosen.
 public struct PickedAsset: Sendable, Equatable, Identifiable {
   public let id: String
   public let name: String
@@ -99,14 +99,14 @@ public struct PickerQuery: Sendable, Equatable {
   }
 }
 
-/// Lists a site's assets and folders for the media picker with a picker token: a short-lived,
-/// read-only grant your server creates for one site (`sites.createPickerToken`). The app never holds
+/// Lists a project's assets and folders for the media picker with a picker token: a short-lived,
+/// read-only grant your server creates for one project (`projects.createPickerToken`). The app never holds
 /// an API key. When the token expires, the picker asks `getToken` for a new one and lists again.
 public actor CalmLensPickerClient {
   /// The most assets asked for in one page.
   public static let pageSize = 40
 
-  public nonisolated let siteId: String
+  public nonisolated let projectId: String
   private let connection: Connection
   private let getToken: (@Sendable () async throws -> String)?
   private var token: String?
@@ -115,12 +115,12 @@ public actor CalmLensPickerClient {
   ///   - token: a picker token from your server. Pass `getToken` too, to renew it.
   ///   - getToken: returns a fresh picker token from your server, called first when there is no
   ///     `token` and once it expires.
-  public init(siteId: String, token: String? = nil, getToken: (@Sendable () async throws -> String)? = nil, baseURL: String? = nil,
+  public init(projectId: String, token: String? = nil, getToken: (@Sendable () async throws -> String)? = nil, baseURL: String? = nil,
     transport: (any CalmLensTransport)? = nil, timeout: TimeInterval = 30) throws
   {
-    if siteId.isEmpty { throw CalmLensError.config("siteId is required") }
+    if projectId.isEmpty { throw CalmLensError.config("projectId is required") }
     if token == nil && getToken == nil { throw CalmLensError.config("Pass a picker token or getToken") }
-    self.siteId = siteId
+    self.projectId = projectId
     self.token = token
     self.getToken = getToken
     connection = try Connection(baseURL: baseURL, transport: transport, timeout: timeout, maxRetries: 0, retryBaseDelay: 0)
@@ -140,7 +140,7 @@ public actor CalmLensPickerClient {
     if let accept = query.accept, !accept.isEmpty { params.append(("accept", accept)) }
     if let cursor = query.cursor { params.append(("cursor", cursor)) }
     params.append(("limit", String(query.limit)))
-    let path = "/sites/" + (try CdnUrls.id(siteId)) + "/picker/assets?"
+    let path = "/projects/" + (try CdnUrls.id(projectId)) + "/picker/assets?"
       + params.map { CdnUrls.encodeComponent($0.0) + "=" + CdnUrls.encodeComponent($0.1) }.joined(separator: "&")
 
     let current = try await currentToken()

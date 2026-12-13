@@ -72,8 +72,7 @@ class MockServerChecksTest < Minitest::Test
 
   def test_an_upload_token_lasting_over_an_hour_is_refused
     mock = CalmLens::MockServerClient.new
-    site = mock.sites.create(name: 'Site', origins: [])['id']
-    uploader = mock.uploaders.ensure(uploaders: [{ key: 'avatars', site_id: site, name: 'Avatars', access: 'token' }])['uploaders'][0]
+    uploader = mock.uploaders.ensure(uploaders: [{ key: 'avatars', name: 'Avatars', access: 'token' }])['uploaders'][0]
     token = mock.upload_tokens.sign(uploader_id: uploader['id'], expires_in: 2 * 60 * 60)['token']
     refused = refusal { mock.receive_uploader_upload(uploader['id'], 'hi', name: 'a.txt', upload_token: token) }
     assert_equal ['upload-token/invalid', { 'maxExpiresInSeconds' => 3600 }], refused.values_at(0, 2)
@@ -82,13 +81,12 @@ class MockServerChecksTest < Minitest::Test
 
   def test_an_imported_guest_with_only_an_email_is_a_reader_by_that_email
     mock = CalmLens::MockServerClient.new
-    site = mock.sites.create(name: 'Site', origins: [])['id']
     line = { id: 'c1', thread: { key: 'post-1' }, body: 'Hello', created_at: 1_700_000_000_000,
              author: { name: 'Guest', email: 'Guest@Example.com' } }
-    assert_equal 1, mock.sites.import_comments(site, comments: [line])['imported']
+    assert_equal 1, mock.projects.import_comments(comments: [line])['imported']
     assert_equal ["email:#{Digest::SHA256.hexdigest('guest@example.com')}"], mock.state.commenters.values.map { |item| item['subject'] }
     error = assert_raises(CalmLens::APIError) do
-      mock.sites.import_comments(site, comments: [line.merge(id: 'c2', author: { name: 'Nobody' })])
+      mock.projects.import_comments(comments: [line.merge(id: 'c2', author: { name: 'Nobody' })])
     end
     assert_equal [['comments.0.author.id', 'validation/invalid-value']],
                  error.details['issues'].map { |issue| issue.values_at('path', 'code') }
@@ -96,25 +94,25 @@ class MockServerChecksTest < Minitest::Test
 
   def test_sites_handle_attachment_settings
     mock = CalmLens::MockServerClient.new
-    site = mock.sites.create(name: 'Site', origins: [])
+    site = mock.projects.get_platform_settings
     assert_nil site.attachment_uploader_id
     assert_equal false, site.comments.attachments
-    assert_equal true, mock.sites.update(site.id, comments: { attachments: true }).comments.attachments
-    assert_equal true, mock.sites.create(name: 'Enabled', origins: [], comments: { attachments: true }).comments.attachments
+    assert_equal true, mock.projects.update_platform_settings(comments: { attachments: true }).comments.attachments
+    assert_equal true, mock.projects.update_platform_settings(comments: { attachments: true }).comments.attachments
 
-    bad = assert_raises(CalmLens::APIError) { mock.sites.update(site.id, comments: { attachments: 'yes' }) }
+    bad = assert_raises(CalmLens::APIError) { mock.projects.update_platform_settings(comments: { attachments: 'yes' }) }
     issues = bad.details['issues'].map { |issue| issue.values_at('path', 'code') }
     assert_equal [['comments.attachments', 'validation/invalid-type']], issues
   end
 
   def test_comment_imports_validate_attachments
     mock = CalmLens::MockServerClient.new
-    site = mock.sites.create(name: 'Site', origins: [])
+    site = mock.projects.get_platform_settings
     base = { id: 'c1', thread: { key: 'post-1' }, body: 'Look', created_at: 1_700_000_000_000,
              author: { id: 'u-1', name: 'Ada' } }
     urls = (0...4).map { |n| { url: "https://example.com/#{n}.jpg" } }
-    assert_equal 1, mock.sites.import_comments(site.id, comments: [base.merge(attachments: urls)])['imported']
-    comment = mock.comments.list(site.id).items.first
+    assert_equal 1, mock.projects.import_comments(comments: [base.merge(attachments: urls)])['imported']
+    comment = mock.comments.list.items.first
     assert_equal [], comment.attachments
     assert_equal [], mock.authors.export(comment.author.id).comments.first.attachments
 
@@ -128,7 +126,7 @@ class MockServerChecksTest < Minitest::Test
       [[{ url: 'ftp://example.com/0.jpg' }], 'comments.0.attachments.0.url', 'validation/invalid-format']
     ].each do |attachments, expected_path, expected_code|
       error = assert_raises(CalmLens::APIError) do
-        mock.sites.import_comments(site.id, comments: [base.merge(id: 'c2', attachments: attachments)])
+        mock.projects.import_comments(comments: [base.merge(id: 'c2', attachments: attachments)])
       end
       issues = error.details['issues'].map { |issue| issue.values_at('path', 'code') }
       assert_equal [[expected_path, expected_code]], issues

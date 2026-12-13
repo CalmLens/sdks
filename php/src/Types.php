@@ -47,7 +47,7 @@ namespace CalmLens;
  *     |'usage.free-uploads-exhausted'|'usage.uploads-paused'|'uploader.daily-limit-reached'|'author.status-changed'
  *     |'author.signal-detected'|'author.profile-changed'|'author.deleted'
  *     |'comment.posted'|'comment.published'|'comment.deleted'|'comment.removed'|'comment.restored'|'comment.featured'
- *     |'comment-thread.closed'|'comment-thread.reopened'|'comment-site.import-completed'
+ *     |'comment-thread.closed'|'comment-thread.reopened'|'comment.import-completed'
  *     |'project.member-joined'|'project.member-removed'
  *     |'project.member-left'|'project.member-role-changed'|'project.invitation-sent'|'project.transferred'
  *     |'api-key.created'|'api-key.revoked'|'api-key.deleted'|'connector.disabled'
@@ -127,7 +127,7 @@ namespace CalmLens;
  *     radius?: ?int, fontFamily?: ?string,
  * }
  * @phpstan-type CommentImportLineParams array{
- *     id: string, parentId?: ?string, thread: array{key: string, url?: ?string, title?: ?string},
+ *     id: string, parentId?: ?string, thread: array{key: string, namespace?: string, url?: ?string, title?: ?string},
  *     author: array{id?: ?string, name: string, email?: ?string}, body: string, createdAt: int,
  *     status?: 'published'|'removed'|'deleted', attachments?: list<array{url: string}>,
  * }

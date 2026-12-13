@@ -1007,18 +1007,10 @@ func runStep(t *testing.T, ctx context.Context, m *MockServerClient, operation s
 		result, err = m.Authors.UpdateProfile(ctx, decode[calmlens.UpdateAuthorProfileOptions](t, args))
 	case "authors.endSessions":
 		err = m.Authors.EndSessions(ctx, decode[calmlens.AuthorIDOptions](t, args))
-	case "sites.list":
-		result, err = m.Sites.List(ctx, decode[calmlens.ListSitesOptions](t, args))
-	case "sites.iterate":
-		result, err = collect(ctx, m.Sites.ListAll(decode[calmlens.ListSitesOptions](t, args)))
-	case "sites.create":
-		result, err = m.Sites.Create(ctx, decode[calmlens.CreateSiteOptions](t, args))
-	case "sites.retrieve":
-		result, err = m.Sites.Retrieve(ctx, decode[calmlens.SiteIDOptions](t, args))
-	case "sites.update":
-		result, err = m.Sites.Update(ctx, decode[calmlens.UpdateSiteOptions](t, args))
-	case "sites.delete":
-		err = m.Sites.Delete(ctx, decode[calmlens.SiteIDOptions](t, args))
+	case "projects.getPlatformSettings":
+		result, err = m.Projects.GetPlatformSettings(ctx, calmlens.GetPlatformSettingsOptions{})
+	case "projects.updatePlatformSettings":
+		result, err = m.Projects.UpdatePlatformSettings(ctx, decode[calmlens.UpdatePlatformSettingsOptions](t, args))
 	case "domains.list":
 		result, err = m.Domains.List(ctx, decode[calmlens.ListDomainsOptions](t, args))
 	case "domains.iterate":
@@ -1031,10 +1023,10 @@ func runStep(t *testing.T, ctx context.Context, m *MockServerClient, operation s
 		result, err = m.Domains.Update(ctx, decode[calmlens.UpdateDomainOptions](t, args))
 	case "domains.delete":
 		err = m.Domains.Delete(ctx, decode[calmlens.DomainIDOptions](t, args))
-	case "sites.importComments":
-		result, err = m.Sites.ImportComments(ctx, decode[calmlens.ImportCommentsOptions](t, args))
-	case "sites.createPickerToken":
-		result, err = m.Sites.CreatePickerToken(ctx, decode[calmlens.CreatePickerTokenOptions](t, args))
+	case "projects.importComments":
+		result, err = m.Projects.ImportComments(ctx, decode[calmlens.ImportCommentsOptions](t, args))
+	case "projects.createPickerToken":
+		result, err = m.Projects.CreatePickerToken(ctx, decode[calmlens.CreatePickerTokenOptions](t, args))
 	case "commentThreads.list":
 		result, err = m.CommentThreads.List(ctx, decode[calmlens.ListCommentThreadsOptions](t, args))
 	case "commentThreads.iterate":

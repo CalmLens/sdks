@@ -8,7 +8,7 @@ extension CalmLensServerClient.Assets {
   public func list(_ options: AssetsListOptions = .init(), requestOptions: RequestOptions = .init()) async throws -> AssetPage {
     try await client.send(
       "assets.list", method: "GET", path: "/projects/\(try client.projectSegment())/assets",
-      options: options, query: ["cursor", "pageSize", "sort", "filter", "trashed", "siteId", "uploaderId"], body: false,
+      options: options, query: ["cursor", "pageSize", "sort", "filter", "trashed", "uploaderId"], body: false,
       requestOptions: requestOptions)
   }
 
@@ -27,7 +27,7 @@ extension CalmLensServerClient.Assets {
   public func search(_ options: AssetsSearchOptions, requestOptions: RequestOptions = .init()) async throws -> AssetSearchResult {
     try await client.send(
       "assets.search", method: "GET", path: "/projects/\(try client.projectSegment())/assets/search",
-      options: options, query: ["query", "pageSize", "mode", "siteId", "uploaderId"], body: false,
+      options: options, query: ["query", "pageSize", "mode", "uploaderId"], body: false,
       requestOptions: requestOptions)
   }
 
@@ -59,12 +59,12 @@ extension CalmLensServerClient.Assets {
     }
   }
 
-  /// List the project's assets most like an asset: by what they show, say or read (`similar`), or images that are the same picture (`duplicates`). Only assets you can read are listed, optionally only those from one site.
+  /// List the project's assets most like an asset: by what they show, say or read (`similar`), or images that are the same picture (`duplicates`). Only assets you can read are listed.
   /// `GET /assets/:assetId/similar`
   public func findSimilar(_ assetId: String, _ options: AssetsFindSimilarOptions = .init(), requestOptions: RequestOptions = .init()) async throws -> SimilarAssets {
     try await client.send(
       "assets.findSimilar", method: "GET", path: "/assets/\(try PathSegment.encode(assetId))/similar",
-      options: options, query: ["mode", "siteId", "pageSize"], body: false,
+      options: options, query: ["mode", "pageSize"], body: false,
       requestOptions: requestOptions)
   }
 
@@ -221,7 +221,7 @@ extension CalmLensServerClient.Authors {
   public func list(_ options: AuthorsListOptions = .init(), requestOptions: RequestOptions = .init()) async throws -> AuthorPage {
     try await client.send(
       "authors.list", method: "GET", path: "/projects/\(try client.projectSegment())/authors",
-      options: options, query: ["cursor", "pageSize", "siteId", "status", "externalId", "email", "sort"], body: false,
+      options: options, query: ["cursor", "pageSize", "status", "externalId", "email", "sort"], body: false,
       requestOptions: requestOptions)
   }
 
@@ -288,7 +288,7 @@ extension CalmLensServerClient.Authors {
       requestOptions: requestOptions)
   }
 
-  /// Sign a reader of hosted Comments out everywhere, such as when they sign out of your site or their account is suspended. Every comments session they hold ends at once; they can sign in again. An author who isn't a reader has no sessions, so nothing changes.
+  /// Sign a reader of hosted Comments out everywhere, such as when they sign out of your project or their account is suspended. Every comments session they hold ends at once; they can sign in again. An author who isn't a reader has no sessions, so nothing changes.
   /// `DELETE /authors/:authorId/sessions`
   public func endSessions(_ authorId: String, requestOptions: RequestOptions = .init()) async throws {
     try await client.send(
@@ -299,21 +299,21 @@ extension CalmLensServerClient.Authors {
 }
 
 extension CalmLensServerClient.CommentThreads {
-  /// Get a page of a site's comment threads, newest first.
-  /// `GET /sites/:siteId/comment-threads`
-  public func list(_ siteId: String, _ options: CommentThreadsListOptions = .init(), requestOptions: RequestOptions = .init()) async throws -> CommentThreadPage {
+  /// Get a page of a project's comment threads, newest first.
+  /// `GET /comment-threads`
+  public func list(_ options: CommentThreadsListOptions = .init(), requestOptions: RequestOptions = .init()) async throws -> CommentThreadPage {
     try await client.send(
-      "commentThreads.list", method: "GET", path: "/sites/\(try PathSegment.encode(siteId))/comment-threads",
-      options: options, query: ["cursor", "pageSize", "status", "key"], body: false,
+      "commentThreads.list", method: "GET", path: "/projects/\(try client.projectSegment())/comment-threads",
+      options: options, query: ["cursor", "pageSize", "status", "namespace", "key"], body: false,
       requestOptions: requestOptions)
   }
 
   /// Every item of `list`, fetching each page as the loop reaches it.
-  public func iterate(_ siteId: String, _ options: CommentThreadsListOptions = .init(), requestOptions: RequestOptions = .init()) -> CalmLensPages<CommentThread> {
+  public func iterate(_ options: CommentThreadsListOptions = .init(), requestOptions: RequestOptions = .init()) -> CalmLensPages<CommentThread> {
     CalmLensPages(firstCursor: options.cursor) { cursor in
       var options = options
       options.cursor = cursor
-      let page = try await self.list(siteId, options, requestOptions: requestOptions)
+      let page = try await self.list(options, requestOptions: requestOptions)
       return (page.items, page.nextCursor, page.hasMore)
     }
   }
@@ -338,21 +338,21 @@ extension CalmLensServerClient.CommentThreads {
 }
 
 extension CalmLensServerClient.Comments {
-  /// Get a page of a site's comments, newest first, in any status.
-  /// `GET /sites/:siteId/comments`
-  public func list(_ siteId: String, _ options: CommentsListOptions = .init(), requestOptions: RequestOptions = .init()) async throws -> CommentPage {
+  /// Get a page of a project's comments, newest first, in any status.
+  /// `GET /comments`
+  public func list(_ options: CommentsListOptions = .init(), requestOptions: RequestOptions = .init()) async throws -> CommentPage {
     try await client.send(
-      "comments.list", method: "GET", path: "/sites/\(try PathSegment.encode(siteId))/comments",
+      "comments.list", method: "GET", path: "/projects/\(try client.projectSegment())/comments",
       options: options, query: ["cursor", "pageSize", "threadId", "authorId", "status"], body: false,
       requestOptions: requestOptions)
   }
 
   /// Every item of `list`, fetching each page as the loop reaches it.
-  public func iterate(_ siteId: String, _ options: CommentsListOptions = .init(), requestOptions: RequestOptions = .init()) -> CalmLensPages<CalmLensServer.Comment> {
+  public func iterate(_ options: CommentsListOptions = .init(), requestOptions: RequestOptions = .init()) -> CalmLensPages<CalmLensServer.Comment> {
     CalmLensPages(firstCursor: options.cursor) { cursor in
       var options = options
       options.cursor = cursor
-      let page = try await self.list(siteId, options, requestOptions: requestOptions)
+      let page = try await self.list(options, requestOptions: requestOptions)
       return (page.items, page.nextCursor, page.hasMore)
     }
   }
@@ -382,7 +382,7 @@ extension CalmLensServerClient.Domains {
   public func list(_ options: DomainsListOptions = .init(), requestOptions: RequestOptions = .init()) async throws -> CustomDomainPage {
     try await client.send(
       "domains.list", method: "GET", path: "/projects/\(try client.projectSegment())/domains",
-      options: options, query: ["cursor", "pageSize", "siteId"], body: false,
+      options: options, query: ["cursor", "pageSize"], body: false,
       requestOptions: requestOptions)
   }
 
@@ -414,7 +414,7 @@ extension CalmLensServerClient.Domains {
       requestOptions: requestOptions)
   }
 
-  /// Change a custom domain's site, or whether it serves Cloudinary-style paths.
+  /// Change whether a custom domain serves Cloudinary-style paths.
   /// `PATCH /domains/:domainId`
   public func update(_ domainId: String, _ options: DomainsUpdateOptions = .init(), requestOptions: RequestOptions = .init()) async throws -> CustomDomain {
     try await client.send(
@@ -783,104 +783,40 @@ extension CalmLensServerClient.ProjectSettings {
   }
 }
 
-extension CalmLensServerClient.Sites {
-  /// Get a page of the authors with uploads on one site, each with its `site` counts. An author's status and strikes stay project-wide, so a ban applies on every site.
-  /// `GET /sites/:siteId/authors`
-  public func listAuthors(_ siteId: String, _ options: SitesListAuthorsOptions = .init(), requestOptions: RequestOptions = .init()) async throws -> AuthorPage {
+extension CalmLensServerClient.Projects {
+  /// Get the project’s platform settings.
+  /// `GET /platform-settings`
+  public func getPlatformSettings(requestOptions: RequestOptions = .init()) async throws -> ProjectPlatformSettings {
     try await client.send(
-      "sites.listAuthors", method: "GET", path: "/projects/\(try client.projectSegment())/sites/\(try PathSegment.encode(siteId))/authors",
-      options: options, query: ["cursor", "pageSize", "status", "externalId", "email", "sort"], body: false,
-      requestOptions: requestOptions)
-  }
-
-  /// Get a page of the project's sites, newest first.
-  /// `GET /sites`
-  public func list(_ options: SitesListOptions = .init(), requestOptions: RequestOptions = .init()) async throws -> SitePage {
-    try await client.send(
-      "sites.list", method: "GET", path: "/projects/\(try client.projectSegment())/sites",
-      options: options, query: ["cursor", "pageSize"], body: false,
-      requestOptions: requestOptions)
-  }
-
-  /// Every item of `list`, fetching each page as the loop reaches it.
-  public func iterate(_ options: SitesListOptions = .init(), requestOptions: RequestOptions = .init()) -> CalmLensPages<CalmLensServer.Site> {
-    CalmLensPages(firstCursor: options.cursor) { cursor in
-      var options = options
-      options.cursor = cursor
-      let page = try await self.list(options, requestOptions: requestOptions)
-      return (page.items, page.nextCursor, page.hasMore)
-    }
-  }
-
-  /// Add a website or app the project serves to its visitors, with the origins its pages load from.
-  /// `POST /sites`
-  public func create(_ options: SitesCreateOptions, requestOptions: RequestOptions = .init()) async throws -> Site {
-    try await client.send(
-      "sites.create", method: "POST", path: "/projects/\(try client.projectSegment())/sites",
-      options: options, query: [], body: true,
-      requestOptions: requestOptions)
-  }
-
-  /// Get a site by ID.
-  /// `GET /sites/:siteId`
-  public func retrieve(_ siteId: String, requestOptions: RequestOptions = .init()) async throws -> Site {
-    try await client.send(
-      "sites.retrieve", method: "GET", path: "/sites/\(try PathSegment.encode(siteId))",
+      "projects.getPlatformSettings", method: "GET", path: "/projects/\(try client.projectSegment())/platform-settings",
       options: NoOptions(), query: [], body: false,
       requestOptions: requestOptions)
   }
 
-  /// Change a site's name, origins or comments settings.
-  /// `PATCH /sites/:siteId`
-  public func update(_ siteId: String, _ options: SitesUpdateOptions = .init(), requestOptions: RequestOptions = .init()) async throws -> Site {
+  /// Change project origins, native access, upload defaults, theme or comment settings.
+  /// `PATCH /platform-settings`
+  public func updatePlatformSettings(_ options: ProjectsUpdatePlatformSettingsOptions = .init(), requestOptions: RequestOptions = .init()) async throws -> ProjectPlatformSettings {
     try await client.send(
-      "sites.update", method: "PATCH", path: "/sites/\(try PathSegment.encode(siteId))",
+      "projects.updatePlatformSettings", method: "PATCH", path: "/projects/\(try client.projectSegment())/platform-settings",
       options: options, query: [], body: true,
       requestOptions: requestOptions)
   }
 
-  /// Delete a site with its comment threads, comments, uploaders and readers' profiles. The comments' uploads and the readers' author records stay in the project. Assets uploaded through the site stay too and keep its `siteId`, so a `siteId` filter still finds them after the site is gone.
-  /// `DELETE /sites/:siteId`
-  public func delete(_ siteId: String, requestOptions: RequestOptions = .init()) async throws {
+  /// Create a short-lived, read-only token that lets the media picker on one of the project's pages list the project's allowed assets and folders, without an API key in the browser. The token acts for the API key that created it: the key needs `assets:read` (in the folder, when you limit the token to one), and the picker stops listing once the key is revoked or loses it. Create one per editor session on your server.
+  /// `POST /picker-tokens`
+  public func createPickerToken(_ options: ProjectsCreatePickerTokenOptions = .init(), requestOptions: RequestOptions = .init()) async throws -> PickerToken {
     try await client.send(
-      "sites.delete", method: "DELETE", path: "/sites/\(try PathSegment.encode(siteId))",
-      options: NoOptions(), query: [], body: false,
-      requestOptions: requestOptions, as: EmptyResponse.self).discard()
-  }
-
-  /// Create a short-lived, read-only token that lets the media picker on one of the site's pages list the site's allowed assets and folders, without an API key in the browser. The token acts for the API key that created it: the key needs `assets:read` (in the folder, when you limit the token to one), and the picker stops listing once the key is revoked or loses it. Create one per editor session on your server.
-  /// `POST /sites/:siteId/picker-tokens`
-  public func createPickerToken(_ siteId: String, _ options: SitesCreatePickerTokenOptions = .init(), requestOptions: RequestOptions = .init()) async throws -> PickerToken {
-    try await client.send(
-      "sites.createPickerToken", method: "POST", path: "/sites/\(try PathSegment.encode(siteId))/picker-tokens",
+      "projects.createPickerToken", method: "POST", path: "/projects/\(try client.projectSegment())/picker-tokens",
       options: options, query: [], body: true,
       requestOptions: requestOptions)
   }
 
   /// Import up to 1,000 comments from another comment system, with their threads, replies and authors. Send a large export in batches, parents first; comments imported before are skipped, or updated with `update`.
-  /// `POST /sites/:siteId/comment-imports`
-  public func importComments(_ siteId: String, _ options: SitesImportCommentsOptions, requestOptions: RequestOptions = .init()) async throws -> CommentImportResult {
+  /// `POST /comment-imports`
+  public func importComments(_ options: ProjectsImportCommentsOptions, requestOptions: RequestOptions = .init()) async throws -> CommentImportResult {
     try await client.send(
-      "sites.importComments", method: "POST", path: "/sites/\(try PathSegment.encode(siteId))/comment-imports",
+      "projects.importComments", method: "POST", path: "/projects/\(try client.projectSegment())/comment-imports",
       options: options, query: [], body: true,
-      requestOptions: requestOptions)
-  }
-
-  /// List a page of one site's uploaders, oldest first.
-  /// `GET /sites/:siteId/uploaders`
-  public func listUploaders(_ siteId: String, _ options: SitesListUploadersOptions = .init(), requestOptions: RequestOptions = .init()) async throws -> UploaderPage {
-    try await client.send(
-      "sites.listUploaders", method: "GET", path: "/projects/\(try client.projectSegment())/sites/\(try PathSegment.encode(siteId))/uploaders",
-      options: options, query: ["cursor", "pageSize", "sort"], body: false,
-      requestOptions: requestOptions)
-  }
-
-  /// List a page of the assets that came from one site: uploaded through its uploaders, attached to its comments, or named with the site on a server upload. Takes the same filters as List Assets.
-  /// `GET /sites/:siteId/assets`
-  public func listAssets(_ siteId: String, _ options: SitesListAssetsOptions = .init(), requestOptions: RequestOptions = .init()) async throws -> AssetPage {
-    try await client.send(
-      "sites.listAssets", method: "GET", path: "/projects/\(try client.projectSegment())/sites/\(try PathSegment.encode(siteId))/assets",
-      options: options, query: ["cursor", "pageSize", "sort", "filter", "trashed", "uploaderId"], body: false,
       requestOptions: requestOptions)
   }
 }
@@ -891,7 +827,7 @@ extension CalmLensServerClient.Uploaders {
   public func list(_ options: UploadersListOptions = .init(), requestOptions: RequestOptions = .init()) async throws -> UploaderPage {
     try await client.send(
       "uploaders.list", method: "GET", path: "/projects/\(try client.projectSegment())/uploaders",
-      options: options, query: ["cursor", "pageSize", "siteId", "sort"], body: false,
+      options: options, query: ["cursor", "pageSize", "sort"], body: false,
       requestOptions: requestOptions)
   }
 

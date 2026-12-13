@@ -443,18 +443,12 @@ async fn a_multipart_upload_through_an_uploader_takes_its_settings_and_its_decla
 ) {
     let mock =
         MockServerClient::in_memory(MockOptions::new().part_size_bytes(5 * MIB as u64)).unwrap();
-    let site = mock
-        .sites()
-        .create(CreateSite::new("Shop", Vec::<String>::new()))
-        .await
-        .unwrap()
-        .id;
     let uploaders = mock
         .uploaders()
         .ensure(EnsureUploaders::new(vec![
-            UploaderDefinition::new("public", "Public", &site).visibility(Visibility::Public),
+            UploaderDefinition::new("public", "Public").visibility(Visibility::Public),
             // Each part fits, but the declared total doesn't.
-            UploaderDefinition::new("small", "Small", &site).max_size_in_bytes(6 * MIB as u64),
+            UploaderDefinition::new("small", "Small").max_size_in_bytes(6 * MIB as u64),
         ]))
         .await
         .unwrap()

@@ -164,7 +164,7 @@ pub(super) struct QueuedFailure {
 /// reports them (`assets.create`, `assets.uploadPart`, `ensureLenses`), and as every SDK's mock
 /// names them, plus the helpers that send their requests (`assets.waitForDecision`,
 /// `assets.iterate`).
-pub(super) const OPERATIONS: [&str; 114] = [
+pub(super) const OPERATIONS: [&str; 107] = [
     "assets.create",
     "assets.classify",
     "text.classify",
@@ -210,17 +210,10 @@ pub(super) const OPERATIONS: [&str; 114] = [
     "authors.deleteAvatar",
     "authors.updateProfile",
     "authors.endSessions",
-    "sites.list",
-    "sites.iterate",
-    "sites.create",
-    "sites.retrieve",
-    "sites.update",
-    "sites.delete",
-    "sites.importComments",
-    "sites.createPickerToken",
-    "sites.listAssets",
-    "sites.listAuthors",
-    "sites.listUploaders",
+    "projects.getPlatformSettings",
+    "projects.updatePlatformSettings",
+    "projects.importComments",
+    "projects.createPickerToken",
     "domains.list",
     "domains.iterate",
     "domains.create",
@@ -1184,7 +1177,7 @@ pub(super) struct Backend {
     lenses: HashMap<String, Value>,
     replays: HashMap<String, (String, MockResponse)>,
     policies: policies::Policies,
-    /// Sites, comment threads, comments and readers.
+    /// Settings, comment threads, comments and readers.
     comments: comments::Comments,
     /// Custom domains.
     domains: domains::Domains,
@@ -1248,7 +1241,7 @@ pub(super) fn under<'a>(url: &'a reqwest::Url, base: &str) -> Option<&'a str> {
     (rest.is_empty() || rest.starts_with('/')).then_some(rest)
 }
 /// The asset fields an upload carries in its body: the API refuses them in the query string.
-const UPLOAD_OPTION_KEYS: [&str; 14] = [
+const UPLOAD_OPTION_KEYS: [&str; 13] = [
     "name",
     "processingOptions",
     "visibility",
@@ -1262,7 +1255,6 @@ const UPLOAD_OPTION_KEYS: [&str; 14] = [
     "externalUrl",
     "folderId",
     "uploaderId",
-    "siteId",
 ];
 
 /// Refuses a create that names asset fields in its query, like the API.
@@ -3076,9 +3068,8 @@ impl Backend {
                 | "hashLists.create"
                 | "policies.create"
                 | "lenses.create"
-                | "sites.create"
                 | "domains.create"
-                | "sites.createPickerToken",
+                | "projects.createPickerToken",
             ) => 201,
             Some("hashLists.addEntry") if self.storage.hash_list_entries.len() > entries => 201,
             // A new review; the one already waiting is 200.
@@ -3139,9 +3130,17 @@ impl Backend {
                         keyset_page(lists, &ordering, q.get("cursor"), &scope, size)
                     }
                     ("POST", "hash-lists") => self.create_hash_list(body, now),
-                    ("GET", "authors") => self.list_authors(q, None),
-                    ("GET", "sites") => self.list_sites(q),
-                    ("POST", "sites") => self.create_site(body, now),
+                    ("GET", "authors") => self.list_authors(q),
+                    ("GET", "platform-settings") => Ok(self.platform_settings(now)),
+                    ("PATCH", "platform-settings") => self.update_platform_settings(body, now),
+                    ("POST", "picker-tokens") => self.create_picker_token(body, now),
+                    ("POST", "comment-imports") => {
+                        self.import_comments(&self.options.project_id.clone(), body)
+                    }
+                    ("GET", "comment-threads") => {
+                        self.list_comment_threads(&self.options.project_id, q)
+                    }
+                    ("GET", "comments") => self.list_comments(&self.options.project_id, q),
                     ("GET", "domains") => self.list_domains(q),
                     ("POST", "domains") => self.create_domain(body, now),
                     ("GET", _) if matches!(route, [authors, _, signals] if authors == "authors" && signals == "signals") => {
@@ -3168,22 +3167,7 @@ impl Backend {
                     (_, _) if matches!(route, [authors, _] if authors == "authors") => {
                         self.author_route(method, &route[1], body, now)
                     }
-                    ("GET", "assets") => self.list_assets(q, None),
-                    ("GET", _) if matches!(route, [sites, _, list] if sites == "sites" && list == "assets") =>
-                    {
-                        self.site_index(&route[1])?;
-                        self.list_assets(q, Some(&route[1]))
-                    }
-                    ("GET", _) if matches!(route, [sites, _, list] if sites == "sites" && list == "authors") =>
-                    {
-                        self.site_index(&route[1])?;
-                        self.list_authors(q, Some(&route[1]))
-                    }
-                    ("GET", _) if matches!(route, [sites, _, list] if sites == "sites" && list == "uploaders") =>
-                    {
-                        self.site_index(&route[1])?;
-                        self.list_uploaders(q, Some(&route[1]))
-                    }
+                    ("GET", "assets") => self.list_assets(q),
                     ("GET", "assets/search") => self.search(q),
                     ("GET", _) if matches!(route, [assets, by, _] if assets == "assets" && by == "by-external-id") => {
                         self.find_by_external_id(&route[2])
@@ -3193,7 +3177,7 @@ impl Backend {
                     }
                     ("POST", "assets/batch") => self.batch(body, now),
                     (_, "policy") => self.project_policy_route(method, body),
-                    ("GET", "uploaders") => self.list_uploaders(q, None),
+                    ("GET", "uploaders") => self.list_uploaders(q),
                     ("PUT", "uploaders") => self.ensure_uploaders(&body, now),
                     ("GET", "settings") => Ok(self.project_settings_json()),
                     ("PUT", "settings") => self.update_project_settings(&body),
@@ -3234,9 +3218,6 @@ impl Backend {
             }
             [scope, route @ ..] if scope == "policies" => self.policy_route(method, route, q, body),
             [scope, id] if scope == "lenses" => self.lens_route(method, id, body, now),
-            [scope, id, suffix @ ..] if scope == "sites" => {
-                self.site_route(method, id, &suffix.join("/"), body, q, now)
-            }
             [scope, id] if scope == "domains" => self.domain_route(method, id, body, now),
             [scope, id] if scope == "comment-threads" => self.thread_route(method, id, body),
             [scope, id] if scope == "comments" => self.comment_route(method, id, body, now),
@@ -4362,64 +4343,7 @@ impl Backend {
             "profile": self.author_profile(author["authorId"].as_str().unwrap_or_default()),
         })
     }
-    /// An author's uploads on site `site_id`, as the API keeps them: their current strikes there
-    /// and when their uploads there were first and last seen, merged with a reader's profile on
-    /// the site (seen at its `createdAt`); `None` without either.
-    fn author_site_activity(&self, author: &Value, site_id: &str) -> Option<Value> {
-        let mut activity: Option<(u64, u64, u64)> = None;
-        for asset in self.storage.assets.values() {
-            if asset["projectId"] != self.options.project_id.as_str()
-                || asset["siteId"] != site_id
-                || asset["authorId"] != author["authorId"]
-                || !asset["parentId"].is_null()
-            {
-                continue;
-            }
-            let at = asset["createdAt"].as_u64().unwrap_or_default();
-            let decision = &asset["classification"]["moderation"]["decision"];
-            let strike = u64::from(decision == "blocked" || decision == "purged");
-            let (strikes, first, last) = activity.unwrap_or((0, at, at));
-            activity = Some((strikes + strike, first.min(at), last.max(at)));
-        }
-        // A reader is seen on their site from their first sign-in or import, as
-        // AuthorModel.ensure records it.
-        if let Some(at) = self.site_reader_created_at(author["authorId"].as_str(), site_id) {
-            let (strikes, first, last) = activity.unwrap_or((0, at, at));
-            activity = Some((strikes, first.min(at), last.max(at)));
-        }
-        activity.map(|(strikes, first, last)| {
-            json!({
-                "siteId": site_id, "strikes": strikes, "firstSeenAt": first, "lastSeenAt": last,
-            })
-        })
-    }
-    /// The `siteId` query value of a list: refused unless a site ID, and `site/not-found` unless
-    /// one of the project's sites. A site route's site (`site`) wins.
-    fn site_filter<'a>(
-        &self,
-        q: &'a HashMap<String, String>,
-        site: Option<&'a String>,
-    ) -> Outcome<Option<&'a String>> {
-        if site.is_some() {
-            return Ok(site);
-        }
-        let Some(site_id) = q.get("siteId") else {
-            return Ok(None);
-        };
-        if !comments::is_id(site_id, "site") {
-            return Err(query_validation(
-                IssueCode::InvalidFormat,
-                "siteId",
-                Some(site_id),
-            ));
-        }
-        self.site_index(site_id)?;
-        Ok(Some(site_id))
-    }
-    /// `GET /projects/:projectId/assets`, or a site's with `site`: newest first, keeping the
-    /// assets of `siteId` and `uploaderId` when they are sent.
-    fn list_assets(&self, q: &HashMap<String, String>, site: Option<&String>) -> Outcome<Value> {
-        let site_id = self.site_filter(q, site)?;
+    fn list_assets(&self, q: &HashMap<String, String>) -> Outcome<Value> {
         let uploader_id = q.get("uploaderId");
         if uploader_id.is_some_and(|id| !comments::is_id(id, "upl")) {
             return Err(query_validation(
@@ -4455,7 +4379,6 @@ impl Backend {
         }
         let scope = json!([
             self.options.project_id,
-            site_id,
             uploader_id,
             q.get("filter"),
             trashed
@@ -4468,20 +4391,16 @@ impl Backend {
                         .require_grant("assets:trash", text(&asset["folderId"]))
                         .is_ok())
                 && asset["replacedByAssetId"].is_null()
-                && site_id.is_none_or(|site| asset["siteId"] == site.as_str())
                 && uploader_id.is_none_or(|uploader| asset["uploaderId"] == uploader.as_str())
         })
     }
     /// `GET /projects/:projectId/authors`: most recently seen first unless `sort` says
-    /// otherwise, filtered by stored `status`, 50 to a page. With `siteId` (or a site route's
-    /// `site`), only the authors with uploads or a reader's profile on the site, ordered by and
-    /// with their `site` activity there.
-    fn list_authors(&self, q: &HashMap<String, String>, site: Option<&String>) -> Outcome<Value> {
+    /// otherwise, filtered by stored `status`, 50 to a page.
+    fn list_authors(&self, q: &HashMap<String, String>) -> Outcome<Value> {
         let status = q.get("status");
         if status.is_some_and(|status| !AUTHOR_STATUSES.contains(&status.as_str())) {
             return Err(query_validation(IssueCode::InvalidValue, "status", status));
         }
-        let site_id = self.site_filter(q, site)?;
         let external_id = q.get("externalId");
         if external_id.is_some_and(|id| id.is_empty()) {
             return Err(query_validation(
@@ -4550,19 +4469,11 @@ impl Backend {
                 let mut sortable = author.clone();
                 sortable["strikes"] = self.author_strikes(author).0.into();
                 sortable["public"] = self.author_json(author);
-                if let Some(site_id) = site_id {
-                    let activity = self.author_site_activity(author, site_id)?;
-                    sortable["createdAt"] = activity["firstSeenAt"].clone();
-                    sortable["lastSeenAt"] = activity["lastSeenAt"].clone();
-                    sortable["strikes"] = activity["strikes"].clone();
-                    sortable["public"]["site"] = activity;
-                }
                 Some(sortable)
             })
             .collect();
         let scope = format!(
-            "authors:{project}:{}:{}:{}:{}",
-            site_id.map(String::as_str).unwrap_or_default(),
+            "authors:{project}:{}:{}:{}",
             status.map(String::as_str).unwrap_or_default(),
             external_id.map(String::as_str).unwrap_or_default(),
             email.as_deref().unwrap_or_default()
@@ -5168,7 +5079,7 @@ impl Backend {
         // Fields the API returns as `null` when they are not set.
         let mut asset = json!({
             "id": id, "projectId": self.options.project_id, "parentId": null, "parentPages": [],
-            "folderId": null, "siteId": null, "uploaderId": null, "createdAt": now, "updatedAt": now,
+            "folderId": null, "uploaderId": null, "createdAt": now, "updatedAt": now,
             "name": null, "externalId": null, "externalUrl": null,
             "type": kind, "metadata": [], "authorId": null, "context": null, "tags": [],
             "autoTags": [], "altText": null, "visibility": "private",
@@ -5238,7 +5149,6 @@ impl Backend {
             "folderId",
             "visibility",
             "uploaderId",
-            "siteId",
         ] {
             if let Some(value) = options.get(key) {
                 asset[key] = value.clone();
@@ -6413,23 +6323,17 @@ impl Backend {
             ("DELETE", ["projects", _, "authors", _, "avatar"]) => "authors.deleteAvatar",
             ("PATCH", ["projects", _, "authors", _, "profile"]) => "authors.updateProfile",
             ("DELETE", ["projects", _, "authors", _, "sessions"]) => "authors.endSessions",
-            ("GET", ["projects", _, "sites"]) => "sites.list",
-            ("POST", ["projects", _, "sites"]) => "sites.create",
-            ("GET", ["sites", _]) => "sites.retrieve",
-            ("PATCH", ["sites", _]) => "sites.update",
-            ("DELETE", ["sites", _]) => "sites.delete",
-            ("POST", ["sites", _, "comment-imports"]) => "sites.importComments",
-            ("POST", ["sites", _, "picker-tokens"]) => "sites.createPickerToken",
-            ("GET", ["projects", _, "sites", _, "assets"]) => "sites.listAssets",
-            ("GET", ["projects", _, "sites", _, "authors"]) => "sites.listAuthors",
-            ("GET", ["projects", _, "sites", _, "uploaders"]) => "sites.listUploaders",
+            ("GET", ["projects", _, "platform-settings"]) => "projects.getPlatformSettings",
+            ("PATCH", ["projects", _, "platform-settings"]) => "projects.updatePlatformSettings",
+            ("POST", ["projects", _, "comment-imports"]) => "projects.importComments",
+            ("POST", ["projects", _, "picker-tokens"]) => "projects.createPickerToken",
             ("GET", ["projects", _, "domains"]) => "domains.list",
             ("POST", ["projects", _, "domains"]) => "domains.create",
             ("GET", ["domains", _]) => "domains.retrieve",
             ("PATCH", ["domains", _]) => "domains.update",
             ("DELETE", ["domains", _]) => "domains.delete",
-            ("GET", ["sites", _, "comment-threads"]) => "commentThreads.list",
-            ("GET", ["sites", _, "comments"]) => "comments.list",
+            ("GET", ["projects", _, "comment-threads"]) => "commentThreads.list",
+            ("GET", ["projects", _, "comments"]) => "comments.list",
             ("GET", ["comment-threads", _]) => "commentThreads.retrieve",
             ("PATCH", ["comment-threads", _]) => "commentThreads.update",
             ("GET", ["comments", _]) => "comments.retrieve",
@@ -6488,7 +6392,6 @@ fn covers(target: &str, operation: &str) -> bool {
                 | ("assets.iterateVersions", "assets.listVersions")
                 | ("assets.iterateTimeline", "assets.listTimeline")
                 | ("folders.iterate", "folders.list")
-                | ("sites.iterate", "sites.list")
                 | ("domains.iterate", "domains.list")
                 | ("commentThreads.iterate", "commentThreads.list")
                 | ("comments.iterate", "comments.list")

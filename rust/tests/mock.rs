@@ -677,7 +677,6 @@ async fn find_similar_sends_its_query_to_the_asset_path_and_decodes_the_matches(
         .find_similar(
             FindSimilar::new("a/b")
                 .mode(SimilarAssetsMode::Duplicates)
-                .site_id("site-1")
                 .page_size(5),
         )
         .await
@@ -696,7 +695,6 @@ async fn find_similar_sends_its_query_to_the_asset_path_and_decodes_the_matches(
         request.query,
         vec![
             ("mode".to_owned(), "duplicates".to_owned()),
-            ("siteId".to_owned(), "site-1".to_owned()),
             ("pageSize".to_owned(), "5".to_owned()),
         ]
     );

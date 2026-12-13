@@ -15,7 +15,7 @@ public typealias MockModerate = @Sendable (MockModerationInput) throws -> MockDe
 /// ``client`` where your code takes one.
 ///
 /// The stand-in is stateful: uploads create assets you can retrieve, list, filter, search, move and
-/// delete; folders, hash lists, sites, policies and the rest behave like the API's; the CDN serves
+/// delete; folders, hash lists, settings, policies and the rest behave like the API's; the CDN serves
 /// stored bytes; and errors use the API's codes, HTTP statuses and body shape. It does not classify
 /// content: `moderate` decides each upload and retry, and the events feed gets the pipeline's
 /// `asset.uploaded`, `asset.classified`, `asset.<status>` and `asset.failed` events. Without it,
@@ -149,13 +149,13 @@ public final class MockServerClient: @unchecked Sendable {
       nonce: nonce)
   }
 
-  /// Signs a commenter token like ``CalmLensServerClient/CommenterTokens/sign(siteId:user:expiresInSeconds:)``,
+  /// Signs a commenter token like ``CalmLensServerClient/CommenterTokens/sign(projectId:user:expiresInSeconds:)``,
   /// with the same checks, at a fixed time (epoch milliseconds), so tests can compare exact tokens.
   public static func signCommenterToken(
-    apiKey: String, siteId: String, user: CommenterUser, expiresInSeconds: Int = CalmLensServerClient.CommenterTokens.defaultTtlSeconds,
+    apiKey: String, projectId: String, user: CommenterUser, expiresInSeconds: Int = CalmLensServerClient.CommenterTokens.defaultTtlSeconds,
     now: Int64
   ) throws -> SignedToken {
-    try CalmLensServerClient.CommenterTokens.sign(apiKey: apiKey, siteId: siteId, user: user, expiresInSeconds: expiresInSeconds, now: now)
+    try CalmLensServerClient.CommenterTokens.sign(apiKey: apiKey, projectId: projectId, user: user, expiresInSeconds: expiresInSeconds, now: now)
   }
 
   /// Signs an asset URL like ``CalmLensServerClient/Cdn/signAssetUrl(_:expiresIn:)``, with the same
@@ -278,7 +278,7 @@ public final class MockServerClient: @unchecked Sendable {
   public func clearFailures() { withLock { failures.removeAll() } }
 
   /// Makes `url` answer with `content` of content type `type` when a URL upload fetches it, as a
-  /// site would. The upload then stores that content and is typed by `type`: `image/png` is an
+  /// project would. The upload then stores that content and is typed by `type`: `image/png` is an
   /// image, `text/html` a website, which stores nothing. Serving a URL again replaces its content.
   public func serveUrl(_ url: String, content: Data, type: String) throws { try withLock { try fake.serveUrl(url, content, type) } }
 
@@ -361,9 +361,7 @@ public final class MockServerClient: @unchecked Sendable {
       ],
       "folders": ["list", "retrieve", "create", "update", "delete", "move"],
       "authors": ["list", "retrieve", "update", "delete", "listSignals", "export", "deleteAvatar", "updateProfile", "endSessions"],
-      "sites": [
-        "list", "create", "retrieve", "update", "delete", "listAssets", "listAuthors", "listUploaders", "createPickerToken", "importComments",
-      ],
+      "projects": ["getPlatformSettings", "updatePlatformSettings", "createPickerToken", "importComments"],
       "domains": ["list", "create", "retrieve", "update", "delete"],
       "commentThreads": ["list", "retrieve", "update"],
       "comments": ["list", "retrieve", "update"],

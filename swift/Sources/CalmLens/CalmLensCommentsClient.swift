@@ -1,13 +1,14 @@
 import Foundation
 
-/// A comment site's threads for a signed-in or signed-out reader, for apps: the same requests as the
-/// comments widget, without an Origin. The site must have native apps on. Readers sign in with a
-/// commenter token your server signs (`commenterTokens.sign`); when the site asks for its human
+/// A comment project's threads for a signed-in or signed-out reader, for apps: the same requests as the
+/// comments widget, without an Origin. The project must have native apps on. Readers sign in with a
+/// commenter token your server signs (`commenterTokens.sign`); when the project asks for its human
 /// check, posting runs ``HumanCheck``, gets a pass and posts again.
 public actor CalmLensCommentsClient {
   public static let countsMaxThreads = 50
 
-  public nonisolated let siteId: String
+  public nonisolated let namespace: String?
+  public nonisolated let projectId: String
   private let connection: Connection
   private let base: String
   private let humanCheck: (any HumanCheck)?
@@ -15,14 +16,15 @@ public actor CalmLensCommentsClient {
   public private(set) var session: String?
   private var humanPass: HumanPass?
 
-  public init(siteId: String, baseURL: String? = nil, session: String? = nil, humanCheck: (any HumanCheck)? = nil,
+  public init(projectId: String, namespace: String? = nil, baseURL: String? = nil, session: String? = nil, humanCheck: (any HumanCheck)? = nil,
     transport: (any CalmLensTransport)? = nil, liveTransport: (any CalmLensLiveTransport)? = nil, timeout: TimeInterval = 30,
     maxRetries: Int = 2, retryBaseDelay: TimeInterval = 0.5) throws
   {
-    if siteId.isEmpty { throw CalmLensError.config("siteId is required") }
-    self.siteId = siteId
+    if projectId.isEmpty { throw CalmLensError.config("projectId is required") }
+    self.projectId = projectId
+    self.namespace = namespace
     connection = try Connection(baseURL: baseURL, transport: transport, timeout: timeout, maxRetries: maxRetries, retryBaseDelay: retryBaseDelay)
-    base = "/comment-sites/" + (try CdnUrls.id(siteId))
+    base = "/comment-projects/" + (try CdnUrls.id(projectId))
     self.session = session
     self.humanCheck = humanCheck
     self.liveTransport = liveTransport ?? URLSessionLiveTransport()
@@ -43,8 +45,10 @@ public actor CalmLensCommentsClient {
     return value
   }
 
-  private static func query(_ params: [(String, String)]) -> String {
-    params.isEmpty ? "" : "?" + params.map { CdnUrls.encodeComponent($0.0) + "=" + CdnUrls.encodeComponent($0.1) }.joined(separator: "&")
+  private nonisolated func query(_ params: [(String, String)]) -> String {
+    var params = params
+    if let namespace { params.append(("namespace", namespace)) }
+    return params.isEmpty ? "" : "?" + params.map { CdnUrls.encodeComponent($0.0) + "=" + CdnUrls.encodeComponent($0.1) }.joined(separator: "&")
   }
 
   /// Signs a reader in with a commenter token (`clct_…`) your server signed for its signed-in user.
@@ -69,12 +73,12 @@ public actor CalmLensCommentsClient {
     if let sort { params.append(("sort", sort)) }
     if let cursor { params.append(("cursor", cursor)) }
     if let parentId { params.append(("parentId", parentId)) }
-    return try CommentPage(try await connection.json("GET", base + "/comments" + Self.query(params), headers: sessionHeaders, retryable: true))
+    return try CommentPage(try await connection.json("GET", base + "/comments" + query(params), headers: sessionHeaders, retryable: true))
   }
 
   /// A thread's live connection's WebSocket URL.
   public nonisolated func liveURL(thread: String) throws -> URL {
-    let http = connection.baseURL + base + "/live" + Self.query([("thread", try Self.requireText(thread, "thread"))])
+    let http = connection.baseURL + base + "/live" + query([("thread", try Self.requireText(thread, "thread"))])
     let socket = (http.hasPrefix("http://") ? "ws://" : "wss://") + http.drop { $0 != ":" }.dropFirst(3)
     guard let url = URL(string: socket) else { throw CalmLensError.argument("Invalid URL: \(socket)") }
     return url
@@ -105,6 +109,7 @@ public actor CalmLensCommentsClient {
   /// or `removed` when moderation refused it.
   public func post(thread: String, parentId: String? = nil, body: String, attachments: [AppUpload] = []) async throws -> Comment {
     var payload: [String: JSONValue] = ["thread": ["key": .string(try Self.requireText(thread, "thread"))]]
+    if let namespace { payload["thread"] = ["key": .string(thread), "namespace": .string(namespace)] }
     if let parentId { payload["parentId"] = .string(parentId) }
     payload["body"] = .string(try Self.requireText(body, "body"))
     let reader = session
@@ -175,7 +180,7 @@ public actor CalmLensCommentsClient {
     var counts = Dictionary(uniqueKeysWithValues: keys.map { ($0, 0) })
     for start in stride(from: 0, to: keys.count, by: Self.countsMaxThreads) {
       let batch = keys[start..<min(keys.count, start + Self.countsMaxThreads)]
-      let data = try await connection.json("GET", base + "/comment-counts" + Self.query(batch.map { ("thread", $0) }), retryable: true)
+      let data = try await connection.json("GET", base + "/comment-counts" + query(batch.map { ("thread", $0) }), retryable: true)
       for (key, value) in data.object("counts") ?? [:] { counts[key] = value.int ?? 0 }
     }
     return counts
