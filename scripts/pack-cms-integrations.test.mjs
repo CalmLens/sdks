@@ -1,5 +1,13 @@
 import assert from "node:assert/strict";
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  lstatSync,
+  mkdirSync,
+  mkdtempSync,
+  readlinkSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -7,6 +15,7 @@ import { fileURLToPath } from "node:url";
 import {
   cmsVersion,
   INTEGRATIONS,
+  linkLocalSdk,
   packedFiles,
   packIntegrations,
 } from "./pack-cms-integrations.mjs";
@@ -33,6 +42,20 @@ test("an integration on another version than the JavaScript SDK, or another tag,
       JSON.stringify({ name: "@calmlens/sanity", version: `${version}0` }),
     );
     assert.throws(() => cmsVersion(root), /sanity\/package\.json disagrees/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("linkLocalSdk replaces an integration's installed calmlens package with the local SDK", () => {
+  const root = manifests();
+  try {
+    const stale = join(root, "ghost", "node_modules", "calmlens");
+    mkdirSync(stale, { recursive: true });
+    writeFileSync(join(stale, "stale.txt"), "old");
+    linkLocalSdk(root, join(root, "ghost"));
+    assert.ok(lstatSync(stale).isSymbolicLink());
+    assert.equal(readlinkSync(stale), join(root, "javascript"));
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

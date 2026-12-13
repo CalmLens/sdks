@@ -1,14 +1,15 @@
 // Packs the CMS integrations (strapi/, ghost/, sanity/, contentful/) as npm package tarballs for
 // their `cms/v<version>` GitHub release. Each is released with the JavaScript SDK and takes its
 // version (version-sdks.mjs keeps them on it); a release tag, when passed, must be
-// `cms/v<that version>`. Each package is installed from its own lockfile, built and packed.
+// `cms/v<that version>`. Each package is installed from its own lockfile, linked against this
+// checkout's JavaScript SDK, built and packed.
 //
 //   node scripts/pack-cms-integrations.mjs <output directory> [cms/v<version>]
 //
 // Prints the tarballs' paths and, on GitHub Actions, writes `version` to the step's outputs.
 
 import { execFileSync } from "node:child_process";
-import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, readFileSync, rmSync, symlinkSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -38,15 +39,31 @@ export function packedFiles(directory) {
   return files.map((file) => file.path);
 }
 
+/** Replaces an integration's installed `calmlens` package with this checkout's JavaScript SDK. */
+export function linkLocalSdk(root, directory) {
+  const sdkLink = join(directory, "node_modules", "calmlens");
+  rmSync(sdkLink, { recursive: true, force: true });
+  symlinkSync(join(root, "javascript"), sdkLink, "dir");
+}
+
 /** Installs, builds and packs each integration into `outputDirectory`; returns the tarballs. */
 export function packIntegrations(root, outputDirectory, tag) {
   const version = cmsVersion(root);
   if (tag !== undefined && tag !== `${TAG_PREFIX}${version}`)
     throw new Error(`Tag ${tag} doesn't name the integrations' version ${version}`);
   mkdirSync(outputDirectory, { recursive: true });
+  execFileSync("bun", ["install", "--frozen-lockfile", "--ignore-scripts"], {
+    cwd: root,
+    stdio: "inherit",
+  });
+  execFileSync("bun", ["run", "--cwd", "javascript", "build"], {
+    cwd: root,
+    stdio: "inherit",
+  });
   const tarballs = INTEGRATIONS.map((name) => {
     const cwd = join(root, name);
     execFileSync("bun", ["install", "--frozen-lockfile"], { cwd, stdio: "inherit" });
+    linkLocalSdk(root, cwd);
     execFileSync("bun", ["run", "build"], { cwd, stdio: "inherit" });
     const [{ filename }] = JSON.parse(
       execFileSync(
