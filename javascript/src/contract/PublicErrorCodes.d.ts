@@ -164,9 +164,9 @@ export declare const PUBLIC_ERROR_CODES: {
   readonly BUNDLE_NOT_A_BUNDLE: RequestErrorCode;
   readonly BUNDLE_CLOSED: RequestErrorCode;
   readonly BUNDLE_NESTED: RequestErrorCode;
-  readonly BUNDLE_TOO_MANY_PARTS: RequestErrorCode;
+  readonly BUNDLE_TOO_MANY_SUB_ASSETS: RequestErrorCode;
   readonly BUNDLE_EMPTY: RequestErrorCode;
-  readonly BUNDLE_PART_FIELD_NOT_ALLOWED: RequestErrorCode;
+  readonly BUNDLE_SUB_ASSET_FIELD_NOT_ALLOWED: RequestErrorCode;
   readonly CONTEXT_CONTENT_NOT_RETAINED: RequestErrorCode;
   readonly APPEAL_ASSET_NOT_FOUND: RequestErrorCode;
   readonly APPEAL_PERMISSION_DENIED: RequestErrorCode;

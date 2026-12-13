@@ -110,7 +110,7 @@
       }
     },
     {
-      "name": "bundle the upload joins as a part",
+      "name": "bundle the upload joins as a sub-asset",
       "apiKey": "clsk_use_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHabcdef",
       "options": {
         "uploaderId": "upl_4Lk8Qw2Xm9Rt5Vb3Nc7P",

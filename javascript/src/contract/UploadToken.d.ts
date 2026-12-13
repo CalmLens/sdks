@@ -19,7 +19,7 @@ interface UploadTokenClaims {
    * ID in the tokens CalmLens signs for their picture (`k` is then `COMMENTER_UPLOAD_TOKEN_SIGNER`).
    */
   a?: string;
-  /** The open bundle the uploaded asset joins as a part, when the server named one. */
+  /** The open bundle the uploaded asset joins as a sub-asset, when the server named one. */
   p?: string;
 }
 /**

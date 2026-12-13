@@ -178,7 +178,7 @@ extension CalmLensServerClient.Assets {
       requestOptions: requestOptions)
   }
 
-  /// Close an open bundle to new parts and have it decided. CalmLens moderates each part as it arrives, except text: once the other parts are moderated, each text part is moderated with them as its context, so what the parts mean together counts. The bundle then gets one decision, taking each category's most concerning result among its parts, and records its decision events (its parts record none). Until then, the bundle and its parts are not delivered. Needs `assets:create` in the bundle's folder. Returns the bundle, still `pending`; read it, wait for its decision event, or poll until its `moderation.status` is set.
+  /// Close an open bundle to new sub-assets. CalmLens moderates each non-text upload as it arrives, then uses those results as context for text. The bundle uses the result with the highest policy score in each category and records one set of decision events. Delivery waits for the bundle decision. Requires `assets:create` in the bundle's folder. Returns the bundle with status `pending`. Wait for its decision event or poll `moderation.status`.
   /// `POST /assets/:assetId/complete`
   public func completeBundle(_ assetId: String, requestOptions: RequestOptions = .init()) async throws -> Asset {
     try await client.send(

@@ -373,7 +373,7 @@
     {
       "id": "assets.completeBundle",
       "kind": "method",
-      "description": "Close an open bundle to new parts and have it decided. CalmLens moderates each part as it arrives, except text: once the other parts are moderated, each text part is moderated with them as its context, so what the parts mean together counts. The bundle then gets one decision, taking each category's most concerning result among its parts, and records its decision events (its parts record none). Until then, the bundle and its parts are not delivered. Needs `assets:create` in the bundle's folder. Returns the bundle, still `pending`; read it, wait for its decision event, or poll until its `moderation.status` is set.",
+      "description": "Close an open bundle to new sub-assets. CalmLens moderates each non-text upload as it arrives, then uses those results as context for text. The bundle uses the result with the highest policy score in each category and records one set of decision events. Delivery waits for the bundle decision. Requires `assets:create` in the bundle's folder. Returns the bundle with status `pending`. Wait for its decision event or poll `moderation.status`.",
       "names": {
         "javascript": "assets.completeBundle",
         "python": "assets.complete_bundle",
@@ -1348,7 +1348,7 @@
     {
       "id": "assets.createBundle",
       "kind": "method",
-      "description": "Creates a bundle, uploads each of its parts with the bundle as their parentId and completes it, returning the completed bundle.",
+      "description": "Creates a bundle, uploads each of its sub-assets with the bundle as their parentId and completes it, returning the completed bundle.",
       "names": {
         "javascript": "assets.createBundle",
         "python": "assets.create_bundle",
@@ -3903,7 +3903,7 @@
       "kind": "bad-request"
     },
     {
-      "code": "bundle/too-many-parts",
+      "code": "bundle/too-many-sub-assets",
       "status": 409,
       "retryable": false,
       "local": false,
@@ -3917,7 +3917,7 @@
       "kind": "conflict"
     },
     {
-      "code": "bundle/part-field-not-allowed",
+      "code": "bundle/sub-asset-field-not-allowed",
       "status": 400,
       "retryable": false,
       "local": false,

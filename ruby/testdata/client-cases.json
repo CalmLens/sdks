@@ -3966,7 +3966,7 @@
       ]
     },
     {
-      "name": "createBundle creates the bundle, uploads each part into it and completes it",
+      "name": "createBundle creates the bundle, uploads each sub-asset into it and completes it",
       "area": "uploads",
       "responses": [
         {
@@ -4273,7 +4273,7 @@
             "name": "Post",
             "authorId": "user-7",
             "idempotencyKey": "post-1",
-            "parts": [
+            "subAssets": [
               {
                 "name": "caption.txt",
                 "content": {
@@ -4476,7 +4476,7 @@
       ]
     },
     {
-      "name": "createBundle stops at a part the API refuses, without completing the bundle",
+      "name": "createBundle stops at a sub-asset the API refuses, without completing the bundle",
       "area": "uploads",
       "responses": [
         {
@@ -4557,7 +4557,7 @@
           "status": 409,
           "body": {
             "code": "bundle/closed",
-            "message": "The bundle is no longer open: it was completed, or it expired because it wasn't completed in time. `details.status` says which. Create a new bundle for these parts.",
+            "message": "The bundle is no longer open: it was completed, or it expired because it wasn't completed in time. `details.status` says which. Create a new bundle for these sub-assets.",
             "requestId": "req-1",
             "details": {
               "status": "expired"
@@ -4574,7 +4574,7 @@
           "operation": "assets.createBundle",
           "args": {
             "name": "Post",
-            "parts": [
+            "subAssets": [
               {
                 "name": "caption.txt",
                 "content": {

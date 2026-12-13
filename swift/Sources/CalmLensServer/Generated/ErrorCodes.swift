@@ -89,9 +89,9 @@ public enum ErrorCodes {
   /// HTTP 409.
   public static let bundleNotABundle = "bundle/not-a-bundle"
   /// HTTP 400.
-  public static let bundlePartFieldNotAllowed = "bundle/part-field-not-allowed"
+  public static let bundleSubAssetFieldNotAllowed = "bundle/sub-asset-field-not-allowed"
   /// HTTP 409.
-  public static let bundleTooManyParts = "bundle/too-many-parts"
+  public static let bundleTooManySubAssets = "bundle/too-many-sub-assets"
   /// HTTP 403.
   public static let commentAttachmentsDisabled = "comment-attachments/disabled"
   /// HTTP 404.
@@ -396,8 +396,8 @@ public enum ErrorCodes {
     "bundle/empty": 409,
     "bundle/nested": 400,
     "bundle/not-a-bundle": 409,
-    "bundle/part-field-not-allowed": 400,
-    "bundle/too-many-parts": 409,
+    "bundle/sub-asset-field-not-allowed": 400,
+    "bundle/too-many-sub-assets": 409,
     "comment-attachments/disabled": 403,
     "comment-attachments/not-found": 404,
     "comment-attachments/too-many": 409,

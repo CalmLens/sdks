@@ -587,12 +587,12 @@ const PUBLIC_ERROR_CODES = {
 	}),
 	ASSET_CHILD_NOT_DELETABLE: new ErrorCode({
 		id: "asset/child-not-deletable",
-		defaultMessage: "This asset is a part of another asset (its `parentId`): a bundle's part, or content CalmLens extracted from an upload. It can't be deleted on its own. Delete its parent instead, which deletes it too.",
+		defaultMessage: "This is a sub-asset of the bundle or upload named by `parentId`. It can't be deleted on its own. Delete its parent instead, which deletes it too.",
 		status: 409
 	}),
 	ASSET_CHILD_NOT_MOVABLE: new ErrorCode({
 		id: "asset/child-not-movable",
-		defaultMessage: "This asset is a part of another asset (its `parentId`): a bundle's part, or content CalmLens extracted from an upload. It always stays in its parent's folder. Move its parent instead, which moves it too.",
+		defaultMessage: "This is a sub-asset of the bundle or upload named by `parentId`. It always stays in its parent's folder. Move its parent instead, which moves it too.",
 		status: 409
 	}),
 	ASSET_REVIEW_CHANGED: new ErrorCode({
@@ -1092,32 +1092,32 @@ const PUBLIC_ERROR_CODES = {
 	}),
 	BUNDLE_NOT_A_BUNDLE: new ErrorCode({
 		id: "bundle/not-a-bundle",
-		defaultMessage: "The `parentId` names an asset that isn't a bundle. Only bundles (`type: bundle`) take parts.",
+		defaultMessage: "The `parentId` names an asset that isn't a bundle. Only bundles (`type: bundle`) take sub-assets.",
 		status: 409
 	}),
 	BUNDLE_CLOSED: new ErrorCode({
 		id: "bundle/closed",
-		defaultMessage: "The bundle is no longer open: it was completed, or it expired because it wasn't completed in time. `details.status` says which. Create a new bundle for these parts.",
+		defaultMessage: "The bundle is no longer open: it was completed, or it expired because it wasn't completed in time. `details.status` says which. Create a new bundle for these sub-assets.",
 		status: 409
 	}),
 	BUNDLE_NESTED: new ErrorCode({
 		id: "bundle/nested",
-		defaultMessage: "A bundle can't be a part of another bundle. Upload its parts to the one bundle.",
+		defaultMessage: "A bundle can't contain another bundle. Upload all the sub-assets to one bundle.",
 		status: 400
 	}),
-	BUNDLE_TOO_MANY_PARTS: new ErrorCode({
-		id: "bundle/too-many-parts",
-		defaultMessage: "The bundle already has the most parts a bundle takes (`details.limit`). Complete it, or split the content into several bundles.",
+	BUNDLE_TOO_MANY_SUB_ASSETS: new ErrorCode({
+		id: "bundle/too-many-sub-assets",
+		defaultMessage: "The bundle has reached its sub-asset limit (`details.limit`). Complete it, or split the content into several bundles.",
 		status: 409
 	}),
 	BUNDLE_EMPTY: new ErrorCode({
 		id: "bundle/empty",
-		defaultMessage: "The bundle has no parts. Upload at least one part with its `parentId` before completing it.",
+		defaultMessage: "The bundle has no sub-assets. Upload at least one sub-asset with its `parentId` before completing it.",
 		status: 409
 	}),
-	BUNDLE_PART_FIELD_NOT_ALLOWED: new ErrorCode({
-		id: "bundle/part-field-not-allowed",
-		defaultMessage: "A bundle's part can't have this field (`details.field`): a part is reached through its bundle, and takes the bundle's folder and visibility. Set it on the bundle instead.",
+	BUNDLE_SUB_ASSET_FIELD_NOT_ALLOWED: new ErrorCode({
+		id: "bundle/sub-asset-field-not-allowed",
+		defaultMessage: "A sub-asset can't set the field named in `details.field`. Set it on the bundle instead.",
 		status: 400
 	}),
 	CONTEXT_CONTENT_NOT_RETAINED: new ErrorCode({

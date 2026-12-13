@@ -1996,7 +1996,7 @@
       },
       "body": {
         "code": "asset/child-not-deletable",
-        "message": "This asset is a part of another asset (its `parentId`): a bundle's part, or content CalmLens extracted from an upload. It can't be deleted on its own. Delete its parent instead, which deletes it too.",
+        "message": "This is a sub-asset of the bundle or upload named by `parentId`. It can't be deleted on its own. Delete its parent instead, which deletes it too.",
         "requestId": "req-asset-child-not-deletable",
         "details": {
           "reason": "asset_child_not_deletable"
@@ -2029,7 +2029,7 @@
       },
       "body": {
         "code": "asset/child-not-movable",
-        "message": "This asset is a part of another asset (its `parentId`): a bundle's part, or content CalmLens extracted from an upload. It always stays in its parent's folder. Move its parent instead, which moves it too.",
+        "message": "This is a sub-asset of the bundle or upload named by `parentId`. It always stays in its parent's folder. Move its parent instead, which moves it too.",
         "requestId": "req-asset-child-not-movable",
         "details": {
           "reason": "asset_child_not_movable"
@@ -5333,7 +5333,7 @@
       },
       "body": {
         "code": "bundle/not-a-bundle",
-        "message": "The `parentId` names an asset that isn't a bundle. Only bundles (`type: bundle`) take parts.",
+        "message": "The `parentId` names an asset that isn't a bundle. Only bundles (`type: bundle`) take sub-assets.",
         "requestId": "req-bundle-not-a-bundle",
         "details": {
           "reason": "bundle_not_a_bundle"
@@ -5366,7 +5366,7 @@
       },
       "body": {
         "code": "bundle/closed",
-        "message": "The bundle is no longer open: it was completed, or it expired because it wasn't completed in time. `details.status` says which. Create a new bundle for these parts.",
+        "message": "The bundle is no longer open: it was completed, or it expired because it wasn't completed in time. `details.status` says which. Create a new bundle for these sub-assets.",
         "requestId": "req-bundle-closed",
         "details": {
           "reason": "bundle_closed"
@@ -5399,7 +5399,7 @@
       },
       "body": {
         "code": "bundle/nested",
-        "message": "A bundle can't be a part of another bundle. Upload its parts to the one bundle.",
+        "message": "A bundle can't contain another bundle. Upload all the sub-assets to one bundle.",
         "requestId": "req-bundle-nested",
         "details": {
           "reason": "bundle_nested"
@@ -5417,7 +5417,7 @@
     }
   },
   {
-    "code": "bundle/too-many-parts",
+    "code": "bundle/too-many-sub-assets",
     "status": 409,
     "kind": "conflict",
     "operation": "assets.retrieve",
@@ -5428,24 +5428,24 @@
       "status": 409,
       "headers": {
         "content-type": "application/json",
-        "x-request-id": "req-bundle-too-many-parts"
+        "x-request-id": "req-bundle-too-many-sub-assets"
       },
       "body": {
-        "code": "bundle/too-many-parts",
-        "message": "The bundle already has the most parts a bundle takes (`details.limit`). Complete it, or split the content into several bundles.",
-        "requestId": "req-bundle-too-many-parts",
+        "code": "bundle/too-many-sub-assets",
+        "message": "The bundle has reached its sub-asset limit (`details.limit`). Complete it, or split the content into several bundles.",
+        "requestId": "req-bundle-too-many-sub-assets",
         "details": {
-          "reason": "bundle_too_many_parts"
+          "reason": "bundle_too_many_sub_assets"
         }
       }
     },
     "expected": {
-      "code": "bundle/too-many-parts",
+      "code": "bundle/too-many-sub-assets",
       "status": 409,
-      "requestId": "req-bundle-too-many-parts",
+      "requestId": "req-bundle-too-many-sub-assets",
       "retryAfter": null,
       "details": {
-        "reason": "bundle_too_many_parts"
+        "reason": "bundle_too_many_sub_assets"
       }
     }
   },
@@ -5465,7 +5465,7 @@
       },
       "body": {
         "code": "bundle/empty",
-        "message": "The bundle has no parts. Upload at least one part with its `parentId` before completing it.",
+        "message": "The bundle has no sub-assets. Upload at least one sub-asset with its `parentId` before completing it.",
         "requestId": "req-bundle-empty",
         "details": {
           "reason": "bundle_empty"
@@ -5483,7 +5483,7 @@
     }
   },
   {
-    "code": "bundle/part-field-not-allowed",
+    "code": "bundle/sub-asset-field-not-allowed",
     "status": 400,
     "kind": "bad-request",
     "operation": "assets.retrieve",
@@ -5494,24 +5494,24 @@
       "status": 400,
       "headers": {
         "content-type": "application/json",
-        "x-request-id": "req-bundle-part-field-not-allowed"
+        "x-request-id": "req-bundle-sub-asset-field-not-allowed"
       },
       "body": {
-        "code": "bundle/part-field-not-allowed",
-        "message": "A bundle's part can't have this field (`details.field`): a part is reached through its bundle, and takes the bundle's folder and visibility. Set it on the bundle instead.",
-        "requestId": "req-bundle-part-field-not-allowed",
+        "code": "bundle/sub-asset-field-not-allowed",
+        "message": "A sub-asset can't set the field named in `details.field`. Set it on the bundle instead.",
+        "requestId": "req-bundle-sub-asset-field-not-allowed",
         "details": {
-          "reason": "bundle_part_field_not_allowed"
+          "reason": "bundle_sub_asset_field_not_allowed"
         }
       }
     },
     "expected": {
-      "code": "bundle/part-field-not-allowed",
+      "code": "bundle/sub-asset-field-not-allowed",
       "status": 400,
-      "requestId": "req-bundle-part-field-not-allowed",
+      "requestId": "req-bundle-sub-asset-field-not-allowed",
       "retryAfter": null,
       "details": {
-        "reason": "bundle_part_field_not_allowed"
+        "reason": "bundle_sub_asset_field_not_allowed"
       }
     }
   },

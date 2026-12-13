@@ -407,12 +407,12 @@ const ASSET_TYPE_SCHEMA = /* @__PURE__ */ lazySchema(() => zod.enum([
 	"bundle"
 ]));
 /**
-* How long a bundle stays open for parts after it is created. One not completed by then expires:
-* its parts are deleted and it fails with `bundle-expired`.
+* How long a bundle stays open for sub-assets after it is created. One not completed by then expires:
+* its sub-assets are deleted and it fails with `bundle-expired`.
 */
 const BUNDLE_OPEN_MS = 36e5;
-/** The most parts one bundle takes. */
-const MAX_BUNDLE_PARTS = 20;
+/** The most sub-assets one bundle takes. */
+const MAX_BUNDLE_SUB_ASSETS = 20;
 /** Spreadsheets: their sheets' text and embedded images are moderated, without page renders. */
 const SPREADSHEET_MIME_TYPES = [
 	"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -428,4 +428,4 @@ const PRESENTATION_MIME_TYPES = [
 	"application/vnd.oasis.opendocument.presentation"
 ];
 [...SPREADSHEET_MIME_TYPES, ...PRESENTATION_MIME_TYPES];
-export { ASSET_MODERATION_DECISION_SCHEMA as _, BUNDLE_OPEN_MS as a, HUMAN_REVIEW_SAMPLED_OUTCOME_SCHEMA as c, AUTHOR_SIGNAL_OUTCOMES as d, AUTHOR_STATUS_SCHEMA as f, HASH_LIST_ACTION_SCHEMA as g, LINK_SAFETY_VERDICT_SCHEMA as h, ASSET_TYPE_SCHEMA as i, HUMAN_REVIEW_UNCERTAIN_CATEGORIES_SCHEMA as l, LINK_SAFETY_VERDICT_LABELS as m, ASSET_FAILURE_REASON_SCHEMA as n, MAX_BUNDLE_PARTS as o, MODERATION_AUTHOR_ID_SCHEMA as p, ASSET_MODERATION_STATUS_SCHEMA as r, HUMAN_REVIEW_REASON_SCHEMA as s, ASSET_CLASSIFICATION_STATUS_SCHEMA as t, AUTHOR_SIGNAL_KIND_SCHEMA as u, ACTOR_SCHEMA as v };
+export { ASSET_MODERATION_DECISION_SCHEMA as _, BUNDLE_OPEN_MS as a, HUMAN_REVIEW_SAMPLED_OUTCOME_SCHEMA as c, AUTHOR_SIGNAL_OUTCOMES as d, AUTHOR_STATUS_SCHEMA as f, HASH_LIST_ACTION_SCHEMA as g, LINK_SAFETY_VERDICT_SCHEMA as h, ASSET_TYPE_SCHEMA as i, HUMAN_REVIEW_UNCERTAIN_CATEGORIES_SCHEMA as l, LINK_SAFETY_VERDICT_LABELS as m, ASSET_FAILURE_REASON_SCHEMA as n, MAX_BUNDLE_SUB_ASSETS as o, MODERATION_AUTHOR_ID_SCHEMA as p, ASSET_MODERATION_STATUS_SCHEMA as r, HUMAN_REVIEW_REASON_SCHEMA as s, ASSET_CLASSIFICATION_STATUS_SCHEMA as t, AUTHOR_SIGNAL_KIND_SCHEMA as u, ACTOR_SCHEMA as v };

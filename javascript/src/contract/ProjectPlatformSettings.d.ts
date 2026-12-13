@@ -1,4 +1,4 @@
-import { v as CommentSettings } from "./Comments-zPXQIn8P.js";
+import { v as CommentSettings } from "./Comments-GofkDhl4.js";
 import * as zod from "zod";
 export declare const PROJECT_ORIGINS_MAX = 20;
 declare const PROJECT_PLATFORM_SETTINGS_SCHEMA: zod.ZodObject<{

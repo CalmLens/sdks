@@ -9337,7 +9337,7 @@
       ]
     },
     {
-      "name": "a bundle takes parts until it is completed, which needs a part and closes it",
+      "name": "a bundle takes sub-assets until it is completed, which needs a sub-asset and closes it",
       "mock": {},
       "steps": [
         {
@@ -9418,7 +9418,7 @@
           },
           "expect": {
             "error": {
-              "code": "bundle/part-field-not-allowed",
+              "code": "bundle/sub-asset-field-not-allowed",
               "status": 400,
               "details": {
                 "field": "externalId"
@@ -9442,7 +9442,7 @@
           },
           "expect": {
             "error": {
-              "code": "bundle/part-field-not-allowed",
+              "code": "bundle/sub-asset-field-not-allowed",
               "status": 400,
               "details": {
                 "field": "visibility"
@@ -9653,7 +9653,7 @@
       ]
     },
     {
-      "name": "a bundle takes at most 20 parts",
+      "name": "a bundle takes at most 20 sub-assets",
       "mock": {},
       "steps": [
         {
@@ -9703,7 +9703,7 @@
           },
           "expect": {
             "error": {
-              "code": "bundle/too-many-parts",
+              "code": "bundle/too-many-sub-assets",
               "status": 409,
               "details": {
                 "limit": 20
@@ -9715,7 +9715,7 @@
       ]
     },
     {
-      "name": "createBundle uploads its parts into a new bundle and completes it",
+      "name": "createBundle uploads its sub-assets into a new bundle and completes it",
       "mock": {},
       "steps": [
         {
@@ -9723,7 +9723,7 @@
           "args": {
             "name": "Post",
             "visibility": "public",
-            "parts": [
+            "subAssets": [
               {
                 "name": "caption.txt",
                 "content": {

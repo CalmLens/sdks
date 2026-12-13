@@ -51,12 +51,12 @@ declare const ASSET_TYPE_SCHEMA: zod.ZodEnum<{
 }>;
 type AssetType = zod.infer<typeof ASSET_TYPE_SCHEMA>;
 /**
- * How long a bundle stays open for parts after it is created. One not completed by then expires:
- * its parts are deleted and it fails with `bundle-expired`.
+ * How long a bundle stays open for sub-assets after it is created. One not completed by then expires:
+ * its sub-assets are deleted and it fails with `bundle-expired`.
  */
 declare const BUNDLE_OPEN_MS: number;
-/** The most parts one bundle takes. */
-declare const MAX_BUNDLE_PARTS = 20;
+/** The most sub-assets one bundle takes. */
+declare const MAX_BUNDLE_SUB_ASSETS = 20;
 declare const ASSET_VISIBILITY_SCHEMA: zod.ZodEnum<{
   private: "private";
   public: "public";
@@ -17750,4 +17750,4 @@ declare const ASSET_SCHEMA: zod.ZodObject<{
   sequence: zod.ZodNumber;
 }, zod.core.$strip>;
 type Asset = zod.infer<typeof ASSET_SCHEMA>;
-export { MetadataItem as C, MAX_BUNDLE_PARTS as S, AssetUpload as _, AssetContentRemovalReason as a, ExtractedText as b, AssetHlsRendition as c, AssetPreview as d, AssetRendered as f, AssetType as g, AssetSafetyHoldReason as h, AssetContent as i, AssetModeration as l, AssetSafetyHold as m, AssetClassification as n, AssetContentStatus as o, AssetRenderedKind as p, AssetClassificationStatus as r, AssetHls as s, Asset as t, AssetModerationStatus as u, AssetVisibility as v, ProcessingOptions as w, FileMetadata as x, BUNDLE_OPEN_MS as y };
+export { MetadataItem as C, MAX_BUNDLE_SUB_ASSETS as S, AssetUpload as _, AssetContentRemovalReason as a, ExtractedText as b, AssetHlsRendition as c, AssetPreview as d, AssetRendered as f, AssetType as g, AssetSafetyHoldReason as h, AssetContent as i, AssetModeration as l, AssetSafetyHold as m, AssetClassification as n, AssetContentStatus as o, AssetRenderedKind as p, AssetClassificationStatus as r, AssetHls as s, Asset as t, AssetModerationStatus as u, AssetVisibility as v, ProcessingOptions as w, FileMetadata as x, BUNDLE_OPEN_MS as y };

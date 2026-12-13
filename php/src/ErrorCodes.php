@@ -176,9 +176,9 @@ final class ErrorCodes
     public const BUNDLE_NOT_A_BUNDLE = 'bundle/not-a-bundle';
     public const BUNDLE_CLOSED = 'bundle/closed';
     public const BUNDLE_NESTED = 'bundle/nested';
-    public const BUNDLE_TOO_MANY_PARTS = 'bundle/too-many-parts';
+    public const BUNDLE_TOO_MANY_SUB_ASSETS = 'bundle/too-many-sub-assets';
     public const BUNDLE_EMPTY = 'bundle/empty';
-    public const BUNDLE_PART_FIELD_NOT_ALLOWED = 'bundle/part-field-not-allowed';
+    public const BUNDLE_SUB_ASSET_FIELD_NOT_ALLOWED = 'bundle/sub-asset-field-not-allowed';
     public const CONTEXT_CONTENT_NOT_RETAINED = 'context/content-not-retained';
     public const APPEAL_ASSET_NOT_FOUND = 'appeal/asset-not-found';
     public const APPEAL_PERMISSION_DENIED = 'appeal/permission-denied';
@@ -353,9 +353,9 @@ final class ErrorCodes
         'bundle/not-a-bundle' => 409,
         'bundle/closed' => 409,
         'bundle/nested' => 400,
-        'bundle/too-many-parts' => 409,
+        'bundle/too-many-sub-assets' => 409,
         'bundle/empty' => 409,
-        'bundle/part-field-not-allowed' => 400,
+        'bundle/sub-asset-field-not-allowed' => 400,
         'context/content-not-retained' => 400,
         'appeal/asset-not-found' => 404,
         'appeal/permission-denied' => 403,

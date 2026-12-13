@@ -1,1 +1,1 @@
-export { a as BUNDLE_OPEN_MS, o as MAX_BUNDLE_PARTS } from "./Asset-PquOfRB6.js";
+export { a as BUNDLE_OPEN_MS, o as MAX_BUNDLE_SUB_ASSETS } from "./Asset-Cj5OolDL.js";

@@ -1,4 +1,4 @@
-import { k as WidgetComment } from "./Comments-zPXQIn8P.js";
+import { k as WidgetComment } from "./Comments-GofkDhl4.js";
 /** The header the email sign-in's Turnstile token travels in. */
 export declare const COMMENT_WIDGET_TURNSTILE_HEADER = "x-turnstile-token";
 export declare const commentWidgetPaths: (projectId: string) => {
