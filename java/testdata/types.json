@@ -7585,15 +7585,15 @@
                   "author.signal-detected",
                   "author.profile-changed",
                   "author.deleted",
-                  "comment.posted",
-                  "comment.published",
-                  "comment.deleted",
-                  "comment.removed",
-                  "comment.restored",
-                  "comment.featured",
-                  "comment-thread.closed",
-                  "comment-thread.reopened",
-                  "comment.import-completed",
+                  "post.created",
+                  "post.published",
+                  "post.deleted",
+                  "post.removed",
+                  "post.restored",
+                  "post.featured",
+                  "thread.closed",
+                  "thread.reopened",
+                  "discussion.import-completed",
                   "project.member-joined",
                   "project.member-removed",
                   "project.member-left",
@@ -13303,7 +13303,7 @@
                     },
                     "type": {
                       "type": "string",
-                      "const": "comment.posted"
+                      "const": "post.created"
                     },
                     "severity": {
                       "type": "string",
@@ -13400,7 +13400,7 @@
                             "properties": {
                               "key": {
                                 "type": "string",
-                                "const": "comment-id"
+                                "const": "post-id"
                               },
                               "value": {
                                 "type": "string"
@@ -13470,7 +13470,7 @@
                             "properties": {
                               "key": {
                                 "type": "string",
-                                "const": "comment-count"
+                                "const": "post-count"
                               },
                               "value": {
                                 "type": "integer"
@@ -13581,7 +13581,7 @@
                     },
                     "type": {
                       "type": "string",
-                      "const": "comment.published"
+                      "const": "post.published"
                     },
                     "severity": {
                       "type": "string",
@@ -13678,7 +13678,7 @@
                             "properties": {
                               "key": {
                                 "type": "string",
-                                "const": "comment-id"
+                                "const": "post-id"
                               },
                               "value": {
                                 "type": "string"
@@ -13721,7 +13721,7 @@
                             "properties": {
                               "key": {
                                 "type": "string",
-                                "const": "comment-count"
+                                "const": "post-count"
                               },
                               "value": {
                                 "type": "integer"
@@ -13832,7 +13832,7 @@
                     },
                     "type": {
                       "type": "string",
-                      "const": "comment.deleted"
+                      "const": "post.deleted"
                     },
                     "severity": {
                       "type": "string",
@@ -13929,7 +13929,7 @@
                             "properties": {
                               "key": {
                                 "type": "string",
-                                "const": "comment-id"
+                                "const": "post-id"
                               },
                               "value": {
                                 "type": "string"
@@ -13969,7 +13969,7 @@
                             "properties": {
                               "key": {
                                 "type": "string",
-                                "const": "comment-count"
+                                "const": "post-count"
                               },
                               "value": {
                                 "type": "integer"
@@ -14060,7 +14060,7 @@
                     },
                     "type": {
                       "type": "string",
-                      "const": "comment.removed"
+                      "const": "post.removed"
                     },
                     "severity": {
                       "type": "string",
@@ -14157,7 +14157,7 @@
                             "properties": {
                               "key": {
                                 "type": "string",
-                                "const": "comment-id"
+                                "const": "post-id"
                               },
                               "value": {
                                 "type": "string"
@@ -14221,7 +14221,7 @@
                             "properties": {
                               "key": {
                                 "type": "string",
-                                "const": "comment-count"
+                                "const": "post-count"
                               },
                               "value": {
                                 "type": "integer"
@@ -14312,7 +14312,7 @@
                     },
                     "type": {
                       "type": "string",
-                      "const": "comment.restored"
+                      "const": "post.restored"
                     },
                     "severity": {
                       "type": "string",
@@ -14409,7 +14409,7 @@
                             "properties": {
                               "key": {
                                 "type": "string",
-                                "const": "comment-id"
+                                "const": "post-id"
                               },
                               "value": {
                                 "type": "string"
@@ -14452,7 +14452,7 @@
                             "properties": {
                               "key": {
                                 "type": "string",
-                                "const": "comment-count"
+                                "const": "post-count"
                               },
                               "value": {
                                 "type": "integer"
@@ -14543,7 +14543,7 @@
                     },
                     "type": {
                       "type": "string",
-                      "const": "comment.featured"
+                      "const": "post.featured"
                     },
                     "severity": {
                       "type": "string",
@@ -14640,7 +14640,7 @@
                             "properties": {
                               "key": {
                                 "type": "string",
-                                "const": "comment-id"
+                                "const": "post-id"
                               },
                               "value": {
                                 "type": "string"
@@ -14751,7 +14751,7 @@
                     },
                     "type": {
                       "type": "string",
-                      "const": "comment-thread.closed"
+                      "const": "thread.closed"
                     },
                     "severity": {
                       "type": "string",
@@ -14919,7 +14919,7 @@
                     },
                     "type": {
                       "type": "string",
-                      "const": "comment-thread.reopened"
+                      "const": "thread.reopened"
                     },
                     "severity": {
                       "type": "string",
@@ -15087,7 +15087,7 @@
                     },
                     "type": {
                       "type": "string",
-                      "const": "comment.import-completed"
+                      "const": "discussion.import-completed"
                     },
                     "severity": {
                       "type": "string",
@@ -17681,15 +17681,15 @@
                 "author.signal-detected",
                 "author.profile-changed",
                 "author.deleted",
-                "comment.posted",
-                "comment.published",
-                "comment.deleted",
-                "comment.removed",
-                "comment.restored",
-                "comment.featured",
-                "comment-thread.closed",
-                "comment-thread.reopened",
-                "comment.import-completed",
+                "post.created",
+                "post.published",
+                "post.deleted",
+                "post.removed",
+                "post.restored",
+                "post.featured",
+                "thread.closed",
+                "thread.reopened",
+                "discussion.import-completed",
                 "project.member-joined",
                 "project.member-removed",
                 "project.member-left",
@@ -17753,12 +17753,6 @@
                 "suspended",
                 "banned"
               ]
-            }
-          },
-          "externalId": {
-            "location": "query",
-            "schema": {
-              "type": "string"
             }
           },
           "email": {
@@ -18051,7 +18045,7 @@
           "author": {
             "$ref": "#/definitions/shared.61"
           },
-          "comments": {
+          "posts": {
             "type": "array",
             "items": {
               "type": "object",
@@ -18134,7 +18128,7 @@
             "items": {
               "type": "object",
               "properties": {
-                "commentId": {
+                "postId": {
                   "type": "string"
                 },
                 "createdAt": {
@@ -18142,7 +18136,7 @@
                 }
               },
               "required": [
-                "commentId",
+                "postId",
                 "createdAt"
               ],
               "additionalProperties": false
@@ -18151,7 +18145,7 @@
         },
         "required": [
           "author",
-          "comments",
+          "posts",
           "likes"
         ],
         "additionalProperties": false
@@ -18331,7 +18325,7 @@
               "type": "boolean"
             }
           },
-          "comments": {
+          "discussions": {
             "location": "body",
             "schema": {
               "type": "object",
@@ -18359,11 +18353,11 @@
                   "type": "string",
                   "enum": [
                     "off",
-                    "new-commenters",
+                    "new-authors",
                     "all"
                   ]
                 },
-                "newCommenterComments": {
+                "newAuthorPosts": {
                   "type": "integer"
                 },
                 "sort": {
@@ -18515,17 +18509,17 @@
       }
     },
     {
-      "id": "commentThreads.list",
+      "id": "threads.list",
       "method": "GET",
       "names": {
-        "javascript": "commentThreads.list",
-        "python": "comment_threads.list",
-        "go": "CommentThreads.List",
-        "rust": "comment_threads().list",
-        "java": "commentThreads().list",
-        "ruby": "comment_threads.list",
-        "php": "commentThreads->list",
-        "swift": "commentThreads.list"
+        "javascript": "threads.list",
+        "python": "threads.list",
+        "go": "Threads.List",
+        "rust": "threads().list",
+        "java": "threads().list",
+        "ruby": "threads.list",
+        "php": "threads->list",
+        "swift": "threads.list"
       },
       "options": {
         "properties": {
@@ -18595,17 +18589,17 @@
       }
     },
     {
-      "id": "commentThreads.retrieve",
+      "id": "threads.retrieve",
       "method": "GET",
       "names": {
-        "javascript": "commentThreads.retrieve",
-        "python": "comment_threads.retrieve",
-        "go": "CommentThreads.Retrieve",
-        "rust": "comment_threads().retrieve",
-        "java": "commentThreads().retrieve",
-        "ruby": "comment_threads.retrieve",
-        "php": "commentThreads->retrieve",
-        "swift": "commentThreads.retrieve"
+        "javascript": "threads.retrieve",
+        "python": "threads.retrieve",
+        "go": "Threads.Retrieve",
+        "rust": "threads().retrieve",
+        "java": "threads().retrieve",
+        "ruby": "threads.retrieve",
+        "php": "threads->retrieve",
+        "swift": "threads.retrieve"
       },
       "options": {
         "properties": {
@@ -18626,17 +18620,17 @@
       }
     },
     {
-      "id": "commentThreads.update",
+      "id": "threads.update",
       "method": "PATCH",
       "names": {
-        "javascript": "commentThreads.update",
-        "python": "comment_threads.update",
-        "go": "CommentThreads.Update",
-        "rust": "comment_threads().update",
-        "java": "commentThreads().update",
-        "ruby": "comment_threads.update",
-        "php": "commentThreads->update",
-        "swift": "commentThreads.update"
+        "javascript": "threads.update",
+        "python": "threads.update",
+        "go": "Threads.Update",
+        "rust": "threads().update",
+        "java": "threads().update",
+        "ruby": "threads.update",
+        "php": "threads->update",
+        "swift": "threads.update"
       },
       "options": {
         "properties": {
@@ -18664,7 +18658,7 @@
                   "type": "string",
                   "enum": [
                     "off",
-                    "new-commenters",
+                    "new-authors",
                     "all"
                   ]
                 },
@@ -18711,17 +18705,17 @@
       }
     },
     {
-      "id": "comments.list",
+      "id": "posts.list",
       "method": "GET",
       "names": {
-        "javascript": "comments.list",
-        "python": "comments.list",
-        "go": "Comments.List",
-        "rust": "comments().list",
-        "java": "comments().list",
-        "ruby": "comments.list",
-        "php": "comments->list",
-        "swift": "comments.list"
+        "javascript": "posts.list",
+        "python": "posts.list",
+        "go": "Posts.List",
+        "rust": "posts().list",
+        "java": "posts().list",
+        "ruby": "posts.list",
+        "php": "posts->list",
+        "swift": "posts.list"
       },
       "options": {
         "properties": {
@@ -18794,21 +18788,21 @@
       }
     },
     {
-      "id": "comments.retrieve",
+      "id": "posts.retrieve",
       "method": "GET",
       "names": {
-        "javascript": "comments.retrieve",
-        "python": "comments.retrieve",
-        "go": "Comments.Retrieve",
-        "rust": "comments().retrieve",
-        "java": "comments().retrieve",
-        "ruby": "comments.retrieve",
-        "php": "comments->retrieve",
-        "swift": "comments.retrieve"
+        "javascript": "posts.retrieve",
+        "python": "posts.retrieve",
+        "go": "Posts.Retrieve",
+        "rust": "posts().retrieve",
+        "java": "posts().retrieve",
+        "ruby": "posts.retrieve",
+        "php": "posts->retrieve",
+        "swift": "posts.retrieve"
       },
       "options": {
         "properties": {
-          "commentId": {
+          "postId": {
             "location": "params",
             "schema": {
               "type": "string"
@@ -18816,7 +18810,7 @@
           }
         },
         "required": [
-          "commentId"
+          "postId"
         ],
         "clientOptions": []
       },
@@ -18825,21 +18819,21 @@
       }
     },
     {
-      "id": "comments.update",
+      "id": "posts.update",
       "method": "PATCH",
       "names": {
-        "javascript": "comments.update",
-        "python": "comments.update",
-        "go": "Comments.Update",
-        "rust": "comments().update",
-        "java": "comments().update",
-        "ruby": "comments.update",
-        "php": "comments->update",
-        "swift": "comments.update"
+        "javascript": "posts.update",
+        "python": "posts.update",
+        "go": "Posts.Update",
+        "rust": "posts().update",
+        "java": "posts().update",
+        "ruby": "posts.update",
+        "php": "posts->update",
+        "swift": "posts.update"
       },
       "options": {
         "properties": {
-          "commentId": {
+          "postId": {
             "location": "params",
             "schema": {
               "type": "string"
@@ -18863,7 +18857,7 @@
           }
         },
         "required": [
-          "commentId"
+          "postId"
         ],
         "clientOptions": []
       },
@@ -18872,21 +18866,21 @@
       }
     },
     {
-      "id": "projects.importComments",
+      "id": "projects.importDiscussions",
       "method": "POST",
       "names": {
-        "javascript": "projects.importComments",
-        "python": "projects.import_comments",
-        "go": "Projects.ImportComments",
-        "rust": "projects().import_comments",
-        "java": "projects().importComments",
-        "ruby": "projects.import_comments",
-        "php": "projects->importComments",
-        "swift": "projects.importComments"
+        "javascript": "projects.importDiscussions",
+        "python": "projects.import_discussions",
+        "go": "Projects.ImportDiscussions",
+        "rust": "projects().import_discussions",
+        "java": "projects().importDiscussions",
+        "ruby": "projects.import_discussions",
+        "php": "projects->importDiscussions",
+        "swift": "projects.importDiscussions"
       },
       "options": {
         "properties": {
-          "comments": {
+          "posts": {
             "location": "body",
             "schema": {
               "type": "array",
@@ -19029,7 +19023,7 @@
           }
         },
         "required": [
-          "comments"
+          "posts"
         ],
         "clientOptions": []
       },
@@ -25277,15 +25271,6 @@
     "shared.62": {
       "type": "object",
       "properties": {
-        "projectId": {
-          "type": "string"
-        },
-        "externalId": {
-          "type": [
-            "string",
-            "null"
-          ]
-        },
         "name": {
           "type": "string"
         },
@@ -25308,7 +25293,7 @@
         "replyEmails": {
           "type": "boolean"
         },
-        "publishedComments": {
+        "publishedPosts": {
           "type": "integer"
         },
         "createdAt": {
@@ -25316,13 +25301,11 @@
         }
       },
       "required": [
-        "projectId",
-        "externalId",
         "name",
         "avatar",
         "email",
         "replyEmails",
-        "publishedComments",
+        "publishedPosts",
         "createdAt"
       ],
       "additionalProperties": false
@@ -25502,11 +25485,11 @@
           "type": "string",
           "enum": [
             "off",
-            "new-commenters",
+            "new-authors",
             "all"
           ]
         },
-        "newCommenterComments": {
+        "newAuthorPosts": {
           "type": "integer"
         },
         "sort": {
@@ -25547,7 +25530,7 @@
         "enabled",
         "signIn",
         "premoderation",
-        "newCommenterComments",
+        "newAuthorPosts",
         "sort",
         "reactions",
         "replyEmails",
@@ -25688,7 +25671,7 @@
             }
           ]
         },
-        "comments": {
+        "discussions": {
           "$ref": "#/definitions/shared.66"
         },
         "theme": {
@@ -25711,7 +25694,7 @@
         "nativeApps",
         "avatarUploaderId",
         "attachmentUploaderId",
-        "comments",
+        "discussions",
         "theme",
         "createdAt",
         "revision"
@@ -25766,7 +25749,7 @@
               "type": "string",
               "enum": [
                 "off",
-                "new-commenters",
+                "new-authors",
                 "all"
               ]
             },
@@ -25775,13 +25758,13 @@
             }
           ]
         },
-        "commentCount": {
+        "postCount": {
           "type": "integer"
         },
         "createdAt": {
           "type": "integer"
         },
-        "lastCommentAt": {
+        "lastPostAt": {
           "anyOf": [
             {
               "type": "integer"
@@ -25804,9 +25787,9 @@
         "title",
         "status",
         "premoderation",
-        "commentCount",
+        "postCount",
         "createdAt",
-        "lastCommentAt",
+        "lastPostAt",
         "revision"
       ],
       "additionalProperties": false
@@ -25839,7 +25822,7 @@
         "author": {
           "type": "object",
           "properties": {
-            "id": {
+            "authorId": {
               "type": "string"
             },
             "name": {
@@ -25853,7 +25836,7 @@
             }
           },
           "required": [
-            "id",
+            "authorId",
             "name",
             "avatarUrl"
           ],

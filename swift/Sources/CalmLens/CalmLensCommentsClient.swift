@@ -1,8 +1,8 @@
 import Foundation
 
-/// A comment project's threads for a signed-in or signed-out reader, for apps: the same requests as the
-/// comments widget, without an Origin. The project must have native apps on. Readers sign in with a
-/// commenter token your server signs (`commenterTokens.sign`); when the project asks for its human
+/// A discussion project's threads for a signed-in or signed-out reader, for apps: the same requests as the
+/// comments widget, without an Origin. The project must have native apps on. Readers sign in with an
+/// author token your server signs (`authorTokens.sign`); when the project asks for its human
 /// check, posting runs ``HumanCheck``, gets a pass and posts again.
 public actor CalmLensCommentsClient {
   public static let countsMaxThreads = 50
@@ -24,7 +24,7 @@ public actor CalmLensCommentsClient {
     self.projectId = projectId
     self.namespace = namespace
     connection = try Connection(baseURL: baseURL, transport: transport, timeout: timeout, maxRetries: maxRetries, retryBaseDelay: retryBaseDelay)
-    base = "/comment-projects/" + (try CdnUrls.id(projectId))
+    base = "/discussions/" + (try CdnUrls.id(projectId))
     self.session = session
     self.humanCheck = humanCheck
     self.liveTransport = liveTransport ?? URLSessionLiveTransport()
@@ -51,11 +51,11 @@ public actor CalmLensCommentsClient {
     return params.isEmpty ? "" : "?" + params.map { CdnUrls.encodeComponent($0.0) + "=" + CdnUrls.encodeComponent($0.1) }.joined(separator: "&")
   }
 
-  /// Signs a reader in with a commenter token (`clct_…`) your server signed for its signed-in user.
+  /// Signs a reader in with an author token (`clat_…`) your server signed for its signed-in user.
   @discardableResult
-  public func signIn(commenterToken: String) async throws -> CommenterSession {
-    let body: JSONValue = ["token": .string(try Self.requireText(commenterToken, "commenterToken"))]
-    let signedIn = try CommenterSession(try await connection.json("POST", base + "/sessions/sso", body: body, retryable: false))
+  public func signIn(authorToken: String) async throws -> AuthorSession {
+    let body: JSONValue = ["token": .string(try Self.requireText(authorToken, "authorToken"))]
+    let signedIn = try AuthorSession(try await connection.json("POST", base + "/sessions/sso", body: body, retryable: false))
     setSession(signedIn.session)
     return signedIn
   }
@@ -67,13 +67,13 @@ public actor CalmLensCommentsClient {
     _ = try await connection.json("DELETE", base + "/sessions/current", headers: sessionHeaders, retryable: true)
   }
 
-  /// A page of a thread's comments, or of one comment's replies with `parentId`.
+  /// A page of a thread's posts, or of one post's replies with `parentId`.
   public func list(thread: String, sort: String? = nil, cursor: String? = nil, parentId: String? = nil) async throws -> CommentPage {
     var params = [("thread", try Self.requireText(thread, "thread"))]
     if let sort { params.append(("sort", sort)) }
     if let cursor { params.append(("cursor", cursor)) }
     if let parentId { params.append(("parentId", parentId)) }
-    return try CommentPage(try await connection.json("GET", base + "/comments" + query(params), headers: sessionHeaders, retryable: true))
+    return try CommentPage(try await connection.json("GET", base + "/posts" + query(params), headers: sessionHeaders, retryable: true))
   }
 
   /// A thread's live connection's WebSocket URL.
@@ -117,8 +117,8 @@ public actor CalmLensCommentsClient {
     if !attachments.isEmpty {
       guard attachments.count <= 4, attachments.allSatisfy({
         $0.size <= 50 * 1024 * 1024 && ($0.contentType.hasPrefix("image/") || $0.contentType.hasPrefix("video/"))
-      }) else { throw CalmLensError.argument("Invalid comment attachments") }
-      let started = try await connection.json("POST", base + "/comment-attachments", headers: sessionHeaders, retryable: false)
+      }) else { throw CalmLensError.argument("Invalid post attachments") }
+      let started = try await connection.json("POST", base + "/post-attachments", headers: sessionHeaders, retryable: false)
       guard let bundle = started["bundleId"]?.string, let uploader = started["uploaderId"]?.string,
         let tokens = started["tokens"]?.array, tokens.count >= attachments.count
       else { throw CalmLensError.argument("Invalid attachment session") }
@@ -132,13 +132,13 @@ public actor CalmLensCommentsClient {
       payload["bundleId"] = .string(bundle)
     }
     do {
-      return try Comment(try await connection.json("POST", base + "/comments", body: .object(payload), headers: postHeaders, retryable: false))
+      return try Comment(try await connection.json("POST", base + "/posts", body: .object(payload), headers: postHeaders, retryable: false))
     } catch let refusal as CalmLensError {
       guard let humanCheck, refusal.code == CalmLensError.humanCheckRequired else { throw refusal }
-      let required = HumanCheckRequired(mode: refusal.details["mode"]?.string ?? "invisible", action: refusal.details["action"]?.string ?? "comment-post")
+      let required = HumanCheckRequired(mode: refusal.details["mode"]?.string ?? "invisible", action: refusal.details["action"]?.string ?? "discussion-post")
       humanPass = try await HumanPass.exchange(humanCheck, required, refusal: refusal, path: base + "/human-check", headers: sessionHeaders,
         connection: connection)
-      return try Comment(try await connection.json("POST", base + "/comments", body: .object(payload), headers: postHeaders, retryable: false))
+      return try Comment(try await connection.json("POST", base + "/posts", body: .object(payload), headers: postHeaders, retryable: false))
     }
   }
 
@@ -148,47 +148,47 @@ public actor CalmLensCommentsClient {
     return headers
   }
 
-  private func commentPath(_ commentId: String) throws -> String { base + "/comments/" + (try CdnUrls.id(commentId)) }
+  private func postPath(_ postId: String) throws -> String { base + "/posts/" + (try CdnUrls.id(postId)) }
 
-  /// Edits the reader's own comment.
-  public func edit(commentId: String, body: String) async throws -> Comment {
+  /// Edits the reader's own post.
+  public func edit(postId: String, body: String) async throws -> Comment {
     let payload: JSONValue = ["body": .string(try Self.requireText(body, "body"))]
-    return try Comment(try await connection.json("PATCH", try commentPath(commentId), body: payload, headers: sessionHeaders, retryable: false))
+    return try Comment(try await connection.json("PATCH", try postPath(postId), body: payload, headers: sessionHeaders, retryable: false))
   }
 
-  /// Deletes the reader's own comment.
-  public func delete(commentId: String) async throws {
-    _ = try await connection.json("DELETE", try commentPath(commentId), headers: sessionHeaders, retryable: true)
+  /// Deletes the reader's own post.
+  public func delete(postId: String) async throws {
+    _ = try await connection.json("DELETE", try postPath(postId), headers: sessionHeaders, retryable: true)
   }
 
-  /// Likes or unlikes a comment, returning its likes now.
-  public func setLiked(commentId: String, _ liked: Bool) async throws -> Int {
-    let data = try await connection.json(liked ? "PUT" : "DELETE", try commentPath(commentId) + "/like", headers: sessionHeaders, retryable: true)
+  /// Likes or unlikes a post, returning its likes now.
+  public func setLiked(postId: String, _ liked: Bool) async throws -> Int {
+    let data = try await connection.json(liked ? "PUT" : "DELETE", try postPath(postId) + "/like", headers: sessionHeaders, retryable: true)
     return Int(data.number("likes") ?? 0)
   }
 
-  /// Asks a moderator to look at a comment.
-  public func report(commentId: String, reason: String? = nil) async throws {
+  /// Asks a moderator to look at a post.
+  public func report(postId: String, reason: String? = nil) async throws {
     var payload: [String: JSONValue] = [:]
     if let reason, !reason.trimmingCharacters(in: .whitespaces).isEmpty { payload["reason"] = .string(reason) }
-    _ = try await connection.json("POST", try commentPath(commentId) + "/reports", body: .object(payload), headers: sessionHeaders, retryable: false)
+    _ = try await connection.json("POST", try postPath(postId) + "/reports", body: .object(payload), headers: sessionHeaders, retryable: false)
   }
 
-  /// Comment counts by thread key; threads nobody commented on count 0.
+  /// Post counts by thread key; threads nobody posted on count 0.
   public func count(threads: [String]) async throws -> [String: Int] {
     var keys: [String] = []
     for key in threads where !keys.contains(key) { keys.append(key) }
     var counts = Dictionary(uniqueKeysWithValues: keys.map { ($0, 0) })
     for start in stride(from: 0, to: keys.count, by: Self.countsMaxThreads) {
       let batch = keys[start..<min(keys.count, start + Self.countsMaxThreads)]
-      let data = try await connection.json("GET", base + "/comment-counts" + query(batch.map { ("thread", $0) }), retryable: true)
+      let data = try await connection.json("GET", base + "/post-counts" + query(batch.map { ("thread", $0) }), retryable: true)
       for (key, value) in data.object("counts") ?? [:] { counts[key] = value.int ?? 0 }
     }
     return counts
   }
 
   /// The signed-in reader.
-  public func me() async throws -> Commenter { try Commenter(try await connection.json("GET", base + "/me", headers: sessionHeaders, retryable: true)) }
+  public func me() async throws -> DiscussionAuthor { try DiscussionAuthor(try await connection.json("GET", base + "/me", headers: sessionHeaders, retryable: true)) }
 
   /// Erases the signed-in reader's comments and profile, and signs them out.
   public func deleteMe() async throws {

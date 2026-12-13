@@ -67,7 +67,7 @@ class MainActivity : ComponentActivity() {
 }
 
 /**
- * A token your server signed for the signed-in user: `GET <tokenUrl>/commenter`, `/upload` or
+ * A token your server signed for the signed-in user: `GET <tokenUrl>/author`, `/upload` or
  * `/picker`, answering `{ "token": "…" }`. Never sign tokens in the app: that needs your API key.
  * Blocking, so call it off the main thread.
  */
@@ -172,16 +172,16 @@ private fun Library() {
   }
 }
 
-/** A comment thread, signed in when your server signs a commenter token. */
+/** A comment thread, signed in when your server signs an author token. */
 @Composable
 private fun Comments() {
-  var commenterToken by remember { mutableStateOf<String?>(null) }
+  var authorToken by remember { mutableStateOf<String?>(null) }
   LaunchedEffect(Unit) {
-    commenterToken = withContext(Dispatchers.IO) { runCatching { fetchToken("commenter") }.getOrNull() }
+    authorToken = withContext(Dispatchers.IO) { runCatching { fetchToken("author") }.getOrNull() }
   }
   Column(Modifier.verticalScroll(rememberScrollState())) {
-    key(commenterToken) {
-      CalmLensComments(projectId = Config.projectId, thread = BuildConfig.THREAD, commenterToken = commenterToken)
+    key(authorToken) {
+      CalmLensComments(projectId = Config.projectId, thread = BuildConfig.THREAD, authorToken = authorToken)
     }
   }
 }

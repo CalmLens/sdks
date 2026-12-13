@@ -23,9 +23,9 @@ export const signOut = () => call<{ reader: null }>("/api/sign-out", { method: "
 
 export const getConfig = () => call<NewsConfig>("/api/config");
 
-/** A commenter token for the signed-in reader, or null when nobody is signed in to the site. */
-export const getCommenterToken = async () =>
-  (await call<{ token: string | null }>("/api/commenter-token", { method: "POST" })).token;
+/** An author token for the signed-in reader, or null when nobody is signed in to the site. */
+export const getAuthorToken = async () =>
+  (await call<{ token: string | null }>("/api/author-token", { method: "POST" })).token;
 
 /** A test code CalmLens always refuses, when the server has the project's test input key. */
 export const getTestCode = async () => {

@@ -223,46 +223,46 @@ func dispatchGenerated(
       let rest = args
       let options = try decodeOptions(ProjectsCreatePickerTokenOptions.self, rest)
       return returned(try await client.projects.createPickerToken(options, requestOptions: requestOptions))
-    case "commentThreads.list":
+    case "threads.list":
       let rest = args
-      let options = try decodeOptions(CommentThreadsListOptions.self, rest)
-      return returned(try await client.commentThreads.list(options, requestOptions: requestOptions))
-    case "commentThreads.iterate":
+      let options = try decodeOptions(ThreadsListOptions.self, rest)
+      return returned(try await client.threads.list(options, requestOptions: requestOptions))
+    case "threads.iterate":
       let rest = args
-      let options = try decodeOptions(CommentThreadsListOptions.self, rest)
-      return .items(try await collect(client.commentThreads.iterate(options, requestOptions: requestOptions), stopAfter: stopAfter))
-    case "commentThreads.retrieve":
+      let options = try decodeOptions(ThreadsListOptions.self, rest)
+      return .items(try await collect(client.threads.iterate(options, requestOptions: requestOptions), stopAfter: stopAfter))
+    case "threads.retrieve":
       var rest = args
       let threadId = try take(&rest, "threadId")
       try noOptions(rest)
-      return returned(try await client.commentThreads.retrieve(threadId, requestOptions: requestOptions))
-    case "commentThreads.update":
+      return returned(try await client.threads.retrieve(threadId, requestOptions: requestOptions))
+    case "threads.update":
       var rest = args
       let threadId = try take(&rest, "threadId")
-      let options = try decodeOptions(CommentThreadsUpdateOptions.self, rest)
-      return returned(try await client.commentThreads.update(threadId, options, requestOptions: requestOptions))
-    case "comments.list":
+      let options = try decodeOptions(ThreadsUpdateOptions.self, rest)
+      return returned(try await client.threads.update(threadId, options, requestOptions: requestOptions))
+    case "posts.list":
       let rest = args
-      let options = try decodeOptions(CommentsListOptions.self, rest)
-      return returned(try await client.comments.list(options, requestOptions: requestOptions))
-    case "comments.iterate":
+      let options = try decodeOptions(PostsListOptions.self, rest)
+      return returned(try await client.posts.list(options, requestOptions: requestOptions))
+    case "posts.iterate":
       let rest = args
-      let options = try decodeOptions(CommentsListOptions.self, rest)
-      return .items(try await collect(client.comments.iterate(options, requestOptions: requestOptions), stopAfter: stopAfter))
-    case "comments.retrieve":
+      let options = try decodeOptions(PostsListOptions.self, rest)
+      return .items(try await collect(client.posts.iterate(options, requestOptions: requestOptions), stopAfter: stopAfter))
+    case "posts.retrieve":
       var rest = args
-      let commentId = try take(&rest, "commentId")
+      let postId = try take(&rest, "postId")
       try noOptions(rest)
-      return returned(try await client.comments.retrieve(commentId, requestOptions: requestOptions))
-    case "comments.update":
+      return returned(try await client.posts.retrieve(postId, requestOptions: requestOptions))
+    case "posts.update":
       var rest = args
-      let commentId = try take(&rest, "commentId")
-      let options = try decodeOptions(CommentsUpdateOptions.self, rest)
-      return returned(try await client.comments.update(commentId, options, requestOptions: requestOptions))
-    case "projects.importComments":
+      let postId = try take(&rest, "postId")
+      let options = try decodeOptions(PostsUpdateOptions.self, rest)
+      return returned(try await client.posts.update(postId, options, requestOptions: requestOptions))
+    case "projects.importDiscussions":
       let rest = args
-      let options = try decodeOptions(ProjectsImportCommentsOptions.self, rest)
-      return returned(try await client.projects.importComments(options, requestOptions: requestOptions))
+      let options = try decodeOptions(ProjectsImportDiscussionsOptions.self, rest)
+      return returned(try await client.projects.importDiscussions(options, requestOptions: requestOptions))
     case "domains.list":
       let rest = args
       let options = try decodeOptions(DomainsListOptions.self, rest)

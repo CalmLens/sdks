@@ -13,7 +13,7 @@
 declare const HUMAN_CHECK_MODES: readonly ["off", "invisible", "always"];
 type HumanCheckMode = (typeof HUMAN_CHECK_MODES)[number];
 /** The Turnstile actions the human check runs for, each accepted only where it was issued. */
-declare const HUMAN_CHECK_ACTIONS: readonly ["comment-sign-in", "comment-post", "upload"];
+declare const HUMAN_CHECK_ACTIONS: readonly ["discussion-sign-in", "discussion-post", "upload"];
 type HumanCheckAction = (typeof HUMAN_CHECK_ACTIONS)[number];
 /** The Turnstile appearance each mode uses on the CDN's human-check page. */
 declare const HUMAN_CHECK_APPEARANCES: readonly ["interaction-only", "always"];

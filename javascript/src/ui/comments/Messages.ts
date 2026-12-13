@@ -1,7 +1,7 @@
 /**
  * The text the comments widget shows, keyed by name. `{name}` placeholders are filled in when
  * shown. Pass some or all of them as `messages` to change or translate them. Keys other than the
- * named ones are error codes, such as `comment-thread/closed`, so any refusal can have its own.
+ * named ones are error codes, such as `thread/closed`, so any refusal can have its own.
  */
 export interface CommentsMessages {
   /** The widget's accessible name; `{count}` is the number of comments. */
@@ -112,7 +112,7 @@ export interface CommentsMessages {
   failed: string;
   /**
    * Shown in place of the comment box to a suspended reader; `{until}` is when the suspension
-   * ends. A banned reader sees the `commenter/restricted` message.
+   * ends. A banned reader sees the `author/restricted` message.
    */
   restrictedUntil: string;
   [errorCode: string]: string;
@@ -201,17 +201,17 @@ export const DEFAULT_COMMENTS_MESSAGES: CommentsMessages = {
     "Delete your comments profile? Your comments and profile will be erased, and this can't be undone. You'll stay signed in to this site, and commenting again starts a new, empty profile.",
   accountDeleted: "Your account was deleted.",
   failed: "Something went wrong. Please try again.",
-  "comment-thread/closed": "This thread is closed to new comments.",
-  "comment/rate-limited": "You're commenting too quickly. Wait a minute and try again.",
-  "commenter/restricted": "You can't comment on this site right now.",
+  "thread/closed": "This thread is closed to new comments.",
+  "post/rate-limited": "You're commenting too quickly. Wait a minute and try again.",
+  "author/restricted": "You can't comment on this site right now.",
   restrictedUntil: "You can't comment on this site until {until}.",
-  "commenter/email-code-invalid": "That code isn't right, or it has expired.",
-  "commenter/token-expired": "Your sign-in expired. Please sign in again.",
-  "commenter/session-invalid": "Your sign-in expired. Please sign in again.",
-  "commenter/session-required": "Sign in to comment.",
-  "commenter-avatar/uploads-disabled": "This site doesn't let you upload a picture.",
-  "comment-attachments/disabled": "This site doesn't let you add pictures or videos.",
-  "comment-attachments/too-many": "A comment can have up to 4 pictures or videos.",
+  "author/email-code-invalid": "That code isn't right, or it has expired.",
+  "author/token-expired": "Your sign-in expired. Please sign in again.",
+  "author/session-invalid": "Your sign-in expired. Please sign in again.",
+  "author/session-required": "Sign in to comment.",
+  "author-avatar/uploads-disabled": "This site doesn't let you upload a picture.",
+  "post-attachments/disabled": "This site doesn't let you add pictures or videos.",
+  "post-attachments/too-many": "A comment can have up to 4 pictures or videos.",
   "turnstile/failed": "We couldn't check you're human. Please try again.",
 };
 

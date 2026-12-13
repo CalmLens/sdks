@@ -26,13 +26,12 @@ final class Authors extends Resource
      * One page of the project's authors, most recently seen first unless `sort` (`lastSeenAt`,
      * `createdAt`, `strikes` and `id`, descending when prefixed with `-`) says otherwise. `status`
      * matches the stored status, so check each author's `status`. Pass the page's `nextCursor` as
-     * `cursor` and a `pageSize` (1 to 100, 50 by default). `externalId` keeps the author
-     * your uploads name with that `authorId` and readers signed in with that user ID. `email` keeps
-     * readers with that email address in their profile. With both, readers must match both.
+     * `cursor` and a `pageSize` (1 to 100, 50 by default). `email` keeps authors with that email
+     * address in their profile.
      *
      * @param array{
      *     cursor?: string, pageSize?: int, status?: 'active'|'watched'|'suspended'|'banned', sort?: string,
-     *     externalId?: string, email?: string,
+     *     email?: string,
      * } $params
      * @param RequestOptions $requestOptions
      * @return Collection<Author>
@@ -79,8 +78,8 @@ final class Authors extends Resource
 
     /**
      * Deletes the author's record and strikes. Their assets stay; a later upload naming the author
-     * starts a new record. A reader of hosted Comments is erased: their profile, picture and likes
-     * go, and their comments read as deleted.
+     * starts a new record. If they signed into discussions, their profile, picture and likes go, and
+     * their posts read as deleted.
      *
      * @param array{authorId: string} $params
      * @param RequestOptions $requestOptions
@@ -108,7 +107,7 @@ final class Authors extends Resource
     }
 
     /**
-     * Everything CalmLens holds about the author: their record and profile, and a reader's comments
+     * Everything CalmLens holds about the author: their record and profile, and their discussion posts
      * and likes, such as for a data access request.
      *
      * @param array{authorId: string} $params
@@ -124,7 +123,7 @@ final class Authors extends Resource
 
     /**
      * Removes a reader's profile picture, so readers see their initial. A picture from your
-     * commenter token comes back only when the token brings a new `avatarUrl`.
+     * author token comes back only when the token brings a new `avatarUrl`.
      *
      * @param array{authorId: string} $params
      * @param RequestOptions $requestOptions
@@ -155,7 +154,7 @@ final class Authors extends Resource
 
     /**
      * Signs a reader of hosted Comments out everywhere, such as when they sign out of your site or
-     * their account is suspended: every comments session they hold ends at once, and they can sign
+     * their account is suspended: every discussion session they hold ends at once, and they can sign
      * in again. An author who isn't a reader has no sessions, so nothing changes.
      *
      * @param array{authorId: string} $params

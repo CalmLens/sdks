@@ -4,11 +4,11 @@ import Testing
 @testable import CalmLensServer
 
 /// Signing, webhooks and response parsing every SDK does identically: upload-tokens.json,
-/// commenter-tokens.json, signed-asset-urls.json, webhooks.json, server-timing.json,
+/// author-tokens.json, signed-asset-urls.json, webhooks.json, server-timing.json,
 /// transform-options.json, rejections.json and upload-mime-types.json.
 @Suite struct SigningContractTests {
   static let uploadTokens = fixture("upload-tokens")
-  static let commenterTokens = fixture("commenter-tokens")
+  static let authorTokens = fixture("author-tokens")
   static let signedUrls = fixture("signed-asset-urls")
   static let webhooks = fixture("webhooks")
   static let serverTiming = fixture("server-timing")
@@ -73,29 +73,29 @@ import Testing
     #expect(signed.token.hasPrefix(Self.uploadTokens["prefix"]!.string!))
   }
 
-  // MARK: Commenter tokens
+  // MARK: Author tokens
 
-  static func commenter(_ user: JSONValue) -> CommenterUser {
-    CommenterUser(id: user["id"]!.string!, name: user["name"]!.string!, avatarUrl: user["avatarUrl"]?.string, email: user["email"]?.string)
+  static func authorUser(_ user: JSONValue) -> AuthorTokenUser {
+    AuthorTokenUser(id: user["id"]!.string!, name: user["name"]!.string!, avatarUrl: user["avatarUrl"]?.string, email: user["email"]?.string)
   }
 
-  @Test(arguments: Array(commenterTokens["signing"]!.array!.indices)) func commenterTokenSigning(_ index: Int) throws {
-    let entry = Self.commenterTokens["signing"]![index]!
+  @Test(arguments: Array(authorTokens["signing"]!.array!.indices)) func authorTokenSigning(_ index: Int) throws {
+    let entry = Self.authorTokens["signing"]![index]!
     let options = entry["options"]!
-    let signed = try CalmLensServerClient.CommenterTokens.sign(
-      apiKey: entry["apiKey"]!.string!, projectId: options["projectId"]!.string!, user: Self.commenter(options["user"]!),
-      expiresInSeconds: options["expiresInSeconds"]?.int ?? Self.commenterTokens["defaultExpiresInSeconds"]!.int!, now: Int64(entry["now"]!.int!))
+    let signed = try CalmLensServerClient.AuthorTokens.sign(
+      apiKey: entry["apiKey"]!.string!, projectId: options["projectId"]!.string!, user: Self.authorUser(options["user"]!),
+      expiresInSeconds: options["expiresInSeconds"]?.int ?? Self.authorTokens["defaultExpiresInSeconds"]!.int!, now: Int64(entry["now"]!.int!))
     #expect(signed.token == entry["expected"]!["token"]!.string!, "\(entry["name"]!)")
     #expect(signed.expiresAt == Int64(entry["expected"]!["expiresAt"]!.int!), "\(entry["name"]!)")
   }
 
-  @Test(arguments: whole(commenterTokens["rejections"], "expiresInSeconds")) func commenterTokenRejection(_ index: Int) throws {
-    let entry = Self.commenterTokens["rejections"]![index]!
+  @Test(arguments: whole(authorTokens["rejections"], "expiresInSeconds")) func authorTokenRejection(_ index: Int) throws {
+    let entry = Self.authorTokens["rejections"]![index]!
     let options = entry["options"]!
-    let expiresIn = options["expiresInSeconds"]?.int ?? Self.commenterTokens["defaultExpiresInSeconds"]!.int!
+    let expiresIn = options["expiresInSeconds"]?.int ?? Self.authorTokens["defaultExpiresInSeconds"]!.int!
     let client = try Self.offline(apiKey: entry["apiKey"]!.string!)
     let code = Self.code {
-      _ = try client.commenterTokens.sign(user: Self.commenter(options["user"]!), expiresInSeconds: expiresIn)
+      _ = try client.authorTokens.sign(user: Self.authorUser(options["user"]!), expiresInSeconds: expiresIn)
     }
     #expect(code == entry["error"]!.string!, "\(entry["name"]!)")
   }

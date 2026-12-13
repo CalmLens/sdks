@@ -10,7 +10,7 @@ struct ExampleConfig: Sendable {
   let projectId: String
   let uploaderId: String
   let thread: String
-  /// Your server's endpoint that signs tokens for the signed-in user: `GET <tokenURL>/commenter`,
+  /// Your server's endpoint that signs tokens for the signed-in user: `GET <tokenURL>/author`,
   /// `/upload` and `/picker` answer `{ "token": "…" }`.
   let tokenURL: URL
   /// The API and CDN; nil for CalmLens's own.
@@ -149,19 +149,19 @@ struct LibraryTab: View {
   }
 }
 
-/// A comment thread, signed in when your server signs a commenter token.
+/// A comment thread, signed in when your server signs an author token.
 struct CommentsTab: View {
   let config: ExampleConfig
-  @State private var commenterToken: String?
+  @State private var authorToken: String?
 
   var body: some View {
     NavigationStack {
       ScrollView {
-        CalmLensComments(projectId: config.projectId, thread: config.thread, commenterToken: commenterToken)
-          .id(commenterToken)
+        CalmLensComments(projectId: config.projectId, thread: config.thread, authorToken: authorToken)
+          .id(authorToken)
       }
       .navigationTitle("Comments")
-      .task { commenterToken = try? await config.token("commenter") }
+      .task { authorToken = try? await config.token("author") }
     }
   }
 }

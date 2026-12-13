@@ -12,14 +12,14 @@ import type {
   AuthorExport,
   AuthorPage,
   AuthorProfile,
-  Comment,
-  CommentImportResult,
-  CommentPage,
-  CommentStatus,
-  CommentThread,
-  CommentThreadPage,
   CustomDomain,
   CustomDomainPage,
+  DiscussionImportResult,
+  DiscussionPost,
+  DiscussionPostPage,
+  DiscussionPostStatus,
+  DiscussionThread,
+  DiscussionThreadPage,
   HashList,
   HashListEntry,
   HashListEntryPage,
@@ -60,14 +60,14 @@ import {
   signTransform,
   TRANSFORM_SIGNATURE_PARAM,
 } from "../contract/AssetUrlSigning.js";
-import {
-  COMMENT_IMPORT_MAX_LINES,
-  COMMENT_SORTS,
-  COMMENT_STATUSES,
-  type CommentSettings,
-  DEFAULT_COMMENT_SETTINGS,
-} from "../contract/Comments.js";
 import { CUSTOM_DOMAINS_MAX_PER_PROJECT, isCalmLensHostname } from "../contract/CustomDomain.js";
+import {
+  DEFAULT_DISCUSSION_SETTINGS,
+  DISCUSSION_IMPORT_MAX_LINES,
+  DISCUSSION_SORTS,
+  type DiscussionSettings,
+  POST_STATUSES,
+} from "../contract/Discussions.js";
 import type { TypedEvent } from "../contract/Event.js";
 import type { Folder } from "../contract/Folder.js";
 import { type IdPrefix, isId } from "../contract/Ids.js";
@@ -90,7 +90,7 @@ import {
 import { placeholderHashToDataURL } from "../contract/PlaceholderHashDecode.js";
 import {
   PROJECT_ORIGINS_MAX,
-  resolveCommentSettings,
+  resolveDiscussionSettings,
 } from "../contract/ProjectPlatformSettings.js";
 import {
   getRejectedUploadMimeTypeError,
@@ -183,18 +183,18 @@ const MOCK_OPERATIONS = [
   "projects.getPlatformSettings",
   "projects.updatePlatformSettings",
   "projects.createPickerToken",
-  "projects.importComments",
+  "projects.importDiscussions",
   "domains.list",
   "domains.create",
   "domains.retrieve",
   "domains.update",
   "domains.delete",
-  "commentThreads.list",
-  "commentThreads.retrieve",
-  "commentThreads.update",
-  "comments.list",
-  "comments.retrieve",
-  "comments.update",
+  "threads.list",
+  "threads.retrieve",
+  "threads.update",
+  "posts.list",
+  "posts.retrieve",
+  "posts.update",
   "authors.retrieve",
   "authors.update",
   "authors.listSignals",
@@ -1120,7 +1120,14 @@ const checkPolicySettings = (settings: unknown) => {
 };
 
 /** An author as the mock keeps it: its `id` is the author ID, the tie-breaker of its pages. */
-type MockAuthor = Omit<Author, "firstSeenAt"> & { id: string; createdAt: number };
+type MockAuthor = Omit<Author, "firstSeenAt"> & {
+  id: string;
+  createdAt: number;
+  subject: string | null;
+  name: string | null;
+  email: string | null;
+  replyEmails: boolean;
+};
 
 /** The statuses an author can have (Author.ts, AUTHOR_STATUSES). */
 const AUTHOR_STATUSES = ["active", "watched", "suspended", "banned"] as const;
@@ -1184,16 +1191,16 @@ const checkHashListFields = (body: Record<string, unknown>, create: boolean) => 
     throw invalidField("validation/invalid-value", "action", action);
 };
 
-/** A comment as the mock keeps it (StoredComment, without the fields the mock has no use for). */
-type MockComment = {
+/** A discussion post as the mock keeps it (`StoredDiscussionPost` without fields the mock has no use for). */
+type MockPost = {
   id: string;
   projectId: string;
   threadId: string;
   parentId: string | null;
   depth: number;
-  commenterId: string;
+  authorId: string;
   body: string;
-  status: CommentStatus;
+  status: DiscussionPostStatus;
   removedBy: "moderation" | "moderator" | null;
   featured: boolean;
   likes: number;
@@ -1204,19 +1211,7 @@ type MockComment = {
   updatedAt: number;
 };
 
-/** A commenter as the mock keeps it: `subject` is `sso:<user ID>`, an imported author's ID too. */
-type MockCommenter = {
-  id: string;
-  projectId: string;
-  subject: string;
-  name: string;
-  email: string | null;
-  replyEmails: boolean;
-  createdAt: number;
-  lastSeenAt: number;
-};
-
-/** An import line as COMMENT_IMPORT_LINE_SCHEMA reads it. */
+/** An import line as DISCUSSION_IMPORT_LINE_SCHEMA reads it. */
 type MockImportLine = {
   id: string;
   parentId: string | null;
@@ -1239,11 +1234,11 @@ const PLATFORM_UPDATE_KEYS: readonly string[] = [
   "defaultFolderId",
   "humanCheck",
   "nativeApps",
-  "comments",
+  "discussions",
   "theme",
   "revision",
 ];
-const COMMENT_PREMODERATIONS = ["off", "new-commenters", "all"] as const;
+const DISCUSSION_PREMODERATIONS = ["off", "new-authors", "all"] as const;
 /** How a project checks visitors are people (HumanCheck.ts); `invisible` when a new project leaves it out. */
 const HUMAN_CHECK_MODES = ["off", "invisible", "always"] as const;
 /** A project body's `nativeApps`: a boolean, or undefined when the body leaves it out. */
@@ -1252,7 +1247,7 @@ const checkNativeApps = (value: unknown): boolean | undefined => {
     throw invalidField("validation/invalid-type", "nativeApps", value);
   return value as boolean | undefined;
 };
-const COMMENT_SETTING_BOOLEANS = [
+const DISCUSSION_SETTING_BOOLEANS = [
   "enabled",
   "reactions",
   "replyEmails",
@@ -1261,18 +1256,19 @@ const COMMENT_SETTING_BOOLEANS = [
   "branding",
 ] as const;
 const SITE_THEME_COLORS = ["primary", "surface"] as const;
-/** The longest project origin, page URL and thread title the API takes (ProjectPlatformSettings.ts, Comments.ts). */
+/** The longest project origin, page URL and thread title the API takes (ProjectPlatformSettings.ts, Discussions.ts). */
 const SITE_ORIGIN_MAX_LENGTH = 253;
 const HTTP_URL_MAX_LENGTH = 2048;
 const THREAD_TITLE_MAX_LENGTH = 300;
 const THREAD_KEY_MAX_LENGTH = 256;
 const IMPORT_ID_MAX_LENGTH = 256;
-const COMMENTER_NAME_MAX_LENGTH = 64;
-const COMMENT_BODY_MAX_LENGTH = 5_000;
-const COMMENT_ATTACHMENTS_MAX = 4;
+const AUTHOR_NAME_MAX_LENGTH = 64;
+const POST_BODY_MAX_LENGTH = 5_000;
+const POST_ATTACHMENTS_MAX = 4;
 
-/** Whether readers can see a comment with this status, so it counts. */
-const isVisibleStatus = (status: CommentStatus) => status === "published" || status === "limited";
+/** Whether readers can see a post with this status, so it counts. */
+const isVisibleStatus = (status: DiscussionPostStatus) =>
+  status === "published" || status === "limited";
 
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -1370,17 +1366,17 @@ const checkThreadTitle = (title: unknown, path: string): string | null =>
   title === null ? null : checkString(title, path, 0, THREAD_TITLE_MAX_LENGTH);
 
 /**
- * Comments settings to change, as COMMENT_SETTINGS_UPDATE_SCHEMA reads them: every key optional,
+ * Discussion settings to change, as DISCUSSION_SETTINGS_UPDATE_SCHEMA reads them: every key optional,
  * `signIn` a whole object of its own. `undefined` when left out.
  */
-const checkCommentSettings = (
+const checkDiscussionSettings = (
   value: unknown,
   path: string,
-): Partial<CommentSettings> | undefined => {
+): Partial<DiscussionSettings> | undefined => {
   if (value === undefined) return undefined;
   const settings = checkObject(value, path);
-  rejectUnknownKeys(settings, path, Object.keys(DEFAULT_COMMENT_SETTINGS));
-  for (const key of COMMENT_SETTING_BOOLEANS) {
+  rejectUnknownKeys(settings, path, Object.keys(DEFAULT_DISCUSSION_SETTINGS));
+  for (const key of DISCUSSION_SETTING_BOOLEANS) {
     if (settings[key] !== undefined && typeof settings[key] !== "boolean")
       throw invalidField("validation/invalid-type", `${path}.${key}`, settings[key]);
   }
@@ -1393,13 +1389,13 @@ const checkCommentSettings = (
     }
   }
   if (settings.premoderation !== undefined)
-    checkEnum(settings.premoderation, `${path}.premoderation`, COMMENT_PREMODERATIONS);
-  if (settings.newCommenterComments !== undefined)
-    checkInteger(settings.newCommenterComments, `${path}.newCommenterComments`, 1, 50);
-  if (settings.sort !== undefined) checkEnum(settings.sort, `${path}.sort`, COMMENT_SORTS);
+    checkEnum(settings.premoderation, `${path}.premoderation`, DISCUSSION_PREMODERATIONS);
+  if (settings.newAuthorPosts !== undefined)
+    checkInteger(settings.newAuthorPosts, `${path}.newAuthorPosts`, 1, 50);
+  if (settings.sort !== undefined) checkEnum(settings.sort, `${path}.sort`, DISCUSSION_SORTS);
   if (settings.closeAfterDays !== undefined && settings.closeAfterDays !== null)
     checkInteger(settings.closeAfterDays, `${path}.closeAfterDays`, 1, 3650);
-  return settings as Partial<CommentSettings>;
+  return settings as Partial<DiscussionSettings>;
 };
 
 /** Theme values to change, as SITE_THEME_UPDATE_SCHEMA reads them; `undefined` when left out. */
@@ -1444,19 +1440,19 @@ const checkSourceId = (value: unknown, path: string): string => {
   return value;
 };
 
-/** An import's lines, as COMMENT_IMPORT_BODY_SCHEMA reads them: 1 to 1,000. */
-/** The earliest time an imported comment may have (COMMENT_IMPORT_EARLIEST_CREATED_AT): 1990. */
-const COMMENT_IMPORT_EARLIEST_CREATED_AT = Date.UTC(1990, 0, 1);
-/** How far ahead of the clock an imported comment's time may be (COMMENT_IMPORT_CLOCK_SKEW_MS). */
-const COMMENT_IMPORT_CLOCK_SKEW_MS = 24 * 60 * 60 * 1000;
+/** An import's lines, as DISCUSSION_IMPORT_BODY_SCHEMA reads them: 1 to 1,000. */
+/** The earliest time an imported post may have (DISCUSSION_IMPORT_EARLIEST_CREATED_AT): 1990. */
+const DISCUSSION_IMPORT_EARLIEST_CREATED_AT = Date.UTC(1990, 0, 1);
+/** How far ahead of the clock an imported post's time may be (DISCUSSION_IMPORT_CLOCK_SKEW_MS). */
+const DISCUSSION_IMPORT_CLOCK_SKEW_MS = 24 * 60 * 60 * 1000;
 
 const checkImportLines = (lines: unknown, now: number): MockImportLine[] => {
-  if (!Array.isArray(lines)) throw invalidField("validation/invalid-type", "comments", lines);
-  if (lines.length < 1) throw invalidField("validation/too-small", "comments", lines);
-  if (lines.length > COMMENT_IMPORT_MAX_LINES)
-    throw invalidField("validation/too-big", "comments", lines);
+  if (!Array.isArray(lines)) throw invalidField("validation/invalid-type", "posts", lines);
+  if (lines.length < 1) throw invalidField("validation/too-small", "posts", lines);
+  if (lines.length > DISCUSSION_IMPORT_MAX_LINES)
+    throw invalidField("validation/too-big", "posts", lines);
   return lines.map((value, index): MockImportLine => {
-    const path = `comments.${index}`;
+    const path = `posts.${index}`;
     const line = checkObject(value, path);
     rejectUnknownKeys(line, path, [
       "id",
@@ -1473,7 +1469,7 @@ const checkImportLines = (lines: unknown, now: number): MockImportLine[] => {
     if (line.attachments !== undefined) {
       if (!Array.isArray(line.attachments))
         throw invalidField("validation/invalid-type", `${path}.attachments`, line.attachments);
-      if (line.attachments.length > COMMENT_ATTACHMENTS_MAX)
+      if (line.attachments.length > POST_ATTACHMENTS_MAX)
         throw invalidField("validation/too-big", `${path}.attachments`, line.attachments);
       line.attachments.forEach((attachment: unknown, at: number) => {
         const entry = checkObject(attachment, `${path}.attachments.${at}`);
@@ -1493,7 +1489,7 @@ const checkImportLines = (lines: unknown, now: number): MockImportLine[] => {
     const author = checkObject(line.author, `${path}.author`);
     rejectUnknownKeys(author, `${path}.author`, ["id", "name", "email"]);
     const authorId = checkOptionalSourceId(author.id, `${path}.author.id`);
-    const name = checkString(author.name, `${path}.author.name`, 0, COMMENTER_NAME_MAX_LENGTH);
+    const name = checkString(author.name, `${path}.author.name`, 0, AUTHOR_NAME_MAX_LENGTH);
     let email: string | null = null;
     if (author.email !== undefined && author.email !== null) {
       email = checkString(author.email, `${path}.author.email`, 0, 320).trim().toLowerCase();
@@ -1505,13 +1501,13 @@ const checkImportLines = (lines: unknown, now: number): MockImportLine[] => {
       throw invalidField("validation/invalid-value", `${path}.author.id`, author.id);
     if (typeof line.body !== "string")
       throw invalidField("validation/invalid-type", `${path}.body`, line.body);
-    if (line.body.length > COMMENT_BODY_MAX_LENGTH)
+    if (line.body.length > POST_BODY_MAX_LENGTH)
       throw invalidField("validation/too-big", `${path}.body`, line.body);
     if (!Number.isInteger(line.createdAt))
       throw invalidField("validation/invalid-type", `${path}.createdAt`, line.createdAt);
-    if ((line.createdAt as number) < COMMENT_IMPORT_EARLIEST_CREATED_AT)
+    if ((line.createdAt as number) < DISCUSSION_IMPORT_EARLIEST_CREATED_AT)
       throw invalidField("validation/too-small", `${path}.createdAt`, line.createdAt);
-    if ((line.createdAt as number) > now + COMMENT_IMPORT_CLOCK_SKEW_MS)
+    if ((line.createdAt as number) > now + DISCUSSION_IMPORT_CLOCK_SKEW_MS)
       throw invalidField("validation/invalid-value", `${path}.createdAt`, line.createdAt);
     const status = line.status ?? "published";
     checkEnum(status, `${path}.status`, ["published", "removed", "deleted"]);
@@ -1561,12 +1557,12 @@ const operationsOf = (request: MockRequest): MockCalmLensOperation[] => {
           : ["projects.updatePlatformSettings"];
       case "picker-tokens":
         return ["projects.createPickerToken"];
-      case "comment-imports":
-        return ["projects.importComments"];
-      case "comment-threads":
-        return ["commentThreads.list"];
-      case "comments":
-        return ["comments.list"];
+      case "discussion-imports":
+        return ["projects.importDiscussions"];
+      case "threads":
+        return ["threads.list"];
+      case "posts":
+        return ["posts.list"];
       case "domains":
         return method === "GET" ? ["domains.list"] : ["domains.create"];
       case "hash-lists":
@@ -1679,10 +1675,10 @@ const operationsOf = (request: MockRequest): MockCalmLensOperation[] => {
         : ["hashLists.delete"];
   }
   if (root === "hash-list-entries" && id !== undefined) return ["hashLists.removeEntry"];
-  if (root === "comment-threads" && id !== undefined)
-    return method === "GET" ? ["commentThreads.retrieve"] : ["commentThreads.update"];
-  if (root === "comments" && id !== undefined)
-    return method === "GET" ? ["comments.retrieve"] : ["comments.update"];
+  if (root === "threads" && id !== undefined)
+    return method === "GET" ? ["threads.retrieve"] : ["threads.update"];
+  if (root === "posts" && id !== undefined)
+    return method === "GET" ? ["posts.retrieve"] : ["posts.update"];
   if (root !== "assets" || id === undefined) return [];
   switch (action) {
     case undefined:
@@ -2710,12 +2706,12 @@ export class MockCalmLensApi {
           return [200, await this.updatePlatformSettings(this.json(request))];
         case "POST picker-tokens":
           return [201, await this.createPickerToken(this.json(request))];
-        case "POST comment-imports":
-          return [200, this.importComments(this.projectId, this.json(request))];
-        case "GET comment-threads":
-          return [200, this.listCommentThreads(this.projectId, request.query)];
-        case "GET comments":
-          return [200, this.listComments(this.projectId, request.query)];
+        case "POST discussion-imports":
+          return [200, this.importDiscussions(this.projectId, this.json(request))];
+        case "GET threads":
+          return [200, this.listThreads(this.projectId, request.query)];
+        case "GET posts":
+          return [200, this.listPosts(this.projectId, request.query)];
         case "GET domains":
           return [200, this.listDomains(request.query)];
         case "POST domains":
@@ -2944,13 +2940,13 @@ export class MockCalmLensApi {
           return this.addHashListEntry(id, this.json(request));
       }
     }
-    if (root === "comment-threads" && id !== undefined && !action) {
-      if (method === "GET") return [200, this.toCommentThread(this.findCommentThread(id))];
-      if (method === "PATCH") return [200, this.updateCommentThread(id, this.json(request))];
+    if (root === "threads" && id !== undefined && !action) {
+      if (method === "GET") return [200, this.toThread(this.findThread(id))];
+      if (method === "PATCH") return [200, this.updateThread(id, this.json(request))];
     }
-    if (root === "comments" && id !== undefined && !action) {
-      if (method === "GET") return [200, this.toComment(this.findComment(id))];
-      if (method === "PATCH") return [200, this.updateComment(id, this.json(request))];
+    if (root === "posts" && id !== undefined && !action) {
+      if (method === "GET") return [200, this.toPost(this.findPost(id))];
+      if (method === "PATCH") return [200, this.updatePost(id, this.json(request))];
     }
     if (root === "hash-list-entries" && id !== undefined && method === "DELETE" && !action) {
       if (!this.hashListEntries.delete(id)) throw fail(API_ERROR_CODES.HASH_LIST_ENTRY_NOT_FOUND);
@@ -3178,6 +3174,11 @@ export class MockCalmLensApi {
       createdAt: seenAt,
       lastSeenAt: seenAt,
       revision: 1,
+      profile: null,
+      subject: null,
+      name: null,
+      email: null,
+      replyEmails: true,
     });
   }
 
@@ -3219,109 +3220,90 @@ export class MockCalmLensApi {
       firstSeenAt: author.createdAt,
       lastSeenAt: author.lastSeenAt,
       revision: author.revision,
-      profile: this.profileOf(author.authorId),
+      profile: this.profileOf(author),
     };
   }
 
   /**
-   * The profile hosted Comments keeps for a reader, whose author ID is their commenter ID, or
-   * `null` for an author only uploads name.
+   * The Discussions profile stored on an author who signed in or was imported, or `null` for an
+   * author only uploads name.
    */
-  private profileOf(authorId: string): AuthorProfile | null {
-    const commenter = this.commenters.get(authorId);
-    if (!commenter) return null;
-    let publishedComments = 0;
-    for (const comment of this.comments.values())
-      if (comment.commenterId === commenter.id && isVisibleStatus(comment.status))
-        publishedComments += 1;
+  private profileOf(author: MockAuthor): AuthorProfile | null {
+    if (author.name === null) return null;
+    let publishedPosts = 0;
+    for (const post of this.posts.values())
+      if (post.authorId === author.authorId && isVisibleStatus(post.status)) publishedPosts += 1;
     return {
-      projectId: commenter.projectId,
-      externalId: commenter.subject.startsWith("sso:") ? commenter.subject.slice(4) : null,
-      name: commenter.name,
+      name: author.name,
       // The mock imports and moderates no pictures.
       avatar: null,
-      email: commenter.email,
-      replyEmails: commenter.replyEmails,
-      publishedComments,
-      createdAt: commenter.createdAt,
+      email: author.email,
+      replyEmails: author.replyEmails,
+      publishedPosts,
+      createdAt: author.createdAt,
     };
   }
 
   /**
-   * `GET /projects/:projectId/authors/:authorId/export`: the author, and a reader's comments but
-   * deleted ones, oldest first. The mock records no likes.
+   * `GET /projects/:projectId/authors/:authorId/export`: the author, and their discussion posts
+   * except deleted ones, oldest first. The mock records no likes.
    */
   private async exportAuthor(authorId: string): Promise<AuthorExport> {
     const author = await this.toAuthor(this.findAuthor(authorId));
-    const comments = [...this.comments.values()]
-      .filter((comment) => comment.commenterId === authorId && comment.status !== "deleted")
+    const posts = [...this.posts.values()]
+      .filter((post) => post.authorId === authorId && post.status !== "deleted")
       .sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id))
-      .map((comment) => {
-        const thread = this.commentThreads.get(comment.threadId);
+      .map((post) => {
+        const thread = this.threads.get(post.threadId);
         return {
-          id: comment.id,
+          id: post.id,
           threadNamespace: thread?.namespace ?? "default",
           threadKey: thread?.key ?? "",
           threadUrl: thread?.url ?? null,
-          parentId: comment.parentId,
-          body: comment.body,
+          parentId: post.parentId,
+          body: post.body,
           attachments: [],
-          status: comment.status,
-          createdAt: comment.createdAt,
-          editedAt: comment.editedAt,
+          status: post.status,
+          createdAt: post.createdAt,
+          editedAt: post.editedAt,
         };
       });
-    return { author, comments, likes: [] };
+    return { author, posts, likes: [] };
   }
 
   /**
-   * `DELETE /projects/:projectId/authors/:authorId`: the author goes, and a reader is erased with
-   * them: their profile goes and their comments become deleted placeholders with no text.
+   * `DELETE /projects/:projectId/authors/:authorId`: the author goes, and their discussion posts
+   * become deleted placeholders with no text.
    */
   private deleteAuthor(authorId: string): Record<string, never> {
     this.findAuthor(authorId);
     this.authors.delete(authorId);
-    if (!this.commenters.delete(authorId)) return {};
     const now = this.now();
-    for (const comment of this.comments.values()) {
-      if (comment.commenterId !== authorId || comment.status === "deleted") continue;
-      Object.assign(comment, { status: "deleted", body: "", removedBy: null, updatedAt: now });
+    for (const post of this.posts.values()) {
+      if (post.authorId !== authorId || post.status === "deleted") continue;
+      Object.assign(post, { status: "deleted", body: "", removedBy: null, updatedAt: now });
     }
     return {};
   }
 
   /**
    * `GET /projects/:projectId/authors`: most recently seen first unless `sort` says otherwise,
-   * filtered by stored status.
+   * filtered by stored status and/or email.
    */
   private async listAuthors(query: URLSearchParams): Promise<AuthorPage> {
     const status = query.get("status");
     if (status !== null && !(AUTHOR_STATUSES as readonly string[]).includes(status))
       throw invalidField("validation/invalid-value", "status", status);
-    const externalId = query.get("externalId");
-    if (externalId !== null && externalId.length < 1)
-      throw invalidField("validation/too-small", "externalId", externalId);
-    if (externalId !== null && externalId.length > 300)
-      throw invalidField("validation/too-big", "externalId", externalId);
     const email = query.get("email")?.trim().toLowerCase() ?? null;
     if (email !== null && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
       throw invalidField("validation/invalid-format", "email", email);
     if (email !== null && email.length > 320)
       throw invalidField("validation/too-big", "email", email);
-    // `externalId` and `email` match readers by their profile (both when both are given), and
-    // `externalId` alone also the author your uploads name with it.
     const matches = (author: MockAuthor) => {
-      if (externalId === null && email === null) return true;
-      const profile = this.profileOf(author.authorId);
-      if (
-        profile !== null &&
-        (externalId === null || profile.externalId === externalId) &&
-        (email === null || profile.email === email)
-      )
-        return true;
-      return email === null && author.authorId === externalId;
+      if (email === null) return true;
+      return author.name !== null && author.email === email;
     };
-    const filterKey = `${externalId ?? ""}:${email ?? ""}`;
+    const filterKey = `${email ?? ""}`;
     const pageQuery = {
       ...this.pageQuery(query, ["lastSeenAt", "createdAt", "strikes", "id"]),
     };
@@ -3404,7 +3386,7 @@ export class MockCalmLensApi {
   }
 
   /**
-   * `PATCH /projects/:projectId/authors/:authorId/profile`: sets a reader's `replyEmails`. An
+   * `PATCH /projects/:projectId/authors/:authorId/profile`: sets an author's `replyEmails`. An
    * author without a profile (one only uploads name) is `author/not-found`.
    */
   private async updateAuthorProfile(
@@ -3416,33 +3398,31 @@ export class MockCalmLensApi {
     if (typeof body.replyEmails !== "boolean")
       throw invalidField("validation/invalid-type", "replyEmails", body.replyEmails);
     const author = this.findAuthor(authorId);
-    const commenter = this.commenters.get(authorId);
-    if (!commenter) throw fail(API_ERROR_CODES.AUTHOR_NOT_FOUND);
-    commenter.replyEmails = body.replyEmails;
+    if (author.name === null) throw fail(API_ERROR_CODES.AUTHOR_NOT_FOUND);
+    author.replyEmails = body.replyEmails;
     return this.toAuthor(author);
   }
 
-  // Platform settings, threads, comments and commenters live in memory, as the API keeps them in
-  // CommentModel.ts. Comments come only from imports: the mock has no comments widget. Counts
-  // (`commentCount`, `replyCount`, `publishedComments`) are counted when read; a comment counts
-  // when readers can see it (`published` or `limited`). Imports ignore `classify` (no comment has
-  // an upload), keep each line's status and record no likes, so a restored comment is published.
+  // Platform settings, discussion threads, posts and authors live in memory, as the API keeps them in
+  // DiscussionModel.ts & AuthorModel.ts. Posts come only from imports: the mock has no widget.
+  // Counts (`postCount`, `replyCount`, `publishedPosts`) are counted when read; a post counts when
+  // readers can see it (`published` or `limited`). Imports ignore `classify` (no post has an
+  // upload), keep each line's status and record no likes, so a restored post is published.
 
   private settingsRecord?: ProjectPlatformSettings;
-  private readonly commentThreads = new Map<string, Omit<CommentThread, "commentCount">>();
-  private readonly comments = new Map<string, MockComment>();
-  private readonly commenters = new Map<string, MockCommenter>();
+  private readonly threads = new Map<string, Omit<DiscussionThread, "postCount">>();
+  private readonly posts = new Map<string, MockPost>();
 
-  private findCommentThread(threadId: string) {
-    const thread = this.commentThreads.get(threadId);
-    if (!thread) throw fail(API_ERROR_CODES.COMMENT_THREAD_NOT_FOUND);
+  private findThread(threadId: string) {
+    const thread = this.threads.get(threadId);
+    if (!thread) throw fail(API_ERROR_CODES.THREAD_NOT_FOUND);
     return thread;
   }
 
-  private findComment(commentId: string): MockComment {
-    const comment = this.comments.get(commentId);
-    if (!comment) throw fail(API_ERROR_CODES.COMMENT_NOT_FOUND);
-    return comment;
+  private findPost(postId: string): MockPost {
+    const post = this.posts.get(postId);
+    if (!post) throw fail(API_ERROR_CODES.POST_NOT_FOUND);
+    return post;
   }
 
   /** A page of a list whose query takes only `cursor` and `pageSize` and `filters`. */
@@ -3480,10 +3460,10 @@ export class MockCalmLensApi {
       defaultFolderId: null,
       humanCheck: "invisible",
       nativeApps: false,
-      // The mock makes no avatar uploader: its commenters never have pictures.
+      // The mock makes no avatar uploader: its authors never have pictures.
       avatarUploaderId: null,
       attachmentUploaderId: null,
-      comments: resolveCommentSettings(undefined),
+      discussions: resolveDiscussionSettings(undefined),
       theme: DEFAULT_SITE_THEME,
       createdAt: now,
       updatedAt: now,
@@ -3496,7 +3476,7 @@ export class MockCalmLensApi {
   ): Promise<ProjectPlatformSettings> {
     rejectUnknownKeys(body, "", PLATFORM_UPDATE_KEYS);
     const origins = body.origins === undefined ? undefined : checkProjectOrigins(body.origins);
-    const comments = checkCommentSettings(body.comments, "comments");
+    const discussions = checkDiscussionSettings(body.discussions, "discussions");
     const theme = checkSiteTheme(body.theme, "theme");
     const humanCheck = body.humanCheck as ProjectPlatformSettings["humanCheck"] | undefined;
     if (humanCheck !== undefined) checkEnum(humanCheck, "humanCheck", HUMAN_CHECK_MODES);
@@ -3514,7 +3494,7 @@ export class MockCalmLensApi {
       ...(defaultFolderId !== undefined && { defaultFolderId }),
       ...(humanCheck !== undefined && { humanCheck }),
       ...(nativeApps !== undefined && { nativeApps }),
-      comments: resolveCommentSettings(comments, current.comments),
+      discussions: resolveDiscussionSettings(discussions, current.discussions),
       ...(theme !== undefined && { theme: resolveSiteTheme(theme, current.theme) }),
       updatedAt: this.now(),
       revision: current.revision + 1,
@@ -3653,27 +3633,28 @@ export class MockCalmLensApi {
   }
 
   /**
-   * `POST /projects/:projectId/comment-imports`, line by line in order, like CommentServerApi.ts: a line
-   * imported before is skipped, or with `update` corrected (importedCommentChange); otherwise its
-   * thread is found by key (or created), and a reply whose parent isn't imported in that thread
-   * fails with `comment/parent-not-found`. A line with no text is a deleted placeholder. Each
-   * source author is a reader of the project for their ID, as if they had signed in with it, and so
-   * an author.
+   * `POST /projects/:projectId/discussion-imports`, line by line in order, like DiscussionServerApi.ts:
+   * a line imported before is skipped, or with `update` corrected; otherwise its thread is found by
+   * key (or created), and a reply whose parent isn't imported in that thread fails with
+   * `post/parent-not-found`. A line with no text is a deleted placeholder.
    */
-  private importComments(projectId: string, body: Record<string, unknown>): CommentImportResult {
-    rejectUnknownKeys(body, "", ["comments", "classify", "update"]);
-    const lines = checkImportLines(body.comments, this.now());
+  private importDiscussions(
+    projectId: string,
+    body: Record<string, unknown>,
+  ): DiscussionImportResult {
+    rejectUnknownKeys(body, "", ["posts", "classify", "update"]);
+    const lines = checkImportLines(body.posts, this.now());
     for (const flag of ["classify", "update"] as const)
       if (body[flag] !== undefined && typeof body[flag] !== "boolean")
         throw invalidField("validation/invalid-type", flag, body[flag]);
-    const result: CommentImportResult = { imported: 0, updated: 0, skipped: 0, failed: [] };
+    const result: DiscussionImportResult = { imported: 0, updated: 0, skipped: 0, failed: [] };
     const seen = new Set<string>();
     for (const line of lines) {
       const status = line.body.trim() ? line.status : "deleted";
-      const existing = this.importedComment(projectId, line.id);
+      const existing = this.importedPost(projectId, line.id);
       if (existing && body.update === true && !seen.has(line.id)) {
         seen.add(line.id);
-        // Takes a comment down or deletes it, never brings one back; a deleted one stays deleted.
+        // Takes a post down or deletes it, never brings one back; a deleted one stays deleted.
         const next =
           existing.status === "deleted"
             ? "deleted"
@@ -3705,19 +3686,19 @@ export class MockCalmLensApi {
         continue;
       }
       const thread = this.importThread(projectId, line.thread, line.createdAt);
-      const parent = line.parentId ? this.importedComment(projectId, line.parentId) : undefined;
+      const parent = line.parentId ? this.importedPost(projectId, line.parentId) : undefined;
       if (line.parentId && parent?.threadId !== thread.id) {
-        result.failed.push({ id: line.id, code: API_ERROR_CODES.COMMENT_PARENT_NOT_FOUND });
+        result.failed.push({ id: line.id, code: API_ERROR_CODES.POST_PARENT_NOT_FOUND });
         continue;
       }
-      const commenter = this.importCommenter(projectId, line.author, line.createdAt);
-      const comment: MockComment = {
-        id: this.createId("cmt"),
+      const author = this.importDiscussionAuthor(line.author, line.createdAt);
+      const post: MockPost = {
+        id: this.createId("post"),
         projectId,
         threadId: thread.id,
         parentId: parent?.id ?? null,
         depth: parent ? parent.depth + 1 : 0,
-        commenterId: commenter.id,
+        authorId: author.authorId,
         body: status === "deleted" ? "" : line.body,
         status,
         removedBy: status === "removed" ? "moderator" : null,
@@ -3729,17 +3710,17 @@ export class MockCalmLensApi {
         editedAt: null,
         updatedAt: this.now(),
       };
-      this.comments.set(comment.id, comment);
-      if (isVisibleStatus(comment.status))
-        thread.lastCommentAt = Math.max(thread.lastCommentAt ?? 0, comment.createdAt);
+      this.posts.set(post.id, post);
+      if (isVisibleStatus(post.status))
+        thread.lastPostAt = Math.max(thread.lastPostAt ?? 0, post.createdAt);
       result.imported += 1;
     }
     return result;
   }
 
-  private importedComment(projectId: string, importId: string): MockComment | undefined {
-    for (const comment of this.comments.values())
-      if (comment.projectId === projectId && comment.importId === importId) return comment;
+  private importedPost(projectId: string, importId: string): MockPost | undefined {
+    for (const post of this.posts.values())
+      if (post.projectId === projectId && post.importId === importId) return post;
     return undefined;
   }
 
@@ -3752,7 +3733,7 @@ export class MockCalmLensApi {
     { namespace, key, url, title }: MockImportLine["thread"],
     createdAt: number,
   ) {
-    let thread = [...this.commentThreads.values()].find(
+    let thread = [...this.threads.values()].find(
       (candidate) =>
         candidate.projectId === projectId &&
         candidate.namespace === namespace &&
@@ -3760,7 +3741,7 @@ export class MockCalmLensApi {
     );
     if (!thread) {
       thread = {
-        id: this.createId("cthr"),
+        id: this.createId("thr"),
         projectId: this.projectId,
         namespace,
         key,
@@ -3769,10 +3750,10 @@ export class MockCalmLensApi {
         status: "open",
         premoderation: null,
         createdAt,
-        lastCommentAt: null,
+        lastPostAt: null,
         revision: 1,
       };
-      this.commentThreads.set(thread.id, thread);
+      this.threads.set(thread.id, thread);
     }
     if (url) thread.url = url;
     if (title) thread.title = title;
@@ -3780,50 +3761,40 @@ export class MockCalmLensApi {
   }
 
   /**
-   * The project's commenter for an imported author, by `sso:<author ID>`: created on first use, else
-   * their name and avatar are replaced, their email when the line has one, and `lastSeenAt` rises.
+   * Finds or creates the unified `Author` for an imported post's author. SSO users share their
+   * project `authorId`; email-only guests get a generated `athr_` ID keyed by `subject`.
    */
-  private importCommenter(
-    projectId: string,
-    author: MockImportLine["author"],
-    seenAt: number,
-  ): MockCommenter {
-    // The API keys an email-only guest by a hash of the address, as email-code sign-in does.
-    const subject = author.id ? `sso:${author.id}` : `email:${author.email}`;
-    const name = author.name || "Reader";
-    const existing = [...this.commenters.values()].find(
-      (candidate) => candidate.projectId === projectId && candidate.subject === subject,
-    );
+  private importDiscussionAuthor(lineAuthor: MockImportLine["author"], seenAt: number): MockAuthor {
+    const subject = lineAuthor.id ? `sso:${lineAuthor.id}` : `email:${lineAuthor.email}`;
+    const name = lineAuthor.name || "Reader";
+    const existing = lineAuthor.id
+      ? this.authors.get(lineAuthor.id)
+      : [...this.authors.values()].find((candidate) => candidate.subject === subject);
     if (existing) {
+      existing.subject = subject;
       existing.name = name;
-      if (author.email) existing.email = author.email;
+      if (lineAuthor.email) existing.email = lineAuthor.email;
       existing.lastSeenAt = Math.max(existing.lastSeenAt, seenAt);
       return existing;
     }
-    const commenter: MockCommenter = {
-      id: this.createId("cmtr"),
-      projectId,
-      subject,
-      name,
-      email: author.email,
-      replyEmails: true,
-      createdAt: seenAt,
-      lastSeenAt: seenAt,
-    };
-    this.commenters.set(commenter.id, commenter);
-    this.touchAuthor(commenter.id, seenAt);
-    return commenter;
+    const authorId = lineAuthor.id ?? this.createId("athr");
+    this.touchAuthor(authorId, seenAt);
+    const created = this.authors.get(authorId)!;
+    created.subject = subject;
+    created.name = name;
+    created.email = lineAuthor.email;
+    return created;
   }
 
-  private toCommentThread(thread: Omit<CommentThread, "commentCount">): CommentThread {
-    let commentCount = 0;
-    for (const comment of this.comments.values())
-      if (comment.threadId === thread.id && isVisibleStatus(comment.status)) commentCount += 1;
-    return { ...thread, commentCount };
+  private toThread(thread: Omit<DiscussionThread, "postCount">): DiscussionThread {
+    let postCount = 0;
+    for (const post of this.posts.values())
+      if (post.threadId === thread.id && isVisibleStatus(post.status)) postCount += 1;
+    return { ...thread, postCount };
   }
 
-  /** `GET /projects/:projectId/comment-threads`: newest first, by `status` and `key`. */
-  private listCommentThreads(projectId: string, query: URLSearchParams): CommentThreadPage {
+  /** `GET /projects/:projectId/threads`: newest first, by `status` and `key`. */
+  private listThreads(projectId: string, query: URLSearchParams): DiscussionThreadPage {
     const page = this.cursorPageQuery(query, ["status", "key", "namespace"]);
     const status = query.get("status");
     if (status !== null && status !== "open" && status !== "closed")
@@ -3833,7 +3804,7 @@ export class MockCalmLensApi {
     const namespace = query.has("namespace")
       ? checkString(query.get("namespace"), "namespace", 1, 64)
       : undefined;
-    const threads = [...this.commentThreads.values()].filter(
+    const threads = [...this.threads.values()].filter(
       (thread) =>
         thread.projectId === projectId &&
         (namespace === undefined || thread.namespace === namespace) &&
@@ -3841,23 +3812,23 @@ export class MockCalmLensApi {
         (key === null || thread.key === key),
     );
     const result = createPage(threads, page, {
-      scope: `comment-threads:${projectId}:${namespace ?? ""}:${status ?? ""}:${key ?? ""}`,
+      scope: `threads:${projectId}:${namespace ?? ""}:${status ?? ""}:${key ?? ""}`,
       fail: this.pageFailure,
     });
-    return { ...result, items: result.items.map((thread) => this.toCommentThread(thread)) };
+    return { ...result, items: result.items.map((thread) => this.toThread(thread)) };
   }
 
-  /** `PATCH /comment-threads/:threadId`: each field given changes, and the revision moves on. */
-  private updateCommentThread(threadId: string, body: Record<string, unknown>): CommentThread {
+  /** `PATCH /threads/:threadId`: each field given changes, and the revision moves on. */
+  private updateThread(threadId: string, body: Record<string, unknown>): DiscussionThread {
     rejectUnknownKeys(body, "", ["status", "premoderation", "title", "url"]);
     const { status, premoderation, title, url } = body;
     if (status !== undefined && status !== "open" && status !== "closed")
       throw invalidField("validation/invalid-value", "status", status);
     if (premoderation !== undefined && premoderation !== null)
-      checkEnum(premoderation, "premoderation", COMMENT_PREMODERATIONS);
+      checkEnum(premoderation, "premoderation", DISCUSSION_PREMODERATIONS);
     const checkedTitle = title === undefined ? undefined : checkThreadTitle(title, "title");
     const checkedUrl = url === undefined ? undefined : checkHttpUrl(url, "url");
-    const thread = this.findCommentThread(threadId);
+    const thread = this.findThread(threadId);
     Object.assign(thread, {
       ...(status !== undefined && { status }),
       ...(premoderation !== undefined && { premoderation }),
@@ -3865,87 +3836,86 @@ export class MockCalmLensApi {
       ...(checkedUrl !== undefined && { url: checkedUrl }),
       revision: thread.revision + 1,
     });
-    return this.toCommentThread(thread);
+    return this.toThread(thread);
   }
 
-  private toComment(comment: MockComment): Comment {
-    const commenter = this.commenters.get(comment.commenterId);
+  private toPost(post: MockPost): DiscussionPost {
+    const author = this.authors.get(post.authorId);
     let replyCount = 0;
-    for (const reply of this.comments.values())
-      if (reply.parentId === comment.id && isVisibleStatus(reply.status)) replyCount += 1;
+    for (const reply of this.posts.values())
+      if (reply.parentId === post.id && isVisibleStatus(reply.status)) replyCount += 1;
     return {
-      id: comment.id,
-      projectId: comment.projectId,
-      threadId: comment.threadId,
-      parentId: comment.parentId,
-      depth: comment.depth,
+      id: post.id,
+      projectId: post.projectId,
+      threadId: post.threadId,
+      parentId: post.parentId,
+      depth: post.depth,
       author: {
-        id: comment.commenterId,
-        name: commenter?.name ?? "",
+        authorId: post.authorId,
+        name: author?.name ?? "",
         // The mock imports and moderates no pictures, so readers always see the initial.
         avatarUrl: null,
       },
-      body: comment.body,
-      // The mock takes no attachments: every comment is its text alone.
+      body: post.body,
+      // The mock takes no attachments: every post is its text alone.
       attachments: [],
-      status: comment.status,
-      removedBy: comment.removedBy,
+      status: post.status,
+      removedBy: post.removedBy,
       assetId: null,
-      featured: comment.featured,
-      likes: comment.likes,
+      featured: post.featured,
+      likes: post.likes,
       replyCount,
-      source: comment.source,
-      createdAt: comment.createdAt,
-      editedAt: comment.editedAt,
+      source: post.source,
+      createdAt: post.createdAt,
+      editedAt: post.editedAt,
     };
   }
 
-  /** `GET /projects/:projectId/comments`: newest first, in any status, by thread, author or status. */
-  private listComments(projectId: string, query: URLSearchParams): CommentPage {
+  /** `GET /projects/:projectId/posts`: newest first, in any status, by thread, author or status. */
+  private listPosts(projectId: string, query: URLSearchParams): DiscussionPostPage {
     const page = this.cursorPageQuery(query, ["threadId", "authorId", "status"]);
     const threadId = query.get("threadId");
     const authorId = query.get("authorId");
     const status = query.get("status");
-    if (threadId !== null && !isId(threadId, "cthr"))
+    if (threadId !== null && !isId(threadId, "thr"))
       throw invalidField("validation/invalid-format", "threadId", threadId);
-    if (authorId !== null && !isId(authorId, "cmtr"))
-      throw invalidField("validation/invalid-format", "authorId", authorId);
-    if (status !== null) checkEnum(status, "status", COMMENT_STATUSES);
-    const comments = [...this.comments.values()].filter(
-      (comment) =>
-        comment.projectId === projectId &&
-        (threadId === null || comment.threadId === threadId) &&
-        (authorId === null || comment.commenterId === authorId) &&
-        (status === null || comment.status === status),
+    if (authorId !== null) checkString(authorId, "authorId", 1, 256);
+    if (status !== null) checkEnum(status, "status", POST_STATUSES);
+    const posts = [...this.posts.values()].filter(
+      (post) =>
+        post.projectId === projectId &&
+        (threadId === null || post.threadId === threadId) &&
+        (authorId === null || post.authorId === authorId) &&
+        (status === null || post.status === status),
     );
-    const result = createPage(comments, page, {
-      scope: `comments:${projectId}:${threadId ?? ""}:${authorId ?? ""}:${status ?? ""}`,
+    const result = createPage(posts, page, {
+      scope: `posts:${projectId}:${threadId ?? ""}:${authorId ?? ""}:${status ?? ""}`,
       fail: this.pageFailure,
     });
-    return { ...result, items: result.items.map((comment) => this.toComment(comment)) };
+    return { ...result, items: result.items.map((post) => this.toPost(post)) };
   }
 
   /**
-   * `PATCH /comments/:commentId`: `featured` features it; `removed` takes it down as a moderator,
-   * and `published` restores only a comment a moderator took down.
+   * `PATCH /posts/:postId`: `featured` features it; `removed` takes it down as a moderator,
+   * and `published` restores only a post a moderator took down.
    */
-  private updateComment(commentId: string, body: Record<string, unknown>): Comment {
+  private updatePost(postId: string, body: Record<string, unknown>): DiscussionPost {
     rejectUnknownKeys(body, "", ["featured", "status"]);
     const { featured, status } = body;
     if (featured !== undefined && typeof featured !== "boolean")
       throw invalidField("validation/invalid-type", "featured", featured);
     if (status !== undefined) checkEnum(status, "status", ["removed", "published"]);
-    const comment = this.findComment(commentId);
-    if (typeof featured === "boolean") comment.featured = featured;
-    if (status === "removed" && comment.status !== "deleted") {
-      comment.status = "removed";
-      comment.removedBy = "moderator";
-    } else if (status === "published" && comment.removedBy === "moderator") {
-      comment.status = "published";
-      comment.removedBy = null;
+    const post = this.findPost(postId);
+    if (typeof featured === "boolean") post.featured = featured;
+    if (status === "removed" && post.status !== "deleted") {
+      post.status = "removed";
+      post.removedBy = "moderator";
+    } else if (status === "published" && post.removedBy === "moderator") {
+      post.status = "published";
+      post.removedBy = null;
     }
-    comment.updatedAt = this.now();
-    return this.toComment(comment);
+    post.updatedAt = this.now();
+    return this.toPost(post);
   }
 
   // ---- Hash lists --------------------------------------------------------------------------

@@ -6,7 +6,7 @@ use CalmLens\Assets;
 use CalmLens\CalmLensException;
 use CalmLens\CalmLensObject;
 use CalmLens\Cdn;
-use CalmLens\CommenterTokens;
+use CalmLens\AuthorTokens;
 use CalmLens\ErrorCodes;
 use CalmLens\Exception;
 use CalmLens\Internal\Session;
@@ -901,24 +901,24 @@ final class ContractTest extends TestCase
         self::assertSame($entry['expected']['url'], $client->cdn->signTransformUrl($entry['options']));
     }
 
-    // commenter-tokens.json
+    // author-tokens.json
 
-    public static function commenterTokens(): iterable
+    public static function authorTokens(): iterable
     {
         foreach (['signing', 'rejections'] as $kind) {
-            foreach (self::fixtures('commenter-tokens')[$kind] as $entry) {
+            foreach (self::fixtures('author-tokens')[$kind] as $entry) {
                 yield "$kind: {$entry['name']}" => [$kind, $entry];
             }
         }
     }
 
-    #[DataProvider('commenterTokens')]
-    public function testSharedCommenterTokenContract(string $kind, array $entry): void
+    #[DataProvider('authorTokens')]
+    public function testSharedAuthorTokenContract(string $kind, array $entry): void
     {
-        $fixture = self::fixtures('commenter-tokens');
+        $fixture = self::fixtures('author-tokens');
         if ($kind === 'rejections') {
-            foreach ([fn () => (new ServerClient($entry['apiKey'], $entry['options']['projectId']))->commenterTokens->sign(array_diff_key($entry['options'], ['projectId' => true])),
-                fn () => MockServerClient::signCommenterToken($entry['apiKey'], $entry['options'], 1700000000000)] as $sign) {
+            foreach ([fn () => (new ServerClient($entry['apiKey'], $entry['options']['projectId']))->authorTokens->sign(array_diff_key($entry['options'], ['projectId' => true])),
+                fn () => MockServerClient::signAuthorToken($entry['apiKey'], $entry['options'], 1700000000000)] as $sign) {
                 try {
                     $sign();
                     self::fail('Expected ' . $entry['error']);
@@ -929,7 +929,7 @@ final class ContractTest extends TestCase
             return;
         }
         $expected = $entry['expected'];
-        $signed = MockServerClient::signCommenterToken($entry['apiKey'], $entry['options'], $entry['now']);
+        $signed = MockServerClient::signAuthorToken($entry['apiKey'], $entry['options'], $entry['now']);
         self::assertSame(['token' => $expected['token'], 'expiresAt' => $expected['expiresAt']], $signed->toArray());
         [$body, $signature] = explode('.', substr($signed['token'], strlen($fixture['prefix'])), 2);
         self::assertSame([$expected['body'], $expected['signature']], [$body, $signature]);
@@ -937,7 +937,7 @@ final class ContractTest extends TestCase
         self::assertSame($expected['signature'], hash_hmac('sha256', $fixture['signingContext'] . $body, $expected['signingSecret']));
         // The real client signs the same claims with the real clock.
         $before = (int) floor(microtime(true) * 1000);
-        $live = (new ServerClient($entry['apiKey'], $entry['options']['projectId']))->commenterTokens->sign(array_diff_key($entry['options'], ['projectId' => true]));
+        $live = (new ServerClient($entry['apiKey'], $entry['options']['projectId']))->authorTokens->sign(array_diff_key($entry['options'], ['projectId' => true]));
         $after = (int) floor(microtime(true) * 1000);
         self::assertStringStartsWith($fixture['prefix'], $live['token']);
         [$liveBody, $liveSignature] = explode('.', substr($live['token'], strlen($fixture['prefix'])), 2);
@@ -950,15 +950,15 @@ final class ContractTest extends TestCase
         self::assertSame($claims['e'], $live['expiresAt']);
     }
 
-    public function testCommenterTokenLifetimeOverAnHourIsRefused(): void
+    public function testAuthorTokenLifetimeOverAnHourIsRefused(): void
     {
         $user = ['id' => 'user-1', 'name' => 'Priya'];
-        $signed = MockServerClient::signCommenterToken('clsk_test_key', ['projectId' => 'site-1', 'user' => $user, 'expiresInSeconds' => 3600], 0);
+        $signed = MockServerClient::signAuthorToken('clsk_test_key', ['projectId' => 'site-1', 'user' => $user, 'expiresInSeconds' => 3600], 0);
         self::assertSame(3_600_000, $signed['expiresAt']);
         foreach ([3601, 7200] as $ttl) {
             $options = ['projectId' => 'site-1', 'user' => $user, 'expiresInSeconds' => $ttl];
-            foreach ([fn () => (new ServerClient('clsk_test_key', 'project-1'))->commenterTokens->sign(array_diff_key($options, ['projectId' => true])),
-                fn () => MockServerClient::signCommenterToken('clsk_test_key', $options, 0)] as $sign) {
+            foreach ([fn () => (new ServerClient('clsk_test_key', 'project-1'))->authorTokens->sign(array_diff_key($options, ['projectId' => true])),
+                fn () => MockServerClient::signAuthorToken('clsk_test_key', $options, 0)] as $sign) {
                 try {
                     $sign();
                     self::fail("Signed a lifetime of $ttl seconds");
@@ -969,25 +969,25 @@ final class ContractTest extends TestCase
         }
     }
 
-    public function testCommenterTokenEmailMustBeAnEmailAddress(): void
+    public function testAuthorTokenEmailMustBeAnEmailAddress(): void
     {
         foreach (['priya', 'priya@', '@example.com', 'pri ya@example.com', 'a@b@c', str_repeat('a', 310) . '@example.com'] as $email) {
             try {
-                MockServerClient::signCommenterToken('clsk_test_key', ['projectId' => 'site-1', 'user' => ['id' => 'user-1', 'name' => 'Priya', 'email' => $email]], 0);
+                MockServerClient::signAuthorToken('clsk_test_key', ['projectId' => 'site-1', 'user' => ['id' => 'user-1', 'name' => 'Priya', 'email' => $email]], 0);
                 self::fail("Signed the email $email");
             } catch (CalmLensException $error) {
                 self::assertSame('sdk/invalid-argument', $error->errorCode, $email);
             }
         }
-        $signed = MockServerClient::signCommenterToken('clsk_test_key', ['projectId' => 'site-1', 'user' => ['id' => 'user-1', 'name' => 'Priya', 'email' => 'priya@example.com']], 0);
+        $signed = MockServerClient::signAuthorToken('clsk_test_key', ['projectId' => 'site-1', 'user' => ['id' => 'user-1', 'name' => 'Priya', 'email' => 'priya@example.com']], 0);
         self::assertSame(600_000, $signed['expiresAt']);
     }
 
-    public function testCommenterTokenDefaultsMatchTheFixture(): void
+    public function testAuthorTokenDefaultsMatchTheFixture(): void
     {
-        $fixture = self::fixtures('commenter-tokens');
+        $fixture = self::fixtures('author-tokens');
         self::assertSame([$fixture['prefix'], $fixture['signingContext'], $fixture['defaultExpiresInSeconds'], $fixture['maxExpiresInSeconds']],
-            [CommenterTokens::PREFIX, CommenterTokens::SIGNING_CONTEXT, CommenterTokens::DEFAULT_EXPIRES_IN, CommenterTokens::MAX_EXPIRES_IN]);
+            [AuthorTokens::PREFIX, AuthorTokens::SIGNING_CONTEXT, AuthorTokens::DEFAULT_EXPIRES_IN, AuthorTokens::MAX_EXPIRES_IN]);
     }
 
     // surface.json retryable: whether an error is retryable follows from its code and status alone.

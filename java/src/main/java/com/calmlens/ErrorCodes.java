@@ -227,48 +227,48 @@ public final class ErrorCodes {
   public static final String PICKER_TOKEN_EXPIRED = "picker/token-expired";
   /** {@code picker/rate-limited} (HTTP 429). */
   public static final String PICKER_RATE_LIMITED = "picker/rate-limited";
-  /** {@code comments/disabled} (HTTP 403). */
-  public static final String COMMENTS_DISABLED = "comments/disabled";
-  /** {@code comment-thread/not-found} (HTTP 404). */
-  public static final String COMMENT_THREAD_NOT_FOUND = "comment-thread/not-found";
-  /** {@code comment-thread/closed} (HTTP 409). */
-  public static final String COMMENT_THREAD_CLOSED = "comment-thread/closed";
-  /** {@code comment/not-found} (HTTP 404). */
-  public static final String COMMENT_NOT_FOUND = "comment/not-found";
-  /** {@code comment/not-own} (HTTP 403). */
-  public static final String COMMENT_NOT_OWN = "comment/not-own";
-  /** {@code comment/edit-refused} (HTTP 422). */
-  public static final String COMMENT_EDIT_REFUSED = "comment/edit-refused";
-  /** {@code comment/parent-not-found} (HTTP 422). */
-  public static final String COMMENT_PARENT_NOT_FOUND = "comment/parent-not-found";
-  /** {@code comment/removed-by-moderation} (HTTP 409). */
-  public static final String COMMENT_REMOVED_BY_MODERATION = "comment/removed-by-moderation";
-  /** {@code comment/rate-limited} (HTTP 429). */
-  public static final String COMMENT_RATE_LIMITED = "comment/rate-limited";
-  /** {@code commenter/session-required} (HTTP 401). */
-  public static final String COMMENTER_SESSION_REQUIRED = "commenter/session-required";
-  /** {@code commenter/session-invalid} (HTTP 401). */
-  public static final String COMMENTER_SESSION_INVALID = "commenter/session-invalid";
-  /** {@code commenter/token-invalid} (HTTP 401). */
-  public static final String COMMENTER_TOKEN_INVALID = "commenter/token-invalid";
-  /** {@code commenter/token-expired} (HTTP 401). */
-  public static final String COMMENTER_TOKEN_EXPIRED = "commenter/token-expired";
-  /** {@code commenter/erased} (HTTP 409). */
-  public static final String COMMENTER_ERASED = "commenter/erased";
-  /** {@code commenter/sign-in-disabled} (HTTP 403). */
-  public static final String COMMENTER_SIGN_IN_DISABLED = "commenter/sign-in-disabled";
-  /** {@code commenter/email-code-invalid} (HTTP 400). */
-  public static final String COMMENTER_EMAIL_CODE_INVALID = "commenter/email-code-invalid";
-  /** {@code commenter/restricted} (HTTP 403). */
-  public static final String COMMENTER_RESTRICTED = "commenter/restricted";
-  /** {@code commenter-avatar/uploads-disabled} (HTTP 403). */
-  public static final String COMMENTER_AVATAR_UPLOADS_DISABLED = "commenter-avatar/uploads-disabled";
-  /** {@code comment-attachments/disabled} (HTTP 403). */
-  public static final String COMMENT_ATTACHMENTS_DISABLED = "comment-attachments/disabled";
-  /** {@code comment-attachments/not-found} (HTTP 404). */
-  public static final String COMMENT_ATTACHMENTS_NOT_FOUND = "comment-attachments/not-found";
-  /** {@code comment-attachments/too-many} (HTTP 409). */
-  public static final String COMMENT_ATTACHMENTS_TOO_MANY = "comment-attachments/too-many";
+  /** {@code discussions/disabled} (HTTP 403). */
+  public static final String DISCUSSIONS_DISABLED = "discussions/disabled";
+  /** {@code thread/not-found} (HTTP 404). */
+  public static final String THREAD_NOT_FOUND = "thread/not-found";
+  /** {@code thread/closed} (HTTP 409). */
+  public static final String THREAD_CLOSED = "thread/closed";
+  /** {@code post/not-found} (HTTP 404). */
+  public static final String POST_NOT_FOUND = "post/not-found";
+  /** {@code post/not-own} (HTTP 403). */
+  public static final String POST_NOT_OWN = "post/not-own";
+  /** {@code post/edit-refused} (HTTP 422). */
+  public static final String POST_EDIT_REFUSED = "post/edit-refused";
+  /** {@code post/parent-not-found} (HTTP 422). */
+  public static final String POST_PARENT_NOT_FOUND = "post/parent-not-found";
+  /** {@code post/removed-by-moderation} (HTTP 409). */
+  public static final String POST_REMOVED_BY_MODERATION = "post/removed-by-moderation";
+  /** {@code post/rate-limited} (HTTP 429). */
+  public static final String POST_RATE_LIMITED = "post/rate-limited";
+  /** {@code author/session-required} (HTTP 401). */
+  public static final String AUTHOR_SESSION_REQUIRED = "author/session-required";
+  /** {@code author/session-invalid} (HTTP 401). */
+  public static final String AUTHOR_SESSION_INVALID = "author/session-invalid";
+  /** {@code author/token-invalid} (HTTP 401). */
+  public static final String AUTHOR_TOKEN_INVALID = "author/token-invalid";
+  /** {@code author/token-expired} (HTTP 401). */
+  public static final String AUTHOR_TOKEN_EXPIRED = "author/token-expired";
+  /** {@code author/erased} (HTTP 409). */
+  public static final String AUTHOR_ERASED = "author/erased";
+  /** {@code author/sign-in-disabled} (HTTP 403). */
+  public static final String AUTHOR_SIGN_IN_DISABLED = "author/sign-in-disabled";
+  /** {@code author/email-code-invalid} (HTTP 400). */
+  public static final String AUTHOR_EMAIL_CODE_INVALID = "author/email-code-invalid";
+  /** {@code author/restricted} (HTTP 403). */
+  public static final String AUTHOR_RESTRICTED = "author/restricted";
+  /** {@code author-avatar/uploads-disabled} (HTTP 403). */
+  public static final String AUTHOR_AVATAR_UPLOADS_DISABLED = "author-avatar/uploads-disabled";
+  /** {@code post-attachments/disabled} (HTTP 403). */
+  public static final String POST_ATTACHMENTS_DISABLED = "post-attachments/disabled";
+  /** {@code post-attachments/not-found} (HTTP 404). */
+  public static final String POST_ATTACHMENTS_NOT_FOUND = "post-attachments/not-found";
+  /** {@code post-attachments/too-many} (HTTP 409). */
+  public static final String POST_ATTACHMENTS_TOO_MANY = "post-attachments/too-many";
   /** {@code author-avatar/changed} (HTTP 409). */
   public static final String AUTHOR_AVATAR_CHANGED = "author-avatar/changed";
   /** {@code hash-list/not-found} (HTTP 404). */
@@ -499,27 +499,27 @@ public final class ErrorCodes {
       Map.entry(PICKER_TOKEN_INVALID, 401),
       Map.entry(PICKER_TOKEN_EXPIRED, 401),
       Map.entry(PICKER_RATE_LIMITED, 429),
-      Map.entry(COMMENTS_DISABLED, 403),
-      Map.entry(COMMENT_THREAD_NOT_FOUND, 404),
-      Map.entry(COMMENT_THREAD_CLOSED, 409),
-      Map.entry(COMMENT_NOT_FOUND, 404),
-      Map.entry(COMMENT_NOT_OWN, 403),
-      Map.entry(COMMENT_EDIT_REFUSED, 422),
-      Map.entry(COMMENT_PARENT_NOT_FOUND, 422),
-      Map.entry(COMMENT_REMOVED_BY_MODERATION, 409),
-      Map.entry(COMMENT_RATE_LIMITED, 429),
-      Map.entry(COMMENTER_SESSION_REQUIRED, 401),
-      Map.entry(COMMENTER_SESSION_INVALID, 401),
-      Map.entry(COMMENTER_TOKEN_INVALID, 401),
-      Map.entry(COMMENTER_TOKEN_EXPIRED, 401),
-      Map.entry(COMMENTER_ERASED, 409),
-      Map.entry(COMMENTER_SIGN_IN_DISABLED, 403),
-      Map.entry(COMMENTER_EMAIL_CODE_INVALID, 400),
-      Map.entry(COMMENTER_RESTRICTED, 403),
-      Map.entry(COMMENTER_AVATAR_UPLOADS_DISABLED, 403),
-      Map.entry(COMMENT_ATTACHMENTS_DISABLED, 403),
-      Map.entry(COMMENT_ATTACHMENTS_NOT_FOUND, 404),
-      Map.entry(COMMENT_ATTACHMENTS_TOO_MANY, 409),
+      Map.entry(DISCUSSIONS_DISABLED, 403),
+      Map.entry(THREAD_NOT_FOUND, 404),
+      Map.entry(THREAD_CLOSED, 409),
+      Map.entry(POST_NOT_FOUND, 404),
+      Map.entry(POST_NOT_OWN, 403),
+      Map.entry(POST_EDIT_REFUSED, 422),
+      Map.entry(POST_PARENT_NOT_FOUND, 422),
+      Map.entry(POST_REMOVED_BY_MODERATION, 409),
+      Map.entry(POST_RATE_LIMITED, 429),
+      Map.entry(AUTHOR_SESSION_REQUIRED, 401),
+      Map.entry(AUTHOR_SESSION_INVALID, 401),
+      Map.entry(AUTHOR_TOKEN_INVALID, 401),
+      Map.entry(AUTHOR_TOKEN_EXPIRED, 401),
+      Map.entry(AUTHOR_ERASED, 409),
+      Map.entry(AUTHOR_SIGN_IN_DISABLED, 403),
+      Map.entry(AUTHOR_EMAIL_CODE_INVALID, 400),
+      Map.entry(AUTHOR_RESTRICTED, 403),
+      Map.entry(AUTHOR_AVATAR_UPLOADS_DISABLED, 403),
+      Map.entry(POST_ATTACHMENTS_DISABLED, 403),
+      Map.entry(POST_ATTACHMENTS_NOT_FOUND, 404),
+      Map.entry(POST_ATTACHMENTS_TOO_MANY, 409),
       Map.entry(AUTHOR_AVATAR_CHANGED, 409),
       Map.entry(HASH_LIST_NOT_FOUND, 404),
       Map.entry(HASH_LIST_ENTRY_NOT_FOUND, 404),

@@ -17,7 +17,7 @@ import androidx.compose.ui.unit.dp
  *
  * ```kotlin
  * CompositionLocalProvider(LocalCalmLensStyle provides CalmLensStyle(accent = Color(0xFF635BFF))) {
- *   CalmLensComments(projectId = "proj_…", thread = "article-1", commenterToken = token)
+ *   CalmLensComments(projectId = "proj_…", thread = "article-1", authorToken = token)
  * }
  * ```
  *

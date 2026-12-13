@@ -25,7 +25,7 @@ define('CALMLENS_COMMENTS_DEFAULT_SCRIPT_URL', 'https://cdn.calmlens.com/v1/embe
 /** The element's stylesheet, which it needs on the page; define CALMLENS_COMMENTS_STYLE_URL to load another. */
 define('CALMLENS_COMMENTS_DEFAULT_STYLE_URL', 'https://cdn.calmlens.com/v1/embed/comments.css');
 
-foreach (['Api', 'CommenterToken', 'CommentCounts', 'ImportLine', 'Importer', 'Settings', 'Plugin', 'WordPressComments', 'Admin'] as $calmlens_class) {
+foreach (['Api', 'AuthorToken', 'CommentCounts', 'ImportLine', 'Importer', 'Settings', 'Plugin', 'WordPressComments', 'Admin'] as $calmlens_class) {
     require_once CALMLENS_COMMENTS_DIR . 'includes/' . $calmlens_class . '.php';
 }
 

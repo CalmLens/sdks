@@ -159,7 +159,7 @@ class AppCasesTest {
     return (call, args) -> switch (call) {
       case "signIn" -> {
         var session = client.signIn(args.get("token").getAsString());
-        yield reader(session.commenter().id(), session.commenter().name(), client.isSignedIn());
+        yield reader(session.author().authorId(), session.author().name(), client.isSignedIn());
       }
       case "list" -> page(client.list(args.get("thread").getAsString(), string(args, "sort"), string(args, "cursor"), string(args, "parentId")));
       case "post" -> comment(client.post(args.get("thread").getAsString(), string(args, "parentId"), args.get("body").getAsString()));
@@ -180,7 +180,7 @@ class AppCasesTest {
       }
       case "me" -> {
         var me = client.me();
-        yield reader(me.id(), me.name(), client.isSignedIn());
+        yield reader(me.authorId(), me.name(), client.isSignedIn());
       }
       case "signOut" -> {
         client.signOut();
@@ -200,7 +200,7 @@ class AppCasesTest {
 
   private static JsonObject reader(String id, String name, boolean signedIn) {
     JsonObject out = new JsonObject();
-    out.addProperty("commenterId", id);
+    out.addProperty("authorId", id);
     out.addProperty("name", name);
     out.addProperty("signedIn", signedIn);
     return out;
@@ -211,7 +211,7 @@ class AppCasesTest {
     out.addProperty("threadStatus", page.thread().status());
     JsonArray ids = new JsonArray();
     JsonObject replies = new JsonObject();
-    for (Comment comment : page.comments()) {
+    for (Comment comment : page.posts()) {
       ids.add(comment.id());
       if (!comment.replies().isEmpty()) {
         JsonArray replyIds = new JsonArray();
@@ -219,7 +219,7 @@ class AppCasesTest {
         replies.add(comment.id(), replyIds);
       }
     }
-    out.add("commentIds", ids);
+    out.add("postIds", ids);
     out.add("replyIds", replies);
     out.add("nextCursor", page.nextCursor() == null ? JsonNull.INSTANCE : new com.google.gson.JsonPrimitive(page.nextCursor()));
     return out;

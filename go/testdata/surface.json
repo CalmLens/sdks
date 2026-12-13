@@ -538,7 +538,7 @@
     {
       "id": "authors.list",
       "kind": "method",
-      "description": "Get a page of the project's authors: every `authorId` its uploads have named and every reader who signed in to comment, with their strikes, status and, for readers, their profile",
+      "description": "Get a page of the project's authors: every `authorId` its uploads have named and every author who signed in to Discussions, with their strikes, status and optional `profile`",
       "names": {
         "javascript": "authors.list",
         "python": "authors.list",
@@ -553,7 +553,7 @@
     {
       "id": "authors.retrieve",
       "kind": "method",
-      "description": "Get an author by the `authorId` your uploads name, or a reader by the author ID hosted Comments gave them, with their profile",
+      "description": "Get an author by the `authorId` your uploads or sign-in tokens name, or by the generated `athr_…` ID for email sign-ins, with their profile if any",
       "names": {
         "javascript": "authors.retrieve",
         "python": "authors.retrieve",
@@ -568,7 +568,7 @@
     {
       "id": "authors.update",
       "kind": "method",
-      "description": "Watch, suspend, ban or reinstate an author. Their later uploads are handled by the new status; uploads already decided don't change. An author no upload has named yet is created with the status, so you can ban an account before it posts; a reader of hosted Comments must have signed in. Records an `author.status-changed` event.",
+      "description": "Watch, suspend, ban or reinstate an author. Their later uploads and discussion posts are handled by the new status; content already decided doesn't change. An author no upload has named yet is created with the status, so you can ban an account before it posts; an email-code author (`athr_…`) must have signed in. Records an `author.status-changed` event.",
       "names": {
         "javascript": "authors.update",
         "python": "authors.update",
@@ -583,7 +583,7 @@
     {
       "id": "authors.delete",
       "kind": "method",
-      "description": "Delete an author's record and strikes, such as when the person asks to be forgotten. Their assets stay: list them with the `authorId` filter and delete them with a batch operation. A later upload naming the author starts a new record. For a reader of hosted Comments it erases them: their profile, picture and likes are deleted, their comments become deleted placeholders so replies keep their place, and their sessions end. Records an `author.deleted` event.",
+      "description": "Delete an author's record and strikes, such as when the person asks to be forgotten. Their assets stay: list them with the `authorId` filter and delete them with a batch operation. A later upload naming the author starts a new record. If the author signed in to Discussions, their profile, picture and likes are deleted, their posts become deleted placeholders so replies keep their place, and their sessions end. Records an `author.deleted` event.",
       "names": {
         "javascript": "authors.delete",
         "python": "authors.delete",
@@ -613,7 +613,7 @@
     {
       "id": "authors.export",
       "kind": "method",
-      "description": "Get everything CalmLens holds about an author: their record and profile, and their comments and likes on hosted Comments, such as for a data access request",
+      "description": "Get everything CalmLens holds about an author: their record and profile, and their posts and likes on hosted Discussions, such as for a data access request",
       "names": {
         "javascript": "authors.export",
         "python": "authors.export",
@@ -628,7 +628,7 @@
     {
       "id": "authors.deleteAvatar",
       "kind": "method",
-      "description": "Remove a reader's profile picture, so readers see their initial. Its upload is deleted, or for a blocked picture only its content is removed, so the strike stays. A picture imported from your sign-in token comes back only when the token brings a new URL. Records an `author.profile-changed` event.",
+      "description": "Remove an author's profile picture, so readers see their initial. Its upload is deleted, or for a blocked picture only its content is removed, so the strike stays. A picture imported from your sign-in token comes back only when the token brings a new URL. Records an `author.profile-changed` event.",
       "names": {
         "javascript": "authors.deleteAvatar",
         "python": "authors.delete_avatar",
@@ -643,7 +643,7 @@
     {
       "id": "authors.updateProfile",
       "kind": "method",
-      "description": "Change a reader's reply-email setting, which they can also change in the widget or with the unsubscribe link in a reply email. Only readers of hosted Comments have a profile. Records an `author.profile-changed` event when the setting changes.",
+      "description": "Change an author's reply-email setting, which they can also change in the widget or with the unsubscribe link in a reply email. Only authors with a Discussions profile have one. Records an `author.profile-changed` event when the setting changes.",
       "names": {
         "javascript": "authors.updateProfile",
         "python": "authors.update_profile",
@@ -658,7 +658,7 @@
     {
       "id": "authors.endSessions",
       "kind": "method",
-      "description": "Sign a reader of hosted Comments out everywhere, such as when they sign out of your project or their account is suspended. Every comments session they hold ends at once; they can sign in again. An author who isn't a reader has no sessions, so nothing changes.",
+      "description": "Sign an author out of hosted Discussions everywhere, such as when they sign out of your project or their account is suspended. Every discussion session they hold ends at once; they can sign in again. An author with no profile has no sessions, so nothing changes.",
       "names": {
         "javascript": "authors.endSessions",
         "python": "authors.end_sessions",
@@ -688,7 +688,7 @@
     {
       "id": "projects.updatePlatformSettings",
       "kind": "method",
-      "description": "Change project origins, native access, upload defaults, theme or comment settings",
+      "description": "Change project origins, native access, upload defaults, theme or discussion settings",
       "names": {
         "javascript": "projects.updatePlatformSettings",
         "python": "projects.update_platform_settings",
@@ -716,108 +716,108 @@
       }
     },
     {
-      "id": "commentThreads.list",
+      "id": "threads.list",
       "kind": "method",
-      "description": "Get a page of a project's comment threads, newest first",
+      "description": "Get a page of a project's discussion threads, newest first",
       "names": {
-        "javascript": "commentThreads.list",
-        "python": "comment_threads.list",
-        "go": "CommentThreads.List",
-        "rust": "comment_threads().list",
-        "java": "commentThreads().list",
-        "ruby": "comment_threads.list",
-        "php": "commentThreads->list",
-        "swift": "commentThreads.list"
+        "javascript": "threads.list",
+        "python": "threads.list",
+        "go": "Threads.List",
+        "rust": "threads().list",
+        "java": "threads().list",
+        "ruby": "threads.list",
+        "php": "threads->list",
+        "swift": "threads.list"
       }
     },
     {
-      "id": "commentThreads.retrieve",
+      "id": "threads.retrieve",
       "kind": "method",
-      "description": "Get a comment thread by ID",
+      "description": "Get a discussion thread by ID",
       "names": {
-        "javascript": "commentThreads.retrieve",
-        "python": "comment_threads.retrieve",
-        "go": "CommentThreads.Retrieve",
-        "rust": "comment_threads().retrieve",
-        "java": "commentThreads().retrieve",
-        "ruby": "comment_threads.retrieve",
-        "php": "commentThreads->retrieve",
-        "swift": "commentThreads.retrieve"
+        "javascript": "threads.retrieve",
+        "python": "threads.retrieve",
+        "go": "Threads.Retrieve",
+        "rust": "threads().retrieve",
+        "java": "threads().retrieve",
+        "ruby": "threads.retrieve",
+        "php": "threads->retrieve",
+        "swift": "threads.retrieve"
       }
     },
     {
-      "id": "commentThreads.update",
+      "id": "threads.update",
       "kind": "method",
       "description": "Close or reopen a thread, or change its pre-moderation, title or URL",
       "names": {
-        "javascript": "commentThreads.update",
-        "python": "comment_threads.update",
-        "go": "CommentThreads.Update",
-        "rust": "comment_threads().update",
-        "java": "commentThreads().update",
-        "ruby": "comment_threads.update",
-        "php": "commentThreads->update",
-        "swift": "commentThreads.update"
+        "javascript": "threads.update",
+        "python": "threads.update",
+        "go": "Threads.Update",
+        "rust": "threads().update",
+        "java": "threads().update",
+        "ruby": "threads.update",
+        "php": "threads->update",
+        "swift": "threads.update"
       }
     },
     {
-      "id": "comments.list",
+      "id": "posts.list",
       "kind": "method",
-      "description": "Get a page of a project's comments, newest first, in any status",
+      "description": "Get a page of a project's discussion posts, newest first, in any status",
       "names": {
-        "javascript": "comments.list",
-        "python": "comments.list",
-        "go": "Comments.List",
-        "rust": "comments().list",
-        "java": "comments().list",
-        "ruby": "comments.list",
-        "php": "comments->list",
-        "swift": "comments.list"
+        "javascript": "posts.list",
+        "python": "posts.list",
+        "go": "Posts.List",
+        "rust": "posts().list",
+        "java": "posts().list",
+        "ruby": "posts.list",
+        "php": "posts->list",
+        "swift": "posts.list"
       }
     },
     {
-      "id": "comments.retrieve",
+      "id": "posts.retrieve",
       "kind": "method",
-      "description": "Get a comment by ID",
+      "description": "Get a discussion post by ID",
       "names": {
-        "javascript": "comments.retrieve",
-        "python": "comments.retrieve",
-        "go": "Comments.Retrieve",
-        "rust": "comments().retrieve",
-        "java": "comments().retrieve",
-        "ruby": "comments.retrieve",
-        "php": "comments->retrieve",
-        "swift": "comments.retrieve"
+        "javascript": "posts.retrieve",
+        "python": "posts.retrieve",
+        "go": "Posts.Retrieve",
+        "rust": "posts().retrieve",
+        "java": "posts().retrieve",
+        "ruby": "posts.retrieve",
+        "php": "posts->retrieve",
+        "swift": "posts.retrieve"
       }
     },
     {
-      "id": "comments.update",
+      "id": "posts.update",
       "kind": "method",
-      "description": "Feature a comment, take it down, or restore one a moderator took down. Taking it down doesn't change its upload's decision or give its author a strike.",
+      "description": "Feature a post, take it down, or restore one a moderator took down. Taking it down doesn't change its upload's decision or give its author a strike.",
       "names": {
-        "javascript": "comments.update",
-        "python": "comments.update",
-        "go": "Comments.Update",
-        "rust": "comments().update",
-        "java": "comments().update",
-        "ruby": "comments.update",
-        "php": "comments->update",
-        "swift": "comments.update"
+        "javascript": "posts.update",
+        "python": "posts.update",
+        "go": "Posts.Update",
+        "rust": "posts().update",
+        "java": "posts().update",
+        "ruby": "posts.update",
+        "php": "posts->update",
+        "swift": "posts.update"
       }
     },
     {
-      "id": "projects.importComments",
+      "id": "projects.importDiscussions",
       "kind": "method",
-      "description": "Import up to 1,000 comments from another comment system, with their threads, replies and authors. Send a large export in batches, parents first; comments imported before are skipped, or updated with `update`.",
+      "description": "Import up to 1,000 posts from another discussion system, with their threads, replies and authors. Send a large export in batches, parents first; posts imported before are skipped, or updated with `update`.",
       "names": {
-        "javascript": "projects.importComments",
-        "python": "projects.import_comments",
-        "go": "Projects.ImportComments",
-        "rust": "projects().import_comments",
-        "java": "projects().importComments",
-        "ruby": "projects.import_comments",
-        "php": "projects->importComments",
-        "swift": "projects.importComments"
+        "javascript": "projects.importDiscussions",
+        "python": "projects.import_discussions",
+        "go": "Projects.ImportDiscussions",
+        "rust": "projects().import_discussions",
+        "java": "projects().importDiscussions",
+        "ruby": "projects.import_discussions",
+        "php": "projects->importDiscussions",
+        "swift": "projects.importDiscussions"
       }
     },
     {
@@ -1571,18 +1571,18 @@
       }
     },
     {
-      "id": "commenterTokens.sign",
+      "id": "authorTokens.sign",
       "kind": "method",
-      "description": "Signs a commenter token locally, signing your user in to CalmLens Comments (commenter-tokens.json).",
+      "description": "Signs an author token locally, signing your user in to CalmLens Discussions / Comments (author-tokens.json).",
       "names": {
-        "javascript": "commenterTokens.sign",
-        "python": "commenter_tokens.sign",
-        "go": "CommenterTokens.Sign",
-        "rust": "commenter_tokens().sign",
-        "java": "commenterTokens().sign",
-        "ruby": "commenter_tokens.sign",
-        "php": "commenterTokens->sign",
-        "swift": "commenterTokens.sign"
+        "javascript": "authorTokens.sign",
+        "python": "author_tokens.sign",
+        "go": "AuthorTokens.Sign",
+        "rust": "author_tokens().sign",
+        "java": "authorTokens().sign",
+        "ruby": "author_tokens.sign",
+        "php": "authorTokens->sign",
+        "swift": "authorTokens.sign"
       }
     },
     {
@@ -1601,33 +1601,33 @@
       }
     },
     {
-      "id": "commentThreads.iterate",
+      "id": "threads.iterate",
       "kind": "method",
-      "description": "Iterates every comment thread of a project across pages.",
+      "description": "Iterates every discussion thread of a project across pages.",
       "names": {
-        "javascript": "commentThreads.list",
-        "python": "comment_threads.iter",
-        "go": "CommentThreads.ListAll",
-        "rust": "comment_threads().iterate",
-        "java": "commentThreads().iterate",
-        "ruby": "comment_threads.list",
-        "php": "commentThreads->each",
-        "swift": "commentThreads.iterate"
+        "javascript": "threads.list",
+        "python": "threads.iter",
+        "go": "Threads.ListAll",
+        "rust": "threads().iterate",
+        "java": "threads().iterate",
+        "ruby": "threads.list",
+        "php": "threads->each",
+        "swift": "threads.iterate"
       }
     },
     {
-      "id": "comments.iterate",
+      "id": "posts.iterate",
       "kind": "method",
-      "description": "Iterates every comment of a project across pages.",
+      "description": "Iterates every discussion post of a project across pages.",
       "names": {
-        "javascript": "comments.list",
-        "python": "comments.iter",
-        "go": "Comments.ListAll",
-        "rust": "comments().iterate",
-        "java": "comments().iterate",
-        "ruby": "comments.list",
-        "php": "comments->each",
-        "swift": "comments.iterate"
+        "javascript": "posts.list",
+        "python": "posts.iter",
+        "go": "Posts.ListAll",
+        "rust": "posts().iterate",
+        "java": "posts().iterate",
+        "ruby": "posts.list",
+        "php": "posts->each",
+        "swift": "posts.iterate"
       }
     },
     {
@@ -1886,18 +1886,18 @@
       }
     },
     {
-      "id": "commenterTokens.signAt",
+      "id": "authorTokens.signAt",
       "kind": "mock-function",
-      "description": "Signs a commenter token with a fixed clock, for exact test tokens.",
+      "description": "Signs an author token with a fixed clock, for exact test tokens.",
       "names": {
-        "javascript": "testing.signCommenterToken",
-        "python": "testing.sign_commenter_token",
-        "go": "calmlenstest.SignCommenterToken",
-        "rust": "testing::sign_commenter_token",
-        "java": "MockCalmLensServerClient.signCommenterToken",
-        "ruby": "CalmLens::MockServerClient.sign_commenter_token",
-        "php": "Testing\\MockServerClient::signCommenterToken",
-        "swift": "MockServerClient.signCommenterToken"
+        "javascript": "testing.signAuthorToken",
+        "python": "testing.sign_author_token",
+        "go": "calmlenstest.SignAuthorToken",
+        "rust": "testing::sign_author_token",
+        "java": "MockCalmLensServerClient.signAuthorToken",
+        "ruby": "CalmLens::MockServerClient.sign_author_token",
+        "php": "Testing\\MockServerClient::signAuthorToken",
+        "swift": "MockServerClient.signAuthorToken"
       }
     },
     {
@@ -3479,147 +3479,147 @@
       "kind": "rate-limit"
     },
     {
-      "code": "comments/disabled",
+      "code": "discussions/disabled",
       "status": 403,
       "retryable": false,
       "local": false,
       "kind": "permission-denied"
     },
     {
-      "code": "comment-thread/not-found",
+      "code": "thread/not-found",
       "status": 404,
       "retryable": false,
       "local": false,
       "kind": "not-found"
     },
     {
-      "code": "comment-thread/closed",
+      "code": "thread/closed",
       "status": 409,
       "retryable": false,
       "local": false,
       "kind": "conflict"
     },
     {
-      "code": "comment/not-found",
+      "code": "post/not-found",
       "status": 404,
       "retryable": false,
       "local": false,
       "kind": "not-found"
     },
     {
-      "code": "comment/not-own",
+      "code": "post/not-own",
       "status": 403,
       "retryable": false,
       "local": false,
       "kind": "permission-denied"
     },
     {
-      "code": "comment/parent-not-found",
+      "code": "post/parent-not-found",
       "status": 422,
       "retryable": false,
       "local": false,
       "kind": "unprocessable-entity"
     },
     {
-      "code": "comment/edit-refused",
+      "code": "post/edit-refused",
       "status": 422,
       "retryable": false,
       "local": false,
       "kind": "unprocessable-entity"
     },
     {
-      "code": "comment/removed-by-moderation",
+      "code": "post/removed-by-moderation",
       "status": 409,
       "retryable": false,
       "local": false,
       "kind": "conflict"
     },
     {
-      "code": "comment/rate-limited",
+      "code": "post/rate-limited",
       "status": 429,
       "retryable": true,
       "local": false,
       "kind": "rate-limit"
     },
     {
-      "code": "commenter/session-required",
+      "code": "author/session-required",
       "status": 401,
       "retryable": false,
       "local": false,
       "kind": "authentication"
     },
     {
-      "code": "commenter/session-invalid",
+      "code": "author/session-invalid",
       "status": 401,
       "retryable": false,
       "local": false,
       "kind": "authentication"
     },
     {
-      "code": "commenter/token-invalid",
+      "code": "author/token-invalid",
       "status": 401,
       "retryable": false,
       "local": false,
       "kind": "authentication"
     },
     {
-      "code": "commenter/token-expired",
+      "code": "author/token-expired",
       "status": 401,
       "retryable": false,
       "local": false,
       "kind": "authentication"
     },
     {
-      "code": "commenter/erased",
+      "code": "author/erased",
       "status": 409,
       "retryable": false,
       "local": false,
       "kind": "conflict"
     },
     {
-      "code": "commenter/sign-in-disabled",
+      "code": "author/sign-in-disabled",
       "status": 403,
       "retryable": false,
       "local": false,
       "kind": "permission-denied"
     },
     {
-      "code": "commenter/email-code-invalid",
+      "code": "author/email-code-invalid",
       "status": 400,
       "retryable": false,
       "local": false,
       "kind": "bad-request"
     },
     {
-      "code": "commenter/restricted",
+      "code": "author/restricted",
       "status": 403,
       "retryable": false,
       "local": false,
       "kind": "permission-denied"
     },
     {
-      "code": "commenter-avatar/uploads-disabled",
+      "code": "author-avatar/uploads-disabled",
       "status": 403,
       "retryable": false,
       "local": false,
       "kind": "permission-denied"
     },
     {
-      "code": "comment-attachments/disabled",
+      "code": "post-attachments/disabled",
       "status": 403,
       "retryable": false,
       "local": false,
       "kind": "permission-denied"
     },
     {
-      "code": "comment-attachments/not-found",
+      "code": "post-attachments/not-found",
       "status": 404,
       "retryable": false,
       "local": false,
       "kind": "not-found"
     },
     {
-      "code": "comment-attachments/too-many",
+      "code": "post-attachments/too-many",
       "status": 409,
       "retryable": false,
       "local": false,

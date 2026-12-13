@@ -2,8 +2,7 @@ import CalmLensServer
 import Crypto
 import Foundation
 
-// Comment imports, comment threads and comments, from Ruby `fake_api.rb` (`check_source_id` to
-// `update_comment`).
+// Discussion imports, threads and posts, from DiscussionServerApi.
 extension FakeAPI {
   /// An optional source ID: a string of 1 to `importIdMaxLength` characters, or nil or left out.
   func checkSourceId(_ value: J?, _ path: String) throws -> String {
@@ -13,33 +12,33 @@ extension FakeAPI {
     return text
   }
 
-  /// An import's lines, as COMMENT_IMPORT_BODY_SCHEMA reads them: 1 to `commentImportMaxLines`.
+  /// An import's lines, as DISCUSSION_IMPORT_BODY_SCHEMA reads them: 1 to `discussionImportMaxLines`.
   func checkImportLines(_ lines: J?, _ now: Int) throws -> [J] {
-    guard let lines, let list = lines.array else { try invalid("validation/invalid-type", "comments", lines) }
-    if list.isEmpty { try invalid("validation/too-small", "comments", lines) }
-    if list.count > FakeAPI.commentImportMaxLines { try invalid("validation/too-big", "comments", lines) }
-    return try list.enumerated().map { index, value in try checkImportLine(value, "comments.\(index)", now) }
+    guard let lines, let list = lines.array else { try invalid("validation/invalid-type", "posts", lines) }
+    if list.isEmpty { try invalid("validation/too-small", "posts", lines) }
+    if list.count > FakeAPI.discussionImportMaxLines { try invalid("validation/too-big", "posts", lines) }
+    return try list.enumerated().map { index, value in try checkImportLine(value, "posts.\(index)", now) }
   }
 
   /// A line with no text is a deleted placeholder, whatever its status.
   func checkImportLine(_ value: J, _ path: String, _ now: Int) throws -> J {
     let line = try checkObject(value, path)
-    try rejectUnknownKeys(line, path, ["id", "parentId", "thread", "author", "body", "createdAt", "status"])
+    try rejectUnknownKeys(line, path, ["id", "parentId", "thread", "author", "body", "createdAt", "status", "attachments"])
     let id = try checkSourceId(MockValidation.at(line, "id"), "\(path).id")
     let parentId: String? = try line["parentId"].isNull ? nil : checkSourceId(line["parentId"], "\(path).parentId")
     let thread = try checkImportThread(MockValidation.at(line, "thread"), "\(path).thread")
     let author = try checkImportAuthor(MockValidation.at(line, "author"), "\(path).author")
     let bodyValue = MockValidation.at(line, "body")
     guard let body = bodyValue?.string else { try invalid("validation/invalid-type", "\(path).body", bodyValue) }
-    if jsLength(body) > FakeAPI.commentBodyMaxLength { try invalid("validation/too-big", "\(path).body", bodyValue) }
+    if jsLength(body) > FakeAPI.postBodyMaxLength { try invalid("validation/too-big", "\(path).body", bodyValue) }
     let createdAtValue = MockValidation.at(line, "createdAt")
     guard let createdAtValue, wholeNumber(createdAtValue), let createdAt = createdAtValue.double else {
       try invalid("validation/invalid-type", "\(path).createdAt", createdAtValue)
     }
-    if createdAt < Double(FakeAPI.commentImportEarliestCreatedAt) {
+    if createdAt < Double(FakeAPI.discussionImportEarliestCreatedAt) {
       try invalid("validation/too-small", "\(path).createdAt", createdAtValue)
     }
-    if createdAt > Double(now + FakeAPI.commentImportClockSkewMs) {
+    if createdAt > Double(now + FakeAPI.discussionImportClockSkewMs) {
       try invalid("validation/invalid-value", "\(path).createdAt", createdAtValue)
     }
     let statusValue = line.has("status") ? line["status"] : J("published")
@@ -67,7 +66,7 @@ extension FakeAPI {
     let author = try checkObject(value, path)
     try rejectUnknownKeys(author, path, ["id", "name", "email"])
     let id: String? = try author["id"].isNull ? nil : checkSourceId(author["id"], "\(path).id")
-    let name = try checkText(MockValidation.at(author, "name"), "\(path).name", 0, FakeAPI.commenterNameMaxLength)
+    let name = try checkText(MockValidation.at(author, "name"), "\(path).name", 0, FakeAPI.authorNameMaxLength)
     var email: String?
     if !author["email"].isNull {
       let address = try checkText(author["email"], "\(path).email", 0, 320).lowercased()
@@ -81,15 +80,14 @@ extension FakeAPI {
     return J([("id", J(id)), ("name", J(name)), ("email", J(email))])
   }
 
-  /// `POST /projects/:projectId/comment-imports`, line by line in order, like CommentServerApi.ts: a line
-  /// imported before is skipped, or with `update` corrected (importedCommentChange); a line with no
-  /// text is a deleted placeholder; otherwise its thread is found by key (or created), and a reply
-  /// whose parent isn't imported in that thread fails with `comment/parent-not-found`. Each source
-  /// author is a reader of the project for their ID, as if they had signed in with it, and so an author.
-  func importComments(_ projectId: String, _ json: J) throws -> J {
+  /// `POST /projects/:projectId/discussion-imports`, line by line in order, like DiscussionServerApi.ts:
+  /// a line imported before is skipped, or with `update` corrected; a line with no text is a deleted
+  /// placeholder; otherwise its thread is found by key (or created), and a reply whose parent isn't
+  /// imported in that thread fails with `post/parent-not-found`.
+  func importDiscussions(_ projectId: String, _ json: J) throws -> J {
     if !json.isObject { try invalid("validation/invalid-type", "", json) }
-    try rejectUnknownKeys(json, "", ["comments", "classify", "update"])
-    let lines = try checkImportLines(MockValidation.at(json, "comments"), now())
+    try rejectUnknownKeys(json, "", ["posts", "classify", "update"])
+    let lines = try checkImportLines(MockValidation.at(json, "posts"), now())
     for flag in ["classify", "update"] where json.has(flag) && !boolean(json[flag]) {
       try invalid("validation/invalid-type", flag, json[flag])
     }
@@ -99,81 +97,80 @@ extension FakeAPI {
     for line in lines {
       let lineId = line["id"].string ?? ""
       let first = seen.insert(lineId).inserted
-      if let existing = importedComment(projectId, lineId) {
-        let changed = json["update"].bool == true && first && updateImportedComment(existing, line) != nil
+      if let existing = importedPost(projectId, lineId) {
+        let changed = json["update"].bool == true && first && updateImportedPost(existing, line) != nil
         if changed { updated += 1 } else { skipped += 1 }
         continue
       }
 
       let thread = importThread(projectId, line["thread"], line["createdAt"])
       let parentId = line["parentId"].string
-      let parent = parentId.flatMap { importedComment(projectId, $0) }
+      let parent = parentId.flatMap { importedPost(projectId, $0) }
       if parentId != nil && parent?["threadId"].string != thread["id"].string {
-        failed.append(J([("id", line["id"]), ("code", J(ErrorCodes.commentParentNotFound))]))
+        failed.append(J([("id", line["id"]), ("code", J(ErrorCodes.postParentNotFound))]))
         continue
       }
-      importComment(projectId, line, thread, parent)
+      importPost(projectId, line, thread, parent)
       imported += 1
     }
     return J([("imported", J(imported)), ("updated", J(updated)), ("skipped", J(skipped)), ("failed", J(failed))])
   }
 
-  /// Corrects a comment imported before from its line again, like importedCommentChange: the
-  /// comment when it changed, else nil. An import takes a comment down or deletes it but never
-  /// brings one back, and a deleted comment stays as it is.
+  /// Corrects a post imported before from its line again: the post when it changed, else nil. An
+  /// import takes a post down or deletes it but never brings one back, and a deleted post stays as it is.
   @discardableResult
-  func updateImportedComment(_ comment: J, _ line: J) -> J? {
-    let current = comment["status"].string ?? ""
+  func updateImportedPost(_ post: J, _ line: J) -> J? {
+    let current = post["status"].string ?? ""
     if current == "deleted" { return nil }
 
     let lineStatus = line["status"].string ?? ""
     let status = ["deleted", "removed"].contains(lineStatus) ? lineStatus : current
     let text = status == "deleted" ? "" : line["body"].string ?? ""
-    if status == current && text == comment["body"].string { return nil }
+    if status == current && text == post["body"].string { return nil }
 
     switch status {
-    case "removed": if !comment["removedBy"].truthy { comment["removedBy"] = J("moderator") }
-    case "deleted": comment["removedBy"] = .null
+    case "removed": if !post["removedBy"].truthy { post["removedBy"] = J("moderator") }
+    case "deleted": post["removedBy"] = .null
     default: break
     }
-    return comment.merge([("status", J(status)), ("body", J(text)), ("updatedAt", J(now()))])
+    return post.merge([("status", J(status)), ("body", J(text)), ("updatedAt", J(now()))])
   }
 
-  func importComment(_ projectId: String, _ line: J, _ thread: J, _ parent: J?) {
-    let commenter = importCommenter(projectId, line["author"], line["createdAt"])
+  func importPost(_ projectId: String, _ line: J, _ thread: J, _ parent: J?) {
+    let author = importDiscussionAuthor(line["author"], line["createdAt"])
     let status = line["status"].string ?? ""
     let deleted = status == "deleted"
-    let comment = J([
-      ("id", J(createId("cmt"))), ("projectId", J(projectId)), ("threadId", thread["id"]),
+    let post = J([
+      ("id", J(createId("post"))), ("projectId", J(projectId)), ("threadId", thread["id"]),
       ("parentId", parent?["id"] ?? .null), ("depth", J(parent.map { ($0["depth"].int ?? 0) + 1 } ?? 0)),
-      ("commenterId", commenter["id"]), ("body", deleted ? J("") : line["body"]), ("status", J(status)),
+      ("authorId", author["authorId"]), ("body", deleted ? J("") : line["body"]), ("status", J(status)),
       ("removedBy", status == "removed" ? J("moderator") : .null), ("featured", J(false)), ("likes", J(0)),
       ("source", J("imported")), ("importId", line["id"]), ("createdAt", line["createdAt"]), ("editedAt", .null),
       ("updatedAt", J(now())),
     ])
-    state.comments[comment["id"].string!] = comment
-    if visibleComment(comment) {
-      let last = thread["lastCommentAt"].truthy ? thread["lastCommentAt"] : J(0)
-      thread["lastCommentAt"] = laterOf(last, comment["createdAt"])
+    state.posts[post["id"].string!] = post
+    if visiblePost(post) {
+      let last = thread["lastPostAt"].truthy ? thread["lastPostAt"] : J(0)
+      thread["lastPostAt"] = laterOf(last, post["createdAt"])
     }
   }
 
-  func importedComment(_ projectId: String, _ importId: String) -> J? {
-    state.comments.values.first { $0["projectId"].string == projectId && $0["importId"].string == importId }
+  func importedPost(_ projectId: String, _ importId: String) -> J? {
+    state.posts.values.first { $0["projectId"].string == projectId && $0["importId"].string == importId }
   }
 
   /// The project's thread for `key`, created at `createdAt` on first use; a line's URL and title,
   /// when it has them, replace the thread's.
   func importThread(_ projectId: String, _ lineThread: J, _ createdAt: J) -> J {
     let key = lineThread["key"]
-    var thread = state.commentThreads.values.first { $0["projectId"].string == projectId && $0["key"] == key && $0["namespace"] == lineThread["namespace"] }
+    var thread = state.threads.values.first { $0["projectId"].string == projectId && $0["key"] == key && $0["namespace"] == lineThread["namespace"] }
     if thread == nil {
       let created = J([
-        ("id", J(createId("cthr"))), ("projectId", J(projectId)), ("namespace", lineThread["namespace"]), ("key", key),
+        ("id", J(createId("thr"))), ("projectId", J(projectId)), ("namespace", lineThread["namespace"]), ("key", key),
         ("url", .null), ("title", .null), ("status", J("open")), ("premoderation", .null), ("createdAt", createdAt),
-        ("lastCommentAt", .null), ("revision", J(1)),
+        ("lastPostAt", .null), ("revision", J(1)),
       ])
-      state.commentThreads[created["id"].string!] = created
+      state.threads[created["id"].string!] = created
       thread = created
     }
     let found = thread!
@@ -182,10 +179,9 @@ extension FakeAPI {
     return found
   }
 
-  /// The project's commenter for an imported author, by `sso:<author ID>`, or
-  /// `email:<lowercase hex SHA-256 of the email>` for an author with no ID: created on first use,
-  /// else their name is replaced, their email when the line has one, and `lastSeenAt` rises.
-  func importCommenter(_ projectId: String, _ author: J, _ seenAt: J) -> J {
+  /// Finds or creates the unified `Author` for an imported post's author. SSO users share their
+  /// project `authorId`; email-only guests get a generated `athr_` ID keyed by `subject`.
+  func importDiscussionAuthor(_ author: J, _ seenAt: J) -> J {
     let subject: String
     if let id = author["id"].string {
       subject = "sso:\(id)"
@@ -195,33 +191,36 @@ extension FakeAPI {
     }
     let given = author["name"].string ?? ""
     let name = given.isEmpty ? "Reader" : given
-    if let existing = state.commenters.values.first(where: { $0["projectId"].string == projectId && $0["subject"].string == subject }) {
-      existing.merge([("name", J(name)), ("lastSeenAt", laterOf(existing["lastSeenAt"], seenAt))])
+    let existing: J?
+    if let id = author["id"].string {
+      let found = state.authors[id]
+      existing = found.isNull ? nil : found
+    } else {
+      existing = state.authors.values.first(where: { $0["subject"].string == subject })
+    }
+    if let existing {
+      existing.merge([("subject", J(subject)), ("name", J(name)), ("lastSeenAt", laterOf(existing["lastSeenAt"], seenAt))])
       if author["email"].truthy { existing["email"] = author["email"] }
       return existing
     }
 
-    let commenter = J([
-      ("id", J(createId("cmtr"))), ("projectId", J(projectId)), ("subject", J(subject)), ("name", J(name)),
-      ("avatar", .null), ("email", author["email"]), ("replyEmails", J(true)),
-      ("createdAt", seenAt), ("lastSeenAt", seenAt),
-    ])
-    let id = commenter["id"].string!
-    state.commenters[id] = commenter
-    recordAuthor(id, seenAt)
-    return commenter
+    let authorId = author["id"].string ?? createId("athr")
+    recordAuthor(authorId, seenAt)
+    let created = state.authors[authorId]
+    created.merge([("subject", J(subject)), ("name", J(name)), ("email", author["email"])])
+    return created
   }
 
-  /// A thread as the API returns it, with its visible comments counted. `lastCommentAt` is stored:
+  /// A thread as the API returns it, with its visible posts counted. `lastPostAt` is stored:
   /// imports raise it, and it never goes back.
-  func showCommentThread(_ thread: J) -> J {
+  func showThread(_ thread: J) -> J {
     let threadId = thread["id"].string
-    let count = state.comments.values.filter { $0["threadId"].string == threadId && visibleComment($0) }.count
-    return thread.merging([("commentCount", J(count))])
+    let count = state.posts.values.filter { $0["threadId"].string == threadId && visiblePost($0) }.count
+    return thread.merging([("postCount", J(count))])
   }
 
-  /// `GET /projects/:projectId/comment-threads`: newest first, by `status` and `key`.
-  func listCommentThreads(_ projectId: String, _ query: J) throws -> J {
+  /// `GET /projects/:projectId/threads`: newest first, by `status` and `key`.
+  func listThreads(_ projectId: String, _ query: J) throws -> J {
     try checkListQuery(query, ["status", "key", "namespace"])
     let statusValue = query["status"]
     if !statusValue.isNull && !["open", "closed"].contains(statusValue.string ?? "\u{0}") {
@@ -231,105 +230,105 @@ extension FakeAPI {
     let key = query["key"].string.map(strip)
     if let key, key.isEmpty { try invalid("validation/too-small", "key", J(key)) }
     let namespace = query.has("namespace") ? try checkText(query["namespace"], "namespace", 1, 64) : nil
-    let threads = state.commentThreads.values.filter { thread in
+    let threads = state.threads.values.filter { thread in
       thread["projectId"].string == projectId && (status == nil || thread["status"].string == status)
         && (namespace == nil || thread["namespace"].string == namespace)
         && (key == nil || thread["key"].string == key)
     }
-    let result = try page(threads, query, "comment-threads:\(projectId):\(status ?? ""):\(key ?? ""):\(namespace ?? "")")
-    return result.merging([("items", J(result["items"].items.map { showCommentThread($0) }))])
+    let result = try page(threads, query, "threads:\(projectId):\(status ?? ""):\(key ?? ""):\(namespace ?? "")")
+    return result.merging([("items", J(result["items"].items.map { showThread($0) }))])
   }
 
-  func commentThread(_ method: String, _ parts: [String], _ json: J) throws -> J {
+  func thread(_ method: String, _ parts: [String], _ json: J) throws -> J {
     if parts.count != 2 { try routeNotFound(method, parts) }
     switch method {
-    case "GET": return showCommentThread(try findCommentThread(parts[1]))
-    case "PATCH": return try updateCommentThread(parts[1], json)
+    case "GET": return showThread(try findThread(parts[1]))
+    case "PATCH": return try updateThread(parts[1], json)
     default: try routeNotFound(method, parts)
     }
   }
 
-  /// `PATCH /comment-threads/:threadId`: each field given changes, and the revision moves on.
-  func updateCommentThread(_ threadId: String, _ json: J) throws -> J {
+  /// `PATCH /threads/:threadId`: each field given changes, and the revision moves on.
+  func updateThread(_ threadId: String, _ json: J) throws -> J {
     if !json.isObject { try invalid("validation/invalid-type", "", json) }
     try rejectUnknownKeys(json, "", ["status", "premoderation", "title", "url"])
     if json.has("status") && !["open", "closed"].contains(json["status"].string ?? "\u{0}") {
       try invalid("validation/invalid-value", "status", json["status"])
     }
     if !json["premoderation"].isNull {
-      try checkEnum(json["premoderation"], "premoderation", FakeAPI.commentPremoderations)
+      try checkEnum(json["premoderation"], "premoderation", FakeAPI.discussionPremoderations)
     }
     let changes = json.slice(["status", "premoderation"])
     if json.has("title") { changes["title"] = J(try checkThreadTitle(json["title"], "title")) }
     if json.has("url") { changes["url"] = J(try checkHttpUrl(json["url"], "url")) }
-    let thread = try findCommentThread(threadId)
+    let thread = try findThread(threadId)
     thread.merge(changes)
     thread["revision"] = J((thread["revision"].int ?? 0) + 1)
-    return showCommentThread(thread)
+    return showThread(thread)
   }
 
-  /// A comment as the API returns it: its author from the commenter, and its visible replies counted.
-  func showComment(_ comment: J) -> J {
-    let commenter = state.commenters[comment["commenterId"].string ?? ""]
-    let commentId = comment["id"].string
-    let replies = state.comments.values.filter { $0["parentId"].string == commentId && visibleComment($0) }.count
+  /// A post as the API returns it: its author from `state.authors`, and its visible direct replies counted.
+  func showPost(_ post: J) -> J {
+    let author = state.authors[post["authorId"].string ?? ""]
+    let postId = post["id"].string
+    let replies = state.posts.values.filter { $0["parentId"].string == postId && visiblePost($0) }.count
     return J([
-      ("id", comment["id"]), ("projectId", comment["projectId"]), ("threadId", comment["threadId"]),
-      ("parentId", comment["parentId"]), ("depth", comment["depth"]),
+      ("id", post["id"]), ("projectId", post["projectId"]), ("threadId", post["threadId"]),
+      ("parentId", post["parentId"]), ("depth", post["depth"]),
       ("author", J([
-        ("id", comment["commenterId"]), ("name", commenter.isNull ? J("") : commenter["name"]), ("avatarUrl", .null),
+        ("authorId", post["authorId"]), ("name", author.isNull || author["name"].isNull ? J("") : author["name"]), ("avatarUrl", .null),
       ])),
-      ("body", comment["body"]), ("attachments", J.array()), ("status", comment["status"]), ("removedBy", comment["removedBy"]),
+      ("body", post["body"]), ("attachments", J.array()), ("status", post["status"]), ("removedBy", post["removedBy"]),
       ("assetId", .null),
-      ("featured", comment["featured"]), ("likes", comment["likes"]), ("replyCount", J(replies)),
-      ("source", comment["source"]), ("createdAt", comment["createdAt"]), ("editedAt", comment["editedAt"]),
+      ("featured", post["featured"]), ("likes", post["likes"]), ("replyCount", J(replies)),
+      ("source", post["source"]), ("createdAt", post["createdAt"]), ("editedAt", post["editedAt"]),
     ])
   }
 
-  /// `GET /projects/:projectId/comments`: newest first, in any status, by thread, author or status.
-  func listComments(_ projectId: String, _ query: J) throws -> J {
+  /// `GET /projects/:projectId/posts`: newest first, in any status, by thread, author or status.
+  func listPosts(_ projectId: String, _ query: J) throws -> J {
     try checkListQuery(query, ["threadId", "authorId", "status"])
     let threadId = query["threadId"], authorId = query["authorId"], status = query["status"]
-    if !threadId.isNull && !matches(threadId.string ?? "", "\\Acthr_[0-9A-Za-z]{20}\\z") {
+    if !threadId.isNull && !matches(threadId.string ?? "", "\\Athr_[0-9A-Za-z]{20}\\z") {
       try invalid("validation/invalid-format", "threadId", threadId)
     }
-    if !authorId.isNull && !matches(authorId.string ?? "", "\\Acmtr_[0-9A-Za-z]{20}\\z") {
-      try invalid("validation/invalid-format", "authorId", authorId)
+    if !authorId.isNull {
+      _ = try checkText(authorId, "authorId", 1, 256)
     }
-    if !status.isNull { try checkEnum(status, "status", FakeAPI.commentStatuses) }
-    let comments = state.comments.values.filter { comment in
-      comment["projectId"].string == projectId && (threadId.isNull || comment["threadId"] == threadId)
-        && (authorId.isNull || comment["commenterId"] == authorId) && (status.isNull || comment["status"] == status)
+    if !status.isNull { try checkEnum(status, "status", FakeAPI.postStatuses) }
+    let posts = state.posts.values.filter { post in
+      post["projectId"].string == projectId && (threadId.isNull || post["threadId"] == threadId)
+        && (authorId.isNull || post["authorId"] == authorId) && (status.isNull || post["status"] == status)
     }
-    let scope = "comments:\(projectId):\(threadId.string ?? ""):\(authorId.string ?? ""):\(status.string ?? "")"
-    let result = try page(comments, query, scope)
-    return result.merging([("items", J(result["items"].items.map { showComment($0) }))])
+    let scope = "posts:\(projectId):\(threadId.string ?? ""):\(authorId.string ?? ""):\(status.string ?? "")"
+    let result = try page(posts, query, scope)
+    return result.merging([("items", J(result["items"].items.map { showPost($0) }))])
   }
 
-  func comment(_ method: String, _ parts: [String], _ json: J) throws -> J {
+  func post(_ method: String, _ parts: [String], _ json: J) throws -> J {
     if parts.count != 2 { try routeNotFound(method, parts) }
     switch method {
-    case "GET": return showComment(try findComment(parts[1]))
-    case "PATCH": return try updateComment(parts[1], json)
+    case "GET": return showPost(try findPost(parts[1]))
+    case "PATCH": return try updatePost(parts[1], json)
     default: try routeNotFound(method, parts)
     }
   }
 
-  /// `PATCH /comments/:commentId`: `featured` features it; `removed` takes it down as a moderator,
-  /// and `published` restores only a comment a moderator took down.
-  func updateComment(_ commentId: String, _ json: J) throws -> J {
+  /// `PATCH /posts/:postId`: `featured` features it; `removed` takes it down as a moderator,
+  /// and `published` restores only a post a moderator took down.
+  func updatePost(_ postId: String, _ json: J) throws -> J {
     if !json.isObject { try invalid("validation/invalid-type", "", json) }
     try rejectUnknownKeys(json, "", ["featured", "status"])
     if json.has("featured") && !boolean(json["featured"]) { try invalid("validation/invalid-type", "featured", json["featured"]) }
     if json.has("status") { try checkEnum(json["status"], "status", ["removed", "published"]) }
-    let comment = try findComment(commentId)
-    if json.has("featured") { comment["featured"] = json["featured"] }
-    if json["status"].string == "removed" && comment["status"].string != "deleted" {
-      comment.merge([("status", J("removed")), ("removedBy", J("moderator"))])
-    } else if json["status"].string == "published" && comment["removedBy"].string == "moderator" {
-      comment.merge([("status", J("published")), ("removedBy", .null)])
+    let post = try findPost(postId)
+    if json.has("featured") { post["featured"] = json["featured"] }
+    if json["status"].string == "removed" && post["status"].string != "deleted" {
+      post.merge([("status", J("removed")), ("removedBy", J("moderator"))])
+    } else if json["status"].string == "published" && post["removedBy"].string == "moderator" {
+      post.merge([("status", J("published")), ("removedBy", .null)])
     }
-    comment["updatedAt"] = J(now())
-    return showComment(comment)
+    post["updatedAt"] = J(now())
+    return showPost(post)
   }
 }

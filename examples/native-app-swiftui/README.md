@@ -1,6 +1,6 @@
 # Native app (SwiftUI)
 
-A SwiftUI app for iOS and macOS with the [Swift SDK](https://calmlens.com/docs/sdk/swift)'s views: the uploader, the media picker, the asset view and a comment thread. Its Upload tab uploads files through an uploader; its Library tab opens the media picker in a sheet and shows the chosen assets with the asset view. It never holds an API key: your server signs upload, picker and commenter tokens, and the app fetches them.
+A SwiftUI app for iOS and macOS with the [Swift SDK](https://calmlens.com/docs/sdk/swift)'s views: the uploader, the media picker, the asset view and a comment thread. Its Upload tab uploads files through an uploader; its Library tab opens the media picker in a sheet and shows the chosen assets with the asset view. It never holds an API key: your server signs upload, picker and author tokens, and the app fetches them.
 
 ## Run it on the demo server
 
@@ -19,7 +19,7 @@ The demo has no comments, so the Comments tab appears only against a real projec
 ## Run it against CalmLens
 
 1. In the portal, turn on your project's **Native apps** setting, and note the project ID and an uploader ID.
-2. Serve three endpoints on your server for the signed-in user, each answering `{ "token": "…" }`: `GET /upload` (an upload token, `uploadTokens.sign`), `GET /picker` (a picker token, `projects.createPickerToken`) and `GET /commenter` (a commenter token, `commenterTokens.sign`).
+2. Serve three endpoints on your server for the signed-in user, each answering `{ "token": "…" }`: `GET /upload` (an upload token, `uploadTokens.sign`), `GET /picker` (a picker token, `projects.createPickerToken`) and `GET /author` (an author token, `authorTokens.sign`).
 3. Run the app with its settings in the environment (in Xcode, the scheme's environment variables):
 
 ```bash

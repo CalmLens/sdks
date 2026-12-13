@@ -40,7 +40,7 @@ class CalmLensCommentsFormatter extends FormatterBase
             $entity->toUrl('canonical', ['absolute' => TRUE])->toString(),
             (string) $entity->label(),
             $user,
-            $client?->commenterTokens,
+            $client?->authorTokens,
             $calmLens->baseUrl(),
         );
         return [[

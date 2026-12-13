@@ -196,9 +196,9 @@ public final class CalmLensServerClient implements AutoCloseable {
   private final AuthorService authors = new AuthorService();
   private final ProjectService projects = new ProjectService();
   private final CustomDomainService domains = new CustomDomainService();
-  private final CommentThreadService commentThreads = new CommentThreadService();
-  private final CommentService comments = new CommentService();
-  private final CommenterTokenService commenterTokens = new CommenterTokenService();
+  private final ThreadService threads = new ThreadService();
+  private final PostService posts = new PostService();
+  private final AuthorTokenService authorTokens = new AuthorTokenService();
   private final HashListService hashLists = new HashListService();
   private final PolicyService policies = new PolicyService();
   private final LensService lenses = new LensService();
@@ -221,12 +221,12 @@ public final class CalmLensServerClient implements AutoCloseable {
   public ProjectService projects() { return projects; }
   /** @return the project's custom domains: hostnames of your own that serve its assets */
   public CustomDomainService domains() { return domains; }
-  /** @return a project's comment threads */
-  public CommentThreadService commentThreads() { return commentThreads; }
-  /** @return a project's comments, in any status, for moderators */
-  public CommentService comments() { return comments; }
-  /** @return commenter token signing for CalmLens Comments, done locally */
-  public CommenterTokenService commenterTokens() { return commenterTokens; }
+  /** @return a project's discussion threads */
+  public ThreadService threads() { return threads; }
+  /** @return a project's discussion posts, in any status, for moderators */
+  public PostService posts() { return posts; }
+  /** @return author token signing for CalmLens Comments, done locally */
+  public AuthorTokenService authorTokens() { return authorTokens; }
   /** @return hash lists that image uploads are compared with */
   public HashListService hashLists() { return hashLists; }
   /** @return moderation policies, shared by the project's organisation */
@@ -327,8 +327,8 @@ public final class CalmLensServerClient implements AutoCloseable {
         return CalmLensServerClient.signUploadToken(apiKey, params, now, nonce);
       }
 
-      @Override public SignedCommenterToken signCommenterToken(String apiKey, String projectId, CommenterTokenSignParams params, long now) {
-        return CalmLensServerClient.signCommenterToken(apiKey, projectId, params, now);
+      @Override public SignedAuthorToken signAuthorToken(String apiKey, String projectId, AuthorTokenSignParams params, long now) {
+        return CalmLensServerClient.signAuthorToken(apiKey, projectId, params, now);
       }
 
       @Override public String apiKey(CalmLensServerClient client) { return client.apiKey; }
@@ -2058,30 +2058,30 @@ public final class CalmLensServerClient implements AutoCloseable {
     return Json.GSON.fromJson(token, SignedUploadToken.class);
   }
 
-  /** {@code commenterTokens.sign}'s lifetime when none is given, in seconds: 10 minutes. */
-  public static final int DEFAULT_COMMENTER_TOKEN_EXPIRES_IN_SECONDS = 600;
-  /** The longest a commenter token signs in for, in seconds: a longer lifetime is refused. */
-  public static final int MAX_COMMENTER_TOKEN_EXPIRES_IN_SECONDS = 3600;
+  /** {@code authorTokens.sign}'s lifetime when none is given, in seconds: 10 minutes. */
+  public static final int DEFAULT_AUTHOR_TOKEN_EXPIRES_IN_SECONDS = 600;
+  /** The longest an author token signs in for, in seconds: a longer lifetime is refused. */
+  public static final int MAX_AUTHOR_TOKEN_EXPIRES_IN_SECONDS = 3600;
 
   /**
-   * Signs a commenter token at {@code now} (epoch milliseconds): {@code clct_}, the base64url
-   * claims and the hex HMAC-SHA256 of {@code calmlens-commenter-token:v1:} and the claims, keyed
+   * Signs an author token at {@code now} (epoch milliseconds): {@code clat_}, the base64url
+   * claims and the hex HMAC-SHA256 of {@code calmlens-author-token:v1:} and the claims, keyed
    * with the hex SHA-256 of the API key. The claims are written as JavaScript's {@code
    * JSON.stringify} writes them, which the API verifies byte for byte. An empty avatar URL or email
    * is left out.
    */
-  static SignedCommenterToken signCommenterToken(String apiKey, String projectId, @Nullable CommenterTokenSignParams options, long now) {
+  static SignedAuthorToken signAuthorToken(String apiKey, String projectId, @Nullable AuthorTokenSignParams options, long now) {
     if (options == null) throw argument("Params are required");
     if (projectId == null || projectId.isEmpty()) throw argument("projectId is required");
-    CommenterTokenUser user = options.getUser().orElse(null);
+    AuthorTokenUser user = options.getUser().orElse(null);
     if (user == null) throw argument("user is required");
     String userId = user.getId().orElse(null);
     if (userId == null || userId.isEmpty() || userId.length() > 256) throw argument("user.id must be a string of 1 to 256 characters");
     String name = user.getName().orElse(null);
     if (name == null) throw argument("user.name must be a string");
-    int ttl = options.getExpiresInSeconds().orElse(DEFAULT_COMMENTER_TOKEN_EXPIRES_IN_SECONDS);
-    if (ttl < 1 || ttl > MAX_COMMENTER_TOKEN_EXPIRES_IN_SECONDS)
-      throw argument("expiresInSeconds must be a whole number of seconds, 1 to " + MAX_COMMENTER_TOKEN_EXPIRES_IN_SECONDS);
+    int ttl = options.getExpiresInSeconds().orElse(DEFAULT_AUTHOR_TOKEN_EXPIRES_IN_SECONDS);
+    if (ttl < 1 || ttl > MAX_AUTHOR_TOKEN_EXPIRES_IN_SECONDS)
+      throw argument("expiresInSeconds must be a whole number of seconds, 1 to " + MAX_AUTHOR_TOKEN_EXPIRES_IN_SECONDS);
     String avatarUrl = user.getAvatarUrl().filter(value -> !value.isEmpty()).orElse(null);
     String email = user.getEmail().filter(value -> !value.isEmpty()).orElse(null);
     // One @ with text either side, no whitespace, at most 320 characters.
@@ -2093,12 +2093,12 @@ public final class CalmLensServerClient implements AutoCloseable {
         + (email == null ? "" : ",\"m\":" + jsonString(email)) + "}";
     String body = Base64.getUrlEncoder().withoutPadding().encodeToString(claims.getBytes(StandardCharsets.UTF_8));
     JsonObject token = new JsonObject();
-    token.addProperty("token", "clct_" + body + "." + keySignature(apiKey, "calmlens-commenter-token:v1:" + body));
+    token.addProperty("token", "clat_" + body + "." + keySignature(apiKey, "calmlens-author-token:v1:" + body));
     token.addProperty("expiresAt", expiresAt);
-    return Json.GSON.fromJson(token, SignedCommenterToken.class);
+    return Json.GSON.fromJson(token, SignedAuthorToken.class);
   }
 
-  /** The prefix of an API key that upload and commenter tokens name it by: 13 characters of a {@code clsk_} key, else 8. */
+  /** The prefix of an API key that upload and author tokens name it by: 13 characters of a {@code clsk_} key, else 8. */
   private static String uploadTokenKeyPrefix(String apiKey) {
     return apiKey.substring(0, Math.min(apiKey.length(), apiKey.startsWith("clsk_") ? 13 : 8));
   }
@@ -3194,7 +3194,7 @@ public final class CalmLensServerClient implements AutoCloseable {
 
     /**
      * Removes a reader's profile picture, so readers see their initial. A picture from your
-     * commenter token comes back only when the token brings a new {@code avatarUrl}.
+     * author token comes back only when the token brings a new {@code avatarUrl}.
      *
      * @param authorId the reader's author ID
      * @return the author, without their picture
@@ -3203,7 +3203,7 @@ public final class CalmLensServerClient implements AutoCloseable {
 
     /**
      * Removes a reader's profile picture, so readers see their initial. A picture from your
-     * commenter token comes back only when the token brings a new {@code avatarUrl}.
+     * author token comes back only when the token brings a new {@code avatarUrl}.
      *
      * @param authorId the reader's author ID
      * @param requestOptions deadlines, retries, headers and an idempotency key for this call
@@ -3319,17 +3319,17 @@ public final class CalmLensServerClient implements AutoCloseable {
       return c.decode(c.json("POST", project("picker-tokens"), null, encode(params)), PickerToken.class);
     }
 
-    /** @param params up to 1,000 comments, parents before their replies @return how many were imported, updated and skipped, and which failed */
-    public CommentImportResult importComments(CommentImportParams params) { return importComments(params, null); }
+    /** @param params up to 1,000 posts, parents before their replies @return how many were imported, updated and skipped, and which failed */
+    public DiscussionImportResult importDiscussions(DiscussionImportParams params) { return importDiscussions(params, null); }
 
     /**
-     * @param params up to 1,000 comments, parents before their replies
+     * @param params up to 1,000 posts, parents before their replies
      * @param requestOptions deadlines, retries, headers and an idempotency key for this call
      * @return how many were imported, updated and skipped, and which failed
      */
-    public CommentImportResult importComments(CommentImportParams params, @Nullable RequestOptions requestOptions) {
-      CalmLensServerClient c = with(requestOptions, "projects.importComments");
-      return c.decode(c.json("POST", project("comment-imports"), null, encode(required(params))), CommentImportResult.class);
+    public DiscussionImportResult importDiscussions(DiscussionImportParams params, @Nullable RequestOptions requestOptions) {
+      CalmLensServerClient c = with(requestOptions, "projects.importDiscussions");
+      return c.decode(c.json("POST", project("discussion-imports"), null, encode(required(params))), DiscussionImportResult.class);
     }
   }
 
@@ -3435,57 +3435,57 @@ public final class CalmLensServerClient implements AutoCloseable {
   }
 
   /**
-   * A project's comment threads: one per page that shows comments, found by its {@code key}. Reached through {@link CalmLensServerClient#commentThreads()}.
+   * A project's discussion threads: one per page that shows posts, found by its {@code key}. Reached through {@link CalmLensServerClient#threads()}.
    */
-  public final class CommentThreadService {
-    private CommentThreadService() {}
+  public final class ThreadService {
+    private ThreadService() {}
 
     /** @return the first page of the project's threads, newest first */
-    public CommentThreadPage list() { return list(null, null); }
+    public DiscussionThreadPage list() { return list(null, null); }
 
     /** @param params cursor, page size, namespace, status and key, or null @return one page of the project's threads, newest first */
-    public CommentThreadPage list(@Nullable CommentThreadListParams params) { return list(params, null); }
+    public DiscussionThreadPage list(@Nullable DiscussionThreadListParams params) { return list(params, null); }
 
     /**
      * @param params cursor, page size, namespace, status and key, or null
      * @param requestOptions deadlines, retries and headers for this call
      * @return one page of the project's threads, newest first
      */
-    public CommentThreadPage list(@Nullable CommentThreadListParams params, @Nullable RequestOptions requestOptions) {
-      CalmLensServerClient c = with(requestOptions, "commentThreads.list");
-      return c.decode(c.json("GET", project("comment-threads"), encode(params), null), CommentThreadPage.class);
+    public DiscussionThreadPage list(@Nullable DiscussionThreadListParams params, @Nullable RequestOptions requestOptions) {
+      CalmLensServerClient c = with(requestOptions, "threads.list");
+      return c.decode(c.json("GET", project("threads"), encode(params), null), DiscussionThreadPage.class);
     }
 
     /** @param params page size, namespace, status and key, or null @return a lazy iterable over every thread of the project */
-    public AutoPager<CommentThread> iterate(@Nullable CommentThreadListParams params) { return iterate(params, null); }
+    public AutoPager<DiscussionThread> iterate(@Nullable DiscussionThreadListParams params) { return iterate(params, null); }
 
     /**
      * @param params page size, namespace, status and key, or null
      * @param requestOptions deadlines, retries and headers for each page's request
      * @return a lazy iterable over every thread of the project
      */
-    public AutoPager<CommentThread> iterate(@Nullable CommentThreadListParams params, @Nullable RequestOptions requestOptions) {
-      CalmLensServerClient c = with(requestOptions, "commentThreads.iterate");
+    public AutoPager<DiscussionThread> iterate(@Nullable DiscussionThreadListParams params, @Nullable RequestOptions requestOptions) {
+      CalmLensServerClient c = with(requestOptions, "threads.iterate");
       JsonObject o = encode(params);
-      String path = project("comment-threads");
-      return pages(o, cursor -> c.page(path, o, cursor, CommentThreadPage.class));
+      String path = project("threads");
+      return pages(o, cursor -> c.page(path, o, cursor, DiscussionThreadPage.class));
     }
 
     /** @param threadId the thread @return the thread */
-    public CommentThread retrieve(String threadId) { return retrieve(threadId, null); }
+    public DiscussionThread retrieve(String threadId) { return retrieve(threadId, null); }
 
     /**
      * @param threadId the thread
      * @param requestOptions deadlines, retries and headers for this call
      * @return the thread
      */
-    public CommentThread retrieve(String threadId, @Nullable RequestOptions requestOptions) {
-      CalmLensServerClient c = with(requestOptions, "commentThreads.retrieve");
-      return c.decode(c.json("GET", "/comment-threads/" + id(threadId), null, null), CommentThread.class);
+    public DiscussionThread retrieve(String threadId, @Nullable RequestOptions requestOptions) {
+      CalmLensServerClient c = with(requestOptions, "threads.retrieve");
+      return c.decode(c.json("GET", "/threads/" + id(threadId), null, null), DiscussionThread.class);
     }
 
     /** @param threadId the thread @param params the status, pre-moderation, title and URL to change @return the thread */
-    public CommentThread update(String threadId, CommentThreadUpdateParams params) { return update(threadId, params, null); }
+    public DiscussionThread update(String threadId, DiscussionThreadUpdateParams params) { return update(threadId, params, null); }
 
     /**
      * @param threadId the thread
@@ -3493,93 +3493,93 @@ public final class CalmLensServerClient implements AutoCloseable {
      * @param requestOptions deadlines, retries, headers and an idempotency key for this call
      * @return the thread
      */
-    public CommentThread update(String threadId, CommentThreadUpdateParams params, @Nullable RequestOptions requestOptions) {
-      CalmLensServerClient c = with(requestOptions, "commentThreads.update");
-      return c.decode(c.json("PATCH", "/comment-threads/" + id(threadId), null, encode(required(params))), CommentThread.class);
+    public DiscussionThread update(String threadId, DiscussionThreadUpdateParams params, @Nullable RequestOptions requestOptions) {
+      CalmLensServerClient c = with(requestOptions, "threads.update");
+      return c.decode(c.json("PATCH", "/threads/" + id(threadId), null, encode(required(params))), DiscussionThread.class);
     }
   }
 
   /**
-   * A project's comments, in any status, for moderators. Reached through {@link CalmLensServerClient#comments()}.
+   * A project's discussion posts, in any status, for moderators. Reached through {@link CalmLensServerClient#posts()}.
    */
-  public final class CommentService {
-    private CommentService() {}
+  public final class PostService {
+    private PostService() {}
 
-    /** @return the first page of the project's comments, newest first */
-    public CommentPage list() { return list(null, null); }
+    /** @return the first page of the project's posts, newest first */
+    public DiscussionPostPage list() { return list(null, null); }
 
-    /** @param params cursor, page size, thread, author and status, or null @return one page of the project's comments, newest first */
-    public CommentPage list(@Nullable CommentListParams params) { return list(params, null); }
+    /** @param params cursor, page size, thread, author and status, or null @return one page of the project's posts, newest first */
+    public DiscussionPostPage list(@Nullable DiscussionPostListParams params) { return list(params, null); }
 
     /**
      * @param params cursor, page size, thread, author and status, or null
      * @param requestOptions deadlines, retries and headers for this call
-     * @return one page of the project's comments, newest first
+     * @return one page of the project's posts, newest first
      */
-    public CommentPage list(@Nullable CommentListParams params, @Nullable RequestOptions requestOptions) {
-      CalmLensServerClient c = with(requestOptions, "comments.list");
-      return c.decode(c.json("GET", project("comments"), encode(params), null), CommentPage.class);
+    public DiscussionPostPage list(@Nullable DiscussionPostListParams params, @Nullable RequestOptions requestOptions) {
+      CalmLensServerClient c = with(requestOptions, "posts.list");
+      return c.decode(c.json("GET", project("posts"), encode(params), null), DiscussionPostPage.class);
     }
 
-    /** @param params page size, thread, author and status, or null @return a lazy iterable over every comment of the project */
-    public AutoPager<Comment> iterate(@Nullable CommentListParams params) { return iterate(params, null); }
+    /** @param params page size, thread, author and status, or null @return a lazy iterable over every post of the project */
+    public AutoPager<DiscussionPost> iterate(@Nullable DiscussionPostListParams params) { return iterate(params, null); }
 
     /**
      * @param params page size, thread, author and status, or null
      * @param requestOptions deadlines, retries and headers for each page's request
-     * @return a lazy iterable over every comment of the project
+     * @return a lazy iterable over every post of the project
      */
-    public AutoPager<Comment> iterate(@Nullable CommentListParams params, @Nullable RequestOptions requestOptions) {
-      CalmLensServerClient c = with(requestOptions, "comments.iterate");
+    public AutoPager<DiscussionPost> iterate(@Nullable DiscussionPostListParams params, @Nullable RequestOptions requestOptions) {
+      CalmLensServerClient c = with(requestOptions, "posts.iterate");
       JsonObject o = encode(params);
-      String path = project("comments");
-      return pages(o, cursor -> c.page(path, o, cursor, CommentPage.class));
+      String path = project("posts");
+      return pages(o, cursor -> c.page(path, o, cursor, DiscussionPostPage.class));
     }
 
-    /** @param commentId the comment @return the comment */
-    public Comment retrieve(String commentId) { return retrieve(commentId, null); }
+    /** @param postId the post @return the post */
+    public DiscussionPost retrieve(String postId) { return retrieve(postId, null); }
 
     /**
-     * @param commentId the comment
+     * @param postId the post
      * @param requestOptions deadlines, retries and headers for this call
-     * @return the comment
+     * @return the post
      */
-    public Comment retrieve(String commentId, @Nullable RequestOptions requestOptions) {
-      CalmLensServerClient c = with(requestOptions, "comments.retrieve");
-      return c.decode(c.json("GET", "/comments/" + id(commentId), null, null), Comment.class);
+    public DiscussionPost retrieve(String postId, @Nullable RequestOptions requestOptions) {
+      CalmLensServerClient c = with(requestOptions, "posts.retrieve");
+      return c.decode(c.json("GET", "/posts/" + id(postId), null, null), DiscussionPost.class);
     }
 
-    /** @param commentId the comment @param params whether it is featured, and {@code removed} to take it down or {@code published} to restore one a moderator took down @return the comment */
-    public Comment update(String commentId, CommentUpdateParams params) { return update(commentId, params, null); }
+    /** @param postId the post @param params whether it is featured, and {@code removed} to take it down or {@code published} to restore one a moderator took down @return the post */
+    public DiscussionPost update(String postId, DiscussionPostUpdateParams params) { return update(postId, params, null); }
 
     /**
-     * @param commentId the comment
+     * @param postId the post
      * @param params whether it is featured, and {@code removed} to take it down or {@code published} to restore one a moderator took down
      * @param requestOptions deadlines, retries, headers and an idempotency key for this call
-     * @return the comment
+     * @return the post
      */
-    public Comment update(String commentId, CommentUpdateParams params, @Nullable RequestOptions requestOptions) {
-      CalmLensServerClient c = with(requestOptions, "comments.update");
-      return c.decode(c.json("PATCH", "/comments/" + id(commentId), null, encode(required(params))), Comment.class);
+    public DiscussionPost update(String postId, DiscussionPostUpdateParams params, @Nullable RequestOptions requestOptions) {
+      CalmLensServerClient c = with(requestOptions, "posts.update");
+      return c.decode(c.json("PATCH", "/posts/" + id(postId), null, encode(required(params))), DiscussionPost.class);
     }
   }
 
   /**
-   * Commenter tokens sign your signed-in user in to CalmLens Comments, so readers never make a
-   * second account. Reached through {@link CalmLensServerClient#commenterTokens()}.
+   * Author tokens sign your signed-in user in to CalmLens Comments, so readers never make a
+   * second account. Reached through {@link CalmLensServerClient#authorTokens()}.
    */
-  public final class CommenterTokenService {
-    private CommenterTokenService() {}
+  public final class AuthorTokenService {
+    private AuthorTokenService() {}
 
     /**
-     * Signs a commenter token for a user on this project with this client's API key. Makes no request.
+     * Signs an author token for a user on this project with this client's API key. Makes no request.
      * Give the token to the comments widget on your page.
      *
      * @param params the user and the lifetime ({@code expiresInSeconds}, 1 to 3600, default 600)
      * @return the token and when it expires
      */
-    public SignedCommenterToken sign(CommenterTokenSignParams params) {
-      return signCommenterToken(apiKey, projectId, params, currentTimeMillis.getAsLong());
+    public SignedAuthorToken sign(AuthorTokenSignParams params) {
+      return signAuthorToken(apiKey, projectId, params, currentTimeMillis.getAsLong());
     }
   }
 

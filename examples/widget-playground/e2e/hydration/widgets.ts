@@ -42,7 +42,7 @@ const reply = comment("two", {
   body: "Thanks, Ada!",
   parentId: "one",
   depth: 1,
-  author: { id: "cmtr_me", name: "Grace", avatarUrl: null },
+  author: { authorId: "athr_me", name: "Grace", avatarUrl: null },
 });
 const thread = page([
   comment("one", { body: "The light looks great.", replyCount: 1, replies: [reply] }),

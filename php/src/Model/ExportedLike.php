@@ -7,9 +7,9 @@ namespace CalmLens\Model;
 use CalmLens\CalmLensObject;
 
 /**
- * A comment an exported author liked, and when.
+ * A discussion post an exported author liked, and when.
  *
- * @property-read string $commentId
+ * @property-read string $postId
  * @property-read int $createdAt
  */
 final class ExportedLike extends CalmLensObject

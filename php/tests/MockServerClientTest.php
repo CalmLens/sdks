@@ -1665,39 +1665,40 @@ final class MockServerClientTest extends TestCase
             ['name' => 'me.png', 'data' => 'png-bytes', 'type' => 'image/png'])));
     }
 
-    /** An imported guest with only an email is the reader of that email, and an author needs an id or an email. */
-    public function testAnImportedGuestWithOnlyAnEmailIsAReaderByThatEmail(): void
+    /** An imported guest with only an email is an author by that email, and an author needs an id or an email. */
+    public function testAnImportedGuestWithOnlyAnEmailIsAnAuthorByThatEmail(): void
     {
         $mock = new MockServerClient();
         $client = $mock->client();
-        $site = $client->projects->updatePlatformSettings(['origins' => []]);
+        $client->projects->updatePlatformSettings(['origins' => []]);
         $line = ['id' => 'c-1', 'thread' => ['key' => 'a'], 'author' => ['name' => 'Guest', 'email' => 'Guest@Example.com'],
             'body' => 'Hello', 'createdAt' => 1765000000000];
-        self::assertSame(1, $client->projects->importComments([ 'comments' => [$line]])['imported']);
-        self::assertSame(['email:' . hash('sha256', 'guest@example.com')],
-            array_values(array_map(fn (array $commenter) => $commenter['subject'], $mock->commenters)));
-        $error = self::error(fn () => $client->projects->importComments([
-            'comments' => [['author' => ['name' => 'Nobody'], 'id' => 'c-2'] + $line]]));
-        self::assertSame([['path' => 'comments.0.author.id', 'code' => ErrorCodes::VALIDATION_INVALID_VALUE]],
+        self::assertSame(1, $client->projects->importDiscussions(['posts' => [$line]])['imported']);
+        $authors = $client->authors->list(['email' => 'guest@example.com'])->items;
+        self::assertSame([[true, 'Guest']], array_map(fn ($author) => [str_starts_with($author->authorId, 'athr_'), $author->profile?->name], $authors));
+        $error = self::error(fn () => $client->projects->importDiscussions([
+            'posts' => [['author' => ['name' => 'Nobody'], 'id' => 'c-2'] + $line]]));
+        self::assertSame([['path' => 'posts.0.author.id', 'code' => ErrorCodes::VALIDATION_INVALID_VALUE]],
             array_map(fn ($found) => ['path' => $found['path'], 'code' => $found['code']], $error->details['issues']));
     }
 
-    /** `comments.list` takes a reader's author ID, and the mock fails the author export and avatar calls by their own names. */
-    public function testCommentsFilterByAuthorAndReaderCallsFailByName(): void
+    /** `posts.list` takes an author ID, and the mock fails the author export and avatar calls by their own names. */
+    public function testPostsFilterByAuthorAndReaderCallsFailByName(): void
     {
         $mock = new MockServerClient();
         $client = $mock->client();
-        $site = $client->projects->updatePlatformSettings(['origins' => []]);
-        $client->projects->importComments([ 'comments' => [
+        $client->projects->updatePlatformSettings(['origins' => []]);
+        $client->projects->importDiscussions(['posts' => [
             ['id' => 'c-1', 'thread' => ['key' => 'a'], 'author' => ['id' => 'u-1', 'name' => 'Priya'], 'body' => 'One', 'createdAt' => 1765000000000],
             ['id' => 'c-2', 'thread' => ['key' => 'a'], 'author' => ['id' => 'u-2', 'name' => 'Sam'], 'body' => 'Two', 'createdAt' => 1765000001000],
             ['id' => 'c-3', 'thread' => ['key' => 'a'], 'author' => ['id' => 'u-1', 'name' => 'Priya'], 'body' => 'Three', 'createdAt' => 1765000002000],
         ]]);
-        $all = $client->comments->list([])->items;
-        $priya = $all[0]['author']['id'];
-        self::assertSame(['Three', 'One'], array_map(fn ($comment) => $comment['body'], $client->comments->list([ 'authorId' => $priya])->items));
-        $error = self::error(fn () => $client->comments->list([ 'authorId' => 'u-1']));
-        self::assertSame([ErrorCodes::VALIDATION_INVALID_REQUEST, [['path' => 'authorId', 'code' => ErrorCodes::VALIDATION_INVALID_FORMAT]]],
+        $all = $client->posts->list([])->items;
+        $priya = $all[0]['author']['authorId'];
+        self::assertSame('u-1', $priya);
+        self::assertSame(['Three', 'One'], array_map(fn ($post) => $post['body'], $client->posts->list(['authorId' => $priya])->items));
+        $error = self::error(fn () => $client->posts->list(['authorId' => '']));
+        self::assertSame([ErrorCodes::VALIDATION_INVALID_REQUEST, [['path' => 'authorId', 'code' => ErrorCodes::VALIDATION_TOO_SMALL]]],
             [$error->errorCode, array_map(fn ($found) => ['path' => $found['path'], 'code' => $found['code']], $error->details['issues'])]);
 
         $mock->failNextRequest(new CalmLensException(ErrorCodes::SERVER_INTERNAL_ERROR, 'Down', 500), 'authors.deleteAvatar');
@@ -1705,7 +1706,7 @@ final class MockServerClientTest extends TestCase
         self::assertSame('Priya', $client->authors->retrieve(['authorId' => $priya])['profile']['name']);
         self::assertSame(ErrorCodes::AUTHOR_NOT_FOUND, self::code(fn () => $client->authors->export(['authorId' => $priya])));
         self::assertSame(ErrorCodes::SERVER_INTERNAL_ERROR, self::code(fn () => $client->authors->deleteAvatar(['authorId' => $priya], ['maxRetries' => 0])));
-        self::assertSame(['One', 'Three'], array_map(fn ($comment) => $comment['body'], $client->authors->export(['authorId' => $priya])->comments));
+        self::assertSame(['One', 'Three'], array_map(fn ($post) => $post['body'], $client->authors->export(['authorId' => $priya])->posts));
     }
 
     public function testAPickerTokenLastsItsLifetimeOnTheMockClockAndItsOptionsAreChecked(): void
@@ -1745,44 +1746,43 @@ final class MockServerClientTest extends TestCase
         self::assertSame(ErrorCodes::SERVER_INTERNAL_ERROR, self::error(fn () => $client->projects->createPickerToken([]))->errorCode);
     }
 
-    public function testPlatformSettingsAndCommentImportsHandleAttachments(): void
+    public function testPlatformSettingsAndDiscussionImportsHandleAttachments(): void
     {
         $mock = new MockServerClient();
         $client = $mock->client();
         $site = $client->projects->updatePlatformSettings(['origins' => []]);
         self::assertNull($site->attachmentUploaderId);
-        self::assertFalse($site->comments->attachments);
-        $updated = $client->projects->updatePlatformSettings([ 'comments' => ['attachments' => true]]);
-        self::assertTrue($updated->comments->attachments);
-        $enabled = $client->projects->updatePlatformSettings(['origins' => [], 'comments' => ['attachments' => true]]);
-        self::assertTrue($enabled->comments->attachments);
+        self::assertFalse($site->discussions->attachments);
+        $updated = $client->projects->updatePlatformSettings(['discussions' => ['attachments' => true]]);
+        self::assertTrue($updated->discussions->attachments);
+        $enabled = $client->projects->updatePlatformSettings(['origins' => [], 'discussions' => ['attachments' => true]]);
+        self::assertTrue($enabled->discussions->attachments);
 
-        $badSetting = self::error(fn () => $client->projects->updatePlatformSettings([ 'comments' => ['attachments' => 'yes']]));
-        self::assertSame([['path' => 'comments.attachments', 'code' => ErrorCodes::VALIDATION_INVALID_TYPE]],
+        $badSetting = self::error(fn () => $client->projects->updatePlatformSettings(['discussions' => ['attachments' => 'yes']]));
+        self::assertSame([['path' => 'discussions.attachments', 'code' => ErrorCodes::VALIDATION_INVALID_TYPE]],
             array_map(fn ($found) => ['path' => $found['path'], 'code' => $found['code']], $badSetting->details['issues']));
 
         $base = ['id' => 'c-1', 'thread' => ['key' => 'a'], 'author' => ['id' => 'u-1', 'name' => 'Ada'],
             'body' => 'Look', 'createdAt' => 1765000000000];
         $urls = array_map(fn (int $n) => ['url' => "https://example.com/$n.jpg"], range(0, 3));
-        self::assertSame(1, $client->projects->importComments([ 'comments' => [$base + ['attachments' => $urls]]])->imported);
-        $comment = $client->comments->list([])->items[0];
-        self::assertSame([], $comment->attachments);
-        $exported = $client->authors->export(['authorId' => $comment->author->id]);
-        self::assertSame([], $exported->comments[0]->attachments);
+        self::assertSame(1, $client->projects->importDiscussions(['posts' => [$base + ['attachments' => $urls]]])->imported);
+        $post = $client->posts->list([])->items[0];
+        self::assertSame([], $post->attachments);
+        $exported = $client->authors->export(['authorId' => $post->author->authorId]);
+        self::assertSame([], $exported->posts[0]->attachments);
 
         $badCases = [
-            ['not-a-list', 'comments.0.attachments', ErrorCodes::VALIDATION_INVALID_TYPE],
-            [array_map(fn (int $n) => ['url' => "https://example.com/$n.jpg"], range(0, 4)), 'comments.0.attachments', ErrorCodes::VALIDATION_TOO_BIG],
-            [['https://example.com/0.jpg'], 'comments.0.attachments.0', ErrorCodes::VALIDATION_INVALID_TYPE],
-            [[['url' => 'https://example.com/0.jpg', 'extra' => 1]], 'comments.0.attachments.0', ErrorCodes::VALIDATION_UNKNOWN_FIELD],
-            [[[]], 'comments.0.attachments.0.url', ErrorCodes::VALIDATION_INVALID_TYPE],
-            [[['url' => null]], 'comments.0.attachments.0.url', ErrorCodes::VALIDATION_INVALID_TYPE],
-            [[['url' => 'ftp://example.com/0.jpg']], 'comments.0.attachments.0.url', ErrorCodes::VALIDATION_INVALID_FORMAT],
+            ['not-a-list', 'posts.0.attachments', ErrorCodes::VALIDATION_INVALID_TYPE],
+            [array_map(fn (int $n) => ['url' => "https://example.com/$n.jpg"], range(0, 4)), 'posts.0.attachments', ErrorCodes::VALIDATION_TOO_BIG],
+            [['https://example.com/0.jpg'], 'posts.0.attachments.0', ErrorCodes::VALIDATION_INVALID_TYPE],
+            [[['url' => 'https://example.com/0.jpg', 'extra' => 1]], 'posts.0.attachments.0', ErrorCodes::VALIDATION_UNKNOWN_FIELD],
+            [[[]], 'posts.0.attachments.0.url', ErrorCodes::VALIDATION_INVALID_TYPE],
+            [[['url' => null]], 'posts.0.attachments.0.url', ErrorCodes::VALIDATION_INVALID_TYPE],
+            [[['url' => 'ftp://example.com/0.jpg']], 'posts.0.attachments.0.url', ErrorCodes::VALIDATION_INVALID_FORMAT],
         ];
         foreach ($badCases as [$attachments, $expectedPath, $expectedCode]) {
-            $error = self::error(fn () => $client->projects->importComments([
-
-                'comments' => [['id' => 'c-2', 'attachments' => $attachments] + $base],
+            $error = self::error(fn () => $client->projects->importDiscussions([
+                'posts' => [['id' => 'c-2', 'attachments' => $attachments] + $base],
             ]));
             self::assertSame([['path' => $expectedPath, 'code' => $expectedCode]],
                 array_map(fn ($found) => ['path' => $found['path'], 'code' => $found['code']], $error->details['issues']));

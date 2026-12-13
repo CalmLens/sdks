@@ -1,5 +1,5 @@
 // Calmnews's server: the only place the CalmLens API key is used. It stands in for a news site's
-// own backend: a pretend sign-in for the site's readers, and a commenter token for the signed-in
+// own backend: a pretend sign-in for the site's readers, and an author token for the signed-in
 // reader, which the comments widget exchanges to sign them in to CalmLens Comments.
 //
 // The handler takes a web `Request` and returns a `Response` (or undefined for paths it doesn't
@@ -110,12 +110,12 @@ export const createNewsApi = (options: NewsApiOptions) => {
       };
       return json(config);
     }
-    if (route === "POST /api/commenter-token") {
+    if (route === "POST /api/author-token") {
       // Signed out: no token, so the widget offers its email sign-in instead.
       const reader = readerFrom(request);
       if (!reader) return json({ token: null });
       // Signed locally with the API key; the token lasts ten minutes, long enough to exchange.
-      const { token } = await client.commenterTokens.sign({
+      const { token } = await client.authorTokens.sign({
         user: { id: reader.id, name: reader.name, email: reader.email },
       });
       return json({ token });

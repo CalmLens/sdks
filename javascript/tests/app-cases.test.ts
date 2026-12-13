@@ -234,9 +234,9 @@ const runComments = (
     fetch: (url, init) => fetchImpl(url, init),
   });
   api.session = (session as string | undefined) ?? undefined;
-  const reader = (commenter: { id: string; name: string }) => ({
-    commenterId: commenter.id,
-    name: commenter.name,
+  const reader = (author: { authorId: string; name: string }) => ({
+    authorId: author.authorId,
+    name: author.name,
     signedIn: !!api.session,
   });
   return async (call: string, args: Record<string, Json> = {}): Promise<Json> => {
@@ -244,7 +244,7 @@ const runComments = (
       case "signIn": {
         const signedIn = await api.signInWithToken(args.token as string);
         api.session = signedIn.session;
-        return reader(signedIn.commenter);
+        return reader(signedIn.author);
       }
       case "list": {
         const page = await api.listComments({
@@ -255,11 +255,11 @@ const runComments = (
         });
         return {
           threadStatus: page.thread.status,
-          commentIds: page.comments.map((comment) => comment.id),
+          postIds: page.posts.map((post) => post.id),
           replyIds: Object.fromEntries(
-            page.comments
-              .filter((comment) => comment.replies?.length)
-              .map((comment) => [comment.id, comment.replies!.map((reply) => reply.id)]),
+            page.posts
+              .filter((post) => post.replies?.length)
+              .map((post) => [post.id, post.replies!.map((reply) => reply.id)]),
           ),
           nextCursor: page.nextCursor,
         };

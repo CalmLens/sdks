@@ -1,0 +1,74 @@
+<?php
+
+declare(strict_types=1);
+
+namespace CalmLens;
+
+use CalmLens\Model\DiscussionThread;
+
+/**
+ * A project's discussion threads: one per page that shows discussions, found by its `key`.
+ *
+ * @phpstan-import-type RequestOptions from Types
+ * @phpstan-import-type DiscussionPremoderation from Types
+ */
+final class Threads extends Resource
+{
+    protected const OPERATIONS = 'threads';
+
+    /**
+     * One page of the project's threads, newest first, optionally only those with a
+     * `status` (`open` or `closed`) or a page `key`. Pass the page's `nextCursor` as `cursor` and a
+     * `pageSize` (1 to 100, 50 by default).
+     *
+     * @param array{cursor?: string, pageSize?: int, status?: 'open'|'closed', key?: string, namespace?: string} $params
+     * @param RequestOptions $requestOptions
+     * @return Collection<DiscussionThread>
+     */
+    public function list(array $params = [], array $requestOptions = []): Collection
+    {
+        [$api, $request] = $this->split($params, __FUNCTION__, $requestOptions);
+        $path = $this->session->project('threads');
+        $page = $this->session->request('GET', $path, query: $api, options: $request);
+        return $this->collection(Collection::class, DiscussionThread::class, $page, fn (array $next) => $this->list($next, $requestOptions), $params);
+    }
+
+    /**
+     * Yields every thread of the project, fetching pages as needed.
+     *
+     * @param array{cursor?: string, pageSize?: int, status?: 'open'|'closed', key?: string, namespace?: string} $params
+     * @param RequestOptions $requestOptions
+     * @return \Generator<int, DiscussionThread>
+     */
+    public function each(array $params = [], array $requestOptions = []): \Generator
+    {
+        yield from $this->list($params, $requestOptions)->autoPagingIterator();
+    }
+
+    /**
+     * @param array{threadId: string} $params
+     * @param RequestOptions $requestOptions
+     * @return DiscussionThread
+     */
+    public function retrieve(array $params, array $requestOptions = []): DiscussionThread
+    {
+        [$api, $request] = $this->split($params, __FUNCTION__, $requestOptions);
+        return $this->model(DiscussionThread::class, $this->session->request('GET', $this->path($api, 'threads', 'threadId'), options: $request));
+    }
+
+    /**
+     * Closes or reopens a thread, or changes its pre-moderation (null uses the project's), title or `url`.
+     *
+     * @param array{
+     *     threadId: string, status?: 'open'|'closed', premoderation?: ?DiscussionPremoderation, title?: ?string, url?: ?string,
+     * } $params
+     * @param RequestOptions $requestOptions
+     * @return DiscussionThread
+     */
+    public function update(array $params, array $requestOptions = []): DiscussionThread
+    {
+        [$api, $request] = $this->split($params, __FUNCTION__, $requestOptions);
+        $path = $this->path($api, 'threads', 'threadId');
+        return $this->model(DiscussionThread::class, $this->session->request('PATCH', $path, body: (object) $api, options: $request));
+    }
+}

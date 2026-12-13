@@ -33,15 +33,15 @@ const (
 	EventAuthorSignalDetected      EventType = "author.signal-detected"
 	EventAuthorProfileChanged      EventType = "author.profile-changed"
 	EventAuthorDeleted             EventType = "author.deleted"
-	EventCommentPosted             EventType = "comment.posted"
-	EventCommentPublished          EventType = "comment.published"
-	EventCommentDeleted            EventType = "comment.deleted"
-	EventCommentRemoved            EventType = "comment.removed"
-	EventCommentRestored           EventType = "comment.restored"
-	EventCommentFeatured           EventType = "comment.featured"
-	EventCommentThreadClosed       EventType = "comment-thread.closed"
-	EventCommentThreadReopened     EventType = "comment-thread.reopened"
-	EventCommentImportComplete     EventType = "comment.import-completed"
+	EventPostCreated               EventType = "post.created"
+	EventPostPublished             EventType = "post.published"
+	EventPostDeleted               EventType = "post.deleted"
+	EventPostRemoved               EventType = "post.removed"
+	EventPostRestored              EventType = "post.restored"
+	EventPostFeatured              EventType = "post.featured"
+	EventThreadClosed              EventType = "thread.closed"
+	EventThreadReopened            EventType = "thread.reopened"
+	EventDiscussionImportCompleted EventType = "discussion.import-completed"
 	EventUsageFreeUploadsExhausted EventType = "usage.free-uploads-exhausted"
 	EventUsageUploadsPaused        EventType = "usage.uploads-paused"
 	EventUploaderDailyLimitReached EventType = "uploader.daily-limit-reached"
@@ -152,9 +152,9 @@ const (
 	FactThreadID                 EventFactKey = "thread-id"
 	FactThreadNamespace          EventFactKey = "thread-namespace"
 	FactThreadKey                EventFactKey = "thread-key"
-	FactCommentID                EventFactKey = "comment-id"
+	FactPostID                   EventFactKey = "post-id"
 	FactParentID                 EventFactKey = "parent-id"
-	FactCommentCount             EventFactKey = "comment-count"
+	FactPostCount                EventFactKey = "post-count"
 	FactAttachmentCount          EventFactKey = "attachment-count"
 	FactRemovedBy                EventFactKey = "removed-by"
 	FactImported                 EventFactKey = "imported"
@@ -459,41 +459,41 @@ type AuthorDeletedFacts struct {
 	DeletedBy string `json:"deleted-by"`
 }
 
-// CommentFacts are the facts of EventCommentPosted, EventCommentPublished, EventCommentDeleted,
-// EventCommentRemoved, EventCommentRestored and EventCommentFeatured: the comment, its thread
-// (ThreadKey is your key for the page) and the author ID of the reader who wrote it. ParentID, on
-// comment.posted, is the comment it replies to, nil for a top-level comment. Status, on
-// comment.posted, comment.published and comment.restored, is the comment's status ("published",
-// "limited", "pending" or "removed"). RemovedBy, on comment.removed, is "moderation" or
-// "moderator". CommentCount, on every one but comment.featured, is the thread's comment count
-// after the change, as readers see it. AttachmentCount, on comment.posted and comment.published, is
-// how many attachments the comment carries.
-type CommentFacts struct {
+// PostFacts are the facts of EventPostCreated, EventPostPublished, EventPostDeleted,
+// EventPostRemoved, EventPostRestored and EventPostFeatured: the post, its thread
+// (ThreadKey is your key for the page) and the author ID of whoever wrote it. ParentID, on
+// post.created, is the post it replies to, nil for a top-level post. Status, on
+// post.created, post.published and post.restored, is the post's status ("published",
+// "limited", "pending" or "removed"). RemovedBy, on post.removed, is "moderation" or
+// "moderator". PostCount, on every one but post.featured, is the thread's post count
+// after the change, as readers see it. AttachmentCount, on post.created and post.published, is
+// how many attachments the post carries.
+type PostFacts struct {
 	ThreadID        string  `json:"thread-id"`
 	ThreadNamespace string  `json:"thread-namespace"`
 	ThreadKey       string  `json:"thread-key"`
-	CommentID       string  `json:"comment-id"`
+	PostID          string  `json:"post-id"`
 	AuthorID        string  `json:"author-id"`
 	ParentID        *string `json:"parent-id,omitempty"`
 	Status          string  `json:"status,omitempty"`
 	RemovedBy       string  `json:"removed-by,omitempty"`
-	// CommentCount is nil on comment.featured, which doesn't change the count.
-	CommentCount *int64 `json:"comment-count,omitempty"`
-	// AttachmentCount is set on comment.posted and comment.published.
+	// PostCount is nil on post.featured, which doesn't change the count.
+	PostCount *int64 `json:"post-count,omitempty"`
+	// AttachmentCount is set on post.created and post.published.
 	AttachmentCount *int64 `json:"attachment-count,omitempty"`
 }
 
-// CommentThreadFacts are the facts of EventCommentThreadClosed and EventCommentThreadReopened.
-type CommentThreadFacts struct {
+// ThreadFacts are the facts of EventThreadClosed and EventThreadReopened.
+type ThreadFacts struct {
 	ThreadID        string `json:"thread-id"`
 	ThreadNamespace string `json:"thread-namespace"`
 	ThreadKey       string `json:"thread-key"`
 }
 
-// CommentImportCompletedFacts are the facts of EventCommentImportComplete, sent when a
-// batch of comments imported into a project finished: how many were imported, skipped as imported
+// DiscussionImportCompletedFacts are the facts of EventDiscussionImportCompleted, sent when a
+// batch of posts imported into a project finished: how many were imported, skipped as imported
 // before, or failed.
-type CommentImportCompletedFacts struct {
+type DiscussionImportCompletedFacts struct {
 	Imported int64 `json:"imported"`
 	Skipped  int64 `json:"skipped"`
 	Failed   int64 `json:"failed"`

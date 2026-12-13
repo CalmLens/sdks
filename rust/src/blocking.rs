@@ -202,13 +202,13 @@ impl ServerClient {
     pub fn domains(&self) -> DomainsClient<'_> {
         DomainsClient(self)
     }
-    /// Comment thread operations. See [`crate::CommentThreadsClient`].
-    pub fn comment_threads(&self) -> CommentThreadsClient<'_> {
-        CommentThreadsClient(self)
+    /// Author thread operations. See [`crate::ThreadsClient`].
+    pub fn threads(&self) -> ThreadsClient<'_> {
+        ThreadsClient(self)
     }
-    /// Comment operations. See [`crate::CommentsClient`].
-    pub fn comments(&self) -> CommentsClient<'_> {
-        CommentsClient(self)
+    /// Discussion post operations. See [`crate::PostsClient`].
+    pub fn posts(&self) -> PostsClient<'_> {
+        PostsClient(self)
     }
     /// Hash list operations.
     pub fn hash_lists(&self) -> HashListsClient<'_> {
@@ -250,9 +250,9 @@ impl ServerClient {
     pub fn upload_tokens(&self) -> UploadTokensClient<'_> {
         UploadTokensClient(self)
     }
-    /// Commenter tokens for CalmLens Comments, signed locally.
-    pub fn commenter_tokens(&self) -> CommenterTokensClient<'_> {
-        CommenterTokensClient(self)
+    /// Author tokens for CalmLens Discussions, signed locally.
+    pub fn author_tokens(&self) -> AuthorTokensClient<'_> {
+        AuthorTokensClient(self)
     }
     /// See [`crate::ServerClient::ensure_lens`].
     pub fn ensure_lens(&self, lens: LensDefinition) -> Result<Lens> {
@@ -431,8 +431,8 @@ blocking_methods!(ProjectsClient => projects {
     fn get_platform_settings() -> Result<ProjectPlatformSettings>;
     /// See [`crate::ProjectsClient::update_platform_settings`].
     fn update_platform_settings(options: UpdatePlatformSettings) -> Result<ProjectPlatformSettings>;
-    /// See [`crate::ProjectsClient::import_comments`].
-    fn import_comments(options: ImportComments) -> Result<CommentImportResult>;
+    /// See [`crate::ProjectsClient::import_discussions`].
+    fn import_discussions(options: ImportDiscussions) -> Result<DiscussionImportResult>;
     /// See [`crate::ProjectsClient::create_picker_token`].
     fn create_picker_token(options: CreatePickerToken) -> Result<PickerToken>;
 });
@@ -460,40 +460,39 @@ impl DomainsClient<'_> {
     }
 }
 
-/// Comment thread operations. See [`crate::CommentThreadsClient`].
+/// Discussion thread operations. See [`crate::ThreadsClient`].
 #[derive(Debug, Clone, Copy)]
-pub struct CommentThreadsClient<'a>(&'a ServerClient);
-blocking_methods!(CommentThreadsClient => comment_threads {
-    /// See [`crate::CommentThreadsClient::list`].
-    fn list(options: ListCommentThreads) -> Result<CommentThreadPage>;
-    /// See [`crate::CommentThreadsClient::retrieve`].
-    fn retrieve(options: CommentThreadId) -> Result<CommentThread>;
-    /// See [`crate::CommentThreadsClient::update`].
-    fn update(options: UpdateCommentThread) -> Result<CommentThread>;
+pub struct ThreadsClient<'a>(&'a ServerClient);
+blocking_methods!(ThreadsClient => threads {
+    /// See [`crate::ThreadsClient::list`].
+    fn list(options: ListThreads) -> Result<DiscussionThreadPage>;
+    /// See [`crate::ThreadsClient::retrieve`].
+    fn retrieve(options: ThreadId) -> Result<DiscussionThread>;
+    /// See [`crate::ThreadsClient::update`].
+    fn update(options: UpdateThread) -> Result<DiscussionThread>;
 });
-impl CommentThreadsClient<'_> {
+impl ThreadsClient<'_> {
     /// Every thread of a project from `options.cursor` on, fetching pages as the iterator is read.
-    pub fn iterate(&self, options: ListCommentThreads) -> Iter<Result<CommentThread>> {
-        self.0
-            .iter(self.0.client.comment_threads().iterate(options))
+    pub fn iterate(&self, options: ListThreads) -> Iter<Result<DiscussionThread>> {
+        self.0.iter(self.0.client.threads().iterate(options))
     }
 }
 
-/// Comment operations. See [`crate::CommentsClient`].
+/// Discussion post operations. See [`crate::PostsClient`].
 #[derive(Debug, Clone, Copy)]
-pub struct CommentsClient<'a>(&'a ServerClient);
-blocking_methods!(CommentsClient => comments {
-    /// See [`crate::CommentsClient::list`].
-    fn list(options: ListComments) -> Result<CommentPage>;
-    /// See [`crate::CommentsClient::retrieve`].
-    fn retrieve(options: CommentId) -> Result<Comment>;
-    /// See [`crate::CommentsClient::update`].
-    fn update(options: UpdateComment) -> Result<Comment>;
+pub struct PostsClient<'a>(&'a ServerClient);
+blocking_methods!(PostsClient => posts {
+    /// See [`crate::PostsClient::list`].
+    fn list(options: ListPosts) -> Result<DiscussionPostPage>;
+    /// See [`crate::PostsClient::retrieve`].
+    fn retrieve(options: PostId) -> Result<DiscussionPost>;
+    /// See [`crate::PostsClient::update`].
+    fn update(options: UpdatePost) -> Result<DiscussionPost>;
 });
-impl CommentsClient<'_> {
-    /// Every comment of a project from `options.cursor` on, fetching pages as the iterator is read.
-    pub fn iterate(&self, options: ListComments) -> Iter<Result<Comment>> {
-        self.0.iter(self.0.client.comments().iterate(options))
+impl PostsClient<'_> {
+    /// Every post of a project from `options.cursor` on, fetching pages as the iterator is read.
+    pub fn iterate(&self, options: ListPosts) -> Iter<Result<DiscussionPost>> {
+        self.0.iter(self.0.client.posts().iterate(options))
     }
 }
 
@@ -666,13 +665,13 @@ impl UploadTokensClient<'_> {
     }
 }
 
-/// Signs commenter tokens. See [`crate::CommenterTokensClient`].
+/// Signs author tokens. See [`crate::AuthorTokensClient`].
 #[derive(Debug, Clone, Copy)]
-pub struct CommenterTokensClient<'a>(&'a ServerClient);
-impl CommenterTokensClient<'_> {
-    /// See [`crate::CommenterTokensClient::sign`].
-    pub fn sign(&self, options: SignCommenterToken) -> Result<SignedCommenterToken> {
-        self.0.client.commenter_tokens().sign(options)
+pub struct AuthorTokensClient<'a>(&'a ServerClient);
+impl AuthorTokensClient<'_> {
+    /// See [`crate::AuthorTokensClient::sign`].
+    pub fn sign(&self, options: SignAuthorToken) -> Result<SignedAuthorToken> {
+        self.0.client.author_tokens().sign(options)
     }
 }
 

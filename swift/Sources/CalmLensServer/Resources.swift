@@ -33,10 +33,10 @@ extension CalmLensServerClient {
   public struct Projects: Sendable { let client: ClientCore }
   /// Custom domains that serve the project's content.
   public struct Domains: Sendable { let client: ClientCore }
-  /// Hosted Comments threads.
-  public struct CommentThreads: Sendable { let client: ClientCore }
-  /// Hosted Comments.
-  public struct Comments: Sendable { let client: ClientCore }
+  /// Discussion threads.
+  public struct Threads: Sendable { let client: ClientCore }
+  /// Discussion posts.
+  public struct Posts: Sendable { let client: ClientCore }
   /// Lists of hashes that block or allow matching content.
   public struct HashLists: Sendable { let client: ClientCore }
   /// Moderation policies.

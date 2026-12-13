@@ -111,7 +111,7 @@ final class CalmLensCommentsProps: ExpoSwiftUI.ViewProps {
   @Field var projectId: String = ""
   @Field var thread: String = ""
   @Field var namespace: String?
-  @Field var commenterToken: String?
+  @Field var authorToken: String?
   @Field var baseUrl: String?
   @Field var cdnBaseUrl: String?
   @Field var messages: [String: String] = [:]
@@ -127,7 +127,7 @@ struct CalmLensCommentsView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
     ExpoSwiftUI.AutoSizingStack(shadowNodeProxy: props.shadowNodeProxy, axis: .vertical) {
       CalmLensComments(
         projectId: props.projectId, thread: props.thread, namespace: props.namespace,
-        commenterToken: props.commenterToken, baseURL: props.baseUrl,
+        authorToken: props.authorToken, baseURL: props.baseUrl,
         cdnBaseURL: props.cdnBaseUrl ?? WebViewHumanCheck.defaultCDNBaseURL, messages: CalmLensMessages.comments.with(props.messages),
         onCommentPosted: { comment in props.onCommentPosted(["id": comment.id, "status": comment.status, "parentId": comment.parentId as Any]) }
       )

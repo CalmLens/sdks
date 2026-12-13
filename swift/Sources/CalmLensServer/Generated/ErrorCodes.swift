@@ -74,12 +74,30 @@ public enum ErrorCodes {
   public static let authUnauthenticated = "auth/unauthenticated"
   /// HTTP 409.
   public static let authorAvatarChanged = "author-avatar/changed"
+  /// HTTP 403.
+  public static let authorAvatarUploadsDisabled = "author-avatar/uploads-disabled"
   /// HTTP 409.
   public static let authorChanged = "author/changed"
+  /// HTTP 400.
+  public static let authorEmailCodeInvalid = "author/email-code-invalid"
+  /// HTTP 409.
+  public static let authorErased = "author/erased"
   /// HTTP 404.
   public static let authorNotFound = "author/not-found"
+  /// HTTP 403.
+  public static let authorRestricted = "author/restricted"
+  /// HTTP 401.
+  public static let authorSessionInvalid = "author/session-invalid"
+  /// HTTP 401.
+  public static let authorSessionRequired = "author/session-required"
+  /// HTTP 403.
+  public static let authorSignInDisabled = "author/sign-in-disabled"
   /// HTTP 422.
   public static let authorStatusUntilInvalid = "author/status-until-invalid"
+  /// HTTP 401.
+  public static let authorTokenExpired = "author/token-expired"
+  /// HTTP 401.
+  public static let authorTokenInvalid = "author/token-invalid"
   /// HTTP 409.
   public static let bundleClosed = "bundle/closed"
   /// HTTP 409.
@@ -92,48 +110,6 @@ public enum ErrorCodes {
   public static let bundleSubAssetFieldNotAllowed = "bundle/sub-asset-field-not-allowed"
   /// HTTP 409.
   public static let bundleTooManySubAssets = "bundle/too-many-sub-assets"
-  /// HTTP 403.
-  public static let commentAttachmentsDisabled = "comment-attachments/disabled"
-  /// HTTP 404.
-  public static let commentAttachmentsNotFound = "comment-attachments/not-found"
-  /// HTTP 409.
-  public static let commentAttachmentsTooMany = "comment-attachments/too-many"
-  /// HTTP 422.
-  public static let commentEditRefused = "comment/edit-refused"
-  /// HTTP 404.
-  public static let commentNotFound = "comment/not-found"
-  /// HTTP 403.
-  public static let commentNotOwn = "comment/not-own"
-  /// HTTP 422.
-  public static let commentParentNotFound = "comment/parent-not-found"
-  /// HTTP 429.
-  public static let commentRateLimited = "comment/rate-limited"
-  /// HTTP 409.
-  public static let commentRemovedByModeration = "comment/removed-by-moderation"
-  /// HTTP 409.
-  public static let commentThreadClosed = "comment-thread/closed"
-  /// HTTP 404.
-  public static let commentThreadNotFound = "comment-thread/not-found"
-  /// HTTP 403.
-  public static let commenterAvatarUploadsDisabled = "commenter-avatar/uploads-disabled"
-  /// HTTP 400.
-  public static let commenterEmailCodeInvalid = "commenter/email-code-invalid"
-  /// HTTP 409.
-  public static let commenterErased = "commenter/erased"
-  /// HTTP 403.
-  public static let commenterRestricted = "commenter/restricted"
-  /// HTTP 401.
-  public static let commenterSessionInvalid = "commenter/session-invalid"
-  /// HTTP 401.
-  public static let commenterSessionRequired = "commenter/session-required"
-  /// HTTP 403.
-  public static let commenterSignInDisabled = "commenter/sign-in-disabled"
-  /// HTTP 401.
-  public static let commenterTokenExpired = "commenter/token-expired"
-  /// HTTP 401.
-  public static let commenterTokenInvalid = "commenter/token-invalid"
-  /// HTTP 403.
-  public static let commentsDisabled = "comments/disabled"
   /// HTTP 400.
   public static let contextContentNotRetained = "context/content-not-retained"
   /// HTTP 400.
@@ -146,6 +122,8 @@ public enum ErrorCodes {
   public static let customDomainNotFound = "custom-domain/not-found"
   /// HTTP 503.
   public static let customDomainUnavailable = "custom-domain/unavailable"
+  /// HTTP 403.
+  public static let discussionsDisabled = "discussions/disabled"
   /// HTTP 422.
   public static let documentTooManyItems = "document/too-many-items"
   /// HTTP 400.
@@ -224,6 +202,24 @@ public enum ErrorCodes {
   public static let policyRevisionConflict = "policy/revision-conflict"
   /// HTTP 409.
   public static let policyUsedByAnotherProject = "policy/used-by-another-project"
+  /// HTTP 403.
+  public static let postAttachmentsDisabled = "post-attachments/disabled"
+  /// HTTP 404.
+  public static let postAttachmentsNotFound = "post-attachments/not-found"
+  /// HTTP 409.
+  public static let postAttachmentsTooMany = "post-attachments/too-many"
+  /// HTTP 422.
+  public static let postEditRefused = "post/edit-refused"
+  /// HTTP 404.
+  public static let postNotFound = "post/not-found"
+  /// HTTP 403.
+  public static let postNotOwn = "post/not-own"
+  /// HTTP 422.
+  public static let postParentNotFound = "post/parent-not-found"
+  /// HTTP 429.
+  public static let postRateLimited = "post/rate-limited"
+  /// HTTP 409.
+  public static let postRemovedByModeration = "post/removed-by-moderation"
   /// HTTP 404.
   public static let projectNotFound = "project/not-found"
   /// HTTP 403.
@@ -264,6 +260,10 @@ public enum ErrorCodes {
   public static let signedUrlSignerCannotShare = "signed-url/signer-cannot-share"
   /// HTTP 404.
   public static let supportTicketNotFound = "support-ticket/not-found"
+  /// HTTP 409.
+  public static let threadClosed = "thread/closed"
+  /// HTTP 404.
+  public static let threadNotFound = "thread/not-found"
   /// HTTP 400.
   public static let transformInvalid = "transform/invalid"
   /// HTTP 400.
@@ -389,42 +389,31 @@ public enum ErrorCodes {
     "auth/permission-denied": 403,
     "auth/unauthenticated": 401,
     "author-avatar/changed": 409,
+    "author-avatar/uploads-disabled": 403,
     "author/changed": 409,
+    "author/email-code-invalid": 400,
+    "author/erased": 409,
     "author/not-found": 404,
+    "author/restricted": 403,
+    "author/session-invalid": 401,
+    "author/session-required": 401,
+    "author/sign-in-disabled": 403,
     "author/status-until-invalid": 422,
+    "author/token-expired": 401,
+    "author/token-invalid": 401,
     "bundle/closed": 409,
     "bundle/empty": 409,
     "bundle/nested": 400,
     "bundle/not-a-bundle": 409,
     "bundle/sub-asset-field-not-allowed": 400,
     "bundle/too-many-sub-assets": 409,
-    "comment-attachments/disabled": 403,
-    "comment-attachments/not-found": 404,
-    "comment-attachments/too-many": 409,
-    "comment/edit-refused": 422,
-    "comment/not-found": 404,
-    "comment/not-own": 403,
-    "comment/parent-not-found": 422,
-    "comment/rate-limited": 429,
-    "comment/removed-by-moderation": 409,
-    "comment-thread/closed": 409,
-    "comment-thread/not-found": 404,
-    "commenter-avatar/uploads-disabled": 403,
-    "commenter/email-code-invalid": 400,
-    "commenter/erased": 409,
-    "commenter/restricted": 403,
-    "commenter/session-invalid": 401,
-    "commenter/session-required": 401,
-    "commenter/sign-in-disabled": 403,
-    "commenter/token-expired": 401,
-    "commenter/token-invalid": 401,
-    "comments/disabled": 403,
     "context/content-not-retained": 400,
     "cursor/invalid": 400,
     "custom-domain/hostname-taken": 409,
     "custom-domain/limit-reached": 409,
     "custom-domain/not-found": 404,
     "custom-domain/unavailable": 503,
+    "discussions/disabled": 403,
     "document/too-many-items": 422,
     "filter/invalid": 400,
     "folder/duplicate-name": 409,
@@ -464,6 +453,15 @@ public enum ErrorCodes {
     "policy/projects-changed": 409,
     "policy/revision-conflict": 409,
     "policy/used-by-another-project": 409,
+    "post-attachments/disabled": 403,
+    "post-attachments/not-found": 404,
+    "post-attachments/too-many": 409,
+    "post/edit-refused": 422,
+    "post/not-found": 404,
+    "post/not-own": 403,
+    "post/parent-not-found": 422,
+    "post/rate-limited": 429,
+    "post/removed-by-moderation": 409,
     "project/not-found": 404,
     "project/origin-not-allowed": 403,
     "project/platform-settings-changed": 409,
@@ -484,6 +482,8 @@ public enum ErrorCodes {
     "signed-url/not-granted": 403,
     "signed-url/signer-cannot-share": 403,
     "support-ticket/not-found": 404,
+    "thread/closed": 409,
+    "thread/not-found": 404,
     "transform/invalid": 400,
     "transform-options/invalid": 400,
     "transform/signature-invalid": 403,

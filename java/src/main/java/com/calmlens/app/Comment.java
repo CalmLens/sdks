@@ -12,9 +12,9 @@ import java.util.List;
  * @param id the comment ID
  * @param parentId the comment it replies to, or null
  * @param depth 0 for a top-level comment, 1 for a reply, and so on
- * @param authorId the commenter's ID
- * @param authorName the commenter's display name
- * @param authorAvatarUrl the commenter's picture, or null
+ * @param authorId the author's ID
+ * @param authorName the author's display name
+ * @param authorAvatarUrl the author's picture, or null
  * @param body the text, or null for a removed or deleted placeholder
  * @param attachments its pictures and videos
  * @param status {@code published}, {@code limited}, {@code pending}, {@code removed} or {@code deleted}
@@ -51,7 +51,7 @@ public record Comment(String id, String parentId, int depth, String authorId, St
     List<Comment> replies = new ArrayList<>();
     for (JsonElement reply : JsonValues.array(o, "replies")) replies.add(from(reply.getAsJsonObject()));
     return new Comment(JsonValues.requiredString(o, "id"), JsonValues.string(o, "parentId"), (int) JsonValues.number(o, "depth", 0),
-        JsonValues.requiredString(author, "id"), JsonValues.requiredString(author, "name"), JsonValues.string(author, "avatarUrl"),
+        JsonValues.requiredString(author, "authorId"), JsonValues.requiredString(author, "name"), JsonValues.string(author, "avatarUrl"),
         JsonValues.string(o, "body"), List.copyOf(attachments), JsonValues.requiredString(o, "status"), JsonValues.bool(o, "featured"),
         JsonValues.number(o, "likes", 0), JsonValues.bool(o, "liked"), JsonValues.bool(o, "own"), JsonValues.number(o, "replyCount", 0),
         JsonValues.number(o, "createdAt", 0), JsonValues.optionalNumber(o, "editedAt"), List.copyOf(replies));

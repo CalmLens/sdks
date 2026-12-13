@@ -52,7 +52,7 @@ import ViewInspector
     case "comments":
       let model = CommentsModel(projectId: props.string("projectId")!, thread: props.string("thread")!, baseURL: baseURL, humanCheck: humanCheck,
         transport: script, liveTransport: liveSocket)
-      listening = Task { await model.run(props.string("commenterToken"), live: true) }
+      listening = Task { await model.run(props.string("authorToken"), live: true) }
       view = AnyView(CommentsContent(model: model, messages: .comments, imageLoader: NoImages()))
     case "uploader":
       let client = try CalmLensAppClient(uploaderId: props.string("uploaderId")!, uploadToken: props.string("uploadToken"), baseURL: baseURL,

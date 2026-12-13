@@ -2344,47 +2344,51 @@ async fn browser_uploads_join_the_bundle_their_token_names() {
     );
 }
 
-/// An imported guest known only by their email address is the reader of that address, and an
-/// author needs an ID, an email address or both.
+/// An imported guest known only by their email address is the author of that address with an
+/// `athr_` ID, and an author needs an ID, an email address or both.
 #[tokio::test]
 async fn imports_a_guest_by_email_and_refuses_an_author_with_neither() {
     let mock = MockServerClient::in_memory(MockOptions::new()).unwrap();
-    let line = |id: &str, author: CommentImportAuthor| {
-        CommentImportLine::new(
+    let line = |id: &str, author: DiscussionImportAuthor| {
+        DiscussionImportLine::new(
             id,
-            CommentImportThread::new("post-1"),
+            DiscussionImportThread::new("post-1"),
             author,
             "Hello",
             1_765_000_000_000,
         )
     };
-    let guest = CommentImportAuthor::guest("Guest", "Guest@Example.com");
+    let guest = DiscussionImportAuthor::guest("Guest", "Guest@Example.com");
     let imported = mock
         .projects()
-        .import_comments(ImportComments::new(vec![line("c1", guest)]))
+        .import_discussions(ImportDiscussions::new(vec![line("c1", guest)]))
         .await
         .unwrap();
     assert_eq!(imported.imported, 1);
-    let readers = mock
+    let authors = mock
         .authors()
         .list(ListAuthors::new().email("guest@example.com"))
         .await
         .unwrap();
-    let profiles: Vec<_> = readers
+    let profiles: Vec<_> = authors
         .items
         .iter()
         .map(|author| {
+            assert!(author.author_id.starts_with("athr_"));
             let profile = author.profile.as_ref().unwrap();
-            (profile.name.clone(), profile.external_id.clone())
+            (profile.name.clone(), profile.email.clone())
         })
         .collect();
-    assert_eq!(profiles, vec![("Guest".to_owned(), None)]);
+    assert_eq!(
+        profiles,
+        vec![("Guest".to_owned(), Some("guest@example.com".to_owned()))]
+    );
 
-    let mut nobody = CommentImportAuthor::guest("Nobody", "x@example.com");
+    let mut nobody = DiscussionImportAuthor::guest("Nobody", "x@example.com");
     nobody.email = Default::default();
     let error = mock
         .projects()
-        .import_comments(ImportComments::new(vec![line("c2", nobody)]))
+        .import_discussions(ImportDiscussions::new(vec![line("c2", nobody)]))
         .await
         .unwrap_err();
     assert_eq!(
@@ -2393,42 +2397,44 @@ async fn imports_a_guest_by_email_and_refuses_an_author_with_neither() {
             &error.details()["issues"][0]["code"]
         ),
         (
-            &json!("comments.0.author.id"),
+            &json!("posts.0.author.id"),
             &json!(ErrorCode::ValidationInvalidValue.as_str())
         )
     );
 }
 
-/// Comment attachments default off on a site, toggle through `CommentSettingsUpdate`, and
-/// validate up to 4 http(s) URLs on comment imports while returning empty `attachments` lists.
+/// Discussion attachments default off on a project, toggle through `DiscussionSettingsUpdate`,
+/// and validate up to 4 http(s) URLs on discussion imports while returning empty `attachments`
+/// lists.
 #[tokio::test]
-async fn comment_attachments_setting_and_import_validation() {
+async fn discussion_attachments_setting_and_import_validation() {
     let mock = MockServerClient::in_memory(MockOptions::new()).unwrap();
     let site = mock.projects().get_platform_settings().await.unwrap();
-    assert!(!site.comments.attachments);
+    assert!(!site.discussions.attachments);
     assert_eq!(site.attachment_uploader_id, None);
 
     let updated = mock
         .projects()
         .update_platform_settings(
-            UpdatePlatformSettings::new().comments(CommentSettingsUpdate::new().attachments(true)),
+            UpdatePlatformSettings::new()
+                .discussions(DiscussionSettingsUpdate::new().attachments(true)),
         )
         .await
         .unwrap();
-    assert!(updated.comments.attachments);
+    assert!(updated.discussions.attachments);
     assert_eq!(updated.attachment_uploader_id, None);
 
     let four = vec![
-        CommentImportAttachment::new("https://example.com/1.png"),
-        CommentImportAttachment::new("http://example.com/2.mp4"),
-        CommentImportAttachment::new("https://example.com/3.jpg"),
-        CommentImportAttachment::new("https://example.com/4.webp"),
+        DiscussionImportAttachment::new("https://example.com/1.png"),
+        DiscussionImportAttachment::new("http://example.com/2.mp4"),
+        DiscussionImportAttachment::new("https://example.com/3.jpg"),
+        DiscussionImportAttachment::new("https://example.com/4.webp"),
     ];
-    let import_line = |id: &str, attachments: Vec<CommentImportAttachment>| {
-        CommentImportLine::new(
+    let import_line = |id: &str, attachments: Vec<DiscussionImportAttachment>| {
+        DiscussionImportLine::new(
             id,
-            CommentImportThread::new("post-1"),
-            CommentImportAuthor::new("u-1", "Ada"),
+            DiscussionImportThread::new("post-1"),
+            DiscussionImportAuthor::new("u-1", "Ada"),
             "Look at these",
             1_765_000_000_000,
         )
@@ -2436,27 +2442,30 @@ async fn comment_attachments_setting_and_import_validation() {
     };
     let imported = mock
         .projects()
-        .import_comments(ImportComments::new(vec![import_line("c1", four.clone())]))
+        .import_discussions(ImportDiscussions::new(vec![import_line(
+            "c1",
+            four.clone(),
+        )]))
         .await
         .unwrap();
     assert_eq!(imported.imported, 1);
 
-    let listed = mock.comments().list(ListComments::new()).await.unwrap();
+    let listed = mock.posts().list(ListPosts::new()).await.unwrap();
     assert_eq!(listed.items.len(), 1);
     assert!(listed.items[0].attachments.is_empty());
     let retrieved = mock
-        .comments()
-        .retrieve(CommentId::new(&listed.items[0].id))
+        .posts()
+        .retrieve(PostId::new(&listed.items[0].id))
         .await
         .unwrap();
     assert!(retrieved.attachments.is_empty());
     let exported = mock
         .authors()
-        .export(AuthorId::new(&listed.items[0].author.id))
+        .export(AuthorId::new(&listed.items[0].author.author_id))
         .await
         .unwrap();
-    assert_eq!(exported.comments.len(), 1);
-    assert!(exported.comments[0].attachments.is_empty());
+    assert_eq!(exported.posts.len(), 1);
+    assert!(exported.posts[0].attachments.is_empty());
 
     let expect_issue = |error: calmlens::Error, path: &str, code: ErrorCode| {
         assert_eq!(error.code(), &ErrorCode::ValidationInvalidRequest);
@@ -2470,34 +2479,34 @@ async fn comment_attachments_setting_and_import_validation() {
     };
 
     let mut five = four;
-    five.push(CommentImportAttachment::new("https://example.com/5.png"));
+    five.push(DiscussionImportAttachment::new("https://example.com/5.png"));
     let err = mock
         .projects()
-        .import_comments(ImportComments::new(vec![import_line("c2", five)]))
+        .import_discussions(ImportDiscussions::new(vec![import_line("c2", five)]))
         .await
         .unwrap_err();
-    expect_issue(err, "comments.0.attachments", ErrorCode::ValidationTooBig);
+    expect_issue(err, "posts.0.attachments", ErrorCode::ValidationTooBig);
 
     let err = mock
         .projects()
-        .import_comments(ImportComments::new(vec![import_line(
+        .import_discussions(ImportDiscussions::new(vec![import_line(
             "c3",
-            vec![CommentImportAttachment::new("ftp://example.com/1.png")],
+            vec![DiscussionImportAttachment::new("ftp://example.com/1.png")],
         )]))
         .await
         .unwrap_err();
     expect_issue(
         err,
-        "comments.0.attachments.0.url",
+        "posts.0.attachments.0.url",
         ErrorCode::ValidationInvalidFormat,
     );
 
     let err = mock
         .request(
             http::Method::POST,
-            &format!("/projects/{}/comment-imports", site.project_id),
+            &format!("/projects/{}/discussion-imports", site.project_id),
             Some(&json!({
-                "comments": [{
+                "posts": [{
                     "id": "c4",
                     "thread": { "key": "post-1" },
                     "author": { "id": "u-1", "name": "Ada" },
@@ -2511,16 +2520,16 @@ async fn comment_attachments_setting_and_import_validation() {
         .unwrap_err();
     expect_issue(
         err,
-        "comments.0.attachments.0.url",
+        "posts.0.attachments.0.url",
         ErrorCode::ValidationInvalidType,
     );
 
     let err = mock
         .request(
             http::Method::POST,
-            &format!("/projects/{}/comment-imports", site.project_id),
+            &format!("/projects/{}/discussion-imports", site.project_id),
             Some(&json!({
-                "comments": [{
+                "posts": [{
                     "id": "c5",
                     "thread": { "key": "post-1" },
                     "author": { "id": "u-1", "name": "Ada" },
@@ -2534,7 +2543,7 @@ async fn comment_attachments_setting_and_import_validation() {
         .unwrap_err();
     expect_issue(
         err,
-        "comments.0.attachments.0.url",
+        "posts.0.attachments.0.url",
         ErrorCode::ValidationInvalidType,
     );
 }

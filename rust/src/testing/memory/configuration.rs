@@ -230,7 +230,7 @@ impl Backend {
                 .get(field)
                 .is_some_and(|sent| !sent.is_null() && *sent != uploader[field])
         };
-        let site = self.comments.settings.clone().unwrap_or_default();
+        let site = self.discussions.settings.clone().unwrap_or_default();
         let not_allowed = ["folderId", "visibility"]
             .into_iter()
             .filter(|field| !uploader[*field].is_null())

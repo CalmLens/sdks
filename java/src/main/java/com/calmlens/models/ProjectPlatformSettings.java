@@ -14,7 +14,7 @@ public final class ProjectPlatformSettings extends CalmLensObject {
   @Required private String projectId;
   @Required private List<String> origins;
   private String defaultFolderId;
-  @Required private CommentSettings comments;
+  @Required private DiscussionSettings discussions;
   @Required private SiteTheme theme;
   @Required private ProjectHumanCheck humanCheck;
   @Required private Boolean nativeApps;
@@ -35,8 +35,8 @@ public final class ProjectPlatformSettings extends CalmLensObject {
   /** @return the folder new uploads from the project's visitors go into, unless an uploader names its own; empty for the project's root */
   public Optional<String> getDefaultFolderId() { return Optional.ofNullable(defaultFolderId); }
 
-  /** @return how CalmLens Comments works on the project */
-  public CommentSettings getComments() { return required(comments, "comments"); }
+  /** @return how Discussions works on the project */
+  public DiscussionSettings getDiscussions() { return required(discussions, "discussions"); }
 
   /** @return how the project's comments and uploaders look */
   public SiteTheme getTheme() { return required(theme, "theme"); }
@@ -52,10 +52,10 @@ public final class ProjectPlatformSettings extends CalmLensObject {
   /** @return whether the project's native and React Native apps, which send no {@code Origin}, may upload and comment */
   public boolean getNativeApps() { return required(nativeApps, "nativeApps"); }
 
-  /** @return the uploader commenters' profile pictures go through; empty until the project has one */
+  /** @return the uploader authors' profile pictures go through; empty until the project has one */
   public Optional<String> getAvatarUploaderId() { return Optional.ofNullable(avatarUploaderId); }
 
-  /** @return the uploader readers' comment attachments go through; empty until {@code comments.attachments} is turned on */
+  /** @return the uploader readers' post attachments go through; empty until {@code discussions.attachments} is turned on */
   public Optional<String> getAttachmentUploaderId() { return Optional.ofNullable(attachmentUploaderId); }
 
   /** @return when the project was created */

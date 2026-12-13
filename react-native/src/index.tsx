@@ -63,10 +63,10 @@ export interface CalmLensCommentsProps {
   /** Namespaces separate discussions that share a thread key. Defaults to `default`. */
   namespace?: string;
   /**
-   * The reader's commenter token (`clct_…`) your server signs for its signed-in user, a function that
+   * The reader's author token (`clat_…`) your server signs for its signed-in user, a function that
    * fetches one, or null for a signed-out reader, who can read but not post.
    */
-  commenterToken?: string | null | (() => Promise<string | null>);
+  authorToken?: string | null | (() => Promise<string | null>);
   /** The API, `https://api.calmlens.com/v1` by default. */
   baseUrl?: string;
   /** The CDN, which serves the human check; `https://cdn.calmlens.com/v1` by default. */
@@ -367,18 +367,18 @@ export function CalmLensMediaPicker({
  * it in a `ScrollView`.
  */
 export function CalmLensComments({
-  commenterToken,
+  authorToken,
   onCommentPosted,
   theme,
   style,
   ...props
 }: CalmLensCommentsProps): ReactNode {
-  const token = useCommenterToken(commenterToken);
+  const token = useAuthorToken(authorToken);
   return (
     <NativeComments
       {...props}
       theme={themeProp(theme)}
-      commenterToken={token}
+      authorToken={token}
       onCommentPosted={(event: Event<PostedComment>) => onCommentPosted?.(event.nativeEvent)}
       style={style}
     />
@@ -397,7 +397,7 @@ function answerPick(
 }
 
 /** The token as a string: a function's result once it resolves, null until then. */
-function useCommenterToken(token: CalmLensCommentsProps["commenterToken"]): string | null {
+function useAuthorToken(token: CalmLensCommentsProps["authorToken"]): string | null {
   const [resolved, setResolved] = useState<string | null>(typeof token === "string" ? token : null);
   useEffect(() => {
     if (typeof token !== "function") {

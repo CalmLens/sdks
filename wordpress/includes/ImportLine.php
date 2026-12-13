@@ -2,7 +2,7 @@
 
 namespace CalmLens\WordPress;
 
-/** Turns a WordPress comment into a CalmLens import line (`COMMENT_IMPORT_LINE_SCHEMA`). */
+/** Turns a WordPress comment into a CalmLens import line (`DISCUSSION_IMPORT_LINE_SCHEMA`). */
 final class ImportLine
 {
     public const BODY_MAX_LENGTH = 5000;
@@ -68,14 +68,14 @@ final class ImportLine
     }
 
     /**
-     * The commenter's ID: a registered user's is the one the plugin's sign-in tokens use, so their
+     * The author's ID: a registered user's is the one the plugin's sign-in tokens use, so their
      * imported comments are theirs when they sign in. A guest with an email address has none: their
      * comments belong to whoever signs in with a code sent to it. Other guests are one per comment.
      */
     public static function authorId(int $userId, string $email, int $commentId): ?string
     {
         if ($userId > 0) {
-            return Plugin::userCommenterId($userId);
+            return Plugin::userAuthorId($userId);
         }
         return self::isEmail(strtolower(trim($email))) ? null : 'wp-comment-' . $commentId;
     }

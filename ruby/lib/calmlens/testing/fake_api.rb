@@ -43,14 +43,11 @@ module CalmLens
     # @!attribute hash_lists [Hash{String => Hash}] hash lists by ID.
     # @!attribute hash_list_entries [Hash{String => Hash}] hash list entries by ID.
     # @!attribute domains [Hash{String => Hash}] custom domains by ID.
-    # @!attribute comment_threads [Hash{String => Hash}] comment threads by ID, without their counts.
-    # @!attribute comments [Hash{String => Hash}] comments by ID, with their `commenterId` and the
+    # @!attribute threads [Hash{String => Hash}] discussion threads by ID, without their counts.
+    # @!attribute posts [Hash{String => Hash}] discussion posts by ID, with their `authorId` and the
     #   source `importId` of an imported one.
-    # @!attribute commenters [Hash{String => Hash}] Comments readers (author profiles) by ID, with their `subject`,
-    #   `sso:<user ID>` (an import's source author ID) or `email:<SHA-256 of the email>` (an import's
-    #   author with only an email).
     State = Struct.new(:assets, :folders, :content, :events, :lenses, :uploads, :idempotency, :authors, :hash_lists,
-                       :hash_list_entries, :platform_settings, :domains, :comment_threads, :comments, :commenters, keyword_init: true)
+                       :hash_list_entries, :platform_settings, :domains, :threads, :posts, keyword_init: true)
 
     # A stateful stand-in for the CalmLens API and CDN. It stores assets and folders, applies
     # filters and sorting, serves stored bytes, and answers errors with the API's codes, statuses,
@@ -113,36 +110,36 @@ module CalmLens
       DOMAIN_HOSTNAME_MAX_LENGTH = 253
       # What every domain's CNAME record points to (customDomainCnameTarget).
       DOMAIN_CNAME_TARGET = 'domains.calmlens.com'
-      # The longest project origin, page URL, thread title, thread key, import source ID, commenter
-      # name and comment body the API takes (Site.ts, Comments.ts).
+      # The longest project origin, page URL, thread title, thread key, import source ID, author
+      # name and post body the API takes (ProjectPlatformSettings.ts, Discussions.ts).
       SITE_ORIGIN_MAX_LENGTH = 253
       HTTP_URL_MAX_LENGTH = 2048
       THREAD_TITLE_MAX_LENGTH = 300
       THREAD_KEY_MAX_LENGTH = 256
       IMPORT_ID_MAX_LENGTH = 256
-      COMMENTER_NAME_MAX_LENGTH = 64
-      COMMENT_BODY_MAX_LENGTH = 5_000
-      # Pictures and videos one comment may carry (COMMENT_ATTACHMENTS_MAX).
-      COMMENT_ATTACHMENTS_MAX = 4
-      # The most lines one comment import takes (COMMENT_IMPORT_MAX_LINES).
-      COMMENT_IMPORT_MAX_LINES = 1_000
-      # The earliest time an imported comment may have, 1990 (COMMENT_IMPORT_EARLIEST_CREATED_AT), and
-      # how far ahead of the clock it may be (COMMENT_IMPORT_CLOCK_SKEW_MS).
-      COMMENT_IMPORT_EARLIEST_CREATED_AT = 631_152_000_000
-      COMMENT_IMPORT_CLOCK_SKEW_MS = 24 * 60 * 60 * 1000
-      COMMENT_STATUSES = %w[published limited pending removed deleted].freeze
-      COMMENT_PREMODERATIONS = %w[off new-commenters all].freeze
+      AUTHOR_NAME_MAX_LENGTH = 64
+      POST_BODY_MAX_LENGTH = 5_000
+      # Pictures and videos one post may carry (POST_ATTACHMENTS_MAX).
+      POST_ATTACHMENTS_MAX = 4
+      # The most lines one discussion import takes (DISCUSSION_IMPORT_MAX_LINES).
+      DISCUSSION_IMPORT_MAX_LINES = 1_000
+      # The earliest time an imported post may have, 1990 (DISCUSSION_IMPORT_EARLIEST_CREATED_AT), and
+      # how far ahead of the clock it may be (DISCUSSION_IMPORT_CLOCK_SKEW_MS).
+      DISCUSSION_IMPORT_EARLIEST_CREATED_AT = 631_152_000_000
+      DISCUSSION_IMPORT_CLOCK_SKEW_MS = 24 * 60 * 60 * 1000
+      POST_STATUSES = %w[published limited pending removed deleted].freeze
+      DISCUSSION_PREMODERATIONS = %w[off new-authors all].freeze
       # How a project checks visitors are people (HumanCheck.ts); `invisible` when a new project leaves it out.
       HUMAN_CHECK_MODES = %w[off invisible always].freeze
-      COMMENT_SORTS = %w[newest oldest top].freeze
-      COMMENT_SETTING_BOOLEANS = %w[enabled reactions replyEmails avatarUploads attachments branding].freeze
+      DISCUSSION_SORTS = %w[newest oldest top].freeze
+      DISCUSSION_SETTING_BOOLEANS = %w[enabled reactions replyEmails avatarUploads attachments branding].freeze
       # A theme palette's colours, one palette per colour scheme (SITE_THEME_PALETTE_SCHEMA).
       SITE_THEME_COLORS = %w[primary surface].freeze
       SITE_THEME_SCHEMES = %w[light dark].freeze
-      # A new project's comments settings (DEFAULT_COMMENT_SETTINGS).
-      DEFAULT_COMMENT_SETTINGS = {
+      # A new project's discussions settings (DEFAULT_DISCUSSION_SETTINGS).
+      DEFAULT_DISCUSSION_SETTINGS = {
         'enabled' => true, 'signIn' => { 'sso' => true, 'email' => true }.freeze, 'premoderation' => 'off',
-        'newCommenterComments' => 3, 'sort' => 'newest', 'reactions' => true, 'replyEmails' => true, 'avatarUploads' => true,
+        'newAuthorPosts' => 3, 'sort' => 'newest', 'reactions' => true, 'replyEmails' => true, 'avatarUploads' => true,
         'attachments' => false, 'closeAfterDays' => nil, 'branding' => true
       }.freeze
       # A new project's theme (DEFAULT_SITE_THEME).
@@ -299,8 +296,8 @@ module CalmLens
         @moderate = moderate
         @grants = grants
         @state = State.new(assets: {}, folders: {}, content: {}, events: [], lenses: {}, uploads: {}, idempotency: {},
-                           authors: {}, hash_lists: {}, hash_list_entries: {}, platform_settings: {}, domains: {}, comment_threads: {},
-                           comments: {}, commenters: {})
+                           authors: {}, hash_lists: {}, hash_list_entries: {}, platform_settings: {}, domains: {}, threads: {},
+                           posts: {})
         # Stored policies (the API's shape without `projectIds` and `preset.latestVersion`, plus their
         # reset `baseline`) and the one the project moderates with.
         @policies = {}
@@ -1015,8 +1012,8 @@ module CalmLens
                when 'hash-lists' then hash_list(method, parts, query, json)
                when 'hash-list-entries' then remove_hash_list_entry(method, parts)
                when 'domains' then domain(method, parts, json)
-               when 'comment-threads' then comment_thread(method, parts, json)
-               when 'comments' then comment(method, parts, json)
+               when 'threads' then discussion_thread(method, parts, json)
+               when 'posts' then discussion_post(method, parts, json)
                when 'policies' then policies(method, parts, query, json)
                when 'lenses' then lens(method, parts, json)
                when 'uploaders' then uploader(method, parts)
@@ -1037,7 +1034,7 @@ module CalmLens
         in ['POST', ['lenses']] then create_lens(json)
         in ['GET', ['folders']] then folder_page(query)
         in ['POST', ['folders']] then create_folder(json)
-        in [_, ['authors', *] | ['domains' | 'platform-settings' | 'picker-tokens' | 'comment-imports' | 'comment-threads' | 'comments']]
+        in [_, ['authors', *] | ['domains' | 'platform-settings' | 'picker-tokens' | 'discussion-imports' | 'threads' | 'posts']]
           project_people(method, parts, query, json)
         in ['GET', ['hash-lists']] then page(project_hash_lists, query, JSON.generate([@project_id]))
         in ['POST', ['hash-lists']] then create_hash_list(json)
@@ -1059,9 +1056,9 @@ module CalmLens
         in ['GET', ['platform-settings']] then deep_copy(platform_settings)
         in ['PATCH', ['platform-settings']] then update_platform_settings(json)
         in ['POST', ['picker-tokens']] then create_picker_token(json)
-        in ['POST', ['comment-imports']] then import_comments(@project_id, json)
-        in ['GET', ['comment-threads']] then list_comment_threads(@project_id, query)
-        in ['GET', ['comments']] then list_comments(@project_id, query)
+        in ['POST', ['discussion-imports']] then import_discussions(@project_id, json)
+        in ['GET', ['threads']] then list_threads(@project_id, query)
+        in ['GET', ['posts']] then list_posts(@project_id, query)
         in ['GET', ['authors']] then list_authors(query)
         in [_, ['authors', String => author_id]] then author(method, author_id, json)
         in ['GET', ['authors', String => author_id, 'signals']] then author_signals(author_id)
@@ -3077,7 +3074,8 @@ module CalmLens
 
         @state.authors[author_id] = { 'id' => author_id, 'authorId' => author_id, 'status' => 'active', 'statusUntil' => nil,
                                       'statusReason' => nil, 'statusActor' => nil, 'statusChangedAt' => nil, 'strikes' => 0,
-                                      'lastStrikeAt' => nil, 'createdAt' => seen_at, 'lastSeenAt' => seen_at, 'revision' => 1 }
+                                      'lastStrikeAt' => nil, 'createdAt' => seen_at, 'lastSeenAt' => seen_at, 'revision' => 1,
+                                      'subject' => nil, 'name' => nil, 'email' => nil, 'replyEmails' => true }
       end
 
       def find_author(author_id) = @state.authors[author_id] || fail!(ErrorCodes::AUTHOR_NOT_FOUND)
@@ -3105,98 +3103,82 @@ module CalmLens
           'statusActor' => ended ? nil : stored['statusActor'],
           'statusChangedAt' => ended ? until_time : stored['statusChangedAt'],
           'strikes' => stored['strikes'], 'lastStrikeAt' => stored['lastStrikeAt'], 'firstSeenAt' => stored['createdAt'],
-          'lastSeenAt' => stored['lastSeenAt'], 'revision' => stored['revision'], 'profile' => author_profile(stored['authorId']) }
+          'lastSeenAt' => stored['lastSeenAt'], 'revision' => stored['revision'], 'profile' => author_profile(stored) }
       end
 
-      # The profile hosted Comments keeps for a reader, whose author ID is their commenter ID, or nil
-      # for an author only uploads name. The mock imports and moderates no pictures.
-      def author_profile(author_id)
-        commenter = @state.commenters[author_id]
-        return nil unless commenter
+      # The Discussions profile stored on an author who signed in or was imported, or nil for an
+      # author only uploads name. The mock imports and moderates no pictures.
+      def author_profile(stored)
+        return nil if stored['name'].nil?
 
-        published = @state.comments.each_value.count { |comment| comment['commenterId'] == author_id && visible_comment?(comment) }
-        subject = commenter['subject']
-        { 'projectId' => commenter['projectId'], 'externalId' => subject.start_with?('sso:') ? subject.delete_prefix('sso:') : nil,
-          'name' => commenter['name'], 'avatar' => nil, 'email' => commenter['email'],
-          'replyEmails' => commenter['replyEmails'], 'publishedComments' => published, 'createdAt' => commenter['createdAt'] }
+        published = @state.posts.each_value.count { |post| post['authorId'] == stored['authorId'] && visible_post?(post) }
+        { 'name' => stored['name'], 'avatar' => nil, 'email' => stored['email'],
+          'replyEmails' => stored['replyEmails'], 'publishedPosts' => published, 'createdAt' => stored['createdAt'] }
       end
 
-      # `GET /projects/:projectId/authors/:authorId/export`: the author, and a reader's comments other
-      # than deleted ones, oldest first. The mock records no likes.
+      # `GET /projects/:projectId/authors/:authorId/export`: the author, and their discussion posts
+      # other than deleted ones, oldest first. The mock records no likes.
       def export_author(author_id)
         author = show_author(find_author(author_id))
-        comments = @state.comments.values.select { |comment| comment['commenterId'] == author_id && comment['status'] != 'deleted' }
-        comments = comments.sort_by { |comment| [comment['createdAt'], comment['id']] }
+        posts = @state.posts.values.select { |post| post['authorId'] == author_id && post['status'] != 'deleted' }
+        posts = posts.sort_by { |post| [post['createdAt'], post['id']] }
         { 'author' => author,
-          'comments' => comments.map do |comment|
-            thread = @state.comment_threads[comment['threadId']]
-            { 'id' => comment['id'], 'threadNamespace' => thread ? thread['namespace'] : 'default',
+          'posts' => posts.map do |post|
+            thread = @state.threads[post['threadId']]
+            { 'id' => post['id'], 'threadNamespace' => thread ? thread['namespace'] : 'default',
               'threadKey' => thread ? thread['key'] : '', 'threadUrl' => thread&.fetch('url'),
-              'parentId' => comment['parentId'], 'body' => comment['body'], 'attachments' => [],
-              'status' => comment['status'], 'createdAt' => comment['createdAt'], 'editedAt' => comment['editedAt'] }
+              'parentId' => post['parentId'], 'body' => post['body'], 'attachments' => [],
+              'status' => post['status'], 'createdAt' => post['createdAt'], 'editedAt' => post['editedAt'] }
           end,
           'likes' => [] }
       end
 
-      # `DELETE /projects/:projectId/authors/:authorId`: the author goes, and a reader is erased with
-      # them: their profile goes and their comments become deleted placeholders with no text.
+      # `DELETE /projects/:projectId/authors/:authorId`: the author goes, and their discussion posts
+      # become deleted placeholders with no text.
       def delete_author(author_id)
         find_author(author_id)
         @state.authors.delete(author_id)
-        return {} unless @state.commenters.delete(author_id)
-
         now = @now.call
-        @state.comments.each_value do |comment|
-          next if comment['commenterId'] != author_id || comment['status'] == 'deleted'
+        @state.posts.each_value do |post|
+          next if post['authorId'] != author_id || post['status'] == 'deleted'
 
-          comment.merge!('status' => 'deleted', 'body' => '', 'removedBy' => nil, 'updatedAt' => now)
+          post.merge!('status' => 'deleted', 'body' => '', 'removedBy' => nil, 'updatedAt' => now)
         end
         {}
       end
 
       # `GET /projects/:projectId/authors`: most recently seen first unless `sort` says otherwise,
-      # filtered by stored `status`.
+      # filtered by stored `status` and/or `email`.
       def list_authors(query)
         status = query['status']
         invalid!('validation/invalid-value', 'status', status) unless status.nil? || AUTHOR_STATUSES.include?(status)
-        external_id, email = author_filters(query)
+        email = author_email_filter(query)
         count_strikes
         items = @state.authors.values.select do |stored|
-          (status.nil? || stored['status'] == status) && author_matches?(stored['authorId'], external_id, email)
+          (status.nil? || stored['status'] == status) && author_matches?(stored, email)
         end
-        result = page(items, query, "authors:#{@project_id}:#{status}:#{external_id}:#{email}",
+        result = page(items, query, "authors:#{@project_id}:#{status}:#{email}",
                       fields: %w[lastSeenAt createdAt strikes id], default: { 'field' => 'lastSeenAt', 'direction' => 'desc' })
         result.merge('items' => result['items'].map do |row|
-          shown = show_author(@state.authors[row['authorId']], counted: true)
-          shown
+          show_author(@state.authors[row['authorId']], counted: true)
         end)
       end
 
-      # The list's `externalId` and `email` filters, checked as the API's query schema does; the email
-      # is trimmed and lowercased.
-      def author_filters(query)
-        external_id = query['externalId']
-        invalid!('validation/too-small', 'externalId', external_id) if external_id && js_length(external_id) < 1
-        invalid!('validation/too-big', 'externalId', external_id) if external_id && js_length(external_id) > 300
+      # The list's `email` filter, checked as the API's query schema does; trimmed and lowercased.
+      def author_email_filter(query)
         email = query['email']&.strip&.downcase
         invalid!('validation/invalid-format', 'email', email) if email && !email.match?(/\A[^\s@]+@[^\s@]+\.[^\s@]+\z/)
         invalid!('validation/too-big', 'email', email) if email && js_length(email) > 320
-        [external_id, email]
+        email
       end
 
-      # Readers match the filters by their profile (both when both are given), and with `externalId`
-      # alone so does the author your uploads name with it.
-      def author_matches?(author_id, external_id, email)
-        return true if external_id.nil? && email.nil?
+      def author_matches?(stored, email)
+        return true if email.nil?
 
-        profile = author_profile(author_id)
-        return true if profile && (external_id.nil? || profile['externalId'] == external_id) &&
-                       (email.nil? || profile['email'] == email)
-
-        email.nil? && author_id == external_id
+        !stored['name'].nil? && stored['email'] == email
       end
 
-      # `PATCH /projects/:projectId/authors/:authorId/profile`: sets a reader's `replyEmails`. An
+      # `PATCH /projects/:projectId/authors/:authorId/profile`: sets an author's `replyEmails`. An
       # author without a profile (one only uploads name) is `author/not-found`.
       def update_author_profile(author_id, json)
         json = {} unless json.is_a?(Hash)
@@ -3205,10 +3187,9 @@ module CalmLens
         reply_emails = json.fetch('replyEmails', MockValidation::ABSENT)
         invalid!('validation/invalid-type', 'replyEmails', reply_emails) unless [true, false].include?(reply_emails)
         stored = find_author(author_id)
-        commenter = @state.commenters[author_id]
-        fail!(ErrorCodes::AUTHOR_NOT_FOUND) unless commenter
+        fail!(ErrorCodes::AUTHOR_NOT_FOUND) if stored['name'].nil?
 
-        commenter['replyEmails'] = reply_emails
+        stored['replyEmails'] = reply_emails
         show_author(stored)
       end
 
@@ -3284,19 +3265,19 @@ module CalmLens
                               { 'key' => 'strikes', 'value' => stored['strikes'] }])
       end
 
-      # Projects and comments, like CommentModel.ts. Projects, threads, comments and commenters live in
-      # memory; comments come only from imports, as the mock has no comments widget. Counts
-      # (`commentCount`, `replyCount`, `publishedComments`) are counted when read: a comment counts
+      # Platform settings and discussions, like DiscussionModel.ts. Threads, posts and authors live
+      # in memory; posts come only from imports, as the mock has no widget. Counts
+      # (`postCount`, `replyCount`, `publishedPosts`) are counted when read: a post counts
       # when readers can see it (`published` or `limited`). Imports ignore `classify`, keep each
       # line's status and record no likes.
 
-      def find_comment_thread(thread_id) = @state.comment_threads[thread_id] || fail!(ErrorCodes::COMMENT_THREAD_NOT_FOUND)
-      def find_comment(comment_id) = @state.comments[comment_id] || fail!(ErrorCodes::COMMENT_NOT_FOUND)
+      def find_thread(thread_id) = @state.threads[thread_id] || fail!(ErrorCodes::THREAD_NOT_FOUND)
+      def find_post(post_id) = @state.posts[post_id] || fail!(ErrorCodes::POST_NOT_FOUND)
 
       def boolean?(value) = [true, false].include?(value)
 
-      # Whether readers can see a comment with this status, so it counts.
-      def visible_comment?(comment) = %w[published limited].include?(comment['status'])
+      # Whether readers can see a post with this status, so it counts.
+      def visible_post?(post) = %w[published limited].include?(post['status'])
 
       # A strict schema's check: the first key it doesn't take is `validation/unknown-field`.
       def reject_unknown_keys(object, path, keys)
@@ -3359,21 +3340,21 @@ module CalmLens
       # A thread title of up to THREAD_TITLE_MAX_LENGTH characters, or nil.
       def check_thread_title(title, path) = title.nil? ? nil : check_text(title, path, 0, THREAD_TITLE_MAX_LENGTH)
 
-      # Comments settings to change, as COMMENT_SETTINGS_UPDATE_SCHEMA reads them: every key optional,
+      # Discussions settings to change, as DISCUSSION_SETTINGS_UPDATE_SCHEMA reads them: every key optional,
       # `signIn` a whole object of its own. nil when left out.
-      def check_comment_settings(json, path)
+      def check_discussion_settings(json, path)
         return nil unless json.key?(path)
 
         settings = check_object(json[path], path)
-        reject_unknown_keys(settings, path, DEFAULT_COMMENT_SETTINGS.keys)
-        COMMENT_SETTING_BOOLEANS.each do |key|
+        reject_unknown_keys(settings, path, DEFAULT_DISCUSSION_SETTINGS.keys)
+        DISCUSSION_SETTING_BOOLEANS.each do |key|
           invalid!('validation/invalid-type', "#{path}.#{key}", settings[key]) if settings.key?(key) && ![true,
                                                                                                           false].include?(settings[key])
         end
         check_sign_in(settings, "#{path}.signIn") if settings.key?('signIn')
-        check_enum(settings['premoderation'], "#{path}.premoderation", COMMENT_PREMODERATIONS) if settings.key?('premoderation')
-        check_integer(settings['newCommenterComments'], "#{path}.newCommenterComments", 1, 50) if settings.key?('newCommenterComments')
-        check_enum(settings['sort'], "#{path}.sort", COMMENT_SORTS) if settings.key?('sort')
+        check_enum(settings['premoderation'], "#{path}.premoderation", DISCUSSION_PREMODERATIONS) if settings.key?('premoderation')
+        check_integer(settings['newAuthorPosts'], "#{path}.newAuthorPosts", 1, 50) if settings.key?('newAuthorPosts')
+        check_enum(settings['sort'], "#{path}.sort", DISCUSSION_SORTS) if settings.key?('sort')
         check_integer(settings['closeAfterDays'], "#{path}.closeAfterDays", 1, 3650) unless settings['closeAfterDays'].nil?
         settings
       end
@@ -3422,8 +3403,8 @@ module CalmLens
         palette
       end
 
-      # Settings merged over `base`, `signIn` included (resolveCommentSettings).
-      def resolve_comment_settings(settings, base = DEFAULT_COMMENT_SETTINGS)
+      # Settings merged over `base`, `signIn` included (resolveDiscussionSettings).
+      def resolve_discussion_settings(settings, base = DEFAULT_DISCUSSION_SETTINGS)
         settings ||= {}
         deep_copy(base.merge(settings).merge('signIn' => base['signIn'].merge(settings['signIn'] || {})))
       end
@@ -3439,7 +3420,7 @@ module CalmLens
         @state.platform_settings[@project_id] ||= {
           'projectId' => @project_id, 'origins' => [],
           'defaultFolderId' => nil, 'humanCheck' => 'invisible',
-          'nativeApps' => false, 'comments' => resolve_comment_settings({}),
+          'nativeApps' => false, 'discussions' => resolve_discussion_settings({}),
           'theme' => deep_copy(DEFAULT_SITE_THEME),
           # The mock makes no avatar or attachment uploader: its readers never have pictures or attachments.
           'avatarUploaderId' => nil,
@@ -3487,10 +3468,10 @@ module CalmLens
 
       def update_platform_settings(json)
         invalid!('validation/invalid-type', '', json) unless json.is_a?(Hash)
-        reject_unknown_keys(json, '', %w[origins defaultFolderId humanCheck nativeApps comments theme
+        reject_unknown_keys(json, '', %w[origins defaultFolderId humanCheck nativeApps discussions theme
                                          revision])
         origins = json.key?('origins') ? check_site_origins(json['origins']) : nil
-        comments = check_comment_settings(json, 'comments')
+        discussions = check_discussion_settings(json, 'discussions')
         theme = check_site_theme(json, 'theme')
         check_enum(json['humanCheck'], 'humanCheck', HUMAN_CHECK_MODES) if json.key?('humanCheck')
         check_native_apps(json)
@@ -3503,7 +3484,7 @@ module CalmLens
         site['humanCheck'] = json['humanCheck'] if json.key?('humanCheck')
         site['nativeApps'] = json['nativeApps'] if json.key?('nativeApps')
         site['theme'] = site['theme'].merge(theme) if theme
-        site.merge!('comments' => resolve_comment_settings(comments, site['comments']), 'updatedAt' => @now.call,
+        site.merge!('discussions' => resolve_discussion_settings(discussions, site['discussions']), 'updatedAt' => @now.call,
                     'revision' => site['revision'] + 1)
       end
 
@@ -3609,12 +3590,12 @@ module CalmLens
         value
       end
 
-      # An import's lines, as COMMENT_IMPORT_BODY_SCHEMA reads them: 1 to COMMENT_IMPORT_MAX_LINES.
+      # An import's lines, as DISCUSSION_IMPORT_BODY_SCHEMA reads them: 1 to DISCUSSION_IMPORT_MAX_LINES.
       def check_import_lines(lines, now)
-        invalid!('validation/invalid-type', 'comments', lines) unless lines.is_a?(Array)
-        invalid!('validation/too-small', 'comments', lines) if lines.empty?
-        invalid!('validation/too-big', 'comments', lines) if lines.size > COMMENT_IMPORT_MAX_LINES
-        lines.each_with_index.map { |value, index| check_import_line(value, "comments.#{index}", now) }
+        invalid!('validation/invalid-type', 'posts', lines) unless lines.is_a?(Array)
+        invalid!('validation/too-small', 'posts', lines) if lines.empty?
+        invalid!('validation/too-big', 'posts', lines) if lines.size > DISCUSSION_IMPORT_MAX_LINES
+        lines.each_with_index.map { |value, index| check_import_line(value, "posts.#{index}", now) }
       end
 
       # A line with no text is a deleted placeholder, whatever its status.
@@ -3626,7 +3607,7 @@ module CalmLens
         if line.key?('attachments')
           attachments = line['attachments']
           invalid!('validation/invalid-type', "#{path}.attachments", attachments) unless attachments.is_a?(Array)
-          invalid!('validation/too-big', "#{path}.attachments", attachments) if attachments.size > COMMENT_ATTACHMENTS_MAX
+          invalid!('validation/too-big', "#{path}.attachments", attachments) if attachments.size > POST_ATTACHMENTS_MAX
           attachments.each_with_index do |attachment, at|
             entry = check_object(attachment, "#{path}.attachments.#{at}")
             reject_unknown_keys(entry, "#{path}.attachments.#{at}", %w[url])
@@ -3640,11 +3621,11 @@ module CalmLens
         author = check_import_author(MockValidation.at(line, 'author'), "#{path}.author")
         body = MockValidation.at(line, 'body')
         invalid!('validation/invalid-type', "#{path}.body", body) unless body.is_a?(String)
-        invalid!('validation/too-big', "#{path}.body", body) if js_length(body) > COMMENT_BODY_MAX_LENGTH
+        invalid!('validation/too-big', "#{path}.body", body) if js_length(body) > POST_BODY_MAX_LENGTH
         created_at = MockValidation.at(line, 'createdAt')
         invalid!('validation/invalid-type', "#{path}.createdAt", created_at) unless whole_number?(created_at)
-        invalid!('validation/too-small', "#{path}.createdAt", created_at) if created_at < COMMENT_IMPORT_EARLIEST_CREATED_AT
-        invalid!('validation/invalid-value', "#{path}.createdAt", created_at) if created_at > now + COMMENT_IMPORT_CLOCK_SKEW_MS
+        invalid!('validation/too-small', "#{path}.createdAt", created_at) if created_at < DISCUSSION_IMPORT_EARLIEST_CREATED_AT
+        invalid!('validation/invalid-value', "#{path}.createdAt", created_at) if created_at > now + DISCUSSION_IMPORT_CLOCK_SKEW_MS
         status = line.fetch('status', 'published')
         check_enum(status, "#{path}.status", %w[published removed deleted])
         status = 'deleted' if body.match?(/\A[[:space:]\uFEFF]*\z/)
@@ -3664,7 +3645,7 @@ module CalmLens
         author = check_object(value, path)
         reject_unknown_keys(author, path, %w[id name email])
         id = author['id'].nil? ? nil : check_source_id(author['id'], "#{path}.id")
-        name = check_text(MockValidation.at(author, 'name'), "#{path}.name", 0, COMMENTER_NAME_MAX_LENGTH)
+        name = check_text(MockValidation.at(author, 'name'), "#{path}.name", 0, AUTHOR_NAME_MAX_LENGTH)
         email = nil
         unless author['email'].nil?
           email = check_text(author['email'], "#{path}.email", 0, 320).downcase
@@ -3675,15 +3656,14 @@ module CalmLens
         { 'id' => id, 'name' => name, 'email' => email }
       end
 
-      # `POST /projects/:projectId/comment-imports`, line by line in order, like CommentServerApi.ts: a line
-      # imported before is skipped, or with `update` corrected (importedCommentChange); a line with no
+      # `POST /projects/:projectId/discussion-imports`, line by line in order, like DiscussionServerApi.ts:
+      # a line imported before is skipped, or with `update` corrected; a line with no
       # text is a deleted placeholder; otherwise its thread is found by key (or created), and a reply
-      # whose parent isn't imported in that thread fails with `comment/parent-not-found`. Each source
-      # author is a reader of the project for their ID, as if they had signed in with it, and so an author.
-      def import_comments(project_id, json)
+      # whose parent isn't imported in that thread fails with `post/parent-not-found`.
+      def import_discussions(project_id, json)
         invalid!('validation/invalid-type', '', json) unless json.is_a?(Hash)
-        reject_unknown_keys(json, '', %w[comments classify update])
-        lines = check_import_lines(MockValidation.at(json, 'comments'), @now.call)
+        reject_unknown_keys(json, '', %w[posts classify update])
+        lines = check_import_lines(MockValidation.at(json, 'posts'), @now.call)
         %w[classify update].each do |flag|
           invalid!('validation/invalid-type', flag, json[flag]) if json.key?(flag) && !boolean?(json[flag])
         end
@@ -3691,199 +3671,198 @@ module CalmLens
         seen = Set.new
         lines.each do |line|
           first = seen.add?(line['id'])
-          existing = imported_comment(project_id, line['id'])
+          existing = imported_post(project_id, line['id'])
           if existing
-            changed = json['update'] == true && first && update_imported_comment(existing, line)
+            changed = json['update'] == true && first && update_imported_post(existing, line)
             result[changed ? 'updated' : 'skipped'] += 1
             next
           end
 
           thread = import_thread(project_id, line['thread'], line['createdAt'])
-          parent = line['parentId'] && imported_comment(project_id, line['parentId'])
+          parent = line['parentId'] && imported_post(project_id, line['parentId'])
           if line['parentId'] && parent&.fetch('threadId') != thread['id']
-            result['failed'] << { 'id' => line['id'], 'code' => ErrorCodes::COMMENT_PARENT_NOT_FOUND }
+            result['failed'] << { 'id' => line['id'], 'code' => ErrorCodes::POST_PARENT_NOT_FOUND }
             next
           end
-          import_comment(project_id, line, thread, parent)
+          import_post(project_id, line, thread, parent)
           result['imported'] += 1
         end
         result
       end
 
-      # Corrects a comment imported before from its line again, like importedCommentChange: the
-      # comment when it changed, else nil. An import takes a comment down or deletes it but never
-      # brings one back, and a deleted comment stays as it is.
-      def update_imported_comment(comment, line)
-        current = comment['status']
+      # Corrects a post imported before from its line again: the post when it changed, else nil.
+      # An import takes a post down or deletes it but never brings one back, and a deleted post
+      # stays as it is.
+      def update_imported_post(post, line)
+        current = post['status']
         return nil if current == 'deleted'
 
         status = %w[deleted removed].include?(line['status']) ? line['status'] : current
         text = status == 'deleted' ? '' : line['body']
-        return nil if status == current && text == comment['body']
+        return nil if status == current && text == post['body']
 
         case status
-        when 'removed' then comment['removedBy'] ||= 'moderator'
-        when 'deleted' then comment['removedBy'] = nil
+        when 'removed' then post['removedBy'] ||= 'moderator'
+        when 'deleted' then post['removedBy'] = nil
         end
-        comment.merge!('status' => status, 'body' => text, 'updatedAt' => @now.call)
+        post.merge!('status' => status, 'body' => text, 'updatedAt' => @now.call)
       end
 
-      def import_comment(project_id, line, thread, parent)
-        commenter = import_commenter(project_id, line['author'], line['createdAt'])
+      def import_post(project_id, line, thread, parent)
+        author = import_discussion_author(line['author'], line['createdAt'])
         deleted = line['status'] == 'deleted'
-        comment = { 'id' => @create_id.call('cmt'), 'projectId' => project_id, 'threadId' => thread['id'],
-                    'parentId' => parent&.fetch('id'), 'depth' => parent ? parent['depth'] + 1 : 0,
-                    'commenterId' => commenter['id'], 'body' => deleted ? '' : line['body'], 'status' => line['status'],
-                    'removedBy' => line['status'] == 'removed' ? 'moderator' : nil, 'featured' => false, 'likes' => 0,
-                    'source' => 'imported', 'importId' => line['id'], 'createdAt' => line['createdAt'], 'editedAt' => nil,
-                    'updatedAt' => @now.call }
-        @state.comments[comment['id']] = comment
-        thread['lastCommentAt'] = [thread['lastCommentAt'] || 0, comment['createdAt']].max if visible_comment?(comment)
+        post = { 'id' => @create_id.call('post'), 'projectId' => project_id, 'threadId' => thread['id'],
+                 'parentId' => parent&.fetch('id'), 'depth' => parent ? parent['depth'] + 1 : 0,
+                 'authorId' => author['authorId'], 'body' => deleted ? '' : line['body'], 'status' => line['status'],
+                 'removedBy' => line['status'] == 'removed' ? 'moderator' : nil, 'featured' => false, 'likes' => 0,
+                 'source' => 'imported', 'importId' => line['id'], 'createdAt' => line['createdAt'], 'editedAt' => nil,
+                 'updatedAt' => @now.call }
+        @state.posts[post['id']] = post
+        thread['lastPostAt'] = [thread['lastPostAt'] || 0, post['createdAt']].max if visible_post?(post)
       end
 
-      def imported_comment(project_id, import_id)
-        @state.comments.each_value.find { |comment| comment['projectId'] == project_id && comment['importId'] == import_id }
+      def imported_post(project_id, import_id)
+        @state.posts.each_value.find { |post| post['projectId'] == project_id && post['importId'] == import_id }
       end
 
       # The project's thread for `key`, created at `created_at` on first use; a line's URL and title,
       # when it has them, replace the thread's.
       def import_thread(project_id, line_thread, created_at)
-        thread = @state.comment_threads.each_value.find do |item|
+        thread = @state.threads.each_value.find do |item|
           item['projectId'] == project_id && item['namespace'] == line_thread['namespace'] && item['key'] == line_thread['key']
         end
         unless thread
-          thread = { 'id' => @create_id.call('cthr'), 'projectId' => @project_id, 'namespace' => line_thread['namespace'],
+          thread = { 'id' => @create_id.call('thr'), 'projectId' => @project_id, 'namespace' => line_thread['namespace'],
                      'key' => line_thread['key'],
                      'url' => nil, 'title' => nil, 'status' => 'open', 'premoderation' => nil, 'createdAt' => created_at,
-                     'lastCommentAt' => nil, 'revision' => 1 }
-          @state.comment_threads[thread['id']] = thread
+                     'lastPostAt' => nil, 'revision' => 1 }
+          @state.threads[thread['id']] = thread
         end
         thread['url'] = line_thread['url'] unless line_thread['url'].to_s.empty?
         thread['title'] = line_thread['title'] unless line_thread['title'].to_s.empty?
         thread
       end
 
-      # The project's commenter for an imported author, by `sso:<author ID>`, or
-      # `email:<lowercase hex SHA-256 of the email>` for an author with no ID: created on first use,
-      # else their name is replaced, their email when the line has one, and `lastSeenAt` rises.
-      def import_commenter(project_id, author, seen_at)
-        subject = author['id'] ? "sso:#{author['id']}" : "email:#{Digest::SHA256.hexdigest(author['email'])}"
+      # Finds or creates the unified `Author` for an imported post's author. SSO users share their
+      # project `authorId`; email-only guests get a generated `athr_` ID keyed by `subject`.
+      def import_discussion_author(author, seen_at)
+        subject = author['id'] ? "sso:#{author['id']}" : "email:#{author['email']}"
         name = author['name'].empty? ? 'Reader' : author['name']
-        existing = @state.commenters.each_value.find { |item| item['projectId'] == project_id && item['subject'] == subject }
+        existing = author['id'] ? @state.authors[author['id']] : @state.authors.each_value.find { |item| item['subject'] == subject }
         if existing
-          existing.merge!('name' => name, 'lastSeenAt' => [existing['lastSeenAt'], seen_at].max)
+          existing.merge!('subject' => subject, 'name' => name, 'lastSeenAt' => [existing['lastSeenAt'], seen_at].max)
           existing['email'] = author['email'] if author['email']
           return existing
         end
 
-        commenter = { 'id' => @create_id.call('cmtr'), 'projectId' => project_id, 'subject' => subject, 'name' => name,
-                      'avatar' => nil, 'email' => author['email'], 'replyEmails' => true,
-                      'createdAt' => seen_at, 'lastSeenAt' => seen_at }
-        @state.commenters[commenter['id']] = commenter
-        record_author(commenter['id'], seen_at)
-        commenter
+        author_id = author['id'] || @create_id.call('athr')
+        record_author(author_id, seen_at)
+        created = @state.authors[author_id]
+        created.merge!('subject' => subject, 'name' => name, 'email' => author['email'])
+        created
       end
 
-      # A thread as the API returns it, with its visible comments counted. `lastCommentAt` is stored:
+      # A thread as the API returns it, with its visible posts counted. `lastPostAt` is stored:
       # imports raise it, and it never goes back.
-      def show_comment_thread(thread)
-        count = @state.comments.each_value.count { |comment| comment['threadId'] == thread['id'] && visible_comment?(comment) }
-        thread.merge('commentCount' => count)
+      def show_thread(thread)
+        count = @state.posts.each_value.count { |post| post['threadId'] == thread['id'] && visible_post?(post) }
+        thread.merge('postCount' => count)
       end
 
-      # `GET /projects/:projectId/comment-threads`: newest first, by `status` and `key`.
-      def list_comment_threads(project_id, query)
+      # `GET /projects/:projectId/threads`: newest first, by `status` and `key`.
+      def list_threads(project_id, query)
         check_list_query(query, %w[status key namespace])
         status = query['status']
         invalid!('validation/invalid-value', 'status', status) unless status.nil? || %w[open closed].include?(status)
         key = query['key']&.strip
         invalid!('validation/too-small', 'key', key) if key && key.empty?
         namespace = check_text(query['namespace'], 'namespace', 1, 64) if query.key?('namespace')
-        threads = @state.comment_threads.values.select do |thread|
+        threads = @state.threads.values.select do |thread|
           thread['projectId'] == project_id && (namespace.nil? || namespace == thread['namespace']) &&
             (status.nil? || thread['status'] == status) && (key.nil? || thread['key'] == key)
         end
-        result = page(threads, query, "comment-threads:#{project_id}:#{namespace}:#{status}:#{key}")
-        result.merge('items' => result['items'].map { |thread| show_comment_thread(thread) })
+        result = page(threads, query, "threads:#{project_id}:#{namespace}:#{status}:#{key}")
+        result.merge('items' => result['items'].map { |thread| show_thread(thread) })
       end
 
-      def comment_thread(method, parts, json)
+      def discussion_thread(method, parts, json)
         route_not_found!(method, parts) unless parts.size == 2
         case method
-        when 'GET' then show_comment_thread(find_comment_thread(parts[1]))
-        when 'PATCH' then update_comment_thread(parts[1], json)
+        when 'GET' then show_thread(find_thread(parts[1]))
+        when 'PATCH' then update_thread(parts[1], json)
         else route_not_found!(method, parts)
         end
       end
 
-      # `PATCH /comment-threads/:threadId`: each field given changes, and the revision moves on.
-      def update_comment_thread(thread_id, json)
+      # `PATCH /threads/:threadId`: each field given changes, and the revision moves on.
+      def update_thread(thread_id, json)
         invalid!('validation/invalid-type', '', json) unless json.is_a?(Hash)
         reject_unknown_keys(json, '', %w[status premoderation title url])
         invalid!('validation/invalid-value', 'status', json['status']) if json.key?('status') && !%w[open closed].include?(json['status'])
-        check_enum(json['premoderation'], 'premoderation', COMMENT_PREMODERATIONS) unless json['premoderation'].nil?
+        check_enum(json['premoderation'], 'premoderation', DISCUSSION_PREMODERATIONS) unless json['premoderation'].nil?
         changes = json.slice('status', 'premoderation')
         changes['title'] = check_thread_title(json['title'], 'title') if json.key?('title')
         changes['url'] = check_http_url(json['url'], 'url') if json.key?('url')
-        thread = find_comment_thread(thread_id)
+        thread = find_thread(thread_id)
         thread.merge!(changes, 'revision' => thread['revision'] + 1)
-        show_comment_thread(thread)
+        show_thread(thread)
       end
 
-      # A comment as the API returns it: its author from the commenter, and its visible replies counted.
-      def show_comment(comment)
-        commenter = @state.commenters[comment['commenterId']]
-        replies = @state.comments.each_value.count { |reply| reply['parentId'] == comment['id'] && visible_comment?(reply) }
-        { 'id' => comment['id'], 'projectId' => comment['projectId'], 'threadId' => comment['threadId'],
-          'parentId' => comment['parentId'], 'depth' => comment['depth'],
-          'author' => { 'id' => comment['commenterId'], 'name' => commenter ? commenter['name'] : '',
+      # A post as the API returns it: its author and its visible replies counted.
+      def show_post(post)
+        author = @state.authors[post['authorId']]
+        replies = @state.posts.each_value.count { |reply| reply['parentId'] == post['id'] && visible_post?(reply) }
+        { 'id' => post['id'], 'projectId' => post['projectId'], 'threadId' => post['threadId'],
+          'parentId' => post['parentId'], 'depth' => post['depth'],
+          'author' => { 'authorId' => post['authorId'],
+                        'name' => author && !author['name'].nil? ? author['name'] : '',
                         'avatarUrl' => nil },
-          'body' => comment['body'], 'attachments' => [], 'status' => comment['status'],
-          'removedBy' => comment['removedBy'], 'assetId' => nil,
-          'featured' => comment['featured'], 'likes' => comment['likes'], 'replyCount' => replies,
-          'source' => comment['source'], 'createdAt' => comment['createdAt'], 'editedAt' => comment['editedAt'] }
+          'body' => post['body'], 'attachments' => [], 'status' => post['status'],
+          'removedBy' => post['removedBy'], 'assetId' => nil,
+          'featured' => post['featured'], 'likes' => post['likes'], 'replyCount' => replies,
+          'source' => post['source'], 'createdAt' => post['createdAt'], 'editedAt' => post['editedAt'] }
       end
 
-      # `GET /projects/:projectId/comments`: newest first, in any status, by thread, author or status.
-      def list_comments(project_id, query)
+      # `GET /projects/:projectId/posts`: newest first, in any status, by thread, author or status.
+      def list_posts(project_id, query)
         check_list_query(query, %w[threadId authorId status])
         thread_id, author_id, status = query.values_at('threadId', 'authorId', 'status')
-        invalid!('validation/invalid-format', 'threadId', thread_id) unless thread_id.nil? || thread_id.match?(/\Acthr_[0-9A-Za-z]{20}\z/)
-        invalid!('validation/invalid-format', 'authorId', author_id) unless author_id.nil? || author_id.match?(/\Acmtr_[0-9A-Za-z]{20}\z/)
-        check_enum(status, 'status', COMMENT_STATUSES) unless status.nil?
-        comments = @state.comments.values.select do |comment|
-          comment['projectId'] == project_id && (thread_id.nil? || comment['threadId'] == thread_id) &&
-            (author_id.nil? || comment['commenterId'] == author_id) && (status.nil? || comment['status'] == status)
+        invalid!('validation/invalid-format', 'threadId', thread_id) unless thread_id.nil? || thread_id.match?(/\Athr_[0-9A-Za-z]{20}\z/)
+        check_text(author_id, 'authorId', 1, 256) unless author_id.nil?
+        check_enum(status, 'status', POST_STATUSES) unless status.nil?
+        posts = @state.posts.values.select do |post|
+          post['projectId'] == project_id && (thread_id.nil? || post['threadId'] == thread_id) &&
+            (author_id.nil? || post['authorId'] == author_id) && (status.nil? || post['status'] == status)
         end
-        result = page(comments, query, "comments:#{project_id}:#{thread_id}:#{author_id}:#{status}")
-        result.merge('items' => result['items'].map { |comment| show_comment(comment) })
+        result = page(posts, query, "posts:#{project_id}:#{thread_id}:#{author_id}:#{status}")
+        result.merge('items' => result['items'].map { |post| show_post(post) })
       end
 
-      def comment(method, parts, json)
+      def discussion_post(method, parts, json)
         route_not_found!(method, parts) unless parts.size == 2
         case method
-        when 'GET' then show_comment(find_comment(parts[1]))
-        when 'PATCH' then update_comment(parts[1], json)
+        when 'GET' then show_post(find_post(parts[1]))
+        when 'PATCH' then update_post(parts[1], json)
         else route_not_found!(method, parts)
         end
       end
 
-      # `PATCH /comments/:commentId`: `featured` features it; `removed` takes it down as a moderator,
-      # and `published` restores only a comment a moderator took down.
-      def update_comment(comment_id, json)
+      # `PATCH /posts/:postId`: `featured` features it; `removed` takes it down as a moderator,
+      # and `published` restores only a post a moderator took down.
+      def update_post(post_id, json)
         invalid!('validation/invalid-type', '', json) unless json.is_a?(Hash)
         reject_unknown_keys(json, '', %w[featured status])
         invalid!('validation/invalid-type', 'featured', json['featured']) if json.key?('featured') && !boolean?(json['featured'])
         check_enum(json['status'], 'status', %w[removed published]) if json.key?('status')
-        comment = find_comment(comment_id)
-        comment['featured'] = json['featured'] if json.key?('featured')
-        if json['status'] == 'removed' && comment['status'] != 'deleted'
-          comment.merge!('status' => 'removed', 'removedBy' => 'moderator')
-        elsif json['status'] == 'published' && comment['removedBy'] == 'moderator'
-          comment.merge!('status' => 'published', 'removedBy' => nil)
+        post = find_post(post_id)
+        post['featured'] = json['featured'] if json.key?('featured')
+        if json['status'] == 'removed' && post['status'] != 'deleted'
+          post.merge!('status' => 'removed', 'removedBy' => 'moderator')
+        elsif json['status'] == 'published' && post['removedBy'] == 'moderator'
+          post.merge!('status' => 'published', 'removedBy' => nil)
         end
-        comment['updatedAt'] = @now.call
-        show_comment(comment)
+        post['updatedAt'] = @now.call
+        show_post(post)
       end
 
       # Hash lists and their entries. Uploads are not compared with them.

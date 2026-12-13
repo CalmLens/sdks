@@ -31,6 +31,10 @@ export default defineConfig({
   // The SDK's Svelte components ship as source, so Vite compiles them instead of pre-bundling.
   optimizeDeps: {
     exclude: ["calmlens"],
+    entries:
+      process.env.PLAYWRIGHT_TEST === "1"
+        ? ["index.html", "e2e/hydration/client.ts", "e2e/hydration/bindings.ts"]
+        : undefined,
     include:
       process.env.PLAYWRIGHT_TEST === "1"
         ? [
@@ -40,6 +44,8 @@ export default defineConfig({
             "react/jsx-runtime",
             "react",
             "react/jsx-dev-runtime",
+            "pdfjs-dist",
+            "pdfjs-dist/build/pdf.worker.min.mjs",
           ]
         : [],
   },

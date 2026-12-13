@@ -1,14 +1,14 @@
-// Keeps a commenter's session in localStorage, one per project, so readers stay signed in across
+// Keeps an author's session in localStorage, one per project, so readers stay signed in across
 // pages. Storage can be missing or refuse access (private windows, blocked project data): the widget
 // then keeps the session only for the page's lifetime.
 
-import type { CommenterSession } from "./Api";
+import type { WidgetAuthorSession } from "./Api";
 
 /**
  * A saved session, with the name and picture of the sign-in token it was made from, so the widget
  * can tell when the project's sign-in changed them.
  */
-export type SavedCommenterSession = CommenterSession & {
+export type SavedAuthorSession = WidgetAuthorSession & {
   token?: { name: string; avatarUrl: string | null };
 };
 
@@ -23,15 +23,19 @@ const storage = (): Storage | undefined => {
 };
 
 /** The project's saved session, unless it has expired. */
-export const readCommenterSession = (
+export const readAuthorSession = (
   projectId: string,
   now = Date.now(),
-): SavedCommenterSession | undefined => {
+): SavedAuthorSession | undefined => {
   try {
     const raw = storage()?.getItem(storageKey(projectId));
     if (!raw) return undefined;
-    const session = JSON.parse(raw) as SavedCommenterSession;
-    if (typeof session?.session !== "string" || typeof session.expiresAt !== "number") {
+    const session = JSON.parse(raw) as SavedAuthorSession;
+    if (
+      typeof session?.session !== "string" ||
+      typeof session.expiresAt !== "number" ||
+      typeof session.author?.authorId !== "string"
+    ) {
       return undefined;
     }
     return session.expiresAt > now ? session : undefined;
@@ -41,10 +45,7 @@ export const readCommenterSession = (
 };
 
 /** Saves the project's session, or forgets it with `undefined`. */
-export const writeCommenterSession = (
-  projectId: string,
-  session: SavedCommenterSession | undefined,
-) => {
+export const writeAuthorSession = (projectId: string, session: SavedAuthorSession | undefined) => {
   try {
     if (session) storage()?.setItem(storageKey(projectId), JSON.stringify(session));
     else storage()?.removeItem(storageKey(projectId));

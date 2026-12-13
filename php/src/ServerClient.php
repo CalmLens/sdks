@@ -40,8 +40,8 @@ final class ServerClient
     public readonly Authors $authors;
     public readonly Projects $projects;
     public readonly Domains $domains;
-    public readonly CommentThreads $commentThreads;
-    public readonly Comments $comments;
+    public readonly Threads $threads;
+    public readonly Posts $posts;
     public readonly HashLists $hashLists;
     public readonly Policies $policies;
     public readonly Lenses $lenses;
@@ -52,7 +52,7 @@ final class ServerClient
     public readonly Text $text;
     public readonly Cdn $cdn;
     public readonly UploadTokens $uploadTokens;
-    public readonly CommenterTokens $commenterTokens;
+    public readonly AuthorTokens $authorTokens;
     private Session $session;
     public readonly string $projectId;
 
@@ -129,8 +129,8 @@ final class ServerClient
         $this->authors = new Authors($this->session);
         $this->projects = new Projects($this->session);
         $this->domains = new Domains($this->session);
-        $this->commentThreads = new CommentThreads($this->session);
-        $this->comments = new Comments($this->session);
+        $this->threads = new Threads($this->session);
+        $this->posts = new Posts($this->session);
         $this->hashLists = new HashLists($this->session);
         $this->policies = new Policies($this->session);
         $this->lenses = new Lenses($this->session);
@@ -141,7 +141,7 @@ final class ServerClient
         $this->text = new Text($this->assets);
         $this->cdn = new Cdn($this->session, $apiKey);
         $this->uploadTokens = new UploadTokens($apiKey);
-        $this->commenterTokens = new CommenterTokens($apiKey, $this->projectId);
+        $this->authorTokens = new AuthorTokens($apiKey, $this->projectId);
     }
 
     public function __debugInfo(): array { return ['projectId' => $this->projectId]; }

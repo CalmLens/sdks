@@ -1009,18 +1009,18 @@ class MockProjectConfigurationTests(unittest.TestCase):
         self.assertEqual((replaced["id"], replaced["revision"]), (first["id"], 2))
         self.assertEqual((replaced["visibility"], replaced["maxSizeInBytes"]), ("private", None))
 
-    def test_an_imported_guest_with_only_an_email_is_a_reader_by_that_email(self) -> None:
+    def test_an_imported_guest_with_only_an_email_is_an_author_by_that_email(self) -> None:
         line = {"id": "c1", "thread": {"key": "post-1"}, "body": "Hello", "created_at": 1_700_000_000_000,
                 "author": {"name": "Guest", "email": "Guest@Example.com"}}
-        self.assertEqual(self.client.projects.import_comments(comments=[line])["imported"], 1)
-        readers = self.client.authors.list(email="guest@example.com")["items"]
-        self.assertEqual([(reader["profile"]["name"], reader["profile"]["externalId"]) for reader in readers],
-                         [("Guest", None)])
+        self.assertEqual(self.client.projects.import_discussions(posts=[line])["imported"], 1)
+        authors = self.client.authors.list(email="guest@example.com")["items"]
+        self.assertEqual([(author["authorId"].startswith("athr_"), author["profile"]["name"]) for author in authors],
+                         [(True, "Guest")])
         with self.assertRaises(CalmLensAPIError) as raised:
-            self.client.projects.import_comments(comments=[
+            self.client.projects.import_discussions(posts=[
                 {**line, "id": "c2", "author": {"name": "Nobody"}}])
         self.assertEqual([(issue["path"], issue["code"]) for issue in raised.exception.details["issues"]],
-                         [("comments.0.author.id", "validation/invalid-value")])
+                         [("posts.0.author.id", "validation/invalid-value")])
 
     def test_site_theme_palettes_are_validated_and_replaced_whole(self) -> None:
         theme = self.client.projects.update_platform_settings(
@@ -1043,38 +1043,38 @@ class MockProjectConfigurationTests(unittest.TestCase):
                 self.assertIn((path, code), [(i["path"], i["code"]) for i in raised.exception.details["issues"]])
         self.assertEqual(self.client.projects.get_platform_settings().theme.dark.primary, "#A1B2C3")
 
-    def test_platform_settings_and_comment_imports_handle_attachments(self) -> None:
+    def test_platform_settings_and_discussion_imports_handle_attachments(self) -> None:
         created = self.client.projects.get_platform_settings()
         self.assertIsNone(created.attachment_uploader_id)
-        self.assertFalse(created.comments.attachments)
-        updated = self.client.projects.update_platform_settings(comments={"attachments": True})
-        self.assertTrue(updated.comments.attachments)
+        self.assertFalse(created.discussions.attachments)
+        updated = self.client.projects.update_platform_settings(discussions={"attachments": True})
+        self.assertTrue(updated.discussions.attachments)
         with self.assertRaises(CalmLensAPIError) as raised:
-            self.client.projects.update_platform_settings(comments={"attachments": "yes"})  # type: ignore[typeddict-item]
+            self.client.projects.update_platform_settings(discussions={"attachments": "yes"})  # type: ignore[typeddict-item]
         self.assertEqual([(i["path"], i["code"]) for i in raised.exception.details["issues"]],
-                         [("comments.attachments", "validation/invalid-type")])
+                         [("discussions.attachments", "validation/invalid-type")])
 
         base = {"id": "c1", "thread": {"key": "post-1"}, "body": "Look", "created_at": 1_700_000_000_000,
                 "author": {"id": "u-1", "name": "Ada"}}
-        self.assertEqual(self.client.projects.import_comments(
-            comments=[{**base, "attachments": [{"url": f"https://example.com/{n}.jpg"} for n in range(4)]}])["imported"], 1)
-        comment = self.client.comments.list().items[0]
-        self.assertEqual(comment.attachments, [])
-        exported = self.client.authors.export(author_id=comment.author.id)
-        self.assertEqual(exported.comments[0].attachments, [])
+        self.assertEqual(self.client.projects.import_discussions(
+            posts=[{**base, "attachments": [{"url": f"https://example.com/{n}.jpg"} for n in range(4)]}])["imported"], 1)
+        post = self.client.posts.list().items[0]
+        self.assertEqual(post.attachments, [])
+        exported = self.client.authors.export(author_id=post.author.author_id)
+        self.assertEqual(exported.posts[0].attachments, [])
 
         bad_cases: list[tuple[Any, str, str]] = [
-            ("not-a-list", "comments.0.attachments", "validation/invalid-type"),
-            ([{"url": f"https://example.com/{n}.jpg"} for n in range(5)], "comments.0.attachments", "validation/too-big"),
-            (["https://example.com/0.jpg"], "comments.0.attachments.0", "validation/invalid-type"),
-            ([{"url": "https://example.com/0.jpg", "extra": 1}], "comments.0.attachments.0", "validation/unknown-field"),
-            ([{}], "comments.0.attachments.0.url", "validation/invalid-type"),
-            ([{"url": None}], "comments.0.attachments.0.url", "validation/invalid-type"),
-            ([{"url": "ftp://example.com/0.jpg"}], "comments.0.attachments.0.url", "validation/invalid-format"),
+            ("not-a-list", "posts.0.attachments", "validation/invalid-type"),
+            ([{"url": f"https://example.com/{n}.jpg"} for n in range(5)], "posts.0.attachments", "validation/too-big"),
+            (["https://example.com/0.jpg"], "posts.0.attachments.0", "validation/invalid-type"),
+            ([{"url": "https://example.com/0.jpg", "extra": 1}], "posts.0.attachments.0", "validation/unknown-field"),
+            ([{}], "posts.0.attachments.0.url", "validation/invalid-type"),
+            ([{"url": None}], "posts.0.attachments.0.url", "validation/invalid-type"),
+            ([{"url": "ftp://example.com/0.jpg"}], "posts.0.attachments.0.url", "validation/invalid-format"),
         ]
         for attachments, expected_path, expected_code in bad_cases:
             with self.subTest(attachments=attachments), self.assertRaises(CalmLensAPIError) as raised:
-                self.client.projects.import_comments(comments=[{**base, "id": "c2", "attachments": attachments}])
+                self.client.projects.import_discussions(posts=[{**base, "id": "c2", "attachments": attachments}])
             self.assertEqual([(i["path"], i["code"]) for i in raised.exception.details["issues"]],
                              [(expected_path, expected_code)])
 

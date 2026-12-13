@@ -43,8 +43,15 @@ async function screenshots(page: Page, scenarios: Scenario[]) {
         ),
       )
       .toBe(true);
+    await root.evaluate(async (el) => {
+      await Promise.all(
+        Array.from(el.querySelectorAll("img"))
+          .filter((img) => img.naturalWidth > 0)
+          .map((img) => img.decode().catch(() => {})),
+      );
+    });
     // Hiding the caret would leave style attributes on inputs before hydration.
-    shots.set(name, await root.screenshot({ caret: "initial" }));
+    shots.set(name, await root.screenshot({ caret: "initial", animations: "disabled" }));
   }
   return shots;
 }
@@ -81,6 +88,7 @@ async function mounted(page: Page, framework: Framework, fresh: boolean) {
     });
     expect(loads).toEqual({ AssetAudio: 1, AssetVideo: 1 });
   }
+  await captureMedia(page, shots, false);
   const uploader = page.locator("#CalmLensUploader");
   await uploader
     .locator('input[type="file"]')
@@ -113,9 +121,12 @@ for (const [colorScheme, width] of [
         const errors: string[] = [];
         page.on("pageerror", (e) => errors.push(e.message));
         page.on("console", (message) => {
+          // Strip Firefox's trailing `{file: ".../hydration?..."}` source tag so URL paths don't
+          // match hydration warnings.
+          const text = message.text().replace(/\{file:\s*"[^"]*"[^}]*\}/g, "");
           if (
             ["warning", "error"].includes(message.type()) &&
-            /\b(?:hydrat\w*|mismatch\w*)\b/i.test(message.text())
+            /\b(?:hydrat\w*|mismatch\w*)\b/i.test(text)
           )
             errors.push(message.text());
         });

@@ -1,13 +1,13 @@
-import type { CommenterSession, WidgetComment, WidgetCommentPage } from "../src/ui";
+import type { WidgetAuthorSession, WidgetPost, WidgetPostPage } from "../src/ui";
 
 export const PROJECT = "proj_7Hq2Lm9Xp4Rt6Vb3Nc8K";
-export const author = (id: string, name: string) => ({ id, name, avatarUrl: null });
+export const author = (authorId: string, name: string) => ({ authorId, name, avatarUrl: null });
 
-export const comment = (id: string, overrides: Partial<WidgetComment> = {}): WidgetComment => ({
+export const comment = (id: string, overrides: Partial<WidgetPost> = {}): WidgetPost => ({
   id,
   parentId: null,
   depth: 0,
-  author: author("cmtr_other", "Ada"),
+  author: author("athr_other", "Ada"),
   body: `body of ${id}`,
   attachments: [],
   status: "published",
@@ -22,12 +22,12 @@ export const comment = (id: string, overrides: Partial<WidgetComment> = {}): Wid
 });
 
 const thread = (
-  overrides: Partial<WidgetCommentPage["thread"]> = {},
-  settings: Partial<WidgetCommentPage["thread"]["settings"]> = {},
-): WidgetCommentPage["thread"] => ({
-  threadId: "cthr_1",
+  overrides: Partial<WidgetPostPage["thread"]> = {},
+  settings: Partial<WidgetPostPage["thread"]["settings"]> = {},
+): WidgetPostPage["thread"] => ({
+  threadId: "thr_1",
   status: "open",
-  commentCount: 2,
+  postCount: 2,
   settings: {
     signIn: { sso: true, email: true },
     reactions: true,
@@ -49,29 +49,24 @@ const thread = (
   ...overrides,
 });
 
-export const session = (
-  name = "Grace",
-  externalId: string | null = "user-1",
-): CommenterSession => ({
-  session: `sess_${name}`,
+export const session = (name = "Grace", authorId = "user-1"): WidgetAuthorSession => ({
+  session: `clas_${name}`,
   expiresAt: Date.now() + 60_000,
-  commenter: {
-    id: "cmtr_me",
-    projectId: PROJECT,
-    externalId,
+  author: {
+    authorId,
     name,
     avatar: null,
     email: null,
     replyEmails: true,
-    publishedComments: 3,
+    publishedPosts: 3,
     createdAt: 0,
     lastSeenAt: 0,
   },
 });
 
 export const page = (
-  comments: WidgetComment[],
+  posts: WidgetPost[],
   nextCursor: string | null = null,
   threadOverrides: Parameters<typeof thread> = [],
-  restriction: WidgetCommentPage["restriction"] = null,
-): WidgetCommentPage => ({ thread: thread(...threadOverrides), comments, nextCursor, restriction });
+  restriction: WidgetPostPage["restriction"] = null,
+): WidgetPostPage => ({ thread: thread(...threadOverrides), posts, nextCursor, restriction });

@@ -1,10 +1,10 @@
 // `<calmlens-comments>`: CalmLens Comments as a custom element. Like the other elements, it
 // renders into the page (no shadow DOM), so `calmlens/styles.css` and your own CSS apply.
 
-import type { Commenter, CommentsApiError, CommentsFetch, WidgetComment } from "../ui/comments/Api";
+import type { CommentsApiError, CommentsFetch, WidgetAuthor, WidgetPost } from "../ui/comments/Api";
 import type { CommentsMessages } from "../ui/comments/Messages";
 import {
-  type CommenterTokenSource,
+  type AuthorTokenSource,
   type CommentsWidget,
   type CommentsWidgetOptions,
   createCommentsWidget,
@@ -28,9 +28,9 @@ const PROPERTIES = [
 /** The `detail` of each event `<calmlens-comments>` dispatches. */
 export interface CalmLensCommentsEvents {
   /** A comment was posted, whatever its status. */
-  "calmlens-comment-posted": WidgetComment;
-  /** The signed-in commenter changed; `null` once signed out. */
-  "calmlens-session-change": Commenter | null;
+  "calmlens-comment-posted": WidgetPost;
+  /** The signed-in author changed; `null` once signed out. */
+  "calmlens-session-change": WidgetAuthor | null;
   /** The thread's comment count changed. */
   "calmlens-count-change": number;
   /** The thread couldn't load; `detail` is the error, with its `code`. */
@@ -62,18 +62,18 @@ export class CalmLensCommentsElement extends BaseElement {
   ];
 
   #widget?: CommentsWidget;
-  #getToken?: CommenterTokenSource;
+  #getToken?: AuthorTokenSource;
   #icons?: WidgetIcons;
   #messages?: Partial<CommentsMessages>;
   #fetch?: CommentsFetch;
   #WebSocket?: typeof WebSocket;
   #createUploadClient?: CommentsWidgetOptions["createUploadClient"];
 
-  /** Returns a commenter token for your page's signed-in user, or nothing when signed out. */
-  get getToken(): CommenterTokenSource | undefined {
+  /** Returns an author token for your page's signed-in user, or nothing when signed out. */
+  get getToken(): AuthorTokenSource | undefined {
     return this.#getToken;
   }
-  set getToken(value: CommenterTokenSource | undefined) {
+  set getToken(value: AuthorTokenSource | undefined) {
     this.#getToken = value;
     this.#render();
   }
@@ -172,7 +172,7 @@ export class CalmLensCommentsElement extends BaseElement {
       WebSocket: this.#WebSocket,
       createUploadClient: this.#createUploadClient,
       onCommentPosted: (comment) => this.#emit("calmlens-comment-posted", comment),
-      onSessionChange: (commenter) => this.#emit("calmlens-session-change", commenter),
+      onSessionChange: (author) => this.#emit("calmlens-session-change", author),
       onCountChange: (count) => this.#emit("calmlens-count-change", count),
       onLoadError: (error) => this.#emit("calmlens-load-error", error),
       onSignInRequest: () => this.#emit("calmlens-sign-in-request", undefined),
@@ -197,8 +197,8 @@ declare global {
     "calmlens-comments": CalmLensCommentsElement;
   }
   interface HTMLElementEventMap {
-    "calmlens-comment-posted": CustomEvent<WidgetComment>;
-    "calmlens-session-change": CustomEvent<Commenter | null>;
+    "calmlens-comment-posted": CustomEvent<WidgetPost>;
+    "calmlens-session-change": CustomEvent<WidgetAuthor | null>;
     "calmlens-count-change": CustomEvent<number>;
     "calmlens-load-error": CustomEvent<CommentsApiError>;
     "calmlens-sign-in-request": CustomEvent<undefined>;

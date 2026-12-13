@@ -4,11 +4,11 @@ import com.calmlens.internal.Required;
 import java.util.List;
 
 /**
- * Everything CalmLens holds about an author: their record and profile, and a reader's comments and likes.
+ * Everything CalmLens holds about an author: their record and profile, and a reader's posts and likes.
  */
 public final class AuthorExport extends CalmLensObject {
   @Required private Author author;
-  @Required private List<ExportedComment> comments;
+  @Required private List<ExportedDiscussionPost> posts;
   @Required private List<ExportedLike> likes;
 
   private AuthorExport() {}
@@ -16,9 +16,9 @@ public final class AuthorExport extends CalmLensObject {
   /** @return the author, with their profile */
   public Author getAuthor() { return required(author, "author"); }
 
-  /** @return their comments, oldest first */
-  public List<ExportedComment> getComments() { return required(comments, "comments"); }
+  /** @return their posts, oldest first */
+  public List<ExportedDiscussionPost> getPosts() { return required(posts, "posts"); }
 
-  /** @return the comments they liked */
+  /** @return the posts they liked */
   public List<ExportedLike> getLikes() { return required(likes, "likes"); }
 }

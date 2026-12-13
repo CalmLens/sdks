@@ -37,18 +37,18 @@ export const BUTTON_STYLES = `
   border: 1px solid var(--calmlens-accent); background: var(--calmlens-accent); color: var(--calmlens-accent-text);
   white-space: nowrap; transition: background-color 150ms, border-color 150ms;
 }
-.calmlens-button[data-variant="light"] { border-color: #fff; background: #fff; color: #111; }
+.calmlens-button:where([data-variant="light"]) { border-color: #fff; background: #fff; color: #111; }
 .calmlens-button:where([data-variant="outline"], [data-variant="bare"], [data-variant="icon"]) {
   background: none; color: inherit; border-color: transparent;
 }
-.calmlens-button[data-variant="outline"] {
+.calmlens-button:where([data-variant="outline"]) {
   background: var(--calmlens-outline-background, transparent);
   border-color: var(--calmlens-outline-border, var(--calmlens-border));
   border-radius: var(--calmlens-outline-radius, var(--calmlens-control-radius));
 }
-.calmlens-button[data-variant="bare"] { padding: 4px 8px; min-block-size: 32px; }
-.calmlens-button[data-variant="icon"] { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; }
-.calmlens-button[data-size="small"] { padding: 4px 10px; }
+.calmlens-button:where([data-variant="bare"]) { padding: 4px 8px; min-block-size: 32px; }
+.calmlens-button:where([data-variant="icon"]) { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; }
+.calmlens-button:where([data-size="small"]) { padding: 4px 10px; }
 .calmlens-button:hover:not(:disabled) { filter: brightness(1.08); }
 .calmlens-button[data-variant="light"]:hover:not(:disabled) { filter: brightness(0.92); }
 .calmlens-button:is([data-variant="outline"], [data-variant="bare"], [data-variant="icon"]):hover:not(:disabled) {

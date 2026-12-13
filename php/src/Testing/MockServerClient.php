@@ -15,7 +15,7 @@ use CalmLens\Internal\UploadForm;
 use CalmLens\Internal\UploadMimeTypes;
 use CalmLens\Internal\Values;
 use CalmLens\Model\Asset;
-use CalmLens\Model\CommenterToken;
+use CalmLens\Model\AuthorToken;
 use CalmLens\Model\Event;
 use CalmLens\Model\SignedAssetUrl;
 use CalmLens\Model\UploadToken;
@@ -182,9 +182,9 @@ final class MockServerClient
         'assets.restore', 'assets.rollback', 'assets.listVersions', 'assets.eachVersion', 'assets.batch', 'text.classify', 'cdn.serve', 'cdn.getAssetInfo', 'events.list', 'events.retrieveAsset', 'folders.list', 'folders.each',
         'folders.retrieve', 'folders.create', 'folders.update', 'folders.delete', 'folders.move', 'authors.list',
         'authors.retrieve', 'authors.listSignals', 'authors.update', 'authors.delete', 'authors.export', 'authors.deleteAvatar', 'authors.updateProfile', 'authors.endSessions', 'projects.getPlatformSettings', 'projects.updatePlatformSettings',
-        'projects.createPickerToken', 'projects.importComments', 'domains.list', 'domains.each', 'domains.create', 'domains.retrieve',
-        'domains.update', 'domains.delete', 'commentThreads.list', 'commentThreads.each', 'commentThreads.retrieve',
-        'commentThreads.update', 'comments.list', 'comments.each', 'comments.retrieve', 'comments.update', 'hashLists.list', 'hashLists.each',
+        'projects.createPickerToken', 'projects.importDiscussions', 'domains.list', 'domains.each', 'domains.create', 'domains.retrieve',
+        'domains.update', 'domains.delete', 'threads.list', 'threads.each', 'threads.retrieve',
+        'threads.update', 'posts.list', 'posts.each', 'posts.retrieve', 'posts.update', 'hashLists.list', 'hashLists.each',
         'hashLists.retrieve', 'hashLists.create', 'hashLists.update', 'hashLists.delete', 'hashLists.listEntries', 'hashLists.eachEntry',
         'hashLists.addEntry', 'hashLists.removeEntry', 'policies.list', 'policies.each', 'policies.retrieve', 'policies.create',
         'policies.update', 'policies.reset', 'policies.upgrade', 'policies.setAutomaticUpdates', 'policies.delete',
@@ -230,20 +230,13 @@ final class MockServerClient
     public ?array $platformSettings = null;
     /** @var array<string, array> Custom domains by ID, oldest first, as the API returns them. */
     public array $domains = [];
-    /** @var array<string, array> Comment threads by ID, oldest first: the API's fields but `commentCount`, counted when read. */
-    public array $commentThreads = [];
+    /** @var array<string, array> Discussion threads by ID, oldest first: the API's fields but `postCount`, counted when read. */
+    public array $threads = [];
     /**
-     * @var array<string, array> Comments by ID, oldest first: the API's fields but `author`,
-     *   `replyCount` and `assetId`, with `commenterId`, the source `importId` and `updatedAt`.
+     * @var array<string, array> Discussion posts by ID, oldest first: the API's fields but `author`,
+     *   `replyCount` and `assetId`, with `authorId`, the source `importId` and `updatedAt`.
      */
-    public array $comments = [];
-    /**
-     * @var array<string, array> Readers of hosted Comments by their author ID (`cmtr_…`), oldest
-     *   first: their profile's fields but `externalId` and `publishedComments`, with `id`,
-     *   `subject` (`sso:<your user's ID>`, or `email:<SHA-256 of the email>` for an imported author
-     *   with only an email) and `lastSeenAt`. Each also has an author record.
-     */
-    public array $commenters = [];
+    public array $posts = [];
     /** @var array<string, array> Hash lists by ID, oldest first. */
     public array $hashLists = [];
     /** @var array<string, array> Hash list entries by ID, oldest first. */
@@ -421,7 +414,7 @@ final class MockServerClient
     }
 
     /**
-     * Signs a commenter token like `commenterTokens->sign`, with the same validation, at a fixed
+     * Signs an author token like `authorTokens->sign`, with the same validation, at a fixed
      * clock (`now`, epoch milliseconds), so tests can compare exact tokens.
      *
      * @param array{
@@ -429,9 +422,9 @@ final class MockServerClient
      *     expiresInSeconds?: int,
      * } $options
      */
-    public static function signCommenterToken(#[\SensitiveParameter] string $apiKey, array $options, int $now): CommenterToken
+    public static function signAuthorToken(#[\SensitiveParameter] string $apiKey, array $options, int $now): AuthorToken
     {
-        return \CalmLens\Internal\CommenterTokenSigner::sign($apiKey, $options, $now);
+        return \CalmLens\Internal\AuthorTokenSigner::sign($apiKey, $options, $now);
     }
 
     /**
@@ -1064,9 +1057,9 @@ final class MockServerClient
                 'GET platform-settings' => ['projects.getPlatformSettings'],
                 'PATCH platform-settings' => ['projects.updatePlatformSettings'],
                 'POST picker-tokens' => ['projects.createPickerToken'],
-                'POST comment-imports' => ['projects.importComments'],
-                'GET comment-threads' => ['commentThreads.list', 'commentThreads.each'],
-                'GET comments' => ['comments.list', 'comments.each'],
+                'POST discussion-imports' => ['projects.importDiscussions'],
+                'GET threads' => ['threads.list', 'threads.each'],
+                'GET posts' => ['posts.list', 'posts.each'],
                 'GET domains' => ['domains.list', 'domains.each'],
                 'POST domains' => ['domains.create'],
                 'GET hash-lists' => ['hashLists.list', 'hashLists.each'],
@@ -1115,10 +1108,10 @@ final class MockServerClient
         if ($resource === 'hash-list-entries' && isset($parts[1])) {
             return $method === 'DELETE' && $suffix === '' ? ['hashLists.removeEntry'] : [];
         }
-        if (in_array($resource, ['comment-threads', 'comments'], true) && isset($parts[1]) && count($parts) <= 3) {
+        if (in_array($resource, ['threads', 'posts'], true) && isset($parts[1]) && count($parts) <= 3) {
             $name = match ($resource) {
-                'comment-threads' => ['GET ' => ['commentThreads.retrieve'], 'PATCH ' => ['commentThreads.update']],
-                default => ['GET ' => ['comments.retrieve'], 'PATCH ' => ['comments.update']],
+                'threads' => ['GET ' => ['threads.retrieve'], 'PATCH ' => ['threads.update']],
+                default => ['GET ' => ['posts.retrieve'], 'PATCH ' => ['posts.update']],
             };
             return $name[$method . ' ' . $suffix] ?? [];
         }
@@ -1494,9 +1487,9 @@ final class MockServerClient
                 $route === 'GET platform-settings' => $this->platformSettings(),
                 $route === 'PATCH platform-settings' => $this->updatePlatformSettings($json),
                 $route === 'POST picker-tokens' => $this->createPickerToken($json),
-                $route === 'POST comment-imports' => $this->importComments($this->projectId, $json),
-                $route === 'GET comment-threads' => $this->listCommentThreads($this->projectId, $query),
-                $route === 'GET comments' => $this->listComments($this->projectId, $query),
+                $route === 'POST discussion-imports' => $this->importDiscussions($this->projectId, $json),
+                $route === 'GET threads' => $this->listThreads($this->projectId, $query),
+                $route === 'GET posts' => $this->listPosts($this->projectId, $query),
                 $route === 'GET domains' => $this->listDomains($query),
                 $route === 'POST domains' => $this->createDomain($json),
                 $route === 'GET hash-lists' => $this->page($this->hashLists, $query, $this->projectId . '/hash-lists'),
@@ -1535,11 +1528,11 @@ final class MockServerClient
         if (($parts[0] ?? null) === 'domains' && isset($parts[1]) && !isset($parts[2])) {
             return $this->domainRoute($method, $parts[1], $json);
         }
-        if (($parts[0] ?? null) === 'comment-threads' && isset($parts[1]) && !isset($parts[2])) {
-            return $this->commentThreadRoute($method, $parts[1], $json);
+        if (($parts[0] ?? null) === 'threads' && isset($parts[1]) && !isset($parts[2])) {
+            return $this->threadRoute($method, $parts[1], $json);
         }
-        if (($parts[0] ?? null) === 'comments' && isset($parts[1]) && !isset($parts[2])) {
-            return $this->commentRoute($method, $parts[1], $json);
+        if (($parts[0] ?? null) === 'posts' && isset($parts[1]) && !isset($parts[2])) {
+            return $this->postRoute($method, $parts[1], $json);
         }
         if (($parts[0] ?? null) === 'hash-list-entries' && isset($parts[1]) && !isset($parts[2]) && $method === 'DELETE') {
             if (!isset($this->hashListEntries[$parts[1]])) {
@@ -4107,7 +4100,7 @@ final class MockServerClient
         }
         $this->authors[$authorId] = ['id' => $authorId, 'authorId' => $authorId, 'status' => 'active', 'statusUntil' => null,
             'statusReason' => null, 'statusActor' => null, 'statusChangedAt' => null, 'createdAt' => $seenAt,
-            'lastSeenAt' => $seenAt, 'revision' => 1];
+            'lastSeenAt' => $seenAt, 'revision' => 1, 'subject' => null, 'name' => null, 'email' => null, 'replyEmails' => true];
     }
 
     private function author(string $authorId): array
@@ -4151,61 +4144,51 @@ final class MockServerClient
     }
 
     /**
-     * The profile hosted Comments keeps for a reader, whose author ID is their commenter ID, with
-     * their visible comments counted, or null for an author only uploads name.
+     * The Discussions profile stored on an author who signed in or was imported, or null for an
+     * author only uploads name. The mock imports and moderates no pictures.
      */
     private function profile(string $authorId): ?array
     {
-        $commenter = $this->commenters[$authorId] ?? null;
-        if ($commenter === null) {
+        $author = $this->authors[$authorId] ?? null;
+        if ($author === null || $author['name'] === null) {
             return null;
         }
         $published = 0;
-        foreach ($this->comments as $comment) {
-            if ($comment['commenterId'] === $authorId && self::isVisibleStatus($comment['status'])) {
+        foreach ($this->posts as $post) {
+            if ($post['authorId'] === $authorId && self::isVisibleStatus($post['status'])) {
                 $published++;
             }
         }
-        return ['projectId' => $commenter['projectId'],
-            'externalId' => str_starts_with($commenter['subject'], 'sso:') ? substr($commenter['subject'], 4) : null,
-            // The mock imports and moderates no pictures.
-            'name' => $commenter['name'], 'avatar' => null, 'email' => $commenter['email'],
-            'replyEmails' => $commenter['replyEmails'], 'publishedComments' => $published, 'createdAt' => $commenter['createdAt']];
+        return ['name' => $author['name'], 'avatar' => null, 'email' => $author['email'],
+            'replyEmails' => $author['replyEmails'], 'publishedPosts' => $published, 'createdAt' => $author['createdAt']];
     }
 
     /**
-     * `GET /projects/:projectId/authors/:authorId/export`: the author, and a reader's comments but
-     * deleted ones, oldest first. The mock records no likes.
+     * `GET /projects/:projectId/authors/:authorId/export`: the author, and their discussion posts
+     * other than deleted ones, oldest first. The mock records no likes.
      */
     private function exportAuthor(string $authorId): array
     {
         $author = $this->toAuthor($this->author($authorId));
-        $comments = array_values(array_filter($this->comments, fn (array $comment) => $comment['commenterId'] === $authorId
-            && $comment['status'] !== 'deleted'));
-        usort($comments, fn (array $a, array $b) => [$a['createdAt'], $a['id']] <=> [$b['createdAt'], $b['id']]);
-        return ['author' => $author, 'comments' => array_map(fn (array $comment) => [
-            'id' => $comment['id'],  'threadNamespace' => $this->commentThreads[$comment['threadId']]['namespace'] ?? 'default', 'threadKey' => $this->commentThreads[$comment['threadId']]['key'] ?? '',
-            'threadUrl' => $this->commentThreads[$comment['threadId']]['url'] ?? null, 'parentId' => $comment['parentId'],
-            'body' => $comment['body'], 'attachments' => [], 'status' => $comment['status'], 'createdAt' => $comment['createdAt'],
-            'editedAt' => $comment['editedAt']], $comments), 'likes' => []];
+        $posts = array_values(array_filter($this->posts, fn (array $post) => $post['authorId'] === $authorId
+            && $post['status'] !== 'deleted'));
+        usort($posts, fn (array $a, array $b) => [$a['createdAt'], $a['id']] <=> [$b['createdAt'], $b['id']]);
+        return ['author' => $author, 'posts' => array_map(fn (array $post) => [
+            'id' => $post['id'], 'threadNamespace' => $this->threads[$post['threadId']]['namespace'] ?? 'default', 'threadKey' => $this->threads[$post['threadId']]['key'] ?? '',
+            'threadUrl' => $this->threads[$post['threadId']]['url'] ?? null, 'parentId' => $post['parentId'],
+            'body' => $post['body'], 'attachments' => [], 'status' => $post['status'], 'createdAt' => $post['createdAt'],
+            'editedAt' => $post['editedAt']], $posts), 'likes' => []];
     }
 
     /**
      * `GET /projects/:projectId/authors`: most recently seen first unless `sort` (`lastSeenAt`,
-     * `createdAt`, `strikes` and `id`) says otherwise, filtered by stored `status`.
+     * `createdAt`, `strikes` and `id`) says otherwise, filtered by stored `status` and `email`.
      */
     private function listAuthors(array $query): array
     {
         $status = $query['status'] ?? null;
         if ($status !== null && !in_array($status, self::AUTHOR_STATUSES, true)) {
             self::invalid(ErrorCodes::VALIDATION_INVALID_VALUE, 'status', $status);
-        }
-        $externalId = isset($query['externalId']) ? (string) $query['externalId'] : null;
-        if ($externalId === '') {
-            self::invalid(ErrorCodes::VALIDATION_TOO_SMALL, 'externalId', $externalId);
-        }
-        if ($externalId !== null && strlen(mb_convert_encoding($externalId, 'UTF-16LE', 'UTF-8')) / 2 > 300) {
-            self::invalid(ErrorCodes::VALIDATION_TOO_BIG, 'externalId', $externalId);
         }
         $email = isset($query['email']) ? strtolower(trim((string) $query['email'])) : null;
         if ($email !== null && !preg_match('/^[^\s@]+@[^\s@]+\.[^\s@]+$/D', $email)) {
@@ -4214,33 +4197,16 @@ final class MockServerClient
         if ($email !== null && strlen($email) > 320) {
             self::invalid(ErrorCodes::VALIDATION_TOO_BIG, 'email', $email);
         }
-        unset($query['externalId'], $query['email']);
+        unset($query['email']);
         $authors = array_filter($this->authors, fn (array $author) => ($status === null || $author['status'] === $status)
-            && $this->authorMatches((string) $author['authorId'], $externalId, $email));
+            && ($email === null || $author['email'] === $email));
         $authors = array_map(fn (array $author) => $this->strikes($author) + $author, $authors);
         $rows = $authors;
-        $page = $this->page($rows, $query, Values::json(['authors', $this->projectId, $status ?? '', $externalId ?? '', $email ?? '']),
+        $page = $this->page($rows, $query, Values::json(['authors', $this->projectId, $status ?? '', $email ?? '']),
             [['field' => 'lastSeenAt', 'direction' => 'desc']], ['lastSeenAt', 'createdAt', 'strikes', 'id']);
         $page['items'] = array_map(fn (array $row) => $this->toAuthor($this->authors[$row['authorId']])
             , $page['items']);
         return $page;
-    }
-
-    /**
-     * The list's `externalId` and `email` filters: readers match by their profile (both when both
-     * are given), and with `externalId` alone so does the author your uploads name with it.
-     */
-    private function authorMatches(string $authorId, ?string $externalId, ?string $email): bool
-    {
-        if ($externalId === null && $email === null) {
-            return true;
-        }
-        $profile = $this->profile($authorId);
-        if ($profile !== null && ($externalId === null || $profile['externalId'] === $externalId)
-            && ($email === null || $profile['email'] === $email)) {
-            return true;
-        }
-        return $email === null && $authorId === $externalId;
     }
 
     /**
@@ -4258,11 +4224,11 @@ final class MockServerClient
             self::invalidMember(ErrorCodes::VALIDATION_INVALID_TYPE, '', $json, 'replyEmails');
         }
         $author = $this->author($authorId);
-        if (!isset($this->commenters[$authorId])) {
+        if ($author['name'] === null) {
             self::fail(ErrorCodes::AUTHOR_NOT_FOUND, null, 'Author not found.');
         }
-        $this->commenters[$authorId]['replyEmails'] = $json['replyEmails'];
-        return $this->toAuthor($author);
+        $this->authors[$authorId]['replyEmails'] = $json['replyEmails'];
+        return $this->toAuthor($this->authors[$authorId]);
     }
 
     /** `GET /projects/:projectId/authors/:authorId/signals`. */
@@ -4272,8 +4238,8 @@ final class MockServerClient
     }
 
     /**
-     * GET, PATCH and DELETE /projects/:projectId/authors/:authorId, like the API. Deleting a reader
-     * erases them: their profile goes and their comments become deleted placeholders with no text.
+     * GET, PATCH and DELETE /projects/:projectId/authors/:authorId, like the API. Deleting an author
+     * deletes their record and strikes, and turns their discussion posts into deleted placeholders with no text.
      */
     private function authorRoute(string $method, string $authorId, array $json): ?array
     {
@@ -4285,14 +4251,10 @@ final class MockServerClient
             case 'DELETE':
                 $this->author($authorId);
                 unset($this->authors[$authorId]);
-                if (!isset($this->commenters[$authorId])) {
-                    return null;
-                }
-                unset($this->commenters[$authorId]);
                 $now = ($this->now)();
-                foreach ($this->comments as $id => $comment) {
-                    if ($comment['commenterId'] === $authorId && $comment['status'] !== 'deleted') {
-                        $this->comments[$id] = ['status' => 'deleted', 'body' => '', 'removedBy' => null, 'updatedAt' => $now] + $comment;
+                foreach ($this->posts as $id => $post) {
+                    if ($post['authorId'] === $authorId && $post['status'] !== 'deleted') {
+                        $this->posts[$id] = ['status' => 'deleted', 'body' => '', 'removedBy' => null, 'updatedAt' => $now] + $post;
                     }
                 }
                 return null;
@@ -4360,37 +4322,37 @@ final class MockServerClient
         return $result;
     }
 
-    // Platform settings and comments, like the API's (CommentModel.ts). Comments come only from imports: the
-    // mock has no comments widget. Counts (`commentCount`, `replyCount`, `publishedComments`) are
-    // counted when read; a comment counts when readers can see it (`published` or `limited`).
+    // Platform settings and discussions, like the API's. Posts come only from imports: the mock
+    // has no widget. Counts (`postCount`, `replyCount`, `publishedPosts`) are counted when read; a
+    // post counts when readers can see it (`published` or `limited`).
     // Imports ignore `classify`, keep each line's status and record no likes.
 
     /** The most origins a site has, like the API's. */
     private const SITE_ORIGINS_MAX = 20;
-    /** The longest site origin, page URL, thread title, thread key, source ID, commenter name and comment body the API takes. */
+    /** The longest site origin, page URL, thread title, thread key, source ID, author name and post body the API takes. */
     private const SITE_ORIGIN_MAX_LENGTH = 253;
     private const HTTP_URL_MAX_LENGTH = 2048;
     private const THREAD_TITLE_MAX_LENGTH = 300;
     private const THREAD_KEY_MAX_LENGTH = 256;
     private const IMPORT_ID_MAX_LENGTH = 256;
-    private const COMMENTER_NAME_MAX_LENGTH = 64;
-    private const COMMENT_BODY_MAX_LENGTH = 5000;
-    private const COMMENT_ATTACHMENTS_MAX = 4;
+    private const AUTHOR_NAME_MAX_LENGTH = 64;
+    private const POST_BODY_MAX_LENGTH = 5000;
+    private const POST_ATTACHMENTS_MAX = 4;
     /** The most lines an import takes, like the API's. */
-    private const COMMENT_IMPORT_MAX_LINES = 1000;
-    /** The earliest time an imported comment may have (1990), and how far ahead of the clock it may be, like the API's. */
-    private const COMMENT_IMPORT_EARLIEST_CREATED_AT = 631152000000;
-    private const COMMENT_IMPORT_CLOCK_SKEW_MS = 24 * 60 * 60 * 1000;
-    private const COMMENT_STATUSES = ['published', 'limited', 'pending', 'removed', 'deleted'];
-    private const COMMENT_PREMODERATIONS = ['off', 'new-commenters', 'all'];
-    private const COMMENT_SORTS = ['newest', 'oldest', 'top'];
+    private const DISCUSSION_IMPORT_MAX_LINES = 1000;
+    /** The earliest time an imported post may have (1990), and how far ahead of the clock it may be, like the API's. */
+    private const DISCUSSION_IMPORT_EARLIEST_CREATED_AT = 631152000000;
+    private const DISCUSSION_IMPORT_CLOCK_SKEW_MS = 24 * 60 * 60 * 1000;
+    private const POST_STATUSES = ['published', 'limited', 'pending', 'removed', 'deleted'];
+    private const DISCUSSION_PREMODERATIONS = ['off', 'new-authors', 'all'];
+    private const DISCUSSION_SORTS = ['newest', 'oldest', 'top'];
     /** How a site checks its visitors are people, like the API's. */
     private const HUMAN_CHECK_MODES = ['off', 'invisible', 'always'];
-    private const COMMENT_SETTING_BOOLEANS = ['enabled', 'reactions', 'replyEmails', 'avatarUploads', 'attachments', 'branding'];
+    private const DISCUSSION_SETTING_BOOLEANS = ['enabled', 'reactions', 'replyEmails', 'avatarUploads', 'attachments', 'branding'];
     private const SITE_THEME_COLORS = ['primary', 'surface'];
-    /** A new site's comments settings, like the API's. */
-    private const DEFAULT_COMMENT_SETTINGS = ['enabled' => true, 'signIn' => ['sso' => true, 'email' => true], 'premoderation' => 'off',
-        'newCommenterComments' => 3, 'sort' => 'newest', 'reactions' => true, 'replyEmails' => true, 'avatarUploads' => true,
+    /** A new site's discussions settings, like the API's. */
+    private const DEFAULT_DISCUSSION_SETTINGS = ['enabled' => true, 'signIn' => ['sso' => true, 'email' => true], 'premoderation' => 'off',
+        'newAuthorPosts' => 3, 'sort' => 'newest', 'reactions' => true, 'replyEmails' => true, 'avatarUploads' => true,
         'attachments' => false, 'closeAfterDays' => null, 'branding' => true];
     /** A new site's theme, like the API's. */
     private const DEFAULT_SITE_THEME = ['colorScheme' => 'auto', 'light' => ['primary' => null, 'surface' => null],
@@ -4530,18 +4492,18 @@ final class MockServerClient
     }
 
     /**
-     * Comments settings to change, as the API's schema reads them: every key optional, `signIn` a
+     * Discussion settings to change, as the API's schema reads them: every key optional, `signIn` a
      * whole object of its own. Null when left out.
      */
-    private static function checkCommentSettings(array $body): ?array
+    private static function checkDiscussionSettings(array $body): ?array
     {
-        if (!array_key_exists('comments', $body)) {
+        if (!array_key_exists('discussions', $body)) {
             return null;
         }
-        $path = 'comments';
-        $settings = self::checkObject($body['comments'], $path);
-        self::rejectUnknownKeys($settings, $path, array_keys(self::DEFAULT_COMMENT_SETTINGS));
-        foreach (self::COMMENT_SETTING_BOOLEANS as $key) {
+        $path = 'discussions';
+        $settings = self::checkObject($body['discussions'], $path);
+        self::rejectUnknownKeys($settings, $path, array_keys(self::DEFAULT_DISCUSSION_SETTINGS));
+        foreach (self::DISCUSSION_SETTING_BOOLEANS as $key) {
             if (array_key_exists($key, $settings) && !is_bool($settings[$key])) {
                 self::invalid('validation/invalid-type', "$path.$key", $settings[$key]);
             }
@@ -4556,13 +4518,13 @@ final class MockServerClient
             }
         }
         if (array_key_exists('premoderation', $settings)) {
-            self::checkEnum($settings['premoderation'], "$path.premoderation", self::COMMENT_PREMODERATIONS);
+            self::checkEnum($settings['premoderation'], "$path.premoderation", self::DISCUSSION_PREMODERATIONS);
         }
-        if (array_key_exists('newCommenterComments', $settings)) {
-            self::checkInteger($settings['newCommenterComments'], "$path.newCommenterComments", 1, 50);
+        if (array_key_exists('newAuthorPosts', $settings)) {
+            self::checkInteger($settings['newAuthorPosts'], "$path.newAuthorPosts", 1, 50);
         }
         if (array_key_exists('sort', $settings)) {
-            self::checkEnum($settings['sort'], "$path.sort", self::COMMENT_SORTS);
+            self::checkEnum($settings['sort'], "$path.sort", self::DISCUSSION_SORTS);
         }
         if (($settings['closeAfterDays'] ?? null) !== null) {
             self::checkInteger($settings['closeAfterDays'], "$path.closeAfterDays", 1, 3650);
@@ -4571,7 +4533,7 @@ final class MockServerClient
     }
 
     /** `$settings` over `$base`, `signIn` merged key by key, as the API keeps them. */
-    private static function resolveCommentSettings(?array $settings, array $base = self::DEFAULT_COMMENT_SETTINGS): array
+    private static function resolveDiscussionSettings(?array $settings, array $base = self::DEFAULT_DISCUSSION_SETTINGS): array
     {
         $resolved = array_replace($base, $settings ?? []);
         $resolved['signIn'] = array_replace($base['signIn'], $settings['signIn'] ?? []);
@@ -4648,17 +4610,17 @@ final class MockServerClient
     private static function checkImportLines(mixed $lines, int $now): array
     {
         if (!is_array($lines) || !array_is_list($lines)) {
-            self::refuse('validation/invalid-type', 'comments', $lines);
+            self::refuse('validation/invalid-type', 'posts', $lines);
         }
         if (count($lines) < 1) {
-            self::invalid('validation/too-small', 'comments', $lines);
+            self::invalid('validation/too-small', 'posts', $lines);
         }
-        if (count($lines) > self::COMMENT_IMPORT_MAX_LINES) {
-            self::invalid('validation/too-big', 'comments', $lines);
+        if (count($lines) > self::DISCUSSION_IMPORT_MAX_LINES) {
+            self::invalid('validation/too-big', 'posts', $lines);
         }
         $checked = [];
         foreach ($lines as $index => $value) {
-            $path = "comments.$index";
+            $path = "posts.$index";
             $line = self::checkObject($value, $path);
             self::rejectUnknownKeys($line, $path, ['id', 'parentId', 'thread', 'author', 'body', 'attachments', 'createdAt', 'status']);
             $id = self::checkSourceId(self::member($line, 'id'), "$path.id");
@@ -4668,7 +4630,7 @@ final class MockServerClient
                 if (!is_array($attachments) || !array_is_list($attachments)) {
                     self::invalid('validation/invalid-type', "$path.attachments", $attachments);
                 }
-                if (count($attachments) > self::COMMENT_ATTACHMENTS_MAX) {
+                if (count($attachments) > self::POST_ATTACHMENTS_MAX) {
                     self::invalid('validation/too-big', "$path.attachments", $attachments);
                 }
                 foreach ($attachments as $at => $attachment) {
@@ -4691,7 +4653,7 @@ final class MockServerClient
             $author = self::checkObject(self::member($line, 'author'), "$path.author");
             self::rejectUnknownKeys($author, "$path.author", ['id', 'name', 'email']);
             $authorId = ($author['id'] ?? null) === null ? null : self::checkSourceId($author['id'], "$path.author.id");
-            $name = self::checkString(self::member($author, 'name'), "$path.author.name", 0, self::COMMENTER_NAME_MAX_LENGTH);
+            $name = self::checkString(self::member($author, 'name'), "$path.author.name", 0, self::AUTHOR_NAME_MAX_LENGTH);
             $email = null;
             if (($author['email'] ?? null) !== null) {
                 $email = strtolower(self::checkString($author['email'], "$path.author.email", 0, 320));
@@ -4709,17 +4671,17 @@ final class MockServerClient
             if (!is_string($body)) {
                 self::refuse('validation/invalid-type', "$path.body", $body);
             }
-            if (mb_strlen($body) > self::COMMENT_BODY_MAX_LENGTH) {
+            if (mb_strlen($body) > self::POST_BODY_MAX_LENGTH) {
                 self::invalid('validation/too-big', "$path.body", $body);
             }
             $createdAt = self::member($line, 'createdAt');
             if (!is_int($createdAt)) {
                 self::refuse('validation/invalid-type', "$path.createdAt", $createdAt);
             }
-            if ($createdAt < self::COMMENT_IMPORT_EARLIEST_CREATED_AT) {
+            if ($createdAt < self::DISCUSSION_IMPORT_EARLIEST_CREATED_AT) {
                 self::invalid('validation/too-small', "$path.createdAt", $createdAt);
             }
-            if ($createdAt > $now + self::COMMENT_IMPORT_CLOCK_SKEW_MS) {
+            if ($createdAt > $now + self::DISCUSSION_IMPORT_CLOCK_SKEW_MS) {
                 self::invalid('validation/invalid-value', "$path.createdAt", $createdAt);
             }
             $status = self::checkEnum($line['status'] ?? 'published', "$path.status", ['published', 'removed', 'deleted']);
@@ -4733,20 +4695,20 @@ final class MockServerClient
         return $checked;
     }
 
-    /** Whether readers can see a comment with this status, so it counts. */
+    /** Whether readers can see a post with this status, so it counts. */
     private static function isVisibleStatus(string $status): bool
     {
         return $status === 'published' || $status === 'limited';
     }
 
-    private function commentThread(string $threadId): array
+    private function thread(string $threadId): array
     {
-        return $this->commentThreads[$threadId] ?? self::fail(ErrorCodes::COMMENT_THREAD_NOT_FOUND, null, 'Comment thread not found.');
+        return $this->threads[$threadId] ?? self::fail(ErrorCodes::THREAD_NOT_FOUND, null, 'Thread not found.');
     }
 
-    private function comment(string $commentId): array
+    private function post(string $postId): array
     {
-        return $this->comments[$commentId] ?? self::fail(ErrorCodes::COMMENT_NOT_FOUND, null, 'Comment not found.');
+        return $this->posts[$postId] ?? self::fail(ErrorCodes::POST_NOT_FOUND, null, 'Post not found.');
     }
 
     /**
@@ -4768,7 +4730,7 @@ final class MockServerClient
         if ($this->platformSettings !== null) { return $this->platformSettings; }
         $now = ($this->now)();
         $site = ['projectId' => $this->projectId, 'origins' => [], 'defaultFolderId' => null,
-            'humanCheck' => 'invisible', 'nativeApps' => false, 'comments' => self::resolveCommentSettings(null),
+            'humanCheck' => 'invisible', 'nativeApps' => false, 'discussions' => self::resolveDiscussionSettings(null),
             'theme' => self::DEFAULT_SITE_THEME,
             // The mock makes no avatar or attachment uploader: its readers never have pictures or attachments.
             'avatarUploaderId' => null, 'attachmentUploaderId' => null, 'createdAt' => $now, 'updatedAt' => $now,
@@ -4814,10 +4776,10 @@ final class MockServerClient
 
     private function updatePlatformSettings(array $json): array
     {
-        self::rejectUnknownKeys($json, '', ['origins', 'defaultFolderId', 'comments', 'theme', 'humanCheck', 'nativeApps', 'revision']);
+        self::rejectUnknownKeys($json, '', ['origins', 'defaultFolderId', 'discussions', 'theme', 'humanCheck', 'nativeApps', 'revision']);
         $origins = array_key_exists('origins', $json) ? self::checkSiteOrigins($json['origins']) : null;
         $folderId = $this->defaultFolderId($json);
-        $comments = self::checkCommentSettings($json);
+        $discussions = self::checkDiscussionSettings($json);
         $theme = self::checkSiteTheme($json);
         $humanCheck = self::platformHumanCheck($json);
         $nativeApps = self::platformNativeApps($json);
@@ -4831,7 +4793,7 @@ final class MockServerClient
         $site = ['origins' => $origins ?? $site['origins'],
             'defaultFolderId' => array_key_exists('defaultFolderId', $json) ? $folderId : ($site['defaultFolderId'] ?? null),
             'humanCheck' => $humanCheck ?? $site['humanCheck'], 'nativeApps' => $nativeApps ?? $site['nativeApps'],
-            'comments' => self::resolveCommentSettings($comments, $site['comments']),
+            'discussions' => self::resolveDiscussionSettings($discussions, $site['discussions']),
             'theme' => array_replace($site['theme'], $theme ?? []), 'updatedAt' => ($this->now)(),
             'revision' => $site['revision'] + 1] + $site;
         return $this->platformSettings = $site;
@@ -5025,16 +4987,15 @@ final class MockServerClient
     }
 
     /**
-     * `POST /projects/:projectId/comment-imports`, line by line in order, like the API: a line imported
-     * before is skipped, or with `update` corrected (importedCommentChange); a line with no text is
+     * `POST /projects/:projectId/discussion-imports`, line by line in order, like the API: a line imported
+     * before is skipped, or with `update` corrected; a line with no text is
      * a deleted placeholder; otherwise its thread is found by key (or created), and a reply whose
-     * parent isn't imported in that thread fails with `comment/parent-not-found`. Each source
-     * author is a reader of the project for their ID, as if they had signed in with it, and so an author.
+     * parent isn't imported in that thread fails with `post/parent-not-found`.
      */
-    private function importComments(string $projectId, array $json): array
+    private function importDiscussions(string $projectId, array $json): array
     {
-        self::rejectUnknownKeys($json, '', ['comments', 'classify', 'update']);
-        $lines = self::checkImportLines(self::member($json, 'comments'), ($this->now)());
+        self::rejectUnknownKeys($json, '', ['posts', 'classify', 'update']);
+        $lines = self::checkImportLines(self::member($json, 'posts'), ($this->now)());
         foreach (['classify', 'update'] as $flag) {
             if (array_key_exists($flag, $json) && !is_bool($json[$flag])) {
                 self::invalid('validation/invalid-type', $flag, $json[$flag]);
@@ -5046,9 +5007,9 @@ final class MockServerClient
         foreach ($lines as $line) {
             $first = !isset($seen[$line['id']]);
             $seen[$line['id']] = true;
-            $existing = $this->importedComment($projectId, $line['id']);
+            $existing = $this->importedPost($projectId, $line['id']);
             if ($existing !== null) {
-                if ($update && $first && $this->updateImportedComment($existing, $line)) {
+                if ($update && $first && $this->updateImportedPost($existing, $line)) {
                     $result['updated']++;
                 } else {
                     $result['skipped']++;
@@ -5056,21 +5017,21 @@ final class MockServerClient
                 continue;
             }
             $threadId = $this->importThread($projectId, $line['thread'], $line['createdAt']);
-            $parent = $line['parentId'] === null ? null : $this->importedComment($projectId, $line['parentId']);
+            $parent = $line['parentId'] === null ? null : $this->importedPost($projectId, $line['parentId']);
             if ($line['parentId'] !== null && ($parent['threadId'] ?? null) !== $threadId) {
-                $result['failed'][] = ['id' => $line['id'], 'code' => ErrorCodes::COMMENT_PARENT_NOT_FOUND];
+                $result['failed'][] = ['id' => $line['id'], 'code' => ErrorCodes::POST_PARENT_NOT_FOUND];
                 continue;
             }
-            $commenterId = $this->importCommenter($projectId, $line['author'], $line['createdAt']);
-            $comment = ['id' => ($this->createId)('cmt'), 'projectId' => $projectId, 'threadId' => $threadId, 'parentId' => $parent['id'] ?? null,
-                'depth' => $parent === null ? 0 : $parent['depth'] + 1, 'commenterId' => $commenterId, 'body' => $line['status'] === 'deleted' ? '' : $line['body'],
+            $authorId = $this->importDiscussionAuthor($line['author'], $line['createdAt']);
+            $post = ['id' => ($this->createId)('post'), 'projectId' => $projectId, 'threadId' => $threadId, 'parentId' => $parent['id'] ?? null,
+                'depth' => $parent === null ? 0 : $parent['depth'] + 1, 'authorId' => $authorId, 'body' => $line['status'] === 'deleted' ? '' : $line['body'],
                 'status' => $line['status'], 'removedBy' => $line['status'] === 'removed' ? 'moderator' : null, 'featured' => false,
                 'likes' => 0, 'source' => 'imported', 'importId' => $line['id'], 'createdAt' => $line['createdAt'], 'editedAt' => null,
                 'updatedAt' => ($this->now)()];
-            $this->comments[$comment['id']] = $comment;
-            if (self::isVisibleStatus($comment['status'])) {
-                $last = $this->commentThreads[$threadId]['lastCommentAt'];
-                $this->commentThreads[$threadId]['lastCommentAt'] = max($last ?? 0, $comment['createdAt']);
+            $this->posts[$post['id']] = $post;
+            if (self::isVisibleStatus($post['status'])) {
+                $last = $this->threads[$threadId]['lastPostAt'];
+                $this->threads[$threadId]['lastPostAt'] = max($last ?? 0, $post['createdAt']);
             }
             $result['imported']++;
         }
@@ -5078,35 +5039,34 @@ final class MockServerClient
     }
 
     /**
-     * Corrects a comment imported before from its line again, like importedCommentChange, and says
-     * whether it changed: an import takes a comment down or deletes it but never brings one back,
-     * and a deleted comment stays as it is.
+     * Corrects a post imported before from its line again and says whether it changed: an import
+     * takes a post down or deletes it but never brings one back, and a deleted post stays as it is.
      */
-    private function updateImportedComment(array $comment, array $line): bool
+    private function updateImportedPost(array $post, array $line): bool
     {
-        $current = $comment['status'];
+        $current = $post['status'];
         if ($current === 'deleted') {
             return false;
         }
         $status = in_array($line['status'], ['deleted', 'removed'], true) ? $line['status'] : $current;
         $body = $status === 'deleted' ? '' : $line['body'];
-        if ($status === $current && $body === $comment['body']) {
+        if ($status === $current && $body === $post['body']) {
             return false;
         }
         $removedBy = match ($status) {
-            'removed' => $comment['removedBy'] ?? 'moderator',
+            'removed' => $post['removedBy'] ?? 'moderator',
             'deleted' => null,
-            default => $comment['removedBy'],
+            default => $post['removedBy'],
         };
-        $this->comments[$comment['id']] = ['status' => $status, 'body' => $body, 'removedBy' => $removedBy, 'updatedAt' => ($this->now)()] + $comment;
+        $this->posts[$post['id']] = ['status' => $status, 'body' => $body, 'removedBy' => $removedBy, 'updatedAt' => ($this->now)()] + $post;
         return true;
     }
 
-    private function importedComment(string $projectId, string $importId): ?array
+    private function importedPost(string $projectId, string $importId): ?array
     {
-        foreach ($this->comments as $comment) {
-            if ($comment['projectId'] === $projectId && $comment['importId'] === $importId) {
-                return $comment;
+        foreach ($this->posts as $post) {
+            if ($post['projectId'] === $projectId && $post['importId'] === $importId) {
+                return $post;
             }
         }
         return null;
@@ -5119,68 +5079,78 @@ final class MockServerClient
     private function importThread(string $projectId, array $line, int $createdAt): string
     {
         $id = null;
-        foreach ($this->commentThreads as $candidate) {
+        foreach ($this->threads as $candidate) {
             if ($candidate['projectId'] === $projectId && $candidate['key'] === $line['key'] && $candidate['namespace'] === $line['namespace']) {
                 $id = $candidate['id'];
                 break;
             }
         }
         if ($id === null) {
-            $id = ($this->createId)('cthr');
-            $this->commentThreads[$id] = ['id' => $id, 'projectId' => $this->projectId, 'namespace' => $line['namespace'], 'key' => $line['key'],
+            $id = ($this->createId)('thr');
+            $this->threads[$id] = ['id' => $id, 'projectId' => $this->projectId, 'namespace' => $line['namespace'], 'key' => $line['key'],
                 'url' => null, 'title' => null, 'status' => 'open', 'premoderation' => null, 'createdAt' => $createdAt,
-                'lastCommentAt' => null, 'revision' => 1];
+                'lastPostAt' => null, 'revision' => 1];
         }
         foreach (['url', 'title'] as $field) {
             if (($line[$field] ?? '') !== '') {
-                $this->commentThreads[$id][$field] = $line[$field];
+                $this->threads[$id][$field] = $line[$field];
             }
         }
         return $id;
     }
 
     /**
-     * The ID of the project's commenter for an imported author, by `sso:<author ID>`, or
-     * `email:<lowercase hex SHA-256 of the email>` for an author with no ID: created on first
-     * use (named "Reader" without a name), else their name is replaced, their email
-     * when the line has one, and `lastSeenAt` rises.
+     * Finds or creates the unified `Author` for an imported post's author. SSO users share their
+     * project `authorId`; email-only guests get a generated `athr_` ID keyed by `subject`.
      */
-    private function importCommenter(string $projectId, array $author, int $seenAt): string
+    private function importDiscussionAuthor(array $author, int $seenAt): string
     {
-        $subject = $author['id'] !== null ? 'sso:' . $author['id'] : 'email:' . hash('sha256', (string) $author['email']);
+        $subject = $author['id'] !== null ? 'sso:' . $author['id'] : 'email:' . $author['email'];
         $name = $author['name'] === '' ? 'Reader' : $author['name'];
-        foreach ($this->commenters as $id => $candidate) {
-            if ($candidate['projectId'] === $projectId && $candidate['subject'] === $subject) {
-                $this->commenters[$id] = ['name' => $name,
-                    'email' => ($author['email'] ?? '') !== '' ? $author['email'] : $candidate['email'],
-                    'lastSeenAt' => max($candidate['lastSeenAt'], $seenAt)] + $candidate;
-                return $id;
+        $existingId = null;
+        if ($author['id'] !== null && isset($this->authors[$author['id']])) {
+            $existingId = $author['id'];
+        } elseif ($author['id'] === null) {
+            foreach ($this->authors as $id => $candidate) {
+                if ($candidate['subject'] === $subject) {
+                    $existingId = $id;
+                    break;
+                }
             }
         }
-        $id = ($this->createId)('cmtr');
-        $this->commenters[$id] = ['id' => $id, 'projectId' => $projectId, 'subject' => $subject, 'name' => $name,
-            'email' => $author['email'], 'replyEmails' => true, 'createdAt' => $seenAt, 'lastSeenAt' => $seenAt];
+        if ($existingId !== null) {
+            $candidate = $this->authors[$existingId];
+            $this->authors[$existingId] = [
+                'subject' => $subject,
+                'name' => $name,
+                'email' => ($author['email'] ?? '') !== '' ? $author['email'] : $candidate['email'],
+                'lastSeenAt' => max($candidate['lastSeenAt'], $seenAt),
+            ] + $candidate;
+            return $existingId;
+        }
+        $id = $author['id'] ?? ($this->createId)('athr');
         $this->touchAuthor($id, $seenAt);
+        $this->authors[$id] = ['subject' => $subject, 'name' => $name, 'email' => $author['email']] + $this->authors[$id];
         return $id;
     }
 
     /**
-     * The thread as the API returns it, with its visible comments counted. Its `lastCommentAt` is
+     * The thread as the API returns it, with its visible posts counted. Its `lastPostAt` is
      * stored: an import raises it, and nothing lowers it.
      */
-    private function toCommentThread(array $thread): array
+    private function toThread(array $thread): array
     {
         $count = 0;
-        foreach ($this->comments as $comment) {
-            if ($comment['threadId'] === $thread['id'] && self::isVisibleStatus($comment['status'])) {
+        foreach ($this->posts as $post) {
+            if ($post['threadId'] === $thread['id'] && self::isVisibleStatus($post['status'])) {
                 $count++;
             }
         }
-        return ['commentCount' => $count] + $thread;
+        return ['postCount' => $count] + $thread;
     }
 
-    /** `GET /projects/:projectId/comment-threads`: newest first, by `status` and `key`. */
-    private function listCommentThreads(string $projectId, array $query): array
+    /** `GET /projects/:projectId/threads`: newest first, by `status` and `key`. */
+    private function listThreads(string $projectId, array $query): array
     {
         self::checkCursorQuery($query, ['status', 'key', 'namespace']);
         $status = $query['status'] ?? null;
@@ -5196,21 +5166,21 @@ final class MockServerClient
             self::invalid('validation/too-small', 'key', $key);
         }
         $namespace = isset($query['namespace']) ? self::checkString($query['namespace'], 'namespace', 1, 64) : null;
-        $threads = array_filter($this->commentThreads, fn (array $thread) => $thread['projectId'] === $projectId && ($namespace === null || $thread['namespace'] === $namespace)
+        $threads = array_filter($this->threads, fn (array $thread) => $thread['projectId'] === $projectId && ($namespace === null || $thread['namespace'] === $namespace)
             && ($status === null || $thread['status'] === $status) && ($key === null || $thread['key'] === $key));
-        $page = $this->page($threads, $query, "comment-threads:$projectId:$namespace:" . ($status ?? '') . ':' . ($key ?? ''));
-        $page['items'] = array_map(fn (array $thread) => $this->toCommentThread($thread), $page['items']);
+        $page = $this->page($threads, $query, "threads:$projectId:$namespace:" . ($status ?? '') . ':' . ($key ?? ''));
+        $page['items'] = array_map(fn (array $thread) => $this->toThread($thread), $page['items']);
         return $page;
     }
 
-    /** GET and PATCH /comment-threads/:threadId, like the API. */
-    private function commentThreadRoute(string $method, string $threadId, array $json): array
+    /** GET and PATCH /threads/:threadId, like the API. */
+    private function threadRoute(string $method, string $threadId, array $json): array
     {
         if ($method === 'GET') {
-            return $this->toCommentThread($this->commentThread($threadId));
+            return $this->toThread($this->thread($threadId));
         }
         if ($method !== 'PATCH') {
-            throw new \LogicException("MockServerClient does not emulate $method on a comment thread; enqueue a response for it");
+            throw new \LogicException("MockServerClient does not emulate $method on a thread; enqueue a response for it");
         }
         // Like the API: the strict body first, then the thread; each field given changes.
         self::rejectUnknownKeys($json, '', ['status', 'premoderation', 'title', 'url']);
@@ -5220,7 +5190,7 @@ final class MockServerClient
         }
         if (array_key_exists('premoderation', $json)) {
             $changes['premoderation'] = $json['premoderation'] === null ? null
-                : self::checkEnum($json['premoderation'], 'premoderation', self::COMMENT_PREMODERATIONS);
+                : self::checkEnum($json['premoderation'], 'premoderation', self::DISCUSSION_PREMODERATIONS);
         }
         if (array_key_exists('title', $json)) {
             $changes['title'] = self::checkThreadTitle($json['title'], 'title');
@@ -5228,83 +5198,83 @@ final class MockServerClient
         if (array_key_exists('url', $json)) {
             $changes['url'] = self::checkHttpUrl($json['url'], 'url');
         }
-        $thread = $this->commentThread($threadId);
-        $thread = $this->commentThreads[$threadId] = ['revision' => $thread['revision'] + 1] + $changes + $thread;
-        return $this->toCommentThread($thread);
+        $thread = $this->thread($threadId);
+        $thread = $this->threads[$threadId] = ['revision' => $thread['revision'] + 1] + $changes + $thread;
+        return $this->toThread($thread);
     }
 
-    /** The comment as the API returns it: its author from its commenter, and its visible replies counted. */
-    private function toComment(array $comment): array
+    /** The post as the API returns it: its author and its visible replies counted. */
+    private function toPost(array $post): array
     {
-        $commenter = $this->commenters[$comment['commenterId']] ?? null;
+        $author = $this->authors[$post['authorId']] ?? null;
         $replies = 0;
-        foreach ($this->comments as $reply) {
-            if ($reply['parentId'] === $comment['id'] && self::isVisibleStatus($reply['status'])) {
+        foreach ($this->posts as $reply) {
+            if ($reply['parentId'] === $post['id'] && self::isVisibleStatus($reply['status'])) {
                 $replies++;
             }
         }
-        return ['id' => $comment['id'], 'projectId' => $comment['projectId'], 'threadId' => $comment['threadId'], 'parentId' => $comment['parentId'],
-            'depth' => $comment['depth'], 'author' => ['id' => $comment['commenterId'], 'name' => $commenter['name'] ?? '',
+        return ['id' => $post['id'], 'projectId' => $post['projectId'], 'threadId' => $post['threadId'], 'parentId' => $post['parentId'],
+            'depth' => $post['depth'], 'author' => ['authorId' => $post['authorId'], 'name' => $author['name'] ?? '',
                 'avatarUrl' => null],
-            'body' => $comment['body'], 'attachments' => [], 'status' => $comment['status'],
-            'removedBy' => $comment['removedBy'], 'assetId' => null,
-            'featured' => $comment['featured'], 'likes' => $comment['likes'], 'replyCount' => $replies, 'source' => $comment['source'],
-            'createdAt' => $comment['createdAt'], 'editedAt' => $comment['editedAt']];
+            'body' => $post['body'], 'attachments' => [], 'status' => $post['status'],
+            'removedBy' => $post['removedBy'], 'assetId' => null,
+            'featured' => $post['featured'], 'likes' => $post['likes'], 'replyCount' => $replies, 'source' => $post['source'],
+            'createdAt' => $post['createdAt'], 'editedAt' => $post['editedAt']];
     }
 
-    /** `GET /projects/:projectId/comments`: newest first, in any status, by thread, author or status. */
-    private function listComments(string $projectId, array $query): array
+    /** `GET /projects/:projectId/posts`: newest first, in any status, by thread, author or status. */
+    private function listPosts(string $projectId, array $query): array
     {
         self::checkCursorQuery($query, ['threadId', 'authorId', 'status']);
         $threadId = $query['threadId'] ?? null;
         $authorId = $query['authorId'] ?? null;
         $status = $query['status'] ?? null;
-        if ($threadId !== null && (!is_string($threadId) || !preg_match('/^cthr_[0-9A-Za-z]{20}$/D', $threadId))) {
+        if ($threadId !== null && (!is_string($threadId) || !preg_match('/^thr_[0-9A-Za-z]{20}$/D', $threadId))) {
             self::invalid(ErrorCodes::VALIDATION_INVALID_FORMAT, 'threadId', $threadId);
         }
-        if ($authorId !== null && (!is_string($authorId) || !preg_match('/^cmtr_[0-9A-Za-z]{20}$/D', $authorId))) {
-            self::invalid(ErrorCodes::VALIDATION_INVALID_FORMAT, 'authorId', $authorId);
+        if ($authorId !== null) {
+            self::checkString($authorId, 'authorId', 1, 256);
         }
         if ($status !== null) {
-            self::checkEnum($status, 'status', self::COMMENT_STATUSES);
+            self::checkEnum($status, 'status', self::POST_STATUSES);
         }
-        $comments = array_filter($this->comments, fn (array $comment) => $comment['projectId'] === $projectId
-            && ($threadId === null || $comment['threadId'] === $threadId)
-            && ($authorId === null || $comment['commenterId'] === $authorId)
-            && ($status === null || $comment['status'] === $status));
-        $page = $this->page($comments, $query, "comments:$projectId:" . ($threadId ?? '') . ':' . ($authorId ?? '') . ':' . ($status ?? ''));
-        $page['items'] = array_map(fn (array $comment) => $this->toComment($comment), $page['items']);
+        $posts = array_filter($this->posts, fn (array $post) => $post['projectId'] === $projectId
+            && ($threadId === null || $post['threadId'] === $threadId)
+            && ($authorId === null || $post['authorId'] === $authorId)
+            && ($status === null || $post['status'] === $status));
+        $page = $this->page($posts, $query, "posts:$projectId:" . ($threadId ?? '') . ':' . ($authorId ?? '') . ':' . ($status ?? ''));
+        $page['items'] = array_map(fn (array $post) => $this->toPost($post), $page['items']);
         return $page;
     }
 
     /**
-     * GET and PATCH /comments/:commentId, like the API: `featured` features it; `removed` takes it
-     * down as a moderator, and `published` restores only a comment a moderator took down.
+     * GET and PATCH /posts/:postId, like the API: `featured` features it; `removed` takes it
+     * down as a moderator, and `published` restores only a post a moderator took down.
      */
-    private function commentRoute(string $method, string $commentId, array $json): array
+    private function postRoute(string $method, string $postId, array $json): array
     {
         if ($method === 'GET') {
-            return $this->toComment($this->comment($commentId));
+            return $this->toPost($this->post($postId));
         }
         if ($method !== 'PATCH') {
-            throw new \LogicException("MockServerClient does not emulate $method on a comment; enqueue a response for it");
+            throw new \LogicException("MockServerClient does not emulate $method on a post; enqueue a response for it");
         }
         self::rejectUnknownKeys($json, '', ['featured', 'status']);
         if (array_key_exists('featured', $json) && !is_bool($json['featured'])) {
             self::invalid('validation/invalid-type', 'featured', $json['featured']);
         }
         $status = array_key_exists('status', $json) ? self::checkEnum($json['status'], 'status', ['removed', 'published']) : null;
-        $comment = $this->comment($commentId);
+        $post = $this->post($postId);
         if (array_key_exists('featured', $json)) {
-            $comment['featured'] = $json['featured'];
+            $post['featured'] = $json['featured'];
         }
-        if ($status === 'removed' && $comment['status'] !== 'deleted') {
-            $comment = ['status' => 'removed', 'removedBy' => 'moderator'] + $comment;
-        } elseif ($status === 'published' && $comment['removedBy'] === 'moderator') {
-            $comment = ['status' => 'published', 'removedBy' => null] + $comment;
+        if ($status === 'removed' && $post['status'] !== 'deleted') {
+            $post = ['status' => 'removed', 'removedBy' => 'moderator'] + $post;
+        } elseif ($status === 'published' && $post['removedBy'] === 'moderator') {
+            $post = ['status' => 'published', 'removedBy' => null] + $post;
         }
-        $comment['updatedAt'] = ($this->now)();
-        return $this->toComment($this->comments[$commentId] = $comment);
+        $post['updatedAt'] = ($this->now)();
+        return $this->toPost($this->posts[$postId] = $post);
     }
 
     /** GET, PATCH and DELETE /hash-lists/:id and its entries, like the API. Deleting a list deletes its entries. */

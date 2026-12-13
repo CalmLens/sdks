@@ -7,7 +7,7 @@ package com.calmlens.models;
 public enum AuthorAvatarSource implements ApiEnum {
   /** The reader uploaded it. */
   UPLOAD("upload"),
-  /** Imported from your commenter token's {@code avatarUrl}. */
+  /** Imported from your author token's {@code avatarUrl}. */
   SSO("sso"),
   /** A value this SDK version doesn't know. It can't be sent. */
   UNKNOWN(null);

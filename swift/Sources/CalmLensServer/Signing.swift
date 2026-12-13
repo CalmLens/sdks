@@ -5,7 +5,7 @@ import Foundation
   import FoundationNetworking
 #endif
 
-/// Signing with the API key: signed asset URLs, transforms, upload and commenter tokens.
+/// Signing with the API key: signed asset URLs, transforms, upload and author tokens.
 enum Signing {
   static func hex(_ bytes: some Sequence<UInt8>) -> String { bytes.map { String(format: "%02x", $0) }.joined() }
 
@@ -252,8 +252,8 @@ extension CalmLensServerClient {
     public static let defaultTtlSeconds = 600
   }
 
-  /// Commenter tokens, which sign your users in to CalmLens Comments.
-  public struct CommenterTokens: Sendable {
+  /// Author tokens, which sign your users in to CalmLens Discussions.
+  public struct AuthorTokens: Sendable {
     let client: ClientCore
     public static let defaultTtlSeconds = 600
     public static let maxTtlSeconds = 3600
@@ -299,8 +299,8 @@ extension CalmLensServerClient.UploadTokens {
   }
 }
 
-/// The user a commenter token signs in.
-public struct CommenterUser: Sendable, Hashable {
+/// The user an author token signs in.
+public struct AuthorTokenUser: Sendable, Hashable {
   /// Your ID for the user, 1 to 256 characters.
   public var id: String
   public var name: String
@@ -315,14 +315,14 @@ public struct CommenterUser: Sendable, Hashable {
   }
 }
 
-extension CalmLensServerClient.CommenterTokens {
-  /// Signs a commenter token locally, signing your user in to CalmLens Comments on a site.
+extension CalmLensServerClient.AuthorTokens {
+  /// Signs an author token locally, signing your user in to CalmLens Discussions on a project.
   /// - Parameter expiresInSeconds: 1 to 3600, 600 by default.
-  public func sign(user: CommenterUser, expiresInSeconds: Int = defaultTtlSeconds) throws -> SignedToken {
+  public func sign(user: AuthorTokenUser, expiresInSeconds: Int = defaultTtlSeconds) throws -> SignedToken {
     try Self.sign(apiKey: client.signingKey, projectId: client.projectId, user: user, expiresInSeconds: expiresInSeconds, now: client.clock.epochMilliseconds())
   }
 
-  package static func sign(apiKey: String, projectId: String, user: CommenterUser, expiresInSeconds: Int, now: Int64) throws -> SignedToken {
+  package static func sign(apiKey: String, projectId: String, user: AuthorTokenUser, expiresInSeconds: Int, now: Int64) throws -> SignedToken {
     guard !projectId.isEmpty else { throw CalmLensError.argument("projectId is required") }
     guard !user.id.isEmpty, user.id.utf16.count <= 256 else { throw CalmLensError.argument("user.id must be a string of 1 to 256 characters") }
     guard (1...maxTtlSeconds).contains(expiresInSeconds) else {
@@ -341,7 +341,7 @@ extension CalmLensServerClient.CommenterTokens {
     if let avatar { claims.append(("a", .string(avatar))) }
     if let email { claims.append(("m", .string(email))) }
     return SignedToken(
-      token: Signing.seal(apiKey: apiKey, prefix: "clct_", context: "calmlens-commenter-token:v1:", claims: claims), expiresAt: expiresAt)
+      token: Signing.seal(apiKey: apiKey, prefix: "clat_", context: "calmlens-author-token:v1:", claims: claims), expiresAt: expiresAt)
   }
 }
 

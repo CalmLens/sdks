@@ -217,48 +217,48 @@ func (m *ClassificationProgress) UnmarshalJSON(data []byte) error {
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
 }
 
-func (m *Comment) UnmarshalJSON(data []byte) error {
-	type plain Comment
+func (m *DiscussionPost) UnmarshalJSON(data []byte) error {
+	type plain DiscussionPost
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
 }
 
-func (m *CommentAttachment) UnmarshalJSON(data []byte) error {
-	type plain CommentAttachment
+func (m *PostAttachment) UnmarshalJSON(data []byte) error {
+	type plain PostAttachment
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
 }
 
-func (m *CommentAuthor) UnmarshalJSON(data []byte) error {
-	type plain CommentAuthor
+func (m *PostAuthor) UnmarshalJSON(data []byte) error {
+	type plain PostAuthor
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
 }
 
-func (m *CommentImportFailure) UnmarshalJSON(data []byte) error {
-	type plain CommentImportFailure
+func (m *DiscussionImportFailure) UnmarshalJSON(data []byte) error {
+	type plain DiscussionImportFailure
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
 }
 
-func (m *CommentImportResult) UnmarshalJSON(data []byte) error {
-	type plain CommentImportResult
+func (m *DiscussionImportResult) UnmarshalJSON(data []byte) error {
+	type plain DiscussionImportResult
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
 }
 
-func (m *CommentPage) UnmarshalJSON(data []byte) error {
-	type plain CommentPage
+func (m *DiscussionPostPage) UnmarshalJSON(data []byte) error {
+	type plain DiscussionPostPage
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
 }
 
-func (m *CommentSettings) UnmarshalJSON(data []byte) error {
-	type plain CommentSettings
+func (m *DiscussionSettings) UnmarshalJSON(data []byte) error {
+	type plain DiscussionSettings
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
 }
 
-func (m *CommentSignIn) UnmarshalJSON(data []byte) error {
-	type plain CommentSignIn
+func (m *DiscussionSignIn) UnmarshalJSON(data []byte) error {
+	type plain DiscussionSignIn
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
 }
 
-func (m *ExportedComment) UnmarshalJSON(data []byte) error {
-	type plain ExportedComment
+func (m *ExportedPost) UnmarshalJSON(data []byte) error {
+	type plain ExportedPost
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
 }
 
@@ -277,13 +277,13 @@ func (m *SiteThemePalette) UnmarshalJSON(data []byte) error {
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
 }
 
-func (m *CommentThread) UnmarshalJSON(data []byte) error {
-	type plain CommentThread
+func (m *DiscussionThread) UnmarshalJSON(data []byte) error {
+	type plain DiscussionThread
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
 }
 
-func (m *CommentThreadPage) UnmarshalJSON(data []byte) error {
-	type plain CommentThreadPage
+func (m *DiscussionThreadPage) UnmarshalJSON(data []byte) error {
+	type plain DiscussionThreadPage
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
 }
 
@@ -735,23 +735,23 @@ func (m Checksums) String() string { return showModel(m) }
 
 func (m ClassificationProgress) String() string { return showModel(m) }
 
-func (m Comment) String() string { return showModel(m) }
+func (m DiscussionPost) String() string { return showModel(m) }
 
-func (m CommentAttachment) String() string { return showModel(m) }
+func (m PostAttachment) String() string { return showModel(m) }
 
-func (m CommentAuthor) String() string { return showModel(m) }
+func (m PostAuthor) String() string { return showModel(m) }
 
-func (m CommentImportFailure) String() string { return showModel(m) }
+func (m DiscussionImportFailure) String() string { return showModel(m) }
 
-func (m CommentImportResult) String() string { return showModel(m) }
+func (m DiscussionImportResult) String() string { return showModel(m) }
 
-func (m CommentPage) String() string { return showModel(m) }
+func (m DiscussionPostPage) String() string { return showModel(m) }
 
-func (m CommentSettings) String() string { return showModel(m) }
+func (m DiscussionSettings) String() string { return showModel(m) }
 
-func (m CommentSignIn) String() string { return showModel(m) }
+func (m DiscussionSignIn) String() string { return showModel(m) }
 
-func (m ExportedComment) String() string { return showModel(m) }
+func (m ExportedPost) String() string { return showModel(m) }
 
 func (m ExportedLike) String() string { return showModel(m) }
 
@@ -759,9 +759,9 @@ func (m SiteTheme) String() string { return showModel(m) }
 
 func (m SiteThemePalette) String() string { return showModel(m) }
 
-func (m CommentThread) String() string { return showModel(m) }
+func (m DiscussionThread) String() string { return showModel(m) }
 
-func (m CommentThreadPage) String() string { return showModel(m) }
+func (m DiscussionThreadPage) String() string { return showModel(m) }
 
 func (m CustomDomain) String() string { return showModel(m) }
 

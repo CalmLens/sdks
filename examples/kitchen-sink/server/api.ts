@@ -774,7 +774,7 @@ export const createKitchenSinkApi = (options: KitchenSinkOptions) => {
     });
   });
 
-  // ---- Comments: reader sign-in, commenter tokens and the comments on the project
+  // ---- Comments: reader sign-in, author tokens and the posts on the project
   route("GET", "/api/comment-test-code", async () =>
     // A comment CalmLens always refuses, for showing a refused comment without abuse.
     json({ text: await generateTestTextCode(BLOCKED_SIGNAL, requireTestKey()) }),
@@ -792,26 +792,24 @@ export const createKitchenSinkApi = (options: KitchenSinkOptions) => {
   route("POST", "/api/sign-out", async () =>
     json({ reader: null }, { headers: { "set-cookie": readerCookie("", 0) } }),
   );
-  route("POST", "/api/commenter-token", async (_match, request, calmlens) => {
+  route("POST", "/api/author-token", async (_match, request, calmlens) => {
     // Signed out: no token, so the widget offers its email sign-in instead.
     const reader = readerFrom(request);
     if (!reader) return json({ token: null });
     await resolveSetup(calmlens);
-    const { token } = await calmlens.commenterTokens.sign({
+    const { token } = await calmlens.authorTokens.sign({
       user: { id: reader.id, name: reader.name, email: reader.email },
     });
     return json({ token });
   });
   route("GET", "/api/comments", async (_match, _request, calmlens) => {
     await resolveSetup(calmlens);
-    const page = await calmlens.comments.list({ pageSize: 25 });
+    const page = await calmlens.posts.list({ pageSize: 25 });
     return json({ items: page.items });
   });
   route("PATCH", "/api/comments/:commentId", async (match, request, calmlens) => {
     const change = await body<{ status?: "published" | "removed"; featured?: boolean }>(request);
-    return json(
-      await calmlens.comments.update({ commentId: param(match, "commentId"), ...change }),
-    );
+    return json(await calmlens.posts.update({ postId: param(match, "commentId"), ...change }));
   });
 
   // ---- Authors: status, strikes, bans and signals

@@ -19,7 +19,7 @@ final class AuthorAvatar extends CalmLensObject
 {
     /** The reader uploaded it. */
     public const SOURCE_UPLOAD = 'upload';
-    /** Imported from your commenter token's `avatarUrl`. */
+    /** Imported from your author token's `avatarUrl`. */
     public const SOURCE_SSO = 'sso';
     /** Still being checked. */
     public const STATUS_PENDING = 'pending';

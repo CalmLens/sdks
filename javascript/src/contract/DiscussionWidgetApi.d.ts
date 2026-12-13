@@ -1,0 +1,96 @@
+import "./Author-BklSaT6d.js";
+import { w as WidgetPost } from "./Discussions-BO4o3fXO.js";
+/** The header the email sign-in's Turnstile token travels in. */
+export declare const DISCUSSION_WIDGET_TURNSTILE_HEADER = "x-turnstile-token";
+export declare const discussionWidgetPaths: (projectId: string) => {
+  /**
+   * GET `?thread=<key>&sort=<newest|oldest|top>&cursor=` → `WidgetPostPage`: the thread's
+   * top-level posts with their first replies; `&parentId=<post>` lists one post's replies
+   * instead. A thread nobody has posted on yet answers with no posts and `threadId: null`.
+   * Counts as a thread load. With a session, the author's own pending posts are included.
+   *
+   * POST `PostWidgetPostBody` (session) → `WidgetPost` (201): creates the thread on its first
+   * post. The post comes back with its status: `published`, `limited`, `pending`, or
+   * `removed` when moderation refused it. With `bundleId` (from `postAttachments`), its text
+   * joins that bundle's attachments and it stays `pending` until the bundle's decision.
+   */
+  posts: string;
+  /**
+   * POST (session) → `{ bundleId, uploaderId, tokens, expiresAt }`: starts a post's
+   * attachments: an open bundle and one upload token for each attachment (up to 4) through the
+   * project's attachment uploader, each upload with the bundle as its `parentId`. Refused with
+   * `post-attachments/disabled` when the project doesn't take attachments.
+   */
+  postAttachments: string;
+  /** PATCH `{ body }` (own, session) → `WidgetPost`; DELETE (own, session) → `{}`. */
+  post: (postId: string) => string;
+  /** PUT (session) → `{ likes, liked }`; DELETE (session) → `{ likes, liked }`. */
+  like: (postId: string) => string;
+  /** POST `{ reason? }` (session) → `{}`: asks a moderator to look at the post. */
+  report: (postId: string) => string;
+  /** GET `?thread=<key>&thread=<key>…` (up to 50) → `{ counts: Record<key, number> }`. */
+  counts: string;
+  /** GET `?thread=<key>`, upgraded to a WebSocket: sends `DiscussionLiveMessage`s. */
+  live: string;
+  /**
+   * POST with a Turnstile token for `discussion-post` in the `x-turnstile-token` header (session)
+   * → `HumanPass`. A project with a human check answers a post POST without a valid pass in the
+   * `x-calmlens-human-pass` header with `human-check/required`.
+   */
+  humanCheck: string;
+  /** POST `{ token }` → `AuthorSession`: signs in with an author token the project's server signed. */
+  ssoSession: string;
+  /** POST `{ email }` with a Turnstile token header → `{}`: emails a six-digit code. */
+  emailCode: string;
+  /** POST `{ email, code, name? }` → `AuthorSession`. */
+  emailSession: string;
+  /**
+   * DELETE (session) → 204: signs the author out, ending every session they hold. Your server
+   * can do the same with the `endSessions` request on the author.
+   */
+  currentSession: string;
+  /**
+   * GET (session) → `WidgetAuthor`; PATCH `{ name?, replyEmails? }` → `WidgetAuthor`;
+   * DELETE → `{}`: erases the author's profile and record (their posts become deleted placeholders)
+   * and ends their sessions.
+   */
+  me: string;
+  /**
+   * POST `{ token }` (session) → `WidgetAuthor`: refreshes the signed-in author's name and
+   * picture from a newer sign-in token for the same user, keeping the session. Refused with
+   * `author/token-invalid` for another user's token.
+   */
+  ssoProfile: string;
+  /** GET (session) → `WidgetAuthorExport`. */
+  meExport: string;
+  /**
+   * PUT `{ assetId }` (session) → `WidgetAuthor`: makes a picture the author uploaded through the
+   * project's avatar uploader, with a token from `avatarUploadToken`, their picture; the one it
+   * replaces is deleted. DELETE (session) → `WidgetAuthor`: removes their picture.
+   */
+  avatar: string;
+  /**
+   * POST (session) → `{ token, uploaderId, expiresAt }`: an upload token for one picture through
+   * the project's avatar uploader, refused with `author-avatar/uploads-disabled` when the project
+   * doesn't let authors upload one.
+   */
+  avatarUploadToken: string;
+};
+/**
+ * What the live connection sends: a post that appeared or changed, the thread's count, or the
+ * thread's status when it's closed or reopened.
+ */
+type DiscussionLiveMessage = {
+  type: "post";
+  post: WidgetPost;
+} | {
+  type: "removed";
+  postId: string;
+} | {
+  type: "count";
+  postCount: number;
+} | {
+  type: "thread";
+  status: "open" | "closed";
+};
+export type { DiscussionLiveMessage };

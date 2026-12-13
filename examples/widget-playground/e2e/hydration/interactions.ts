@@ -39,9 +39,15 @@ export async function captureStates(page: Page, shots: Map<string, Buffer>) {
   await read("CommentsFeatured", "Featured");
   const media = root("CommentsAttachments");
   await frame(media);
-  await media
-    .getByRole("img", { name: "Picture" })
-    .evaluate((e) => (e as HTMLImageElement).decode());
+  const picture = media.getByRole("img", { name: "Picture" });
+  await expect
+    .poll(() =>
+      picture.evaluate(
+        (e) => (e as HTMLImageElement).complete && (e as HTMLImageElement).naturalWidth > 0,
+      ),
+    )
+    .toBe(true);
+  await picture.evaluate((e) => (e as HTMLImageElement).decode());
   // Wait for the video metadata as well as the adjacent image to settle before capturing the row.
   const clip = media.locator("video");
   await expect
@@ -191,7 +197,6 @@ export async function captureStates(page: Page, shots: Map<string, Buffer>) {
   await button(pdf, "Zoom in").click();
   await show("DocumentPages", "DocumentZoom", pdf.getByText("Second page"));
   await read("AssetError", "Unavailable");
-  await captureMedia(page, shots, false);
   const video = root("CalmLensVideo").locator("video");
   await frame(root("CalmLensVideo"));
   await video.evaluate(async (node) => {

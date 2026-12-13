@@ -122,8 +122,8 @@ describe("public widget content", () => {
       live: false,
       token,
       initialPage: {
-        thread: { commentCount: 1 },
-        comments: [
+        thread: { postCount: 1 },
+        posts: [
           { id: "1", author: { name: "Ada" }, status: "published", body: text },
           { id: "2", author: { name: "Ben" }, status: "pending", body: "unpublished" },
         ],
@@ -181,7 +181,7 @@ describe("public widget content", () => {
       ...fixtures[name],
       fetch: async (url: string) => {
         if (url.endsWith("/sessions/sso")) return Response.json(session());
-        return Response.json(page([comment("1", { body: text })], null, [{ commentCount: 1 }]));
+        return Response.json(page([comment("1", { body: text })], null, [{ postCount: 1 }]));
       },
     };
   }

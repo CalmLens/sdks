@@ -1,5 +1,5 @@
-// The human check: a Cloudflare Turnstile challenge for the email sign-in (`comment-sign-in`) or, when
-// the site checks visitors, before posting (`comment-post`). It runs in a CalmLens CDN page
+// The human check: a Cloudflare Turnstile challenge for the email sign-in (`discussion-sign-in`) or, when
+// the site checks visitors, before posting (`discussion-post`). It runs in a CalmLens CDN page
 // (`<cdnBaseUrl>/embed/human-check`) shown in an iframe, so CalmLens's own Turnstile key works on any
 // site. The page sends each token to this page's origin by `postMessage`; the widget accepts only
 // messages from the CDN's origin and its own frame. The frame takes no space unless Cloudflare
@@ -163,7 +163,8 @@ export const renderHumanCheck = (options: {
     reset: () => {
       current = undefined;
       failed = false;
-      frame.contentWindow?.postMessage({ calmlensHumanCheck: 1, type: "reset" }, cdnOrigin);
+      if (ready)
+        frame.contentWindow?.postMessage({ calmlensHumanCheck: 1, type: "reset" }, cdnOrigin);
     },
     remove: () => {
       removeEventListener("message", onMessage);

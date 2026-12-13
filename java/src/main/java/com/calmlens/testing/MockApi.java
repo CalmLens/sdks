@@ -303,10 +303,10 @@ final class MockApi {
       "folders.list", "folders.iterate", "folders.retrieve", "folders.create", "folders.update", "folders.delete", "folders.move",
       "authors.list", "authors.retrieve", "authors.listSignals", "authors.update", "authors.delete", "authors.export",
       "authors.deleteAvatar", "authors.updateProfile", "authors.endSessions",
-      "projects.getPlatformSettings", "projects.updatePlatformSettings", "projects.createPickerToken", "projects.importComments",
+      "projects.getPlatformSettings", "projects.updatePlatformSettings", "projects.createPickerToken", "projects.importDiscussions",
       "domains.list", "domains.iterate", "domains.create", "domains.retrieve", "domains.update", "domains.delete",
-      "commentThreads.list", "commentThreads.iterate", "commentThreads.retrieve", "commentThreads.update",
-      "comments.list", "comments.iterate", "comments.retrieve", "comments.update",
+      "threads.list", "threads.iterate", "threads.retrieve", "threads.update",
+      "posts.list", "posts.iterate", "posts.retrieve", "posts.update",
       "hashLists.list", "hashLists.iterate", "hashLists.retrieve", "hashLists.create", "hashLists.update", "hashLists.delete",
       "hashLists.listEntries", "hashLists.iterateEntries", "hashLists.addEntry", "hashLists.removeEntry",
       "policies.list", "policies.iterate", "policies.retrieve", "policies.create", "policies.update", "policies.reset",
@@ -397,9 +397,9 @@ final class MockApi {
         case "GET platform-settings" -> Set.of("projects.getPlatformSettings");
         case "PATCH platform-settings" -> Set.of("projects.updatePlatformSettings");
         case "POST picker-tokens" -> Set.of("projects.createPickerToken");
-        case "POST comment-imports" -> Set.of("projects.importComments");
-        case "GET comment-threads" -> Set.of("commentThreads.list", "commentThreads.iterate");
-        case "GET comments" -> Set.of("comments.list", "comments.iterate");
+        case "POST discussion-imports" -> Set.of("projects.importDiscussions");
+        case "GET threads" -> Set.of("threads.list", "threads.iterate");
+        case "GET posts" -> Set.of("posts.list", "posts.iterate");
         case "GET domains" -> Set.of("domains.list", "domains.iterate");
         case "POST domains" -> Set.of("domains.create");
         case "GET hash-lists" -> Set.of("hashLists.list", "hashLists.iterate");
@@ -462,10 +462,10 @@ final class MockApi {
       case "domains GET " -> Set.of("domains.retrieve");
       case "domains PATCH " -> Set.of("domains.update");
       case "domains DELETE " -> Set.of("domains.delete");
-      case "comment-threads GET " -> Set.of("commentThreads.retrieve");
-      case "comment-threads PATCH " -> Set.of("commentThreads.update");
-      case "comments GET " -> Set.of("comments.retrieve");
-      case "comments PATCH " -> Set.of("comments.update");
+      case "threads GET " -> Set.of("threads.retrieve");
+      case "threads PATCH " -> Set.of("threads.update");
+      case "posts GET " -> Set.of("posts.retrieve");
+      case "posts PATCH " -> Set.of("posts.update");
       default -> Set.of();
     };
   }
@@ -809,9 +809,9 @@ final class MockApi {
         case "GET platform-settings": return platformSettings();
         case "PATCH platform-settings": return updatePlatformSettings(body, now);
         case "POST picker-tokens": return createPickerToken(body, now);
-        case "POST comment-imports": return importComments(body, now);
-        case "GET comment-threads": return listCommentThreads(q);
-        case "GET comments": return listComments(q);
+        case "POST discussion-imports": return importDiscussions(body, now);
+        case "GET threads": return listThreads(q);
+        case "GET posts": return listPosts(q);
         case "GET domains": return listDomains(q);
         case "POST domains": return createDomain(body, now);
         case "GET hash-lists": return page(projectHashLists(), q, Json.write(new JsonPrimitive(projectId + "/hash-lists")), null);
@@ -873,7 +873,7 @@ final class MockApi {
       if (parts.get(0).equals("folders")) return folderRoute(method, parts.get(1), suffix, body, now);
       if (parts.get(0).equals("hash-lists")) return hashListRoute(method, parts.get(1), suffix, q, body, now);
       if (parts.get(0).equals("domains") && parts.size() == 2) return domainRoute(method, parts.get(1), body, now);
-      if (List.of("comment-threads", "comments").contains(parts.get(0))) return commentRoute(parts.get(0), method, parts.get(1), suffix, body, now);
+      if (List.of("threads", "posts").contains(parts.get(0))) return discussionRoute(parts.get(0), method, parts.get(1), suffix, body, now);
       if (parts.get(0).equals("policies")) return policyRoute(method, parts.get(1), suffix, body, now);
       if (parts.get(0).equals("lenses") && parts.size() == 2) return lensRoute(method, parts.get(1), body);
       if (parts.get(0).equals("uploaders") && parts.size() == 2 && method.equals("DELETE")) return deleteUploader(parts.get(1));
@@ -3878,9 +3878,10 @@ final class MockApi {
     author.addProperty("id", authorId);
     author.addProperty("authorId", authorId);
     author.addProperty("status", "active");
-    for (String unset : List.of("statusUntil", "statusReason", "statusActor", "statusChangedAt", "lastStrikeAt"))
+    for (String unset : List.of("statusUntil", "statusReason", "statusActor", "statusChangedAt", "lastStrikeAt", "subject", "name", "email"))
       author.add(unset, JsonNull.INSTANCE);
     author.addProperty("strikes", 0);
+    author.addProperty("replyEmails", true);
     author.addProperty("createdAt", seenAt);
     author.addProperty("lastSeenAt", seenAt);
     author.addProperty("revision", 1);
@@ -3931,96 +3932,92 @@ final class MockApi {
     view.add("firstSeenAt", author.get("createdAt"));
     view.add("lastSeenAt", author.get("lastSeenAt"));
     view.add("revision", author.get("revision"));
-    view.add("profile", profileOf(str(author, "authorId")));
+    view.add("profile", profileOf(author));
     return view;
   }
 
   /**
-   * The profile hosted Comments keeps for a reader, whose author ID is their commenter ID, or
-   * JSON null for an author only uploads name.
+   * The profile hosted Discussions keeps for a reader, or JSON null for an author only uploads name.
    */
-  private JsonElement profileOf(String authorId) {
-    JsonObject commenter = storage.commenters.get(authorId);
-    if (commenter == null || !projectId.equals(str(commenter, "projectId"))) return JsonNull.INSTANCE;
-    long published = storage.comments.values().stream()
-        .filter(comment -> authorId.equals(str(comment, "commenterId")) && isVisibleStatus(str(comment, "status"))).count();
-    String subject = str(commenter, "subject");
+  private JsonElement profileOf(JsonObject author) {
+    JsonElement name = author.get("name");
+    if (name == null || name.isJsonNull()) return JsonNull.INSTANCE;
+    String authorId = str(author, "authorId");
+    long published = storage.posts.values().stream()
+        .filter(post -> projectId.equals(str(post, "projectId")) && authorId.equals(str(post, "authorId")) && isVisibleStatus(str(post, "status")))
+        .count();
     JsonObject profile = new JsonObject();
-    profile.add("projectId", commenter.get("projectId"));
-    profile.add("externalId", subject.startsWith("sso:") ? new JsonPrimitive(subject.substring(4)) : JsonNull.INSTANCE);
-    profile.add("name", commenter.get("name"));
+    profile.add("name", name);
     // The mock imports and moderates no pictures.
     profile.add("avatar", JsonNull.INSTANCE);
-    for (String key : List.of("email", "replyEmails")) profile.add(key, commenter.get(key));
-    profile.addProperty("publishedComments", published);
-    profile.add("createdAt", commenter.get("createdAt"));
+    for (String key : List.of("email", "replyEmails")) profile.add(key, author.get(key));
+    profile.addProperty("publishedPosts", published);
+    profile.add("createdAt", author.get("createdAt"));
     return profile;
   }
 
   /**
-   * GET /projects/:projectId/authors/:authorId/export: the author, and a reader's comments other
+   * GET /projects/:projectId/authors/:authorId/export: the author, and a reader's posts other
    * than deleted ones, oldest first. The mock records no likes.
    */
   private JsonObject exportAuthor(String authorId) throws Failure {
     JsonObject author = toAuthor(author(authorId), true);
-    JsonArray comments = new JsonArray();
-    storage.comments.values().stream()
-        .filter(comment -> authorId.equals(str(comment, "commenterId")) && !"deleted".equals(str(comment, "status")))
-        .sorted(Comparator.<JsonObject>comparingLong(comment -> comment.get("createdAt").getAsLong()).thenComparing(comment -> str(comment, "id")))
-        .forEach(comment -> {
-          JsonObject thread = storage.commentThreads.get(str(comment, "threadId"));
+    JsonArray posts = new JsonArray();
+    storage.posts.values().stream()
+        .filter(post -> projectId.equals(str(post, "projectId")) && authorId.equals(str(post, "authorId")) && !"deleted".equals(str(post, "status")))
+        .sorted(Comparator.<JsonObject>comparingLong(post -> post.get("createdAt").getAsLong()).thenComparing(post -> str(post, "id")))
+        .forEach(post -> {
+          JsonObject thread = storage.threads.get(str(post, "threadId"));
           JsonObject item = new JsonObject();
-          item.add("id", comment.get("id"));
+          item.add("id", post.get("id"));
           item.addProperty("threadKey", thread == null ? "" : str(thread, "key"));
           item.addProperty("threadNamespace", thread == null ? "default" : str(thread, "namespace"));
           item.add("threadUrl", thread == null ? JsonNull.INSTANCE : thread.get("url"));
-          item.add("parentId", comment.get("parentId"));
-          item.add("body", comment.get("body"));
+          item.add("parentId", post.get("parentId"));
+          item.add("body", post.get("body"));
           item.add("attachments", new JsonArray());
-          for (String key : List.of("status", "createdAt", "editedAt")) item.add(key, comment.get(key));
-          comments.add(item);
+          for (String key : List.of("status", "createdAt", "editedAt")) item.add(key, post.get(key));
+          posts.add(item);
         });
     JsonObject export = new JsonObject();
     export.add("author", author);
-    export.add("comments", comments);
+    export.add("posts", posts);
     export.add("likes", new JsonArray());
     return export;
   }
 
   /**
    * DELETE /projects/:projectId/authors/:authorId: the author goes, and a reader is erased with
-   * them: their profile goes and their comments become deleted placeholders with no text.
+   * them: their profile goes and their posts become deleted placeholders with no text.
    */
   private void deleteAuthor(String authorId, long now) throws Failure {
-    author(authorId);
+    JsonObject found = author(authorId);
+    boolean hasProfile = found.get("name") != null && !found.get("name").isJsonNull();
     projectAuthors().remove(authorId);
-    if (storage.commenters.remove(authorId) == null) return;
-    for (JsonObject comment : storage.comments.values()) {
-      if (!authorId.equals(str(comment, "commenterId")) || "deleted".equals(str(comment, "status"))) continue;
-      comment.addProperty("status", "deleted");
-      comment.addProperty("body", "");
-      comment.add("removedBy", JsonNull.INSTANCE);
-      comment.addProperty("updatedAt", now);
+    if (!hasProfile) return;
+    for (JsonObject post : storage.posts.values()) {
+      if (!projectId.equals(str(post, "projectId")) || !authorId.equals(str(post, "authorId")) || "deleted".equals(str(post, "status"))) continue;
+      post.addProperty("status", "deleted");
+      post.addProperty("body", "");
+      post.add("removedBy", JsonNull.INSTANCE);
+      post.addProperty("updatedAt", now);
     }
   }
 
   /**
    * GET /projects/:projectId/authors: most recently seen first unless {@code sort} says otherwise,
-   * filtered by stored status.
+   * filtered by stored status and email.
    */
   private JsonObject listAuthors(JsonObject q) throws Failure {
     String status = str(q, "status");
     if (status != null && !AUTHOR_STATUSES.contains(status)) throw Failure.validation(ErrorCodes.VALIDATION_INVALID_VALUE, "status", q.get("status"));
-    String externalId = str(q, "externalId");
-    if (externalId != null && externalId.isEmpty()) throw Failure.validation(ErrorCodes.VALIDATION_TOO_SMALL, "externalId", q.get("externalId"));
-    if (externalId != null && externalId.length() > 300) throw Failure.validation(ErrorCodes.VALIDATION_TOO_BIG, "externalId", q.get("externalId"));
     String email = str(q, "email") == null ? null : str(q, "email").strip().toLowerCase(java.util.Locale.ROOT);
     if (email != null && !EMAIL.matcher(email).matches()) throw Failure.validation(ErrorCodes.VALIDATION_INVALID_FORMAT, "email", new JsonPrimitive(email));
     if (email != null && email.length() > 320) throw Failure.validation(ErrorCodes.VALIDATION_TOO_BIG, "email", new JsonPrimitive(email));
-    String filters = ":" + Objects.requireNonNullElse(externalId, "") + ":" + Objects.requireNonNullElse(email, "");
+    String filters = ":" + Objects.requireNonNullElse(email, "");
     countStrikes();
     List<JsonObject> items = projectAuthors().values().stream()
-        .filter(a -> (status == null || status.equals(str(a, "status"))) && authorMatches(str(a, "authorId"), externalId, email))
+        .filter(a -> (status == null || status.equals(str(a, "status"))) && authorMatches(a, email))
         .collect(Collectors.toList());
     JsonObject page = page(items, q, Json.write(new JsonPrimitive("authors:" + projectId + ":" + Objects.requireNonNullElse(status, "") + filters)),
         clause("lastSeenAt", "desc"), List.of("lastSeenAt", "createdAt", "strikes", "id"));
@@ -4031,16 +4028,11 @@ final class MockApi {
   }
 
   /**
-   * The list's {@code externalId} and {@code email} filters: readers match by their profile (both
-   * when both are given), and with {@code externalId} alone so does the author your uploads name
-   * with it.
+   * The list's {@code email} filter: readers match by their profile email.
    */
-  private boolean authorMatches(String authorId, String externalId, String email) {
-    if (externalId == null && email == null) return true;
-    if (profileOf(authorId) instanceof JsonObject profile
-        && (externalId == null || externalId.equals(str(profile, "externalId")))
-        && (email == null || email.equals(str(profile, "email")))) return true;
-    return email == null && authorId.equals(externalId);
+  private boolean authorMatches(JsonObject author, String email) {
+    if (email == null) return true;
+    return profileOf(author) instanceof JsonObject profile && email.equals(str(profile, "email"));
   }
 
   /**
@@ -4053,9 +4045,8 @@ final class MockApi {
     if (!(replyEmails instanceof JsonPrimitive value && value.isBoolean()))
       throw Failure.validation("validation/invalid-type", "replyEmails", replyEmails);
     JsonObject author = author(authorId);
-    JsonObject commenter = storage.commenters.get(authorId);
-    if (commenter == null) throw new Failure(ErrorCodes.AUTHOR_NOT_FOUND, "Author not found");
-    commenter.add("replyEmails", replyEmails);
+    if (author.get("name") == null || author.get("name").isJsonNull()) throw new Failure(ErrorCodes.AUTHOR_NOT_FOUND, "Author not found");
+    author.add("replyEmails", replyEmails);
     return toAuthor(author, true);
   }
 
@@ -4223,42 +4214,42 @@ final class MockApi {
     }
   }
 
-  // ------------------------------------------------------------------ Platform settings and comments
-  // Platform settings, threads, comments and commenters live in memory, as the API keeps them in
-  // CommentModel.ts. Comments come only from imports: the mock has no comments widget. Counts
-  // (commentCount, replyCount, publishedComments) are counted when read; a comment counts when
+  // ------------------------------------------------------------------ Platform settings and discussions
+  // Platform settings, threads, posts and author profiles live in memory, as the API keeps them in
+  // DiscussionModel.ts. Posts come only from imports: the mock has no comments widget. Counts
+  // (postCount, replyCount, publishedPosts) are counted when read; a post counts when
   // readers can see it (published or limited). Imports ignore classify, keep each line's status
   // and record no likes.
 
   /** Maximum allowed origins per project. */
   private static final int PROJECT_ORIGINS_MAX = 20;
-  /** The most lines an import takes (COMMENT_IMPORT_MAX_LINES) and attachments a comment may carry (COMMENT_ATTACHMENTS_MAX). */
-  private static final int COMMENT_IMPORT_MAX_LINES = 1_000, COMMENT_ATTACHMENTS_MAX = 4;
-  /** The earliest time an imported comment may have, 1990 (COMMENT_IMPORT_EARLIEST_CREATED_AT), and how far ahead of the clock it may be (COMMENT_IMPORT_CLOCK_SKEW_MS). */
-  private static final long COMMENT_IMPORT_EARLIEST_CREATED_AT = 631_152_000_000L, COMMENT_IMPORT_CLOCK_SKEW_MS = 24L * 60 * 60 * 1000;
-  /** The longest project origin, page URL, thread title, thread key, source ID, commenter name and comment body the API takes (ProjectPlatformSettings.ts, Comments.ts). */
+  /** The most lines an import takes (DISCUSSION_IMPORT_MAX_LINES) and attachments a post may carry (POST_ATTACHMENTS_MAX). */
+  private static final int DISCUSSION_IMPORT_MAX_LINES = 1_000, POST_ATTACHMENTS_MAX = 4;
+  /** The earliest time an imported post may have, 1990 (DISCUSSION_IMPORT_EARLIEST_CREATED_AT), and how far ahead of the clock it may be (DISCUSSION_IMPORT_CLOCK_SKEW_MS). */
+  private static final long DISCUSSION_IMPORT_EARLIEST_CREATED_AT = 631_152_000_000L, DISCUSSION_IMPORT_CLOCK_SKEW_MS = 24L * 60 * 60 * 1000;
+  /** The longest project origin, page URL, thread title, thread key, source ID, author name and post body the API takes (ProjectPlatformSettings.ts, Discussions.ts). */
   private static final int PROJECT_ORIGIN_MAX_LENGTH = 253, HTTP_URL_MAX_LENGTH = 2048, THREAD_TITLE_MAX_LENGTH = 300,
-      THREAD_KEY_MAX_LENGTH = 256, IMPORT_ID_MAX_LENGTH = 256, COMMENTER_NAME_MAX_LENGTH = 64, COMMENT_BODY_MAX_LENGTH = 5_000;
+      THREAD_KEY_MAX_LENGTH = 256, IMPORT_ID_MAX_LENGTH = 256, AUTHOR_NAME_MAX_LENGTH = 64, POST_BODY_MAX_LENGTH = 5_000;
   private static final Pattern PROJECT_ORIGIN = Pattern.compile("https?://(?:[a-z0-9.-]+(?::\\d{1,5})?|(?:localhost|127\\.0\\.0\\.1):\\*)|(?:capacitor|ionic|tauri)://[a-z0-9.-]+");
   private static final Pattern HTTP_URL = Pattern.compile("^https?://.*", Pattern.DOTALL);
   private static final Pattern HEX_COLOR = Pattern.compile("#[0-9a-fA-F]{6}");
   private static final Pattern EMAIL = Pattern.compile("[^\\s@]+@[^\\s@]+\\.[^\\s@]+");
-  private static final List<String> PLATFORM_SETTINGS_KEYS = List.of("origins", "defaultFolderId", "humanCheck", "nativeApps", "comments", "theme",
+  private static final List<String> PLATFORM_SETTINGS_KEYS = List.of("origins", "defaultFolderId", "humanCheck", "nativeApps", "discussions", "theme",
       "revision");
   /** How a project checks visitors are people (ProjectPlatformSettings.ts, HUMAN_CHECK_MODES). */
   private static final List<String> HUMAN_CHECK_MODES = List.of("off", "invisible", "always");
-  private static final List<String> COMMENT_PREMODERATIONS = List.of("off", "new-commenters", "all");
-  private static final List<String> COMMENT_SORTS = List.of("newest", "oldest", "top");
-  private static final List<String> COMMENT_STATUSES = List.of("published", "limited", "pending", "removed", "deleted");
-  private static final List<String> COMMENT_SETTING_BOOLEANS = List.of("enabled", "reactions", "replyEmails", "avatarUploads",
+  private static final List<String> DISCUSSION_PREMODERATIONS = List.of("off", "new-authors", "all");
+  private static final List<String> DISCUSSION_SORTS = List.of("newest", "oldest", "top");
+  private static final List<String> POST_STATUSES = List.of("published", "limited", "pending", "removed", "deleted");
+  private static final List<String> DISCUSSION_SETTING_BOOLEANS = List.of("enabled", "reactions", "replyEmails", "avatarUploads",
       "attachments", "branding");
   private static final List<String> SITE_THEME_COLORS = List.of("primary", "surface");
-  private static final List<String> COMMENT_SETTINGS_KEYS = List.of("enabled", "signIn", "premoderation", "newCommenterComments",
+  private static final List<String> DISCUSSION_SETTINGS_KEYS = List.of("enabled", "signIn", "premoderation", "newAuthorPosts",
       "sort", "reactions", "replyEmails", "avatarUploads", "attachments", "closeAfterDays", "branding");
   private static final List<String> SITE_THEME_KEYS = List.of("colorScheme", "light", "dark", "radius", "fontFamily");
 
-  /** DEFAULT_COMMENT_SETTINGS (Comments.ts). */
-  private static JsonObject defaultCommentSettings() {
+  /** DEFAULT_DISCUSSION_SETTINGS (Discussions.ts). */
+  private static JsonObject defaultDiscussionSettings() {
     JsonObject settings = new JsonObject();
     settings.addProperty("enabled", true);
     JsonObject signIn = new JsonObject();
@@ -4266,7 +4257,7 @@ final class MockApi {
     signIn.addProperty("email", true);
     settings.add("signIn", signIn);
     settings.addProperty("premoderation", "off");
-    settings.addProperty("newCommenterComments", 3);
+    settings.addProperty("newAuthorPosts", 3);
     settings.addProperty("sort", "newest");
     settings.addProperty("reactions", true);
     settings.addProperty("replyEmails", true);
@@ -4370,11 +4361,11 @@ final class MockApi {
    * Comments settings to change, as COMMENT_SETTINGS_UPDATE_SCHEMA reads them: every key optional,
    * {@code signIn} a whole object of its own. Null when left out.
    */
-  private static JsonObject checkCommentSettings(JsonElement value, String path) throws Failure {
+  private static JsonObject checkDiscussionSettings(JsonElement value, String path) throws Failure {
     if (value == null) return null;
     JsonObject settings = checkObject(value, path).deepCopy();
-    rejectUnknownKeys(settings, path, COMMENT_SETTINGS_KEYS);
-    for (String key : COMMENT_SETTING_BOOLEANS) {
+    rejectUnknownKeys(settings, path, DISCUSSION_SETTINGS_KEYS);
+    for (String key : DISCUSSION_SETTING_BOOLEANS) {
       JsonElement flag = settings.get(key);
       if (flag != null && !(flag.isJsonPrimitive() && flag.getAsJsonPrimitive().isBoolean()))
         throw Failure.validation("validation/invalid-type", path + "." + key, flag);
@@ -4388,9 +4379,9 @@ final class MockApi {
           throw Failure.validation("validation/invalid-type", path + ".signIn." + key, flag);
       }
     }
-    if (settings.has("premoderation")) checkEnum(settings.get("premoderation"), path + ".premoderation", COMMENT_PREMODERATIONS);
-    if (settings.has("newCommenterComments")) checkInteger(settings.get("newCommenterComments"), path + ".newCommenterComments", 1, 50);
-    if (settings.has("sort")) checkEnum(settings.get("sort"), path + ".sort", COMMENT_SORTS);
+    if (settings.has("premoderation")) checkEnum(settings.get("premoderation"), path + ".premoderation", DISCUSSION_PREMODERATIONS);
+    if (settings.has("newAuthorPosts")) checkInteger(settings.get("newAuthorPosts"), path + ".newAuthorPosts", 1, 50);
+    if (settings.has("sort")) checkEnum(settings.get("sort"), path + ".sort", DISCUSSION_SORTS);
     if (settings.has("closeAfterDays") && !settings.get("closeAfterDays").isJsonNull())
       checkInteger(settings.get("closeAfterDays"), path + ".closeAfterDays", 1, 3650);
     return settings;
@@ -4437,8 +4428,8 @@ final class MockApi {
     return resolved;
   }
 
-  /** resolveCommentSettings (ProjectPlatformSettings.ts): {@code settings} over {@code base}, {@code signIn} merged a level down. */
-  private static JsonObject resolveCommentSettings(JsonObject settings, JsonObject base) {
+  /** resolveDiscussionSettings (ProjectPlatformSettings.ts): {@code settings} over {@code base}, {@code signIn} merged a level down. */
+  private static JsonObject resolveDiscussionSettings(JsonObject settings, JsonObject base) {
     JsonObject resolved = base.deepCopy();
     if (settings == null) return resolved;
     for (var entry : settings.entrySet()) {
@@ -4452,7 +4443,7 @@ final class MockApi {
     return resolved;
   }
 
-  /** An import line as COMMENT_IMPORT_LINE_SCHEMA reads it: authorId is null for an author with only an email. */
+  /** An import line as DISCUSSION_IMPORT_LINE_SCHEMA reads it: authorId is null for an author with only an email. */
   private record ImportLine(String id, String parentId, String threadKey, String namespace, JsonElement threadUrl, JsonElement threadTitle,
       String authorId, String authorName, JsonElement authorEmail, String body, long createdAt, String status) {}
 
@@ -4464,15 +4455,15 @@ final class MockApi {
     return text;
   }
 
-  /** An import's lines, as COMMENT_IMPORT_BODY_SCHEMA reads them: 1 to 1,000. */
+  /** An import's lines, as DISCUSSION_IMPORT_BODY_SCHEMA reads them: 1 to 1,000. */
   private static List<ImportLine> checkImportLines(JsonElement lines, long now) throws Failure {
-    if (lines == null || !lines.isJsonArray()) throw Failure.validation("validation/invalid-type", "comments", lines);
+    if (lines == null || !lines.isJsonArray()) throw Failure.validation("validation/invalid-type", "posts", lines);
     JsonArray items = lines.getAsJsonArray();
-    if (items.isEmpty()) throw Failure.validation("validation/too-small", "comments", lines);
-    if (items.size() > COMMENT_IMPORT_MAX_LINES) throw Failure.validation("validation/too-big", "comments", lines);
+    if (items.isEmpty()) throw Failure.validation("validation/too-small", "posts", lines);
+    if (items.size() > DISCUSSION_IMPORT_MAX_LINES) throw Failure.validation("validation/too-big", "posts", lines);
     List<ImportLine> checked = new ArrayList<>();
     for (int index = 0; index < items.size(); index++) {
-      String path = "comments." + index;
+      String path = "posts." + index;
       JsonObject line = checkObject(items.get(index), path);
       rejectUnknownKeys(line, path, List.of("id", "parentId", "thread", "author", "body", "attachments", "createdAt", "status"));
       String id = checkSourceId(line.get("id"), path + ".id");
@@ -4481,7 +4472,7 @@ final class MockApi {
         JsonElement attachments = line.get("attachments");
         if (!attachments.isJsonArray()) throw Failure.validation("validation/invalid-type", path + ".attachments", attachments);
         JsonArray list = attachments.getAsJsonArray();
-        if (list.size() > COMMENT_ATTACHMENTS_MAX) throw Failure.validation("validation/too-big", path + ".attachments", attachments);
+        if (list.size() > POST_ATTACHMENTS_MAX) throw Failure.validation("validation/too-big", path + ".attachments", attachments);
         for (int at = 0; at < list.size(); at++) {
           String entryPath = path + ".attachments." + at;
           JsonObject entry = checkObject(list.get(at), entryPath);
@@ -4503,7 +4494,7 @@ final class MockApi {
       JsonObject author = checkObject(line.get("author"), path + ".author");
       rejectUnknownKeys(author, path + ".author", List.of("id", "name", "email"));
       String authorId = author.has("id") && !author.get("id").isJsonNull() ? checkSourceId(author.get("id"), path + ".author.id") : null;
-      String name = checkString(author.get("name"), path + ".author.name", 0, COMMENTER_NAME_MAX_LENGTH);
+      String name = checkString(author.get("name"), path + ".author.name", 0, AUTHOR_NAME_MAX_LENGTH);
       JsonElement email = JsonNull.INSTANCE;
       if (author.has("email") && !author.get("email").isJsonNull()) {
         String address = checkString(author.get("email"), path + ".author.email", 0, 320).toLowerCase(Locale.ROOT);
@@ -4513,13 +4504,13 @@ final class MockApi {
       if (authorId == null && email.isJsonNull()) throw Failure.validation("validation/invalid-value", path + ".author.id", author);
       JsonElement body = line.get("body");
       if (!isString(body)) throw Failure.validation("validation/invalid-type", path + ".body", body);
-      if (body.getAsString().length() > COMMENT_BODY_MAX_LENGTH) throw Failure.validation("validation/too-big", path + ".body", body);
+      if (body.getAsString().length() > POST_BODY_MAX_LENGTH) throw Failure.validation("validation/too-big", path + ".body", body);
       JsonElement createdAt = line.get("createdAt");
       if (!(createdAt instanceof JsonPrimitive number && isWhole(number))) throw Failure.validation("validation/invalid-type", path + ".createdAt", createdAt);
       java.math.BigDecimal time = createdAt.getAsBigDecimal();
-      if (time.compareTo(java.math.BigDecimal.valueOf(COMMENT_IMPORT_EARLIEST_CREATED_AT)) < 0)
+      if (time.compareTo(java.math.BigDecimal.valueOf(DISCUSSION_IMPORT_EARLIEST_CREATED_AT)) < 0)
         throw Failure.validation("validation/too-small", path + ".createdAt", createdAt);
-      if (time.compareTo(java.math.BigDecimal.valueOf(now + COMMENT_IMPORT_CLOCK_SKEW_MS)) > 0)
+      if (time.compareTo(java.math.BigDecimal.valueOf(now + DISCUSSION_IMPORT_CLOCK_SKEW_MS)) > 0)
         throw Failure.validation("validation/invalid-value", path + ".createdAt", createdAt);
       JsonElement status = line.has("status") ? line.get("status") : new JsonPrimitive("published");
       checkEnum(status, path + ".status", List.of("published", "removed", "deleted"));
@@ -4530,17 +4521,17 @@ final class MockApi {
     return checked;
   }
 
-  private JsonObject commentThread(String threadId) throws Failure {
-    JsonObject thread = storage.commentThreads.get(threadId);
-    if (thread == null || !projectId.equals(str(thread, "projectId"))) throw new Failure(ErrorCodes.COMMENT_THREAD_NOT_FOUND, "Comment thread not found");
+  private JsonObject discussionThread(String threadId) throws Failure {
+    JsonObject thread = storage.threads.get(threadId);
+    if (thread == null || !projectId.equals(str(thread, "projectId"))) throw new Failure(ErrorCodes.THREAD_NOT_FOUND, "Thread not found");
     return thread;
   }
 
-  private JsonObject comment(String commentId) throws Failure {
-    JsonObject comment = storage.comments.get(commentId);
-    if (comment == null || !projectId.equals(str(comment, "projectId")))
-      throw new Failure(ErrorCodes.COMMENT_NOT_FOUND, "Comment not found");
-    return comment;
+  private JsonObject discussionPost(String postId) throws Failure {
+    JsonObject post = storage.posts.get(postId);
+    if (post == null || !projectId.equals(str(post, "projectId")))
+      throw new Failure(ErrorCodes.POST_NOT_FOUND, "Post not found");
+    return post;
   }
 
   /** Refuses a list's query keys other than {@code cursor}, {@code pageSize} and {@code filters}, and a page size out of range. */
@@ -4569,7 +4560,7 @@ final class MockApi {
     settings.add("defaultFolderId", JsonNull.INSTANCE);
     settings.addProperty("humanCheck", "invisible");
     settings.addProperty("nativeApps", false);
-    settings.add("comments", defaultCommentSettings());
+    settings.add("discussions", defaultDiscussionSettings());
     settings.add("theme", defaultSiteTheme());
     settings.addProperty("avatarUploaderId", createId("upl"));
     settings.add("attachmentUploaderId", JsonNull.INSTANCE);
@@ -4596,7 +4587,7 @@ final class MockApi {
     JsonArray origins = body.has("origins") ? checkProjectOrigins(body.get("origins")) : null;
     if (body.has("defaultFolderId") && !body.get("defaultFolderId").isJsonNull() && !isString(body.get("defaultFolderId")))
       throw Failure.validation("validation/invalid-type", "defaultFolderId", body.get("defaultFolderId"));
-    JsonObject comments = checkCommentSettings(body.get("comments"), "comments");
+    JsonObject discussions = checkDiscussionSettings(body.get("discussions"), "discussions");
     JsonObject theme = checkSiteTheme(body.get("theme"), "theme");
     if (body.has("humanCheck")) checkEnum(body.get("humanCheck"), "humanCheck", HUMAN_CHECK_MODES);
     checkProjectNativeApps(body);
@@ -4609,7 +4600,7 @@ final class MockApi {
     if (body.has("defaultFolderId")) settings.add("defaultFolderId", checkProjectFolder(body.get("defaultFolderId")));
     if (body.has("humanCheck")) settings.add("humanCheck", body.get("humanCheck"));
     if (body.has("nativeApps")) settings.add("nativeApps", body.get("nativeApps"));
-    settings.add("comments", resolveCommentSettings(comments, settings.getAsJsonObject("comments")));
+    settings.add("discussions", resolveDiscussionSettings(discussions, settings.getAsJsonObject("discussions")));
     settings.add("theme", resolveSiteTheme(theme, settings.getAsJsonObject("theme")));
     settings.addProperty("updatedAt", now);
     settings.addProperty("revision", settings.get("revision").getAsLong() + 1);
@@ -4666,16 +4657,15 @@ final class MockApi {
   }
 
   /**
-   * POST /projects/:projectId/comment-imports, line by line in order, like CommentServerApi.ts: a line
-   * imported before is skipped, or with {@code update} corrected (importedCommentChange); a line
+   * POST /projects/:projectId/discussion-imports, line by line in order, like DiscussionServerApi.ts: a line
+   * imported before is skipped, or with {@code update} corrected; a line
    * with no text is a deleted placeholder; otherwise its thread is found by key (or created), a reply whose
-   * parent wasn't imported into that thread fails with {@code comment/parent-not-found}, and its
-   * author is found (or created) as the project's reader {@code sso:<author ID>}, or {@code
-   * email:<SHA-256 of the email>} for an author with no ID, and so an author.
+   * parent wasn't imported into that thread fails with {@code post/parent-not-found}, and its
+   * author is found (or created) as the unified author.
    */
-  private JsonObject importComments(JsonObject body, long now) throws Failure {
-    rejectUnknownKeys(body, "", List.of("comments", "classify", "update"));
-    List<ImportLine> lines = checkImportLines(body.get("comments"), now);
+  private JsonObject importDiscussions(JsonObject body, long now) throws Failure {
+    rejectUnknownKeys(body, "", List.of("posts", "classify", "update"));
+    List<ImportLine> lines = checkImportLines(body.get("posts"), now);
     for (String flag : List.of("classify", "update")) {
       JsonElement value = body.get(flag);
       if (value != null && !(value.isJsonPrimitive() && value.getAsJsonPrimitive().isBoolean()))
@@ -4686,44 +4676,44 @@ final class MockApi {
     JsonArray failed = new JsonArray();
     java.util.Set<String> seen = new java.util.HashSet<>();
     for (ImportLine line : lines) {
-      JsonObject existing = importedComment(line.id());
+      JsonObject existing = importedPost(line.id());
       boolean first = seen.add(line.id());
       if (existing != null) {
-        if (update && first && updateImportedComment(existing, line, now)) updated++;
+        if (update && first && updateImportedPost(existing, line, now)) updated++;
         else skipped++;
         continue;
       }
       JsonObject thread = importThread(line);
-      JsonObject parent = line.parentId() == null ? null : importedComment(line.parentId());
+      JsonObject parent = line.parentId() == null ? null : importedPost(line.parentId());
       if (line.parentId() != null && (parent == null || !str(thread, "id").equals(str(parent, "threadId")))) {
         JsonObject failure = new JsonObject();
         failure.addProperty("id", line.id());
-        failure.addProperty("code", ErrorCodes.COMMENT_PARENT_NOT_FOUND);
+        failure.addProperty("code", ErrorCodes.POST_PARENT_NOT_FOUND);
         failed.add(failure);
         continue;
       }
-      JsonObject commenter = importCommenter(line);
-      JsonObject comment = new JsonObject();
-      comment.addProperty("id", createId("cmt"));
-      comment.addProperty("projectId", projectId);
-      comment.addProperty("threadId", str(thread, "id"));
-      comment.add("parentId", parent == null ? JsonNull.INSTANCE : parent.get("id"));
-      comment.addProperty("depth", parent == null ? 0 : parent.get("depth").getAsInt() + 1);
-      comment.addProperty("commenterId", str(commenter, "id"));
-      comment.addProperty("body", line.status().equals("deleted") ? "" : line.body());
-      comment.addProperty("status", line.status());
-      comment.add("removedBy", line.status().equals("removed") ? new JsonPrimitive("moderator") : JsonNull.INSTANCE);
-      comment.addProperty("featured", false);
-      comment.addProperty("likes", 0);
-      comment.addProperty("source", "imported");
-      comment.addProperty("importId", line.id());
-      comment.addProperty("createdAt", line.createdAt());
-      comment.add("editedAt", JsonNull.INSTANCE);
-      comment.addProperty("updatedAt", now);
-      storage.comments.put(str(comment, "id"), comment);
+      JsonObject author = importDiscussionAuthor(line);
+      JsonObject post = new JsonObject();
+      post.addProperty("id", createId("post"));
+      post.addProperty("projectId", projectId);
+      post.addProperty("threadId", str(thread, "id"));
+      post.add("parentId", parent == null ? JsonNull.INSTANCE : parent.get("id"));
+      post.addProperty("depth", parent == null ? 0 : parent.get("depth").getAsInt() + 1);
+      post.addProperty("authorId", str(author, "authorId"));
+      post.addProperty("body", line.status().equals("deleted") ? "" : line.body());
+      post.addProperty("status", line.status());
+      post.add("removedBy", line.status().equals("removed") ? new JsonPrimitive("moderator") : JsonNull.INSTANCE);
+      post.addProperty("featured", false);
+      post.addProperty("likes", 0);
+      post.addProperty("source", "imported");
+      post.addProperty("importId", line.id());
+      post.addProperty("createdAt", line.createdAt());
+      post.add("editedAt", JsonNull.INSTANCE);
+      post.addProperty("updatedAt", now);
+      storage.posts.put(str(post, "id"), post);
       if (isVisibleStatus(line.status())) {
-        JsonElement last = thread.get("lastCommentAt");
-        thread.addProperty("lastCommentAt", Math.max(last.isJsonNull() ? 0 : last.getAsLong(), line.createdAt()));
+        JsonElement last = thread.get("lastPostAt");
+        thread.addProperty("lastPostAt", Math.max(last.isJsonNull() ? 0 : last.getAsLong(), line.createdAt()));
       }
       imported++;
     }
@@ -4736,38 +4726,37 @@ final class MockApi {
   }
 
   /**
-   * Corrects a comment imported before from its line again, like importedCommentChange, and says
-   * whether it changed: an import takes a comment down or deletes it but never brings one back,
-   * and a deleted comment stays as it is.
+   * Corrects a post imported before from its line again, and says whether it changed: an import
+   * takes a post down or deletes it but never brings one back, and a deleted post stays as it is.
    */
-  private static boolean updateImportedComment(JsonObject comment, ImportLine line, long now) {
-    String current = str(comment, "status");
+  private static boolean updateImportedPost(JsonObject post, ImportLine line, long now) {
+    String current = str(post, "status");
     if (current.equals("deleted")) return false;
     String status = line.status().equals("deleted") || line.status().equals("removed") ? line.status() : current;
     String text = status.equals("deleted") ? "" : line.body();
-    if (status.equals(current) && text.equals(str(comment, "body"))) return false;
+    if (status.equals(current) && text.equals(str(post, "body"))) return false;
     if (status.equals("removed")) {
-      if (comment.get("removedBy").isJsonNull()) comment.addProperty("removedBy", "moderator");
-    } else if (status.equals("deleted")) comment.add("removedBy", JsonNull.INSTANCE);
-    comment.addProperty("status", status);
-    comment.addProperty("body", text);
-    comment.addProperty("updatedAt", now);
+      if (post.get("removedBy").isJsonNull()) post.addProperty("removedBy", "moderator");
+    } else if (status.equals("deleted")) post.add("removedBy", JsonNull.INSTANCE);
+    post.addProperty("status", status);
+    post.addProperty("body", text);
+    post.addProperty("updatedAt", now);
     return true;
   }
 
-  private JsonObject importedComment(String importId) {
-    for (JsonObject comment : storage.comments.values())
-      if (projectId.equals(str(comment, "projectId")) && importId.equals(str(comment, "importId"))) return comment;
+  private JsonObject importedPost(String importId) {
+    for (JsonObject post : storage.posts.values())
+      if (projectId.equals(str(post, "projectId")) && importId.equals(str(post, "importId"))) return post;
     return null;
   }
 
   /** The project's thread for the line's key, created at the line's time on first use; the line's URL and title, when it has them, replace the thread's. */
   private JsonObject importThread(ImportLine line) {
-    JsonObject thread = storage.commentThreads.values().stream()
+    JsonObject thread = storage.threads.values().stream()
         .filter(candidate -> projectId.equals(str(candidate, "projectId")) && line.namespace().equals(str(candidate, "namespace")) && line.threadKey().equals(str(candidate, "key"))).findFirst().orElse(null);
     if (thread == null) {
       thread = new JsonObject();
-      thread.addProperty("id", createId("cthr"));
+      thread.addProperty("id", createId("thr"));
       thread.addProperty("projectId", projectId);
       thread.addProperty("namespace", line.namespace());
       thread.addProperty("key", line.threadKey());
@@ -4776,9 +4765,9 @@ final class MockApi {
       thread.addProperty("status", "open");
       thread.add("premoderation", JsonNull.INSTANCE);
       thread.addProperty("createdAt", line.createdAt());
-      thread.add("lastCommentAt", JsonNull.INSTANCE);
+      thread.add("lastPostAt", JsonNull.INSTANCE);
       thread.addProperty("revision", 1);
-      storage.commentThreads.put(str(thread, "id"), thread);
+      storage.threads.put(str(thread, "id"), thread);
     }
     if (!line.threadUrl().isJsonNull() && !line.threadUrl().getAsString().isEmpty()) thread.add("url", line.threadUrl());
     if (!line.threadTitle().isJsonNull() && !line.threadTitle().getAsString().isEmpty()) thread.add("title", line.threadTitle());
@@ -4795,151 +4784,146 @@ final class MockApi {
   }
 
   /**
-   * The project's commenter for an imported author, by {@code sso:<author ID>}, or {@code
-   * email:<lowercase hex SHA-256 of the email>} for an author with no ID: created on first use,
-   * else their name is replaced, their email when the line has one, and {@code
-   * lastSeenAt} rises.
+   * The unified author for an imported post's author. SSO users share their project {@code
+   * authorId}; email-only guests get a generated {@code athr_} ID keyed by {@code subject}.
    */
-  private JsonObject importCommenter(ImportLine line) {
+  private JsonObject importDiscussionAuthor(ImportLine line) {
     String subject = line.authorId() != null ? "sso:" + line.authorId() : "email:" + sha256Hex(line.authorEmail().getAsString());
     String name = line.authorName().isEmpty() ? "Reader" : line.authorName();
-    JsonObject existing = storage.commenters.values().stream()
-        .filter(candidate -> projectId.equals(str(candidate, "projectId")) && subject.equals(str(candidate, "subject"))).findFirst().orElse(null);
+    JsonObject existing = line.authorId() != null
+        ? projectAuthors().get(line.authorId())
+        : projectAuthors().values().stream().filter(candidate -> subject.equals(str(candidate, "subject"))).findFirst().orElse(null);
     if (existing != null) {
+      existing.addProperty("subject", subject);
       existing.addProperty("name", name);
       if (!line.authorEmail().isJsonNull()) existing.add("email", line.authorEmail());
       existing.addProperty("lastSeenAt", Math.max(existing.get("lastSeenAt").getAsLong(), line.createdAt()));
       return existing;
     }
-    JsonObject commenter = new JsonObject();
-    commenter.addProperty("id", createId("cmtr"));
-    commenter.addProperty("projectId", projectId);
-    commenter.addProperty("subject", subject);
-    commenter.addProperty("name", name);
-    commenter.add("avatar", JsonNull.INSTANCE);
-    commenter.add("email", line.authorEmail());
-    commenter.addProperty("replyEmails", true);
-    commenter.addProperty("createdAt", line.createdAt());
-    commenter.addProperty("lastSeenAt", line.createdAt());
-    storage.commenters.put(str(commenter, "id"), commenter);
-    touchAuthor(str(commenter, "id"), line.createdAt());
-    return commenter;
+    String authorId = line.authorId() != null ? line.authorId() : createId("athr");
+    touchAuthor(authorId, line.createdAt());
+    JsonObject created = projectAuthors().get(authorId);
+    created.addProperty("subject", subject);
+    created.addProperty("name", name);
+    created.add("email", line.authorEmail());
+    return created;
   }
 
-  /** A thread as the API returns it, with the comments readers can see counted. */
-  private JsonObject toCommentThread(JsonObject thread) {
-    long count = storage.comments.values().stream()
-        .filter(comment -> str(thread, "id").equals(str(comment, "threadId")) && isVisibleStatus(str(comment, "status"))).count();
+  /** A thread as the API returns it, with the posts readers can see counted. */
+  private JsonObject toThread(JsonObject thread) {
+    long count = storage.posts.values().stream()
+        .filter(post -> str(thread, "id").equals(str(post, "threadId")) && isVisibleStatus(str(post, "status"))).count();
     JsonObject view = new JsonObject();
     for (String key : List.of("id", "projectId", "namespace", "key", "url", "title", "status", "premoderation")) view.add(key, thread.get(key));
-    view.addProperty("commentCount", count);
+    view.addProperty("postCount", count);
     view.add("createdAt", thread.get("createdAt"));
-    view.add("lastCommentAt", thread.get("lastCommentAt"));
+    view.add("lastPostAt", thread.get("lastPostAt"));
     view.add("revision", thread.get("revision"));
     return view;
   }
 
-  /** GET /projects/:projectId/comment-threads: newest first, by {@code status} and {@code key}. */
-  private JsonObject listCommentThreads(JsonObject q) throws Failure {
+  /** GET /projects/:projectId/threads: newest first, by {@code status} and {@code key}. */
+  private JsonObject listThreads(JsonObject q) throws Failure {
     checkCursorQuery(q, List.of("status", "key", "namespace"));
     String namespace = q.has("namespace") ? checkString(q.get("namespace"), "namespace", 1, 64) : null;
     String status = q.has("status") ? q.get("status").getAsString() : null;
     if (status != null && !status.equals("open") && !status.equals("closed")) throw Failure.validation(ErrorCodes.VALIDATION_INVALID_VALUE, "status", q.get("status"));
     String key = q.has("key") ? q.get("key").getAsString().strip() : null;
     if (key != null && key.isEmpty()) throw Failure.validation("validation/too-small", "key", new JsonPrimitive(key));
-    List<JsonObject> threads = storage.commentThreads.values().stream()
+    List<JsonObject> threads = storage.threads.values().stream()
         .filter(thread -> projectId.equals(str(thread, "projectId")) && (status == null || status.equals(str(thread, "status")))
             && (namespace == null || namespace.equals(str(thread, "namespace"))) && (key == null || key.equals(str(thread, "key")))).collect(Collectors.toList());
-    return newestFirst(threads, q, Json.write(Json.GSON.toJsonTree(List.of("comment-threads", projectId, Objects.requireNonNullElse(status, ""), Objects.requireNonNullElse(namespace, ""), Objects.requireNonNullElse(key, "")))),
-        this::toCommentThread);
+    return newestFirst(threads, q, Json.write(Json.GSON.toJsonTree(List.of("threads", projectId, Objects.requireNonNullElse(status, ""), Objects.requireNonNullElse(namespace, ""), Objects.requireNonNullElse(key, "")))),
+        this::toThread);
   }
 
-  /** PATCH /comment-threads/:threadId: each field given changes, and the revision moves on. */
-  private JsonObject updateCommentThread(String threadId, JsonObject body) throws Failure {
+  /** PATCH /threads/:threadId: each field given changes, and the revision moves on. */
+  private JsonObject updateThread(String threadId, JsonObject body) throws Failure {
     rejectUnknownKeys(body, "", List.of("status", "premoderation", "title", "url"));
     JsonElement status = body.get("status");
     if (status != null) checkEnum(status, "status", List.of("open", "closed"));
     JsonElement premoderation = body.get("premoderation");
-    if (premoderation != null && !premoderation.isJsonNull()) checkEnum(premoderation, "premoderation", COMMENT_PREMODERATIONS);
+    if (premoderation != null && !premoderation.isJsonNull()) checkEnum(premoderation, "premoderation", DISCUSSION_PREMODERATIONS);
     JsonElement title = body.has("title") ? checkThreadTitle(body.get("title"), "title") : null;
     JsonElement url = body.has("url") ? checkHttpUrl(body.get("url"), "url") : null;
-    JsonObject thread = commentThread(threadId);
+    JsonObject thread = discussionThread(threadId);
     if (status != null) thread.add("status", status);
     if (premoderation != null) thread.add("premoderation", premoderation);
     if (title != null) thread.add("title", title);
     if (url != null) thread.add("url", url);
     thread.addProperty("revision", thread.get("revision").getAsLong() + 1);
-    return toCommentThread(thread);
+    return toThread(thread);
   }
 
-  /** A comment as the API returns it: its author from the commenter, and its direct replies that readers can see counted. */
-  private JsonObject toComment(JsonObject comment) {
-    JsonObject commenter = storage.commenters.get(str(comment, "commenterId"));
-    long replies = storage.comments.values().stream()
-        .filter(reply -> str(comment, "id").equals(str(reply, "parentId")) && isVisibleStatus(str(reply, "status"))).count();
+  /** A post as the API returns it: its author from the unified author record, and its direct replies that readers can see counted. */
+  private JsonObject toPost(JsonObject post) {
+    JsonObject storedAuthor = projectAuthors().get(str(post, "authorId"));
+    long replies = storage.posts.values().stream()
+        .filter(reply -> str(post, "id").equals(str(reply, "parentId")) && isVisibleStatus(str(reply, "status"))).count();
     JsonObject view = new JsonObject();
-    for (String key : List.of("id", "projectId", "threadId", "parentId", "depth")) view.add(key, comment.get(key));
+    for (String key : List.of("id", "projectId", "threadId", "parentId", "depth")) view.add(key, post.get(key));
     JsonObject author = new JsonObject();
-    author.add("id", comment.get("commenterId"));
-    author.addProperty("name", commenter == null ? "" : str(commenter, "name"));
+    author.add("authorId", post.get("authorId"));
+    author.addProperty("name", storedAuthor == null || storedAuthor.get("name").isJsonNull() ? "" : str(storedAuthor, "name"));
     author.add("avatarUrl", JsonNull.INSTANCE);
     view.add("author", author);
-    for (String key : List.of("body", "status", "removedBy")) view.add(key, comment.get(key));
+    for (String key : List.of("body", "status", "removedBy")) view.add(key, post.get(key));
     view.add("assetId", JsonNull.INSTANCE);
     view.add("attachments", new JsonArray());
-    for (String key : List.of("featured", "likes")) view.add(key, comment.get(key));
+    for (String key : List.of("featured", "likes")) view.add(key, post.get(key));
     view.addProperty("replyCount", replies);
-    for (String key : List.of("source", "createdAt", "editedAt")) view.add(key, comment.get(key));
+    for (String key : List.of("source", "createdAt", "editedAt")) view.add(key, post.get(key));
     return view;
   }
 
-  private static final Pattern THREAD_ID = Pattern.compile("cthr_[0-9A-Za-z]{20}"), COMMENTER_ID = Pattern.compile("cmtr_[0-9A-Za-z]{20}");
+  private static final Pattern THREAD_ID = Pattern.compile("thr_[0-9A-Za-z]{20}");
 
-  /** GET /projects/:projectId/comments: newest first, in any status, by thread, author or status. */
-  private JsonObject listComments(JsonObject q) throws Failure {
+  /** GET /projects/:projectId/posts: newest first, in any status, by thread, author or status. */
+  private JsonObject listPosts(JsonObject q) throws Failure {
     checkCursorQuery(q, List.of("threadId", "authorId", "status"));
-    String threadId = str(q, "threadId"), authorId = str(q, "authorId"), status = str(q, "status");
+    String threadId = str(q, "threadId");
+    String authorId = q.has("authorId") ? checkString(q.get("authorId"), "authorId", 1, 256) : null;
+    String status = str(q, "status");
     if (threadId != null && !THREAD_ID.matcher(threadId).matches()) throw Failure.validation(ErrorCodes.VALIDATION_INVALID_FORMAT, "threadId", q.get("threadId"));
-    if (authorId != null && !COMMENTER_ID.matcher(authorId).matches()) throw Failure.validation(ErrorCodes.VALIDATION_INVALID_FORMAT, "authorId", q.get("authorId"));
-    if (status != null) checkEnum(q.get("status"), "status", COMMENT_STATUSES);
-    List<JsonObject> comments = storage.comments.values().stream()
-        .filter(comment -> projectId.equals(str(comment, "projectId")) && (threadId == null || threadId.equals(str(comment, "threadId")))
-            && (authorId == null || authorId.equals(str(comment, "commenterId"))) && (status == null || status.equals(str(comment, "status"))))
+    if (status != null) checkEnum(q.get("status"), "status", POST_STATUSES);
+    List<JsonObject> posts = storage.posts.values().stream()
+        .filter(post -> projectId.equals(str(post, "projectId")) && (threadId == null || threadId.equals(str(post, "threadId")))
+            && (authorId == null || authorId.equals(str(post, "authorId"))) && (status == null || status.equals(str(post, "status"))))
         .collect(Collectors.toList());
-    return newestFirst(comments, q, "comments:" + projectId + ":" + Objects.requireNonNullElse(threadId, "") + ":"
-        + Objects.requireNonNullElse(authorId, "") + ":" + Objects.requireNonNullElse(status, ""), this::toComment);
+    return newestFirst(posts, q, "posts:" + projectId + ":" + Objects.requireNonNullElse(threadId, "") + ":"
+        + Objects.requireNonNullElse(authorId, "") + ":" + Objects.requireNonNullElse(status, ""), this::toPost);
   }
 
   /**
-   * PATCH /comments/:commentId: {@code featured} features it; {@code removed} takes it down as a
-   * moderator, and {@code published} restores only a comment a moderator took down.
+   * PATCH /posts/:postId: {@code featured} features it; {@code removed} takes it down as a
+   * moderator, and {@code published} restores only a post a moderator took down.
    */
-  private JsonObject updateComment(String commentId, JsonObject body, long now) throws Failure {
+  private JsonObject updatePost(String postId, JsonObject body, long now) throws Failure {
     rejectUnknownKeys(body, "", List.of("featured", "status"));
     JsonElement featured = body.get("featured");
     if (featured != null && !(featured.isJsonPrimitive() && featured.getAsJsonPrimitive().isBoolean()))
       throw Failure.validation("validation/invalid-type", "featured", featured);
     JsonElement status = body.get("status");
     if (status != null) checkEnum(status, "status", List.of("removed", "published"));
-    JsonObject comment = comment(commentId);
-    if (featured != null) comment.add("featured", featured);
-    if (status != null && status.getAsString().equals("removed") && !"deleted".equals(str(comment, "status"))) {
-      comment.addProperty("status", "removed");
-      comment.addProperty("removedBy", "moderator");
-    } else if (status != null && status.getAsString().equals("published") && "moderator".equals(str(comment, "removedBy"))) {
-      comment.addProperty("status", "published");
-      comment.add("removedBy", JsonNull.INSTANCE);
+    JsonObject post = discussionPost(postId);
+    if (featured != null) post.add("featured", featured);
+    if (status != null && status.getAsString().equals("removed") && !"deleted".equals(str(post, "status"))) {
+      post.addProperty("status", "removed");
+      post.addProperty("removedBy", "moderator");
+    } else if (status != null && status.getAsString().equals("published") && "moderator".equals(str(post, "removedBy"))) {
+      post.addProperty("status", "published");
+      post.add("removedBy", JsonNull.INSTANCE);
     }
-    comment.addProperty("updatedAt", now);
-    return toComment(comment);
+    post.addProperty("updatedAt", now);
+    return toPost(post);
   }
 
-  private JsonElement commentRoute(String root, String method, String id, String suffix, JsonObject body, long now) throws Failure, IOException {
+  private JsonElement discussionRoute(String root, String method, String id, String suffix, JsonObject body, long now) throws Failure, IOException {
     switch (root + " " + method + " " + suffix) {
-      case "comment-threads GET ": return toCommentThread(commentThread(id));
-      case "comment-threads PATCH ": return updateCommentThread(id, body);
-      case "comments GET ": return toComment(comment(id));
-      case "comments PATCH ": return updateComment(id, body, now);
+      case "threads GET ": return toThread(discussionThread(id));
+      case "threads PATCH ": return updateThread(id, body);
+      case "posts GET ": return toPost(discussionPost(id));
+      case "posts PATCH ": return updatePost(id, body, now);
       default: throw unsupported(method, "/" + root + "/" + id + "/" + suffix);
     }
   }

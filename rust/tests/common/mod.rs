@@ -55,10 +55,8 @@ pub fn iterator(
         }
         "folders.iterate" => stream(input(options).map(|o| values(client.folders().iterate(o)))),
         "domains.iterate" => stream(input(options).map(|o| values(client.domains().iterate(o)))),
-        "commentThreads.iterate" => {
-            stream(input(options).map(|o| values(client.comment_threads().iterate(o))))
-        }
-        "comments.iterate" => stream(input(options).map(|o| values(client.comments().iterate(o)))),
+        "threads.iterate" => stream(input(options).map(|o| values(client.threads().iterate(o)))),
+        "posts.iterate" => stream(input(options).map(|o| values(client.posts().iterate(o)))),
         "hashLists.iterate" => {
             stream(input(options).map(|o| values(client.hash_lists().iterate(o))))
         }
@@ -104,15 +102,15 @@ pub async fn invoke(
     options: Value,
 ) -> calmlens::Result<Value> {
     match operation.split_once('.').map(|(resource, _)| resource) {
-        Some("projects" | "domains" | "commentThreads" | "comments") => {
-            invoke_comments(client, operation, options).await
+        Some("projects" | "domains" | "threads" | "posts") => {
+            invoke_discussions(client, operation, options).await
         }
         _ => invoke_operation(client, operation, options).await,
     }
 }
 
-/// The CalmLens Comments operations.
-fn invoke_comments<'a>(
+/// The CalmLens Discussions and platform operations.
+fn invoke_discussions<'a>(
     client: &'a calmlens::ServerClient,
     operation: &'a str,
     options: Value,
@@ -122,7 +120,9 @@ fn invoke_comments<'a>(
         "projects.updatePlatformSettings" => {
             call!(client.projects().update_platform_settings(input(options)?))
         }
-        "projects.importComments" => call!(client.projects().import_comments(input(options)?)),
+        "projects.importDiscussions" => {
+            call!(client.projects().import_discussions(input(options)?))
+        }
         "projects.createPickerToken" => {
             call!(client.projects().create_picker_token(input(options)?))
         }
@@ -131,12 +131,12 @@ fn invoke_comments<'a>(
         "domains.retrieve" => call!(client.domains().retrieve(input(options)?)),
         "domains.update" => call!(client.domains().update(input(options)?)),
         "domains.delete" => call!(client.domains().delete(input(options)?)),
-        "commentThreads.list" => call!(client.comment_threads().list(input(options)?)),
-        "commentThreads.retrieve" => call!(client.comment_threads().retrieve(input(options)?)),
-        "commentThreads.update" => call!(client.comment_threads().update(input(options)?)),
-        "comments.list" => call!(client.comments().list(input(options)?)),
-        "comments.retrieve" => call!(client.comments().retrieve(input(options)?)),
-        "comments.update" => call!(client.comments().update(input(options)?)),
+        "threads.list" => call!(client.threads().list(input(options)?)),
+        "threads.retrieve" => call!(client.threads().retrieve(input(options)?)),
+        "threads.update" => call!(client.threads().update(input(options)?)),
+        "posts.list" => call!(client.posts().list(input(options)?)),
+        "posts.retrieve" => call!(client.posts().retrieve(input(options)?)),
+        "posts.update" => call!(client.posts().update(input(options)?)),
         _ => boxed(move || async move {
             Err(calmlens::Error::new(
                 "sdk/unsupported-operation",

@@ -64,7 +64,7 @@ type StoredContent struct {
 }
 
 // InMemoryDatabaseStorage holds assets, folders, authors, hash lists, hash list entries, settings,
-// comment threads, comments and commenters (readers' profiles) as API-shaped JSON maps. An asset's
+// discussion threads and discussion posts as API-shaped JSON maps. An asset's
 // processing, moderation and content objects are nested calmlens.JSON maps, so a test can change
 // them in place, such as
 // db.Assets[id]["classification"].(calmlens.JSON)["moderation"].(calmlens.JSON)["decision"] = "blocked".
@@ -73,19 +73,18 @@ type InMemoryDatabaseStorage struct {
 	Folders map[string]calmlens.JSON
 	// Authors are keyed by "<projectId>/<authorId>". Each record holds the API's author fields
 	// less strikes, lastStrikeAt and firstSeenAt, which the mock derives when it reads one, plus
-	// projectId, id (the author ID) and createdAt (when the record began).
+	// projectId, id (the author ID), createdAt (when the record began), and optional profile
+	// fields (name, avatar, email, replyEmails, profileCreatedAt, subject).
 	Authors         map[string]calmlens.JSON
 	HashLists       map[string]calmlens.JSON
 	HashListEntries map[string]calmlens.JSON
-	// CommentThreads, Comments and Commenters are keyed by ID. A thread's commentCount, a
-	// comment's author and replyCount and an author's profile (from the commenter with the
-	// author's ID) are derived when the mock reads them. A comment also holds commenterId,
-	// importId (its source ID in an import) and updatedAt; a commenter holds subject
-	// ("sso:<user ID>").
+	// Threads and Posts are keyed by ID. A thread's postCount, a
+	// post's author and replyCount and an author's profile (from the author's profile fields)
+	// are derived when the mock reads them. A post also holds authorId,
+	// importId (its source ID in an import) and updatedAt.
 	PlatformSettings map[string]calmlens.JSON
-	CommentThreads   map[string]calmlens.JSON
-	Comments         map[string]calmlens.JSON
-	Commenters       map[string]calmlens.JSON
+	Threads          map[string]calmlens.JSON
+	Posts            map[string]calmlens.JSON
 }
 
 // InMemoryImageStorage holds uploaded content by asset ID.
@@ -1301,7 +1300,7 @@ func NewServerClient(options Options) (*MockServerClient, error) {
 	if db.HashListEntries == nil {
 		db.HashListEntries = map[string]calmlens.JSON{}
 	}
-	for _, records := range []*map[string]calmlens.JSON{&db.PlatformSettings, &db.CommentThreads, &db.Comments, &db.Commenters} {
+	for _, records := range []*map[string]calmlens.JSON{&db.PlatformSettings, &db.Threads, &db.Posts} {
 		if *records == nil {
 			*records = map[string]calmlens.JSON{}
 		}
@@ -1358,14 +1357,14 @@ func SignUploadToken(apiKey string, options calmlens.SignUploadTokenOptions, now
 	return signed.(*calmlens.SignedUploadToken), nil
 }
 
-// SignCommenterToken signs a commenter token with apiKey as CommenterTokens.Sign does (with the
+// SignAuthorToken signs an author token with apiKey as AuthorTokens.Sign does (with the
 // same checks), but at now, so a test can compare exact tokens.
-func SignCommenterToken(apiKey, projectID string, options calmlens.SignCommenterTokenOptions, now time.Time) (*calmlens.SignedCommenterToken, error) {
-	signed, err := clock.SignCommenterToken(apiKey, projectID, options, now)
+func SignAuthorToken(apiKey, projectID string, options calmlens.SignAuthorTokenOptions, now time.Time) (*calmlens.SignedAuthorToken, error) {
+	signed, err := clock.SignAuthorToken(apiKey, projectID, options, now)
 	if err != nil {
 		return nil, err
 	}
-	return signed.(*calmlens.SignedCommenterToken), nil
+	return signed.(*calmlens.SignedAuthorToken), nil
 }
 
 // SignAssetURL signs an asset URL with apiKey as CDN.SignAssetURL does (with the same checks),
@@ -1668,12 +1667,12 @@ func operationsOf(method string, parts []string, q url.Values, body calmlens.JSO
 			return []string{"projects.updatePlatformSettings"}
 		case route == "picker-tokens":
 			return []string{"projects.createPickerToken"}
-		case route == "comment-imports":
-			return []string{"projects.importComments"}
-		case route == "comment-threads":
-			return []string{"commentThreads.list", "commentThreads.iterate"}
-		case route == "comments":
-			return []string{"comments.list", "comments.iterate"}
+		case route == "discussion-imports":
+			return []string{"projects.importDiscussions"}
+		case route == "threads":
+			return []string{"threads.list", "threads.iterate"}
+		case route == "posts":
+			return []string{"posts.list", "posts.iterate"}
 		case route == "domains" && method == "GET":
 			return []string{"domains.list", "domains.iterate"}
 		case route == "domains":
@@ -1770,14 +1769,14 @@ func operationsOf(method string, parts []string, q url.Values, body calmlens.JSO
 		return []string{"hashLists.delete"}
 	}
 	switch {
-	case parts[0] == "comment-threads" && method == "GET":
-		return []string{"commentThreads.retrieve"}
-	case parts[0] == "comment-threads":
-		return []string{"commentThreads.update"}
-	case parts[0] == "comments" && method == "GET":
-		return []string{"comments.retrieve"}
-	case parts[0] == "comments":
-		return []string{"comments.update"}
+	case parts[0] == "threads" && method == "GET":
+		return []string{"threads.retrieve"}
+	case parts[0] == "threads":
+		return []string{"threads.update"}
+	case parts[0] == "posts" && method == "GET":
+		return []string{"posts.retrieve"}
+	case parts[0] == "posts":
+		return []string{"posts.update"}
 	}
 	if parts[0] == "folders" {
 		switch {
@@ -1844,10 +1843,10 @@ var mockOperations = []string{
 	"events.list", "events.pages", "events.retrieveAsset", "folders.list", "folders.iterate", "folders.retrieve",
 	"folders.create", "folders.update", "folders.delete", "folders.move", "authors.list",
 	"authors.retrieve", "authors.update", "authors.delete", "authors.listSignals", "authors.export", "authors.deleteAvatar", "authors.updateProfile", "authors.endSessions",
-	"projects.getPlatformSettings", "projects.updatePlatformSettings", "projects.createPickerToken", "projects.importComments",
+	"projects.getPlatformSettings", "projects.updatePlatformSettings", "projects.createPickerToken", "projects.importDiscussions",
 	"domains.list", "domains.iterate", "domains.create", "domains.retrieve", "domains.update", "domains.delete",
-	"commentThreads.list", "commentThreads.iterate", "commentThreads.retrieve", "commentThreads.update",
-	"comments.list", "comments.iterate", "comments.retrieve", "comments.update",
+	"threads.list", "threads.iterate", "threads.retrieve", "threads.update",
+	"posts.list", "posts.iterate", "posts.retrieve", "posts.update",
 	"hashLists.list",
 	"hashLists.iterate", "hashLists.retrieve", "hashLists.create", "hashLists.update",
 	"hashLists.delete", "hashLists.listEntries", "hashLists.iterateEntries", "hashLists.addEntry",
@@ -2189,12 +2188,12 @@ func (m *MockServerClient) dispatch(method string, parts []string, q url.Values,
 			return m.updatePlatformSettings(body, now)
 		case route == "picker-tokens" && method == "POST":
 			return m.createPickerToken(body, now)
-		case route == "comment-imports" && method == "POST":
-			return m.importComments(m.options.ProjectID, body, now)
-		case route == "comment-threads" && method == "GET":
-			return m.listCommentThreads(m.options.ProjectID, q)
-		case route == "comments" && method == "GET":
-			return m.listComments(m.options.ProjectID, q)
+		case route == "discussion-imports" && method == "POST":
+			return m.importDiscussions(m.options.ProjectID, body, now)
+		case route == "threads" && method == "GET":
+			return m.listThreads(m.options.ProjectID, q)
+		case route == "posts" && method == "GET":
+			return m.listPosts(m.options.ProjectID, q)
 		case route == "domains" && method == "GET":
 			return m.listDomains(q)
 		case route == "domains" && method == "POST":
@@ -2235,10 +2234,10 @@ func (m *MockServerClient) dispatch(method string, parts []string, q url.Values,
 		return m.uploaderRoute(method, id, suffix)
 	case "domains":
 		return m.domainRoute(method, id, suffix, body, now)
-	case "comment-threads":
-		return m.commentThreadRoute(method, id, suffix, body)
-	case "comments":
-		return m.commentRoute(method, id, suffix, body, now)
+	case "threads":
+		return m.threadRoute(method, id, suffix, body)
+	case "posts":
+		return m.postRoute(method, id, suffix, body, now)
 	case "hash-list-entries":
 		entry := m.DatabaseStorage.HashListEntries[id]
 		if method != "DELETE" || suffix != "" {
@@ -5645,13 +5644,7 @@ func (m *MockServerClient) listAuthors(q url.Values) (any, error) {
 	if err != nil {
 		return nil, err
 	}
-	externalID, email := q.Get("externalId"), strings.ToLower(strings.TrimSpace(q.Get("email")))
-	if q.Has("externalId") && externalID == "" {
-		return nil, validation("validation/too-small", "externalId", externalID)
-	}
-	if utf16Length(externalID) > 300 {
-		return nil, validation("validation/too-big", "externalId", externalID)
-	}
+	email := strings.ToLower(strings.TrimSpace(q.Get("email")))
 	if q.Has("email") && !emailAddress.MatchString(email) {
 		return nil, validation("validation/invalid-format", "email", email)
 	}
@@ -5661,7 +5654,7 @@ func (m *MockServerClient) listAuthors(q url.Values) (any, error) {
 	strikes := m.authorStrikes()
 	items := []calmlens.JSON{}
 	for _, author := range m.DatabaseStorage.Authors {
-		if (q.Has("externalId") || q.Has("email")) && !m.authorMatches(text(author["authorId"]), q.Has("externalId"), externalID, q.Has("email"), email) {
+		if q.Has("email") && !m.authorMatchesEmail(text(author["authorId"]), email) {
 			continue
 		}
 		if author["projectId"] == m.options.ProjectID && (!q.Has("status") || author["status"] == status) {
@@ -5671,7 +5664,7 @@ func (m *MockServerClient) listAuthors(q url.Values) (any, error) {
 			items = append(items, item)
 		}
 	}
-	page, err := keysetPage(items, ordering, q.Get("cursor"), "authors:"+m.options.ProjectID+":"+status+":"+externalID+":"+email, size)
+	page, err := keysetPage(items, ordering, q.Get("cursor"), "authors:"+m.options.ProjectID+":"+status+":"+email, size)
 	if err != nil {
 		return nil, err
 	}
@@ -5684,17 +5677,13 @@ func (m *MockServerClient) listAuthors(q url.Values) (any, error) {
 	return page, nil
 }
 
-// authorMatches is the externalId and email filters of listAuthors: readers by their profile (both
-// when both are given), and with externalId alone also the author your uploads name with it.
-func (m *MockServerClient) authorMatches(authorID string, byExternalID bool, externalID string, byEmail bool, email string) bool {
-	if profile, ok := m.authorProfile(authorID).(calmlens.JSON); ok &&
-		(!byExternalID || profile["externalId"] == externalID) && (!byEmail || profile["email"] == email) {
-		return true
-	}
-	return !byEmail && authorID == externalID
+// authorMatchesEmail reports whether the author has a Discussions profile with email.
+func (m *MockServerClient) authorMatchesEmail(authorID, email string) bool {
+	profile, ok := m.authorProfile(authorID).(calmlens.JSON)
+	return ok && profile["email"] == email
 }
 
-// updateAuthorProfile answers PATCH /authors/:authorId/profile: it sets a reader's replyEmails. An
+// updateAuthorProfile answers PATCH /authors/:authorId/profile: it sets an author's replyEmails. An
 // author without a profile (one only uploads name) is author/not-found.
 func (m *MockServerClient) updateAuthorProfile(authorID string, body calmlens.JSON) (any, error) {
 	if err := rejectUnknownKeys(body, "", []string{"replyEmails"}); err != nil {
@@ -5708,11 +5697,10 @@ func (m *MockServerClient) updateAuthorProfile(authorID string, body calmlens.JS
 	if err != nil {
 		return nil, err
 	}
-	commenter := m.DatabaseStorage.Commenters[authorID]
-	if commenter == nil {
+	if author["name"] == nil {
 		return nil, fail(calmlens.CodeAuthorNotFound)
 	}
-	commenter["replyEmails"] = replyEmails
+	author["replyEmails"] = replyEmails
 	return m.toAuthor(author, m.authorStrikes()), nil
 }
 

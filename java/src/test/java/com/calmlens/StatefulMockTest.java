@@ -963,40 +963,41 @@ class StatefulMockTest {
   }
 
   /**
-   * An imported reader is an author with a typed profile: listed by comments' {@code authorId},
-   * exported with their comments, and erased by {@code authors().delete}, sync and async.
+   * An imported reader is an author with a typed profile: listed by posts' {@code authorId},
+   * exported with their posts, and erased by {@code authors().delete}, sync and async.
    */
   @Test void readersAreAuthorsWithProfiles() throws Exception {
     MockCalmLensServerClient mock = new MockCalmLensServerClient(deterministic());
     java.time.Instant postedAt = java.time.Instant.ofEpochMilli(1_600_000_000_000L);
-    CommentImportLineParams.Builder line = CommentImportLineParams.builder().setThread(CommentImportThreadParams.builder().setKey("post-1").setUrl("https://example.com/post-1").build())
-        .setAuthor(CommentImportAuthorParams.builder().setId("user-7").setName("Ada").setEmail("ada@example.com").build());
-    mock.client().projects().importComments(CommentImportParams.builder().setComments(List.of(
+    DiscussionImportLineParams.Builder line = DiscussionImportLineParams.builder().setThread(DiscussionImportThreadParams.builder().setKey("post-1").setUrl("https://example.com/post-1").build())
+        .setAuthor(DiscussionImportAuthorParams.builder().setId("user-7").setName("Ada").setEmail("ada@example.com").build());
+    mock.client().projects().importDiscussions(DiscussionImportParams.builder().setPosts(List.of(
         line.setId("c1").setBody("First").setCreatedAt(postedAt).build(),
         line.setId("c2").setBody("Second").setCreatedAt(postedAt.plusSeconds(60)).build())).build());
-    Comment comment = mock.client().comments().list().getItems().get(0);
-    String authorId = comment.getAuthor().getId();
-    assertEquals(List.of("Second", "First"), mock.client().comments().list(CommentListParams.builder().setAuthorId(authorId).build()).getItems().stream().map(Comment::getBody).toList());
-    assertEquals(List.of(), mock.client().comments().list(CommentListParams.builder().setAuthorId("cmtr_00000000000000000099").build()).getItems());
+    DiscussionPost post = mock.client().posts().list().getItems().get(0);
+    String authorId = post.getAuthor().getAuthorId();
+    assertEquals("user-7", authorId);
+    assertEquals(List.of("Second", "First"), mock.client().posts().list(DiscussionPostListParams.builder().setAuthorId(authorId).build()).getItems().stream().map(DiscussionPost::getBody).toList());
+    assertEquals(List.of(), mock.client().posts().list(DiscussionPostListParams.builder().setAuthorId("unknown-author").build()).getItems());
 
     Author author = mock.client().authors().retrieve(authorId);
     AuthorProfile profile = author.getProfile().orElseThrow();
-    assertEquals(List.of(mock.client().getProjectId(), Optional.of("user-7"), "Ada", Optional.of("ada@example.com"), 2, postedAt, Optional.empty()),
-        List.of(profile.getProjectId(), profile.getExternalId(), profile.getName(), profile.getEmail(), profile.getPublishedComments(), profile.getCreatedAt(), profile.getAvatar()));
+    assertEquals(List.of("Ada", Optional.of("ada@example.com"), 2, postedAt, Optional.empty()),
+        List.of(profile.getName(), profile.getEmail(), profile.getPublishedPosts(), profile.getCreatedAt(), profile.getAvatar()));
     assertEquals(postedAt, author.getFirstSeenAt());
     assertEquals(List.of(authorId), mock.client().authors().list().getItems().stream().map(Author::getAuthorId).toList());
 
     AuthorExport export = mock.client().async().authors().export(authorId).get();
     assertEquals(authorId, export.getAuthor().getAuthorId());
-    assertEquals(List.of("First", "Second"), export.getComments().stream().map(ExportedComment::getBody).toList());
-    assertEquals(Optional.of("https://example.com/post-1"), export.getComments().get(0).getThreadUrl());
+    assertEquals(List.of("First", "Second"), export.getPosts().stream().map(ExportedDiscussionPost::getBody).toList());
+    assertEquals(Optional.of("https://example.com/post-1"), export.getPosts().get(0).getThreadUrl());
     assertEquals(List.of(), export.getLikes());
     assertEquals(Optional.empty(), mock.client().authors().deleteAvatar(authorId).getProfile().orElseThrow().getAvatar());
 
     mock.client().authors().delete(authorId);
     assertEquals(ErrorCodes.AUTHOR_NOT_FOUND, assertThrows(CalmLensException.class, () -> mock.client().authors().export(authorId)).getCode());
-    for (Comment erased : mock.client().comments().list().getItems())
-      assertEquals(List.of(CommentStatus.DELETED, ""), List.of(erased.getStatus(), erased.getBody()));
+    for (DiscussionPost erased : mock.client().posts().list().getItems())
+      assertEquals(List.of(DiscussionPostStatus.DELETED, ""), List.of(erased.getStatus(), erased.getBody()));
   }
 
   /**
@@ -1005,22 +1006,23 @@ class StatefulMockTest {
    */
   @Test void importedGuestsAreReadersByEmail() throws Exception {
     MockCalmLensServerClient mock = new MockCalmLensServerClient(deterministic());
-    CommentImportLineParams.Builder line = CommentImportLineParams.builder().setId("c1").setBody("Hi")
-        .setThread(CommentImportThreadParams.builder().setKey("post-1").build()).setCreatedAt(java.time.Instant.ofEpochMilli(1_600_000_000_000L));
-    mock.client().projects().importComments(CommentImportParams.builder().setComments(List.of(
-        line.setAuthor(CommentImportAuthorParams.builder().setName("Guest").setEmail("Guest@Example.com").build()).build())).build());
+    DiscussionImportLineParams.Builder line = DiscussionImportLineParams.builder().setId("c1").setBody("Hi")
+        .setThread(DiscussionImportThreadParams.builder().setKey("post-1").build()).setCreatedAt(java.time.Instant.ofEpochMilli(1_600_000_000_000L));
+    mock.client().projects().importDiscussions(DiscussionImportParams.builder().setPosts(List.of(
+        line.setAuthor(DiscussionImportAuthorParams.builder().setName("Guest").setEmail("Guest@Example.com").build()).build())).build());
     String expected = "email:" + java.util.HexFormat.of().formatHex(
         java.security.MessageDigest.getInstance("SHA-256").digest("guest@example.com".getBytes(java.nio.charset.StandardCharsets.UTF_8)));
     mock.withStorage(storage -> assertEquals(List.of(expected),
-        storage.commenters.values().stream().map(commenter -> commenter.get("subject").getAsString()).toList()));
-    String authorId = mock.client().comments().list().getItems().get(0).getAuthor().getId();
+        storage.authors.get(mock.client().getProjectId()).values().stream().map(a -> a.get("subject").getAsString()).toList()));
+    String authorId = mock.client().posts().list().getItems().get(0).getAuthor().getAuthorId();
+    assertTrue(authorId.startsWith("athr_"));
     AuthorProfile profile = mock.client().authors().retrieve(authorId).getProfile().orElseThrow();
-    assertEquals(List.of(Optional.empty(), Optional.of("guest@example.com")), List.of(profile.getExternalId(), profile.getEmail()));
+    assertEquals(Optional.of("guest@example.com"), profile.getEmail());
 
-    CalmLensException refused = assertThrows(CalmLensException.class, () -> mock.client().projects().importComments(CommentImportParams.builder()
-        .setComments(List.of(line.setId("c2").setAuthor(CommentImportAuthorParams.builder().setName("Nobody").build()).build())).build()));
+    CalmLensException refused = assertThrows(CalmLensException.class, () -> mock.client().projects().importDiscussions(DiscussionImportParams.builder()
+        .setPosts(List.of(line.setId("c2").setAuthor(DiscussionImportAuthorParams.builder().setName("Nobody").build()).build())).build()));
     assertEquals(ErrorCodes.VALIDATION_INVALID_REQUEST, refused.getCode());
-    assertEquals(List.of(List.of("comments.0.author.id", "validation/invalid-value")), ((List<?>) refused.getDetails().get("issues")).stream()
+    assertEquals(List.of(List.of("posts.0.author.id", "validation/invalid-value")), ((List<?>) refused.getDetails().get("issues")).stream()
         .map(issue -> List.of(((java.util.Map<?, ?>) issue).get("path"), ((java.util.Map<?, ?>) issue).get("code"))).toList());
   }
 
@@ -1084,48 +1086,48 @@ class StatefulMockTest {
     assertEquals(List.of("beach"), mock.client().assets().retrieve(asset.getId()).getAutoTags());
   }
 
-  /** Projects start with attachments off and no attachment uploader, and imported comments validate up to four attachment URLs. */
-  @Test void commentAttachmentsAreValidatedOnImportAndDefaultOffOnProjects() throws Exception {
+  /** Projects start with attachments off and no attachment uploader, and imported posts validate up to four attachment URLs. */
+  @Test void postAttachmentsAreValidatedOnImportAndDefaultOffOnProjects() throws Exception {
     MockCalmLensServerClient mock = new MockCalmLensServerClient(deterministic());
     ProjectPlatformSettings settings = mock.client().projects().getPlatformSettings();
     assertEquals(Optional.empty(), settings.getAttachmentUploaderId());
-    assertFalse(settings.getComments().getAttachments());
+    assertFalse(settings.getDiscussions().getAttachments());
 
     ProjectPlatformSettings enabled = mock.client().projects().updatePlatformSettings(ProjectPlatformSettingsUpdateParams.builder()
-        .setComments(CommentSettingsParams.builder().setAttachments(true).build()).build());
-    assertTrue(enabled.getComments().getAttachments());
+        .setDiscussions(DiscussionSettingsParams.builder().setAttachments(true).build()).build());
+    assertTrue(enabled.getDiscussions().getAttachments());
     assertEquals(Optional.empty(), enabled.getAttachmentUploaderId());
 
     java.time.Instant postedAt = java.time.Instant.ofEpochMilli(1_600_000_000_000L);
-    CommentImportLineParams.Builder baseLine = CommentImportLineParams.builder()
-        .setThread(CommentImportThreadParams.builder().setKey("post-1").build())
-        .setAuthor(CommentImportAuthorParams.builder().setId("user-1").setName("Ada").build())
+    DiscussionImportLineParams.Builder baseLine = DiscussionImportLineParams.builder()
+        .setThread(DiscussionImportThreadParams.builder().setKey("post-1").build())
+        .setAuthor(DiscussionImportAuthorParams.builder().setId("user-1").setName("Ada").build())
         .setBody("With photo")
         .setCreatedAt(postedAt);
-    CommentImportResult result = mock.client().projects().importComments(CommentImportParams.builder()
-        .setComments(List.of(baseLine.setId("c1")
-            .setAttachments(List.of(CommentImportAttachmentParams.of("https://example.com/photo.jpg"))).build()))
+    DiscussionImportResult result = mock.client().projects().importDiscussions(DiscussionImportParams.builder()
+        .setPosts(List.of(baseLine.setId("c1")
+            .setAttachments(List.of(DiscussionImportAttachmentParams.of("https://example.com/photo.jpg"))).build()))
         .build());
     assertEquals(1, result.getImported());
 
-    Comment comment = mock.client().comments().list().getItems().get(0);
-    assertEquals(List.of(), comment.getAttachments());
-    assertEquals(List.of(), mock.client().authors().export(comment.getAuthor().getId()).getComments().get(0).getAttachments());
+    DiscussionPost post = mock.client().posts().list().getItems().get(0);
+    assertEquals(List.of(), post.getAttachments());
+    assertEquals(List.of(), mock.client().authors().export(post.getAuthor().getAuthorId()).getPosts().get(0).getAttachments());
 
     // More than 4 attachments is too big; a non-http(s) URL fails format validation.
-    List<CommentImportAttachmentParams> five = List.of(
-        CommentImportAttachmentParams.of("https://example.com/1.jpg"),
-        CommentImportAttachmentParams.of("https://example.com/2.jpg"),
-        CommentImportAttachmentParams.of("https://example.com/3.jpg"),
-        CommentImportAttachmentParams.of("https://example.com/4.jpg"),
-        CommentImportAttachmentParams.of("https://example.com/5.jpg"));
-    ApiException tooMany = assertThrows(ApiException.class, () -> mock.client().projects().importComments(
-        CommentImportParams.builder().setComments(List.of(baseLine.setId("c2").setAttachments(five).build())).build()));
-    assertIssue(JsonParser.parseString(tooMany.getBody().orElseThrow()).getAsJsonObject(), "comments.0.attachments", "validation/too-big");
+    List<DiscussionImportAttachmentParams> five = List.of(
+        DiscussionImportAttachmentParams.of("https://example.com/1.jpg"),
+        DiscussionImportAttachmentParams.of("https://example.com/2.jpg"),
+        DiscussionImportAttachmentParams.of("https://example.com/3.jpg"),
+        DiscussionImportAttachmentParams.of("https://example.com/4.jpg"),
+        DiscussionImportAttachmentParams.of("https://example.com/5.jpg"));
+    ApiException tooMany = assertThrows(ApiException.class, () -> mock.client().projects().importDiscussions(
+        DiscussionImportParams.builder().setPosts(List.of(baseLine.setId("c2").setAttachments(five).build())).build()));
+    assertIssue(JsonParser.parseString(tooMany.getBody().orElseThrow()).getAsJsonObject(), "posts.0.attachments", "validation/too-big");
 
-    ApiException badUrl = assertThrows(ApiException.class, () -> mock.client().projects().importComments(
-        CommentImportParams.builder().setComments(List.of(baseLine.setId("c3")
-            .setAttachments(List.of(CommentImportAttachmentParams.of("ftp://example.com/a.jpg"))).build())).build()));
-    assertIssue(JsonParser.parseString(badUrl.getBody().orElseThrow()).getAsJsonObject(), "comments.0.attachments.0.url", "validation/invalid-format");
+    ApiException badUrl = assertThrows(ApiException.class, () -> mock.client().projects().importDiscussions(
+        DiscussionImportParams.builder().setPosts(List.of(baseLine.setId("c3")
+            .setAttachments(List.of(DiscussionImportAttachmentParams.of("ftp://example.com/a.jpg"))).build())).build()));
+    assertIssue(JsonParser.parseString(badUrl.getBody().orElseThrow()).getAsJsonObject(), "posts.0.attachments.0.url", "validation/invalid-format");
   }
 }

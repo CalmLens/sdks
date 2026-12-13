@@ -724,8 +724,8 @@ func (s *TextService) Classify(ctx context.Context, options ClassifyTextOptions)
 // AuthorsService manages the project's authors: its record of each authorId its uploads name,
 // with when CalmLens first and last saw them, their strikes (uploads whose current decision
 // blocks or purges them) and a status. Refuse new content from suspended and banned authors in
-// your app; a watched author's uploads are held for review. A reader of hosted Comments is an
-// author too, with a Profile: their display name, picture and reply-email setting.
+// your app; a watched author's uploads are held for review. An author who signed in to hosted
+// Discussions has a Profile: their display name, picture and reply-email setting.
 type AuthorsService struct{ c *ServerClient }
 
 // List returns one page of the project's authors, most recently seen first unless options.Sort
@@ -746,8 +746,8 @@ func (s *AuthorsService) List(ctx context.Context, options ListAuthorsOptions) (
 	return &result, nil
 }
 
-// Retrieve returns an author by the authorId the project's uploads name, or a reader by the
-// author ID hosted Comments gave them, with their profile.
+// Retrieve returns an author by the authorId your uploads or sign-in tokens name, or by the
+// generated athr_ ID for email sign-ins, with their profile if any.
 func (s *AuthorsService) Retrieve(ctx context.Context, options AuthorIDOptions) (*Author, error) {
 	ctx, paramsErr := withCall(ctx, "authors.retrieve", options.Params)
 	if paramsErr != nil {
@@ -767,8 +767,8 @@ func (s *AuthorsService) Update(ctx context.Context, options UpdateAuthorOptions
 }
 
 // Delete deletes an author's record and strikes. Their assets stay; a later upload naming the
-// author starts a new record. A reader of hosted Comments is erased: their profile, picture and
-// likes go, and their comments become deleted placeholders, so replies keep their place.
+// author starts a new record. If the author signed in to Discussions, their profile, picture and
+// likes are deleted, and their posts become deleted placeholders, so replies keep their place.
 func (s *AuthorsService) Delete(ctx context.Context, options AuthorIDOptions) error {
 	ctx, paramsErr := withCall(ctx, "authors.delete", options.Params)
 	if paramsErr != nil {
@@ -800,8 +800,8 @@ func (s *AuthorsService) ListSignals(ctx context.Context, options AuthorIDOption
 	return &result, nil
 }
 
-// Export returns everything CalmLens holds about the author: their record and profile, and a
-// reader's comments and likes, such as for a data access request.
+// Export returns everything CalmLens holds about the author: their record and profile, and their
+// posts and likes, such as for a data access request.
 func (s *AuthorsService) Export(ctx context.Context, options AuthorIDOptions) (*AuthorExport, error) {
 	ctx, paramsErr := withCall(ctx, "authors.export", options.Params)
 	if paramsErr != nil {
@@ -818,8 +818,8 @@ func (s *AuthorsService) Export(ctx context.Context, options AuthorIDOptions) (*
 	return &result, nil
 }
 
-// DeleteAvatar removes a reader's profile picture, so readers see their initial, and returns
-// the author. A picture from your commenter token comes back only when the token brings a new
+// DeleteAvatar removes an author's profile picture, so readers see their initial, and returns
+// the author. A picture from your author token comes back only when the token brings a new
 // AvatarURL.
 func (s *AuthorsService) DeleteAvatar(ctx context.Context, options AuthorIDOptions) (*Author, error) {
 	ctx, paramsErr := withCall(ctx, "authors.deleteAvatar", options.Params)
@@ -837,9 +837,9 @@ func (s *AuthorsService) DeleteAvatar(ctx context.Context, options AuthorIDOptio
 	return &result, nil
 }
 
-// UpdateProfile turns a reader's reply emails on or off, such as from your project's own
-// notification settings, and returns the author. Turn them on only with the reader's consent. Only
-// readers of hosted Comments have a profile; another author is author/not-found. It records an
+// UpdateProfile turns an author's reply emails on or off, such as from your project's own
+// notification settings, and returns the author. Turn them on only with their consent. Only
+// authors with a Discussions profile have one; another author is author/not-found. It records an
 // author.profile-changed event when the setting changes.
 func (s *AuthorsService) UpdateProfile(ctx context.Context, options UpdateAuthorProfileOptions) (*Author, error) {
 	ctx, paramsErr := withCall(ctx, "authors.updateProfile", options.Params)
@@ -857,9 +857,9 @@ func (s *AuthorsService) UpdateProfile(ctx context.Context, options UpdateAuthor
 	return &result, nil
 }
 
-// EndSessions signs a reader of hosted Comments out everywhere, such as when they sign out of
-// your project or their account is suspended: every comments session they hold ends at once, and
-// they can sign in again. An author who isn't a reader has no sessions, so nothing changes.
+// EndSessions signs an author out of hosted Discussions everywhere, such as when they sign out of
+// your project or their account is suspended: every discussion session they hold ends at once, and
+// they can sign in again. An author with no profile has no sessions, so nothing changes.
 func (s *AuthorsService) EndSessions(ctx context.Context, options AuthorIDOptions) error {
 	ctx, paramsErr := withCall(ctx, "authors.endSessions", options.Params)
 	if paramsErr != nil {

@@ -26,8 +26,8 @@ use std::{
 };
 
 mod cdn;
-mod comments;
 mod configuration;
+mod discussions;
 mod domains;
 mod policies;
 
@@ -212,7 +212,7 @@ pub(super) const OPERATIONS: [&str; 107] = [
     "authors.endSessions",
     "projects.getPlatformSettings",
     "projects.updatePlatformSettings",
-    "projects.importComments",
+    "projects.importDiscussions",
     "projects.createPickerToken",
     "domains.list",
     "domains.iterate",
@@ -220,14 +220,14 @@ pub(super) const OPERATIONS: [&str; 107] = [
     "domains.retrieve",
     "domains.update",
     "domains.delete",
-    "commentThreads.list",
-    "commentThreads.iterate",
-    "commentThreads.retrieve",
-    "commentThreads.update",
-    "comments.list",
-    "comments.iterate",
-    "comments.retrieve",
-    "comments.update",
+    "threads.list",
+    "threads.iterate",
+    "threads.retrieve",
+    "threads.update",
+    "posts.list",
+    "posts.iterate",
+    "posts.retrieve",
+    "posts.update",
     "hashLists.list",
     "hashLists.iterate",
     "hashLists.retrieve",
@@ -1177,8 +1177,8 @@ pub(super) struct Backend {
     lenses: HashMap<String, Value>,
     replays: HashMap<String, (String, MockResponse)>,
     policies: policies::Policies,
-    /// Settings, comment threads, comments and readers.
-    comments: comments::Comments,
+    /// Platform settings, discussion threads, posts and author profiles.
+    discussions: discussions::Discussions,
     /// Custom domains.
     domains: domains::Domains,
     configuration: configuration::Configuration,
@@ -1742,7 +1742,7 @@ impl Backend {
             lenses: HashMap::new(),
             replays: HashMap::new(),
             policies: policies::Policies::default(),
-            comments: comments::Comments::default(),
+            discussions: discussions::Discussions::default(),
             domains: domains::Domains::default(),
             configuration: configuration::Configuration::default(),
             asset_sequences: HashMap::new(),
@@ -2750,7 +2750,9 @@ impl Backend {
         let tags = check_batch_tags(body.get("tags"))?;
         let folder_id = match body.get("folderId") {
             None | Some(Value::Null) => None,
-            Some(Value::String(folder)) if comments::is_id(folder, "fldr") => Some(folder.clone()),
+            Some(Value::String(folder)) if discussions::is_id(folder, "fldr") => {
+                Some(folder.clone())
+            }
             Some(Value::String(_)) => {
                 return Err(validation(
                     IssueCode::InvalidFormat,
@@ -3134,13 +3136,11 @@ impl Backend {
                     ("GET", "platform-settings") => Ok(self.platform_settings(now)),
                     ("PATCH", "platform-settings") => self.update_platform_settings(body, now),
                     ("POST", "picker-tokens") => self.create_picker_token(body, now),
-                    ("POST", "comment-imports") => {
-                        self.import_comments(&self.options.project_id.clone(), body)
+                    ("POST", "discussion-imports") => {
+                        self.import_discussions(&self.options.project_id.clone(), body)
                     }
-                    ("GET", "comment-threads") => {
-                        self.list_comment_threads(&self.options.project_id, q)
-                    }
-                    ("GET", "comments") => self.list_comments(&self.options.project_id, q),
+                    ("GET", "threads") => self.list_threads(&self.options.project_id, q),
+                    ("GET", "posts") => self.list_posts(&self.options.project_id, q),
                     ("GET", "domains") => self.list_domains(q),
                     ("POST", "domains") => self.create_domain(body, now),
                     ("GET", _) if matches!(route, [authors, _, signals] if authors == "authors" && signals == "signals") => {
@@ -3219,8 +3219,8 @@ impl Backend {
             [scope, route @ ..] if scope == "policies" => self.policy_route(method, route, q, body),
             [scope, id] if scope == "lenses" => self.lens_route(method, id, body, now),
             [scope, id] if scope == "domains" => self.domain_route(method, id, body, now),
-            [scope, id] if scope == "comment-threads" => self.thread_route(method, id, body),
-            [scope, id] if scope == "comments" => self.comment_route(method, id, body, now),
+            [scope, id] if scope == "threads" => self.thread_route(method, id, body),
+            [scope, id] if scope == "posts" => self.post_route(method, id, body, now),
             [scope, id] if scope == "uploaders" && method == "DELETE" => self.delete_uploader(id),
             [scope, id, suffix @ ..] if scope == "hash-lists" => {
                 self.hash_list_route(method, id, &suffix.join("/"), body, q, now)
@@ -4345,7 +4345,7 @@ impl Backend {
     }
     fn list_assets(&self, q: &HashMap<String, String>) -> Outcome<Value> {
         let uploader_id = q.get("uploaderId");
-        if uploader_id.is_some_and(|id| !comments::is_id(id, "upl")) {
+        if uploader_id.is_some_and(|id| !discussions::is_id(id, "upl")) {
             return Err(query_validation(
                 IssueCode::InvalidFormat,
                 "uploaderId",
@@ -4395,26 +4395,11 @@ impl Backend {
         })
     }
     /// `GET /projects/:projectId/authors`: most recently seen first unless `sort` says
-    /// otherwise, filtered by stored `status`, 50 to a page.
+    /// otherwise, filtered by stored `status` and `email`, 50 to a page.
     fn list_authors(&self, q: &HashMap<String, String>) -> Outcome<Value> {
         let status = q.get("status");
         if status.is_some_and(|status| !AUTHOR_STATUSES.contains(&status.as_str())) {
             return Err(query_validation(IssueCode::InvalidValue, "status", status));
-        }
-        let external_id = q.get("externalId");
-        if external_id.is_some_and(|id| id.is_empty()) {
-            return Err(query_validation(
-                IssueCode::TooSmall,
-                "externalId",
-                external_id,
-            ));
-        }
-        if external_id.is_some_and(|id| id.encode_utf16().count() > 300) {
-            return Err(query_validation(
-                IssueCode::TooBig,
-                "externalId",
-                external_id,
-            ));
         }
         let email = q.get("email").map(|email| email.trim().to_lowercase());
         if email.as_ref().is_some_and(|email| !is_email_address(email)) {
@@ -4430,22 +4415,12 @@ impl Backend {
         {
             return Err(query_validation(IssueCode::TooBig, "email", email.as_ref()));
         }
-        // Readers match `externalId` and `email` by their profile (both when both are given), and
-        // with `externalId` alone so does the author your uploads name with it.
         let matches = |author_id: &str| {
-            if external_id.is_none() && email.is_none() {
+            let Some(email) = email.as_ref() else {
                 return true;
-            }
+            };
             let profile = self.author_profile(author_id);
-            if !profile.is_null()
-                && external_id.is_none_or(|id| profile["externalId"] == id.as_str())
-                && email
-                    .as_ref()
-                    .is_none_or(|email| profile["email"] == email.as_str())
-            {
-                return true;
-            }
-            email.is_none() && external_id.is_some_and(|id| id == author_id)
+            !profile.is_null() && profile["email"] == email.as_str()
         };
         let size = bounded(q.get("pageSize"), 50, 1, 100, "pageSize")?;
         let mut ordering = parse_sort(q, &["lastSeenAt", "createdAt", "strikes", "id"], 2)?
@@ -4473,9 +4448,8 @@ impl Backend {
             })
             .collect();
         let scope = format!(
-            "authors:{project}:{}:{}:{}",
+            "authors:{project}:{}:{}",
             status.map(String::as_str).unwrap_or_default(),
-            external_id.map(String::as_str).unwrap_or_default(),
             email.as_deref().unwrap_or_default()
         );
         let mut page = keyset_page(
@@ -4507,7 +4481,7 @@ impl Backend {
             "DELETE" => {
                 let index = self.author_index(author_id)?;
                 self.storage.authors.remove(index);
-                self.erase_reader(author_id, now);
+                self.erase_author(author_id, now);
                 Ok(json!({}))
             }
             _ => Err(unknown_route()),
@@ -6325,19 +6299,19 @@ impl Backend {
             ("DELETE", ["projects", _, "authors", _, "sessions"]) => "authors.endSessions",
             ("GET", ["projects", _, "platform-settings"]) => "projects.getPlatformSettings",
             ("PATCH", ["projects", _, "platform-settings"]) => "projects.updatePlatformSettings",
-            ("POST", ["projects", _, "comment-imports"]) => "projects.importComments",
+            ("POST", ["projects", _, "discussion-imports"]) => "projects.importDiscussions",
             ("POST", ["projects", _, "picker-tokens"]) => "projects.createPickerToken",
             ("GET", ["projects", _, "domains"]) => "domains.list",
             ("POST", ["projects", _, "domains"]) => "domains.create",
             ("GET", ["domains", _]) => "domains.retrieve",
             ("PATCH", ["domains", _]) => "domains.update",
             ("DELETE", ["domains", _]) => "domains.delete",
-            ("GET", ["projects", _, "comment-threads"]) => "commentThreads.list",
-            ("GET", ["projects", _, "comments"]) => "comments.list",
-            ("GET", ["comment-threads", _]) => "commentThreads.retrieve",
-            ("PATCH", ["comment-threads", _]) => "commentThreads.update",
-            ("GET", ["comments", _]) => "comments.retrieve",
-            ("PATCH", ["comments", _]) => "comments.update",
+            ("GET", ["projects", _, "threads"]) => "threads.list",
+            ("GET", ["projects", _, "posts"]) => "posts.list",
+            ("GET", ["threads", _]) => "threads.retrieve",
+            ("PATCH", ["threads", _]) => "threads.update",
+            ("GET", ["posts", _]) => "posts.retrieve",
+            ("PATCH", ["posts", _]) => "posts.update",
             ("GET", ["projects", _, "hash-lists"]) => "hashLists.list",
             ("POST", ["projects", _, "hash-lists"]) => "hashLists.create",
             ("GET", ["hash-lists", _]) => "hashLists.retrieve",
@@ -6393,8 +6367,8 @@ fn covers(target: &str, operation: &str) -> bool {
                 | ("assets.iterateTimeline", "assets.listTimeline")
                 | ("folders.iterate", "folders.list")
                 | ("domains.iterate", "domains.list")
-                | ("commentThreads.iterate", "commentThreads.list")
-                | ("comments.iterate", "comments.list")
+                | ("threads.iterate", "threads.list")
+                | ("posts.iterate", "posts.list")
                 | ("hashLists.iterate", "hashLists.list")
                 | ("hashLists.iterateEntries", "hashLists.listEntries")
                 | ("policies.iterate", "policies.list")

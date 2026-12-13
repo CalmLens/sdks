@@ -3436,7 +3436,7 @@
     }
   },
   {
-    "code": "comments/disabled",
+    "code": "discussions/disabled",
     "status": 403,
     "kind": "permission-denied",
     "operation": "assets.retrieve",
@@ -3447,30 +3447,30 @@
       "status": 403,
       "headers": {
         "content-type": "application/json",
-        "x-request-id": "req-comments-disabled"
+        "x-request-id": "req-discussions-disabled"
       },
       "body": {
-        "code": "comments/disabled",
-        "message": "Comments are switched off for this project.",
+        "code": "discussions/disabled",
+        "message": "Discussions are switched off for this project.",
         "traceId": "trace-error",
-        "requestId": "req-comments-disabled",
+        "requestId": "req-discussions-disabled",
         "details": {
-          "reason": "comments_disabled"
+          "reason": "discussions_disabled"
         }
       }
     },
     "expected": {
-      "code": "comments/disabled",
+      "code": "discussions/disabled",
       "status": 403,
-      "requestId": "req-comments-disabled",
+      "requestId": "req-discussions-disabled",
       "retryAfter": null,
       "details": {
-        "reason": "comments_disabled"
+        "reason": "discussions_disabled"
       }
     }
   },
   {
-    "code": "comment-thread/not-found",
+    "code": "thread/not-found",
     "status": 404,
     "kind": "not-found",
     "operation": "assets.retrieve",
@@ -3481,30 +3481,30 @@
       "status": 404,
       "headers": {
         "content-type": "application/json",
-        "x-request-id": "req-comment-thread-not-found"
+        "x-request-id": "req-thread-not-found"
       },
       "body": {
-        "code": "comment-thread/not-found",
-        "message": "Comment thread not found.",
+        "code": "thread/not-found",
+        "message": "Thread not found.",
         "traceId": "trace-error",
-        "requestId": "req-comment-thread-not-found",
+        "requestId": "req-thread-not-found",
         "details": {
-          "reason": "comment_thread_not_found"
+          "reason": "thread_not_found"
         }
       }
     },
     "expected": {
-      "code": "comment-thread/not-found",
+      "code": "thread/not-found",
       "status": 404,
-      "requestId": "req-comment-thread-not-found",
+      "requestId": "req-thread-not-found",
       "retryAfter": null,
       "details": {
-        "reason": "comment_thread_not_found"
+        "reason": "thread_not_found"
       }
     }
   },
   {
-    "code": "comment-thread/closed",
+    "code": "thread/closed",
     "status": 409,
     "kind": "conflict",
     "operation": "assets.retrieve",
@@ -3515,30 +3515,30 @@
       "status": 409,
       "headers": {
         "content-type": "application/json",
-        "x-request-id": "req-comment-thread-closed"
+        "x-request-id": "req-thread-closed"
       },
       "body": {
-        "code": "comment-thread/closed",
-        "message": "This thread is closed to new comments.",
+        "code": "thread/closed",
+        "message": "This thread is closed to new posts.",
         "traceId": "trace-error",
-        "requestId": "req-comment-thread-closed",
+        "requestId": "req-thread-closed",
         "details": {
-          "reason": "comment_thread_closed"
+          "reason": "thread_closed"
         }
       }
     },
     "expected": {
-      "code": "comment-thread/closed",
+      "code": "thread/closed",
       "status": 409,
-      "requestId": "req-comment-thread-closed",
+      "requestId": "req-thread-closed",
       "retryAfter": null,
       "details": {
-        "reason": "comment_thread_closed"
+        "reason": "thread_closed"
       }
     }
   },
   {
-    "code": "comment/not-found",
+    "code": "post/not-found",
     "status": 404,
     "kind": "not-found",
     "operation": "assets.retrieve",
@@ -3549,30 +3549,30 @@
       "status": 404,
       "headers": {
         "content-type": "application/json",
-        "x-request-id": "req-comment-not-found"
+        "x-request-id": "req-post-not-found"
       },
       "body": {
-        "code": "comment/not-found",
-        "message": "Comment not found.",
+        "code": "post/not-found",
+        "message": "Post not found.",
         "traceId": "trace-error",
-        "requestId": "req-comment-not-found",
+        "requestId": "req-post-not-found",
         "details": {
-          "reason": "comment_not_found"
+          "reason": "post_not_found"
         }
       }
     },
     "expected": {
-      "code": "comment/not-found",
+      "code": "post/not-found",
       "status": 404,
-      "requestId": "req-comment-not-found",
+      "requestId": "req-post-not-found",
       "retryAfter": null,
       "details": {
-        "reason": "comment_not_found"
+        "reason": "post_not_found"
       }
     }
   },
   {
-    "code": "comment/not-own",
+    "code": "post/not-own",
     "status": 403,
     "kind": "permission-denied",
     "operation": "assets.retrieve",
@@ -3583,30 +3583,30 @@
       "status": 403,
       "headers": {
         "content-type": "application/json",
-        "x-request-id": "req-comment-not-own"
+        "x-request-id": "req-post-not-own"
       },
       "body": {
-        "code": "comment/not-own",
-        "message": "Only a comment's author can edit or delete it.",
+        "code": "post/not-own",
+        "message": "Only a post's author can edit or delete it.",
         "traceId": "trace-error",
-        "requestId": "req-comment-not-own",
+        "requestId": "req-post-not-own",
         "details": {
-          "reason": "comment_not_own"
+          "reason": "post_not_own"
         }
       }
     },
     "expected": {
-      "code": "comment/not-own",
+      "code": "post/not-own",
       "status": 403,
-      "requestId": "req-comment-not-own",
+      "requestId": "req-post-not-own",
       "retryAfter": null,
       "details": {
-        "reason": "comment_not_own"
+        "reason": "post_not_own"
       }
     }
   },
   {
-    "code": "comment/parent-not-found",
+    "code": "post/parent-not-found",
     "status": 422,
     "kind": "unprocessable-entity",
     "operation": "assets.retrieve",
@@ -3617,30 +3617,30 @@
       "status": 422,
       "headers": {
         "content-type": "application/json",
-        "x-request-id": "req-comment-parent-not-found"
+        "x-request-id": "req-post-parent-not-found"
       },
       "body": {
-        "code": "comment/parent-not-found",
-        "message": "The comment you're replying to isn't in this thread, or can't be replied to.",
+        "code": "post/parent-not-found",
+        "message": "The post you're replying to isn't in this thread, or can't be replied to.",
         "traceId": "trace-error",
-        "requestId": "req-comment-parent-not-found",
+        "requestId": "req-post-parent-not-found",
         "details": {
-          "reason": "comment_parent_not_found"
+          "reason": "post_parent_not_found"
         }
       }
     },
     "expected": {
-      "code": "comment/parent-not-found",
+      "code": "post/parent-not-found",
       "status": 422,
-      "requestId": "req-comment-parent-not-found",
+      "requestId": "req-post-parent-not-found",
       "retryAfter": null,
       "details": {
-        "reason": "comment_parent_not_found"
+        "reason": "post_parent_not_found"
       }
     }
   },
   {
-    "code": "comment/edit-refused",
+    "code": "post/edit-refused",
     "status": 422,
     "kind": "unprocessable-entity",
     "operation": "assets.retrieve",
@@ -3651,30 +3651,30 @@
       "status": 422,
       "headers": {
         "content-type": "application/json",
-        "x-request-id": "req-comment-edit-refused"
+        "x-request-id": "req-post-edit-refused"
       },
       "body": {
-        "code": "comment/edit-refused",
-        "message": "Moderation refused this edit, so the comment keeps its earlier text. `details.categories` lists the categories it broke.",
+        "code": "post/edit-refused",
+        "message": "Moderation refused this edit, so the post keeps its earlier text. `details.categories` lists the categories it broke.",
         "traceId": "trace-error",
-        "requestId": "req-comment-edit-refused",
+        "requestId": "req-post-edit-refused",
         "details": {
-          "reason": "comment_edit_refused"
+          "reason": "post_edit_refused"
         }
       }
     },
     "expected": {
-      "code": "comment/edit-refused",
+      "code": "post/edit-refused",
       "status": 422,
-      "requestId": "req-comment-edit-refused",
+      "requestId": "req-post-edit-refused",
       "retryAfter": null,
       "details": {
-        "reason": "comment_edit_refused"
+        "reason": "post_edit_refused"
       }
     }
   },
   {
-    "code": "comment/removed-by-moderation",
+    "code": "post/removed-by-moderation",
     "status": 409,
     "kind": "conflict",
     "operation": "assets.retrieve",
@@ -3685,30 +3685,30 @@
       "status": 409,
       "headers": {
         "content-type": "application/json",
-        "x-request-id": "req-comment-removed-by-moderation"
+        "x-request-id": "req-post-removed-by-moderation"
       },
       "body": {
-        "code": "comment/removed-by-moderation",
-        "message": "Moderation removed this comment, so its status follows its upload's decision. Allow the upload (`details.assetId`) with a reviewer decision to bring the comment back.",
+        "code": "post/removed-by-moderation",
+        "message": "Moderation removed this post, so its status follows its upload's decision. Allow the upload (`details.assetId`) with a reviewer decision to bring the post back.",
         "traceId": "trace-error",
-        "requestId": "req-comment-removed-by-moderation",
+        "requestId": "req-post-removed-by-moderation",
         "details": {
-          "reason": "comment_removed_by_moderation"
+          "reason": "post_removed_by_moderation"
         }
       }
     },
     "expected": {
-      "code": "comment/removed-by-moderation",
+      "code": "post/removed-by-moderation",
       "status": 409,
-      "requestId": "req-comment-removed-by-moderation",
+      "requestId": "req-post-removed-by-moderation",
       "retryAfter": null,
       "details": {
-        "reason": "comment_removed_by_moderation"
+        "reason": "post_removed_by_moderation"
       }
     }
   },
   {
-    "code": "comment/rate-limited",
+    "code": "post/rate-limited",
     "status": 429,
     "kind": "rate-limit",
     "operation": "assets.retrieve",
@@ -3719,31 +3719,31 @@
       "status": 429,
       "headers": {
         "content-type": "application/json",
-        "x-request-id": "req-comment-rate-limited",
+        "x-request-id": "req-post-rate-limited",
         "retry-after": "60"
       },
       "body": {
-        "code": "comment/rate-limited",
-        "message": "You're commenting too quickly. Wait a minute and try again.",
+        "code": "post/rate-limited",
+        "message": "You're posting too quickly. Wait a minute and try again.",
         "traceId": "trace-error",
-        "requestId": "req-comment-rate-limited",
+        "requestId": "req-post-rate-limited",
         "details": {
-          "reason": "comment_rate_limited"
+          "reason": "post_rate_limited"
         }
       }
     },
     "expected": {
-      "code": "comment/rate-limited",
+      "code": "post/rate-limited",
       "status": 429,
-      "requestId": "req-comment-rate-limited",
+      "requestId": "req-post-rate-limited",
       "retryAfter": 60,
       "details": {
-        "reason": "comment_rate_limited"
+        "reason": "post_rate_limited"
       }
     }
   },
   {
-    "code": "commenter/session-required",
+    "code": "author/session-required",
     "status": 401,
     "kind": "authentication",
     "operation": "assets.retrieve",
@@ -3754,30 +3754,30 @@
       "status": 401,
       "headers": {
         "content-type": "application/json",
-        "x-request-id": "req-commenter-session-required"
+        "x-request-id": "req-author-session-required"
       },
       "body": {
-        "code": "commenter/session-required",
-        "message": "Sign in to comment.",
+        "code": "author/session-required",
+        "message": "Sign in to post.",
         "traceId": "trace-error",
-        "requestId": "req-commenter-session-required",
+        "requestId": "req-author-session-required",
         "details": {
-          "reason": "commenter_session_required"
+          "reason": "author_session_required"
         }
       }
     },
     "expected": {
-      "code": "commenter/session-required",
+      "code": "author/session-required",
       "status": 401,
-      "requestId": "req-commenter-session-required",
+      "requestId": "req-author-session-required",
       "retryAfter": null,
       "details": {
-        "reason": "commenter_session_required"
+        "reason": "author_session_required"
       }
     }
   },
   {
-    "code": "commenter/session-invalid",
+    "code": "author/session-invalid",
     "status": 401,
     "kind": "authentication",
     "operation": "assets.retrieve",
@@ -3788,30 +3788,30 @@
       "status": 401,
       "headers": {
         "content-type": "application/json",
-        "x-request-id": "req-commenter-session-invalid"
+        "x-request-id": "req-author-session-invalid"
       },
       "body": {
-        "code": "commenter/session-invalid",
+        "code": "author/session-invalid",
         "message": "Your session has ended. Sign in again.",
         "traceId": "trace-error",
-        "requestId": "req-commenter-session-invalid",
+        "requestId": "req-author-session-invalid",
         "details": {
-          "reason": "commenter_session_invalid"
+          "reason": "author_session_invalid"
         }
       }
     },
     "expected": {
-      "code": "commenter/session-invalid",
+      "code": "author/session-invalid",
       "status": 401,
-      "requestId": "req-commenter-session-invalid",
+      "requestId": "req-author-session-invalid",
       "retryAfter": null,
       "details": {
-        "reason": "commenter_session_invalid"
+        "reason": "author_session_invalid"
       }
     }
   },
   {
-    "code": "commenter/token-invalid",
+    "code": "author/token-invalid",
     "status": 401,
     "kind": "authentication",
     "operation": "assets.retrieve",
@@ -3822,30 +3822,30 @@
       "status": 401,
       "headers": {
         "content-type": "application/json",
-        "x-request-id": "req-commenter-token-invalid"
+        "x-request-id": "req-author-token-invalid"
       },
       "body": {
-        "code": "commenter/token-invalid",
-        "message": "The commenter token isn't valid for this project. Sign it with an active API key of the project.",
+        "code": "author/token-invalid",
+        "message": "The author token isn't valid for this project. Sign it with an active API key of the project.",
         "traceId": "trace-error",
-        "requestId": "req-commenter-token-invalid",
+        "requestId": "req-author-token-invalid",
         "details": {
-          "reason": "commenter_token_invalid"
+          "reason": "author_token_invalid"
         }
       }
     },
     "expected": {
-      "code": "commenter/token-invalid",
+      "code": "author/token-invalid",
       "status": 401,
-      "requestId": "req-commenter-token-invalid",
+      "requestId": "req-author-token-invalid",
       "retryAfter": null,
       "details": {
-        "reason": "commenter_token_invalid"
+        "reason": "author_token_invalid"
       }
     }
   },
   {
-    "code": "commenter/token-expired",
+    "code": "author/token-expired",
     "status": 401,
     "kind": "authentication",
     "operation": "assets.retrieve",
@@ -3856,30 +3856,30 @@
       "status": 401,
       "headers": {
         "content-type": "application/json",
-        "x-request-id": "req-commenter-token-expired"
+        "x-request-id": "req-author-token-expired"
       },
       "body": {
-        "code": "commenter/token-expired",
-        "message": "The commenter token has expired. Sign a new one.",
+        "code": "author/token-expired",
+        "message": "The author token has expired. Sign a new one.",
         "traceId": "trace-error",
-        "requestId": "req-commenter-token-expired",
+        "requestId": "req-author-token-expired",
         "details": {
-          "reason": "commenter_token_expired"
+          "reason": "author_token_expired"
         }
       }
     },
     "expected": {
-      "code": "commenter/token-expired",
+      "code": "author/token-expired",
       "status": 401,
-      "requestId": "req-commenter-token-expired",
+      "requestId": "req-author-token-expired",
       "retryAfter": null,
       "details": {
-        "reason": "commenter_token_expired"
+        "reason": "author_token_expired"
       }
     }
   },
   {
-    "code": "commenter/erased",
+    "code": "author/erased",
     "status": 409,
     "kind": "conflict",
     "operation": "assets.retrieve",
@@ -3890,30 +3890,30 @@
       "status": 409,
       "headers": {
         "content-type": "application/json",
-        "x-request-id": "req-commenter-erased"
+        "x-request-id": "req-author-erased"
       },
       "body": {
-        "code": "commenter/erased",
-        "message": "This reader's profile on the project was deleted, so a silent sign-in doesn't bring it back. Sign them in when they ask to.",
+        "code": "author/erased",
+        "message": "This author's profile on the project was deleted, so a silent sign-in doesn't bring it back. Sign them in when they ask to.",
         "traceId": "trace-error",
-        "requestId": "req-commenter-erased",
+        "requestId": "req-author-erased",
         "details": {
-          "reason": "commenter_erased"
+          "reason": "author_erased"
         }
       }
     },
     "expected": {
-      "code": "commenter/erased",
+      "code": "author/erased",
       "status": 409,
-      "requestId": "req-commenter-erased",
+      "requestId": "req-author-erased",
       "retryAfter": null,
       "details": {
-        "reason": "commenter_erased"
+        "reason": "author_erased"
       }
     }
   },
   {
-    "code": "commenter/sign-in-disabled",
+    "code": "author/sign-in-disabled",
     "status": 403,
     "kind": "permission-denied",
     "operation": "assets.retrieve",
@@ -3924,30 +3924,30 @@
       "status": 403,
       "headers": {
         "content-type": "application/json",
-        "x-request-id": "req-commenter-sign-in-disabled"
+        "x-request-id": "req-author-sign-in-disabled"
       },
       "body": {
-        "code": "commenter/sign-in-disabled",
-        "message": "This project doesn't let readers sign in this way.",
+        "code": "author/sign-in-disabled",
+        "message": "This project doesn't let authors sign in this way.",
         "traceId": "trace-error",
-        "requestId": "req-commenter-sign-in-disabled",
+        "requestId": "req-author-sign-in-disabled",
         "details": {
-          "reason": "commenter_sign_in_disabled"
+          "reason": "author_sign_in_disabled"
         }
       }
     },
     "expected": {
-      "code": "commenter/sign-in-disabled",
+      "code": "author/sign-in-disabled",
       "status": 403,
-      "requestId": "req-commenter-sign-in-disabled",
+      "requestId": "req-author-sign-in-disabled",
       "retryAfter": null,
       "details": {
-        "reason": "commenter_sign_in_disabled"
+        "reason": "author_sign_in_disabled"
       }
     }
   },
   {
-    "code": "commenter/email-code-invalid",
+    "code": "author/email-code-invalid",
     "status": 400,
     "kind": "bad-request",
     "operation": "assets.retrieve",
@@ -3958,30 +3958,30 @@
       "status": 400,
       "headers": {
         "content-type": "application/json",
-        "x-request-id": "req-commenter-email-code-invalid"
+        "x-request-id": "req-author-email-code-invalid"
       },
       "body": {
-        "code": "commenter/email-code-invalid",
+        "code": "author/email-code-invalid",
         "message": "That code isn't right or has expired. Ask for a new one.",
         "traceId": "trace-error",
-        "requestId": "req-commenter-email-code-invalid",
+        "requestId": "req-author-email-code-invalid",
         "details": {
-          "reason": "commenter_email_code_invalid"
+          "reason": "author_email_code_invalid"
         }
       }
     },
     "expected": {
-      "code": "commenter/email-code-invalid",
+      "code": "author/email-code-invalid",
       "status": 400,
-      "requestId": "req-commenter-email-code-invalid",
+      "requestId": "req-author-email-code-invalid",
       "retryAfter": null,
       "details": {
-        "reason": "commenter_email_code_invalid"
+        "reason": "author_email_code_invalid"
       }
     }
   },
   {
-    "code": "commenter/restricted",
+    "code": "author/restricted",
     "status": 403,
     "kind": "permission-denied",
     "operation": "assets.retrieve",
@@ -3992,30 +3992,30 @@
       "status": 403,
       "headers": {
         "content-type": "application/json",
-        "x-request-id": "req-commenter-restricted"
+        "x-request-id": "req-author-restricted"
       },
       "body": {
-        "code": "commenter/restricted",
-        "message": "You can't comment on this project right now.",
+        "code": "author/restricted",
+        "message": "You can't post in discussions on this project right now.",
         "traceId": "trace-error",
-        "requestId": "req-commenter-restricted",
+        "requestId": "req-author-restricted",
         "details": {
-          "reason": "commenter_restricted"
+          "reason": "author_restricted"
         }
       }
     },
     "expected": {
-      "code": "commenter/restricted",
+      "code": "author/restricted",
       "status": 403,
-      "requestId": "req-commenter-restricted",
+      "requestId": "req-author-restricted",
       "retryAfter": null,
       "details": {
-        "reason": "commenter_restricted"
+        "reason": "author_restricted"
       }
     }
   },
   {
-    "code": "commenter-avatar/uploads-disabled",
+    "code": "author-avatar/uploads-disabled",
     "status": 403,
     "kind": "permission-denied",
     "operation": "assets.retrieve",
@@ -4026,30 +4026,30 @@
       "status": 403,
       "headers": {
         "content-type": "application/json",
-        "x-request-id": "req-commenter-avatar-uploads-disabled"
+        "x-request-id": "req-author-avatar-uploads-disabled"
       },
       "body": {
-        "code": "commenter-avatar/uploads-disabled",
-        "message": "This project doesn't let readers upload a picture.",
+        "code": "author-avatar/uploads-disabled",
+        "message": "This project doesn't let authors upload a picture.",
         "traceId": "trace-error",
-        "requestId": "req-commenter-avatar-uploads-disabled",
+        "requestId": "req-author-avatar-uploads-disabled",
         "details": {
-          "reason": "commenter_avatar_uploads_disabled"
+          "reason": "author_avatar_uploads_disabled"
         }
       }
     },
     "expected": {
-      "code": "commenter-avatar/uploads-disabled",
+      "code": "author-avatar/uploads-disabled",
       "status": 403,
-      "requestId": "req-commenter-avatar-uploads-disabled",
+      "requestId": "req-author-avatar-uploads-disabled",
       "retryAfter": null,
       "details": {
-        "reason": "commenter_avatar_uploads_disabled"
+        "reason": "author_avatar_uploads_disabled"
       }
     }
   },
   {
-    "code": "comment-attachments/disabled",
+    "code": "post-attachments/disabled",
     "status": 403,
     "kind": "permission-denied",
     "operation": "assets.retrieve",
@@ -4060,30 +4060,30 @@
       "status": 403,
       "headers": {
         "content-type": "application/json",
-        "x-request-id": "req-comment-attachments-disabled"
+        "x-request-id": "req-post-attachments-disabled"
       },
       "body": {
-        "code": "comment-attachments/disabled",
-        "message": "This project doesn't let readers attach pictures or videos to comments.",
+        "code": "post-attachments/disabled",
+        "message": "This project doesn't let authors attach pictures or videos to posts.",
         "traceId": "trace-error",
-        "requestId": "req-comment-attachments-disabled",
+        "requestId": "req-post-attachments-disabled",
         "details": {
-          "reason": "comment_attachments_disabled"
+          "reason": "post_attachments_disabled"
         }
       }
     },
     "expected": {
-      "code": "comment-attachments/disabled",
+      "code": "post-attachments/disabled",
       "status": 403,
-      "requestId": "req-comment-attachments-disabled",
+      "requestId": "req-post-attachments-disabled",
       "retryAfter": null,
       "details": {
-        "reason": "comment_attachments_disabled"
+        "reason": "post_attachments_disabled"
       }
     }
   },
   {
-    "code": "comment-attachments/not-found",
+    "code": "post-attachments/not-found",
     "status": 404,
     "kind": "not-found",
     "operation": "assets.retrieve",
@@ -4094,30 +4094,30 @@
       "status": 404,
       "headers": {
         "content-type": "application/json",
-        "x-request-id": "req-comment-attachments-not-found"
+        "x-request-id": "req-post-attachments-not-found"
       },
       "body": {
-        "code": "comment-attachments/not-found",
-        "message": "Those attachments weren't found. Use the `bundleId` Create Comment Attachments gave the signed-in reader on this project.",
+        "code": "post-attachments/not-found",
+        "message": "Those attachments weren't found. Use the `bundleId` Create Post Attachments gave the signed-in author on this project.",
         "traceId": "trace-error",
-        "requestId": "req-comment-attachments-not-found",
+        "requestId": "req-post-attachments-not-found",
         "details": {
-          "reason": "comment_attachments_not_found"
+          "reason": "post_attachments_not_found"
         }
       }
     },
     "expected": {
-      "code": "comment-attachments/not-found",
+      "code": "post-attachments/not-found",
       "status": 404,
-      "requestId": "req-comment-attachments-not-found",
+      "requestId": "req-post-attachments-not-found",
       "retryAfter": null,
       "details": {
-        "reason": "comment_attachments_not_found"
+        "reason": "post_attachments_not_found"
       }
     }
   },
   {
-    "code": "comment-attachments/too-many",
+    "code": "post-attachments/too-many",
     "status": 409,
     "kind": "conflict",
     "operation": "assets.retrieve",
@@ -4128,25 +4128,25 @@
       "status": 409,
       "headers": {
         "content-type": "application/json",
-        "x-request-id": "req-comment-attachments-too-many"
+        "x-request-id": "req-post-attachments-too-many"
       },
       "body": {
-        "code": "comment-attachments/too-many",
-        "message": "A comment can carry at most `details.limit` pictures and videos.",
+        "code": "post-attachments/too-many",
+        "message": "A post can carry at most `details.limit` pictures and videos.",
         "traceId": "trace-error",
-        "requestId": "req-comment-attachments-too-many",
+        "requestId": "req-post-attachments-too-many",
         "details": {
-          "reason": "comment_attachments_too_many"
+          "reason": "post_attachments_too_many"
         }
       }
     },
     "expected": {
-      "code": "comment-attachments/too-many",
+      "code": "post-attachments/too-many",
       "status": 409,
-      "requestId": "req-comment-attachments-too-many",
+      "requestId": "req-post-attachments-too-many",
       "retryAfter": null,
       "details": {
-        "reason": "comment_attachments_too_many"
+        "reason": "post_attachments_too_many"
       }
     }
   },

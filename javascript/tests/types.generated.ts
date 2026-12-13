@@ -1108,13 +1108,11 @@ type T_shared_63 = {
   url: string | null;
 };
 type T_shared_62 = {
-  projectId: string;
-  externalId: string | null;
   name: string;
   avatar: T_shared_63 | null;
   email: string | null;
   replyEmails: boolean;
-  publishedComments: number;
+  publishedPosts: number;
   createdAt: number;
 };
 type T_shared_61 = {
@@ -1135,8 +1133,8 @@ type T_shared_64 = { assetId: string; type: "image" | "video"; url: string; prev
 type T_shared_66 = {
   enabled: boolean;
   signIn: { sso: boolean; email: boolean };
-  premoderation: "off" | "new-commenters" | "all";
-  newCommenterComments: number;
+  premoderation: "off" | "new-authors" | "all";
+  newAuthorPosts: number;
   sort: "newest" | "oldest" | "top";
   reactions: boolean;
   replyEmails: boolean;
@@ -1161,7 +1159,7 @@ type T_shared_65 = {
   nativeApps: boolean;
   avatarUploaderId: string | null;
   attachmentUploaderId: string | null;
-  comments: T_shared_66;
+  discussions: T_shared_66;
   theme: T_shared_67;
   createdAt: number;
   updatedAt?: number;
@@ -1175,10 +1173,10 @@ type T_shared_69 = {
   url: string | null;
   title: string | null;
   status: "open" | "closed";
-  premoderation: ("off" | "new-commenters" | "all") | null;
-  commentCount: number;
+  premoderation: ("off" | "new-authors" | "all") | null;
+  postCount: number;
   createdAt: number;
-  lastCommentAt: number | null;
+  lastPostAt: number | null;
   revision: number;
 };
 type T_shared_70 = {
@@ -1187,7 +1185,7 @@ type T_shared_70 = {
   threadId: string;
   parentId: string | null;
   depth: number;
-  author: { id: string; name: string; avatarUrl: string | null };
+  author: { authorId: string; name: string; avatarUrl: string | null };
   body: string;
   status: "published" | "limited" | "pending" | "removed" | "deleted";
   removedBy: ("moderation" | "moderator") | null;
@@ -2782,15 +2780,15 @@ export function checkTypes(): void {
           | "author.signal-detected"
           | "author.profile-changed"
           | "author.deleted"
-          | "comment.posted"
-          | "comment.published"
-          | "comment.deleted"
-          | "comment.removed"
-          | "comment.restored"
-          | "comment.featured"
-          | "comment-thread.closed"
-          | "comment-thread.reopened"
-          | "comment.import-completed"
+          | "post.created"
+          | "post.published"
+          | "post.deleted"
+          | "post.removed"
+          | "post.restored"
+          | "post.featured"
+          | "thread.closed"
+          | "thread.reopened"
+          | "discussion.import-completed"
           | "project.member-joined"
           | "project.member-removed"
           | "project.member-left"
@@ -3448,7 +3446,7 @@ export function checkTypes(): void {
               id: string;
               projectId: string;
               actor: { type: "user" | "api-key" | "automated" | "system"; id: string | null };
-              type: "comment.posted";
+              type: "post.created";
               severity: "low" | "high";
               title: string;
               description?: string | null;
@@ -3457,11 +3455,11 @@ export function checkTypes(): void {
                 | { key: "thread-id"; value: string; url?: string }
                 | { key: "thread-key"; value: string; url?: string }
                 | { key: "thread-namespace"; value: string; url?: string }
-                | { key: "comment-id"; value: string; url?: string }
+                | { key: "post-id"; value: string; url?: string }
                 | { key: "author-id"; value: string; url?: string }
                 | { key: "parent-id"; value: string | null; url?: string }
                 | T_shared_58
-                | { key: "comment-count"; value: number; url?: string }
+                | { key: "post-count"; value: number; url?: string }
                 | { key: "attachment-count"; value: number; url?: string }
                 | { key: "test"; value: boolean; url?: string }
               )[];
@@ -3471,7 +3469,7 @@ export function checkTypes(): void {
               id: string;
               projectId: string;
               actor: { type: "user" | "api-key" | "automated" | "system"; id: string | null };
-              type: "comment.published";
+              type: "post.published";
               severity: "low" | "high";
               title: string;
               description?: string | null;
@@ -3480,10 +3478,10 @@ export function checkTypes(): void {
                 | { key: "thread-id"; value: string; url?: string }
                 | { key: "thread-key"; value: string; url?: string }
                 | { key: "thread-namespace"; value: string; url?: string }
-                | { key: "comment-id"; value: string; url?: string }
+                | { key: "post-id"; value: string; url?: string }
                 | { key: "author-id"; value: string; url?: string }
                 | T_shared_58
-                | { key: "comment-count"; value: number; url?: string }
+                | { key: "post-count"; value: number; url?: string }
                 | { key: "attachment-count"; value: number; url?: string }
                 | { key: "test"; value: boolean; url?: string }
               )[];
@@ -3493,7 +3491,7 @@ export function checkTypes(): void {
               id: string;
               projectId: string;
               actor: { type: "user" | "api-key" | "automated" | "system"; id: string | null };
-              type: "comment.deleted";
+              type: "post.deleted";
               severity: "low" | "high";
               title: string;
               description?: string | null;
@@ -3502,9 +3500,9 @@ export function checkTypes(): void {
                 | { key: "thread-id"; value: string; url?: string }
                 | { key: "thread-key"; value: string; url?: string }
                 | { key: "thread-namespace"; value: string; url?: string }
-                | { key: "comment-id"; value: string; url?: string }
+                | { key: "post-id"; value: string; url?: string }
                 | { key: "author-id"; value: string; url?: string }
-                | { key: "comment-count"; value: number; url?: string }
+                | { key: "post-count"; value: number; url?: string }
                 | { key: "test"; value: boolean; url?: string }
               )[];
               createdAt: number;
@@ -3513,7 +3511,7 @@ export function checkTypes(): void {
               id: string;
               projectId: string;
               actor: { type: "user" | "api-key" | "automated" | "system"; id: string | null };
-              type: "comment.removed";
+              type: "post.removed";
               severity: "low" | "high";
               title: string;
               description?: string | null;
@@ -3522,10 +3520,10 @@ export function checkTypes(): void {
                 | { key: "thread-id"; value: string; url?: string }
                 | { key: "thread-key"; value: string; url?: string }
                 | { key: "thread-namespace"; value: string; url?: string }
-                | { key: "comment-id"; value: string; url?: string }
+                | { key: "post-id"; value: string; url?: string }
                 | { key: "author-id"; value: string; url?: string }
                 | { key: "removed-by"; value: "moderation" | "moderator"; url?: string }
-                | { key: "comment-count"; value: number; url?: string }
+                | { key: "post-count"; value: number; url?: string }
                 | { key: "test"; value: boolean; url?: string }
               )[];
               createdAt: number;
@@ -3534,7 +3532,7 @@ export function checkTypes(): void {
               id: string;
               projectId: string;
               actor: { type: "user" | "api-key" | "automated" | "system"; id: string | null };
-              type: "comment.restored";
+              type: "post.restored";
               severity: "low" | "high";
               title: string;
               description?: string | null;
@@ -3543,10 +3541,10 @@ export function checkTypes(): void {
                 | { key: "thread-id"; value: string; url?: string }
                 | { key: "thread-key"; value: string; url?: string }
                 | { key: "thread-namespace"; value: string; url?: string }
-                | { key: "comment-id"; value: string; url?: string }
+                | { key: "post-id"; value: string; url?: string }
                 | { key: "author-id"; value: string; url?: string }
                 | T_shared_58
-                | { key: "comment-count"; value: number; url?: string }
+                | { key: "post-count"; value: number; url?: string }
                 | { key: "test"; value: boolean; url?: string }
               )[];
               createdAt: number;
@@ -3555,7 +3553,7 @@ export function checkTypes(): void {
               id: string;
               projectId: string;
               actor: { type: "user" | "api-key" | "automated" | "system"; id: string | null };
-              type: "comment.featured";
+              type: "post.featured";
               severity: "low" | "high";
               title: string;
               description?: string | null;
@@ -3564,7 +3562,7 @@ export function checkTypes(): void {
                 | { key: "thread-id"; value: string; url?: string }
                 | { key: "thread-key"; value: string; url?: string }
                 | { key: "thread-namespace"; value: string; url?: string }
-                | { key: "comment-id"; value: string; url?: string }
+                | { key: "post-id"; value: string; url?: string }
                 | { key: "author-id"; value: string; url?: string }
                 | { key: "test"; value: boolean; url?: string }
               )[];
@@ -3574,7 +3572,7 @@ export function checkTypes(): void {
               id: string;
               projectId: string;
               actor: { type: "user" | "api-key" | "automated" | "system"; id: string | null };
-              type: "comment-thread.closed";
+              type: "thread.closed";
               severity: "low" | "high";
               title: string;
               description?: string | null;
@@ -3591,7 +3589,7 @@ export function checkTypes(): void {
               id: string;
               projectId: string;
               actor: { type: "user" | "api-key" | "automated" | "system"; id: string | null };
-              type: "comment-thread.reopened";
+              type: "thread.reopened";
               severity: "low" | "high";
               title: string;
               description?: string | null;
@@ -3608,7 +3606,7 @@ export function checkTypes(): void {
               id: string;
               projectId: string;
               actor: { type: "user" | "api-key" | "automated" | "system"; id: string | null };
-              type: "comment.import-completed";
+              type: "discussion.import-completed";
               severity: "low" | "high";
               title: string;
               description?: string | null;
@@ -3916,15 +3914,15 @@ export function checkTypes(): void {
           | "author.signal-detected"
           | "author.profile-changed"
           | "author.deleted"
-          | "comment.posted"
-          | "comment.published"
-          | "comment.deleted"
-          | "comment.removed"
-          | "comment.restored"
-          | "comment.featured"
-          | "comment-thread.closed"
-          | "comment-thread.reopened"
-          | "comment.import-completed"
+          | "post.created"
+          | "post.published"
+          | "post.deleted"
+          | "post.removed"
+          | "post.restored"
+          | "post.featured"
+          | "thread.closed"
+          | "thread.reopened"
+          | "discussion.import-completed"
           | "project.member-joined"
           | "project.member-removed"
           | "project.member-left"
@@ -3950,7 +3948,6 @@ export function checkTypes(): void {
         cursor?: string;
         pageSize?: number;
         status?: "active" | "watched" | "suspended" | "banned";
-        externalId?: string;
         email?: string;
         sort?: string;
       },
@@ -4039,7 +4036,7 @@ export function checkTypes(): void {
       Result<CalmLensServerClient["authors"]["export"]>,
       {
         author: T_shared_61;
-        comments: {
+        posts: {
           id: string;
           threadNamespace: string;
           threadKey: string;
@@ -4051,7 +4048,7 @@ export function checkTypes(): void {
           createdAt: number;
           editedAt: number | null;
         }[];
-        likes: { commentId: string; createdAt: number }[];
+        likes: { postId: string; createdAt: number }[];
       },
       "authors.export result $"
     >
@@ -4106,11 +4103,11 @@ export function checkTypes(): void {
         defaultFolderId?: string | null;
         humanCheck?: "off" | "invisible" | "always";
         nativeApps?: boolean;
-        comments?: {
+        discussions?: {
           enabled?: boolean;
           signIn?: { sso: boolean; email: boolean };
-          premoderation?: "off" | "new-commenters" | "all";
-          newCommenterComments?: number;
+          premoderation?: "off" | "new-authors" | "all";
+          newAuthorPosts?: number;
           sort?: "newest" | "oldest" | "top";
           reactions?: boolean;
           replyEmails?: boolean;
@@ -4154,7 +4151,7 @@ export function checkTypes(): void {
   >();
   noMismatches<
     InputDifferences<
-      Options<CalmLensServerClient["commentThreads"]["list"]>,
+      Options<CalmLensServerClient["threads"]["list"]>,
       {
         cursor?: string;
         pageSize?: number;
@@ -4162,53 +4159,53 @@ export function checkTypes(): void {
         namespace?: string;
         key?: string;
       },
-      "commentThreads.list options $"
+      "threads.list options $"
     >
   >();
   noMismatches<
     Differences<
-      Result<CalmLensServerClient["commentThreads"]["list"]>,
+      Result<CalmLensServerClient["threads"]["list"]>,
       { items: T_shared_69[]; nextCursor: string | null; hasMore: boolean },
-      "commentThreads.list result $"
+      "threads.list result $"
     >
   >();
   noMismatches<
     InputDifferences<
-      Options<CalmLensServerClient["commentThreads"]["retrieve"]>,
+      Options<CalmLensServerClient["threads"]["retrieve"]>,
       { threadId: string },
-      "commentThreads.retrieve options $"
+      "threads.retrieve options $"
     >
   >();
   noMismatches<
     Differences<
-      Result<CalmLensServerClient["commentThreads"]["retrieve"]>,
+      Result<CalmLensServerClient["threads"]["retrieve"]>,
       T_shared_69,
-      "commentThreads.retrieve result $"
+      "threads.retrieve result $"
     >
   >();
   noMismatches<
     Differences<
-      Options<CalmLensServerClient["commentThreads"]["update"]>,
+      Options<CalmLensServerClient["threads"]["update"]>,
       {
         threadId: string;
         status?: "open" | "closed";
-        premoderation?: ("off" | "new-commenters" | "all") | null;
+        premoderation?: ("off" | "new-authors" | "all") | null;
         title?: string | null;
         url?: string | null;
       },
-      "commentThreads.update options $"
+      "threads.update options $"
     >
   >();
   noMismatches<
     Differences<
-      Result<CalmLensServerClient["commentThreads"]["update"]>,
+      Result<CalmLensServerClient["threads"]["update"]>,
       T_shared_69,
-      "commentThreads.update result $"
+      "threads.update result $"
     >
   >();
   noMismatches<
     InputDifferences<
-      Options<CalmLensServerClient["comments"]["list"]>,
+      Options<CalmLensServerClient["posts"]["list"]>,
       {
         cursor?: string;
         pageSize?: number;
@@ -4216,49 +4213,49 @@ export function checkTypes(): void {
         authorId?: string;
         status?: "published" | "limited" | "pending" | "removed" | "deleted";
       },
-      "comments.list options $"
+      "posts.list options $"
     >
   >();
   noMismatches<
     Differences<
-      Result<CalmLensServerClient["comments"]["list"]>,
+      Result<CalmLensServerClient["posts"]["list"]>,
       { items: T_shared_70[]; nextCursor: string | null; hasMore: boolean },
-      "comments.list result $"
+      "posts.list result $"
     >
   >();
   noMismatches<
     InputDifferences<
-      Options<CalmLensServerClient["comments"]["retrieve"]>,
-      { commentId: string },
-      "comments.retrieve options $"
+      Options<CalmLensServerClient["posts"]["retrieve"]>,
+      { postId: string },
+      "posts.retrieve options $"
     >
   >();
   noMismatches<
     Differences<
-      Result<CalmLensServerClient["comments"]["retrieve"]>,
+      Result<CalmLensServerClient["posts"]["retrieve"]>,
       T_shared_70,
-      "comments.retrieve result $"
+      "posts.retrieve result $"
     >
   >();
   noMismatches<
     Differences<
-      Options<CalmLensServerClient["comments"]["update"]>,
-      { commentId: string; featured?: boolean; status?: "removed" | "published" },
-      "comments.update options $"
+      Options<CalmLensServerClient["posts"]["update"]>,
+      { postId: string; featured?: boolean; status?: "removed" | "published" },
+      "posts.update options $"
     >
   >();
   noMismatches<
     Differences<
-      Result<CalmLensServerClient["comments"]["update"]>,
+      Result<CalmLensServerClient["posts"]["update"]>,
       T_shared_70,
-      "comments.update result $"
+      "posts.update result $"
     >
   >();
   noMismatches<
     InputDifferences<
-      Options<CalmLensServerClient["projects"]["importComments"]>,
+      Options<CalmLensServerClient["projects"]["importDiscussions"]>,
       {
-        comments: {
+        posts: {
           id: string;
           parentId?: string | null;
           thread: { namespace?: string; key: string; url?: string | null; title?: string | null };
@@ -4271,19 +4268,19 @@ export function checkTypes(): void {
         update?: boolean;
         classify?: boolean;
       },
-      "projects.importComments options $"
+      "projects.importDiscussions options $"
     >
   >();
   noMismatches<
     Differences<
-      Result<CalmLensServerClient["projects"]["importComments"]>,
+      Result<CalmLensServerClient["projects"]["importDiscussions"]>,
       {
         imported: number;
         updated: number;
         skipped: number;
         failed: { id: string; code: string }[];
       },
-      "projects.importComments result $"
+      "projects.importDiscussions result $"
     >
   >();
   noMismatches<

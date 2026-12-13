@@ -6,9 +6,9 @@ import { CalmLensError, CalmLensServerClient } from "../server";
 import { generateTestTextCode, TEST_INPUT_KEY_PATTERN } from "../test-inputs";
 import {
   COMMENT_IMPORT_SOURCES,
-  type CommentImportResult,
   type CommentImportSource,
   convertComments,
+  type DiscussionImportResult,
   importStatePath,
   sendCommentImport,
 } from "./comments";
@@ -435,11 +435,11 @@ const main = async () => {
         update: Boolean(values.update),
         statePath,
         send: async (body) =>
-          (await client.request<CommentImportResult>(
+          (await client.request<DiscussionImportResult>(
             "POST",
-            `/projects/${encodeURIComponent(projectId as string)}/comment-imports`,
+            `/projects/${encodeURIComponent(projectId as string)}/discussion-imports`,
             { body },
-          )) as CommentImportResult,
+          )) as DiscussionImportResult,
         onBatch: ({ done, total }) => say(`Sent ${done} of ${total}\n`),
       });
       if (result.resumedAt) say(`Resumed after the first ${result.resumedAt} comments.\n`);

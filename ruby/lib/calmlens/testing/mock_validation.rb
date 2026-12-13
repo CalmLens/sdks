@@ -68,11 +68,11 @@ module CalmLens
         'PATCH projects/*/platform-settings' => 'projects.updatePlatformSettings',
         'PATCH domains/*' => 'domains.update',
         'POST projects/*/picker-tokens' => 'projects.createPickerToken',
-        'POST projects/*/comment-imports' => 'projects.importComments',
-        'GET projects/*/comment-threads' => 'commentThreads.list',
-        'GET projects/*/comments' => 'comments.list',
-        'PATCH comment-threads/*' => 'commentThreads.update',
-        'PATCH comments/*' => 'comments.update'
+        'POST projects/*/discussion-imports' => 'projects.importDiscussions',
+        'GET projects/*/threads' => 'threads.list',
+        'GET projects/*/posts' => 'posts.list',
+        'PATCH threads/*' => 'threads.update',
+        'PATCH posts/*' => 'posts.update'
       }.freeze
 
       module_function

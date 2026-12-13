@@ -37,11 +37,11 @@ In your WordPress database, as an option that isn't loaded with every page. It i
 
 = How do I change the name or avatar a signed-in user comments with? =
 
-Use the `calmlens_comments_commenter` filter. It receives the commenter (`id`, `name`, `avatarUrl`, `email`) and the `WP_User`. Return null to have that user comment as a visitor, or leave out `email` so they get no reply emails. Keep `id` as it is: their imported comments use it. CalmLens imports the avatar address once (again only when it changes), moderates the picture and serves it from its CDN, so readers' browsers never load it from Gravatar or your site. A picture the reader uploaded in the comments takes its place.
+Use the `calmlens_comments_author` filter. It receives the author (`id`, `name`, `avatarUrl`, `email`) and the `WP_User`. Return null to have that user comment as a visitor, or leave out `email` so they get no reply emails. Keep `id` as it is: their imported comments use it. CalmLens imports the avatar address once (again only when it changes), moderates the picture and serves it from its CDN, so readers' browsers never load it from Gravatar or your site. A picture the reader uploaded in the comments takes its place.
 
-`add_filter( 'calmlens_comments_commenter', function ( $commenter, $user ) {
-	$commenter['name'] = $user->first_name ?: $commenter['name'];
-	return $commenter;
+`add_filter( 'calmlens_comments_author', function ( $author, $user ) {
+	$author['name'] = $user->first_name ?: $author['name'];
+	return $author;
 }, 10, 2 );`
 
 = Can I keep WordPress's comments on some posts? =
@@ -62,14 +62,14 @@ Define `CALMLENS_COMMENTS_SCRIPT_URL` in `wp-config.php`, and `CALMLENS_COMMENTS
 
 = What does the import send? =
 
-Each comment but spam (not pingbacks or trackbacks) on a public post without a password, whose parents aren't spam either, with its status: its text, when it was posted, the post's ID, address and title, and its author's name and email address. Registered users' comments are linked to the same commenter they sign in as, and a guest's comments to whoever signs in with a code sent to the guest's email address.
+Each comment but spam (not pingbacks or trackbacks) on a public post without a password, whose parents aren't spam either, with its status: its text, when it was posted, the post's ID, address and title, and its author's name and email address. Registered users' comments are linked to the same author they sign in as, and a guest's comments to whoever signs in with a code sent to the guest's email address.
 
 == External services ==
 
 This plugin connects to CalmLens (https://calmlens.com), which hosts and moderates the comments.
 
 * Pages with comments load the comments script from CalmLens's CDN (`cdn.calmlens.com`), which then loads the post's comments. The project ID, the post's ID, address and title are in the page.
-* For a reader signed in to WordPress, the page carries a token your server signed with their commenter ID, display name, avatar address and email address, which the comments script sends to CalmLens when they comment. CalmLens fetches the avatar address once to copy and moderate the picture.
+* For a reader signed in to WordPress, the page carries a token your server signed with their author ID, display name, avatar address and email address, which the comments script sends to CalmLens when they comment. CalmLens fetches the avatar address once to copy and moderate the picture.
 * Comment counts are fetched from `api.calmlens.com` by your server with the post IDs.
 * The connection test and the import send requests to `api.calmlens.com` with your API key; the import sends your comments as described above.
 

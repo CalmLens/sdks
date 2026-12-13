@@ -2012,20 +2012,20 @@ describe("MockCalmLensServerClient project settings", () => {
   });
 });
 
-describe("MockCalmLensServerClient comment attachments and import validation", () => {
-  it("tracks project comments.attachments setting and validates import line attachments", async () => {
+describe("MockCalmLensServerClient discussion attachments and import validation", () => {
+  it("tracks project discussions.attachments setting and validates import line attachments", async () => {
     const client = createClient({ createId: undefined });
     const settings = await client.projects.updatePlatformSettings({
       origins: [],
-      comments: { attachments: true },
+      discussions: { attachments: true },
     });
     expect(settings.attachmentUploaderId).toBeNull();
-    expect(settings.comments.attachments).toBe(true);
+    expect(settings.discussions.attachments).toBe(true);
 
     const updated = await client.projects.updatePlatformSettings({
-      comments: { attachments: false },
+      discussions: { attachments: false },
     });
-    expect(updated.comments.attachments).toBe(false);
+    expect(updated.discussions.attachments).toBe(false);
 
     const baseLine = {
       id: "imp_1",
@@ -2034,8 +2034,8 @@ describe("MockCalmLensServerClient comment attachments and import validation", (
       body: "Hello",
       createdAt: 1_699_000_000_000,
     };
-    const imported = await client.projects.importComments({
-      comments: [
+    const imported = await client.projects.importDiscussions({
+      posts: [
         {
           ...baseLine,
           attachments: [
@@ -2051,12 +2051,12 @@ describe("MockCalmLensServerClient comment attachments and import validation", (
 
     const [author] = (await client.authors.list()).items;
     const exported = await client.authors.export({ authorId: author!.authorId });
-    expect(exported.comments).toMatchObject([{ body: "Hello", attachments: [] }]);
+    expect(exported.posts).toMatchObject([{ body: "Hello", attachments: [] }]);
 
     const issueFor = (attachments: unknown) =>
       client.projects
-        .importComments({
-          comments: [{ ...baseLine, id: "imp_bad", attachments }] as never,
+        .importDiscussions({
+          posts: [{ ...baseLine, id: "imp_bad", attachments }] as never,
         })
         .catch((error: CalmLensError) => [
           error.code,
@@ -2065,33 +2065,33 @@ describe("MockCalmLensServerClient comment attachments and import validation", (
 
     expect(await issueFor("not-an-array")).toEqual([
       "validation/invalid-request",
-      expect.objectContaining({ code: "validation/invalid-type", path: "comments.0.attachments" }),
+      expect.objectContaining({ code: "validation/invalid-type", path: "posts.0.attachments" }),
     ]);
     expect(
       await issueFor([1, 2, 3, 4, 5].map((n) => ({ url: `https://example.com/${n}.png` }))),
     ).toEqual([
       "validation/invalid-request",
-      expect.objectContaining({ code: "validation/too-big", path: "comments.0.attachments" }),
+      expect.objectContaining({ code: "validation/too-big", path: "posts.0.attachments" }),
     ]);
     expect(await issueFor([{}])).toEqual([
       "validation/invalid-request",
       expect.objectContaining({
         code: "validation/invalid-type",
-        path: "comments.0.attachments.0.url",
+        path: "posts.0.attachments.0.url",
       }),
     ]);
     expect(await issueFor([{ url: "ftp://example.com/a.png" }])).toEqual([
       "validation/invalid-request",
       expect.objectContaining({
         code: "validation/invalid-format",
-        path: "comments.0.attachments.0.url",
+        path: "posts.0.attachments.0.url",
       }),
     ]);
     expect(await issueFor([{ url: "https://example.com/a.png", extra: true }])).toEqual([
       "validation/invalid-request",
       expect.objectContaining({
         code: "validation/unknown-field",
-        path: "comments.0.attachments.0",
+        path: "posts.0.attachments.0",
       }),
     ]);
   });

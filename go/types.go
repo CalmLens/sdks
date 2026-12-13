@@ -1794,37 +1794,34 @@ type Author struct {
 	// Revision increases with every update; send it in UpdateAuthorOptions.Revision to refuse an
 	// update when the author changed since you read it.
 	Revision int `json:"revision"`
-	// Profile is a reader's hosted Comments profile, nil for an author only uploads name.
+	// Profile is the profile hosted Discussions keeps for an author who signed in to participate in
+	// discussions, nil for authors that only your uploads name.
 	Profile *AuthorProfile `json:"profile"`
 	APIResource
 }
 
-// AuthorProfile is the profile hosted Comments keeps for a reader: their display name, picture
+// AuthorProfile is the profile hosted Discussions keeps for an author: their display name, picture
 // and reply-email setting.
 type AuthorProfile struct {
 	responseJSON
-	// ProjectID is the project the reader comments on.
-	ProjectID string `json:"projectId"`
-	// ExternalID is your user's ID for a reader signed in with a commenter token, nil otherwise.
-	ExternalID *string `json:"externalId"`
-	Name       string  `json:"name"`
+	Name string `json:"name"`
 	// Avatar is their profile picture, nil when they have none.
 	Avatar      *AuthorAvatar `json:"avatar"`
 	Email       *string       `json:"email"`
 	ReplyEmails bool          `json:"replyEmails"`
-	// PublishedComments counts their comments readers can see.
-	PublishedComments int   `json:"publishedComments"`
-	CreatedAt         int64 `json:"createdAt"`
+	// PublishedPosts counts their posts readers can see.
+	PublishedPosts int   `json:"publishedPosts"`
+	CreatedAt      int64 `json:"createdAt"`
 }
 
-// AuthorAvatarSource is where a reader's profile picture came from.
+// AuthorAvatarSource is where an author's profile picture came from.
 type AuthorAvatarSource string
 
 // Author avatar sources.
 const (
-	// AuthorAvatarSourceUpload is a picture the reader uploaded.
+	// AuthorAvatarSourceUpload is a picture the author uploaded.
 	AuthorAvatarSourceUpload AuthorAvatarSource = "upload"
-	// AuthorAvatarSourceSSO is a picture imported from your commenter token's AvatarURL.
+	// AuthorAvatarSourceSSO is a picture imported from your author token's AvatarURL.
 	AuthorAvatarSourceSSO AuthorAvatarSource = "sso"
 )
 
@@ -1852,35 +1849,35 @@ type AuthorAvatar struct {
 	URL *string `json:"url"`
 }
 
-// ExportedComment is one of an exported author's comments, with its thread's key and URL.
-type ExportedComment struct {
+// ExportedPost is one of an exported author's discussion posts, with its thread's key and URL.
+type ExportedPost struct {
 	responseJSON
-	ID              string              `json:"id"`
-	ThreadNamespace string              `json:"threadNamespace"`
-	ThreadKey       string              `json:"threadKey"`
-	ThreadURL       *string             `json:"threadUrl"`
-	ParentID        *string             `json:"parentId"`
-	Body            string              `json:"body"`
-	Attachments     []CommentAttachment `json:"attachments"`
-	Status          CommentStatus       `json:"status"`
-	CreatedAt       int64               `json:"createdAt"`
-	EditedAt        *int64              `json:"editedAt"`
+	ID              string           `json:"id"`
+	ThreadNamespace string           `json:"threadNamespace"`
+	ThreadKey       string           `json:"threadKey"`
+	ThreadURL       *string          `json:"threadUrl"`
+	ParentID        *string          `json:"parentId"`
+	Body            string           `json:"body"`
+	Attachments     []PostAttachment `json:"attachments"`
+	Status          PostStatus       `json:"status"`
+	CreatedAt       int64            `json:"createdAt"`
+	EditedAt        *int64           `json:"editedAt"`
 }
 
-// ExportedLike is a comment an exported author liked, and when.
+// ExportedLike is a post an exported author liked, and when.
 type ExportedLike struct {
 	responseJSON
-	CommentID string `json:"commentId"`
+	PostID    string `json:"postId"`
 	CreatedAt int64  `json:"createdAt"`
 }
 
-// AuthorExport is everything CalmLens holds about an author: their record and profile, and a
-// reader's comments (oldest first) and likes.
+// AuthorExport is everything CalmLens holds about an author: their record and profile, and their
+// posts (oldest first) and likes.
 type AuthorExport struct {
 	responseJSON
-	Author   Author            `json:"author"`
-	Comments []ExportedComment `json:"comments"`
-	Likes    []ExportedLike    `json:"likes"`
+	Author Author         `json:"author"`
+	Posts  []ExportedPost `json:"posts"`
+	Likes  []ExportedLike `json:"likes"`
 	APIResource
 }
 
@@ -1950,11 +1947,7 @@ type ListAuthorsOptions struct {
 	PageSize int          `json:"pageSize,omitempty"`
 	Status   AuthorStatus `json:"status,omitempty"`
 	Sort     string       `json:"sort,omitempty"`
-	// ExternalID lists only the author your uploads name with this authorId, and the readers your
-	// project's sign-in gave this user ID (their Profile.ExternalID).
-	ExternalID string `json:"externalId,omitempty"`
-	// Email lists only the readers with this email address in their profile,. With
-	// ExternalID, readers must match both.
+	// Email lists only the authors with this email address in their profile.
 	Email  string `json:"email,omitempty"`
 	Params `json:"-"`
 }
@@ -1992,8 +1985,8 @@ func (o UpdateAuthorOptions) MarshalJSON() ([]byte, error) {
 	return json.Marshal(body)
 }
 
-// UpdateAuthorProfileOptions changes a reader's profile: ReplyEmails is whether they get an email
-// when someone replies to their comments. Turn it on only with the reader's consent.
+// UpdateAuthorProfileOptions changes an author's profile: ReplyEmails is whether they get an email
+// when someone replies to their posts. Turn it on only with their consent.
 type UpdateAuthorProfileOptions struct {
 	AuthorID    string `json:"authorId"`
 	ReplyEmails bool   `json:"replyEmails"`

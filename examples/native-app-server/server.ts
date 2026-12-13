@@ -441,7 +441,7 @@ const cdn = (asset: DemoAsset, resource: string) => {
 const tokens: Record<string, string> = {
   upload: "upt_demo",
   picker: "pkt_demo",
-  commenter: "clct_demo",
+  author: "clat_demo",
 };
 
 const server = Bun.serve({

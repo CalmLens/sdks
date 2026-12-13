@@ -10,15 +10,15 @@ import UniformTypeIdentifiers
 /// edits, reports, a composer for signed-in readers, and the project's human check when it asks for
 /// one.
 ///
-/// Readers sign in with a commenter token your server signs for its signed-in user
-/// (`commenterTokens.sign`); without one the thread is read-only. While it's shown, the view keeps a
+/// Readers sign in with an author token your server signs for its signed-in user
+/// (`authorTokens.sign`); without one the thread is read-only. While it's shown, the view keeps a
 /// live connection to the thread, as the comments widget does, so comments others post, edits,
 /// removals, the count and the thread closing appear without reloading. Accessibility identifiers follow
 /// the SDK's UI contract: `comments.composer`, `comments.post`, `comment.<id>.like` and so on.
 public struct CalmLensComments: View {
   @StateObject private var model: CommentsModel
   @StateObject private var webCheck: WebViewHumanCheck
-  private let commenterToken: String?
+  private let authorToken: String?
   private let messages: CalmLensMessages
   private let usesWebCheck: Bool
   private let live: Bool
@@ -26,9 +26,9 @@ public struct CalmLensComments: View {
   private let onCommentPosted: (Comment) -> Void
 
   /// - Parameters:
-  ///   - projectId: the comment project
+  ///   - projectId: the project
   ///   - thread: the thread's key, such as the article's ID
-  ///   - commenterToken: the reader's commenter token (`clct_…`), or nil for a signed-out reader
+  ///   - authorToken: the reader's author token (`clat_…`), or nil for a signed-out reader
   ///   - baseURL: the API, `https://api.calmlens.com/v1` by default
   ///   - cdnBaseURL: the CDN, for the human check
   ///   - messages: the text, to translate or reword it
@@ -39,7 +39,7 @@ public struct CalmLensComments: View {
   ///   - onCommentPosted: called with each comment the reader posts, with its `status`: `published`,
   ///     `limited`, `pending`, or `removed` when moderation refused it. A refused comment isn't
   ///     shown: its text stays in the comment box with a notice.
-  public init(projectId: String, thread: String, namespace: String? = nil, commenterToken: String? = nil, baseURL: String? = nil,
+  public init(projectId: String, thread: String, namespace: String? = nil, authorToken: String? = nil, baseURL: String? = nil,
     cdnBaseURL: String = WebViewHumanCheck.defaultCDNBaseURL, messages: CalmLensMessages = .comments, humanCheck: (any HumanCheck)? = nil,
     transport: (any CalmLensTransport)? = nil, live: Bool = true, liveTransport: (any CalmLensLiveTransport)? = nil,
     imageLoader: any CalmLensImageLoader = URLSessionImageLoader(),
@@ -49,7 +49,7 @@ public struct CalmLensComments: View {
     _webCheck = StateObject(wrappedValue: webCheck)
     _model = StateObject(wrappedValue: CommentsModel(projectId: projectId, thread: thread, namespace: namespace, baseURL: baseURL, humanCheck: humanCheck ?? webCheck,
       transport: transport, liveTransport: liveTransport))
-    self.commenterToken = commenterToken
+    self.authorToken = authorToken
     self.messages = messages
     usesWebCheck = humanCheck == nil
     self.live = live
@@ -63,7 +63,7 @@ public struct CalmLensComments: View {
       CommentsContent(model: model, messages: messages, imageLoader: imageLoader, onCommentPosted: onCommentPosted)
     }
     .siteStyle(model.thread?.theme)
-    .task(id: commenterToken) { await model.run(commenterToken, live: live) }
+    .task(id: authorToken) { await model.run(authorToken, live: live) }
   }
 }
 
@@ -82,7 +82,7 @@ struct CommentsContent: View {
     VStack(alignment: .leading, spacing: 12) {
       if model.loadFailed {
         Text(messages["loadFailed"]).accessibilityIdentifier("comments.load-failed")
-        Button(messages["retry"]) { Task { await model.load(model.commenterToken) } }.accessibilityIdentifier("comments.retry")
+        Button(messages["retry"]) { Task { await model.load(model.authorToken) } }.accessibilityIdentifier("comments.retry")
       } else if let thread = model.thread {
         loaded(thread)
       } else {
@@ -94,7 +94,7 @@ struct CommentsContent: View {
   }
 
   @ViewBuilder private func loaded(_ thread: CommentThread) -> some View {
-    Text(thread.commentCount == 1 ? messages["commentCountOne"] : messages.format("commentCount", ["count": thread.commentCount]))
+    Text(thread.postCount == 1 ? messages["commentCountOne"] : messages.format("commentCount", ["count": thread.postCount]))
       .font(.headline)
       .foregroundStyle(style.text)
       .accessibilityIdentifier("comments.count")
@@ -134,7 +134,7 @@ struct CommentsContent: View {
 
   /// A suspension says when it ends; a ban doesn't end.
   private var restrictionNotice: String {
-    guard let until = model.restriction?.until else { return messages["commenter/restricted"] }
+    guard let until = model.restriction?.until else { return messages["author/restricted"] }
     return messages.format("restrictedUntil", ["until": CommentRow.time(until)])
   }
 
@@ -335,7 +335,7 @@ private struct CommentBox<Content: View>: View {
           .disabled(files.wrappedValue.count >= 4)
           .fileImporter(isPresented: $picking, allowedContentTypes: [.image, .movie], allowsMultipleSelection: true) { result in
             guard case .success(let urls) = result else { return }
-            guard urls.count + files.wrappedValue.count <= 4 else { model.error = "comment-attachments/too-many"; return }
+            guard urls.count + files.wrappedValue.count <= 4 else { model.error = "post-attachments/too-many"; return }
             files.wrappedValue += urls
           }
       }
@@ -370,8 +370,8 @@ final class CommentsModel: ObservableObject {
   @Published var busy = false
   @Published var error: String?
   /// The signed-in reader's suspension or ban: the composer gives way to a notice.
-  @Published var restriction: CommenterRestriction?
-  private(set) var commenterToken: String?
+  @Published var restriction: AuthorRestriction?
+  private(set) var authorToken: String?
 
   init(projectId: String, thread: String, namespace: String? = nil, baseURL: String?, humanCheck: any HumanCheck, transport: (any CalmLensTransport)?,
     liveTransport: (any CalmLensLiveTransport)? = nil)
@@ -382,8 +382,8 @@ final class CommentsModel: ObservableObject {
   }
 
   /// Loads the thread, then, with `live`, keeps its live connection until the task is cancelled.
-  func run(_ commenterToken: String?, live: Bool) async {
-    await load(commenterToken)
+  func run(_ authorToken: String?, live: Bool) async {
+    await load(authorToken)
     if live { await listen() }
   }
 
@@ -418,10 +418,10 @@ final class CommentsModel: ObservableObject {
   /// Shows what the live connection sent, as the comments widget does.
   func receive(_ message: CommentLiveMessage) {
     switch message {
-    case .count(let count): thread?.commentCount = count
+    case .count(let count): thread?.postCount = count
     case .thread(let status): thread?.status = status
     case .removed(let id): remove(id, status: "removed")
-    case .comment(let arrived):
+    case .post(let arrived):
       if find(arrived.id) != nil {
         // Keep what this reader knows: their own like, whether it's theirs, and the replies loaded.
         replace(arrived.id) { shown in
@@ -494,9 +494,9 @@ final class CommentsModel: ObservableObject {
     }
     do {
       return try await body(client)
-    } catch let failure as CalmLensError where failure.code == CalmLensError.commenterRestricted {
+    } catch let failure as CalmLensError where failure.code == CalmLensError.authorRestricted {
       // Suspended or banned since the thread loaded.
-      restriction = CommenterRestriction(failure.details) ?? CommenterRestriction(["status": .string("suspended")])
+      restriction = AuthorRestriction(failure.details) ?? AuthorRestriction(["status": .string("suspended")])
     } catch let failure as CalmLensError {
       error = failure.code
     } catch {
@@ -505,8 +505,8 @@ final class CommentsModel: ObservableObject {
     return nil
   }
 
-  func load(_ commenterToken: String?) async {
-    if self.commenterToken != commenterToken {
+  func load(_ authorToken: String?) async {
+    if self.authorToken != authorToken {
       signedIn = false
       draft = ""
       replyDraft = ""
@@ -516,18 +516,18 @@ final class CommentsModel: ObservableObject {
       thread = nil
       await client?.setSession(nil)
     }
-    self.commenterToken = commenterToken
+    self.authorToken = authorToken
     loadFailed = false
     guard let client else {
       loadFailed = true
       return
     }
     do {
-      if let commenterToken, await !client.isSignedIn { try await client.signIn(commenterToken: commenterToken) }
+      if let authorToken, await !client.isSignedIn { try await client.signIn(authorToken: authorToken) }
       signedIn = await client.isSignedIn
       let page = try await client.list(thread: threadKey, sort: order)
       thread = page.thread
-      comments = page.comments
+      comments = page.posts
       nextCursor = page.nextCursor
       restriction = page.restriction
     } catch {
@@ -542,7 +542,7 @@ final class CommentsModel: ObservableObject {
     guard let page = await attempt({ try await $0.list(thread: threadKey, sort: value) }) else { return }
     order = value
     thread = page.thread
-    comments = page.comments
+    comments = page.posts
     nextCursor = page.nextCursor
     restriction = page.restriction
   }
@@ -553,7 +553,7 @@ final class CommentsModel: ObservableObject {
     defer { busy = false }
     guard let cursor = nextCursor, let page = await attempt({ try await $0.list(thread: threadKey, sort: order, cursor: cursor) }) else { return }
     thread = page.thread
-    comments += page.comments.filter { added in !comments.contains { $0.id == added.id } }
+    comments += page.posts.filter { added in !comments.contains { $0.id == added.id } }
     nextCursor = page.nextCursor
   }
 
@@ -564,7 +564,7 @@ final class CommentsModel: ObservableObject {
     let urls = files[parent, default: []]
     let scoped = urls.filter { $0.startAccessingSecurityScopedResource() }
     defer { scoped.forEach { $0.stopAccessingSecurityScopedResource() } }
-    let reader = commenterToken
+    let reader = authorToken
     let posted = await attempt { client in
       let uploads = try urls.map { url in
         let type = try url.resourceValues(forKeys: [.contentTypeKey]).contentType
@@ -572,7 +572,7 @@ final class CommentsModel: ObservableObject {
       }
       return try await client.post(thread: threadKey, parentId: parent, body: body, attachments: uploads)
     }
-    guard reader == commenterToken else { return nil }
+    guard reader == authorToken else { return nil }
     if let posted, posted.status != "removed" { files[parent] = nil }
     return posted
   }
@@ -603,7 +603,7 @@ final class CommentsModel: ObservableObject {
       return
     }
     insert(posted)
-    if Self.isVisible(posted) { thread?.commentCount += 1 }
+    if Self.isVisible(posted) { thread?.postCount += 1 }
   }
 
   func postReply(_ parentId: String) async -> Comment? {
@@ -622,7 +622,7 @@ final class CommentsModel: ObservableObject {
 
   func toggleLike(_ comment: Comment) async {
     let liked = !comment.liked
-    guard let likes = await attempt({ try await $0.setLiked(commentId: comment.id, liked) }) else { return }
+    guard let likes = await attempt({ try await $0.setLiked(postId: comment.id, liked) }) else { return }
     replace(comment.id) {
       $0.likes = likes
       $0.liked = liked
@@ -636,7 +636,7 @@ final class CommentsModel: ObservableObject {
 
   func saveEdit(_ id: String) async {
     let body = editDraft.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard let edited = await attempt({ try await $0.edit(commentId: id, body: body) }) else { return }
+    guard let edited = await attempt({ try await $0.edit(postId: id, body: body) }) else { return }
     replace(id) {
       $0.body = edited.body
       $0.status = edited.status
@@ -646,7 +646,7 @@ final class CommentsModel: ObservableObject {
   }
 
   func delete(_ id: String) async {
-    guard await attempt({ try await $0.delete(commentId: id) }) != nil else { return }
+    guard await attempt({ try await $0.delete(postId: id) }) != nil else { return }
     confirmingDelete = nil
     replace(id) {
       $0.body = nil
@@ -658,7 +658,7 @@ final class CommentsModel: ObservableObject {
   }
 
   func report(_ id: String) async {
-    guard await attempt({ try await $0.report(commentId: id) }) != nil else { return }
+    guard await attempt({ try await $0.report(postId: id) }) != nil else { return }
     reported.insert(id)
   }
 

@@ -2,7 +2,7 @@
 
 namespace Drupal\calmlens;
 
-use CalmLens\CommenterTokens;
+use CalmLens\AuthorTokens;
 
 /**
  * The `<calmlens-comments>` element for an entity's thread, with a token that signs the Drupal
@@ -12,11 +12,11 @@ final class CommentsElement
 {
     public const SCRIPT_URL = 'https://cdn.calmlens.com/v1/embed/comments.js';
     public const STYLE_URL = 'https://cdn.calmlens.com/v1/embed/comments.css';
-    /** How long a commenter token lasts; pages that carry one are cached for less. */
+    /** How long an author token lasts; pages that carry one are cached for less. */
     public const TOKEN_SECONDS = 600;
 
-    /** The commenter ID of a Drupal user, which their comments in CalmLens keep. */
-    public static function commenterId(int|string $uid): string
+    /** The author ID of a Drupal user, which their comments in CalmLens keep. */
+    public static function authorId(int|string $uid): string
     {
         return 'drupal-user-' . $uid;
     }
@@ -40,7 +40,7 @@ final class CommentsElement
         string $url,
         string $title,
         ?array $user,
-        ?CommenterTokens $tokens,
+        ?AuthorTokens $tokens,
         string $baseUrl = CalmLens::DEFAULT_BASE_URL,
     ): array {
         $attributes = ['project' => $projectId, 'thread' => $threadId, 'url' => $url, 'page-title' => $title];
@@ -48,12 +48,12 @@ final class CommentsElement
             $attributes['base-url'] = $baseUrl;
         }
         if ($user !== null && $tokens !== null) {
-            $commenter = ['id' => self::commenterId($user['id']), 'name' => mb_substr(trim($user['name']), 0, 80)];
+            $author = ['id' => self::authorId($user['id']), 'name' => mb_substr(trim($user['name']), 0, 80)];
             if (($user['email'] ?? '') !== '') {
-                $commenter['email'] = $user['email'];
+                $author['email'] = $user['email'];
             }
             $attributes['token'] = $tokens->sign([
-                'user' => $commenter,
+                'user' => $author,
                 'expiresInSeconds' => self::TOKEN_SECONDS,
             ])->token;
         }

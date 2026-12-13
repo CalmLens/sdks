@@ -13,10 +13,10 @@ use calmlens::testing::{
     MockResponse, MockServerClient,
 };
 use calmlens::{
-    AssetsClient, AuthorsClient, CdnClient, CommentThreadsClient, CommenterTokensClient,
-    CommentsClient, DomainsClient, ErrorCode, EventsClient, FoldersClient, HashListsClient,
-    LensesClient, MetadataFieldsClient, PoliciesClient, ProjectSettingsClient, ProjectsClient,
-    ServerClient, TextClient, UploadTokensClient, UploadersClient,
+    AssetsClient, AuthorTokensClient, AuthorsClient, CdnClient, DomainsClient, ErrorCode,
+    EventsClient, FoldersClient, HashListsClient, LensesClient, MetadataFieldsClient,
+    PoliciesClient, PostsClient, ProjectSettingsClient, ProjectsClient, ServerClient, TextClient,
+    ThreadsClient, UploadTokensClient, UploadersClient,
 };
 use common::{compare_typed, fixture, input, invoke, iterator, typed, whole_numbers};
 use futures_util::FutureExt;
@@ -970,32 +970,32 @@ async fn upload_token_rejection_contracts() {
     .await;
 }
 
-fn commenter_token_options(options: &Value) -> Result<SignCommenterToken, serde_json::Error> {
+fn author_token_options(options: &Value) -> Result<SignAuthorToken, serde_json::Error> {
     serde_json::from_value(options.clone())
 }
 
-/// Commenter tokens are signed locally exactly as the shared reference signs them: the same
+/// Author tokens are signed locally exactly as the shared reference signs them: the same
 /// token at the same time, and from the real client the same claims, body encoding, key hash
 /// and signature with the real clock.
 #[tokio::test]
-async fn commenter_token_signing_contracts() {
+async fn author_token_signing_contracts() {
     use base64::Engine;
     use sha2::Digest;
-    let file = &fixture("commenter-tokens");
+    let file = &fixture("author-tokens");
     let (prefix, context) = (
         file["prefix"].as_str().unwrap(),
         file["signingContext"].as_str().unwrap(),
     );
     each_case(
-        "commenter token signing",
+        "author token signing",
         named(&file["signing"], "name"),
         |c| async move {
             let api_key = c["apiKey"].as_str().unwrap();
             let expected = &c["expected"];
-            let signed = testing::sign_commenter_token(
+            let signed = testing::sign_author_token(
                 api_key,
                 c["options"]["projectId"].as_str().unwrap(),
-                commenter_token_options(&c["options"]).unwrap(),
+                author_token_options(&c["options"]).unwrap(),
                 c["now"].as_u64().unwrap(),
             )
             .unwrap();
@@ -1021,8 +1021,8 @@ async fn commenter_token_signing_contracts() {
             let client =
                 ServerClient::new(api_key, c["options"]["projectId"].as_str().unwrap()).unwrap();
             let live = client
-                .commenter_tokens()
-                .sign(commenter_token_options(&c["options"]).unwrap())
+                .author_tokens()
+                .sign(author_token_options(&c["options"]).unwrap())
                 .unwrap();
             let (claims, body, signature) = decode_token(&live.token, prefix).unwrap();
             let mut wanted = expected["claims"].as_object().unwrap().clone();
@@ -1046,30 +1046,30 @@ async fn commenter_token_signing_contracts() {
     .await;
 }
 
-/// Lifetimes a `u32` cannot hold, so `SignCommenterToken` cannot express them.
-const COMMENTER_TOKEN_OPTIONS_REFUSED_BY_TYPE: [(&str, &str); 2] = [
+/// Lifetimes a `u32` cannot hold, so `SignAuthorToken` cannot express them.
+const AUTHOR_TOKEN_OPTIONS_REFUSED_BY_TYPE: [(&str, &str); 2] = [
     (
         "negative lifetime",
-        "SignCommenterToken::expires_in_seconds is a u32",
+        "SignAuthorToken::expires_in_seconds is a u32",
     ),
     (
         "fractional lifetime",
-        "SignCommenterToken::expires_in_seconds is a u32",
+        "SignAuthorToken::expires_in_seconds is a u32",
     ),
 ];
 
 /// Options the reference refuses are `sdk/invalid-argument` from the client and the testing
 /// signer alike, or can't be expressed in the options' types.
 #[tokio::test]
-async fn commenter_token_rejection_contracts() {
-    let file = &fixture("commenter-tokens");
+async fn author_token_rejection_contracts() {
+    let file = &fixture("author-tokens");
     each_case(
-        "commenter token rejections",
+        "author token rejections",
         named(&file["rejections"], "name"),
         |c| async move {
             let name = c["name"].as_str().unwrap();
-            let options = commenter_token_options(&c["options"]);
-            if let Some((_, reason)) = COMMENTER_TOKEN_OPTIONS_REFUSED_BY_TYPE
+            let options = author_token_options(&c["options"]);
+            if let Some((_, reason)) = AUTHOR_TOKEN_OPTIONS_REFUSED_BY_TYPE
                 .iter()
                 .find(|(case, _)| *case == name)
             {
@@ -1078,15 +1078,12 @@ async fn commenter_token_rejection_contracts() {
             }
             let api_key = c["apiKey"].as_str().unwrap();
             let client = ServerClient::new(api_key, "project-1").unwrap();
-            let error = client
-                .commenter_tokens()
-                .sign(options.unwrap())
-                .unwrap_err();
+            let error = client.author_tokens().sign(options.unwrap()).unwrap_err();
             assert_eq!(error.code().as_str(), c["error"], "{name}");
-            let error = testing::sign_commenter_token(
+            let error = testing::sign_author_token(
                 api_key,
                 c["options"]["projectId"].as_str().unwrap(),
-                commenter_token_options(&c["options"]).unwrap(),
+                author_token_options(&c["options"]).unwrap(),
                 0,
             )
             .unwrap_err();
@@ -1099,17 +1096,17 @@ async fn commenter_token_rejection_contracts() {
 /// A lifetime over an hour is refused rather than shortened, and an email must be an email
 /// address.
 #[test]
-fn commenter_token_limits() {
-    let user = || CommenterTokenUser::new("user-1", "Priya");
-    let sign = |options: SignCommenterToken| {
-        testing::sign_commenter_token("clsk_test_key", "project-1", options, 0)
+fn author_token_limits() {
+    let user = || AuthorTokenUser::new("user-1", "Priya");
+    let sign = |options: SignAuthorToken| {
+        testing::sign_author_token("clsk_test_key", "project-1", options, 0)
     };
-    let hour = sign(SignCommenterToken::new(user()).expires_in_seconds(3600)).unwrap();
+    let hour = sign(SignAuthorToken::new(user()).expires_in_seconds(3600)).unwrap();
     assert_eq!(hour.expires_at, 3_600_000);
     let client = ServerClient::new("clsk_test_key", "project-1").unwrap();
     for ttl in [3601, 7200] {
-        let options = SignCommenterToken::new(user()).expires_in_seconds(ttl);
-        let error = client.commenter_tokens().sign(options.clone()).unwrap_err();
+        let options = SignAuthorToken::new(user()).expires_in_seconds(ttl);
+        let error = client.author_tokens().sign(options.clone()).unwrap_err();
         assert_eq!(error.code().as_str(), "sdk/invalid-argument", "{ttl}");
         let error = sign(options).unwrap_err();
         assert_eq!(error.code().as_str(), "sdk/invalid-argument", "{ttl}");
@@ -1123,10 +1120,10 @@ fn commenter_token_limits() {
         "a@b@c",
         &long,
     ] {
-        let error = sign(SignCommenterToken::new(user().email(email))).unwrap_err();
+        let error = sign(SignAuthorToken::new(user().email(email))).unwrap_err();
         assert_eq!(error.code().as_str(), "sdk/invalid-argument", "{email}");
     }
-    let signed = sign(SignCommenterToken::new(user().email("priya@example.com"))).unwrap();
+    let signed = sign(SignAuthorToken::new(user().email("priya@example.com"))).unwrap();
     assert_eq!(signed.expires_at, 600_000);
 }
 
@@ -2023,7 +2020,7 @@ fn references() -> BTreeSet<&'static str> {
         "authors().end_sessions" => ServerClient::authors, AuthorsClient::end_sessions;
         "projects().get_platform_settings" => ServerClient::projects, ProjectsClient::get_platform_settings;
         "projects().update_platform_settings" => ServerClient::projects, ProjectsClient::update_platform_settings;
-        "projects().import_comments" => ServerClient::projects, ProjectsClient::import_comments;
+        "projects().import_discussions" => ServerClient::projects, ProjectsClient::import_discussions;
         "projects().create_picker_token" => ServerClient::projects, ProjectsClient::create_picker_token;
         "domains().list" => ServerClient::domains, DomainsClient::list;
         "domains().iterate" => ServerClient::domains, DomainsClient::iterate;
@@ -2031,16 +2028,16 @@ fn references() -> BTreeSet<&'static str> {
         "domains().retrieve" => ServerClient::domains, DomainsClient::retrieve;
         "domains().update" => ServerClient::domains, DomainsClient::update;
         "domains().delete" => ServerClient::domains, DomainsClient::delete;
-        "comment_threads().list" => ServerClient::comment_threads, CommentThreadsClient::list;
-        "comment_threads().iterate" => ServerClient::comment_threads, CommentThreadsClient::iterate;
-        "comment_threads().retrieve" => ServerClient::comment_threads, CommentThreadsClient::retrieve;
-        "comment_threads().update" => ServerClient::comment_threads, CommentThreadsClient::update;
-        "comments().list" => ServerClient::comments, CommentsClient::list;
-        "comments().iterate" => ServerClient::comments, CommentsClient::iterate;
-        "comments().retrieve" => ServerClient::comments, CommentsClient::retrieve;
-        "comments().update" => ServerClient::comments, CommentsClient::update;
-        "commenter_tokens().sign" => ServerClient::commenter_tokens, CommenterTokensClient::sign;
-        "testing::sign_commenter_token" => testing::sign_commenter_token;
+        "threads().list" => ServerClient::threads, ThreadsClient::list;
+        "threads().iterate" => ServerClient::threads, ThreadsClient::iterate;
+        "threads().retrieve" => ServerClient::threads, ThreadsClient::retrieve;
+        "threads().update" => ServerClient::threads, ThreadsClient::update;
+        "posts().list" => ServerClient::posts, PostsClient::list;
+        "posts().iterate" => ServerClient::posts, PostsClient::iterate;
+        "posts().retrieve" => ServerClient::posts, PostsClient::retrieve;
+        "posts().update" => ServerClient::posts, PostsClient::update;
+        "author_tokens().sign" => ServerClient::author_tokens, AuthorTokensClient::sign;
+        "testing::sign_author_token" => testing::sign_author_token;
         "hash_lists().list" => ServerClient::hash_lists, HashListsClient::list;
         "hash_lists().retrieve" => ServerClient::hash_lists, HashListsClient::retrieve;
         "hash_lists().create" => ServerClient::hash_lists, HashListsClient::create;

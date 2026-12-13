@@ -1,6 +1,6 @@
 # Calmnews: a news site with CalmLens Comments
 
-A small React news site with [CalmLens Comments](https://calmlens.com/docs/guides/comments) under
+A small React news site with [CalmLens Comments](https://calmlens.com/docs/widgets/comments-widget) under
 each article. Larkfield, its news and its readers are made up.
 
 - **Comments under each article:** the `CalmLensComments` component from `calmlens/react`, keyed
@@ -9,7 +9,7 @@ each article. Larkfield, its news and its readers are made up.
 - **Comment counts on the front page:** one request from the browser for every article's count,
   with `getCommentCounts` from `calmlens/ui`.
 - **Single sign-on for the site's readers:** the site has a pretend sign-in (pick a reader). Its
-  server signs a commenter token for the signed-in reader with `commenterTokens.sign`, and the
+  server signs an author token for the signed-in reader with `authorTokens.sign`, and the
   widget exchanges it, so readers comment as themselves without a second account. Signing out of
   the site signs them out of comments too.
 - **Email-code sign-in as the fallback:** a visitor who isn't signed in to the site can still
@@ -23,8 +23,8 @@ The API key stays on the server: the page only ever learns the project ID.
 
 ## Run it
 
-It needs a CalmLens project and an API key with **Settings: read and write** and **Comments: write**
-(signing commenter tokens needs Comments: write). Build the SDK from this repository, then install
+It needs a CalmLens project and an API key with **Settings: read and write** and **Discussions: write**
+(signing author tokens needs Discussions: write). Build the SDK from this repository, then install
 and start the site:
 
 ```bash
@@ -42,7 +42,7 @@ Rebuild the SDK and run `bun install` again after changing it, because Bun copie
 
 | Variable                  | What it's for                                                           |
 | ------------------------- | ----------------------------------------------------------------------- |
-| `CALMLENS_API_KEY`        | Signs commenter tokens; never sent to the browser                       |
+| `CALMLENS_API_KEY`        | Signs author tokens; never sent to the browser                          |
 | `CALMLENS_PROJECT_ID`     | The project the site belongs to                                         |
 | `CALMLENS_TEST_INPUT_KEY` | Optional: shows a test code CalmLens always refuses (see below)         |
 | `CALMLENS_API_URL`        | Optional: a CalmLens instance other than the hosted one, such as `…/v1` |
@@ -70,7 +70,7 @@ harassment test code, and the article page offers it. It counts only as the whol
 
 | File                                   | What it shows                                                                    |
 | -------------------------------------- | -------------------------------------------------------------------------------- |
-| [`server/api.ts`](server/api.ts)       | The pretend sign-in, `commenterTokens.sign` and registering the local origin     |
+| [`server/api.ts`](server/api.ts)       | The pretend sign-in, `authorTokens.sign` and registering the local origin        |
 | [`src/App.tsx`](src/App.tsx)           | `CalmLensComments`, `getCommentCounts` and signing out of comments with the site |
 | [`src/styles.css`](src/styles.css)     | The page's light and dark tokens passed to the widget                            |
 | [`server/plugin.ts`](server/plugin.ts) | Serving the API inside Vite's dev and preview servers                            |

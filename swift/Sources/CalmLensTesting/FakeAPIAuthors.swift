@@ -29,6 +29,7 @@ extension FakeAPI {
       ("id", J(authorId)), ("authorId", J(authorId)), ("status", J("active")), ("statusUntil", .null),
       ("statusReason", .null), ("statusActor", .null), ("statusChangedAt", .null), ("strikes", J(0)),
       ("lastStrikeAt", .null), ("createdAt", seenAt), ("lastSeenAt", seenAt), ("revision", J(1)),
+      ("subject", .null), ("name", .null), ("email", .null), ("replyEmails", J(true)),
     ])
   }
 
@@ -74,31 +75,28 @@ extension FakeAPI {
       ("statusChangedAt", ended ? untilTime : stored["statusChangedAt"]),
       ("strikes", stored["strikes"]), ("lastStrikeAt", stored["lastStrikeAt"]), ("firstSeenAt", stored["createdAt"]),
       ("lastSeenAt", stored["lastSeenAt"]), ("revision", stored["revision"]),
-      ("profile", authorProfile(stored["authorId"].string ?? "") ?? .null),
+      ("profile", authorProfile(stored) ?? .null),
     ])
   }
 
-  /// The profile hosted Comments keeps for a reader, whose author ID is their commenter ID, or nil
+  /// The profile Discussions keeps for an author who signed in or was imported, or nil
   /// for an author only uploads name. The mock imports and moderates no pictures.
-  func authorProfile(_ authorId: String) -> J? {
-    let commenter = state.commenters[authorId]
-    if commenter.isNull { return nil }
-    let published = state.comments.values.filter { $0["commenterId"].string == authorId && visibleComment($0) }.count
-    let subject = commenter["subject"].string ?? ""
+  func authorProfile(_ stored: J) -> J? {
+    if stored["name"].isNull { return nil }
+    let authorId = stored["authorId"].string ?? ""
+    let published = state.posts.values.filter { $0["authorId"].string == authorId && visiblePost($0) }.count
     return J([
-      ("projectId", commenter["projectId"]),
-      ("externalId", subject.hasPrefix("sso:") ? J(String(subject.dropFirst(4))) : .null),
-      ("name", commenter["name"]), ("avatar", .null), ("email", commenter["email"]),
-      ("replyEmails", commenter["replyEmails"]), ("publishedComments", J(published)), ("createdAt", commenter["createdAt"]),
+      ("name", stored["name"]), ("avatar", .null), ("email", stored["email"]),
+      ("replyEmails", stored["replyEmails"]), ("publishedPosts", J(published)), ("createdAt", stored["createdAt"]),
     ])
   }
 
-  /// `GET /projects/:projectId/authors/:authorId/export`: the author, and a reader's comments other
+  /// `GET /projects/:projectId/authors/:authorId/export`: the author, and their discussion posts other
   /// than deleted ones, oldest first. The mock records no likes.
   func exportAuthor(_ authorId: String) throws -> J {
     let author = showAuthor(try findAuthor(authorId))
-    let comments = state.comments.values
-      .filter { $0["commenterId"].string == authorId && $0["status"].string != "deleted" }
+    let posts = state.posts.values
+      .filter { $0["authorId"].string == authorId && $0["status"].string != "deleted" }
       .sorted { left, right in
         let leftAt = left["createdAt"].double ?? 0, rightAt = right["createdAt"].double ?? 0
         if leftAt != rightAt { return leftAt < rightAt }
@@ -106,52 +104,49 @@ extension FakeAPI {
       }
     return J([
       ("author", author),
-      ("comments", J(comments.map { comment -> J in
-        let thread = state.commentThreads[comment["threadId"].string ?? ""]
+      ("posts", J(posts.map { post -> J in
+        let thread = state.threads[post["threadId"].string ?? ""]
         return J([
-          ("id", comment["id"]), ("threadNamespace", thread.isNull ? J("default") : thread["namespace"]), ("threadKey", thread.isNull ? J("") : thread["key"]),
+          ("id", post["id"]), ("threadNamespace", thread.isNull ? J("default") : thread["namespace"]), ("threadKey", thread.isNull ? J("") : thread["key"]),
           ("threadUrl", thread.isNull ? .null : thread["url"]),
-          ("parentId", comment["parentId"]), ("body", comment["body"]), ("attachments", J.array()), ("status", comment["status"]),
-          ("createdAt", comment["createdAt"]), ("editedAt", comment["editedAt"]),
+          ("parentId", post["parentId"]), ("body", post["body"]), ("attachments", J.array()), ("status", post["status"]),
+          ("createdAt", post["createdAt"]), ("editedAt", post["editedAt"]),
         ])
       })),
       ("likes", J.array()),
     ])
   }
 
-  /// `DELETE /projects/:projectId/authors/:authorId`: the author goes, and a reader is erased with
-  /// them: their profile goes and their comments become deleted placeholders with no text.
+  /// `DELETE /projects/:projectId/authors/:authorId`: the author goes, and their discussion posts
+  /// become deleted placeholders with no text.
   func deleteAuthor(_ authorId: String) throws -> J {
     _ = try findAuthor(authorId)
     state.authors.delete(authorId)
-    guard state.commenters.delete(authorId) != nil else { return J.object() }
 
     let time = now()
-    for comment in state.comments.values {
-      if comment["commenterId"].string != authorId || comment["status"].string == "deleted" { continue }
-      comment.merge([("status", J("deleted")), ("body", J("")), ("removedBy", .null), ("updatedAt", J(time))])
+    for post in state.posts.values {
+      if post["authorId"].string != authorId || post["status"].string == "deleted" { continue }
+      post.merge([("status", J("deleted")), ("body", J("")), ("removedBy", .null), ("updatedAt", J(time))])
     }
     return J.object()
   }
 
   /// `GET /projects/:projectId/authors`: most recently seen first unless `sort` says otherwise,
-  /// filtered by stored `status`. With `projectId`, only authors with uploads or a profile on the project,
-  /// each with its `site` counts: like the API, those counts order the page, while each author's
-  /// status and strikes stay project-wide.
+  /// filtered by stored `status` and/or `email`.
   func listAuthors(_ query: J) throws -> J {
     let statusValue = query["status"]
     if !statusValue.isNull && !FakeAPI.authorStatuses.contains(statusValue.string ?? "\u{0}") {
       try invalid("validation/invalid-value", "status", statusValue)
     }
     let status = statusValue.string
-    let (externalId, email) = try authorFilters(query)
+    let email = try authorEmailFilter(query)
     countStrikes()
     let items = state.authors.values.filter { stored in
       (status == nil || stored["status"].string == status)
-        && authorMatches(stored["authorId"].string ?? "", externalId, email)
+        && authorMatches(stored, email)
     }
     let result = try page(
-      items, query, "authors:\(projectId):\(status ?? ""):\(externalId ?? ""):\(email ?? "")",
+      items, query, "authors:\(projectId):\(status ?? ""):\(email ?? "")",
       fields: ["lastSeenAt", "createdAt", "strikes", "id"],
       default: J([("field", J("lastSeenAt")), ("direction", J("desc"))])
     )
@@ -164,34 +159,23 @@ extension FakeAPI {
     ])
   }
 
-  /// The list's `externalId` and `email` filters, checked as the API's query schema does; the email
+  /// The list's `email` filter, checked as the API's query schema does; the email
   /// is trimmed and lowercased.
-  func authorFilters(_ query: J) throws -> (String?, String?) {
-    let externalId = query["externalId"].string
-    if let externalId, jsLength(externalId) < 1 { try invalid("validation/too-small", "externalId", J(externalId)) }
-    if let externalId, jsLength(externalId) > 300 { try invalid("validation/too-big", "externalId", J(externalId)) }
+  func authorEmailFilter(_ query: J) throws -> String? {
     let email = query["email"].string.map { strip($0).lowercased() }
     if let email, !matches(email, "\\A[^\\s@]+@[^\\s@]+\\.[^\\s@]+\\z") {
       try invalid("validation/invalid-format", "email", J(email))
     }
     if let email, jsLength(email) > 320 { try invalid("validation/too-big", "email", J(email)) }
-    return (externalId, email)
+    return email
   }
 
-  /// Readers match the filters by their profile (both when both are given), and with `externalId`
-  /// alone so does the author your uploads name with it.
-  func authorMatches(_ authorId: String, _ externalId: String?, _ email: String?) -> Bool {
-    if externalId == nil && email == nil { return true }
-    if let profile = authorProfile(authorId),
-      externalId == nil || profile["externalId"].string == externalId,
-      email == nil || profile["email"].string == email
-    {
-      return true
-    }
-    return email == nil && authorId == externalId
+  func authorMatches(_ stored: J, _ email: String?) -> Bool {
+    guard let email else { return true }
+    return !stored["name"].isNull && stored["email"].string == email
   }
 
-  /// `PATCH /projects/:projectId/authors/:authorId/profile`: sets a reader's `replyEmails`. An
+  /// `PATCH /projects/:projectId/authors/:authorId/profile`: sets an author's `replyEmails`. An
   /// author without a profile (one only uploads name) is `author/not-found`.
   func updateAuthorProfile(_ authorId: String, _ json: J) throws -> J {
     let body = json.isObject ? json : J.object()
@@ -201,10 +185,9 @@ extension FakeAPI {
     let replyEmails = MockValidation.at(body, "replyEmails")
     guard let flag = replyEmails?.bool else { try invalid("validation/invalid-type", "replyEmails", replyEmails) }
     let stored = try findAuthor(authorId)
-    let commenter = state.commenters[authorId]
-    if commenter.isNull { try fail(ErrorCodes.authorNotFound) }
+    if stored["name"].isNull { try fail(ErrorCodes.authorNotFound) }
 
-    commenter["replyEmails"] = J(flag)
+    stored["replyEmails"] = J(flag)
     return showAuthor(stored)
   }
 

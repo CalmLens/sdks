@@ -1,27 +1,27 @@
 import { comment, PROJECT, page, session } from "../../../../javascript/ui-tests/comment-fixtures";
 
-const own = { own: true, author: { id: "cmtr_me", name: "Grace", avatarUrl: null } };
+const own = { own: true, author: { authorId: "athr_me", name: "Grace", avatarUrl: null } };
 const uploader = "upl_7Hq2Lm9Xp4Rt6Vb3Nc8K";
 const entry = comment("first", { body: "Which lens did you use?" });
-const thread = page([entry], null, [{ commentCount: 1 }]);
-const empty = page([], null, [{ commentCount: 0 }]);
+const thread = page([entry], null, [{ postCount: 1 }]);
+const empty = page([], null, [{ postCount: 0 }]);
 const picture = "https://cdn.calmlens.com/v1/assets/proj_8fK2mQx7Lp4NvB3tRz9Y/asset_1";
 
 export const threads = {
   CommentsEmpty: empty,
   CommentsLoading: empty,
   CommentsError: empty,
-  CommentsClosed: page([entry], null, [{ status: "closed", commentCount: 1 }]),
-  CommentsSuspended: page([entry], null, [{ commentCount: 1 }], {
+  CommentsClosed: page([entry], null, [{ status: "closed", postCount: 1 }]),
+  CommentsSuspended: page([entry], null, [{ postCount: 1 }], {
     status: "suspended",
     until: Date.UTC(2035, 0, 1),
   }),
-  CommentsAccount: page([entry], null, [{ commentCount: 1 }, { avatarUploaderId: uploader }]),
-  CommentsWrite: page([entry], null, [{ commentCount: 1 }, { attachmentUploaderId: uploader }]),
+  CommentsAccount: page([entry], null, [{ postCount: 1 }, { avatarUploaderId: uploader }]),
+  CommentsWrite: page([entry], null, [{ postCount: 1 }, { attachmentUploaderId: uploader }]),
   CommentsOwn: page(
     [comment("mine", { ...own, body: "I used a 35mm lens.", editedAt: Date.UTC(2026, 11, 2) })],
     null,
-    [{ commentCount: 1 }],
+    [{ postCount: 1 }],
   ),
   CommentsModeration: page([
     comment("pending", { ...own, body: "Can I share my own photo?", status: "pending" }),
@@ -45,7 +45,7 @@ export const threads = {
       }),
     ],
     null,
-    [{ commentCount: 1 }],
+    [{ postCount: 1 }],
   ),
   CommentsAttachments: page(
     [
@@ -68,9 +68,9 @@ export const threads = {
       }),
     ],
     null,
-    [{ commentCount: 1 }],
+    [{ postCount: 1 }],
   ),
-  CommentsPages: page([{ ...entry, replyCount: 1 }], "more", [{ commentCount: 3 }]),
+  CommentsPages: page([{ ...entry, replyCount: 1 }], "more", [{ postCount: 3 }]),
   CommentsReport: thread,
   CommentsPost: thread,
   CommentsRejected: thread,
@@ -95,12 +95,10 @@ export function threadProps(id: Thread) {
     fetch: async (url: string, init?: RequestInit) => {
       const { pathname, searchParams } = new URL(url);
       if (pathname.endsWith("/sessions/sso")) {
-        const user = session();
-        user.commenter.projectId = project;
-        return Response.json(user);
+        return Response.json(session());
       }
       if (id === "CommentsLoading") return pending();
-      if (pathname.endsWith("/comment-attachments"))
+      if (pathname.endsWith("/post-attachments"))
         return Response.json({
           bundleId: "asset_bundle",
           uploaderId: uploader,

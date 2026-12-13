@@ -1,7 +1,7 @@
 //! Custom domains in the in-memory API, as the API keeps them (CustomDomains.ts). The mock has no
 //! edge provider: a new domain waits for its DNS record (`pending-dns`) and is never checked, so
 //! it stays there.
-use super::comments::reject_unknown_keys;
+use super::discussions::reject_unknown_keys;
 use super::{fail, unknown_route, validation, Backend, IssueCode, Outcome};
 use crate::error::ErrorCode;
 use regex_lite::Regex;

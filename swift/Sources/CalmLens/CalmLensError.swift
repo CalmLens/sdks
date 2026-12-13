@@ -59,7 +59,7 @@ public struct CalmLensError: Error, Sendable, Equatable, CustomStringConvertible
   public static let invalidWebhookPayload = "sdk/invalid-webhook-payload"
   public static let humanCheckRequired = "human-check/required"
   public static let humanCheckFailed = "turnstile/failed"
-  public static let commenterRestricted = "commenter/restricted"
+  public static let authorRestricted = "author/restricted"
   public static let signedURLExpired = "signed-url/expired"
   public static let ageConfirmationRequired = "viewer/age-confirmation-required"
 

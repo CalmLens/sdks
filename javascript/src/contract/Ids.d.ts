@@ -32,10 +32,10 @@ declare const ID_PREFIXES: {
   readonly creditPurchase: "cp";
   readonly oauthClient: "oac";
   readonly waitlistEntry: "wl";
-  readonly commentThread: "cthr";
-  readonly comment: "cmt";
-  readonly commenter: "cmtr";
-  readonly commentImport: "cimp";
+  readonly thread: "thr";
+  readonly post: "post";
+  readonly author: "athr";
+  readonly discussionImport: "dimp";
   readonly customDomain: "dom";
   readonly connection: "cnx";
 };

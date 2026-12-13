@@ -202,48 +202,48 @@ error_codes! {
     PickerTokenExpired = "picker/token-expired", 401;
     /// `picker/rate-limited` (HTTP 429): The media picker is listing too quickly. Wait a minute and try again.
     PickerRateLimited = "picker/rate-limited", 429;
-    /// `comments/disabled` (HTTP 403): Comments are switched off for this project.
-    CommentsDisabled = "comments/disabled", 403;
-    /// `comment-thread/not-found` (HTTP 404): Comment thread not found.
-    CommentThreadNotFound = "comment-thread/not-found", 404;
-    /// `comment-thread/closed` (HTTP 409): This thread is closed to new comments.
-    CommentThreadClosed = "comment-thread/closed", 409;
-    /// `comment/not-found` (HTTP 404): Comment not found.
-    CommentNotFound = "comment/not-found", 404;
-    /// `comment/not-own` (HTTP 403): Only a comment's author can edit or delete it.
-    CommentNotOwn = "comment/not-own", 403;
-    /// `comment/parent-not-found` (HTTP 422): The comment you're replying to isn't in this thread, or can't be replied to.
-    CommentParentNotFound = "comment/parent-not-found", 422;
-    /// `comment/edit-refused` (HTTP 422): Moderation refused this edit, so the comment keeps its earlier text. `details.categories` lists the categories it broke.
-    CommentEditRefused = "comment/edit-refused", 422;
-    /// `comment/removed-by-moderation` (HTTP 409): Moderation removed this comment, so its status follows its upload's decision. Allow the upload (`details.assetId`) with a reviewer decision to bring the comment back.
-    CommentRemovedByModeration = "comment/removed-by-moderation", 409;
-    /// `comment/rate-limited` (HTTP 429): You're commenting too quickly. Wait a minute and try again.
-    CommentRateLimited = "comment/rate-limited", 429;
-    /// `commenter/session-required` (HTTP 401): Sign in to comment.
-    CommenterSessionRequired = "commenter/session-required", 401;
-    /// `commenter/session-invalid` (HTTP 401): Your session has ended. Sign in again.
-    CommenterSessionInvalid = "commenter/session-invalid", 401;
-    /// `commenter/token-invalid` (HTTP 401): The commenter token isn't valid for this project. Sign it with an active API key of the project.
-    CommenterTokenInvalid = "commenter/token-invalid", 401;
-    /// `commenter/token-expired` (HTTP 401): The commenter token has expired. Sign a new one.
-    CommenterTokenExpired = "commenter/token-expired", 401;
-    /// `commenter/erased` (HTTP 409): This reader's profile on the project was deleted, so a silent sign-in doesn't bring it back. Sign them in when they ask to.
-    CommenterErased = "commenter/erased", 409;
-    /// `commenter/sign-in-disabled` (HTTP 403): This project doesn't let readers sign in this way.
-    CommenterSignInDisabled = "commenter/sign-in-disabled", 403;
-    /// `commenter/email-code-invalid` (HTTP 400): That code isn't right or has expired. Ask for a new one.
-    CommenterEmailCodeInvalid = "commenter/email-code-invalid", 400;
-    /// `commenter/restricted` (HTTP 403): You can't comment on this project right now.
-    CommenterRestricted = "commenter/restricted", 403;
-    /// `commenter-avatar/uploads-disabled` (HTTP 403): This project doesn't let readers upload a picture.
-    CommenterAvatarUploadsDisabled = "commenter-avatar/uploads-disabled", 403;
-    /// `comment-attachments/disabled` (HTTP 403): This project doesn't let readers attach pictures or videos to comments.
-    CommentAttachmentsDisabled = "comment-attachments/disabled", 403;
-    /// `comment-attachments/not-found` (HTTP 404): Those attachments weren't found. Use the `bundleId` Create Comment Attachments gave the signed-in reader on this project.
-    CommentAttachmentsNotFound = "comment-attachments/not-found", 404;
-    /// `comment-attachments/too-many` (HTTP 409): A comment can carry at most `details.limit` pictures and videos.
-    CommentAttachmentsTooMany = "comment-attachments/too-many", 409;
+    /// `discussions/disabled` (HTTP 403): Discussions are switched off for this project.
+    DiscussionsDisabled = "discussions/disabled", 403;
+    /// `thread/not-found` (HTTP 404): Thread not found.
+    ThreadNotFound = "thread/not-found", 404;
+    /// `thread/closed` (HTTP 409): This thread is closed to new posts.
+    ThreadClosed = "thread/closed", 409;
+    /// `post/not-found` (HTTP 404): Post not found.
+    PostNotFound = "post/not-found", 404;
+    /// `post/not-own` (HTTP 403): Only a post's author can edit or delete it.
+    PostNotOwn = "post/not-own", 403;
+    /// `post/parent-not-found` (HTTP 422): The post you're replying to isn't in this thread, or can't be replied to.
+    PostParentNotFound = "post/parent-not-found", 422;
+    /// `post/edit-refused` (HTTP 422): Moderation refused this edit, so the post keeps its earlier text. `details.categories` lists the categories it broke.
+    PostEditRefused = "post/edit-refused", 422;
+    /// `post/removed-by-moderation` (HTTP 409): Moderation removed this post, so its status follows its upload's decision. Allow the upload (`details.assetId`) with a reviewer decision to bring the post back.
+    PostRemovedByModeration = "post/removed-by-moderation", 409;
+    /// `post/rate-limited` (HTTP 429): You're posting too quickly. Wait a minute and try again.
+    PostRateLimited = "post/rate-limited", 429;
+    /// `author/session-required` (HTTP 401): Sign in to post.
+    AuthorSessionRequired = "author/session-required", 401;
+    /// `author/session-invalid` (HTTP 401): Your session has ended. Sign in again.
+    AuthorSessionInvalid = "author/session-invalid", 401;
+    /// `author/token-invalid` (HTTP 401): The author token isn't valid for this project. Sign it with an active API key of the project.
+    AuthorTokenInvalid = "author/token-invalid", 401;
+    /// `author/token-expired` (HTTP 401): The author token has expired. Sign a new one.
+    AuthorTokenExpired = "author/token-expired", 401;
+    /// `author/erased` (HTTP 409): This author's profile on the project was deleted, so a silent sign-in doesn't bring it back. Sign them in when they ask to.
+    AuthorErased = "author/erased", 409;
+    /// `author/sign-in-disabled` (HTTP 403): This project doesn't let authors sign in this way.
+    AuthorSignInDisabled = "author/sign-in-disabled", 403;
+    /// `author/email-code-invalid` (HTTP 400): That code isn't right or has expired. Ask for a new one.
+    AuthorEmailCodeInvalid = "author/email-code-invalid", 400;
+    /// `author/restricted` (HTTP 403): You can't post in discussions on this project right now.
+    AuthorRestricted = "author/restricted", 403;
+    /// `author-avatar/uploads-disabled` (HTTP 403): This project doesn't let authors upload a picture.
+    AuthorAvatarUploadsDisabled = "author-avatar/uploads-disabled", 403;
+    /// `post-attachments/disabled` (HTTP 403): This project doesn't let authors attach pictures or videos to posts.
+    PostAttachmentsDisabled = "post-attachments/disabled", 403;
+    /// `post-attachments/not-found` (HTTP 404): Those attachments weren't found. Use the `bundleId` Create Post Attachments gave the signed-in author on this project.
+    PostAttachmentsNotFound = "post-attachments/not-found", 404;
+    /// `post-attachments/too-many` (HTTP 409): A post can carry at most `details.limit` pictures and videos.
+    PostAttachmentsTooMany = "post-attachments/too-many", 409;
     /// `author-avatar/changed` (HTTP 409): The picture changed in the meantime. Reload and try again.
     AuthorAvatarChanged = "author-avatar/changed", 409;
     /// `hash-list/not-found` (HTTP 404): Hash list not found. Check the list ID in the portal.

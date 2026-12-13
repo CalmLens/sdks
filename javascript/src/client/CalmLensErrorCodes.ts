@@ -103,27 +103,27 @@ export const API_ERROR_CODES = {
   PICKER_TOKEN_INVALID: "picker/token-invalid",
   PICKER_TOKEN_EXPIRED: "picker/token-expired",
   PICKER_RATE_LIMITED: "picker/rate-limited",
-  COMMENTS_DISABLED: "comments/disabled",
-  COMMENT_THREAD_NOT_FOUND: "comment-thread/not-found",
-  COMMENT_THREAD_CLOSED: "comment-thread/closed",
-  COMMENT_NOT_FOUND: "comment/not-found",
-  COMMENT_NOT_OWN: "comment/not-own",
-  COMMENT_PARENT_NOT_FOUND: "comment/parent-not-found",
-  COMMENT_EDIT_REFUSED: "comment/edit-refused",
-  COMMENT_REMOVED_BY_MODERATION: "comment/removed-by-moderation",
-  COMMENT_RATE_LIMITED: "comment/rate-limited",
-  COMMENTER_SESSION_REQUIRED: "commenter/session-required",
-  COMMENTER_SESSION_INVALID: "commenter/session-invalid",
-  COMMENTER_TOKEN_INVALID: "commenter/token-invalid",
-  COMMENTER_TOKEN_EXPIRED: "commenter/token-expired",
-  COMMENTER_ERASED: "commenter/erased",
-  COMMENTER_SIGN_IN_DISABLED: "commenter/sign-in-disabled",
-  COMMENTER_EMAIL_CODE_INVALID: "commenter/email-code-invalid",
-  COMMENTER_RESTRICTED: "commenter/restricted",
-  COMMENTER_AVATAR_UPLOADS_DISABLED: "commenter-avatar/uploads-disabled",
-  COMMENT_ATTACHMENTS_DISABLED: "comment-attachments/disabled",
-  COMMENT_ATTACHMENTS_NOT_FOUND: "comment-attachments/not-found",
-  COMMENT_ATTACHMENTS_TOO_MANY: "comment-attachments/too-many",
+  DISCUSSIONS_DISABLED: "discussions/disabled",
+  THREAD_NOT_FOUND: "thread/not-found",
+  THREAD_CLOSED: "thread/closed",
+  POST_NOT_FOUND: "post/not-found",
+  POST_NOT_OWN: "post/not-own",
+  POST_PARENT_NOT_FOUND: "post/parent-not-found",
+  POST_EDIT_REFUSED: "post/edit-refused",
+  POST_REMOVED_BY_MODERATION: "post/removed-by-moderation",
+  POST_RATE_LIMITED: "post/rate-limited",
+  AUTHOR_SESSION_REQUIRED: "author/session-required",
+  AUTHOR_SESSION_INVALID: "author/session-invalid",
+  AUTHOR_TOKEN_INVALID: "author/token-invalid",
+  AUTHOR_TOKEN_EXPIRED: "author/token-expired",
+  AUTHOR_ERASED: "author/erased",
+  AUTHOR_SIGN_IN_DISABLED: "author/sign-in-disabled",
+  AUTHOR_EMAIL_CODE_INVALID: "author/email-code-invalid",
+  AUTHOR_RESTRICTED: "author/restricted",
+  AUTHOR_AVATAR_UPLOADS_DISABLED: "author-avatar/uploads-disabled",
+  POST_ATTACHMENTS_DISABLED: "post-attachments/disabled",
+  POST_ATTACHMENTS_NOT_FOUND: "post-attachments/not-found",
+  POST_ATTACHMENTS_TOO_MANY: "post-attachments/too-many",
   AUTHOR_AVATAR_CHANGED: "author-avatar/changed",
   HASH_LIST_NOT_FOUND: "hash-list/not-found",
   HASH_LIST_ENTRY_NOT_FOUND: "hash-list-entry/not-found",
@@ -591,89 +591,89 @@ export const API_ERROR_DEFINITIONS: Record<ApiErrorCode, ApiErrorDefinition> = {
     status: 429,
     message: "The media picker is listing too quickly. Wait a minute and try again.",
   },
-  "comments/disabled": {
+  "discussions/disabled": {
     status: 403,
-    message: "Comments are switched off for this project.",
+    message: "Discussions are switched off for this project.",
   },
-  "comment-thread/not-found": {
+  "thread/not-found": {
     status: 404,
-    message: "Comment thread not found.",
+    message: "Thread not found.",
   },
-  "comment-thread/closed": {
+  "thread/closed": {
     status: 409,
-    message: "This thread is closed to new comments.",
+    message: "This thread is closed to new posts.",
   },
-  "comment/not-found": {
+  "post/not-found": {
     status: 404,
-    message: "Comment not found.",
+    message: "Post not found.",
   },
-  "comment/not-own": {
+  "post/not-own": {
     status: 403,
-    message: "Only a comment's author can edit or delete it.",
+    message: "Only a post's author can edit or delete it.",
   },
-  "comment/parent-not-found": {
+  "post/parent-not-found": {
     status: 422,
-    message: "The comment you're replying to isn't in this thread, or can't be replied to.",
+    message: "The post you're replying to isn't in this thread, or can't be replied to.",
   },
-  "comment/edit-refused": {
+  "post/edit-refused": {
     status: 422,
-    message: "Moderation refused this edit, so the comment keeps its earlier text. `details.categories` lists the categories it broke.",
+    message: "Moderation refused this edit, so the post keeps its earlier text. `details.categories` lists the categories it broke.",
   },
-  "comment/removed-by-moderation": {
+  "post/removed-by-moderation": {
     status: 409,
-    message: "Moderation removed this comment, so its status follows its upload's decision. Allow the upload (`details.assetId`) with a reviewer decision to bring the comment back.",
+    message: "Moderation removed this post, so its status follows its upload's decision. Allow the upload (`details.assetId`) with a reviewer decision to bring the post back.",
   },
-  "comment/rate-limited": {
+  "post/rate-limited": {
     status: 429,
-    message: "You're commenting too quickly. Wait a minute and try again.",
+    message: "You're posting too quickly. Wait a minute and try again.",
   },
-  "commenter/session-required": {
+  "author/session-required": {
     status: 401,
-    message: "Sign in to comment.",
+    message: "Sign in to post.",
   },
-  "commenter/session-invalid": {
+  "author/session-invalid": {
     status: 401,
     message: "Your session has ended. Sign in again.",
   },
-  "commenter/token-invalid": {
+  "author/token-invalid": {
     status: 401,
-    message: "The commenter token isn't valid for this project. Sign it with an active API key of the project.",
+    message: "The author token isn't valid for this project. Sign it with an active API key of the project.",
   },
-  "commenter/token-expired": {
+  "author/token-expired": {
     status: 401,
-    message: "The commenter token has expired. Sign a new one.",
+    message: "The author token has expired. Sign a new one.",
   },
-  "commenter/erased": {
+  "author/erased": {
     status: 409,
-    message: "This reader's profile on the project was deleted, so a silent sign-in doesn't bring it back. Sign them in when they ask to.",
+    message: "This author's profile on the project was deleted, so a silent sign-in doesn't bring it back. Sign them in when they ask to.",
   },
-  "commenter/sign-in-disabled": {
+  "author/sign-in-disabled": {
     status: 403,
-    message: "This project doesn't let readers sign in this way.",
+    message: "This project doesn't let authors sign in this way.",
   },
-  "commenter/email-code-invalid": {
+  "author/email-code-invalid": {
     status: 400,
     message: "That code isn't right or has expired. Ask for a new one.",
   },
-  "commenter/restricted": {
+  "author/restricted": {
     status: 403,
-    message: "You can't comment on this project right now.",
+    message: "You can't post in discussions on this project right now.",
   },
-  "commenter-avatar/uploads-disabled": {
+  "author-avatar/uploads-disabled": {
     status: 403,
-    message: "This project doesn't let readers upload a picture.",
+    message: "This project doesn't let authors upload a picture.",
   },
-  "comment-attachments/disabled": {
+  "post-attachments/disabled": {
     status: 403,
-    message: "This project doesn't let readers attach pictures or videos to comments.",
+    message: "This project doesn't let authors attach pictures or videos to posts.",
   },
-  "comment-attachments/not-found": {
+  "post-attachments/not-found": {
     status: 404,
-    message: "Those attachments weren't found. Use the `bundleId` Create Comment Attachments gave the signed-in reader on this project.",
+    message: "Those attachments weren't found. Use the `bundleId` Create Post Attachments gave the signed-in author on this project.",
   },
-  "comment-attachments/too-many": {
+  "post-attachments/too-many": {
     status: 409,
-    message: "A comment can carry at most `details.limit` pictures and videos.",
+    message: "A post can carry at most `details.limit` pictures and videos.",
   },
   "author-avatar/changed": {
     status: 409,

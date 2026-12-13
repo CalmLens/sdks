@@ -3,7 +3,7 @@
 A local WordPress site that uses the [CalmLens Comments plugin](../../wordpress) in place of
 WordPress's own comments. It shows the three things the plugin does:
 
-- **Signed-in WordPress users comment as themselves.** The plugin signs a commenter token for the
+- **Signed-in WordPress users comment as themselves.** The plugin signs an author token for the
   signed-in user on each post page, so they don't make a second account. Visitors who aren't
   signed in can sign in with their email address.
 - **Comment counts come from CalmLens.** The post list (Twenty Twenty shows a count with each post)
@@ -25,7 +25,7 @@ made up.
 You need Docker with Compose, and [Bun](https://bun.sh) to build the comments element.
 
 1. In the [CalmLens portal](https://calmlens.com/portal), create a server API key in your project
-   with the `settings:read`, `settings:write`, `comments:read` and `comments:write` permissions.
+   with the `settings:read`, `settings:write`, `discussions:read` and `discussions:write` permissions.
 2. From this directory:
 
    ```sh

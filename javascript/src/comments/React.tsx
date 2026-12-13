@@ -47,8 +47,8 @@ const OPTION_NAMES: ReadonlySet<string> = new Set(COMMENTS_OPTION_NAMES);
 
 /**
  * A page's comment thread: comments with their replies, the comment box, sign-in (with your
- * server's commenter `token` or `getToken`, or by email), likes, reports, live updates and the
- * commenter's own account.
+ * server's author `token` or `getToken`, or by email), likes, reports, live updates and the
+ * author's own account.
  */
 export function CalmLensComments(props: CalmLensCommentsProps) {
   const options: Record<string, unknown> = {};

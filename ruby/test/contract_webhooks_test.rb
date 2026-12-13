@@ -169,52 +169,52 @@ class ContractWebhooksTest < Minitest::Test
   end
   each_case('token_rejection', UPLOAD_TOKENS['rejections']) { |entry| entry['name'] }
 
-  # ---- commenter-tokens.json -------------------------------------------------------------------
+  # ---- author-tokens.json -------------------------------------------------------------------
 
-  COMMENTER_TOKENS = fixture('commenter-tokens')
+  AUTHOR_TOKENS = fixture('author-tokens')
 
   # A token's claims JSON as signed, its body and its signature.
-  def decode_commenter_token(token)
-    assert token.start_with?(COMMENTER_TOKENS['prefix'])
-    body, signature = token.delete_prefix(COMMENTER_TOKENS['prefix']).split('.', 2)
+  def decode_author_token(token)
+    assert token.start_with?(AUTHOR_TOKENS['prefix'])
+    body, signature = token.delete_prefix(AUTHOR_TOKENS['prefix']).split('.', 2)
     ["#{body.tr('-_', '+/')}#{'=' * (-body.size % 4)}".unpack1('m0').force_encoding(Encoding::UTF_8), body, signature]
   end
 
   # The testing signer gives the exact token; the client signs the same claims at the current time.
-  def replay_commenter_token_signing(entry)
+  def replay_author_token_signing(entry)
     expected = entry['expected']
-    signed = CalmLens::MockServerClient.sign_commenter_token(entry['apiKey'], entry['options'], now: entry['now'])
+    signed = CalmLens::MockServerClient.sign_author_token(entry['apiKey'], entry['options'], now: entry['now'])
     assert_equal expected.slice('token', 'expiresAt'), signed.to_h
-    json, body, signature = decode_commenter_token(signed.token)
+    json, body, signature = decode_author_token(signed.token)
     assert_equal [expected['bodyJson'], expected['claims'], expected['body'], expected['signature']],
                  [json, JSON.parse(json), body, signature]
-    assert_equal OpenSSL::HMAC.hexdigest('SHA256', expected['signingSecret'], COMMENTER_TOKENS['signingContext'] + body), signature
+    assert_equal OpenSSL::HMAC.hexdigest('SHA256', expected['signingSecret'], AUTHOR_TOKENS['signingContext'] + body), signature
 
     client = CalmLens::ServerClient.new(api_key: entry['apiKey'], project_id: entry['options']['projectId'], transport: lambda { |_|
       flunk 'sent a request'
     })
     before = (Time.now.to_f * 1000).to_i
-    signed = call_operation(client, 'commenterTokens.sign', entry['options'].except('projectId'), nested: :snake)
+    signed = call_operation(client, 'authorTokens.sign', entry['options'].except('projectId'), nested: :snake)
     after = (Time.now.to_f * 1000).to_i
     lifetime = expected['expiresAt'] - entry['now']
-    json, body, signature = decode_commenter_token(signed.token)
+    json, body, signature = decode_author_token(signed.token)
     assert_equal expected['claims'].merge('e' => signed.expires_at), JSON.parse(json)
     assert_includes (before + lifetime)..(after + lifetime), signed.expires_at
-    assert_equal OpenSSL::HMAC.hexdigest('SHA256', expected['signingSecret'], COMMENTER_TOKENS['signingContext'] + body), signature
+    assert_equal OpenSSL::HMAC.hexdigest('SHA256', expected['signingSecret'], AUTHOR_TOKENS['signingContext'] + body), signature
   end
-  each_case('commenter_token_signing', COMMENTER_TOKENS['signing']) { |entry| entry['name'] }
+  each_case('author_token_signing', AUTHOR_TOKENS['signing']) { |entry| entry['name'] }
 
   # Every rejection raises before signing, from the client and the testing signer alike.
-  def replay_commenter_token_rejection(entry)
+  def replay_author_token_rejection(entry)
     client = CalmLens::ServerClient.new(api_key: entry['apiKey'], project_id: entry['options']['projectId'], transport: lambda { |_|
       flunk 'sent a request'
     })
-    [-> { call_operation(client, 'commenterTokens.sign', entry['options'].except('projectId'), nested: :snake) },
-     -> { CalmLens::MockServerClient.sign_commenter_token(entry['apiKey'], entry['options'], now: 0) }].each do |sign|
+    [-> { call_operation(client, 'authorTokens.sign', entry['options'].except('projectId'), nested: :snake) },
+     -> { CalmLens::MockServerClient.sign_author_token(entry['apiKey'], entry['options'], now: 0) }].each do |sign|
       assert_equal entry['error'], assert_raises(CalmLens::Error) { sign.call }.code, entry['name']
     end
   end
-  each_case('commenter_token_rejection', COMMENTER_TOKENS['rejections']) { |entry| entry['name'] }
+  each_case('author_token_rejection', AUTHOR_TOKENS['rejections']) { |entry| entry['name'] }
 
   # The SDK signs tokens but never decodes or verifies them: the server does.
   UPLOAD_TOKENS['verification'].each_with_index do |entry, index|

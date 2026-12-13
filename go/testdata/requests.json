@@ -5265,14 +5265,12 @@
   {
     "operation": "authors.list",
     "options": {
-      "externalId": "user-42",
       "email": "priya@example.com"
     },
     "request": {
       "method": "GET",
       "path": "/v1/projects/project-1/authors",
       "query": {
-        "externalId": "user-42",
         "email": "priya@example.com"
       },
       "body": null
@@ -5450,17 +5448,17 @@
   {
     "operation": "authors.export",
     "options": {
-      "authorId": "cmtr-1"
+      "authorId": "athr-1"
     },
     "request": {
       "method": "GET",
-      "path": "/v1/projects/project-1/authors/cmtr-1/export",
+      "path": "/v1/projects/project-1/authors/athr-1/export",
       "query": {},
       "body": null
     },
     "response": {
       "author": {
-        "authorId": "cmtr-1",
+        "authorId": "athr-1",
         "status": "active",
         "statusUntil": null,
         "statusReason": null,
@@ -5472,8 +5470,6 @@
         "lastSeenAt": 1760000000000,
         "revision": 4,
         "profile": {
-          "projectId": "proj-1",
-          "externalId": "user-42",
           "name": "Priya",
           "avatar": {
             "assetId": "asset-7",
@@ -5483,27 +5479,27 @@
           },
           "email": "priya@example.com",
           "replyEmails": true,
-          "publishedComments": 5,
+          "publishedPosts": 5,
           "createdAt": 1750000000000
         }
       },
-      "comments": [
+      "posts": [
         {
-          "id": "cmt-2",
+          "id": "post-2",
           "threadNamespace": "default",
           "threadKey": "article-1842",
           "threadUrl": "https://dailybugle.example/1842",
-          "parentId": "cmt-1",
+          "parentId": "post-1",
           "body": "Great piece.",
+          "attachments": [],
           "status": "published",
           "createdAt": 1760000100000,
-          "editedAt": null,
-          "attachments": []
+          "editedAt": null
         }
       ],
       "likes": [
         {
-          "commentId": "cmt-1",
+          "postId": "post-1",
           "createdAt": 1760000200000
         }
       ]
@@ -5512,16 +5508,16 @@
   {
     "operation": "authors.deleteAvatar",
     "options": {
-      "authorId": "cmtr-1"
+      "authorId": "athr-1"
     },
     "request": {
       "method": "DELETE",
-      "path": "/v1/projects/project-1/authors/cmtr-1/avatar",
+      "path": "/v1/projects/project-1/authors/athr-1/avatar",
       "query": {},
       "body": null
     },
     "response": {
-      "authorId": "cmtr-1",
+      "authorId": "athr-1",
       "status": "active",
       "statusUntil": null,
       "statusReason": null,
@@ -5533,13 +5529,11 @@
       "lastSeenAt": 1760000000000,
       "revision": 4,
       "profile": {
-        "projectId": "proj-1",
-        "externalId": "user-42",
         "name": "Priya",
         "avatar": null,
         "email": "priya@example.com",
         "replyEmails": true,
-        "publishedComments": 5,
+        "publishedPosts": 5,
         "createdAt": 1750000000000
       }
     }
@@ -5547,19 +5541,19 @@
   {
     "operation": "authors.updateProfile",
     "options": {
-      "authorId": "cmtr-1",
+      "authorId": "athr-1",
       "replyEmails": false
     },
     "request": {
       "method": "PATCH",
-      "path": "/v1/projects/project-1/authors/cmtr-1/profile",
+      "path": "/v1/projects/project-1/authors/athr-1/profile",
       "query": {},
       "body": {
         "replyEmails": false
       }
     },
     "response": {
-      "authorId": "cmtr-1",
+      "authorId": "athr-1",
       "status": "active",
       "statusUntil": null,
       "statusReason": null,
@@ -5571,8 +5565,6 @@
       "lastSeenAt": 1760000000000,
       "revision": 4,
       "profile": {
-        "projectId": "proj-1",
-        "externalId": "user-42",
         "name": "Priya",
         "avatar": {
           "assetId": "asset-7",
@@ -5582,7 +5574,7 @@
         },
         "email": "priya@example.com",
         "replyEmails": false,
-        "publishedComments": 5,
+        "publishedPosts": 5,
         "createdAt": 1750000000000
       }
     }
@@ -5590,11 +5582,11 @@
   {
     "operation": "authors.endSessions",
     "options": {
-      "authorId": "cmtr-1"
+      "authorId": "athr-1"
     },
     "request": {
       "method": "DELETE",
-      "path": "/v1/projects/project-1/authors/cmtr-1/sessions",
+      "path": "/v1/projects/project-1/authors/athr-1/sessions",
       "query": {},
       "body": null
     },
@@ -5619,14 +5611,14 @@
       "nativeApps": false,
       "attachmentUploaderId": null,
       "avatarUploaderId": "upl-1",
-      "comments": {
+      "discussions": {
         "enabled": true,
         "signIn": {
           "sso": true,
           "email": false
         },
-        "premoderation": "new-commenters",
-        "newCommenterComments": 3,
+        "premoderation": "new-authors",
+        "newAuthorPosts": 3,
         "sort": "newest",
         "reactions": true,
         "replyEmails": true,
@@ -5657,7 +5649,7 @@
     "operation": "projects.updatePlatformSettings",
     "options": {
       "humanCheck": "off",
-      "comments": {
+      "discussions": {
         "signIn": {
           "sso": true,
           "email": false
@@ -5672,7 +5664,7 @@
       "query": {},
       "body": {
         "humanCheck": "off",
-        "comments": {
+        "discussions": {
           "signIn": {
             "sso": true,
             "email": false
@@ -5692,14 +5684,14 @@
       "nativeApps": false,
       "attachmentUploaderId": null,
       "avatarUploaderId": "upl-1",
-      "comments": {
+      "discussions": {
         "enabled": true,
         "signIn": {
           "sso": true,
           "email": false
         },
-        "premoderation": "new-commenters",
-        "newCommenterComments": 3,
+        "premoderation": "new-authors",
+        "newAuthorPosts": 3,
         "sort": "newest",
         "reactions": true,
         "replyEmails": true,
@@ -5763,11 +5755,11 @@
     }
   },
   {
-    "operation": "projects.importComments",
+    "operation": "projects.importDiscussions",
     "options": {
-      "comments": [
+      "posts": [
         {
-          "id": "c-1",
+          "id": "p-1",
           "thread": {
             "key": "article-1842",
             "url": "https://dailybugle.example/1842",
@@ -5782,8 +5774,8 @@
           "createdAt": 1765000000000
         },
         {
-          "id": "c-2",
-          "parentId": "c-1",
+          "id": "p-2",
+          "parentId": "p-1",
           "thread": {
             "key": "article-1842"
           },
@@ -5801,12 +5793,12 @@
     },
     "request": {
       "method": "POST",
-      "path": "/v1/projects/project-1/comment-imports",
+      "path": "/v1/projects/project-1/discussion-imports",
       "query": {},
       "body": {
-        "comments": [
+        "posts": [
           {
-            "id": "c-1",
+            "id": "p-1",
             "thread": {
               "key": "article-1842",
               "url": "https://dailybugle.example/1842",
@@ -5821,8 +5813,8 @@
             "createdAt": 1765000000000
           },
           {
-            "id": "c-2",
-            "parentId": "c-1",
+            "id": "p-2",
+            "parentId": "p-1",
             "thread": {
               "key": "article-1842"
             },
@@ -5845,8 +5837,8 @@
       "skipped": 0,
       "failed": [
         {
-          "id": "c-2",
-          "code": "comment/parent-not-found"
+          "id": "p-2",
+          "code": "post/parent-not-found"
         }
       ]
     }
@@ -6098,18 +6090,18 @@
     "response": {}
   },
   {
-    "operation": "commentThreads.list",
+    "operation": "threads.list",
     "options": {},
     "request": {
       "method": "GET",
-      "path": "/v1/projects/project-1/comment-threads",
+      "path": "/v1/projects/project-1/threads",
       "query": {},
       "body": null
     },
     "response": {
       "items": [
         {
-          "id": "cthr-1",
+          "id": "thr-1",
           "namespace": "default",
           "projectId": "proj-1",
           "key": "article-1842",
@@ -6117,9 +6109,9 @@
           "title": "City council votes",
           "status": "open",
           "premoderation": null,
-          "commentCount": 12,
+          "postCount": 12,
           "createdAt": 1760000000000,
-          "lastCommentAt": 1760000900000,
+          "lastPostAt": 1760000900000,
           "revision": 3
         }
       ],
@@ -6128,7 +6120,7 @@
     }
   },
   {
-    "operation": "commentThreads.list",
+    "operation": "threads.list",
     "options": {
       "cursor": "opaque+/cursor=",
       "pageSize": 20,
@@ -6138,7 +6130,7 @@
     },
     "request": {
       "method": "GET",
-      "path": "/v1/projects/project-1/comment-threads",
+      "path": "/v1/projects/project-1/threads",
       "query": {
         "cursor": "opaque+/cursor=",
         "pageSize": "20",
@@ -6151,7 +6143,7 @@
     "response": {
       "items": [
         {
-          "id": "cthr-1",
+          "id": "thr-1",
           "namespace": "default",
           "projectId": "proj-1",
           "key": "article-1842",
@@ -6159,9 +6151,9 @@
           "title": "City council votes",
           "status": "open",
           "premoderation": null,
-          "commentCount": 12,
+          "postCount": 12,
           "createdAt": 1760000000000,
-          "lastCommentAt": 1760000900000,
+          "lastPostAt": 1760000900000,
           "revision": 3
         }
       ],
@@ -6170,18 +6162,18 @@
     }
   },
   {
-    "operation": "commentThreads.retrieve",
+    "operation": "threads.retrieve",
     "options": {
       "threadId": "thread/1"
     },
     "request": {
       "method": "GET",
-      "path": "/v1/comment-threads/thread%2F1",
+      "path": "/v1/threads/thread%2F1",
       "query": {},
       "body": null
     },
     "response": {
-      "id": "cthr-1",
+      "id": "thr-1",
       "namespace": "default",
       "projectId": "proj-1",
       "key": "article-1842",
@@ -6189,14 +6181,14 @@
       "title": "City council votes",
       "status": "open",
       "premoderation": null,
-      "commentCount": 12,
+      "postCount": 12,
       "createdAt": 1760000000000,
-      "lastCommentAt": 1760000900000,
+      "lastPostAt": 1760000900000,
       "revision": 3
     }
   },
   {
-    "operation": "commentThreads.update",
+    "operation": "threads.update",
     "options": {
       "threadId": "thread-1",
       "status": "closed",
@@ -6205,7 +6197,7 @@
     },
     "request": {
       "method": "PATCH",
-      "path": "/v1/comment-threads/thread-1",
+      "path": "/v1/threads/thread-1",
       "query": {},
       "body": {
         "status": "closed",
@@ -6214,7 +6206,7 @@
       }
     },
     "response": {
-      "id": "cthr-1",
+      "id": "thr-1",
       "namespace": "default",
       "projectId": "proj-1",
       "key": "article-1842",
@@ -6222,35 +6214,36 @@
       "title": "City council votes",
       "status": "open",
       "premoderation": null,
-      "commentCount": 12,
+      "postCount": 12,
       "createdAt": 1760000000000,
-      "lastCommentAt": 1760000900000,
+      "lastPostAt": 1760000900000,
       "revision": 3
     }
   },
   {
-    "operation": "comments.list",
+    "operation": "posts.list",
     "options": {},
     "request": {
       "method": "GET",
-      "path": "/v1/projects/project-1/comments",
+      "path": "/v1/projects/project-1/posts",
       "query": {},
       "body": null
     },
     "response": {
       "items": [
         {
-          "id": "cmt-2",
+          "id": "post-2",
           "projectId": "proj-1",
-          "threadId": "cthr-1",
-          "parentId": "cmt-1",
+          "threadId": "thr-1",
+          "parentId": "post-1",
           "depth": 1,
           "author": {
-            "id": "cmtr-1",
+            "authorId": "athr-1",
             "name": "Priya",
             "avatarUrl": "https://cdn.calmlens.com/v1/assets/proj-1/asset-7/rendered/@avatar"
           },
           "body": "Great piece.",
+          "attachments": [],
           "status": "published",
           "removedBy": null,
           "assetId": "asset-1",
@@ -6259,8 +6252,7 @@
           "replyCount": 1,
           "source": "posted",
           "createdAt": 1760000100000,
-          "editedAt": null,
-          "attachments": []
+          "editedAt": null
         }
       ],
       "hasMore": false,
@@ -6268,19 +6260,19 @@
     }
   },
   {
-    "operation": "comments.list",
+    "operation": "posts.list",
     "options": {
       "threadId": "thread-1",
-      "authorId": "cmtr-1",
+      "authorId": "athr-1",
       "status": "pending",
       "pageSize": 20
     },
     "request": {
       "method": "GET",
-      "path": "/v1/projects/project-1/comments",
+      "path": "/v1/projects/project-1/posts",
       "query": {
         "threadId": "thread-1",
-        "authorId": "cmtr-1",
+        "authorId": "athr-1",
         "status": "pending",
         "pageSize": "20"
       },
@@ -6289,17 +6281,18 @@
     "response": {
       "items": [
         {
-          "id": "cmt-2",
+          "id": "post-2",
           "projectId": "proj-1",
-          "threadId": "cthr-1",
-          "parentId": "cmt-1",
+          "threadId": "thr-1",
+          "parentId": "post-1",
           "depth": 1,
           "author": {
-            "id": "cmtr-1",
+            "authorId": "athr-1",
             "name": "Priya",
             "avatarUrl": "https://cdn.calmlens.com/v1/assets/proj-1/asset-7/rendered/@avatar"
           },
           "body": "Great piece.",
+          "attachments": [],
           "status": "published",
           "removedBy": null,
           "assetId": "asset-1",
@@ -6308,8 +6301,7 @@
           "replyCount": 1,
           "source": "posted",
           "createdAt": 1760000100000,
-          "editedAt": null,
-          "attachments": []
+          "editedAt": null
         }
       ],
       "hasMore": false,
@@ -6317,28 +6309,29 @@
     }
   },
   {
-    "operation": "comments.retrieve",
+    "operation": "posts.retrieve",
     "options": {
-      "commentId": "comment-1"
+      "postId": "post-1"
     },
     "request": {
       "method": "GET",
-      "path": "/v1/comments/comment-1",
+      "path": "/v1/posts/post-1",
       "query": {},
       "body": null
     },
     "response": {
-      "id": "cmt-2",
+      "id": "post-2",
       "projectId": "proj-1",
-      "threadId": "cthr-1",
-      "parentId": "cmt-1",
+      "threadId": "thr-1",
+      "parentId": "post-1",
       "depth": 1,
       "author": {
-        "id": "cmtr-1",
+        "authorId": "athr-1",
         "name": "Priya",
         "avatarUrl": "https://cdn.calmlens.com/v1/assets/proj-1/asset-7/rendered/@avatar"
       },
       "body": "Great piece.",
+      "attachments": [],
       "status": "published",
       "removedBy": null,
       "assetId": "asset-1",
@@ -6347,20 +6340,19 @@
       "replyCount": 1,
       "source": "posted",
       "createdAt": 1760000100000,
-      "editedAt": null,
-      "attachments": []
+      "editedAt": null
     }
   },
   {
-    "operation": "comments.update",
+    "operation": "posts.update",
     "options": {
-      "commentId": "comment-1",
+      "postId": "post-1",
       "featured": true,
       "status": "removed"
     },
     "request": {
       "method": "PATCH",
-      "path": "/v1/comments/comment-1",
+      "path": "/v1/posts/post-1",
       "query": {},
       "body": {
         "featured": true,
@@ -6368,17 +6360,18 @@
       }
     },
     "response": {
-      "id": "cmt-2",
+      "id": "post-2",
       "projectId": "proj-1",
-      "threadId": "cthr-1",
-      "parentId": "cmt-1",
+      "threadId": "thr-1",
+      "parentId": "post-1",
       "depth": 1,
       "author": {
-        "id": "cmtr-1",
+        "authorId": "athr-1",
         "name": "Priya",
         "avatarUrl": "https://cdn.calmlens.com/v1/assets/proj-1/asset-7/rendered/@avatar"
       },
       "body": "Great piece.",
+      "attachments": [],
       "status": "published",
       "removedBy": null,
       "assetId": "asset-1",
@@ -6387,8 +6380,7 @@
       "replyCount": 1,
       "source": "posted",
       "createdAt": 1760000100000,
-      "editedAt": null,
-      "attachments": []
+      "editedAt": null
     }
   },
   {
@@ -151677,8 +151669,6 @@
           "lastSeenAt": 1,
           "revision": 1,
           "profile": {
-            "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
-            "externalId": "example",
             "name": "example",
             "avatar": {
               "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
@@ -151688,7 +151678,7 @@
             },
             "email": "example",
             "replyEmails": true,
-            "publishedComments": 1,
+            "publishedPosts": 1,
             "createdAt": 1
           }
         }
@@ -151725,8 +151715,6 @@
           "lastSeenAt": 1,
           "revision": 1,
           "profile": {
-            "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
-            "externalId": "example",
             "name": "example",
             "avatar": {
               "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
@@ -151736,7 +151724,7 @@
             },
             "email": "example",
             "replyEmails": true,
-            "publishedComments": 1,
+            "publishedPosts": 1,
             "createdAt": 1
           }
         }
@@ -151773,8 +151761,6 @@
           "lastSeenAt": 1,
           "revision": 1,
           "profile": {
-            "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
-            "externalId": "example",
             "name": "example",
             "avatar": {
               "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
@@ -151784,7 +151770,7 @@
             },
             "email": "example",
             "replyEmails": true,
-            "publishedComments": 1,
+            "publishedPosts": 1,
             "createdAt": 1
           }
         }
@@ -151821,8 +151807,6 @@
           "lastSeenAt": 1,
           "revision": 1,
           "profile": {
-            "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
-            "externalId": "example",
             "name": "example",
             "avatar": {
               "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
@@ -151832,7 +151816,7 @@
             },
             "email": "example",
             "replyEmails": true,
-            "publishedComments": 1,
+            "publishedPosts": 1,
             "createdAt": 1
           }
         }
@@ -151869,8 +151853,6 @@
       "lastSeenAt": 1,
       "revision": 1,
       "profile": {
-        "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
-        "externalId": "example",
         "name": "example",
         "avatar": {
           "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
@@ -151880,7 +151862,7 @@
         },
         "email": "example",
         "replyEmails": true,
-        "publishedComments": 1,
+        "publishedPosts": 1,
         "createdAt": 1
       }
     },
@@ -151913,8 +151895,6 @@
       "lastSeenAt": 1,
       "revision": 1,
       "profile": {
-        "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
-        "externalId": "example",
         "name": "example",
         "avatar": {
           "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
@@ -151924,7 +151904,7 @@
         },
         "email": "example",
         "replyEmails": true,
-        "publishedComments": 1,
+        "publishedPosts": 1,
         "createdAt": 1
       }
     },
@@ -151957,8 +151937,6 @@
       "lastSeenAt": 1,
       "revision": 1,
       "profile": {
-        "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
-        "externalId": "example",
         "name": "example",
         "avatar": {
           "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
@@ -151968,7 +151946,7 @@
         },
         "email": "example",
         "replyEmails": true,
-        "publishedComments": 1,
+        "publishedPosts": 1,
         "createdAt": 1
       }
     },
@@ -152001,8 +151979,6 @@
       "lastSeenAt": 1,
       "revision": 1,
       "profile": {
-        "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
-        "externalId": "example",
         "name": "example",
         "avatar": {
           "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
@@ -152012,7 +151988,7 @@
         },
         "email": "example",
         "replyEmails": true,
-        "publishedComments": 1,
+        "publishedPosts": 1,
         "createdAt": 1
       }
     },
@@ -152054,8 +152030,6 @@
       "lastSeenAt": 1,
       "revision": 1,
       "profile": {
-        "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
-        "externalId": "example",
         "name": "example",
         "avatar": {
           "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
@@ -152065,7 +152039,7 @@
         },
         "email": "example",
         "replyEmails": true,
-        "publishedComments": 1,
+        "publishedPosts": 1,
         "createdAt": 1
       }
     },
@@ -152107,8 +152081,6 @@
       "lastSeenAt": 1,
       "revision": 1,
       "profile": {
-        "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
-        "externalId": "example",
         "name": "example",
         "avatar": {
           "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
@@ -152118,7 +152090,7 @@
         },
         "email": "example",
         "replyEmails": true,
-        "publishedComments": 1,
+        "publishedPosts": 1,
         "createdAt": 1
       }
     },
@@ -152160,8 +152132,6 @@
       "lastSeenAt": 1,
       "revision": 1,
       "profile": {
-        "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
-        "externalId": "example",
         "name": "example",
         "avatar": {
           "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
@@ -152171,7 +152141,7 @@
         },
         "email": "example",
         "replyEmails": true,
-        "publishedComments": 1,
+        "publishedPosts": 1,
         "createdAt": 1
       }
     },
@@ -152213,8 +152183,6 @@
       "lastSeenAt": 1,
       "revision": 1,
       "profile": {
-        "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
-        "externalId": "example",
         "name": "example",
         "avatar": {
           "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
@@ -152224,7 +152192,7 @@
         },
         "email": "example",
         "replyEmails": true,
-        "publishedComments": 1,
+        "publishedPosts": 1,
         "createdAt": 1
       }
     },
@@ -152305,11 +152273,11 @@
   {
     "operation": "authors.export",
     "options": {
-      "authorId": "cmtr-1"
+      "authorId": "athr-1"
     },
     "request": {
       "method": "GET",
-      "path": "/v1/projects/project-1/authors/cmtr-1/export",
+      "path": "/v1/projects/project-1/authors/athr-1/export",
       "query": {},
       "body": null
     },
@@ -152330,8 +152298,6 @@
         "lastSeenAt": 1,
         "revision": 1,
         "profile": {
-          "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
-          "externalId": "example",
           "name": "example",
           "avatar": {
             "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
@@ -152341,17 +152307,17 @@
           },
           "email": "example",
           "replyEmails": true,
-          "publishedComments": 1,
+          "publishedPosts": 1,
           "createdAt": 1
         }
       },
-      "comments": [
+      "posts": [
         {
-          "id": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+          "id": "post_9Vt2Xm7Rk4Lq3Wb8Np6C",
           "threadNamespace": "example",
           "threadKey": "example",
           "threadUrl": "example",
-          "parentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+          "parentId": "post_9Vt2Xm7Rk4Lq3Wb8Np6C",
           "body": "example",
           "attachments": [
             {
@@ -152368,7 +152334,7 @@
       ],
       "likes": [
         {
-          "commentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+          "postId": "post_9Vt2Xm7Rk4Lq3Wb8Np6C",
           "createdAt": 1
         }
       ]
@@ -152378,11 +152344,11 @@
   {
     "operation": "authors.export",
     "options": {
-      "authorId": "cmtr-1"
+      "authorId": "athr-1"
     },
     "request": {
       "method": "GET",
-      "path": "/v1/projects/project-1/authors/cmtr-1/export",
+      "path": "/v1/projects/project-1/authors/athr-1/export",
       "query": {},
       "body": null
     },
@@ -152403,8 +152369,6 @@
         "lastSeenAt": 1,
         "revision": 1,
         "profile": {
-          "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
-          "externalId": "example",
           "name": "example",
           "avatar": {
             "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
@@ -152414,17 +152378,17 @@
           },
           "email": "example",
           "replyEmails": true,
-          "publishedComments": 1,
+          "publishedPosts": 1,
           "createdAt": 1
         }
       },
-      "comments": [
+      "posts": [
         {
-          "id": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+          "id": "post_9Vt2Xm7Rk4Lq3Wb8Np6C",
           "threadNamespace": "example",
           "threadKey": "example",
           "threadUrl": "example",
-          "parentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+          "parentId": "post_9Vt2Xm7Rk4Lq3Wb8Np6C",
           "body": "example",
           "attachments": [
             {
@@ -152441,7 +152405,7 @@
       ],
       "likes": [
         {
-          "commentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+          "postId": "post_9Vt2Xm7Rk4Lq3Wb8Np6C",
           "createdAt": 1
         }
       ]
@@ -152451,11 +152415,11 @@
   {
     "operation": "authors.export",
     "options": {
-      "authorId": "cmtr-1"
+      "authorId": "athr-1"
     },
     "request": {
       "method": "GET",
-      "path": "/v1/projects/project-1/authors/cmtr-1/export",
+      "path": "/v1/projects/project-1/authors/athr-1/export",
       "query": {},
       "body": null
     },
@@ -152476,8 +152440,6 @@
         "lastSeenAt": 1,
         "revision": 1,
         "profile": {
-          "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
-          "externalId": "example",
           "name": "example",
           "avatar": {
             "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
@@ -152487,17 +152449,17 @@
           },
           "email": "example",
           "replyEmails": true,
-          "publishedComments": 1,
+          "publishedPosts": 1,
           "createdAt": 1
         }
       },
-      "comments": [
+      "posts": [
         {
-          "id": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+          "id": "post_9Vt2Xm7Rk4Lq3Wb8Np6C",
           "threadNamespace": "example",
           "threadKey": "example",
           "threadUrl": "example",
-          "parentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+          "parentId": "post_9Vt2Xm7Rk4Lq3Wb8Np6C",
           "body": "example",
           "attachments": [
             {
@@ -152514,7 +152476,7 @@
       ],
       "likes": [
         {
-          "commentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+          "postId": "post_9Vt2Xm7Rk4Lq3Wb8Np6C",
           "createdAt": 1
         }
       ]
@@ -152524,11 +152486,11 @@
   {
     "operation": "authors.export",
     "options": {
-      "authorId": "cmtr-1"
+      "authorId": "athr-1"
     },
     "request": {
       "method": "GET",
-      "path": "/v1/projects/project-1/authors/cmtr-1/export",
+      "path": "/v1/projects/project-1/authors/athr-1/export",
       "query": {},
       "body": null
     },
@@ -152549,8 +152511,6 @@
         "lastSeenAt": 1,
         "revision": 1,
         "profile": {
-          "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
-          "externalId": "example",
           "name": "example",
           "avatar": {
             "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
@@ -152560,17 +152520,17 @@
           },
           "email": "example",
           "replyEmails": true,
-          "publishedComments": 1,
+          "publishedPosts": 1,
           "createdAt": 1
         }
       },
-      "comments": [
+      "posts": [
         {
-          "id": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+          "id": "post_9Vt2Xm7Rk4Lq3Wb8Np6C",
           "threadNamespace": "example",
           "threadKey": "example",
           "threadUrl": "example",
-          "parentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+          "parentId": "post_9Vt2Xm7Rk4Lq3Wb8Np6C",
           "body": "example",
           "attachments": [
             {
@@ -152587,7 +152547,7 @@
       ],
       "likes": [
         {
-          "commentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+          "postId": "post_9Vt2Xm7Rk4Lq3Wb8Np6C",
           "createdAt": 1
         }
       ]
@@ -152597,11 +152557,11 @@
   {
     "operation": "authors.export",
     "options": {
-      "authorId": "cmtr-1"
+      "authorId": "athr-1"
     },
     "request": {
       "method": "GET",
-      "path": "/v1/projects/project-1/authors/cmtr-1/export",
+      "path": "/v1/projects/project-1/authors/athr-1/export",
       "query": {},
       "body": null
     },
@@ -152622,8 +152582,6 @@
         "lastSeenAt": 1,
         "revision": 1,
         "profile": {
-          "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
-          "externalId": "example",
           "name": "example",
           "avatar": {
             "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
@@ -152633,17 +152591,17 @@
           },
           "email": "example",
           "replyEmails": true,
-          "publishedComments": 1,
+          "publishedPosts": 1,
           "createdAt": 1
         }
       },
-      "comments": [
+      "posts": [
         {
-          "id": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+          "id": "post_9Vt2Xm7Rk4Lq3Wb8Np6C",
           "threadNamespace": "example",
           "threadKey": "example",
           "threadUrl": "example",
-          "parentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+          "parentId": "post_9Vt2Xm7Rk4Lq3Wb8Np6C",
           "body": "example",
           "attachments": [
             {
@@ -152660,7 +152618,7 @@
       ],
       "likes": [
         {
-          "commentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+          "postId": "post_9Vt2Xm7Rk4Lq3Wb8Np6C",
           "createdAt": 1
         }
       ]
@@ -152670,11 +152628,11 @@
   {
     "operation": "authors.deleteAvatar",
     "options": {
-      "authorId": "cmtr-1"
+      "authorId": "athr-1"
     },
     "request": {
       "method": "DELETE",
-      "path": "/v1/projects/project-1/authors/cmtr-1/avatar",
+      "path": "/v1/projects/project-1/authors/athr-1/avatar",
       "query": {},
       "body": null
     },
@@ -152694,8 +152652,6 @@
       "lastSeenAt": 1,
       "revision": 1,
       "profile": {
-        "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
-        "externalId": "example",
         "name": "example",
         "avatar": {
           "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
@@ -152705,7 +152661,7 @@
         },
         "email": "example",
         "replyEmails": true,
-        "publishedComments": 1,
+        "publishedPosts": 1,
         "createdAt": 1
       }
     },
@@ -152714,11 +152670,11 @@
   {
     "operation": "authors.deleteAvatar",
     "options": {
-      "authorId": "cmtr-1"
+      "authorId": "athr-1"
     },
     "request": {
       "method": "DELETE",
-      "path": "/v1/projects/project-1/authors/cmtr-1/avatar",
+      "path": "/v1/projects/project-1/authors/athr-1/avatar",
       "query": {},
       "body": null
     },
@@ -152738,8 +152694,6 @@
       "lastSeenAt": 1,
       "revision": 1,
       "profile": {
-        "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
-        "externalId": "example",
         "name": "example",
         "avatar": {
           "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
@@ -152749,7 +152703,7 @@
         },
         "email": "example",
         "replyEmails": true,
-        "publishedComments": 1,
+        "publishedPosts": 1,
         "createdAt": 1
       }
     },
@@ -152758,11 +152712,11 @@
   {
     "operation": "authors.deleteAvatar",
     "options": {
-      "authorId": "cmtr-1"
+      "authorId": "athr-1"
     },
     "request": {
       "method": "DELETE",
-      "path": "/v1/projects/project-1/authors/cmtr-1/avatar",
+      "path": "/v1/projects/project-1/authors/athr-1/avatar",
       "query": {},
       "body": null
     },
@@ -152782,8 +152736,6 @@
       "lastSeenAt": 1,
       "revision": 1,
       "profile": {
-        "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
-        "externalId": "example",
         "name": "example",
         "avatar": {
           "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
@@ -152793,7 +152745,7 @@
         },
         "email": "example",
         "replyEmails": true,
-        "publishedComments": 1,
+        "publishedPosts": 1,
         "createdAt": 1
       }
     },
@@ -152802,11 +152754,11 @@
   {
     "operation": "authors.deleteAvatar",
     "options": {
-      "authorId": "cmtr-1"
+      "authorId": "athr-1"
     },
     "request": {
       "method": "DELETE",
-      "path": "/v1/projects/project-1/authors/cmtr-1/avatar",
+      "path": "/v1/projects/project-1/authors/athr-1/avatar",
       "query": {},
       "body": null
     },
@@ -152826,8 +152778,6 @@
       "lastSeenAt": 1,
       "revision": 1,
       "profile": {
-        "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
-        "externalId": "example",
         "name": "example",
         "avatar": {
           "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
@@ -152837,7 +152787,7 @@
         },
         "email": "example",
         "replyEmails": true,
-        "publishedComments": 1,
+        "publishedPosts": 1,
         "createdAt": 1
       }
     },
@@ -152846,12 +152796,12 @@
   {
     "operation": "authors.updateProfile",
     "options": {
-      "authorId": "cmtr-1",
+      "authorId": "athr-1",
       "replyEmails": false
     },
     "request": {
       "method": "PATCH",
-      "path": "/v1/projects/project-1/authors/cmtr-1/profile",
+      "path": "/v1/projects/project-1/authors/athr-1/profile",
       "query": {},
       "body": {
         "replyEmails": false
@@ -152873,8 +152823,6 @@
       "lastSeenAt": 1,
       "revision": 1,
       "profile": {
-        "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
-        "externalId": "example",
         "name": "example",
         "avatar": {
           "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
@@ -152884,7 +152832,7 @@
         },
         "email": "example",
         "replyEmails": true,
-        "publishedComments": 1,
+        "publishedPosts": 1,
         "createdAt": 1
       }
     },
@@ -152893,12 +152841,12 @@
   {
     "operation": "authors.updateProfile",
     "options": {
-      "authorId": "cmtr-1",
+      "authorId": "athr-1",
       "replyEmails": false
     },
     "request": {
       "method": "PATCH",
-      "path": "/v1/projects/project-1/authors/cmtr-1/profile",
+      "path": "/v1/projects/project-1/authors/athr-1/profile",
       "query": {},
       "body": {
         "replyEmails": false
@@ -152920,8 +152868,6 @@
       "lastSeenAt": 1,
       "revision": 1,
       "profile": {
-        "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
-        "externalId": "example",
         "name": "example",
         "avatar": {
           "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
@@ -152931,7 +152877,7 @@
         },
         "email": "example",
         "replyEmails": true,
-        "publishedComments": 1,
+        "publishedPosts": 1,
         "createdAt": 1
       }
     },
@@ -152940,12 +152886,12 @@
   {
     "operation": "authors.updateProfile",
     "options": {
-      "authorId": "cmtr-1",
+      "authorId": "athr-1",
       "replyEmails": false
     },
     "request": {
       "method": "PATCH",
-      "path": "/v1/projects/project-1/authors/cmtr-1/profile",
+      "path": "/v1/projects/project-1/authors/athr-1/profile",
       "query": {},
       "body": {
         "replyEmails": false
@@ -152967,8 +152913,6 @@
       "lastSeenAt": 1,
       "revision": 1,
       "profile": {
-        "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
-        "externalId": "example",
         "name": "example",
         "avatar": {
           "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
@@ -152978,7 +152922,7 @@
         },
         "email": "example",
         "replyEmails": true,
-        "publishedComments": 1,
+        "publishedPosts": 1,
         "createdAt": 1
       }
     },
@@ -152987,12 +152931,12 @@
   {
     "operation": "authors.updateProfile",
     "options": {
-      "authorId": "cmtr-1",
+      "authorId": "athr-1",
       "replyEmails": false
     },
     "request": {
       "method": "PATCH",
-      "path": "/v1/projects/project-1/authors/cmtr-1/profile",
+      "path": "/v1/projects/project-1/authors/athr-1/profile",
       "query": {},
       "body": {
         "replyEmails": false
@@ -153014,8 +152958,6 @@
       "lastSeenAt": 1,
       "revision": 1,
       "profile": {
-        "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
-        "externalId": "example",
         "name": "example",
         "avatar": {
           "assetId": "asset_e5Gm2Rk8XqT3wLp9VbN4",
@@ -153025,7 +152967,7 @@
         },
         "email": "example",
         "replyEmails": true,
-        "publishedComments": 1,
+        "publishedPosts": 1,
         "createdAt": 1
       }
     },
@@ -153050,14 +152992,14 @@
       "nativeApps": true,
       "avatarUploaderId": "upl_4Lk8Qw2Xm9Rt5Vb3Nc7P",
       "attachmentUploaderId": "upl_4Lk8Qw2Xm9Rt5Vb3Nc7P",
-      "comments": {
+      "discussions": {
         "enabled": true,
         "signIn": {
           "sso": true,
           "email": true
         },
         "premoderation": "off",
-        "newCommenterComments": 1,
+        "newAuthorPosts": 1,
         "sort": "newest",
         "reactions": true,
         "replyEmails": true,
@@ -153104,14 +153046,14 @@
       "nativeApps": true,
       "avatarUploaderId": "upl_4Lk8Qw2Xm9Rt5Vb3Nc7P",
       "attachmentUploaderId": "upl_4Lk8Qw2Xm9Rt5Vb3Nc7P",
-      "comments": {
+      "discussions": {
         "enabled": true,
         "signIn": {
           "sso": true,
           "email": true
         },
-        "premoderation": "new-commenters",
-        "newCommenterComments": 1,
+        "premoderation": "new-authors",
+        "newAuthorPosts": 1,
         "sort": "oldest",
         "reactions": true,
         "replyEmails": true,
@@ -153158,14 +153100,14 @@
       "nativeApps": true,
       "avatarUploaderId": "upl_4Lk8Qw2Xm9Rt5Vb3Nc7P",
       "attachmentUploaderId": "upl_4Lk8Qw2Xm9Rt5Vb3Nc7P",
-      "comments": {
+      "discussions": {
         "enabled": true,
         "signIn": {
           "sso": true,
           "email": true
         },
         "premoderation": "all",
-        "newCommenterComments": 1,
+        "newAuthorPosts": 1,
         "sort": "top",
         "reactions": true,
         "replyEmails": true,
@@ -153197,7 +153139,7 @@
     "operation": "projects.updatePlatformSettings",
     "options": {
       "humanCheck": "off",
-      "comments": {
+      "discussions": {
         "signIn": {
           "sso": true,
           "email": false
@@ -153212,7 +153154,7 @@
       "query": {},
       "body": {
         "humanCheck": "off",
-        "comments": {
+        "discussions": {
           "signIn": {
             "sso": true,
             "email": false
@@ -153232,14 +153174,14 @@
       "nativeApps": true,
       "avatarUploaderId": "upl_4Lk8Qw2Xm9Rt5Vb3Nc7P",
       "attachmentUploaderId": "upl_4Lk8Qw2Xm9Rt5Vb3Nc7P",
-      "comments": {
+      "discussions": {
         "enabled": true,
         "signIn": {
           "sso": true,
           "email": true
         },
         "premoderation": "off",
-        "newCommenterComments": 1,
+        "newAuthorPosts": 1,
         "sort": "newest",
         "reactions": true,
         "replyEmails": true,
@@ -153271,7 +153213,7 @@
     "operation": "projects.updatePlatformSettings",
     "options": {
       "humanCheck": "off",
-      "comments": {
+      "discussions": {
         "signIn": {
           "sso": true,
           "email": false
@@ -153286,7 +153228,7 @@
       "query": {},
       "body": {
         "humanCheck": "off",
-        "comments": {
+        "discussions": {
           "signIn": {
             "sso": true,
             "email": false
@@ -153306,14 +153248,14 @@
       "nativeApps": true,
       "avatarUploaderId": "upl_4Lk8Qw2Xm9Rt5Vb3Nc7P",
       "attachmentUploaderId": "upl_4Lk8Qw2Xm9Rt5Vb3Nc7P",
-      "comments": {
+      "discussions": {
         "enabled": true,
         "signIn": {
           "sso": true,
           "email": true
         },
-        "premoderation": "new-commenters",
-        "newCommenterComments": 1,
+        "premoderation": "new-authors",
+        "newAuthorPosts": 1,
         "sort": "oldest",
         "reactions": true,
         "replyEmails": true,
@@ -153345,7 +153287,7 @@
     "operation": "projects.updatePlatformSettings",
     "options": {
       "humanCheck": "off",
-      "comments": {
+      "discussions": {
         "signIn": {
           "sso": true,
           "email": false
@@ -153360,7 +153302,7 @@
       "query": {},
       "body": {
         "humanCheck": "off",
-        "comments": {
+        "discussions": {
           "signIn": {
             "sso": true,
             "email": false
@@ -153380,14 +153322,14 @@
       "nativeApps": true,
       "avatarUploaderId": "upl_4Lk8Qw2Xm9Rt5Vb3Nc7P",
       "attachmentUploaderId": "upl_4Lk8Qw2Xm9Rt5Vb3Nc7P",
-      "comments": {
+      "discussions": {
         "enabled": true,
         "signIn": {
           "sso": true,
           "email": true
         },
         "premoderation": "all",
-        "newCommenterComments": 1,
+        "newAuthorPosts": 1,
         "sort": "top",
         "reactions": true,
         "replyEmails": true,
@@ -153431,11 +153373,11 @@
     "fullModel": true
   },
   {
-    "operation": "projects.importComments",
+    "operation": "projects.importDiscussions",
     "options": {
-      "comments": [
+      "posts": [
         {
-          "id": "c-1",
+          "id": "p-1",
           "thread": {
             "key": "article-1842",
             "url": "https://dailybugle.example/1842",
@@ -153450,8 +153392,8 @@
           "createdAt": 1765000000000
         },
         {
-          "id": "c-2",
-          "parentId": "c-1",
+          "id": "p-2",
+          "parentId": "p-1",
           "thread": {
             "key": "article-1842"
           },
@@ -153469,12 +153411,12 @@
     },
     "request": {
       "method": "POST",
-      "path": "/v1/projects/project-1/comment-imports",
+      "path": "/v1/projects/project-1/discussion-imports",
       "query": {},
       "body": {
-        "comments": [
+        "posts": [
           {
-            "id": "c-1",
+            "id": "p-1",
             "thread": {
               "key": "article-1842",
               "url": "https://dailybugle.example/1842",
@@ -153489,8 +153431,8 @@
             "createdAt": 1765000000000
           },
           {
-            "id": "c-2",
-            "parentId": "c-1",
+            "id": "p-2",
+            "parentId": "p-1",
             "thread": {
               "key": "article-1842"
             },
@@ -154133,18 +154075,18 @@
     "fullModel": true
   },
   {
-    "operation": "commentThreads.list",
+    "operation": "threads.list",
     "options": {},
     "request": {
       "method": "GET",
-      "path": "/v1/projects/project-1/comment-threads",
+      "path": "/v1/projects/project-1/threads",
       "query": {},
       "body": null
     },
     "response": {
       "items": [
         {
-          "id": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+          "id": "thr_4Np8Xm2Rk7Lq9Vt3Wb5C",
           "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
           "namespace": "example",
           "key": "example",
@@ -154152,9 +154094,9 @@
           "title": "example",
           "status": "open",
           "premoderation": "off",
-          "commentCount": 1,
+          "postCount": 1,
           "createdAt": 1,
-          "lastCommentAt": 1,
+          "lastPostAt": 1,
           "revision": 1
         }
       ],
@@ -154164,28 +154106,28 @@
     "fullModel": true
   },
   {
-    "operation": "commentThreads.list",
+    "operation": "threads.list",
     "options": {},
     "request": {
       "method": "GET",
-      "path": "/v1/projects/project-1/comment-threads",
+      "path": "/v1/projects/project-1/threads",
       "query": {},
       "body": null
     },
     "response": {
       "items": [
         {
-          "id": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+          "id": "thr_4Np8Xm2Rk7Lq9Vt3Wb5C",
           "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
           "namespace": "example",
           "key": "example",
           "url": "https://example.com",
           "title": "example",
           "status": "closed",
-          "premoderation": "new-commenters",
-          "commentCount": 1,
+          "premoderation": "new-authors",
+          "postCount": 1,
           "createdAt": 1,
-          "lastCommentAt": 1,
+          "lastPostAt": 1,
           "revision": 1
         }
       ],
@@ -154195,18 +154137,18 @@
     "fullModel": true
   },
   {
-    "operation": "commentThreads.list",
+    "operation": "threads.list",
     "options": {},
     "request": {
       "method": "GET",
-      "path": "/v1/projects/project-1/comment-threads",
+      "path": "/v1/projects/project-1/threads",
       "query": {},
       "body": null
     },
     "response": {
       "items": [
         {
-          "id": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+          "id": "thr_4Np8Xm2Rk7Lq9Vt3Wb5C",
           "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
           "namespace": "example",
           "key": "example",
@@ -154214,9 +154156,9 @@
           "title": "example",
           "status": "open",
           "premoderation": "all",
-          "commentCount": 1,
+          "postCount": 1,
           "createdAt": 1,
-          "lastCommentAt": 1,
+          "lastPostAt": 1,
           "revision": 1
         }
       ],
@@ -154226,18 +154168,18 @@
     "fullModel": true
   },
   {
-    "operation": "commentThreads.retrieve",
+    "operation": "threads.retrieve",
     "options": {
       "threadId": "thread/1"
     },
     "request": {
       "method": "GET",
-      "path": "/v1/comment-threads/thread%2F1",
+      "path": "/v1/threads/thread%2F1",
       "query": {},
       "body": null
     },
     "response": {
-      "id": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+      "id": "thr_4Np8Xm2Rk7Lq9Vt3Wb5C",
       "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
       "namespace": "example",
       "key": "example",
@@ -154245,53 +154187,53 @@
       "title": "example",
       "status": "open",
       "premoderation": "off",
-      "commentCount": 1,
+      "postCount": 1,
       "createdAt": 1,
-      "lastCommentAt": 1,
+      "lastPostAt": 1,
       "revision": 1
     },
     "fullModel": true
   },
   {
-    "operation": "commentThreads.retrieve",
+    "operation": "threads.retrieve",
     "options": {
       "threadId": "thread/1"
     },
     "request": {
       "method": "GET",
-      "path": "/v1/comment-threads/thread%2F1",
+      "path": "/v1/threads/thread%2F1",
       "query": {},
       "body": null
     },
     "response": {
-      "id": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+      "id": "thr_4Np8Xm2Rk7Lq9Vt3Wb5C",
       "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
       "namespace": "example",
       "key": "example",
       "url": "https://example.com",
       "title": "example",
       "status": "closed",
-      "premoderation": "new-commenters",
-      "commentCount": 1,
+      "premoderation": "new-authors",
+      "postCount": 1,
       "createdAt": 1,
-      "lastCommentAt": 1,
+      "lastPostAt": 1,
       "revision": 1
     },
     "fullModel": true
   },
   {
-    "operation": "commentThreads.retrieve",
+    "operation": "threads.retrieve",
     "options": {
       "threadId": "thread/1"
     },
     "request": {
       "method": "GET",
-      "path": "/v1/comment-threads/thread%2F1",
+      "path": "/v1/threads/thread%2F1",
       "query": {},
       "body": null
     },
     "response": {
-      "id": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+      "id": "thr_4Np8Xm2Rk7Lq9Vt3Wb5C",
       "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
       "namespace": "example",
       "key": "example",
@@ -154299,15 +154241,15 @@
       "title": "example",
       "status": "open",
       "premoderation": "all",
-      "commentCount": 1,
+      "postCount": 1,
       "createdAt": 1,
-      "lastCommentAt": 1,
+      "lastPostAt": 1,
       "revision": 1
     },
     "fullModel": true
   },
   {
-    "operation": "commentThreads.update",
+    "operation": "threads.update",
     "options": {
       "threadId": "thread-1",
       "status": "closed",
@@ -154316,7 +154258,7 @@
     },
     "request": {
       "method": "PATCH",
-      "path": "/v1/comment-threads/thread-1",
+      "path": "/v1/threads/thread-1",
       "query": {},
       "body": {
         "status": "closed",
@@ -154325,7 +154267,7 @@
       }
     },
     "response": {
-      "id": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+      "id": "thr_4Np8Xm2Rk7Lq9Vt3Wb5C",
       "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
       "namespace": "example",
       "key": "example",
@@ -154333,15 +154275,15 @@
       "title": "example",
       "status": "open",
       "premoderation": "off",
-      "commentCount": 1,
+      "postCount": 1,
       "createdAt": 1,
-      "lastCommentAt": 1,
+      "lastPostAt": 1,
       "revision": 1
     },
     "fullModel": true
   },
   {
-    "operation": "commentThreads.update",
+    "operation": "threads.update",
     "options": {
       "threadId": "thread-1",
       "status": "closed",
@@ -154350,7 +154292,7 @@
     },
     "request": {
       "method": "PATCH",
-      "path": "/v1/comment-threads/thread-1",
+      "path": "/v1/threads/thread-1",
       "query": {},
       "body": {
         "status": "closed",
@@ -154359,23 +154301,23 @@
       }
     },
     "response": {
-      "id": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+      "id": "thr_4Np8Xm2Rk7Lq9Vt3Wb5C",
       "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
       "namespace": "example",
       "key": "example",
       "url": "https://example.com",
       "title": "example",
       "status": "closed",
-      "premoderation": "new-commenters",
-      "commentCount": 1,
+      "premoderation": "new-authors",
+      "postCount": 1,
       "createdAt": 1,
-      "lastCommentAt": 1,
+      "lastPostAt": 1,
       "revision": 1
     },
     "fullModel": true
   },
   {
-    "operation": "commentThreads.update",
+    "operation": "threads.update",
     "options": {
       "threadId": "thread-1",
       "status": "closed",
@@ -154384,7 +154326,7 @@
     },
     "request": {
       "method": "PATCH",
-      "path": "/v1/comment-threads/thread-1",
+      "path": "/v1/threads/thread-1",
       "query": {},
       "body": {
         "status": "closed",
@@ -154393,7 +154335,7 @@
       }
     },
     "response": {
-      "id": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+      "id": "thr_4Np8Xm2Rk7Lq9Vt3Wb5C",
       "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
       "namespace": "example",
       "key": "example",
@@ -154401,32 +154343,32 @@
       "title": "example",
       "status": "open",
       "premoderation": "all",
-      "commentCount": 1,
+      "postCount": 1,
       "createdAt": 1,
-      "lastCommentAt": 1,
+      "lastPostAt": 1,
       "revision": 1
     },
     "fullModel": true
   },
   {
-    "operation": "comments.list",
+    "operation": "posts.list",
     "options": {},
     "request": {
       "method": "GET",
-      "path": "/v1/projects/project-1/comments",
+      "path": "/v1/projects/project-1/posts",
       "query": {},
       "body": null
     },
     "response": {
       "items": [
         {
-          "id": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+          "id": "post_9Vt2Xm7Rk4Lq3Wb8Np6C",
           "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
-          "threadId": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
-          "parentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+          "threadId": "thr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+          "parentId": "post_9Vt2Xm7Rk4Lq3Wb8Np6C",
           "depth": 1,
           "author": {
-            "id": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C",
+            "authorId": "example",
             "name": "example",
             "avatarUrl": "example"
           },
@@ -154456,24 +154398,24 @@
     "fullModel": true
   },
   {
-    "operation": "comments.list",
+    "operation": "posts.list",
     "options": {},
     "request": {
       "method": "GET",
-      "path": "/v1/projects/project-1/comments",
+      "path": "/v1/projects/project-1/posts",
       "query": {},
       "body": null
     },
     "response": {
       "items": [
         {
-          "id": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+          "id": "post_9Vt2Xm7Rk4Lq3Wb8Np6C",
           "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
-          "threadId": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
-          "parentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+          "threadId": "thr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+          "parentId": "post_9Vt2Xm7Rk4Lq3Wb8Np6C",
           "depth": 1,
           "author": {
-            "id": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C",
+            "authorId": "example",
             "name": "example",
             "avatarUrl": "example"
           },
@@ -154503,24 +154445,24 @@
     "fullModel": true
   },
   {
-    "operation": "comments.list",
+    "operation": "posts.list",
     "options": {},
     "request": {
       "method": "GET",
-      "path": "/v1/projects/project-1/comments",
+      "path": "/v1/projects/project-1/posts",
       "query": {},
       "body": null
     },
     "response": {
       "items": [
         {
-          "id": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+          "id": "post_9Vt2Xm7Rk4Lq3Wb8Np6C",
           "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
-          "threadId": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
-          "parentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+          "threadId": "thr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+          "parentId": "post_9Vt2Xm7Rk4Lq3Wb8Np6C",
           "depth": 1,
           "author": {
-            "id": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C",
+            "authorId": "example",
             "name": "example",
             "avatarUrl": "example"
           },
@@ -154550,24 +154492,24 @@
     "fullModel": true
   },
   {
-    "operation": "comments.list",
+    "operation": "posts.list",
     "options": {},
     "request": {
       "method": "GET",
-      "path": "/v1/projects/project-1/comments",
+      "path": "/v1/projects/project-1/posts",
       "query": {},
       "body": null
     },
     "response": {
       "items": [
         {
-          "id": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+          "id": "post_9Vt2Xm7Rk4Lq3Wb8Np6C",
           "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
-          "threadId": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
-          "parentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+          "threadId": "thr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+          "parentId": "post_9Vt2Xm7Rk4Lq3Wb8Np6C",
           "depth": 1,
           "author": {
-            "id": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C",
+            "authorId": "example",
             "name": "example",
             "avatarUrl": "example"
           },
@@ -154597,24 +154539,24 @@
     "fullModel": true
   },
   {
-    "operation": "comments.list",
+    "operation": "posts.list",
     "options": {},
     "request": {
       "method": "GET",
-      "path": "/v1/projects/project-1/comments",
+      "path": "/v1/projects/project-1/posts",
       "query": {},
       "body": null
     },
     "response": {
       "items": [
         {
-          "id": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+          "id": "post_9Vt2Xm7Rk4Lq3Wb8Np6C",
           "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
-          "threadId": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
-          "parentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+          "threadId": "thr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+          "parentId": "post_9Vt2Xm7Rk4Lq3Wb8Np6C",
           "depth": 1,
           "author": {
-            "id": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C",
+            "authorId": "example",
             "name": "example",
             "avatarUrl": "example"
           },
@@ -154644,24 +154586,24 @@
     "fullModel": true
   },
   {
-    "operation": "comments.retrieve",
+    "operation": "posts.retrieve",
     "options": {
-      "commentId": "comment-1"
+      "postId": "post-1"
     },
     "request": {
       "method": "GET",
-      "path": "/v1/comments/comment-1",
+      "path": "/v1/posts/post-1",
       "query": {},
       "body": null
     },
     "response": {
-      "id": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+      "id": "post_9Vt2Xm7Rk4Lq3Wb8Np6C",
       "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
-      "threadId": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
-      "parentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+      "threadId": "thr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+      "parentId": "post_9Vt2Xm7Rk4Lq3Wb8Np6C",
       "depth": 1,
       "author": {
-        "id": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C",
+        "authorId": "example",
         "name": "example",
         "avatarUrl": "example"
       },
@@ -154687,24 +154629,24 @@
     "fullModel": true
   },
   {
-    "operation": "comments.retrieve",
+    "operation": "posts.retrieve",
     "options": {
-      "commentId": "comment-1"
+      "postId": "post-1"
     },
     "request": {
       "method": "GET",
-      "path": "/v1/comments/comment-1",
+      "path": "/v1/posts/post-1",
       "query": {},
       "body": null
     },
     "response": {
-      "id": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+      "id": "post_9Vt2Xm7Rk4Lq3Wb8Np6C",
       "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
-      "threadId": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
-      "parentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+      "threadId": "thr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+      "parentId": "post_9Vt2Xm7Rk4Lq3Wb8Np6C",
       "depth": 1,
       "author": {
-        "id": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C",
+        "authorId": "example",
         "name": "example",
         "avatarUrl": "example"
       },
@@ -154730,24 +154672,24 @@
     "fullModel": true
   },
   {
-    "operation": "comments.retrieve",
+    "operation": "posts.retrieve",
     "options": {
-      "commentId": "comment-1"
+      "postId": "post-1"
     },
     "request": {
       "method": "GET",
-      "path": "/v1/comments/comment-1",
+      "path": "/v1/posts/post-1",
       "query": {},
       "body": null
     },
     "response": {
-      "id": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+      "id": "post_9Vt2Xm7Rk4Lq3Wb8Np6C",
       "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
-      "threadId": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
-      "parentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+      "threadId": "thr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+      "parentId": "post_9Vt2Xm7Rk4Lq3Wb8Np6C",
       "depth": 1,
       "author": {
-        "id": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C",
+        "authorId": "example",
         "name": "example",
         "avatarUrl": "example"
       },
@@ -154773,24 +154715,24 @@
     "fullModel": true
   },
   {
-    "operation": "comments.retrieve",
+    "operation": "posts.retrieve",
     "options": {
-      "commentId": "comment-1"
+      "postId": "post-1"
     },
     "request": {
       "method": "GET",
-      "path": "/v1/comments/comment-1",
+      "path": "/v1/posts/post-1",
       "query": {},
       "body": null
     },
     "response": {
-      "id": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+      "id": "post_9Vt2Xm7Rk4Lq3Wb8Np6C",
       "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
-      "threadId": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
-      "parentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+      "threadId": "thr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+      "parentId": "post_9Vt2Xm7Rk4Lq3Wb8Np6C",
       "depth": 1,
       "author": {
-        "id": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C",
+        "authorId": "example",
         "name": "example",
         "avatarUrl": "example"
       },
@@ -154816,24 +154758,24 @@
     "fullModel": true
   },
   {
-    "operation": "comments.retrieve",
+    "operation": "posts.retrieve",
     "options": {
-      "commentId": "comment-1"
+      "postId": "post-1"
     },
     "request": {
       "method": "GET",
-      "path": "/v1/comments/comment-1",
+      "path": "/v1/posts/post-1",
       "query": {},
       "body": null
     },
     "response": {
-      "id": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+      "id": "post_9Vt2Xm7Rk4Lq3Wb8Np6C",
       "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
-      "threadId": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
-      "parentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+      "threadId": "thr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+      "parentId": "post_9Vt2Xm7Rk4Lq3Wb8Np6C",
       "depth": 1,
       "author": {
-        "id": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C",
+        "authorId": "example",
         "name": "example",
         "avatarUrl": "example"
       },
@@ -154859,15 +154801,15 @@
     "fullModel": true
   },
   {
-    "operation": "comments.update",
+    "operation": "posts.update",
     "options": {
-      "commentId": "comment-1",
+      "postId": "post-1",
       "featured": true,
       "status": "removed"
     },
     "request": {
       "method": "PATCH",
-      "path": "/v1/comments/comment-1",
+      "path": "/v1/posts/post-1",
       "query": {},
       "body": {
         "featured": true,
@@ -154875,13 +154817,13 @@
       }
     },
     "response": {
-      "id": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+      "id": "post_9Vt2Xm7Rk4Lq3Wb8Np6C",
       "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
-      "threadId": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
-      "parentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+      "threadId": "thr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+      "parentId": "post_9Vt2Xm7Rk4Lq3Wb8Np6C",
       "depth": 1,
       "author": {
-        "id": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C",
+        "authorId": "example",
         "name": "example",
         "avatarUrl": "example"
       },
@@ -154907,15 +154849,15 @@
     "fullModel": true
   },
   {
-    "operation": "comments.update",
+    "operation": "posts.update",
     "options": {
-      "commentId": "comment-1",
+      "postId": "post-1",
       "featured": true,
       "status": "removed"
     },
     "request": {
       "method": "PATCH",
-      "path": "/v1/comments/comment-1",
+      "path": "/v1/posts/post-1",
       "query": {},
       "body": {
         "featured": true,
@@ -154923,13 +154865,13 @@
       }
     },
     "response": {
-      "id": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+      "id": "post_9Vt2Xm7Rk4Lq3Wb8Np6C",
       "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
-      "threadId": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
-      "parentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+      "threadId": "thr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+      "parentId": "post_9Vt2Xm7Rk4Lq3Wb8Np6C",
       "depth": 1,
       "author": {
-        "id": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C",
+        "authorId": "example",
         "name": "example",
         "avatarUrl": "example"
       },
@@ -154955,15 +154897,15 @@
     "fullModel": true
   },
   {
-    "operation": "comments.update",
+    "operation": "posts.update",
     "options": {
-      "commentId": "comment-1",
+      "postId": "post-1",
       "featured": true,
       "status": "removed"
     },
     "request": {
       "method": "PATCH",
-      "path": "/v1/comments/comment-1",
+      "path": "/v1/posts/post-1",
       "query": {},
       "body": {
         "featured": true,
@@ -154971,13 +154913,13 @@
       }
     },
     "response": {
-      "id": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+      "id": "post_9Vt2Xm7Rk4Lq3Wb8Np6C",
       "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
-      "threadId": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
-      "parentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+      "threadId": "thr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+      "parentId": "post_9Vt2Xm7Rk4Lq3Wb8Np6C",
       "depth": 1,
       "author": {
-        "id": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C",
+        "authorId": "example",
         "name": "example",
         "avatarUrl": "example"
       },
@@ -155003,15 +154945,15 @@
     "fullModel": true
   },
   {
-    "operation": "comments.update",
+    "operation": "posts.update",
     "options": {
-      "commentId": "comment-1",
+      "postId": "post-1",
       "featured": true,
       "status": "removed"
     },
     "request": {
       "method": "PATCH",
-      "path": "/v1/comments/comment-1",
+      "path": "/v1/posts/post-1",
       "query": {},
       "body": {
         "featured": true,
@@ -155019,13 +154961,13 @@
       }
     },
     "response": {
-      "id": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+      "id": "post_9Vt2Xm7Rk4Lq3Wb8Np6C",
       "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
-      "threadId": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
-      "parentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+      "threadId": "thr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+      "parentId": "post_9Vt2Xm7Rk4Lq3Wb8Np6C",
       "depth": 1,
       "author": {
-        "id": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C",
+        "authorId": "example",
         "name": "example",
         "avatarUrl": "example"
       },
@@ -155051,15 +154993,15 @@
     "fullModel": true
   },
   {
-    "operation": "comments.update",
+    "operation": "posts.update",
     "options": {
-      "commentId": "comment-1",
+      "postId": "post-1",
       "featured": true,
       "status": "removed"
     },
     "request": {
       "method": "PATCH",
-      "path": "/v1/comments/comment-1",
+      "path": "/v1/posts/post-1",
       "query": {},
       "body": {
         "featured": true,
@@ -155067,13 +155009,13 @@
       }
     },
     "response": {
-      "id": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+      "id": "post_9Vt2Xm7Rk4Lq3Wb8Np6C",
       "projectId": "proj_8fK2mQx7Lp4NvB3tRz9Y",
-      "threadId": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
-      "parentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+      "threadId": "thr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+      "parentId": "post_9Vt2Xm7Rk4Lq3Wb8Np6C",
       "depth": 1,
       "author": {
-        "id": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C",
+        "authorId": "example",
         "name": "example",
         "avatarUrl": "example"
       },
@@ -170017,7 +169959,7 @@
       "nextCursor": "example",
       "hasMore": true,
       "excludedTypes": [
-        "comment.posted"
+        "post.created"
       ]
     },
     "fullModel": true
@@ -170068,7 +170010,7 @@
       "nextCursor": "example",
       "hasMore": true,
       "excludedTypes": [
-        "comment.published"
+        "post.published"
       ]
     },
     "fullModel": true
@@ -170119,7 +170061,7 @@
       "nextCursor": "example",
       "hasMore": true,
       "excludedTypes": [
-        "comment.deleted"
+        "post.deleted"
       ]
     },
     "fullModel": true
@@ -170170,7 +170112,7 @@
       "nextCursor": "example",
       "hasMore": true,
       "excludedTypes": [
-        "comment.removed"
+        "post.removed"
       ]
     },
     "fullModel": true
@@ -170221,7 +170163,7 @@
       "nextCursor": "example",
       "hasMore": true,
       "excludedTypes": [
-        "comment.restored"
+        "post.restored"
       ]
     },
     "fullModel": true
@@ -170272,7 +170214,7 @@
       "nextCursor": "example",
       "hasMore": true,
       "excludedTypes": [
-        "comment.featured"
+        "post.featured"
       ]
     },
     "fullModel": true
@@ -170323,7 +170265,7 @@
       "nextCursor": "example",
       "hasMore": true,
       "excludedTypes": [
-        "comment-thread.closed"
+        "thread.closed"
       ]
     },
     "fullModel": true
@@ -170374,7 +170316,7 @@
       "nextCursor": "example",
       "hasMore": true,
       "excludedTypes": [
-        "comment-thread.reopened"
+        "thread.reopened"
       ]
     },
     "fullModel": true
@@ -170425,7 +170367,7 @@
       "nextCursor": "example",
       "hasMore": true,
       "excludedTypes": [
-        "comment.import-completed"
+        "discussion.import-completed"
       ]
     },
     "fullModel": true
@@ -186286,47 +186228,6 @@
   {
     "operation": "authors.list",
     "options": {
-      "externalId": "example"
-    },
-    "request": {
-      "method": "GET",
-      "path": "/v1/projects/project-1/authors",
-      "query": {
-        "externalId": "example"
-      },
-      "body": null
-    },
-    "response": {
-      "items": [
-        {
-          "authorId": "user-42",
-          "status": "suspended",
-          "statusUntil": 1767225600000,
-          "statusReason": "Spam",
-          "statusActor": {
-            "type": "api-key",
-            "id": "key-1"
-          },
-          "statusChangedAt": 1760000000000,
-          "strikes": 3,
-          "lastStrikeAt": 1759990000000,
-          "firstSeenAt": 1750000000000,
-          "lastSeenAt": 1760000000000,
-          "revision": 4,
-          "profile": null
-        }
-      ],
-      "hasMore": false,
-      "nextCursor": null
-    },
-    "inputContract": {
-      "field": "externalId",
-      "location": "query"
-    }
-  },
-  {
-    "operation": "authors.list",
-    "options": {
       "email": "person@example.com"
     },
     "request": {
@@ -186954,7 +186855,7 @@
     },
     "response": {
       "author": {
-        "authorId": "cmtr-1",
+        "authorId": "athr-1",
         "status": "active",
         "statusUntil": null,
         "statusReason": null,
@@ -186966,8 +186867,6 @@
         "lastSeenAt": 1760000000000,
         "revision": 4,
         "profile": {
-          "projectId": "proj-1",
-          "externalId": "user-42",
           "name": "Priya",
           "avatar": {
             "assetId": "asset-7",
@@ -186977,27 +186876,27 @@
           },
           "email": "priya@example.com",
           "replyEmails": true,
-          "publishedComments": 5,
+          "publishedPosts": 5,
           "createdAt": 1750000000000
         }
       },
-      "comments": [
+      "posts": [
         {
-          "id": "cmt-2",
+          "id": "post-2",
           "threadNamespace": "default",
           "threadKey": "article-1842",
           "threadUrl": "https://dailybugle.example/1842",
-          "parentId": "cmt-1",
+          "parentId": "post-1",
           "body": "Great piece.",
+          "attachments": [],
           "status": "published",
           "createdAt": 1760000100000,
-          "editedAt": null,
-          "attachments": []
+          "editedAt": null
         }
       ],
       "likes": [
         {
-          "commentId": "cmt-1",
+          "postId": "post-1",
           "createdAt": 1760000200000
         }
       ]
@@ -187022,7 +186921,7 @@
     },
     "response": {
       "author": {
-        "authorId": "cmtr-1",
+        "authorId": "athr-1",
         "status": "active",
         "statusUntil": null,
         "statusReason": null,
@@ -187034,8 +186933,6 @@
         "lastSeenAt": 1760000000000,
         "revision": 4,
         "profile": {
-          "projectId": "proj-1",
-          "externalId": "user-42",
           "name": "Priya",
           "avatar": {
             "assetId": "asset-7",
@@ -187045,27 +186942,27 @@
           },
           "email": "priya@example.com",
           "replyEmails": true,
-          "publishedComments": 5,
+          "publishedPosts": 5,
           "createdAt": 1750000000000
         }
       },
-      "comments": [
+      "posts": [
         {
-          "id": "cmt-2",
+          "id": "post-2",
           "threadNamespace": "default",
           "threadKey": "article-1842",
           "threadUrl": "https://dailybugle.example/1842",
-          "parentId": "cmt-1",
+          "parentId": "post-1",
           "body": "Great piece.",
+          "attachments": [],
           "status": "published",
           "createdAt": 1760000100000,
-          "editedAt": null,
-          "attachments": []
+          "editedAt": null
         }
       ],
       "likes": [
         {
-          "commentId": "cmt-1",
+          "postId": "post-1",
           "createdAt": 1760000200000
         }
       ]
@@ -187087,7 +186984,7 @@
       "body": null
     },
     "response": {
-      "authorId": "cmtr-1",
+      "authorId": "athr-1",
       "status": "active",
       "statusUntil": null,
       "statusReason": null,
@@ -187099,13 +186996,11 @@
       "lastSeenAt": 1760000000000,
       "revision": 4,
       "profile": {
-        "projectId": "proj-1",
-        "externalId": "user-42",
         "name": "Priya",
         "avatar": null,
         "email": "priya@example.com",
         "replyEmails": true,
-        "publishedComments": 5,
+        "publishedPosts": 5,
         "createdAt": 1750000000000
       }
     },
@@ -187128,7 +187023,7 @@
       "body": null
     },
     "response": {
-      "authorId": "cmtr-1",
+      "authorId": "athr-1",
       "status": "active",
       "statusUntil": null,
       "statusReason": null,
@@ -187140,13 +187035,11 @@
       "lastSeenAt": 1760000000000,
       "revision": 4,
       "profile": {
-        "projectId": "proj-1",
-        "externalId": "user-42",
         "name": "Priya",
         "avatar": null,
         "email": "priya@example.com",
         "replyEmails": true,
-        "publishedComments": 5,
+        "publishedPosts": 5,
         "createdAt": 1750000000000
       }
     },
@@ -187170,7 +187063,7 @@
       }
     },
     "response": {
-      "authorId": "cmtr-1",
+      "authorId": "athr-1",
       "status": "active",
       "statusUntil": null,
       "statusReason": null,
@@ -187182,8 +187075,6 @@
       "lastSeenAt": 1760000000000,
       "revision": 4,
       "profile": {
-        "projectId": "proj-1",
-        "externalId": "user-42",
         "name": "Priya",
         "avatar": {
           "assetId": "asset-7",
@@ -187193,7 +187084,7 @@
         },
         "email": "priya@example.com",
         "replyEmails": false,
-        "publishedComments": 5,
+        "publishedPosts": 5,
         "createdAt": 1750000000000
       }
     },
@@ -187220,7 +187111,7 @@
       }
     },
     "response": {
-      "authorId": "cmtr-1",
+      "authorId": "athr-1",
       "status": "active",
       "statusUntil": null,
       "statusReason": null,
@@ -187232,8 +187123,6 @@
       "lastSeenAt": 1760000000000,
       "revision": 4,
       "profile": {
-        "projectId": "proj-1",
-        "externalId": "user-42",
         "name": "Priya",
         "avatar": {
           "assetId": "asset-7",
@@ -187243,7 +187132,7 @@
         },
         "email": "priya@example.com",
         "replyEmails": false,
-        "publishedComments": 5,
+        "publishedPosts": 5,
         "createdAt": 1750000000000
       }
     },
@@ -187267,7 +187156,7 @@
       }
     },
     "response": {
-      "authorId": "cmtr-1",
+      "authorId": "athr-1",
       "status": "active",
       "statusUntil": null,
       "statusReason": null,
@@ -187279,8 +187168,6 @@
       "lastSeenAt": 1760000000000,
       "revision": 4,
       "profile": {
-        "projectId": "proj-1",
-        "externalId": "user-42",
         "name": "Priya",
         "avatar": {
           "assetId": "asset-7",
@@ -187290,7 +187177,7 @@
         },
         "email": "priya@example.com",
         "replyEmails": false,
-        "publishedComments": 5,
+        "publishedPosts": 5,
         "createdAt": 1750000000000
       }
     },
@@ -187354,14 +187241,14 @@
       "nativeApps": false,
       "attachmentUploaderId": null,
       "avatarUploaderId": "upl-1",
-      "comments": {
+      "discussions": {
         "enabled": true,
         "signIn": {
           "sso": true,
           "email": false
         },
-        "premoderation": "new-commenters",
-        "newCommenterComments": 3,
+        "premoderation": "new-authors",
+        "newAuthorPosts": 3,
         "sort": "newest",
         "reactions": true,
         "replyEmails": true,
@@ -187411,14 +187298,14 @@
       "nativeApps": false,
       "attachmentUploaderId": null,
       "avatarUploaderId": "upl-1",
-      "comments": {
+      "discussions": {
         "enabled": true,
         "signIn": {
           "sso": true,
           "email": false
         },
-        "premoderation": "new-commenters",
-        "newCommenterComments": 3,
+        "premoderation": "new-authors",
+        "newAuthorPosts": 3,
         "sort": "newest",
         "reactions": true,
         "replyEmails": true,
@@ -187453,7 +187340,7 @@
     "operation": "projects.updatePlatformSettings",
     "options": {
       "humanCheck": "off",
-      "comments": {
+      "discussions": {
         "signIn": {
           "sso": true,
           "email": false
@@ -187471,7 +187358,7 @@
       "query": {},
       "body": {
         "humanCheck": "off",
-        "comments": {
+        "discussions": {
           "signIn": {
             "sso": true,
             "email": false
@@ -187494,14 +187381,14 @@
       "nativeApps": false,
       "attachmentUploaderId": null,
       "avatarUploaderId": "upl-1",
-      "comments": {
+      "discussions": {
         "enabled": true,
         "signIn": {
           "sso": true,
           "email": false
         },
-        "premoderation": "new-commenters",
-        "newCommenterComments": 3,
+        "premoderation": "new-authors",
+        "newAuthorPosts": 3,
         "sort": "newest",
         "reactions": true,
         "replyEmails": true,
@@ -187536,7 +187423,7 @@
     "operation": "projects.updatePlatformSettings",
     "options": {
       "humanCheck": "off",
-      "comments": {
+      "discussions": {
         "signIn": {
           "sso": true,
           "email": false
@@ -187552,7 +187439,7 @@
       "query": {},
       "body": {
         "humanCheck": "off",
-        "comments": {
+        "discussions": {
           "signIn": {
             "sso": true,
             "email": false
@@ -187573,14 +187460,14 @@
       "nativeApps": false,
       "attachmentUploaderId": null,
       "avatarUploaderId": "upl-1",
-      "comments": {
+      "discussions": {
         "enabled": true,
         "signIn": {
           "sso": true,
           "email": false
         },
-        "premoderation": "new-commenters",
-        "newCommenterComments": 3,
+        "premoderation": "new-authors",
+        "newAuthorPosts": 3,
         "sort": "newest",
         "reactions": true,
         "replyEmails": true,
@@ -187615,7 +187502,7 @@
     "operation": "projects.updatePlatformSettings",
     "options": {
       "humanCheck": "off",
-      "comments": {
+      "discussions": {
         "signIn": {
           "sso": true,
           "email": false
@@ -187630,7 +187517,7 @@
       "query": {},
       "body": {
         "humanCheck": "off",
-        "comments": {
+        "discussions": {
           "signIn": {
             "sso": true,
             "email": false
@@ -187650,14 +187537,14 @@
       "nativeApps": false,
       "attachmentUploaderId": null,
       "avatarUploaderId": "upl-1",
-      "comments": {
+      "discussions": {
         "enabled": true,
         "signIn": {
           "sso": true,
           "email": false
         },
-        "premoderation": "new-commenters",
-        "newCommenterComments": 3,
+        "premoderation": "new-authors",
+        "newAuthorPosts": 3,
         "sort": "newest",
         "reactions": true,
         "replyEmails": true,
@@ -187692,7 +187579,7 @@
     "operation": "projects.updatePlatformSettings",
     "options": {
       "humanCheck": "invisible",
-      "comments": {
+      "discussions": {
         "signIn": {
           "sso": true,
           "email": false
@@ -187707,7 +187594,7 @@
       "query": {},
       "body": {
         "humanCheck": "invisible",
-        "comments": {
+        "discussions": {
           "signIn": {
             "sso": true,
             "email": false
@@ -187727,14 +187614,14 @@
       "nativeApps": false,
       "attachmentUploaderId": null,
       "avatarUploaderId": "upl-1",
-      "comments": {
+      "discussions": {
         "enabled": true,
         "signIn": {
           "sso": true,
           "email": false
         },
-        "premoderation": "new-commenters",
-        "newCommenterComments": 3,
+        "premoderation": "new-authors",
+        "newAuthorPosts": 3,
         "sort": "newest",
         "reactions": true,
         "replyEmails": true,
@@ -187769,7 +187656,7 @@
     "operation": "projects.updatePlatformSettings",
     "options": {
       "humanCheck": "always",
-      "comments": {
+      "discussions": {
         "signIn": {
           "sso": true,
           "email": false
@@ -187784,7 +187671,7 @@
       "query": {},
       "body": {
         "humanCheck": "always",
-        "comments": {
+        "discussions": {
           "signIn": {
             "sso": true,
             "email": false
@@ -187804,14 +187691,14 @@
       "nativeApps": false,
       "attachmentUploaderId": null,
       "avatarUploaderId": "upl-1",
-      "comments": {
+      "discussions": {
         "enabled": true,
         "signIn": {
           "sso": true,
           "email": false
         },
-        "premoderation": "new-commenters",
-        "newCommenterComments": 3,
+        "premoderation": "new-authors",
+        "newAuthorPosts": 3,
         "sort": "newest",
         "reactions": true,
         "replyEmails": true,
@@ -187846,7 +187733,7 @@
     "operation": "projects.updatePlatformSettings",
     "options": {
       "humanCheck": "off",
-      "comments": {
+      "discussions": {
         "signIn": {
           "sso": true,
           "email": false
@@ -187862,7 +187749,7 @@
       "query": {},
       "body": {
         "humanCheck": "off",
-        "comments": {
+        "discussions": {
           "signIn": {
             "sso": true,
             "email": false
@@ -187883,14 +187770,14 @@
       "nativeApps": false,
       "attachmentUploaderId": null,
       "avatarUploaderId": "upl-1",
-      "comments": {
+      "discussions": {
         "enabled": true,
         "signIn": {
           "sso": true,
           "email": false
         },
-        "premoderation": "new-commenters",
-        "newCommenterComments": 3,
+        "premoderation": "new-authors",
+        "newAuthorPosts": 3,
         "sort": "newest",
         "reactions": true,
         "replyEmails": true,
@@ -187925,14 +187812,14 @@
     "operation": "projects.updatePlatformSettings",
     "options": {
       "humanCheck": "off",
-      "comments": {
+      "discussions": {
         "enabled": true,
         "signIn": {
           "sso": true,
           "email": true
         },
         "premoderation": "off",
-        "newCommenterComments": 1,
+        "newAuthorPosts": 1,
         "sort": "newest",
         "reactions": true,
         "replyEmails": true,
@@ -187949,14 +187836,14 @@
       "query": {},
       "body": {
         "humanCheck": "off",
-        "comments": {
+        "discussions": {
           "enabled": true,
           "signIn": {
             "sso": true,
             "email": true
           },
           "premoderation": "off",
-          "newCommenterComments": 1,
+          "newAuthorPosts": 1,
           "sort": "newest",
           "reactions": true,
           "replyEmails": true,
@@ -187978,14 +187865,14 @@
       "nativeApps": false,
       "attachmentUploaderId": null,
       "avatarUploaderId": "upl-1",
-      "comments": {
+      "discussions": {
         "enabled": true,
         "signIn": {
           "sso": true,
           "email": false
         },
-        "premoderation": "new-commenters",
-        "newCommenterComments": 3,
+        "premoderation": "new-authors",
+        "newAuthorPosts": 3,
         "sort": "newest",
         "reactions": true,
         "replyEmails": true,
@@ -188012,7 +187899,7 @@
       "revision": 2
     },
     "inputContract": {
-      "field": "comments",
+      "field": "discussions",
       "location": "body"
     }
   },
@@ -188020,14 +187907,14 @@
     "operation": "projects.updatePlatformSettings",
     "options": {
       "humanCheck": "off",
-      "comments": {
+      "discussions": {
         "enabled": true,
         "signIn": {
           "sso": true,
           "email": true
         },
-        "premoderation": "new-commenters",
-        "newCommenterComments": 1,
+        "premoderation": "new-authors",
+        "newAuthorPosts": 1,
         "sort": "oldest",
         "reactions": true,
         "replyEmails": true,
@@ -188044,14 +187931,14 @@
       "query": {},
       "body": {
         "humanCheck": "off",
-        "comments": {
+        "discussions": {
           "enabled": true,
           "signIn": {
             "sso": true,
             "email": true
           },
-          "premoderation": "new-commenters",
-          "newCommenterComments": 1,
+          "premoderation": "new-authors",
+          "newAuthorPosts": 1,
           "sort": "oldest",
           "reactions": true,
           "replyEmails": true,
@@ -188073,14 +187960,14 @@
       "nativeApps": false,
       "attachmentUploaderId": null,
       "avatarUploaderId": "upl-1",
-      "comments": {
+      "discussions": {
         "enabled": true,
         "signIn": {
           "sso": true,
           "email": false
         },
-        "premoderation": "new-commenters",
-        "newCommenterComments": 3,
+        "premoderation": "new-authors",
+        "newAuthorPosts": 3,
         "sort": "newest",
         "reactions": true,
         "replyEmails": true,
@@ -188107,7 +187994,7 @@
       "revision": 2
     },
     "inputContract": {
-      "field": "comments",
+      "field": "discussions",
       "location": "body"
     }
   },
@@ -188115,14 +188002,14 @@
     "operation": "projects.updatePlatformSettings",
     "options": {
       "humanCheck": "off",
-      "comments": {
+      "discussions": {
         "enabled": true,
         "signIn": {
           "sso": true,
           "email": true
         },
         "premoderation": "all",
-        "newCommenterComments": 1,
+        "newAuthorPosts": 1,
         "sort": "top",
         "reactions": true,
         "replyEmails": true,
@@ -188139,14 +188026,14 @@
       "query": {},
       "body": {
         "humanCheck": "off",
-        "comments": {
+        "discussions": {
           "enabled": true,
           "signIn": {
             "sso": true,
             "email": true
           },
           "premoderation": "all",
-          "newCommenterComments": 1,
+          "newAuthorPosts": 1,
           "sort": "top",
           "reactions": true,
           "replyEmails": true,
@@ -188168,14 +188055,14 @@
       "nativeApps": false,
       "attachmentUploaderId": null,
       "avatarUploaderId": "upl-1",
-      "comments": {
+      "discussions": {
         "enabled": true,
         "signIn": {
           "sso": true,
           "email": false
         },
-        "premoderation": "new-commenters",
-        "newCommenterComments": 3,
+        "premoderation": "new-authors",
+        "newAuthorPosts": 3,
         "sort": "newest",
         "reactions": true,
         "replyEmails": true,
@@ -188202,7 +188089,7 @@
       "revision": 2
     },
     "inputContract": {
-      "field": "comments",
+      "field": "discussions",
       "location": "body"
     }
   },
@@ -188210,7 +188097,7 @@
     "operation": "projects.updatePlatformSettings",
     "options": {
       "humanCheck": "off",
-      "comments": {
+      "discussions": {
         "signIn": {
           "sso": true,
           "email": false
@@ -188238,7 +188125,7 @@
       "query": {},
       "body": {
         "humanCheck": "off",
-        "comments": {
+        "discussions": {
           "signIn": {
             "sso": true,
             "email": false
@@ -188271,14 +188158,14 @@
       "nativeApps": false,
       "attachmentUploaderId": null,
       "avatarUploaderId": "upl-1",
-      "comments": {
+      "discussions": {
         "enabled": true,
         "signIn": {
           "sso": true,
           "email": false
         },
-        "premoderation": "new-commenters",
-        "newCommenterComments": 3,
+        "premoderation": "new-authors",
+        "newAuthorPosts": 3,
         "sort": "newest",
         "reactions": true,
         "replyEmails": true,
@@ -188313,7 +188200,7 @@
     "operation": "projects.updatePlatformSettings",
     "options": {
       "humanCheck": "off",
-      "comments": {
+      "discussions": {
         "signIn": {
           "sso": true,
           "email": false
@@ -188341,7 +188228,7 @@
       "query": {},
       "body": {
         "humanCheck": "off",
-        "comments": {
+        "discussions": {
           "signIn": {
             "sso": true,
             "email": false
@@ -188374,14 +188261,14 @@
       "nativeApps": false,
       "attachmentUploaderId": null,
       "avatarUploaderId": "upl-1",
-      "comments": {
+      "discussions": {
         "enabled": true,
         "signIn": {
           "sso": true,
           "email": false
         },
-        "premoderation": "new-commenters",
-        "newCommenterComments": 3,
+        "premoderation": "new-authors",
+        "newAuthorPosts": 3,
         "sort": "newest",
         "reactions": true,
         "replyEmails": true,
@@ -188416,7 +188303,7 @@
     "operation": "projects.updatePlatformSettings",
     "options": {
       "humanCheck": "off",
-      "comments": {
+      "discussions": {
         "signIn": {
           "sso": true,
           "email": false
@@ -188444,7 +188331,7 @@
       "query": {},
       "body": {
         "humanCheck": "off",
-        "comments": {
+        "discussions": {
           "signIn": {
             "sso": true,
             "email": false
@@ -188477,14 +188364,14 @@
       "nativeApps": false,
       "attachmentUploaderId": null,
       "avatarUploaderId": "upl-1",
-      "comments": {
+      "discussions": {
         "enabled": true,
         "signIn": {
           "sso": true,
           "email": false
         },
-        "premoderation": "new-commenters",
-        "newCommenterComments": 3,
+        "premoderation": "new-authors",
+        "newAuthorPosts": 3,
         "sort": "newest",
         "reactions": true,
         "replyEmails": true,
@@ -188519,7 +188406,7 @@
     "operation": "projects.updatePlatformSettings",
     "options": {
       "humanCheck": "off",
-      "comments": {
+      "discussions": {
         "signIn": {
           "sso": true,
           "email": false
@@ -188534,7 +188421,7 @@
       "query": {},
       "body": {
         "humanCheck": "off",
-        "comments": {
+        "discussions": {
           "signIn": {
             "sso": true,
             "email": false
@@ -188554,14 +188441,14 @@
       "nativeApps": false,
       "attachmentUploaderId": null,
       "avatarUploaderId": "upl-1",
-      "comments": {
+      "discussions": {
         "enabled": true,
         "signIn": {
           "sso": true,
           "email": false
         },
-        "premoderation": "new-commenters",
-        "newCommenterComments": 3,
+        "premoderation": "new-authors",
+        "newAuthorPosts": 3,
         "sort": "newest",
         "reactions": true,
         "replyEmails": true,
@@ -188677,11 +188564,11 @@
     }
   },
   {
-    "operation": "projects.importComments",
+    "operation": "projects.importDiscussions",
     "options": {
-      "comments": [
+      "posts": [
         {
-          "id": "c-1",
+          "id": "p-1",
           "thread": {
             "key": "article-1842",
             "url": "https://dailybugle.example/1842",
@@ -188696,8 +188583,8 @@
           "createdAt": 1765000000000
         },
         {
-          "id": "c-2",
-          "parentId": "c-1",
+          "id": "p-2",
+          "parentId": "p-1",
           "thread": {
             "key": "article-1842"
           },
@@ -188713,12 +188600,12 @@
     },
     "request": {
       "method": "POST",
-      "path": "/v1/projects/project-1/comment-imports",
+      "path": "/v1/projects/project-1/discussion-imports",
       "query": {},
       "body": {
-        "comments": [
+        "posts": [
           {
-            "id": "c-1",
+            "id": "p-1",
             "thread": {
               "key": "article-1842",
               "url": "https://dailybugle.example/1842",
@@ -188733,8 +188620,8 @@
             "createdAt": 1765000000000
           },
           {
-            "id": "c-2",
-            "parentId": "c-1",
+            "id": "p-2",
+            "parentId": "p-1",
             "thread": {
               "key": "article-1842"
             },
@@ -188755,22 +188642,22 @@
       "skipped": 0,
       "failed": [
         {
-          "id": "c-2",
-          "code": "comment/parent-not-found"
+          "id": "p-2",
+          "code": "post/parent-not-found"
         }
       ]
     },
     "inputContract": {
       "minimal": true,
       "requiredKeys": [
-        "comments"
+        "posts"
       ]
     }
   },
   {
-    "operation": "projects.importComments",
+    "operation": "projects.importDiscussions",
     "options": {
-      "comments": [
+      "posts": [
         {
           "id": "example",
           "parentId": "example",
@@ -188800,10 +188687,10 @@
     },
     "request": {
       "method": "POST",
-      "path": "/v1/projects/project-1/comment-imports",
+      "path": "/v1/projects/project-1/discussion-imports",
       "query": {},
       "body": {
-        "comments": [
+        "posts": [
           {
             "id": "example",
             "parentId": "example",
@@ -188838,20 +188725,20 @@
       "skipped": 0,
       "failed": [
         {
-          "id": "c-2",
-          "code": "comment/parent-not-found"
+          "id": "p-2",
+          "code": "post/parent-not-found"
         }
       ]
     },
     "inputContract": {
-      "field": "comments",
+      "field": "posts",
       "location": "body"
     }
   },
   {
-    "operation": "projects.importComments",
+    "operation": "projects.importDiscussions",
     "options": {
-      "comments": [
+      "posts": [
         {
           "id": "example",
           "parentId": "example",
@@ -188881,10 +188768,10 @@
     },
     "request": {
       "method": "POST",
-      "path": "/v1/projects/project-1/comment-imports",
+      "path": "/v1/projects/project-1/discussion-imports",
       "query": {},
       "body": {
-        "comments": [
+        "posts": [
           {
             "id": "example",
             "parentId": "example",
@@ -188919,20 +188806,20 @@
       "skipped": 0,
       "failed": [
         {
-          "id": "c-2",
-          "code": "comment/parent-not-found"
+          "id": "p-2",
+          "code": "post/parent-not-found"
         }
       ]
     },
     "inputContract": {
-      "field": "comments",
+      "field": "posts",
       "location": "body"
     }
   },
   {
-    "operation": "projects.importComments",
+    "operation": "projects.importDiscussions",
     "options": {
-      "comments": [
+      "posts": [
         {
           "id": "example",
           "parentId": "example",
@@ -188962,10 +188849,10 @@
     },
     "request": {
       "method": "POST",
-      "path": "/v1/projects/project-1/comment-imports",
+      "path": "/v1/projects/project-1/discussion-imports",
       "query": {},
       "body": {
-        "comments": [
+        "posts": [
           {
             "id": "example",
             "parentId": "example",
@@ -189000,22 +188887,22 @@
       "skipped": 0,
       "failed": [
         {
-          "id": "c-2",
-          "code": "comment/parent-not-found"
+          "id": "p-2",
+          "code": "post/parent-not-found"
         }
       ]
     },
     "inputContract": {
-      "field": "comments",
+      "field": "posts",
       "location": "body"
     }
   },
   {
-    "operation": "projects.importComments",
+    "operation": "projects.importDiscussions",
     "options": {
-      "comments": [
+      "posts": [
         {
-          "id": "c-1",
+          "id": "p-1",
           "thread": {
             "key": "article-1842",
             "url": "https://dailybugle.example/1842",
@@ -189030,8 +188917,8 @@
           "createdAt": 1765000000000
         },
         {
-          "id": "c-2",
-          "parentId": "c-1",
+          "id": "p-2",
+          "parentId": "p-1",
           "thread": {
             "key": "article-1842"
           },
@@ -189049,12 +188936,12 @@
     },
     "request": {
       "method": "POST",
-      "path": "/v1/projects/project-1/comment-imports",
+      "path": "/v1/projects/project-1/discussion-imports",
       "query": {},
       "body": {
-        "comments": [
+        "posts": [
           {
-            "id": "c-1",
+            "id": "p-1",
             "thread": {
               "key": "article-1842",
               "url": "https://dailybugle.example/1842",
@@ -189069,8 +188956,8 @@
             "createdAt": 1765000000000
           },
           {
-            "id": "c-2",
-            "parentId": "c-1",
+            "id": "p-2",
+            "parentId": "p-1",
             "thread": {
               "key": "article-1842"
             },
@@ -189093,8 +188980,8 @@
       "skipped": 0,
       "failed": [
         {
-          "id": "c-2",
-          "code": "comment/parent-not-found"
+          "id": "p-2",
+          "code": "post/parent-not-found"
         }
       ]
     },
@@ -189104,11 +188991,11 @@
     }
   },
   {
-    "operation": "projects.importComments",
+    "operation": "projects.importDiscussions",
     "options": {
-      "comments": [
+      "posts": [
         {
-          "id": "c-1",
+          "id": "p-1",
           "thread": {
             "key": "article-1842",
             "url": "https://dailybugle.example/1842",
@@ -189123,8 +189010,8 @@
           "createdAt": 1765000000000
         },
         {
-          "id": "c-2",
-          "parentId": "c-1",
+          "id": "p-2",
+          "parentId": "p-1",
           "thread": {
             "key": "article-1842"
           },
@@ -189142,12 +189029,12 @@
     },
     "request": {
       "method": "POST",
-      "path": "/v1/projects/project-1/comment-imports",
+      "path": "/v1/projects/project-1/discussion-imports",
       "query": {},
       "body": {
-        "comments": [
+        "posts": [
           {
-            "id": "c-1",
+            "id": "p-1",
             "thread": {
               "key": "article-1842",
               "url": "https://dailybugle.example/1842",
@@ -189162,8 +189049,8 @@
             "createdAt": 1765000000000
           },
           {
-            "id": "c-2",
-            "parentId": "c-1",
+            "id": "p-2",
+            "parentId": "p-1",
             "thread": {
               "key": "article-1842"
             },
@@ -189186,8 +189073,8 @@
       "skipped": 0,
       "failed": [
         {
-          "id": "c-2",
-          "code": "comment/parent-not-found"
+          "id": "p-2",
+          "code": "post/parent-not-found"
         }
       ]
     },
@@ -189702,18 +189589,18 @@
     }
   },
   {
-    "operation": "commentThreads.list",
+    "operation": "threads.list",
     "options": {},
     "request": {
       "method": "GET",
-      "path": "/v1/projects/project-1/comment-threads",
+      "path": "/v1/projects/project-1/threads",
       "query": {},
       "body": null
     },
     "response": {
       "items": [
         {
-          "id": "cthr-1",
+          "id": "thr-1",
           "namespace": "default",
           "projectId": "proj-1",
           "key": "article-1842",
@@ -189721,9 +189608,9 @@
           "title": "City council votes",
           "status": "open",
           "premoderation": null,
-          "commentCount": 12,
+          "postCount": 12,
           "createdAt": 1760000000000,
-          "lastCommentAt": 1760000900000,
+          "lastPostAt": 1760000900000,
           "revision": 3
         }
       ],
@@ -189736,13 +189623,13 @@
     }
   },
   {
-    "operation": "commentThreads.list",
+    "operation": "threads.list",
     "options": {
       "cursor": "example"
     },
     "request": {
       "method": "GET",
-      "path": "/v1/projects/project-1/comment-threads",
+      "path": "/v1/projects/project-1/threads",
       "query": {
         "cursor": "example"
       },
@@ -189751,7 +189638,7 @@
     "response": {
       "items": [
         {
-          "id": "cthr-1",
+          "id": "thr-1",
           "namespace": "default",
           "projectId": "proj-1",
           "key": "article-1842",
@@ -189759,9 +189646,9 @@
           "title": "City council votes",
           "status": "open",
           "premoderation": null,
-          "commentCount": 12,
+          "postCount": 12,
           "createdAt": 1760000000000,
-          "lastCommentAt": 1760000900000,
+          "lastPostAt": 1760000900000,
           "revision": 3
         }
       ],
@@ -189774,13 +189661,13 @@
     }
   },
   {
-    "operation": "commentThreads.list",
+    "operation": "threads.list",
     "options": {
       "pageSize": 1
     },
     "request": {
       "method": "GET",
-      "path": "/v1/projects/project-1/comment-threads",
+      "path": "/v1/projects/project-1/threads",
       "query": {
         "pageSize": "1"
       },
@@ -189789,7 +189676,7 @@
     "response": {
       "items": [
         {
-          "id": "cthr-1",
+          "id": "thr-1",
           "namespace": "default",
           "projectId": "proj-1",
           "key": "article-1842",
@@ -189797,9 +189684,9 @@
           "title": "City council votes",
           "status": "open",
           "premoderation": null,
-          "commentCount": 12,
+          "postCount": 12,
           "createdAt": 1760000000000,
-          "lastCommentAt": 1760000900000,
+          "lastPostAt": 1760000900000,
           "revision": 3
         }
       ],
@@ -189812,13 +189699,13 @@
     }
   },
   {
-    "operation": "commentThreads.list",
+    "operation": "threads.list",
     "options": {
       "status": "open"
     },
     "request": {
       "method": "GET",
-      "path": "/v1/projects/project-1/comment-threads",
+      "path": "/v1/projects/project-1/threads",
       "query": {
         "status": "open"
       },
@@ -189827,7 +189714,7 @@
     "response": {
       "items": [
         {
-          "id": "cthr-1",
+          "id": "thr-1",
           "namespace": "default",
           "projectId": "proj-1",
           "key": "article-1842",
@@ -189835,9 +189722,9 @@
           "title": "City council votes",
           "status": "open",
           "premoderation": null,
-          "commentCount": 12,
+          "postCount": 12,
           "createdAt": 1760000000000,
-          "lastCommentAt": 1760000900000,
+          "lastPostAt": 1760000900000,
           "revision": 3
         }
       ],
@@ -189850,13 +189737,13 @@
     }
   },
   {
-    "operation": "commentThreads.list",
+    "operation": "threads.list",
     "options": {
       "status": "closed"
     },
     "request": {
       "method": "GET",
-      "path": "/v1/projects/project-1/comment-threads",
+      "path": "/v1/projects/project-1/threads",
       "query": {
         "status": "closed"
       },
@@ -189865,7 +189752,7 @@
     "response": {
       "items": [
         {
-          "id": "cthr-1",
+          "id": "thr-1",
           "namespace": "default",
           "projectId": "proj-1",
           "key": "article-1842",
@@ -189873,9 +189760,9 @@
           "title": "City council votes",
           "status": "open",
           "premoderation": null,
-          "commentCount": 12,
+          "postCount": 12,
           "createdAt": 1760000000000,
-          "lastCommentAt": 1760000900000,
+          "lastPostAt": 1760000900000,
           "revision": 3
         }
       ],
@@ -189888,13 +189775,13 @@
     }
   },
   {
-    "operation": "commentThreads.list",
+    "operation": "threads.list",
     "options": {
       "namespace": "example"
     },
     "request": {
       "method": "GET",
-      "path": "/v1/projects/project-1/comment-threads",
+      "path": "/v1/projects/project-1/threads",
       "query": {
         "namespace": "example"
       },
@@ -189903,7 +189790,7 @@
     "response": {
       "items": [
         {
-          "id": "cthr-1",
+          "id": "thr-1",
           "namespace": "default",
           "projectId": "proj-1",
           "key": "article-1842",
@@ -189911,9 +189798,9 @@
           "title": "City council votes",
           "status": "open",
           "premoderation": null,
-          "commentCount": 12,
+          "postCount": 12,
           "createdAt": 1760000000000,
-          "lastCommentAt": 1760000900000,
+          "lastPostAt": 1760000900000,
           "revision": 3
         }
       ],
@@ -189926,13 +189813,13 @@
     }
   },
   {
-    "operation": "commentThreads.list",
+    "operation": "threads.list",
     "options": {
       "key": "example"
     },
     "request": {
       "method": "GET",
-      "path": "/v1/projects/project-1/comment-threads",
+      "path": "/v1/projects/project-1/threads",
       "query": {
         "key": "example"
       },
@@ -189941,7 +189828,7 @@
     "response": {
       "items": [
         {
-          "id": "cthr-1",
+          "id": "thr-1",
           "namespace": "default",
           "projectId": "proj-1",
           "key": "article-1842",
@@ -189949,9 +189836,9 @@
           "title": "City council votes",
           "status": "open",
           "premoderation": null,
-          "commentCount": 12,
+          "postCount": 12,
           "createdAt": 1760000000000,
-          "lastCommentAt": 1760000900000,
+          "lastPostAt": 1760000900000,
           "revision": 3
         }
       ],
@@ -189964,18 +189851,18 @@
     }
   },
   {
-    "operation": "commentThreads.retrieve",
+    "operation": "threads.retrieve",
     "options": {
-      "threadId": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C"
+      "threadId": "thr_4Np8Xm2Rk7Lq9Vt3Wb5C"
     },
     "request": {
       "method": "GET",
-      "path": "/v1/comment-threads/cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+      "path": "/v1/threads/thr_4Np8Xm2Rk7Lq9Vt3Wb5C",
       "query": {},
       "body": null
     },
     "response": {
-      "id": "cthr-1",
+      "id": "thr-1",
       "namespace": "default",
       "projectId": "proj-1",
       "key": "article-1842",
@@ -189983,9 +189870,9 @@
       "title": "City council votes",
       "status": "open",
       "premoderation": null,
-      "commentCount": 12,
+      "postCount": 12,
       "createdAt": 1760000000000,
-      "lastCommentAt": 1760000900000,
+      "lastPostAt": 1760000900000,
       "revision": 3
     },
     "inputContract": {
@@ -189996,18 +189883,18 @@
     }
   },
   {
-    "operation": "commentThreads.retrieve",
+    "operation": "threads.retrieve",
     "options": {
-      "threadId": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C"
+      "threadId": "thr_4Np8Xm2Rk7Lq9Vt3Wb5C"
     },
     "request": {
       "method": "GET",
-      "path": "/v1/comment-threads/cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+      "path": "/v1/threads/thr_4Np8Xm2Rk7Lq9Vt3Wb5C",
       "query": {},
       "body": null
     },
     "response": {
-      "id": "cthr-1",
+      "id": "thr-1",
       "namespace": "default",
       "projectId": "proj-1",
       "key": "article-1842",
@@ -190015,9 +189902,9 @@
       "title": "City council votes",
       "status": "open",
       "premoderation": null,
-      "commentCount": 12,
+      "postCount": 12,
       "createdAt": 1760000000000,
-      "lastCommentAt": 1760000900000,
+      "lastPostAt": 1760000900000,
       "revision": 3
     },
     "inputContract": {
@@ -190026,18 +189913,18 @@
     }
   },
   {
-    "operation": "commentThreads.update",
+    "operation": "threads.update",
     "options": {
-      "threadId": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C"
+      "threadId": "thr_4Np8Xm2Rk7Lq9Vt3Wb5C"
     },
     "request": {
       "method": "PATCH",
-      "path": "/v1/comment-threads/cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+      "path": "/v1/threads/thr_4Np8Xm2Rk7Lq9Vt3Wb5C",
       "query": {},
       "body": {}
     },
     "response": {
-      "id": "cthr-1",
+      "id": "thr-1",
       "namespace": "default",
       "projectId": "proj-1",
       "key": "article-1842",
@@ -190045,9 +189932,9 @@
       "title": "City council votes",
       "status": "open",
       "premoderation": null,
-      "commentCount": 12,
+      "postCount": 12,
       "createdAt": 1760000000000,
-      "lastCommentAt": 1760000900000,
+      "lastPostAt": 1760000900000,
       "revision": 3
     },
     "inputContract": {
@@ -190058,16 +189945,16 @@
     }
   },
   {
-    "operation": "commentThreads.update",
+    "operation": "threads.update",
     "options": {
-      "threadId": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+      "threadId": "thr_4Np8Xm2Rk7Lq9Vt3Wb5C",
       "status": "closed",
       "premoderation": null,
       "title": null
     },
     "request": {
       "method": "PATCH",
-      "path": "/v1/comment-threads/cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+      "path": "/v1/threads/thr_4Np8Xm2Rk7Lq9Vt3Wb5C",
       "query": {},
       "body": {
         "status": "closed",
@@ -190076,7 +189963,7 @@
       }
     },
     "response": {
-      "id": "cthr-1",
+      "id": "thr-1",
       "namespace": "default",
       "projectId": "proj-1",
       "key": "article-1842",
@@ -190084,9 +189971,9 @@
       "title": "City council votes",
       "status": "open",
       "premoderation": null,
-      "commentCount": 12,
+      "postCount": 12,
       "createdAt": 1760000000000,
-      "lastCommentAt": 1760000900000,
+      "lastPostAt": 1760000900000,
       "revision": 3
     },
     "inputContract": {
@@ -190095,16 +189982,16 @@
     }
   },
   {
-    "operation": "commentThreads.update",
+    "operation": "threads.update",
     "options": {
-      "threadId": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+      "threadId": "thr_4Np8Xm2Rk7Lq9Vt3Wb5C",
       "status": "open",
       "premoderation": null,
       "title": null
     },
     "request": {
       "method": "PATCH",
-      "path": "/v1/comment-threads/cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+      "path": "/v1/threads/thr_4Np8Xm2Rk7Lq9Vt3Wb5C",
       "query": {},
       "body": {
         "status": "open",
@@ -190113,7 +190000,7 @@
       }
     },
     "response": {
-      "id": "cthr-1",
+      "id": "thr-1",
       "namespace": "default",
       "projectId": "proj-1",
       "key": "article-1842",
@@ -190121,9 +190008,9 @@
       "title": "City council votes",
       "status": "open",
       "premoderation": null,
-      "commentCount": 12,
+      "postCount": 12,
       "createdAt": 1760000000000,
-      "lastCommentAt": 1760000900000,
+      "lastPostAt": 1760000900000,
       "revision": 3
     },
     "inputContract": {
@@ -190132,16 +190019,16 @@
     }
   },
   {
-    "operation": "commentThreads.update",
+    "operation": "threads.update",
     "options": {
-      "threadId": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+      "threadId": "thr_4Np8Xm2Rk7Lq9Vt3Wb5C",
       "status": "closed",
       "premoderation": null,
       "title": null
     },
     "request": {
       "method": "PATCH",
-      "path": "/v1/comment-threads/cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+      "path": "/v1/threads/thr_4Np8Xm2Rk7Lq9Vt3Wb5C",
       "query": {},
       "body": {
         "status": "closed",
@@ -190150,7 +190037,7 @@
       }
     },
     "response": {
-      "id": "cthr-1",
+      "id": "thr-1",
       "namespace": "default",
       "projectId": "proj-1",
       "key": "article-1842",
@@ -190158,9 +190045,9 @@
       "title": "City council votes",
       "status": "open",
       "premoderation": null,
-      "commentCount": 12,
+      "postCount": 12,
       "createdAt": 1760000000000,
-      "lastCommentAt": 1760000900000,
+      "lastPostAt": 1760000900000,
       "revision": 3
     },
     "inputContract": {
@@ -190169,16 +190056,16 @@
     }
   },
   {
-    "operation": "commentThreads.update",
+    "operation": "threads.update",
     "options": {
-      "threadId": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+      "threadId": "thr_4Np8Xm2Rk7Lq9Vt3Wb5C",
       "status": "closed",
       "premoderation": "off",
       "title": null
     },
     "request": {
       "method": "PATCH",
-      "path": "/v1/comment-threads/cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+      "path": "/v1/threads/thr_4Np8Xm2Rk7Lq9Vt3Wb5C",
       "query": {},
       "body": {
         "status": "closed",
@@ -190187,7 +190074,7 @@
       }
     },
     "response": {
-      "id": "cthr-1",
+      "id": "thr-1",
       "namespace": "default",
       "projectId": "proj-1",
       "key": "article-1842",
@@ -190195,9 +190082,9 @@
       "title": "City council votes",
       "status": "open",
       "premoderation": null,
-      "commentCount": 12,
+      "postCount": 12,
       "createdAt": 1760000000000,
-      "lastCommentAt": 1760000900000,
+      "lastPostAt": 1760000900000,
       "revision": 3
     },
     "inputContract": {
@@ -190206,25 +190093,25 @@
     }
   },
   {
-    "operation": "commentThreads.update",
+    "operation": "threads.update",
     "options": {
-      "threadId": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+      "threadId": "thr_4Np8Xm2Rk7Lq9Vt3Wb5C",
       "status": "closed",
-      "premoderation": "new-commenters",
+      "premoderation": "new-authors",
       "title": null
     },
     "request": {
       "method": "PATCH",
-      "path": "/v1/comment-threads/cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+      "path": "/v1/threads/thr_4Np8Xm2Rk7Lq9Vt3Wb5C",
       "query": {},
       "body": {
         "status": "closed",
-        "premoderation": "new-commenters",
+        "premoderation": "new-authors",
         "title": null
       }
     },
     "response": {
-      "id": "cthr-1",
+      "id": "thr-1",
       "namespace": "default",
       "projectId": "proj-1",
       "key": "article-1842",
@@ -190232,9 +190119,9 @@
       "title": "City council votes",
       "status": "open",
       "premoderation": null,
-      "commentCount": 12,
+      "postCount": 12,
       "createdAt": 1760000000000,
-      "lastCommentAt": 1760000900000,
+      "lastPostAt": 1760000900000,
       "revision": 3
     },
     "inputContract": {
@@ -190243,16 +190130,16 @@
     }
   },
   {
-    "operation": "commentThreads.update",
+    "operation": "threads.update",
     "options": {
-      "threadId": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+      "threadId": "thr_4Np8Xm2Rk7Lq9Vt3Wb5C",
       "status": "closed",
       "premoderation": "all",
       "title": null
     },
     "request": {
       "method": "PATCH",
-      "path": "/v1/comment-threads/cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+      "path": "/v1/threads/thr_4Np8Xm2Rk7Lq9Vt3Wb5C",
       "query": {},
       "body": {
         "status": "closed",
@@ -190261,7 +190148,7 @@
       }
     },
     "response": {
-      "id": "cthr-1",
+      "id": "thr-1",
       "namespace": "default",
       "projectId": "proj-1",
       "key": "article-1842",
@@ -190269,9 +190156,9 @@
       "title": "City council votes",
       "status": "open",
       "premoderation": null,
-      "commentCount": 12,
+      "postCount": 12,
       "createdAt": 1760000000000,
-      "lastCommentAt": 1760000900000,
+      "lastPostAt": 1760000900000,
       "revision": 3
     },
     "inputContract": {
@@ -190280,16 +190167,16 @@
     }
   },
   {
-    "operation": "commentThreads.update",
+    "operation": "threads.update",
     "options": {
-      "threadId": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+      "threadId": "thr_4Np8Xm2Rk7Lq9Vt3Wb5C",
       "status": "closed",
       "premoderation": null,
       "title": "example"
     },
     "request": {
       "method": "PATCH",
-      "path": "/v1/comment-threads/cthr_4Np8Xm2Rk7Lq9Vt3Wb5C",
+      "path": "/v1/threads/thr_4Np8Xm2Rk7Lq9Vt3Wb5C",
       "query": {},
       "body": {
         "status": "closed",
@@ -190298,7 +190185,7 @@
       }
     },
     "response": {
-      "id": "cthr-1",
+      "id": "thr-1",
       "namespace": "default",
       "projectId": "proj-1",
       "key": "article-1842",
@@ -190306,9 +190193,9 @@
       "title": "City council votes",
       "status": "open",
       "premoderation": null,
-      "commentCount": 12,
+      "postCount": 12,
       "createdAt": 1760000000000,
-      "lastCommentAt": 1760000900000,
+      "lastPostAt": 1760000900000,
       "revision": 3
     },
     "inputContract": {
@@ -190317,28 +190204,29 @@
     }
   },
   {
-    "operation": "comments.list",
+    "operation": "posts.list",
     "options": {},
     "request": {
       "method": "GET",
-      "path": "/v1/projects/project-1/comments",
+      "path": "/v1/projects/project-1/posts",
       "query": {},
       "body": null
     },
     "response": {
       "items": [
         {
-          "id": "cmt-2",
+          "id": "post-2",
           "projectId": "proj-1",
-          "threadId": "cthr-1",
-          "parentId": "cmt-1",
+          "threadId": "thr-1",
+          "parentId": "post-1",
           "depth": 1,
           "author": {
-            "id": "cmtr-1",
+            "authorId": "athr-1",
             "name": "Priya",
             "avatarUrl": "https://cdn.calmlens.com/v1/assets/proj-1/asset-7/rendered/@avatar"
           },
           "body": "Great piece.",
+          "attachments": [],
           "status": "published",
           "removedBy": null,
           "assetId": "asset-1",
@@ -190347,8 +190235,7 @@
           "replyCount": 1,
           "source": "posted",
           "createdAt": 1760000100000,
-          "editedAt": null,
-          "attachments": []
+          "editedAt": null
         }
       ],
       "hasMore": false,
@@ -190360,13 +190247,13 @@
     }
   },
   {
-    "operation": "comments.list",
+    "operation": "posts.list",
     "options": {
       "cursor": "example"
     },
     "request": {
       "method": "GET",
-      "path": "/v1/projects/project-1/comments",
+      "path": "/v1/projects/project-1/posts",
       "query": {
         "cursor": "example"
       },
@@ -190375,17 +190262,18 @@
     "response": {
       "items": [
         {
-          "id": "cmt-2",
+          "id": "post-2",
           "projectId": "proj-1",
-          "threadId": "cthr-1",
-          "parentId": "cmt-1",
+          "threadId": "thr-1",
+          "parentId": "post-1",
           "depth": 1,
           "author": {
-            "id": "cmtr-1",
+            "authorId": "athr-1",
             "name": "Priya",
             "avatarUrl": "https://cdn.calmlens.com/v1/assets/proj-1/asset-7/rendered/@avatar"
           },
           "body": "Great piece.",
+          "attachments": [],
           "status": "published",
           "removedBy": null,
           "assetId": "asset-1",
@@ -190394,8 +190282,7 @@
           "replyCount": 1,
           "source": "posted",
           "createdAt": 1760000100000,
-          "editedAt": null,
-          "attachments": []
+          "editedAt": null
         }
       ],
       "hasMore": false,
@@ -190407,13 +190294,13 @@
     }
   },
   {
-    "operation": "comments.list",
+    "operation": "posts.list",
     "options": {
       "pageSize": 1
     },
     "request": {
       "method": "GET",
-      "path": "/v1/projects/project-1/comments",
+      "path": "/v1/projects/project-1/posts",
       "query": {
         "pageSize": "1"
       },
@@ -190422,17 +190309,18 @@
     "response": {
       "items": [
         {
-          "id": "cmt-2",
+          "id": "post-2",
           "projectId": "proj-1",
-          "threadId": "cthr-1",
-          "parentId": "cmt-1",
+          "threadId": "thr-1",
+          "parentId": "post-1",
           "depth": 1,
           "author": {
-            "id": "cmtr-1",
+            "authorId": "athr-1",
             "name": "Priya",
             "avatarUrl": "https://cdn.calmlens.com/v1/assets/proj-1/asset-7/rendered/@avatar"
           },
           "body": "Great piece.",
+          "attachments": [],
           "status": "published",
           "removedBy": null,
           "assetId": "asset-1",
@@ -190441,8 +190329,7 @@
           "replyCount": 1,
           "source": "posted",
           "createdAt": 1760000100000,
-          "editedAt": null,
-          "attachments": []
+          "editedAt": null
         }
       ],
       "hasMore": false,
@@ -190454,32 +190341,33 @@
     }
   },
   {
-    "operation": "comments.list",
+    "operation": "posts.list",
     "options": {
-      "threadId": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C"
+      "threadId": "thr_4Np8Xm2Rk7Lq9Vt3Wb5C"
     },
     "request": {
       "method": "GET",
-      "path": "/v1/projects/project-1/comments",
+      "path": "/v1/projects/project-1/posts",
       "query": {
-        "threadId": "cthr_4Np8Xm2Rk7Lq9Vt3Wb5C"
+        "threadId": "thr_4Np8Xm2Rk7Lq9Vt3Wb5C"
       },
       "body": null
     },
     "response": {
       "items": [
         {
-          "id": "cmt-2",
+          "id": "post-2",
           "projectId": "proj-1",
-          "threadId": "cthr-1",
-          "parentId": "cmt-1",
+          "threadId": "thr-1",
+          "parentId": "post-1",
           "depth": 1,
           "author": {
-            "id": "cmtr-1",
+            "authorId": "athr-1",
             "name": "Priya",
             "avatarUrl": "https://cdn.calmlens.com/v1/assets/proj-1/asset-7/rendered/@avatar"
           },
           "body": "Great piece.",
+          "attachments": [],
           "status": "published",
           "removedBy": null,
           "assetId": "asset-1",
@@ -190488,8 +190376,7 @@
           "replyCount": 1,
           "source": "posted",
           "createdAt": 1760000100000,
-          "editedAt": null,
-          "attachments": []
+          "editedAt": null
         }
       ],
       "hasMore": false,
@@ -190501,32 +190388,33 @@
     }
   },
   {
-    "operation": "comments.list",
+    "operation": "posts.list",
     "options": {
-      "authorId": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C"
+      "authorId": "example"
     },
     "request": {
       "method": "GET",
-      "path": "/v1/projects/project-1/comments",
+      "path": "/v1/projects/project-1/posts",
       "query": {
-        "authorId": "cmtr_3Lq8Xm4Rk9Vt2Wb7Np5C"
+        "authorId": "example"
       },
       "body": null
     },
     "response": {
       "items": [
         {
-          "id": "cmt-2",
+          "id": "post-2",
           "projectId": "proj-1",
-          "threadId": "cthr-1",
-          "parentId": "cmt-1",
+          "threadId": "thr-1",
+          "parentId": "post-1",
           "depth": 1,
           "author": {
-            "id": "cmtr-1",
+            "authorId": "athr-1",
             "name": "Priya",
             "avatarUrl": "https://cdn.calmlens.com/v1/assets/proj-1/asset-7/rendered/@avatar"
           },
           "body": "Great piece.",
+          "attachments": [],
           "status": "published",
           "removedBy": null,
           "assetId": "asset-1",
@@ -190535,8 +190423,7 @@
           "replyCount": 1,
           "source": "posted",
           "createdAt": 1760000100000,
-          "editedAt": null,
-          "attachments": []
+          "editedAt": null
         }
       ],
       "hasMore": false,
@@ -190548,13 +190435,13 @@
     }
   },
   {
-    "operation": "comments.list",
+    "operation": "posts.list",
     "options": {
       "status": "published"
     },
     "request": {
       "method": "GET",
-      "path": "/v1/projects/project-1/comments",
+      "path": "/v1/projects/project-1/posts",
       "query": {
         "status": "published"
       },
@@ -190563,17 +190450,18 @@
     "response": {
       "items": [
         {
-          "id": "cmt-2",
+          "id": "post-2",
           "projectId": "proj-1",
-          "threadId": "cthr-1",
-          "parentId": "cmt-1",
+          "threadId": "thr-1",
+          "parentId": "post-1",
           "depth": 1,
           "author": {
-            "id": "cmtr-1",
+            "authorId": "athr-1",
             "name": "Priya",
             "avatarUrl": "https://cdn.calmlens.com/v1/assets/proj-1/asset-7/rendered/@avatar"
           },
           "body": "Great piece.",
+          "attachments": [],
           "status": "published",
           "removedBy": null,
           "assetId": "asset-1",
@@ -190582,8 +190470,7 @@
           "replyCount": 1,
           "source": "posted",
           "createdAt": 1760000100000,
-          "editedAt": null,
-          "attachments": []
+          "editedAt": null
         }
       ],
       "hasMore": false,
@@ -190595,13 +190482,13 @@
     }
   },
   {
-    "operation": "comments.list",
+    "operation": "posts.list",
     "options": {
       "status": "limited"
     },
     "request": {
       "method": "GET",
-      "path": "/v1/projects/project-1/comments",
+      "path": "/v1/projects/project-1/posts",
       "query": {
         "status": "limited"
       },
@@ -190610,17 +190497,18 @@
     "response": {
       "items": [
         {
-          "id": "cmt-2",
+          "id": "post-2",
           "projectId": "proj-1",
-          "threadId": "cthr-1",
-          "parentId": "cmt-1",
+          "threadId": "thr-1",
+          "parentId": "post-1",
           "depth": 1,
           "author": {
-            "id": "cmtr-1",
+            "authorId": "athr-1",
             "name": "Priya",
             "avatarUrl": "https://cdn.calmlens.com/v1/assets/proj-1/asset-7/rendered/@avatar"
           },
           "body": "Great piece.",
+          "attachments": [],
           "status": "published",
           "removedBy": null,
           "assetId": "asset-1",
@@ -190629,8 +190517,7 @@
           "replyCount": 1,
           "source": "posted",
           "createdAt": 1760000100000,
-          "editedAt": null,
-          "attachments": []
+          "editedAt": null
         }
       ],
       "hasMore": false,
@@ -190642,13 +190529,13 @@
     }
   },
   {
-    "operation": "comments.list",
+    "operation": "posts.list",
     "options": {
       "status": "pending"
     },
     "request": {
       "method": "GET",
-      "path": "/v1/projects/project-1/comments",
+      "path": "/v1/projects/project-1/posts",
       "query": {
         "status": "pending"
       },
@@ -190657,17 +190544,18 @@
     "response": {
       "items": [
         {
-          "id": "cmt-2",
+          "id": "post-2",
           "projectId": "proj-1",
-          "threadId": "cthr-1",
-          "parentId": "cmt-1",
+          "threadId": "thr-1",
+          "parentId": "post-1",
           "depth": 1,
           "author": {
-            "id": "cmtr-1",
+            "authorId": "athr-1",
             "name": "Priya",
             "avatarUrl": "https://cdn.calmlens.com/v1/assets/proj-1/asset-7/rendered/@avatar"
           },
           "body": "Great piece.",
+          "attachments": [],
           "status": "published",
           "removedBy": null,
           "assetId": "asset-1",
@@ -190676,8 +190564,7 @@
           "replyCount": 1,
           "source": "posted",
           "createdAt": 1760000100000,
-          "editedAt": null,
-          "attachments": []
+          "editedAt": null
         }
       ],
       "hasMore": false,
@@ -190689,13 +190576,13 @@
     }
   },
   {
-    "operation": "comments.list",
+    "operation": "posts.list",
     "options": {
       "status": "removed"
     },
     "request": {
       "method": "GET",
-      "path": "/v1/projects/project-1/comments",
+      "path": "/v1/projects/project-1/posts",
       "query": {
         "status": "removed"
       },
@@ -190704,17 +190591,18 @@
     "response": {
       "items": [
         {
-          "id": "cmt-2",
+          "id": "post-2",
           "projectId": "proj-1",
-          "threadId": "cthr-1",
-          "parentId": "cmt-1",
+          "threadId": "thr-1",
+          "parentId": "post-1",
           "depth": 1,
           "author": {
-            "id": "cmtr-1",
+            "authorId": "athr-1",
             "name": "Priya",
             "avatarUrl": "https://cdn.calmlens.com/v1/assets/proj-1/asset-7/rendered/@avatar"
           },
           "body": "Great piece.",
+          "attachments": [],
           "status": "published",
           "removedBy": null,
           "assetId": "asset-1",
@@ -190723,8 +190611,7 @@
           "replyCount": 1,
           "source": "posted",
           "createdAt": 1760000100000,
-          "editedAt": null,
-          "attachments": []
+          "editedAt": null
         }
       ],
       "hasMore": false,
@@ -190736,13 +190623,13 @@
     }
   },
   {
-    "operation": "comments.list",
+    "operation": "posts.list",
     "options": {
       "status": "deleted"
     },
     "request": {
       "method": "GET",
-      "path": "/v1/projects/project-1/comments",
+      "path": "/v1/projects/project-1/posts",
       "query": {
         "status": "deleted"
       },
@@ -190751,17 +190638,18 @@
     "response": {
       "items": [
         {
-          "id": "cmt-2",
+          "id": "post-2",
           "projectId": "proj-1",
-          "threadId": "cthr-1",
-          "parentId": "cmt-1",
+          "threadId": "thr-1",
+          "parentId": "post-1",
           "depth": 1,
           "author": {
-            "id": "cmtr-1",
+            "authorId": "athr-1",
             "name": "Priya",
             "avatarUrl": "https://cdn.calmlens.com/v1/assets/proj-1/asset-7/rendered/@avatar"
           },
           "body": "Great piece.",
+          "attachments": [],
           "status": "published",
           "removedBy": null,
           "assetId": "asset-1",
@@ -190770,8 +190658,7 @@
           "replyCount": 1,
           "source": "posted",
           "createdAt": 1760000100000,
-          "editedAt": null,
-          "attachments": []
+          "editedAt": null
         }
       ],
       "hasMore": false,
@@ -190783,28 +190670,29 @@
     }
   },
   {
-    "operation": "comments.retrieve",
+    "operation": "posts.retrieve",
     "options": {
-      "commentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C"
+      "postId": "post_9Vt2Xm7Rk4Lq3Wb8Np6C"
     },
     "request": {
       "method": "GET",
-      "path": "/v1/comments/cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+      "path": "/v1/posts/post_9Vt2Xm7Rk4Lq3Wb8Np6C",
       "query": {},
       "body": null
     },
     "response": {
-      "id": "cmt-2",
+      "id": "post-2",
       "projectId": "proj-1",
-      "threadId": "cthr-1",
-      "parentId": "cmt-1",
+      "threadId": "thr-1",
+      "parentId": "post-1",
       "depth": 1,
       "author": {
-        "id": "cmtr-1",
+        "authorId": "athr-1",
         "name": "Priya",
         "avatarUrl": "https://cdn.calmlens.com/v1/assets/proj-1/asset-7/rendered/@avatar"
       },
       "body": "Great piece.",
+      "attachments": [],
       "status": "published",
       "removedBy": null,
       "assetId": "asset-1",
@@ -190813,39 +190701,39 @@
       "replyCount": 1,
       "source": "posted",
       "createdAt": 1760000100000,
-      "editedAt": null,
-      "attachments": []
+      "editedAt": null
     },
     "inputContract": {
       "minimal": true,
       "requiredKeys": [
-        "commentId"
+        "postId"
       ]
     }
   },
   {
-    "operation": "comments.retrieve",
+    "operation": "posts.retrieve",
     "options": {
-      "commentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C"
+      "postId": "post_9Vt2Xm7Rk4Lq3Wb8Np6C"
     },
     "request": {
       "method": "GET",
-      "path": "/v1/comments/cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+      "path": "/v1/posts/post_9Vt2Xm7Rk4Lq3Wb8Np6C",
       "query": {},
       "body": null
     },
     "response": {
-      "id": "cmt-2",
+      "id": "post-2",
       "projectId": "proj-1",
-      "threadId": "cthr-1",
-      "parentId": "cmt-1",
+      "threadId": "thr-1",
+      "parentId": "post-1",
       "depth": 1,
       "author": {
-        "id": "cmtr-1",
+        "authorId": "athr-1",
         "name": "Priya",
         "avatarUrl": "https://cdn.calmlens.com/v1/assets/proj-1/asset-7/rendered/@avatar"
       },
       "body": "Great piece.",
+      "attachments": [],
       "status": "published",
       "removedBy": null,
       "assetId": "asset-1",
@@ -190854,37 +190742,37 @@
       "replyCount": 1,
       "source": "posted",
       "createdAt": 1760000100000,
-      "editedAt": null,
-      "attachments": []
+      "editedAt": null
     },
     "inputContract": {
-      "field": "commentId",
+      "field": "postId",
       "location": "params"
     }
   },
   {
-    "operation": "comments.update",
+    "operation": "posts.update",
     "options": {
-      "commentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C"
+      "postId": "post_9Vt2Xm7Rk4Lq3Wb8Np6C"
     },
     "request": {
       "method": "PATCH",
-      "path": "/v1/comments/cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+      "path": "/v1/posts/post_9Vt2Xm7Rk4Lq3Wb8Np6C",
       "query": {},
       "body": {}
     },
     "response": {
-      "id": "cmt-2",
+      "id": "post-2",
       "projectId": "proj-1",
-      "threadId": "cthr-1",
-      "parentId": "cmt-1",
+      "threadId": "thr-1",
+      "parentId": "post-1",
       "depth": 1,
       "author": {
-        "id": "cmtr-1",
+        "authorId": "athr-1",
         "name": "Priya",
         "avatarUrl": "https://cdn.calmlens.com/v1/assets/proj-1/asset-7/rendered/@avatar"
       },
       "body": "Great piece.",
+      "attachments": [],
       "status": "published",
       "removedBy": null,
       "assetId": "asset-1",
@@ -190893,26 +190781,25 @@
       "replyCount": 1,
       "source": "posted",
       "createdAt": 1760000100000,
-      "editedAt": null,
-      "attachments": []
+      "editedAt": null
     },
     "inputContract": {
       "minimal": true,
       "requiredKeys": [
-        "commentId"
+        "postId"
       ]
     }
   },
   {
-    "operation": "comments.update",
+    "operation": "posts.update",
     "options": {
-      "commentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+      "postId": "post_9Vt2Xm7Rk4Lq3Wb8Np6C",
       "featured": true,
       "status": "removed"
     },
     "request": {
       "method": "PATCH",
-      "path": "/v1/comments/cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+      "path": "/v1/posts/post_9Vt2Xm7Rk4Lq3Wb8Np6C",
       "query": {},
       "body": {
         "featured": true,
@@ -190920,17 +190807,18 @@
       }
     },
     "response": {
-      "id": "cmt-2",
+      "id": "post-2",
       "projectId": "proj-1",
-      "threadId": "cthr-1",
-      "parentId": "cmt-1",
+      "threadId": "thr-1",
+      "parentId": "post-1",
       "depth": 1,
       "author": {
-        "id": "cmtr-1",
+        "authorId": "athr-1",
         "name": "Priya",
         "avatarUrl": "https://cdn.calmlens.com/v1/assets/proj-1/asset-7/rendered/@avatar"
       },
       "body": "Great piece.",
+      "attachments": [],
       "status": "published",
       "removedBy": null,
       "assetId": "asset-1",
@@ -190939,24 +190827,23 @@
       "replyCount": 1,
       "source": "posted",
       "createdAt": 1760000100000,
-      "editedAt": null,
-      "attachments": []
+      "editedAt": null
     },
     "inputContract": {
-      "field": "commentId",
+      "field": "postId",
       "location": "params"
     }
   },
   {
-    "operation": "comments.update",
+    "operation": "posts.update",
     "options": {
-      "commentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+      "postId": "post_9Vt2Xm7Rk4Lq3Wb8Np6C",
       "featured": true,
       "status": "removed"
     },
     "request": {
       "method": "PATCH",
-      "path": "/v1/comments/cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+      "path": "/v1/posts/post_9Vt2Xm7Rk4Lq3Wb8Np6C",
       "query": {},
       "body": {
         "featured": true,
@@ -190964,17 +190851,18 @@
       }
     },
     "response": {
-      "id": "cmt-2",
+      "id": "post-2",
       "projectId": "proj-1",
-      "threadId": "cthr-1",
-      "parentId": "cmt-1",
+      "threadId": "thr-1",
+      "parentId": "post-1",
       "depth": 1,
       "author": {
-        "id": "cmtr-1",
+        "authorId": "athr-1",
         "name": "Priya",
         "avatarUrl": "https://cdn.calmlens.com/v1/assets/proj-1/asset-7/rendered/@avatar"
       },
       "body": "Great piece.",
+      "attachments": [],
       "status": "published",
       "removedBy": null,
       "assetId": "asset-1",
@@ -190983,8 +190871,7 @@
       "replyCount": 1,
       "source": "posted",
       "createdAt": 1760000100000,
-      "editedAt": null,
-      "attachments": []
+      "editedAt": null
     },
     "inputContract": {
       "field": "featured",
@@ -190992,15 +190879,15 @@
     }
   },
   {
-    "operation": "comments.update",
+    "operation": "posts.update",
     "options": {
-      "commentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+      "postId": "post_9Vt2Xm7Rk4Lq3Wb8Np6C",
       "featured": true,
       "status": "removed"
     },
     "request": {
       "method": "PATCH",
-      "path": "/v1/comments/cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+      "path": "/v1/posts/post_9Vt2Xm7Rk4Lq3Wb8Np6C",
       "query": {},
       "body": {
         "featured": true,
@@ -191008,17 +190895,18 @@
       }
     },
     "response": {
-      "id": "cmt-2",
+      "id": "post-2",
       "projectId": "proj-1",
-      "threadId": "cthr-1",
-      "parentId": "cmt-1",
+      "threadId": "thr-1",
+      "parentId": "post-1",
       "depth": 1,
       "author": {
-        "id": "cmtr-1",
+        "authorId": "athr-1",
         "name": "Priya",
         "avatarUrl": "https://cdn.calmlens.com/v1/assets/proj-1/asset-7/rendered/@avatar"
       },
       "body": "Great piece.",
+      "attachments": [],
       "status": "published",
       "removedBy": null,
       "assetId": "asset-1",
@@ -191027,8 +190915,7 @@
       "replyCount": 1,
       "source": "posted",
       "createdAt": 1760000100000,
-      "editedAt": null,
-      "attachments": []
+      "editedAt": null
     },
     "inputContract": {
       "field": "status",
@@ -191036,15 +190923,15 @@
     }
   },
   {
-    "operation": "comments.update",
+    "operation": "posts.update",
     "options": {
-      "commentId": "cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+      "postId": "post_9Vt2Xm7Rk4Lq3Wb8Np6C",
       "featured": true,
       "status": "published"
     },
     "request": {
       "method": "PATCH",
-      "path": "/v1/comments/cmt_9Vt2Xm7Rk4Lq3Wb8Np6C",
+      "path": "/v1/posts/post_9Vt2Xm7Rk4Lq3Wb8Np6C",
       "query": {},
       "body": {
         "featured": true,
@@ -191052,17 +190939,18 @@
       }
     },
     "response": {
-      "id": "cmt-2",
+      "id": "post-2",
       "projectId": "proj-1",
-      "threadId": "cthr-1",
-      "parentId": "cmt-1",
+      "threadId": "thr-1",
+      "parentId": "post-1",
       "depth": 1,
       "author": {
-        "id": "cmtr-1",
+        "authorId": "athr-1",
         "name": "Priya",
         "avatarUrl": "https://cdn.calmlens.com/v1/assets/proj-1/asset-7/rendered/@avatar"
       },
       "body": "Great piece.",
+      "attachments": [],
       "status": "published",
       "removedBy": null,
       "assetId": "asset-1",
@@ -191071,8 +190959,7 @@
       "replyCount": 1,
       "source": "posted",
       "createdAt": 1760000100000,
-      "editedAt": null,
-      "attachments": []
+      "editedAt": null
     },
     "inputContract": {
       "field": "status",
@@ -199773,7 +199660,7 @@
       "cursor": "123_abc",
       "pageSize": 100,
       "types": [
-        "comment.posted"
+        "post.created"
       ]
     },
     "request": {
@@ -199782,7 +199669,7 @@
       "query": {
         "cursor": "123_abc",
         "pageSize": "100",
-        "types": "comment.posted"
+        "types": "post.created"
       },
       "body": null
     },
@@ -199803,7 +199690,7 @@
       "cursor": "123_abc",
       "pageSize": 100,
       "types": [
-        "comment.published"
+        "post.published"
       ]
     },
     "request": {
@@ -199812,7 +199699,7 @@
       "query": {
         "cursor": "123_abc",
         "pageSize": "100",
-        "types": "comment.published"
+        "types": "post.published"
       },
       "body": null
     },
@@ -199833,7 +199720,7 @@
       "cursor": "123_abc",
       "pageSize": 100,
       "types": [
-        "comment.deleted"
+        "post.deleted"
       ]
     },
     "request": {
@@ -199842,7 +199729,7 @@
       "query": {
         "cursor": "123_abc",
         "pageSize": "100",
-        "types": "comment.deleted"
+        "types": "post.deleted"
       },
       "body": null
     },
@@ -199863,7 +199750,7 @@
       "cursor": "123_abc",
       "pageSize": 100,
       "types": [
-        "comment.removed"
+        "post.removed"
       ]
     },
     "request": {
@@ -199872,7 +199759,7 @@
       "query": {
         "cursor": "123_abc",
         "pageSize": "100",
-        "types": "comment.removed"
+        "types": "post.removed"
       },
       "body": null
     },
@@ -199893,7 +199780,7 @@
       "cursor": "123_abc",
       "pageSize": 100,
       "types": [
-        "comment.restored"
+        "post.restored"
       ]
     },
     "request": {
@@ -199902,7 +199789,7 @@
       "query": {
         "cursor": "123_abc",
         "pageSize": "100",
-        "types": "comment.restored"
+        "types": "post.restored"
       },
       "body": null
     },
@@ -199923,7 +199810,7 @@
       "cursor": "123_abc",
       "pageSize": 100,
       "types": [
-        "comment.featured"
+        "post.featured"
       ]
     },
     "request": {
@@ -199932,7 +199819,7 @@
       "query": {
         "cursor": "123_abc",
         "pageSize": "100",
-        "types": "comment.featured"
+        "types": "post.featured"
       },
       "body": null
     },
@@ -199953,7 +199840,7 @@
       "cursor": "123_abc",
       "pageSize": 100,
       "types": [
-        "comment-thread.closed"
+        "thread.closed"
       ]
     },
     "request": {
@@ -199962,7 +199849,7 @@
       "query": {
         "cursor": "123_abc",
         "pageSize": "100",
-        "types": "comment-thread.closed"
+        "types": "thread.closed"
       },
       "body": null
     },
@@ -199983,7 +199870,7 @@
       "cursor": "123_abc",
       "pageSize": 100,
       "types": [
-        "comment-thread.reopened"
+        "thread.reopened"
       ]
     },
     "request": {
@@ -199992,7 +199879,7 @@
       "query": {
         "cursor": "123_abc",
         "pageSize": "100",
-        "types": "comment-thread.reopened"
+        "types": "thread.reopened"
       },
       "body": null
     },
@@ -200013,7 +199900,7 @@
       "cursor": "123_abc",
       "pageSize": 100,
       "types": [
-        "comment.import-completed"
+        "discussion.import-completed"
       ]
     },
     "request": {
@@ -200022,7 +199909,7 @@
       "query": {
         "cursor": "123_abc",
         "pageSize": "100",
-        "types": "comment.import-completed"
+        "types": "discussion.import-completed"
       },
       "body": null
     },

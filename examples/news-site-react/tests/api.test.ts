@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, setSystemTime, test } from "bun:test";
-import { createMockApiKey, signCommenterToken } from "calmlens/testing";
+import { createMockApiKey, signAuthorToken } from "calmlens/testing";
 import { createNewsApi } from "../server/api";
 
 const apiKey = createMockApiKey([
-  { actions: ["comments:write"], folderId: null, includeSubfolders: true },
+  { actions: ["discussions:write"], folderId: null, includeSubfolders: true },
 ]);
 const projectId = "proj_00000000000000000001";
 const origin = "http://localhost:6415";
@@ -26,17 +26,17 @@ const signedInCookie = async (handle: ReturnType<typeof api>, readerId: string) 
 afterEach(() => setSystemTime());
 
 describe("news server", () => {
-  test("signs a commenter token for the signed-in reader with the project's ID", async () => {
+  test("signs an author token for the signed-in reader with the project's ID", async () => {
     const now = Date.UTC(2026, 11, 10, 12);
     setSystemTime(now);
     const handle = api();
     const cookie = await signedInCookie(handle, "reader-sam");
     const response = await handle(
-      request("/api/commenter-token", { method: "POST", headers: { cookie } }),
+      request("/api/author-token", { method: "POST", headers: { cookie } }),
     );
     expect(response?.status).toBe(200);
     const { token } = (await response!.json()) as { token: string };
-    const expected = await signCommenterToken(
+    const expected = await signAuthorToken(
       apiKey,
       {
         projectId,
@@ -47,14 +47,14 @@ describe("news server", () => {
     expect(token).toBe(expected.token);
   });
 
-  test("gives no commenter token when nobody is signed in to the site", async () => {
+  test("gives no author token when nobody is signed in to the site", async () => {
     const handle = api();
-    const signedOut = await handle(request("/api/commenter-token", { method: "POST" }));
+    const signedOut = await handle(request("/api/author-token", { method: "POST" }));
     expect(await signedOut!.json()).toEqual({ token: null });
 
     // A cookie naming a reader the site doesn't have signs nobody in.
     const forged = await handle(
-      request("/api/commenter-token", {
+      request("/api/author-token", {
         method: "POST",
         headers: { cookie: "calmnews_reader=reader-mallory" },
       }),

@@ -29,9 +29,9 @@ class CommentsAttachmentsTest {
     val body = """
       {
         "thread": {
-          "threadId": "cthr_1",
+          "threadId": "thr_1",
           "status": "open",
-          "commentCount": 1,
+          "postCount": 1,
           "settings": {
             "signIn": {"sso": true, "email": false},
             "reactions": true,
@@ -42,12 +42,12 @@ class CommentsAttachmentsTest {
             "branding": false
           }
         },
-        "comments": [
+        "posts": [
           {
-            "id": "cmt_1",
+            "id": "post_1",
             "parentId": null,
             "depth": 0,
-            "author": {"id": "cmtr_1", "name": "Ada", "avatarUrl": null},
+            "author": {"authorId": "user_1", "name": "Ada", "avatarUrl": null},
             "body": "Look",
             "attachments": [
               {
@@ -91,7 +91,7 @@ class CommentsAttachmentsTest {
         CalmLensComments(
           projectId = "proj_1",
           thread = "article-1",
-          commenterToken = null,
+          authorToken = null,
           baseUrl = "https://api.calmlens.test/v1",
           transport = transport,
           liveTransport = { _, _, _ -> Closeable {} },
@@ -100,7 +100,7 @@ class CommentsAttachmentsTest {
       }
     }
     compose.waitUntil(5_000) {
-      compose.onAllNodes(androidx.compose.ui.test.hasTestTag("comment.cmt_1.attachment.asset_vid")).fetchSemanticsNodes().isNotEmpty()
+      compose.onAllNodes(androidx.compose.ui.test.hasTestTag("comment.post_1.attachment.asset_vid")).fetchSemanticsNodes().isNotEmpty()
     }
     compose.waitUntil(5_000) { loadedUrls.size >= 2 }
     assertEquals(
@@ -110,7 +110,7 @@ class CommentsAttachmentsTest {
       ),
       loadedUrls.toSet(),
     )
-    compose.onNodeWithTag("comment.cmt_1.attachment.asset_vid").performClick()
+    compose.onNodeWithTag("comment.post_1.attachment.asset_vid").performClick()
     assertEquals(listOf("https://cdn.calmlens.test/v1/assets/proj/asset_vid/rendered"), openedUrls)
   }
 }

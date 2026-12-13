@@ -723,13 +723,13 @@ impl ServerClient {
     pub fn domains(&self) -> DomainsClient<'_> {
         DomainsClient(self)
     }
-    /// A project's comment threads: one per page that shows comments.
-    pub fn comment_threads(&self) -> CommentThreadsClient<'_> {
-        CommentThreadsClient(self)
+    /// Discussion thread operations: one thread per key.
+    pub fn threads(&self) -> ThreadsClient<'_> {
+        ThreadsClient(self)
     }
-    /// A project's comments, in any status, for moderators.
-    pub fn comments(&self) -> CommentsClient<'_> {
-        CommentsClient(self)
+    /// Discussion post operations, in any status, for moderators.
+    pub fn posts(&self) -> PostsClient<'_> {
+        PostsClient(self)
     }
     /// Hash list operations.
     pub fn hash_lists(&self) -> HashListsClient<'_> {
@@ -771,9 +771,9 @@ impl ServerClient {
     pub fn upload_tokens(&self) -> UploadTokensClient<'_> {
         UploadTokensClient(self)
     }
-    /// Commenter tokens for CalmLens Comments, signed locally.
-    pub fn commenter_tokens(&self) -> CommenterTokensClient<'_> {
-        CommenterTokensClient(self)
+    /// Author tokens for CalmLens Discussions, signed locally.
+    pub fn author_tokens(&self) -> AuthorTokensClient<'_> {
+        AuthorTokensClient(self)
     }
 
     /// Creates a named lens, or changes it to this definition, and returns it. See
@@ -2512,11 +2512,10 @@ impl FoldersClient<'_> {
 
 /// Author operations. Get it from [`ServerClient::authors`].
 ///
-/// Authors are the project's record of each `author_id` its uploads name: when CalmLens first and
-/// last saw them, their strikes (uploads whose current decision blocks or purges them) and a
-/// status. Refuse new content from `suspended` and `banned` authors in your app. A reader of
-/// hosted Comments is an author too, with a `profile`: their display name, picture and
-/// reply-email setting.
+/// Authors are the project's record of each `author_id` its uploads and Discussions name: when
+/// CalmLens first and last saw them, their strikes (uploads whose current decision blocks or purges
+/// them), a status, and an optional Discussions `profile` (display name, picture and reply-email
+/// setting). Refuse new content from `suspended` and `banned` authors in your app.
 #[derive(Debug, Clone, Copy)]
 pub struct AuthorsClient<'a>(&'a ServerClient);
 impl AuthorsClient<'_> {
@@ -2532,7 +2531,6 @@ impl AuthorsClient<'_> {
         query.opt("pageSize", options.page_size);
         query.opt("status", options.status.as_ref().map(AuthorStatus::as_str));
         query.opt("sort", options.sort.as_ref());
-        query.opt("externalId", options.external_id.as_ref());
         query.opt("email", options.email.as_ref());
         let request = self.0.prepare_for(
             "authors.list",
@@ -2589,8 +2587,8 @@ impl AuthorsClient<'_> {
             )
             .await
     }
-    /// Everything CalmLens holds about the author: their record and profile, and a reader's
-    /// comments (oldest first) and likes, such as for a data access request.
+    /// Everything CalmLens holds about the author: their record and profile, and their posts
+    /// (oldest first) and likes, such as for a data access request.
     pub async fn export(&self, options: AuthorId) -> Result<AuthorExport> {
         let path = format!("{}/export", self.path(&options.author_id)?);
         self.0
@@ -2600,8 +2598,8 @@ impl AuthorsClient<'_> {
             )
             .await
     }
-    /// Removes a reader's profile picture, so readers see their initial. A picture from your
-    /// commenter token comes back only when the token brings a new `avatar_url`. Records an
+    /// Removes an author's profile picture, so readers see their initial. A picture from your
+    /// author token comes back only when the token brings a new `avatar_url`. Records an
     /// `author.profile-changed` event.
     pub async fn delete_avatar(&self, options: AuthorId) -> Result<Author> {
         let path = format!("{}/avatar", self.path(&options.author_id)?);
@@ -2612,9 +2610,9 @@ impl AuthorsClient<'_> {
             )
             .await
     }
-    /// Turns a reader's reply emails on or off, such as from your site's own notification
-    /// settings. Turn them on only with the reader's consent. Only readers of hosted Comments
-    /// have a profile; another author fails with `author/not-found`. Records an
+    /// Turns an author's reply emails on or off, such as from your site's own notification
+    /// settings. Turn them on only with their consent. Only authors with a Discussions
+    /// profile support this; another author fails with `author/not-found`. Records an
     /// `author.profile-changed` event when the setting changes.
     pub async fn update_profile(&self, options: UpdateAuthorProfile) -> Result<Author> {
         let path = format!("{}/profile", self.path(&options.author_id)?);
@@ -2624,9 +2622,9 @@ impl AuthorsClient<'_> {
             .json(&options)?;
         self.0.call(request).await
     }
-    /// Signs a reader of hosted Comments out everywhere, such as when they sign out of your site
-    /// or their account is suspended: every comments session they hold ends at once, and they
-    /// can sign in again. An author who isn't a reader has no sessions, so nothing changes.
+    /// Signs an author out of Discussions everywhere, such as when they sign out of your site or
+    /// their account is suspended: every discussion session they hold ends at once, and they can
+    /// sign in again. An author without active sessions leaves nothing to end.
     pub async fn end_sessions(&self, options: AuthorId) -> Result<()> {
         let path = format!("{}/sessions", self.path(&options.author_id)?);
         self.0
@@ -2665,14 +2663,17 @@ impl ProjectsClient<'_> {
             .json(&options)?;
         self.0.call(request).await
     }
-    /// Imports up to 1,000 comments from another comment system, with their threads, replies
-    /// and authors, parents before their replies. Comments imported before are skipped, so a
+    /// Imports up to 1,000 posts from another system, with their threads, replies
+    /// and authors, parents before their replies. Posts imported before are skipped, so a
     /// failed import can be sent again, or corrected with `update`.
-    pub async fn import_comments(&self, options: ImportComments) -> Result<CommentImportResult> {
-        let path = self.0.project_path("comment-imports")?;
+    pub async fn import_discussions(
+        &self,
+        options: ImportDiscussions,
+    ) -> Result<DiscussionImportResult> {
+        let path = self.0.project_path("discussion-imports")?;
         let request = self
             .0
-            .prepare_for("projects.importComments", Method::POST, &path, &[])?
+            .prepare_for("projects.importDiscussions", Method::POST, &path, &[])?
             .json(&options)?;
         self.0.call(request).await
     }
@@ -2787,19 +2788,19 @@ impl DomainsClient<'_> {
     }
 }
 
-/// Comment thread operations. Get it from [`ServerClient::comment_threads`].
+/// Discussion thread operations. Get it from [`ServerClient::threads`].
 ///
-/// A project's comment threads: one per page that shows comments, found by its `key`.
+/// A project's discussion threads: one per key.
 #[derive(Debug, Clone, Copy)]
-pub struct CommentThreadsClient<'a>(&'a ServerClient);
-impl CommentThreadsClient<'_> {
+pub struct ThreadsClient<'a>(&'a ServerClient);
+impl ThreadsClient<'_> {
     fn path(thread_id: &str) -> Result<String> {
-        Ok(format!("/comment-threads/{}", id(thread_id)?))
+        Ok(format!("/threads/{}", id(thread_id)?))
     }
     /// One page of a project's threads, newest first. Pass the page's `next_cursor` as `cursor`
     /// for the next page.
-    pub async fn list(&self, options: ListCommentThreads) -> Result<CommentThreadPage> {
-        let path = self.0.project_path("comment-threads")?;
+    pub async fn list(&self, options: ListThreads) -> Result<DiscussionThreadPage> {
+        let path = self.0.project_path("threads")?;
         let mut query = Query::default();
         query.opt("cursor", options.cursor.as_ref());
         query.opt("pageSize", options.page_size);
@@ -2808,15 +2809,12 @@ impl CommentThreadsClient<'_> {
         query.opt("key", options.key.as_ref());
         let request = self
             .0
-            .prepare_for("commentThreads.list", Method::GET, &path, &query.0)?;
+            .prepare_for("threads.list", Method::GET, &path, &query.0)?;
         self.0.call(request).await
     }
     /// Every thread of a project from `options.cursor` on, ending and failing like
     /// [`AssetsClient::iterate`].
-    pub fn iterate(
-        &self,
-        options: ListCommentThreads,
-    ) -> BoxStream<'static, Result<CommentThread>> {
+    pub fn iterate(&self, options: ListThreads) -> BoxStream<'static, Result<DiscussionThread>> {
         let client = self.0.clone();
         paginate(
             options,
@@ -2824,10 +2822,10 @@ impl CommentThreadsClient<'_> {
             move |options| {
                 let client = client.clone();
                 async move {
-                    let page = client.comment_threads().list(options.clone()).await?;
+                    let page = client.threads().list(options.clone()).await?;
                     let next =
                         next_cursor(&page.items, page.has_more, &page.next_cursor).map(|cursor| {
-                            ListCommentThreads {
+                            ListThreads {
                                 cursor: Some(cursor),
                                 ..options
                             }
@@ -2838,39 +2836,39 @@ impl CommentThreadsClient<'_> {
         )
     }
     /// Retrieves a thread.
-    pub async fn retrieve(&self, options: CommentThreadId) -> Result<CommentThread> {
+    pub async fn retrieve(&self, options: ThreadId) -> Result<DiscussionThread> {
         let path = Self::path(&options.thread_id)?;
         self.0
             .call(
                 self.0
-                    .prepare_for("commentThreads.retrieve", Method::GET, &path, &[])?,
+                    .prepare_for("threads.retrieve", Method::GET, &path, &[])?,
             )
             .await
     }
     /// Closes or reopens a thread, or changes its pre-moderation, title or URL.
-    pub async fn update(&self, options: UpdateCommentThread) -> Result<CommentThread> {
+    pub async fn update(&self, options: UpdateThread) -> Result<DiscussionThread> {
         let path = Self::path(&options.thread_id)?;
         let request = self
             .0
-            .prepare_for("commentThreads.update", Method::PATCH, &path, &[])?
+            .prepare_for("threads.update", Method::PATCH, &path, &[])?
             .json(&options)?;
         self.0.call(request).await
     }
 }
 
-/// Comment operations. Get it from [`ServerClient::comments`].
+/// Discussion post operations. Get it from [`ServerClient::posts`].
 ///
-/// A project's comments, in any status, for moderators.
+/// A project's discussion posts, in any status, for moderators.
 #[derive(Debug, Clone, Copy)]
-pub struct CommentsClient<'a>(&'a ServerClient);
-impl CommentsClient<'_> {
-    fn path(comment_id: &str) -> Result<String> {
-        Ok(format!("/comments/{}", id(comment_id)?))
+pub struct PostsClient<'a>(&'a ServerClient);
+impl PostsClient<'_> {
+    fn path(post_id: &str) -> Result<String> {
+        Ok(format!("/posts/{}", id(post_id)?))
     }
-    /// One page of a project's comments in any status, newest first. Pass the page's
+    /// One page of a project's posts in any status, newest first. Pass the page's
     /// `next_cursor` as `cursor` for the next page.
-    pub async fn list(&self, options: ListComments) -> Result<CommentPage> {
-        let path = self.0.project_path("comments")?;
+    pub async fn list(&self, options: ListPosts) -> Result<DiscussionPostPage> {
+        let path = self.0.project_path("posts")?;
         let mut query = Query::default();
         query.opt("cursor", options.cursor.as_ref());
         query.opt("pageSize", options.page_size);
@@ -2879,12 +2877,12 @@ impl CommentsClient<'_> {
         query.opt("status", options.status.as_ref());
         let request = self
             .0
-            .prepare_for("comments.list", Method::GET, &path, &query.0)?;
+            .prepare_for("posts.list", Method::GET, &path, &query.0)?;
         self.0.call(request).await
     }
-    /// Every comment of a project from `options.cursor` on, ending and failing like
+    /// Every post of a project from `options.cursor` on, ending and failing like
     /// [`AssetsClient::iterate`].
-    pub fn iterate(&self, options: ListComments) -> BoxStream<'static, Result<Comment>> {
+    pub fn iterate(&self, options: ListPosts) -> BoxStream<'static, Result<DiscussionPost>> {
         let client = self.0.clone();
         paginate(
             options,
@@ -2892,10 +2890,10 @@ impl CommentsClient<'_> {
             move |options| {
                 let client = client.clone();
                 async move {
-                    let page = client.comments().list(options.clone()).await?;
+                    let page = client.posts().list(options.clone()).await?;
                     let next =
                         next_cursor(&page.items, page.has_more, &page.next_cursor).map(|cursor| {
-                            ListComments {
+                            ListPosts {
                                 cursor: Some(cursor),
                                 ..options
                             }
@@ -2905,24 +2903,24 @@ impl CommentsClient<'_> {
             },
         )
     }
-    /// Retrieves a comment.
-    pub async fn retrieve(&self, options: CommentId) -> Result<Comment> {
-        let path = Self::path(&options.comment_id)?;
+    /// Retrieves a post.
+    pub async fn retrieve(&self, options: PostId) -> Result<DiscussionPost> {
+        let path = Self::path(&options.post_id)?;
         self.0
             .call(
                 self.0
-                    .prepare_for("comments.retrieve", Method::GET, &path, &[])?,
+                    .prepare_for("posts.retrieve", Method::GET, &path, &[])?,
             )
             .await
     }
-    /// Features a comment, takes it down (`Removed`) or restores one a moderator took down
+    /// Features a post, takes it down (`Removed`) or restores one a moderator took down
     /// (`Published`). Taking it down doesn't change its upload's decision or give its author a
     /// strike.
-    pub async fn update(&self, options: UpdateComment) -> Result<Comment> {
-        let path = Self::path(&options.comment_id)?;
+    pub async fn update(&self, options: UpdatePost) -> Result<DiscussionPost> {
+        let path = Self::path(&options.post_id)?;
         let request = self
             .0
-            .prepare_for("comments.update", Method::PATCH, &path, &[])?
+            .prepare_for("posts.update", Method::PATCH, &path, &[])?
             .json(&options)?;
         self.0.call(request).await
     }
@@ -3716,29 +3714,29 @@ pub(crate) fn sign_upload_token(
     })
 }
 
-/// Signs commenter tokens, which sign your signed-in user in to CalmLens Comments without a
-/// second account. Get it from [`ServerClient::commenter_tokens`]. Signing happens locally with
+/// Signs author tokens, which sign your signed-in user in to CalmLens Discussions without a
+/// second account. Get it from [`ServerClient::author_tokens`]. Signing happens locally with
 /// the API key; no request is made.
 #[derive(Debug, Clone, Copy)]
-pub struct CommenterTokensClient<'a>(&'a ServerClient);
-impl CommenterTokensClient<'_> {
-    /// Signs a token for `options.user` on this project. Give its `token` to the comments
-    /// widget on your page.
-    pub fn sign(&self, options: SignCommenterToken) -> Result<SignedCommenterToken> {
+pub struct AuthorTokensClient<'a>(&'a ServerClient);
+impl AuthorTokensClient<'_> {
+    /// Signs a token for `options.user` on this project. Give its `token` to the Discussions
+    /// client or widget.
+    pub fn sign(&self, options: SignAuthorToken) -> Result<SignedAuthorToken> {
         let api_key = String::from_utf8_lossy(self.0.inner.config.api_key.as_bytes()).into_owned();
         let now = self.0.inner.transport.epoch_millis();
-        sign_commenter_token(&api_key, self.0.project_id(), options, now)
+        sign_author_token(&api_key, self.0.project_id(), options, now)
     }
 }
 
-/// A commenter token's lifetime when the options give none, in seconds.
-const DEFAULT_COMMENTER_TOKEN_SECONDS: u32 = 10 * 60;
-/// The longest lifetime a commenter token signs for, in seconds; longer ones are refused.
-const MAX_COMMENTER_TOKEN_SECONDS: u32 = 60 * 60;
-/// The longest user ID a commenter token takes, in UTF-16 code units as the API counts them.
-const COMMENTER_TOKEN_USER_ID_MAX_LENGTH: usize = 256;
-/// The longest email address a commenter token takes.
-const COMMENTER_TOKEN_EMAIL_MAX_LENGTH: usize = 320;
+/// An author token's lifetime when the options give none, in seconds.
+const DEFAULT_AUTHOR_TOKEN_SECONDS: u32 = 10 * 60;
+/// The longest lifetime an author token signs for, in seconds; longer ones are refused.
+const MAX_AUTHOR_TOKEN_SECONDS: u32 = 60 * 60;
+/// The longest user ID an author token takes, in UTF-16 code units as the API counts them.
+const AUTHOR_TOKEN_USER_ID_MAX_LENGTH: usize = 256;
+/// The longest email address an author token takes.
+const AUTHOR_TOKEN_EMAIL_MAX_LENGTH: usize = 320;
 
 /// Whether `text` is one `@` with text either side, no whitespace and at most 320 characters.
 fn is_email_address(text: &str) -> bool {
@@ -3748,32 +3746,32 @@ fn is_email_address(text: &str) -> bool {
     !local.is_empty()
         && !domain.is_empty()
         && !domain.contains('@')
-        && text.chars().count() <= COMMENTER_TOKEN_EMAIL_MAX_LENGTH
+        && text.chars().count() <= AUTHOR_TOKEN_EMAIL_MAX_LENGTH
         && !text.chars().any(char::is_whitespace)
 }
 
-/// Signs a commenter token for `api_key` at `now` (epoch milliseconds).
-pub(crate) fn sign_commenter_token(
+/// Signs an author token for `api_key` at `now` (epoch milliseconds).
+pub(crate) fn sign_author_token(
     api_key: &str,
     project_id: &str,
-    options: SignCommenterToken,
+    options: SignAuthorToken,
     now: u64,
-) -> Result<SignedCommenterToken> {
+) -> Result<SignedAuthorToken> {
     use base64::Engine;
     use hmac::{Hmac, Mac};
     use sha2::{Digest, Sha256};
 
     let user = &options.user;
     let id_length = user.id.encode_utf16().count();
-    if id_length == 0 || id_length > COMMENTER_TOKEN_USER_ID_MAX_LENGTH {
+    if id_length == 0 || id_length > AUTHOR_TOKEN_USER_ID_MAX_LENGTH {
         return Err(invalid_argument(
             "user.id must be a string of 1 to 256 characters",
         ));
     }
     let ttl = options
         .expires_in_seconds
-        .unwrap_or(DEFAULT_COMMENTER_TOKEN_SECONDS);
-    if !(1..=MAX_COMMENTER_TOKEN_SECONDS).contains(&ttl) {
+        .unwrap_or(DEFAULT_AUTHOR_TOKEN_SECONDS);
+    if !(1..=MAX_AUTHOR_TOKEN_SECONDS).contains(&ttl) {
         return Err(invalid_argument(
             "expires_in_seconds must be a whole number of seconds, 1 to 3600",
         ));
@@ -3818,15 +3816,15 @@ pub(crate) fn sign_commenter_token(
         .collect();
     let mut mac = Hmac::<Sha256>::new_from_slice(secret.as_bytes())
         .map_err(|e| invalid_argument(e.to_string()))?;
-    mac.update(format!("calmlens-commenter-token:v1:{body}").as_bytes());
+    mac.update(format!("calmlens-author-token:v1:{body}").as_bytes());
     let signature: String = mac
         .finalize()
         .into_bytes()
         .iter()
         .map(|byte| format!("{byte:02x}"))
         .collect();
-    Ok(SignedCommenterToken {
-        token: format!("clct_{body}.{signature}"),
+    Ok(SignedAuthorToken {
+        token: format!("clat_{body}.{signature}"),
         expires_at,
     })
 }

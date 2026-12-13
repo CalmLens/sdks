@@ -24,7 +24,7 @@ final class SignInTest extends TestCase
         return json_decode($match[1], flags: JSON_THROW_ON_ERROR);
     }
 
-    public function testGivesASignedInUserATokenForTheirCommenterId(): void
+    public function testGivesASignedInUserATokenForTheirAuthorId(): void
     {
         FakeWordPress::$userId = 7;
 

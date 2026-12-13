@@ -43,7 +43,7 @@ const config = liveProject
     };
 
 /**
- * A token your server signed for the signed-in user: `GET <tokenUrl>/commenter`, `/upload` or
+ * A token your server signed for the signed-in user: `GET <tokenUrl>/author`, `/upload` or
  * `/picker`, answering `{ "token": "…" }`. Never sign tokens in the app: that needs your API key.
  */
 const fetchToken = async (kind: string): Promise<string> => {
@@ -160,14 +160,14 @@ function Library() {
   );
 }
 
-/** A comment thread, signed in when your server signs a commenter token. */
+/** A comment thread, signed in when your server signs an author token. */
 function Comments() {
   return (
     <ScrollView>
       <CalmLensComments
         projectId={config.projectId}
         thread={config.thread}
-        commenterToken={() => fetchToken("commenter").catch(() => null)}
+        authorToken={() => fetchToken("author").catch(() => null)}
       />
     </ScrollView>
   );

@@ -20,9 +20,9 @@ server. Every name, comment and picture in it is made up or freely licensed
 | Tags and search        | Automatic tags and alt text, your own tags, and keyword and semantic search                                                                                                          |
 | Hash lists             | Adding a removed picture to a hash list, so a new upload of it is blocked                                                                                                            |
 | Comments               | `CalmLensComments` with single sign-on and email sign-in, reactions, reports, live updates, comment counts, the project's theme and moderating comments from the server              |
-| Authors                | Each commenter's status (watched, suspended, banned), strikes and signals                                                                                                            |
+| Authors                | Each author's status (watched, suspended, banned), strikes and signals                                                                                                               |
 | Avatars                | Profile pictures uploaded through an avatar uploader and served through a face-centred lens                                                                                          |
-| Data requests          | Exporting a commenter's data and deleting their picture or everything about them                                                                                                     |
+| Data requests          | Exporting an author's data and deleting their picture or everything about them                                                                                                       |
 
 Appeals and custom domains aren't released yet, so they aren't shown.
 

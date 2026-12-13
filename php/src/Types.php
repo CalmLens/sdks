@@ -46,8 +46,8 @@ namespace CalmLens;
  *     |'asset.review-requested'|'asset.reported'|'asset.review-completed'|'asset.hash-matched'
  *     |'usage.free-uploads-exhausted'|'usage.uploads-paused'|'uploader.daily-limit-reached'|'author.status-changed'
  *     |'author.signal-detected'|'author.profile-changed'|'author.deleted'
- *     |'comment.posted'|'comment.published'|'comment.deleted'|'comment.removed'|'comment.restored'|'comment.featured'
- *     |'comment-thread.closed'|'comment-thread.reopened'|'comment.import-completed'
+ *     |'post.created'|'post.published'|'post.deleted'|'post.removed'|'post.restored'|'post.featured'
+ *     |'thread.closed'|'thread.reopened'|'discussion.import-completed'
  *     |'project.member-joined'|'project.member-removed'
  *     |'project.member-left'|'project.member-role-changed'|'project.invitation-sent'|'project.transferred'
  *     |'api-key.created'|'api-key.revoked'|'api-key.deleted'|'connector.disabled'
@@ -115,11 +115,11 @@ namespace CalmLens;
  * }
  * @phpstan-type CdnResource 'original'|'rendered'|'preview'|'placeholder'|'hls'|'clip'|'captions'|'embed'|'info'
  * @phpstan-type ViewerClaims array{region?: string, ageConfirmed?: bool}
- * @phpstan-type CommentPremoderation 'off'|'new-commenters'|'all'
- * @phpstan-type CommentStatus 'published'|'limited'|'pending'|'removed'|'deleted'
- * @phpstan-type CommentSettingsParams array{
- *     enabled?: bool, signIn?: array{sso: bool, email: bool}, premoderation?: CommentPremoderation,
- *     newCommenterComments?: int, sort?: 'newest'|'oldest'|'top', reactions?: bool, replyEmails?: bool,
+ * @phpstan-type DiscussionPremoderation 'off'|'new-authors'|'all'
+ * @phpstan-type PostStatus 'published'|'limited'|'pending'|'removed'|'deleted'
+ * @phpstan-type DiscussionSettingsParams array{
+ *     enabled?: bool, signIn?: array{sso: bool, email: bool}, premoderation?: DiscussionPremoderation,
+ *     newAuthorPosts?: int, sort?: 'newest'|'oldest'|'top', reactions?: bool, replyEmails?: bool,
  *     avatarUploads?: bool, attachments?: bool, closeAfterDays?: ?int, branding?: bool,
  * }
  * @phpstan-type SiteThemePaletteParams array{primary: ?string, surface: ?string}
@@ -127,7 +127,7 @@ namespace CalmLens;
  *     colorScheme?: 'auto'|'light'|'dark', light?: SiteThemePaletteParams, dark?: SiteThemePaletteParams,
  *     radius?: ?int, fontFamily?: ?string,
  * }
- * @phpstan-type CommentImportLineParams array{
+ * @phpstan-type DiscussionImportLineParams array{
  *     id: string, parentId?: ?string, thread: array{key: string, namespace?: string, url?: ?string, title?: ?string},
  *     author: array{id?: ?string, name: string, email?: ?string}, body: string, createdAt: int,
  *     status?: 'published'|'removed'|'deleted', attachments?: list<array{url: string}>,

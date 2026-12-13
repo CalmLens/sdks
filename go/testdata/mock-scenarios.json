@@ -4710,41 +4710,6 @@
           }
         },
         {
-          "operation": "authors.list",
-          "args": {
-            "externalId": "user/42 é"
-          },
-          "expect": {
-            "httpStatus": 200,
-            "result": {
-              "items.length": 1,
-              "items.0.authorId": "user/42 é"
-            }
-          }
-        },
-        {
-          "operation": "authors.list",
-          "args": {
-            "externalId": "user/42 é",
-            "email": "priya@example.com"
-          },
-          "expect": {
-            "httpStatus": 200,
-            "result": {
-              "items.length": 0
-            }
-          }
-        },
-        {
-          "operation": "authors.endSessions",
-          "args": {
-            "authorId": "user/42 é"
-          },
-          "expect": {
-            "httpStatus": 200
-          }
-        },
-        {
           "operation": "authors.retrieve",
           "args": {
             "authorId": "user/42 é"
@@ -4950,7 +4915,7 @@
       ]
     },
     {
-      "name": "projects keep their origins and comments settings, with revisions",
+      "name": "projects keep their origins and discussions settings, with revisions",
       "mock": {},
       "steps": [
         {
@@ -4959,8 +4924,8 @@
             "origins": [
               " HTTPS://DailyBugle.example "
             ],
-            "comments": {
-              "premoderation": "new-commenters",
+            "discussions": {
+              "premoderation": "new-authors",
               "closeAfterDays": 30
             }
           },
@@ -4971,14 +4936,14 @@
                 "https://dailybugle.example"
               ],
               "humanCheck": "invisible",
-              "comments.enabled": true,
-              "comments.premoderation": "new-commenters",
-              "comments.closeAfterDays": 30,
-              "comments.signIn": {
+              "discussions.enabled": true,
+              "discussions.premoderation": "new-authors",
+              "discussions.closeAfterDays": 30,
+              "discussions.signIn": {
                 "sso": true,
                 "email": true
               },
-              "comments.sort": "newest",
+              "discussions.sort": "newest",
               "theme.colorScheme": "auto",
               "revision": 2
             }
@@ -4988,7 +4953,7 @@
           "operation": "projects.updatePlatformSettings",
           "args": {
             "humanCheck": "always",
-            "comments": {
+            "discussions": {
               "signIn": {
                 "sso": true,
                 "email": false
@@ -5006,12 +4971,12 @@
             "httpStatus": 200,
             "result": {
               "humanCheck": "always",
-              "comments.signIn": {
+              "discussions.signIn": {
                 "sso": true,
                 "email": false
               },
-              "comments.premoderation": "new-commenters",
-              "comments.closeAfterDays": 30,
+              "discussions.premoderation": "new-authors",
+              "discussions.closeAfterDays": 30,
               "theme.light": {
                 "primary": "#0b6e4f",
                 "surface": null
@@ -5405,9 +5370,9 @@
       "mock": {},
       "steps": [
         {
-          "operation": "projects.importComments",
+          "operation": "projects.importDiscussions",
           "args": {
-            "comments": [
+            "posts": [
               {
                 "id": "x",
                 "thread": {
@@ -5445,7 +5410,7 @@
           }
         },
         {
-          "operation": "commentThreads.list",
+          "operation": "threads.list",
           "args": {
             "key": "t"
           },
@@ -5459,7 +5424,7 @@
           }
         },
         {
-          "operation": "commentThreads.list",
+          "operation": "threads.list",
           "args": {
             "key": "t",
             "namespace": "articles"
@@ -5469,22 +5434,22 @@
             "result": {
               "items.length": 1,
               "items.0.namespace": "articles",
-              "items.0.commentCount": 1
+              "items.0.postCount": 1
             }
           }
         }
       ]
     },
     {
-      "name": "imported comments make threads and authors with profiles that can be moderated and erased",
+      "name": "imported posts make threads and authors with profiles that can be moderated and erased",
       "mock": {},
       "steps": [
         {
-          "operation": "projects.importComments",
+          "operation": "projects.importDiscussions",
           "args": {
-            "comments": [
+            "posts": [
               {
-                "id": "c-1",
+                "id": "p-1",
                 "thread": {
                   "key": "article-1842",
                   "url": "https://dailybugle.example/1842"
@@ -5498,8 +5463,8 @@
                 "createdAt": 1765000000000
               },
               {
-                "id": "c-2",
-                "parentId": "c-1",
+                "id": "p-2",
+                "parentId": "p-1",
                 "thread": {
                   "key": "article-1842"
                 },
@@ -5511,8 +5476,8 @@
                 "createdAt": 1765000001000
               },
               {
-                "id": "c-3",
-                "parentId": "c-missing",
+                "id": "p-3",
+                "parentId": "p-missing",
                 "thread": {
                   "key": "article-1842"
                 },
@@ -5524,7 +5489,7 @@
                 "createdAt": 1765000002000
               },
               {
-                "id": "c-4",
+                "id": "p-4",
                 "thread": {
                   "key": "article-9"
                 },
@@ -5546,19 +5511,19 @@
               "skipped": 0,
               "failed": [
                 {
-                  "id": "c-3",
-                  "code": "comment/parent-not-found"
+                  "id": "p-3",
+                  "code": "post/parent-not-found"
                 }
               ]
             }
           }
         },
         {
-          "operation": "projects.importComments",
+          "operation": "projects.importDiscussions",
           "args": {
-            "comments": [
+            "posts": [
               {
-                "id": "c-1",
+                "id": "p-1",
                 "thread": {
                   "key": "article-1842"
                 },
@@ -5570,7 +5535,7 @@
                 "createdAt": 1765000000000
               },
               {
-                "id": "c-5",
+                "id": "p-5",
                 "thread": {
                   "key": "article-1842"
                 },
@@ -5595,7 +5560,7 @@
           }
         },
         {
-          "operation": "commentThreads.list",
+          "operation": "threads.list",
           "args": {},
           "save": "threads",
           "expect": {
@@ -5603,21 +5568,21 @@
             "result": {
               "items.length": 2,
               "items.0.key": "article-9",
-              "items.0.commentCount": 0,
+              "items.0.postCount": 0,
               "items.1.id": {
-                "$id": "cthr"
+                "$id": "thr"
               },
               "items.1.key": "article-1842",
               "items.1.url": "https://dailybugle.example/1842",
               "items.1.status": "open",
               "items.1.premoderation": null,
-              "items.1.commentCount": 2,
-              "items.1.lastCommentAt": 1765000001000
+              "items.1.postCount": 2,
+              "items.1.lastPostAt": 1765000001000
             }
           }
         },
         {
-          "operation": "commentThreads.list",
+          "operation": "threads.list",
           "args": {
             "key": "article-1842"
           },
@@ -5632,9 +5597,9 @@
           }
         },
         {
-          "operation": "comments.list",
+          "operation": "posts.list",
           "args": {},
-          "save": "comments",
+          "save": "posts",
           "expect": {
             "httpStatus": 200,
             "result": {
@@ -5642,7 +5607,7 @@
               "items.0.body": "Spam",
               "items.0.status": "removed",
               "items.1.id": {
-                "$id": "cmt"
+                "$id": "post"
               },
               "items.1.body": "Agreed.",
               "items.1.depth": 1,
@@ -5651,6 +5616,7 @@
               },
               "items.2.parentId": null,
               "items.2.depth": 0,
+              "items.2.author.authorId": "u-7",
               "items.2.author.name": "Priya",
               "items.2.status": "published",
               "items.2.source": "imported",
@@ -5665,24 +5631,24 @@
           }
         },
         {
-          "operation": "comments.retrieve",
+          "operation": "posts.retrieve",
           "args": {
-            "commentId": {
-              "$ref": "comments.items.1.id"
+            "postId": {
+              "$ref": "posts.items.1.id"
             }
           },
           "expect": {
             "httpStatus": 200,
             "result": {
               "parentId": {
-                "$ref": "comments.items.2.id"
+                "$ref": "posts.items.2.id"
               },
               "replyCount": 0
             }
           }
         },
         {
-          "operation": "comments.list",
+          "operation": "posts.list",
           "args": {
             "threadId": {
               "$ref": "threads.items.1.id"
@@ -5696,7 +5662,7 @@
           }
         },
         {
-          "operation": "comments.list",
+          "operation": "posts.list",
           "args": {
             "status": "removed"
           },
@@ -5709,10 +5675,10 @@
           }
         },
         {
-          "operation": "comments.update",
+          "operation": "posts.update",
           "args": {
-            "commentId": {
-              "$ref": "comments.items.1.id"
+            "postId": {
+              "$ref": "posts.items.1.id"
             },
             "status": "removed"
           },
@@ -5725,7 +5691,7 @@
           }
         },
         {
-          "operation": "commentThreads.retrieve",
+          "operation": "threads.retrieve",
           "args": {
             "threadId": {
               "$ref": "threads.items.1.id"
@@ -5734,15 +5700,15 @@
           "expect": {
             "httpStatus": 200,
             "result": {
-              "commentCount": 1
+              "postCount": 1
             }
           }
         },
         {
-          "operation": "comments.retrieve",
+          "operation": "posts.retrieve",
           "args": {
-            "commentId": {
-              "$ref": "comments.items.2.id"
+            "postId": {
+              "$ref": "posts.items.2.id"
             }
           },
           "expect": {
@@ -5753,10 +5719,10 @@
           }
         },
         {
-          "operation": "comments.update",
+          "operation": "posts.update",
           "args": {
-            "commentId": {
-              "$ref": "comments.items.1.id"
+            "postId": {
+              "$ref": "posts.items.1.id"
             },
             "status": "published",
             "featured": true
@@ -5778,23 +5744,20 @@
             "httpStatus": 200,
             "result": {
               "items.length": 3,
-              "items.0.authorId": {
-                "$ref": "comments.items.1.author.id"
-              },
-              "items.0.profile.name": "Sam",
+              "items.0.authorId": "u-7",
+              "items.0.status": "active",
+              "items.0.strikes": 0,
+              "items.0.firstSeenAt": 1765000000000,
+              "items.0.profile.name": "Priya",
+              "items.0.profile.email": "priya@example.com",
+              "items.0.profile.avatar": null,
+              "items.0.profile.replyEmails": true,
+              "items.0.profile.createdAt": 1765000000000,
+              "items.0.profile.publishedPosts": 1,
               "items.1.authorId": {
-                "$ref": "comments.items.2.author.id"
+                "$ref": "posts.items.1.author.authorId"
               },
-              "items.1.status": "active",
-              "items.1.strikes": 0,
-              "items.1.firstSeenAt": 1765000000000,
-              "items.1.profile.name": "Priya",
-              "items.1.profile.email": "priya@example.com",
-              "items.1.profile.externalId": "u-7",
-              "items.1.profile.avatar": null,
-              "items.1.profile.replyEmails": true,
-              "items.1.profile.createdAt": 1765000000000,
-              "items.1.profile.publishedComments": 1,
+              "items.1.profile.name": "Sam",
               "items.2.profile.name": "Reader"
             }
           }
@@ -5802,40 +5765,35 @@
         {
           "operation": "authors.export",
           "args": {
-            "authorId": {
-              "$ref": "authors.items.1.authorId"
-            }
+            "authorId": "u-7"
           },
           "expect": {
             "httpStatus": 200,
             "result": {
-              "author.authorId": {
-                "$ref": "authors.items.1.authorId"
-              },
+              "author.authorId": "u-7",
               "author.profile.name": "Priya",
-              "comments.length": 2,
-              "comments.0.id": {
-                "$ref": "comments.items.2.id"
+              "posts.length": 2,
+              "posts.0.id": {
+                "$ref": "posts.items.2.id"
               },
-              "comments.0.threadKey": "article-1842",
-              "comments.0.threadUrl": "https://dailybugle.example/1842",
-              "comments.0.body": "Great piece.",
-              "comments.1.threadKey": "article-9",
-              "comments.1.status": "removed",
+              "posts.0.threadKey": "article-1842",
+              "posts.0.threadUrl": "https://dailybugle.example/1842",
+              "posts.0.body": "Great piece.",
+              "posts.1.threadKey": "article-9",
+              "posts.1.status": "removed",
               "likes": []
             }
           }
         },
         {
-          "operation": "authors.list",
+          "operation": "authors.retrieve",
           "args": {
-            "externalId": "u-7"
+            "authorId": "u-7"
           },
           "expect": {
             "httpStatus": 200,
             "result": {
-              "items.length": 1,
-              "items.0.profile.name": "Priya"
+              "profile.name": "Priya"
             }
           }
         },
@@ -5855,7 +5813,6 @@
         {
           "operation": "authors.list",
           "args": {
-            "externalId": "u-7",
             "email": "sam@example.com"
           },
           "expect": {
@@ -5868,9 +5825,7 @@
         {
           "operation": "authors.updateProfile",
           "args": {
-            "authorId": {
-              "$ref": "authors.items.1.authorId"
-            },
+            "authorId": "u-7",
             "replyEmails": false
           },
           "expect": {
@@ -5884,9 +5839,7 @@
         {
           "operation": "authors.deleteAvatar",
           "args": {
-            "authorId": {
-              "$ref": "authors.items.1.authorId"
-            }
+            "authorId": "u-7"
           },
           "expect": {
             "httpStatus": 200,
@@ -5899,9 +5852,7 @@
         {
           "operation": "authors.endSessions",
           "args": {
-            "authorId": {
-              "$ref": "authors.items.1.authorId"
-            }
+            "authorId": "u-7"
           },
           "expect": {
             "httpStatus": 200
@@ -5910,9 +5861,7 @@
         {
           "operation": "authors.retrieve",
           "args": {
-            "authorId": {
-              "$ref": "authors.items.1.authorId"
-            }
+            "authorId": "u-7"
           },
           "expect": {
             "httpStatus": 200,
@@ -5923,7 +5872,7 @@
           }
         },
         {
-          "operation": "commentThreads.update",
+          "operation": "threads.update",
           "args": {
             "threadId": {
               "$ref": "threads.items.1.id"
@@ -5938,13 +5887,13 @@
               "status": "closed",
               "premoderation": "all",
               "title": "Council votes",
-              "commentCount": 2,
+              "postCount": 2,
               "revision": 2
             }
           }
         },
         {
-          "operation": "commentThreads.list",
+          "operation": "threads.list",
           "args": {
             "status": "closed"
           },
@@ -5961,9 +5910,7 @@
         {
           "operation": "authors.delete",
           "args": {
-            "authorId": {
-              "$ref": "authors.items.1.authorId"
-            }
+            "authorId": "u-7"
           },
           "expect": {
             "httpStatus": 200
@@ -5972,9 +5919,7 @@
         {
           "operation": "authors.retrieve",
           "args": {
-            "authorId": {
-              "$ref": "authors.items.1.authorId"
-            }
+            "authorId": "u-7"
           },
           "expect": {
             "error": {
@@ -5985,10 +5930,10 @@
           }
         },
         {
-          "operation": "comments.retrieve",
+          "operation": "posts.retrieve",
           "args": {
-            "commentId": {
-              "$ref": "comments.items.2.id"
+            "postId": {
+              "$ref": "posts.items.2.id"
             }
           },
           "expect": {
@@ -6001,7 +5946,7 @@
           }
         },
         {
-          "operation": "commentThreads.retrieve",
+          "operation": "threads.retrieve",
           "args": {
             "threadId": {
               "$ref": "threads.items.1.id"
@@ -6010,7 +5955,7 @@
           "expect": {
             "httpStatus": 200,
             "result": {
-              "commentCount": 1
+              "postCount": 1
             }
           }
         },
@@ -6018,14 +5963,14 @@
           "operation": "authors.retrieve",
           "args": {
             "authorId": {
-              "$ref": "authors.items.0.authorId"
+              "$ref": "authors.items.1.authorId"
             }
           },
           "expect": {
             "httpStatus": 200,
             "result": {
               "profile.name": "Sam",
-              "profile.publishedComments": 1
+              "profile.publishedPosts": 1
             }
           }
         }
@@ -6114,7 +6059,7 @@
           "operation": "projects.updatePlatformSettings",
           "args": {
             "origins": [],
-            "comments": {
+            "discussions": {
               "premoderation": "sometimes"
             }
           },
@@ -6122,12 +6067,12 @@
             "error": {
               "code": "validation/invalid-request",
               "status": 400,
-              "message": "comments.premoderation: Invalid option: expected one of \"off\"|\"new-commenters\"|\"all\"",
+              "message": "discussions.premoderation: Invalid option: expected one of \"off\"|\"new-authors\"|\"all\"",
               "details": {
                 "issues": [
                   {
-                    "path": "comments.premoderation",
-                    "message": "Invalid option: expected one of \"off\"|\"new-commenters\"|\"all\"",
+                    "path": "discussions.premoderation",
+                    "message": "Invalid option: expected one of \"off\"|\"new-authors\"|\"all\"",
                     "code": "validation/invalid-value"
                   }
                 ]
@@ -6137,7 +6082,7 @@
           }
         },
         {
-          "operation": "commentThreads.list",
+          "operation": "threads.list",
           "args": {
             "status": "archived"
           },
@@ -6160,19 +6105,19 @@
           }
         },
         {
-          "operation": "projects.importComments",
+          "operation": "projects.importDiscussions",
           "args": {
-            "comments": []
+            "posts": []
           },
           "expect": {
             "error": {
               "code": "validation/invalid-request",
               "status": 400,
-              "message": "comments: Too small: expected array to have >=1 items",
+              "message": "posts: Too small: expected array to have >=1 items",
               "details": {
                 "issues": [
                   {
-                    "path": "comments",
+                    "path": "posts",
                     "message": "Too small: expected array to have >=1 items",
                     "code": "validation/too-small"
                   }
@@ -6183,9 +6128,9 @@
           }
         },
         {
-          "operation": "projects.importComments",
+          "operation": "projects.importDiscussions",
           "args": {
-            "comments": [
+            "posts": [
               {
                 "id": "x",
                 "thread": {
@@ -6204,11 +6149,11 @@
             "error": {
               "code": "validation/invalid-request",
               "status": 400,
-              "message": "comments.0.createdAt: Must be in milliseconds since the Unix epoch, from 1990 on",
+              "message": "posts.0.createdAt: Must be in milliseconds since the Unix epoch, from 1990 on",
               "details": {
                 "issues": [
                   {
-                    "path": "comments.0.createdAt",
+                    "path": "posts.0.createdAt",
                     "message": "Must be in milliseconds since the Unix epoch, from 1990 on",
                     "code": "validation/too-small"
                   }
@@ -6219,9 +6164,9 @@
           }
         },
         {
-          "operation": "projects.importComments",
+          "operation": "projects.importDiscussions",
           "args": {
-            "comments": [
+            "posts": [
               {
                 "id": "x",
                 "thread": {
@@ -6239,11 +6184,11 @@
             "error": {
               "code": "validation/invalid-request",
               "status": 400,
-              "message": "comments.0.author.id: Give the author's id, their email, or both",
+              "message": "posts.0.author.id: Give the author's id, their email, or both",
               "details": {
                 "issues": [
                   {
-                    "path": "comments.0.author.id",
+                    "path": "posts.0.author.id",
                     "message": "Give the author's id, their email, or both",
                     "code": "validation/invalid-value"
                   }
@@ -6254,9 +6199,9 @@
           }
         },
         {
-          "operation": "projects.importComments",
+          "operation": "projects.importDiscussions",
           "args": {
-            "comments": [
+            "posts": [
               {
                 "id": "guest",
                 "thread": {
@@ -6284,13 +6229,13 @@
       ]
     },
     {
-      "name": "an import with update corrects comments imported before but never brings one back",
+      "name": "an import with update corrects posts imported before but never brings one back",
       "mock": {},
       "steps": [
         {
-          "operation": "projects.importComments",
+          "operation": "projects.importDiscussions",
           "args": {
-            "comments": [
+            "posts": [
               {
                 "id": "a",
                 "thread": {
@@ -6341,10 +6286,10 @@
           }
         },
         {
-          "operation": "projects.importComments",
+          "operation": "projects.importDiscussions",
           "args": {
             "update": true,
-            "comments": [
+            "posts": [
               {
                 "id": "a",
                 "thread": {
@@ -6409,7 +6354,7 @@
           }
         },
         {
-          "operation": "comments.list",
+          "operation": "posts.list",
           "args": {},
           "expect": {
             "httpStatus": 200,
@@ -6428,21 +6373,21 @@
           }
         },
         {
-          "operation": "commentThreads.list",
+          "operation": "threads.list",
           "args": {},
           "expect": {
             "httpStatus": 200,
             "result": {
               "items.length": 1,
-              "items.0.commentCount": 1
+              "items.0.postCount": 1
             }
           }
         },
         {
-          "operation": "projects.importComments",
+          "operation": "projects.importDiscussions",
           "args": {
             "update": true,
-            "comments": [
+            "posts": [
               {
                 "id": "b",
                 "thread": {
@@ -6468,9 +6413,9 @@
           }
         },
         {
-          "operation": "projects.importComments",
+          "operation": "projects.importDiscussions",
           "args": {
-            "comments": [
+            "posts": [
               {
                 "id": "a",
                 "thread": {
@@ -6496,9 +6441,9 @@
           }
         },
         {
-          "operation": "projects.importComments",
+          "operation": "projects.importDiscussions",
           "args": {
-            "comments": [
+            "posts": [
               {
                 "id": "e",
                 "thread": {
@@ -6524,7 +6469,7 @@
           }
         },
         {
-          "operation": "comments.list",
+          "operation": "posts.list",
           "args": {
             "status": "deleted"
           },
@@ -21115,49 +21060,49 @@
           "operation": "mock.failNext",
           "args": {
             "failure": "transport-error",
-            "operation": "commentThreads.list"
+            "operation": "threads.list"
           }
         },
         {
           "operation": "mock.failNext",
           "args": {
             "failure": "transport-error",
-            "operation": "commentThreads.retrieve"
+            "operation": "threads.retrieve"
           }
         },
         {
           "operation": "mock.failNext",
           "args": {
             "failure": "transport-error",
-            "operation": "commentThreads.update"
+            "operation": "threads.update"
           }
         },
         {
           "operation": "mock.failNext",
           "args": {
             "failure": "transport-error",
-            "operation": "comments.list"
+            "operation": "posts.list"
           }
         },
         {
           "operation": "mock.failNext",
           "args": {
             "failure": "transport-error",
-            "operation": "comments.retrieve"
+            "operation": "posts.retrieve"
           }
         },
         {
           "operation": "mock.failNext",
           "args": {
             "failure": "transport-error",
-            "operation": "comments.update"
+            "operation": "posts.update"
           }
         },
         {
           "operation": "mock.failNext",
           "args": {
             "failure": "transport-error",
-            "operation": "projects.importComments"
+            "operation": "projects.importDiscussions"
           }
         },
         {

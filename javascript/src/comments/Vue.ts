@@ -3,15 +3,15 @@
 
 import { defineComponent, h, onBeforeUnmount, onMounted, type PropType, ref, watch } from "vue";
 import type {
-  Commenter,
-  CommentSort,
   CommentsApiError,
   CommentsFetch,
-  WidgetComment,
+  DiscussionSort,
+  WidgetAuthor,
+  WidgetPost,
 } from "../ui/comments/Api";
 import type { CommentsMessages } from "../ui/comments/Messages";
 import {
-  type CommenterTokenSource,
+  type AuthorTokenSource,
   type CommentsWidget,
   type CommentsWidgetOptions,
   createCommentsWidget,
@@ -39,8 +39,8 @@ export const CalmLensComments = defineComponent({
     url: optional(String),
     title: optional(String),
     token: optional(String),
-    getToken: optional(Function as PropType<CommenterTokenSource>),
-    sort: optional(String as PropType<CommentSort>),
+    getToken: optional(Function as PropType<AuthorTokenSource>),
+    sort: optional(String as PropType<DiscussionSort>),
     baseUrl: optional(String),
     cdnBaseUrl: optional(String),
     icons: optional(Object as PropType<WidgetIcons>),
@@ -53,8 +53,8 @@ export const CalmLensComments = defineComponent({
     ),
   },
   emits: {
-    "comment-posted": (_comment: WidgetComment) => true,
-    "session-change": (_commenter: Commenter | null) => true,
+    "comment-posted": (_comment: WidgetPost) => true,
+    "session-change": (_author: WidgetAuthor | null) => true,
     "count-change": (_count: number) => true,
     "load-error": (_error: CommentsApiError) => true,
     "sign-in-request": () => true,
@@ -73,7 +73,7 @@ export const CalmLensComments = defineComponent({
     const options = (): CommentsWidgetOptions => ({
       ...props,
       onCommentPosted: (comment) => emit("comment-posted", comment),
-      onSessionChange: (commenter) => emit("session-change", commenter),
+      onSessionChange: (author) => emit("session-change", author),
       onCountChange: (count) => emit("count-change", count),
       onLoadError: (error) => emit("load-error", error),
       onSignInRequest: () => emit("sign-in-request"),

@@ -21,10 +21,10 @@ final class ApiTest extends TestCase
 
     public function testAsksForCountsFromTheSiteOriginWithoutTheApiKey(): void
     {
-        $counts = $this->api(200, '{"counts":{"7":3,"a b":1}}')->commentCounts('proj_x', ['7', 'a b'], 'https://blog.example');
+        $counts = $this->api(200, '{"counts":{"7":3,"a b":1}}')->postCounts('proj_x', ['7', 'a b'], 'https://blog.example');
 
         self::assertSame(['7' => 3, 'a b' => 1], $counts);
-        self::assertSame('https://api.example/v1/comment-projects/proj_x/comment-counts?thread=7&thread=a%20b', $this->sent[0]['url']);
+        self::assertSame('https://api.example/v1/discussions/proj_x/post-counts?thread=7&thread=a%20b', $this->sent[0]['url']);
         self::assertSame('https://blog.example', $this->sent[0]['headers']['Origin']);
         self::assertArrayNotHasKey('X-Api-Key', $this->sent[0]['headers']);
         // Pages wait on it as they render, so it gives up quickly.
@@ -33,19 +33,19 @@ final class ApiTest extends TestCase
 
     public function testImportsWithTheApiKey(): void
     {
-        $result = $this->api(200, '{"imported":1,"skipped":0,"failed":[]}')->importComments('proj_x', [['id' => '1']], true);
+        $result = $this->api(200, '{"imported":1,"skipped":0,"failed":[]}')->importDiscussions('proj_x', [['id' => '1']], true);
 
         self::assertSame(1, $result['imported']);
-        self::assertSame(['POST', 'https://api.example/v1/projects/proj_x/comment-imports'], [$this->sent[0]['method'], $this->sent[0]['url']]);
+        self::assertSame(['POST', 'https://api.example/v1/projects/proj_x/discussion-imports'], [$this->sent[0]['method'], $this->sent[0]['url']]);
         self::assertSame('clsk_live_secret', $this->sent[0]['headers']['X-Api-Key']);
-        self::assertSame(['comments' => [['id' => '1']], 'classify' => true], json_decode($this->sent[0]['body'], true));
+        self::assertSame(['posts' => [['id' => '1']], 'classify' => true], json_decode($this->sent[0]['body'], true));
     }
 
     public function testSendsUpdateAndGivesImportsLongerToAnswer(): void
     {
-        $this->api(200, '{"imported":0,"updated":1,"skipped":0,"failed":[]}')->importComments('proj_x', [['id' => '1']], false, true);
+        $this->api(200, '{"imported":0,"updated":1,"skipped":0,"failed":[]}')->importDiscussions('proj_x', [['id' => '1']], false, true);
 
-        self::assertSame(['comments' => [['id' => '1']], 'update' => true], json_decode($this->sent[0]['body'], true));
+        self::assertSame(['posts' => [['id' => '1']], 'update' => true], json_decode($this->sent[0]['body'], true));
         self::assertSame(Api::IMPORT_TIMEOUT, $this->sent[0]['timeout']);
     }
 

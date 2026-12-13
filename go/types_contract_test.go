@@ -57,10 +57,10 @@ var sharedEnums = map[string][]string{
 	"PersonDetectionResult.Status": {"partial"},
 	// A regional decision only ever restricts.
 	"RegionalDecision.Status": {"allowed"},
-	// A moderator only removes or restores a comment, and an import brings in published, removed
-	// or deleted comments.
-	"UpdateCommentOptions.Status": {"limited", "pending", "deleted"},
-	"CommentImportLine.Status":    {"limited", "pending"},
+	// A moderator only removes or restores a post, and an import brings in published, removed
+	// or deleted posts.
+	"UpdatePostOptions.Status":    {"limited", "pending", "deleted"},
+	"DiscussionImportLine.Status": {"limited", "pending"},
 	// An upload only names its type to create a bundle; CalmLens types any other from its content.
 	"SubmitAssetOptions.Type": {"image", "video", "audio", "plaintext-document", "multimedia-document", "website", "file"},
 }

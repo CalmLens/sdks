@@ -14,14 +14,14 @@ import java.util.Map;
 
 /**
  * A project's comments, as an app reads and writes them for its signed-in reader. Apps sign readers
- * in with a commenter token their server signs ({@code commenterTokens.sign}): the project needs
+ * in with an author token their server signs ({@code authorTokens.sign}): the project needs
  * native apps turned on and token sign-in on. It never holds an API key. Every method blocks, so
  * call it off the main thread, and throws {@link CalmLensException} on failure, with the API's
- * code, such as {@code comment-thread/closed}.
+ * code, such as {@code thread/closed}.
  *
  * <pre>{@code
  * CalmLensCommentsClient comments = CalmLensCommentsClient.builder("proj_…").build();
- * comments.signIn(myServer.fetchCommenterToken());
+ * comments.signIn(myServer.fetchAuthorToken());
  * CommentPage page = comments.list("article-1842", null, null);
  * comments.post("article-1842", null, "Great piece!");
  * }</pre>
@@ -44,7 +44,7 @@ public final class CalmLensCommentsClient {
     this.namespace = b.namespace;
     this.connection = new AppConnection(b.baseUrl, b.transport, b.timeout, b.maxRetries, b.sleeper);
     // The widget paths start with the API's /v1, which the base URL already has.
-    this.base = "/comment-projects/" + CdnUrls.encodeComponent(projectId);
+    this.base = "/discussions/" + CdnUrls.encodeComponent(projectId);
     this.humanCheck = b.humanCheck;
     this.session = b.session;
   }
@@ -95,15 +95,15 @@ public final class CalmLensCommentsClient {
   }
 
   /**
-   * Signs a reader in with a commenter token your server signed for its signed-in user.
+   * Signs a reader in with an author token your server signed for its signed-in user.
    *
-   * @param commenterToken the token ({@code clct_…})
+   * @param authorToken the token ({@code clat_…})
    * @return the session; {@link #session()} now holds it
    */
-  public CommenterSession signIn(String commenterToken) {
+  public AuthorSession signIn(String authorToken) {
     JsonObject body = new JsonObject();
-    body.addProperty("token", requireText(commenterToken, "commenterToken"));
-    CommenterSession signedIn = CommenterSession.from(connection.json("POST", base + "/sessions/sso", body, Map.of(), false));
+    body.addProperty("token", requireText(authorToken, "authorToken"));
+    AuthorSession signedIn = AuthorSession.from(connection.json("POST", base + "/sessions/sso", body, Map.of(), false));
     setSession(signedIn.session());
     return signedIn;
   }
@@ -153,7 +153,7 @@ public final class CalmLensCommentsClient {
     if (sort != null) params.add(new String[] {"sort", sort});
     if (cursor != null) params.add(new String[] {"cursor", cursor});
     if (parentId != null) params.add(new String[] {"parentId", parentId});
-    return CommentPage.from(connection.json("GET", base + "/comments" + query(params), null, sessionHeaders(), true));
+    return CommentPage.from(connection.json("GET", base + "/posts" + query(params), null, sessionHeaders(), true));
   }
 
   /** The first page of a thread, in the project's order. @param thread the thread's key @return the page */
@@ -187,7 +187,7 @@ public final class CalmLensCommentsClient {
           || !(file.contentType().startsWith("image/") || file.contentType().startsWith("video/")))) {
         throw new IllegalArgumentException("Invalid comment attachments");
       }
-      JsonObject started = connection.json("POST", base + "/comment-attachments", null, sessionHeaders(), false);
+      JsonObject started = connection.json("POST", base + "/post-attachments", null, sessionHeaders(), false);
       var tokens = started.getAsJsonArray("tokens");
       String uploader = started.get("uploaderId").getAsString();
       if (tokens.size() < attachments.size()) throw new IllegalArgumentException("Incomplete attachment session");
@@ -198,14 +198,14 @@ public final class CalmLensCommentsClient {
       payload.addProperty("bundleId", started.get("bundleId").getAsString());
     }
     try {
-      return Comment.from(connection.json("POST", base + "/comments", payload, postHeaders(), false));
+      return Comment.from(connection.json("POST", base + "/posts", payload, postHeaders(), false));
     } catch (CalmLensException refusal) {
       if (humanCheck == null || !CalmLensAppClient.HUMAN_CHECK_REQUIRED.equals(refusal.getCode())) throw refusal;
       HumanCheck.Required required = new HumanCheck.Required(
           String.valueOf(refusal.getDetails().getOrDefault("mode", "invisible")),
-          String.valueOf(refusal.getDetails().getOrDefault("action", "comment-post")));
+          String.valueOf(refusal.getDetails().getOrDefault("action", "discussion-post")));
       humanPass = CalmLensAppClient.exchange(humanCheck, required, refusal, base + "/human-check", sessionHeaders(), connection);
-      return Comment.from(connection.json("POST", base + "/comments", payload, postHeaders(), false));
+      return Comment.from(connection.json("POST", base + "/posts", payload, postHeaders(), false));
     }
   }
 
@@ -216,35 +216,35 @@ public final class CalmLensCommentsClient {
     return headers;
   }
 
-  private String commentPath(String commentId) { return base + "/comments/" + CdnUrls.id(commentId); }
+  private String postPath(String postId) { return base + "/posts/" + CdnUrls.id(postId); }
 
-  /** Edits the reader's own comment. @param commentId the comment @param body the new text @return the comment */
-  public Comment edit(String commentId, String body) {
+  /** Edits the reader's own post. @param postId the post @param body the new text @return the post */
+  public Comment edit(String postId, String body) {
     JsonObject payload = new JsonObject();
     payload.addProperty("body", requireText(body, "body"));
-    return Comment.from(connection.json("PATCH", commentPath(commentId), payload, sessionHeaders(), false));
+    return Comment.from(connection.json("PATCH", postPath(postId), payload, sessionHeaders(), false));
   }
 
-  /** Deletes the reader's own comment. @param commentId the comment */
-  public void delete(String commentId) { connection.json("DELETE", commentPath(commentId), null, sessionHeaders(), true); }
+  /** Deletes the reader's own post. @param postId the post */
+  public void delete(String postId) { connection.json("DELETE", postPath(postId), null, sessionHeaders(), true); }
 
   /**
-   * Likes or unlikes a comment.
+   * Likes or unlikes a post.
    *
-   * @param commentId the comment
+   * @param postId the post
    * @param liked whether the reader likes it
-   * @return the comment's likes now
+   * @return the post's likes now
    */
-  public long setLiked(String commentId, boolean liked) {
-    JsonObject data = connection.json(liked ? "PUT" : "DELETE", commentPath(commentId) + "/like", null, sessionHeaders(), true);
+  public long setLiked(String postId, boolean liked) {
+    JsonObject data = connection.json(liked ? "PUT" : "DELETE", postPath(postId) + "/like", null, sessionHeaders(), true);
     return JsonValues.number(data, "likes", 0);
   }
 
-  /** Asks a moderator to look at a comment. @param commentId the comment @param reason why, or null */
-  public void report(String commentId, String reason) {
+  /** Asks a moderator to look at a post. @param postId the post @param reason why, or null */
+  public void report(String postId, String reason) {
     JsonObject payload = new JsonObject();
     if (reason != null && !reason.trim().isEmpty()) payload.addProperty("reason", reason);
-    connection.json("POST", commentPath(commentId) + "/reports", payload, sessionHeaders(), false);
+    connection.json("POST", postPath(postId) + "/reports", payload, sessionHeaders(), false);
   }
 
   /**
@@ -261,14 +261,14 @@ public final class CalmLensCommentsClient {
       List<String[]> params = new ArrayList<>();
       if (namespace != null) params.add(new String[] {"namespace", namespace});
       for (String key : keys.subList(start, Math.min(keys.size(), start + COUNTS_MAX_THREADS))) params.add(new String[] {"thread", key});
-      JsonObject result = JsonValues.object(connection.json("GET", base + "/comment-counts" + query(params), null, Map.of(), true), "counts");
+      JsonObject result = JsonValues.object(connection.json("GET", base + "/post-counts" + query(params), null, Map.of(), true), "counts");
       if (result != null) for (String key : result.keySet()) counts.put(key, result.get(key).getAsLong());
     }
     return counts;
   }
 
   /** @return the signed-in reader */
-  public Commenter me() { return Commenter.from(connection.json("GET", base + "/me", null, sessionHeaders(), true)); }
+  public DiscussionAuthor me() { return DiscussionAuthor.from(connection.json("GET", base + "/me", null, sessionHeaders(), true)); }
 
   /** Erases the signed-in reader: their comments become deleted placeholders, and they are signed out. */
   public void deleteMe() {

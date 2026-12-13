@@ -71,9 +71,8 @@ final class MockState: @unchecked Sendable {
   let hashListEntries = J.object()
   let platformSettings = J.object()
   let domains = J.object()
-  let commentThreads = J.object()
-  let comments = J.object()
-  let commenters = J.object()
+  let threads = J.object()
+  let posts = J.object()
 }
 
 /// Compiled regular expressions, by pattern.
@@ -188,21 +187,21 @@ final class FakeAPI: @unchecked Sendable {
   static let threadTitleMaxLength = 300
   static let threadKeyMaxLength = 256
   static let importIdMaxLength = 256
-  static let commenterNameMaxLength = 64
-  static let commentBodyMaxLength = 5_000
-  static let commentImportMaxLines = 1_000
-  static let commentImportEarliestCreatedAt = 631_152_000_000
-  static let commentImportClockSkewMs = 24 * 60 * 60 * 1000
-  static let commentStatuses = ["published", "limited", "pending", "removed", "deleted"]
-  static let commentPremoderations = ["off", "new-commenters", "all"]
+  static let authorNameMaxLength = 64
+  static let postBodyMaxLength = 5_000
+  static let discussionImportMaxLines = 1_000
+  static let discussionImportEarliestCreatedAt = 631_152_000_000
+  static let discussionImportClockSkewMs = 24 * 60 * 60 * 1000
+  static let postStatuses = ["published", "limited", "pending", "removed", "deleted"]
+  static let discussionPremoderations = ["off", "new-authors", "all"]
   static let humanCheckModes = ["off", "invisible", "always"]
-  static let commentSorts = ["newest", "oldest", "top"]
-  static let commentSettingBooleans = ["enabled", "reactions", "replyEmails", "avatarUploads", "attachments", "branding"]
+  static let discussionSorts = ["newest", "oldest", "top"]
+  static let discussionSettingBooleans = ["enabled", "reactions", "replyEmails", "avatarUploads", "attachments", "branding"]
   static let siteThemeColors = ["primary", "surface"]
-  /// A new project's comments settings (DEFAULT_COMMENT_SETTINGS).
-  static var defaultCommentSettings: J {
+  /// A new project's discussions settings (DEFAULT_DISCUSSION_SETTINGS).
+  static var defaultDiscussionSettings: J {
     [
-      "enabled": true, "signIn": ["sso": true, "email": true], "premoderation": "off", "newCommenterComments": 3, "sort": "newest",
+      "enabled": true, "signIn": ["sso": true, "email": true], "premoderation": "off", "newAuthorPosts": 3, "sort": "newest",
       "reactions": true, "replyEmails": true, "avatarUploads": true, "attachments": false,
       "closeAfterDays": .null, "branding": true,
     ]
@@ -1102,8 +1101,8 @@ final class FakeAPI: @unchecked Sendable {
     case "hash-lists": return reply(try hashList(method, parts, query, json))
     case "hash-list-entries": return reply(try removeHashListEntry(method, parts))
     case "domains": return reply(try domain(method, parts, json))
-    case "comment-threads": return reply(try commentThread(method, parts, json))
-    case "comments": return reply(try comment(method, parts, json))
+    case "threads": return reply(try thread(method, parts, json))
+    case "posts": return reply(try post(method, parts, json))
     case "policies": return reply(try policies(method, parts, query, json))
     case "lenses": return reply(try lens(method, parts, json))
     case "uploaders": return reply(try uploader(method, parts))
@@ -1132,9 +1131,9 @@ final class FakeAPI: @unchecked Sendable {
     if get && route(rest, ["platform-settings"]) { return reply(platformSettings().copy()) }
     if method == "PATCH" && route(rest, ["platform-settings"]) { return reply(try updatePlatformSettings(json)) }
     if method == "POST" && route(rest, ["picker-tokens"]) { return reply(try createPickerToken(json)) }
-    if method == "POST" && route(rest, ["comment-imports"]) { return reply(try importComments(projectId, json)) }
-    if get && route(rest, ["comment-threads"]) { return reply(try listCommentThreads(projectId, query)) }
-    if get && route(rest, ["comments"]) { return reply(try listComments(projectId, query)) }
+    if method == "POST" && route(rest, ["discussion-imports"]) { return reply(try importDiscussions(projectId, json)) }
+    if get && route(rest, ["threads"]) { return reply(try listThreads(projectId, query)) }
+    if get && route(rest, ["posts"]) { return reply(try listPosts(projectId, query)) }
     if get && route(rest, ["hash-lists"]) { return reply(try page(projectHashLists(), query, J([projectId]).jsonText)) }
     if method == "POST" && route(rest, ["hash-lists"]) { return reply(try createHashList(json)) }
     if get && route(rest, ["policy"]) { return reply(showPolicy(try findPolicy(ensurePolicies()))) }

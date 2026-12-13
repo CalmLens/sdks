@@ -95,7 +95,7 @@ export function CommentsPage() {
         body: string;
         status: string;
         featured: boolean;
-        commenter?: { name: string };
+        author?: { name: string };
       }[];
     }>("/api/comments"),
   );
@@ -115,11 +115,11 @@ export function CommentsPage() {
           <>
             <code>&lt;CalmLensComments&gt;</code> (the React wrapper of{" "}
             <code>&lt;calmlens-comments&gt;</code>) keyed by a thread ID. Signed in to the app, the
-            server signs a commenter token (<code>commenterTokens.sign</code>) and the widget signs
-            in as that reader; signed out, readers confirm an email code. Readers react, reply and
-            report, every comment is moderated before it appears, and new comments arrive live in
-            every open tab. Counts come from <code>getCommentCounts</code>; posting passes the
-            project's human check.
+            server signs an author token (<code>authorTokens.sign</code>) and the widget signs in as
+            that reader; signed out, readers confirm an email code. Readers react, reply and report,
+            every comment is moderated before it appears, and new comments arrive live in every open
+            tab. Counts come from <code>getCommentCounts</code>; posting passes the project's human
+            check.
           </>
         }
       >
@@ -160,7 +160,7 @@ export function CommentsPage() {
           live
           getToken={async () =>
             session.reader
-              ? (await post<{ token: string | null }>("/api/commenter-token")).token
+              ? (await post<{ token: string | null }>("/api/author-token")).token
               : null
           }
           onCountChange={(count) => setCounts((value) => ({ ...value, [thread.id]: count }))}
@@ -191,8 +191,8 @@ export function CommentsPage() {
         title="Moderating comments from the server"
         note={
           <>
-            <code>comments.list</code> reads the project's comments with their status, and{" "}
-            <code>comments.update</code> removes, restores or features one.
+            <code>posts.list</code> reads the project's discussion posts with their status, and{" "}
+            <code>posts.update</code> removes, restores or features one.
           </>
         }
       >
@@ -202,7 +202,7 @@ export function CommentsPage() {
           {comments.value?.items.map((comment) => (
             <li key={comment.id}>
               <span>
-                <strong>{comment.commenter?.name ?? "Someone"}</strong>: {comment.body}
+                <strong>{comment.author?.name ?? "Someone"}</strong>: {comment.body}
               </span>
               <Status value={comment.status} />
               {comment.status === "removed" ? (
@@ -275,11 +275,11 @@ export function AuthorsPage() {
       title="Authors: status, strikes and bans"
       note={
         <>
-          Every commenter (and every upload's <code>authorId</code>) is an author. Blocked content
-          adds strikes; <code>authors.update</code> watches, suspends (until a time) or bans an
-          author, whose new posts are then held or refused, and <code>authors.listSignals</code>{" "}
-          shows the bot and spam signals recorded for them. <code>authors.list</code> lists those
-          active on this project.
+          Every participant in discussions (and every upload's <code>authorId</code>) is an author.
+          Blocked content adds strikes; <code>authors.update</code> watches, suspends (until a time)
+          or bans an author, whose new posts are then held or refused, and{" "}
+          <code>authors.listSignals</code> shows the bot and spam signals recorded for them.{" "}
+          <code>authors.list</code> lists those active on this project.
         </>
       }
     >
@@ -339,7 +339,7 @@ export function AvatarsPage() {
           signs a token for the signed-in user with an external ID of theirs, and the picture is
           shown through the <code>@{config.lenses.avatar}</code> lens (a 256×256 face-centred crop).
           In Comments, readers can also upload a picture of their own from the account menu, because
-          the project allows commenter pictures.
+          the project allows author pictures.
         </>
       }
     >
@@ -410,24 +410,24 @@ export function PrivacyPage() {
         <p className="muted">Post a comment on the Comments page first.</p>
       ) : null}
       <ul className="list">
-        {readers.value?.items.map((commenter) => (
-          <li key={commenter.id}>
-            <span>{commenter.name}</span>
-            <code>{commenter.id}</code>
+        {readers.value?.items.map((author) => (
+          <li key={author.id}>
+            <span>{author.name}</span>
+            <code>{author.id}</code>
             <Action
               label="Export"
               onRun={async () =>
                 setExported({
-                  id: commenter.id,
-                  data: await call(`/api/authors/${encodeURIComponent(commenter.id)}/export`),
+                  id: author.id,
+                  data: await call(`/api/authors/${encodeURIComponent(author.id)}/export`),
                 })
               }
             />
-            {commenter.hasAvatar ? (
+            {author.hasAvatar ? (
               <Action
                 label="Delete picture"
                 onRun={async () => {
-                  await call(`/api/authors/${encodeURIComponent(commenter.id)}/avatar`, {
+                  await call(`/api/authors/${encodeURIComponent(author.id)}/avatar`, {
                     method: "DELETE",
                   });
                   readers.reload();
@@ -438,8 +438,8 @@ export function PrivacyPage() {
               label="Delete reader"
               kind="danger"
               onRun={async () => {
-                if (!window.confirm(`Delete ${commenter.name} and their comments?`)) return;
-                await call(`/api/authors/${encodeURIComponent(commenter.id)}`, {
+                if (!window.confirm(`Delete ${author.name} and their comments?`)) return;
+                await call(`/api/authors/${encodeURIComponent(author.id)}`, {
                   method: "DELETE",
                 });
                 readers.reload();

@@ -2224,33 +2224,38 @@ func TestMockImportsAGuestByEmailAndRefusesAnAuthorWithNeither(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	line := calmlens.CommentImportLine{
-		ID: "c1", Thread: calmlens.CommentImportThread{Key: "post-1"}, Body: "Hello", CreatedAt: 1_700_000_000_000,
-		Author: calmlens.CommentImportAuthor{Name: "Guest", Email: calmlens.Set("Guest@Example.com")},
+	line := calmlens.DiscussionImportLine{
+		ID: "c1", Thread: calmlens.DiscussionImportThread{Key: "post-1"}, Body: "Hello", CreatedAt: 1_700_000_000_000,
+		Author: calmlens.DiscussionImportAuthor{Name: "Guest", Email: calmlens.Set("Guest@Example.com")},
 	}
-	result, err := c.Projects.ImportComments(ctx, calmlens.ImportCommentsOptions{Comments: []calmlens.CommentImportLine{line}})
+	result, err := c.Projects.ImportDiscussions(ctx, calmlens.ImportDiscussionsOptions{Posts: []calmlens.DiscussionImportLine{line}})
 	if err != nil || result.Imported != 1 {
 		t.Fatalf("import %+v %v", result, err)
 	}
 	digest := sha256.Sum256([]byte("guest@example.com"))
 	var subjects []any
-	for _, commenter := range c.DatabaseStorage.Commenters {
-		subjects = append(subjects, commenter["subject"])
+	for _, author := range c.DatabaseStorage.Authors {
+		if author["subject"] != nil {
+			subjects = append(subjects, author["subject"])
+		}
+		if !strings.HasPrefix(author["authorId"].(string), "athr_") {
+			t.Fatalf("expected guest authorId with athr_ prefix, got %v", author["authorId"])
+		}
 	}
 	if want := []any{"email:" + hex.EncodeToString(digest[:])}; !reflect.DeepEqual(subjects, want) {
-		t.Fatalf("commenter subjects %v, want %v", subjects, want)
+		t.Fatalf("author subjects %v, want %v", subjects, want)
 	}
 
-	line.ID, line.Author = "c2", calmlens.CommentImportAuthor{Name: "Nobody"}
-	_, err = c.Projects.ImportComments(ctx, calmlens.ImportCommentsOptions{Comments: []calmlens.CommentImportLine{line}})
+	line.ID, line.Author = "c2", calmlens.DiscussionImportAuthor{Name: "Nobody"}
+	_, err = c.Projects.ImportDiscussions(ctx, calmlens.ImportDiscussionsOptions{Posts: []calmlens.DiscussionImportLine{line}})
 	var apiErr *calmlens.Error
 	if !errors.As(err, &apiErr) || apiErr.Code != calmlens.CodeValidationInvalidRequest ||
-		!reflect.DeepEqual(withoutIssueMessages(apiErr.Details), issue("validation/invalid-value", "comments.0.author.id")) {
+		!reflect.DeepEqual(withoutIssueMessages(apiErr.Details), issue("validation/invalid-value", "posts.0.author.id")) {
 		t.Fatalf("an author with neither id nor email: %v", err)
 	}
 }
 
-func TestMockCommentAttachmentsSettingAndImportValidation(t *testing.T) {
+func TestMockDiscussionAttachmentsSettingAndImportValidation(t *testing.T) {
 	c, err := NewServerClient(Options{})
 	if err != nil {
 		t.Fatal(err)
@@ -2261,49 +2266,49 @@ func TestMockCommentAttachmentsSettingAndImportValidation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if project.Comments.Attachments || project.AttachmentUploaderID != nil {
-		t.Fatalf("default project attachments = %v uploader = %v, want false / nil", project.Comments.Attachments, project.AttachmentUploaderID)
+	if project.Discussions.Attachments || project.AttachmentUploaderID != nil {
+		t.Fatalf("default project attachments = %v uploader = %v, want false / nil", project.Discussions.Attachments, project.AttachmentUploaderID)
 	}
 
 	updated, err := c.Projects.UpdatePlatformSettings(ctx, calmlens.UpdatePlatformSettingsOptions{
-		Comments: &calmlens.CommentSettingsUpdate{Attachments: calmlens.Ptr(true)},
+		Discussions: &calmlens.DiscussionSettingsUpdate{Attachments: calmlens.Ptr(true)},
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !updated.Comments.Attachments || updated.AttachmentUploaderID != nil {
-		t.Fatalf("updated project attachments = %v uploader = %v, want true / nil", updated.Comments.Attachments, updated.AttachmentUploaderID)
+	if !updated.Discussions.Attachments || updated.AttachmentUploaderID != nil {
+		t.Fatalf("updated project attachments = %v uploader = %v, want true / nil", updated.Discussions.Attachments, updated.AttachmentUploaderID)
 	}
 
-	line := calmlens.CommentImportLine{
+	line := calmlens.DiscussionImportLine{
 		ID:        "c1",
-		Thread:    calmlens.CommentImportThread{Key: "post-1"},
-		Author:    calmlens.CommentImportAuthor{ID: "u-1", Name: "Ada"},
+		Thread:    calmlens.DiscussionImportThread{Key: "post-1"},
+		Author:    calmlens.DiscussionImportAuthor{ID: "u-1", Name: "Ada"},
 		Body:      "Look at these",
 		CreatedAt: 1_700_000_000_000,
-		Attachments: []calmlens.CommentImportAttachment{
+		Attachments: []calmlens.DiscussionImportAttachment{
 			{URL: "https://example.com/1.png"},
 			{URL: "http://example.com/2.mp4"},
 			{URL: "https://example.com/3.jpg"},
 			{URL: "https://example.com/4.webp"},
 		},
 	}
-	result, err := c.Projects.ImportComments(ctx, calmlens.ImportCommentsOptions{Comments: []calmlens.CommentImportLine{line}})
+	result, err := c.Projects.ImportDiscussions(ctx, calmlens.ImportDiscussionsOptions{Posts: []calmlens.DiscussionImportLine{line}})
 	if err != nil || result.Imported != 1 {
 		t.Fatalf("import with 4 attachments: %+v %v", result, err)
 	}
 
-	comments, err := c.Comments.List(ctx, calmlens.ListCommentsOptions{})
-	if err != nil || len(comments.Items) != 1 || comments.Items[0].Attachments == nil || len(comments.Items[0].Attachments) != 0 {
-		t.Fatalf("listed comment attachments: %+v %v", comments, err)
+	posts, err := c.Posts.List(ctx, calmlens.ListPostsOptions{})
+	if err != nil || len(posts.Items) != 1 || posts.Items[0].Attachments == nil || len(posts.Items[0].Attachments) != 0 {
+		t.Fatalf("listed post attachments: %+v %v", posts, err)
 	}
-	retrieved, err := c.Comments.Retrieve(ctx, calmlens.CommentIDOptions{CommentID: comments.Items[0].ID})
+	retrieved, err := c.Posts.Retrieve(ctx, calmlens.PostIDOptions{PostID: posts.Items[0].ID})
 	if err != nil || retrieved.Attachments == nil || len(retrieved.Attachments) != 0 {
-		t.Fatalf("retrieved comment attachments: %+v %v", retrieved, err)
+		t.Fatalf("retrieved post attachments: %+v %v", retrieved, err)
 	}
-	exported, err := c.Authors.Export(ctx, calmlens.AuthorIDOptions{AuthorID: comments.Items[0].Author.ID})
-	if err != nil || len(exported.Comments) != 1 || exported.Comments[0].Attachments == nil || len(exported.Comments[0].Attachments) != 0 {
-		t.Fatalf("exported comment attachments: %+v %v", exported, err)
+	exported, err := c.Authors.Export(ctx, calmlens.AuthorIDOptions{AuthorID: posts.Items[0].Author.AuthorID})
+	if err != nil || len(exported.Posts) != 1 || exported.Posts[0].Attachments == nil || len(exported.Posts[0].Attachments) != 0 {
+		t.Fatalf("exported post attachments: %+v %v", exported, err)
 	}
 
 	expectValidation := func(name string, gotErr error, code, path string) {
@@ -2317,21 +2322,21 @@ func TestMockCommentAttachmentsSettingAndImportValidation(t *testing.T) {
 
 	tooMany := line
 	tooMany.ID = "c2"
-	tooMany.Attachments = append(slices.Clone(line.Attachments), calmlens.CommentImportAttachment{URL: "https://example.com/5.png"})
-	_, err = c.Projects.ImportComments(ctx, calmlens.ImportCommentsOptions{Comments: []calmlens.CommentImportLine{tooMany}})
-	expectValidation("too many attachments", err, "validation/too-big", "comments.0.attachments")
+	tooMany.Attachments = append(slices.Clone(line.Attachments), calmlens.DiscussionImportAttachment{URL: "https://example.com/5.png"})
+	_, err = c.Projects.ImportDiscussions(ctx, calmlens.ImportDiscussionsOptions{Posts: []calmlens.DiscussionImportLine{tooMany}})
+	expectValidation("too many attachments", err, "validation/too-big", "posts.0.attachments")
 
 	badScheme := line
 	badScheme.ID = "c3"
-	badScheme.Attachments = []calmlens.CommentImportAttachment{{URL: "ftp://example.com/1.png"}}
-	_, err = c.Projects.ImportComments(ctx, calmlens.ImportCommentsOptions{Comments: []calmlens.CommentImportLine{badScheme}})
-	expectValidation("non-http attachment url", err, "validation/invalid-format", "comments.0.attachments.0.url")
+	badScheme.Attachments = []calmlens.DiscussionImportAttachment{{URL: "ftp://example.com/1.png"}}
+	_, err = c.Projects.ImportDiscussions(ctx, calmlens.ImportDiscussionsOptions{Posts: []calmlens.DiscussionImportLine{badScheme}})
+	expectValidation("non-http attachment url", err, "validation/invalid-format", "posts.0.attachments.0.url")
 
 	_, err = c.Request(ctx, calmlens.RequestOptions{
 		Method: "POST",
-		Path:   "/projects/" + project.ProjectID + "/comment-imports",
+		Path:   "/projects/" + project.ProjectID + "/discussion-imports",
 		Body: map[string]any{
-			"comments": []any{map[string]any{
+			"posts": []any{map[string]any{
 				"id":          "c4",
 				"thread":      map[string]any{"key": "post-1"},
 				"author":      map[string]any{"id": "u-1", "name": "Ada"},
@@ -2341,13 +2346,13 @@ func TestMockCommentAttachmentsSettingAndImportValidation(t *testing.T) {
 			}},
 		},
 	})
-	expectValidation("missing attachment url", err, "validation/invalid-type", "comments.0.attachments.0.url")
+	expectValidation("missing attachment url", err, "validation/invalid-type", "posts.0.attachments.0.url")
 
 	_, err = c.Request(ctx, calmlens.RequestOptions{
 		Method: "POST",
-		Path:   "/projects/" + project.ProjectID + "/comment-imports",
+		Path:   "/projects/" + project.ProjectID + "/discussion-imports",
 		Body: map[string]any{
-			"comments": []any{map[string]any{
+			"posts": []any{map[string]any{
 				"id":          "c5",
 				"thread":      map[string]any{"key": "post-1"},
 				"author":      map[string]any{"id": "u-1", "name": "Ada"},
@@ -2357,5 +2362,5 @@ func TestMockCommentAttachmentsSettingAndImportValidation(t *testing.T) {
 			}},
 		},
 	})
-	expectValidation("null attachment url", err, "validation/invalid-type", "comments.0.attachments.0.url")
+	expectValidation("null attachment url", err, "validation/invalid-type", "posts.0.attachments.0.url")
 }

@@ -107,30 +107,30 @@ import Testing
   }
 
   static func comments(_ client: CalmLensCommentsClient, _ call: String, _ args: [String: JSONValue]) async throws -> JSONValue {
-    let reader = { (commenter: Commenter) async -> JSONValue in
-      ["commenterId": .string(commenter.id), "name": .string(commenter.name), "signedIn": .bool(await client.isSignedIn)]
+    let reader = { (author: DiscussionAuthor) async -> JSONValue in
+      ["authorId": .string(author.authorId), "name": .string(author.name), "signedIn": .bool(await client.isSignedIn)]
     }
     switch call {
-    case "signIn": return await reader(try await client.signIn(commenterToken: args.string("token")!).commenter)
+    case "signIn": return await reader(try await client.signIn(authorToken: args.string("token")!).author)
     case "list":
       let page = try await client.list(thread: args.string("thread")!, sort: args.string("sort"), cursor: args.string("cursor"),
         parentId: args.string("parentId"))
       var replies: [String: JSONValue] = [:]
-      for comment in page.comments where !comment.replies.isEmpty { replies[comment.id] = .array(comment.replies.map { .string($0.id) }) }
-      return ["threadStatus": .string(page.thread.status), "commentIds": .array(page.comments.map { .string($0.id) }),
+      for post in page.posts where !post.replies.isEmpty { replies[post.id] = .array(post.replies.map { .string($0.id) }) }
+      return ["threadStatus": .string(page.thread.status), "postIds": .array(page.posts.map { .string($0.id) }),
         "replyIds": .object(replies), "nextCursor": page.nextCursor.map(JSONValue.string) ?? .null]
     case "post":
       let posted = try await client.post(thread: args.string("thread")!, parentId: args.string("parentId"), body: args.string("body")!)
       return ["id": .string(posted.id), "status": .string(posted.status)]
     case "edit":
-      let edited = try await client.edit(commentId: args.string("commentId")!, body: args.string("body")!)
+      let edited = try await client.edit(postId: args.string("commentId")!, body: args.string("body")!)
       return ["id": .string(edited.id), "status": .string(edited.status)]
     case "delete":
-      try await client.delete(commentId: args.string("commentId")!)
+      try await client.delete(postId: args.string("commentId")!)
       return .null
-    case "setLiked": return ["likes": .number(Double(try await client.setLiked(commentId: args.string("commentId")!, args["liked"]!.bool!)))]
+    case "setLiked": return ["likes": .number(Double(try await client.setLiked(postId: args.string("commentId")!, args["liked"]!.bool!)))]
     case "report":
-      try await client.report(commentId: args.string("commentId")!, reason: args.string("reason"))
+      try await client.report(postId: args.string("commentId")!, reason: args.string("reason"))
       return .null
     case "count":
       let threads = args["threads"]!.array!.map { $0.string! }

@@ -8,13 +8,13 @@
       "props": {
         "projectId": "proj_ui",
         "thread": "article-ui",
-        "commenterToken": null
+        "authorToken": null
       },
       "exchanges": [
         {
           "request": {
             "method": "GET",
-            "path": "/v1/comment-projects/proj_ui/comments",
+            "path": "/v1/discussions/proj_ui/posts",
             "query": [
               [
                 "thread",
@@ -31,9 +31,9 @@
             "status": 200,
             "body": {
               "thread": {
-                "threadId": "cthr_ui",
+                "threadId": "thr_ui",
                 "status": "open",
-                "commentCount": 2,
+                "postCount": 2,
                 "settings": {
                   "branding": false,
                   "signIn": {
@@ -61,13 +61,13 @@
                   "humanCheck": "off"
                 }
               },
-              "comments": [
+              "posts": [
                 {
                   "id": "cmt_1",
                   "parentId": null,
                   "depth": 0,
                   "author": {
-                    "id": "cmtr_ada",
+                    "authorId": "athr_ada",
                     "name": "Ada",
                     "avatarUrl": null
                   },
@@ -87,7 +87,7 @@
                       "parentId": "cmt_1",
                       "depth": 1,
                       "author": {
-                        "id": "cmtr_ada",
+                        "authorId": "athr_ada",
                         "name": "Ada",
                         "avatarUrl": null
                       },
@@ -109,7 +109,7 @@
                   "parentId": null,
                   "depth": 0,
                   "author": {
-                    "id": "cmtr_ada",
+                    "authorId": "athr_ada",
                     "name": "Ada",
                     "avatarUrl": null
                   },
@@ -218,31 +218,29 @@
       "props": {
         "projectId": "proj_ui",
         "thread": "article-ui",
-        "commenterToken": "clct_ui"
+        "authorToken": "clat_ui"
       },
       "exchanges": [
         {
           "request": {
             "method": "POST",
-            "path": "/v1/comment-projects/proj_ui/sessions/sso",
+            "path": "/v1/discussions/proj_ui/sessions/sso",
             "json": {
-              "token": "clct_ui"
+              "token": "clat_ui"
             }
           },
           "response": {
             "status": 200,
             "body": {
-              "session": "clcs_ui",
+              "session": "clas_ui",
               "expiresAt": 4102444800000,
-              "commenter": {
-                "id": "cmtr_reader",
-                "projectId": "proj_ui",
-                "externalId": "user-1",
+              "author": {
+                "authorId": "user-1",
                 "name": "Reader",
                 "avatar": null,
                 "email": null,
                 "replyEmails": false,
-                "publishedComments": 0,
+                "publishedPosts": 0,
                 "createdAt": 1765000000000,
                 "lastSeenAt": 1765000000000
               }
@@ -252,7 +250,7 @@
         {
           "request": {
             "method": "GET",
-            "path": "/v1/comment-projects/proj_ui/comments",
+            "path": "/v1/discussions/proj_ui/posts",
             "query": [
               [
                 "thread",
@@ -260,7 +258,7 @@
               ]
             ],
             "headers": {
-              "authorization": "Bearer clcs_ui"
+              "authorization": "Bearer clas_ui"
             }
           },
           "response": {
@@ -269,7 +267,7 @@
               "thread": {
                 "threadId": null,
                 "status": "open",
-                "commentCount": 0,
+                "postCount": 0,
                 "settings": {
                   "branding": false,
                   "signIn": {
@@ -297,7 +295,7 @@
                   "humanCheck": "off"
                 }
               },
-              "comments": [],
+              "posts": [],
               "nextCursor": null
             }
           }
@@ -326,13 +324,13 @@
       "props": {
         "projectId": "proj_ui",
         "thread": "article-ui",
-        "commenterToken": null
+        "authorToken": null
       },
       "exchanges": [
         {
           "request": {
             "method": "GET",
-            "path": "/v1/comment-projects/proj_ui/comments",
+            "path": "/v1/discussions/proj_ui/posts",
             "query": [
               [
                 "thread",
@@ -349,9 +347,9 @@
             "status": 200,
             "body": {
               "thread": {
-                "threadId": "cthr_ui",
+                "threadId": "thr_ui",
                 "status": "open",
-                "commentCount": 2,
+                "postCount": 2,
                 "settings": {
                   "branding": false,
                   "signIn": {
@@ -379,13 +377,13 @@
                   "humanCheck": "off"
                 }
               },
-              "comments": [
+              "posts": [
                 {
                   "id": "cmt_1",
                   "parentId": null,
                   "depth": 0,
                   "author": {
-                    "id": "cmtr_ada",
+                    "authorId": "athr_ada",
                     "name": "Ada",
                     "avatarUrl": null
                   },
@@ -452,31 +450,29 @@
       "props": {
         "projectId": "proj_ui",
         "thread": "article-ui",
-        "commenterToken": "clct_ui"
+        "authorToken": "clat_ui"
       },
       "exchanges": [
         {
           "request": {
             "method": "POST",
-            "path": "/v1/comment-projects/proj_ui/sessions/sso",
+            "path": "/v1/discussions/proj_ui/sessions/sso",
             "json": {
-              "token": "clct_ui"
+              "token": "clat_ui"
             }
           },
           "response": {
             "status": 200,
             "body": {
-              "session": "clcs_ui",
+              "session": "clas_ui",
               "expiresAt": 4102444800000,
-              "commenter": {
-                "id": "cmtr_reader",
-                "projectId": "proj_ui",
-                "externalId": "user-1",
+              "author": {
+                "authorId": "user-1",
                 "name": "Reader",
                 "avatar": null,
                 "email": null,
                 "replyEmails": false,
-                "publishedComments": 0,
+                "publishedPosts": 0,
                 "createdAt": 1765000000000,
                 "lastSeenAt": 1765000000000
               }
@@ -486,7 +482,7 @@
         {
           "request": {
             "method": "GET",
-            "path": "/v1/comment-projects/proj_ui/comments",
+            "path": "/v1/discussions/proj_ui/posts",
             "query": [
               [
                 "thread",
@@ -494,16 +490,16 @@
               ]
             ],
             "headers": {
-              "authorization": "Bearer clcs_ui"
+              "authorization": "Bearer clas_ui"
             }
           },
           "response": {
             "status": 200,
             "body": {
               "thread": {
-                "threadId": "cthr_ui",
+                "threadId": "thr_ui",
                 "status": "open",
-                "commentCount": 2,
+                "postCount": 2,
                 "settings": {
                   "branding": false,
                   "signIn": {
@@ -531,13 +527,13 @@
                   "humanCheck": "off"
                 }
               },
-              "comments": [
+              "posts": [
                 {
                   "id": "cmt_1",
                   "parentId": null,
                   "depth": 0,
                   "author": {
-                    "id": "cmtr_ada",
+                    "authorId": "athr_ada",
                     "name": "Ada",
                     "avatarUrl": null
                   },
@@ -560,9 +556,9 @@
         {
           "request": {
             "method": "POST",
-            "path": "/v1/comment-projects/proj_ui/comments",
+            "path": "/v1/discussions/proj_ui/posts",
             "headers": {
-              "authorization": "Bearer clcs_ui"
+              "authorization": "Bearer clas_ui"
             },
             "json": {
               "thread": {
@@ -578,7 +574,7 @@
               "parentId": null,
               "depth": 0,
               "author": {
-                "id": "cmtr_reader",
+                "authorId": "athr_reader",
                 "name": "Reader",
                 "avatarUrl": null
               },
@@ -674,31 +670,29 @@
       "props": {
         "projectId": "proj_ui",
         "thread": "article-ui",
-        "commenterToken": "clct_ui"
+        "authorToken": "clat_ui"
       },
       "exchanges": [
         {
           "request": {
             "method": "POST",
-            "path": "/v1/comment-projects/proj_ui/sessions/sso",
+            "path": "/v1/discussions/proj_ui/sessions/sso",
             "json": {
-              "token": "clct_ui"
+              "token": "clat_ui"
             }
           },
           "response": {
             "status": 200,
             "body": {
-              "session": "clcs_ui",
+              "session": "clas_ui",
               "expiresAt": 4102444800000,
-              "commenter": {
-                "id": "cmtr_reader",
-                "projectId": "proj_ui",
-                "externalId": "user-1",
+              "author": {
+                "authorId": "user-1",
                 "name": "Reader",
                 "avatar": null,
                 "email": null,
                 "replyEmails": false,
-                "publishedComments": 0,
+                "publishedPosts": 0,
                 "createdAt": 1765000000000,
                 "lastSeenAt": 1765000000000
               }
@@ -708,7 +702,7 @@
         {
           "request": {
             "method": "GET",
-            "path": "/v1/comment-projects/proj_ui/comments",
+            "path": "/v1/discussions/proj_ui/posts",
             "query": [
               [
                 "thread",
@@ -716,16 +710,16 @@
               ]
             ],
             "headers": {
-              "authorization": "Bearer clcs_ui"
+              "authorization": "Bearer clas_ui"
             }
           },
           "response": {
             "status": 200,
             "body": {
               "thread": {
-                "threadId": "cthr_ui",
+                "threadId": "thr_ui",
                 "status": "open",
-                "commentCount": 2,
+                "postCount": 2,
                 "settings": {
                   "branding": false,
                   "signIn": {
@@ -753,13 +747,13 @@
                   "humanCheck": "off"
                 }
               },
-              "comments": [
+              "posts": [
                 {
                   "id": "cmt_1",
                   "parentId": null,
                   "depth": 0,
                   "author": {
-                    "id": "cmtr_ada",
+                    "authorId": "athr_ada",
                     "name": "Ada",
                     "avatarUrl": null
                   },
@@ -782,7 +776,7 @@
         {
           "request": {
             "method": "POST",
-            "path": "/v1/comment-projects/proj_ui/comments",
+            "path": "/v1/discussions/proj_ui/posts",
             "json": {
               "thread": {
                 "key": "article-ui"
@@ -797,7 +791,7 @@
               "parentId": null,
               "depth": 0,
               "author": {
-                "id": "cmtr_reader",
+                "authorId": "athr_reader",
                 "name": "Reader",
                 "avatarUrl": null
               },
@@ -864,38 +858,36 @@
       "props": {
         "projectId": "proj_ui",
         "thread": "article-ui",
-        "commenterToken": "clct_ui",
+        "authorToken": "clat_ui",
         "humanCheckToken": "turnstile-ui"
       },
       "humanChecks": [
         {
           "mode": "invisible",
-          "action": "comment-post"
+          "action": "discussion-post"
         }
       ],
       "exchanges": [
         {
           "request": {
             "method": "POST",
-            "path": "/v1/comment-projects/proj_ui/sessions/sso",
+            "path": "/v1/discussions/proj_ui/sessions/sso",
             "json": {
-              "token": "clct_ui"
+              "token": "clat_ui"
             }
           },
           "response": {
             "status": 200,
             "body": {
-              "session": "clcs_ui",
+              "session": "clas_ui",
               "expiresAt": 4102444800000,
-              "commenter": {
-                "id": "cmtr_reader",
-                "projectId": "proj_ui",
-                "externalId": "user-1",
+              "author": {
+                "authorId": "user-1",
                 "name": "Reader",
                 "avatar": null,
                 "email": null,
                 "replyEmails": false,
-                "publishedComments": 0,
+                "publishedPosts": 0,
                 "createdAt": 1765000000000,
                 "lastSeenAt": 1765000000000
               }
@@ -905,7 +897,7 @@
         {
           "request": {
             "method": "GET",
-            "path": "/v1/comment-projects/proj_ui/comments",
+            "path": "/v1/discussions/proj_ui/posts",
             "query": [
               [
                 "thread",
@@ -913,16 +905,16 @@
               ]
             ],
             "headers": {
-              "authorization": "Bearer clcs_ui"
+              "authorization": "Bearer clas_ui"
             }
           },
           "response": {
             "status": 200,
             "body": {
               "thread": {
-                "threadId": "cthr_ui",
+                "threadId": "thr_ui",
                 "status": "open",
-                "commentCount": 2,
+                "postCount": 2,
                 "settings": {
                   "branding": false,
                   "signIn": {
@@ -950,7 +942,7 @@
                   "humanCheck": "off"
                 }
               },
-              "comments": [],
+              "posts": [],
               "nextCursor": null
             }
           }
@@ -958,7 +950,7 @@
         {
           "request": {
             "method": "POST",
-            "path": "/v1/comment-projects/proj_ui/comments",
+            "path": "/v1/discussions/proj_ui/posts",
             "json": {
               "thread": {
                 "key": "article-ui"
@@ -973,7 +965,7 @@
               "message": "Human check required",
               "details": {
                 "mode": "invisible",
-                "action": "comment-post"
+                "action": "discussion-post"
               }
             }
           }
@@ -981,10 +973,10 @@
         {
           "request": {
             "method": "POST",
-            "path": "/v1/comment-projects/proj_ui/human-check",
+            "path": "/v1/discussions/proj_ui/human-check",
             "headers": {
               "x-turnstile-token": "turnstile-ui",
-              "authorization": "Bearer clcs_ui"
+              "authorization": "Bearer clas_ui"
             }
           },
           "response": {
@@ -998,7 +990,7 @@
         {
           "request": {
             "method": "POST",
-            "path": "/v1/comment-projects/proj_ui/comments",
+            "path": "/v1/discussions/proj_ui/posts",
             "headers": {
               "x-calmlens-human-pass": "hp_ui"
             },
@@ -1016,7 +1008,7 @@
               "parentId": null,
               "depth": 0,
               "author": {
-                "id": "cmtr_reader",
+                "authorId": "athr_reader",
                 "name": "Reader",
                 "avatarUrl": null
               },
@@ -1066,31 +1058,29 @@
       "props": {
         "projectId": "proj_ui",
         "thread": "article-ui",
-        "commenterToken": "clct_ui"
+        "authorToken": "clat_ui"
       },
       "exchanges": [
         {
           "request": {
             "method": "POST",
-            "path": "/v1/comment-projects/proj_ui/sessions/sso",
+            "path": "/v1/discussions/proj_ui/sessions/sso",
             "json": {
-              "token": "clct_ui"
+              "token": "clat_ui"
             }
           },
           "response": {
             "status": 200,
             "body": {
-              "session": "clcs_ui",
+              "session": "clas_ui",
               "expiresAt": 4102444800000,
-              "commenter": {
-                "id": "cmtr_reader",
-                "projectId": "proj_ui",
-                "externalId": "user-1",
+              "author": {
+                "authorId": "user-1",
                 "name": "Reader",
                 "avatar": null,
                 "email": null,
                 "replyEmails": false,
-                "publishedComments": 0,
+                "publishedPosts": 0,
                 "createdAt": 1765000000000,
                 "lastSeenAt": 1765000000000
               }
@@ -1100,7 +1090,7 @@
         {
           "request": {
             "method": "GET",
-            "path": "/v1/comment-projects/proj_ui/comments",
+            "path": "/v1/discussions/proj_ui/posts",
             "query": [
               [
                 "thread",
@@ -1108,16 +1098,16 @@
               ]
             ],
             "headers": {
-              "authorization": "Bearer clcs_ui"
+              "authorization": "Bearer clas_ui"
             }
           },
           "response": {
             "status": 200,
             "body": {
               "thread": {
-                "threadId": "cthr_ui",
+                "threadId": "thr_ui",
                 "status": "open",
-                "commentCount": 2,
+                "postCount": 2,
                 "settings": {
                   "branding": false,
                   "signIn": {
@@ -1145,7 +1135,7 @@
                   "humanCheck": "off"
                 }
               },
-              "comments": [],
+              "posts": [],
               "nextCursor": null
             }
           }
@@ -1153,7 +1143,7 @@
         {
           "request": {
             "method": "POST",
-            "path": "/v1/comment-projects/proj_ui/comments",
+            "path": "/v1/discussions/proj_ui/posts",
             "json": {
               "thread": {
                 "key": "article-ui"
@@ -1164,7 +1154,7 @@
           "response": {
             "status": 429,
             "body": {
-              "code": "comment/rate-limited",
+              "code": "post/rate-limited",
               "message": "Slow down"
             }
           }
@@ -1184,7 +1174,7 @@
           "expect": {
             "id": "comments.error",
             "text": {
-              "message": "comments.comment/rate-limited"
+              "message": "comments.post/rate-limited"
             }
           }
         },
@@ -1202,31 +1192,29 @@
       "props": {
         "projectId": "proj_ui",
         "thread": "article-ui",
-        "commenterToken": "clct_ui"
+        "authorToken": "clat_ui"
       },
       "exchanges": [
         {
           "request": {
             "method": "POST",
-            "path": "/v1/comment-projects/proj_ui/sessions/sso",
+            "path": "/v1/discussions/proj_ui/sessions/sso",
             "json": {
-              "token": "clct_ui"
+              "token": "clat_ui"
             }
           },
           "response": {
             "status": 200,
             "body": {
-              "session": "clcs_ui",
+              "session": "clas_ui",
               "expiresAt": 4102444800000,
-              "commenter": {
-                "id": "cmtr_reader",
-                "projectId": "proj_ui",
-                "externalId": "user-1",
+              "author": {
+                "authorId": "user-1",
                 "name": "Reader",
                 "avatar": null,
                 "email": null,
                 "replyEmails": false,
-                "publishedComments": 0,
+                "publishedPosts": 0,
                 "createdAt": 1765000000000,
                 "lastSeenAt": 1765000000000
               }
@@ -1236,7 +1224,7 @@
         {
           "request": {
             "method": "GET",
-            "path": "/v1/comment-projects/proj_ui/comments",
+            "path": "/v1/discussions/proj_ui/posts",
             "query": [
               [
                 "thread",
@@ -1244,16 +1232,16 @@
               ]
             ],
             "headers": {
-              "authorization": "Bearer clcs_ui"
+              "authorization": "Bearer clas_ui"
             }
           },
           "response": {
             "status": 200,
             "body": {
               "thread": {
-                "threadId": "cthr_ui",
+                "threadId": "thr_ui",
                 "status": "open",
-                "commentCount": 2,
+                "postCount": 2,
                 "settings": {
                   "branding": false,
                   "signIn": {
@@ -1281,13 +1269,13 @@
                   "humanCheck": "off"
                 }
               },
-              "comments": [
+              "posts": [
                 {
                   "id": "cmt_1",
                   "parentId": null,
                   "depth": 0,
                   "author": {
-                    "id": "cmtr_ada",
+                    "authorId": "athr_ada",
                     "name": "Ada",
                     "avatarUrl": null
                   },
@@ -1310,9 +1298,9 @@
         {
           "request": {
             "method": "PUT",
-            "path": "/v1/comment-projects/proj_ui/comments/cmt_1/like",
+            "path": "/v1/discussions/proj_ui/posts/cmt_1/like",
             "headers": {
-              "authorization": "Bearer clcs_ui"
+              "authorization": "Bearer clas_ui"
             }
           },
           "response": {
@@ -1353,31 +1341,29 @@
       "props": {
         "projectId": "proj_ui",
         "thread": "article-ui",
-        "commenterToken": "clct_ui"
+        "authorToken": "clat_ui"
       },
       "exchanges": [
         {
           "request": {
             "method": "POST",
-            "path": "/v1/comment-projects/proj_ui/sessions/sso",
+            "path": "/v1/discussions/proj_ui/sessions/sso",
             "json": {
-              "token": "clct_ui"
+              "token": "clat_ui"
             }
           },
           "response": {
             "status": 200,
             "body": {
-              "session": "clcs_ui",
+              "session": "clas_ui",
               "expiresAt": 4102444800000,
-              "commenter": {
-                "id": "cmtr_reader",
-                "projectId": "proj_ui",
-                "externalId": "user-1",
+              "author": {
+                "authorId": "user-1",
                 "name": "Reader",
                 "avatar": null,
                 "email": null,
                 "replyEmails": false,
-                "publishedComments": 0,
+                "publishedPosts": 0,
                 "createdAt": 1765000000000,
                 "lastSeenAt": 1765000000000
               }
@@ -1387,7 +1373,7 @@
         {
           "request": {
             "method": "GET",
-            "path": "/v1/comment-projects/proj_ui/comments",
+            "path": "/v1/discussions/proj_ui/posts",
             "query": [
               [
                 "thread",
@@ -1395,16 +1381,16 @@
               ]
             ],
             "headers": {
-              "authorization": "Bearer clcs_ui"
+              "authorization": "Bearer clas_ui"
             }
           },
           "response": {
             "status": 200,
             "body": {
               "thread": {
-                "threadId": "cthr_ui",
+                "threadId": "thr_ui",
                 "status": "closed",
-                "commentCount": 2,
+                "postCount": 2,
                 "settings": {
                   "branding": false,
                   "signIn": {
@@ -1432,13 +1418,13 @@
                   "humanCheck": "off"
                 }
               },
-              "comments": [
+              "posts": [
                 {
                   "id": "cmt_1",
                   "parentId": null,
                   "depth": 0,
                   "author": {
-                    "id": "cmtr_ada",
+                    "authorId": "athr_ada",
                     "name": "Ada",
                     "avatarUrl": null
                   },
@@ -1490,13 +1476,13 @@
       "props": {
         "projectId": "proj_ui",
         "thread": "article-ui",
-        "commenterToken": null
+        "authorToken": null
       },
       "exchanges": [
         {
           "request": {
             "method": "GET",
-            "path": "/v1/comment-projects/proj_ui/comments",
+            "path": "/v1/discussions/proj_ui/posts",
             "query": [
               [
                 "thread",
@@ -1513,9 +1499,9 @@
             "status": 200,
             "body": {
               "thread": {
-                "threadId": "cthr_ui",
+                "threadId": "thr_ui",
                 "status": "open",
-                "commentCount": 1,
+                "postCount": 1,
                 "settings": {
                   "branding": true,
                   "signIn": {
@@ -1543,13 +1529,13 @@
                   "humanCheck": "off"
                 }
               },
-              "comments": [
+              "posts": [
                 {
                   "id": "cmt_1",
                   "parentId": null,
                   "depth": 0,
                   "author": {
-                    "id": "cmtr_ada",
+                    "authorId": "athr_ada",
                     "name": "Ada",
                     "avatarUrl": null
                   },
@@ -1587,13 +1573,13 @@
       "props": {
         "projectId": "proj_ui",
         "thread": "article-ui",
-        "commenterToken": null
+        "authorToken": null
       },
       "exchanges": [
         {
           "request": {
             "method": "GET",
-            "path": "/v1/comment-projects/proj_ui/comments",
+            "path": "/v1/discussions/proj_ui/posts",
             "query": [
               [
                 "thread",
@@ -1610,9 +1596,9 @@
             "status": 200,
             "body": {
               "thread": {
-                "threadId": "cthr_ui",
+                "threadId": "thr_ui",
                 "status": "open",
-                "commentCount": 1,
+                "postCount": 1,
                 "settings": {
                   "branding": false,
                   "signIn": {
@@ -1640,13 +1626,13 @@
                   "humanCheck": "off"
                 }
               },
-              "comments": [
+              "posts": [
                 {
                   "id": "cmt_1",
                   "parentId": null,
                   "depth": 0,
                   "author": {
-                    "id": "cmtr_ada",
+                    "authorId": "athr_ada",
                     "name": "Ada",
                     "avatarUrl": null
                   },
@@ -1690,31 +1676,29 @@
       "props": {
         "projectId": "proj_ui",
         "thread": "article-ui",
-        "commenterToken": "clct_ui"
+        "authorToken": "clat_ui"
       },
       "exchanges": [
         {
           "request": {
             "method": "POST",
-            "path": "/v1/comment-projects/proj_ui/sessions/sso",
+            "path": "/v1/discussions/proj_ui/sessions/sso",
             "json": {
-              "token": "clct_ui"
+              "token": "clat_ui"
             }
           },
           "response": {
             "status": 200,
             "body": {
-              "session": "clcs_ui",
+              "session": "clas_ui",
               "expiresAt": 4102444800000,
-              "commenter": {
-                "id": "cmtr_reader",
-                "projectId": "proj_ui",
-                "externalId": "user-1",
+              "author": {
+                "authorId": "user-1",
                 "name": "Reader",
                 "avatar": null,
                 "email": null,
                 "replyEmails": false,
-                "publishedComments": 0,
+                "publishedPosts": 0,
                 "createdAt": 1765000000000,
                 "lastSeenAt": 1765000000000
               }
@@ -1724,7 +1708,7 @@
         {
           "request": {
             "method": "GET",
-            "path": "/v1/comment-projects/proj_ui/comments",
+            "path": "/v1/discussions/proj_ui/posts",
             "query": [
               [
                 "thread",
@@ -1732,16 +1716,16 @@
               ]
             ],
             "headers": {
-              "authorization": "Bearer clcs_ui"
+              "authorization": "Bearer clas_ui"
             }
           },
           "response": {
             "status": 200,
             "body": {
               "thread": {
-                "threadId": "cthr_ui",
+                "threadId": "thr_ui",
                 "status": "open",
-                "commentCount": 2,
+                "postCount": 2,
                 "settings": {
                   "branding": false,
                   "signIn": {
@@ -1769,13 +1753,13 @@
                   "humanCheck": "off"
                 }
               },
-              "comments": [
+              "posts": [
                 {
                   "id": "cmt_1",
                   "parentId": null,
                   "depth": 0,
                   "author": {
-                    "id": "cmtr_ada",
+                    "authorId": "athr_ada",
                     "name": "Ada",
                     "avatarUrl": null
                   },
@@ -1805,7 +1789,7 @@
           "expect": {
             "id": "comments.restricted",
             "text": {
-              "message": "comments.commenter/restricted"
+              "message": "comments.author/restricted"
             }
           }
         },
@@ -1837,31 +1821,29 @@
       "props": {
         "projectId": "proj_ui",
         "thread": "article-ui",
-        "commenterToken": "clct_ui"
+        "authorToken": "clat_ui"
       },
       "exchanges": [
         {
           "request": {
             "method": "POST",
-            "path": "/v1/comment-projects/proj_ui/sessions/sso",
+            "path": "/v1/discussions/proj_ui/sessions/sso",
             "json": {
-              "token": "clct_ui"
+              "token": "clat_ui"
             }
           },
           "response": {
             "status": 200,
             "body": {
-              "session": "clcs_ui",
+              "session": "clas_ui",
               "expiresAt": 4102444800000,
-              "commenter": {
-                "id": "cmtr_reader",
-                "projectId": "proj_ui",
-                "externalId": "user-1",
+              "author": {
+                "authorId": "user-1",
                 "name": "Reader",
                 "avatar": null,
                 "email": null,
                 "replyEmails": false,
-                "publishedComments": 0,
+                "publishedPosts": 0,
                 "createdAt": 1765000000000,
                 "lastSeenAt": 1765000000000
               }
@@ -1871,7 +1853,7 @@
         {
           "request": {
             "method": "GET",
-            "path": "/v1/comment-projects/proj_ui/comments",
+            "path": "/v1/discussions/proj_ui/posts",
             "query": [
               [
                 "thread",
@@ -1879,16 +1861,16 @@
               ]
             ],
             "headers": {
-              "authorization": "Bearer clcs_ui"
+              "authorization": "Bearer clas_ui"
             }
           },
           "response": {
             "status": 200,
             "body": {
               "thread": {
-                "threadId": "cthr_ui",
+                "threadId": "thr_ui",
                 "status": "open",
-                "commentCount": 2,
+                "postCount": 2,
                 "settings": {
                   "branding": false,
                   "signIn": {
@@ -1916,7 +1898,7 @@
                   "humanCheck": "off"
                 }
               },
-              "comments": [],
+              "posts": [],
               "nextCursor": null,
               "restriction": null
             }
@@ -1925,7 +1907,7 @@
         {
           "request": {
             "method": "POST",
-            "path": "/v1/comment-projects/proj_ui/comments",
+            "path": "/v1/discussions/proj_ui/posts",
             "json": {
               "thread": {
                 "key": "article-ui"
@@ -1936,7 +1918,7 @@
           "response": {
             "status": 403,
             "body": {
-              "code": "commenter/restricted",
+              "code": "author/restricted",
               "message": "You can't comment on this project right now.",
               "details": {
                 "status": "suspended",
@@ -1989,31 +1971,29 @@
       "props": {
         "projectId": "proj_ui",
         "thread": "article-ui",
-        "commenterToken": "clct_ui"
+        "authorToken": "clat_ui"
       },
       "exchanges": [
         {
           "request": {
             "method": "POST",
-            "path": "/v1/comment-projects/proj_ui/sessions/sso",
+            "path": "/v1/discussions/proj_ui/sessions/sso",
             "json": {
-              "token": "clct_ui"
+              "token": "clat_ui"
             }
           },
           "response": {
             "status": 200,
             "body": {
-              "session": "clcs_ui",
+              "session": "clas_ui",
               "expiresAt": 4102444800000,
-              "commenter": {
-                "id": "cmtr_reader",
-                "projectId": "proj_ui",
-                "externalId": "user-1",
+              "author": {
+                "authorId": "user-1",
                 "name": "Reader",
                 "avatar": null,
                 "email": null,
                 "replyEmails": false,
-                "publishedComments": 0,
+                "publishedPosts": 0,
                 "createdAt": 1765000000000,
                 "lastSeenAt": 1765000000000
               }
@@ -2023,7 +2003,7 @@
         {
           "request": {
             "method": "GET",
-            "path": "/v1/comment-projects/proj_ui/comments",
+            "path": "/v1/discussions/proj_ui/posts",
             "query": [
               [
                 "thread",
@@ -2031,16 +2011,16 @@
               ]
             ],
             "headers": {
-              "authorization": "Bearer clcs_ui"
+              "authorization": "Bearer clas_ui"
             }
           },
           "response": {
             "status": 200,
             "body": {
               "thread": {
-                "threadId": "cthr_ui",
+                "threadId": "thr_ui",
                 "status": "open",
-                "commentCount": 2,
+                "postCount": 2,
                 "settings": {
                   "branding": false,
                   "signIn": {
@@ -2068,13 +2048,13 @@
                   "humanCheck": "off"
                 }
               },
-              "comments": [
+              "posts": [
                 {
                   "id": "cmt_1",
                   "parentId": null,
                   "depth": 0,
                   "author": {
-                    "id": "cmtr_ada",
+                    "authorId": "athr_ada",
                     "name": "Ada",
                     "avatarUrl": null
                   },
@@ -2127,13 +2107,13 @@
       "props": {
         "projectId": "proj_ui",
         "thread": "article-ui",
-        "commenterToken": null
+        "authorToken": null
       },
       "exchanges": [
         {
           "request": {
             "method": "GET",
-            "path": "/v1/comment-projects/proj_ui/comments",
+            "path": "/v1/discussions/proj_ui/posts",
             "query": [
               [
                 "thread",
@@ -2150,9 +2130,9 @@
             "status": 200,
             "body": {
               "thread": {
-                "threadId": "cthr_ui",
+                "threadId": "thr_ui",
                 "status": "open",
-                "commentCount": 2,
+                "postCount": 2,
                 "settings": {
                   "branding": false,
                   "signIn": {
@@ -2180,13 +2160,13 @@
                   "humanCheck": "off"
                 }
               },
-              "comments": [
+              "posts": [
                 {
                   "id": "cmt_1",
                   "parentId": null,
                   "depth": 0,
                   "author": {
-                    "id": "cmtr_ada",
+                    "authorId": "athr_ada",
                     "name": "Ada",
                     "avatarUrl": null
                   },
@@ -2206,7 +2186,7 @@
                   "parentId": null,
                   "depth": 0,
                   "author": {
-                    "id": "cmtr_ada",
+                    "authorId": "athr_ada",
                     "name": "Ada",
                     "avatarUrl": null
                   },
@@ -2238,7 +2218,7 @@
         },
         {
           "live": {
-            "path": "/v1/comment-projects/proj_ui/live",
+            "path": "/v1/discussions/proj_ui/live",
             "query": [
               [
                 "thread",
@@ -2246,13 +2226,13 @@
               ]
             ],
             "message": {
-              "type": "comment",
-              "comment": {
+              "type": "post",
+              "post": {
                 "id": "cmt_live",
                 "parentId": null,
                 "depth": 0,
                 "author": {
-                  "id": "cmtr_juno",
+                  "authorId": "athr_juno",
                   "name": "Juno",
                   "avatarUrl": null
                 },
@@ -2288,7 +2268,7 @@
         },
         {
           "live": {
-            "path": "/v1/comment-projects/proj_ui/live",
+            "path": "/v1/discussions/proj_ui/live",
             "query": [
               [
                 "thread",
@@ -2297,7 +2277,7 @@
             ],
             "message": {
               "type": "count",
-              "commentCount": 3
+              "postCount": 3
             }
           }
         },
@@ -2314,7 +2294,7 @@
         },
         {
           "live": {
-            "path": "/v1/comment-projects/proj_ui/live",
+            "path": "/v1/discussions/proj_ui/live",
             "query": [
               [
                 "thread",
@@ -2322,13 +2302,13 @@
               ]
             ],
             "message": {
-              "type": "comment",
-              "comment": {
+              "type": "post",
+              "post": {
                 "id": "cmt_reply",
                 "parentId": "cmt_1",
                 "depth": 1,
                 "author": {
-                  "id": "cmtr_ada",
+                  "authorId": "athr_ada",
                   "name": "Ada",
                   "avatarUrl": null
                 },
@@ -2356,7 +2336,7 @@
         },
         {
           "live": {
-            "path": "/v1/comment-projects/proj_ui/live",
+            "path": "/v1/discussions/proj_ui/live",
             "query": [
               [
                 "thread",
@@ -2364,13 +2344,13 @@
               ]
             ],
             "message": {
-              "type": "comment",
-              "comment": {
+              "type": "post",
+              "post": {
                 "id": "cmt_1",
                 "parentId": null,
                 "depth": 0,
                 "author": {
-                  "id": "cmtr_ada",
+                  "authorId": "athr_ada",
                   "name": "Ada",
                   "avatarUrl": null
                 },
@@ -2404,7 +2384,7 @@
         },
         {
           "live": {
-            "path": "/v1/comment-projects/proj_ui/live",
+            "path": "/v1/discussions/proj_ui/live",
             "query": [
               [
                 "thread",
@@ -2413,7 +2393,7 @@
             ],
             "message": {
               "type": "removed",
-              "commentId": "cmt_2"
+              "postId": "cmt_2"
             }
           }
         },
@@ -2425,7 +2405,7 @@
         },
         {
           "live": {
-            "path": "/v1/comment-projects/proj_ui/live",
+            "path": "/v1/discussions/proj_ui/live",
             "query": [
               [
                 "thread",
@@ -2433,13 +2413,13 @@
               ]
             ],
             "message": {
-              "type": "comment",
-              "comment": {
+              "type": "post",
+              "post": {
                 "id": "cmt_pending",
                 "parentId": null,
                 "depth": 0,
                 "author": {
-                  "id": "cmtr_ada",
+                  "authorId": "athr_ada",
                   "name": "Ada",
                   "avatarUrl": null
                 },
@@ -2459,7 +2439,7 @@
         },
         {
           "live": {
-            "path": "/v1/comment-projects/proj_ui/live",
+            "path": "/v1/discussions/proj_ui/live",
             "query": [
               [
                 "thread",
@@ -2494,13 +2474,13 @@
       "props": {
         "projectId": "proj_ui",
         "thread": "article-ui",
-        "commenterToken": null
+        "authorToken": null
       },
       "exchanges": [
         {
           "request": {
             "method": "GET",
-            "path": "/v1/comment-projects/proj_ui/comments"
+            "path": "/v1/discussions/proj_ui/posts"
           },
           "response": {
             "status": 404,
@@ -2513,7 +2493,7 @@
         {
           "request": {
             "method": "GET",
-            "path": "/v1/comment-projects/proj_ui/comments",
+            "path": "/v1/discussions/proj_ui/posts",
             "query": [
               [
                 "thread",
@@ -2530,9 +2510,9 @@
             "status": 200,
             "body": {
               "thread": {
-                "threadId": "cthr_ui",
+                "threadId": "thr_ui",
                 "status": "open",
-                "commentCount": 2,
+                "postCount": 2,
                 "settings": {
                   "branding": false,
                   "signIn": {
@@ -2560,13 +2540,13 @@
                   "humanCheck": "off"
                 }
               },
-              "comments": [
+              "posts": [
                 {
                   "id": "cmt_1",
                   "parentId": null,
                   "depth": 0,
                   "author": {
-                    "id": "cmtr_ada",
+                    "authorId": "athr_ada",
                     "name": "Ada",
                     "avatarUrl": null
                   },
@@ -2621,13 +2601,13 @@
       "props": {
         "projectId": "proj_ui",
         "thread": "article-ui",
-        "commenterToken": null
+        "authorToken": null
       },
       "exchanges": [
         {
           "request": {
             "method": "GET",
-            "path": "/v1/comment-projects/proj_ui/comments",
+            "path": "/v1/discussions/proj_ui/posts",
             "query": [
               [
                 "thread",
@@ -2644,9 +2624,9 @@
             "status": 200,
             "body": {
               "thread": {
-                "threadId": "cthr_ui",
+                "threadId": "thr_ui",
                 "status": "open",
-                "commentCount": 3,
+                "postCount": 3,
                 "settings": {
                   "branding": false,
                   "signIn": {
@@ -2674,13 +2654,13 @@
                   "humanCheck": "off"
                 }
               },
-              "comments": [
+              "posts": [
                 {
                   "id": "cmt_1",
                   "parentId": null,
                   "depth": 0,
                   "author": {
-                    "id": "cmtr_ada",
+                    "authorId": "athr_ada",
                     "name": "Ada",
                     "avatarUrl": null
                   },
@@ -2700,7 +2680,7 @@
                   "parentId": null,
                   "depth": 0,
                   "author": {
-                    "id": "cmtr_ada",
+                    "authorId": "athr_ada",
                     "name": "Ada",
                     "avatarUrl": null
                   },
@@ -2723,7 +2703,7 @@
         {
           "request": {
             "method": "GET",
-            "path": "/v1/comment-projects/proj_ui/comments",
+            "path": "/v1/discussions/proj_ui/posts",
             "query": [
               [
                 "thread",
@@ -2744,9 +2724,9 @@
             "status": 200,
             "body": {
               "thread": {
-                "threadId": "cthr_ui",
+                "threadId": "thr_ui",
                 "status": "open",
-                "commentCount": 3,
+                "postCount": 3,
                 "settings": {
                   "branding": false,
                   "signIn": {
@@ -2774,13 +2754,13 @@
                   "humanCheck": "off"
                 }
               },
-              "comments": [
+              "posts": [
                 {
                   "id": "cmt_9",
                   "parentId": null,
                   "depth": 0,
                   "author": {
-                    "id": "cmtr_ada",
+                    "authorId": "athr_ada",
                     "name": "Ada",
                     "avatarUrl": null
                   },
@@ -2839,13 +2819,13 @@
       "props": {
         "projectId": "proj_ui",
         "thread": "article-ui",
-        "commenterToken": null
+        "authorToken": null
       },
       "exchanges": [
         {
           "request": {
             "method": "GET",
-            "path": "/v1/comment-projects/proj_ui/comments",
+            "path": "/v1/discussions/proj_ui/posts",
             "query": [
               [
                 "thread",
@@ -2862,9 +2842,9 @@
             "status": 200,
             "body": {
               "thread": {
-                "threadId": "cthr_ui",
+                "threadId": "thr_ui",
                 "status": "open",
-                "commentCount": 2,
+                "postCount": 2,
                 "settings": {
                   "branding": false,
                   "signIn": {
@@ -2892,13 +2872,13 @@
                   "humanCheck": "off"
                 }
               },
-              "comments": [
+              "posts": [
                 {
                   "id": "cmt_r",
                   "parentId": null,
                   "depth": 0,
                   "author": {
-                    "id": "cmtr_ada",
+                    "authorId": "athr_ada",
                     "name": "Ada",
                     "avatarUrl": null
                   },
@@ -2918,7 +2898,7 @@
                   "parentId": null,
                   "depth": 0,
                   "author": {
-                    "id": "cmtr_ada",
+                    "authorId": "athr_ada",
                     "name": "Ada",
                     "avatarUrl": null
                   },

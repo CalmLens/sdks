@@ -1,6 +1,6 @@
 # Native app (Android)
 
-An Android app with the [Android](https://calmlens.com/docs/sdk/java/android) library's Jetpack Compose views: the uploader, the media picker, the asset view and a comment thread. Its Upload tab uploads files through an uploader; its Library tab opens the media picker in a bottom sheet and shows the chosen assets with the asset view. It never holds an API key: your server signs upload, picker and commenter tokens, and the app fetches them.
+An Android app with the [Android](https://calmlens.com/docs/sdk/java/android) library's Jetpack Compose views: the uploader, the media picker, the asset view and a comment thread. Its Upload tab uploads files through an uploader; its Library tab opens the media picker in a bottom sheet and shows the chosen assets with the asset view. It never holds an API key: your server signs upload, picker and author tokens, and the app fetches them.
 
 ## Run it on the demo server
 
@@ -15,7 +15,7 @@ The emulator reaches the demo server at `10.0.2.2:6480` (`-Pcalmlens.demoServer=
 ## Run it against CalmLens
 
 1. In the portal, turn on your project's **Native apps** setting, and note the project ID and an uploader ID.
-2. Serve three endpoints on your server for the signed-in user, each answering `{ "token": "…" }`: `GET /upload` (an upload token, `uploadTokens.sign`), `GET /picker` (a picker token, `projects.createPickerToken`) and `GET /commenter` (a commenter token, `commenterTokens.sign`).
+2. Serve three endpoints on your server for the signed-in user, each answering `{ "token": "…" }`: `GET /upload` (an upload token, `uploadTokens.sign`), `GET /picker` (a picker token, `projects.createPickerToken`) and `GET /author` (an author token, `authorTokens.sign`).
 3. Install the app on a device or emulator:
 
 ```bash

@@ -310,40 +310,40 @@ module CalmLens
   # What an author signal does when it fires: count a strike or watch the author.
   type author_signal_effect = "strike" | "watch"
 
-  # ---- Projects and comments (Site.ts, Comments.ts) ------------------------------------------------
+  # ---- Projects and discussions (ProjectPlatformSettings.ts, Discussions.ts) -------------------
 
-  type comment_premoderation = "off" | "new-commenters" | "all"
+  type discussion_premoderation = "off" | "new-authors" | "all"
   type human_check_mode = "off" | "invisible" | "always"
-  type comment_sort = "newest" | "oldest" | "top"
-  type comment_status = "published" | "limited" | "pending" | "removed" | "deleted"
-  type comment_thread_status = "open" | "closed"
-  # A site's comments settings to set: those left out take their defaults (create) or keep their
-  # values (update). `sign_in` is a whole object of its own.
-  type comment_settings_input = {
+  type discussion_sort = "newest" | "oldest" | "top"
+  type discussion_post_status = "published" | "limited" | "pending" | "removed" | "deleted"
+  type discussion_thread_status = "open" | "closed"
+  # A project's discussions settings to set: those left out take their defaults (create) or keep
+  # their values (update). `sign_in` is a whole object of its own.
+  type discussion_settings_input = {
     ?enabled: bool,
     ?sign_in: { sso: bool, email: bool },
-    ?premoderation: comment_premoderation,
-    # Comments a new commenter's first comments are held for, 1 to 50.
-    ?new_commenter_comments: Integer,
-    ?sort: comment_sort,
+    ?premoderation: discussion_premoderation,
+    # Posts a new author's first posts are held for, 1 to 50.
+    ?new_author_posts: Integer,
+    ?sort: discussion_sort,
     ?reactions: bool,
     ?reply_emails: bool,
     ?avatar_uploads: bool,
-    # Whether readers can attach pictures and videos to their comments, up to 4 each.
+    # Whether authors can attach pictures and videos to their posts, up to 4 each.
     ?attachments: bool,
-    # Days after a thread's first comment that it closes, 1 to 3650; nil never closes it.
+    # Days after a thread's first post that it closes, 1 to 3650; nil never closes it.
     ?close_after_days: Integer?,
     # The widget's "Comments by CalmLens" link; turning it off needs a payment method on file.
     ?branding: bool
   }
   # A theme's colours for one colour scheme, given whole: `primary` for buttons, links and
-  # highlights; `surface` behind each comment, the comment box, the uploader's files and menus.
+  # highlights; `surface` behind each post, the composer, the uploader's files and menus.
   # Colours are `#rrggbb`; nil follows the defaults.
   type site_theme_palette_input = {
     primary: String?,
     surface: String?
   }
-  # How a site's comments and uploaders look: values left out take their defaults (create) or keep
+  # How a project's discussions and uploaders look: values left out take their defaults (create) or keep
   # their values (update); a palette given replaces that whole palette. `color_scheme` picks the
   # palette readers see: `light`, `dark`, or `auto` to follow the page and the visitor's system.
   type site_theme_input = {
@@ -355,8 +355,8 @@ module CalmLens
     ?radius: Integer?,
     ?font_family: String?
   }
-  # A comment to import from another comment system; its `status` defaults to `published`.
-  type comment_import_line = {
+  # A post to import from another discussion system; its `status` defaults to `published`.
+  type discussion_import_line = {
     id: String,
     ?parent_id: String?,
     thread: { key: String, ?namespace: String, ?url: String?, ?title: String? },
@@ -366,11 +366,11 @@ module CalmLens
     # When it was posted, in milliseconds since the Unix epoch.
     created_at: Integer,
     ?status: "published" | "removed" | "deleted",
-    # Up to 4 pictures or videos to fetch from their URLs and moderate with the comment.
+    # Up to 4 pictures or videos to fetch from their URLs and moderate with the post.
     ?attachments: Array[{ url: String }]
   }
-  # The signed-in user a commenter token signs in.
-  type commenter_token_user = { id: String, name: String, ?avatar_url: String, ?email: String }
+  # The signed-in user an author token signs in.
+  type author_token_user = { id: String, name: String, ?avatar_url: String, ?email: String }
 
   # ---- Hash lists (HashList.ts) ----------------------------------------------------------------
 
@@ -449,10 +449,10 @@ module CalmLens
     ?request_options: request_options
   }
 
-  # Options of {CommenterTokens#sign}.
-  type sign_commenter_token_options = {
+  # Options of {AuthorTokens#sign}.
+  type sign_author_token_options = {
     project_id: String,
-    user: commenter_token_user,
+    user: author_token_user,
     # Seconds the token can sign in, 1 or more; 600 by default, and at most 3600 is signed.
     ?expires_in_seconds: Integer,
     ?request_options: request_options

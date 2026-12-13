@@ -4,19 +4,19 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import commenterIds from "../../../wordpress/tests/fixtures/commenter-ids.json";
 import {
-  type CommentImportLine,
-  type CommentImportResult,
   convertComments,
   convertDisqus,
   convertOpenWeb,
   convertWordPress,
+  type DiscussionImportLine,
+  type DiscussionImportResult,
   htmlToText,
   parseCsv,
   sendCommentImport,
   wordPressCommenterId,
 } from "../../src/cli/comments";
 
-const ids = (lines: CommentImportLine[]) => lines.map((line) => line.id);
+const ids = (lines: DiscussionImportLine[]) => lines.map((line) => line.id);
 
 describe("OpenWeb", () => {
   // A reply listed before its parent, a quoted body with a comma, a line break and quotes, epoch
@@ -292,7 +292,7 @@ test("parseCsv keeps quoted commas, quotes and line breaks", () => {
 describe("sendCommentImport", () => {
   const lines = Array.from(
     { length: 2_500 },
-    (_, i): CommentImportLine => ({
+    (_, i): DiscussionImportLine => ({
       id: `c${i}`,
       parentId: null,
       thread: { key: "t" },
@@ -307,7 +307,7 @@ describe("sendCommentImport", () => {
     const directory = await mkdtemp(join(tmpdir(), "calmlens-import-"));
     const statePath = join(directory, "export.csv.calmlens-import.json");
     const sent: { first: string | undefined; size: number; classify?: boolean }[] = [];
-    const ok = (count: number): CommentImportResult => ({
+    const ok = (count: number): DiscussionImportResult => ({
       imported: count,
       updated: 0,
       skipped: 0,
@@ -321,11 +321,11 @@ describe("sendCommentImport", () => {
           from: "openweb",
           lines,
           statePath,
-          send: async ({ comments }) => {
+          send: async ({ posts }) => {
             if (sent.length === 1) throw new Error("connection reset");
-            sent.push({ first: comments[0]?.id, size: comments.length });
+            sent.push({ first: posts[0]?.id, size: posts.length });
             return {
-              imported: comments.length - 1,
+              imported: posts.length - 1,
               updated: 0,
               skipped: 0,
               failed: [{ id: "c5", code: "comment/invalid" }],
@@ -341,16 +341,16 @@ describe("sendCommentImport", () => {
         from: "openweb",
         lines,
         statePath,
-        send: async ({ comments }) => {
-          sent.push({ first: comments[0]?.id, size: comments.length });
-          return comments[0]?.id === "c2000"
+        send: async ({ posts }) => {
+          sent.push({ first: posts[0]?.id, size: posts.length });
+          return posts[0]?.id === "c2000"
             ? {
                 imported: 499,
                 updated: 0,
                 skipped: 0,
                 failed: [{ id: "c2499", code: "comment/invalid" }],
               }
-            : ok(comments.length);
+            : ok(posts.length);
         },
       });
       expect(sent).toEqual([
@@ -395,9 +395,9 @@ describe("sendCommentImport", () => {
         from: "openweb",
         lines,
         statePath,
-        send: async ({ comments }) => {
-          firsts.push(comments[0]?.id);
-          return { imported: comments.length, updated: 0, skipped: 0, failed: [] };
+        send: async ({ posts }) => {
+          firsts.push(posts[0]?.id);
+          return { imported: posts.length, updated: 0, skipped: 0, failed: [] };
         },
       });
       expect(firsts).toEqual(["c0", "c1000", "c2000"]);
@@ -417,9 +417,9 @@ describe("sendCommentImport", () => {
         classify: true,
         update: true,
         statePath: join(directory, "state.json"),
-        send: async ({ comments, classify, update }) => {
-          sent.push({ size: comments.length, classify, update });
-          return { imported: 0, updated: comments.length, skipped: 0, failed: [] };
+        send: async ({ posts, classify, update }) => {
+          sent.push({ size: posts.length, classify, update });
+          return { imported: 0, updated: posts.length, skipped: 0, failed: [] };
         },
       });
       expect(sent).toEqual([

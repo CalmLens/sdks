@@ -5,7 +5,7 @@ namespace CalmLens\WordPress;
 /** Puts CalmLens Comments in place of WordPress's comment area, counts and comment posting. */
 final class Plugin
 {
-    /** How long a commenter token lasts: the widget swaps it for a session when the page loads. */
+    /** How long an author token lasts: the widget swaps it for a session when the page loads. */
     public const TOKEN_TTL_SECONDS = 3600;
 
     private static ?CommentCounts $counts = null;
@@ -20,8 +20,8 @@ final class Plugin
         add_action('pre_comment_on_post', [self::class, 'refuseNativeComment']);
     }
 
-    /** The commenter ID of a WordPress user, in sign-in tokens and imported comments alike. */
-    public static function userCommenterId(int $userId): string
+    /** The author ID of a WordPress user, in sign-in tokens and imported comments alike. */
+    public static function userAuthorId(int $userId): string
     {
         return 'wp-user-' . $userId;
     }
@@ -97,7 +97,7 @@ final class Plugin
         // The widget replaces this line once its script loads.
         $loading = '<p class="calmlens-comments-loading">' . esc_html__('Loading comments…', 'calmlens-comments') . '</p>';
         return '<div id="comments" class="comments-area calmlens-comments-area"><calmlens-comments' . $html . '>' . $loading . '</calmlens-comments>'
-            . self::elementScript(self::commenterToken()) . '</div>';
+            . self::elementScript(self::authorToken()) . '</div>';
     }
 
     /** How long the page waits for the widget's script before saying the comments couldn't load. */
@@ -123,18 +123,18 @@ final class Plugin
 
     /**
      * A token that signs the current WordPress user in to the comments, or null for a visitor who
-     * isn't signed in (or when the `calmlens_comments_commenter` filter returns null). A page that
+     * isn't signed in (or when the `calmlens_comments_author` filter returns null). A page that
      * carries one is marked not to be cached, so no other visitor gets it.
      */
-    public static function commenterToken(): ?string
+    public static function authorToken(): ?string
     {
         if (!is_user_logged_in() || Settings::apiKey() === '') {
             return null;
         }
         $user = wp_get_current_user();
         $avatar = get_avatar_url($user->ID);
-        $commenter = [
-            'id' => self::userCommenterId($user->ID),
+        $author = [
+            'id' => self::userAuthorId($user->ID),
             'name' => $user->display_name !== '' ? $user->display_name : $user->user_login,
             'avatarUrl' => is_string($avatar) ? $avatar : null,
             'email' => $user->user_email,
@@ -144,28 +144,28 @@ final class Plugin
          * shown with their comments, leave out `email` so they get no reply emails, or return null
          * so they comment as a visitor. Keep `id` as it is: their imported comments use it.
          *
-         * @param ?array{id: string, name: string, avatarUrl: ?string, email: ?string} $commenter
+         * @param ?array{id: string, name: string, avatarUrl: ?string, email: ?string} $author
          * @param WP_User $user The signed-in user.
          */
-        $commenter = apply_filters('calmlens_comments_commenter', $commenter, $user);
-        if (!is_array($commenter) || !is_string($commenter['id'] ?? null) || $commenter['id'] === '') {
+        $author = apply_filters('calmlens_comments_author', $author, $user);
+        if (!is_array($author) || !is_string($author['id'] ?? null) || $author['id'] === '') {
             return null;
         }
         if (!defined('DONOTCACHEPAGE')) {
             define('DONOTCACHEPAGE', true);
         }
-        return CommenterToken::sign(Settings::apiKey(), Settings::projectId(), [
-            'id' => $commenter['id'],
-            'name' => ImportLine::truncate(trim((string) ($commenter['name'] ?? '')), ImportLine::NAME_MAX_LENGTH),
-            'avatarUrl' => isset($commenter['avatarUrl']) ? (string) $commenter['avatarUrl'] : null,
-            'email' => isset($commenter['email']) ? (string) $commenter['email'] : null,
+        return AuthorToken::sign(Settings::apiKey(), Settings::projectId(), [
+            'id' => $author['id'],
+            'name' => ImportLine::truncate(trim((string) ($author['name'] ?? '')), ImportLine::NAME_MAX_LENGTH),
+            'avatarUrl' => isset($author['avatarUrl']) ? (string) $author['avatarUrl'] : null,
+            'email' => isset($author['email']) ? (string) $author['email'] : null,
         ], self::TOKEN_TTL_SECONDS);
     }
 
     public static function counts(): CommentCounts
     {
         return self::$counts ??= new CommentCounts(
-            static fn (array $keys) => Settings::api()->commentCounts(Settings::projectId(), $keys, self::origin()),
+            static fn (array $keys) => Settings::api()->postCounts(Settings::projectId(), $keys, self::origin()),
             static fn (string $key) => get_transient($key),
             static function (string $key, $value, int $ttl): void {
                 set_transient($key, $value, $ttl);
@@ -226,7 +226,7 @@ final class Plugin
             [WordPressComments::class, 'all'],
             [WordPressComments::class, 'importLines'],
             static function (array $lines, bool $classify, bool $update): array {
-                $result = Settings::api()->importComments(Settings::projectId(), $lines, $classify, $update);
+                $result = Settings::api()->importDiscussions(Settings::projectId(), $lines, $classify, $update);
                 // The posts' cached counts are from before their comments arrived.
                 self::counts()->forget(array_map(static fn (array $line) => (string) $line['thread']['key'], $lines));
                 return $result;

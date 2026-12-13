@@ -16,7 +16,7 @@ import {
   contrastRatio,
   createCommentsWidget,
   fillCommentCounts,
-  type WidgetComment,
+  type WidgetPost,
 } from "../src/ui";
 import { COMMENTS_STYLES } from "../src/ui/comments/Styles";
 import * as vue from "../src/vue";
@@ -29,7 +29,7 @@ const messages = {
   commentCount: "msg:count {count}",
   commentCountOne: "msg:count 1",
   post: "msg:post",
-  "commenter/restricted": "msg:restricted",
+  "author/restricted": "msg:restricted",
   restrictedUntil: "msg:restricted-until {until}",
   reply: "msg:reply",
   edit: "msg:edit",
@@ -81,16 +81,16 @@ const messages = {
   attachmentUploading: "msg:attachment-uploading",
   attachmentImage: "msg:attachment-image",
   attachmentVideo: "msg:attachment-video",
-  "comment/rate-limited": "msg:rate-limited",
-  "comment-attachments/disabled": "msg:attachments-disabled",
-  "comment-attachments/too-many": "msg:attachments-too-many",
+  "post/rate-limited": "msg:rate-limited",
+  "post-attachments/disabled": "msg:attachments-disabled",
+  "post-attachments/too-many": "msg:attachments-too-many",
   failed: "msg:failed",
 };
 
 /** A commenter token for `user`: the widget reads its user ID to tell users apart. */
 const EXPIRES = Date.now() + 3_600_000;
 const token = (user: string, profile: { n?: string; a?: string } = {}) =>
-  `clct_${btoa(JSON.stringify({ v: 1, p: PROJECT, k: "clsk_x", e: EXPIRES, u: user, n: user, ...profile })).replaceAll("=", "")}.${"a".repeat(64)}`;
+  `clat_${btoa(JSON.stringify({ v: 1, p: PROJECT, k: "clsk_x", e: EXPIRES, u: user, n: user, ...profile })).replaceAll("=", "")}.${"a".repeat(64)}`;
 
 interface Sent {
   method: string;
@@ -107,7 +107,7 @@ const serve = (routes: Record<string, (sent: Sent) => unknown>) => {
     const parsed = new URL(url);
     const request: Sent = {
       method: init.method ?? "GET",
-      path: parsed.pathname.replace(`/v1/comment-projects/${PROJECT}`, ""),
+      path: parsed.pathname.replace(`/v1/discussions/${PROJECT}`, ""),
       query: parsed.searchParams,
       headers: { ...(init.headers as Record<string, string>) },
       body: init.body ? JSON.parse(String(init.body)) : undefined,
@@ -199,7 +199,7 @@ const held = <T>(value: T) => {
 describe("<calmlens-comments>", () => {
   it("says the thread is loading, with nothing to act on, until the thread replaces it", async () => {
     const first = held(page([comment("cmt_1")]));
-    const element = mountElement(serve({ "GET /comments": first.respond }));
+    const element = mountElement(serve({ "GET /posts": first.respond }));
     const status = await within(element).findByRole("status", { name: "msg:loading" });
     expect(element.getAttribute("aria-busy")).toBe("true");
     expect(within(element).queryAllByRole("button")).toEqual([]);
@@ -216,7 +216,7 @@ describe("<calmlens-comments>", () => {
     const next = held(page([comment("cmt_9")]));
     const element = mountElement(
       serve({
-        "GET /comments": ({ query }) =>
+        "GET /posts": ({ query }) =>
           query.get("thread") === "article-9" ? next.respond() : page([comment("cmt_1")]),
       }),
     );
@@ -234,7 +234,7 @@ describe("<calmlens-comments>", () => {
   it("keeps the comment box out of reach while a signed-in reader's thread loads", async () => {
     localStorage.setItem(`calmlens-comments:${PROJECT}`, JSON.stringify(session()));
     const first = held(page([]));
-    const element = mountElement(serve({ "GET /comments": first.respond }));
+    const element = mountElement(serve({ "GET /posts": first.respond }));
     await within(element).findByRole("status", { name: "msg:loading" });
     expect(within(element).queryAllByRole("textbox")).toEqual([]);
 
@@ -244,7 +244,7 @@ describe("<calmlens-comments>", () => {
 
   it("loads the thread with its first replies, then more replies and more comments", async () => {
     const api = serve({
-      "GET /comments": ({ query }) =>
+      "GET /posts": ({ query }) =>
         query.get("parentId") === "cmt_1"
           ? page([comment("cmt_r2", { parentId: "cmt_1", depth: 1 })])
           : query.get("cursor") === "c2"
@@ -268,12 +268,12 @@ describe("<calmlens-comments>", () => {
 
     fireEvent.click(within(element).getByRole("button", { name: "msg:more-replies-one" }));
     await waitFor(() => expect(articles(element)).toEqual(["cmt_1", "cmt_r1", "cmt_r2"]));
-    expect(api.find("GET /comments")[1]?.query.get("parentId")).toBe("cmt_1");
+    expect(api.find("GET /posts")[1]?.query.get("parentId")).toBe("cmt_1");
     expect(within(element).queryByRole("button", { name: /msg:more-replies/ })).toBeNull();
 
     fireEvent.click(within(element).getByRole("button", { name: "msg:load-more" }));
     await waitFor(() => expect(articles(element)).toEqual(["cmt_1", "cmt_r1", "cmt_r2", "cmt_2"]));
-    expect(api.find("GET /comments")[2]?.query.get("cursor")).toBe("c2");
+    expect(api.find("GET /posts")[2]?.query.get("cursor")).toBe("c2");
     expect(document.activeElement?.getAttribute("data-comment-id")).toBe("cmt_2");
   });
 
@@ -282,7 +282,7 @@ describe("<calmlens-comments>", () => {
     const original = console.warn;
     console.warn = warn;
     try {
-      const api = serve({ "GET /comments": () => refuse("project/origin-not-allowed", 403) });
+      const api = serve({ "GET /posts": () => refuse("project/origin-not-allowed", 403) });
       const element = mountElement(api);
       const failure = await new Promise<{ code: string; status?: number }>((resolve) =>
         element.addEventListener("calmlens-load-error", (event) => resolve(event.detail)),
@@ -290,29 +290,29 @@ describe("<calmlens-comments>", () => {
       expect([failure.code, failure.status]).toEqual(["project/origin-not-allowed", 403]);
       expect(String(warn.mock.calls[0]?.[0])).toContain("project/origin-not-allowed");
       // A refusal isn't tried again.
-      expect(api.find("GET /comments")).toHaveLength(1);
+      expect(api.find("GET /posts")).toHaveLength(1);
     } finally {
       console.warn = original;
     }
   });
 
   it("loads the thread again in the order the reader picks", async () => {
-    const api = serve({ "GET /comments": () => page([comment("cmt_1")]) });
+    const api = serve({ "GET /posts": () => page([comment("cmt_1")]) });
     const element = mountElement(api);
     const select = await within(element).findByRole("combobox", { name: "msg:sort" });
     fireEvent.change(select, { target: { value: "oldest" } });
-    await waitFor(() => expect(api.find("GET /comments")[1]?.query.get("sort")).toBe("oldest"));
+    await waitFor(() => expect(api.find("GET /posts")[1]?.query.get("sort")).toBe("oldest"));
   });
 
   it("links to CalmLens Comments under the thread only when the thread says to", async () => {
     const shown = mountElement(
-      serve({ "GET /comments": () => page([], null, [{}, { branding: true }]) }),
+      serve({ "GET /posts": () => page([], null, [{}, { branding: true }]) }),
     );
     const link = await within(shown).findByRole("link", { name: "msg:powered-by" });
     expect(link.getAttribute("href")).toBe("https://calmlens.com/comments");
     cleanup?.();
 
-    const hidden = mountElement(serve({ "GET /comments": () => page([comment("cmt_1")]) }));
+    const hidden = mountElement(serve({ "GET /posts": () => page([comment("cmt_1")]) }));
     await waitFor(() => expect(articles(hidden)).toEqual(["cmt_1"]));
     expect(within(hidden).queryByRole("link", { name: "msg:powered-by" })).toBeNull();
   });
@@ -320,7 +320,7 @@ describe("<calmlens-comments>", () => {
   it("exchanges the page's commenter token for a session it keeps per project", async () => {
     const api = serve({
       "POST /sessions/sso": () => session(),
-      "GET /comments": () => page([]),
+      "GET /posts": () => page([]),
     });
     const sessions: unknown[] = [];
     const element = mountElement(api, { token: token("user-1") });
@@ -333,16 +333,16 @@ describe("<calmlens-comments>", () => {
       silent: true,
     });
     // The thread is read as the signed-in commenter, so their own pending comments show.
-    expect(api.find("GET /comments")[0]?.headers.authorization).toBe("Bearer sess_Grace");
+    expect(api.find("GET /posts")[0]?.headers.authorization).toBe("Bearer clas_Grace");
     expect(sessions).toEqual(["Grace"]);
     element.remove();
 
     // Another page of the project: the saved session is used, and the same user's token isn't sent again.
-    const again = serve({ "GET /comments": () => page([]) });
+    const again = serve({ "GET /posts": () => page([]) });
     const next = mountElement(again, { token: token("user-1") });
     await within(next).findByRole("textbox", { name: "msg:composer" });
     expect(again.find("POST /sessions/sso")).toHaveLength(0);
-    expect(again.sent[0]?.headers.authorization).toBe("Bearer sess_Grace");
+    expect(again.sent[0]?.headers.authorization).toBe("Bearer clas_Grace");
   });
 
   it("replaces the saved session when the page signs in another user", async () => {
@@ -352,7 +352,7 @@ describe("<calmlens-comments>", () => {
     );
     const api = serve({
       "POST /sessions/sso": () => session("Linus", "user-2"),
-      "GET /comments": () => page([]),
+      "GET /posts": () => page([]),
     });
     const element = mountElement(api, { token: token("user-2") });
     await within(element).findByText("msg:signed-in Linus");
@@ -363,14 +363,14 @@ describe("<calmlens-comments>", () => {
     const renamed = token("user-1", { n: "Grace Hopper", a: "https://example.com/grace.png" });
     const first = serve({
       "POST /sessions/sso": () => session("Grace"),
-      "GET /comments": () => page([]),
+      "GET /posts": () => page([]),
     });
     const element = mountElement(first, { token: token("user-1", { n: "Grace" }) });
     await within(element).findByText("msg:signed-in Grace");
     element.remove();
 
     // The same token on another page: nothing to refresh.
-    const same = serve({ "GET /comments": () => page([]) });
+    const same = serve({ "GET /posts": () => page([]) });
     const unchanged = mountElement(same, { token: token("user-1", { n: "Grace" }) });
     await within(unchanged).findByText("msg:signed-in Grace");
     expect(same.find("POST /me/sso-profile")).toHaveLength(0);
@@ -378,18 +378,18 @@ describe("<calmlens-comments>", () => {
 
     // The project's sign-in now has a new name and picture: the profile follows in the background.
     const api = serve({
-      "POST /me/sso-profile": () => session("Grace Hopper").commenter,
-      "GET /comments": () => page([]),
+      "POST /me/sso-profile": () => session("Grace Hopper").author,
+      "GET /posts": () => page([]),
     });
     const next = mountElement(api, { token: renamed });
     await within(next).findByText("msg:signed-in Grace Hopper");
     expect(api.find("POST /me/sso-profile")[0]?.body).toEqual({ token: renamed });
-    expect(api.find("POST /me/sso-profile")[0]?.headers.authorization).toBe("Bearer sess_Grace");
+    expect(api.find("POST /me/sso-profile")[0]?.headers.authorization).toBe("Bearer clas_Grace");
     expect(api.find("POST /sessions/sso")).toHaveLength(0);
     next.remove();
 
     // Once followed, the same token isn't sent again.
-    const after = serve({ "GET /comments": () => page([]) });
+    const after = serve({ "GET /posts": () => page([]) });
     const later = mountElement(after, { token: renamed });
     await within(later).findByText("msg:signed-in Grace Hopper");
     expect(after.find("POST /me/sso-profile")).toHaveLength(0);
@@ -398,7 +398,7 @@ describe("<calmlens-comments>", () => {
   it("follows the project's sign-in through a getToken set after the widget was made", async () => {
     const first = serve({
       "POST /sessions/sso": () => session("Grace"),
-      "GET /comments": () => page([]),
+      "GET /posts": () => page([]),
     });
     const element = mountElement(first, { token: token("user-1", { n: "Grace" }) });
     await within(element).findByText("msg:signed-in Grace");
@@ -408,8 +408,8 @@ describe("<calmlens-comments>", () => {
     // when the property is set before the element is defined.
     const renamed = token("user-1", { n: "Grace Hopper" });
     const api = serve({
-      "POST /me/sso-profile": () => session("Grace Hopper").commenter,
-      "GET /comments": () => page([]),
+      "POST /me/sso-profile": () => session("Grace Hopper").author,
+      "GET /posts": () => page([]),
     });
     const next = mountElement(api);
     await within(next).findByText("msg:signed-in Grace");
@@ -422,8 +422,8 @@ describe("<calmlens-comments>", () => {
   it("keeps a reader whose profile was deleted signed out, quietly, until they press Sign in", async () => {
     const api = serve({
       "POST /sessions/sso": ({ body }) =>
-        (body as { silent?: boolean }).silent ? refuse("commenter/erased", 409) : session(),
-      "GET /comments": () => page([]),
+        (body as { silent?: boolean }).silent ? refuse("author/erased", 409) : session(),
+      "GET /posts": () => page([]),
     });
     const element = mountElement(api, { token: token("user-1") });
     fireEvent.click(await within(element).findByRole("button", { name: "msg:sign-in" }));
@@ -439,7 +439,7 @@ describe("<calmlens-comments>", () => {
     const getToken = mock(async () => (getToken.mock.calls.length > 1 ? token("user-1") : null));
     const api = serve({
       "POST /sessions/sso": () => session(),
-      "GET /comments": () => page([], null, [{}, { signIn: { sso: true, email: false } }]),
+      "GET /posts": () => page([], null, [{}, { signIn: { sso: true, email: false } }]),
     });
     const element = mountElement(api, {}, { getToken });
     fireEvent.click(await within(element).findByRole("button", { name: "msg:sign-in" }));
@@ -449,7 +449,7 @@ describe("<calmlens-comments>", () => {
 
   it("asks the page to sign the reader in when the project has only its own sign-in", async () => {
     const api = serve({
-      "GET /comments": () => page([], null, [{}, { signIn: { sso: true, email: false } }]),
+      "GET /posts": () => page([], null, [{}, { signIn: { sso: true, email: false } }]),
     });
     const element = mountElement(api);
     const requested = mock();
@@ -460,9 +460,9 @@ describe("<calmlens-comments>", () => {
 
   it("signs in by email code with a token from the CDN's human check", async () => {
     const api = serve({
-      "GET /comments": () => page([]),
+      "GET /posts": () => page([]),
       "POST /sessions/email-code": () => ({}),
-      "POST /sessions/email": () => session("Ada", null),
+      "POST /sessions/email": () => session("Ada", "athr_ada"),
     });
     const element = mountElement(api, { "cdn-base-url": "https://cdn.test/v1" });
     fireEvent.click(await within(element).findByRole("button", { name: "msg:sign-in" }));
@@ -506,12 +506,12 @@ describe("<calmlens-comments>", () => {
       name: "Ada",
     });
     expect(JSON.parse(localStorage.getItem(`calmlens-comments:${PROJECT}`) ?? "{}").session).toBe(
-      "sess_Ada",
+      "clas_Ada",
     );
   });
 
   it("runs the human check on CalmLens's CDN, whichever host served the page or the script", async () => {
-    const api = serve({ "GET /comments": () => page([]) });
+    const api = serve({ "GET /posts": () => page([]) });
     const element = mountElement(api);
     fireEvent.click(await within(element).findByRole("button", { name: "msg:sign-in" }));
     await within(element).findByRole("textbox", { name: "msg:email" });
@@ -522,7 +522,7 @@ describe("<calmlens-comments>", () => {
 
   it("sends no token when the CDN's human check isn't required, as in local development", async () => {
     const api = serve({
-      "GET /comments": () => page([]),
+      "GET /posts": () => page([]),
       "POST /sessions/email-code": () => ({}),
     });
     const element = mountElement(api, { "cdn-base-url": "https://cdn.test/v1" });
@@ -558,23 +558,23 @@ describe("<calmlens-comments>", () => {
     it("shows a suspended reader a notice with its end in place of the comment box and Reply", async () => {
       const until = Date.now() + 60_000;
       const api = serve({
-        "GET /comments": () => page([comment("cmt_1")], null, [], { status: "suspended", until }),
+        "GET /posts": () => page([comment("cmt_1")], null, [], { status: "suspended", until }),
       });
       const element = mountElement(api);
       const end = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
       await within(element).findByText(`msg:restricted-until ${end.format(until)}`);
-      expect(api.sent[0]?.headers.authorization).toBe("Bearer sess_Grace");
+      expect(api.sent[0]?.headers.authorization).toBe("Bearer clas_Grace");
       expect(within(element).queryByRole("textbox", { name: "msg:composer" })).toBeNull();
       expect(within(element).queryByRole("button", { name: "msg:reply" })).toBeNull();
     });
 
     it("swaps the comment box for the notice when a post is refused for a ban", async () => {
       const api = serve({
-        "GET /comments": () => page([comment("cmt_1")]),
-        "POST /comments": () =>
+        "GET /posts": () => page([comment("cmt_1")]),
+        "POST /posts": () =>
           new Response(
             JSON.stringify({
-              code: "commenter/restricted",
+              code: "author/restricted",
               message: "restricted",
               details: { status: "banned", until: null },
             }),
@@ -595,11 +595,11 @@ describe("<calmlens-comments>", () => {
 
     it("posts a comment, focuses it and announces it", async () => {
       const api = serve({
-        "GET /comments": () => page([comment("cmt_1")]),
-        "POST /comments": ({ body }) =>
+        "GET /posts": () => page([comment("cmt_1")]),
+        "POST /posts": ({ body }) =>
           comment("cmt_new", { body: (body as { body: string }).body, own: true }),
       });
-      const posted = mock((_event: CustomEvent<WidgetComment>) => {});
+      const posted = mock((_event: CustomEvent<WidgetPost>) => {});
       const element = mountElement(api, {
         url: "https://news.example/a/1842",
         "page-title": "An article",
@@ -607,7 +607,7 @@ describe("<calmlens-comments>", () => {
       element.addEventListener("calmlens-comment-posted", posted);
       await post(element, "  Hello there  ");
       await waitFor(() => expect(articles(element)).toEqual(["cmt_new", "cmt_1"]));
-      expect(api.find("POST /comments")[0]?.body).toEqual({
+      expect(api.find("POST /posts")[0]?.body).toEqual({
         thread: { key: THREAD, url: "https://news.example/a/1842", title: "An article" },
         body: "Hello there",
       });
@@ -628,15 +628,15 @@ describe("<calmlens-comments>", () => {
     it("passes the project's human check before posting, then reuses the pass", async () => {
       const PASS = { pass: "clhp_ok", expiresAt: Date.now() + 600_000 };
       const api = serve({
-        "GET /comments": () => page([]),
-        "POST /comments": ({ headers, body }) =>
+        "GET /posts": () => page([]),
+        "POST /posts": ({ headers, body }) =>
           headers["x-calmlens-human-pass"] === PASS.pass
             ? comment(`cmt_${(body as { body: string }).body}`, { own: true })
             : new Response(
                 JSON.stringify({
                   code: "human-check/required",
                   message: "check",
-                  details: { mode: "always", action: "comment-post" },
+                  details: { mode: "always", action: "discussion-post" },
                 }),
                 { status: 403 },
               ),
@@ -654,7 +654,7 @@ describe("<calmlens-comments>", () => {
       expect(within(element).getByText("msg:human-check-prompt")).toBeTruthy();
       const src = new URL(frame.src);
       expect(`${src.origin}${src.pathname}`).toBe("https://cdn.test/v1/embed/human-check");
-      expect(src.searchParams.get("action")).toBe("comment-post");
+      expect(src.searchParams.get("action")).toBe("discussion-post");
       expect(src.searchParams.get("appearance")).toBe("always");
       dispatchEvent(
         new MessageEvent("message", {
@@ -664,7 +664,7 @@ describe("<calmlens-comments>", () => {
         }),
       );
       await waitFor(() => expect(articles(element)).toEqual(["cmt_first"]));
-      expect(api.find("POST /human-check")[0]?.headers.authorization).toBe("Bearer sess_Grace");
+      expect(api.find("POST /human-check")[0]?.headers.authorization).toBe("Bearer clas_Grace");
       expect(within(document.body).queryByTitle("msg:human-check")).toBeNull();
       expect(within(element).queryByText("msg:human-check-prompt")).toBeNull();
 
@@ -673,15 +673,15 @@ describe("<calmlens-comments>", () => {
       await waitFor(() => expect(articles(element)).toEqual(["cmt_second", "cmt_first"]));
       expect(api.find("POST /human-check")).toHaveLength(1);
       expect(
-        api.find("POST /comments").map((s) => s.headers["x-calmlens-human-pass"] ?? "none"),
+        api.find("POST /posts").map((s) => s.headers["x-calmlens-human-pass"] ?? "none"),
       ).toEqual(["none", PASS.pass, PASS.pass]);
     });
 
     it("runs the check the thread says while the reader writes, so posting isn't refused", async () => {
       const PASS = { pass: "clhp_early", expiresAt: Date.now() + 600_000 };
       const api = serve({
-        "GET /comments": () => page([], null, [{}, { humanCheck: "invisible" }]),
-        "POST /comments": ({ headers, body }) =>
+        "GET /posts": () => page([], null, [{}, { humanCheck: "invisible" }]),
+        "POST /posts": ({ headers, body }) =>
           headers["x-calmlens-human-pass"] === PASS.pass
             ? comment(`cmt_${(body as { body: string }).body}`, { own: true })
             : refuse("human-check/required", 403),
@@ -698,7 +698,7 @@ describe("<calmlens-comments>", () => {
         "msg:human-check",
       )) as HTMLIFrameElement;
       expect(within(element).queryByText("msg:human-check-prompt")).toBeNull();
-      expect(new URL(frame.src).searchParams.get("action")).toBe("comment-post");
+      expect(new URL(frame.src).searchParams.get("action")).toBe("discussion-post");
       expect(new URL(frame.src).searchParams.get("appearance")).toBe("interaction-only");
       fireEvent.click(within(field.closest("form")!).getByRole("button", { name: "msg:post" }));
       dispatchEvent(
@@ -711,18 +711,18 @@ describe("<calmlens-comments>", () => {
 
       await waitFor(() => expect(articles(element)).toEqual(["cmt_early"]));
       expect(api.find("POST /human-check")).toHaveLength(1);
-      expect(api.find("POST /comments").map((s) => s.headers["x-calmlens-human-pass"])).toEqual([
+      expect(api.find("POST /posts").map((s) => s.headers["x-calmlens-human-pass"])).toEqual([
         PASS.pass,
       ]);
     });
 
     it("counts a posted comment once when its live messages arrive before the reply", async () => {
       const api = serve({
-        "GET /comments": () => page([comment("cmt_1")]),
-        "POST /comments": () => {
+        "GET /posts": () => page([comment("cmt_1")]),
+        "POST /posts": () => {
           // Live copies go to every reader, so they don't say whose comment it is.
-          FakeSocket.latest!.send({ type: "comment", comment: comment("cmt_new", { own: false }) });
-          FakeSocket.latest!.send({ type: "count", commentCount: 3 });
+          FakeSocket.latest!.send({ type: "post", post: comment("cmt_new", { own: false }) });
+          FakeSocket.latest!.send({ type: "count", postCount: 3 });
           return comment("cmt_new", { own: true });
         },
       });
@@ -743,10 +743,10 @@ describe("<calmlens-comments>", () => {
 
     it("counts a deleted comment once when its live removal arrives before the reply", async () => {
       const api = serve({
-        "GET /comments": () => page([comment("cmt_mine", { own: true }), comment("cmt_1")]),
-        "DELETE /comments/cmt_mine": () => {
-          FakeSocket.latest!.send({ type: "removed", commentId: "cmt_mine" });
-          FakeSocket.latest!.send({ type: "count", commentCount: 1 });
+        "GET /posts": () => page([comment("cmt_mine", { own: true }), comment("cmt_1")]),
+        "DELETE /posts/cmt_mine": () => {
+          FakeSocket.latest!.send({ type: "removed", postId: "cmt_mine" });
+          FakeSocket.latest!.send({ type: "count", postCount: 1 });
           return {};
         },
       });
@@ -756,7 +756,7 @@ describe("<calmlens-comments>", () => {
       const confirm = within(element).getByRole("group", { name: "msg:delete" });
       fireEvent.click(within(confirm).getByRole("button", { name: "msg:delete" }));
       await waitFor(() => expect(articles(element)).toEqual(["cmt_1"]));
-      await waitFor(() => expect(api.find("DELETE /comments/cmt_mine")).toHaveLength(1));
+      await waitFor(() => expect(api.find("DELETE /posts/cmt_mine")).toHaveLength(1));
       // The reply has been handled once the comment is gone and focus moved to the heading.
       await waitFor(() => expect(document.activeElement?.tagName).toMatch(/^H\d$/));
       expect(within(element.parentElement!).getByRole("region", { name: "msg:count 1" })).toBe(
@@ -765,17 +765,17 @@ describe("<calmlens-comments>", () => {
     });
 
     it("keeps the reader's own comment theirs when a moderator restores it live", async () => {
-      const mineComment = comment("cmt_mine", { own: true, author: author("cmtr_me", "Grace") });
-      const api = serve({ "GET /comments": () => page([mineComment, comment("cmt_1")]) });
+      const mineComment = comment("cmt_mine", { own: true, author: author("user-1", "Grace") });
+      const api = serve({ "GET /posts": () => page([mineComment, comment("cmt_1")]) });
       const element = mountElement(api);
       await waitFor(() => expect(articles(element)).toEqual(["cmt_mine", "cmt_1"]));
       await waitFor(() => expect(FakeSocket.latest).toBeInstanceOf(FakeSocket));
-      FakeSocket.latest!.send({ type: "removed", commentId: "cmt_mine" });
+      FakeSocket.latest!.send({ type: "removed", postId: "cmt_mine" });
       await waitFor(() => expect(articles(element)).toEqual(["cmt_1"]));
 
       // The restored copy goes to every reader, so it doesn't say it's this reader's.
-      FakeSocket.latest!.send({ type: "comment", comment: { ...mineComment, own: false } });
-      FakeSocket.latest!.send({ type: "comment", comment: comment("cmt_other") });
+      FakeSocket.latest!.send({ type: "post", post: { ...mineComment, own: false } });
+      FakeSocket.latest!.send({ type: "post", post: comment("cmt_other") });
 
       await waitFor(() => expect(articles(element)).toEqual(["cmt_other", "cmt_mine", "cmt_1"]));
       const mine = element.querySelector<HTMLElement>('[data-comment-id="cmt_mine"]')!;
@@ -788,13 +788,13 @@ describe("<calmlens-comments>", () => {
 
     it("sends the page URL and title in the form the API accepts", async () => {
       const api = serve({
-        "GET /comments": () => page([]),
-        "POST /comments": () => comment("cmt_new", { own: true }),
+        "GET /posts": () => page([]),
+        "POST /posts": () => comment("cmt_new", { own: true }),
       });
       const element = mountElement(api, { url: "/a/1842", "page-title": `  ${"t".repeat(310)}` });
       await post(element, "First");
       await waitFor(() => expect(articles(element)).toEqual(["cmt_new"]));
-      expect(api.find("POST /comments")[0]?.body).toEqual({
+      expect(api.find("POST /posts")[0]?.body).toEqual({
         thread: { key: THREAD, url: "http://localhost/a/1842", title: "t".repeat(300) },
         body: "First",
       });
@@ -802,18 +802,18 @@ describe("<calmlens-comments>", () => {
       element.setAttribute("url", "javascript:alert(1)");
       element.setAttribute("page-title", "   ");
       await post(element, "Second");
-      await waitFor(() => expect(api.find("POST /comments")).toHaveLength(2));
-      expect(api.find("POST /comments")[1]?.body).toEqual({
+      await waitFor(() => expect(api.find("POST /posts")).toHaveLength(2));
+      expect(api.find("POST /posts")[1]?.body).toEqual({
         thread: { key: THREAD },
         body: "Second",
       });
     });
 
     it("shows its author a pending or limited comment with a note", async () => {
-      let status: WidgetComment["status"] = "pending";
+      let status: WidgetPost["status"] = "pending";
       const api = serve({
-        "GET /comments": () => page([]),
-        "POST /comments": () => comment(`cmt_${status}`, { status, own: true }),
+        "GET /posts": () => page([]),
+        "POST /posts": () => comment(`cmt_${status}`, { status, own: true }),
       });
       const element = mountElement(api);
       await post(element, "First");
@@ -830,8 +830,8 @@ describe("<calmlens-comments>", () => {
 
     it("keeps a refused comment's text and says why", async () => {
       const api = serve({
-        "GET /comments": () => page([]),
-        "POST /comments": () => comment("cmt_x", { status: "removed", own: true, body: null }),
+        "GET /posts": () => page([]),
+        "POST /posts": () => comment("cmt_x", { status: "removed", own: true, body: null }),
       });
       const element = mountElement(api);
       await post(element, "Something unkind");
@@ -846,8 +846,8 @@ describe("<calmlens-comments>", () => {
 
     it("shows an API refusal's own message", async () => {
       const api = serve({
-        "GET /comments": () => page([]),
-        "POST /comments": () => refuse("comment/rate-limited", 429),
+        "GET /posts": () => page([]),
+        "POST /posts": () => refuse("post/rate-limited", 429),
       });
       const element = mountElement(api);
       await post(element, "Again");
@@ -856,19 +856,19 @@ describe("<calmlens-comments>", () => {
 
     it("replies under a comment", async () => {
       const api = serve({
-        "GET /comments": () => page([comment("cmt_1")]),
-        "POST /comments": () => comment("cmt_reply", { parentId: "cmt_1", depth: 1, own: true }),
+        "GET /posts": () => page([comment("cmt_1")]),
+        "POST /posts": () => comment("cmt_reply", { parentId: "cmt_1", depth: 1, own: true }),
       });
       const element = mountElement(api);
       fireEvent.click(await within(element).findByRole("button", { name: "msg:reply" }));
       await post(element, "Agreed", "msg:reply-to Ada");
       await waitFor(() => expect(articles(element)).toEqual(["cmt_1", "cmt_reply"]));
-      expect(api.find("POST /comments")[0]?.body).toMatchObject({ parentId: "cmt_1" });
+      expect(api.find("POST /posts")[0]?.body).toMatchObject({ parentId: "cmt_1" });
       expect(within(element).queryByRole("textbox", { name: "msg:reply-to Ada" })).toBeNull();
     });
 
     it("closes a reply box with Escape and returns focus to its button", async () => {
-      const api = serve({ "GET /comments": () => page([comment("cmt_1")]) });
+      const api = serve({ "GET /posts": () => page([comment("cmt_1")]) });
       const element = mountElement(api);
       const reply = await within(element).findByRole("button", { name: "msg:reply" });
       fireEvent.click(reply);
@@ -883,14 +883,14 @@ describe("<calmlens-comments>", () => {
 
     it("edits and deletes the reader's own comment", async () => {
       const api = serve({
-        "GET /comments": () => page([comment("cmt_mine", { own: true, body: "Frist" })]),
-        "PATCH /comments/cmt_mine": ({ body }) =>
+        "GET /posts": () => page([comment("cmt_mine", { own: true, body: "Frist" })]),
+        "PATCH /posts/cmt_mine": ({ body }) =>
           comment("cmt_mine", {
             own: true,
             body: (body as { body: string }).body,
             editedAt: Date.now(),
           }),
-        "DELETE /comments/cmt_mine": () => ({}),
+        "DELETE /posts/cmt_mine": () => ({}),
       });
       const element = mountElement(api);
       fireEvent.click(await within(element).findByRole("button", { name: "msg:edit" }));
@@ -898,21 +898,21 @@ describe("<calmlens-comments>", () => {
       fireEvent.input(field, { target: { value: "First" } });
       fireEvent.click(within(element).getByRole("button", { name: "msg:save" }));
       await within(element).findByText("First");
-      expect(api.find("PATCH /comments/cmt_mine")[0]?.body).toEqual({ body: "First" });
+      expect(api.find("PATCH /posts/cmt_mine")[0]?.body).toEqual({ body: "First" });
 
       fireEvent.click(within(element).getByRole("button", { name: "msg:delete" }));
       // Deleting asks first.
-      expect(api.find("DELETE /comments/cmt_mine")).toHaveLength(0);
+      expect(api.find("DELETE /posts/cmt_mine")).toHaveLength(0);
       const confirm = within(element).getByRole("group", { name: "msg:delete" });
       fireEvent.click(within(confirm).getByRole("button", { name: "msg:delete" }));
       await waitFor(() => expect(articles(element)).toEqual([]));
-      expect(api.find("DELETE /comments/cmt_mine")).toHaveLength(1);
+      expect(api.find("DELETE /posts/cmt_mine")).toHaveLength(1);
     });
 
     it("keeps the comment's text and the open edit when moderation refuses an edit", async () => {
       const api = serve({
-        "GET /comments": () => page([comment("cmt_mine", { own: true, body: "Kind words" })]),
-        "PATCH /comments/cmt_mine": () => refuse("comment/edit-refused", 422),
+        "GET /posts": () => page([comment("cmt_mine", { own: true, body: "Kind words" })]),
+        "PATCH /posts/cmt_mine": () => refuse("post/edit-refused", 422),
       });
       const element = mountElement(api);
       fireEvent.click(await within(element).findByRole("button", { name: "msg:edit" }));
@@ -932,10 +932,10 @@ describe("<calmlens-comments>", () => {
 
     it("doesn't leave an earlier success standing beside a refused edit", async () => {
       const api = serve({
-        "GET /comments": () => page([]),
-        "POST /comments": ({ body }) =>
+        "GET /posts": () => page([]),
+        "POST /posts": ({ body }) =>
           comment("cmt_new", { body: (body as { body: string }).body, own: true }),
-        "PATCH /comments/cmt_new": () => refuse("comment/edit-refused", 422),
+        "PATCH /posts/cmt_new": () => refuse("post/edit-refused", 422),
       });
       const element = mountElement(api);
       await post(element, "Kind words");
@@ -952,9 +952,9 @@ describe("<calmlens-comments>", () => {
 
     it("likes and unlikes a comment", async () => {
       const api = serve({
-        "GET /comments": () => page([comment("cmt_1", { likes: 2 })]),
-        "PUT /comments/cmt_1/like": () => ({ likes: 3, liked: true }),
-        "DELETE /comments/cmt_1/like": () => ({ likes: 2, liked: false }),
+        "GET /posts": () => page([comment("cmt_1", { likes: 2 })]),
+        "PUT /posts/cmt_1/like": () => ({ likes: 3, liked: true }),
+        "DELETE /posts/cmt_1/like": () => ({ likes: 2, liked: false }),
       });
       const element = mountElement(api);
       const like = await within(element).findByRole("button", { name: /msg:like/ });
@@ -969,12 +969,12 @@ describe("<calmlens-comments>", () => {
       );
       expect(within(element).getByRole("button", { name: /msg:like/ }).textContent).toContain("3");
       fireEvent.click(within(element).getByRole("button", { name: /msg:like/ }));
-      await waitFor(() => expect(api.find("DELETE /comments/cmt_1/like")).toHaveLength(1));
+      await waitFor(() => expect(api.find("DELETE /posts/cmt_1/like")).toHaveLength(1));
     });
 
     it("has no like button when the project turned reactions off", async () => {
       const api = serve({
-        "GET /comments": () => page([comment("cmt_1")], null, [{}, { reactions: false }]),
+        "GET /posts": () => page([comment("cmt_1")], null, [{}, { reactions: false }]),
       });
       const element = mountElement(api);
       await within(element).findByRole("button", { name: "msg:reply" });
@@ -983,8 +983,8 @@ describe("<calmlens-comments>", () => {
 
     it("reports a comment with a reason", async () => {
       const api = serve({
-        "GET /comments": () => page([comment("cmt_1")]),
-        "POST /comments/cmt_1/reports": () => ({}),
+        "GET /posts": () => page([comment("cmt_1")]),
+        "POST /posts/cmt_1/reports": () => ({}),
       });
       const element = mountElement(api);
       fireEvent.click(await within(element).findByRole("button", { name: "msg:report" }));
@@ -994,12 +994,12 @@ describe("<calmlens-comments>", () => {
       fireEvent.input(reason, { target: { value: "Spam" } });
       fireEvent.click(within(element).getByRole("button", { name: "msg:report-send" }));
       await waitFor(() =>
-        expect(api.find("POST /comments/cmt_1/reports")[0]?.body).toEqual({ reason: "Spam" }),
+        expect(api.find("POST /posts/cmt_1/reports")[0]?.body).toEqual({ reason: "Spam" }),
       );
     });
 
     it("closes and reopens the comment box as the thread is closed and reopened live", async () => {
-      const api = serve({ "GET /comments": () => page([comment("cmt_1")]) });
+      const api = serve({ "GET /posts": () => page([comment("cmt_1")]) });
       const element = mountElement(api);
       await within(element).findByRole("textbox", { name: "msg:composer" });
       await waitFor(() => expect(FakeSocket.latest).toBeInstanceOf(FakeSocket));
@@ -1012,7 +1012,7 @@ describe("<calmlens-comments>", () => {
 
     it("shows no comment box on a closed thread", async () => {
       const api = serve({
-        "GET /comments": () => page([comment("cmt_1")], null, [{ status: "closed" }]),
+        "GET /posts": () => page([comment("cmt_1")], null, [{ status: "closed" }]),
       });
       const element = mountElement(api);
       await within(element).findByText("msg:closed");
@@ -1022,8 +1022,8 @@ describe("<calmlens-comments>", () => {
 
     it("signs out when the session has ended", async () => {
       const api = serve({
-        "GET /comments": () => page([]),
-        "POST /comments": () => refuse("commenter/session-invalid", 401),
+        "GET /posts": () => page([]),
+        "POST /posts": () => refuse("author/session-invalid", 401),
       });
       const element = mountElement(api);
       await post(element, "Hi");
@@ -1033,7 +1033,7 @@ describe("<calmlens-comments>", () => {
 
     it("signs out on the server, and stays out on later pages until the reader presses Sign in", async () => {
       const api = serve({
-        "GET /comments": () => page([]),
+        "GET /posts": () => page([]),
         "DELETE /sessions/current": () => new Response(null, { status: 204 }),
         "POST /sessions/sso": () => session(),
       });
@@ -1043,7 +1043,7 @@ describe("<calmlens-comments>", () => {
       await within(element).findByRole("button", { name: "msg:sign-in" });
       await waitFor(() => expect(api.find("DELETE /sessions/current")).toHaveLength(1));
       expect(api.find("DELETE /sessions/current")[0]?.headers.authorization).toBe(
-        "Bearer sess_Grace",
+        "Bearer clas_Grace",
       );
       expect(localStorage.getItem(`calmlens-comments:${PROJECT}`)).toBeNull();
       element.remove();
@@ -1059,7 +1059,7 @@ describe("<calmlens-comments>", () => {
 
     it("signs out when the page's getToken says its user signed out, keeping an email reader", async () => {
       const api = serve({
-        "GET /comments": () => page([]),
+        "GET /posts": () => page([]),
         "DELETE /sessions/current": () => new Response(null, { status: 204 }),
       });
       const getToken = mock(async () => null);
@@ -1069,13 +1069,16 @@ describe("<calmlens-comments>", () => {
       // The session ends on the server too, so the next person on this browser can't use it.
       await waitFor(() => expect(api.find("DELETE /sessions/current")).toHaveLength(1));
       expect(api.find("DELETE /sessions/current")[0]?.headers.authorization).toBe(
-        "Bearer sess_Grace",
+        "Bearer clas_Grace",
       );
       // The thread loads without the ended session.
-      expect(api.find("GET /comments").at(-1)?.headers.authorization).toBeUndefined();
+      expect(api.find("GET /posts").at(-1)?.headers.authorization).toBeUndefined();
       element.remove();
 
-      localStorage.setItem(`calmlens-comments:${PROJECT}`, JSON.stringify(session("Ada", null)));
+      localStorage.setItem(
+        `calmlens-comments:${PROJECT}`,
+        JSON.stringify(session("Ada", "athr_ada")),
+      );
       const emailReader = mountElement(api, {}, { getToken });
       await within(emailReader).findByRole("button", { name: "msg:account" });
       expect(localStorage.getItem(`calmlens-comments:${PROJECT}`)).not.toBeNull();
@@ -1083,38 +1086,41 @@ describe("<calmlens-comments>", () => {
 
     it("loads the thread signed out when the saved session has ended, signing in again from the page's token", async () => {
       const api = serve({
-        "GET /comments": (sent) =>
-          sent.headers.authorization === "Bearer sess_Grace"
-            ? refuse("commenter/session-invalid", 401)
+        "GET /posts": (sent) =>
+          sent.headers.authorization === "Bearer clas_Grace"
+            ? refuse("author/session-invalid", 401)
             : page([comment("cmt_1")]),
-        "POST /sessions/sso": () => ({ ...session("Grace"), session: "sess_new" }),
+        "POST /sessions/sso": () => ({ ...session("Grace"), session: "clas_new" }),
       });
       const element = mountElement(api, { token: token("user-1", { n: "Grace" }) });
       await within(element).findByRole("article");
       await within(element).findByRole("textbox", { name: "msg:composer" });
       expect(api.find("POST /sessions/sso")).toHaveLength(1);
-      expect(api.find("GET /comments").at(-1)?.headers.authorization).toBe("Bearer sess_new");
+      expect(api.find("GET /posts").at(-1)?.headers.authorization).toBe("Bearer clas_new");
     });
 
     it("loads the thread signed out when an email reader's session has ended", async () => {
-      localStorage.setItem(`calmlens-comments:${PROJECT}`, JSON.stringify(session("Ada", null)));
+      localStorage.setItem(
+        `calmlens-comments:${PROJECT}`,
+        JSON.stringify(session("Ada", "athr_ada")),
+      );
       const api = serve({
-        "GET /comments": (sent) =>
-          sent.headers.authorization ? refuse("commenter/session-invalid", 401) : page([]),
+        "GET /posts": (sent) =>
+          sent.headers.authorization ? refuse("author/session-invalid", 401) : page([]),
       });
       const element = mountElement(api);
       await within(element).findByRole("button", { name: "msg:sign-in" });
-      expect(api.find("GET /comments").at(-1)?.headers.authorization).toBeUndefined();
+      expect(api.find("GET /posts").at(-1)?.headers.authorization).toBeUndefined();
       expect(localStorage.getItem(`calmlens-comments:${PROJECT}`)).toBeNull();
     });
 
     it("drops the previous reader's Edit and Delete when the page signs in someone else", async () => {
       const api = serve({
-        "GET /comments": (sent) =>
-          page([comment("cmt_1", { own: sent.headers.authorization === "Bearer sess_Grace" })]),
+        "GET /posts": (sent) =>
+          page([comment("cmt_1", { own: sent.headers.authorization === "Bearer clas_Grace" })]),
         "POST /sessions/sso": () => ({
           ...session("Lin", "user-2"),
-          commenter: { ...session("Lin", "user-2").commenter, id: "cmtr_lin" },
+          author: { ...session("Lin", "user-2").author, authorId: "athr_lin" },
         }),
       });
       const element = mountElement(api, { token: token("user-1", { n: "Grace" }) });
@@ -1124,16 +1130,16 @@ describe("<calmlens-comments>", () => {
       await waitFor(() =>
         expect(within(element).queryByRole("button", { name: "msg:edit" })).toBeNull(),
       );
-      expect(api.find("GET /comments").at(-1)?.headers.authorization).toBe("Bearer sess_Lin");
+      expect(api.find("GET /posts").at(-1)?.headers.authorization).toBe("Bearer clas_Lin");
     });
 
     it("downloads the commenter's data and deletes their account", async () => {
-      const exported = { commenter: session().commenter, comments: [], likes: [] };
+      const exported = { author: session().author, posts: [], likes: [] };
       const api = serve({
-        "GET /comments": () => page([]),
+        "GET /posts": () => page([]),
         "GET /me/export": () => exported,
         "DELETE /me": () => ({}),
-        "POST /me/sso-profile": () => session().commenter,
+        "POST /me/sso-profile": () => session().author,
         "POST /sessions/sso": () => session(),
       });
       // The page can still sign the reader in: deleting their account mustn't sign them back in.
@@ -1178,7 +1184,7 @@ describe("<calmlens-comments>", () => {
 
   it("opens the account menu as a dropdown that Escape and an outside click close", async () => {
     localStorage.setItem(`calmlens-comments:${PROJECT}`, JSON.stringify(session()));
-    const api = serve({ "GET /comments": () => page([]) });
+    const api = serve({ "GET /posts": () => page([]) });
     const element = mountElement(api);
     const toggle = await within(element).findByRole("button", { name: "msg:account" });
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
@@ -1209,7 +1215,7 @@ describe("<calmlens-comments>", () => {
     const UPLOADER = "upl_4Kd8Rw2Np6Tq9Xb3Mc7V";
     const PICTURE = "https://cdn.calmlens.com/v1/assets/proj_1/ast_pic/rendered/@avatar";
     const withAvatar = (status: "pending" | "allowed" | "blocked" | null) => ({
-      ...session().commenter,
+      ...session().author,
       avatar: status && {
         assetId: "ast_pic",
         source: "upload" as const,
@@ -1232,7 +1238,7 @@ describe("<calmlens-comments>", () => {
     it("uploads a picked picture through the project's avatar uploader, shows the initial while it's checked and the picture once allowed", async () => {
       localStorage.setItem(`calmlens-comments:${PROJECT}`, JSON.stringify(session()));
       const api = serve({
-        "GET /comments": () => page([], null, [{}, { avatarUploaderId: UPLOADER }]),
+        "GET /posts": () => page([], null, [{}, { avatarUploaderId: UPLOADER }]),
         "POST /me/avatar/upload-token": () => ({
           token: "clut_avatar",
           uploaderId: UPLOADER,
@@ -1279,7 +1285,7 @@ describe("<calmlens-comments>", () => {
     it("says a picked picture moderation refused can't be used, without saving it", async () => {
       localStorage.setItem(`calmlens-comments:${PROJECT}`, JSON.stringify(session()));
       const api = serve({
-        "GET /comments": () => page([], null, [{}, { avatarUploaderId: UPLOADER }]),
+        "GET /posts": () => page([], null, [{}, { avatarUploaderId: UPLOADER }]),
         "POST /me/avatar/upload-token": () => ({
           token: "clut_avatar",
           uploaderId: UPLOADER,
@@ -1311,10 +1317,10 @@ describe("<calmlens-comments>", () => {
     it("keeps the initial for a blocked picture and removes the picture on request", async () => {
       localStorage.setItem(
         `calmlens-comments:${PROJECT}`,
-        JSON.stringify({ ...session(), commenter: withAvatar("blocked") }),
+        JSON.stringify({ ...session(), author: withAvatar("blocked") }),
       );
       const api = serve({
-        "GET /comments": () => page([], null, [{}, { avatarUploaderId: UPLOADER }]),
+        "GET /posts": () => page([], null, [{}, { avatarUploaderId: UPLOADER }]),
         "DELETE /me/avatar": () => withAvatar(null),
       });
       const element = mountElement(api);
@@ -1330,7 +1336,7 @@ describe("<calmlens-comments>", () => {
 
     it("offers no picture upload when the project doesn't allow it", async () => {
       localStorage.setItem(`calmlens-comments:${PROJECT}`, JSON.stringify(session()));
-      const api = serve({ "GET /comments": () => page([]) });
+      const api = serve({ "GET /posts": () => page([]) });
       const element = mountElement(api);
       fireEvent.click(await within(element).findByText("msg:account"));
       expect(within(element).queryByRole("group", { name: "msg:avatar" })).toBeNull();
@@ -1348,7 +1354,7 @@ describe("<calmlens-comments>", () => {
 
     it("renders image and video attachments with previewUrl, test ids and accessible labels", async () => {
       const api = serve({
-        "GET /comments": () =>
+        "GET /posts": () =>
           page([
             comment("cmt_1", {
               attachments: [
@@ -1394,13 +1400,13 @@ describe("<calmlens-comments>", () => {
 
     it("hides the attach button when attachmentUploaderId is null and shows it when set", async () => {
       localStorage.setItem(`calmlens-comments:${PROJECT}`, JSON.stringify(session()));
-      const withoutAttachments = mountElement(serve({ "GET /comments": () => page([]) }));
+      const withoutAttachments = mountElement(serve({ "GET /posts": () => page([]) }));
       await within(withoutAttachments).findByRole("textbox", { name: "msg:composer" });
       expect(within(withoutAttachments).queryByRole("button", { name: "msg:attach" })).toBeNull();
       withoutAttachments.remove();
 
       const withAttachments = mountElement(
-        serve({ "GET /comments": () => page([], null, [{}, { attachmentUploaderId: UPLOADER }]) }),
+        serve({ "GET /posts": () => page([], null, [{}, { attachmentUploaderId: UPLOADER }]) }),
       );
       await within(withAttachments).findByRole("button", { name: "msg:attach" });
     });
@@ -1408,14 +1414,14 @@ describe("<calmlens-comments>", () => {
     it("starts a bundle, uploads attachments, lets the reader remove one, and posts with bundleId", async () => {
       localStorage.setItem(`calmlens-comments:${PROJECT}`, JSON.stringify(session()));
       const api = serve({
-        "GET /comments": () => page([], null, [{}, { attachmentUploaderId: UPLOADER }]),
-        "POST /comment-attachments": () => ({
+        "GET /posts": () => page([], null, [{}, { attachmentUploaderId: UPLOADER }]),
+        "POST /post-attachments": () => ({
           bundleId: "asset_bundle_1",
           uploaderId: UPLOADER,
           tokens: ["tok_1", "tok_2", "tok_3", "tok_4"],
           expiresAt: EXPIRES,
         }),
-        "POST /comments": ({ body }) =>
+        "POST /posts": ({ body }) =>
           comment("cmt_attached", {
             body: (body as { body: string }).body,
             own: true,
@@ -1455,7 +1461,7 @@ describe("<calmlens-comments>", () => {
       await waitFor(() =>
         expect(element.querySelectorAll('li[data-stage="complete"]')).toHaveLength(2),
       );
-      expect(api.find("POST /comment-attachments")).toHaveLength(1);
+      expect(api.find("POST /post-attachments")).toHaveLength(1);
       expect(clients).toHaveLength(2);
       expect(await clients[0]!.server.assets.list()).toMatchObject({ items: [expect.anything()] });
       expect(await clients[1]!.server.assets.list()).toMatchObject({ items: [expect.anything()] });
@@ -1472,7 +1478,7 @@ describe("<calmlens-comments>", () => {
       fireEvent.click(within(element).getByRole("button", { name: "msg:post" }));
 
       await waitFor(() => expect(articles(element)).toEqual(["cmt_attached"]));
-      expect(api.find("POST /comments")[0]?.body).toEqual({
+      expect(api.find("POST /posts")[0]?.body).toEqual({
         thread: { key: THREAD },
         body: "See attached",
         bundleId: "asset_bundle_1",
@@ -1490,14 +1496,14 @@ describe("<calmlens-comments>", () => {
         releaseUpload = resolve;
       });
       const api = serve({
-        "GET /comments": () => page([], null, [{}, { attachmentUploaderId: UPLOADER }]),
-        "POST /comment-attachments": () => ({
+        "GET /posts": () => page([], null, [{}, { attachmentUploaderId: UPLOADER }]),
+        "POST /post-attachments": () => ({
           bundleId: "asset_bundle_wait",
           uploaderId: UPLOADER,
           tokens: ["t1", "t2", "t3", "t4"],
           expiresAt: EXPIRES,
         }),
-        "POST /comments": ({ body }) =>
+        "POST /posts": ({ body }) =>
           comment("cmt_waited", { body: (body as { body: string }).body, own: true }),
       });
       const element = mountElement(
@@ -1526,11 +1532,11 @@ describe("<calmlens-comments>", () => {
         target: { value: "Wait for it" },
       });
       fireEvent.click(within(element).getByRole("button", { name: "msg:post" }));
-      expect(api.find("POST /comments")).toHaveLength(0);
+      expect(api.find("POST /posts")).toHaveLength(0);
 
       releaseUpload();
       await waitFor(() => expect(articles(element)).toEqual(["cmt_waited"]));
-      expect(api.find("POST /comments")[0]?.body).toEqual({
+      expect(api.find("POST /posts")[0]?.body).toEqual({
         thread: { key: THREAD },
         body: "Wait for it",
         bundleId: "asset_bundle_wait",
@@ -1540,8 +1546,8 @@ describe("<calmlens-comments>", () => {
     it("enforces the project limit from the upload tokens and shows comment-attachments/disabled", async () => {
       localStorage.setItem(`calmlens-comments:${PROJECT}`, JSON.stringify(session()));
       const api = serve({
-        "GET /comments": () => page([], null, [{}, { attachmentUploaderId: UPLOADER }]),
-        "POST /comment-attachments": () => ({
+        "GET /posts": () => page([], null, [{}, { attachmentUploaderId: UPLOADER }]),
+        "POST /post-attachments": () => ({
           bundleId: "asset_bundle_full",
           uploaderId: UPLOADER,
           tokens: ["t1", "t2"],
@@ -1572,8 +1578,8 @@ describe("<calmlens-comments>", () => {
       element.remove();
 
       const disabledApi = serve({
-        "GET /comments": () => page([], null, [{}, { attachmentUploaderId: UPLOADER }]),
-        "POST /comment-attachments": () => refuse("comment-attachments/disabled", 403),
+        "GET /posts": () => page([], null, [{}, { attachmentUploaderId: UPLOADER }]),
+        "POST /post-attachments": () => refuse("post-attachments/disabled", 403),
       });
       const disabledElement = mountElement(disabledApi);
       await within(disabledElement).findByRole("form", {
@@ -1587,17 +1593,17 @@ describe("<calmlens-comments>", () => {
       localStorage.setItem(`calmlens-comments:${PROJECT}`, JSON.stringify(session()));
       let postCalls = 0;
       const api = serve({
-        "GET /comments": () =>
+        "GET /posts": () =>
           page([comment("cmt_parent")], null, [{}, { attachmentUploaderId: UPLOADER }]),
-        "POST /comment-attachments": () => ({
+        "POST /post-attachments": () => ({
           bundleId: "asset_bundle_stale",
           uploaderId: UPLOADER,
           tokens: ["t1", "t2", "t3", "t4"],
           expiresAt: EXPIRES,
         }),
-        "POST /comments": ({ body }) => {
+        "POST /posts": ({ body }) => {
           postCalls++;
-          if (postCalls === 1) return refuse("comment-attachments/not-found", 404);
+          if (postCalls === 1) return refuse("post-attachments/not-found", 404);
           return comment("cmt_retry", {
             body: (body as { body: string }).body,
             own: true,
@@ -1630,7 +1636,7 @@ describe("<calmlens-comments>", () => {
       // Retrying sends no dead bundleId.
       fireEvent.click(within(element).getByRole("button", { name: "msg:post" }));
       await waitFor(() => expect(articles(element)).toEqual(["cmt_retry", "cmt_parent"]));
-      expect(api.find("POST /comments")[1]?.body).toEqual({
+      expect(api.find("POST /posts")[1]?.body).toEqual({
         thread: { key: THREAD },
         body: "First try",
       });
@@ -1644,30 +1650,30 @@ describe("<calmlens-comments>", () => {
 
   it("shows comments, removals and counts as they arrive live", async () => {
     const api = serve({
-      "GET /comments": () => page([comment("cmt_1"), comment("cmt_2", { replyCount: 1 })]),
+      "GET /posts": () => page([comment("cmt_1"), comment("cmt_2", { replyCount: 1 })]),
     });
     const element = mountElement(api);
     await waitFor(() => expect(articles(element)).toEqual(["cmt_1", "cmt_2"]));
     const socket = FakeSocket.latest!;
     expect(socket.url).toBe(
-      `wss://api.calmlens.com/v1/comment-projects/${PROJECT}/live?thread=${THREAD}`,
+      `wss://api.calmlens.com/v1/discussions/${PROJECT}/live?thread=${THREAD}`,
     );
 
-    socket.send({ type: "comment", comment: comment("cmt_3") });
+    socket.send({ type: "post", post: comment("cmt_3") });
     await waitFor(() => expect(articles(element)).toEqual(["cmt_3", "cmt_1", "cmt_2"]));
     await waitFor(() =>
       expect(within(element).getByRole("status").textContent).toBe("msg:new-comments-one"),
     );
-    socket.send({ type: "comment", comment: comment("cmt_r", { parentId: "cmt_1", depth: 1 }) });
-    socket.send({ type: "count", commentCount: 7 });
+    socket.send({ type: "post", post: comment("cmt_r", { parentId: "cmt_1", depth: 1 }) });
+    socket.send({ type: "count", postCount: 7 });
     await waitFor(() => expect(articles(element)).toEqual(["cmt_3", "cmt_1", "cmt_r", "cmt_2"]));
     expect(within(element.parentElement!).getByRole("region", { name: "msg:count 7" })).toBe(
       element,
     );
 
     // A removed comment goes; one with replies stays as a placeholder so its replies keep their place.
-    socket.send({ type: "removed", commentId: "cmt_3" });
-    socket.send({ type: "removed", commentId: "cmt_2" });
+    socket.send({ type: "removed", postId: "cmt_3" });
+    socket.send({ type: "removed", postId: "cmt_2" });
     await waitFor(() => expect(articles(element)).toEqual(["cmt_1", "cmt_r", "cmt_2"]));
     expect(within(element).queryByText("body of cmt_2")).toBeNull();
 
@@ -1697,7 +1703,7 @@ describe("<calmlens-comments>", () => {
         radius: null,
         fontFamily: null,
       };
-      const api = serve({ "GET /comments": () => page([comment("cmt_1")], null, [{}, { theme }]) });
+      const api = serve({ "GET /posts": () => page([comment("cmt_1")], null, [{}, { theme }]) });
       const element = mountElement(api);
       await waitFor(() => expect(element.dataset.colorScheme).toBe("light"));
       const property = (name: string) => element.style.getPropertyValue(`--calmlens-site-${name}`);
@@ -1740,7 +1746,7 @@ describe("<calmlens-comments>", () => {
       );
     for (const link of document.head.querySelectorAll("link[data-calmlens-font]")) link.remove();
 
-    const plain = mountElement(serve({ "GET /comments": () => page([comment("cmt_1")]) }));
+    const plain = mountElement(serve({ "GET /posts": () => page([comment("cmt_1")]) }));
     await waitFor(() => expect(articles(plain)).toEqual(["cmt_1"]));
     expect(fontLinks()).toEqual([]);
     expect(plain.style.getPropertyValue("--calmlens-site-font")).toBe("");
@@ -1753,7 +1759,7 @@ describe("<calmlens-comments>", () => {
         "https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,700;1,400&display=swap",
     };
     const themed = () =>
-      serve({ "GET /comments": () => page([comment("cmt_1")], null, [{}, { font }]) });
+      serve({ "GET /posts": () => page([comment("cmt_1")], null, [{}, { font }]) });
     const first = mountElement(themed());
     await waitFor(() => expect(articles(first)).toEqual(["cmt_1"]));
     await waitFor(() => expect(fontLinks()).toEqual([font.stylesheet]));
@@ -1777,7 +1783,7 @@ describe("<calmlens-comments>", () => {
       stylesheet: "https://fonts.googleapis.com/css2?family=Lora&display=swap",
     };
     const element = mountElement(
-      serve({ "GET /comments": () => page([comment("cmt_1")], null, [{}, { font }]) }),
+      serve({ "GET /posts": () => page([comment("cmt_1")], null, [{}, { font }]) }),
     );
     await waitFor(() => expect(articles(element)).toEqual(["cmt_1"]));
     await new Promise((resolve) => requestAnimationFrame(resolve));
@@ -1786,7 +1792,7 @@ describe("<calmlens-comments>", () => {
   });
 
   it("doesn't connect live with no-live", async () => {
-    const api = serve({ "GET /comments": () => page([comment("cmt_1")]) });
+    const api = serve({ "GET /posts": () => page([comment("cmt_1")]) });
     const element = mountElement(api, { "no-live": "" });
     await waitFor(() => expect(articles(element)).toEqual(["cmt_1"]));
     expect(FakeSocket.latest).toBeUndefined();
@@ -1803,7 +1809,7 @@ describe("fillCommentCounts", () => {
       item.setAttribute("data-calmlens-comment-count", key);
     }
     const api = serve({
-      "GET /comment-counts": ({ query }) => ({
+      "GET /post-counts": ({ query }) => ({
         counts: Object.fromEntries(
           query
             .getAll("thread")
@@ -1838,7 +1844,7 @@ describe("framework components", () => {
 
   it("renders public replies on the server and keeps them until the live thread takes over", async () => {
     const first = held(page([comment("fresh")]));
-    const api = serve({ "GET /comments": first.respond });
+    const api = serve({ "GET /posts": first.respond });
     const element = createElement(react.CalmLensComments, {
       ...props(api),
       initialPage: page([
@@ -1929,8 +1935,8 @@ describe("framework components", () => {
     it(`${binding.name} loads the thread and posts as the signed-in commenter`, async () => {
       localStorage.setItem(`calmlens-comments:${PROJECT}`, JSON.stringify(session()));
       const api = serve({
-        "GET /comments": () => page([comment("cmt_1")]),
-        "POST /comments": () => comment("cmt_new", { own: true }),
+        "GET /posts": () => page([comment("cmt_1")]),
+        "POST /posts": () => comment("cmt_new", { own: true }),
       });
       const posted = mock();
       const mounted = binding.mount(props(api, posted));
@@ -1940,7 +1946,7 @@ describe("framework components", () => {
       fireEvent.input(field, { target: { value: "Hi" } });
       fireEvent.click(within(mounted.container).getByRole("button", { name: "msg:post" }));
       await waitFor(() => expect(articles(mounted.container)).toEqual(["cmt_new", "cmt_1"]));
-      expect(api.find("POST /comments")[0]?.headers.authorization).toBe("Bearer sess_Grace");
+      expect(api.find("POST /posts")[0]?.headers.authorization).toBe("Bearer clas_Grace");
       expect(posted).toHaveBeenCalledTimes(1);
     });
   }
@@ -1948,8 +1954,8 @@ describe("framework components", () => {
   it("patches likes, live counts and unchanged option updates without rebuilding comment DOM nodes", async () => {
     localStorage.setItem(`calmlens-comments:${PROJECT}`, JSON.stringify(session()));
     const api = serve({
-      "GET /comments": () => page([comment("cmt_1", { likes: 2, liked: false })]),
-      "PUT /comments/cmt_1/like": () => ({ likes: 3, liked: true }),
+      "GET /posts": () => page([comment("cmt_1", { likes: 2, liked: false })]),
+      "PUT /posts/cmt_1/like": () => ({ likes: 3, liked: true }),
     });
     const root = document.body.appendChild(document.createElement("div"));
     const options: CommentsWidgetOptions = {
@@ -1981,7 +1987,7 @@ describe("framework components", () => {
     await waitFor(() => expect(likeBtn.getAttribute("aria-pressed")).toBe("true"));
     expect(root.querySelector('[data-comment-id="cmt_1"]')).toBe(article);
 
-    FakeSocket.latest!.send({ type: "count", commentCount: 7 });
+    FakeSocket.latest!.send({ type: "count", postCount: 7 });
     await waitFor(() => expect(within(root).getByRole("heading").textContent).toBe("msg:count 7"));
     expect(root.querySelector('[data-comment-id="cmt_1"]')).toBe(article);
   });
@@ -2013,8 +2019,8 @@ describe("framework components", () => {
       createElement(react.CalmLensComments, {
         ...props(serve({})),
         initialPage: {
-          thread: { commentCount: 1, status: "closed" },
-          comments: [comment("cmt_1")],
+          thread: { postCount: 1, status: "closed" },
+          posts: [comment("cmt_1")],
         },
       }),
     );
@@ -2026,16 +2032,16 @@ describe("framework components", () => {
     const pendingToken = held<string | null>(null);
     const getToken = mock(() => pendingToken.respond());
     const api = serve({
-      "GET /comments": () => page([comment("cmt_1")]),
+      "GET /posts": () => page([comment("cmt_1")]),
     });
     const element = mountElement(api, {}, { getToken });
 
-    await waitFor(() => expect(api.find("GET /comments")).toHaveLength(1));
+    await waitFor(() => expect(api.find("GET /posts")).toHaveLength(1));
     expect(getToken).toHaveBeenCalledTimes(1);
 
     pendingToken.release();
     await waitFor(() => expect(articles(element)).toEqual(["cmt_1"]));
-    expect(api.find("GET /comments")).toHaveLength(1);
+    expect(api.find("GET /posts")).toHaveLength(1);
     expect(within(element).getByRole("button", { name: "msg:sign-in" }).getAttribute("type")).toBe(
       "button",
     );
@@ -2045,21 +2051,21 @@ describe("framework components", () => {
     const pendingToken = held<string | null>(token("user-1"));
     const getToken = mock(() => pendingToken.respond());
     const api = serve({
-      "GET /comments": (sent) =>
+      "GET /posts": (sent) =>
         page([comment(sent.headers.authorization ? "cmt_auth" : "cmt_public")]),
       "POST /sessions/sso": () => session(),
     });
     const element = mountElement(api, {}, { getToken });
 
-    await waitFor(() => expect(api.find("GET /comments")).toHaveLength(1));
-    expect(api.find("GET /comments")[0]?.headers.authorization).toBeUndefined();
+    await waitFor(() => expect(api.find("GET /posts")).toHaveLength(1));
+    expect(api.find("GET /posts")[0]?.headers.authorization).toBeUndefined();
     expect(getToken).toHaveBeenCalledTimes(1);
 
     pendingToken.release();
     await waitFor(() => expect(articles(element)).toEqual(["cmt_auth"]));
-    const gets = api.find("GET /comments");
+    const gets = api.find("GET /posts");
     expect(gets).toHaveLength(2);
-    expect(gets[1]?.headers.authorization).toBe("Bearer sess_Grace");
+    expect(gets[1]?.headers.authorization).toBe("Bearer clas_Grace");
     const box = within(element).getByRole("textbox", {
       name: "msg:composer",
     }) as HTMLTextAreaElement;
@@ -2079,7 +2085,7 @@ describe("CommentsApi", () => {
     ];
     let calls = 0;
     const loaded = await listing(() => answers[calls++]!());
-    expect([calls, loaded.comments.map((c) => c.id)]).toEqual([3, ["cmt_1"]]);
+    expect([calls, loaded.posts.map((c) => c.id)]).toEqual([3, ["cmt_1"]]);
   });
 
   it("gives up on a read that hangs with sdk/timeout, after trying it three times", async () => {

@@ -163,12 +163,12 @@ type ServerClient struct {
 	Projects     *ProjectsService
 	// Domains manages the project's custom domains: hostnames of your own that serve its assets.
 	Domains *DomainsService
-	// CommentThreads manages a project's comment threads.
-	CommentThreads *CommentThreadsService
-	// Comments moderates a project's comments.
-	Comments *CommentsService
-	// CommenterTokens signs commenter tokens for CalmLens Comments, locally.
-	CommenterTokens *CommenterTokensService
+	// Threads manages a project's discussion threads.
+	Threads *ThreadsService
+	// Posts moderates a project's discussion posts.
+	Posts *PostsService
+	// AuthorTokens signs author tokens for CalmLens Discussions, locally.
+	AuthorTokens *AuthorTokensService
 
 	options    Options
 	maxRetries int
@@ -297,8 +297,8 @@ func (c *ServerClient) services() {
 	c.Folders, c.Events, c.CDN = &FoldersService{c}, &EventsService{c}, &CDNService{c}
 	c.UploadTokens, c.HashLists, c.Policies = &UploadTokensService{c}, &HashListsService{c}, &PoliciesService{c}
 	c.Lenses, c.Authors = &LensesService{c}, &AuthorsService{c}
-	c.Projects, c.CommentThreads, c.Comments = &ProjectsService{c}, &CommentThreadsService{c}, &CommentsService{c}
-	c.CommenterTokens, c.Domains = &CommenterTokensService{c}, &DomainsService{c}
+	c.Projects, c.Threads, c.Posts = &ProjectsService{c}, &ThreadsService{c}, &PostsService{c}
+	c.AuthorTokens, c.Domains = &AuthorTokensService{c}, &DomainsService{c}
 	c.Uploaders, c.ProjectSettings, c.MetadataFields = &UploadersService{c}, &ProjectSettingsService{c}, &MetadataFieldsService{c}
 }
 

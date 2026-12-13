@@ -57,12 +57,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.calmlens.ErrorCodes
 import com.calmlens.Transport
+import com.calmlens.app.AuthorRestriction
 import com.calmlens.app.CalmLensCommentsClient
 import com.calmlens.app.Comment
 import com.calmlens.app.CommentAttachment
 import com.calmlens.app.CommentLiveMessage
 import com.calmlens.app.CommentThread
-import com.calmlens.app.CommenterRestriction
 import com.calmlens.app.HumanCheck
 import com.calmlens.exception.CalmLensException
 import java.text.DateFormat
@@ -80,8 +80,8 @@ import kotlinx.coroutines.withContext
  * A comment thread for a project with native apps on: the thread's comments and replies, likes, edits,
  * reports, a composer for signed-in readers, and the project's human check when it asks for one.
  *
- * Readers sign in with a commenter token your server signs for its signed-in user
- * (`commenterTokens.sign`); without one the thread is read-only. While it's shown, the view keeps a
+ * Readers sign in with an author token your server signs for its signed-in user
+ * (`authorTokens.sign`); without one the thread is read-only. While it's shown, the view keeps a
  * live connection to the thread, as the comments widget does, so comments others post, edits,
  * removals, the count and the thread closing appear without reloading. Element test tags (also resource
  * IDs) follow the SDK's UI contract: `comments.composer`, `comments.post`, `comment.<id>.like` and
@@ -90,7 +90,7 @@ import kotlinx.coroutines.withContext
  * @param projectId the project ID
  * @param namespace thread namespace within this project, or null for the default
  * @param thread the thread's key, such as the article's ID
- * @param commenterToken the reader's commenter token (`clct_…`), or null for a signed-out reader
+ * @param authorToken the reader's author token (`clat_…`), or null for a signed-out reader
  * @param baseUrl the API, `https://api.calmlens.com/v1` by default
  * @param cdnBaseUrl the CDN, for the human check
  * @param messages the text, to translate or reword it
@@ -107,7 +107,7 @@ import kotlinx.coroutines.withContext
 public fun CalmLensComments(
   projectId: String,
   thread: String,
-  commenterToken: String?,
+  authorToken: String?,
   modifier: Modifier = Modifier,
   namespace: String? = null,
   baseUrl: String? = null,
@@ -121,14 +121,14 @@ public fun CalmLensComments(
   onCommentPosted: (Comment) -> Unit = {},
 ) {
   val webCheck = remember(cdnBaseUrl, projectId) { WebViewHumanCheck(cdnBaseUrl, projectId) }
-  val client = remember(projectId, namespace, baseUrl, transport, humanCheck, commenterToken) {
+  val client = remember(projectId, namespace, baseUrl, transport, humanCheck, authorToken) {
     CalmLensCommentsClient.builder(projectId).namespace(namespace).baseUrl(baseUrl).transport(transport).humanCheck(humanCheck ?: webCheck).build()
   }
   val state = remember(client, thread) { CommentsState(client, thread) }
   val scope = rememberCoroutineScope()
 
-  LaunchedEffect(state, commenterToken, live) {
-    state.load(commenterToken)
+  LaunchedEffect(state, authorToken, live) {
+    state.load(authorToken)
     if (live) state.listen(liveTransport ?: OkHttpLiveTransport)
   }
 
@@ -142,7 +142,7 @@ public fun CalmLensComments(
       when {
         state.loadFailed -> {
           Text(messages["loadFailed"], Modifier.testTag("comments.load-failed"))
-          TextButton(onClick = { scope.launch { state.load(commenterToken) } }, Modifier.testTag("comments.retry")) {
+          TextButton(onClick = { scope.launch { state.load(authorToken) } }, Modifier.testTag("comments.retry")) {
             Text(messages["retry"])
           }
         }
@@ -163,7 +163,7 @@ private fun Loaded(
 ) {
   val thread = state.thread ?: return
   val style = LocalCalmLensStyle.current
-  val count = thread.commentCount()
+  val count = thread.postCount()
   var expanded by remember { mutableStateOf(false) }
   val orders = mapOf("newest" to messages["sortNewest"], "oldest" to messages["sortOldest"], "top" to messages["sortTop"])
   Box {
@@ -214,7 +214,7 @@ private fun Loaded(
 
 /** A suspension says when it ends; a ban doesn't end. */
 private fun restrictionNotice(until: Long?, messages: CalmLensMessages) =
-  if (until == null) messages["commenter/restricted"] else messages.format("restrictedUntil", "until" to formatTime(until))
+  if (until == null) messages["author/restricted"] else messages.format("restrictedUntil", "until" to formatTime(until))
 
 /** A comment's time, or a suspension's end, in the reader's language: a medium date and a short time, as the widget shows it. */
 internal fun formatTime(millis: Long): String = DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(millis))
@@ -230,7 +230,7 @@ private fun Composer(state: CommentsState, messages: CalmLensMessages, scope: Co
   val style = LocalCalmLensStyle.current
   val files = state.files[parent].orEmpty()
   val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-    if (files.size + uris.size > 4) state.error = "comment-attachments/too-many"
+    if (files.size + uris.size > 4) state.error = "post-attachments/too-many"
     else if (uris.isNotEmpty()) {
       try {
         val picked = uris.map { PickedFile.fromUri(context, it) }
@@ -433,7 +433,7 @@ internal class CommentsState(private val client: CalmLensCommentsClient, private
   var error by mutableStateOf<String?>(null)
 
   /** The signed-in reader's suspension or ban: the composer gives way to a notice. */
-  var restriction by mutableStateOf<CommenterRestriction?>(null)
+  var restriction by mutableStateOf<AuthorRestriction?>(null)
 
   private suspend fun <T> io(block: () -> T): T = withContext(Dispatchers.IO) { block() }
 
@@ -444,21 +444,21 @@ internal class CommentsState(private val client: CalmLensCommentsClient, private
       io(block)
     } catch (failure: CalmLensException) {
       // Suspended or banned since the thread loaded.
-      if (failure.code == ErrorCodes.COMMENTER_RESTRICTED) restriction = CommenterRestriction.fromDetails(failure.details)
+      if (failure.code == ErrorCodes.AUTHOR_RESTRICTED) restriction = AuthorRestriction.fromDetails(failure.details)
       else error = failure.code
       null
     }
   }
 
-  suspend fun load(commenterToken: String?) {
+  suspend fun load(authorToken: String?) {
     loadFailed = false
     try {
-      if (commenterToken != null && !client.isSignedIn()) io { client.signIn(commenterToken) }
+      if (authorToken != null && !client.isSignedIn()) io { client.signIn(authorToken) }
       signedIn = client.isSignedIn()
       val page = io { client.list(threadKey, order, null, null) }
       thread = page.thread()
       comments.clear()
-      comments.addAll(page.comments())
+      comments.addAll(page.posts())
       nextCursor = page.nextCursor()
       restriction = page.restriction()
     } catch (failure: CalmLensException) {
@@ -474,7 +474,7 @@ internal class CommentsState(private val client: CalmLensCommentsClient, private
       order = value
       thread = page.thread()
       comments.clear()
-      comments.addAll(page.comments())
+      comments.addAll(page.posts())
       nextCursor = page.nextCursor()
       restriction = page.restriction()
     } finally { busy = false }
@@ -505,7 +505,7 @@ internal class CommentsState(private val client: CalmLensCommentsClient, private
     val page = attempt { client.list(threadKey, requestedOrder, cursor, null) } ?: return
     if (requestedOrder != order || cursor != nextCursor) return
     thread = page.thread()
-    comments.addAll(page.comments().filter { added -> comments.none { it.id() == added.id() } })
+    comments.addAll(page.posts().filter { added -> comments.none { it.id() == added.id() } })
     nextCursor = page.nextCursor()
   }
 
@@ -547,7 +547,7 @@ internal class CommentsState(private val client: CalmLensCommentsClient, private
       return
     }
     insert(posted)
-    if (isVisible(posted)) thread = thread?.let { withThread(it, commentCount = it.commentCount() + 1) }
+    if (isVisible(posted)) thread = thread?.let { withThread(it, postCount = it.postCount() + 1) }
   }
 
   /**
@@ -593,11 +593,11 @@ internal class CommentsState(private val client: CalmLensCommentsClient, private
   /** Shows what the live connection sent, as the comments widget does. */
   fun receive(message: CommentLiveMessage) {
     when (message.type()) {
-      "count" -> thread = thread?.let { withThread(it, commentCount = message.commentCount()) }
+      "count" -> thread = thread?.let { withThread(it, postCount = message.postCount()) }
       "thread" -> thread = thread?.let { withThread(it, status = message.status()) }
-      "removed" -> remove(message.commentId())
-      "comment" -> {
-        val arrived = message.comment()
+      "removed" -> remove(message.postId())
+      "post" -> {
+        val arrived = message.post()
         if (find(arrived.id()) != null) {
           // Keep what this reader knows: their own like, whether it's theirs, and the replies loaded.
           replace(arrived.id()) { shown ->
@@ -695,8 +695,8 @@ internal class CommentsState(private val client: CalmLensCommentsClient, private
     comments.addAll(updated)
   }
 
-  private fun withThread(thread: CommentThread, status: String = thread.status(), commentCount: Long = thread.commentCount()) =
-    CommentThread(thread.threadId(), status, commentCount, thread.ssoSignIn(), thread.emailSignIn(), thread.reactions(),
+  private fun withThread(thread: CommentThread, status: String = thread.status(), postCount: Long = thread.postCount()) =
+    CommentThread(thread.threadId(), status, postCount, thread.ssoSignIn(), thread.emailSignIn(), thread.reactions(),
       thread.avatarUploaderId(), thread.attachmentUploaderId(), thread.sort(), thread.theme(), thread.branding())
 
   private companion object {

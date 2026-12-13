@@ -658,9 +658,9 @@ func TestUploadTokenContract(t *testing.T) {
 	}
 }
 
-// ---- commenter-tokens.json ------------------------------------------------------------------
+// ---- author-tokens.json ---------------------------------------------------------------------
 
-type commenterTokenOptions struct {
+type authorTokenOptions struct {
 	ProjectID string `json:"projectId"`
 	User      struct {
 		ID        string `json:"id"`
@@ -671,23 +671,23 @@ type commenterTokenOptions struct {
 	ExpiresInSeconds *float64 `json:"expiresInSeconds"`
 }
 
-// typed converts fixture commenter token options. reason names a lifetime Go's int field cannot
+// typed converts fixture author token options. reason names a lifetime Go's int field cannot
 // express: a fraction, or 0, which means the default lifetime.
-func (o commenterTokenOptions) typed() (options SignCommenterTokenOptions, reason string) {
-	options = SignCommenterTokenOptions{User: CommenterTokenUser{ID: o.User.ID, Name: o.User.Name, AvatarURL: o.User.AvatarURL, Email: o.User.Email}}
+func (o authorTokenOptions) typed() (options SignAuthorTokenOptions, reason string) {
+	options = SignAuthorTokenOptions{User: AuthorTokenUser{ID: o.User.ID, Name: o.User.Name, AvatarURL: o.User.AvatarURL, Email: o.User.Email}}
 	if o.ExpiresInSeconds != nil {
 		switch seconds := *o.ExpiresInSeconds; {
 		case seconds != float64(int(seconds)):
-			return options, "SignCommenterTokenOptions.ExpiresInSeconds is an int, which cannot hold a fraction"
+			return options, "SignAuthorTokenOptions.ExpiresInSeconds is an int, which cannot hold a fraction"
 		case seconds == 0:
-			return options, "SignCommenterTokenOptions.ExpiresInSeconds zero means the default lifetime"
+			return options, "SignAuthorTokenOptions.ExpiresInSeconds zero means the default lifetime"
 		}
 		options.ExpiresInSeconds = int(*o.ExpiresInSeconds)
 	}
 	return options, ""
 }
 
-func TestCommenterTokenContract(t *testing.T) {
+func TestAuthorTokenContract(t *testing.T) {
 	fixture := fixtures.Read[struct {
 		Prefix                  string
 		SigningContext          string
@@ -696,7 +696,7 @@ func TestCommenterTokenContract(t *testing.T) {
 		Signing                 []struct {
 			Name     string
 			APIKey   string `json:"apiKey"`
-			Options  commenterTokenOptions
+			Options  authorTokenOptions
 			Now      int64
 			Expected struct {
 				Token         string
@@ -711,15 +711,15 @@ func TestCommenterTokenContract(t *testing.T) {
 		Rejections []struct {
 			Name    string
 			APIKey  string `json:"apiKey"`
-			Options commenterTokenOptions
+			Options authorTokenOptions
 			Error   string
 		}
-	}](t, "commenter-tokens.json")
-	if fixture.Prefix != commenterTokenPrefix || fixture.SigningContext != commenterTokenSigningContext || fixture.DefaultExpiresInSeconds != commenterTokenDefaultTTLSeconds || fixture.MaxExpiresInSeconds != commenterTokenMaxTTLSeconds {
+	}](t, "author-tokens.json")
+	if fixture.Prefix != authorTokenPrefix || fixture.SigningContext != authorTokenSigningContext || fixture.DefaultExpiresInSeconds != authorTokenDefaultTTLSeconds || fixture.MaxExpiresInSeconds != authorTokenMaxTTLSeconds {
 		t.Fatalf("token constants differ: %+v", fixture)
 	}
 	if len(fixture.Signing) == 0 || len(fixture.Rejections) == 0 {
-		t.Fatal("commenter-tokens.json has no cases")
+		t.Fatal("author-tokens.json has no cases")
 	}
 	for _, c := range fixture.Signing {
 		options, reason := c.Options.typed()
@@ -727,14 +727,14 @@ func TestCommenterTokenContract(t *testing.T) {
 			t.Fatalf("%s: %s", c.Name, reason)
 		}
 		t.Run("signs exactly: "+c.Name, func(t *testing.T) {
-			signed, err := signCommenterToken(c.APIKey, c.Options.ProjectID, options, time.UnixMilli(c.Now))
+			signed, err := signAuthorToken(c.APIKey, c.Options.ProjectID, options, time.UnixMilli(c.Now))
 			if err != nil {
 				t.Fatal(err)
 			}
 			if signed.Token != c.Expected.Token || signed.ExpiresAt != c.Expected.ExpiresAt {
 				t.Fatalf("got %+v, want %s expiring %d", signed, c.Expected.Token, c.Expected.ExpiresAt)
 			}
-			body, signature, _ := strings.Cut(strings.TrimPrefix(signed.Token, commenterTokenPrefix), ".")
+			body, signature, _ := strings.Cut(strings.TrimPrefix(signed.Token, authorTokenPrefix), ".")
 			data, err := base64.RawURLEncoding.DecodeString(body)
 			if err != nil {
 				t.Fatal(err)
@@ -753,12 +753,12 @@ func TestCommenterTokenContract(t *testing.T) {
 				t.Fatal(err)
 			}
 			before := time.Now().UnixMilli()
-			signed, err := client.CommenterTokens.Sign(context.Background(), options)
+			signed, err := client.AuthorTokens.Sign(context.Background(), options)
 			if err != nil {
 				t.Fatal(err)
 			}
 			after := time.Now().UnixMilli()
-			body, signature, _ := strings.Cut(strings.TrimPrefix(signed.Token, commenterTokenPrefix), ".")
+			body, signature, _ := strings.Cut(strings.TrimPrefix(signed.Token, authorTokenPrefix), ".")
 			data, err := base64.RawURLEncoding.DecodeString(body)
 			if err != nil {
 				t.Fatal(err)
@@ -774,7 +774,7 @@ func TestCommenterTokenContract(t *testing.T) {
 				t.Fatalf("claims %v expiring %d, want %v", claims, signed.ExpiresAt, c.Expected.Claims)
 			}
 			mac := hmac.New(sha256.New, []byte(c.Expected.SigningSecret))
-			mac.Write([]byte(commenterTokenSigningContext + body))
+			mac.Write([]byte(authorTokenSigningContext + body))
 			if hex.EncodeToString(mac.Sum(nil)) != signature {
 				t.Fatal("the signature does not verify with the key's hash")
 			}
@@ -793,10 +793,10 @@ func TestCommenterTokenContract(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err = client.CommenterTokens.Sign(context.Background(), options); string(CodeOf(err)) != c.Error {
+			if _, err = client.AuthorTokens.Sign(context.Background(), options); string(CodeOf(err)) != c.Error {
 				t.Fatalf("Sign: %v, want %s", err, c.Error)
 			}
-			if _, err = signCommenterToken(c.APIKey, c.Options.ProjectID, options, time.UnixMilli(0)); string(CodeOf(err)) != c.Error {
+			if _, err = signAuthorToken(c.APIKey, c.Options.ProjectID, options, time.UnixMilli(0)); string(CodeOf(err)) != c.Error {
 				t.Fatalf("signing at a fixed time: %v, want %s", err, c.Error)
 			}
 		})
@@ -804,10 +804,10 @@ func TestCommenterTokenContract(t *testing.T) {
 }
 
 // A lifetime over an hour is refused rather than shortened, and an email must be an email address.
-func TestCommenterTokenLimits(t *testing.T) {
-	user := CommenterTokenUser{ID: "user-1", Name: "Priya"}
-	sign := func(user CommenterTokenUser, ttl int) (*SignedCommenterToken, error) {
-		return signCommenterToken("clsk_test_key", "project-1", SignCommenterTokenOptions{User: user, ExpiresInSeconds: ttl}, time.UnixMilli(0))
+func TestAuthorTokenLimits(t *testing.T) {
+	user := AuthorTokenUser{ID: "user-1", Name: "Priya"}
+	sign := func(user AuthorTokenUser, ttl int) (*SignedAuthorToken, error) {
+		return signAuthorToken("clsk_test_key", "project-1", SignAuthorTokenOptions{User: user, ExpiresInSeconds: ttl}, time.UnixMilli(0))
 	}
 	if signed, err := sign(user, 3600); err != nil || signed.ExpiresAt != 3_600_000 {
 		t.Fatalf("an hour: %+v, %v", signed, err)

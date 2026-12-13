@@ -130,11 +130,11 @@ public struct Comment: Sendable, Equatable, Identifiable {
   public var replies: [Comment]
 
   init(_ o: [String: JSONValue]) throws {
-    guard let author = o.object("author") else { throw CalmLensError.invalidResponse("The comment has no author") }
+    guard let author = o.object("author") else { throw CalmLensError.invalidResponse("The post has no author") }
     id = try o.requiredString("id")
     parentId = o.string("parentId")
     depth = Int(o.number("depth") ?? 0)
-    authorId = try author.requiredString("id")
+    authorId = try author.requiredString("authorId")
     authorName = try author.requiredString("name")
     authorAvatarURL = author.string("avatarUrl")
     body = o.string("body")
@@ -156,7 +156,7 @@ public struct CommentThread: Sendable, Equatable {
   public let threadId: String?
   /// `open` or `closed`.
   public var status: String
-  public var commentCount: Int
+  public var postCount: Int
   public let ssoSignIn: Bool
   public let emailSignIn: Bool
   public let reactions: Bool
@@ -175,7 +175,7 @@ public struct CommentThread: Sendable, Equatable {
     let signIn = settings.object("signIn") ?? [:]
     threadId = o.string("threadId")
     status = try o.requiredString("status")
-    commentCount = Int(o.number("commentCount") ?? 0)
+    postCount = Int(o.number("postCount") ?? 0)
     ssoSignIn = signIn.bool("sso")
     emailSignIn = signIn.bool("email")
     reactions = settings.bool("reactions")
@@ -187,11 +187,11 @@ public struct CommentThread: Sendable, Equatable {
   }
 }
 
-/// What a thread's live connection sends: a comment that appeared or changed, a comment moderation
-/// removed, the thread's comment count, or the thread's status when it's closed or reopened.
+/// What a thread's live connection sends: a post that appeared or changed, a post moderation
+/// removed, the thread's post count, or the thread's status when it's closed or reopened.
 public enum CommentLiveMessage: Sendable, Equatable {
-  case comment(Comment)
-  case removed(commentId: String)
+  case post(Comment)
+  case removed(postId: String)
   case count(Int)
   /// `open` or `closed`.
   case thread(status: String)
@@ -200,14 +200,14 @@ public enum CommentLiveMessage: Sendable, Equatable {
   public init?(json text: String) {
     guard let value = JSONValue.parse(Data(text.utf8)), let o = value.object, let type = o.string("type") else { return nil }
     switch type {
-    case "comment":
-      guard let comment = o.object("comment").flatMap({ try? Comment($0) }) else { return nil }
-      self = .comment(comment)
+    case "post":
+      guard let post = o.object("post").flatMap({ try? Comment($0) }) else { return nil }
+      self = .post(post)
     case "removed":
-      guard let id = o.string("commentId") else { return nil }
-      self = .removed(commentId: id)
+      guard let id = o.string("postId") else { return nil }
+      self = .removed(postId: id)
     case "count":
-      guard let count = o.number("commentCount") else { return nil }
+      guard let count = o.number("postCount") else { return nil }
       self = .count(Int(count))
     case "thread":
       guard let status = o.string("status") else { return nil }
@@ -218,31 +218,31 @@ public enum CommentLiveMessage: Sendable, Equatable {
   }
 }
 
-/// A page of a thread's comments, or of a comment's replies.
+/// A page of a thread's posts, or of a post's replies.
 public struct CommentPage: Sendable, Equatable {
   public let thread: CommentThread
-  public let comments: [Comment]
+  public let posts: [Comment]
   public let nextCursor: String?
-  /// The signed-in reader's suspension or ban, when they can't comment; nil otherwise.
-  public let restriction: CommenterRestriction?
+  /// The signed-in reader's suspension or ban, when they can't post; nil otherwise.
+  public let restriction: AuthorRestriction?
 
   init(_ o: [String: JSONValue]) throws {
     guard let thread = o.object("thread") else { throw CalmLensError.invalidResponse("The page has no thread") }
     self.thread = try CommentThread(thread)
-    comments = try o.array("comments").compactMap(\.object).map(Comment.init)
+    posts = try o.array("posts").compactMap(\.object).map(Comment.init)
     nextCursor = o.string("nextCursor")
-    restriction = o.object("restriction").flatMap(CommenterRestriction.init)
+    restriction = o.object("restriction").flatMap(AuthorRestriction.init)
   }
 }
 
-/// Why a signed-in reader can't comment for now: the site suspended or banned them.
-public struct CommenterRestriction: Sendable, Equatable {
+/// Why a signed-in reader can't post for now: the site suspended or banned them.
+public struct AuthorRestriction: Sendable, Equatable {
   /// `suspended` or `banned`.
   public let status: String
   /// When a suspension ends; nil for a ban.
   public let until: Date?
 
-  /// From a thread page's `restriction`, or a `commenter/restricted` error's details.
+  /// From a thread page's `restriction`, or an `author/restricted` error's details.
   public init?(_ o: [String: JSONValue]) {
     guard let status = o.string("status") else { return nil }
     self.status = status
@@ -251,36 +251,40 @@ public struct CommenterRestriction: Sendable, Equatable {
 }
 
 /// A signed-in reader.
-public struct Commenter: Sendable, Equatable {
-  public let id: String
-  public let externalId: String?
+public struct DiscussionAuthor: Sendable, Equatable {
+  public let authorId: String
   public let name: String
   public let avatarURL: String?
   public let email: String?
   public let replyEmails: Bool
+  public let publishedPosts: Int
+  public let createdAt: Double
+  public let lastSeenAt: Double
 
   init(_ o: [String: JSONValue]) throws {
-    id = try o.requiredString("id")
-    externalId = o.string("externalId")
+    authorId = try o.requiredString("authorId")
     name = try o.requiredString("name")
     avatarURL = o.object("avatar")?.string("url")
     email = o.string("email")
     replyEmails = o.bool("replyEmails")
+    publishedPosts = Int(o.number("publishedPosts") ?? 0)
+    createdAt = o.number("createdAt") ?? 0
+    lastSeenAt = o.number("lastSeenAt") ?? 0
   }
 }
 
-/// A reader's session, from signing in with a commenter token.
-public struct CommenterSession: Sendable, Equatable {
+/// A reader's session, from signing in with an author token.
+public struct AuthorSession: Sendable, Equatable {
   public let session: String
   /// Milliseconds since the Unix epoch.
   public let expiresAt: Double
-  public let commenter: Commenter
+  public let author: DiscussionAuthor
 
   init(_ o: [String: JSONValue]) throws {
-    guard let commenter = o.object("commenter") else { throw CalmLensError.invalidResponse("The session has no commenter") }
+    guard let author = o.object("author") else { throw CalmLensError.invalidResponse("The session has no author") }
     session = try o.requiredString("session")
     expiresAt = o.number("expiresAt") ?? 0
-    self.commenter = try Commenter(commenter)
+    self.author = try DiscussionAuthor(author)
   }
 }
 

@@ -1,5 +1,5 @@
 // An Android app with the CalmLens uploader, media picker, asset view and comments, from
-// com.calmlens:calmlens-android. It never holds an API key: your server signs commenter, upload and
+// com.calmlens:calmlens-android. It never holds an API key: your server signs author, upload and
 // picker tokens, which the app fetches. Without calmlens.projectId it runs against the examples' local
 // demo server (examples/native-app-server).
 plugins {

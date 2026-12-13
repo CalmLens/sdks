@@ -1,10 +1,10 @@
-import type { CommentLiveMessage } from "./Api";
+import type { DiscussionLiveMessage } from "./Api";
 
 /** One reconnecting subscription per mounted thread. */
 export function subscribeToComments(
   url: string,
   Socket: typeof WebSocket,
-  receive: (message: CommentLiveMessage) => void,
+  receive: (message: DiscussionLiveMessage) => void,
 ) {
   let socket: WebSocket | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -48,7 +48,7 @@ export function subscribeToComments(
     active.addEventListener("message", (event) => {
       if (active !== socket) return;
       try {
-        receive(JSON.parse(String(event.data)) as CommentLiveMessage);
+        receive(JSON.parse(String(event.data)) as DiscussionLiveMessage);
       } catch {
         // Ignore messages from a newer protocol.
       }

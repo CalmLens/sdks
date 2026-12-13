@@ -21,22 +21,17 @@ import type {
   AssetSearchQuery,
   AssetSearchResult as SharedAssetSearchResult,
 } from "../contract/AssetSearch.js";
-import type { Author, AuthorExport, AuthorSignal, AuthorUpdateBody } from "../contract/Author.js";
-import type { ASSET_RESOURCE_PATHS } from "../contract/CdnUtils.js";
 import type {
+  Author,
   AuthorAvatar,
+  AuthorExport,
   AuthorProfile,
-  Comment,
-  Commenter,
-  CommenterExport,
-  CommentImportBody,
-  CommentImportResult,
-  CommentStatus,
-  CommentThread,
-  CommentThreadStatus,
-  PatchCommentBody,
-  PatchCommentThreadBody,
-} from "../contract/Comments.js";
+  AuthorSignal,
+  AuthorUpdateBody,
+  WidgetAuthor,
+  WidgetAuthorExport,
+} from "../contract/Author.js";
+import type { ASSET_RESOURCE_PATHS } from "../contract/CdnUtils.js";
 import type {
   CustomDomain,
   CustomDomainCreateBody,
@@ -44,6 +39,16 @@ import type {
   CustomDomainUpdateBody,
   GetCustomDomainsResponse,
 } from "../contract/CustomDomain.js";
+import type {
+  DiscussionImportBody,
+  DiscussionImportResult,
+  DiscussionPost,
+  DiscussionThread,
+  DiscussionThreadStatus,
+  PatchDiscussionPostBody,
+  PatchDiscussionThreadBody,
+  PostStatus as SharedPostStatus,
+} from "../contract/Discussions.js";
 import type { TypedEvent as SharedTypedEvent } from "../contract/Event.js";
 import type {
   EventFact as SharedEventFact,
@@ -89,8 +94,6 @@ import type {
   GetAuthorSignalsResponse,
   GetAuthorsQuery,
   GetAuthorsResponse,
-  GetCommentsResponse,
-  GetCommentThreadsResponse,
   GetEventsQuery,
   GetEventsResponse,
   GetFoldersQuery,
@@ -100,6 +103,8 @@ import type {
   GetHashListsQuery,
   GetHashListsResponse,
   GetLensesQuery,
+  GetPostsResponse,
+  GetThreadsResponse,
   GetUploadersQuery,
   GetUploadersResponse,
   ListAssetVersionsQuery,
@@ -987,60 +992,61 @@ export interface CustomDomainIdOptions {
   domainId: string;
 }
 export type UpdateCustomDomainOptions = CustomDomainUpdateBody & CustomDomainIdOptions;
-/** A comment to import; its `status` defaults to `published`. */
-export type CommentImportLine = Omit<CommentImportBody["comments"][number], "status"> & {
-  status?: CommentImportBody["comments"][number]["status"];
+/** A discussion post to import; its `status` defaults to `published`. */
+export type DiscussionImportLine = Omit<DiscussionImportBody["posts"][number], "status"> & {
+  status?: DiscussionImportBody["posts"][number]["status"];
 };
-/** Up to 1,000 comments from another comment system, parents before their replies. */
-export type ImportCommentsOptions = Omit<CommentImportBody, "comments"> & {
-  comments: CommentImportLine[];
+/** Up to 1,000 posts from another system, parents before their replies. */
+export type ImportDiscussionsOptions = Omit<DiscussionImportBody, "posts"> & {
+  posts: DiscussionImportLine[];
 };
-export type { CommentImportResult, CommentThread, CommentThreadStatus };
-/** `commentThreads.list` options: a page of a project's threads, newest first. */
-export type ListCommentThreadsOptions = CursorListOptions & {
+export type { DiscussionImportResult, DiscussionThread, DiscussionThreadStatus };
+/** `threads.list` options: a page of a project's discussion threads, newest first. */
+export type ListDiscussionThreadsOptions = CursorListOptions & {
   namespace?: string;
-  status?: CommentThreadStatus;
+  status?: DiscussionThreadStatus;
   key?: string;
 };
-export type CommentThreadPage = GetCommentThreadsResponse;
-export interface CommentThreadIdOptions {
+export type DiscussionThreadPage = GetThreadsResponse;
+export interface DiscussionThreadIdOptions {
   threadId: string;
 }
-export type UpdateCommentThreadOptions = PatchCommentThreadBody & CommentThreadIdOptions;
-export type { Comment, CommentStatus };
-/** `comments.list` options: a page of a project's comments in any status, newest first. */
-export type ListCommentsOptions = CursorListOptions & {
+export type UpdateDiscussionThreadOptions = PatchDiscussionThreadBody & DiscussionThreadIdOptions;
+export type DiscussionPostStatus = SharedPostStatus;
+export type { DiscussionPost };
+/** `posts.list` options: a page of a project's discussion posts in any status, newest first. */
+export type ListDiscussionPostsOptions = CursorListOptions & {
   threadId?: string;
   authorId?: string;
-  status?: CommentStatus;
+  status?: DiscussionPostStatus;
 };
-export type CommentPage = GetCommentsResponse;
-export interface CommentIdOptions {
-  commentId: string;
+export type DiscussionPostPage = GetPostsResponse;
+export interface DiscussionPostIdOptions {
+  postId: string;
 }
-export type UpdateCommentOptions = PatchCommentBody & CommentIdOptions;
+export type UpdateDiscussionPostOptions = PatchDiscussionPostBody & DiscussionPostIdOptions;
 /** The signed-in reader as the comments widget sees them, and what its export gives them. */
-export type { Commenter, CommenterExport };
-/** Your server's signed-in user, as CalmLens Comments shows them. */
-export interface CommenterTokenUser {
-  /** Your user's ID: the same ID signs in as the same commenter. */
+export type { WidgetAuthor, WidgetAuthorExport };
+/** Your server's signed-in user, as CalmLens Discussions / Comments shows them. */
+export interface AuthorTokenUser {
+  /** Your user's ID: the same ID signs in as the same author. */
   id: string;
   /** The name readers see. */
   name: string;
   /**
    * The user's picture's URL. CalmLens imports it once per URL after sign-in, moderates it and
-   * serves it from its CDN; a picture the commenter uploaded themselves is kept instead.
+   * serves it from its CDN; a picture the author uploaded themselves is kept instead.
    */
   avatarUrl?: string;
   /** An email address for reply emails. */
   email?: string;
 }
-export interface SignCommenterTokenOptions {
-  user: CommenterTokenUser;
+export interface SignAuthorTokenOptions {
+  user: AuthorTokenUser;
   /** How long the token can sign in, from 1 second to 1 hour. Defaults to 10 minutes. */
   expiresInSeconds?: number;
 }
-export interface SignedCommenterToken {
+export interface SignedAuthorToken {
   /** Pass this to the comments widget on your page. */
   token: string;
   /** When the token stops signing in, in milliseconds since the Unix epoch. */

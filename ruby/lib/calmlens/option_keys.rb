@@ -43,7 +43,7 @@ module CalmLens
       'authors.deleteAvatar' => %w[authorId].freeze,
       'authors.endSessions' => %w[authorId].freeze,
       'authors.export' => %w[authorId].freeze,
-      'authors.list' => %w[cursor email externalId pageSize sort status].freeze,
+      'authors.list' => %w[cursor email pageSize sort status].freeze,
       'authors.listSignals' => %w[authorId].freeze,
       'authors.retrieve' => %w[authorId].freeze,
       'authors.update' => %w[authorId reason revision status statusUntil].freeze,
@@ -51,12 +51,6 @@ module CalmLens
       'cdn.signAssetUrl' => %w[
         assetId expiresIn externalId lens lens projectId resource resource transform viewerClaims
       ].freeze,
-      'comments.list' => %w[authorId cursor pageSize status threadId].freeze,
-      'comments.retrieve' => %w[commentId].freeze,
-      'comments.update' => %w[commentId featured status].freeze,
-      'commentThreads.list' => %w[cursor key namespace pageSize status].freeze,
-      'commentThreads.retrieve' => %w[threadId].freeze,
-      'commentThreads.update' => %w[premoderation status threadId title url].freeze,
       'domains.create' => %w[cloudinaryPaths hostname].freeze,
       'domains.delete' => %w[domainId].freeze,
       'domains.list' => %w[cursor pageSize].freeze,
@@ -104,11 +98,14 @@ module CalmLens
       'policies.setAutomaticUpdates' => %w[enabled policyId presetVersion revision].freeze,
       'policies.update' => %w[description name policyId revision settings].freeze,
       'policies.upgrade' => %w[policyId presetVersion revision].freeze,
+      'posts.list' => %w[authorId cursor pageSize status threadId].freeze,
+      'posts.retrieve' => %w[postId].freeze,
+      'posts.update' => %w[featured postId status].freeze,
       'projects.createPickerToken' => %w[accept expiresInSeconds folderId].freeze,
       'projects.getPlatformSettings' => %w[].freeze,
-      'projects.importComments' => %w[classify comments update].freeze,
+      'projects.importDiscussions' => %w[classify posts update].freeze,
       'projects.updatePlatformSettings' => %w[
-        comments defaultFolderId humanCheck nativeApps origins revision theme
+        defaultFolderId discussions humanCheck nativeApps origins revision theme
       ].freeze,
       'projectSettings.get' => %w[].freeze,
       'projectSettings.patch' => %w[revision searchIndexingBudgetUnits settings].freeze,
@@ -117,6 +114,9 @@ module CalmLens
         authorId context externalId externalUrl folderId metadata name overwrite parentId processingOptions
         tags text uploaderId visibility
       ].freeze,
+      'threads.list' => %w[cursor key namespace pageSize status].freeze,
+      'threads.retrieve' => %w[threadId].freeze,
+      'threads.update' => %w[premoderation status threadId title url].freeze,
       'uploaders.delete' => %w[uploaderId].freeze,
       'uploaders.each' => %w[cursor pageSize sort].freeze,
       'uploaders.ensure' => %w[uploaders].freeze,
@@ -140,7 +140,6 @@ module CalmLens
       'assets.move' => %w[folderId].freeze,
       'assets.update' => %w[altText autoTags externalId externalUrl metadata tags visibility].freeze,
       'authors.update' => %w[reason statusUntil].freeze,
-      'commentThreads.update' => %w[premoderation title url].freeze,
       'folders.create' => %w[parentId].freeze,
       'folders.move' => %w[parentId].freeze,
       'hashLists.addEntry' => %w[label quality].freeze,
@@ -152,7 +151,8 @@ module CalmLens
       'text.classify' => %w[
         authorId context externalId folderId metadata overwrite parentId processingOptions tags uploaderId
         visibility
-      ].freeze
+      ].freeze,
+      'threads.update' => %w[premoderation title url].freeze
     }.freeze
 
     # The camelCase request options every method takes in `request_options`.

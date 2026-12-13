@@ -269,11 +269,11 @@ func dispatch(_ client: CalmLensServerClient, _ operation: String, _ args: JSONV
       uploaderId: args["uploaderId"]?.string ?? "", expiresIn: args["expiresIn"]?.int ?? CalmLensServerClient.UploadTokens.defaultTtlSeconds,
       externalId: args["externalId"]?.string, authorId: args["authorId"]?.string, parentId: args["parentId"]?.string)
     return .value(["token": .string(signed.token), "expiresAt": .number(Double(signed.expiresAt))])
-  case "commenterTokens.sign":
+  case "authorTokens.sign":
     let user = args["user"] ?? [:]
-    let signed = try client.commenterTokens.sign(
-      user: CommenterUser(id: user["id"]?.string ?? "", name: user["name"]?.string ?? "", avatarUrl: user["avatarUrl"]?.string, email: user["email"]?.string),
-      expiresInSeconds: args["expiresInSeconds"]?.int ?? CalmLensServerClient.CommenterTokens.defaultTtlSeconds)
+    let signed = try client.authorTokens.sign(
+      user: AuthorTokenUser(id: user["id"]?.string ?? "", name: user["name"]?.string ?? "", avatarUrl: user["avatarUrl"]?.string, email: user["email"]?.string),
+      expiresInSeconds: args["expiresInSeconds"]?.int ?? CalmLensServerClient.AuthorTokens.defaultTtlSeconds)
     return .value(["token": .string(signed.token), "expiresAt": .number(Double(signed.expiresAt))])
   case "cdn.serve":
     let initial = args["init"]?.object ?? [:]

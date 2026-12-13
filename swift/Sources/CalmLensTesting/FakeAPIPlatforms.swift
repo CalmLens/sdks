@@ -1,31 +1,30 @@
 import CalmLensServer
 import Foundation
 
-// Platform settings, threads, comments and commenters live in
-// memory; comments come only from imports, as the mock has no comments widget. Counts
-// (`commentCount`, `replyCount`, `publishedComments`) are counted when read: a comment counts when
-// readers can see it (`published` or `limited`). Imports ignore `classify`, keep each line's status
-// and record no likes.
+// Platform settings, threads and posts live in memory; posts come only from imports, as the mock
+// has no discussions widget. Counts (`postCount`, `replyCount`, `publishedPosts`) are counted when
+// read: a post counts when readers can see it (`published` or `limited`). Imports ignore `classify`,
+// keep each line's status and record no likes.
 extension FakeAPI {
 
   @discardableResult
-  func findCommentThread(_ threadId: String) throws -> J {
-    let thread = state.commentThreads[threadId]
-    if thread.isNull { try fail(ErrorCodes.commentThreadNotFound) }
+  func findThread(_ threadId: String) throws -> J {
+    let thread = state.threads[threadId]
+    if thread.isNull { try fail(ErrorCodes.threadNotFound) }
     return thread
   }
 
   @discardableResult
-  func findComment(_ commentId: String) throws -> J {
-    let comment = state.comments[commentId]
-    if comment.isNull { try fail(ErrorCodes.commentNotFound) }
-    return comment
+  func findPost(_ postId: String) throws -> J {
+    let post = state.posts[postId]
+    if post.isNull { try fail(ErrorCodes.postNotFound) }
+    return post
   }
 
   func boolean(_ value: J?) -> Bool { value?.isBool ?? false }
 
-  /// Whether readers can see a comment with this status, so it counts.
-  func visibleComment(_ comment: J) -> Bool { ["published", "limited"].contains(comment["status"].string ?? "") }
+  /// Whether readers can see a post with this status, so it counts.
+  func visiblePost(_ post: J) -> Bool { ["published", "limited"].contains(post["status"].string ?? "") }
 
   /// A strict schema's check: the first key it doesn't take is `validation/unknown-field`.
   func rejectUnknownKeys(_ object: J, _ path: String, _ keys: [String]) throws {
@@ -99,24 +98,24 @@ extension FakeAPI {
     return try checkText(title, path, 0, FakeAPI.threadTitleMaxLength)
   }
 
-  /// Comments settings to change, as COMMENT_SETTINGS_UPDATE_SCHEMA reads them: every key optional,
+  /// Discussions settings to change, as DISCUSSION_SETTINGS_UPDATE_SCHEMA reads them: every key optional,
   /// `signIn` a whole object of its own. Nil when left out.
-  func checkCommentSettings(_ json: J, _ path: String) throws -> J? {
+  func checkDiscussionSettings(_ json: J, _ path: String) throws -> J? {
     guard json.has(path) else { return nil }
 
     let settings = try checkObject(json[path], path)
-    try rejectUnknownKeys(settings, path, FakeAPI.defaultCommentSettings.keys)
-    for key in FakeAPI.commentSettingBooleans where settings.has(key) && !settings[key].isBool {
+    try rejectUnknownKeys(settings, path, FakeAPI.defaultDiscussionSettings.keys)
+    for key in FakeAPI.discussionSettingBooleans where settings.has(key) && !settings[key].isBool {
       try invalid("validation/invalid-type", "\(path).\(key)", settings[key])
     }
     if settings.has("signIn") { try checkSignIn(settings, "\(path).signIn") }
     if settings.has("premoderation") {
-      try checkEnum(settings["premoderation"], "\(path).premoderation", FakeAPI.commentPremoderations)
+      try checkEnum(settings["premoderation"], "\(path).premoderation", FakeAPI.discussionPremoderations)
     }
-    if settings.has("newCommenterComments") {
-      try checkInteger(settings["newCommenterComments"], "\(path).newCommenterComments", 1, 50)
+    if settings.has("newAuthorPosts") {
+      try checkInteger(settings["newAuthorPosts"], "\(path).newAuthorPosts", 1, 50)
     }
-    if settings.has("sort") { try checkEnum(settings["sort"], "\(path).sort", FakeAPI.commentSorts) }
+    if settings.has("sort") { try checkEnum(settings["sort"], "\(path).sort", FakeAPI.discussionSorts) }
     if !settings["closeAfterDays"].isNull { try checkInteger(settings["closeAfterDays"], "\(path).closeAfterDays", 1, 3650) }
     return settings
   }
@@ -159,8 +158,8 @@ extension FakeAPI {
     return theme
   }
 
-  /// Settings merged over `base`, `signIn` included (resolveCommentSettings).
-  func resolveCommentSettings(_ settings: J?, _ base: J = FakeAPI.defaultCommentSettings) -> J {
+  /// Settings merged over `base`, `signIn` included (resolveDiscussionSettings).
+  func resolveDiscussionSettings(_ settings: J?, _ base: J = FakeAPI.defaultDiscussionSettings) -> J {
     let given = settings ?? J.object()
     let signIn = given["signIn"].truthy ? given["signIn"] : J.object()
     return base.merging(given).merging([("signIn", base["signIn"].merging(signIn))]).copy()
@@ -180,11 +179,11 @@ extension FakeAPI {
       ("projectId", J(projectId)), ("origins", J.array()),
       ("defaultFolderId", .null), ("humanCheck", J("invisible")),
       ("nativeApps", J(false)),
-      ("comments", resolveCommentSettings(nil)),
+      ("discussions", resolveDiscussionSettings(nil)),
       ("theme", FakeAPI.defaultSiteTheme.copy()),
-      // The mock makes no avatar uploader: its readers never have pictures.
+      // The mock makes no avatar uploader: its authors never have pictures.
       ("avatarUploaderId", .null),
-      // Nor an attachment uploader: its readers attach nothing.
+      // Nor an attachment uploader: its authors attach nothing.
       ("attachmentUploaderId", .null),
       ("createdAt", J(time)), ("updatedAt", J(time)), ("revision", J(1)),
     ])
@@ -237,15 +236,15 @@ extension FakeAPI {
       && types.allSatisfy { matches($0, FakeAPI.pickerMimePattern) }
   }
 
-  /// `PATCH /projects/:projectId/platform-settings`: a `revision` other than the project's is `project/platform-settings-changed`; `comments`
+  /// `PATCH /projects/:projectId/platform-settings`: a `revision` other than the project's is `project/platform-settings-changed`; `discussions`
   /// and `theme` change only the values they hold, `signIn` included.
   func updatePlatformSettings(_ json: J) throws -> J {
     if !json.isObject { try invalid("validation/invalid-type", "", json) }
     try rejectUnknownKeys(
-      json, "", ["origins", "defaultFolderId", "humanCheck", "nativeApps", "comments", "theme", "revision"]
+      json, "", ["origins", "defaultFolderId", "humanCheck", "nativeApps", "discussions", "theme", "revision"]
     )
     let origins: [String]? = try json.has("origins") ? checkSiteOrigins(json["origins"]) : nil
-    let comments = try checkCommentSettings(json, "comments")
+    let discussions = try checkDiscussionSettings(json, "discussions")
     let theme = try checkSiteTheme(json, "theme")
     if json.has("humanCheck") { try checkEnum(json["humanCheck"], "humanCheck", FakeAPI.humanCheckModes) }
     try checkNativeApps(json)
@@ -259,7 +258,7 @@ extension FakeAPI {
     if json.has("nativeApps") { site["nativeApps"] = json["nativeApps"] }
     if let theme { site["theme"] = site["theme"].merging(theme) }
     return site.merge([
-      ("comments", resolveCommentSettings(comments, site["comments"])), ("updatedAt", J(now())),
+      ("discussions", resolveDiscussionSettings(discussions, site["discussions"])), ("updatedAt", J(now())),
       ("revision", J((site["revision"].int ?? 0) + 1)),
     ])
   }

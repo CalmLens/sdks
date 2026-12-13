@@ -121,7 +121,7 @@ describe("CalmLens Comments sign-in", () => {
       body: JSON.stringify({ identity }),
     });
 
-  test("a member's identity token becomes a commenter token for their Ghost membership", async () => {
+  test("a member's identity token becomes an author token for their Ghost membership", async () => {
     const { handler } = handlerSetup();
     const response = await handler(tokenRequest(identityToken(validClaims())));
     expect(response.status).toBe(200);

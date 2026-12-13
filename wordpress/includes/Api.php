@@ -60,22 +60,22 @@ final class Api
     }
 
     /**
-     * `POST /projects/:projectId/comment-imports`: imports up to 1,000 comments, parents first. Comments
+     * `POST /projects/:projectId/discussion-imports`: imports up to 1,000 posts, parents first. Posts
      * imported before are skipped, or with `$update` take their text and status from the lines.
      *
-     * @param list<array<string, mixed>> $comments
+     * @param list<array<string, mixed>> $posts
      * @return array{imported: int, updated: int, skipped: int, failed: list<array{id: string, code: string}>}
      */
-    public function importComments(string $projectId, array $comments, bool $classify = false, bool $update = false): array
+    public function importDiscussions(string $projectId, array $posts, bool $classify = false, bool $update = false): array
     {
-        $body = ['comments' => $comments];
+        $body = ['posts' => $posts];
         if ($classify) {
             $body['classify'] = true;
         }
         if ($update) {
             $body['update'] = true;
         }
-        return $this->request('POST', '/projects/' . rawurlencode($projectId) . '/comment-imports', $body, timeout: self::IMPORT_TIMEOUT);
+        return $this->request('POST', '/projects/' . rawurlencode($projectId) . '/discussion-imports', $body, timeout: self::IMPORT_TIMEOUT);
     }
 
     /**
@@ -83,14 +83,14 @@ final class Api
      * project's origins.
      *
      * @param list<string> $threadKeys at most `COUNTS_MAX_THREADS`.
-     * @return array<array-key, int> comment counts by thread key (PHP turns numeric keys into integers); threads nobody commented on may be missing.
+     * @return array<array-key, int> post counts by thread key (PHP turns numeric keys into integers); threads with no posts may be missing.
      */
-    public function commentCounts(string $projectId, array $threadKeys, string $origin): array
+    public function postCounts(string $projectId, array $threadKeys, string $origin): array
     {
         $query = implode('&', array_map(static fn (string $key) => 'thread=' . rawurlencode($key), $threadKeys));
         $response = $this->request(
             'GET',
-            '/comment-projects/' . rawurlencode($projectId) . '/comment-counts?' . $query,
+            '/discussions/' . rawurlencode($projectId) . '/post-counts?' . $query,
             null,
             ['Origin' => $origin],
             false,

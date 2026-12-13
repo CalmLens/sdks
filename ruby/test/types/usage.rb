@@ -112,7 +112,7 @@ authors = client.authors.list(status: 'watched', sort: '-strikes', page_size: 20
 authors.map(&:strikes)
 client.authors.list.auto_paging_each.map(&:author_id)
 client.authors.list.map(&:last_seen_at)
-client.authors.list(external_id: 'user-42', email: 'priya@example.com').map(&:author_id)
+client.authors.list(email: 'priya@example.com').map(&:author_id)
 client.assets.search(query: 'cat', uploader_id: 'upl_1').map { |match| match.asset.uploader_id }
 record = client.authors.retrieve('user-42')
 client.authors.update(record.author_id, status: 'suspended', status_until: 1_767_225_600_000, reason: 'Spam',
@@ -122,41 +122,41 @@ client.authors.list_signals('user-42').map { |signal| [signal.kind, signal.outco
 client.authors.delete('user-42')
 
 site = client.projects.update_platform_settings(origins: ['https://dailybugle.example'], human_check: 'off',
-                                                comments: { premoderation: 'new-commenters', sign_in: { sso: true, email: false },
-                                                            avatar_uploads: false, attachments: true })
-site.comments.sign_in.email
-[site.comments.avatar_uploads, site.comments.attachments, site.avatar_uploader_id, site.attachment_uploader_id]
-client.projects.update_platform_settings(comments: { close_after_days: nil }, revision: site.revision)
+                                                discussions: { premoderation: 'new-authors', sign_in: { sso: true, email: false },
+                                                               avatar_uploads: false, attachments: true })
+site.discussions.sign_in.email
+[site.discussions.avatar_uploads, site.discussions.attachments, site.avatar_uploader_id, site.attachment_uploader_id]
+client.projects.update_platform_settings(discussions: { close_after_days: nil }, revision: site.revision)
 updated_site = client.projects.update_platform_settings(human_check: 'always', native_apps: true)
 [updated_site.human_check, updated_site.native_apps]
 client.projects.get_platform_settings.origins
 picker_token = client.projects.create_picker_token(expires_in_seconds: 300, folder_id: 'fldr_1', accept: 'image/*')
 [picker_token.token, picker_token.expires_at]
-imported = client.projects.import_comments(comments: [
-                                             { id: 'c-1', thread: { key: 'article-1', url: 'https://dailybugle.example/1' },
-                                               author: { id: 'u-7', name: 'Priya', email: nil }, body: 'Great piece.',
-                                               created_at: 1_765_000_000_000,
-                                               attachments: [{ url: 'https://dailybugle.example/pic.jpg' }] },
-                                             { id: 'c-2', parent_id: 'c-1', thread: { key: 'article-1' },
-                                               author: { id: 'u-8', name: 'Sam' }, body: 'Agreed.', created_at: 1_765_000_001_000,
-                                               status: 'removed' }
-                                           ], classify: false)
+imported = client.projects.import_discussions(posts: [
+                                                { id: 'c-1', thread: { key: 'article-1', url: 'https://dailybugle.example/1' },
+                                                  author: { id: 'u-7', name: 'Priya', email: nil }, body: 'Great piece.',
+                                                  created_at: 1_765_000_000_000,
+                                                  attachments: [{ url: 'https://dailybugle.example/pic.jpg' }] },
+                                                { id: 'c-2', parent_id: 'c-1', thread: { key: 'article-1' },
+                                                  author: { id: 'u-8', name: 'Sam' }, body: 'Agreed.', created_at: 1_765_000_001_000,
+                                                  status: 'removed' }
+                                              ], classify: false)
 imported.failed.map(&:code)
-thread = client.comment_threads.list(status: 'open', key: 'article-1').items.first
-client.comment_threads.update(thread.id, status: 'closed', premoderation: nil, title: 'Council votes', url: nil) if thread
-comment = client.comments.list(status: 'published').auto_paging_each.first
-client.comments.update(comment.id, featured: true, status: 'removed').removed_by if comment
-client.comments.retrieve('cmt_1').author.name
-client.comments.retrieve('cmt_1').attachments.map(&:url)
-client.comments.list(author_id: 'cmtr_1').map(&:body)
-reader = client.authors.retrieve('cmtr_1')
+thread = client.threads.list(status: 'open', key: 'article-1').items.first
+client.threads.update(thread.id, status: 'closed', premoderation: nil, title: 'Council votes', url: nil) if thread
+post_item = client.posts.list(status: 'published').auto_paging_each.first
+client.posts.update(post_item.id, featured: true, status: 'removed').removed_by if post_item
+client.posts.retrieve('post_1').author.name
+client.posts.retrieve('post_1').attachments.map(&:url)
+client.posts.list(author_id: 'athr_1').map(&:body)
+reader = client.authors.retrieve('athr_1')
 reader.profile&.then do |profile|
-  [profile.project_id, profile.external_id, profile.name, profile.email, profile.reply_emails, profile.published_comments,
+  [profile.name, profile.email, profile.reply_emails, profile.published_posts,
    profile.created_at]
 end
 exported = client.authors.export(reader.author_id)
-[exported.author.profile&.name, exported.comments.map(&:thread_key),
- exported.comments.flat_map(&:attachments).map(&:preview_url), exported.likes.map(&:comment_id)]
+[exported.author.profile&.name, exported.posts.map(&:thread_key),
+ exported.posts.flat_map(&:attachments).map(&:preview_url), exported.likes.map(&:post_id)]
 avatar = client.authors.delete_avatar(reader.author_id).profile&.avatar
 [avatar.asset_id, avatar.source, avatar.status, avatar.url] if avatar
 client.authors.update_profile(reader.author_id, reply_emails: false).profile&.reply_emails
@@ -230,10 +230,12 @@ sampled_percent = project_settings.settings.human_review.allowed_sample_percent
 fields = client.metadata_fields.ensure(fields: [{ id: 'userId', title: 'User', type: 'string', icon: 'user', color: '#2563eb' }])
 client.metadata_fields.list.fields.map(&:id)
 client.metadata_fields.delete('userId', revision: fields.revision)
-commenter_token = client.commenter_tokens.sign(expires_in_seconds: 300,
-                                               user: { id: 'user-42', name: 'Priya', avatar_url: 'https://example.com/42.png' })
-commenter_token.expires_at
-CalmLens::MockServerClient.sign_commenter_token('clsk_test', { user: { id: 'u', name: 'P' } }, now: 0).token
+author_token = client.author_tokens.sign(
+  expires_in_seconds: 300,
+  user: { id: 'user-42', name: 'Priya', avatar_url: 'https://example.com/42.png' }
+)
+author_token.expires_at
+CalmLens::MockServerClient.sign_author_token('clsk_test', { user: { id: 'u', name: 'P' } }, now: 0).token
 token = client.upload_tokens.sign(uploader_id: 'upl_1', external_id: 'post-42', author_id: 'user-42', expires_in: 120).token
 sub_asset_token = client.upload_tokens.sign(uploader_id: 'upl_1', parent_id: bundle.id).token
 

@@ -79,16 +79,18 @@ class MockServerChecksTest < Minitest::Test
     assert_empty mock.state.assets
   end
 
-  def test_an_imported_guest_with_only_an_email_is_a_reader_by_that_email
+  def test_an_imported_guest_with_only_an_email_is_an_author_by_that_email
     mock = CalmLens::MockServerClient.new
     line = { id: 'c1', thread: { key: 'post-1' }, body: 'Hello', created_at: 1_700_000_000_000,
              author: { name: 'Guest', email: 'Guest@Example.com' } }
-    assert_equal 1, mock.projects.import_comments(comments: [line])['imported']
-    assert_equal(["email:#{Digest::SHA256.hexdigest('guest@example.com')}"], mock.state.commenters.values.map { |item| item['subject'] })
+    assert_equal 1, mock.projects.import_discussions(posts: [line])['imported']
+    authors = mock.authors.list(email: 'guest@example.com').items
+    actual = authors.map { |a| [a.author_id.start_with?('athr_'), a.profile&.name] }
+    assert_equal [[true, 'Guest']], actual
     error = assert_raises(CalmLens::APIError) do
-      mock.projects.import_comments(comments: [line.merge(id: 'c2', author: { name: 'Nobody' })])
+      mock.projects.import_discussions(posts: [line.merge(id: 'c2', author: { name: 'Nobody' })])
     end
-    assert_equal([['comments.0.author.id', 'validation/invalid-value']],
+    assert_equal([['posts.0.author.id', 'validation/invalid-value']],
                  error.details['issues'].map { |issue| issue.values_at('path', 'code') })
   end
 
@@ -96,13 +98,13 @@ class MockServerChecksTest < Minitest::Test
     mock = CalmLens::MockServerClient.new
     site = mock.projects.get_platform_settings
     assert_nil site.attachment_uploader_id
-    assert_equal false, site.comments.attachments
-    assert_equal true, mock.projects.update_platform_settings(comments: { attachments: true }).comments.attachments
-    assert_equal true, mock.projects.update_platform_settings(comments: { attachments: true }).comments.attachments
+    assert_equal false, site.discussions.attachments
+    assert_equal true, mock.projects.update_platform_settings(discussions: { attachments: true }).discussions.attachments
+    assert_equal true, mock.projects.update_platform_settings(discussions: { attachments: true }).discussions.attachments
 
-    bad = assert_raises(CalmLens::APIError) { mock.projects.update_platform_settings(comments: { attachments: 'yes' }) }
+    bad = assert_raises(CalmLens::APIError) { mock.projects.update_platform_settings(discussions: { attachments: 'yes' }) }
     issues = bad.details['issues'].map { |issue| issue.values_at('path', 'code') }
-    assert_equal [['comments.attachments', 'validation/invalid-type']], issues
+    assert_equal [['discussions.attachments', 'validation/invalid-type']], issues
   end
 
   def test_site_theme_palettes_are_validated_and_replaced_whole
@@ -125,28 +127,28 @@ class MockServerChecksTest < Minitest::Test
     assert_equal '#A1B2C3', mock.projects.get_platform_settings.theme.dark.primary
   end
 
-  def test_comment_imports_validate_attachments
+  def test_discussion_imports_validate_attachments
     mock = CalmLens::MockServerClient.new
     mock.projects.get_platform_settings
     base = { id: 'c1', thread: { key: 'post-1' }, body: 'Look', created_at: 1_700_000_000_000,
              author: { id: 'u-1', name: 'Ada' } }
     urls = (0...4).map { |n| { url: "https://example.com/#{n}.jpg" } }
-    assert_equal 1, mock.projects.import_comments(comments: [base.merge(attachments: urls)])['imported']
-    comment = mock.comments.list.items.first
-    assert_equal [], comment.attachments
-    assert_equal [], mock.authors.export(comment.author.id).comments.first.attachments
+    assert_equal 1, mock.projects.import_discussions(posts: [base.merge(attachments: urls)])['imported']
+    post = mock.posts.list.items.first
+    assert_equal [], post.attachments
+    assert_equal [], mock.authors.export(post.author.author_id).posts.first.attachments
 
     [
-      ['not-a-list', 'comments.0.attachments', 'validation/invalid-type'],
-      [(0...5).map { |n| { url: "https://example.com/#{n}.jpg" } }, 'comments.0.attachments', 'validation/too-big'],
-      [['https://example.com/0.jpg'], 'comments.0.attachments.0', 'validation/invalid-type'],
-      [[{ url: 'https://example.com/0.jpg', extra: 1 }], 'comments.0.attachments.0', 'validation/unknown-field'],
-      [[{}], 'comments.0.attachments.0.url', 'validation/invalid-type'],
-      [[{ url: nil }], 'comments.0.attachments.0.url', 'validation/invalid-type'],
-      [[{ url: 'ftp://example.com/0.jpg' }], 'comments.0.attachments.0.url', 'validation/invalid-format']
+      ['not-a-list', 'posts.0.attachments', 'validation/invalid-type'],
+      [(0...5).map { |n| { url: "https://example.com/#{n}.jpg" } }, 'posts.0.attachments', 'validation/too-big'],
+      [['https://example.com/0.jpg'], 'posts.0.attachments.0', 'validation/invalid-type'],
+      [[{ url: 'https://example.com/0.jpg', extra: 1 }], 'posts.0.attachments.0', 'validation/unknown-field'],
+      [[{}], 'posts.0.attachments.0.url', 'validation/invalid-type'],
+      [[{ url: nil }], 'posts.0.attachments.0.url', 'validation/invalid-type'],
+      [[{ url: 'ftp://example.com/0.jpg' }], 'posts.0.attachments.0.url', 'validation/invalid-format']
     ].each do |attachments, expected_path, expected_code|
       error = assert_raises(CalmLens::APIError) do
-        mock.projects.import_comments(comments: [base.merge(id: 'c2', attachments: attachments)])
+        mock.projects.import_discussions(posts: [base.merge(id: 'c2', attachments: attachments)])
       end
       issues = error.details['issues'].map { |issue| issue.values_at('path', 'code') }
       assert_equal [[expected_path, expected_code]], issues

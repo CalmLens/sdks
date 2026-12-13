@@ -4,17 +4,17 @@ declare(strict_types=1);
 
 namespace CalmLens;
 
-use CalmLens\Model\CommentImportResult;
+use CalmLens\Model\DiscussionImportResult;
 use CalmLens\Model\PickerToken;
 use CalmLens\Model\ProjectPlatformSettings;
 
 /**
- * Project platform settings, comment imports and picker tokens.
+ * Project platform settings, discussion imports and picker tokens.
  *
  * @phpstan-import-type RequestOptions from Types
- * @phpstan-import-type CommentSettingsParams from Types
+ * @phpstan-import-type DiscussionSettingsParams from Types
  * @phpstan-import-type SiteThemeParams from Types
- * @phpstan-import-type CommentImportLineParams from Types
+ * @phpstan-import-type DiscussionImportLineParams from Types
  */
 final class Projects extends Resource
 {
@@ -32,12 +32,12 @@ final class Projects extends Resource
     }
 
     /**
-     * Changes the project's origins, human check, native apps, comments settings or theme; comments settings and
+     * Changes the project's origins, human check, native apps, discussions settings or theme; discussions settings and
      * theme values left out stay. Send the `revision` you last read to refuse the update if the settings changed since.
      *
      * @param array{
      *     origins?: list<string>, defaultFolderId?: ?string,
-     *     comments?: CommentSettingsParams, theme?: SiteThemeParams, humanCheck?: 'off'|'invisible'|'always',
+     *     discussions?: DiscussionSettingsParams, theme?: SiteThemeParams, humanCheck?: 'off'|'invisible'|'always',
      *     nativeApps?: bool, revision?: int,
      * } $params
      * @param RequestOptions $requestOptions
@@ -69,20 +69,20 @@ final class Projects extends Resource
     }
 
     /**
-     * Imports up to 1,000 `comments` from another comment system, parents before their replies.
-     * Comments imported before are skipped, so a failed import can be sent again, or corrected with
-     * `update`, which applies their text and status again (an import never brings back a comment
+     * Imports up to 1,000 `posts` from another discussion system, parents before their replies.
+     * Posts imported before are skipped, so a failed import can be sent again, or corrected with
+     * `update`, which applies their text and status again (an import never brings back a post
      * that is down).
      *
-     * @param array{comments: list<CommentImportLineParams>, classify?: bool, update?: bool} $params
+     * @param array{posts: list<DiscussionImportLineParams>, classify?: bool, update?: bool} $params
      * @param RequestOptions $requestOptions
-     * @return CommentImportResult
+     * @return DiscussionImportResult
      */
-    public function importComments(array $params, array $requestOptions = []): CommentImportResult
+    public function importDiscussions(array $params, array $requestOptions = []): DiscussionImportResult
     {
         [$api, $request] = $this->split($params, __FUNCTION__, $requestOptions);
-        $path = $this->session->project('comment-imports');
-        return $this->model(CommentImportResult::class, $this->session->request('POST', $path, body: (object) $api, options: $request));
+        $path = $this->session->project('discussion-imports');
+        return $this->model(DiscussionImportResult::class, $this->session->request('POST', $path, body: (object) $api, options: $request));
     }
 
 }

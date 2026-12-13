@@ -1,16 +1,23 @@
 // CalmLens Comments' widget core, framework-free so `<calmlens-comments>` and the React, Vue and
 // Svelte components mount the same one.
 
+import type {
+  AuthorTokenSource,
+  CommentsThread,
+  CommentsWidget,
+  CommentsWidgetOptions,
+} from "./Widget";
+
 export type {
-  Commenter,
-  CommenterExport,
-  CommenterSession,
-  CommentLiveMessage,
-  CommentSort,
   CommentsApiOptions,
   CommentsFetch,
-  WidgetComment,
-  WidgetCommentPage,
+  DiscussionLiveMessage,
+  DiscussionSort,
+  WidgetAuthor,
+  WidgetAuthorExport,
+  WidgetAuthorSession,
+  WidgetPost,
+  WidgetPostPage,
 } from "./Api";
 export {
   COMMENT_COUNTS_MAX_THREADS,
@@ -27,15 +34,10 @@ export {
   formatCommentsMessage,
   resolveCommentsMessages,
 } from "./Messages";
-export { readCommenterSession, writeCommenterSession } from "./Session";
+export { readAuthorSession, writeAuthorSession } from "./Session";
 export { COMMENTS_STYLES } from "./Styles";
-export type {
-  CommenterTokenSource,
-  CommentsThread,
-  CommentsWidget,
-  CommentsWidgetOptions,
-} from "./Widget";
 export { createCommentsWidget } from "./Widget";
+export type { AuthorTokenSource, CommentsThread, CommentsWidget, CommentsWidgetOptions };
 
 /** Every option the comments widget reads; the bindings pass anything else to the element. */
 export const COMMENTS_OPTION_NAMES = [

@@ -207,48 +207,48 @@ const (
 	CodePickerTokenExpired ErrorCode = "picker/token-expired"
 	// CodePickerRateLimited is returned with HTTP 429.
 	CodePickerRateLimited ErrorCode = "picker/rate-limited"
-	// CodeCommentsDisabled is returned with HTTP 403.
-	CodeCommentsDisabled ErrorCode = "comments/disabled"
-	// CodeCommentThreadNotFound is returned with HTTP 404.
-	CodeCommentThreadNotFound ErrorCode = "comment-thread/not-found"
-	// CodeCommentThreadClosed is returned with HTTP 409.
-	CodeCommentThreadClosed ErrorCode = "comment-thread/closed"
-	// CodeCommentNotFound is returned with HTTP 404.
-	CodeCommentNotFound ErrorCode = "comment/not-found"
-	// CodeCommentNotOwn is returned with HTTP 403.
-	CodeCommentNotOwn ErrorCode = "comment/not-own"
-	// CodeCommentParentNotFound is returned with HTTP 422.
-	CodeCommentParentNotFound ErrorCode = "comment/parent-not-found"
-	// CodeCommentEditRefused is returned with HTTP 422.
-	CodeCommentEditRefused ErrorCode = "comment/edit-refused"
-	// CodeCommentRemovedByModeration is returned with HTTP 409.
-	CodeCommentRemovedByModeration ErrorCode = "comment/removed-by-moderation"
-	// CodeCommentRateLimited is returned with HTTP 429.
-	CodeCommentRateLimited ErrorCode = "comment/rate-limited"
-	// CodeCommenterSessionRequired is returned with HTTP 401.
-	CodeCommenterSessionRequired ErrorCode = "commenter/session-required"
-	// CodeCommenterSessionInvalid is returned with HTTP 401.
-	CodeCommenterSessionInvalid ErrorCode = "commenter/session-invalid"
-	// CodeCommenterTokenInvalid is returned with HTTP 401.
-	CodeCommenterTokenInvalid ErrorCode = "commenter/token-invalid"
-	// CodeCommenterTokenExpired is returned with HTTP 401.
-	CodeCommenterTokenExpired ErrorCode = "commenter/token-expired"
-	// CodeCommenterErased is returned with HTTP 409.
-	CodeCommenterErased ErrorCode = "commenter/erased"
-	// CodeCommenterSignInDisabled is returned with HTTP 403.
-	CodeCommenterSignInDisabled ErrorCode = "commenter/sign-in-disabled"
-	// CodeCommenterEmailCodeInvalid is returned with HTTP 400.
-	CodeCommenterEmailCodeInvalid ErrorCode = "commenter/email-code-invalid"
-	// CodeCommenterRestricted is returned with HTTP 403.
-	CodeCommenterRestricted ErrorCode = "commenter/restricted"
-	// CodeCommenterAvatarUploadsDisabled is returned with HTTP 403.
-	CodeCommenterAvatarUploadsDisabled ErrorCode = "commenter-avatar/uploads-disabled"
-	// CodeCommentAttachmentsDisabled is returned with HTTP 403.
-	CodeCommentAttachmentsDisabled ErrorCode = "comment-attachments/disabled"
-	// CodeCommentAttachmentsNotFound is returned with HTTP 404.
-	CodeCommentAttachmentsNotFound ErrorCode = "comment-attachments/not-found"
-	// CodeCommentAttachmentsTooMany is returned with HTTP 409.
-	CodeCommentAttachmentsTooMany ErrorCode = "comment-attachments/too-many"
+	// CodeDiscussionsDisabled is returned with HTTP 403.
+	CodeDiscussionsDisabled ErrorCode = "discussions/disabled"
+	// CodeThreadNotFound is returned with HTTP 404.
+	CodeThreadNotFound ErrorCode = "thread/not-found"
+	// CodeThreadClosed is returned with HTTP 409.
+	CodeThreadClosed ErrorCode = "thread/closed"
+	// CodePostNotFound is returned with HTTP 404.
+	CodePostNotFound ErrorCode = "post/not-found"
+	// CodePostNotOwn is returned with HTTP 403.
+	CodePostNotOwn ErrorCode = "post/not-own"
+	// CodePostParentNotFound is returned with HTTP 422.
+	CodePostParentNotFound ErrorCode = "post/parent-not-found"
+	// CodePostEditRefused is returned with HTTP 422.
+	CodePostEditRefused ErrorCode = "post/edit-refused"
+	// CodePostRemovedByModeration is returned with HTTP 409.
+	CodePostRemovedByModeration ErrorCode = "post/removed-by-moderation"
+	// CodePostRateLimited is returned with HTTP 429.
+	CodePostRateLimited ErrorCode = "post/rate-limited"
+	// CodeAuthorSessionRequired is returned with HTTP 401.
+	CodeAuthorSessionRequired ErrorCode = "author/session-required"
+	// CodeAuthorSessionInvalid is returned with HTTP 401.
+	CodeAuthorSessionInvalid ErrorCode = "author/session-invalid"
+	// CodeAuthorTokenInvalid is returned with HTTP 401.
+	CodeAuthorTokenInvalid ErrorCode = "author/token-invalid"
+	// CodeAuthorTokenExpired is returned with HTTP 401.
+	CodeAuthorTokenExpired ErrorCode = "author/token-expired"
+	// CodeAuthorErased is returned with HTTP 409.
+	CodeAuthorErased ErrorCode = "author/erased"
+	// CodeAuthorSignInDisabled is returned with HTTP 403.
+	CodeAuthorSignInDisabled ErrorCode = "author/sign-in-disabled"
+	// CodeAuthorEmailCodeInvalid is returned with HTTP 400.
+	CodeAuthorEmailCodeInvalid ErrorCode = "author/email-code-invalid"
+	// CodeAuthorRestricted is returned with HTTP 403.
+	CodeAuthorRestricted ErrorCode = "author/restricted"
+	// CodeAuthorAvatarUploadsDisabled is returned with HTTP 403.
+	CodeAuthorAvatarUploadsDisabled ErrorCode = "author-avatar/uploads-disabled"
+	// CodePostAttachmentsDisabled is returned with HTTP 403.
+	CodePostAttachmentsDisabled ErrorCode = "post-attachments/disabled"
+	// CodePostAttachmentsNotFound is returned with HTTP 404.
+	CodePostAttachmentsNotFound ErrorCode = "post-attachments/not-found"
+	// CodePostAttachmentsTooMany is returned with HTTP 409.
+	CodePostAttachmentsTooMany ErrorCode = "post-attachments/too-many"
 	// CodeAuthorAvatarChanged is returned with HTTP 409.
 	CodeAuthorAvatarChanged ErrorCode = "author-avatar/changed"
 	// CodeHashListNotFound is returned with HTTP 404.
@@ -457,27 +457,27 @@ var publicErrorStatuses = map[ErrorCode]int{
 	CodePickerTokenInvalid:                401,
 	CodePickerTokenExpired:                401,
 	CodePickerRateLimited:                 429,
-	CodeCommentsDisabled:                  403,
-	CodeCommentThreadNotFound:             404,
-	CodeCommentThreadClosed:               409,
-	CodeCommentNotFound:                   404,
-	CodeCommentNotOwn:                     403,
-	CodeCommentParentNotFound:             422,
-	CodeCommentEditRefused:                422,
-	CodeCommentRemovedByModeration:        409,
-	CodeCommentRateLimited:                429,
-	CodeCommenterSessionRequired:          401,
-	CodeCommenterSessionInvalid:           401,
-	CodeCommenterTokenInvalid:             401,
-	CodeCommenterTokenExpired:             401,
-	CodeCommenterErased:                   409,
-	CodeCommenterSignInDisabled:           403,
-	CodeCommenterEmailCodeInvalid:         400,
-	CodeCommenterRestricted:               403,
-	CodeCommenterAvatarUploadsDisabled:    403,
-	CodeCommentAttachmentsDisabled:        403,
-	CodeCommentAttachmentsNotFound:        404,
-	CodeCommentAttachmentsTooMany:         409,
+	CodeDiscussionsDisabled:               403,
+	CodeThreadNotFound:                    404,
+	CodeThreadClosed:                      409,
+	CodePostNotFound:                      404,
+	CodePostNotOwn:                        403,
+	CodePostParentNotFound:                422,
+	CodePostEditRefused:                   422,
+	CodePostRemovedByModeration:           409,
+	CodePostRateLimited:                   429,
+	CodeAuthorSessionRequired:             401,
+	CodeAuthorSessionInvalid:              401,
+	CodeAuthorTokenInvalid:                401,
+	CodeAuthorTokenExpired:                401,
+	CodeAuthorErased:                      409,
+	CodeAuthorSignInDisabled:              403,
+	CodeAuthorEmailCodeInvalid:            400,
+	CodeAuthorRestricted:                  403,
+	CodeAuthorAvatarUploadsDisabled:       403,
+	CodePostAttachmentsDisabled:           403,
+	CodePostAttachmentsNotFound:           404,
+	CodePostAttachmentsTooMany:            409,
 	CodeAuthorAvatarChanged:               409,
 	CodeHashListNotFound:                  404,
 	CodeHashListEntryNotFound:             404,

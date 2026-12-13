@@ -49,8 +49,8 @@ const json = (status: number, body: unknown, headers: Record<string, string> = {
     headers: { "content-type": "application/json", ...headers },
   });
 
-/** The commenter ID of a Ghost member, which their comments in CalmLens keep. */
-export const memberCommenterId = (uuid: string) => `ghost-member-${uuid}`;
+/** The author ID of a Ghost member, which their comments in CalmLens keep. */
+export const memberAuthorId = (uuid: string) => `ghost-member-${uuid}`;
 
 /**
  * The integration's HTTP endpoints, as a fetch handler:
@@ -132,9 +132,9 @@ export const createHandler = (options: HandlerOptions) => {
     if (!member) return json(401, { ok: false, error: "not signed in" }, cors);
     const profile = await options.moderator.ghost.findMemberByEmail(member.email);
     if (!profile) return json(401, { ok: false, error: "not a member" }, cors);
-    const { token, expiresAt } = await options.client.commenterTokens.sign({
+    const { token, expiresAt } = await options.client.authorTokens.sign({
       user: {
-        id: memberCommenterId(profile.uuid),
+        id: memberAuthorId(profile.uuid),
         name: (profile.name?.trim() || profile.email.split("@")[0] || "Member").slice(0, 80),
         email: profile.email,
       },

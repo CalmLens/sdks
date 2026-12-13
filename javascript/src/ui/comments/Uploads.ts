@@ -1,6 +1,6 @@
 // Load the upload client only when a reader adds a picture or attachment.
 import { CalmLensError } from "../../client/CalmLensError";
-import { COMMENT_ATTACHMENT_MAX_BYTES, COMMENTER_AVATAR_MAX_BYTES } from "../../contract/Comments";
+import { AUTHOR_AVATAR_MAX_BYTES, POST_ATTACHMENT_MAX_BYTES } from "../../contract/Discussions";
 import {
   createUploadController,
   type UploadControllerOptions,
@@ -24,16 +24,16 @@ export function createAttachmentQueue<F extends UploadFile = File>(
   return createUploadController<F>({
     uploaderId: started.uploaderId,
     accept: "image/*,video/*",
-    maxFileSize: COMMENT_ATTACHMENT_MAX_BYTES,
+    maxFileSize: POST_ATTACHMENT_MAX_BYTES,
     multiple: true,
     maxFiles: started.tokens.length,
-    // A bundle's sub-assets are decided with the comment, once it's posted.
+    // A bundle's sub-assets are decided with the post, once it's posted.
     decisionTimeoutMs: 0,
     ...uploadOptions(options),
     token: () => {
       const token = tokens.shift();
       if (!token) {
-        throw new CalmLensError("comment-attachments/too-many" as never, {
+        throw new CalmLensError("post-attachments/too-many" as never, {
           message: "No uploads left",
         });
       }
@@ -50,7 +50,7 @@ export function createAvatarQueue(
   return createUploadController<File>({
     uploaderId,
     accept: "image/*",
-    maxFileSize: COMMENTER_AVATAR_MAX_BYTES,
+    maxFileSize: AUTHOR_AVATAR_MAX_BYTES,
     ...uploadOptions(options),
     ...handlers,
   });

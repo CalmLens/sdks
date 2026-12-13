@@ -1,4 +1,4 @@
-import { v as CommentSettings } from "./Comments-BWawmvU6.js";
+import { u as DiscussionSettings } from "./Discussions-BO4o3fXO.js";
 import * as zod from "zod";
 export declare const PROJECT_ORIGINS_MAX = 20;
 declare const PROJECT_PLATFORM_SETTINGS_SCHEMA: zod.ZodObject<{
@@ -13,7 +13,7 @@ declare const PROJECT_PLATFORM_SETTINGS_SCHEMA: zod.ZodObject<{
   nativeApps: zod.ZodBoolean;
   avatarUploaderId: zod.ZodNullable<zod.ZodString>;
   attachmentUploaderId: zod.ZodNullable<zod.ZodString>;
-  comments: zod.ZodObject<{
+  discussions: zod.ZodObject<{
     enabled: zod.ZodBoolean;
     signIn: zod.ZodObject<{
       sso: zod.ZodBoolean;
@@ -21,10 +21,10 @@ declare const PROJECT_PLATFORM_SETTINGS_SCHEMA: zod.ZodObject<{
     }, zod.core.$strict>;
     premoderation: zod.ZodEnum<{
       all: "all";
-      "new-commenters": "new-commenters";
+      "new-authors": "new-authors";
       off: "off";
     }>;
-    newCommenterComments: zod.ZodNumber;
+    newAuthorPosts: zod.ZodNumber;
     sort: zod.ZodEnum<{
       newest: "newest";
       oldest: "oldest";
@@ -68,7 +68,7 @@ declare const PROJECT_PLATFORM_SETTINGS_UPDATE_BODY_SCHEMA: zod.ZodObject<{
     off: "off";
   }>>;
   nativeApps: zod.ZodOptional<zod.ZodBoolean>;
-  comments: zod.ZodOptional<zod.ZodObject<{
+  discussions: zod.ZodOptional<zod.ZodObject<{
     enabled: zod.ZodOptional<zod.ZodBoolean>;
     signIn: zod.ZodOptional<zod.ZodObject<{
       sso: zod.ZodBoolean;
@@ -76,10 +76,10 @@ declare const PROJECT_PLATFORM_SETTINGS_UPDATE_BODY_SCHEMA: zod.ZodObject<{
     }, zod.core.$strict>>;
     premoderation: zod.ZodOptional<zod.ZodEnum<{
       all: "all";
-      "new-commenters": "new-commenters";
+      "new-authors": "new-authors";
       off: "off";
     }>>;
-    newCommenterComments: zod.ZodOptional<zod.ZodNumber>;
+    newAuthorPosts: zod.ZodOptional<zod.ZodNumber>;
     sort: zod.ZodOptional<zod.ZodEnum<{
       newest: "newest";
       oldest: "oldest";
@@ -112,5 +112,5 @@ declare const PROJECT_PLATFORM_SETTINGS_UPDATE_BODY_SCHEMA: zod.ZodObject<{
   revision: zod.ZodOptional<zod.ZodNumber>;
 }, zod.core.$strict>;
 type ProjectPlatformSettingsUpdateBody = zod.infer<typeof PROJECT_PLATFORM_SETTINGS_UPDATE_BODY_SCHEMA>;
-export declare const resolveCommentSettings: (settings: Partial<CommentSettings> | undefined, base?: CommentSettings) => CommentSettings;
+export declare const resolveDiscussionSettings: (settings: Partial<DiscussionSettings> | undefined, base?: DiscussionSettings) => DiscussionSettings;
 export type { ProjectPlatformSettings, ProjectPlatformSettingsUpdateBody };

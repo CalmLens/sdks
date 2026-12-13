@@ -341,9 +341,9 @@ func (s *DomainsService) ListAll(options ListDomainsOptions) *Iterator[CustomDom
 	})
 }
 
-// ListAll iterates over every comment thread of the project, starting at options.Cursor.
-func (s *CommentThreadsService) ListAll(options ListCommentThreadsOptions) *Iterator[CommentThread] {
-	return newIterator(options.Cursor, func(ctx context.Context, cursor string) ([]CommentThread, string, bool, error) {
+// ListAll iterates over every discussion thread of the project, starting at options.Cursor.
+func (s *ThreadsService) ListAll(options ListThreadsOptions) *Iterator[DiscussionThread] {
+	return newIterator(options.Cursor, func(ctx context.Context, cursor string) ([]DiscussionThread, string, bool, error) {
 		options.Cursor = cursor
 		page, err := s.List(ctx, options)
 		if err != nil {
@@ -353,9 +353,9 @@ func (s *CommentThreadsService) ListAll(options ListCommentThreadsOptions) *Iter
 	})
 }
 
-// ListAll iterates over every comment of the project, starting at options.Cursor.
-func (s *CommentsService) ListAll(options ListCommentsOptions) *Iterator[Comment] {
-	return newIterator(options.Cursor, func(ctx context.Context, cursor string) ([]Comment, string, bool, error) {
+// ListAll iterates over every discussion post of the project, starting at options.Cursor.
+func (s *PostsService) ListAll(options ListPostsOptions) *Iterator[DiscussionPost] {
+	return newIterator(options.Cursor, func(ctx context.Context, cursor string) ([]DiscussionPost, string, bool, error) {
 		options.Cursor = cursor
 		page, err := s.List(ctx, options)
 		if err != nil {

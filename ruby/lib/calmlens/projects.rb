@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 module CalmLens
-  # Platform settings, picker tokens and comment imports for this project.
+  # Platform settings, picker tokens and discussion imports for this project.
   class Projects < Resource
     OPERATIONS = 'projects'
 
@@ -23,9 +23,9 @@ module CalmLens
       end
     end
 
-    def import_comments(**options)
+    def import_discussions(**options)
       call(options, __method__) do |api, request|
-        build(CommentImportResult, request('POST', project('comment-imports'), body: api, request_options: request))
+        build(DiscussionImportResult, request('POST', project('discussion-imports'), body: api, request_options: request))
       end
     end
   end

@@ -3,22 +3,22 @@
 
 import { readFile, rm, writeFile } from "node:fs/promises";
 import {
-  COMMENT_BODY_MAX_LENGTH,
-  COMMENT_IMPORT_MAX_LINES,
-  COMMENT_THREAD_KEY_MAX_LENGTH,
-  COMMENTER_NAME_MAX_LENGTH,
-  type CommentImportLine,
-  type CommentImportResult,
-} from "../contract/Comments.js";
+  AUTHOR_NAME_MAX_LENGTH,
+  DISCUSSION_IMPORT_MAX_LINES,
+  type DiscussionImportLine,
+  type DiscussionImportResult,
+  POST_BODY_MAX_LENGTH,
+  THREAD_KEY_MAX_LENGTH,
+} from "../contract/Discussions.js";
 
-export type { CommentImportLine, CommentImportResult };
+export type { DiscussionImportLine, DiscussionImportResult };
 
 export const COMMENT_IMPORT_SOURCES = ["openweb", "disqus", "wordpress"] as const;
 export type CommentImportSource = (typeof COMMENT_IMPORT_SOURCES)[number];
 
 /** What a conversion produced, and what it left out or changed and why. */
 export interface CommentConversion {
-  lines: CommentImportLine[];
+  lines: DiscussionImportLine[];
   /**
    * Entries that aren't comments (pingbacks, trackbacks), WordPress spam and replies to it, or
    * entries without an ID, thread or time.
@@ -45,7 +45,7 @@ export interface CommentConversionOptions {
 
 /** One export file's comments as it lists them, before they are ordered. */
 interface ExportLines {
-  lines: CommentImportLine[];
+  lines: DiscussionImportLine[];
   skipped: number;
   warnings?: string[];
 }
@@ -155,20 +155,20 @@ const line = (fields: {
   authorEmail?: string;
   body: string;
   createdAt: number;
-  status: CommentImportLine["status"];
-}): CommentImportLine => {
+  status: DiscussionImportLine["status"];
+}): DiscussionImportLine => {
   const title = fields.title?.trim();
   return {
     id: clip(fields.id, 256),
     parentId: fields.parentId ? clip(fields.parentId, 256) : null,
     thread: {
-      key: clip(fields.threadKey.trim(), COMMENT_THREAD_KEY_MAX_LENGTH),
+      key: clip(fields.threadKey.trim(), THREAD_KEY_MAX_LENGTH),
       url: httpUrl(fields.url),
       title: title ? clip(title, 300) : null,
     },
     author: {
       ...(fields.authorId ? { id: clip(fields.authorId, 256) } : {}),
-      name: clip(fields.authorName.trim(), COMMENTER_NAME_MAX_LENGTH),
+      name: clip(fields.authorName.trim(), AUTHOR_NAME_MAX_LENGTH),
       email: email(fields.authorEmail),
     },
     body: fields.body,
@@ -190,9 +190,9 @@ const guestAuthorId = (name: string, address: string | undefined) => {
  * Orders lines parents before replies (each thread's comments oldest first) and makes replies to
  * comments missing from the export top-level.
  */
-export const orderParentsFirst = (lines: CommentImportLine[]): CommentConversion => {
+export const orderParentsFirst = (lines: DiscussionImportLine[]): CommentConversion => {
   const byId = new Map(lines.map((entry) => [entry.id, entry]));
-  const children = new Map<string | null, CommentImportLine[]>();
+  const children = new Map<string | null, DiscussionImportLine[]>();
   let orphans = 0;
   for (const entry of lines) {
     let parent = entry.parentId ?? null;
@@ -208,7 +208,7 @@ export const orderParentsFirst = (lines: CommentImportLine[]): CommentConversion
   for (const siblings of children.values()) {
     siblings.sort((a, b) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   }
-  const ordered: CommentImportLine[] = [];
+  const ordered: DiscussionImportLine[] = [];
   const placed = new Set<string>();
   const stack = [...(children.get(null) ?? [])].reverse();
   while (stack.length) {
@@ -340,7 +340,7 @@ const readOpenWeb = (text: string): ExportLines => {
       );
     }
   }
-  const lines: CommentImportLine[] = [];
+  const lines: DiscussionImportLine[] = [];
   let skipped = 0;
   const warnings: string[] = [];
   if (columns.status === -1 && columns.deleted === -1)
@@ -471,7 +471,7 @@ const readDisqus = (xml: string): ExportLines => {
       title: childText(thread, "title"),
     });
   }
-  const lines: CommentImportLine[] = [];
+  const lines: DiscussionImportLine[] = [];
   let skipped = 0;
   for (const post of disqus.children.filter((node) => node.name === "post")) {
     const id = post.attributes["dsq:id"];
@@ -513,7 +513,7 @@ const readDisqus = (xml: string): ExportLines => {
 };
 
 /** WordPress's comment statuses: approved, held (`0`) and trash. Spam is left out. */
-const WORDPRESS_STATUS: Record<string, CommentImportLine["status"]> = {
+const WORDPRESS_STATUS: Record<string, DiscussionImportLine["status"]> = {
   "1": "published",
   approve: "published",
   "0": "removed",
@@ -539,7 +539,7 @@ export const wordPressCommenterId = (userId: string, address: string, commentId:
  */
 const readWordPress = (xml: string): ExportLines => {
   const document = parseXml(xml);
-  const lines: CommentImportLine[] = [];
+  const lines: DiscussionImportLine[] = [];
   const spam = new Set<string>();
   let skipped = 0;
   for (const item of descendants(document, "item")) {
@@ -582,7 +582,7 @@ const readWordPress = (xml: string): ExportLines => {
   }
   // Replies to spam, and their replies, go with it.
   const byId = new Map(lines.map((entry) => [entry.id, entry]));
-  const leftOut = (entry: CommentImportLine, seen = new Set<string>()): boolean => {
+  const leftOut = (entry: DiscussionImportLine, seen = new Set<string>()): boolean => {
     const parent = entry.parentId;
     if (!parent || seen.has(entry.id)) return false;
     if (spam.has(parent)) return true;
@@ -627,7 +627,7 @@ export const convertComments = (
 ): CommentConversion => {
   const read = texts.map(READERS[source]);
   // One comment can be in two overlapping windows: the later file's copy wins.
-  const lines = new Map<string, CommentImportLine>();
+  const lines = new Map<string, DiscussionImportLine>();
   for (const file of read) {
     for (const entry of file.lines) lines.set(entry.id, entry);
   }
@@ -639,9 +639,9 @@ export const convertComments = (
       entry.body = "";
       empty++;
     } else if (entry.status === "deleted") entry.body = "";
-    if (entry.body.length > COMMENT_BODY_MAX_LENGTH) {
+    if (entry.body.length > POST_BODY_MAX_LENGTH) {
       tooLong.push(entry.id);
-      if (options.truncate) entry.body = clip(entry.body, COMMENT_BODY_MAX_LENGTH);
+      if (options.truncate) entry.body = clip(entry.body, POST_BODY_MAX_LENGTH);
     }
   }
   const merged = orderParentsFirst([...lines.values()]);
@@ -670,7 +670,7 @@ interface ImportState {
     imported: number;
     updated: number;
     skipped: number;
-    failed: CommentImportResult["failed"];
+    failed: DiscussionImportResult["failed"];
   };
 }
 
@@ -678,10 +678,10 @@ export const importStatePath = (file: string) => `${file}.calmlens-import.json`;
 
 /** Sends one batch; the CLI's client in practice. */
 export type SendCommentBatch = (body: {
-  comments: CommentImportLine[];
+  posts: DiscussionImportLine[];
   classify?: boolean;
   update?: boolean;
-}) => Promise<CommentImportResult>;
+}) => Promise<DiscussionImportResult>;
 
 /** Comments a batch sends when each is moderated: moderating 1,000 takes too long for one request. */
 export const CLASSIFY_BATCH_SIZE = 100;
@@ -689,30 +689,30 @@ export const CLASSIFY_BATCH_SIZE = 100;
 /**
  * Sends `lines` in batches of up to 1,000 (100 with `classify`), saving progress after each to `statePath`. A run with
  * the same project, source and lines resumes after the last batch sent; the state is removed once
- * every batch is in. Comments the project already has are skipped by the API, so resending a batch
+ * every batch is in. Posts the project already has are skipped by the API, so resending a batch
  * is harmless. The totals and failures returned cover every batch, including those an earlier,
  * interrupted run sent.
  */
 export const sendCommentImport = async (options: {
   project: string;
   from: CommentImportSource;
-  lines: CommentImportLine[];
+  lines: DiscussionImportLine[];
   classify?: boolean;
   update?: boolean;
   statePath: string;
   send: SendCommentBatch;
   batchSize?: number;
-  onBatch?: (progress: { done: number; total: number; result: CommentImportResult }) => void;
+  onBatch?: (progress: { done: number; total: number; result: DiscussionImportResult }) => void;
 }): Promise<{
   imported: number;
   updated: number;
   skipped: number;
-  failed: CommentImportResult["failed"];
+  failed: DiscussionImportResult["failed"];
   resumedAt: number;
 }> => {
   const batchSize = Math.min(
-    options.batchSize ?? (options.classify ? CLASSIFY_BATCH_SIZE : COMMENT_IMPORT_MAX_LINES),
-    COMMENT_IMPORT_MAX_LINES,
+    options.batchSize ?? (options.classify ? CLASSIFY_BATCH_SIZE : DISCUSSION_IMPORT_MAX_LINES),
+    DISCUSSION_IMPORT_MAX_LINES,
   );
   const first = options.lines[0]?.id ?? null;
   let state: ImportState = {
@@ -741,15 +741,15 @@ export const sendCommentImport = async (options: {
   }
   const resumedAt = state.done;
   while (state.done < options.lines.length) {
-    const comments = options.lines.slice(state.done, state.done + batchSize);
+    const posts = options.lines.slice(state.done, state.done + batchSize);
     const result = await options.send({
-      comments,
+      posts,
       ...(options.classify ? { classify: true } : {}),
       ...(options.update ? { update: true } : {}),
     });
     state = {
       ...state,
-      done: state.done + comments.length,
+      done: state.done + posts.length,
       totals: {
         imported: state.totals.imported + result.imported,
         updated: state.totals.updated + result.updated,

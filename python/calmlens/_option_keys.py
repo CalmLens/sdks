@@ -16,7 +16,6 @@ NULLABLE_OPTION_KEYS: Dict[str, FrozenSet[str]] = {
     "assets.move": frozenset({"folderId"}),
     "assets.update": frozenset({"altText", "autoTags", "externalId", "externalUrl", "metadata", "tags", "visibility"}),
     "authors.update": frozenset({"reason", "statusUntil"}),
-    "commentThreads.update": frozenset({"premoderation", "title", "url"}),
     "folders.create": frozenset({"parentId"}),
     "folders.move": frozenset({"parentId"}),
     "hashLists.addEntry": frozenset({"label", "quality"}),
@@ -26,4 +25,5 @@ NULLABLE_OPTION_KEYS: Dict[str, FrozenSet[str]] = {
     "lenses.update": frozenset({"description", "transform"}),
     "projects.updatePlatformSettings": frozenset({"defaultFolderId"}),
     "text.classify": frozenset({"authorId", "context", "externalId", "folderId", "metadata", "overwrite", "parentId", "processingOptions", "tags", "uploaderId", "visibility"}),
+    "threads.update": frozenset({"premoderation", "title", "url"}),
 }

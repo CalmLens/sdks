@@ -344,15 +344,13 @@ public final class MockCalmLensServerClient implements AutoCloseable {
     public final Map<String, JsonObject> platformSettings = new LinkedHashMap<>();
     /** Custom domains by ID. */
     public final Map<String, JsonObject> domains = new LinkedHashMap<>();
-    /** Comment threads by ID, without their counts, which are counted when read. */
-    public final Map<String, JsonObject> commentThreads = new LinkedHashMap<>();
+    /** Discussion threads by ID, without their counts, which are counted when read. */
+    public final Map<String, JsonObject> threads = new LinkedHashMap<>();
     /**
-     * Comments by ID, as the mock keeps them: with the {@code commenterId} of their author and the
-     * {@code importId} of an imported comment, and without the counts read from the others.
+     * Discussion posts by ID, as the mock keeps them: with the {@code authorId} of their author and the
+     * {@code importId} of an imported post, and without the counts read from the others.
      */
-    public final Map<String, JsonObject> comments = new LinkedHashMap<>();
-    /** Commenters by ID, with their {@code subject}: {@code sso:} and your user's or the source system's author ID. */
-    public final Map<String, JsonObject> commenters = new LinkedHashMap<>();
+    public final Map<String, JsonObject> posts = new LinkedHashMap<>();
     /** Hash lists by ID. */
     public final Map<String, JsonObject> hashLists = new LinkedHashMap<>();
     /** Hash list entries by ID, oldest first. */
@@ -408,7 +406,7 @@ public final class MockCalmLensServerClient implements AutoCloseable {
   }
 
   /**
-   * Signs a commenter token like {@code client.commenterTokens().sign}, with the same validation, at
+   * Signs an author token like {@code client.authorTokens().sign}, with the same validation, at
    * a fixed time, so a test can compare exact tokens.
    *
    * @param apiKey the API key that signs it
@@ -417,9 +415,9 @@ public final class MockCalmLensServerClient implements AutoCloseable {
    * @param now the signing time, in milliseconds since the Unix epoch
    * @return the token and when it expires
    */
-  public static SignedCommenterToken signCommenterToken(String apiKey, String projectId, CommenterTokenSignParams options, long now) {
+  public static SignedAuthorToken signAuthorToken(String apiKey, String projectId, AuthorTokenSignParams options, long now) {
     if (apiKey == null || apiKey.isEmpty()) throw CalmLensException.of(ErrorCodes.SDK_INVALID_ARGUMENT, "An API key is required");
-    return ClientAccess.Holder.get().signCommenterToken(apiKey, projectId, options, now);
+    return ClientAccess.Holder.get().signAuthorToken(apiKey, projectId, options, now);
   }
 
   /**

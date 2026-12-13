@@ -66,7 +66,7 @@ class UiCasesTest(private val name: String) {
           projectId = props.get("projectId").asString,
           thread = props.get("thread").asString,
           namespace = props.get("namespace")?.asString,
-          commenterToken = props.get("commenterToken")?.takeUnless { it.isJsonNull }?.asString,
+          authorToken = props.get("authorToken")?.takeUnless { it.isJsonNull }?.asString,
           baseUrl = baseUrl,
           humanCheck = humanCheck,
           transport = script,

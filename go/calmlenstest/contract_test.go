@@ -32,22 +32,22 @@ import (
 // exists under its Go name. Client methods are found by reflection; package-level functions,
 // constants and types are compile-time references below, keyed by their Go names.
 var surfaceFunctions = map[string]any{
-	"VerifyWebhookSignature":          calmlens.VerifyWebhookSignature,
-	"ParseWebhookEvent":               calmlens.ParseWebhookEvent,
-	"SignWebhookPayload":              calmlens.SignWebhookPayload,
-	"CreateWebhookHeaders":            calmlens.CreateWebhookHeaders,
-	"ToWebhookEventPayload":           calmlens.ToWebhookEventPayload,
-	"VerifyWebhookRequest":            calmlens.VerifyWebhookRequest,
-	"IsNewerEvent":                    calmlens.IsNewerEvent,
-	"GetEventFact":                    calmlens.GetEventFact,
-	"GetEventFacts":                   calmlens.GetEventFacts,
-	"EventFacts.IsTest":               calmlens.EventFacts.IsTest,
-	"calmlenstest.SignUploadToken":    SignUploadToken,
-	"calmlenstest.SignCommenterToken": SignCommenterToken,
-	"calmlenstest.NewServerClient":    NewServerClient,
-	"calmlenstest.NewDecision":        NewDecision,
-	"calmlenstest.CreateMockAPIKey":   CreateMockAPIKey,
-	"calmlenstest.SignAssetURL":       SignAssetURL,
+	"VerifyWebhookSignature":        calmlens.VerifyWebhookSignature,
+	"ParseWebhookEvent":             calmlens.ParseWebhookEvent,
+	"SignWebhookPayload":            calmlens.SignWebhookPayload,
+	"CreateWebhookHeaders":          calmlens.CreateWebhookHeaders,
+	"ToWebhookEventPayload":         calmlens.ToWebhookEventPayload,
+	"VerifyWebhookRequest":          calmlens.VerifyWebhookRequest,
+	"IsNewerEvent":                  calmlens.IsNewerEvent,
+	"GetEventFact":                  calmlens.GetEventFact,
+	"GetEventFacts":                 calmlens.GetEventFacts,
+	"EventFacts.IsTest":             calmlens.EventFacts.IsTest,
+	"calmlenstest.SignUploadToken":  SignUploadToken,
+	"calmlenstest.SignAuthorToken":  SignAuthorToken,
+	"calmlenstest.NewServerClient":  NewServerClient,
+	"calmlenstest.NewDecision":      NewDecision,
+	"calmlenstest.CreateMockAPIKey": CreateMockAPIKey,
+	"calmlenstest.SignAssetURL":     SignAssetURL,
 }
 
 // unlistedMethods are exported client methods that aren't API capabilities, with the reason.
@@ -1025,26 +1025,26 @@ func runStep(t *testing.T, ctx context.Context, m *MockServerClient, operation s
 		result, err = m.Domains.Update(ctx, decode[calmlens.UpdateDomainOptions](t, args))
 	case "domains.delete":
 		err = m.Domains.Delete(ctx, decode[calmlens.DomainIDOptions](t, args))
-	case "projects.importComments":
-		result, err = m.Projects.ImportComments(ctx, decode[calmlens.ImportCommentsOptions](t, args))
+	case "projects.importDiscussions":
+		result, err = m.Projects.ImportDiscussions(ctx, decode[calmlens.ImportDiscussionsOptions](t, args))
 	case "projects.createPickerToken":
 		result, err = m.Projects.CreatePickerToken(ctx, decode[calmlens.CreatePickerTokenOptions](t, args))
-	case "commentThreads.list":
-		result, err = m.CommentThreads.List(ctx, decode[calmlens.ListCommentThreadsOptions](t, args))
-	case "commentThreads.iterate":
-		result, err = collect(ctx, m.CommentThreads.ListAll(decode[calmlens.ListCommentThreadsOptions](t, args)))
-	case "commentThreads.retrieve":
-		result, err = m.CommentThreads.Retrieve(ctx, decode[calmlens.CommentThreadIDOptions](t, args))
-	case "commentThreads.update":
-		result, err = m.CommentThreads.Update(ctx, decode[calmlens.UpdateCommentThreadOptions](t, args))
-	case "comments.list":
-		result, err = m.Comments.List(ctx, decode[calmlens.ListCommentsOptions](t, args))
-	case "comments.iterate":
-		result, err = collect(ctx, m.Comments.ListAll(decode[calmlens.ListCommentsOptions](t, args)))
-	case "comments.retrieve":
-		result, err = m.Comments.Retrieve(ctx, decode[calmlens.CommentIDOptions](t, args))
-	case "comments.update":
-		result, err = m.Comments.Update(ctx, decode[calmlens.UpdateCommentOptions](t, args))
+	case "threads.list":
+		result, err = m.Threads.List(ctx, decode[calmlens.ListThreadsOptions](t, args))
+	case "threads.iterate":
+		result, err = collect(ctx, m.Threads.ListAll(decode[calmlens.ListThreadsOptions](t, args)))
+	case "threads.retrieve":
+		result, err = m.Threads.Retrieve(ctx, decode[calmlens.ThreadIDOptions](t, args))
+	case "threads.update":
+		result, err = m.Threads.Update(ctx, decode[calmlens.UpdateThreadOptions](t, args))
+	case "posts.list":
+		result, err = m.Posts.List(ctx, decode[calmlens.ListPostsOptions](t, args))
+	case "posts.iterate":
+		result, err = collect(ctx, m.Posts.ListAll(decode[calmlens.ListPostsOptions](t, args)))
+	case "posts.retrieve":
+		result, err = m.Posts.Retrieve(ctx, decode[calmlens.PostIDOptions](t, args))
+	case "posts.update":
+		result, err = m.Posts.Update(ctx, decode[calmlens.UpdatePostOptions](t, args))
 	case "hashLists.list":
 		result, err = m.HashLists.List(ctx, decode[calmlens.ListHashListsOptions](t, args))
 	case "hashLists.retrieve":

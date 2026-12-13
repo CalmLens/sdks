@@ -4,18 +4,18 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
 /**
- * What a thread's live connection sends: a comment that appeared or changed ({@code comment}), a
- * comment moderation removed ({@code removed}), the thread's comment count ({@code count}), or the
+ * What a thread's live connection sends: a post that appeared or changed ({@code post}), a
+ * post moderation removed ({@code removed}), the thread's post count ({@code count}), or the
  * thread's status when it's closed or reopened ({@code thread}). Connect to
  * {@link CalmLensCommentsClient#liveUrl(String)} with a WebSocket and parse each text message.
  *
- * @param type {@code comment}, {@code removed}, {@code count} or {@code thread}
- * @param comment the comment, for {@code comment}
- * @param commentId the removed comment's ID, for {@code removed}
- * @param commentCount the comments readers can see, for {@code count}
+ * @param type {@code post}, {@code removed}, {@code count} or {@code thread}
+ * @param post the post, for {@code post}
+ * @param postId the removed post's ID, for {@code removed}
+ * @param postCount the posts readers can see, for {@code count}
  * @param status {@code open} or {@code closed}, for {@code thread}
  */
-public record CommentLiveMessage(String type, Comment comment, String commentId, Long commentCount, String status) {
+public record CommentLiveMessage(String type, Comment post, String postId, Long postCount, String status) {
   /**
    * Parses a live message.
    *
@@ -28,16 +28,16 @@ public record CommentLiveMessage(String type, Comment comment, String commentId,
       String type = JsonValues.string(o, "type");
       if (type == null) return null;
       switch (type) {
-        case "comment": {
-          JsonObject comment = JsonValues.object(o, "comment");
-          return comment == null ? null : new CommentLiveMessage(type, Comment.from(comment), null, null, null);
+        case "post": {
+          JsonObject post = JsonValues.object(o, "post");
+          return post == null ? null : new CommentLiveMessage(type, Comment.from(post), null, null, null);
         }
         case "removed": {
-          String id = JsonValues.string(o, "commentId");
+          String id = JsonValues.string(o, "postId");
           return id == null ? null : new CommentLiveMessage(type, null, id, null, null);
         }
         case "count": {
-          Long count = JsonValues.optionalNumber(o, "commentCount");
+          Long count = JsonValues.optionalNumber(o, "postCount");
           return count == null ? null : new CommentLiveMessage(type, null, null, count, null);
         }
         case "thread": {

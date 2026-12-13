@@ -230,7 +230,7 @@ final class ImporterTest extends TestCase
         self::assertSame(['done', 1], [$state['status'], $state['offset']]);
     }
 
-    public function testImportLinesMatchTheSignedInCommenterAndTheApiLimits(): void
+    public function testImportLinesMatchTheSignedInAuthorAndTheApiLimits(): void
     {
         $line = ImportLine::build([
             'id' => 12,
@@ -244,7 +244,7 @@ final class ImporterTest extends TestCase
             'status' => '0',
         ], ['url' => 'https://blog.example/hello', 'title' => 'Hello &amp; <em>welcome</em>']);
 
-        self::assertSame(Plugin::userCommenterId(42), $line['author']['id']);
+        self::assertSame(Plugin::userAuthorId(42), $line['author']['id']);
         self::assertSame(['id' => 'wp-user-42', 'name' => 'Ada', 'email' => 'ada@example.com'], $line['author']);
         self::assertSame(['key' => '7', 'url' => 'https://blog.example/hello', 'title' => 'Hello & welcome'], $line['thread']);
         self::assertSame(['12', '3', 1_700_000_000_000], [$line['id'], $line['parentId'], $line['createdAt']]);
@@ -260,7 +260,7 @@ final class ImporterTest extends TestCase
     }
 
     /** The JavaScript SDK's WordPress importer checks the same fixture. */
-    public function testCommenterIdsMatchTheSharedFixture(): void
+    public function testAuthorIdsMatchTheSharedFixture(): void
     {
         $fixture = json_decode((string) file_get_contents(__DIR__ . '/fixtures/commenter-ids.json'), true, 512, JSON_THROW_ON_ERROR);
         foreach ($fixture['cases'] as $case) {
@@ -281,12 +281,12 @@ final class ImporterTest extends TestCase
                 self::assertSame(strtolower(trim($case['email'])), $line['author']['email']);
             }
             if ($case['userId'] > 0) {
-                self::assertSame($case['commenterId'], Plugin::userCommenterId($case['userId']));
+                self::assertSame($case['commenterId'], Plugin::userAuthorId($case['userId']));
             }
         }
     }
 
-    public function testGuestsWithoutAnEmailAddressAreOneCommenterPerComment(): void
+    public function testGuestsWithoutAnEmailAddressAreOneAuthorPerComment(): void
     {
         self::assertNotSame(ImportLine::authorId(0, '', 1), ImportLine::authorId(0, '', 2));
     }

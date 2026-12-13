@@ -59,7 +59,7 @@ __all__ = [
     "ProvenanceSignal", "EvaluatedAiGeneratedDetectionResult", "AiGeneratedDetectionResult", "LinkDetectionFeatureOptions", "AiGeneratedDetectionFeatureOptions", "HashMatch", "HashListAction", "HashList", "HashListEntry",
     "HashListPage", "HashListEntryPage", "AuthorStatus", "AuthorAvatar", "AuthorProfile", "Author", "AuthorPage", "UploadAuthor",
     "AuthorSignalKind", "AuthorSignalOutcome", "AuthorSignal", "AuthorSignalList", "HumanCheckMode",
-    "CommentPremoderation", "CommentSort", "CommentThreadStatus", "CommentStatus", "CommentImportStatus", "CommentAttachmentType", "SiteColorScheme", "SiteThemePalette", "SiteTheme", "CommentSignIn", "CommentSettings", "ProjectPlatformSettings", "CustomDomainStatus", "CustomDomainDnsRecord", "CustomDomain", "CustomDomainPage", "CommentSignInParams", "SiteThemePaletteParams", "SiteThemeParams", "CommentSettingsParams", "CommentImportThreadParams", "CommentImportAuthorParams", "CommentImportAttachmentParams", "CommentImportLineParams", "CommentImportFailure", "CommentImportResult", "PickerToken", "CommentThread", "CommentThreadPage", "CommentAuthor", "CommentAttachment", "Comment", "CommentPage", "ExportedComment", "ExportedLike", "AuthorExport", "CommenterTokenUser", "SignedCommenterToken", "PolicyPresetId", "CategoryPolicySettings", "CategorySettings", "PolicySettings",
+    "DiscussionPremoderation", "DiscussionSort", "DiscussionThreadStatus", "DiscussionPostStatus", "DiscussionImportStatus", "PostAttachmentType", "SiteColorScheme", "SiteThemePalette", "SiteTheme", "DiscussionSignIn", "DiscussionSettings", "ProjectPlatformSettings", "CustomDomainStatus", "CustomDomainDnsRecord", "CustomDomain", "CustomDomainPage", "DiscussionSignInParams", "SiteThemePaletteParams", "SiteThemeParams", "DiscussionSettingsParams", "DiscussionImportThreadParams", "DiscussionImportAuthorParams", "DiscussionImportAttachmentParams", "DiscussionImportLineParams", "DiscussionImportFailure", "DiscussionImportResult", "PickerToken", "DiscussionThread", "DiscussionThreadPage", "PostAuthor", "PostAttachment", "DiscussionPost", "DiscussionPostPage", "ExportedPost", "ExportedLike", "AuthorExport", "AuthorTokenUser", "SignedAuthorToken", "PolicyPresetId", "CategoryPolicySettings", "CategorySettings", "PolicySettings",
     "PolicyPresetMode", "PolicyPreset", "Policy", "PolicyPage", "LensPage", "EvaluatedOcrResult",
     "CategoryPolicySettingsPatch", "CategorySettingsPatch", "PolicySettingsPatch", "HumanReviewSettingsPatch",
     "PublicProjectSettingsPatch",
@@ -178,9 +178,9 @@ KnownEventType = Literal["asset.uploaded", "asset.classified", "asset.region-res
                          "asset.review-requested", "asset.reported", "asset.review-completed", "asset.hash-matched",
                          "usage.free-uploads-exhausted", "usage.uploads-paused", "uploader.daily-limit-reached",
                          "author.status-changed", "author.signal-detected", "author.profile-changed", "author.deleted",
-                         "comment.posted", "comment.published", "comment.deleted", "comment.removed",
-                         "comment.restored", "comment.featured",
-                         "comment-thread.closed", "comment-thread.reopened", "comment.import-completed",
+                         "post.created", "post.published", "post.deleted", "post.removed",
+                         "post.restored", "post.featured",
+                         "thread.closed", "thread.reopened", "discussion.import-completed",
                          "project.member-joined", "project.member-removed", "project.member-left",
                          "project.member-role-changed", "project.invitation-sent", "project.transferred",
                          "api-key.created", "api-key.revoked", "api-key.deleted", "connector.disabled",
@@ -205,7 +205,7 @@ EventFactKey = Union[Literal[
     "key-id", "key-name", "created-by-name", "revoked-by-name", "deleted-by-name", "connector-id",
     "connector-name", "connector-type", "consecutive-failures", "last-error", "author-id", "status-until",
     "strikes", "signal", "outcome", "asset-id", "replaced-by-asset-id", "changes", "source", "name", "avatar-url",
-    "reply-emails", "deleted-by", "thread-id", "thread-key", "thread-namespace", "comment-id", "parent-id", "comment-count", "attachment-count", "removed-by", "imported", "skipped",
+    "reply-emails", "deleted-by", "thread-id", "thread-key", "thread-namespace", "post-id", "parent-id", "post-count", "attachment-count", "removed-by", "imported", "skipped",
     "failed", "connection-id", "platform", "connection-name", "actions", "channel-id", "message-url",
     "timed-out-until", "test",
 ], str]
@@ -235,25 +235,25 @@ AuthorSignalOutcome = Union[Literal["strike", "watch", "none"], str]
 #: Responses may add others.
 HumanCheckMode = Literal["off", "invisible", "always"]
 
-#: Which comments wait for a moderator before they appear (request values): ``off``,
-#: ``new-commenters`` or ``all``. Responses may add others.
-CommentPremoderation = Literal["off", "new-commenters", "all"]
+#: Which discussion posts wait for a moderator before they appear (request values): ``off``,
+#: ``new-authors`` or ``all``. Responses may add others.
+DiscussionPremoderation = Literal["off", "new-authors", "all"]
 
 #: The order a project's threads open in (request values). Responses may add others.
-CommentSort = Literal["newest", "oldest", "top"]
+DiscussionSort = Literal["newest", "oldest", "top"]
 
-#: Whether a comment thread takes new comments (request values). Responses may add others.
-CommentThreadStatus = Literal["open", "closed"]
+#: Whether a discussion thread takes new posts (request values). Responses may add others.
+DiscussionThreadStatus = Literal["open", "closed"]
 
-#: A comment's status (request values): ``published``, ``limited`` (shown with reduced reach),
+#: A discussion post's status (request values): ``published``, ``limited`` (shown with reduced reach),
 #: ``pending`` (waiting for moderation), ``removed`` or ``deleted``. Responses may add others.
-CommentStatus = Literal["published", "limited", "pending", "removed", "deleted"]
+DiscussionPostStatus = Literal["published", "limited", "pending", "removed", "deleted"]
 
-#: The status of an imported comment (request values).
-CommentImportStatus = Literal["published", "removed", "deleted"]
+#: The status of an imported discussion post (request values).
+DiscussionImportStatus = Literal["published", "removed", "deleted"]
 
-#: What a comment attachment can be. New types may be added.
-CommentAttachmentType = Union[Literal["image", "video"], str]
+#: What a post attachment can be. New types may be added.
+PostAttachmentType = Union[Literal["image", "video"], str]
 
 #: The comments widget's colour scheme (request values): ``auto`` follows the reader's system.
 SiteColorScheme = Literal["auto", "light", "dark"]
@@ -1778,24 +1778,21 @@ class AuthorAvatar(CalmLensObject):
 
 
 class AuthorProfile(CalmLensObject):
-    """The profile hosted Comments keeps for an author who reads and comments on a project: their
-    display name, picture and reply-email setting."""
-    project_id: str
-    #: Your user's ID when they signed in with a commenter token.
-    external_id: Optional[str]
+    """The profile hosted Discussions keeps for an author who participates in discussions: their
+    display name, picture, email and reply-email setting."""
     name: str
     #: Their profile picture, or ``None`` when they have none.
     avatar: Optional[AuthorAvatar]
     email: Optional[str]
     reply_emails: bool
-    published_comments: int
+    published_posts: int
     created_at: int
 
 
 class Author(CalmLensObject):
-    """The project's record of an ``authorId`` its uploads name, or of a reader of hosted Comments:
-    when CalmLens first and last saw them, their strikes and their status."""
-    #: The ``authorId`` your uploads name.
+    """The project's record of an ``authorId`` its uploads name, or of a participant in hosted
+    Discussions: when CalmLens first and last saw them, their strikes and their status."""
+    #: The ``authorId`` your uploads name, or ``athr_…`` for email sign-ins.
     author_id: str
     status: Union[AuthorStatus, str]
     #: When a ``suspended`` (or ``watched``) status ends, in epoch milliseconds; ``None`` when it
@@ -1814,7 +1811,7 @@ class Author(CalmLensObject):
     last_seen_at: int
     #: Changes with each update: pass it as ``revision`` to refuse an update if the author changed.
     revision: int
-    #: A reader's hosted Comments profile; ``None`` for an author only uploads name.
+    #: A participant's hosted Discussions profile; ``None`` for an author only uploads name.
     profile: Optional[AuthorProfile]
 
 
@@ -1872,30 +1869,30 @@ class SiteTheme(CalmLensObject):
     font_family: Optional[str]
 
 
-class CommentSignIn(CalmLensObject):
-    """How readers sign in to comment."""
-    #: With a token your server signs for its signed-in user (``commenter_tokens.sign``).
+class DiscussionSignIn(CalmLensObject):
+    """How readers sign in to participate in discussions."""
+    #: With a token your server signs for its signed-in user (``author_tokens.sign``).
     sso: bool
     #: With a code sent to their email address.
     email: bool
 
 
-class CommentSettings(CalmLensObject):
-    """How CalmLens Comments works on a project."""
+class DiscussionSettings(CalmLensObject):
+    """How CalmLens Discussions works on a project."""
     enabled: bool
-    sign_in: CommentSignIn
-    premoderation: Union[CommentPremoderation, str]
-    #: How many published comments a commenter needs before they are no longer new.
-    new_commenter_comments: int
-    sort: Union[CommentSort, str]
+    sign_in: DiscussionSignIn
+    premoderation: Union[DiscussionPremoderation, str]
+    #: How many published posts an author needs before they are no longer new.
+    new_author_posts: int
+    sort: Union[DiscussionSort, str]
     reactions: bool
     reply_emails: bool
-    #: Whether commenters can upload their own profile picture.
+    #: Whether authors can upload their own profile picture.
     avatar_uploads: bool
-    #: Whether readers can attach pictures and videos to their comments, up to 4 each. Turning it
+    #: Whether authors can attach pictures and videos to their posts, up to 4 each. Turning it
     #: on creates the project's attachment uploader.
     attachments: bool
-    #: Threads close to new comments this many days after their first; ``None`` never.
+    #: Threads close to new posts this many days after their first; ``None`` never.
     close_after_days: Optional[int]
     #: Whether the widget shows a "Comments by CalmLens" link under the thread. Turning it off
     #: needs a payment method in the organisation's billing, and the link shows while there is none.
@@ -1910,18 +1907,18 @@ class ProjectPlatformSettings(CalmLensObject):
     #: Folder that new uploads from the project's visitors go into, unless an uploader names its own;
     #: ``None`` puts them in the project's root.
     default_folder_id: Optional[str]
-    #: How the project checks visitors are people before they post a comment or start an upload
+    #: How the project checks visitors are people before they post or start an upload
     #: through one of its uploaders.
     human_check: Union[HumanCheckMode, str]
     #: Whether the project's native and React Native apps, which send no ``Origin``, may upload and
-    #: comment.
+    #: post in discussions.
     native_apps: bool
-    comments: CommentSettings
-    #: How the project's comments and uploaders look.
+    discussions: DiscussionSettings
+    #: How the project's discussions and uploaders look.
     theme: SiteTheme
-    #: The uploader commenters' profile pictures go through; ``None`` until the project has one.
+    #: The uploader authors' profile pictures go through; ``None`` until the project has one.
     avatar_uploader_id: Optional[str]
-    #: The uploader readers' comment attachments go through; ``None`` until ``comments.attachments``
+    #: The uploader authors' post attachments go through; ``None`` until ``discussions.attachments``
     #: is first turned on.
     attachment_uploader_id: Optional[str]
     created_at: int
@@ -1979,7 +1976,7 @@ class CustomDomainPage(ListObject[CustomDomain]):
     next_cursor: Optional[str]
 
 
-class CommentSignInParams(TypedDict):
+class DiscussionSignInParams(TypedDict):
     sso: bool
     email: bool
 
@@ -1989,7 +1986,7 @@ class SiteThemePaletteParams(TypedDict):
     default."""
     #: Buttons, links and highlights.
     primary: Optional[str]
-    #: Behind each comment, the comment box, the uploader's files and menus.
+    #: Behind each post, the composer, the uploader's files and menus.
     surface: Optional[str]
 
 
@@ -2007,14 +2004,14 @@ class SiteThemeParams(TypedDict, total=False):
     font_family: Optional[str]
 
 
-class CommentSettingsParams(TypedDict, total=False):
-    """Comments settings to set: those left out take their default on a new project, and stay as they
-    are on an update."""
+class DiscussionSettingsParams(TypedDict, total=False):
+    """Discussions settings to set: those left out take their default on a new project, and stay as
+    they are on an update."""
     enabled: bool
-    sign_in: CommentSignInParams
-    premoderation: CommentPremoderation
-    new_commenter_comments: int
-    sort: CommentSort
+    sign_in: DiscussionSignInParams
+    premoderation: DiscussionPremoderation
+    new_author_posts: int
+    sort: DiscussionSort
     reactions: bool
     reply_emails: bool
     avatar_uploads: bool
@@ -2023,72 +2020,72 @@ class CommentSettingsParams(TypedDict, total=False):
     branding: bool
 
 
-class _CommentImportThreadRequired(TypedDict):
-    #: The page's key, as the comments widget names its thread.
+class _DiscussionImportThreadRequired(TypedDict):
+    #: The page's key, as the widget names its thread.
     key: str
 
 
-class CommentImportThreadParams(_CommentImportThreadRequired, total=False):
+class DiscussionImportThreadParams(_DiscussionImportThreadRequired, total=False):
     namespace: str
     url: Optional[str]
     title: Optional[str]
 
 
-class _CommentImportAuthorRequired(TypedDict):
+class _DiscussionImportAuthorRequired(TypedDict):
     name: str
 
 
-class CommentImportAuthorParams(_CommentImportAuthorRequired, total=False):
-    """An imported comment's author: their ``id``, their ``email``, or both."""
-    #: The author's user ID on your project, the ``user.id`` your commenter tokens give: their
-    #: comments then belong to the reader who signs in with that account. Leave it out for a guest
-    #: with an email address, whose comments then belong to the reader who signs in with that
+class DiscussionImportAuthorParams(_DiscussionImportAuthorRequired, total=False):
+    """An imported post's author: their ``id``, their ``email``, or both."""
+    #: The author's user ID on your project, the ``user.id`` your author tokens give: their
+    #: posts then belong to the author who signs in with that account. Leave it out for a guest
+    #: with an email address, whose posts then belong to whoever signs in with that
     #: address by email code.
     id: Optional[str]
     #: Their email address, for reply emails; required without an ``id``.
     email: Optional[str]
 
 
-class CommentImportAttachmentParams(TypedDict):
-    """A picture or video to fetch from its URL and attach to an imported comment."""
+class DiscussionImportAttachmentParams(TypedDict):
+    """A picture or video to fetch from its URL and attach to an imported post."""
     #: Where to fetch it from.
     url: str
 
 
-class _CommentImportLineRequired(TypedDict):
-    #: The comment's ID in the source system.
+class _DiscussionImportLineRequired(TypedDict):
+    #: The post's ID in the source system.
     id: str
-    thread: CommentImportThreadParams
-    author: CommentImportAuthorParams
+    thread: DiscussionImportThreadParams
+    author: DiscussionImportAuthorParams
     body: str
     #: When it was posted, in milliseconds since the Unix epoch.
     created_at: int
 
 
-class CommentImportLineParams(_CommentImportLineRequired, total=False):
-    """A comment to import; ``status`` defaults to ``published``."""
-    #: The source ID of the comment it replies to, imported before it.
+class DiscussionImportLineParams(_DiscussionImportLineRequired, total=False):
+    """A post to import; ``status`` defaults to ``published``."""
+    #: The source ID of the post it replies to, imported before it.
     parent_id: Optional[str]
-    status: CommentImportStatus
-    #: Up to 4 pictures or videos to fetch from their URLs and moderate with the comment as one
+    status: DiscussionImportStatus
+    #: Up to 4 pictures or videos to fetch from their URLs and moderate with the post as one
     #: bundle.
-    attachments: List[CommentImportAttachmentParams]
+    attachments: List[DiscussionImportAttachmentParams]
 
 
-class CommentImportFailure(CalmLensObject):
-    #: The source ID of the comment that couldn't be imported.
+class DiscussionImportFailure(CalmLensObject):
+    #: The source ID of the post that couldn't be imported.
     id: str
-    #: Why, as an error code such as ``comment/parent-not-found``.
+    #: Why, as an error code such as ``post/parent-not-found``.
     code: str
 
 
-class CommentImportResult(CalmLensObject):
+class DiscussionImportResult(CalmLensObject):
     imported: int
-    #: Comments imported before, corrected with ``update``.
+    #: Posts imported before, corrected with ``update``.
     updated: int
-    #: Comments imported before, skipped.
+    #: Posts imported before, skipped.
     skipped: int
-    failed: List[CommentImportFailure]
+    failed: List[DiscussionImportFailure]
 
 
 class PickerToken(CalmLensObject):
@@ -2098,60 +2095,60 @@ class PickerToken(CalmLensObject):
     expires_at: int
 
 
-class CommentThread(CalmLensObject):
-    """A page's comments, found by its ``key``."""
+class DiscussionThread(CalmLensObject):
+    """A page's discussion thread, found by its ``key``."""
     id: str
     project_id: str
     namespace: str
     key: str
     url: Optional[str]
     title: Optional[str]
-    status: Union[CommentThreadStatus, str]
+    status: Union[DiscussionThreadStatus, str]
     #: Overrides the project's pre-moderation; ``None`` uses the project's.
-    premoderation: Optional[Union[CommentPremoderation, str]]
-    #: Comments readers can see.
-    comment_count: int
+    premoderation: Optional[Union[DiscussionPremoderation, str]]
+    #: Posts readers can see.
+    post_count: int
     created_at: int
-    last_comment_at: Optional[int]
+    last_post_at: Optional[int]
     revision: int
 
 
-class CommentThreadPage(ListObject[CommentThread]):
-    """One page of a project's comment threads, newest first."""
-    items: List[CommentThread]
+class DiscussionThreadPage(ListObject[DiscussionThread]):
+    """One page of a project's discussion threads, newest first."""
+    items: List[DiscussionThread]
     has_more: bool
     next_cursor: Optional[str]
 
 
-class CommentAuthor(CalmLensObject):
-    """A comment's author, as readers see them; ``name`` is empty once they are erased."""
-    id: str
+class PostAuthor(CalmLensObject):
+    """A post's author, as readers see them; ``name`` is empty once they are erased."""
+    author_id: str
     name: str
     avatar_url: Optional[str]
 
 
-class CommentAttachment(CalmLensObject):
-    """A picture or video attached to a comment."""
-    #: Its upload: a sub-asset of the bundle the comment was moderated as.
+class PostAttachment(CalmLensObject):
+    """A picture or video attached to a post."""
+    #: Its upload: a sub-asset of the bundle the post was moderated as.
     asset_id: str
-    type: CommentAttachmentType
+    type: PostAttachmentType
     #: Its CDN URL (``rendered``): the picture, or the video as browser-safe MP4.
     url: str
     #: Its preview's CDN URL: a smaller picture, or the video's poster frame.
     preview_url: str
 
 
-class Comment(CalmLensObject):
+class DiscussionPost(CalmLensObject):
     id: str
     project_id: str
     thread_id: str
     parent_id: Optional[str]
     depth: int
-    author: CommentAuthor
+    author: PostAuthor
     body: str
     #: Its pictures and videos, moderated with its text as one bundle.
-    attachments: List[CommentAttachment]
-    status: Union[CommentStatus, str]
+    attachments: List[PostAttachment]
+    status: Union[DiscussionPostStatus, str]
     #: Who removed it (``moderation`` or ``moderator``), while it is removed.
     removed_by: Optional[Union[Literal["moderation", "moderator"], str]]
     #: The upload it was moderated as.
@@ -2165,15 +2162,15 @@ class Comment(CalmLensObject):
     edited_at: Optional[int]
 
 
-class CommentPage(ListObject[Comment]):
-    """One page of a project's comments in any status, newest first."""
-    items: List[Comment]
+class DiscussionPostPage(ListObject[DiscussionPost]):
+    """One page of a project's discussion posts in any status, newest first."""
+    items: List[DiscussionPost]
     has_more: bool
     next_cursor: Optional[str]
 
 
-class ExportedComment(CalmLensObject):
-    """One of a reader's comments in :class:`AuthorExport`."""
+class ExportedPost(CalmLensObject):
+    """One of an author's posts in :class:`AuthorExport`."""
     id: str
     thread_namespace: str
     thread_key: str
@@ -2181,44 +2178,44 @@ class ExportedComment(CalmLensObject):
     parent_id: Optional[str]
     body: str
     #: Its pictures and videos, moderated with its text as one bundle.
-    attachments: List[CommentAttachment]
-    status: Union[CommentStatus, str]
+    attachments: List[PostAttachment]
+    status: Union[DiscussionPostStatus, str]
     created_at: int
     edited_at: Optional[int]
 
 
 class ExportedLike(CalmLensObject):
-    """A like a reader gave, in :class:`AuthorExport`."""
-    comment_id: str
+    """A like an author gave, in :class:`AuthorExport`."""
+    post_id: str
     created_at: int
 
 
 class AuthorExport(CalmLensObject):
-    """Everything CalmLens holds about an author: their record and profile, and a reader's comments
+    """Everything CalmLens holds about an author: their record and profile, and their posts
     and likes."""
     author: Author
-    #: A reader's comments, oldest first.
-    comments: List[ExportedComment]
+    #: An author's posts, oldest first.
+    posts: List[ExportedPost]
     likes: List[ExportedLike]
 
 
-class _CommenterTokenUserRequired(TypedDict):
-    #: Your user's ID: the same ID signs in as the same commenter.
+class _AuthorTokenUserRequired(TypedDict):
+    #: Your user's ID: the same ID signs in as the same author.
     id: str
     #: The name readers see.
     name: str
 
 
-class CommenterTokenUser(_CommenterTokenUserRequired, total=False):
-    """Your server's signed-in user, as CalmLens Comments shows them."""
+class AuthorTokenUser(_AuthorTokenUserRequired, total=False):
+    """Your server's signed-in user, as CalmLens Discussions / Comments shows them."""
     #: The user's picture's URL. CalmLens imports it once per URL, moderates it and serves it from
-    #: its CDN; a picture the commenter uploaded themselves takes precedence.
+    #: its CDN; a picture the author uploaded themselves takes precedence.
     avatar_url: str
     #: For reply emails.
     email: str
 
 
-class SignedCommenterToken(CalmLensObject):
+class SignedAuthorToken(CalmLensObject):
     #: Pass this to the comments widget on your page.
     token: str
     #: When the token stops signing in, in milliseconds since the Unix epoch.

@@ -1,8 +1,8 @@
 import { CalmLensComments } from "calmlens/react";
-import { getCommentCounts, writeCommenterSession } from "calmlens/ui";
+import { getCommentCounts, writeAuthorSession } from "calmlens/ui";
 import { type MouseEvent, useCallback, useEffect, useState } from "react";
 import {
-  getCommenterToken,
+  getAuthorToken,
   getConfig,
   getSession,
   getTestCode,
@@ -149,7 +149,7 @@ function ArticlePage({
   useEffect(() => {
     if (!config || !reader) return;
     let current = true;
-    getCommenterToken().then((value) => {
+    getAuthorToken().then((value) => {
       if (current && value) setSigned({ readerId: reader.id, token: value });
     });
     return () => {
@@ -197,7 +197,7 @@ function ArticlePage({
         ) : null}
         {config ? (
           <CalmLensComments
-            // Signing out of the site starts a fresh widget, without the old commenter session.
+            // Signing out of the site starts a fresh widget, without the old author session.
             key={signOutCount}
             project={config.projectId}
             namespace="articles"
@@ -206,7 +206,7 @@ function ArticlePage({
             url={`${window.location.origin}/articles/${article.slug}`}
             title={article.title}
             token={token}
-            getToken={async () => (reader ? getCommenterToken() : null)}
+            getToken={async () => (reader ? getAuthorToken() : null)}
             onCountChange={setCount}
           />
         ) : (
@@ -244,7 +244,7 @@ export function App() {
   const onSignOut = async () => {
     await signOut();
     // Signing out of the site signs the reader out of comments too.
-    if (config) writeCommenterSession(config.projectId, undefined);
+    if (config) writeAuthorSession(config.projectId, undefined);
     setReader(null);
     setSignOutCount((value) => value + 1);
   };

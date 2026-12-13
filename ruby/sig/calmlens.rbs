@@ -206,13 +206,13 @@ module CalmLens
     attr_reader authors: Authors
     attr_reader projects: Projects
     attr_reader domains: Domains
-    attr_reader comment_threads: CommentThreads
-    attr_reader comments: Comments
+    attr_reader threads: Threads
+    attr_reader posts: Posts
     attr_reader hash_lists: HashLists
     attr_reader policies: Policies
     attr_reader text: Text
     attr_reader upload_tokens: UploadTokens
-    attr_reader commenter_tokens: CommenterTokens
+    attr_reader author_tokens: AuthorTokens
     attr_reader events: Events
     attr_reader cdn: CDN
     attr_reader lenses: Lenses
@@ -306,7 +306,7 @@ module CalmLens
   end
 
   class Authors < Resource
-    def list: (?cursor: String, ?page_size: Integer, ?status: author_status, ?sort: sort, ?external_id: String, ?email: String, ?request_options: request_options) -> AuthorPage
+    def list: (?cursor: String, ?page_size: Integer, ?status: author_status, ?sort: sort, ?email: String, ?request_options: request_options) -> AuthorPage
     def retrieve: (String author_id, ?request_options: request_options) -> Author
     def update: (String author_id, status: author_status, ?status_until: Integer?, ?reason: String?, ?revision: Integer, ?request_options: request_options) -> Author
     def delete: (String author_id, ?request_options: request_options) -> nil
@@ -319,9 +319,9 @@ module CalmLens
 
   class Projects < Resource
     def get_platform_settings: (?request_options: request_options) -> ProjectPlatformSettings
-    def update_platform_settings: ( ?origins: Array[String], ?default_folder_id: String?, ?human_check: human_check_mode, ?native_apps: bool, ?comments: comment_settings_input, ?theme: site_theme_input, ?revision: Integer, ?request_options: request_options) -> ProjectPlatformSettings
+    def update_platform_settings: (?origins: Array[String], ?default_folder_id: String?, ?human_check: human_check_mode, ?native_apps: bool, ?discussions: discussion_settings_input, ?theme: site_theme_input, ?revision: Integer, ?request_options: request_options) -> ProjectPlatformSettings
     def create_picker_token: (?expires_in_seconds: Integer, ?folder_id: String, ?accept: String, ?request_options: request_options) -> PickerToken
-    def import_comments: (comments: Array[comment_import_line], ?classify: bool, ?update: bool, ?request_options: request_options) -> CommentImportResult
+    def import_discussions: (posts: Array[discussion_import_line], ?classify: bool, ?update: bool, ?request_options: request_options) -> DiscussionImportResult
   end
 
   class Domains < Resource
@@ -332,16 +332,16 @@ module CalmLens
     def delete: (String domain_id, ?request_options: request_options) -> nil
   end
 
-  class CommentThreads < Resource
-    def list: (?cursor: String, ?page_size: Integer, ?namespace: String, ?status: comment_thread_status, ?key: String, ?request_options: request_options) -> CommentThreadPage
-    def retrieve: (String thread_id, ?request_options: request_options) -> CommentThread
-    def update: (String thread_id, ?status: comment_thread_status, ?premoderation: comment_premoderation?, ?title: String?, ?url: String?, ?request_options: request_options) -> CommentThread
+  class Threads < Resource
+    def list: (?cursor: String, ?page_size: Integer, ?namespace: String, ?status: discussion_thread_status, ?key: String, ?request_options: request_options) -> DiscussionThreadPage
+    def retrieve: (String thread_id, ?request_options: request_options) -> DiscussionThread
+    def update: (String thread_id, ?status: discussion_thread_status, ?premoderation: discussion_premoderation?, ?title: String?, ?url: String?, ?request_options: request_options) -> DiscussionThread
   end
 
-  class Comments < Resource
-    def list: (?cursor: String, ?page_size: Integer, ?thread_id: String, ?author_id: String, ?status: comment_status, ?request_options: request_options) -> CommentPage
-    def retrieve: (String comment_id, ?request_options: request_options) -> Comment
-    def update: (String comment_id, ?featured: bool, ?status: "removed" | "published", ?request_options: request_options) -> Comment
+  class Posts < Resource
+    def list: (?cursor: String, ?page_size: Integer, ?thread_id: String, ?author_id: String, ?status: discussion_post_status, ?request_options: request_options) -> DiscussionPostPage
+    def retrieve: (String post_id, ?request_options: request_options) -> DiscussionPost
+    def update: (String post_id, ?featured: bool, ?status: "removed" | "published", ?request_options: request_options) -> DiscussionPost
   end
 
   class HashLists < Resource
@@ -406,7 +406,7 @@ module CalmLens
     def sign: (uploader_id: String, ?external_id: String, ?author_id: String, ?parent_id: String, ?expires_in: Integer, ?request_options: request_options) -> SignedUploadToken
   end
 
-  class CommenterTokens < Resource
+  class AuthorTokens < Resource
     TOKEN_PREFIX: String
     SIGNING_CONTEXT: String
     DEFAULT_TTL_SECONDS: Integer
@@ -414,7 +414,7 @@ module CalmLens
     MAX_USER_ID_LENGTH: Integer
     MAX_EMAIL_LENGTH: Integer
     private def initialize: (untyped session, String api_key) -> void
-    def sign: (user: commenter_token_user, ?expires_in_seconds: Integer, ?request_options: request_options) -> SignedCommenterToken
+    def sign: (user: author_token_user, ?expires_in_seconds: Integer, ?request_options: request_options) -> SignedAuthorToken
   end
 
   class Text < Resource
@@ -483,7 +483,7 @@ module CalmLens
     def expires_at: () -> Integer
   end
 
-  class SignedCommenterToken < Model
+  class SignedAuthorToken < Model
     def token: () -> String
     # Milliseconds since the Unix epoch.
     def expires_at: () -> Integer
@@ -552,9 +552,8 @@ module CalmLens
       attr_accessor hash_list_entries: Hash[String, Hash[String, untyped]]
       attr_accessor platform_settings: Hash[String, Hash[String, untyped]]
       attr_accessor domains: Hash[String, Hash[String, untyped]]
-      attr_accessor comment_threads: Hash[String, Hash[String, untyped]]
-      attr_accessor comments: Hash[String, Hash[String, untyped]]
-      attr_accessor commenters: Hash[String, Hash[String, untyped]]
+      attr_accessor threads: Hash[String, Hash[String, untyped]]
+      attr_accessor posts: Hash[String, Hash[String, untyped]]
     end
   end
 
@@ -595,8 +594,8 @@ module CalmLens
     def self.create_api_key: (?Array[Hash[Symbol | String, untyped]] grants) -> String
     # Signs an upload token like UploadTokens#sign at `now` (epoch milliseconds) with `nonce`.
     def self.sign_upload_token: (String api_key, sign_upload_token_options options, now: Integer, nonce: String) -> SignedUploadToken
-    # Signs a commenter token like CommenterTokens#sign at `now` (epoch milliseconds).
-    def self.sign_commenter_token: (String api_key, sign_commenter_token_options options, now: Integer) -> SignedCommenterToken
+    # Signs an author token like AuthorTokens#sign at `now` (epoch milliseconds).
+    def self.sign_author_token: (String api_key, sign_author_token_options options, now: Integer) -> SignedAuthorToken
 
     REQUEST_FAILURES: Array[String]
 

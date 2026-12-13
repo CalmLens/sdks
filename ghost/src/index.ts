@@ -4,7 +4,7 @@ export { adminToken, GhostAdminClient, type GhostPost, type GhostResource } from
 export {
   createHandler,
   type HandlerOptions,
-  memberCommenterId,
+  memberAuthorId,
   verifyGhostSignature,
 } from "./handler.js";
 export { type MemberIdentity, MemberIdentityVerifier } from "./members.js";

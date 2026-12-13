@@ -1,20 +1,14 @@
-// The comments widget's browser API client: every request under `/v1/comment-projects/:projectId`, sent
-// without an API key (the project's origins are checked instead) and with the commenter's session
+// The comments widget's browser API client: every request under `/v1/discussions/:projectId`, sent
+// without an API key (the project's origins are checked instead) and with the author's session
 // where one is needed.
 
-import type {
-  Commenter,
-  CommenterExport,
-  CommenterSession,
-  CommentSort,
-  WidgetComment,
-  WidgetCommentPage,
-} from "../../contract/Comments";
+import type { WidgetAuthor, WidgetAuthorExport, WidgetAuthorSession } from "../../contract/Author";
+import type { DiscussionSort, WidgetPost, WidgetPostPage } from "../../contract/Discussions";
 import {
-  COMMENT_WIDGET_TURNSTILE_HEADER,
-  type CommentLiveMessage,
-  commentWidgetPaths,
-} from "../../contract/CommentWidgetApi";
+  DISCUSSION_WIDGET_TURNSTILE_HEADER,
+  type DiscussionLiveMessage,
+  discussionWidgetPaths,
+} from "../../contract/DiscussionWidgetApi";
 import {
   HUMAN_PASS_HEADER,
   type HumanCheckRequiredDetails,
@@ -22,13 +16,13 @@ import {
 } from "../../contract/HumanCheck";
 
 export type {
-  Commenter,
-  CommenterExport,
-  CommenterSession,
-  CommentLiveMessage,
-  CommentSort,
-  WidgetComment,
-  WidgetCommentPage,
+  DiscussionLiveMessage,
+  DiscussionSort,
+  WidgetAuthor,
+  WidgetAuthorExport,
+  WidgetAuthorSession,
+  WidgetPost,
+  WidgetPostPage,
 };
 
 /** The API's default base URL; the widget paths start with its `/v1`. */
@@ -40,7 +34,7 @@ export const COMMENTS_BRANDING_URL = "https://calmlens.com/comments";
 /** Counts asked for in one request, as the API allows. */
 export const COMMENT_COUNTS_MAX_THREADS = 50;
 
-/** An API refusal, with its error code (such as `comment-thread/closed`) and HTTP status. */
+/** An API refusal, with its error code (such as `thread/closed`) and HTTP status. */
 export class CommentsApiError extends Error {
   readonly code: string;
   readonly status: number | undefined;
@@ -98,10 +92,10 @@ export class CommentsApi {
   readonly projectId: string;
   readonly namespace?: string;
   readonly origin: string;
-  readonly paths: ReturnType<typeof commentWidgetPaths>;
-  /** The commenter's session token, sent as `Authorization: Bearer`. */
+  readonly paths: ReturnType<typeof discussionWidgetPaths>;
+  /** The author's session token, sent as `Authorization: Bearer`. */
   session: string | undefined;
-  /** The commenter's human pass, sent with each new comment until it expires. */
+  /** The author's human pass, sent with each new post until it expires. */
   humanPass: HumanPass | undefined;
   readonly #fetch: CommentsFetch;
   readonly #timeoutMs: number;
@@ -110,7 +104,7 @@ export class CommentsApi {
     this.projectId = options.projectId;
     this.namespace = options.namespace;
     this.origin = apiOrigin(options.baseUrl ?? DEFAULT_COMMENTS_BASE_URL);
-    this.paths = commentWidgetPaths(options.projectId);
+    this.paths = discussionWidgetPaths(options.projectId);
     this.#fetch = options.fetch ?? ((url, init) => globalThis.fetch(url, init));
     this.#timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   }
@@ -191,19 +185,19 @@ export class CommentsApi {
     return data as T;
   }
 
-  /** A page of a thread's comments, or of one comment's replies with `parentId`. */
+  /** A page of a thread's posts, or of one post's replies with `parentId`. */
   listComments(options: {
     thread: string;
-    sort?: CommentSort;
+    sort?: DiscussionSort;
     cursor?: string | null;
     parentId?: string;
-  }): Promise<WidgetCommentPage> {
+  }): Promise<WidgetPostPage> {
     const query: [string, string][] = [["thread", options.thread]];
     if (this.namespace) query.push(["namespace", this.namespace]);
     if (options.sort) query.push(["sort", options.sort]);
     if (options.cursor) query.push(["cursor", options.cursor]);
     if (options.parentId) query.push(["parentId", options.parentId]);
-    return this.#request("GET", this.paths.comments, { query, session: true });
+    return this.#request("GET", this.paths.posts, { query, session: true });
   }
 
   postComment(body: {
@@ -212,10 +206,10 @@ export class CommentsApi {
     body: string;
     /** The bundle `startAttachments` returned, once its pictures and videos have uploaded. */
     bundleId?: string;
-  }): Promise<WidgetComment> {
+  }): Promise<WidgetPost> {
     const pass =
       this.humanPass && this.humanPass.expiresAt > Date.now() ? this.humanPass : undefined;
-    return this.#request("POST", this.paths.comments, {
+    return this.#request("POST", this.paths.posts, {
       body: this.namespace
         ? { ...body, thread: { ...body.thread, namespace: this.namespace } }
         : body,
@@ -224,37 +218,37 @@ export class CommentsApi {
     });
   }
 
-  /** Whether the commenter holds a pass that lasts at least another minute. */
+  /** Whether the author holds a pass that lasts at least another minute. */
   hasHumanPass(): boolean {
     return Boolean(this.humanPass && this.humanPass.expiresAt > Date.now() + 60_000);
   }
 
-  /** Exchanges a human check's token for a pass that covers the commenter's next comments. */
+  /** Exchanges a human check's token for a pass that covers the author's next posts. */
   async createHumanPass(turnstileToken: string): Promise<HumanPass> {
     this.humanPass = await this.#request<HumanPass>("POST", this.paths.humanCheck, {
       session: true,
-      headers: turnstileToken ? { [COMMENT_WIDGET_TURNSTILE_HEADER]: turnstileToken } : {},
+      headers: turnstileToken ? { [DISCUSSION_WIDGET_TURNSTILE_HEADER]: turnstileToken } : {},
     });
     return this.humanPass;
   }
 
-  editComment(commentId: string, body: string): Promise<WidgetComment> {
-    return this.#request("PATCH", this.paths.comment(commentId), {
+  editComment(postId: string, body: string): Promise<WidgetPost> {
+    return this.#request("PATCH", this.paths.post(postId), {
       body: { body },
       session: true,
     });
   }
 
-  deleteComment(commentId: string): Promise<void> {
-    return this.#request("DELETE", this.paths.comment(commentId), { session: true });
+  deleteComment(postId: string): Promise<void> {
+    return this.#request("DELETE", this.paths.post(postId), { session: true });
   }
 
-  setLike(commentId: string, liked: boolean): Promise<{ likes: number; liked: boolean }> {
-    return this.#request(liked ? "PUT" : "DELETE", this.paths.like(commentId), { session: true });
+  setLike(postId: string, liked: boolean): Promise<{ likes: number; liked: boolean }> {
+    return this.#request(liked ? "PUT" : "DELETE", this.paths.like(postId), { session: true });
   }
 
-  reportComment(commentId: string, reason?: string): Promise<void> {
-    return this.#request("POST", this.paths.report(commentId), {
+  reportComment(postId: string, reason?: string): Promise<void> {
+    return this.#request("POST", this.paths.report(postId), {
       body: reason ? { reason } : {},
       session: true,
     });
@@ -291,10 +285,10 @@ export class CommentsApi {
   }
 
   /**
-   * Signs in with a commenter token. `silent` says the reader didn't ask to, such as a sign-in when
-   * the page loads: it is refused with `commenter/erased` for a reader whose profile was deleted.
+   * Signs in with an author token. `silent` says the reader didn't ask to, such as a sign-in when
+   * the page loads: it is refused with `author/erased` for a reader whose profile was deleted.
    */
-  signInWithToken(token: string, options: { silent?: boolean } = {}): Promise<CommenterSession> {
+  signInWithToken(token: string, options: { silent?: boolean } = {}): Promise<WidgetAuthorSession> {
     return this.#request("POST", this.paths.ssoSession, {
       body: { token, ...(options.silent ? { silent: true } : {}) },
     });
@@ -304,18 +298,22 @@ export class CommentsApi {
    * Updates the signed-in reader's name and picture from a newer sign-in token for the same user,
    * keeping the session.
    */
-  syncProfile(token: string): Promise<Commenter> {
+  syncProfile(token: string): Promise<WidgetAuthor> {
     return this.#request("POST", this.paths.ssoProfile, { body: { token }, session: true });
   }
 
   sendEmailCode(email: string, turnstileToken?: string): Promise<void> {
     return this.#request("POST", this.paths.emailCode, {
       body: { email },
-      headers: turnstileToken ? { [COMMENT_WIDGET_TURNSTILE_HEADER]: turnstileToken } : {},
+      headers: turnstileToken ? { [DISCUSSION_WIDGET_TURNSTILE_HEADER]: turnstileToken } : {},
     });
   }
 
-  signInWithEmail(body: { email: string; code: string; name?: string }): Promise<CommenterSession> {
+  signInWithEmail(body: {
+    email: string;
+    code: string;
+    name?: string;
+  }): Promise<WidgetAuthorSession> {
     return this.#request("POST", this.paths.emailSession, { body });
   }
 
@@ -326,11 +324,11 @@ export class CommentsApi {
     });
   }
 
-  getMe(): Promise<Commenter> {
+  getMe(): Promise<WidgetAuthor> {
     return this.#request("GET", this.paths.me, { session: true });
   }
 
-  exportMe(): Promise<CommenterExport> {
+  exportMe(): Promise<WidgetAuthorExport> {
     return this.#request("GET", this.paths.meExport, { session: true });
   }
 
@@ -339,8 +337,8 @@ export class CommentsApi {
   }
 
   /**
-   * Starts a comment's pictures and videos: a bundle they upload into, through the project's
-   * attachment uploader, with one upload token per file. Post the comment with the bundle's ID.
+   * Starts a post's pictures and videos: a bundle they upload into, through the project's
+   * attachment uploader, with one upload token per file. Post with the bundle's ID.
    */
   startAttachments(): Promise<{
     bundleId: string;
@@ -348,7 +346,7 @@ export class CommentsApi {
     tokens: string[];
     expiresAt: number;
   }> {
-    return this.#request("POST", this.paths.commentAttachments, { session: true });
+    return this.#request("POST", this.paths.postAttachments, { session: true });
   }
 
   /** An upload token for one picture through the project's avatar uploader. */
@@ -356,13 +354,13 @@ export class CommentsApi {
     return this.#request("POST", this.paths.avatarUploadToken, { session: true });
   }
 
-  /** Makes a picture uploaded with `avatarUploadToken` the commenter's picture. */
-  setAvatar(assetId: string): Promise<Commenter> {
+  /** Makes a picture uploaded with `avatarUploadToken` the author's picture. */
+  setAvatar(assetId: string): Promise<WidgetAuthor> {
     return this.#request("PUT", this.paths.avatar, { body: { assetId }, session: true });
   }
 
-  /** Removes the commenter's picture. */
-  deleteAvatar(): Promise<Commenter> {
+  /** Removes the author's picture. */
+  deleteAvatar(): Promise<WidgetAuthor> {
     return this.#request("DELETE", this.paths.avatar, { session: true });
   }
 }

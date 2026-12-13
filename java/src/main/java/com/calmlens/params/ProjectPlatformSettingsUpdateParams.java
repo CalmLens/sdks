@@ -8,7 +8,7 @@ import org.jspecify.annotations.Nullable;
 /** Options for {@code projects().updatePlatformSettings}; unset options keep their value. */
 public final class ProjectPlatformSettingsUpdateParams extends ApiParams {
   private final @Nullable List<String> origins;
-  private final @Nullable CommentSettingsParams comments;
+  private final @Nullable DiscussionSettingsParams discussions;
   private final @Nullable SiteThemeParams theme;
   private final @Nullable ProjectHumanCheck humanCheck;
   private final @Nullable Boolean nativeApps;
@@ -18,7 +18,7 @@ public final class ProjectPlatformSettingsUpdateParams extends ApiParams {
   private ProjectPlatformSettingsUpdateParams(Builder builder) {
     super(builder);
     this.origins = builder.origins;
-    this.comments = builder.comments;
+    this.discussions = builder.discussions;
     this.theme = builder.theme;
     this.humanCheck = builder.humanCheck;
     this.nativeApps = builder.nativeApps;
@@ -32,8 +32,8 @@ public final class ProjectPlatformSettingsUpdateParams extends ApiParams {
   /** @return the origins the project's pages load from, replacing the current ones; empty when unset */
   public java.util.Optional<List<String>> getOrigins() { return java.util.Optional.ofNullable(origins); }
 
-  /** @return comments settings to change; anything left out stays as it is; empty when unset */
-  public java.util.Optional<CommentSettingsParams> getComments() { return java.util.Optional.ofNullable(comments); }
+  /** @return discussions settings to change; anything left out stays as it is; empty when unset */
+  public java.util.Optional<DiscussionSettingsParams> getDiscussions() { return java.util.Optional.ofNullable(discussions); }
 
   /** @return theme values to change; anything left out stays as it is; empty when unset */
   public java.util.Optional<SiteThemeParams> getTheme() { return java.util.Optional.ofNullable(theme); }
@@ -59,7 +59,7 @@ public final class ProjectPlatformSettingsUpdateParams extends ApiParams {
   /** Builds {@link ProjectPlatformSettingsUpdateParams}. */
   public static final class Builder extends ApiParams.Builder<Builder> {
     private @Nullable List<String> origins;
-    private @Nullable CommentSettingsParams comments;
+    private @Nullable DiscussionSettingsParams discussions;
     private @Nullable SiteThemeParams theme;
     private @Nullable ProjectHumanCheck humanCheck;
     private @Nullable Boolean nativeApps;
@@ -75,10 +75,10 @@ public final class ProjectPlatformSettingsUpdateParams extends ApiParams {
     public Builder setOrigins(@Nullable List<String> value) { this.origins = value == null ? null : java.util.Collections.unmodifiableList(new java.util.ArrayList<>(value)); return this; }
 
     /**
-     * @param value comments settings to change; anything left out stays as it is; null unsets it
+     * @param value discussions settings to change; anything left out stays as it is; null unsets it
      * @return this builder
      */
-    public Builder setComments(@Nullable CommentSettingsParams value) { this.comments = value; return this; }
+    public Builder setDiscussions(@Nullable DiscussionSettingsParams value) { this.discussions = value; return this; }
 
     /**
      * @param value theme values to change; anything left out stays as it is; null unsets it

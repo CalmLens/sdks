@@ -1,13 +1,13 @@
 import type { AssetInfo } from "../contract/AssetInfo.js";
 import type { Folder } from "../contract/Folder.js";
 import { stringifyJsonCanonical } from "../contract/JsonUtils.js";
+import { signAuthorTokenWithApiKey } from "./CalmLensAuthorTokens";
 import {
   buildAssetUrl,
   getAssetInfo,
   signAssetUrlWithApiKey,
   signTransformedUrl,
 } from "./CalmLensCdn";
-import { signCommenterTokenWithApiKey } from "./CalmLensCommenterTokens";
 import {
   CalmLensConnection,
   expectAsset,
@@ -53,13 +53,6 @@ import type {
   CdnServeOptions,
   ClassifyFeaturesOptions,
   ClassifyTextOptions,
-  Comment,
-  CommentIdOptions,
-  CommentImportResult,
-  CommentPage,
-  CommentThread,
-  CommentThreadIdOptions,
-  CommentThreadPage,
   CompleteBundleOptions,
   CreateBundleAssetOptions,
   CreateBundleOptions,
@@ -76,6 +69,13 @@ import type {
   DeleteAssetOptions,
   DeleteAssetResult,
   DeleteMetadataFieldOptions,
+  DiscussionImportResult,
+  DiscussionPost,
+  DiscussionPostIdOptions,
+  DiscussionPostPage,
+  DiscussionThread,
+  DiscussionThreadIdOptions,
+  DiscussionThreadPage,
   EnsureLensesOptions,
   EnsureLensOptions,
   EnsureMetadataFieldsOptions,
@@ -92,7 +92,7 @@ import type {
   HashListEntryPage,
   HashListIdOptions,
   HashListPage,
-  ImportCommentsOptions,
+  ImportDiscussionsOptions,
   Lens,
   LensIdOptions,
   LensPage,
@@ -101,9 +101,9 @@ import type {
   ListAssetTimelineOptions,
   ListAssetVersionsOptions,
   ListAuthorsOptions,
-  ListCommentsOptions,
-  ListCommentThreadsOptions,
   ListCustomDomainsOptions,
+  ListDiscussionPostsOptions,
+  ListDiscussionThreadsOptions,
   ListEventsOptions,
   ListFoldersOptions,
   ListHashListEntriesOptions,
@@ -132,9 +132,9 @@ import type {
   RollbackAssetOptions,
   SetPolicyAutomaticUpdatesOptions,
   SignAssetUrlOptions,
-  SignCommenterTokenOptions,
+  SignAuthorTokenOptions,
   SignedAssetUrl,
-  SignedCommenterToken,
+  SignedAuthorToken,
   SignedUploadToken,
   SignUploadTokenOptions,
   SimilarAssets,
@@ -142,9 +142,9 @@ import type {
   UpdateAssetOptions,
   UpdateAuthorOptions,
   UpdateAuthorProfileOptions,
-  UpdateCommentOptions,
-  UpdateCommentThreadOptions,
   UpdateCustomDomainOptions,
+  UpdateDiscussionPostOptions,
+  UpdateDiscussionThreadOptions,
   UpdateFolderOptions,
   UpdateHashListOptions,
   UpdateLensOptions,
@@ -634,15 +634,15 @@ export default class CalmLensServerClient {
   }
 
   /**
-   * Signs commenter tokens on your server, so CalmLens Comments signs your signed-in user in
+   * Signs author tokens on your server, so CalmLens Comments signs your signed-in user in
    * without a second account. Signing happens locally with your API key: it makes no request.
    */
-  get commenterTokens() {
+  get authorTokens() {
     return {
       /** Signs a token for `user` in this project. Give `token` to the comments widget on your page. */
-      sign: async (options: SignCommenterTokenOptions): Promise<SignedCommenterToken> =>
-        signCommenterTokenWithApiKey(this.#apiKey, {
-          ...checked("commenterTokens.sign", options),
+      sign: async (options: SignAuthorTokenOptions): Promise<SignedAuthorToken> =>
+        signAuthorTokenWithApiKey(this.#apiKey, {
+          ...checked("authorTokens.sign", options),
           projectId: this.#settings.projectId,
         }),
     };
@@ -1319,19 +1319,19 @@ export default class CalmLensServerClient {
       },
 
       /**
-       * Imports up to 1,000 comments from another comment system, parents before their replies.
-       * Comments imported before are skipped, so a failed import can be sent again.
+       * Imports up to 1,000 discussion posts from another system, parents before their replies.
+       * Posts imported before are skipped, so a failed import can be sent again.
        */
-      importComments: async (
-        options: ImportCommentsOptions,
+      importDiscussions: async (
+        options: ImportDiscussionsOptions,
         requestOptions?: RequestOptions,
-      ): Promise<CalmLensResponse<CommentImportResult>> => {
-        const body = checked("projects.importComments", options);
+      ): Promise<CalmLensResponse<DiscussionImportResult>> => {
+        const body = checked("projects.importDiscussions", options);
         return this.#send(
-          "projects.importComments",
+          "projects.importDiscussions",
           requestOptions,
           "POST",
-          `${this.#projectPath}/comment-imports`,
+          `${this.#projectPath}/discussion-imports`,
           { body },
         );
       },
@@ -1397,80 +1397,75 @@ export default class CalmLensServerClient {
     };
   }
 
-  /** A project's comment threads: one per page that shows comments, found by its `key`. */
-  get commentThreads() {
-    const threadPath = (threadId: unknown) =>
-      `/comment-threads/${requireId(threadId, "Comment thread ID")}`;
+  /** A project's discussion threads: one per page or topic, found by its `key`. */
+  get threads() {
+    const threadPath = (threadId: unknown) => `/threads/${requireId(threadId, "Thread ID")}`;
     return {
       /** Lists a project's threads, newest first. */
       list: (
-        options: ListCommentThreadsOptions = {},
+        options: ListDiscussionThreadsOptions = {},
         requestOptions?: RequestOptions,
-      ): ListPromise<CommentThreadPage> =>
-        this.#paginate("commentThreads.list", options, requestOptions, (query) =>
-          this.#send(
-            "commentThreads.list",
-            requestOptions,
-            "GET",
-            `${this.#projectPath}/comment-threads`,
-            { query },
-          ),
+      ): ListPromise<DiscussionThreadPage> =>
+        this.#paginate("threads.list", options, requestOptions, (query) =>
+          this.#send("threads.list", requestOptions, "GET", `${this.#projectPath}/threads`, {
+            query,
+          }),
         ),
 
       retrieve: async (
-        options: CommentThreadIdOptions,
+        options: DiscussionThreadIdOptions,
         requestOptions?: RequestOptions,
-      ): Promise<CalmLensResponse<CommentThread>> => {
-        const { threadId } = checked("commentThreads.retrieve", options);
-        return this.#send("commentThreads.retrieve", requestOptions, "GET", threadPath(threadId));
+      ): Promise<CalmLensResponse<DiscussionThread>> => {
+        const { threadId } = checked("threads.retrieve", options);
+        return this.#send("threads.retrieve", requestOptions, "GET", threadPath(threadId));
       },
 
       /** Closes or reopens a thread, or changes its pre-moderation, title or URL. */
       update: async (
-        options: UpdateCommentThreadOptions,
+        options: UpdateDiscussionThreadOptions,
         requestOptions?: RequestOptions,
-      ): Promise<CalmLensResponse<CommentThread>> => {
-        const { threadId, ...body } = checked("commentThreads.update", options);
-        return this.#send("commentThreads.update", requestOptions, "PATCH", threadPath(threadId), {
+      ): Promise<CalmLensResponse<DiscussionThread>> => {
+        const { threadId, ...body } = checked("threads.update", options);
+        return this.#send("threads.update", requestOptions, "PATCH", threadPath(threadId), {
           body,
         });
       },
     };
   }
 
-  /** A project's comments, in any status, for moderators. */
-  get comments() {
-    const commentPath = (commentId: unknown) => `/comments/${requireId(commentId, "Comment ID")}`;
+  /** A project's discussion posts, in any status, for moderators. */
+  get posts() {
+    const postPath = (postId: unknown) => `/posts/${requireId(postId, "Post ID")}`;
     return {
-      /** Lists a project's comments, newest first. */
+      /** Lists a project's posts, newest first. */
       list: (
-        options: ListCommentsOptions = {},
+        options: ListDiscussionPostsOptions = {},
         requestOptions?: RequestOptions,
-      ): ListPromise<CommentPage> =>
-        this.#paginate("comments.list", options, requestOptions, (query) =>
-          this.#send("comments.list", requestOptions, "GET", `${this.#projectPath}/comments`, {
+      ): ListPromise<DiscussionPostPage> =>
+        this.#paginate("posts.list", options, requestOptions, (query) =>
+          this.#send("posts.list", requestOptions, "GET", `${this.#projectPath}/posts`, {
             query,
           }),
         ),
 
       retrieve: async (
-        options: CommentIdOptions,
+        options: DiscussionPostIdOptions,
         requestOptions?: RequestOptions,
-      ): Promise<CalmLensResponse<Comment>> => {
-        const { commentId } = checked("comments.retrieve", options);
-        return this.#send("comments.retrieve", requestOptions, "GET", commentPath(commentId));
+      ): Promise<CalmLensResponse<DiscussionPost>> => {
+        const { postId } = checked("posts.retrieve", options);
+        return this.#send("posts.retrieve", requestOptions, "GET", postPath(postId));
       },
 
       /**
-       * Features a comment, takes it down (`status: "removed"`) or restores one a moderator removed
+       * Features a post, takes it down (`status: "removed"`) or restores one a moderator removed
        * (`status: "published"`).
        */
       update: async (
-        options: UpdateCommentOptions,
+        options: UpdateDiscussionPostOptions,
         requestOptions?: RequestOptions,
-      ): Promise<CalmLensResponse<Comment>> => {
-        const { commentId, ...body } = checked("comments.update", options);
-        return this.#send("comments.update", requestOptions, "PATCH", commentPath(commentId), {
+      ): Promise<CalmLensResponse<DiscussionPost>> => {
+        const { postId, ...body } = checked("posts.update", options);
+        return this.#send("posts.update", requestOptions, "PATCH", postPath(postId), {
           body,
         });
       },

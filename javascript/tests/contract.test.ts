@@ -947,26 +947,26 @@ describe("upload token signing", () => {
   }
 });
 
-const commenterTokens: {
+const authorTokens: {
   signing: {
     name: string;
     apiKey: string;
-    options: server.SignCommenterTokenOptions & { projectId: string };
+    options: server.SignAuthorTokenOptions & { projectId: string };
     now: number;
     expected: { token: string; expiresAt: number };
   }[];
   rejections: {
     name: string;
     apiKey: string;
-    options: server.SignCommenterTokenOptions & { projectId: string };
+    options: server.SignAuthorTokenOptions & { projectId: string };
     error: string;
   }[];
-} = testdata("commenter-tokens.json");
+} = testdata("author-tokens.json");
 
-describe("commenter token signing", () => {
-  for (const { name, apiKey, options, now, expected } of commenterTokens.signing) {
+describe("author token signing", () => {
+  for (const { name, apiKey, options, now, expected } of authorTokens.signing) {
     test(`signs exactly: ${name}`, async () => {
-      expect(await testing.signCommenterToken(apiKey, options, { now })).toEqual({
+      expect(await testing.signAuthorToken(apiKey, options, { now })).toEqual({
         token: expected.token,
         expiresAt: expected.expiresAt,
       });
@@ -975,7 +975,7 @@ describe("commenter token signing", () => {
     test(`signs through the server client: ${name}`, async () => {
       const client = new server.CalmLensServerClient({ apiKey, projectId: options.projectId });
       const before = Date.now();
-      const { expiresAt } = await client.commenterTokens.sign({
+      const { expiresAt } = await client.authorTokens.sign({
         user: options.user,
         expiresInSeconds: options.expiresInSeconds,
       });
@@ -985,7 +985,7 @@ describe("commenter token signing", () => {
     });
   }
 
-  for (const { name, apiKey, options, error } of commenterTokens.rejections) {
+  for (const { name, apiKey, options, error } of authorTokens.rejections) {
     test(`refuses ${name}`, async () => {
       const client = new server.CalmLensServerClient({ apiKey, projectId: options.projectId });
       const code = (promise: Promise<unknown>) =>
@@ -995,19 +995,19 @@ describe("commenter token signing", () => {
         );
       expect(
         await code(
-          client.commenterTokens.sign({
+          client.authorTokens.sign({
             user: options.user,
             expiresInSeconds: options.expiresInSeconds,
           }),
         ),
       ).toBe(error);
-      expect(await code(testing.signCommenterToken(apiKey, options, { now: 0 }))).toBe(error);
+      expect(await code(testing.signAuthorToken(apiKey, options, { now: 0 }))).toBe(error);
     });
   }
 
   const user = { id: "user-1", name: "Priya" };
-  const signed = (options: server.SignCommenterTokenOptions & { projectId: string }) =>
-    testing.signCommenterToken("clsk_test_key", options, { now: 0 }).then(
+  const signed = (options: server.SignAuthorTokenOptions & { projectId: string }) =>
+    testing.signAuthorToken("clsk_test_key", options, { now: 0 }).then(
       ({ expiresAt }) => expiresAt,
       (failure: CalmLensError) => failure.code,
     );

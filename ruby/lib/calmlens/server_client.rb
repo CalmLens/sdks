@@ -43,10 +43,10 @@ module CalmLens
     attr_reader :projects
     # @return [Domains]
     attr_reader :domains
-    # @return [CommentThreads]
-    attr_reader :comment_threads
-    # @return [Comments]
-    attr_reader :comments
+    # @return [Threads]
+    attr_reader :threads
+    # @return [Posts]
+    attr_reader :posts
     # @return [HashLists]
     attr_reader :hash_lists
     # @return [Policies]
@@ -55,8 +55,8 @@ module CalmLens
     attr_reader :text
     # @return [UploadTokens]
     attr_reader :upload_tokens
-    # @return [CommenterTokens]
-    attr_reader :commenter_tokens
+    # @return [AuthorTokens]
+    attr_reader :author_tokens
     # @return [Events]
     attr_reader :events
     # @return [CDN]
@@ -270,13 +270,13 @@ module CalmLens
       @authors = Authors.new(@session)
       @projects = Projects.new(@session)
       @domains = Domains.new(@session)
-      @comment_threads = CommentThreads.new(@session)
-      @comments = Comments.new(@session)
+      @threads = Threads.new(@session)
+      @posts = Posts.new(@session)
       @hash_lists = HashLists.new(@session)
       @policies = Policies.new(@session)
       @text = Text.new(@session, @assets)
       @upload_tokens = UploadTokens.new(@session, api_key)
-      @commenter_tokens = CommenterTokens.new(@session, api_key)
+      @author_tokens = AuthorTokens.new(@session, api_key)
       @events = Events.new(@session, @assets)
       @cdn = CDN.new(@session, api_key)
       @lenses = Lenses.new(@session)

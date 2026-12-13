@@ -92,10 +92,10 @@ module CalmLens
                    folders: %i[list retrieve create update delete move],
                    authors: %i[list retrieve update delete list_signals export delete_avatar update_profile end_sessions],
                    projects: %i[get_platform_settings update_platform_settings create_picker_token
-                                import_comments],
+                                import_discussions],
                    domains: %i[list create retrieve update delete],
-                   comment_threads: %i[list retrieve update],
-                   comments: %i[list retrieve update],
+                   threads: %i[list retrieve update],
+                   posts: %i[list retrieve update],
                    hash_lists: %i[list retrieve create update delete list_entries add_entry remove_entry],
                    policies: %i[list retrieve retrieve_assigned create update reset upgrade set_automatic_updates delete
                                 assign],
@@ -146,14 +146,14 @@ module CalmLens
       raise InvalidArgumentError.new(SdkErrorCodes::INVALID_ARGUMENT, e.message), cause: e
     end
 
-    # Signs a commenter token like {CommenterTokens#sign}, with the same checks, at a fixed time, so
+    # Signs an author token like {AuthorTokens#sign}, with the same checks, at a fixed time, so
     # tests can compare exact tokens.
     # @param api_key [String]
-    # @param options [Hash] the options of {CommenterTokens#sign}
+    # @param options [Hash] the options of {AuthorTokens#sign}
     # @param now [Integer] the signing time in milliseconds since the Unix epoch
-    # @return [SignedCommenterToken]
-    def self.sign_commenter_token(api_key, options, now:)
-      CommenterTokens.sign_at(api_key, options, now: now)
+    # @return [SignedAuthorToken]
+    def self.sign_author_token(api_key, options, now:)
+      AuthorTokens.sign_at(api_key, options, now: now)
     rescue KeyError, TypeError, ArgumentError, JSON::GeneratorError, EncodingError => e
       raise InvalidArgumentError.new(SdkErrorCodes::INVALID_ARGUMENT, e.message), cause: e
     end
@@ -201,7 +201,7 @@ module CalmLens
     #   system time but advances at least 1 ms per reading, so records made in a row have strictly
     #   increasing `createdAt` and order predictably. A clock you pass is used as is.
     # @param create_id [#call] receives the prefix of the kind of object (`asset`, `batch`, `evt`,
-    #   `fldr`, `hl`, `hle`, `lens`, `pol`, `upl`, `rev`, `site`, `dom`, `cthr`, `cmt` or `cmtr`) and returns a new ID. The default is
+    #   `fldr`, `hl`, `hle`, `lens`, `pol`, `upl`, `rev`, `site`, `dom`, `thr`, `post` or `athr`) and returns a new ID. The default is
     #   like the API's: the prefix, `_` and 20 random base62 characters, such as
     #   `asset_e5Gm2Rk8XqT3wLp9VbN4`.
     # @param moderate [#call, nil] decides each asset the mock moderates. It receives a

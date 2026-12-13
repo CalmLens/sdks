@@ -149,13 +149,13 @@ public final class MockServerClient: @unchecked Sendable {
       nonce: nonce)
   }
 
-  /// Signs a commenter token like ``CalmLensServerClient/CommenterTokens/sign(projectId:user:expiresInSeconds:)``,
+  /// Signs an author token like ``CalmLensServerClient/AuthorTokens/sign(user:expiresInSeconds:)``,
   /// with the same checks, at a fixed time (epoch milliseconds), so tests can compare exact tokens.
-  public static func signCommenterToken(
-    apiKey: String, projectId: String, user: CommenterUser, expiresInSeconds: Int = CalmLensServerClient.CommenterTokens.defaultTtlSeconds,
+  public static func signAuthorToken(
+    apiKey: String, projectId: String, user: AuthorTokenUser, expiresInSeconds: Int = CalmLensServerClient.AuthorTokens.defaultTtlSeconds,
     now: Int64
   ) throws -> SignedToken {
-    try CalmLensServerClient.CommenterTokens.sign(apiKey: apiKey, projectId: projectId, user: user, expiresInSeconds: expiresInSeconds, now: now)
+    try CalmLensServerClient.AuthorTokens.sign(apiKey: apiKey, projectId: projectId, user: user, expiresInSeconds: expiresInSeconds, now: now)
   }
 
   /// Signs an asset URL like ``CalmLensServerClient/Cdn/signAssetUrl(_:expiresIn:)``, with the same
@@ -361,10 +361,10 @@ public final class MockServerClient: @unchecked Sendable {
       ],
       "folders": ["list", "retrieve", "create", "update", "delete", "move"],
       "authors": ["list", "retrieve", "update", "delete", "listSignals", "export", "deleteAvatar", "updateProfile", "endSessions"],
-      "projects": ["getPlatformSettings", "updatePlatformSettings", "createPickerToken", "importComments"],
+      "projects": ["getPlatformSettings", "updatePlatformSettings", "createPickerToken", "importDiscussions"],
       "domains": ["list", "create", "retrieve", "update", "delete"],
-      "commentThreads": ["list", "retrieve", "update"],
-      "comments": ["list", "retrieve", "update"],
+      "threads": ["list", "retrieve", "update"],
+      "posts": ["list", "retrieve", "update"],
       "hashLists": ["list", "retrieve", "create", "update", "delete", "listEntries", "addEntry", "removeEntry"],
       "policies": ["list", "retrieve", "retrieveAssigned", "create", "update", "reset", "upgrade", "setAutomaticUpdates", "delete", "assign"],
       "lenses": ["list", "create", "retrieve", "update", "delete"],

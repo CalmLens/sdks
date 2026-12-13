@@ -540,26 +540,26 @@ func invoke(t *testing.T, ctx context.Context, c *ServerClient, operation string
 		return one(c.Domains.Update(ctx, into[UpdateDomainOptions](t, args)))
 	case "domains.delete":
 		return fixtureCall{}, c.Domains.Delete(ctx, into[DomainIDOptions](t, args))
-	case "projects.importComments":
-		return one(c.Projects.ImportComments(ctx, into[ImportCommentsOptions](t, args)))
+	case "projects.importDiscussions":
+		return one(c.Projects.ImportDiscussions(ctx, into[ImportDiscussionsOptions](t, args)))
 	case "projects.createPickerToken":
 		return one(c.Projects.CreatePickerToken(ctx, into[CreatePickerTokenOptions](t, args)))
-	case "commentThreads.list":
-		return one(c.CommentThreads.List(ctx, into[ListCommentThreadsOptions](t, args)))
-	case "commentThreads.iterate":
-		return collect(ctx, c.CommentThreads.ListAll(into[ListCommentThreadsOptions](t, args)))
-	case "commentThreads.retrieve":
-		return one(c.CommentThreads.Retrieve(ctx, into[CommentThreadIDOptions](t, args)))
-	case "commentThreads.update":
-		return one(c.CommentThreads.Update(ctx, into[UpdateCommentThreadOptions](t, args)))
-	case "comments.list":
-		return one(c.Comments.List(ctx, into[ListCommentsOptions](t, args)))
-	case "comments.iterate":
-		return collect(ctx, c.Comments.ListAll(into[ListCommentsOptions](t, args)))
-	case "comments.retrieve":
-		return one(c.Comments.Retrieve(ctx, into[CommentIDOptions](t, args)))
-	case "comments.update":
-		return one(c.Comments.Update(ctx, into[UpdateCommentOptions](t, args)))
+	case "threads.list":
+		return one(c.Threads.List(ctx, into[ListThreadsOptions](t, args)))
+	case "threads.iterate":
+		return collect(ctx, c.Threads.ListAll(into[ListThreadsOptions](t, args)))
+	case "threads.retrieve":
+		return one(c.Threads.Retrieve(ctx, into[ThreadIDOptions](t, args)))
+	case "threads.update":
+		return one(c.Threads.Update(ctx, into[UpdateThreadOptions](t, args)))
+	case "posts.list":
+		return one(c.Posts.List(ctx, into[ListPostsOptions](t, args)))
+	case "posts.iterate":
+		return collect(ctx, c.Posts.ListAll(into[ListPostsOptions](t, args)))
+	case "posts.retrieve":
+		return one(c.Posts.Retrieve(ctx, into[PostIDOptions](t, args)))
+	case "posts.update":
+		return one(c.Posts.Update(ctx, into[UpdatePostOptions](t, args)))
 	case "hashLists.list":
 		return one(c.HashLists.List(ctx, into[ListHashListsOptions](t, args)))
 	case "hashLists.retrieve":

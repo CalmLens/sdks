@@ -20,10 +20,7 @@ module CalmLens
     #   comma-separated, descending when prefixed with `-`; `-lastSeenAt` by default
 
     #   each with its `site` counts; status and strikes stay project-wide
-    # @option options [String] :external_id only the author your uploads name with this `author_id`
-    #   and the readers your site's sign-in gave this user ID, on any site
-    # @option options [String] :email only the readers with this email address in their profile;
-    #   with `external_id`, readers must match both
+    # @option options [String] :email only the authors with this email address in their profile
     # @return [AuthorPage] {Page#auto_paging_each} fetches the rest.
     def list(**options)
       call(options, __method__) do |api, request|

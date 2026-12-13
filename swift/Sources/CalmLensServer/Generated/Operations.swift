@@ -216,16 +216,16 @@ extension CalmLensServerClient.Assets {
 }
 
 extension CalmLensServerClient.Authors {
-  /// Get a page of the project's authors: every `authorId` its uploads have named and every reader who signed in to comment, with their strikes, status and, for readers, their profile.
+  /// Get a page of the project's authors: every `authorId` its uploads have named and every author who signed in to Discussions, with their strikes, status and optional `profile`.
   /// `GET /authors`
   public func list(_ options: AuthorsListOptions = .init(), requestOptions: RequestOptions = .init()) async throws -> AuthorPage {
     try await client.send(
       "authors.list", method: "GET", path: "/projects/\(try client.projectSegment())/authors",
-      options: options, query: ["cursor", "pageSize", "status", "externalId", "email", "sort"], body: false,
+      options: options, query: ["cursor", "pageSize", "status", "email", "sort"], body: false,
       requestOptions: requestOptions)
   }
 
-  /// Get an author by the `authorId` your uploads name, or a reader by the author ID hosted Comments gave them, with their profile.
+  /// Get an author by the `authorId` your uploads or sign-in tokens name, or by the generated `athr_…` ID for email sign-ins, with their profile if any.
   /// `GET /authors/:authorId`
   public func retrieve(_ authorId: String, requestOptions: RequestOptions = .init()) async throws -> Author {
     try await client.send(
@@ -234,7 +234,7 @@ extension CalmLensServerClient.Authors {
       requestOptions: requestOptions)
   }
 
-  /// Watch, suspend, ban or reinstate an author. Their later uploads are handled by the new status; uploads already decided don't change. An author no upload has named yet is created with the status, so you can ban an account before it posts; a reader of hosted Comments must have signed in. Records an `author.status-changed` event.
+  /// Watch, suspend, ban or reinstate an author. Their later uploads and discussion posts are handled by the new status; content already decided doesn't change. An author no upload has named yet is created with the status, so you can ban an account before it posts; an email-code author (`athr_…`) must have signed in. Records an `author.status-changed` event.
   /// `PATCH /authors/:authorId`
   public func update(_ authorId: String, _ options: AuthorsUpdateOptions, requestOptions: RequestOptions = .init()) async throws -> Author {
     try await client.send(
@@ -243,7 +243,7 @@ extension CalmLensServerClient.Authors {
       requestOptions: requestOptions)
   }
 
-  /// Delete an author's record and strikes, such as when the person asks to be forgotten. Their assets stay: list them with the `authorId` filter and delete them with a batch operation. A later upload naming the author starts a new record. For a reader of hosted Comments it erases them: their profile, picture and likes are deleted, their comments become deleted placeholders so replies keep their place, and their sessions end. Records an `author.deleted` event.
+  /// Delete an author's record and strikes, such as when the person asks to be forgotten. Their assets stay: list them with the `authorId` filter and delete them with a batch operation. A later upload naming the author starts a new record. If the author signed in to Discussions, their profile, picture and likes are deleted, their posts become deleted placeholders so replies keep their place, and their sessions end. Records an `author.deleted` event.
   /// `DELETE /authors/:authorId`
   public func delete(_ authorId: String, requestOptions: RequestOptions = .init()) async throws {
     try await client.send(
@@ -261,7 +261,7 @@ extension CalmLensServerClient.Authors {
       requestOptions: requestOptions)
   }
 
-  /// Get everything CalmLens holds about an author: their record and profile, and their comments and likes on hosted Comments, such as for a data access request.
+  /// Get everything CalmLens holds about an author: their record and profile, and their posts and likes on hosted Discussions, such as for a data access request.
   /// `GET /authors/:authorId/export`
   public func export(_ authorId: String, requestOptions: RequestOptions = .init()) async throws -> AuthorExport {
     try await client.send(
@@ -270,7 +270,7 @@ extension CalmLensServerClient.Authors {
       requestOptions: requestOptions)
   }
 
-  /// Remove a reader's profile picture, so readers see their initial. Its upload is deleted, or for a blocked picture only its content is removed, so the strike stays. A picture imported from your sign-in token comes back only when the token brings a new URL. Records an `author.profile-changed` event.
+  /// Remove an author's profile picture, so readers see their initial. Its upload is deleted, or for a blocked picture only its content is removed, so the strike stays. A picture imported from your sign-in token comes back only when the token brings a new URL. Records an `author.profile-changed` event.
   /// `DELETE /authors/:authorId/avatar`
   public func deleteAvatar(_ authorId: String, requestOptions: RequestOptions = .init()) async throws -> Author {
     try await client.send(
@@ -279,7 +279,7 @@ extension CalmLensServerClient.Authors {
       requestOptions: requestOptions)
   }
 
-  /// Change a reader's reply-email setting, which they can also change in the widget or with the unsubscribe link in a reply email. Only readers of hosted Comments have a profile. Records an `author.profile-changed` event when the setting changes.
+  /// Change an author's reply-email setting, which they can also change in the widget or with the unsubscribe link in a reply email. Only authors with a Discussions profile have one. Records an `author.profile-changed` event when the setting changes.
   /// `PATCH /authors/:authorId/profile`
   public func updateProfile(_ authorId: String, _ options: AuthorsUpdateProfileOptions, requestOptions: RequestOptions = .init()) async throws -> Author {
     try await client.send(
@@ -288,91 +288,13 @@ extension CalmLensServerClient.Authors {
       requestOptions: requestOptions)
   }
 
-  /// Sign a reader of hosted Comments out everywhere, such as when they sign out of your project or their account is suspended. Every comments session they hold ends at once; they can sign in again. An author who isn't a reader has no sessions, so nothing changes.
+  /// Sign an author out of hosted Discussions everywhere, such as when they sign out of your project or their account is suspended. Every discussion session they hold ends at once; they can sign in again. An author with no profile has no sessions, so nothing changes.
   /// `DELETE /authors/:authorId/sessions`
   public func endSessions(_ authorId: String, requestOptions: RequestOptions = .init()) async throws {
     try await client.send(
       "authors.endSessions", method: "DELETE", path: "/projects/\(try client.projectSegment())/authors/\(try PathSegment.encode(authorId))/sessions",
       options: NoOptions(), query: [], body: false,
       requestOptions: requestOptions, as: EmptyResponse.self).discard()
-  }
-}
-
-extension CalmLensServerClient.CommentThreads {
-  /// Get a page of a project's comment threads, newest first.
-  /// `GET /comment-threads`
-  public func list(_ options: CommentThreadsListOptions = .init(), requestOptions: RequestOptions = .init()) async throws -> CommentThreadPage {
-    try await client.send(
-      "commentThreads.list", method: "GET", path: "/projects/\(try client.projectSegment())/comment-threads",
-      options: options, query: ["cursor", "pageSize", "status", "namespace", "key"], body: false,
-      requestOptions: requestOptions)
-  }
-
-  /// Every item of `list`, fetching each page as the loop reaches it.
-  public func iterate(_ options: CommentThreadsListOptions = .init(), requestOptions: RequestOptions = .init()) -> CalmLensPages<CommentThread> {
-    CalmLensPages(firstCursor: options.cursor) { cursor in
-      var options = options
-      options.cursor = cursor
-      let page = try await self.list(options, requestOptions: requestOptions)
-      return (page.items, page.nextCursor, page.hasMore)
-    }
-  }
-
-  /// Get a comment thread by ID.
-  /// `GET /comment-threads/:threadId`
-  public func retrieve(_ threadId: String, requestOptions: RequestOptions = .init()) async throws -> CommentThread {
-    try await client.send(
-      "commentThreads.retrieve", method: "GET", path: "/comment-threads/\(try PathSegment.encode(threadId))",
-      options: NoOptions(), query: [], body: false,
-      requestOptions: requestOptions)
-  }
-
-  /// Close or reopen a thread, or change its pre-moderation, title or URL.
-  /// `PATCH /comment-threads/:threadId`
-  public func update(_ threadId: String, _ options: CommentThreadsUpdateOptions = .init(), requestOptions: RequestOptions = .init()) async throws -> CommentThread {
-    try await client.send(
-      "commentThreads.update", method: "PATCH", path: "/comment-threads/\(try PathSegment.encode(threadId))",
-      options: options, query: [], body: true,
-      requestOptions: requestOptions)
-  }
-}
-
-extension CalmLensServerClient.Comments {
-  /// Get a page of a project's comments, newest first, in any status.
-  /// `GET /comments`
-  public func list(_ options: CommentsListOptions = .init(), requestOptions: RequestOptions = .init()) async throws -> CommentPage {
-    try await client.send(
-      "comments.list", method: "GET", path: "/projects/\(try client.projectSegment())/comments",
-      options: options, query: ["cursor", "pageSize", "threadId", "authorId", "status"], body: false,
-      requestOptions: requestOptions)
-  }
-
-  /// Every item of `list`, fetching each page as the loop reaches it.
-  public func iterate(_ options: CommentsListOptions = .init(), requestOptions: RequestOptions = .init()) -> CalmLensPages<CalmLensServer.Comment> {
-    CalmLensPages(firstCursor: options.cursor) { cursor in
-      var options = options
-      options.cursor = cursor
-      let page = try await self.list(options, requestOptions: requestOptions)
-      return (page.items, page.nextCursor, page.hasMore)
-    }
-  }
-
-  /// Get a comment by ID.
-  /// `GET /comments/:commentId`
-  public func retrieve(_ commentId: String, requestOptions: RequestOptions = .init()) async throws -> Comment {
-    try await client.send(
-      "comments.retrieve", method: "GET", path: "/comments/\(try PathSegment.encode(commentId))",
-      options: NoOptions(), query: [], body: false,
-      requestOptions: requestOptions)
-  }
-
-  /// Feature a comment, take it down, or restore one a moderator took down. Taking it down doesn't change its upload's decision or give its author a strike.
-  /// `PATCH /comments/:commentId`
-  public func update(_ commentId: String, _ options: CommentsUpdateOptions = .init(), requestOptions: RequestOptions = .init()) async throws -> Comment {
-    try await client.send(
-      "comments.update", method: "PATCH", path: "/comments/\(try PathSegment.encode(commentId))",
-      options: options, query: [], body: true,
-      requestOptions: requestOptions)
   }
 }
 
@@ -754,6 +676,45 @@ extension CalmLensServerClient.Policies {
   }
 }
 
+extension CalmLensServerClient.Posts {
+  /// Get a page of a project's discussion posts, newest first, in any status.
+  /// `GET /posts`
+  public func list(_ options: PostsListOptions = .init(), requestOptions: RequestOptions = .init()) async throws -> DiscussionPostPage {
+    try await client.send(
+      "posts.list", method: "GET", path: "/projects/\(try client.projectSegment())/posts",
+      options: options, query: ["cursor", "pageSize", "threadId", "authorId", "status"], body: false,
+      requestOptions: requestOptions)
+  }
+
+  /// Every item of `list`, fetching each page as the loop reaches it.
+  public func iterate(_ options: PostsListOptions = .init(), requestOptions: RequestOptions = .init()) -> CalmLensPages<DiscussionPost> {
+    CalmLensPages(firstCursor: options.cursor) { cursor in
+      var options = options
+      options.cursor = cursor
+      let page = try await self.list(options, requestOptions: requestOptions)
+      return (page.items, page.nextCursor, page.hasMore)
+    }
+  }
+
+  /// Get a discussion post by ID.
+  /// `GET /posts/:postId`
+  public func retrieve(_ postId: String, requestOptions: RequestOptions = .init()) async throws -> DiscussionPost {
+    try await client.send(
+      "posts.retrieve", method: "GET", path: "/posts/\(try PathSegment.encode(postId))",
+      options: NoOptions(), query: [], body: false,
+      requestOptions: requestOptions)
+  }
+
+  /// Feature a post, take it down, or restore one a moderator took down. Taking it down doesn't change its upload's decision or give its author a strike.
+  /// `PATCH /posts/:postId`
+  public func update(_ postId: String, _ options: PostsUpdateOptions = .init(), requestOptions: RequestOptions = .init()) async throws -> DiscussionPost {
+    try await client.send(
+      "posts.update", method: "PATCH", path: "/posts/\(try PathSegment.encode(postId))",
+      options: options, query: [], body: true,
+      requestOptions: requestOptions)
+  }
+}
+
 extension CalmLensServerClient.ProjectSettings {
   /// Get the project's settings, with every default filled in, and the revision to send back with a change.
   /// `GET /settings`
@@ -793,7 +754,7 @@ extension CalmLensServerClient.Projects {
       requestOptions: requestOptions)
   }
 
-  /// Change project origins, native access, upload defaults, theme or comment settings.
+  /// Change project origins, native access, upload defaults, theme or discussion settings.
   /// `PATCH /platform-settings`
   public func updatePlatformSettings(_ options: ProjectsUpdatePlatformSettingsOptions = .init(), requestOptions: RequestOptions = .init()) async throws -> ProjectPlatformSettings {
     try await client.send(
@@ -811,11 +772,50 @@ extension CalmLensServerClient.Projects {
       requestOptions: requestOptions)
   }
 
-  /// Import up to 1,000 comments from another comment system, with their threads, replies and authors. Send a large export in batches, parents first; comments imported before are skipped, or updated with `update`.
-  /// `POST /comment-imports`
-  public func importComments(_ options: ProjectsImportCommentsOptions, requestOptions: RequestOptions = .init()) async throws -> CommentImportResult {
+  /// Import up to 1,000 posts from another discussion system, with their threads, replies and authors. Send a large export in batches, parents first; posts imported before are skipped, or updated with `update`.
+  /// `POST /discussion-imports`
+  public func importDiscussions(_ options: ProjectsImportDiscussionsOptions, requestOptions: RequestOptions = .init()) async throws -> DiscussionImportResult {
     try await client.send(
-      "projects.importComments", method: "POST", path: "/projects/\(try client.projectSegment())/comment-imports",
+      "projects.importDiscussions", method: "POST", path: "/projects/\(try client.projectSegment())/discussion-imports",
+      options: options, query: [], body: true,
+      requestOptions: requestOptions)
+  }
+}
+
+extension CalmLensServerClient.Threads {
+  /// Get a page of a project's discussion threads, newest first.
+  /// `GET /threads`
+  public func list(_ options: ThreadsListOptions = .init(), requestOptions: RequestOptions = .init()) async throws -> DiscussionThreadPage {
+    try await client.send(
+      "threads.list", method: "GET", path: "/projects/\(try client.projectSegment())/threads",
+      options: options, query: ["cursor", "pageSize", "status", "namespace", "key"], body: false,
+      requestOptions: requestOptions)
+  }
+
+  /// Every item of `list`, fetching each page as the loop reaches it.
+  public func iterate(_ options: ThreadsListOptions = .init(), requestOptions: RequestOptions = .init()) -> CalmLensPages<DiscussionThread> {
+    CalmLensPages(firstCursor: options.cursor) { cursor in
+      var options = options
+      options.cursor = cursor
+      let page = try await self.list(options, requestOptions: requestOptions)
+      return (page.items, page.nextCursor, page.hasMore)
+    }
+  }
+
+  /// Get a discussion thread by ID.
+  /// `GET /threads/:threadId`
+  public func retrieve(_ threadId: String, requestOptions: RequestOptions = .init()) async throws -> DiscussionThread {
+    try await client.send(
+      "threads.retrieve", method: "GET", path: "/threads/\(try PathSegment.encode(threadId))",
+      options: NoOptions(), query: [], body: false,
+      requestOptions: requestOptions)
+  }
+
+  /// Close or reopen a thread, or change its pre-moderation, title or URL.
+  /// `PATCH /threads/:threadId`
+  public func update(_ threadId: String, _ options: ThreadsUpdateOptions = .init(), requestOptions: RequestOptions = .init()) async throws -> DiscussionThread {
+    try await client.send(
+      "threads.update", method: "PATCH", path: "/threads/\(try PathSegment.encode(threadId))",
       options: options, query: [], body: true,
       requestOptions: requestOptions)
   }

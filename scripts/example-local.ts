@@ -47,8 +47,8 @@ type Action =
   | "lenses:write"
   | "settings:read"
   | "settings:write"
-  | "comments:read"
-  | "comments:write"
+  | "discussions:read"
+  | "discussions:write"
   | "project:manage";
 
 /** The fields this launcher sets on an uploader, as the private API accepts them. */
@@ -303,8 +303,8 @@ export const examples: Record<string, Example> = {
   "news-site-react": {
     name: "Calmnews",
     mock: false,
-    // Configuring project origins, and signing commenter tokens for its signed-in readers.
-    grants: ["settings:read", "settings:write", "comments:write"],
+    // Configuring project origins, and signing author tokens for its signed-in readers.
+    grants: ["settings:read", "settings:write", "discussions:write"],
     run: (credentials, args) => ({
       cwd: `${examplesDirectory}news-site-react`,
       // Vite and the news server on http://localhost:6415.
@@ -355,8 +355,8 @@ export const examples: Record<string, Example> = {
   "wordpress-comments": {
     name: "WordPress comments",
     mock: false,
-    // Configuring project origins, signing commenter tokens and importing WordPress comments.
-    grants: ["settings:read", "settings:write", "comments:read", "comments:write"],
+    // Configuring project origins, signing author tokens and importing WordPress comments.
+    grants: ["settings:read", "settings:write", "discussions:read", "discussions:write"],
     run: (credentials, args) => {
       const cwd = `${examplesDirectory}wordpress-comments`;
       return {

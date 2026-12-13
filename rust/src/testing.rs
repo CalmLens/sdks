@@ -936,17 +936,17 @@ pub fn sign_upload_token(
     crate::client::sign_upload_token(api_key, options, now, nonce)
 }
 
-/// Signs a commenter token exactly as
-/// [`CommenterTokensClient::sign`](crate::CommenterTokensClient::sign) does, with the same
+/// Signs an author token exactly as
+/// [`AuthorTokensClient::sign`](crate::AuthorTokensClient::sign) does, with the same
 /// validation, but at `now` (milliseconds since the Unix epoch), so a test can compare the whole
 /// token.
-pub fn sign_commenter_token(
+pub fn sign_author_token(
     api_key: &str,
     project_id: &str,
-    options: crate::models::SignCommenterToken,
+    options: crate::models::SignAuthorToken,
     now: u64,
-) -> Result<crate::models::SignedCommenterToken> {
-    crate::client::sign_commenter_token(api_key, project_id, options, now)
+) -> Result<crate::models::SignedAuthorToken> {
+    crate::client::sign_author_token(api_key, project_id, options, now)
 }
 
 /// Signs an asset URL exactly as [`CdnClient::sign_asset_url`](crate::CdnClient::sign_asset_url)

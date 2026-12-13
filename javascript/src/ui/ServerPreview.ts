@@ -1,6 +1,6 @@
 // Read-only HTML shared by the framework bindings and the light DOM of custom elements.
 // Only static markup is trusted. Escape every value, including translated labels and URLs.
-import type { WidgetComment } from "./comments/Api";
+import type { WidgetPost } from "./comments/Api";
 import {
   type CommentsMessages,
   formatCommentsMessage,
@@ -14,16 +14,16 @@ import type { SpreadsheetViewerOptions } from "./viewers/ViewerAsset";
 import { resolveViewerMessages } from "./viewers/ViewerMessages";
 import { ViewerUrls } from "./viewers/ViewerUrls";
 
-interface PublicComment extends Pick<WidgetComment, "id" | "body"> {
+interface PublicPost extends Pick<WidgetPost, "id" | "body"> {
   author: { name: string };
   status: string;
-  replies?: readonly PublicComment[];
+  replies?: readonly PublicPost[];
 }
 
-/** A public first page, read without a commenter's session. */
+/** A public first page, read without an author's session. */
 export interface CommentsInitialPage {
-  thread: { commentCount: number; status?: string };
-  comments: readonly PublicComment[];
+  thread: { postCount: number; status?: string };
+  posts: readonly PublicPost[];
 }
 
 export function renderCommentsPreview(
@@ -31,27 +31,27 @@ export function renderCommentsPreview(
   messages?: Partial<CommentsMessages>,
 ) {
   const m = resolveCommentsMessages(messages);
-  const count = page.thread.commentCount;
+  const count = page.thread.postCount;
   const heading =
     count === 1 ? m.commentCountOne : formatCommentsMessage(m.commentCount, { count });
-  const list = (comments: readonly PublicComment[], depth: number): string => {
-    const items = comments
-      .map((comment) => {
+  const list = (posts: readonly PublicPost[], depth: number): string => {
+    const items = posts
+      .map((post) => {
         const visible =
-          comment.body !== null && (comment.status === "published" || comment.status === "limited");
-        const replies = comment.replies?.length ? list(comment.replies, depth + 1) : "";
+          post.body !== null && (post.status === "published" || post.status === "limited");
+        const replies = post.replies?.length ? list(post.replies, depth + 1) : "";
         if (!visible && !replies) return "";
         const author = escapeHtml(
           visible
-            ? comment.author.name
-            : comment.status === "deleted"
+            ? post.author.name
+            : post.status === "deleted"
               ? m.deletedPlaceholder
               : m.removedPlaceholder,
         );
         const body = visible
-          ? `<p class="calmlens-comment__body">${escapeHtml(comment.body!)}</p>`
+          ? `<p class="calmlens-comment__body">${escapeHtml(post.body!)}</p>`
           : "";
-        return `<li><article class="calmlens-comment" aria-label="${author}" data-comment-id="${escapeHtml(comment.id)}" data-status="${escapeHtml(comment.status)}"><header class="calmlens-comment__header"><span class="calmlens-comment__author">${author}</span></header>${body}</article>${replies}</li>`;
+        return `<li><article class="calmlens-comment" aria-label="${author}" data-comment-id="${escapeHtml(post.id)}" data-status="${escapeHtml(post.status)}"><header class="calmlens-comment__header"><span class="calmlens-comment__author">${author}</span></header>${body}</article>${replies}</li>`;
       })
       .join("");
     return items ? `<ol class="calmlens-comments__list" data-depth="${depth}">${items}</ol>` : "";
@@ -60,7 +60,7 @@ export function renderCommentsPreview(
     page.thread.status === "closed"
       ? `<p class="calmlens-comments__notice">${escapeHtml(m.closed)}</p>`
       : `<div class="calmlens-comments__composer" aria-hidden="true"><div class="calmlens-comments__box"><textarea class="calmlens-comments__input" rows="3" placeholder="${escapeHtml(m.composerPlaceholder)}" aria-label="${escapeHtml(m.composerLabel)}" disabled tabindex="-1"></textarea><div class="calmlens-comments__footer"><div class="calmlens-comments__buttons"><span class="calmlens-button" data-variant="primary">${escapeHtml(m.post)}</span></div></div></div></div>`;
-  return `<div class="calmlens-comments__content"><div class="calmlens-comments__header"><h2 class="calmlens-comments__title">${escapeHtml(heading)}</h2></div>${top}${list(page.comments, 0)}</div>`;
+  return `<div class="calmlens-comments__content"><div class="calmlens-comments__header"><h2 class="calmlens-comments__title">${escapeHtml(heading)}</h2></div>${top}${list(page.posts, 0)}</div>`;
 }
 
 const status = (label: string) => `<p role="status">${escapeHtml(label)}</p>`;

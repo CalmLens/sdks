@@ -1304,7 +1304,7 @@
       "exchanges": []
     },
     {
-      "name": "sign in with a commenter token, then list a thread with the session",
+      "name": "sign in with an author token, then list a thread with the session",
       "client": "comments",
       "options": {
         "projectId": "proj_C"
@@ -1313,11 +1313,11 @@
         {
           "call": "signIn",
           "args": {
-            "token": "clct_token"
+            "token": "clat_token"
           },
           "expect": {
             "result": {
-              "commenterId": "cmtr_reader1",
+              "authorId": "user-7",
               "name": "Ada",
               "signedIn": true
             }
@@ -1331,13 +1331,13 @@
           "expect": {
             "result": {
               "threadStatus": "open",
-              "commentIds": [
-                "cmt_1",
-                "cmt_2"
+              "postIds": [
+                "post_1",
+                "post_2"
               ],
               "replyIds": {
-                "cmt_1": [
-                  "cmt_3"
+                "post_1": [
+                  "post_3"
                 ]
               },
               "nextCursor": "cur_2"
@@ -1354,7 +1354,7 @@
           "expect": {
             "result": {
               "threadStatus": "open",
-              "commentIds": [],
+              "postIds": [],
               "replyIds": {},
               "nextCursor": null
             }
@@ -1365,7 +1365,7 @@
         {
           "request": {
             "method": "POST",
-            "path": "/v1/comment-projects/proj_C/sessions/sso",
+            "path": "/v1/discussions/proj_C/sessions/sso",
             "query": [],
             "headers": {
               "authorization": {
@@ -1374,23 +1374,21 @@
               "content-type": "application/json"
             },
             "json": {
-              "token": "clct_token"
+              "token": "clat_token"
             }
           },
           "response": {
             "status": 200,
             "body": {
-              "session": "clcs_session1",
+              "session": "clas_session1",
               "expiresAt": 4102444800000,
-              "commenter": {
-                "id": "cmtr_reader1",
-                "projectId": "proj_C",
-                "externalId": "user-7",
+              "author": {
+                "authorId": "user-7",
                 "name": "Ada",
                 "avatar": null,
                 "email": null,
                 "replyEmails": false,
-                "publishedComments": 4,
+                "publishedPosts": 4,
                 "createdAt": 1765000000000,
                 "lastSeenAt": 1765000000000
               }
@@ -1400,7 +1398,7 @@
         {
           "request": {
             "method": "GET",
-            "path": "/v1/comment-projects/proj_C/comments",
+            "path": "/v1/discussions/proj_C/posts",
             "query": [
               [
                 "thread",
@@ -1408,7 +1406,7 @@
               ]
             ],
             "headers": {
-              "authorization": "Bearer clcs_session1"
+              "authorization": "Bearer clas_session1"
             },
             "empty": true
           },
@@ -1416,9 +1414,9 @@
             "status": 200,
             "body": {
               "thread": {
-                "threadId": "cthr_1",
+                "threadId": "thr_1",
                 "status": "open",
-                "commentCount": 2,
+                "postCount": 2,
                 "settings": {
                   "signIn": {
                     "sso": true,
@@ -1445,13 +1443,13 @@
                   "humanCheck": "off"
                 }
               },
-              "comments": [
+              "posts": [
                 {
-                  "id": "cmt_1",
+                  "id": "post_1",
                   "parentId": null,
                   "depth": 0,
                   "author": {
-                    "id": "cmtr_reader1",
+                    "authorId": "user-7",
                     "name": "Ada",
                     "avatarUrl": null
                   },
@@ -1467,11 +1465,11 @@
                   "editedAt": null,
                   "replies": [
                     {
-                      "id": "cmt_3",
-                      "parentId": "cmt_1",
+                      "id": "post_3",
+                      "parentId": "post_1",
                       "depth": 1,
                       "author": {
-                        "id": "cmtr_reader1",
+                        "authorId": "user-7",
                         "name": "Ada",
                         "avatarUrl": null
                       },
@@ -1489,11 +1487,11 @@
                   ]
                 },
                 {
-                  "id": "cmt_2",
+                  "id": "post_2",
                   "parentId": null,
                   "depth": 0,
                   "author": {
-                    "id": "cmtr_reader1",
+                    "authorId": "user-7",
                     "name": "Ada",
                     "avatarUrl": null
                   },
@@ -1516,7 +1514,7 @@
         {
           "request": {
             "method": "GET",
-            "path": "/v1/comment-projects/proj_C/comments",
+            "path": "/v1/discussions/proj_C/posts",
             "query": [
               [
                 "thread",
@@ -1532,7 +1530,7 @@
               ]
             ],
             "headers": {
-              "authorization": "Bearer clcs_session1"
+              "authorization": "Bearer clas_session1"
             },
             "empty": true
           },
@@ -1540,9 +1538,9 @@
             "status": 200,
             "body": {
               "thread": {
-                "threadId": "cthr_1",
+                "threadId": "thr_1",
                 "status": "open",
-                "commentCount": 2,
+                "postCount": 2,
                 "settings": {
                   "signIn": {
                     "sso": true,
@@ -1569,7 +1567,7 @@
                   "humanCheck": "off"
                 }
               },
-              "comments": [],
+              "posts": [],
               "nextCursor": null
             }
           }
@@ -1592,7 +1590,7 @@
           "expect": {
             "result": {
               "threadStatus": "closed",
-              "commentIds": [],
+              "postIds": [],
               "replyIds": {},
               "nextCursor": null
             }
@@ -1603,7 +1601,7 @@
         {
           "request": {
             "method": "GET",
-            "path": "/v1/comment-projects/proj_C/comments",
+            "path": "/v1/discussions/proj_C/posts",
             "query": [
               [
                 "thread",
@@ -1625,9 +1623,9 @@
             "status": 200,
             "body": {
               "thread": {
-                "threadId": "cthr_1",
+                "threadId": "thr_1",
                 "status": "closed",
-                "commentCount": 2,
+                "postCount": 2,
                 "settings": {
                   "signIn": {
                     "sso": true,
@@ -1654,7 +1652,7 @@
                   "humanCheck": "off"
                 }
               },
-              "comments": [],
+              "posts": [],
               "nextCursor": null
             }
           }
@@ -1667,13 +1665,13 @@
       "options": {
         "projectId": "proj_C",
         "namespace": "news",
-        "session": "clcs_session1",
+        "session": "clas_session1",
         "humanCheckToken": "turnstile-post"
       },
       "humanChecks": [
         {
           "mode": "always",
-          "action": "comment-post"
+          "action": "discussion-post"
         }
       ],
       "steps": [
@@ -1685,7 +1683,7 @@
           },
           "expect": {
             "result": {
-              "id": "cmt_9",
+              "id": "post_9",
               "status": "published"
             }
           }
@@ -1694,12 +1692,12 @@
           "call": "post",
           "args": {
             "thread": "article-1",
-            "parentId": "cmt_9",
+            "parentId": "post_9",
             "body": "Thanks!"
           },
           "expect": {
             "result": {
-              "id": "cmt_10",
+              "id": "post_10",
               "status": "pending"
             }
           }
@@ -1709,9 +1707,9 @@
         {
           "request": {
             "method": "POST",
-            "path": "/v1/comment-projects/proj_C/comments",
+            "path": "/v1/discussions/proj_C/posts",
             "headers": {
-              "authorization": "Bearer clcs_session1",
+              "authorization": "Bearer clas_session1",
               "x-calmlens-human-pass": {
                 "$absent": true
               },
@@ -1732,7 +1730,7 @@
               "message": "human-check/required",
               "details": {
                 "mode": "always",
-                "action": "comment-post"
+                "action": "discussion-post"
               },
               "requestId": "req-refused",
               "traceId": "trace-refused"
@@ -1742,9 +1740,9 @@
         {
           "request": {
             "method": "POST",
-            "path": "/v1/comment-projects/proj_C/human-check",
+            "path": "/v1/discussions/proj_C/human-check",
             "headers": {
-              "authorization": "Bearer clcs_session1",
+              "authorization": "Bearer clas_session1",
               "x-turnstile-token": "turnstile-post"
             },
             "empty": true
@@ -1752,7 +1750,7 @@
           "response": {
             "status": 200,
             "body": {
-              "pass": "hp_comment",
+              "pass": "hp_post",
               "expiresAt": 4102444800000
             }
           }
@@ -1760,10 +1758,10 @@
         {
           "request": {
             "method": "POST",
-            "path": "/v1/comment-projects/proj_C/comments",
+            "path": "/v1/discussions/proj_C/posts",
             "headers": {
-              "authorization": "Bearer clcs_session1",
-              "x-calmlens-human-pass": "hp_comment"
+              "authorization": "Bearer clas_session1",
+              "x-calmlens-human-pass": "hp_post"
             },
             "json": {
               "thread": {
@@ -1776,11 +1774,11 @@
           "response": {
             "status": 201,
             "body": {
-              "id": "cmt_9",
+              "id": "post_9",
               "parentId": null,
               "depth": 0,
               "author": {
-                "id": "cmtr_reader1",
+                "authorId": "user-7",
                 "name": "Ada",
                 "avatarUrl": null
               },
@@ -1800,28 +1798,28 @@
         {
           "request": {
             "method": "POST",
-            "path": "/v1/comment-projects/proj_C/comments",
+            "path": "/v1/discussions/proj_C/posts",
             "headers": {
-              "authorization": "Bearer clcs_session1",
-              "x-calmlens-human-pass": "hp_comment"
+              "authorization": "Bearer clas_session1",
+              "x-calmlens-human-pass": "hp_post"
             },
             "json": {
               "thread": {
                 "key": "article-1",
                 "namespace": "news"
               },
-              "parentId": "cmt_9",
+              "parentId": "post_9",
               "body": "Thanks!"
             }
           },
           "response": {
             "status": 201,
             "body": {
-              "id": "cmt_10",
-              "parentId": "cmt_9",
+              "id": "post_10",
+              "parentId": "post_9",
               "depth": 1,
               "author": {
-                "id": "cmtr_reader1",
+                "authorId": "user-7",
                 "name": "Ada",
                 "avatarUrl": null
               },
@@ -1845,7 +1843,7 @@
       "client": "comments",
       "options": {
         "projectId": "proj_C",
-        "session": "clcs_session1"
+        "session": "clas_session1"
       },
       "steps": [
         {
@@ -1856,7 +1854,7 @@
           },
           "expect": {
             "error": {
-              "code": "comment-thread/closed",
+              "code": "thread/closed",
               "status": 409
             }
           }
@@ -1866,7 +1864,7 @@
         {
           "request": {
             "method": "POST",
-            "path": "/v1/comment-projects/proj_C/comments",
+            "path": "/v1/discussions/proj_C/posts",
             "json": {
               "thread": {
                 "key": "article-2"
@@ -1877,8 +1875,8 @@
           "response": {
             "status": 409,
             "body": {
-              "code": "comment-thread/closed",
-              "message": "comment-thread/closed",
+              "code": "thread/closed",
+              "message": "thread/closed",
               "requestId": "req-refused",
               "traceId": "trace-refused"
             }
@@ -1887,17 +1885,17 @@
       ]
     },
     {
-      "name": "likes, edits, reports and deletes the reader's comments",
+      "name": "likes, edits, reports and deletes the reader's posts",
       "client": "comments",
       "options": {
         "projectId": "proj_C",
-        "session": "clcs_session1"
+        "session": "clas_session1"
       },
       "steps": [
         {
           "call": "setLiked",
           "args": {
-            "commentId": "cmt_2",
+            "commentId": "post_2",
             "liked": true
           },
           "expect": {
@@ -1909,7 +1907,7 @@
         {
           "call": "setLiked",
           "args": {
-            "commentId": "cmt_2",
+            "commentId": "post_2",
             "liked": false
           },
           "expect": {
@@ -1921,12 +1919,12 @@
         {
           "call": "edit",
           "args": {
-            "commentId": "cmt_1",
+            "commentId": "post_1",
             "body": "Edited"
           },
           "expect": {
             "result": {
-              "id": "cmt_1",
+              "id": "post_1",
               "status": "published"
             }
           }
@@ -1934,7 +1932,7 @@
         {
           "call": "report",
           "args": {
-            "commentId": "cmt_2",
+            "commentId": "post_2",
             "reason": "Spam"
           },
           "expect": {
@@ -1944,7 +1942,7 @@
         {
           "call": "delete",
           "args": {
-            "commentId": "cmt_1"
+            "commentId": "post_1"
           },
           "expect": {
             "result": null
@@ -1955,9 +1953,9 @@
         {
           "request": {
             "method": "PUT",
-            "path": "/v1/comment-projects/proj_C/comments/cmt_2/like",
+            "path": "/v1/discussions/proj_C/posts/post_2/like",
             "headers": {
-              "authorization": "Bearer clcs_session1"
+              "authorization": "Bearer clas_session1"
             },
             "empty": true
           },
@@ -1972,9 +1970,9 @@
         {
           "request": {
             "method": "DELETE",
-            "path": "/v1/comment-projects/proj_C/comments/cmt_2/like",
+            "path": "/v1/discussions/proj_C/posts/post_2/like",
             "headers": {
-              "authorization": "Bearer clcs_session1"
+              "authorization": "Bearer clas_session1"
             },
             "empty": true
           },
@@ -1989,9 +1987,9 @@
         {
           "request": {
             "method": "PATCH",
-            "path": "/v1/comment-projects/proj_C/comments/cmt_1",
+            "path": "/v1/discussions/proj_C/posts/post_1",
             "headers": {
-              "authorization": "Bearer clcs_session1"
+              "authorization": "Bearer clas_session1"
             },
             "json": {
               "body": "Edited"
@@ -2000,11 +1998,11 @@
           "response": {
             "status": 200,
             "body": {
-              "id": "cmt_1",
+              "id": "post_1",
               "parentId": null,
               "depth": 0,
               "author": {
-                "id": "cmtr_reader1",
+                "authorId": "user-7",
                 "name": "Ada",
                 "avatarUrl": null
               },
@@ -2024,9 +2022,9 @@
         {
           "request": {
             "method": "POST",
-            "path": "/v1/comment-projects/proj_C/comments/cmt_2/reports",
+            "path": "/v1/discussions/proj_C/posts/post_2/reports",
             "headers": {
-              "authorization": "Bearer clcs_session1"
+              "authorization": "Bearer clas_session1"
             },
             "json": {
               "reason": "Spam"
@@ -2040,9 +2038,9 @@
         {
           "request": {
             "method": "DELETE",
-            "path": "/v1/comment-projects/proj_C/comments/cmt_1",
+            "path": "/v1/discussions/proj_C/posts/post_1",
             "headers": {
-              "authorization": "Bearer clcs_session1"
+              "authorization": "Bearer clas_session1"
             },
             "empty": true
           },
@@ -2178,7 +2176,7 @@
         {
           "request": {
             "method": "GET",
-            "path": "/v1/comment-projects/proj_C/comment-counts",
+            "path": "/v1/discussions/proj_C/post-counts",
             "query": [
               [
                 "thread",
@@ -2400,7 +2398,7 @@
         {
           "request": {
             "method": "GET",
-            "path": "/v1/comment-projects/proj_C/comment-counts",
+            "path": "/v1/discussions/proj_C/post-counts",
             "query": [
               [
                 "thread",
@@ -2421,18 +2419,18 @@
       ]
     },
     {
-      "name": "me reads the reader and deleteMe erases them and signs out",
+      "name": "me reads the author and deleteMe erases them and signs out",
       "client": "comments",
       "options": {
         "projectId": "proj_C",
-        "session": "clcs_session1"
+        "session": "clas_session1"
       },
       "steps": [
         {
           "call": "me",
           "expect": {
             "result": {
-              "commenterId": "cmtr_reader1",
+              "authorId": "user-7",
               "name": "Ada",
               "signedIn": true
             }
@@ -2451,23 +2449,21 @@
         {
           "request": {
             "method": "GET",
-            "path": "/v1/comment-projects/proj_C/me",
+            "path": "/v1/discussions/proj_C/me",
             "headers": {
-              "authorization": "Bearer clcs_session1"
+              "authorization": "Bearer clas_session1"
             },
             "empty": true
           },
           "response": {
             "status": 200,
             "body": {
-              "id": "cmtr_reader1",
-              "projectId": "proj_C",
-              "externalId": "user-7",
+              "authorId": "user-7",
               "name": "Ada",
               "avatar": null,
               "email": null,
               "replyEmails": false,
-              "publishedComments": 4,
+              "publishedPosts": 4,
               "createdAt": 1765000000000,
               "lastSeenAt": 1765000000000
             }
@@ -2476,9 +2472,9 @@
         {
           "request": {
             "method": "DELETE",
-            "path": "/v1/comment-projects/proj_C/me",
+            "path": "/v1/discussions/proj_C/me",
             "headers": {
-              "authorization": "Bearer clcs_session1"
+              "authorization": "Bearer clas_session1"
             },
             "empty": true
           },
@@ -2490,11 +2486,11 @@
       ]
     },
     {
-      "name": "signOut ends the reader's sessions on the server and forgets this one",
+      "name": "signOut ends the author's sessions on the server and forgets this one",
       "client": "comments",
       "options": {
         "projectId": "proj_C",
-        "session": "clcs_session1"
+        "session": "clas_session1"
       },
       "steps": [
         {
@@ -2510,9 +2506,9 @@
         {
           "request": {
             "method": "DELETE",
-            "path": "/v1/comment-projects/proj_C/sessions/current",
+            "path": "/v1/discussions/proj_C/sessions/current",
             "headers": {
-              "authorization": "Bearer clcs_session1"
+              "authorization": "Bearer clas_session1"
             },
             "empty": true
           },

@@ -1,0 +1,315 @@
+{
+  "prefix": "clat_",
+  "signingContext": "calmlens-author-token:v1:",
+  "defaultExpiresInSeconds": 600,
+  "maxExpiresInSeconds": 3600,
+  "signing": [
+    {
+      "name": "default lifetime",
+      "apiKey": "clsk_use_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHabcdef",
+      "options": {
+        "projectId": "proj_00000000000000000001",
+        "user": {
+          "id": "user-42",
+          "name": "Priya"
+        }
+      },
+      "now": 1700000000000,
+      "expected": {
+        "token": "clat_eyJ2IjoxLCJwIjoicHJval8wMDAwMDAwMDAwMDAwMDAwMDAwMSIsImsiOiJjbHNrX3VzZV9hYmNkIiwiZSI6MTcwMDAwMDYwMDAwMCwidSI6InVzZXItNDIiLCJuIjoiUHJpeWEifQ.d6e9edbc1635b708455dd80d0b3a26e6c5afef0fc73ce7aaf8ded01b694b9d94",
+        "expiresAt": 1700000600000,
+        "claims": {
+          "v": 1,
+          "p": "proj_00000000000000000001",
+          "k": "clsk_use_abcd",
+          "e": 1700000600000,
+          "u": "user-42",
+          "n": "Priya"
+        },
+        "body": "eyJ2IjoxLCJwIjoicHJval8wMDAwMDAwMDAwMDAwMDAwMDAwMSIsImsiOiJjbHNrX3VzZV9hYmNkIiwiZSI6MTcwMDAwMDYwMDAwMCwidSI6InVzZXItNDIiLCJuIjoiUHJpeWEifQ",
+        "bodyJson": "{\"v\":1,\"p\":\"proj_00000000000000000001\",\"k\":\"clsk_use_abcd\",\"e\":1700000600000,\"u\":\"user-42\",\"n\":\"Priya\"}",
+        "signingSecret": "0f0cf99015b87fb626aac8b5174a54ffa8b571f61419a1e692d59022105218d1",
+        "signature": "d6e9edbc1635b708455dd80d0b3a26e6c5afef0fc73ce7aaf8ded01b694b9d94"
+      }
+    },
+    {
+      "name": "avatar, email and a two-minute lifetime",
+      "apiKey": "clsk_use_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHabcdef",
+      "options": {
+        "projectId": "proj_00000000000000000001",
+        "user": {
+          "id": "user-42",
+          "name": "Priya",
+          "avatarUrl": "https://dailybugle.example/avatars/42.png",
+          "email": "priya@example.com"
+        },
+        "expiresInSeconds": 120
+      },
+      "now": 1700000000000,
+      "expected": {
+        "token": "clat_eyJ2IjoxLCJwIjoicHJval8wMDAwMDAwMDAwMDAwMDAwMDAwMSIsImsiOiJjbHNrX3VzZV9hYmNkIiwiZSI6MTcwMDAwMDEyMDAwMCwidSI6InVzZXItNDIiLCJuIjoiUHJpeWEiLCJhIjoiaHR0cHM6Ly9kYWlseWJ1Z2xlLmV4YW1wbGUvYXZhdGFycy80Mi5wbmciLCJtIjoicHJpeWFAZXhhbXBsZS5jb20ifQ.7da8df7dd5d4dc61622f883cbc7a7321845989a48f77f6f7df75ec9ec47eee80",
+        "expiresAt": 1700000120000,
+        "claims": {
+          "v": 1,
+          "p": "proj_00000000000000000001",
+          "k": "clsk_use_abcd",
+          "e": 1700000120000,
+          "u": "user-42",
+          "n": "Priya",
+          "a": "https://dailybugle.example/avatars/42.png",
+          "m": "priya@example.com"
+        },
+        "body": "eyJ2IjoxLCJwIjoicHJval8wMDAwMDAwMDAwMDAwMDAwMDAwMSIsImsiOiJjbHNrX3VzZV9hYmNkIiwiZSI6MTcwMDAwMDEyMDAwMCwidSI6InVzZXItNDIiLCJuIjoiUHJpeWEiLCJhIjoiaHR0cHM6Ly9kYWlseWJ1Z2xlLmV4YW1wbGUvYXZhdGFycy80Mi5wbmciLCJtIjoicHJpeWFAZXhhbXBsZS5jb20ifQ",
+        "bodyJson": "{\"v\":1,\"p\":\"proj_00000000000000000001\",\"k\":\"clsk_use_abcd\",\"e\":1700000120000,\"u\":\"user-42\",\"n\":\"Priya\",\"a\":\"https://dailybugle.example/avatars/42.png\",\"m\":\"priya@example.com\"}",
+        "signingSecret": "0f0cf99015b87fb626aac8b5174a54ffa8b571f61419a1e692d59022105218d1",
+        "signature": "7da8df7dd5d4dc61622f883cbc7a7321845989a48f77f6f7df75ec9ec47eee80"
+      }
+    },
+    {
+      "name": "empty avatar and email are left out",
+      "apiKey": "clsk_use_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHabcdef",
+      "options": {
+        "projectId": "proj_00000000000000000001",
+        "user": {
+          "id": "user-42",
+          "name": "Priya",
+          "avatarUrl": "",
+          "email": ""
+        }
+      },
+      "now": 1700000000000,
+      "expected": {
+        "token": "clat_eyJ2IjoxLCJwIjoicHJval8wMDAwMDAwMDAwMDAwMDAwMDAwMSIsImsiOiJjbHNrX3VzZV9hYmNkIiwiZSI6MTcwMDAwMDYwMDAwMCwidSI6InVzZXItNDIiLCJuIjoiUHJpeWEifQ.d6e9edbc1635b708455dd80d0b3a26e6c5afef0fc73ce7aaf8ded01b694b9d94",
+        "expiresAt": 1700000600000,
+        "claims": {
+          "v": 1,
+          "p": "proj_00000000000000000001",
+          "k": "clsk_use_abcd",
+          "e": 1700000600000,
+          "u": "user-42",
+          "n": "Priya"
+        },
+        "body": "eyJ2IjoxLCJwIjoicHJval8wMDAwMDAwMDAwMDAwMDAwMDAwMSIsImsiOiJjbHNrX3VzZV9hYmNkIiwiZSI6MTcwMDAwMDYwMDAwMCwidSI6InVzZXItNDIiLCJuIjoiUHJpeWEifQ",
+        "bodyJson": "{\"v\":1,\"p\":\"proj_00000000000000000001\",\"k\":\"clsk_use_abcd\",\"e\":1700000600000,\"u\":\"user-42\",\"n\":\"Priya\"}",
+        "signingSecret": "0f0cf99015b87fb626aac8b5174a54ffa8b571f61419a1e692d59022105218d1",
+        "signature": "d6e9edbc1635b708455dd80d0b3a26e6c5afef0fc73ce7aaf8ded01b694b9d94"
+      }
+    },
+    {
+      "name": "names and IDs that JSON encoders escape differently",
+      "apiKey": "clsk_use_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHabcdef",
+      "options": {
+        "projectId": "proj_00000000000000000001",
+        "user": {
+          "id": "usér/42 <a&b> \"q\" \\",
+          "name": "Zoë 🌍  "
+        }
+      },
+      "now": 1700000000000,
+      "expected": {
+        "token": "clat_eyJ2IjoxLCJwIjoicHJval8wMDAwMDAwMDAwMDAwMDAwMDAwMSIsImsiOiJjbHNrX3VzZV9hYmNkIiwiZSI6MTcwMDAwMDYwMDAwMCwidSI6InVzw6lyLzQyIDxhJmI-IFwicVwiIFxcIiwibiI6Ilpvw6sg8J-MjSDigKgifQ.842a48f2424da67cb26ab201ffe9b43e813f47b558a1767b820076b7233dd5d2",
+        "expiresAt": 1700000600000,
+        "claims": {
+          "v": 1,
+          "p": "proj_00000000000000000001",
+          "k": "clsk_use_abcd",
+          "e": 1700000600000,
+          "u": "usér/42 <a&b> \"q\" \\",
+          "n": "Zoë 🌍  "
+        },
+        "body": "eyJ2IjoxLCJwIjoicHJval8wMDAwMDAwMDAwMDAwMDAwMDAwMSIsImsiOiJjbHNrX3VzZV9hYmNkIiwiZSI6MTcwMDAwMDYwMDAwMCwidSI6InVzw6lyLzQyIDxhJmI-IFwicVwiIFxcIiwibiI6Ilpvw6sg8J-MjSDigKgifQ",
+        "bodyJson": "{\"v\":1,\"p\":\"proj_00000000000000000001\",\"k\":\"clsk_use_abcd\",\"e\":1700000600000,\"u\":\"usér/42 <a&b> \\\"q\\\" \\\\\",\"n\":\"Zoë 🌍  \"}",
+        "signingSecret": "0f0cf99015b87fb626aac8b5174a54ffa8b571f61419a1e692d59022105218d1",
+        "signature": "842a48f2424da67cb26ab201ffe9b43e813f47b558a1767b820076b7233dd5d2"
+      }
+    },
+    {
+      "name": "empty display name",
+      "apiKey": "clsk_use_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHabcdef",
+      "options": {
+        "projectId": "proj_00000000000000000001",
+        "user": {
+          "id": "user-42",
+          "name": ""
+        }
+      },
+      "now": 1700000000000,
+      "expected": {
+        "token": "clat_eyJ2IjoxLCJwIjoicHJval8wMDAwMDAwMDAwMDAwMDAwMDAwMSIsImsiOiJjbHNrX3VzZV9hYmNkIiwiZSI6MTcwMDAwMDYwMDAwMCwidSI6InVzZXItNDIiLCJuIjoiIn0.c3ae714661529bcb76f672c29efe25159a5d75ed63a1d0820f964874e20adaaf",
+        "expiresAt": 1700000600000,
+        "claims": {
+          "v": 1,
+          "p": "proj_00000000000000000001",
+          "k": "clsk_use_abcd",
+          "e": 1700000600000,
+          "u": "user-42",
+          "n": ""
+        },
+        "body": "eyJ2IjoxLCJwIjoicHJval8wMDAwMDAwMDAwMDAwMDAwMDAwMSIsImsiOiJjbHNrX3VzZV9hYmNkIiwiZSI6MTcwMDAwMDYwMDAwMCwidSI6InVzZXItNDIiLCJuIjoiIn0",
+        "bodyJson": "{\"v\":1,\"p\":\"proj_00000000000000000001\",\"k\":\"clsk_use_abcd\",\"e\":1700000600000,\"u\":\"user-42\",\"n\":\"\"}",
+        "signingSecret": "0f0cf99015b87fb626aac8b5174a54ffa8b571f61419a1e692d59022105218d1",
+        "signature": "c3ae714661529bcb76f672c29efe25159a5d75ed63a1d0820f964874e20adaaf"
+      }
+    },
+    {
+      "name": "key without the clsk_ prefix names its first 8 characters",
+      "apiKey": "legacy-key-0123456789abcdef",
+      "options": {
+        "projectId": "proj_00000000000000000001",
+        "user": {
+          "id": "user-42",
+          "name": "Priya"
+        }
+      },
+      "now": 1700000000000,
+      "expected": {
+        "token": "clat_eyJ2IjoxLCJwIjoicHJval8wMDAwMDAwMDAwMDAwMDAwMDAwMSIsImsiOiJsZWdhY3ktayIsImUiOjE3MDAwMDA2MDAwMDAsInUiOiJ1c2VyLTQyIiwibiI6IlByaXlhIn0.970d15e58c63b1c18ae829b16017da472db228493aa22b9da2c176387d4ccea6",
+        "expiresAt": 1700000600000,
+        "claims": {
+          "v": 1,
+          "p": "proj_00000000000000000001",
+          "k": "legacy-k",
+          "e": 1700000600000,
+          "u": "user-42",
+          "n": "Priya"
+        },
+        "body": "eyJ2IjoxLCJwIjoicHJval8wMDAwMDAwMDAwMDAwMDAwMDAwMSIsImsiOiJsZWdhY3ktayIsImUiOjE3MDAwMDA2MDAwMDAsInUiOiJ1c2VyLTQyIiwibiI6IlByaXlhIn0",
+        "bodyJson": "{\"v\":1,\"p\":\"proj_00000000000000000001\",\"k\":\"legacy-k\",\"e\":1700000600000,\"u\":\"user-42\",\"n\":\"Priya\"}",
+        "signingSecret": "c85379d1e2254c96d3c2810c77c1db914b8b7e1efa4837e4d0c3eb746ddc907a",
+        "signature": "970d15e58c63b1c18ae829b16017da472db228493aa22b9da2c176387d4ccea6"
+      }
+    },
+    {
+      "name": "longest lifetime",
+      "apiKey": "clsk_use_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHabcdef",
+      "options": {
+        "projectId": "proj_00000000000000000001",
+        "user": {
+          "id": "user-42",
+          "name": "Priya"
+        },
+        "expiresInSeconds": 3600
+      },
+      "now": 1700000000000,
+      "expected": {
+        "token": "clat_eyJ2IjoxLCJwIjoicHJval8wMDAwMDAwMDAwMDAwMDAwMDAwMSIsImsiOiJjbHNrX3VzZV9hYmNkIiwiZSI6MTcwMDAwMzYwMDAwMCwidSI6InVzZXItNDIiLCJuIjoiUHJpeWEifQ.d472625105f0202c2064db63635d3ac683a8bcda2a59e4009d04d175e79c61b8",
+        "expiresAt": 1700003600000,
+        "claims": {
+          "v": 1,
+          "p": "proj_00000000000000000001",
+          "k": "clsk_use_abcd",
+          "e": 1700003600000,
+          "u": "user-42",
+          "n": "Priya"
+        },
+        "body": "eyJ2IjoxLCJwIjoicHJval8wMDAwMDAwMDAwMDAwMDAwMDAwMSIsImsiOiJjbHNrX3VzZV9hYmNkIiwiZSI6MTcwMDAwMzYwMDAwMCwidSI6InVzZXItNDIiLCJuIjoiUHJpeWEifQ",
+        "bodyJson": "{\"v\":1,\"p\":\"proj_00000000000000000001\",\"k\":\"clsk_use_abcd\",\"e\":1700003600000,\"u\":\"user-42\",\"n\":\"Priya\"}",
+        "signingSecret": "0f0cf99015b87fb626aac8b5174a54ffa8b571f61419a1e692d59022105218d1",
+        "signature": "d472625105f0202c2064db63635d3ac683a8bcda2a59e4009d04d175e79c61b8"
+      }
+    }
+  ],
+  "rejections": [
+    {
+      "name": "lifetime of 0 seconds",
+      "apiKey": "clsk_use_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHabcdef",
+      "options": {
+        "projectId": "proj_00000000000000000001",
+        "user": {
+          "id": "u",
+          "name": "P"
+        },
+        "expiresInSeconds": 0
+      },
+      "error": "sdk/invalid-argument"
+    },
+    {
+      "name": "negative lifetime",
+      "apiKey": "clsk_use_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHabcdef",
+      "options": {
+        "projectId": "proj_00000000000000000001",
+        "user": {
+          "id": "u",
+          "name": "P"
+        },
+        "expiresInSeconds": -1
+      },
+      "error": "sdk/invalid-argument"
+    },
+    {
+      "name": "fractional lifetime",
+      "apiKey": "clsk_use_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHabcdef",
+      "options": {
+        "projectId": "proj_00000000000000000001",
+        "user": {
+          "id": "u",
+          "name": "P"
+        },
+        "expiresInSeconds": 1.5
+      },
+      "error": "sdk/invalid-argument"
+    },
+    {
+      "name": "lifetime over an hour",
+      "apiKey": "clsk_use_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHabcdef",
+      "options": {
+        "projectId": "proj_00000000000000000001",
+        "user": {
+          "id": "u",
+          "name": "P"
+        },
+        "expiresInSeconds": 3601
+      },
+      "error": "sdk/invalid-argument"
+    },
+    {
+      "name": "email that isn't an email address",
+      "apiKey": "clsk_use_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHabcdef",
+      "options": {
+        "projectId": "proj_00000000000000000001",
+        "user": {
+          "id": "u",
+          "name": "P",
+          "email": "priya at example.com"
+        }
+      },
+      "error": "sdk/invalid-argument"
+    },
+    {
+      "name": "empty user ID",
+      "apiKey": "clsk_use_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHabcdef",
+      "options": {
+        "projectId": "proj_00000000000000000001",
+        "user": {
+          "id": "",
+          "name": "P"
+        }
+      },
+      "error": "sdk/invalid-argument"
+    },
+    {
+      "name": "user ID over 256 characters",
+      "apiKey": "clsk_use_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHabcdef",
+      "options": {
+        "projectId": "proj_00000000000000000001",
+        "user": {
+          "id": "uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu",
+          "name": "P"
+        }
+      },
+      "error": "sdk/invalid-argument"
+    },
+    {
+      "name": "user ID over 256 UTF-16 code units",
+      "apiKey": "clsk_use_abcdefghijklmnopqrstuvwxyz0123456789ABCDEFGHabcdef",
+      "options": {
+        "projectId": "proj_00000000000000000001",
+        "user": {
+          "id": "🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍🌍",
+          "name": "P"
+        }
+      },
+      "error": "sdk/invalid-argument"
+    }
+  ]
+}
