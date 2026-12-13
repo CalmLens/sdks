@@ -33,7 +33,7 @@ type UploaderUpload struct {
 	ExternalID *string
 	// AuthorID is who wrote the content. A token signed with an AuthorID sets it instead.
 	AuthorID *string
-	// ParentID is the open bundle the upload joins as a part. Only a token signed with a ParentID
+	// ParentID is the open bundle the upload joins as a sub-asset. Only a token signed with a ParentID
 	// names one: any other ParentID fails with uploader/field-not-allowed, as a browser's does.
 	ParentID *string
 	// Queue returns as soon as the upload is stored, with its decision pending, as an upload sent
@@ -94,7 +94,7 @@ func (m *MockServerClient) ReceiveUploaderUpload(ctx context.Context, upload Upl
 			return nil, mockError(calmlens.CodeUploadTokenUsed)
 		}
 	}
-	// Like the API, browsers add parts only to the bundle their server signs into their token.
+	// Like the API, browsers add sub-assets only to the bundle their server signs into their token.
 	if upload.ParentID != nil && *upload.ParentID != "" && (parentID == nil || *upload.ParentID != *parentID) {
 		failure := mockError(calmlens.CodeUploaderFieldNotAllowed).(*calmlens.Error)
 		failure.Details = calmlens.JSON{"field": "parentId"}

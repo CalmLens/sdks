@@ -290,7 +290,7 @@ module CalmLens
                  | (name: String, url: String, ?visibility: asset_visibility?, ?metadata: Array[metadata_item_input]?, ?tags: Array[String]?, ?author_id: String, ?context: moderation_context_input, ?external_id: String?, ?overwrite: bool?, ?parent_id: String?, ?external_url: String?, ?folder_id: String?, ?uploader_id: String, ?processing_options: processing_options_input?, ?request_options: request_options) -> Asset
     def upload_part: (String asset_id, part: upload_part, ?wait: bool, ?request_options: request_options) -> Asset
     def complete_bundle: (String asset_id, ?request_options: request_options) -> Asset
-    def create_bundle: (name: String, parts: Array[bundle_part], ?visibility: asset_visibility?, ?metadata: Array[metadata_item_input]?, ?tags: Array[String]?, ?author_id: String, ?context: moderation_context_input, ?external_id: String?, ?external_url: String?, ?folder_id: String?, ?uploader_id: String, ?processing_options: processing_options_input?, ?request_options: request_options) -> Asset
+    def create_bundle: (name: String, sub_assets: Array[bundle_sub_asset], ?visibility: asset_visibility?, ?metadata: Array[metadata_item_input]?, ?tags: Array[String]?, ?author_id: String, ?context: moderation_context_input, ?external_id: String?, ?external_url: String?, ?folder_id: String?, ?uploader_id: String, ?processing_options: processing_options_input?, ?request_options: request_options) -> Asset
     # Waits between decision checks; a mock client's waits take no real time.
     private def sleep: (Numeric seconds) -> void
   end

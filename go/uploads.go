@@ -341,13 +341,13 @@ func (s *AssetsService) submitOnce(ctx context.Context, options SubmitAssetOptio
 }
 
 // submitBundle creates an open bundle (options.Type AssetTypeBundle): a JSON request with the
-// bundle's fields and no content, whose parts are uploaded next with its ID as their ParentID.
+// bundle's fields and no content, whose sub-assets are uploaded next with its ID as their ParentID.
 func (s *AssetsService) submitBundle(ctx context.Context, options SubmitAssetOptions, wait bool) (*Asset, error) {
 	if options.Type != AssetTypeBundle {
 		return nil, invalid(CodeSDKInvalidArgument, `Type can only be "bundle", which creates an open bundle; leave it empty for any other upload`)
 	}
 	if options.Content != nil || options.Part != nil || options.URL != "" {
-		return nil, invalid(CodeSDKInvalidArgument, "A bundle has no content of its own: upload its parts with its ID as their ParentID")
+		return nil, invalid(CodeSDKInvalidArgument, "A bundle has no content of its own: upload its sub-assets with its ID as their ParentID")
 	}
 	if options.TotalSizeInBytes != nil {
 		return nil, invalid(CodeSDKInvalidArgument, "TotalSizeInBytes is only used with Part")

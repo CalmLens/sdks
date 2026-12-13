@@ -1937,7 +1937,7 @@ func TestMockReceivesUploaderUploads(t *testing.T) {
 	}
 }
 
-// A browser upload joins the bundle its token names (claim p) as a part, and can't name another.
+// A browser upload joins the bundle its token names (claim p) as a sub-asset, and can't name another.
 func TestMockUploaderUploadsJoinTheTokensBundle(t *testing.T) {
 	c, err := NewServerClient(Options{})
 	if err != nil {
@@ -1974,16 +1974,16 @@ func TestMockUploaderUploadsJoinTheTokensBundle(t *testing.T) {
 	if _, err = c.ReceiveUploaderUpload(ctx, elsewhere); !errors.As(err, &refused) || refused.Code != calmlens.CodeUploaderFieldNotAllowed || refused.Details["field"] != "parentId" {
 		t.Fatalf("a parentId the token doesn't name: %v", err)
 	}
-	part, err := c.ReceiveUploaderUpload(ctx, upload)
+	subAsset, err := c.ReceiveUploaderUpload(ctx, upload)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if part.ParentID == nil || *part.ParentID != bundle.ID || part.AuthorID == nil || *part.AuthorID != "author-7" || part.Classification.Moderation.Decision != nil {
-		t.Fatalf("part %+v", part)
+	if subAsset.ParentID == nil || *subAsset.ParentID != bundle.ID || subAsset.AuthorID == nil || *subAsset.AuthorID != "author-7" || subAsset.Classification.Moderation.Decision != nil {
+		t.Fatalf("subAsset %+v", subAsset)
 	}
 	children, err := c.Assets.ListChildren(ctx, calmlens.ListAssetChildrenOptions{AssetID: other.ID})
 	if err != nil || len(children.Items) != 0 {
-		t.Fatalf("the other bundle's parts: %v, %v", children, err)
+		t.Fatalf("the other bundle's sub-assets: %v, %v", children, err)
 	}
 }
 

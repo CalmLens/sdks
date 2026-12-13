@@ -1446,8 +1446,8 @@ describe("MockCalmLensAppClient", () => {
     const bundle = await server.assets.create({ type: "bundle", name: "Post", authorId: "user-7" });
     const { token } = await server.uploadTokens.sign({ uploaderId: PRESET, parentId: bundle.id });
     const app = new MockCalmLensAppClient({ uploaderId: PRESET, token, mockOptions: { server } });
-    const part = await app.assets.create({ name: "a.png", content: photo });
-    expect(await server.assets.retrieve({ assetId: part.id })).toMatchObject({
+    const subAsset = await app.assets.create({ name: "a.png", content: photo });
+    expect(await server.assets.retrieve({ assetId: subAsset.id })).toMatchObject({
       parentId: bundle.id,
       authorId: "user-7",
       visibility: bundle.visibility,
@@ -1455,7 +1455,7 @@ describe("MockCalmLensAppClient", () => {
     expect((await server.assets.completeBundle({ assetId: bundle.id })).bundle?.status).toBe(
       "completed",
     );
-    // A token for a completed bundle adds no more parts.
+    // A token for a completed bundle adds no more sub-assets.
     const { token: late } = await server.uploadTokens.sign({
       uploaderId: PRESET,
       parentId: bundle.id,

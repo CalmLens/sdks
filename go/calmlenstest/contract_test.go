@@ -906,14 +906,14 @@ func runStep(t *testing.T, ctx context.Context, m *MockServerClient, operation s
 	case "assets.completeBundle":
 		result, err = m.Assets.CompleteBundle(ctx, decode[calmlens.AssetIDOptions](t, args))
 	case "assets.createBundle":
-		options := decode[calmlens.CreateBundleOptions](t, without(args, "parts"))
+		options := decode[calmlens.CreateBundleOptions](t, without(args, "subAssets"))
 		options.IdempotencyKey, _ = args["idempotencyKey"].(string)
-		parts, _ := args["parts"].([]any)
-		for _, value := range parts {
+		subAssets, _ := args["subAssets"].([]any)
+		for _, value := range subAssets {
 			fields := value.(map[string]any)
-			part := decode[calmlens.BundlePart](t, without(fields, "content"))
-			part.Content = content(t, fields["content"])
-			options.Parts = append(options.Parts, part)
+			subAsset := decode[calmlens.BundleSubAsset](t, without(fields, "content"))
+			subAsset.Content = content(t, fields["content"])
+			options.SubAssets = append(options.SubAssets, subAsset)
 		}
 		result, err = m.Assets.CreateBundle(ctx, options)
 	case "assets.decide":

@@ -43,7 +43,7 @@ import {
 } from "../client/CalmLensUtils";
 import {
   BUNDLE_OPEN_MS,
-  MAX_BUNDLE_PARTS,
+  MAX_BUNDLE_SUB_ASSETS,
   type MetadataItem,
   type ProcessingOptions,
 } from "../contract/Asset.js";
@@ -1774,7 +1774,7 @@ interface UploadFields {
   overwrite?: unknown;
   /** `bundle` creates an open bundle, which has no content of its own. */
   type?: unknown;
-  /** The open bundle this upload joins as a part. */
+  /** The open bundle this upload joins as a sub-asset. */
   parentId?: string | null;
   externalUrl?: string;
   folderId?: string;
@@ -5129,23 +5129,23 @@ export class MockCalmLensApi {
     const sent = this.uploadFields(request);
     const fields = this.applyUploader(sent);
     if (fields.type === "bundle") {
-      // Like the API (privatePostUploadAsset.ts), a bundle can't be a part of another.
+      // Like the API (privatePostUploadAsset.ts), a bundle can't be a sub-asset of another.
       if (fields.parentId) throw fail(API_ERROR_CODES.BUNDLE_NESTED);
       return this.storeAsset(fields, true);
     }
-    // A bundle's parts are always queued: their bundle answers for them.
-    if (fields.parentId) return this.storeAsset(await this.asBundlePart(sent, fields), true);
+    // A bundle's sub-assets are always queued: their bundle answers for them.
+    if (fields.parentId) return this.storeAsset(await this.asBundleSubAsset(sent, fields), true);
     return this.storeAsset(fields, request.query.get("wait") === "false");
   }
 
   /**
    * An upload joining the open bundle `parentId` names, as the API takes one (Bundles.ts,
-   * resolveBundleForPart, and privatePostUploadAsset.ts): one of the project's bundles, still
-   * open, with room for another part; the fields the upload sent (`sent`) may not set its
-   * external ID, overwrite, folder or visibility. The part takes the bundle's folder and
+   * resolveBundleForSubAsset, and privatePostUploadAsset.ts): one of the project's bundles, still
+   * open, with room for another sub-asset; the fields the upload sent (`sent`) may not set its
+   * external ID, overwrite, folder or visibility. The sub-asset takes the bundle's folder and
    * visibility, and its author unless it names its own.
    */
-  private async asBundlePart(sent: UploadFields, fields: UploadFields): Promise<UploadFields> {
+  private async asBundleSubAsset(sent: UploadFields, fields: UploadFields): Promise<UploadFields> {
     const parentId = fields.parentId as string;
     const bundle = await this.findOwnAsset(parentId).catch(() => {
       throw fail(API_ERROR_CODES.ASSET_NOT_FOUND, { details: { assetId: parentId } });
@@ -5154,12 +5154,14 @@ export class MockCalmLensApi {
     const status = bundle.bundle?.status;
     if (status !== "open") throw fail(API_ERROR_CODES.BUNDLE_CLOSED, { details: { status } });
     const assets = await this.databaseStorage.listAssets(this.projectId);
-    if (assets.filter((asset) => asset.parentId === bundle.id).length >= MAX_BUNDLE_PARTS)
-      throw fail(API_ERROR_CODES.BUNDLE_TOO_MANY_PARTS, { details: { limit: MAX_BUNDLE_PARTS } });
+    if (assets.filter((asset) => asset.parentId === bundle.id).length >= MAX_BUNDLE_SUB_ASSETS)
+      throw fail(API_ERROR_CODES.BUNDLE_TOO_MANY_SUB_ASSETS, {
+        details: { limit: MAX_BUNDLE_SUB_ASSETS },
+      });
     for (const field of ["externalId", "overwrite", "folderId", "visibility"] as const) {
       const value = sent[field];
       if (value !== undefined && value !== null && value !== false)
-        throw fail(API_ERROR_CODES.BUNDLE_PART_FIELD_NOT_ALLOWED, { details: { field } });
+        throw fail(API_ERROR_CODES.BUNDLE_SUB_ASSET_FIELD_NOT_ALLOWED, { details: { field } });
     }
     return {
       ...fields,
@@ -5171,7 +5173,7 @@ export class MockCalmLensApi {
 
   /**
    * `POST /assets/:assetId/complete`, as the API completes a bundle (Bundles.ts,
-   * completeBundle): one that is still open and has a part. It takes no more parts and is
+   * completeBundle): one that is still open and has a sub-asset. It takes no more sub-assets and is
    * `processing` until its decision; the mock decides it as any processing asset, with
    * `completeProcessing` or `mockOptions.completeProcessing`.
    */
@@ -6312,7 +6314,7 @@ export class MockCalmLensApi {
     if (fields.authorId && fields.authorId !== tokenAuthorId) {
       throw fail(API_ERROR_CODES.UPLOADER_FIELD_NOT_ALLOWED, { details: { field: "authorId" } });
     }
-    // Like the API, browsers add parts to the bundles their server signs into their tokens, and
+    // Like the API, browsers add sub-assets to the bundles their server signs into their tokens, and
     // don't make bundles.
     if (fields.type === "bundle")
       throw fail(API_ERROR_CODES.UPLOADER_FIELD_NOT_ALLOWED, { details: { field: "type" } });
@@ -6368,8 +6370,8 @@ export class MockCalmLensApi {
       },
     };
     const asset = await (tokenParentId
-      ? this.asBundlePart({ ...fields, externalId: tokenExternalId }, upload).then((part) =>
-          this.storeAsset(part, true),
+      ? this.asBundleSubAsset({ ...fields, externalId: tokenExternalId }, upload).then((subAsset) =>
+          this.storeAsset(subAsset, true),
         )
       : this.storeAsset(upload, request.query.get("wait") === "false")
     ).catch((error: unknown) => {

@@ -278,11 +278,11 @@ class ClientTests(ClientTestCase):
                 self.client.assets.create(**_python_options(options))
         self.assertFalse(self.calls)
 
-    def test_a_bundle_without_parts_or_with_content_is_refused_before_sending(self):
+    def test_a_bundle_without_sub_assets_or_with_content_is_refused_before_sending(self):
         calls: list[Any] = [
-            lambda: self.client.assets.create_bundle(name="Post", parts=[]),
+            lambda: self.client.assets.create_bundle(name="Post", sub_assets=[]),
             lambda: asyncio.run(calmlens.AsyncCalmLensServerClient.from_client(self.client).assets.create_bundle(
-                name="Post", parts=[])),
+                name="Post", sub_assets=[])),
         ]
         for call in calls:
             with self.assertRaises(CalmLensInvalidArgumentError) as raised:

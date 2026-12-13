@@ -39,7 +39,7 @@ __all__ = [
     "AssetHistoryContentRemoved", "UsedModerationContext",
     "AssetModeration", "AssetAutomatedModeration", "AssetReviewDecision", "AssetPendingReview", "AssetReviewRequest", "HumanReviewReason", "DecisionPolicy", "DecisionPolicyPreset", "ModerationRaw", "AssetModerationDecision",
     "AssetModerationStatus", "AssetPage", "AssetTimelinePage", "AssetTimelineSegment", "AssetClassification", "ClassificationProgress",
-    "AssetUpload", "AssetBundle", "AssetBundleStatus", "BundlePartParams", "AssetClassificationStatus", "AssetSearchMatch", "AssetSearchMatchField", "AssetSearchResponse", "AssetType",
+    "AssetUpload", "AssetBundle", "AssetBundleStatus", "BundleSubAssetParams", "AssetClassificationStatus", "AssetSearchMatch", "AssetSearchMatchField", "AssetSearchResponse", "AssetType",
     "SimilarAsset", "SimilarAssets", "SimilarAssetsMode", "SimilarAssetsStatus", "AutoTaggingFeatureOptions", "AutoTaggingFeatureParams", "AutoTaggingStatus",
     "DeleteAssetResult",
     "BinaryData", "BoundingBox", "CategoryResult", "CdnResource", "CdnTransform", "Checksums",
@@ -98,11 +98,11 @@ AssetClassificationFailureReason = Union[Literal["file-too-large", "duration-lim
                                                  "type-mismatch", "free-upload-text-limit", "media-limit",
                                                  "uploads-paused", "too-many-items", "website-unavailable",
                                                  "bundle-expired", "processing-error"], str]
-#: Known asset types. New types may be added. A ``bundle`` has no content of its own: its parts
+#: Known asset types. New types may be added. A ``bundle`` has no content of its own: its sub-assets
 #: are its children, moderated together for one decision.
 AssetType = Union[Literal["image", "video", "audio", "plaintext-document", "multimedia-document", "website",
                           "file", "bundle"], str]
-#: Where a bundle is (``bundle.status``): ``open`` while it takes parts, ``completed`` once
+#: Where a bundle is (``bundle.status``): ``open`` while it takes sub-assets, ``completed`` once
 #: ``assets.complete_bundle`` closed it, or ``expired`` when it wasn't completed in time. New
 #: statuses may be added.
 AssetBundleStatus = Union[Literal["open", "completed", "expired"], str]
@@ -475,13 +475,13 @@ class ProcessingParams(TypedDict, total=False):
     features: Optional[ProcessingFeaturesParams]
 
 
-class _BundlePartRequired(TypedDict):
+class _BundleSubAssetRequired(TypedDict):
     name: str
 
 
-class BundlePartParams(_BundlePartRequired, total=False):
-    """One part of ``assets.create_bundle``: exactly one of ``content`` or ``url``, with the fields
-    a part may have. A part takes its bundle's folder and visibility, and its author unless it names
+class BundleSubAssetParams(_BundleSubAssetRequired, total=False):
+    """One sub-asset of ``assets.create_bundle``: exactly one of ``content`` or ``url``, with the fields
+    a sub-asset may have. A sub-asset takes its bundle's folder and visibility, and its author unless it names
     its own; it has no external ID of its own."""
     content: Content
     url: str
@@ -2108,7 +2108,7 @@ class CommentAuthor(CalmLensObject):
 
 class CommentAttachment(CalmLensObject):
     """A picture or video attached to a comment."""
-    #: Its upload: a part of the bundle the comment was moderated as.
+    #: Its upload: a sub-asset of the bundle the comment was moderated as.
     asset_id: str
     type: CommentAttachmentType
     #: Its CDN URL (``rendered``): the picture, or the video as browser-safe MP4.

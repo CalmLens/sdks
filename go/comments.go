@@ -523,7 +523,7 @@ const (
 // CommentAttachment is a picture or video attached to a comment.
 type CommentAttachment struct {
 	responseJSON
-	// AssetID is its upload, a part of the bundle the comment was moderated as.
+	// AssetID is its upload, a sub-asset of the bundle the comment was moderated as.
 	AssetID string                `json:"assetId"`
 	Type    CommentAttachmentType `json:"type"`
 	// URL is its CDN URL: the picture, or the video as browser-safe MP4, served once the

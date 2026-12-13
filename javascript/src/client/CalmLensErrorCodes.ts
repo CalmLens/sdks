@@ -166,9 +166,9 @@ export const API_ERROR_CODES = {
   BUNDLE_NOT_A_BUNDLE: "bundle/not-a-bundle",
   BUNDLE_CLOSED: "bundle/closed",
   BUNDLE_NESTED: "bundle/nested",
-  BUNDLE_TOO_MANY_PARTS: "bundle/too-many-parts",
+  BUNDLE_TOO_MANY_SUB_ASSETS: "bundle/too-many-sub-assets",
   BUNDLE_EMPTY: "bundle/empty",
-  BUNDLE_PART_FIELD_NOT_ALLOWED: "bundle/part-field-not-allowed",
+  BUNDLE_SUB_ASSET_FIELD_NOT_ALLOWED: "bundle/sub-asset-field-not-allowed",
   CONTEXT_CONTENT_NOT_RETAINED: "context/content-not-retained",
   APPEAL_ASSET_NOT_FOUND: "appeal/asset-not-found",
   APPEAL_PERMISSION_DENIED: "appeal/permission-denied",
@@ -429,11 +429,11 @@ export const API_ERROR_DEFINITIONS: Record<ApiErrorCode, ApiErrorDefinition> = {
   },
   "asset/child-not-deletable": {
     status: 409,
-    message: "This asset is a part of another asset (its `parentId`): a bundle's part, or content CalmLens extracted from an upload. It can't be deleted on its own. Delete its parent instead, which deletes it too.",
+    message: "This is a sub-asset of the bundle or upload named by `parentId`. It can't be deleted on its own. Delete its parent instead, which deletes it too.",
   },
   "asset/child-not-movable": {
     status: 409,
-    message: "This asset is a part of another asset (its `parentId`): a bundle's part, or content CalmLens extracted from an upload. It always stays in its parent's folder. Move its parent instead, which moves it too.",
+    message: "This is a sub-asset of the bundle or upload named by `parentId`. It always stays in its parent's folder. Move its parent instead, which moves it too.",
   },
   "asset/review-changed": {
     status: 409,
@@ -833,27 +833,27 @@ export const API_ERROR_DEFINITIONS: Record<ApiErrorCode, ApiErrorDefinition> = {
   },
   "bundle/not-a-bundle": {
     status: 409,
-    message: "The `parentId` names an asset that isn't a bundle. Only bundles (`type: bundle`) take parts.",
+    message: "The `parentId` names an asset that isn't a bundle. Only bundles (`type: bundle`) take sub-assets.",
   },
   "bundle/closed": {
     status: 409,
-    message: "The bundle is no longer open: it was completed, or it expired because it wasn't completed in time. `details.status` says which. Create a new bundle for these parts.",
+    message: "The bundle is no longer open: it was completed, or it expired because it wasn't completed in time. `details.status` says which. Create a new bundle for these sub-assets.",
   },
   "bundle/nested": {
     status: 400,
-    message: "A bundle can't be a part of another bundle. Upload its parts to the one bundle.",
+    message: "A bundle can't contain another bundle. Upload all the sub-assets to one bundle.",
   },
-  "bundle/too-many-parts": {
+  "bundle/too-many-sub-assets": {
     status: 409,
-    message: "The bundle already has the most parts a bundle takes (`details.limit`). Complete it, or split the content into several bundles.",
+    message: "The bundle has reached its sub-asset limit (`details.limit`). Complete it, or split the content into several bundles.",
   },
   "bundle/empty": {
     status: 409,
-    message: "The bundle has no parts. Upload at least one part with its `parentId` before completing it.",
+    message: "The bundle has no sub-assets. Upload at least one sub-asset with its `parentId` before completing it.",
   },
-  "bundle/part-field-not-allowed": {
+  "bundle/sub-asset-field-not-allowed": {
     status: 400,
-    message: "A bundle's part can't have this field (`details.field`): a part is reached through its bundle, and takes the bundle's folder and visibility. Set it on the bundle instead.",
+    message: "A sub-asset can't set the field named in `details.field`. Set it on the bundle instead.",
   },
   "context/content-not-retained": {
     status: 400,

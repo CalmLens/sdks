@@ -134,10 +134,10 @@ func (s *AssetsService) Retry(ctx context.Context, options AssetIDOptions) (*Ass
 	return s.assetRequest(ctx, "POST", options.AssetID, "/retry", nil)
 }
 
-// CompleteBundle completes an open bundle: it takes no more parts, and CalmLens moderates its
-// parts together and gives the bundle one decision. It returns the bundle, still pending: wait for
+// CompleteBundle completes an open bundle: it takes no more sub-assets, and CalmLens moderates its
+// sub-assets together and gives the bundle one decision. It returns the bundle, still pending: wait for
 // its decision with WaitForDecision or its decision event. It fails with CodeBundleEmpty while the
-// bundle has no parts, and CodeBundleClosed once it is completed or expired.
+// bundle has no sub-assets, and CodeBundleClosed once it is completed or expired.
 func (s *AssetsService) CompleteBundle(ctx context.Context, options AssetIDOptions) (*Asset, error) {
 	ctx, paramsErr := withCall(ctx, "assets.completeBundle", options.Params)
 	if paramsErr != nil {
@@ -159,9 +159,9 @@ func (s *AssetsService) completeBundle(ctx context.Context, assetID, key string)
 	return &result, nil
 }
 
-// CreateBundle creates a bundle, uploads each of options.Parts in order as one of its parts and
-// completes it, so CalmLens moderates the parts together and gives the bundle one decision. It
-// returns the completed bundle, still pending; its parts are its children (ListChildren). A
+// CreateBundle creates a bundle, uploads options.SubAssets in order and
+// completes it, so CalmLens moderates the sub-assets together and gives the bundle one decision. It
+// returns the completed bundle, still pending; its sub-assets are its children (ListChildren). A
 // failed step returns its error at once, leaving the bundle open until it expires an hour after
 // it was created. With Params.IdempotencyKey set, each step sends a key derived from it
 // ("<key>:bundle", "<key>:part-<n>" from 1, and "<key>:complete"), so the whole call can be
@@ -171,8 +171,8 @@ func (s *AssetsService) CreateBundle(ctx context.Context, options CreateBundleOp
 	if paramsErr != nil {
 		return nil, paramsErr
 	}
-	if len(options.Parts) == 0 {
-		return nil, invalid(CodeSDKInvalidArgument, "Parts must list at least one part")
+	if len(options.SubAssets) == 0 {
+		return nil, invalid(CodeSDKInvalidArgument, "SubAssets must list at least one sub-asset")
 	}
 	key := options.IdempotencyKey
 	step := func(suffix string) string {
@@ -191,11 +191,11 @@ func (s *AssetsService) CreateBundle(ctx context.Context, options CreateBundleOp
 	if err != nil {
 		return nil, err
 	}
-	for index, part := range options.Parts {
+	for index, subAsset := range options.SubAssets {
 		_, err := s.submit(asOperation(ctx, "assets.create"), SubmitAssetOptions{
-			Name: part.Name, Content: part.Content, URL: part.URL, ParentID: &bundle.ID,
-			ProcessingOptions: part.ProcessingOptions, Metadata: part.Metadata, Tags: part.Tags,
-			AuthorID: part.AuthorID, Context: part.Context, ExternalURL: part.ExternalURL,
+			Name: subAsset.Name, Content: subAsset.Content, URL: subAsset.URL, ParentID: &bundle.ID,
+			ProcessingOptions: subAsset.ProcessingOptions, Metadata: subAsset.Metadata, Tags: subAsset.Tags,
+			AuthorID: subAsset.AuthorID, Context: subAsset.Context, ExternalURL: subAsset.ExternalURL,
 			Params: Params{IdempotencyKey: step("part-" + strconv.Itoa(index+1))},
 		}, false)
 		if err != nil {

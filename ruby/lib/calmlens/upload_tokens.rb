@@ -28,9 +28,9 @@ module CalmLens
     # @option options [String] :author_id your ID for the person uploading (not empty): the uploaded
     #   asset gets it as its `author_id`, so moderation counts it towards their strikes, and the
     #   browser can't name another author
-    # @option options [String] :parent_id an open bundle the upload joins as one of its parts (not
+    # @option options [String] :parent_id an open bundle the upload joins as one of its sub-assets (not
     #   empty). Create the bundle with {Assets#create} and `type: 'bundle'`, sign a token for each
-    #   part, and complete it with {Assets#complete_bundle} once the browser has uploaded them.
+    #   sub-asset, and complete it with {Assets#complete_bundle} once the browser has uploaded them.
     # @option options [Integer] :expires_in lifetime in seconds, 1 to 3600 (default 600)
     # @return [SignedUploadToken] `token` and `expires_at` (milliseconds since the Unix epoch)
     def sign(**options)

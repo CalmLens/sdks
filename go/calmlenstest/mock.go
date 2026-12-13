@@ -2696,16 +2696,16 @@ func (m *MockServerClient) createAsset(headers http.Header, body calmlens.JSON, 
 		if hasContent || options["url"] != nil {
 			return nil, fail(calmlens.CodeUploadPayloadInvalid)
 		}
-		// Like the API (privatePostUploadAsset.ts), a bundle can't be a part of another.
+		// Like the API (privatePostUploadAsset.ts), a bundle can't be a sub-asset of another.
 		if text(options["parentId"]) != "" {
 			return nil, fail(calmlens.CodeBundleNested)
 		}
 		isBundle = true
 	}
-	// A bundle's parts are always queued: their bundle answers for them.
-	isPart := !isBundle && text(options["parentId"]) != ""
-	if isPart {
-		if options, err = m.asBundlePart(sent, options); err != nil {
+	// A bundle's sub-assets are always queued: their bundle answers for them.
+	isSubAsset := !isBundle && text(options["parentId"]) != ""
+	if isSubAsset {
+		if options, err = m.asBundleSubAsset(sent, options); err != nil {
 			return nil, err
 		}
 	}
@@ -2742,7 +2742,7 @@ func (m *MockServerClient) createAsset(headers http.Header, body calmlens.JSON, 
 		}
 	}
 	// wait=false queues the asset; a multipart upload saves the choice for its final part.
-	queue := q.Get("wait") == "false" || isPart
+	queue := q.Get("wait") == "false" || isSubAsset
 	open := multipart && !isFinal
 	var total *int64
 	if multipart {
@@ -2922,19 +2922,19 @@ func (m *MockServerClient) createAsset(headers http.Header, body calmlens.JSON, 
 	return withAuthor(a), nil
 }
 
-// bundleOpenMs is how long a bundle stays open for parts (BUNDLE_OPEN_MS). The mock doesn't
+// bundleOpenMs is how long a bundle stays open for sub-assets (BUNDLE_OPEN_MS). The mock doesn't
 // model expiry: its bundles stay open until they are completed.
 const bundleOpenMs = 60 * 60 * 1000
 
-// maxBundleParts is how many parts a bundle takes (MAX_BUNDLE_PARTS).
-const maxBundleParts = 20
+// maxBundleSubAssets is how many sub-assets a bundle takes (MAX_BUNDLE_SUB_ASSETS).
+const maxBundleSubAssets = 20
 
-// asBundlePart is an upload joining the open bundle its parentId names, as the API takes one
-// (Bundles.ts, resolveBundleForPart, and privatePostUploadAsset.ts): one of the project's bundles,
-// still open, with room for another part; the fields the upload sent (sent) may not set its
-// external ID, overwrite, folder or visibility. The part takes the bundle's folder and visibility,
+// asBundleSubAsset is an upload joining the open bundle its parentId names, as the API takes one
+// (Bundles.ts, resolveBundleForSubAsset, and privatePostUploadAsset.ts): one of the project's bundles,
+// still open, with room for another sub-asset; the fields the upload sent (sent) may not set its
+// external ID, overwrite, folder or visibility. The sub-asset takes the bundle's folder and visibility,
 // and its author unless it names its own.
-func (m *MockServerClient) asBundlePart(sent, options calmlens.JSON) (calmlens.JSON, error) {
+func (m *MockServerClient) asBundleSubAsset(sent, options calmlens.JSON) (calmlens.JSON, error) {
 	parentID := text(options["parentId"])
 	bundle, err := m.asset(parentID)
 	if err != nil {
@@ -2945,27 +2945,27 @@ func (m *MockServerClient) asBundlePart(sent, options calmlens.JSON) (calmlens.J
 	if err := m.openBundle(bundle); err != nil {
 		return nil, err
 	}
-	if m.bundleParts(parentID) >= maxBundleParts {
-		failure := fail(calmlens.CodeBundleTooManyParts).(*apiError)
-		failure.details = calmlens.JSON{"limit": maxBundleParts}
+	if m.bundleSubAssets(parentID) >= maxBundleSubAssets {
+		failure := fail(calmlens.CodeBundleTooManySubAssets).(*apiError)
+		failure.details = calmlens.JSON{"limit": maxBundleSubAssets}
 		return nil, failure
 	}
 	for _, name := range []string{"externalId", "overwrite", "folderId", "visibility"} {
 		if value := sent[name]; value != nil && value != false {
-			failure := fail(calmlens.CodeBundlePartFieldNotAllowed).(*apiError)
+			failure := fail(calmlens.CodeBundleSubAssetFieldNotAllowed).(*apiError)
 			failure.details = calmlens.JSON{"field": name}
 			return nil, failure
 		}
 	}
-	part := maps.Clone(options)
-	part["folderId"], part["visibility"] = bundle["folderId"], bundle["visibility"]
-	if part["authorId"] == nil {
-		part["authorId"] = bundle["authorId"]
+	subAsset := maps.Clone(options)
+	subAsset["folderId"], subAsset["visibility"] = bundle["folderId"], bundle["visibility"]
+	if subAsset["authorId"] == nil {
+		subAsset["authorId"] = bundle["authorId"]
 	}
-	return part, nil
+	return subAsset, nil
 }
 
-// openBundle is nil for a bundle that takes parts, else the API's refusal: bundle/not-a-bundle,
+// openBundle is nil for a bundle that takes sub-assets, else the API's refusal: bundle/not-a-bundle,
 // or bundle/closed with its status.
 func (m *MockServerClient) openBundle(a calmlens.JSON) error {
 	if a["type"] != string(calmlens.AssetTypeBundle) {
@@ -2979,8 +2979,8 @@ func (m *MockServerClient) openBundle(a calmlens.JSON) error {
 	return nil
 }
 
-// bundleParts counts the parts uploaded into a bundle.
-func (m *MockServerClient) bundleParts(bundleID string) int {
+// bundleSubAssets counts the sub-assets uploaded into a bundle.
+func (m *MockServerClient) bundleSubAssets(bundleID string) int {
 	count := 0
 	for _, a := range m.DatabaseStorage.Assets {
 		if a["projectId"] == m.options.ProjectID && a["parentId"] == bundleID {
@@ -2991,14 +2991,14 @@ func (m *MockServerClient) bundleParts(bundleID string) int {
 }
 
 // completeBundle answers POST /assets/:id/complete as the API completes a bundle (Bundles.ts,
-// completeBundle): one that is still open and has a part. It takes no more parts and is
+// completeBundle): one that is still open and has a sub-asset. It takes no more sub-assets and is
 // processing until its decision; the mock decides it as any processing asset, with
 // CompleteProcessing or Options.CompleteProcessing.
 func (m *MockServerClient) completeBundle(a calmlens.JSON, now int64) error {
 	if err := m.openBundle(a); err != nil {
 		return err
 	}
-	if m.bundleParts(text(a["id"])) == 0 {
+	if m.bundleSubAssets(text(a["id"])) == 0 {
 		return fail(calmlens.CodeBundleEmpty)
 	}
 	bundle := maps.Clone(section(a, "bundle"))

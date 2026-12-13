@@ -458,7 +458,7 @@ export default class CalmLensServerClient {
     const connection = this.#connection.forCall(operation, requestOptions);
     const uploadsPath = `${this.#projectPath}/assets`;
     if (isBundleCreation(options)) {
-      // A bundle has no content of its own: its parts are uploaded next, with its ID as parentId.
+      // A bundle has no content of its own: its sub-assets are uploaded next, with its ID as parentId.
       const { idempotencyKey, ...fields } = options;
       return expectAsset(
         await connection.json<unknown>("POST", uploadsPath, {
@@ -900,10 +900,10 @@ export default class CalmLensServerClient {
       },
 
       /**
-       * Completes an open bundle: it takes no more parts, and CalmLens moderates its parts
+       * Completes an open bundle: it takes no more sub-assets, and CalmLens moderates its sub-assets
        * together and gives the bundle one decision. Returns the bundle, still `pending`: wait for
        * its decision with `waitForDecision` or its decision event. Refused with `bundle/empty`
-       * before any part is uploaded, and `bundle/closed` once completed or expired.
+       * before any sub-asset is uploaded, and `bundle/closed` once completed or expired.
        */
       completeBundle: async (
         options: CompleteBundleOptions,
@@ -919,9 +919,9 @@ export default class CalmLensServerClient {
       },
 
       /**
-       * Creates a bundle, uploads each of `parts` in order as one of its parts and completes it,
-       * so CalmLens moderates the parts together and gives the bundle one decision. Returns the
-       * completed bundle, still `pending`; its parts are its children (`listChildren`). A failed
+       * Creates a bundle, uploads `subAssets` in order and completes it,
+       * so CalmLens moderates the sub-assets together and gives the bundle one decision. Returns the
+       * completed bundle, still `pending`; its sub-assets are its children (`listChildren`). A failed
        * step throws, leaving the bundle open until it expires an hour after it was created. With
        * an `idempotencyKey`, each step sends a key derived from it, so the whole call can be
        * retried safely.
@@ -931,9 +931,9 @@ export default class CalmLensServerClient {
         requestOptions?: RequestOptions,
       ): Promise<CalmLensResponse<Asset>> => {
         if (!options || typeof options !== "object") throw invalidArgument("Options are required");
-        const { parts, idempotencyKey, ...fields } = options;
-        if (!Array.isArray(parts) || parts.length === 0)
-          throw invalidArgument("parts must list at least one part");
+        const { subAssets, idempotencyKey, ...fields } = options;
+        if (!Array.isArray(subAssets) || subAssets.length === 0)
+          throw invalidArgument("subAssets must list at least one sub-asset");
         const key = idempotencyKey ?? requestOptions?.idempotencyKey;
         const step = (suffix: string): RequestOptions => ({
           ...requestOptions,
@@ -945,10 +945,10 @@ export default class CalmLensServerClient {
           false,
           step("bundle"),
         );
-        for (const [index, part] of parts.entries()) {
+        for (const [index, subAsset] of subAssets.entries()) {
           await this.#submitAsset(
             "assets.create",
-            checked("assets.create", { ...part, parentId: bundle.id } as SubmitAssetOptions),
+            checked("assets.create", { ...subAsset, parentId: bundle.id } as SubmitAssetOptions),
             false,
             step(`part-${index + 1}`),
           );

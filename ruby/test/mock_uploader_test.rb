@@ -53,7 +53,7 @@ class MockUploaderTest < Minitest::Test
     assert_equal CalmLens::ErrorCodes::UPLOAD_TOKEN_INVALID, error.code
   end
 
-  def test_a_browser_upload_joins_the_bundle_its_token_names_as_a_queued_part
+  def test_a_browser_upload_joins_the_bundle_its_token_names_as_a_queued_sub_asset
     key = CalmLens::MockServerClient.create_api_key
     mock = CalmLens::MockServerClient.new(api_key: key)
     folder = mock.folders.create(name: 'Posts')['id']
@@ -61,24 +61,24 @@ class MockUploaderTest < Minitest::Test
                                                    access: 'token' }])['uploaders'][0]
     bundle = mock.assets.create(type: 'bundle', name: 'Post', folder_id: folder, visibility: 'private', author_id: 'user-7')
     token = mock.upload_tokens.sign(uploader_id: uploader['id'], parent_id: bundle.id)['token']
-    part = mock.receive_uploader_upload(uploader['id'], "\x89PNG".b, name: 'a.png', content_type: 'image/png', upload_token: token)
-    # The part takes the bundle's folder, visibility and author, not the uploader's, and waits for its bundle.
+    sub_asset = mock.receive_uploader_upload(uploader['id'], "\x89PNG".b, name: 'a.png', content_type: 'image/png', upload_token: token)
+    # The sub-asset takes the bundle's folder, visibility and author, not the uploader's, and waits for its bundle.
     assert_equal [bundle.id, folder, 'private', 'user-7', 'processing', nil],
-                 [part.parent_id, part.folder_id, part.visibility, part.author_id, part.classification.status,
-                  part.classification.moderation.decision]
+                 [sub_asset.parent_id, sub_asset.folder_id, sub_asset.visibility, sub_asset.author_id, sub_asset.classification.status,
+                  sub_asset.classification.moderation.decision]
     assert_equal 'completed', mock.assets.complete_bundle(bundle.id).bundle.status
     late = mock.upload_tokens.sign(uploader_id: uploader['id'], parent_id: bundle.id)['token']
     error = assert_raises(CalmLens::APIError) do
       mock.receive_uploader_upload(uploader['id'], "\x89PNG".b, name: 'b.png', content_type: 'image/png', upload_token: late)
     end
     assert_equal [CalmLens::ErrorCodes::BUNDLE_CLOSED, { 'status' => 'completed' }], [error.code, error.details]
-    # A part has no external ID of its own, so a token naming one is refused for a bundle.
+    # A sub-asset has no external ID of its own, so a token naming one is refused for a bundle.
     open = mock.assets.create(type: 'bundle', name: 'Open')
     named = mock.upload_tokens.sign(uploader_id: uploader['id'], parent_id: open.id, external_id: 'x')['token']
     error = assert_raises(CalmLens::APIError) do
       mock.receive_uploader_upload(uploader['id'], "\x89PNG".b, name: 'c.png', content_type: 'image/png', upload_token: named)
     end
-    assert_equal [CalmLens::ErrorCodes::BUNDLE_PART_FIELD_NOT_ALLOWED, { 'field' => 'externalId' }], [error.code, error.details]
+    assert_equal [CalmLens::ErrorCodes::BUNDLE_SUB_ASSET_FIELD_NOT_ALLOWED, { 'field' => 'externalId' }], [error.code, error.details]
   end
 
   def test_a_browser_upload_follows_the_uploaders_rules

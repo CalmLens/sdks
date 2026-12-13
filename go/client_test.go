@@ -360,7 +360,7 @@ func TestValidation(t *testing.T) {
 		}
 	}
 	if _, err := c.Assets.CreateBundle(ctx, CreateBundleOptions{Name: "x"}); CodeOf(err) != CodeSDKInvalidArgument {
-		t.Fatalf("a bundle without parts: got %v", err)
+		t.Fatalf("a bundle without sub-assets: got %v", err)
 	}
 	if len(h.calls) != 0 {
 		t.Fatal("validation sent requests")

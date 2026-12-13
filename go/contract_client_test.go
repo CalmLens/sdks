@@ -284,13 +284,13 @@ func fixtureBytes(t *testing.T, value any) []byte {
 	return nil
 }
 
-// fixtureCreateBundle maps createBundle's arguments: the bundle's fields, and parts whose content
+// fixtureCreateBundle maps createBundle's arguments: the bundle's fields, and sub-assets whose content
 // fixtureContent reads.
 func fixtureCreateBundle(t *testing.T, args fixtureArgs) CreateBundleOptions {
 	t.Helper()
 	plain := fixtureArgs{}
 	for key, value := range args {
-		if key != "parts" {
+		if key != "subAssets" {
 			plain[key] = value
 		}
 	}
@@ -298,8 +298,8 @@ func fixtureCreateBundle(t *testing.T, args fixtureArgs) CreateBundleOptions {
 	if key, ok := args["idempotencyKey"].(string); ok {
 		options.IdempotencyKey = key
 	}
-	parts, _ := args["parts"].([]any)
-	for _, value := range parts {
+	subAssets, _ := args["subAssets"].([]any)
+	for _, value := range subAssets {
 		fields := fixtureArgs{}
 		for key, field := range value.(map[string]any) {
 			if key != "content" {
@@ -310,12 +310,12 @@ func fixtureCreateBundle(t *testing.T, args fixtureArgs) CreateBundleOptions {
 		if err != nil {
 			t.Fatal(err)
 		}
-		var part BundlePart
-		if err := json.Unmarshal(data, &part); err != nil {
-			t.Fatalf("decode %s into BundlePart: %v", data, err)
+		var subAsset BundleSubAsset
+		if err := json.Unmarshal(data, &subAsset); err != nil {
+			t.Fatalf("decode %s into BundleSubAsset: %v", data, err)
 		}
-		part.Content = fixtureContent(t, value.(map[string]any)["content"])
-		options.Parts = append(options.Parts, part)
+		subAsset.Content = fixtureContent(t, value.(map[string]any)["content"])
+		options.SubAssets = append(options.SubAssets, subAsset)
 	}
 	return options
 }

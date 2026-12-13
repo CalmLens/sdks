@@ -199,13 +199,13 @@ module CalmLens
       MIN_PART = 5 * 1024 * 1024
       # Like the API: an upload has at most this many parts.
       MAX_PARTS = 10_000
-      # Like the API (MAX_BUNDLE_PARTS): a bundle takes at most this many parts.
-      MAX_BUNDLE_PARTS = 20
+      # Like the API (MAX_BUNDLE_SUB_ASSETS): a bundle takes at most this many sub-assets.
+      MAX_BUNDLE_SUB_ASSETS = 20
       # Like the API (BUNDLE_OPEN_MS): a bundle expires this many milliseconds after it is created
       # unless it is completed. The mock doesn't expire bundles: they stay open until completed.
       BUNDLE_OPEN_MS = 3_600_000
       # The fields an upload joining a bundle may not set, checked in this order.
-      BUNDLE_PART_FIELDS_NOT_ALLOWED = %w[externalId overwrite folderId visibility].freeze
+      BUNDLE_SUB_ASSET_FIELDS_NOT_ALLOWED = %w[externalId overwrite folderId visibility].freeze
       # The ThumbHash the mock gives every processed asset's preview, standing in for one computed
       # from its pixels. The `placeholder` resource serves it as a PNG, like the CDN.
       THUMBHASH = '1QcSHQRnh493V4dIh4eXh1h4kJUI'
@@ -446,10 +446,10 @@ module CalmLens
         fields = { 'name' => name, 'uploaderId' => uploader_id, 'contentType' => type }
         fields['externalId'] = claims['x'] if claims&.key?('x')
         fields['authorId'] = claims['a'] if claims&.key?('a')
-        # Like the API, the token's bundle (claim `p`) takes the upload as one of its parts, queued.
+        # Like the API, the token's bundle (claim `p`) takes the upload as one of its sub-assets, queued.
         if claims&.key?('p')
           fields['parentId'] = claims['p']
-          bundle_part?(fields.slice('parentId', 'externalId'))
+          bundle_sub_asset?(fields.slice('parentId', 'externalId'))
           queue = true
         end
         asset = create_whole(apply_uploader(fields, data), data, queue)
@@ -1893,10 +1893,10 @@ module CalmLens
         author ? response.merge('author' => author) : response
       end
 
-      # The asset an upload stores, before its content and moderation. A bundle's part takes its
-      # bundle's folder, visibility and author ({#as_bundle_part}).
+      # The asset an upload stores, before its content and moderation. A bundle's sub-asset takes its
+      # bundle's folder, visibility and author ({#as_bundle_sub_asset}).
       def new_asset(options, url:, data:, open:, type:)
-        options = as_bundle_part(options) if options['parentId']
+        options = as_bundle_sub_asset(options) if options['parentId']
         check_upload(options)
         check_folder(options['folderId']) if options['folderId']
         external_id, version_external_id = resolve_overwrite_external_id(options)
@@ -2007,8 +2007,8 @@ module CalmLens
         if upload.nil?
           return create_bundle(json) if json.key?('type')
 
-          # Like the API, a bundle's parts are always queued: their bundle answers for them.
-          queue = true if bundle_part?(json)
+          # Like the API, a bundle's sub-assets are always queued: their bundle answers for them.
+          queue = true if bundle_sub_asset?(json)
           return create_from_json(json, queue)
         end
 
@@ -2016,7 +2016,7 @@ module CalmLens
 
         read_counts(query, %w[partNumber sizeInBytes totalSizeInBytes])
         options, bytes = form_fields(body, request[:content_type])
-        queue = true if bundle_part?(options)
+        queue = true if bundle_sub_asset?(options)
         fields = options.merge('contentType' => query['contentType'])
         if upload == 'content'
           check_declared_size(query['sizeInBytes'], bytes)
@@ -2028,7 +2028,7 @@ module CalmLens
       end
 
       # `type: "bundle"` as the API creates one (privatePostUploadAsset.ts): an open bundle with no
-      # content, queued until it is completed, that can't be a part of another.
+      # content, queued until it is completed, that can't be a sub-asset of another.
       def create_bundle(json)
         invalid!('validation/invalid-value', 'type', json['type']) unless json['type'] == 'bundle'
         invalid!('validation/invalid-type', 'name', MockValidation.at(json, 'name')) unless json['name'].is_a?(String)
@@ -2043,11 +2043,11 @@ module CalmLens
         author ? asset.merge('author' => author) : asset
       end
 
-      # Whether an upload joins a bundle as one of its parts, raising the API's refusal when the
-      # bundle can't take it. As the API takes a part (Bundles.ts, resolveBundleForPart): the
-      # project's bundle `parentId` names, still open, with room for another part; the fields the
+      # Whether an upload joins a bundle as one of its sub-assets, raising the API's refusal when the
+      # bundle can't take it. As the API takes a sub-asset (Bundles.ts, resolveBundleForSubAsset): the
+      # project's bundle `parentId` names, still open, with room for another sub-asset; the fields the
       # upload sent (`sent`) may not set its external ID, overwrite, folder or visibility.
-      def bundle_part?(sent)
+      def bundle_sub_asset?(sent)
         parent_id = sent['parentId']
         return false if parent_id.nil?
 
@@ -2058,30 +2058,32 @@ module CalmLens
         fail!(ErrorCodes::BUNDLE_NOT_A_BUNDLE) unless bundle['type'] == 'bundle'
         status = bundle.dig('bundle', 'status')
         fail!(ErrorCodes::BUNDLE_CLOSED, details: { 'status' => status }) unless status == 'open'
-        fail!(ErrorCodes::BUNDLE_TOO_MANY_PARTS, details: { 'limit' => MAX_BUNDLE_PARTS }) if bundle_parts(bundle).size >= MAX_BUNDLE_PARTS
-        field = BUNDLE_PART_FIELDS_NOT_ALLOWED.find { |name| !sent[name].nil? && sent[name] != false }
-        fail!(ErrorCodes::BUNDLE_PART_FIELD_NOT_ALLOWED, details: { 'field' => field }) if field
+        if bundle_sub_assets(bundle).size >= MAX_BUNDLE_SUB_ASSETS
+          fail!(ErrorCodes::BUNDLE_TOO_MANY_SUB_ASSETS, details: { 'limit' => MAX_BUNDLE_SUB_ASSETS })
+        end
+        field = BUNDLE_SUB_ASSET_FIELDS_NOT_ALLOWED.find { |name| !sent[name].nil? && sent[name] != false }
+        fail!(ErrorCodes::BUNDLE_SUB_ASSET_FIELD_NOT_ALLOWED, details: { 'field' => field }) if field
         true
       end
 
-      def bundle_parts(bundle) = project_assets.select { |item| item['parentId'] == bundle['id'] }
+      def bundle_sub_assets(bundle) = project_assets.select { |item| item['parentId'] == bundle['id'] }
 
-      # A part's fields as it is stored: the bundle's folder and visibility, and its author unless the
-      # part names its own.
-      def as_bundle_part(options)
+      # A sub-asset's fields as it is stored: the bundle's folder and visibility, and its author unless the
+      # sub-asset names its own.
+      def as_bundle_sub_asset(options)
         bundle = own_asset(options['parentId'])
         options.merge('folderId' => bundle['folderId'], 'visibility' => bundle['visibility'],
                       'authorId' => options['authorId'] || bundle['authorId'])
       end
 
       # `POST /assets/:assetId/complete`, as the API completes a bundle (Bundles.ts, completeBundle):
-      # one that is still open and has a part. It takes no more parts and is `processing` until its
+      # one that is still open and has a sub-asset. It takes no more sub-assets and is `processing` until its
       # decision, which the mock makes as for any processing asset ({#complete_processing}).
       def complete_bundle(item)
         fail!(ErrorCodes::BUNDLE_NOT_A_BUNDLE) unless item['type'] == 'bundle'
         status = item.dig('bundle', 'status')
         fail!(ErrorCodes::BUNDLE_CLOSED, details: { 'status' => status }) unless status == 'open'
-        fail!(ErrorCodes::BUNDLE_EMPTY) if bundle_parts(item).empty?
+        fail!(ErrorCodes::BUNDLE_EMPTY) if bundle_sub_assets(item).empty?
 
         now = @now.call
         item['bundle'] = item['bundle'].merge('status' => 'completed')

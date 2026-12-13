@@ -198,10 +198,10 @@ class AsyncAssets:
         """Like :meth:`calmlens.client.Assets.complete_bundle`, awaitable."""
         return await _run(lambda: self._sync.complete_bundle(asset_id=asset_id, options=options))
 
-    async def create_bundle(self, *, name: str, parts: List[BundlePartParams], processing_options: ProcessingParams = _UNSET, visibility: Visibility = _UNSET, metadata: List[MetadataItemParams] = _UNSET, tags: List[str] = _UNSET, author_id: str = _UNSET, context: ModerationContextParams = _UNSET, external_id: str = _UNSET, external_url: str = _UNSET, folder_id: str | None = _UNSET, uploader_id: str = _UNSET, options: RequestOptions | None = None) -> Asset:
+    async def create_bundle(self, *, name: str, sub_assets: List[BundleSubAssetParams], processing_options: ProcessingParams = _UNSET, visibility: Visibility = _UNSET, metadata: List[MetadataItemParams] = _UNSET, tags: List[str] = _UNSET, author_id: str = _UNSET, context: ModerationContextParams = _UNSET, external_id: str = _UNSET, external_url: str = _UNSET, folder_id: str | None = _UNSET, uploader_id: str = _UNSET, options: RequestOptions | None = None) -> Asset:
         """Like :meth:`calmlens.client.Assets.create_bundle`, awaitable. Cancelling it stops before
         the next step, leaving the bundle open until it expires."""
-        return await _run(lambda: self._sync.create_bundle(name=name, parts=parts, processing_options=processing_options, visibility=visibility, metadata=metadata, tags=tags, author_id=author_id, context=context, external_id=external_id, external_url=external_url, folder_id=folder_id, uploader_id=uploader_id, options=options))
+        return await _run(lambda: self._sync.create_bundle(name=name, sub_assets=sub_assets, processing_options=processing_options, visibility=visibility, metadata=metadata, tags=tags, author_id=author_id, context=context, external_id=external_id, external_url=external_url, folder_id=folder_id, uploader_id=uploader_id, options=options))
 
     async def decide(self, *, asset_id: str, decision: Literal["allowed", "limited", "age-restricted", "blocked", "purged"], note: str, categories: List[ModerationCategory] = _UNSET, confirm_purge: Literal[True] = _UNSET, options: RequestOptions | None = None) -> Asset:
         """Like :meth:`calmlens.client.Assets.decide`, awaitable."""

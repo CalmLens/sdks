@@ -133,7 +133,7 @@ const (
 	// showed a bot check instead of its content.
 	AssetFailureReasonWebsiteUnavailable AssetFailureReason = "website-unavailable"
 	// AssetFailureReasonBundleExpired means the bundle wasn't completed within an hour of being
-	// created, so its parts were deleted.
+	// created, so its sub-assets were deleted.
 	AssetFailureReasonBundleExpired AssetFailureReason = "bundle-expired"
 	// AssetFailureReasonProcessingError means processing failed for another reason; retrying may succeed.
 	AssetFailureReasonProcessingError AssetFailureReason = "processing-error"
@@ -160,24 +160,24 @@ const (
 	AssetTypeMultimediaDocument AssetType = "multimedia-document"
 	AssetTypeWebsite            AssetType = "website"
 	AssetTypeFile               AssetType = "file"
-	// AssetTypeBundle is a bundle: parts uploaded with its ID as their ParentID, moderated together
+	// AssetTypeBundle is a bundle: sub-assets uploaded with its ID as their ParentID, moderated together
 	// and given one decision. Create one with Assets.Create and SubmitAssetOptions.Type, or with
 	// Assets.CreateBundle.
 	AssetTypeBundle AssetType = "bundle"
 )
 
-// BundleStatus is where a bundle is in taking parts.
+// BundleStatus is where a bundle is in taking sub-assets.
 type BundleStatus string
 
 // Values of AssetBundle.Status.
 const (
-	// BundleStatusOpen is a bundle that takes parts until it is completed or expires.
+	// BundleStatusOpen is a bundle that takes sub-assets until it is completed or expires.
 	BundleStatusOpen BundleStatus = "open"
 	// BundleStatusCompleted is a bundle completed with Assets.CompleteBundle: it takes no more
-	// parts and is moderated as a whole.
+	// sub-assets and is moderated as a whole.
 	BundleStatusCompleted BundleStatus = "completed"
 	// BundleStatusExpired is a bundle that wasn't completed in time: it failed with
-	// AssetFailureReasonBundleExpired and its parts were deleted.
+	// AssetFailureReasonBundleExpired and its sub-assets were deleted.
 	BundleStatusExpired BundleStatus = "expired"
 )
 
@@ -267,7 +267,7 @@ type Asset struct {
 	// Visibility is VisibilityPrivate or VisibilityPublic.
 	Visibility Visibility `json:"visibility"`
 	// Bundle is the bundle's state for an asset of type AssetTypeBundle; nil for every other asset.
-	// A bundle's parts are its children (Assets.ListChildren).
+	// A bundle's sub-assets are its children (Assets.ListChildren).
 	Bundle *AssetBundle `json:"bundle"`
 	// Processing is where the asset is in the pipeline.
 	Upload AssetUpload `json:"upload"`
@@ -1452,7 +1452,7 @@ type Content struct {
 // open bundle, which has none of them.
 type SubmitAssetOptions struct {
 	// Type is AssetTypeBundle to create an open bundle, with no Content, Part or URL of its own:
-	// upload its parts with ParentID set to its ID, then complete it with Assets.CompleteBundle (or
+	// upload its sub-assets with ParentID set to its ID, then complete it with Assets.CompleteBundle (or
 	// do all three with Assets.CreateBundle). A bundle not completed within an hour expires. Leave
 	// Type empty for any other upload: CalmLens types it from its content.
 	Type              AssetType          `json:"type,omitempty"`
@@ -1486,7 +1486,7 @@ type SubmitAssetOptions struct {
 	// Needs ExternalID.
 	Overwrite bool `json:"overwrite,omitempty"`
 	// ParentID is an open bundle (an asset of type AssetTypeBundle) to add this upload to as one
-	// of its parts. A part takes the bundle's folder and visibility and has no ExternalID of its
+	// of its sub-assets. A sub-asset takes the bundle's folder and visibility and has no ExternalID of its
 	// own; it is queued, and decided with the bundle once the bundle is completed
 	// (Assets.CompleteBundle).
 	ParentID    *string `json:"parentId,omitempty"`
@@ -1503,11 +1503,11 @@ type SubmitAssetOptions struct {
 }
 
 // CreateBundleOptions describes a bundle for Assets.CreateBundle: the bundle's own fields, which
-// work as in SubmitAssetOptions, and its parts.
+// work as in SubmitAssetOptions, and its sub-assets.
 type CreateBundleOptions struct {
 	Name              string
 	ProcessingOptions *ProcessingOptions
-	// Visibility is VisibilityPrivate (the default) or VisibilityPublic; the parts take it.
+	// Visibility is VisibilityPrivate (the default) or VisibilityPublic; the sub-assets take it.
 	Visibility  Visibility
 	Metadata    []MetadataItem
 	Tags        []string
@@ -1515,20 +1515,20 @@ type CreateBundleOptions struct {
 	Context     *ModerationContext
 	ExternalID  *string
 	ExternalURL *string
-	// FolderID is the bundle's folder; the parts take it.
+	// FolderID is the bundle's folder; the sub-assets take it.
 	FolderID   *string
 	UploaderID *string
-	// Parts are the bundle's parts, uploaded in order: 1 to 20 of them.
-	Parts []BundlePart
+	// SubAssets are the bundle's sub-assets, uploaded in order: 1 to 20 of them.
+	SubAssets []BundleSubAsset
 	// Params.IdempotencyKey, when set, gives each step a key derived from it.
 	Params `json:"-"`
 }
 
-// BundlePart is one part of Assets.CreateBundle: exactly one of Content or URL, with the fields a
-// part may have, which work as in SubmitAssetOptions. A part takes its bundle's folder and
+// BundleSubAsset is one sub-asset of Assets.CreateBundle: exactly one of Content or URL, with the fields a
+// sub-asset may have, which work as in SubmitAssetOptions. A sub-asset takes its bundle's folder and
 // visibility, has no ExternalID of its own, and takes the bundle's AuthorID unless it names its
 // own.
-type BundlePart struct {
+type BundleSubAsset struct {
 	Name              string
 	Content           *Content
 	URL               string
@@ -2411,7 +2411,7 @@ type ClassifyTextOptions struct {
 	ExternalID *string
 	// Overwrite works as in SubmitAssetOptions.
 	Overwrite bool
-	// ParentID works as in SubmitAssetOptions: the open bundle the text joins as a part.
+	// ParentID works as in SubmitAssetOptions: the open bundle the text joins as a sub-asset.
 	ParentID    *string
 	ExternalURL *string
 	FolderID    *string

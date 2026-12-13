@@ -27,7 +27,7 @@ export function createAttachmentQueue<F extends UploadFile = File>(
     maxFileSize: COMMENT_ATTACHMENT_MAX_BYTES,
     multiple: true,
     maxFiles: started.tokens.length,
-    // A bundle's parts are decided with the comment, once it's posted.
+    // A bundle's sub-assets are decided with the comment, once it's posted.
     decisionTimeoutMs: 0,
     ...uploadOptions(options),
     token: () => {

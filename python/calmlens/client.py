@@ -43,7 +43,7 @@ from .errors import (CalmLensAPIError, CalmLensCancelledError, CalmLensConfigura
                      CalmLensInvalidArgumentError, CalmLensInvalidResponseError, CalmLensTimeoutError, _error,
                      _parse_retry_after, api_error_class, MAX_ERROR_BODY_CHARACTERS)
 from ._object import CalmLensObject, CalmLensResponse, ListObject
-from .types import (IMAGE_TRANSFORM_COLOUR_KEYS, Asset, AssetBatchOperation, BundlePartParams, DeleteAssetResult, AssetPage, AssetReviewRequest, AssetTimelinePage,
+from .types import (IMAGE_TRANSFORM_COLOUR_KEYS, Asset, AssetBatchOperation, BundleSubAssetParams, DeleteAssetResult, AssetPage, AssetReviewRequest, AssetTimelinePage,
                     AssetSearchResponse, AssetInfo, CdnResource, CdnTransform, Content, Event, EventType, WebhookEventPayload,
                     EventsPage, Folder, FolderPage, Lens, ImageTransformOptions, LensDefinition, LensType,
                     BatchAssetsResponse, KnownEventType, KnownPolicyPresetId, MetadataItem, ModerationContext,
@@ -1916,8 +1916,8 @@ class UploadTokens:
         (``expires_in`` seconds, 1 to 3600, default 600). ``external_id`` becomes the external
         ID of the uploaded asset. ``author_id``, your ID for the person uploading, becomes its
         ``author_id``, so moderation counts it towards their strikes; the browser can't name another
-        author. ``parent_id`` is an open bundle the upload joins as one of its parts: create the
-        bundle with ``assets.create(type="bundle", ...)``, sign a token for each part and complete
+        author. ``parent_id`` is an open bundle the upload joins as one of its sub-assets: create the
+        bundle with ``assets.create(type="bundle", ...)``, sign a token for each sub-asset and complete
         the bundle with ``assets.complete_bundle`` once the browser has uploaded them. Returns
         ``{"token": ..., "expiresAt": <ms since epoch>}``.
         """
@@ -2431,14 +2431,14 @@ class Assets:
         (``replacedByAssetId``). Needs ``external_id``.
 
         ``type="bundle"`` creates an open bundle instead, with no content of its own (no
-        ``content``, ``part`` or ``url``): upload its parts with ``parent_id`` set to its ID, then
+        ``content``, ``part`` or ``url``): upload its sub-assets with ``parent_id`` set to its ID, then
         complete it with :meth:`complete_bundle`, or do all three with :meth:`create_bundle`. A
         bundle not completed within an hour expires.
 
-        ``parent_id`` adds the upload to that open bundle as one of its parts. A part takes the
+        ``parent_id`` adds the upload to that open bundle as one of its sub-assets. A sub-asset takes the
         bundle's folder and visibility, and its author unless it names its own; it can't set
         ``external_id``, ``overwrite``, ``folder_id`` or ``visibility``
-        (``bundle/part-field-not-allowed``). It is decided with the bundle once the bundle is
+        (``bundle/sub-asset-field-not-allowed``). It is decided with the bundle once the bundle is
         completed.
         """
         merged = _merge("assets.create", name=name, content=content, part=part, url=url, type=type,
@@ -2457,7 +2457,7 @@ class Assets:
                  total_size_in_bytes: int = _UNSET, overwrite: bool = _UNSET, parent_id: str | None = _UNSET,
                  options: RequestOptions | None = None) -> Asset:
         """Like :meth:`create`, but waits for the decision where supported (audio and video
-        are always asynchronous and return before moderation decides them). A bundle's part
+        are always asynchronous and return before moderation decides them). A bundle's sub-asset
         (``parent_id``) is always queued: it is decided with its bundle."""
         merged = _merge("assets.classify", name=name, content=content, part=part, url=url,
                         processing_options=processing_options, visibility=visibility, metadata=metadata, tags=tags,
@@ -2479,9 +2479,9 @@ class Assets:
 
     def _send_upload(self, options: dict[str, Any], wait: bool, key: str, resume: bool) -> Asset:
         if "type" in options:
-            # A bundle has no content of its own: its parts are uploaded next, with its ID as parentId.
+            # A bundle has no content of its own: its sub-assets are uploaded next, with its ID as parentId.
             if any(k in options for k in ("content", "part", "url")):
-                raise _invalid("A bundle has no content, part or url: upload its parts with parent_id",
+                raise _invalid("A bundle has no content, part or url: upload its sub-assets with parent_id",
                                error_codes.UPLOAD_PAYLOAD_INVALID)
             return _expect_asset(self._c._request("POST", self._c._project("assets"), query={"wait": wait},
                                                   body=options, idempotency_key=key))
@@ -2671,10 +2671,10 @@ class Assets:
         return _load(Asset, self._c._request("POST", "/assets/" + _id(merged.get("assetId"), "assetId") + "/retry"))
 
     def complete_bundle(self, *, asset_id: str, options: RequestOptions | None = None) -> Asset:
-        """Complete an open bundle: it takes no more parts, and CalmLens moderates its parts
+        """Complete an open bundle: it takes no more sub-assets, and CalmLens moderates its sub-assets
         together and gives the bundle one decision. Returns the bundle, still ``pending``: wait for
         its decision with :meth:`wait_for_decision` or its decision event. Raises
-        ``bundle/empty`` before any part is uploaded, and ``bundle/closed`` once it is completed or
+        ``bundle/empty`` before any sub-asset is uploaded, and ``bundle/closed`` once it is completed or
         expired."""
         merged = _merge("assets.completeBundle", asset_id=asset_id)
         return self._complete_bundle(merged.get("assetId"), None)
@@ -2683,19 +2683,19 @@ class Assets:
         return _load(Asset, self._c._request("POST", "/assets/" + _id(asset_id, "assetId") + "/complete",
                                             idempotency_key=idempotency_key))
 
-    def create_bundle(self, *, name: str, parts: List[BundlePartParams],
+    def create_bundle(self, *, name: str, sub_assets: List[BundleSubAssetParams],
                       processing_options: ProcessingParams = _UNSET, visibility: Visibility = _UNSET,
                       metadata: List[MetadataItemParams] = _UNSET, tags: List[str] = _UNSET, author_id: str = _UNSET,
                       context: ModerationContextParams = _UNSET, external_id: str = _UNSET, external_url: str = _UNSET,
                       folder_id: str | None = _UNSET, uploader_id: str = _UNSET,
                       options: RequestOptions | None = None) -> Asset:
-        """Create a bundle, upload each of ``parts`` in order as one of its parts and complete it,
-        so CalmLens moderates the parts together and gives the bundle one decision. Returns the
-        completed bundle, still ``pending``; its parts are its children (:meth:`list_children`).
+        """Create a bundle, upload ``sub_assets`` in order and complete it,
+        so CalmLens moderates the sub-assets together and gives the bundle one decision. Returns the
+        completed bundle, still ``pending``; its sub-assets are its children (:meth:`list_children`).
 
-        ``parts`` lists 1 to 20 parts, each a dict with ``name`` and exactly one of ``content`` or
+        ``sub_assets`` lists 1 to 20 sub-assets, each a dict with ``name`` and exactly one of ``content`` or
         ``url``, and optionally ``processing_options``, ``metadata``, ``tags``, ``author_id``,
-        ``context`` and ``external_url``. A part takes the bundle's folder and visibility, and its
+        ``context`` and ``external_url``. A sub-asset takes the bundle's folder and visibility, and its
         author unless it names its own.
 
         A failed step raises its error and sends nothing more, leaving the bundle open until it
@@ -2703,23 +2703,23 @@ class Assets:
         send ``<key>:bundle``, ``<key>:part-<n>`` and ``<key>:complete``, so the whole call can be
         retried safely; without one, each upload gets its own key.
         """
-        merged = _merge("assets.createBundle", name=name, parts=parts, processing_options=processing_options,
+        merged = _merge("assets.createBundle", name=name, sub_assets=sub_assets, processing_options=processing_options,
                         visibility=visibility, metadata=metadata, tags=tags, author_id=author_id, context=context,
                         external_id=external_id, external_url=external_url, folder_id=folder_id,
                         uploader_id=uploader_id)
-        bundle_parts = merged.pop("parts", None)
-        if not isinstance(bundle_parts, list) or not bundle_parts:
-            raise _invalid("parts must list at least one part")
-        if not all(isinstance(part, Mapping) for part in bundle_parts):
-            raise _invalid("each part must be a dict")
+        bundle_sub_assets = merged.pop("subAssets", None)
+        if not isinstance(bundle_sub_assets, list) or not bundle_sub_assets:
+            raise _invalid("sub_assets must list at least one sub-asset")
+        if not all(isinstance(sub_asset, Mapping) for sub_asset in bundle_sub_assets):
+            raise _invalid("each sub-asset must be a dict")
         key = _call_options().get("idempotency_key")
 
         def step(suffix: str) -> str | None:
             return None if key is None else f"{key}:{suffix}"
         bundle = _as_operation("assets.create", lambda: self._submit({**merged, "type": "bundle"}, False,
                                                                       step("bundle")))
-        for number, part in enumerate(bundle_parts, 1):
-            fields = {**part, "parentId": bundle.id}
+        for number, sub_asset in enumerate(bundle_sub_assets, 1):
+            fields = {**sub_asset, "parentId": bundle.id}
             _as_operation("assets.create", lambda: self._submit(fields, False, step(f"part-{number}")))
         return _as_operation("assets.completeBundle", lambda: self._complete_bundle(bundle.id, step("complete")))
 
@@ -3935,7 +3935,7 @@ class Text:
         """Classify UTF-8 text and wait for the decision. The asset's name defaults to its
         ``external_id``, else ``text``.
         ``author_id``, ``context``, ``uploader_id``, ``project_id``, ``overwrite`` and ``parent_id``
-        work as in :meth:`Assets.create`; a bundle's part is queued, to be decided with its bundle."""
+        work as in :meth:`Assets.create`; a bundle's sub-asset is queued, to be decided with its bundle."""
         merged = _merge("text.classify", text=text, name=name, processing_options=processing_options,
                         visibility=visibility, metadata=metadata, tags=tags, author_id=author_id, context=context, external_id=external_id,
                         external_url=external_url, folder_id=folder_id, uploader_id=uploader_id,

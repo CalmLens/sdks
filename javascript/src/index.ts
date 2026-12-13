@@ -88,7 +88,7 @@ export type {
   BatchAssetsOptions,
   BatchAssetsResponse,
   BatchMetadataItem,
-  BundlePartOptions,
+  BundleSubAssetOptions,
   CalmLensAppClientOptions,
   CalmLensServerClientOptions,
   CdnAssetLocation,

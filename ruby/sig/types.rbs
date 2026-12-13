@@ -418,9 +418,9 @@ module CalmLens
   type upload_first_part = { type: String, plain_text: String, ?is_final: bool, ?size_in_bytes: Integer }
                          | { type: String, base64: String, ?is_final: bool, ?size_in_bytes: Integer }
                          | { type: String, data: String | Transport::_Reader, ?is_final: bool, ?size_in_bytes: Integer }
-  # One part of {Assets#create_bundle}: content or a URL, with the fields a part may have. A part
+  # One sub-asset of {Assets#create_bundle}: content or a URL, with the fields a sub-asset may have. A sub-asset
   # takes its bundle's folder and visibility and has no external ID of its own.
-  type bundle_part = { name: String, content: upload_content, ?metadata: Array[metadata_item_input]?, ?tags: Array[String]?, ?author_id: String, ?context: moderation_context_input, ?external_url: String?, ?processing_options: processing_options_input? }
+  type bundle_sub_asset = { name: String, content: upload_content, ?metadata: Array[metadata_item_input]?, ?tags: Array[String]?, ?author_id: String, ?context: moderation_context_input, ?external_url: String?, ?processing_options: processing_options_input? }
                    | { name: String, url: String, ?metadata: Array[metadata_item_input]?, ?tags: Array[String]?, ?author_id: String, ?context: moderation_context_input, ?external_url: String?, ?processing_options: processing_options_input? }
   # A later part of a multipart upload; part numbers start at 2.
   type upload_part = { part_number: Integer, plain_text: String, ?is_final: bool, ?size_in_bytes: Integer }
@@ -433,7 +433,7 @@ module CalmLens
     ?external_id: String,
     # Your ID for the person uploading: the uploaded asset gets it as its `author_id`.
     ?author_id: String,
-    # An open bundle the upload joins as one of its parts.
+    # An open bundle the upload joins as one of its sub-assets.
     ?parent_id: String,
     # Seconds the token can start an upload, 1 to 3600; 600 by default.
     ?expires_in: Integer,

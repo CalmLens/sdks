@@ -1114,10 +1114,10 @@ class MockProjectConfigurationTests(unittest.TestCase):
             "access": "token"}])["uploaders"][0]
         bundle = self.client.assets.create(type="bundle", name="Post", author_id="user-7")
         token = self.client.upload_tokens.sign(uploader_id=preset["id"], parent_id=bundle["id"])["token"]
-        part = self.client.receive_uploader_upload(preset["id"], b"\x89PNG", name="a.png", content_type="image/png",
-                                                   upload_token=token)
-        stored = self.client.assets.retrieve(asset_id=part["id"])
-        # The part takes the bundle's author and visibility, not the uploader's.
+        sub_asset = self.client.receive_uploader_upload(
+            preset["id"], b"\x89PNG", name="a.png", content_type="image/png", upload_token=token)
+        stored = self.client.assets.retrieve(asset_id=sub_asset["id"])
+        # The sub-asset takes the bundle's author and visibility, not the uploader's.
         self.assertEqual((stored["parentId"], stored["authorId"], stored["visibility"]),
                          (bundle["id"], "user-7", "private"))
         self.assertEqual(self.client.assets.complete_bundle(asset_id=bundle["id"])["bundle"]["status"], "completed")

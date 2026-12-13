@@ -631,8 +631,8 @@ export interface SignUploadTokenOptions {
    */
   authorId?: string;
   /**
-   * An open bundle the upload joins as one of its parts. Create the bundle on your server with
-   * `assets.create({ type: "bundle", name })`, sign a token for each part, and complete the
+   * An open bundle the upload joins as one of its sub-assets. Create the bundle on your server with
+   * `assets.create({ type: "bundle", name })`, sign a token for each sub-asset, and complete the
    * bundle with `assets.completeBundle` once the browser has uploaded them.
    */
   parentId?: string;
@@ -1246,7 +1246,7 @@ export interface SubmitAssetCommonOptions extends IdempotencyOptions {
   overwrite?: boolean;
   /**
    * An open bundle (an asset created with `type: "bundle"`) to add this upload to as one of its
-   * parts. A part takes the bundle's folder and visibility and has no `externalId` of its own;
+   * sub-assets. A sub-asset takes the bundle's folder and visibility and has no `externalId` of its own;
    * it is decided with the bundle once the bundle is completed (`assets.completeBundle`).
    */
   parentId?: string;
@@ -1289,7 +1289,7 @@ export type PreparedSubmitAssetOptions =
     });
 
 /**
- * Creates an open bundle with no content of its own: upload its parts with `parentId` set to its
+ * Creates an open bundle with no content of its own: upload its sub-assets with `parentId` set to its
  * ID, then complete it with `assets.completeBundle` (or do all three with `assets.createBundle`).
  * A bundle not completed within an hour expires.
  */
@@ -1307,11 +1307,11 @@ export type SubmitAssetOptions =
   | CreateBundleAssetOptions;
 
 /**
- * One part of `assets.createBundle`: content or a URL, with the fields a part may have. A part
+ * A sub-asset of `assets.createBundle` provides content or a URL. It
  * takes its bundle's folder and visibility, and has no `externalId` of its own. Its `name`
  * defaults to a `File`'s name.
  */
-export type BundlePartOptions = Omit<
+export type BundleSubAssetOptions = Omit<
   SubmitAssetCommonOptions,
   | "name"
   | "externalId"
@@ -1323,10 +1323,10 @@ export type BundlePartOptions = Omit<
   | "idempotencyKey"
 > & { name?: string } & ({ content: AssetContentInput } | { url: string });
 
-/** `assets.createBundle` options: the bundle's own fields and its parts, in order. */
+/** `assets.createBundle` options: the bundle's fields and its sub-assets, in order. */
 export type CreateBundleOptions = Omit<CreateBundleAssetOptions, "type"> & {
-  /** The parts, uploaded in order: 1 to 20 of them. */
-  parts: BundlePartOptions[];
+  /** The sub-assets, uploaded in order: 1 to 20 of them. */
+  subAssets: BundleSubAssetOptions[];
 };
 
 export interface MultipartUploadOptions extends SubmitAssetCommonOptions {

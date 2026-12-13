@@ -32,9 +32,9 @@ type SignUploadTokenOptions struct {
 	// as its author ID, so moderation counts it towards their strikes, and the browser can't name
 	// another author.
 	AuthorID *string
-	// ParentID is an open bundle the upload joins as one of its parts (must not be empty). Create
+	// ParentID is an open bundle the upload joins as one of its sub-assets (must not be empty). Create
 	// the bundle on your server with Assets.Create and Type AssetTypeBundle, sign a token for each
-	// part, and complete the bundle with Assets.CompleteBundle once the browser has uploaded them.
+	// sub-asset, and complete the bundle with Assets.CompleteBundle once the browser has uploaded them.
 	ParentID *string
 	// ExpiresIn is the token's lifetime in seconds, at least 1; the API accepts up to 3600. Zero
 	// means 600.

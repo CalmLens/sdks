@@ -333,12 +333,12 @@ const (
 	CodeBundleClosed ErrorCode = "bundle/closed"
 	// CodeBundleNested is returned with HTTP 400.
 	CodeBundleNested ErrorCode = "bundle/nested"
-	// CodeBundleTooManyParts is returned with HTTP 409.
-	CodeBundleTooManyParts ErrorCode = "bundle/too-many-parts"
+	// CodeBundleTooManySubAssets is returned with HTTP 409.
+	CodeBundleTooManySubAssets ErrorCode = "bundle/too-many-sub-assets"
 	// CodeBundleEmpty is returned with HTTP 409.
 	CodeBundleEmpty ErrorCode = "bundle/empty"
-	// CodeBundlePartFieldNotAllowed is returned with HTTP 400.
-	CodeBundlePartFieldNotAllowed ErrorCode = "bundle/part-field-not-allowed"
+	// CodeBundleSubAssetFieldNotAllowed is returned with HTTP 400.
+	CodeBundleSubAssetFieldNotAllowed ErrorCode = "bundle/sub-asset-field-not-allowed"
 	// CodeContextContentNotRetained is returned with HTTP 400.
 	CodeContextContentNotRetained ErrorCode = "context/content-not-retained"
 	// CodeAppealAssetNotFound is returned with HTTP 404.
@@ -520,9 +520,9 @@ var publicErrorStatuses = map[ErrorCode]int{
 	CodeBundleNotABundle:                  409,
 	CodeBundleClosed:                      409,
 	CodeBundleNested:                      400,
-	CodeBundleTooManyParts:                409,
+	CodeBundleTooManySubAssets:            409,
 	CodeBundleEmpty:                       409,
-	CodeBundlePartFieldNotAllowed:         400,
+	CodeBundleSubAssetFieldNotAllowed:     400,
 	CodeContextContentNotRetained:         400,
 	CodeAppealAssetNotFound:               404,
 	CodeAppealPermissionDenied:            403,

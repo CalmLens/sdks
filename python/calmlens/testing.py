@@ -371,10 +371,10 @@ _BOOL_QUERY = {"wait", "isFinal", "trashed", "includeTrashed", "permanent"}
 _UPLOAD_OPTION_KEYS = ("name", "processingOptions", "visibility", "metadata", "tags", "authorId",
                        "context", "externalId", "overwrite", "parentId", "externalUrl", "folderId", "uploaderId")
 _MIB = 1024 * 1024
-#: Like the API (BUNDLE_OPEN_MS): how long a bundle stays open for parts, in milliseconds.
+#: Like the API (BUNDLE_OPEN_MS): how long a bundle stays open for sub-assets, in milliseconds.
 _BUNDLE_OPEN_MS = 60 * 60 * 1000
-#: Like the API (MAX_BUNDLE_PARTS): the most parts a bundle takes.
-_MAX_BUNDLE_PARTS = 20
+#: Like the API (MAX_BUNDLE_SUB_ASSETS): the most sub-assets a bundle takes.
+_MAX_BUNDLE_SUB_ASSETS = 20
 
 
 def _classifies_in_background(asset: Mapping[str, Any]) -> bool:
@@ -2256,7 +2256,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
         your server does with uploads it never makes itself (its ``asset.*`` events, webhooks or
         lookups). ``upload_token`` is a token from ``upload_tokens.sign``: like the API, an uploader
         with ``access: "token"`` needs one, each token uploads one asset, and the asset takes the
-        token's external ID and author ID, and joins the bundle the token names as one of its parts. The uploader's folder, visibility, processing options, accepted types and
+        token's external ID and author ID, and joins the bundle named by the token as a sub-asset. The uploader's folder, visibility, processing options, accepted types and
         size limit apply. It arrives as a file, as browsers send them: ``content`` as a string is a
         ``text/plain`` file unless ``content_type`` says otherwise. ``wait=False`` queues it, as ``?wait=false`` does. Raises the API's errors,
         such as ``uploader/token-required`` or ``upload-token/used``."""
@@ -2291,7 +2291,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
         if claims is not None and claims.get("a") is not None:
             options["authorId"] = claims["a"]
         if claims is not None and claims.get("p") is not None:
-            # Like the API, the bundle the server signed into the token takes the upload as a part.
+            # Like the API, the bundle the server signed into the token takes the upload as a sub-asset.
             options["parentId"] = claims["p"]
         # The upload form a browser sends: the options part, then the file.
         boundary = f"calmlens-mock-{uuid.uuid4().hex}"
@@ -3260,10 +3260,10 @@ class MockCalmLensServerClient(CalmLensServerClient):
         sent = options
         options = self._apply_uploader(options, total if total is not None or content is None else len(content))
         if is_bundle and parent_id is not None:
-            # Like the API (privatePostUploadAsset.ts), a bundle can't be a part of another.
+            # Like the API (privatePostUploadAsset.ts), a bundle can't be a sub-asset of another.
             raise _Failure(error_codes.BUNDLE_NESTED)
         if parent_id is not None:
-            options = self._as_bundle_part(sent, options)
+            options = self._as_bundle_sub_asset(sent, options)
         # A URL upload fetches the URL: a served URL's content is stored and typed by its content
         # type, as an upload of those bytes would be; an HTML page is a website, as any other URL.
         served = self._served_urls.get(_served_url_key(options["url"]) or "") if "url" in options else None
@@ -3299,7 +3299,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
         if options.get("folderId"):
             self._folder(options["folderId"])
         external_id, version_external_id = self._resolve_overwrite_external_id(options)
-        # ``wait=false`` queues the upload; ``wait=true`` waits for its decision. A bundle's parts are
+        # ``wait=false`` queues the upload; ``wait=true`` waits for its decision. A bundle's sub-assets are
         # always queued: their bundle answers for them.
         queue = query.get("wait") is False or parent_id is not None
         processing_options = options.get("processingOptions")
@@ -3328,7 +3328,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
             "autoTags": [], "altText": None,
             "autoTaggingStatus": "pending" if self._asks_for_auto_tagging(processing_options) else None,
             "visibility": options.get("visibility") or "private",
-            # Like the API, an open bundle takes parts for an hour; every other asset has no bundle state.
+            # Like the API, an open bundle takes sub-assets for an hour; every other asset has no bundle state.
             "bundle": {"status": "open", "expiresAt": now + _BUNDLE_OPEN_MS} if is_bundle else None,
             "content": {"status": "stored" if keep else "temporary", "removalReason": None, "updatedAt": now,
                         "safetyHold": None, "format": mime or None, "extension": None, "sizeInBytes": size,
@@ -3386,11 +3386,11 @@ class MockCalmLensServerClient(CalmLensServerClient):
         self._settle_version(asset)
         return with_author(asset)
 
-    def _as_bundle_part(self, sent: Mapping[str, Any], options: dict[str, Any]) -> dict[str, Any]:
+    def _as_bundle_sub_asset(self, sent: Mapping[str, Any], options: dict[str, Any]) -> dict[str, Any]:
         """An upload joining the open bundle ``parentId`` names, as the API takes one (Bundles.ts,
-        resolveBundleForPart, and privatePostUploadAsset.ts): one of the project's bundles, still
-        open, with room for another part; the fields the upload sent (``sent``) may not set its
-        external ID, overwrite, folder or visibility. The part takes the bundle's folder and
+        resolveBundleForSubAsset, and privatePostUploadAsset.ts): one of the project's bundles, still
+        open, with room for another sub-asset; the fields the upload sent (``sent``) may not set its
+        external ID, overwrite, folder or visibility. The sub-asset takes the bundle's folder and
         visibility, and its author unless it names its own."""
         parent_id = options["parentId"]
         bundle = self.database_storage.assets.get(parent_id)
@@ -3401,18 +3401,18 @@ class MockCalmLensServerClient(CalmLensServerClient):
         status = (bundle.get("bundle") or {}).get("status")
         if status != "open":
             raise _Failure(error_codes.BUNDLE_CLOSED, details={"status": status})
-        if sum(1 for asset in self._project_assets() if asset.get("parentId") == bundle["id"]) >= _MAX_BUNDLE_PARTS:
-            raise _Failure(error_codes.BUNDLE_TOO_MANY_PARTS, details={"limit": _MAX_BUNDLE_PARTS})
+        if sum(1 for asset in self._project_assets() if asset.get("parentId") == bundle["id"]) >= _MAX_BUNDLE_SUB_ASSETS:
+            raise _Failure(error_codes.BUNDLE_TOO_MANY_SUB_ASSETS, details={"limit": _MAX_BUNDLE_SUB_ASSETS})
         for name in ("externalId", "overwrite", "folderId", "visibility"):
             value = sent.get(name)
             if value is not None and value is not False:
-                raise _Failure(error_codes.BUNDLE_PART_FIELD_NOT_ALLOWED, details={"field": name})
+                raise _Failure(error_codes.BUNDLE_SUB_ASSET_FIELD_NOT_ALLOWED, details={"field": name})
         return {**options, "folderId": bundle.get("folderId"), "visibility": bundle["visibility"],
                 "authorId": options.get("authorId") or bundle.get("authorId")}
 
     def _complete_bundle(self, bundle: dict[str, Any], now: int) -> dict[str, Any]:
         """``POST /assets/:assetId/complete``, as the API completes a bundle (Bundles.ts,
-        completeBundle): one that is still open and has a part. It takes no more parts and is
+        completeBundle): one that is still open and has a sub-asset. It takes no more sub-assets and is
         ``processing`` until its decision; the mock decides it as any processing asset, with
         :meth:`complete_processing` or the ``complete_processing`` mock option."""
         if bundle["type"] != "bundle":
