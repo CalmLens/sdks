@@ -1162,9 +1162,14 @@
           "expect": {
             "result": {
               "colorScheme": "dark",
-              "primary": "#5b4cf5",
-              "background": null,
-              "surface": "#111111",
+              "light": {
+                "primary": "#5b4cf5",
+                "surface": null
+              },
+              "dark": {
+                "primary": "#8f88ff",
+                "surface": "#111111"
+              },
               "radius": 12,
               "fontFamily": "Lora"
             }
@@ -1184,9 +1189,14 @@
             "body": {
               "theme": {
                 "colorScheme": "dark",
-                "primary": "#5b4cf5",
-                "background": null,
-                "surface": "#111111",
+                "light": {
+                  "primary": "#5b4cf5",
+                  "surface": null
+                },
+                "dark": {
+                  "primary": "#8f88ff",
+                  "surface": "#111111"
+                },
                 "radius": 12,
                 "fontFamily": "Lora"
               },
@@ -1418,9 +1428,14 @@
                   "sort": "newest",
                   "theme": {
                     "colorScheme": "auto",
-                    "primary": "#5b4cf5",
-                    "background": null,
-                    "surface": null,
+                    "light": {
+                      "primary": "#5b4cf5",
+                      "surface": null
+                    },
+                    "dark": {
+                      "primary": "#8f88ff",
+                      "surface": null
+                    },
                     "radius": 8,
                     "fontFamily": null
                   },
@@ -1537,9 +1552,14 @@
                   "sort": "newest",
                   "theme": {
                     "colorScheme": "auto",
-                    "primary": "#5b4cf5",
-                    "background": null,
-                    "surface": null,
+                    "light": {
+                      "primary": "#5b4cf5",
+                      "surface": null
+                    },
+                    "dark": {
+                      "primary": "#8f88ff",
+                      "surface": null
+                    },
                     "radius": 8,
                     "fontFamily": null
                   },
@@ -1617,9 +1637,14 @@
                   "sort": "newest",
                   "theme": {
                     "colorScheme": "auto",
-                    "primary": "#5b4cf5",
-                    "background": null,
-                    "surface": null,
+                    "light": {
+                      "primary": "#5b4cf5",
+                      "surface": null
+                    },
+                    "dark": {
+                      "primary": "#8f88ff",
+                      "surface": null
+                    },
                     "radius": 8,
                     "fontFamily": null
                   },

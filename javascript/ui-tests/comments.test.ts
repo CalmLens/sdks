@@ -11,18 +11,17 @@ import * as react from "../src/react";
 import * as svelte from "../src/svelte/index.js";
 import { MockCalmLensAppClient } from "../src/testing";
 import {
-  type CommenterSession,
   CommentsApi,
   type CommentsWidgetOptions,
   contrastRatio,
+  createCommentsWidget,
   fillCommentCounts,
   type WidgetComment,
-  type WidgetCommentPage,
 } from "../src/ui";
 import { COMMENTS_STYLES } from "../src/ui/comments/Styles";
 import * as vue from "../src/vue";
+import { author, comment, PROJECT, page, session } from "./comment-fixtures";
 
-const PROJECT = "proj_7Hq2Lm9Xp4Rt6Vb3Nc8K";
 const THREAD = "article-1842";
 
 // Messages named after their keys, so the tests find controls without pinning copy.
@@ -87,72 +86,6 @@ const messages = {
   "comment-attachments/too-many": "msg:attachments-too-many",
   failed: "msg:failed",
 };
-
-const author = (id: string, name: string) => ({ id, name, avatarUrl: null });
-
-const comment = (id: string, overrides: Partial<WidgetComment> = {}): WidgetComment => ({
-  id,
-  parentId: null,
-  depth: 0,
-  author: author("cmtr_other", "Ada"),
-  body: `body of ${id}`,
-  attachments: [],
-  status: "published",
-  featured: false,
-  likes: 0,
-  liked: false,
-  own: false,
-  replyCount: 0,
-  createdAt: Date.UTC(2026, 11, 1),
-  editedAt: null,
-  ...overrides,
-});
-
-const thread = (
-  overrides: Partial<WidgetCommentPage["thread"]> = {},
-  settings: Partial<WidgetCommentPage["thread"]["settings"]> = {},
-): WidgetCommentPage["thread"] => ({
-  threadId: "cthr_1",
-  status: "open",
-  commentCount: 2,
-  settings: {
-    signIn: { sso: true, email: true },
-    reactions: true,
-    sort: "newest",
-    theme: {
-      colorScheme: "auto",
-      primary: null,
-      background: null,
-      surface: null,
-      radius: null,
-      fontFamily: null,
-    },
-    font: null,
-    avatarUploaderId: null,
-    attachmentUploaderId: null,
-    humanCheck: "off",
-    branding: false,
-    ...settings,
-  },
-  ...overrides,
-});
-
-const session = (name = "Grace", externalId: string | null = "user-1"): CommenterSession => ({
-  session: `sess_${name}`,
-  expiresAt: Date.now() + 60_000,
-  commenter: {
-    id: "cmtr_me",
-    projectId: PROJECT,
-    externalId,
-    name,
-    avatar: null,
-    email: null,
-    replyEmails: true,
-    publishedComments: 3,
-    createdAt: 0,
-    lastSeenAt: 0,
-  },
-});
 
 /** A commenter token for `user`: the widget reads its user ID to tell users apart. */
 const EXPIRES = Date.now() + 3_600_000;
@@ -244,13 +177,6 @@ const mountElement = (
   cleanup = () => element.remove();
   return element;
 };
-
-const page = (
-  comments: WidgetComment[],
-  nextCursor: string | null = null,
-  threadOverrides: Parameters<typeof thread> = [],
-  restriction: WidgetCommentPage["restriction"] = null,
-): WidgetCommentPage => ({ thread: thread(...threadOverrides), comments, nextCursor, restriction });
 
 const articles = (container: HTMLElement) =>
   within(container)
@@ -1766,9 +1692,8 @@ describe("<calmlens-comments>", () => {
     try {
       const theme = {
         colorScheme: "auto" as const,
-        primary: "#ffee58",
-        background: null,
-        surface: null,
+        light: { primary: "#ffee58", surface: null },
+        dark: { primary: "#ffee58", surface: null },
         radius: null,
         fontFamily: null,
       };
@@ -1784,7 +1709,7 @@ describe("<calmlens-comments>", () => {
           expect(contrastRatio(property(name), property("surface"))!).toBeGreaterThanOrEqual(4.5);
         }
         expect(contrastRatio(property("border"), property("background"))!).toBeGreaterThanOrEqual(
-          3,
+          1.22,
         );
         expect(
           contrastRatio(property("primary-text"), property("primary"))!,
@@ -2019,6 +1944,127 @@ describe("framework components", () => {
       expect(posted).toHaveBeenCalledTimes(1);
     });
   }
+
+  it("patches likes, live counts and unchanged option updates without rebuilding comment DOM nodes", async () => {
+    localStorage.setItem(`calmlens-comments:${PROJECT}`, JSON.stringify(session()));
+    const api = serve({
+      "GET /comments": () => page([comment("cmt_1", { likes: 2, liked: false })]),
+      "PUT /comments/cmt_1/like": () => ({ likes: 3, liked: true }),
+    });
+    const root = document.body.appendChild(document.createElement("div"));
+    const options: CommentsWidgetOptions = {
+      project: PROJECT,
+      thread: THREAD,
+      fetch: api.fetch,
+      WebSocket: FakeSocket as unknown as typeof WebSocket,
+      messages,
+    };
+    const widget = createCommentsWidget(root, options);
+    cleanup = () => {
+      widget.destroy();
+      root.remove();
+    };
+    await waitFor(() => expect(articles(root)).toEqual(["cmt_1"]));
+    const article = root.querySelector('[data-comment-id="cmt_1"]')!;
+
+    widget.update({
+      project: PROJECT,
+      thread: THREAD,
+      fetch: api.fetch,
+      WebSocket: FakeSocket as unknown as typeof WebSocket,
+      messages,
+    });
+    expect(root.querySelector('[data-comment-id="cmt_1"]')).toBe(article);
+
+    const likeBtn = within(article as HTMLElement).getByRole("button", { name: /msg:like/ });
+    fireEvent.click(likeBtn);
+    await waitFor(() => expect(likeBtn.getAttribute("aria-pressed")).toBe("true"));
+    expect(root.querySelector('[data-comment-id="cmt_1"]')).toBe(article);
+
+    FakeSocket.latest!.send({ type: "count", commentCount: 7 });
+    await waitFor(() => expect(within(root).getByRole("heading").textContent).toBe("msg:count 7"));
+    expect(root.querySelector('[data-comment-id="cmt_1"]')).toBe(article);
+  });
+
+  it("includes a disabled composer placeholder in open server previews and omits it when closed", () => {
+    const open = document.body.appendChild(document.createElement("div"));
+    const closed = document.body.appendChild(document.createElement("div"));
+    cleanup = () => {
+      open.remove();
+      closed.remove();
+    };
+
+    open.innerHTML = renderToString(
+      createElement(react.CalmLensComments, {
+        ...props(serve({})),
+        initialPage: page([comment("cmt_1")]),
+      }),
+    );
+    expect(within(open).queryByRole("textbox")).toBeNull();
+    const box = within(open).getByRole("textbox", {
+      name: "msg:composer",
+      hidden: true,
+    }) as HTMLTextAreaElement;
+    expect(box.disabled).toBe(true);
+    expect(box.tabIndex).toBe(-1);
+    expect(open.textContent).toContain("msg:post");
+
+    closed.innerHTML = renderToString(
+      createElement(react.CalmLensComments, {
+        ...props(serve({})),
+        initialPage: {
+          thread: { commentCount: 1, status: "closed" },
+          comments: [comment("cmt_1")],
+        },
+      }),
+    );
+    expect(within(closed).queryByRole("textbox", { hidden: true })).toBeNull();
+    expect(within(closed).getByText("msg:closed").textContent).toBe("msg:closed");
+  });
+
+  it("requests the first public page in parallel with getToken and avoids a duplicate fetch when signed out", async () => {
+    const pendingToken = held<string | null>(null);
+    const getToken = mock(() => pendingToken.respond());
+    const api = serve({
+      "GET /comments": () => page([comment("cmt_1")]),
+    });
+    const element = mountElement(api, {}, { getToken });
+
+    await waitFor(() => expect(api.find("GET /comments")).toHaveLength(1));
+    expect(getToken).toHaveBeenCalledTimes(1);
+
+    pendingToken.release();
+    await waitFor(() => expect(articles(element)).toEqual(["cmt_1"]));
+    expect(api.find("GET /comments")).toHaveLength(1);
+    expect(within(element).getByRole("button", { name: "msg:sign-in" }).getAttribute("type")).toBe(
+      "button",
+    );
+  });
+
+  it("starts the public page fetch before getToken resolves and upgrades to the authenticated thread on sign-in", async () => {
+    const pendingToken = held<string | null>(token("user-1"));
+    const getToken = mock(() => pendingToken.respond());
+    const api = serve({
+      "GET /comments": (sent) =>
+        page([comment(sent.headers.authorization ? "cmt_auth" : "cmt_public")]),
+      "POST /sessions/sso": () => session(),
+    });
+    const element = mountElement(api, {}, { getToken });
+
+    await waitFor(() => expect(api.find("GET /comments")).toHaveLength(1));
+    expect(api.find("GET /comments")[0]?.headers.authorization).toBeUndefined();
+    expect(getToken).toHaveBeenCalledTimes(1);
+
+    pendingToken.release();
+    await waitFor(() => expect(articles(element)).toEqual(["cmt_auth"]));
+    const gets = api.find("GET /comments");
+    expect(gets).toHaveLength(2);
+    expect(gets[1]?.headers.authorization).toBe("Bearer sess_Grace");
+    const box = within(element).getByRole("textbox", {
+      name: "msg:composer",
+    }) as HTMLTextAreaElement;
+    expect(box.disabled).toBe(false);
+  });
 });
 
 describe("CommentsApi", () => {

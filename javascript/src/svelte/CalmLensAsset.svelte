@@ -120,6 +120,8 @@
   });
   onMount(() => {
     mounted = true;
+    session.adoptFailedImage(image);
+    if (session.adoptLoadedMedia(media)) load = "loaded";
     return () => {
       streams.stop();
       viewers.destroy();

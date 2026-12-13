@@ -9,6 +9,9 @@ import { formatViewerMessage } from "./ViewerMessages";
 const MIN_ZOOM = 0.25;
 const MAX_ZOOM = 5;
 const ZOOM_STEP = 1.25;
+const RESIZE_DEBOUNCE_MS = 120;
+const MAX_CANVAS_EDGE = 4096;
+const MAX_CANVAS_PIXELS = 16_777_216;
 
 type RenderTask = { cancel(): void; promise: Promise<unknown> };
 
@@ -27,8 +30,10 @@ class DocumentViewer extends ViewerBase<DocumentViewerOptions> {
   #scale = 1;
   #renderTask?: RenderTask;
   #renders = 0;
+  #textPage?: number;
   #recovering = false;
   #resize?: ResizeObserver;
+  #resizeTimer?: ReturnType<typeof setTimeout>;
   #controls?: {
     previous: HTMLButtonElement;
     next: HTMLButtonElement;
@@ -211,7 +216,12 @@ class DocumentViewer extends ViewerBase<DocumentViewerOptions> {
         const next = Math.round(entry?.contentRect.width ?? 0);
         if (next === width) return;
         width = next;
-        if (this.#zoom === undefined) void this.#render();
+        if (this.#zoom !== undefined) return;
+        clearTimeout(this.#resizeTimer);
+        this.#resizeTimer = setTimeout(() => {
+          this.#resizeTimer = undefined;
+          if (this.#zoom === undefined) void this.#render();
+        }, RESIZE_DEBOUNCE_MS);
       });
       this.#resize.observe(pages);
     }
@@ -291,7 +301,19 @@ class DocumentViewer extends ViewerBase<DocumentViewerOptions> {
       controls.zoomOut.disabled = scale <= MIN_ZOOM;
       controls.zoomIn.disabled = scale >= MAX_ZOOM;
       const viewport = page.getViewport({ scale });
-      const ratio = (typeof devicePixelRatio === "number" && devicePixelRatio) || 1;
+      const rawRatio = (typeof devicePixelRatio === "number" && devicePixelRatio) || 1;
+      const ratio =
+        viewport.width > 0 && viewport.height > 0
+          ? Math.max(
+              0.25,
+              Math.min(
+                rawRatio,
+                MAX_CANVAS_EDGE / viewport.width,
+                MAX_CANVAS_EDGE / viewport.height,
+                Math.sqrt(MAX_CANVAS_PIXELS / (viewport.width * viewport.height)),
+              ),
+            )
+          : rawRatio;
       const { canvas } = controls;
       canvas.width = Math.floor(viewport.width * ratio);
       canvas.height = Math.floor(viewport.height * ratio);
@@ -305,11 +327,14 @@ class DocumentViewer extends ViewerBase<DocumentViewerOptions> {
       this.#renderTask = task;
       // A render cancelled for the next one rejects; only the current render's outcome counts.
       task.promise.catch(() => {});
-      const content = await page.getTextContent();
-      if (render !== this.#renders) return;
-      controls.text.textContent = content.items
-        .map((item) => ("str" in item ? `${item.str}${item.hasEOL ? "\n" : ""}` : ""))
-        .join("");
+      if (this.#textPage !== pageNumber) {
+        const content = await page.getTextContent();
+        if (render !== this.#renders) return;
+        controls.text.textContent = content.items
+          .map((item) => ("str" in item ? `${item.str}${item.hasEOL ? "\n" : ""}` : ""))
+          .join("");
+        this.#textPage = pageNumber;
+      }
       await task.promise;
       if (render !== this.#renders) return;
       this.#recovering = false;
@@ -341,6 +366,9 @@ class DocumentViewer extends ViewerBase<DocumentViewerOptions> {
   #close(document = this.#document) {
     this.#renderTask?.cancel();
     this.#renderTask = undefined;
+    clearTimeout(this.#resizeTimer);
+    this.#resizeTimer = undefined;
+    this.#textPage = undefined;
     this.#resize?.disconnect();
     this.#resize = undefined;
     this.#controls = undefined;

@@ -34,11 +34,11 @@ export function DeliveryPage() {
           <>
             The server uploads a sample photo once by external ID, then builds its URLs:{" "}
             <code>cdn.getAssetUrl</code> for public URLs and named lenses,{" "}
-            <code>cdn.signTransformUrl</code> for direct transforms (custom sizes, automatic
-            format and quality, overlays, blur), and <code>cdn.signAssetUrl</code> for a private
-            grant. <code>CalmLensImage</code> renders a responsive <code>srcset</code> using
-            built-in lenses with a blurred placeholder; <code>CalmLensAsset</code> picks the right
-            viewer for any type.
+            <code>cdn.signTransformUrl</code> for direct transforms (custom sizes, automatic format
+            and quality, overlays, blur), and <code>cdn.signAssetUrl</code> for a private grant.{" "}
+            <code>CalmLensImage</code> renders a responsive <code>srcset</code> using built-in
+            lenses with a blurred placeholder; <code>CalmLensAsset</code> picks the right viewer for
+            any type.
           </>
         }
       >

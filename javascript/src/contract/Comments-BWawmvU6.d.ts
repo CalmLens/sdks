@@ -267,9 +267,14 @@ declare const WIDGET_THREAD_SCHEMA: zod.ZodObject<{
         dark: "dark";
         light: "light";
       }>;
-      primary: zod.ZodNullable<zod.ZodString>;
-      background: zod.ZodNullable<zod.ZodString>;
-      surface: zod.ZodNullable<zod.ZodString>;
+      light: zod.ZodObject<{
+        primary: zod.ZodNullable<zod.ZodString>;
+        surface: zod.ZodNullable<zod.ZodString>;
+      }, zod.core.$strict>;
+      dark: zod.ZodObject<{
+        primary: zod.ZodNullable<zod.ZodString>;
+        surface: zod.ZodNullable<zod.ZodString>;
+      }, zod.core.$strict>;
       radius: zod.ZodNullable<zod.ZodNumber>;
       fontFamily: zod.ZodNullable<zod.ZodString>;
     }, zod.core.$strict>;

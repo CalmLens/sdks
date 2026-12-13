@@ -65,6 +65,7 @@ module CalmLens
       'Classification::PersonDetection.people' => 'Classification::PersonDetection::Person',
       'Asset.metadata' => 'MetadataItem',
       'ProjectPlatformSettings.comments' => 'CommentSettings',
+      'ProjectPlatformSettings::Theme.light' => 'ProjectPlatformSettings::Theme::Palette',
       'Comment.attachments' => 'CommentAttachment',
       'AuthorExport::Comment.attachments' => 'CommentAttachment',
       'Asset::Content.metadata' => 'Asset::Content::FileMetadata',

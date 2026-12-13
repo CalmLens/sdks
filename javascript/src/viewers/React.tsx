@@ -40,12 +40,14 @@ function Viewer<K extends AssetViewerName>({
   const { unstyled, className, ...attributes } = rest as ElementProps;
   const root = useRef<HTMLDivElement>(null);
   const viewer = useRef<AssetViewer<AssetViewerOptionsByKind[K]>>(undefined);
+  const skipFirstUpdate = useRef(true);
   const latest = useRef(options);
   // Freeze the initial HTML. The mounted widget owns subsequent updates.
   const [preview] = useState(() => renderViewerPreview(kind, options));
   latest.current = options;
 
   useEffect(() => {
+    skipFirstUpdate.current = true;
     const mounted = ASSET_VIEWERS[kind](root.current!, latest.current);
     viewer.current = mounted;
     return () => {
@@ -54,7 +56,13 @@ function Viewer<K extends AssetViewerName>({
     };
   }, [kind]);
   // Every render: the viewer loads again only when what it shows changed.
-  useEffect(() => viewer.current?.update(options));
+  useEffect(() => {
+    if (skipFirstUpdate.current) {
+      skipFirstUpdate.current = false;
+      return;
+    }
+    viewer.current?.update(options);
+  });
 
   return (
     <>

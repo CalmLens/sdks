@@ -28,8 +28,8 @@ const readText = async (
   throw new Error("The asset has no text to show");
 };
 
-const describeText = ({ asset, text }: ViewerOptions & ViewerTextOptions) => [
-  asset.type,
+const describeText = ({ asset }: ViewerOptions & ViewerTextOptions) => [asset.type];
+const describeTextRefs = ({ asset, text }: ViewerOptions & ViewerTextOptions) => [
   asset.content?.extractedText,
   text,
 ];
@@ -45,6 +45,10 @@ class TextViewer extends ViewerBase<TextViewerOptions> {
 
   protected describe(options: TextViewerOptions) {
     return describeText(options);
+  }
+
+  protected override describeRefs(options: TextViewerOptions) {
+    return describeTextRefs(options);
   }
 
   protected async load(signal: AbortSignal) {
@@ -93,6 +97,10 @@ class SpreadsheetViewer extends ViewerBase<SpreadsheetViewerOptions> {
 
   protected describe(options: SpreadsheetViewerOptions) {
     return [...describeText(options), options.pageSize];
+  }
+
+  protected override describeRefs(options: SpreadsheetViewerOptions) {
+    return describeTextRefs(options);
   }
 
   get #pageSize() {

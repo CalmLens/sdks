@@ -8,8 +8,33 @@ export function subscribeToComments(
 ) {
   let socket: WebSocket | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let unsubscribed = false;
   let delay = 1000;
+  const jitter = () => Math.round(delay * (0.75 + Math.random() * 0.5));
+  const canConnect = () =>
+    (typeof document === "undefined" || document.visibilityState !== "hidden") &&
+    (typeof navigator === "undefined" || navigator.onLine !== false);
+
+  const onResume = () => {
+    if (unsubscribed || socket || timer || !canConnect()) return;
+    stopWait();
+    connect();
+  };
+  const stopWait = () => {
+    if (typeof document !== "undefined") document.removeEventListener("visibilitychange", onResume);
+    if (typeof window !== "undefined") window.removeEventListener("online", onResume);
+  };
+  const waitToResume = () => {
+    if (typeof document !== "undefined") document.addEventListener("visibilitychange", onResume);
+    if (typeof window !== "undefined") window.addEventListener("online", onResume);
+  };
+
   const connect = () => {
+    if (unsubscribed) return;
+    if (!canConnect()) {
+      waitToResume();
+      return;
+    }
     let active: WebSocket;
     try {
       active = new Socket(url);
@@ -31,13 +56,24 @@ export function subscribeToComments(
     active.addEventListener("close", () => {
       if (active !== socket) return;
       socket = undefined;
-      timer = setTimeout(connect, delay);
+      if (unsubscribed) return;
+      if (!canConnect()) {
+        waitToResume();
+        return;
+      }
+      timer = setTimeout(() => {
+        timer = undefined;
+        connect();
+      }, jitter());
       delay = Math.min(30000, delay * 2);
     });
   };
   connect();
   return () => {
+    unsubscribed = true;
     clearTimeout(timer);
+    timer = undefined;
+    stopWait();
     const active = socket;
     socket = undefined;
     active?.close();

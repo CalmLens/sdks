@@ -1022,6 +1022,27 @@ class MockProjectConfigurationTests(unittest.TestCase):
         self.assertEqual([(issue["path"], issue["code"]) for issue in raised.exception.details["issues"]],
                          [("comments.0.author.id", "validation/invalid-value")])
 
+    def test_site_theme_palettes_are_validated_and_replaced_whole(self) -> None:
+        theme = self.client.projects.update_platform_settings(
+            theme={"dark": {"primary": " #A1B2C3 ", "surface": None}}).theme
+        self.assertEqual(theme.dark.to_dict(), {"primary": "#A1B2C3", "surface": None})
+        self.assertEqual(theme.light.to_dict(), {"primary": None, "surface": None})
+        theme_cases: list[tuple[Any, str, str]] = [
+            ({"dark": {"primary": "#a1b2c3", "surface": "#12345"}}, "theme.dark.surface", "validation/invalid-format"),
+            ({"light": {"primary": "#a1b2c3"}}, "theme.light.surface", "validation/invalid-type"),
+            ({"light": {"primary": 1, "surface": None}}, "theme.light.primary", "validation/invalid-type"),
+            ({"dark": {"primary": None, "surface": None, "background": None}}, "theme.dark",
+             "validation/unknown-field"),
+            ({"dark": "black"}, "theme.dark", "validation/invalid-type"),
+            ({"background": "#ffffff"}, "theme", "validation/unknown-field"),
+        ]
+        for value, path, code in theme_cases:
+            with self.subTest(theme=value):
+                with self.assertRaises(CalmLensAPIError) as raised:
+                    self.client.projects.update_platform_settings(theme=value)
+                self.assertIn((path, code), [(i["path"], i["code"]) for i in raised.exception.details["issues"]])
+        self.assertEqual(self.client.projects.get_platform_settings().theme.dark.primary, "#A1B2C3")
+
     def test_platform_settings_and_comment_imports_handle_attachments(self) -> None:
         created = self.client.projects.get_platform_settings()
         self.assertIsNone(created.attachment_uploader_id)

@@ -1,11 +1,11 @@
 import "./esm-EXxDXn3p.js";
 import "./Messages-CAx0COI8.js";
-import { f as DEFAULT_COMMENT_SETTINGS } from "./Comments-D9TP-Ij7.js";
+import { f as DEFAULT_COMMENT_SETTINGS } from "./Comments-CIHyuKXn.js";
 import "./DocMetaTypes-Cu9F_Rmr.js";
 import "./HumanCheck-PyoL-fhQ.js";
 import "./Ids-B63u-c4K.js";
 import "./LazySchema-BKMpWIaF.js";
-import "./SiteTheme-Bs70zQBD.js";
+import "./SiteTheme-DJfp79Xb.js";
 import "./ZodUtils-BjdH-qCm.js";
 import "zod";
 // packages/shared/src/ProjectPlatformSettings.ts

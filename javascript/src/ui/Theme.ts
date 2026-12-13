@@ -14,7 +14,7 @@ export interface CalmLensTheme {
   text: string;
   /** Secondary text, such as a file's size. Defaults to `text` at 72%. */
   muted: string;
-  /** Borders and the progress track. Defaults to `text` at 18%. */
+  /** Borders and the progress track. Defaults to `text` at 12%. */
   border: string;
   /** The drop zone's fill. Defaults to `text` at 4%. */
   surface: string;
@@ -56,7 +56,7 @@ export const resolveTheme = (overrides: Partial<CalmLensTheme> = {}): CalmLensTh
   return {
     ...CALMLENS_THEME,
     muted: withAlpha(text, 0.72),
-    border: withAlpha(text, 0.18),
+    border: withAlpha(text, 0.12),
     surface: withAlpha(text, 0.04),
     ...overrides,
     text,

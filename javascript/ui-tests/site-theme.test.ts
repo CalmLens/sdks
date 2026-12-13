@@ -22,9 +22,8 @@ const prefers = (scheme: "light" | "dark") => {
 
 const theme = (overrides: Partial<SiteTheme>): SiteTheme => ({
   colorScheme: "auto",
-  primary: null,
-  background: null,
-  surface: null,
+  light: { primary: null, surface: null },
+  dark: { primary: null, surface: null },
   radius: null,
   fontFamily: null,
   ...overrides,
@@ -82,16 +81,24 @@ describe("an auto site theme", () => {
     expect(element.dataset.colorScheme).toBe("dark");
   });
 
-  it("draws its own light background in light mode only, and dark mode's own in dark mode", () => {
+  it("draws the light palette in light mode and the dark palette in dark mode", () => {
     document.documentElement.style.colorScheme = "light dark";
     const change = prefers("light");
     const element = placed();
-    applySiteTheme(element, theme({ background: "#fdf6e3" }));
-    expect(element.style.getPropertyValue("--calmlens-site-background")).toBe("#fdf6e3");
+    applySiteTheme(
+      element,
+      theme({
+        light: { primary: "#0369a1", surface: "#f1f5f9" },
+        dark: { primary: "#38bdf8", surface: "#12263d" },
+      }),
+    );
+    expect(element.style.getPropertyValue("--calmlens-site-surface")).toBe("#f1f5f9");
+    expect(element.style.getPropertyValue("--calmlens-site-background")).toBe(
+      SCHEME_COLORS.light.background,
+    );
     change("dark");
     expect(element.dataset.colorScheme).toBe("dark");
-    expect(element.style.getPropertyValue("--calmlens-site-background")).toBe(
-      SCHEME_COLORS.dark.background,
-    );
+    expect(element.style.getPropertyValue("--calmlens-site-surface")).toBe("#12263d");
+    expect(element.style.getPropertyValue("--calmlens-site-primary")).toBe("#38bdf8");
   });
 });

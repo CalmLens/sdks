@@ -129,22 +129,27 @@ extension FakeAPI {
     }
   }
 
-  /// Theme values to change, as SITE_THEME_UPDATE_SCHEMA reads them: every key optional, colours
-  /// `#rrggbb` or nil, trimmed. Nil when left out.
+  /// Theme values to change, as SITE_THEME_UPDATE_SCHEMA reads them: every key optional, a palette
+  /// given whole with both colours `#rrggbb` or nil, trimmed. Nil when left out.
   func checkSiteTheme(_ json: J, _ path: String) throws -> J? {
     guard json.has(path) else { return nil }
 
     let theme = try checkObject(json[path], path).shallowCopy()
     try rejectUnknownKeys(theme, path, FakeAPI.defaultSiteTheme.keys)
     if theme.has("colorScheme") { try checkEnum(theme["colorScheme"], "\(path).colorScheme", ["auto", "light", "dark"]) }
-    for key in FakeAPI.siteThemeColors {
-      let color = theme[key]
-      if color.isNull { continue }
+    for scheme in ["light", "dark"] where theme.has(scheme) {
+      let palette = try checkObject(theme[scheme], "\(path).\(scheme)").shallowCopy()
+      try rejectUnknownKeys(palette, "\(path).\(scheme)", FakeAPI.siteThemeColors)
+      for key in FakeAPI.siteThemeColors {
+        let colorPath = "\(path).\(scheme).\(key)"
+        if palette.has(key) && palette[key].isNull { continue }
 
-      guard let text = color.string else { try invalid("validation/invalid-type", "\(path).\(key)", color) }
-      let trimmed = strip(text)
-      if !matches(trimmed, "\\A#[0-9A-Fa-f]{6}\\z") { try invalid("validation/invalid-format", "\(path).\(key)", J(trimmed)) }
-      theme[key] = J(trimmed)
+        guard let text = palette[key].string else { try invalid("validation/invalid-type", colorPath, MockValidation.at(palette, key)) }
+        let trimmed = strip(text)
+        if !matches(trimmed, "\\A#[0-9A-Fa-f]{6}\\z") { try invalid("validation/invalid-format", colorPath, J(trimmed)) }
+        palette[key] = J(trimmed)
+      }
+      theme[scheme] = palette
     }
     if !theme["radius"].isNull { try checkInteger(theme["radius"], "\(path).radius", 0, 24) }
     if !theme["fontFamily"].isNull {

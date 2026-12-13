@@ -4251,11 +4251,10 @@ final class MockApi {
   private static final List<String> COMMENT_STATUSES = List.of("published", "limited", "pending", "removed", "deleted");
   private static final List<String> COMMENT_SETTING_BOOLEANS = List.of("enabled", "reactions", "replyEmails", "avatarUploads",
       "attachments", "branding");
-  private static final List<String> SITE_THEME_COLORS = List.of("primary", "background", "surface");
+  private static final List<String> SITE_THEME_COLORS = List.of("primary", "surface");
   private static final List<String> COMMENT_SETTINGS_KEYS = List.of("enabled", "signIn", "premoderation", "newCommenterComments",
       "sort", "reactions", "replyEmails", "avatarUploads", "attachments", "closeAfterDays", "branding");
-  private static final List<String> SITE_THEME_KEYS = List.of("colorScheme", "primary", "background", "surface", "radius",
-      "fontFamily");
+  private static final List<String> SITE_THEME_KEYS = List.of("colorScheme", "light", "dark", "radius", "fontFamily");
 
   /** DEFAULT_COMMENT_SETTINGS (Comments.ts). */
   private static JsonObject defaultCommentSettings() {
@@ -4281,7 +4280,12 @@ final class MockApi {
   private static JsonObject defaultSiteTheme() {
     JsonObject theme = new JsonObject();
     theme.addProperty("colorScheme", "auto");
-    for (String key : List.of("primary", "background", "surface", "radius", "fontFamily")) theme.add(key, JsonNull.INSTANCE);
+    for (String scheme : List.of("light", "dark")) {
+      JsonObject palette = new JsonObject();
+      for (String key : SITE_THEME_COLORS) palette.add(key, JsonNull.INSTANCE);
+      theme.add(scheme, palette);
+    }
+    for (String key : List.of("radius", "fontFamily")) theme.add(key, JsonNull.INSTANCE);
     return theme;
   }
 
@@ -4392,21 +4396,28 @@ final class MockApi {
   }
 
   /**
-   * Theme values to change, as SITE_THEME_UPDATE_SCHEMA reads them: every key optional. Null when
-   * left out; colours and the font come back trimmed.
+   * Theme values to change, as SITE_THEME_UPDATE_SCHEMA reads them: every key optional, and a palette
+   * given is a whole palette with both colours. Null when left out; colours and the font come back trimmed.
    */
   private static JsonObject checkSiteTheme(JsonElement value, String path) throws Failure {
     if (value == null) return null;
     JsonObject theme = checkObject(value, path).deepCopy();
     rejectUnknownKeys(theme, path, SITE_THEME_KEYS);
     if (theme.has("colorScheme")) checkEnum(theme.get("colorScheme"), path + ".colorScheme", List.of("auto", "light", "dark"));
-    for (String key : SITE_THEME_COLORS) {
-      JsonElement color = theme.get(key);
-      if (color == null || color.isJsonNull()) continue;
-      if (!isString(color)) throw Failure.validation("validation/invalid-type", path + "." + key, color);
-      String trimmed = color.getAsString().strip();
-      if (!HEX_COLOR.matcher(trimmed).matches()) throw Failure.validation(ErrorCodes.VALIDATION_INVALID_FORMAT, path + "." + key, new JsonPrimitive(trimmed));
-      theme.addProperty(key, trimmed);
+    for (String scheme : List.of("light", "dark")) {
+      if (!theme.has(scheme)) continue;
+      String palettePath = path + "." + scheme;
+      JsonObject palette = checkObject(theme.get(scheme), palettePath);
+      rejectUnknownKeys(palette, palettePath, SITE_THEME_COLORS);
+      for (String key : SITE_THEME_COLORS) {
+        JsonElement color = palette.get(key);
+        if (color != null && color.isJsonNull()) continue;
+        if (!isString(color)) throw Failure.validation("validation/invalid-type", palettePath + "." + key, color);
+        String trimmed = color.getAsString().strip();
+        if (!HEX_COLOR.matcher(trimmed).matches())
+          throw Failure.validation(ErrorCodes.VALIDATION_INVALID_FORMAT, palettePath + "." + key, new JsonPrimitive(trimmed));
+        palette.addProperty(key, trimmed);
+      }
     }
     JsonElement radius = theme.get("radius");
     if (radius != null && !radius.isJsonNull()) checkInteger(radius, path + ".radius", 0, 24);

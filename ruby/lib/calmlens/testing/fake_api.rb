@@ -136,7 +136,9 @@ module CalmLens
       HUMAN_CHECK_MODES = %w[off invisible always].freeze
       COMMENT_SORTS = %w[newest oldest top].freeze
       COMMENT_SETTING_BOOLEANS = %w[enabled reactions replyEmails avatarUploads attachments branding].freeze
-      SITE_THEME_COLORS = %w[primary background surface].freeze
+      # A theme palette's colours, one palette per colour scheme (SITE_THEME_PALETTE_SCHEMA).
+      SITE_THEME_COLORS = %w[primary surface].freeze
+      SITE_THEME_SCHEMES = %w[light dark].freeze
       # A new project's comments settings (DEFAULT_COMMENT_SETTINGS).
       DEFAULT_COMMENT_SETTINGS = {
         'enabled' => true, 'signIn' => { 'sso' => true, 'email' => true }.freeze, 'premoderation' => 'off',
@@ -145,8 +147,8 @@ module CalmLens
       }.freeze
       # A new project's theme (DEFAULT_SITE_THEME).
       DEFAULT_SITE_THEME = {
-        'colorScheme' => 'auto', 'primary' => nil, 'background' => nil, 'surface' => nil, 'radius' => nil,
-        'fontFamily' => nil
+        'colorScheme' => 'auto', 'light' => { 'primary' => nil, 'surface' => nil }.freeze,
+        'dark' => { 'primary' => nil, 'surface' => nil }.freeze, 'radius' => nil, 'fontFamily' => nil
       }.freeze
       # The actions a policy category takes.
       POLICY_ACTIONS = %w[allow limit age-restrict block purge].freeze
@@ -3381,21 +3383,18 @@ module CalmLens
         end
       end
 
-      # Theme values to change, as SITE_THEME_UPDATE_SCHEMA reads them: every key optional, colours
-      # `#rrggbb` or nil, trimmed. nil when left out.
+      # Theme values to change, as SITE_THEME_UPDATE_SCHEMA reads them: every key optional, a palette
+      # given is a whole palette, colours `#rrggbb` or nil, trimmed. nil when left out.
       def check_site_theme(json, path)
         return nil unless json.key?(path)
 
         theme = check_object(json[path], path).dup
         reject_unknown_keys(theme, path, DEFAULT_SITE_THEME.keys)
         check_enum(theme['colorScheme'], "#{path}.colorScheme", %w[auto light dark]) if theme.key?('colorScheme')
-        SITE_THEME_COLORS.each do |key|
-          color = theme[key]
-          next if color.nil?
+        SITE_THEME_SCHEMES.each do |scheme|
+          next unless theme.key?(scheme)
 
-          invalid!('validation/invalid-type', "#{path}.#{key}", color) unless color.is_a?(String)
-          invalid!('validation/invalid-format', "#{path}.#{key}", color.strip) unless color.strip.match?(/\A#\h{6}\z/)
-          theme[key] = color.strip
+          theme[scheme] = check_site_theme_palette(theme[scheme], "#{path}.#{scheme}")
         end
         check_integer(theme['radius'], "#{path}.radius", 0, 24) unless theme['radius'].nil?
         unless theme['fontFamily'].nil?
@@ -3403,6 +3402,21 @@ module CalmLens
           theme['fontFamily'] = check_text(theme['fontFamily'], "#{path}.fontFamily", 1, 100)
         end
         theme
+      end
+
+      # A whole palette: both colours, each `#rrggbb` (trimmed) or nil.
+      def check_site_theme_palette(value, path)
+        palette = check_object(value, path).dup
+        reject_unknown_keys(palette, path, SITE_THEME_COLORS)
+        SITE_THEME_COLORS.each do |key|
+          color = MockValidation.at(palette, key)
+          next if color.nil?
+
+          invalid!('validation/invalid-type', "#{path}.#{key}", color) unless color.is_a?(String)
+          invalid!('validation/invalid-format', "#{path}.#{key}", color.strip) unless color.strip.match?(/\A#\h{6}\z/)
+          palette[key] = color.strip
+        end
+        palette
       end
 
       # Settings merged over `base`, `signIn` included (resolveCommentSettings).
@@ -3423,7 +3437,7 @@ module CalmLens
           'projectId' => @project_id, 'origins' => [],
           'defaultFolderId' => nil, 'humanCheck' => 'invisible',
           'nativeApps' => false, 'comments' => resolve_comment_settings({}),
-          'theme' => DEFAULT_SITE_THEME.dup,
+          'theme' => deep_copy(DEFAULT_SITE_THEME),
           # The mock makes no avatar or attachment uploader: its readers never have pictures or attachments.
           'avatarUploaderId' => nil,
           'attachmentUploaderId' => nil,

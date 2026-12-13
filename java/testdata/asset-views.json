@@ -549,8 +549,7 @@
           "language": "en"
         },
         "width": 1920,
-        "height": 1080,
-        "placeholderUrl": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/placeholder"
+        "height": 1080
       }
     },
     {
@@ -591,8 +590,7 @@
         "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered",
         "poster": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/preview",
         "width": 1920,
-        "height": 1080,
-        "placeholderUrl": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/placeholder"
+        "height": 1080
       }
     },
     {
@@ -637,8 +635,7 @@
         "src": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/rendered",
         "poster": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/preview",
         "width": 1920,
-        "height": 1080,
-        "placeholderUrl": "https://cdn.calmlens.test/v1/assets/proj_1/asset_1/placeholder"
+        "height": 1080
       }
     },
     {

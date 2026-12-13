@@ -2,6 +2,9 @@ import type { FileIconFamily } from "./FileIcons";
 
 /** Path data for the components' 24×24 stroke icons, so every framework draws the same ones. */
 export const ICONS = {
+  like: "M7 10H3v11h4zm0 10 3 1h7.5a2 2 0 0 0 2-1.6l1.5-8A2 2 0 0 0 19 9h-6l.8-4.1A2.4 2.4 0 0 0 11.5 2L7 10",
+  spinner: "M21 12a9 9 0 1 1-9-9",
+  expand: "m6 9 6 6 6-6",
   attach: "M21 11.5 12.5 20a6 6 0 0 1-8.5-8.5l9-9a4 4 0 0 1 5.7 5.7l-9 9a2 2 0 0 1-2.9-2.8l8.5-8.5",
   video: "M3 7a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM16 10l5-3v10l-5-3",
   image:
@@ -54,4 +57,11 @@ export function createIcon(name: IconName, icons?: WidgetIcons) {
   path.setAttribute("d", iconPath(name, icons));
   svg.append(path);
   return svg;
+}
+
+/** A decorative indicator. The surrounding control or status supplies its accessible name. */
+export function createSpinner(icons?: WidgetIcons): SVGSVGElement {
+  const spinner = createIcon("spinner", icons);
+  spinner.classList.add("calmlens-spinner");
+  return spinner;
 }

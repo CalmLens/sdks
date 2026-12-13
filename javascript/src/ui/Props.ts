@@ -19,9 +19,9 @@ export interface UploaderDisplayOptions<F extends UploadFile = UploadFile> {
    */
   camera?: boolean;
   /**
-   * The site's theme, as the comments widget draws it: the primary, background and surface
-   * colours, corner radius and colour scheme. Its colours are worked out for contrast, and the
-   * uploader draws its own background with them. Leave it out for the theme of the uploader's site,
+   * The site's theme, as the comments widget draws it: light and dark palettes (`primary` and
+   * `surface`), corner radius and colour scheme. Its colours are worked out for contrast, and the
+   * uploader sits on your page's background. Leave it out for the theme of the uploader's site,
    * which the uploader reads once shown, or pass `null` for none.
    */
   theme?: SiteTheme | null;

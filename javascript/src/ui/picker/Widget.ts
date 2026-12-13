@@ -90,6 +90,14 @@ export interface MediaPicker {
 const SEARCH_DELAY_MS = 250;
 const THUMB_SIZE = 40;
 
+const sameMessages = (first: CalmLensMessages, second: CalmLensMessages) => {
+  if (first === second) return true;
+  for (const key of Object.keys(first) as (keyof CalmLensMessages)[]) {
+    if (first[key] !== second[key]) return false;
+  }
+  return true;
+};
+
 const normaliseFolder = (folder: string | undefined) => {
   const parts = (folder ?? "/").split("/").filter(Boolean);
   return `/${parts.join("/")}`;
@@ -241,8 +249,10 @@ class Picker implements MediaPicker {
 
   update(options: MediaPickerOptions) {
     const previous = this.#options;
+    const prevMessages = this.#messages;
     this.#options = options;
     this.#messages = resolveMessages(options.messages);
+    const messagesChanged = !sameMessages(prevMessages, this.#messages);
     const key = this.#apiKeyOf(options);
     let reload = false;
     if (key !== this.#apiKey || Boolean(options.getToken) !== Boolean(previous.getToken)) {
@@ -255,19 +265,30 @@ class Picker implements MediaPicker {
       this.#folder = normaliseFolder(options.folder);
       reload = true;
     }
+    let selectionTrimmed = false;
     if (!options.multiple && this.#selected.size > 1) {
       const first = this.selected[0]!;
       this.#selected = new Map([[first.id, first]]);
+      selectionTrimmed = true;
     }
     if (options.theme !== previous.theme) this.#applyTheme();
-    this.#renderChrome();
+    const multipleChanged = Boolean(options.multiple) !== Boolean(previous.multiple);
+    const chromeChanged =
+      reload ||
+      messagesChanged ||
+      multipleChanged ||
+      options.icons !== previous.icons ||
+      Boolean(options.onCancel) !== Boolean(previous.onCancel);
+    if (chromeChanged) this.#renderChrome();
+    else if (selectionTrimmed) this.#renderFooter();
     if (reload) void this.#load();
-    else this.#renderGrid();
+    else if (options.icons !== previous.icons) this.#renderGrid();
+    else if (selectionTrimmed) this.#syncSelection();
   }
 
   clearSelection() {
     this.#selected.clear();
-    this.#renderGrid();
+    this.#syncSelection();
     this.#selectionChanged();
   }
 
@@ -330,8 +351,21 @@ class Picker implements MediaPicker {
       this.#selected.set(asset.id, asset);
     else return;
     this.#active = asset.id;
-    this.#renderGrid();
+    this.#syncSelection();
     this.#selectionChanged();
+  }
+
+  #syncSelection() {
+    if (!this.#active || !this.#items.some((item) => item.id === this.#active)) {
+      this.#active =
+        this.#items.find((item) => this.#selected.has(item.id))?.id ?? this.#items[0]?.id;
+    }
+    for (const option of this.#grid.children) {
+      const assetId = option.getAttribute("data-asset-id");
+      if (!assetId) continue;
+      option.setAttribute("aria-selected", String(this.#selected.has(assetId)));
+      option.setAttribute("tabindex", assetId === this.#active ? "0" : "-1");
+    }
   }
 
   #selectionChanged() {
@@ -498,8 +532,12 @@ class Picker implements MediaPicker {
     this.#grid.querySelector<HTMLElement>(`[data-asset-id="${CSS.escape(this.#active)}"]`)?.focus();
   }
 
-  /** How many options sit in a row of the grid, from where they're laid out. */
+  /** How many options sit in a row of the grid, from computed tracks or laid-out rows. */
   #columns() {
+    if (typeof getComputedStyle === "function") {
+      const tracks = getComputedStyle(this.#grid).gridTemplateColumns.trim().split(/\s+/);
+      if (tracks.length > 0 && tracks.every((track) => track.endsWith("px"))) return tracks.length;
+    }
     const options = [...this.#grid.children] as HTMLElement[];
     const top = options[0]?.offsetTop;
     const columns = options.findIndex((option) => option.offsetTop !== top);
@@ -522,15 +560,19 @@ class Picker implements MediaPicker {
     };
     if (event.key in moves) {
       event.preventDefault();
+      const previousActive = this.#active;
       const next = Math.min(last, Math.max(0, moves[event.key]!));
       this.#active = this.#items[next]!.id;
-      for (const option of this.#grid.children) {
-        option.setAttribute(
-          "tabindex",
-          option.getAttribute("data-asset-id") === this.#active ? "0" : "-1",
-        );
+      if (previousActive && previousActive !== this.#active) {
+        this.#grid
+          .querySelector<HTMLElement>(`[data-asset-id="${CSS.escape(previousActive)}"]`)
+          ?.setAttribute("tabindex", "-1");
       }
-      this.#focusActive();
+      const nextOption = this.#grid.querySelector<HTMLElement>(
+        `[data-asset-id="${CSS.escape(this.#active)}"]`,
+      );
+      nextOption?.setAttribute("tabindex", "0");
+      nextOption?.focus();
     } else if (event.key === " ") {
       event.preventDefault();
       this.#toggle(this.#items[index]!);

@@ -56,9 +56,9 @@ var (
 	siteHumanChecks       = []string{"off", "invisible", "always"}
 	commentSorts          = []string{"newest", "oldest", "top"}
 	commentStatuses       = []string{"published", "limited", "pending", "removed", "deleted"}
-	siteThemeColors       = []string{"primary", "background", "surface"}
+	siteThemeColors       = []string{"primary", "surface"}
 	commentSettingKeys    = []string{"enabled", "signIn", "premoderation", "newCommenterComments", "sort", "reactions", "replyEmails", "avatarUploads", "attachments", "closeAfterDays", "branding"}
-	siteThemeKeys         = []string{"colorScheme", "primary", "background", "surface", "radius", "fontFamily"}
+	siteThemeKeys         = []string{"colorScheme", "light", "dark", "radius", "fontFamily"}
 	// newestFirstOrdering is every comments list's order: createdAt, then ID, newest first.
 	newestFirstOrdering = []sortRule{{Field: "createdAt", Direction: sortDescending}, {Field: "id", Direction: sortDescending}}
 )
@@ -85,10 +85,14 @@ func resolveCommentSettings(settings, base calmlens.JSON) calmlens.JSON {
 
 // defaultSiteTheme is a new project's theme (DEFAULT_SITE_THEME).
 func defaultSiteTheme() calmlens.JSON {
-	return calmlens.JSON{"colorScheme": "auto", "primary": nil, "background": nil, "surface": nil, "radius": nil, "fontFamily": nil}
+	return calmlens.JSON{
+		"colorScheme": "auto", "light": calmlens.JSON{"primary": nil, "surface": nil}, "dark": calmlens.JSON{"primary": nil, "surface": nil},
+		"radius": nil, "fontFamily": nil,
+	}
 }
 
-// resolveSiteTheme merges theme values over base (resolveSiteTheme in SiteTheme.ts).
+// resolveSiteTheme merges theme values over base (resolveSiteTheme in SiteTheme.ts): a palette
+// given replaces the whole palette.
 func resolveSiteTheme(theme, base calmlens.JSON) calmlens.JSON {
 	resolved := maps.Clone(base)
 	maps.Copy(resolved, theme)
@@ -276,8 +280,8 @@ func checkCommentSettings(value any, path string) (calmlens.JSON, error) {
 }
 
 // checkSiteTheme checks theme values to change, as SITE_THEME_UPDATE_SCHEMA reads them: every
-// key optional. It returns them as the API reads them (colors and the font trimmed), nil when
-// left out.
+// key optional, and a palette given a whole palette (both colours, each a hex color or null). It
+// returns them as the API reads them (colors and the font trimmed), nil when left out.
 func checkSiteTheme(value any, path string) (calmlens.JSON, error) {
 	if value == absent {
 		return nil, nil
@@ -295,19 +299,36 @@ func checkSiteTheme(value any, path string) (calmlens.JSON, error) {
 		}
 	}
 	checked := maps.Clone(theme)
-	for _, key := range siteThemeColors {
-		color := field(theme, key)
-		if color == nil || color == absent {
+	for _, scheme := range []string{"light", "dark"} {
+		value, ok := theme[scheme]
+		if !ok {
 			continue
 		}
-		text, ok := color.(string)
-		if !ok {
-			return nil, validation("validation/invalid-type", path+"."+key, color)
+		palettePath := path + "." + scheme
+		palette, err := checkObject(value, palettePath)
+		if err != nil {
+			return nil, err
 		}
-		if !hexColor.MatchString(strings.TrimSpace(text)) {
-			return nil, validation("validation/invalid-format", path+"."+key, strings.TrimSpace(text))
+		if err = rejectUnknownKeys(palette, palettePath, siteThemeColors); err != nil {
+			return nil, err
 		}
-		checked[key] = strings.TrimSpace(text)
+		checkedPalette := calmlens.JSON{}
+		for _, key := range siteThemeColors {
+			color := field(palette, key)
+			if color == nil {
+				checkedPalette[key] = nil
+				continue
+			}
+			text, ok := color.(string)
+			if !ok {
+				return nil, validation("validation/invalid-type", palettePath+"."+key, color)
+			}
+			if !hexColor.MatchString(strings.TrimSpace(text)) {
+				return nil, validation("validation/invalid-format", palettePath+"."+key, strings.TrimSpace(text))
+			}
+			checkedPalette[key] = strings.TrimSpace(text)
+		}
+		checked[scheme] = checkedPalette
 	}
 	if radius := field(theme, "radius"); radius != nil && radius != absent {
 		if err = checkInteger(radius, path+".radius", 0, 24); err != nil {

@@ -40,13 +40,15 @@ public struct UploadedAsset: Sendable, Equatable {
   }
 }
 
-/// The colours and shape of an uploader's or comment site's theme.
+/// The colours and shape of an uploader's or comment site's theme. The views draw no background of
+/// their own.
 public struct CalmLensTheme: Sendable, Equatable {
-  /// `light`, `dark` or `auto`.
+  /// Which palette readers see: `light`, `dark`, or `auto` to follow the system setting.
   public let colorScheme: String
-  public let primary: String?
-  public let background: String?
-  public let surface: String?
+  /// Colours in light mode.
+  public let light: CalmLensThemePalette
+  /// Colours in dark mode.
+  public let dark: CalmLensThemePalette
   public let radius: Int?
   public let fontFamily: String?
 
@@ -55,11 +57,24 @@ public struct CalmLensTheme: Sendable, Equatable {
   init(_ o: [String: JSONValue]?) {
     let o = o ?? [:]
     colorScheme = o.string("colorScheme") ?? "auto"
-    primary = o.string("primary")
-    background = o.string("background")
-    surface = o.string("surface")
+    light = CalmLensThemePalette(o.object("light"))
+    dark = CalmLensThemePalette(o.object("dark"))
     radius = o.number("radius").map { Int($0) }
     fontFamily = o.string("fontFamily")
+  }
+}
+
+/// A theme's colours for one colour scheme, each a hex colour such as `#5b4cf5` or nil for the
+/// default.
+public struct CalmLensThemePalette: Sendable, Equatable {
+  /// Buttons, links and highlights.
+  public let primary: String?
+  /// Behind each comment, the comment box, the uploader's files and menus.
+  public let surface: String?
+
+  init(_ o: [String: JSONValue]?) {
+    primary = o?.string("primary")
+    surface = o?.string("surface")
   }
 }
 

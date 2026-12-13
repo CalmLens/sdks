@@ -105,6 +105,26 @@ class MockServerChecksTest < Minitest::Test
     assert_equal [['comments.attachments', 'validation/invalid-type']], issues
   end
 
+  def test_site_theme_palettes_are_validated_and_replaced_whole
+    mock = CalmLens::MockServerClient.new
+    theme = mock.projects.update_platform_settings(theme: { dark: { primary: ' #A1B2C3 ', surface: nil } }).theme
+    assert_equal({ 'primary' => '#A1B2C3', 'surface' => nil }, theme.dark.to_h)
+    assert_equal({ 'primary' => nil, 'surface' => nil }, theme.light.to_h)
+
+    [
+      [{ dark: { primary: '#a1b2c3', surface: '#12345' } }, 'theme.dark.surface', 'validation/invalid-format'],
+      [{ light: { primary: '#a1b2c3' } }, 'theme.light.surface', 'validation/invalid-type'],
+      [{ light: { primary: 1, surface: nil } }, 'theme.light.primary', 'validation/invalid-type'],
+      [{ dark: { primary: nil, surface: nil, background: nil } }, 'theme.dark', 'validation/unknown-field'],
+      [{ dark: 'black' }, 'theme.dark', 'validation/invalid-type'],
+      [{ background: '#ffffff' }, 'theme', 'validation/unknown-field']
+    ].each do |value, path, code|
+      bad = assert_raises(CalmLens::APIError) { mock.projects.update_platform_settings(theme: value) }
+      assert_includes bad.details['issues'].map { |issue| issue.values_at('path', 'code') }, [path, code], value.inspect
+    end
+    assert_equal '#A1B2C3', mock.projects.get_platform_settings.theme.dark.primary
+  end
+
   def test_comment_imports_validate_attachments
     mock = CalmLens::MockServerClient.new
     mock.projects.get_platform_settings

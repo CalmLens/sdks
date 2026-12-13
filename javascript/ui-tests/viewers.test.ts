@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, mock } from "bun:test";
 import { fireEvent, waitFor, within } from "@testing-library/dom";
 import { enablePdf, type ViewerAsset } from "../src/ui";
+import { makePdf } from "./pdf-fixture";
 import { type MountedViewer, VIEWER_BINDINGS } from "./viewer-bindings";
 
 const PROJECT_ID = "proj_8fK2mQx7Lp4NvB3tRz9Y";
@@ -62,33 +63,6 @@ afterEach(() => {
   mounted = undefined;
   globalThis.fetch = browserFetch;
 });
-
-/** A PDF with one page per text, each showing its text. */
-const makePdf = (pages: string[]): Uint8Array => {
-  const objects = [
-    "<< /Type /Catalog /Pages 2 0 R >>",
-    `<< /Type /Pages /Kids [${pages.map((_, i) => `${4 + i * 2} 0 R`).join(" ")}] /Count ${pages.length} >>`,
-    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
-  ];
-  pages.forEach((text, i) => {
-    const stream = `BT /F1 24 Tf 72 720 Td (${text}) Tj ET`;
-    objects.push(
-      `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents ${5 + i * 2} 0 R >>`,
-      `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`,
-    );
-  });
-  let pdf = "%PDF-1.4\n";
-  const offsets = objects.map((body, i) => {
-    const offset = pdf.length;
-    pdf += `${i + 1} 0 obj\n${body}\nendobj\n`;
-    return offset;
-  });
-  const xref = pdf.length;
-  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
-  for (const offset of offsets) pdf += `${String(offset).padStart(10, "0")} 00000 n \n`;
-  pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
-  return new TextEncoder().encode(pdf);
-};
 
 // happy-dom has no 2D canvas, so pdf.js draws into a context that accepts every call.
 const getContext = HTMLCanvasElement.prototype.getContext;
@@ -321,13 +295,22 @@ describe.each(VIEWER_BINDINGS)("$name asset viewers", (binding) => {
       fireEvent.keyDown(pages, { key: "PageDown" });
       await waitFor(() => expect(page(mounted!.container, 2).textContent).toContain("Hello two"));
 
-      // Zoom leaves fit-to-width, and fitting again turns it back on.
+      // Zoom leaves fit-to-width, and fitting again turns it back on without re-extracting page text.
+      const textLayer = page(mounted.container, 2).querySelector(".calmlens-viewer__sr")!;
+      let textMutations = 0;
+      const textObserver = new MutationObserver(() => {
+        textMutations++;
+      });
+      textObserver.observe(textLayer, { childList: true, characterData: true, subtree: true });
       const fit = view.getByRole("button", { name: messages.fitWidth });
       expect(fit.getAttribute("aria-pressed")).toBe("true");
       view.getByRole("button", { name: messages.zoomIn }).click();
       await waitFor(() => expect(fit.getAttribute("aria-pressed")).toBe("false"));
+      await waitFor(() => expect(view.getByRole("status").textContent).toBe("msg:page 2/3"));
       fit.click();
       await waitFor(() => expect(fit.getAttribute("aria-pressed")).toBe("true"));
+      expect(textMutations).toBe(0);
+      textObserver.disconnect();
 
       expect(view.getByRole("link", { name: messages.openDocument }).getAttribute("href")).toBe(
         publicUrl("rendered"),

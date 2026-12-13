@@ -970,15 +970,18 @@ _COMMENT_PREMODERATIONS = ("off", "new-commenters", "all")
 _COMMENT_SORTS = ("newest", "oldest", "top")
 _COMMENT_STATUSES = ("published", "limited", "pending", "removed", "deleted")
 _COMMENT_SETTING_BOOLEANS = ("enabled", "reactions", "replyEmails", "avatarUploads", "attachments", "branding")
-_SITE_THEME_COLORS = ("primary", "background", "surface")
+#: A theme palette's colours, one palette per colour scheme (SiteTheme.ts, SITE_THEME_PALETTE_SCHEMA).
+_SITE_THEME_COLORS = ("primary", "surface")
+_SITE_THEME_SCHEMES = ("light", "dark")
 #: A new project's comments settings (Comments.ts, DEFAULT_COMMENT_SETTINGS).
 _DEFAULT_COMMENT_SETTINGS: dict[str, Any] = {
     "enabled": True, "signIn": {"sso": True, "email": True}, "premoderation": "off", "newCommenterComments": 3,
     "sort": "newest", "reactions": True, "replyEmails": True, "avatarUploads": True, "attachments": False,
     "closeAfterDays": None, "branding": True}
 #: A new project's theme (SiteTheme.ts, DEFAULT_SITE_THEME).
-_DEFAULT_SITE_THEME: dict[str, Any] = {"colorScheme": "auto", "primary": None, "background": None, "surface": None,
-                                       "radius": None, "fontFamily": None}
+_DEFAULT_SITE_THEME: dict[str, Any] = {"colorScheme": "auto", "light": {"primary": None, "surface": None},
+                                       "dark": {"primary": None, "surface": None}, "radius": None,
+                                       "fontFamily": None}
 #: The longest project origin, page URL, thread title and key, source ID, commenter name and comment
 #: the API takes (ProjectPlatformSettings.ts, Comments.ts), and the most lines an import takes.
 _SITE_ORIGIN_MAX_LENGTH = 253
@@ -1897,23 +1900,30 @@ def _resolve_comment_settings(settings: Mapping[str, Any] | None,
 
 
 def _check_site_theme(value: Any, path: str) -> dict[str, Any] | None:
-    """Theme values to change, as SITE_THEME_UPDATE_SCHEMA reads them: every key optional.
-    ``None`` when left out."""
+    """Theme values to change, as SITE_THEME_UPDATE_SCHEMA reads them: every key optional, and a
+    palette given is a whole palette. ``None`` when left out."""
     if value is _ABSENT:
         return None
     theme = dict(_check_object(value, path))
     _reject_unknown_keys(theme, path, _DEFAULT_SITE_THEME)
     if "colorScheme" in theme:
         _check_enum(theme["colorScheme"], f"{path}.colorScheme", ("auto", "light", "dark"))
-    for key in _SITE_THEME_COLORS:
-        color = theme.get(key)
-        if color is None:
+    # A palette given is a whole palette: both colours, each a hex colour or None.
+    for scheme in _SITE_THEME_SCHEMES:
+        if scheme not in theme:
             continue
-        if not isinstance(color, str):
-            raise _invalid_field("validation/invalid-type", f"{path}.{key}", color)
-        if not _HEX_COLOR.fullmatch(color.strip()):
-            raise _invalid_field("validation/invalid-format", f"{path}.{key}", color.strip())
-        theme[key] = color.strip()
+        palette = dict(_check_object(theme[scheme], f"{path}.{scheme}"))
+        _reject_unknown_keys(palette, f"{path}.{scheme}", _SITE_THEME_COLORS)
+        for key in _SITE_THEME_COLORS:
+            color = palette.get(key, _ABSENT)
+            if color is None:
+                continue
+            if not isinstance(color, str):
+                raise _invalid_field("validation/invalid-type", f"{path}.{scheme}.{key}", color)
+            if not _HEX_COLOR.fullmatch(color.strip()):
+                raise _invalid_field("validation/invalid-format", f"{path}.{scheme}.{key}", color.strip())
+            palette[key] = color.strip()
+        theme[scheme] = palette
     if theme.get("radius") is not None:
         _check_integer(theme["radius"], f"{path}.radius", 0, 24)
     if theme.get("fontFamily") is not None:
@@ -4391,7 +4401,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
             return self._platform
         now = self.now()
         self._platform = {"projectId":self.project_id,"origins":[], "defaultFolderId":None,"humanCheck":"invisible",
-                          "nativeApps":False, "comments":_resolve_comment_settings({}), "theme":dict(_DEFAULT_SITE_THEME),
+                          "nativeApps":False, "comments":_resolve_comment_settings({}), "theme":copy.deepcopy(_DEFAULT_SITE_THEME),
                                 # The mock makes no avatar or attachment uploader: its commenters never have pictures
                                 # or attachments.
                                 "avatarUploaderId": None, "attachmentUploaderId": None, "createdAt": now,

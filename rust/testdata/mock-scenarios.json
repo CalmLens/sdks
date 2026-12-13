@@ -4995,7 +4995,10 @@
               }
             },
             "theme": {
-              "primary": "#0b6e4f"
+              "light": {
+                "primary": "#0b6e4f",
+                "surface": null
+              }
             },
             "revision": 2
           },
@@ -5009,7 +5012,14 @@
               },
               "comments.premoderation": "new-commenters",
               "comments.closeAfterDays": 30,
-              "theme.primary": "#0b6e4f",
+              "theme.light": {
+                "primary": "#0b6e4f",
+                "surface": null
+              },
+              "theme.dark": {
+                "primary": null,
+                "surface": null
+              },
               "theme.colorScheme": "auto",
               "revision": 3
             }

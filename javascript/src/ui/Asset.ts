@@ -168,7 +168,7 @@ export type AssetView =
 const decodedPlaceholders = new Map<string, string | undefined>();
 
 /** Renders a ThumbHash as a PNG data URL, once per hash; `undefined` for an invalid hash. */
-const decodePlaceholderHash = (hash: string | null | undefined): string | undefined => {
+export const decodePlaceholderHash = (hash: string | null | undefined): string | undefined => {
   if (!hash) return undefined;
   if (!decodedPlaceholders.has(hash)) {
     let decoded: string | undefined;
@@ -368,7 +368,9 @@ export const getAssetView = (
           : undefined,
         width: rendered?.width ?? undefined,
         height: rendered?.height ?? undefined,
-        placeholderUrl,
+        // The native poster already fills the player. A blurred layer behind it
+        // can bleed through at fractional edges until metadata loads.
+        placeholderUrl: preview ? undefined : placeholderUrl,
       };
     }
     case "document":
@@ -640,6 +642,24 @@ export class AssetSession {
   mediaFailed(playback: MediaPlayback): void {
     this.#resume = playback;
     this.failed();
+  }
+
+  /** The browser may already have dispatched error on the server-rendered image. */
+  adoptFailedImage(image?: HTMLImageElement | null): void {
+    if (!image?.complete || !image.currentSrc || image.naturalWidth || this.#refreshing) return;
+    const src = image.currentSrc;
+    // A lazy image can still be waiting for its first request. Let the browser
+    // confirm a decode failure, and ignore a replaced node or a concurrent retry.
+    void image.decode().catch(() => {
+      if (image.isConnected && image.currentSrc === src && !this.#refreshing) this.failed();
+    });
+  }
+
+  /** Server-rendered media may have fired loadedmetadata before hydration. */
+  adoptLoadedMedia(media?: HTMLMediaElement | null): boolean {
+    if (!media || media.readyState < media.HAVE_METADATA) return false;
+    this.mediaLoaded(media);
+    return true;
   }
 
   /** For `loadedmetadata`: the URL works, and a recovered element resumes where it stopped. */

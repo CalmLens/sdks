@@ -59,7 +59,7 @@ __all__ = [
     "ProvenanceSignal", "EvaluatedAiGeneratedDetectionResult", "AiGeneratedDetectionResult", "LinkDetectionFeatureOptions", "AiGeneratedDetectionFeatureOptions", "HashMatch", "HashListAction", "HashList", "HashListEntry",
     "HashListPage", "HashListEntryPage", "AuthorStatus", "AuthorAvatar", "AuthorProfile", "Author", "AuthorPage", "UploadAuthor",
     "AuthorSignalKind", "AuthorSignalOutcome", "AuthorSignal", "AuthorSignalList", "HumanCheckMode",
-    "CommentPremoderation", "CommentSort", "CommentThreadStatus", "CommentStatus", "CommentImportStatus", "CommentAttachmentType", "SiteColorScheme", "SiteTheme", "CommentSignIn", "CommentSettings", "ProjectPlatformSettings", "CustomDomainStatus", "CustomDomainDnsRecord", "CustomDomain", "CustomDomainPage", "CommentSignInParams", "SiteThemeParams", "CommentSettingsParams", "CommentImportThreadParams", "CommentImportAuthorParams", "CommentImportAttachmentParams", "CommentImportLineParams", "CommentImportFailure", "CommentImportResult", "PickerToken", "CommentThread", "CommentThreadPage", "CommentAuthor", "CommentAttachment", "Comment", "CommentPage", "ExportedComment", "ExportedLike", "AuthorExport", "CommenterTokenUser", "SignedCommenterToken", "PolicyPresetId", "CategoryPolicySettings", "CategorySettings", "PolicySettings",
+    "CommentPremoderation", "CommentSort", "CommentThreadStatus", "CommentStatus", "CommentImportStatus", "CommentAttachmentType", "SiteColorScheme", "SiteThemePalette", "SiteTheme", "CommentSignIn", "CommentSettings", "ProjectPlatformSettings", "CustomDomainStatus", "CustomDomainDnsRecord", "CustomDomain", "CustomDomainPage", "CommentSignInParams", "SiteThemePaletteParams", "SiteThemeParams", "CommentSettingsParams", "CommentImportThreadParams", "CommentImportAuthorParams", "CommentImportAttachmentParams", "CommentImportLineParams", "CommentImportFailure", "CommentImportResult", "PickerToken", "CommentThread", "CommentThreadPage", "CommentAuthor", "CommentAttachment", "Comment", "CommentPage", "ExportedComment", "ExportedLike", "AuthorExport", "CommenterTokenUser", "SignedCommenterToken", "PolicyPresetId", "CategoryPolicySettings", "CategorySettings", "PolicySettings",
     "PolicyPresetMode", "PolicyPreset", "Policy", "PolicyPage", "LensPage", "EvaluatedOcrResult",
     "CategoryPolicySettingsPatch", "CategorySettingsPatch", "PolicySettingsPatch", "HumanReviewSettingsPatch",
     "PublicProjectSettingsPatch",
@@ -1846,13 +1846,25 @@ class AuthorSignalList(CalmLensObject):
 # ---- Projects and comments -----------------------------------------------------------------------
 
 
+class SiteThemePalette(CalmLensObject):
+    """A theme's colours for one colour scheme. Each value left ``None`` keeps the default."""
+    #: Buttons, links and highlights, as ``#rrggbb``.
+    primary: Optional[str]
+    #: Behind each comment, the comment box, the uploader's files and menus, as ``#rrggbb``.
+    surface: Optional[str]
+
+
 class SiteTheme(CalmLensObject):
     """How the project's comments and uploaders look. Each value left ``None`` keeps the default; the
-    widgets work out text and border colours from these so they always read clearly."""
+    widgets work out text and border colours from these so they always read clearly, and draw no
+    background of their own."""
+    #: Which palette readers see: ``light``, ``dark``, or ``auto`` to follow the page and the
+    #: visitor's system setting.
     color_scheme: Union[SiteColorScheme, str]
-    primary: Optional[str]
-    background: Optional[str]
-    surface: Optional[str]
+    #: Colours in light mode.
+    light: SiteThemePalette
+    #: Colours in dark mode.
+    dark: SiteThemePalette
     #: Corner radius, in pixels.
     radius: Optional[int]
     #: A Google Fonts family name, such as ``Lora``, which visitors' browsers load from Google
@@ -1972,13 +1984,25 @@ class CommentSignInParams(TypedDict):
     email: bool
 
 
+class SiteThemePaletteParams(TypedDict):
+    """A whole palette for one colour scheme: both colours, each ``#rrggbb`` or ``None`` for the
+    default."""
+    #: Buttons, links and highlights.
+    primary: Optional[str]
+    #: Behind each comment, the comment box, the uploader's files and menus.
+    surface: Optional[str]
+
+
 class SiteThemeParams(TypedDict, total=False):
     """Theme values to set: those left out take their default on a new project, and stay as they are
-    on an update; ``None`` keeps a value's default."""
+    on an update; ``None`` keeps a value's default. A palette given replaces that whole palette."""
+    #: Which palette readers see: ``light``, ``dark``, or ``auto`` to follow the page and the
+    #: visitor's system setting.
     color_scheme: SiteColorScheme
-    primary: Optional[str]
-    background: Optional[str]
-    surface: Optional[str]
+    #: Colours in light mode.
+    light: SiteThemePaletteParams
+    #: Colours in dark mode.
+    dark: SiteThemePaletteParams
     radius: Optional[int]
     font_family: Optional[str]
 

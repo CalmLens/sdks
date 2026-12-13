@@ -13,29 +13,47 @@ import {
   WCAG_TEXT_CONTRAST,
 } from "../src/theme";
 
-const theme = (overrides: Partial<ThemeInput> = {}): ThemeInput => ({
+type Palette = ThemeInput["light"];
+
+const theme = (
+  overrides: Partial<Omit<ThemeInput, "light" | "dark">> & {
+    light?: Partial<Palette>;
+    dark?: Partial<Palette>;
+  } = {},
+): ThemeInput => ({
   colorScheme: "auto",
-  primary: null,
-  background: null,
-  surface: null,
   radius: null,
   ...overrides,
+  light: { primary: null, surface: null, ...overrides.light },
+  dark: { primary: null, surface: null, ...overrides.dark },
 });
+
+/** The same colours in both palettes. */
+const both = (palette: Partial<Palette>) => ({ light: palette, dark: palette });
 
 const ratio = (first: string, second: string) => contrastRatio(first, second) ?? 0;
 
 /** Themes a publisher might save, including colours that read badly together. */
 const THEMES: [string, ThemeInput][] = [
   ["the defaults", theme()],
-  ["a readable custom theme", theme({ primary: "#0b5fff", background: "#fafafa" })],
-  ["a saturated background", theme({ background: "#336699" })],
-  ["a dark background in the light scheme", theme({ colorScheme: "light", background: "#0b1d3a" })],
-  ["a pale background in the dark scheme", theme({ colorScheme: "dark", background: "#f0f0f0" })],
-  ["a pale yellow primary", theme({ primary: "#ffee58" })],
-  ["a dark navy primary in dark", theme({ colorScheme: "dark", primary: "#0a1a40" })],
-  ["a mid-grey background", theme({ background: "#777777", primary: "#7a7a7a" })],
-  ["a dark surface on white", theme({ background: "#ffffff", surface: "#3a3a3a" })],
-  ["a surface close to the background", theme({ background: "#ffffff", surface: "#f4f4f4" })],
+  [
+    "a readable custom theme",
+    theme({ light: { primary: "#0b5fff" }, dark: { primary: "#7aa7ff", surface: "#1d2433" } }),
+  ],
+  ["a saturated surface", theme(both({ surface: "#336699" }))],
+  [
+    "a dark surface in the light scheme",
+    theme({ colorScheme: "light", light: { surface: "#0b1d3a" } }),
+  ],
+  [
+    "a pale surface in the dark scheme",
+    theme({ colorScheme: "dark", dark: { surface: "#f0f0f0" } }),
+  ],
+  ["a pale yellow primary", theme(both({ primary: "#ffee58" }))],
+  ["a dark navy primary in dark", theme({ colorScheme: "dark", dark: { primary: "#0a1a40" } })],
+  ["a mid-grey surface", theme(both({ surface: "#777777", primary: "#7a7a7a" }))],
+  ["a dark surface on white", theme({ light: { surface: "#3a3a3a" } })],
+  ["a surface close to the background", theme({ light: { surface: "#f4f4f4" } })],
 ];
 
 const schemesOf = (input: ThemeInput): ColorScheme[] => themeSchemes(input);
@@ -95,7 +113,7 @@ describe("resolveThemeColors", () => {
           expect(ratio(colors.muted, ground)).toBeGreaterThanOrEqual(WCAG_TEXT_CONTRAST);
           expect(ratio(colors.link, ground)).toBeGreaterThanOrEqual(WCAG_TEXT_CONTRAST);
           expect(ratio(colors.danger, ground)).toBeGreaterThanOrEqual(WCAG_TEXT_CONTRAST);
-          expect(ratio(colors.border, ground)).toBeGreaterThanOrEqual(WCAG_NON_TEXT_CONTRAST);
+          expect(ratio(colors.border, ground)).toBeGreaterThanOrEqual(1.22);
           expect(ratio(colors.focusRing, ground)).toBeGreaterThanOrEqual(WCAG_NON_TEXT_CONTRAST);
         }
         expect(ratio(colors.primaryText, colors.primary)).toBeGreaterThanOrEqual(
@@ -106,43 +124,50 @@ describe("resolveThemeColors", () => {
     }
   }
 
-  it("keeps the publisher's colours where they already read well", () => {
+  it("draws each scheme with its own palette, as chosen where it reads well", () => {
     const input = theme({
-      colorScheme: "light",
-      background: "#fafafa",
-      surface: "#ffffff",
-      primary: "#0b5fff",
+      light: { surface: "#f4f4f5", primary: "#0b5fff" },
+      dark: { surface: "#1e293b", primary: "#818cf8" },
     });
-    const colors = resolveThemeColors(input, "light");
-    expect(colors).toMatchObject({
-      background: "#fafafa",
-      surface: "#ffffff",
+    expect(resolveThemeColors(input, "light")).toMatchObject({
+      surface: "#f4f4f5",
       primary: "#0b5fff",
       link: "#0b5fff",
+    });
+    expect(resolveThemeColors(input, "dark")).toMatchObject({
+      surface: "#1e293b",
+      primary: "#818cf8",
+      link: "#818cf8",
     });
   });
 
   it("keeps a primary colour that reads badly as a button background, with black or white on it", () => {
-    const colors = resolveThemeColors(theme({ primary: "#ffee58" }), "light");
+    const colors = resolveThemeColors(theme({ light: { primary: "#ffee58" } }), "light");
     expect(colors.primary).toBe("#ffee58");
     expect(colors.link).not.toBe("#ffee58");
   });
 
-  it("gives body text a high contrast wherever the background allows it", () => {
-    for (const [background, scheme] of [
-      ["#ffffff", "light"],
-      ["#0b1d3a", "light"],
-      ["#f0f0f0", "dark"],
-      ["#2b2b2b", "light"],
-    ] as const) {
-      const colors = resolveThemeColors(theme({ colorScheme: scheme, background }), scheme);
-      expect(ratio(colors.text, background)).toBeGreaterThanOrEqual(7);
+  it("gives body text a high contrast on each scheme's page background", () => {
+    for (const scheme of ["light", "dark"] as const) {
+      const colors = resolveThemeColors(theme(), scheme);
+      expect(ratio(colors.text, colors.background)).toBeGreaterThanOrEqual(7);
     }
   });
 
   it("draws light text on the dark scheme's own background", () => {
     const colors = resolveThemeColors(theme(), "dark");
     expect(relativeLuminance(colors.text)!).toBeGreaterThan(relativeLuminance(colors.background)!);
+  });
+
+  it("keeps default light-mode borders subtle rather than dark", () => {
+    const colors = resolveThemeColors(theme(), "light");
+    expect(relativeLuminance(colors.border)!).toBeGreaterThan(0.7);
+    expect(ratio(colors.border, colors.background)).toBeLessThan(1.5);
+  });
+
+  it("uses white in light mode and dark grey in dark mode as default surface colours", () => {
+    expect(resolveThemeColors(theme(), "light").surface).toBe("#ffffff");
+    expect(resolveThemeColors(theme(), "dark").surface).toBe("#1c1d21");
   });
 });
 
@@ -157,14 +182,13 @@ describe("themeProperties", () => {
   it("sets readable colours, the radius and the font on the widget's properties", () => {
     const input = theme({
       colorScheme: "light",
-      background: "#0b1d3a",
-      primary: "#ffee58",
+      light: { surface: "#eef2ff", primary: "#ffee58" },
       radius: 4,
     });
     const stack = '"Lora", ui-serif, Georgia, serif';
     const properties = themeProperties(input, "light", { stack });
-    const background = properties["--calmlens-site-background"]!;
-    expect(background).toBe("#0b1d3a");
+    const background = properties["--calmlens-site-surface"]!;
+    expect(background).toBe("#eef2ff");
     expect(ratio(properties["--calmlens-site-text"]!, background)).toBeGreaterThanOrEqual(
       WCAG_TEXT_CONTRAST,
     );

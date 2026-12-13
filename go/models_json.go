@@ -272,6 +272,11 @@ func (m *SiteTheme) UnmarshalJSON(data []byte) error {
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
 }
 
+func (m *SiteThemePalette) UnmarshalJSON(data []byte) error {
+	type plain SiteThemePalette
+	return decodeModel(data, (*plain)(m), &m.responseJSON)
+}
+
 func (m *CommentThread) UnmarshalJSON(data []byte) error {
 	type plain CommentThread
 	return decodeModel(data, (*plain)(m), &m.responseJSON)
@@ -751,6 +756,8 @@ func (m ExportedComment) String() string { return showModel(m) }
 func (m ExportedLike) String() string { return showModel(m) }
 
 func (m SiteTheme) String() string { return showModel(m) }
+
+func (m SiteThemePalette) String() string { return showModel(m) }
 
 func (m CommentThread) String() string { return showModel(m) }
 

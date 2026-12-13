@@ -12,9 +12,25 @@ const THREADS = [
 ];
 
 const THEMES = {
-  Default: { colorScheme: "auto", primary: null, radius: null, fontFamily: null },
-  Forest: { colorScheme: "light", primary: "#2f6b3a", radius: 4, fontFamily: "Lora" },
-  Night: { colorScheme: "dark", primary: "#8b7bff", radius: 14, fontFamily: null },
+  Default: {
+    colorScheme: "auto",
+    light: { primary: null, surface: null },
+    dark: { primary: null, surface: null },
+    radius: null,
+    fontFamily: null,
+  },
+  Forest: {
+    colorScheme: "light",
+    light: { primary: "#2f6b3a", surface: null },
+    radius: 4,
+    fontFamily: "Lora",
+  },
+  Night: {
+    colorScheme: "dark",
+    dark: { primary: "#8b7bff", surface: null },
+    radius: 14,
+    fontFamily: null,
+  },
 } as const;
 
 /** The app's pretend sign-in, shared by the Comments and Avatars pages. */

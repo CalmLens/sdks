@@ -61,15 +61,11 @@ const COMMENT_SETTING_KEYS: [&str; 11] = [
     "closeAfterDays",
     "branding",
 ];
-const SITE_THEME_KEYS: [&str; 6] = [
-    "colorScheme",
-    "primary",
-    "background",
-    "surface",
-    "radius",
-    "fontFamily",
-];
-const SITE_THEME_COLORS: [&str; 3] = ["primary", "background", "surface"];
+const SITE_THEME_KEYS: [&str; 5] = ["colorScheme", "light", "dark", "radius", "fontFamily"];
+/// A theme's palettes, one per colour scheme.
+const SITE_THEME_SCHEMES: [&str; 2] = ["light", "dark"];
+/// A palette's colours.
+const SITE_THEME_COLORS: [&str; 2] = ["primary", "surface"];
 const COMMENT_SETTING_BOOLEANS: [&str; 6] = [
     "enabled",
     "reactions",
@@ -114,7 +110,9 @@ fn default_comment_settings() -> Value {
 /// The theme a new project starts with (`DEFAULT_SITE_THEME`).
 fn default_site_theme() -> Value {
     json!({
-        "colorScheme": "auto", "primary": null, "background": null, "surface": null,
+        "colorScheme": "auto",
+        "light": { "primary": null, "surface": null },
+        "dark": { "primary": null, "surface": null },
         "radius": null, "fontFamily": null,
     })
 }
@@ -398,22 +396,32 @@ fn check_site_theme(value: Option<&Value>, path: &str) -> Outcome<Option<Map<Str
     if let Some(scheme) = theme.get("colorScheme") {
         check_enum(Some(scheme), &at("colorScheme"), &["auto", "light", "dark"])?;
     }
-    for key in SITE_THEME_COLORS {
-        let color_path = at(key);
-        let color = match theme.get(key) {
-            None | Some(Value::Null) => continue,
-            Some(Value::String(color)) => color.trim().to_owned(),
-            other => return Err(validation(IssueCode::InvalidType, &color_path, other)),
+    // A palette given is a whole palette: both colours, each a hex colour or `null`.
+    for scheme in SITE_THEME_SCHEMES {
+        let Some(palette) = theme.get(scheme) else {
+            continue;
         };
-        if !regex(&COLOR, r"^#[0-9a-fA-F]{6}$").is_match(&color) {
-            let sent = Value::from(color);
-            return Err(validation(
-                IssueCode::InvalidFormat,
-                &color_path,
-                Some(&sent),
-            ));
+        let palette_path = at(scheme);
+        let mut palette = check_object(Some(palette), &palette_path)?.clone();
+        reject_unknown_keys(&palette, &palette_path, &SITE_THEME_COLORS)?;
+        for key in SITE_THEME_COLORS {
+            let color_path = format!("{palette_path}.{key}");
+            let color = match palette.get(key) {
+                Some(Value::Null) => continue,
+                Some(Value::String(color)) => color.trim().to_owned(),
+                other => return Err(validation(IssueCode::InvalidType, &color_path, other)),
+            };
+            if !regex(&COLOR, r"^#[0-9a-fA-F]{6}$").is_match(&color) {
+                let sent = Value::from(color);
+                return Err(validation(
+                    IssueCode::InvalidFormat,
+                    &color_path,
+                    Some(&sent),
+                ));
+            }
+            palette.insert(key.to_owned(), color.into());
         }
-        theme.insert(key.to_owned(), color.into());
+        theme.insert(scheme.to_owned(), palette.into());
     }
     if let Some(radius) = theme.get("radius").filter(|radius| !radius.is_null()) {
         check_integer(Some(radius), &at("radius"), 0.0, 24.0)?;

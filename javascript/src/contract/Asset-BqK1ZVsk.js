@@ -1,6 +1,6 @@
 import { n as metaStore } from "./esm-EXxDXn3p.js";
 import { t as msg } from "./Messages-CAx0COI8.js";
-import "./Comments-D9TP-Ij7.js";
+import "./Comments-CIHyuKXn.js";
 import { t as docPropertyInfo } from "./DocMetaTypes-Cu9F_Rmr.js";
 import "./Ids-B63u-c4K.js";
 import { t as lazySchema } from "./LazySchema-BKMpWIaF.js";

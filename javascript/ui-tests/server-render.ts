@@ -49,7 +49,7 @@ for (const [key, props] of Object.entries(
     }
   };
   output[key] = [
-    renderToString(createElement(react[name] as never, { ...props, unstyled: true })),
+    renderToString(createElement(react[name] as never, props)),
     await renderVue(createSSRApp({ render: () => h(vue[name] as never, props) })),
     render(svelte[name] as Component<Record<string, unknown>>, { props }).body,
     html(),

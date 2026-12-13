@@ -5,11 +5,14 @@ import "./HumanCheck-PyoL-fhQ.js";
 import "./LazySchema-BKMpWIaF.js";
 import "zod";
 // packages/shared/src/SiteTheme.ts
+const DEFAULT_SITE_THEME_PALETTE = {
+	primary: null,
+	surface: null
+};
 const DEFAULT_SITE_THEME = {
 	colorScheme: "auto",
-	primary: null,
-	background: null,
-	surface: null,
+	light: DEFAULT_SITE_THEME_PALETTE,
+	dark: DEFAULT_SITE_THEME_PALETTE,
 	radius: null,
 	fontFamily: null
 };

@@ -5,23 +5,33 @@ declare const SITE_THEME_SCHEMA: zod.ZodObject<{
     dark: "dark";
     light: "light";
   }>;
-  primary: zod.ZodNullable<zod.ZodString>;
-  background: zod.ZodNullable<zod.ZodString>;
-  surface: zod.ZodNullable<zod.ZodString>;
+  light: zod.ZodObject<{
+    primary: zod.ZodNullable<zod.ZodString>;
+    surface: zod.ZodNullable<zod.ZodString>;
+  }, zod.core.$strict>;
+  dark: zod.ZodObject<{
+    primary: zod.ZodNullable<zod.ZodString>;
+    surface: zod.ZodNullable<zod.ZodString>;
+  }, zod.core.$strict>;
   radius: zod.ZodNullable<zod.ZodNumber>;
   fontFamily: zod.ZodNullable<zod.ZodString>;
 }, zod.core.$strict>;
 type SiteTheme = zod.infer<typeof SITE_THEME_SCHEMA>;
-/** Theme values to change: anything left out stays as it is (or takes its default on a new project). */
+/** Theme values to change: anything left out stays as it is; a palette given replaces that palette. */
 declare const SITE_THEME_UPDATE_SCHEMA: zod.ZodObject<{
   colorScheme: zod.ZodOptional<zod.ZodEnum<{
     auto: "auto";
     dark: "dark";
     light: "light";
   }>>;
-  primary: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
-  background: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
-  surface: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+  light: zod.ZodOptional<zod.ZodObject<{
+    primary: zod.ZodNullable<zod.ZodString>;
+    surface: zod.ZodNullable<zod.ZodString>;
+  }, zod.core.$strict>>;
+  dark: zod.ZodOptional<zod.ZodObject<{
+    primary: zod.ZodNullable<zod.ZodString>;
+    surface: zod.ZodNullable<zod.ZodString>;
+  }, zod.core.$strict>>;
   radius: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
   fontFamily: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
 }, zod.core.$strict>;

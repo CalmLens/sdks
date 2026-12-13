@@ -45,8 +45,8 @@ export const UPLOADER_STYLES = `
 .calmlens-dropzone__hint { font-size: 0.875em; margin: 0; color: var(--calmlens-muted); }
 .calmlens-uploads { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
 .calmlens-upload {
-  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 12px;
-  border: 1px solid var(--calmlens-border); border-radius: var(--calmlens-radius); background: var(--calmlens-background);
+  display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px;
+  border: 1px solid var(--calmlens-border); border-radius: var(--calmlens-radius); background: var(--calmlens-surface);
 }
 /* A finished file's outcome is a dot in its status colour before the message. */
 .calmlens-upload[data-outcome] .calmlens-upload__message::before {
@@ -63,10 +63,11 @@ export const UPLOADER_STYLES = `
 }
 .calmlens-upload__thumb[data-kind="file"] { background: none; border: none; }
 .calmlens-upload[data-outcome="rejected"] img.calmlens-upload__thumb { filter: blur(6px); }
-.calmlens-upload__body { min-width: 0; display: grid; gap: 4px; }
+/* Keep the thumbnail and details together. Wrap actions before they squeeze the message. */
+.calmlens-upload__body { flex: 1 1 min(12em, 100% - 52px); min-width: 0; display: grid; gap: 4px; }
 .calmlens-upload__name { font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .calmlens-upload__size { font-size: 0.875em; color: var(--calmlens-muted); }
-.calmlens-upload__message { font-size: 0.875em; margin: 0; }
+.calmlens-upload__message { font-size: 0.875em; margin: 0; overflow-wrap: anywhere; }
 .calmlens-progress {
   appearance: none; display: block; inline-size: 100%; block-size: 4px;
   border: 0; border-radius: 2px; overflow: clip; background: var(--calmlens-border);
@@ -93,7 +94,7 @@ export const UPLOADER_STYLES = `
 @keyframes calmlens-indeterminate-still {
   from, to { inline-size: 35%; margin-inline: auto; }
 }
-.calmlens-upload__actions { display: flex; gap: 8px; align-items: center; }
+.calmlens-upload__actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-inline-start: auto; }
 @media (prefers-reduced-motion: reduce) {
   .calmlens-dropzone, .calmlens-dropzone__icon { transition: none; }
   .calmlens-progress:indeterminate {

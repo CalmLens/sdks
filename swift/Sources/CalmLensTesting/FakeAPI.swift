@@ -198,7 +198,7 @@ final class FakeAPI: @unchecked Sendable {
   static let humanCheckModes = ["off", "invisible", "always"]
   static let commentSorts = ["newest", "oldest", "top"]
   static let commentSettingBooleans = ["enabled", "reactions", "replyEmails", "avatarUploads", "attachments", "branding"]
-  static let siteThemeColors = ["primary", "background", "surface"]
+  static let siteThemeColors = ["primary", "surface"]
   /// A new project's comments settings (DEFAULT_COMMENT_SETTINGS).
   static var defaultCommentSettings: J {
     [
@@ -209,7 +209,10 @@ final class FakeAPI: @unchecked Sendable {
   }
   /// A new project's theme (DEFAULT_SITE_THEME).
   static var defaultSiteTheme: J {
-    ["colorScheme": "auto", "primary": .null, "background": .null, "surface": .null, "radius": .null, "fontFamily": .null]
+    [
+      "colorScheme": "auto", "light": ["primary": .null, "surface": .null], "dark": ["primary": .null, "surface": .null],
+      "radius": .null, "fontFamily": .null,
+    ]
   }
   static let policyActions = ["allow", "limit", "age-restrict", "block", "purge"]
   /// How strict each moderation status is, for regional outcomes (Jurisdiction.ts).

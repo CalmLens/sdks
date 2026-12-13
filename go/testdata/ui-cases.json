@@ -46,9 +46,14 @@
                   "sort": "newest",
                   "theme": {
                     "colorScheme": "light",
-                    "primary": "#5b4cf5",
-                    "background": null,
-                    "surface": null,
+                    "light": {
+                      "primary": "#5b4cf5",
+                      "surface": null
+                    },
+                    "dark": {
+                      "primary": null,
+                      "surface": null
+                    },
                     "radius": 8,
                     "fontFamily": null
                   },
@@ -277,9 +282,14 @@
                   "sort": "newest",
                   "theme": {
                     "colorScheme": "light",
-                    "primary": "#5b4cf5",
-                    "background": null,
-                    "surface": null,
+                    "light": {
+                      "primary": "#5b4cf5",
+                      "surface": null
+                    },
+                    "dark": {
+                      "primary": null,
+                      "surface": null
+                    },
                     "radius": 8,
                     "fontFamily": null
                   },
@@ -354,9 +364,14 @@
                   "sort": "newest",
                   "theme": {
                     "colorScheme": "light",
-                    "primary": "#5b4cf5",
-                    "background": null,
-                    "surface": null,
+                    "light": {
+                      "primary": "#5b4cf5",
+                      "surface": null
+                    },
+                    "dark": {
+                      "primary": null,
+                      "surface": null
+                    },
                     "radius": 8,
                     "fontFamily": null
                   },
@@ -501,9 +516,14 @@
                   "sort": "newest",
                   "theme": {
                     "colorScheme": "light",
-                    "primary": "#5b4cf5",
-                    "background": null,
-                    "surface": null,
+                    "light": {
+                      "primary": "#5b4cf5",
+                      "surface": null
+                    },
+                    "dark": {
+                      "primary": null,
+                      "surface": null
+                    },
                     "radius": 8,
                     "fontFamily": null
                   },
@@ -718,9 +738,14 @@
                   "sort": "newest",
                   "theme": {
                     "colorScheme": "light",
-                    "primary": "#5b4cf5",
-                    "background": null,
-                    "surface": null,
+                    "light": {
+                      "primary": "#5b4cf5",
+                      "surface": null
+                    },
+                    "dark": {
+                      "primary": null,
+                      "surface": null
+                    },
                     "radius": 8,
                     "fontFamily": null
                   },
@@ -910,9 +935,14 @@
                   "sort": "newest",
                   "theme": {
                     "colorScheme": "light",
-                    "primary": "#5b4cf5",
-                    "background": null,
-                    "surface": null,
+                    "light": {
+                      "primary": "#5b4cf5",
+                      "surface": null
+                    },
+                    "dark": {
+                      "primary": null,
+                      "surface": null
+                    },
                     "radius": 8,
                     "fontFamily": null
                   },
@@ -1100,9 +1130,14 @@
                   "sort": "newest",
                   "theme": {
                     "colorScheme": "light",
-                    "primary": "#5b4cf5",
-                    "background": null,
-                    "surface": null,
+                    "light": {
+                      "primary": "#5b4cf5",
+                      "surface": null
+                    },
+                    "dark": {
+                      "primary": null,
+                      "surface": null
+                    },
                     "radius": 8,
                     "fontFamily": null
                   },
@@ -1231,9 +1266,14 @@
                   "sort": "newest",
                   "theme": {
                     "colorScheme": "light",
-                    "primary": "#5b4cf5",
-                    "background": null,
-                    "surface": null,
+                    "light": {
+                      "primary": "#5b4cf5",
+                      "surface": null
+                    },
+                    "dark": {
+                      "primary": null,
+                      "surface": null
+                    },
                     "radius": 8,
                     "fontFamily": null
                   },
@@ -1377,9 +1417,14 @@
                   "sort": "newest",
                   "theme": {
                     "colorScheme": "light",
-                    "primary": "#5b4cf5",
-                    "background": null,
-                    "surface": null,
+                    "light": {
+                      "primary": "#5b4cf5",
+                      "surface": null
+                    },
+                    "dark": {
+                      "primary": null,
+                      "surface": null
+                    },
                     "radius": 8,
                     "fontFamily": null
                   },
@@ -1483,9 +1528,14 @@
                   "sort": "newest",
                   "theme": {
                     "colorScheme": "light",
-                    "primary": "#5b4cf5",
-                    "background": null,
-                    "surface": null,
+                    "light": {
+                      "primary": "#5b4cf5",
+                      "surface": null
+                    },
+                    "dark": {
+                      "primary": null,
+                      "surface": null
+                    },
                     "radius": 8,
                     "fontFamily": null
                   },
@@ -1575,9 +1625,14 @@
                   "sort": "newest",
                   "theme": {
                     "colorScheme": "light",
-                    "primary": "#5b4cf5",
-                    "background": null,
-                    "surface": null,
+                    "light": {
+                      "primary": "#5b4cf5",
+                      "surface": null
+                    },
+                    "dark": {
+                      "primary": null,
+                      "surface": null
+                    },
                     "radius": 8,
                     "fontFamily": null
                   },
@@ -1699,9 +1754,14 @@
                   "sort": "newest",
                   "theme": {
                     "colorScheme": "light",
-                    "primary": "#5b4cf5",
-                    "background": null,
-                    "surface": null,
+                    "light": {
+                      "primary": "#5b4cf5",
+                      "surface": null
+                    },
+                    "dark": {
+                      "primary": null,
+                      "surface": null
+                    },
                     "radius": 8,
                     "fontFamily": null
                   },
@@ -1841,9 +1901,14 @@
                   "sort": "newest",
                   "theme": {
                     "colorScheme": "light",
-                    "primary": "#5b4cf5",
-                    "background": null,
-                    "surface": null,
+                    "light": {
+                      "primary": "#5b4cf5",
+                      "surface": null
+                    },
+                    "dark": {
+                      "primary": null,
+                      "surface": null
+                    },
                     "radius": 8,
                     "fontFamily": null
                   },
@@ -1988,9 +2053,14 @@
                   "sort": "newest",
                   "theme": {
                     "colorScheme": "light",
-                    "primary": "#5b4cf5",
-                    "background": null,
-                    "surface": null,
+                    "light": {
+                      "primary": "#5b4cf5",
+                      "surface": null
+                    },
+                    "dark": {
+                      "primary": null,
+                      "surface": null
+                    },
                     "radius": 8,
                     "fontFamily": null
                   },
@@ -2095,9 +2165,14 @@
                   "sort": "newest",
                   "theme": {
                     "colorScheme": "light",
-                    "primary": "#5b4cf5",
-                    "background": null,
-                    "surface": null,
+                    "light": {
+                      "primary": "#5b4cf5",
+                      "surface": null
+                    },
+                    "dark": {
+                      "primary": null,
+                      "surface": null
+                    },
                     "radius": 8,
                     "fontFamily": null
                   },
@@ -2470,9 +2545,14 @@
                   "sort": "newest",
                   "theme": {
                     "colorScheme": "light",
-                    "primary": "#5b4cf5",
-                    "background": null,
-                    "surface": null,
+                    "light": {
+                      "primary": "#5b4cf5",
+                      "surface": null
+                    },
+                    "dark": {
+                      "primary": null,
+                      "surface": null
+                    },
                     "radius": 8,
                     "fontFamily": null
                   },
@@ -2579,9 +2659,14 @@
                   "sort": "newest",
                   "theme": {
                     "colorScheme": "light",
-                    "primary": "#5b4cf5",
-                    "background": null,
-                    "surface": null,
+                    "light": {
+                      "primary": "#5b4cf5",
+                      "surface": null
+                    },
+                    "dark": {
+                      "primary": null,
+                      "surface": null
+                    },
                     "radius": 8,
                     "fontFamily": null
                   },
@@ -2674,9 +2759,14 @@
                   "sort": "newest",
                   "theme": {
                     "colorScheme": "light",
-                    "primary": "#5b4cf5",
-                    "background": null,
-                    "surface": null,
+                    "light": {
+                      "primary": "#5b4cf5",
+                      "surface": null
+                    },
+                    "dark": {
+                      "primary": null,
+                      "surface": null
+                    },
                     "radius": 8,
                     "fontFamily": null
                   },
@@ -2787,9 +2877,14 @@
                   "sort": "newest",
                   "theme": {
                     "colorScheme": "light",
-                    "primary": "#5b4cf5",
-                    "background": null,
-                    "surface": null,
+                    "light": {
+                      "primary": "#5b4cf5",
+                      "surface": null
+                    },
+                    "dark": {
+                      "primary": null,
+                      "surface": null
+                    },
                     "radius": 8,
                     "fontFamily": null
                   },

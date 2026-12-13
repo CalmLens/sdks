@@ -537,4 +537,24 @@ describe.each(MEDIA_BINDINGS)("CalmLensMediaPicker ($name)", (binding) => {
       within(mounted.container).queryByRole("button", { name: messages.pickerCancel }),
     ).toBeNull();
   });
+
+  it("updates tile selection in place without recreating tile elements", async () => {
+    const api = fakeApi({ "/": TOP });
+    mounted = binding.mount("picker", {
+      project: PROJECT,
+      initialPage: TOP,
+      token: "pick_1",
+      multiple: true,
+      messages,
+      fetch: api.fetch,
+    });
+    const optionA = within(grid(mounted.container)).getByRole("option", { name: "ast_a.jpg" });
+    const thumbA = optionA.querySelector("img")!;
+    fireEvent.click(optionA);
+    await waitFor(() => expect(optionA.getAttribute("aria-selected")).toBe("true"));
+    expect(within(grid(mounted.container)).getByRole("option", { name: "ast_a.jpg" })).toBe(
+      optionA,
+    );
+    expect(optionA.querySelector("img")).toBe(thumbA);
+  });
 });

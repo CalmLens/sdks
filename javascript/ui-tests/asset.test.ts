@@ -313,6 +313,25 @@ for (const binding of BINDINGS) {
       expect(audio.getAttribute("src")).toBe(`${SRC}/rendered`);
     });
 
+    it("updates audio waveform progress in place across timeupdate events without recreating peak bars", async () => {
+      mounted = binding.mountAsset({ src: SRC, info: AUDIO, alt: ALT, messages });
+      const audio = (await view().findByLabelText(ALT)) as HTMLMediaElement;
+      const progress = mounted.container.querySelector<HTMLElement>(".calmlens-asset__progress")!;
+      const firstBar = progress.querySelector(".calmlens-asset__peaks span")!;
+      Object.defineProperty(audio, "duration", { configurable: true, get: () => 100 });
+
+      audio.currentTime = 25;
+      audio.dispatchEvent(new Event("timeupdate"));
+      await waitFor(() => expect(progress.getAttribute("aria-valuenow")).toBe("25"));
+      expect(progress.style.getPropertyValue("--calmlens-played")).toBe("25%");
+
+      audio.currentTime = 60;
+      audio.dispatchEvent(new Event("timeupdate"));
+      await waitFor(() => expect(progress.getAttribute("aria-valuenow")).toBe("60"));
+      expect(progress.style.getPropertyValue("--calmlens-played")).toBe("60%");
+      expect(progress.querySelector(".calmlens-asset__peaks span")).toBe(firstBar);
+    });
+
     it("resumes a video beneath a fresh asset URL at its place after its URL expires", async () => {
       const onExpired = mock(async () => FRESH);
       mounted = binding.mountAsset({ src: SRC, info: VIDEO, alt: ALT, messages, onExpired });

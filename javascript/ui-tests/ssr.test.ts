@@ -1,15 +1,17 @@
-import { afterEach, beforeEach, describe, expect, it } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it, spyOn } from "bun:test";
 import { within } from "@testing-library/dom";
-import { createElement } from "react";
-import { hydrateRoot } from "react-dom/client";
+import { act, createElement } from "react";
+import { createRoot, hydrateRoot } from "react-dom/client";
 import { renderToString } from "react-dom/server";
-import { hydrate, unmount } from "svelte";
-import { createSSRApp, h } from "vue";
+import { type Component, hydrate, mount, tick, unmount } from "svelte";
+import { createApp, createSSRApp, h, nextTick } from "vue";
 import { renderToString as renderVue } from "vue/server-renderer";
+import "../src/elements";
 import * as react from "../src/react";
 import * as svelte from "../src/svelte/index.js";
 import type { ViewerAsset } from "../src/ui";
 import * as vue from "../src/vue";
+import { comment, PROJECT, page, session } from "./comment-fixtures";
 
 // Server rendering: with the info passed, the first HTML holds the real element and requests
 // nothing; without it, a sized box.
@@ -38,6 +40,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   globalThis.fetch = originalFetch;
+  localStorage.removeItem(`calmlens-comments:${PROJECT}`);
 });
 
 /** Parses server HTML into a detached document, to query it as a browser would. */
@@ -104,7 +107,7 @@ function serverRender(fixtures: Record<string, unknown>) {
   return JSON.parse(result.stdout.toString());
 }
 
-it("renders public content across React, Vue, Svelte and plain HTML without browser APIs", () => {
+describe("public widget content", () => {
   const text = "<b>Public & readable</b>";
   const asset = info("plaintext-document", { extractedText: { type: "string", content: text } });
   const token = "private-credential";
@@ -114,8 +117,9 @@ it("renders public content across React, Vue, Svelte and plain HTML without brow
     CalmLensAsset: { src: SRC, info: asset },
     CalmLensUploader: { uploaderId: "upload", token, messages: { chooseFile: "Browse" } },
     CalmLensComments: {
-      project: "project",
+      project: PROJECT,
       thread: "thread",
+      live: false,
       token,
       initialPage: {
         thread: { commentCount: 1 },
@@ -128,7 +132,7 @@ it("renders public content across React, Vue, Svelte and plain HTML without brow
     CalmLensMediaPicker: {
       project: "project",
       token,
-      initialPage: { items: [{ name: text }], folders: [], nextCursor: null },
+      initialPage: { items: [], folders: [{ path: "/album", name: text }], nextCursor: null },
     },
     CalmLensTextViewer: { src: SRC, asset },
     CalmLensDocumentViewer: { src: SRC, asset: DOCUMENT },
@@ -137,85 +141,172 @@ it("renders public content across React, Vue, Svelte and plain HTML without brow
       asset,
       text: '# Sheet "Orders"\nRow 1: A=Apples\nRow 2: A=Oranges',
       pageSize: 1,
+      messages: { nextRows: "msg:next-rows" },
     },
   };
+  type Name = keyof typeof fixtures;
   const output = serverRender(fixtures);
-  for (const name of Object.keys(fixtures)) {
-    expect(output[name]).toHaveLength(4);
-    for (const html of output[name]) {
-      expect(html).not.toContain(token);
-      const root = parse(html);
-      switch (name) {
-        case "CalmLensImage":
-          expect(root.querySelector("img")?.alt).toBe("cat");
-          break;
-        case "CalmLensVideo":
-          expect(root.querySelector("video")?.src).toContain(SRC);
-          break;
-        case "CalmLensUploader":
-          expect(root.textContent).toContain("Browse");
-          break;
-        case "CalmLensDocumentViewer":
-          expect(root.querySelector("a")?.href).toBe(`${SRC}/rendered`);
-          break;
-        case "CalmLensSpreadsheetViewer":
-          expect(root.textContent).toContain("Apples");
-          expect(root.textContent).not.toContain("Oranges");
-          break;
-        default:
-          expect(root.textContent, name).toContain(text);
-          expect(root.textContent).not.toContain("unpublished");
-      }
+
+  // Compare the public data, not the markup. Interactive controls replace read-only previews.
+  function checkContent(name: Name, root: HTMLElement) {
+    const screen = within(root);
+    switch (name) {
+      case "CalmLensImage":
+        expect(screen.getByRole("img", { name: "cat" }).getAttribute("src")).toBe(
+          `${SRC}/rendered/width=2560`,
+        );
+        break;
+      case "CalmLensVideo":
+        expect(root.querySelector("video")?.src).toBe(`${SRC}/rendered`);
+        break;
+      case "CalmLensUploader":
+        expect(screen.getByRole("button", { name: "Browse" }).textContent).toContain("Browse");
+        break;
+      case "CalmLensDocumentViewer":
+        expect(screen.getByRole("link").getAttribute("href")).toBe(`${SRC}/rendered`);
+        break;
+      case "CalmLensSpreadsheetViewer":
+        expect(screen.getByRole("cell", { name: "Apples" }).textContent).toBe("Apples");
+        expect(root.textContent).not.toContain("Oranges");
+        break;
+      default:
+        expect(root.textContent).toContain(text);
+        expect(root.textContent).not.toContain("unpublished");
     }
   }
-});
 
-it("hydrates a paged spreadsheet and lets the reader advance without a request", async () => {
-  const props = {
-    src: SRC,
-    asset: info("spreadsheet", {}),
-    text: '# Sheet "Orders"\nRow 1: A=Apples\nRow 2: A=Oranges',
-    pageSize: 1,
-    messages: { nextRows: "msg:next-rows" },
-  };
-  const html = serverRender({ CalmLensSpreadsheetViewer: props }).CalmLensSpreadsheetViewer;
-  const errors: unknown[] = [];
-  const mounts = [
-    (target: HTMLElement) => {
-      const app = hydrateRoot(
-        target,
-        createElement(react.CalmLensSpreadsheetViewer, { ...props, unstyled: true }),
-        { onRecoverableError: (e) => errors.push(e) },
+  function clientProps(name: Name): Record<string, unknown> {
+    if (name !== "CalmLensComments") return fixtures[name];
+    return {
+      ...fixtures[name],
+      fetch: async (url: string) => {
+        if (url.endsWith("/sessions/sso")) return Response.json(session());
+        return Response.json(page([comment("1", { body: text })], null, [{ commentCount: 1 }]));
+      },
+    };
+  }
+
+  function customElement(name: Name, html: string) {
+    const kebab = (key: string) => key.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+    const tag = kebab(name.replace("CalmLens", "calmlens"));
+    const element = document.createElement(tag);
+    element.innerHTML = html;
+    for (const [key, value] of Object.entries(clientProps(name))) {
+      if (key === "initialPage") continue;
+      if (key === "stream" || key === "live") element.setAttribute(`no-${key}`, "");
+      else if (["messages", "info", "asset", "text", "fetch"].includes(key))
+        Object.assign(element, { [key]: value });
+      else element.setAttribute(kebab(key), String(value));
+    }
+    if (name === "CalmLensMediaPicker")
+      Object.assign(element, { fetch: async () => Response.json(fixtures[name].initialPage) });
+    return element;
+  }
+
+  async function checkMounted(name: Name, target: HTMLElement) {
+    const screen = within(target);
+    if (name === "CalmLensTextViewer" || name === "CalmLensAsset") await screen.findByText(text);
+    if (name === "CalmLensSpreadsheetViewer") await screen.findByRole("cell", { name: "Apples" });
+    if (name === "CalmLensDocumentViewer") await screen.findByRole("link");
+    if (name === "CalmLensComments") {
+      await screen.findByRole("combobox");
+      expect(screen.getAllByRole("article")).toHaveLength(1);
+    }
+    if (name === "CalmLensUploader")
+      expect((screen.getByRole("button", { name: "Browse" }) as HTMLButtonElement).disabled).toBe(
+        false,
       );
-      return () => app.unmount();
-    },
-    (target: HTMLElement) => {
-      const app = createSSRApp({ render: () => h(vue.CalmLensSpreadsheetViewer, props) });
-      app.mount(target);
-      return () => app.unmount();
-    },
-    (target: HTMLElement) => {
-      const component = hydrate(svelte.CalmLensSpreadsheetViewer, {
-        target,
-        props,
-        recover: false,
-      });
-      return () => unmount(component);
-    },
-  ];
-  for (const [index, mount] of mounts.entries()) {
-    const target = document.body.appendChild(parse(html[index]));
-    const clean = mount(target);
-    try {
-      const next = await within(target).findByRole("button", { name: props.messages.nextRows });
+    if (name === "CalmLensMediaPicker") await screen.findByRole("button", { name: text });
+    checkContent(name, target);
+    if (name === "CalmLensSpreadsheetViewer") {
+      const next = screen.getByRole("button", { name: fixtures[name].messages.nextRows });
       next.click();
       expect(target.textContent).toContain("Oranges");
       expect(target.textContent).not.toContain("Apples");
-    } finally {
-      await clean();
-      target.remove();
+      expect(requests).toBe(0);
     }
   }
-  expect(errors).toEqual([]);
-  expect(requests).toBe(0);
+
+  for (const name of Object.keys(fixtures) as Name[]) {
+    it(`${name} serves public content without credentials in all four bindings`, () => {
+      expect(output[name]).toHaveLength(4);
+      for (const html of output[name]) {
+        expect(html).not.toContain(token);
+        checkContent(name, parse(html));
+      }
+    });
+
+    it(`${name} keeps its public content when the custom element connects`, async () => {
+      for (const html of [output[name][3], ""]) {
+        const target = document.body.appendChild(customElement(name, html));
+        try {
+          await checkMounted(name, target);
+        } finally {
+          target.remove();
+        }
+      }
+    });
+
+    for (const [index, framework] of ["React", "Vue", "Svelte"].entries()) {
+      it(`${framework} ${name} preserves server content through hydration and a fresh mount`, async () => {
+        const env = globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean };
+        const previous = env.IS_REACT_ACT_ENVIRONMENT;
+        env.IS_REACT_ACT_ENVIRONMENT = true;
+        const errors: unknown[] = [];
+        const warn = spyOn(console, "warn");
+        const error = spyOn(console, "error");
+        try {
+          for (const hydrating of [true, false]) {
+            const target = document.body.appendChild(parse(hydrating ? output[name][index] : ""));
+            const props = clientProps(name);
+            let cleanup: (() => void | Promise<void>) | undefined;
+            try {
+              if (framework === "React") {
+                const { [name]: Widget } = react;
+                const element = createElement(Widget as never, props);
+                await act(async () => {
+                  const app = hydrating
+                    ? hydrateRoot(target, element, { onRecoverableError: (e) => errors.push(e) })
+                    : createRoot(target);
+                  cleanup = async () => {
+                    await act(() => app.unmount());
+                  };
+                  if (!hydrating) app.render(element);
+                });
+              } else if (framework === "Vue") {
+                const { [name]: Widget } = vue;
+                const app = (hydrating ? createSSRApp : createApp)({
+                  render: () => h(Widget as never, props),
+                });
+                cleanup = () => app.unmount();
+                app.mount(target);
+                await nextTick();
+              } else {
+                const { [name]: Widget } = svelte;
+                const component = Widget as Component<Record<string, unknown>>;
+                const instance = hydrating
+                  ? hydrate(component, { target, props, recover: false })
+                  : mount(component, { target, props });
+                cleanup = () => unmount(instance);
+                await tick();
+              }
+              await checkMounted(name, target);
+            } finally {
+              await cleanup?.();
+              target.remove();
+            }
+          }
+          // Frameworks can log attribute mismatches without throwing or recovering.
+          for (const args of [...warn.mock.calls, ...error.mock.calls]) {
+            if (/hydrat|mismatch/i.test(String(args[0]))) errors.push(args[0]);
+          }
+          expect(errors).toEqual([]);
+        } finally {
+          env.IS_REACT_ACT_ENVIRONMENT = previous;
+          warn.mockRestore();
+          error.mockRestore();
+        }
+      });
+    }
+  }
 });

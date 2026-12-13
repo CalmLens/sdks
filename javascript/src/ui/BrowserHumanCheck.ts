@@ -76,7 +76,10 @@ export const floatHumanCheckFrame = (
   });
   holder.append(frame);
   document.body.append(holder);
-  let tracking: number | undefined;
+  let shown = false;
+  let pendingFrame: number | undefined;
+  let lastTransform = "";
+  let observer: ResizeObserver | undefined;
   const place = () => {
     const anchor = options.anchor?.();
     const rect = anchor?.isConnected ? anchor.getBoundingClientRect() : undefined;
@@ -88,21 +91,48 @@ export const floatHumanCheckFrame = (
       rect && options.over
         ? { top: rect.top, left: Math.min(Math.max(0, rect.left), view.width - FRAME_WIDTH) }
         : humanCheckPosition(rect, view);
-    holder.style.transform = `translate(${Math.round(Math.max(0, left))}px, ${Math.round(top)}px)`;
-    tracking = requestAnimationFrame(place);
+    const transform = `translate(${Math.round(Math.max(0, left))}px, ${Math.round(top)}px)`;
+    if (transform !== lastTransform) {
+      lastTransform = transform;
+      holder.style.transform = transform;
+    }
+  };
+  const schedule = () => {
+    if (pendingFrame !== undefined) return;
+    pendingFrame = requestAnimationFrame(() => {
+      pendingFrame = undefined;
+      if (shown) place();
+    });
   };
   return {
     /** Shows the frame where the visitor can answer it, scrolling it into view. */
     show: () => {
-      if (tracking !== undefined) return;
+      if (shown) return;
+      shown = true;
       frame.style.height = `${FRAME_HEIGHT}px`;
       place();
+      window.addEventListener("scroll", schedule, { capture: true, passive: true });
+      window.addEventListener("resize", schedule, { passive: true });
+      if (typeof ResizeObserver !== "undefined") {
+        observer = new ResizeObserver(schedule);
+        observer.observe(document.documentElement);
+        const anchor = options.anchor?.();
+        if (anchor?.isConnected) observer.observe(anchor);
+      }
       // A visitor who can't see the check can't answer it.
       const anchor = options.anchor?.();
       (anchor?.isConnected ? anchor : holder).scrollIntoView?.({ block: "nearest" });
     },
     remove: () => {
-      if (tracking !== undefined) cancelAnimationFrame(tracking);
+      shown = false;
+      if (pendingFrame !== undefined) {
+        cancelAnimationFrame(pendingFrame);
+        pendingFrame = undefined;
+      }
+      window.removeEventListener("scroll", schedule, { capture: true });
+      window.removeEventListener("resize", schedule);
+      observer?.disconnect();
+      observer = undefined;
       holder.remove();
     },
   };

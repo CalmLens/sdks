@@ -11,7 +11,14 @@ export default defineConfig({
   reporter: process.env.CI ? "github" : "list",
   use: { baseURL: `http://localhost:${port}`, trace: "retain-on-failure" },
   projects: [
-    { name: "chromium", use: { ...devices["Desktop Chrome"] } },
+    // Full software rasterization keeps rounded edges stable across screenshot captures.
+    {
+      name: "chromium",
+      use: {
+        ...devices["Desktop Chrome"],
+        launchOptions: { args: ["--disable-partial-raster", "--disable-gpu"] },
+      },
+    },
     {
       name: "firefox",
       use: {
@@ -27,6 +34,7 @@ export default defineConfig({
     reuseExistingServer: false,
     // Mock mode: no credentials reach the dev server, whatever the shell has set.
     env: {
+      PLAYWRIGHT_TEST: "1",
       CALMLENS_API_KEY: "",
       CALMLENS_PROJECT_ID: "",
       CALMLENS_UPLOADER_ID: "",

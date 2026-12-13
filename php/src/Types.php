@@ -122,8 +122,9 @@ namespace CalmLens;
  *     newCommenterComments?: int, sort?: 'newest'|'oldest'|'top', reactions?: bool, replyEmails?: bool,
  *     avatarUploads?: bool, attachments?: bool, closeAfterDays?: ?int, branding?: bool,
  * }
+ * @phpstan-type SiteThemePaletteParams array{primary: ?string, surface: ?string}
  * @phpstan-type SiteThemeParams array{
- *     colorScheme?: 'auto'|'light'|'dark', primary?: ?string, background?: ?string, surface?: ?string,
+ *     colorScheme?: 'auto'|'light'|'dark', light?: SiteThemePaletteParams, dark?: SiteThemePaletteParams,
  *     radius?: ?int, fontFamily?: ?string,
  * }
  * @phpstan-type CommentImportLineParams array{

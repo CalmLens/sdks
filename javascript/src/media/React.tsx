@@ -209,12 +209,14 @@ export function CalmLensMediaPicker(props: CalmLensMediaPickerProps) {
   >;
   const root = useRef<HTMLDivElement>(null);
   const picker = useRef<MediaPicker>(undefined);
+  const skipFirstUpdate = useRef(true);
   const latest = useRef(options as unknown as MediaPickerOptions);
   // Freeze the initial HTML. The mounted widget owns subsequent updates.
   const [preview] = useState(() => renderPickerPreview(latest.current));
   latest.current = options as unknown as MediaPickerOptions;
 
   useEffect(() => {
+    skipFirstUpdate.current = true;
     const mounted = createMediaPicker(root.current!, latest.current);
     picker.current = mounted;
     return () => {
@@ -222,7 +224,13 @@ export function CalmLensMediaPicker(props: CalmLensMediaPickerProps) {
       picker.current = undefined;
     };
   }, []);
-  useEffect(() => picker.current?.update(latest.current));
+  useEffect(() => {
+    if (skipFirstUpdate.current) {
+      skipFirstUpdate.current = false;
+      return;
+    }
+    picker.current?.update(latest.current);
+  });
 
   return (
     <>

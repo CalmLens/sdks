@@ -4,7 +4,7 @@ import "./DocMetaTypes-Cu9F_Rmr.js";
 import "./HumanCheck-PyoL-fhQ.js";
 import "./Ids-B63u-c4K.js";
 import "./LazySchema-BKMpWIaF.js";
-import "./SiteTheme-Bs70zQBD.js";
+import "./SiteTheme-DJfp79Xb.js";
 import "zod";
 // packages/shared/src/BuiltInLenses.ts
 const BUILT_IN_LENS_SIZES = [

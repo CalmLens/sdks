@@ -1,17 +1,23 @@
 // A site theme's colours, worked out so every pair the comments widget and the uploader draw is
-// readable. A theme sets only the primary, background and surface colours; text, muted text and
-// borders always come from them. Text, muted text and links reach WCAG AA's 4.5:1 on the
-// background and on surfaces, borders and focus rings 3:1, and text on the primary colour is
-// black or white, whichever has more contrast. A colour that falls short is moved towards black
-// or white until it reaches the ratio. No dependencies and no DOM, so the portal's theme preview
-// draws with exactly these values (`@calmlens/sdk/theme`).
+// readable. A theme sets a light and a dark palette, each a primary and a surface colour; the
+// widgets have no background of their own, so text, muted text and borders are worked out against
+// each scheme's usual page background and the surface. Text, muted text and links reach WCAG AA's
+// 4.5:1 on both, focus rings reach 3:1, borders keep subtle contrast on both, and text on the
+// primary colour is black or white, whichever has more contrast. A colour that falls short is
+// moved towards black or white until it reaches the ratio. No dependencies and no DOM, so the
+// portal's theme preview draws with exactly these values (`@calmlens/sdk/theme`).
 
-/** The theme fields the colours come from; `null` keeps the scheme's default. */
+/** One scheme's colours; `null` keeps the scheme's default. */
+export interface ThemePaletteInput {
+  primary: string | null;
+  surface: string | null;
+}
+
+/** The theme fields the colours come from. */
 export interface ThemeInput {
   colorScheme: "auto" | "light" | "dark";
-  primary: string | null;
-  background: string | null;
-  surface: string | null;
+  light: ThemePaletteInput;
+  dark: ThemePaletteInput;
   radius: number | null;
 }
 
@@ -25,8 +31,10 @@ export type ColorScheme = "light" | "dark";
 
 /** WCAG AA's minimum contrast for text. */
 export const WCAG_TEXT_CONTRAST = 4.5;
-/** WCAG AA's minimum contrast for borders, focus rings and other parts of controls. */
+/** WCAG AA's minimum contrast for focus rings and active control outlines. */
 export const WCAG_NON_TEXT_CONTRAST = 3;
+/** Subtle minimum contrast for structural and field borders so they stay clear without turning heavy on light themes. */
+const BORDER_CONTRAST = 1.22;
 /** The contrast body text aims for where it can (WCAG AAA). */
 const BODY_TEXT_CONTRAST = 7;
 
@@ -37,8 +45,20 @@ const WHITE = "#ffffff";
 
 /** The colours each scheme uses where a theme leaves its value `null`. */
 export const SCHEME_COLORS = {
-  light: { primary: "#635bff", background: WHITE, text: "#1f2328", danger: "#e5484d" },
-  dark: { primary: "#8f88ff", background: "#16171a", text: "#ececef", danger: "#ff6369" },
+  light: {
+    primary: "#635bff",
+    background: WHITE,
+    surface: WHITE,
+    text: "#1f2328",
+    danger: "#e5484d",
+  },
+  dark: {
+    primary: "#8f88ff",
+    background: "#16171a",
+    surface: "#1c1d21",
+    text: "#ececef",
+    danger: "#ff6369",
+  },
 } as const satisfies Record<ColorScheme, Record<string, string>>;
 
 /** The default corner radius, in pixels. */
@@ -130,8 +150,9 @@ export const colorSchemeOf = (color: string): ColorScheme | undefined => {
 /** Every colour the widgets draw with, worked out for one scheme. */
 export interface ThemeColors {
   scheme: ColorScheme;
+  /** The scheme's usual page background: behind menus and dialogs, and what colours are checked against. */
   background: string;
-  /** Behind each comment, the comment box and the uploader's files. */
+  /** Background for popovers, menus, fields and cards. */
   surface: string;
   text: string;
   muted: string;
@@ -162,43 +183,32 @@ const bodyTextOn = (background: string, schemeText: string) => {
   return ensureContrast(plain, [background], WCAG_TEXT_CONTRAST);
 };
 
-/**
- * Whether `theme`'s own background or surface colour is drawn in `scheme`. A theme that follows the
- * visitor (`auto`) has one background for both schemes, which suits only one of them: a light
- * colour is drawn in light mode, and dark mode keeps its own default, and the other way round. A
- * fixed scheme draws its colours as chosen.
- */
-export const themeColorDrawn = (
-  theme: Pick<ThemeInput, "colorScheme">,
-  color: string | null,
-  scheme: ColorScheme,
-): color is string =>
-  Boolean(color && parseHex(color)) &&
-  (theme.colorScheme !== "auto" || colorSchemeOf(color!) === scheme);
-
-/** The colours the widgets draw `theme` with in `scheme`. */
+/** The colours the widgets draw `theme` with in `scheme`, from that scheme's palette. */
 export const resolveThemeColors = (theme: ThemeInput, scheme: ColorScheme): ThemeColors => {
   const defaults = SCHEME_COLORS[scheme];
-  const pick = (value: string | null, fallback: string) =>
-    themeColorDrawn(theme, value, scheme) ? formatHex(parseHex(value)!) : fallback;
-  const background = pick(theme.background, defaults.background);
+  const palette = theme[scheme];
+  const pick = (value: string | null, fallback: string) => {
+    const rgb = value ? parseHex(value) : null;
+    return rgb ? formatHex(rgb) : fallback;
+  };
+  const background = defaults.background;
   const firstText = bodyTextOn(background, defaults.text);
-  let surface = pick(theme.surface, mixColors(firstText, background, 0.04));
+  let surface = pick(palette.surface, defaults.surface);
   let text = ensureContrast(firstText, [background, surface], WCAG_TEXT_CONTRAST);
   if (lowestContrast(text, [background, surface]) < WCAG_TEXT_CONTRAST) {
-    // No text colour reads on both (a mid-grey background, say): surfaces are the background.
-    surface = background;
+    // No text colour reads on both (a mid-grey surface, say): surfaces use the scheme's default.
+    surface = defaults.surface;
     text = firstText;
   }
   const grounds = [background, surface];
-  const primary = pick(theme.primary, defaults.primary);
+  const primary = pick(palette.primary, defaults.primary);
   return {
     scheme,
     background,
     surface,
     text,
     muted: ensureContrast(mixColors(text, background, 0.72), grounds, WCAG_TEXT_CONTRAST),
-    border: ensureContrast(mixColors(text, background, 0.18), grounds, WCAG_NON_TEXT_CONTRAST),
+    border: ensureContrast(mixColors(text, background, 0.12), grounds, BORDER_CONTRAST),
     primary,
     primaryText: textOnColor(primary),
     link: ensureContrast(primary, grounds, WCAG_TEXT_CONTRAST),

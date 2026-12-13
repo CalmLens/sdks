@@ -31,12 +31,12 @@ export const PICKER_STYLES = `
 }
 .calmlens-picker__item {
   position: relative; display: grid; gap: 6px; padding: 6px; cursor: pointer; min-width: 0;
-  border: 1px solid var(--calmlens-border); border-radius: var(--calmlens-radius); background: var(--calmlens-background);
+  border: 1px solid var(--calmlens-border); border-radius: var(--calmlens-radius); background: var(--calmlens-surface);
 }
 .calmlens-picker__item:hover { border-color: color-mix(in srgb, var(--calmlens-accent) 50%, var(--calmlens-border)); }
 .calmlens-picker__item[aria-selected="true"] {
   border-color: var(--calmlens-accent); box-shadow: inset 0 0 0 1px var(--calmlens-accent);
-  background: color-mix(in srgb, var(--calmlens-accent) 8%, var(--calmlens-background));
+  background: color-mix(in srgb, var(--calmlens-accent) 8%, var(--calmlens-surface));
 }
 .calmlens-picker__thumb {
   display: grid; place-items: center; width: 100%; aspect-ratio: 1; object-fit: cover;

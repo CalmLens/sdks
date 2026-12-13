@@ -2993,7 +2993,8 @@ class Projects:
         """Change a project's name, origins, default folder (``None`` for the project's root), how it
         checks visitors are people (``human_check``), whether its native apps may upload and comment
         (``native_apps``), comments settings or theme; comments settings
-        and theme values left out stay. Pass the ``revision`` you last read to refuse the update if the project changed
+        and theme values left out stay, and a theme palette (``light`` or ``dark``) given replaces
+        that whole palette. Pass the ``revision`` you last read to refuse the update if the project changed
         since."""
         merged = _merge("projects.updatePlatformSettings", origins=origins,
                         default_folder_id=default_folder_id, human_check=human_check,

@@ -1260,7 +1260,7 @@ const COMMENT_SETTING_BOOLEANS = [
   "attachments",
   "branding",
 ] as const;
-const SITE_THEME_COLORS = ["primary", "background", "surface"] as const;
+const SITE_THEME_COLORS = ["primary", "surface"] as const;
 /** The longest project origin, page URL and thread title the API takes (ProjectPlatformSettings.ts, Comments.ts). */
 const SITE_ORIGIN_MAX_LENGTH = 253;
 const HTTP_URL_MAX_LENGTH = 2048;
@@ -1409,14 +1409,20 @@ const checkSiteTheme = (value: unknown, path: string): Partial<SiteTheme> | unde
   rejectUnknownKeys(theme, path, Object.keys(DEFAULT_SITE_THEME));
   if (theme.colorScheme !== undefined)
     checkEnum(theme.colorScheme, `${path}.colorScheme`, ["auto", "light", "dark"]);
-  for (const key of SITE_THEME_COLORS) {
-    const color = theme[key];
-    if (color === undefined || color === null) continue;
-    if (typeof color !== "string")
-      throw invalidField("validation/invalid-type", `${path}.${key}`, color);
-    if (!/^#[0-9a-fA-F]{6}$/.test(color.trim()))
-      throw invalidField("validation/invalid-format", `${path}.${key}`, color.trim());
-    theme[key] = color.trim();
+  // A palette given is a whole palette: both colours, each a hex colour or `null`.
+  for (const scheme of ["light", "dark"] as const) {
+    if (theme[scheme] === undefined) continue;
+    const palette = checkObject(theme[scheme], `${path}.${scheme}`);
+    rejectUnknownKeys(palette, `${path}.${scheme}`, SITE_THEME_COLORS);
+    for (const key of SITE_THEME_COLORS) {
+      const color = palette[key];
+      if (color === null) continue;
+      if (typeof color !== "string")
+        throw invalidField("validation/invalid-type", `${path}.${scheme}.${key}`, color);
+      if (!/^#[0-9a-fA-F]{6}$/.test(color.trim()))
+        throw invalidField("validation/invalid-format", `${path}.${scheme}.${key}`, color.trim());
+      palette[key] = color.trim();
+    }
   }
   if (theme.radius !== undefined && theme.radius !== null)
     checkInteger(theme.radius, `${path}.radius`, 0, 24);

@@ -5,8 +5,12 @@
 import { appendAssetLocation, assetUrlOf, toUrlViewerClaims } from "../client/CalmLensCdn";
 import type { CdnTransform, ViewerClaims } from "../client/CalmLensTypes";
 import { serializeTransform, transformSelector } from "../client/CalmLensUtils";
-import { placeholderHashToDataURL } from "../contract/PlaceholderHashDecode.js";
-import { BUILT_IN_WIDTH_LENSES, DEFAULT_IMAGE_WIDTHS, hasExplicitSize } from "./Asset";
+import {
+  BUILT_IN_WIDTH_LENSES,
+  DEFAULT_IMAGE_WIDTHS,
+  decodePlaceholderHash,
+  hasExplicitSize,
+} from "./Asset";
 
 /** The options every binding's `CalmLensImage` reads. */
 export interface ImageOptions {
@@ -84,11 +88,7 @@ const placeholderOf = (
     });
   }
   if (/^(?:https?:|data:|blob:|\/)/.test(placeholder)) return placeholder;
-  try {
-    return placeholderHashToDataURL(placeholder);
-  } catch {
-    return undefined;
-  }
+  return decodePlaceholderHash(placeholder);
 };
 
 /** The viewer claims an asset URL carries in its query, if any. */

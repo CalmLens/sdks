@@ -6761,9 +6761,8 @@ extension ProjectPlatformSettings {
 
   public struct Theme: CalmLensResult {
     public var colorScheme: ProjectPlatformSettings.Theme.ColorScheme
-    public var primary: String?
-    public var background: String?
-    public var surface: String?
+    public var light: ProjectPlatformSettings.Theme.Light
+    public var dark: ProjectPlatformSettings.Theme.Light
     public var radius: Int?
     public var fontFamily: String?
     /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
@@ -6771,23 +6770,21 @@ extension ProjectPlatformSettings {
     /// What the API answered to the request that returned this value; it takes no part in comparisons.
     @ResponseMetadata public var lastResponse: LastResponse?
 
-    public init(colorScheme: ProjectPlatformSettings.Theme.ColorScheme, primary: String? = nil, background: String? = nil, surface: String? = nil, radius: Int? = nil, fontFamily: String? = nil) {
+    public init(colorScheme: ProjectPlatformSettings.Theme.ColorScheme, light: ProjectPlatformSettings.Theme.Light, dark: ProjectPlatformSettings.Theme.Light, radius: Int? = nil, fontFamily: String? = nil) {
       self.colorScheme = colorScheme
-      self.primary = primary
-      self.background = background
-      self.surface = surface
+      self.light = light
+      self.dark = dark
       self.radius = radius
       self.fontFamily = fontFamily
     }
 
-    public static let knownKeys: Set<String> = ["colorScheme", "primary", "background", "surface", "radius", "fontFamily"]
+    public static let knownKeys: Set<String> = ["colorScheme", "light", "dark", "radius", "fontFamily"]
 
     public init(from decoder: any Decoder) throws {
       let container = try decoder.container(keyedBy: JSONKey.self)
       self.colorScheme = try container.decode(ProjectPlatformSettings.Theme.ColorScheme.self, forKey: "colorScheme")
-      self.primary = try container.decodeIfPresent(String.self, forKey: "primary")
-      self.background = try container.decodeIfPresent(String.self, forKey: "background")
-      self.surface = try container.decodeIfPresent(String.self, forKey: "surface")
+      self.light = try container.decode(ProjectPlatformSettings.Theme.Light.self, forKey: "light")
+      self.dark = try container.decode(ProjectPlatformSettings.Theme.Light.self, forKey: "dark")
       self.radius = try container.decodeIfPresent(Int.self, forKey: "radius")
       self.fontFamily = try container.decodeIfPresent(String.self, forKey: "fontFamily")
       self.additionalFields = try container.unknownFields(known: Self.knownKeys)
@@ -6796,9 +6793,8 @@ extension ProjectPlatformSettings {
     public func encode(to encoder: any Encoder) throws {
       var container = encoder.container(keyedBy: JSONKey.self)
       try container.encode(self.colorScheme, forKey: "colorScheme")
-      try container.encodeOrNull(self.primary, forKey: "primary")
-      try container.encodeOrNull(self.background, forKey: "background")
-      try container.encodeOrNull(self.surface, forKey: "surface")
+      try container.encode(self.light, forKey: "light")
+      try container.encode(self.dark, forKey: "dark")
       try container.encodeOrNull(self.radius, forKey: "radius")
       try container.encodeOrNull(self.fontFamily, forKey: "fontFamily")
       try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
@@ -7127,31 +7123,28 @@ extension ProjectsUpdatePlatformSettingsOptions {
 
   public struct Theme: CalmLensModel {
     public var colorScheme: ProjectPlatformSettings.Theme.ColorScheme?
-    public var primary: Nullable<String>?
-    public var background: Nullable<String>?
-    public var surface: Nullable<String>?
+    public var light: ProjectsUpdatePlatformSettingsOptions.Theme.Light?
+    public var dark: ProjectsUpdatePlatformSettingsOptions.Theme.Light?
     public var radius: Nullable<Int>?
     public var fontFamily: Nullable<String>?
     /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
     public var additionalFields: [String: JSONValue] = [:]
 
-    public init(colorScheme: ProjectPlatformSettings.Theme.ColorScheme? = nil, primary: Nullable<String>? = nil, background: Nullable<String>? = nil, surface: Nullable<String>? = nil, radius: Nullable<Int>? = nil, fontFamily: Nullable<String>? = nil) {
+    public init(colorScheme: ProjectPlatformSettings.Theme.ColorScheme? = nil, light: ProjectsUpdatePlatformSettingsOptions.Theme.Light? = nil, dark: ProjectsUpdatePlatformSettingsOptions.Theme.Light? = nil, radius: Nullable<Int>? = nil, fontFamily: Nullable<String>? = nil) {
       self.colorScheme = colorScheme
-      self.primary = primary
-      self.background = background
-      self.surface = surface
+      self.light = light
+      self.dark = dark
       self.radius = radius
       self.fontFamily = fontFamily
     }
 
-    public static let knownKeys: Set<String> = ["colorScheme", "primary", "background", "surface", "radius", "fontFamily"]
+    public static let knownKeys: Set<String> = ["colorScheme", "light", "dark", "radius", "fontFamily"]
 
     public init(from decoder: any Decoder) throws {
       let container = try decoder.container(keyedBy: JSONKey.self)
       self.colorScheme = try container.decodeIfPresent(ProjectPlatformSettings.Theme.ColorScheme.self, forKey: "colorScheme")
-      self.primary = try container.decodeNullable(String.self, forKey: "primary")
-      self.background = try container.decodeNullable(String.self, forKey: "background")
-      self.surface = try container.decodeNullable(String.self, forKey: "surface")
+      self.light = try container.decodeIfPresent(ProjectsUpdatePlatformSettingsOptions.Theme.Light.self, forKey: "light")
+      self.dark = try container.decodeIfPresent(ProjectsUpdatePlatformSettingsOptions.Theme.Light.self, forKey: "dark")
       self.radius = try container.decodeNullable(Int.self, forKey: "radius")
       self.fontFamily = try container.decodeNullable(String.self, forKey: "fontFamily")
       self.additionalFields = try container.unknownFields(known: Self.knownKeys)
@@ -7160,9 +7153,8 @@ extension ProjectsUpdatePlatformSettingsOptions {
     public func encode(to encoder: any Encoder) throws {
       var container = encoder.container(keyedBy: JSONKey.self)
       try container.encodeIfPresent(self.colorScheme, forKey: "colorScheme")
-      try container.encodeNullable(self.primary, forKey: "primary")
-      try container.encodeNullable(self.background, forKey: "background")
-      try container.encodeNullable(self.surface, forKey: "surface")
+      try container.encodeIfPresent(self.light, forKey: "light")
+      try container.encodeIfPresent(self.dark, forKey: "dark")
       try container.encodeNullable(self.radius, forKey: "radius")
       try container.encodeNullable(self.fontFamily, forKey: "fontFamily")
       try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
@@ -8513,6 +8505,36 @@ extension ProjectPlatformSettings.Theme {
     /// Every value the API documents.
     public static let allCases: [Self] = [.auto, .light, .dark]
   }
+
+  public struct Light: CalmLensResult {
+    public var primary: String?
+    public var surface: String?
+    /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
+    public var additionalFields: [String: JSONValue] = [:]
+    /// What the API answered to the request that returned this value; it takes no part in comparisons.
+    @ResponseMetadata public var lastResponse: LastResponse?
+
+    public init(primary: String? = nil, surface: String? = nil) {
+      self.primary = primary
+      self.surface = surface
+    }
+
+    public static let knownKeys: Set<String> = ["primary", "surface"]
+
+    public init(from decoder: any Decoder) throws {
+      let container = try decoder.container(keyedBy: JSONKey.self)
+      self.primary = try container.decodeIfPresent(String.self, forKey: "primary")
+      self.surface = try container.decodeIfPresent(String.self, forKey: "surface")
+      self.additionalFields = try container.unknownFields(known: Self.knownKeys)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: JSONKey.self)
+      try container.encodeOrNull(self.primary, forKey: "primary")
+      try container.encodeOrNull(self.surface, forKey: "surface")
+      try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
+    }
+  }
 }
 
 extension ProjectSettingsPatchOptions.Settings {
@@ -9055,6 +9077,36 @@ extension ProjectsUpdatePlatformSettingsOptions.Comments {
       var container = encoder.container(keyedBy: JSONKey.self)
       try container.encode(self.sso, forKey: "sso")
       try container.encode(self.email, forKey: "email")
+      try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
+    }
+  }
+}
+
+extension ProjectsUpdatePlatformSettingsOptions.Theme {
+  public struct Light: CalmLensModel {
+    public var primary: Nullable<String>
+    public var surface: Nullable<String>
+    /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
+    public var additionalFields: [String: JSONValue] = [:]
+
+    public init(primary: Nullable<String>, surface: Nullable<String>) {
+      self.primary = primary
+      self.surface = surface
+    }
+
+    public static let knownKeys: Set<String> = ["primary", "surface"]
+
+    public init(from decoder: any Decoder) throws {
+      let container = try decoder.container(keyedBy: JSONKey.self)
+      self.primary = try container.decodeNullable(String.self, forKey: "primary") ?? .null
+      self.surface = try container.decodeNullable(String.self, forKey: "surface") ?? .null
+      self.additionalFields = try container.unknownFields(known: Self.knownKeys)
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+      var container = encoder.container(keyedBy: JSONKey.self)
+      try container.encodeNullable(self.primary, forKey: "primary")
+      try container.encodeNullable(self.surface, forKey: "surface")
       try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
     }
   }

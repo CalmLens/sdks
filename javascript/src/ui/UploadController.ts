@@ -198,6 +198,8 @@ export interface UploadControllerOptions<F extends UploadFile = UploadFile> {
 const DEFAULT_MAX_FILES = 10;
 const DEFAULT_CONCURRENCY = 3;
 const DEFAULT_DECISION_TIMEOUT_MS = 15_000;
+const PROGRESS_THROTTLE_MS = 80;
+const PROGRESS_MIN_DELTA = 0.01;
 
 /** Whether a file matches an `accept` list such as `image/*,.pdf`. */
 export const isFileAccepted = (
@@ -534,9 +536,51 @@ export class UploadController<F extends UploadFile = UploadFile> {
     this.#aborts.set(key, abort);
     this.#update(key, { stage: "uploading", progress: 0 });
     const options = this.#options;
+    let lastProgressEmit = 0;
+    let lastProgressValue: number | null = 0;
+    let pendingProgress: number | null | undefined;
+    let progressTimer: ReturnType<typeof setTimeout> | undefined;
+    const clearProgressTimer = () => {
+      if (progressTimer !== undefined) {
+        clearTimeout(progressTimer);
+        progressTimer = undefined;
+      }
+      pendingProgress = undefined;
+    };
+    const emitProgress = (progress: number | null) => {
+      lastProgressEmit = typeof performance !== "undefined" ? performance.now() : Date.now();
+      lastProgressValue = progress;
+      pendingProgress = undefined;
+      this.#update(key, { progress });
+    };
     try {
       const onProgress = (sent: number, total: number) => {
-        if (!abort.signal.aborted) this.#update(key, { progress: total ? sent / total : null });
+        if (abort.signal.aborted) return;
+        const next = total ? sent / total : null;
+        const now = typeof performance !== "undefined" ? performance.now() : Date.now();
+        if (
+          lastProgressEmit === 0 ||
+          next === null ||
+          lastProgressValue === null ||
+          next >= 1 ||
+          (now - lastProgressEmit >= PROGRESS_THROTTLE_MS &&
+            Math.abs(next - lastProgressValue) >= PROGRESS_MIN_DELTA)
+        ) {
+          clearProgressTimer();
+          emitProgress(next);
+          return;
+        }
+        pendingProgress = next;
+        if (progressTimer === undefined) {
+          progressTimer = setTimeout(
+            () => {
+              progressTimer = undefined;
+              if (!abort.signal.aborted && pendingProgress !== undefined)
+                emitProgress(pendingProgress);
+            },
+            Math.max(0, PROGRESS_THROTTLE_MS - (now - lastProgressEmit)),
+          );
+        }
       };
       let check = assetId ? this.#checks.get(key) : undefined;
       let asset: CheckedAsset;
@@ -546,6 +590,7 @@ export class UploadController<F extends UploadFile = UploadFile> {
       } else {
         const client = await this.#clientFor(file, abort.signal, onProgress);
         asset = await client.create();
+        clearProgressTimer();
         check = client.retrieve;
         if (check) this.#checks.set(key, check);
         this.#update(key, { stage: "checking", progress: null, assetId: asset.id });
@@ -596,6 +641,7 @@ export class UploadController<F extends UploadFile = UploadFile> {
       const item = this.#find(key);
       if (item) options.onFailed?.(item);
     } finally {
+      clearProgressTimer();
       if (this.#aborts.get(key) === abort) this.#aborts.delete(key);
       this.#pump();
     }

@@ -4387,14 +4387,14 @@ final class MockServerClient
     /** How a site checks its visitors are people, like the API's. */
     private const HUMAN_CHECK_MODES = ['off', 'invisible', 'always'];
     private const COMMENT_SETTING_BOOLEANS = ['enabled', 'reactions', 'replyEmails', 'avatarUploads', 'attachments', 'branding'];
-    private const SITE_THEME_COLORS = ['primary', 'background', 'surface'];
+    private const SITE_THEME_COLORS = ['primary', 'surface'];
     /** A new site's comments settings, like the API's. */
     private const DEFAULT_COMMENT_SETTINGS = ['enabled' => true, 'signIn' => ['sso' => true, 'email' => true], 'premoderation' => 'off',
         'newCommenterComments' => 3, 'sort' => 'newest', 'reactions' => true, 'replyEmails' => true, 'avatarUploads' => true,
         'attachments' => false, 'closeAfterDays' => null, 'branding' => true];
     /** A new site's theme, like the API's. */
-    private const DEFAULT_SITE_THEME = ['colorScheme' => 'auto', 'primary' => null, 'background' => null, 'surface' => null,
-        'radius' => null, 'fontFamily' => null];
+    private const DEFAULT_SITE_THEME = ['colorScheme' => 'auto', 'light' => ['primary' => null, 'surface' => null],
+        'dark' => ['primary' => null, 'surface' => null], 'radius' => null, 'fontFamily' => null];
 
     /** Stands for a field the request left out, so a refusal reports no value for it. */
     private static function absent(): \stdClass
@@ -4579,8 +4579,8 @@ final class MockServerClient
     }
 
     /**
-     * Theme values to change, as the API's schema reads them: every key optional, colours and the
-     * font trimmed. Null when left out.
+     * Theme values to change, as the API's schema reads them: every key optional, a palette given
+     * whole (both colours), colours and the font trimmed. Null when left out.
      */
     private static function checkSiteTheme(array $body): ?array
     {
@@ -4593,18 +4593,26 @@ final class MockServerClient
         if (array_key_exists('colorScheme', $theme)) {
             self::checkEnum($theme['colorScheme'], "$path.colorScheme", ['auto', 'light', 'dark']);
         }
-        foreach (self::SITE_THEME_COLORS as $key) {
-            $color = $theme[$key] ?? null;
-            if ($color === null) {
+        foreach (['light', 'dark'] as $scheme) {
+            if (!array_key_exists($scheme, $theme)) {
                 continue;
             }
-            if (!is_string($color)) {
-                self::refuse('validation/invalid-type', "$path.$key", $color);
+            $palette = self::checkObject($theme[$scheme], "$path.$scheme");
+            self::rejectUnknownKeys($palette, "$path.$scheme", self::SITE_THEME_COLORS);
+            foreach (self::SITE_THEME_COLORS as $key) {
+                $color = array_key_exists($key, $palette) ? $palette[$key] : self::absent();
+                if ($color === null) {
+                    continue;
+                }
+                if (!is_string($color)) {
+                    self::refuse('validation/invalid-type', "$path.$scheme.$key", $color);
+                }
+                if (!preg_match('/^#[0-9a-fA-F]{6}$/D', trim($color))) {
+                    self::invalid(ErrorCodes::VALIDATION_INVALID_FORMAT, "$path.$scheme.$key", trim($color));
+                }
+                $palette[$key] = trim($color);
             }
-            if (!preg_match('/^#[0-9a-fA-F]{6}$/D', trim($color))) {
-                self::invalid(ErrorCodes::VALIDATION_INVALID_FORMAT, "$path.$key", trim($color));
-            }
-            $theme[$key] = trim($color);
+            $theme[$scheme] = $palette;
         }
         if (($theme['radius'] ?? null) !== null) {
             self::checkInteger($theme['radius'], "$path.radius", 0, 24);

@@ -12,8 +12,8 @@ export const WIDGET_STYLES = `
   --calmlens-radius: var(--calmlens-site-radius, ${CALMLENS_THEME.radius}px);
   /* Buttons and fields: two thirds of the radius, 8px with the default 12px. */
   --calmlens-control-radius: calc(var(--calmlens-radius) * 2 / 3);
-  --calmlens-border: var(--calmlens-site-border, color-mix(in srgb, currentColor 18%, transparent));
-  --calmlens-surface: var(--calmlens-site-surface, color-mix(in srgb, currentColor 4%, transparent));
+  --calmlens-border: var(--calmlens-site-border, color-mix(in srgb, currentColor 12%, transparent));
+  --calmlens-surface: var(--calmlens-site-surface, Canvas);
   --calmlens-muted: var(--calmlens-site-muted, color-mix(in srgb, currentColor 72%, transparent));
   --calmlens-success: ${CALMLENS_THEME.success};
   --calmlens-warning: ${CALMLENS_THEME.warning};
@@ -32,10 +32,15 @@ export const WIDGET_STYLES = `
   position: absolute; inline-size: 1px; block-size: 1px; padding: 0; margin: -1px;
   overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
 }
-.calmlens-comments__select, .calmlens-comments__field input, .calmlens-comments__input,
+.calmlens-comments__select, .calmlens-comments__field :where(input), .calmlens-comments__input,
 .calmlens-comments__box, .calmlens-picker__search, .calmlens-viewer__page-field {
   font: inherit; color: inherit; background: var(--calmlens-surface);
   border: 1px solid var(--calmlens-border); border-radius: var(--calmlens-control-radius);
+}
+.calmlens-spinner { display: block; width: 1.25em; height: 1.25em; flex: none; stroke-width: 2.5; }
+@keyframes calmlens-spin { to { transform: rotate(1turn); } }
+@media (prefers-reduced-motion: no-preference) {
+  .calmlens-spinner { animation: calmlens-spin 800ms linear infinite; }
 }
 ${BUTTON_STYLES}
 :where(.calmlens-comments) :where(:focus-visible),

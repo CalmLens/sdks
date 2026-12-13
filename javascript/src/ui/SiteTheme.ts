@@ -117,6 +117,53 @@ export const siteColorScheme = (
 /** Stops following the page's scheme, per element. */
 const stopFollowing = new WeakMap<HTMLElement, () => void>();
 
+const IGNORED_ATTRIBUTES = new Set(["tabindex", "inert"]);
+const isRelevantMutation = (record: MutationRecord) => {
+  const name = record.attributeName;
+  if (!name) return true;
+  if (
+    IGNORED_ATTRIBUTES.has(name) ||
+    name.startsWith("aria-") ||
+    name.startsWith("data-calmlens-") ||
+    name.startsWith("data-base-ui-")
+  ) {
+    return false;
+  }
+  return true;
+};
+
+const autoSubscribers = new Set<() => void>();
+let pageObserver: MutationObserver | undefined;
+let scheduledFollow = false;
+
+const notifyAutoSubscribers = () => {
+  if (scheduledFollow) return;
+  scheduledFollow = true;
+  queueMicrotask(() => {
+    scheduledFollow = false;
+    for (const callback of autoSubscribers) callback();
+  });
+};
+
+const subscribePageAttributes = (callback: () => void): (() => void) => {
+  autoSubscribers.add(callback);
+  if (!pageObserver && typeof MutationObserver !== "undefined" && typeof document !== "undefined") {
+    pageObserver = new MutationObserver((records) => {
+      if (records.some(isRelevantMutation)) notifyAutoSubscribers();
+    });
+    for (const node of [document.documentElement, document.body]) {
+      if (node) pageObserver.observe(node, { attributes: true });
+    }
+  }
+  return () => {
+    autoSubscribers.delete(callback);
+    if (autoSubscribers.size === 0) {
+      pageObserver?.disconnect();
+      pageObserver = undefined;
+    }
+  };
+};
+
 const setProperties = (element: HTMLElement, theme: SiteTheme, font: SiteThemeFont) => {
   const scheme = siteColorScheme(theme, element);
   for (const name of THEME_PROPERTY_NAMES) element.style.removeProperty(name);
@@ -153,16 +200,13 @@ export const applySiteTheme = (
   };
   const query = globalThis.matchMedia?.(DARK_QUERY);
   query?.addEventListener("change", follow);
-  const observer =
-    typeof MutationObserver === "undefined" ? undefined : new MutationObserver(follow);
-  for (const node of [document.documentElement, document.body])
-    if (node) observer?.observe(node, { attributes: true });
+  const unsubscribePage = subscribePageAttributes(follow);
   // The page's own styles can arrive after the widget, and the element moves into the page
   // after it's themed: look again once things settle.
   const settle = globalThis.requestAnimationFrame?.(follow);
   stopFollowing.set(element, () => {
     query?.removeEventListener("change", follow);
-    observer?.disconnect();
+    unsubscribePage();
     if (settle !== undefined) globalThis.cancelAnimationFrame?.(settle);
   });
 };

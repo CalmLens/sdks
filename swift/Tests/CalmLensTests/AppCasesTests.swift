@@ -93,8 +93,10 @@ import Testing
     case "retrieve": return project(try await client.retrieve(args.string("assetId")!))
     case "getTheme":
       let theme = try await client.getTheme()
-      return ["colorScheme": .string(theme.colorScheme), "primary": theme.primary.map(JSONValue.string) ?? .null,
-        "background": theme.background.map(JSONValue.string) ?? .null, "surface": theme.surface.map(JSONValue.string) ?? .null,
+      func palette(_ p: CalmLensThemePalette) -> JSONValue {
+        ["primary": p.primary.map(JSONValue.string) ?? .null, "surface": p.surface.map(JSONValue.string) ?? .null]
+      }
+      return ["colorScheme": .string(theme.colorScheme), "light": palette(theme.light), "dark": palette(theme.dark),
         "radius": theme.radius.map { .number(Double($0)) } ?? .null, "fontFamily": theme.fontFamily.map(JSONValue.string) ?? .null]
     case "getAssetUrl":
       return ["url": .string(try client.getAssetURL(assetId: args.string("assetId"), externalId: args.string("externalId"),

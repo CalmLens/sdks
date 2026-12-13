@@ -441,9 +441,8 @@ for (const binding of BINDINGS) {
         upload: async () => ({ assetId: "a" }),
         theme: {
           colorScheme: "dark",
-          primary: "#ff6600",
-          background: null,
-          surface: null,
+          light: { primary: "#ff6600", surface: null },
+          dark: { primary: "#ff6600", surface: null },
           radius: 4,
           fontFamily: null,
         },
@@ -463,7 +462,11 @@ for (const binding of BINDINGS) {
       });
       await server.projects.updatePlatformSettings({
         origins: [],
-        theme: { colorScheme: "dark", primary: "#ff6600", radius: 4 },
+        theme: {
+          colorScheme: "dark",
+          dark: { primary: "#ff6600", surface: null },
+          radius: 4,
+        },
       });
       const {
         uploaders: [uploader],
@@ -530,9 +533,8 @@ for (const binding of BINDINGS) {
           new CalmLensAppClient({ ...options, fetch: api, uploadFetch: api, maxRetries: 0 }),
         theme: {
           colorScheme: "dark",
-          primary: null,
-          background: null,
-          surface: null,
+          light: { primary: null, surface: null },
+          dark: { primary: null, surface: null },
           radius: null,
           fontFamily: null,
         },
@@ -569,9 +571,8 @@ for (const binding of BINDINGS) {
 const themeChecking = (humanCheck: "off" | "invisible" | "always") => ({
   theme: {
     colorScheme: "auto",
-    primary: null,
-    background: null,
-    surface: null,
+    light: { primary: null, surface: null },
+    dark: { primary: null, surface: null },
     radius: null,
     fontFamily: null,
   },

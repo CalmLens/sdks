@@ -15,7 +15,8 @@ import { type HumanCheckRequiredDetails, humanCheckAppearance } from "../../cont
 import { floatHumanCheckFrame } from "../BrowserHumanCheck";
 import { widgetButton, widgetButtonClass } from "../Button";
 import { type Child, el } from "../Dom";
-import { createIcon, type WidgetIcons } from "../Icons";
+import { createIcon, createSpinner, type WidgetIcons } from "../Icons";
+import { isUploadItemBusy } from "../Messages";
 import { applySiteTheme } from "../SiteTheme";
 import type { UploadController, UploadControllerOptions, UploadItem } from "../UploadController";
 import {
@@ -134,9 +135,26 @@ const skeletonComment = (lines: number) =>
  * How tall each thread's widget last was in this page, by project and thread, so the widget made
  * again for a thread (such as on returning to a tab) reserves the same space while it loads.
  */
+const MAX_THREAD_HEIGHTS = 100;
 const threadHeights = new Map<string, number>();
 const threadKey = (options: CommentsWidgetOptions) =>
   JSON.stringify([options.baseUrl, options.project, options.namespace, options.thread]);
+const rememberThreadHeight = (key: string, height: number) => {
+  if (threadHeights.has(key)) threadHeights.delete(key);
+  else if (threadHeights.size >= MAX_THREAD_HEIGHTS) {
+    const oldest = threadHeights.keys().next().value;
+    if (oldest !== undefined) threadHeights.delete(oldest);
+  }
+  threadHeights.set(key, height);
+};
+
+const sameCommentsMessages = (first: CommentsMessages, second: CommentsMessages) => {
+  if (first === second) return true;
+  for (const key of Object.keys(first) as (keyof CommentsMessages)[]) {
+    if (first[key] !== second[key]) return false;
+  }
+  return true;
+};
 
 const button = (
   label: string | SVGSVGElement,
@@ -198,7 +216,9 @@ class CommentsWidgetView implements CommentsWidget {
   #session?: SavedCommenterSession;
   #thread?: CommentsThread;
   #comments: WidgetComment[] = [];
+  #byId = new Map<string, WidgetComment>();
   #nextCursor: string | null = null;
+  #currentHeightKey?: string;
   /** The signed-in reader's suspension or ban: the comment box gives way to a notice. */
   #restriction: WidgetCommentPage["restriction"] = null;
   /** Each comment's replies cursor once its first page of more replies has loaded. */
@@ -283,7 +303,8 @@ class CommentsWidgetView implements CommentsWidget {
       this.#sizes = new ResizeObserver(([entry]) => {
         const height =
           entry?.borderBoxSize?.[0]?.blockSize ?? this.#content.getBoundingClientRect().height;
-        if (this.#state === "loaded" && height) threadHeights.set(threadKey(this.#options), height);
+        if (this.#state === "loaded" && height && this.#currentHeightKey)
+          rememberThreadHeight(this.#currentHeightKey, height);
       });
       this.#sizes.observe(this.#content);
     }
@@ -312,30 +333,48 @@ class CommentsWidgetView implements CommentsWidget {
   };
 
   #closeAccountMenu(returnFocus: boolean) {
+    const hadConfirm = this.#confirmingAccountDelete;
     this.#accountOpen = false;
     this.#confirmingAccountDelete = false;
+    if (!hadConfirm && this.#toggleAccountPanel(returnFocus)) return;
     if (returnFocus) this.#focusAfterRender = "account";
     this.#render();
   }
 
+  #toggleAccountPanel(returnFocus: boolean) {
+    const toggle = this.#body.querySelector<HTMLButtonElement>('[data-focus="account"]');
+    const panel = this.#body.querySelector<HTMLElement>(`#${CSS.escape(this.#ids.accountMenu)}`);
+    if (!toggle || !panel) return false;
+    panel.hidden = !this.#accountOpen;
+    toggle.setAttribute("aria-expanded", this.#accountOpen ? "true" : "false");
+    if (returnFocus) toggle.focus({ preventScroll: true });
+    return true;
+  }
+
   update(options: CommentsWidgetOptions): void {
     const previous = this.#options;
+    const prevMessages = this.#messages;
+    let messagesChanged = false;
     this.#options = options;
     if (!previous || previous.messages !== options.messages) {
       this.#messages = resolveCommentsMessages(options.messages);
-      const m = this.#messages;
-      this.#sortCaption.textContent = m.sort;
-      this.#sortSelect.replaceChildren(
-        el("option", { value: "newest" }, [m.sortNewest]),
-        el("option", { value: "oldest" }, [m.sortOldest]),
-        el("option", { value: "top" }, [m.sortTop]),
-      );
+      messagesChanged = !previous || !sameCommentsMessages(prevMessages, this.#messages);
+      if (messagesChanged) {
+        const m = this.#messages;
+        this.#sortCaption.textContent = m.sort;
+        this.#sortSelect.replaceChildren(
+          el("option", { value: "newest" }, [m.sortNewest]),
+          el("option", { value: "oldest" }, [m.sortOldest]),
+          el("option", { value: "top" }, [m.sortTop]),
+        );
+      }
     }
     const key = threadKey(options);
     if (key !== this.#key) {
       // The thread shown so far keeps its height for the next one, until that one has loaded.
-      const shown = previous && threadHeights.get(threadKey(previous));
+      const shown = this.#currentHeightKey ? threadHeights.get(this.#currentHeightKey) : undefined;
       this.#key = key;
+      this.#currentHeightKey = key;
       this.#reserved = threadHeights.get(key) ?? shown;
       const projectChanged =
         previous?.namespace !== options.namespace ||
@@ -380,7 +419,12 @@ class CommentsWidgetView implements CommentsWidget {
         if (changed) void this.#reload();
       });
     if (Boolean(options.live ?? true) !== Boolean(previous?.live ?? true)) this.#connect();
-    this.#render();
+    const visualChanged =
+      messagesChanged ||
+      options.icons !== previous?.icons ||
+      Boolean(options.getToken || options.onSignInRequest) !==
+        Boolean(previous?.getToken || previous?.onSignInRequest);
+    if (visualChanged) this.#render();
   }
 
   destroy(): void {
@@ -416,35 +460,55 @@ class CommentsWidgetView implements CommentsWidget {
     const abort = this.#startLoad();
     this.#state = "loading";
     this.#comments = [];
+    this.#byId.clear();
     this.#nextCursor = null;
     this.#replyCursors.clear();
     this.#disconnect();
     this.#render();
-    await this.#trySingleSignOn();
     try {
       const list = () =>
         this.#api.listComments({
           thread: this.#options.thread,
           sort: this.#options.sort ?? this.#thread?.settings.sort,
         });
-      let page: Awaited<ReturnType<typeof list>>;
-      try {
-        page = await list();
-      } catch (error) {
-        // A session that ended elsewhere, such as the reader erasing their account or your server
-        // ending their sessions, signs them out (and in again from your page's token) before the
-        // thread loads, rather than failing it.
-        if (!this.#session || !isSessionError(error)) throw error;
-        this.#setSession(undefined);
-        this.#tokenTried = undefined;
+      const listWithRetry = async () => {
+        try {
+          return await list();
+        } catch (error) {
+          // A session that ended elsewhere, such as the reader erasing their account or your server
+          // ending their sessions, signs them out (and in again from your page's token) before the
+          // thread loads, rather than failing it.
+          if (!this.#session || !isSessionError(error)) throw error;
+          this.#setSession(undefined);
+          this.#tokenTried = undefined;
+          await this.#trySingleSignOn();
+          if (abort.signal.aborted) return undefined;
+          return await list();
+        }
+      };
+      const parallelPublic =
+        !this.#session &&
+        !this.#options.token &&
+        Boolean(this.#options.getToken) &&
+        !this.#stayedOut;
+      let page: Awaited<ReturnType<typeof list>> | undefined;
+      if (parallelPublic) {
+        const publicList = list();
+        publicList.catch(() => {});
+        const [signedIn, publicPage] = await Promise.all([this.#trySingleSignOn(), publicList]);
+        if (abort.signal.aborted) return;
+        page = signedIn && this.#session ? await listWithRetry() : publicPage;
+      } else {
         await this.#trySingleSignOn();
         if (abort.signal.aborted) return;
-        page = await list();
+        page = await listWithRetry();
       }
-      if (abort.signal.aborted) return;
+      if (!page || abort.signal.aborted) return;
       this.#thread = page.thread;
       this.#sort = this.#options.sort ?? page.thread.settings.sort;
       this.#comments = page.comments;
+      this.#byId.clear();
+      this.#index(page.comments);
       this.#nextCursor = page.nextCursor;
       this.#restriction = page.restriction;
       this.#state = "loaded";
@@ -485,6 +549,8 @@ class CommentsWidgetView implements CommentsWidget {
       if (abort.signal.aborted) return;
       this.#thread = page.thread;
       this.#comments = page.comments;
+      this.#byId.clear();
+      this.#index(page.comments);
       this.#nextCursor = page.nextCursor;
       this.#restriction = page.restriction;
       this.#replyCursors.clear();
@@ -508,9 +574,9 @@ class CommentsWidgetView implements CommentsWidget {
         cursor: this.#nextCursor,
       });
       if (load?.signal.aborted) return;
-      const known = new Set(this.#comments.map((comment) => comment.id));
-      const added = page.comments.filter((comment) => !known.has(comment.id));
+      const added = page.comments.filter((comment) => !this.#byId.has(comment.id));
       this.#comments.push(...added);
+      this.#index(added);
       this.#nextCursor = page.nextCursor;
       // Focus moves to the first new comment, so keyboard readers continue where they were.
       if (added[0]) this.#focusAfterRender = `comment:${added[0].id}`;
@@ -535,9 +601,9 @@ class CommentsWidgetView implements CommentsWidget {
         cursor: this.#replyCursors.get(comment.id) ?? undefined,
       });
       const replies = (comment.replies ??= []);
-      const known = new Set(replies.map((reply) => reply.id));
-      const added = page.comments.filter((reply) => !known.has(reply.id));
+      const added = page.comments.filter((reply) => !this.#byId.has(reply.id));
       replies.push(...added);
+      this.#index(added);
       this.#replyCursors.set(comment.id, page.nextCursor);
       if (added[0]) this.#focusAfterRender = `comment:${added[0].id}`;
     } catch (error) {
@@ -567,10 +633,23 @@ class CommentsWidgetView implements CommentsWidget {
     this.#unsubscribe = undefined;
   }
 
+  #headingText(count = this.#thread?.commentCount ?? 0) {
+    const m = this.#messages;
+    return this.#thread
+      ? count === 1
+        ? m.commentCountOne
+        : formatCommentsMessage(m.commentCount, { count })
+      : m.title;
+  }
+
   #receive(message: CommentLiveMessage) {
     if (message.type === "count") {
       if (this.#thread) this.#thread = { ...this.#thread, commentCount: message.commentCount };
       this.#options.onCountChange?.(message.commentCount);
+      if (this.#heading.isConnected || this.#content.contains(this.#heading)) {
+        this.#heading.textContent = this.#headingText(message.commentCount);
+        return;
+      }
     } else if (message.type === "thread") {
       if (this.#thread) this.#thread = { ...this.#thread, status: message.status };
     } else if (message.type === "removed") {
@@ -601,16 +680,15 @@ class CommentsWidgetView implements CommentsWidget {
 
   // ------ The comment tree
 
-  *#all(comments: WidgetComment[] = this.#comments): Generator<WidgetComment> {
+  #index(comments: WidgetComment[]) {
     for (const comment of comments) {
-      yield comment;
-      if (comment.replies) yield* this.#all(comment.replies);
+      this.#byId.set(comment.id, comment);
+      if (comment.replies) this.#index(comment.replies);
     }
   }
 
   #find(id: string): WidgetComment | undefined {
-    for (const comment of this.#all()) if (comment.id === id) return comment;
-    return undefined;
+    return this.#byId.get(id);
   }
 
   #parentList(comment: WidgetComment): WidgetComment[] | undefined {
@@ -635,6 +713,7 @@ class CommentsWidgetView implements CommentsWidget {
     } else {
       list.unshift(comment);
     }
+    this.#index([comment]);
     return true;
   }
 
@@ -648,6 +727,7 @@ class CommentsWidgetView implements CommentsWidget {
       return;
     }
     if (list) list.splice(list.indexOf(comment), 1);
+    this.#byId.delete(id);
     if (comment.parentId) {
       const parent = this.#find(comment.parentId);
       if (parent && isVisible(comment)) parent.replyCount = Math.max(0, parent.replyCount - 1);
@@ -668,6 +748,7 @@ class CommentsWidgetView implements CommentsWidget {
       if (!this.#session && this.#stayedOut) return false;
       const asked = !token && getToken && (!this.#session || signedInThroughSite);
       const source = token ?? (asked ? await getToken() : undefined);
+      if (this.#destroyed) return false;
       if (!source) {
         // Your page signed its user out: so does the widget, on the server too, so the next
         // person on this browser can't post as them.
@@ -675,7 +756,7 @@ class CommentsWidgetView implements CommentsWidget {
           const ended = this.#session.session;
           this.#setSession(undefined);
           await this.#api.endSession(ended).catch(() => {});
-          return true;
+          return !this.#destroyed;
         }
         return false;
       }
@@ -691,8 +772,10 @@ class CommentsWidgetView implements CommentsWidget {
           void this.#syncProfile(source, fromToken);
         return false;
       }
+      const authenticated = await this.#api.signInWithToken(source, { silent: true });
+      if (this.#destroyed) return false;
       this.#setSession({
-        ...(await this.#api.signInWithToken(source, { silent: true })),
+        ...authenticated,
         token: fromToken,
       });
     } catch (error) {
@@ -1036,11 +1119,13 @@ class CommentsWidgetView implements CommentsWidget {
     const key = `like:${comment.id}`;
     if (this.#busy.has(key)) return;
     this.#busy.add(key);
+    let failed = false;
     try {
       const result = await this.#api.setLike(comment.id, !comment.liked);
       comment.likes = result.likes;
       comment.liked = result.liked;
     } catch (error) {
+      failed = true;
       this.#handleSessionError(error);
       this.#errors.set(
         `comment:${comment.id}`,
@@ -1048,8 +1133,22 @@ class CommentsWidgetView implements CommentsWidget {
       );
     }
     this.#busy.delete(key);
+    if (!failed && !this.#destroyed && this.#patchLikeButton(comment)) return;
     this.#focusAfterRender = `like:${comment.id}`;
     this.#render();
+  }
+
+  #patchLikeButton(comment: WidgetComment): boolean {
+    const selector = `[data-focus="${CSS.escape(`like:${comment.id}`)}"]`;
+    const likeButton = this.#body.querySelector<HTMLButtonElement>(selector);
+    if (!likeButton) return false;
+    const m = this.#messages;
+    const count = comment.likes > 0 ? formatCommentsMessage(m.likes, { count: comment.likes }) : "";
+    likeButton.setAttribute("aria-label", count ? `${m.like} · ${count}` : m.like);
+    likeButton.setAttribute("aria-pressed", String(comment.liked));
+    const icon = likeButton.firstElementChild;
+    if (icon) likeButton.replaceChildren(icon, ...(count ? [count] : []));
+    return true;
   }
 
   async #report(comment: WidgetComment) {
@@ -1215,7 +1314,7 @@ class CommentsWidgetView implements CommentsWidget {
       input.value = "";
       if (files.length) void this.#attach(key, files);
     });
-    const uploading = items.some((item) => item.stage !== "complete" && item.stage !== "failed");
+    const uploading = items.some(isUploadItemBusy);
     return el("div", { class: "calmlens-comments__attachments" }, [
       items.length > 0 &&
         el(
@@ -1223,12 +1322,15 @@ class CommentsWidgetView implements CommentsWidget {
           { class: "calmlens-comments__attachment-list" },
           items.map((item) =>
             el("li", { class: "calmlens-comments__attachment", "data-stage": item.stage }, [
-              item.previewUrl
-                ? el("img", { src: item.previewUrl, alt: "", width: 48, height: 48 })
-                : createIcon(
-                    item.file.type.startsWith("video/") ? "video" : "image",
-                    this.#options.icons,
-                  ),
+              el("span", { class: "calmlens-comments__thumbnail" }, [
+                item.previewUrl
+                  ? el("img", { src: item.previewUrl, alt: "", width: 48, height: 48 })
+                  : createIcon(
+                      item.file.type.startsWith("video/") ? "video" : "image",
+                      this.#options.icons,
+                    ),
+                isUploadItemBusy(item) && createSpinner(this.#options.icons),
+              ]),
               el(
                 "span",
                 { class: "calmlens-comments__filename", title: item.file.name, dir: "auto" },
@@ -1256,15 +1358,21 @@ class CommentsWidgetView implements CommentsWidget {
           ),
         ),
       uploading &&
-        el("p", { class: "calmlens-comments__note", role: "status" }, [m.attachmentUploading]),
+        el("p", { class: "calmlens-comments__sr", role: "status" }, [m.attachmentUploading]),
       items.length < (this.#attachments.get(key)?.limit ?? COMMENT_ATTACHMENTS_MAX) &&
-        button(createIcon("attach", this.#options.icons), () => input.click(), {
-          class: widgetButtonClass("calmlens-comments__action calmlens-comments__attach"),
-          "aria-label": m.attach,
-          title: m.attach,
-          "data-focus": `attach:${key}`,
-          disabled: this.#busy.has(`attach:${key}`),
-        }),
+        button(
+          this.#busy.has(`attach:${key}`)
+            ? createSpinner(this.#options.icons)
+            : createIcon("attach", this.#options.icons),
+          () => input.click(),
+          {
+            class: widgetButtonClass("calmlens-comments__action calmlens-comments__attach"),
+            "aria-label": m.attach,
+            title: m.attach,
+            "data-focus": `attach:${key}`,
+            disabled: this.#busy.has(`attach:${key}`),
+          },
+        ),
       input,
     ]);
   }
@@ -1428,7 +1536,10 @@ class CommentsWidgetView implements CommentsWidget {
       "div",
       { class: "calmlens-comments__avatar-settings", role: "group", "aria-label": m.avatar },
       [
-        this.#renderAvatar({ name: commenter.name, avatarUrl: commenter.avatar?.url ?? null }),
+        el("span", { class: "calmlens-comments__thumbnail" }, [
+          this.#renderAvatar({ name: commenter.name, avatarUrl: commenter.avatar?.url ?? null }),
+          busy && createSpinner(this.#options.icons),
+        ]),
         el("div", { class: "calmlens-comments__avatar-controls" }, [
           el("div", { class: "calmlens-comments__buttons" }, [
             button(m.avatarChange, () => input.click(), {
@@ -1445,7 +1556,17 @@ class CommentsWidgetView implements CommentsWidget {
                 },
               ),
           ]),
-          note && el("p", { class: "calmlens-comments__avatar-note" }, [note]),
+          note &&
+            el(
+              "p",
+              {
+                class: this.#avatarUploading
+                  ? "calmlens-comments__sr"
+                  : "calmlens-comments__avatar-note",
+                role: "status",
+              },
+              [note],
+            ),
           this.#renderError("avatar"),
         ]),
         input,
@@ -1481,6 +1602,7 @@ class CommentsWidgetView implements CommentsWidget {
     this.#focusAfterRender = undefined;
 
     const m = this.#messages;
+    const lang = this.#root.closest("[lang]")?.getAttribute("lang") || undefined;
     this.#root.dataset.state = this.#state;
     this.#root.setAttribute("aria-busy", String(this.#state === "loading"));
     const reserved =
@@ -1492,12 +1614,7 @@ class CommentsWidgetView implements CommentsWidget {
       delete this.#content.dataset.reserved;
       this.#content.style.removeProperty("--calmlens-comments-reserved");
     }
-    const count = this.#thread?.commentCount ?? 0;
-    this.#heading.textContent = this.#thread
-      ? count === 1
-        ? m.commentCountOne
-        : formatCommentsMessage(m.commentCount, { count })
-      : m.title;
+    this.#heading.textContent = this.#headingText();
     const showSort =
       (this.#state === "loaded" || this.#state === "loading") && this.#comments.length > 0;
     // Leave the native picker connected while its request settles, including during focus changes.
@@ -1535,7 +1652,7 @@ class CommentsWidgetView implements CommentsWidget {
             until === null
               ? m["commenter/restricted"]
               : formatCommentsMessage(m.restrictedUntil, {
-                  until: formatTime(new Date(until), this.#root),
+                  until: formatTime(new Date(until), lang),
                 }),
           ]),
         );
@@ -1543,7 +1660,7 @@ class CommentsWidgetView implements CommentsWidget {
         children.push(this.#renderComposer("root"));
       }
       if (this.#comments.length) {
-        children.push(this.#renderList(this.#comments, 0));
+        children.push(this.#renderList(this.#comments, 0, lang));
       } else {
         children.push(el("p", { class: "calmlens-comments__empty" }, [m.empty]));
       }
@@ -1648,6 +1765,23 @@ class CommentsWidgetView implements CommentsWidget {
     return key.startsWith("comment:") || key.startsWith("error:") || key === "heading";
   }
 
+  // Reserve the idle label's width while the request is pending.
+  #submit(label: string, busy: boolean, pending = label) {
+    return el(
+      "button",
+      {
+        ...widgetButton("primary", { type: "submit" }),
+        disabled: busy,
+        "aria-busy": busy ? "true" : undefined,
+        "aria-label": busy ? pending : undefined,
+      },
+      [
+        busy ? el("span", { "aria-hidden": "true" }, [label]) : label,
+        busy && createSpinner(this.#options.icons),
+      ],
+    );
+  }
+
   #renderAccount() {
     const m = this.#messages;
     const signIn = this.#thread?.settings.signIn ?? { sso: true, email: true };
@@ -1673,6 +1807,7 @@ class CommentsWidgetView implements CommentsWidget {
         if (this.#accountOpen) this.#closeAccountMenu(true);
         else {
           this.#accountOpen = true;
+          if (this.#toggleAccountPanel(false)) return;
           this.#focusAfterRender = "account";
           this.#render();
         }
@@ -1754,9 +1889,7 @@ class CommentsWidgetView implements CommentsWidget {
         ]),
         el("div", { class: "calmlens-comments__human-check-slot" }),
         el("div", { class: "calmlens-comments__buttons" }, [
-          el("button", { ...widgetButton("primary", { type: "submit" }), disabled: busy }, [
-            m.sendCode,
-          ]),
+          this.#submit(m.sendCode, busy),
           button(m.cancel, () => this.#cancelSignIn(), widgetButton("outline")),
         ]),
         this.#renderError("sign-in"),
@@ -1795,9 +1928,7 @@ class CommentsWidgetView implements CommentsWidget {
           }),
         ]),
         el("div", { class: "calmlens-comments__buttons" }, [
-          el("button", { ...widgetButton("primary", { type: "submit" }), disabled: busy }, [
-            m.verify,
-          ]),
+          this.#submit(m.verify, busy),
           button(m.cancel, () => this.#cancelSignIn(), widgetButton("outline")),
         ]),
         this.#renderError("sign-in"),
@@ -1898,15 +2029,7 @@ class CommentsWidgetView implements CommentsWidget {
           this.#renderAttachmentPicker(key),
           el("div", { class: "calmlens-comments__buttons" }, [
             parent && button(m.cancel, () => this.#closeForms(parent), widgetButton("outline")),
-            el(
-              "button",
-              {
-                ...widgetButton("primary", { type: "submit" }),
-                disabled: busy,
-                "aria-busy": busy ? "true" : undefined,
-              },
-              [busy ? m.posting : m.post],
-            ),
+            this.#submit(m.post, busy, m.posting),
           ]),
         ]),
       ]),
@@ -1948,15 +2071,15 @@ class CommentsWidgetView implements CommentsWidget {
     this.#render();
   }
 
-  #renderList(comments: WidgetComment[], depth: number) {
+  #renderList(comments: WidgetComment[], depth: number, lang: string | undefined) {
     return el(
       "ol",
       { class: "calmlens-comments__list", "data-depth": depth },
-      comments.map((comment) => this.#renderComment(comment)),
+      comments.map((comment) => this.#renderComment(comment, lang)),
     );
   }
 
-  #renderComment(comment: WidgetComment): HTMLLIElement {
+  #renderComment(comment: WidgetComment, lang: string | undefined): HTMLLIElement {
     const m = this.#messages;
     const authorId = nextId("author");
     const placeholder = comment.body === null;
@@ -1989,7 +2112,7 @@ class CommentsWidgetView implements CommentsWidget {
           ]),
           !placeholder &&
             el("time", { class: "calmlens-comment__time", datetime: time.toISOString() }, [
-              formatTime(time, this.#root),
+              formatTime(time, lang),
             ]),
           comment.editedAt !== null &&
             !placeholder &&
@@ -2013,19 +2136,20 @@ class CommentsWidgetView implements CommentsWidget {
     if (!placeholder && !editing) {
       const actions = el("div", { class: "calmlens-comment__actions" });
       if (this.#thread?.settings.reactions) {
-        actions.append(
-          button(
-            comment.likes > 0
-              ? `${m.like} · ${formatCommentsMessage(m.likes, { count: comment.likes })}`
-              : m.like,
-            () => void this.#toggleLike(comment),
-            {
-              "aria-pressed": String(comment.liked),
-              "data-focus": `like:${comment.id}`,
-              disabled: comment.own,
-            },
-          ),
+        const count =
+          comment.likes > 0 ? formatCommentsMessage(m.likes, { count: comment.likes }) : "";
+        const like = button(
+          createIcon("like", this.#options.icons),
+          () => void this.#toggleLike(comment),
+          {
+            "aria-label": count ? `${m.like} · ${count}` : m.like,
+            "aria-pressed": String(comment.liked),
+            "data-focus": `like:${comment.id}`,
+            disabled: comment.own,
+          },
         );
+        if (count) like.append(count);
+        actions.append(like);
       }
       if (open && comment.depth < COMMENT_MAX_DEPTH && isVisible(comment)) {
         actions.append(
@@ -2119,22 +2243,24 @@ class CommentsWidgetView implements CommentsWidget {
 
     const item = el("li", { class: "calmlens-comments__item" }, [article]);
     const replies = comment.replies ?? [];
-    if (replies.length) item.append(this.#renderList(replies, comment.depth + 1));
+    if (replies.length) item.append(this.#renderList(replies, comment.depth + 1, lang));
     const cursor = this.#replyCursors.get(comment.id);
     const shown = replies.filter(isVisible).length;
     const remaining = comment.replyCount - shown;
     if ((cursor === undefined && remaining > 0) || cursor) {
       const key = `replies:${comment.id}`;
+      const more = button(
+        remaining > 1
+          ? formatCommentsMessage(m.moreReplies, { count: remaining })
+          : m.moreRepliesOne,
+        () => void this.#loadReplies(comment),
+        { "data-focus": key, disabled: this.#busy.has(key) },
+      );
+      more.prepend(createIcon("expand", this.#options.icons));
       item.append(
         el("div", { class: "calmlens-comments__more-replies" }, [
           this.#busy.has(key) && skeletonComment(1),
-          button(
-            remaining > 1
-              ? formatCommentsMessage(m.moreReplies, { count: remaining })
-              : m.moreRepliesOne,
-            () => void this.#loadReplies(comment),
-            { "data-focus": key, disabled: this.#busy.has(key) },
-          ),
+          more,
           this.#renderError(key),
         ]),
       );
@@ -2159,7 +2285,7 @@ class CommentsWidgetView implements CommentsWidget {
     const form = el("form", { class: "calmlens-comments__composer", "aria-label": m.edit }, [
       textarea,
       el("div", { class: "calmlens-comments__buttons" }, [
-        el("button", { ...widgetButton("primary", { type: "submit" }), disabled: busy }, [m.save]),
+        this.#submit(m.save, busy),
         button(m.cancel, () => this.#closeForms(comment), widgetButton("outline")),
       ]),
       this.#renderError(key),
@@ -2188,11 +2314,7 @@ class CommentsWidgetView implements CommentsWidget {
     const form = el("form", { class: "calmlens-comments__composer", "aria-label": m.report }, [
       textarea,
       el("div", { class: "calmlens-comments__buttons" }, [
-        el(
-          "button",
-          { ...widgetButton("primary", { type: "submit" }), disabled: this.#busy.has(key) },
-          [m.reportSend],
-        ),
+        this.#submit(m.reportSend, this.#busy.has(key)),
         button(m.cancel, () => this.#closeForms(comment), widgetButton("outline")),
       ]),
       this.#renderError(key),
@@ -2215,11 +2337,22 @@ const isSessionError = (error: unknown) => {
   return code === "commenter/session-invalid" || code === "commenter/session-required";
 };
 
+const timeFormatters = new Map<string, Intl.DateTimeFormat>();
+
 /** A comment's time in the page's language. */
-const formatTime = (time: Date, root: HTMLElement) => {
-  const lang = root.closest("[lang]")?.getAttribute("lang") || undefined;
+const formatTime = (time: Date, lang: string | undefined) => {
+  const key = lang ?? "";
   try {
-    return new Intl.DateTimeFormat(lang, { dateStyle: "medium", timeStyle: "short" }).format(time);
+    let formatter = timeFormatters.get(key);
+    if (!formatter) {
+      formatter = new Intl.DateTimeFormat(lang, { dateStyle: "medium", timeStyle: "short" });
+      if (timeFormatters.size >= 32) {
+        const oldest = timeFormatters.keys().next().value;
+        if (oldest !== undefined) timeFormatters.delete(oldest);
+      }
+      timeFormatters.set(key, formatter);
+    }
+    return formatter.format(time);
   } catch {
     return time.toISOString();
   }

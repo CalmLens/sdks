@@ -76,17 +76,24 @@ internal fun ProjectStyle(theme: com.calmlens.app.UploaderTheme?, content: @Comp
   val project = theme ?: com.calmlens.app.UploaderTheme.DEFAULT
   val app = LocalCalmLensStyle.current
   fun color(value: String?): Color? = value?.let { runCatching { Color(android.graphics.Color.parseColor(it)) }.getOrNull() }
+  val dark = when (project.colorScheme()) {
+    "dark" -> true
+    "light" -> false
+    else -> androidx.compose.foundation.isSystemInDarkTheme()
+  }
   val scheme = when (project.colorScheme()) {
     "dark" -> androidx.compose.material3.darkColorScheme()
     "light" -> androidx.compose.material3.lightColorScheme()
     else -> MaterialTheme.colorScheme
   }
-  val accent = app.accent ?: color(project.primary())
+  // Each palette applies to its own scheme; the theme has no background, so the scheme's own is used.
+  val palette = project.palette(dark)
+  val accent = app.accent ?: color(palette.primary())
   val style = app.copy(
     accent = accent,
     accentText = app.accentText ?: accent?.let { if (it.luminance() > 0.179f) Color.Black else Color.White },
-    background = app.background ?: color(project.background()) ?: scheme.background,
-    surface = app.surface ?: color(project.surface()),
+    background = app.background ?: scheme.background,
+    surface = app.surface ?: color(palette.surface()),
     radius = if (app.radius == 12.dp) project.radius()?.dp ?: app.radius else app.radius,
   )
   MaterialTheme(colorScheme = scheme) {

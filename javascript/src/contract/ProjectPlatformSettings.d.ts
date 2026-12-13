@@ -1,4 +1,4 @@
-import { v as CommentSettings } from "./Comments-GofkDhl4.js";
+import { v as CommentSettings } from "./Comments-BWawmvU6.js";
 import * as zod from "zod";
 export declare const PROJECT_ORIGINS_MAX = 20;
 declare const PROJECT_PLATFORM_SETTINGS_SCHEMA: zod.ZodObject<{
@@ -43,9 +43,14 @@ declare const PROJECT_PLATFORM_SETTINGS_SCHEMA: zod.ZodObject<{
       dark: "dark";
       light: "light";
     }>;
-    primary: zod.ZodNullable<zod.ZodString>;
-    background: zod.ZodNullable<zod.ZodString>;
-    surface: zod.ZodNullable<zod.ZodString>;
+    light: zod.ZodObject<{
+      primary: zod.ZodNullable<zod.ZodString>;
+      surface: zod.ZodNullable<zod.ZodString>;
+    }, zod.core.$strict>;
+    dark: zod.ZodObject<{
+      primary: zod.ZodNullable<zod.ZodString>;
+      surface: zod.ZodNullable<zod.ZodString>;
+    }, zod.core.$strict>;
     radius: zod.ZodNullable<zod.ZodNumber>;
     fontFamily: zod.ZodNullable<zod.ZodString>;
   }, zod.core.$strict>;
@@ -93,9 +98,14 @@ declare const PROJECT_PLATFORM_SETTINGS_UPDATE_BODY_SCHEMA: zod.ZodObject<{
       dark: "dark";
       light: "light";
     }>>;
-    primary: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
-    background: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
-    surface: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
+    light: zod.ZodOptional<zod.ZodObject<{
+      primary: zod.ZodNullable<zod.ZodString>;
+      surface: zod.ZodNullable<zod.ZodString>;
+    }, zod.core.$strict>>;
+    dark: zod.ZodOptional<zod.ZodObject<{
+      primary: zod.ZodNullable<zod.ZodString>;
+      surface: zod.ZodNullable<zod.ZodString>;
+    }, zod.core.$strict>>;
     radius: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
     fontFamily: zod.ZodOptional<zod.ZodNullable<zod.ZodString>>;
   }, zod.core.$strict>>;

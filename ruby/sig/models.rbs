@@ -649,9 +649,8 @@ module CalmLens
   end
   class ProjectPlatformSettings::Theme < Model
     def color_scheme: () -> ("auto" | "light" | "dark")
-    def primary: () -> String?
-    def background: () -> String?
-    def surface: () -> String?
+    def light: () -> ProjectPlatformSettings::Theme::Palette
+    def dark: () -> ProjectPlatformSettings::Theme::Palette
     def radius: () -> Integer?
     def font_family: () -> String?
   end
@@ -763,6 +762,10 @@ module CalmLens
     def hash_list_entry_id: () -> String
     def distance: () -> Integer
     def action: () -> hash_list_action
+  end
+  class ProjectPlatformSettings::Theme::Palette < Model
+    def primary: () -> String?
+    def surface: () -> String?
   end
   class ProjectSettingsResource::Settings::AuthorRules < Model
     def enabled: () -> bool

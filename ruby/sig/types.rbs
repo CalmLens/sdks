@@ -336,13 +336,22 @@ module CalmLens
     # The widget's "Comments by CalmLens" link; turning it off needs a payment method on file.
     ?branding: bool
   }
+  # A theme's colours for one colour scheme, given whole: `primary` for buttons, links and
+  # highlights; `surface` behind each comment, the comment box, the uploader's files and menus.
+  # Colours are `#rrggbb`; nil follows the defaults.
+  type site_theme_palette_input = {
+    primary: String?,
+    surface: String?
+  }
   # How a site's comments and uploaders look: values left out take their defaults (create) or keep
-  # their values (update). Colours are `#rrggbb`; nil follows the defaults.
+  # their values (update); a palette given replaces that whole palette. `color_scheme` picks the
+  # palette readers see: `light`, `dark`, or `auto` to follow the page and the visitor's system.
   type site_theme_input = {
     ?color_scheme: "auto" | "light" | "dark",
-    ?primary: String?,
-    ?background: String?,
-    ?surface: String?,
+    # Colours in light mode.
+    ?light: site_theme_palette_input,
+    # Colours in dark mode.
+    ?dark: site_theme_palette_input,
     ?radius: Integer?,
     ?font_family: String?
   }

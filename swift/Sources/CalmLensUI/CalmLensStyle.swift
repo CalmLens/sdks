@@ -91,16 +91,17 @@ private struct SiteStyle: ViewModifier {
   func body(content: Content) -> some View {
     let project = theme ?? .default
     let scheme: ColorScheme = project.colorScheme == "dark" ? .dark : project.colorScheme == "light" ? .light : system
-    content.calmLensStyle(merged(project)).environment(\.colorScheme, scheme)
+    // Each palette applies to its own scheme; the theme has no background, so the views keep none.
+    content.calmLensStyle(merged(project, scheme == .dark ? project.dark : project.light)).environment(\.colorScheme, scheme)
   }
 
-  private func merged(_ project: CalmLensTheme) -> CalmLensStyle {
+  private func merged(_ project: CalmLensTheme, _ palette: CalmLensThemePalette) -> CalmLensStyle {
     func colour(_ hex: String?) -> Color? {
       guard let hex, hex.count == 7, let rgb = Int(hex.dropFirst(), radix: 16) else { return nil }
       return Color(red: Double(rgb >> 16) / 255, green: Double((rgb >> 8) & 255) / 255, blue: Double(rgb & 255) / 255)
     }
     var result = current.style
-    if result.accent == nil, let accent = colour(project.primary), let hex = project.primary, let rgb = Int(hex.dropFirst(), radix: 16) {
+    if result.accent == nil, let accent = colour(palette.primary), let hex = palette.primary, let rgb = Int(hex.dropFirst(), radix: 16) {
       result.accent = accent
       func linear(_ channel: Int) -> Double {
         let value = Double(channel & 255) / 255
@@ -109,8 +110,7 @@ private struct SiteStyle: ViewModifier {
       let luminance = 0.2126 * linear(rgb >> 16) + 0.7152 * linear(rgb >> 8) + 0.0722 * linear(rgb)
       result.accentText = result.accentText ?? (luminance > 0.179 ? .black : .white)
     }
-    result.background = result.background ?? colour(project.background)
-    result.surface = result.surface ?? colour(project.surface)
+    result.surface = result.surface ?? colour(palette.surface)
     if result.radius == 12, let radius = project.radius { result.radius = CGFloat(radius) }
     return result
   }

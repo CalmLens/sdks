@@ -15,6 +15,7 @@ import {
   onScopeDispose,
   type PropType,
   provide,
+  type Ref,
   ref,
   type ShallowRef,
   shallowRef,
@@ -459,7 +460,7 @@ type LoadState = "loading" | "loaded" | "error";
 const waveform = (
   url: string | undefined,
   peaks: readonly number[] | undefined,
-  played: number,
+  progressRef: Ref<HTMLElement | undefined>,
 ) => {
   if (!url && !peaks) return undefined;
   const bars = () =>
@@ -471,13 +472,14 @@ const waveform = (
       h(
         "div",
         {
+          ref: progressRef,
           class: "calmlens-asset__progress",
           role: "progressbar",
           "aria-hidden": "true",
           "aria-valuemin": 0,
           "aria-valuemax": 100,
-          "aria-valuenow": played,
-          style: { "--calmlens-played": `${played}%` },
+          "aria-valuenow": 0,
+          style: { "--calmlens-played": "0%" },
         },
         [
           h("div", { class: "calmlens-asset__peaks" }, bars()),
@@ -561,7 +563,7 @@ export const CalmLensAsset = defineComponent({
     const load = ref<LoadState>("loading");
     const instant = ref(false);
     let loadStartedAt = 0;
-    const played = ref(0);
+    const waveformProgress = ref<HTMLElement>();
     const mounted = ref(false);
     const image = ref<HTMLImageElement>();
     const media = ref<HTMLMediaElement>();
@@ -604,6 +606,8 @@ export const CalmLensAsset = defineComponent({
     watch(loadKey, () => {
       load.value = "loading";
       instant.value = false;
+      waveformProgress.value?.setAttribute("aria-valuenow", "0");
+      waveformProgress.value?.style.setProperty("--calmlens-played", "0%");
     });
     watch(
       [loadKey, image],
@@ -646,10 +650,13 @@ export const CalmLensAsset = defineComponent({
     );
     onMounted(() => {
       mounted.value = true;
+      session.adoptFailedImage(image.value);
       loadStartedAt = performance.now();
       // An image that loaded before hydration or from the browser cache shows without fading.
       if (isImageReady(image.value)) {
         instant.value = true;
+        load.value = "loaded";
+      } else if (session.adoptLoadedMedia(media.value)) {
         load.value = "loaded";
       }
     });
@@ -667,7 +674,11 @@ export const CalmLensAsset = defineComponent({
       onEnded: () => emit("ended"),
       onTimeupdate: (event: Event) => {
         const element = event.target as HTMLMediaElement;
-        played.value = getPlayedPercent(element);
+        if (view.value.kind === "audio" && waveformProgress.value) {
+          const percent = getPlayedPercent(element);
+          waveformProgress.value.setAttribute("aria-valuenow", String(percent));
+          waveformProgress.value.style.setProperty("--calmlens-played", `${percent}%`);
+        }
         emit("timeupdate", element.currentTime);
       },
     };
@@ -794,7 +805,8 @@ export const CalmLensAsset = defineComponent({
                   ]
                 : undefined,
             ),
-          current.kind === "audio" && waveform(current.waveformUrl, current.peaks, played.value),
+          current.kind === "audio" &&
+            waveform(current.waveformUrl, current.peaks, waveformProgress),
           current.kind === "audio" &&
             h("audio", {
               ref: media,

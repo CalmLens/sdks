@@ -78,10 +78,12 @@ export function CalmLensComments(props: CalmLensCommentsProps) {
     preview.sort === props.sort;
   const root = useRef<HTMLDivElement>(null);
   const widget = useRef<CommentsWidget>(undefined);
+  const skipFirstUpdate = useRef(true);
   const latest = useRef(options as unknown as CommentsWidgetOptions);
   latest.current = options as unknown as CommentsWidgetOptions;
 
   useEffect(() => {
+    skipFirstUpdate.current = true;
     const mounted = createCommentsWidget(root.current!, latest.current, () =>
       setPreview(undefined),
     );
@@ -92,7 +94,13 @@ export function CalmLensComments(props: CalmLensCommentsProps) {
     };
   }, []);
   // Every render: the thread loads again only when the project, thread or sort changed.
-  useEffect(() => widget.current?.update(latest.current));
+  useEffect(() => {
+    if (skipFirstUpdate.current) {
+      skipFirstUpdate.current = false;
+      return;
+    }
+    widget.current?.update(latest.current);
+  });
 
   return (
     <>

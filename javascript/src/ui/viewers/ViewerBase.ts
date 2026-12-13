@@ -30,6 +30,7 @@ export abstract class ViewerBase<O extends ViewerOptions> implements AssetViewer
   protected messages!: ViewerMessages;
   protected urls!: ViewerUrls;
   #key?: string;
+  #refs?: readonly unknown[];
   #abort?: AbortController;
 
   /** Call `update` with the first options once constructed. */
@@ -43,6 +44,11 @@ export abstract class ViewerBase<O extends ViewerOptions> implements AssetViewer
 
   /** What the viewer shows, beyond the asset's identity: a change loads it again. */
   protected abstract describe(options: O): unknown;
+
+  /** Reference-compared values (such as large strings) kept out of `JSON.stringify`. */
+  protected describeRefs(_options: O): readonly unknown[] {
+    return [];
+  }
 
   /** Loads and renders what the options show; stops when `signal` aborts. */
   protected abstract load(signal: AbortSignal): void | Promise<void>;
@@ -61,8 +67,14 @@ export abstract class ViewerBase<O extends ViewerOptions> implements AssetViewer
       options.icons,
       this.describe(options),
     ]);
-    if (key === this.#key) return;
+    const refs = this.describeRefs(options);
+    const sameRefs =
+      this.#refs !== undefined &&
+      refs.length === this.#refs.length &&
+      refs.every((value, index) => Object.is(value, this.#refs![index]));
+    if (key === this.#key && sameRefs) return;
     this.#key = key;
+    this.#refs = refs;
     this.#abort?.abort();
     const abort = new AbortController();
     this.#abort = abort;
@@ -82,6 +94,7 @@ export abstract class ViewerBase<O extends ViewerOptions> implements AssetViewer
     this.#abort?.abort();
     this.#abort = undefined;
     this.#key = undefined;
+    this.#refs = undefined;
     this.root.replaceChildren();
     this.frame.replaceChildren();
   }

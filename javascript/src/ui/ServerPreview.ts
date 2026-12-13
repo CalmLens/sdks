@@ -22,7 +22,7 @@ interface PublicComment extends Pick<WidgetComment, "id" | "body"> {
 
 /** A public first page, read without a commenter's session. */
 export interface CommentsInitialPage {
-  thread: { commentCount: number };
+  thread: { commentCount: number; status?: string };
   comments: readonly PublicComment[];
 }
 
@@ -56,7 +56,11 @@ export function renderCommentsPreview(
       .join("");
     return items ? `<ol class="calmlens-comments__list" data-depth="${depth}">${items}</ol>` : "";
   };
-  return `<div class="calmlens-comments__content"><div class="calmlens-comments__header"><h2 class="calmlens-comments__title">${escapeHtml(heading)}</h2></div>${list(page.comments, 0)}</div>`;
+  const top =
+    page.thread.status === "closed"
+      ? `<p class="calmlens-comments__notice">${escapeHtml(m.closed)}</p>`
+      : `<div class="calmlens-comments__composer" aria-hidden="true"><div class="calmlens-comments__box"><textarea class="calmlens-comments__input" rows="3" placeholder="${escapeHtml(m.composerPlaceholder)}" aria-label="${escapeHtml(m.composerLabel)}" disabled tabindex="-1"></textarea><div class="calmlens-comments__footer"><div class="calmlens-comments__buttons"><span class="calmlens-button" data-variant="primary">${escapeHtml(m.post)}</span></div></div></div></div>`;
+  return `<div class="calmlens-comments__content"><div class="calmlens-comments__header"><h2 class="calmlens-comments__title">${escapeHtml(heading)}</h2></div>${top}${list(page.comments, 0)}</div>`;
 }
 
 const status = (label: string) => `<p role="status">${escapeHtml(label)}</p>`;
@@ -98,8 +102,9 @@ export function renderViewerPreview(
   const content =
     text ?? (!getText && extracted?.type === "string" ? extracted.content : undefined);
   if (content === undefined) return status(m.loading);
+  // Use the mounted viewer’s frame so its surface and minimum height survive hydration.
   if (kind === "text")
-    return `<div class="calmlens-viewer__scroll" role="region" aria-label="${escapeHtml(label || m.textLabel)}"><pre class="calmlens-viewer__text" dir="auto">\n${escapeHtml(content)}</pre></div>`;
+    return `<div class="calmlens-viewer__frame"><div class="calmlens-viewer__scroll" role="region" aria-label="${escapeHtml(label || m.textLabel)}"><pre class="calmlens-viewer__text" dir="auto">\n${escapeHtml(content)}</pre></div></div>`;
   const sheet = parseSpreadsheetText(content)[0];
   if (!sheet) return status(m.emptySheet);
   const { rows } = getSpreadsheetPage(

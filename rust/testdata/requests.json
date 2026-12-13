@@ -5637,9 +5637,14 @@
       },
       "theme": {
         "colorScheme": "auto",
-        "primary": "#5b4cf5",
-        "background": null,
-        "surface": null,
+        "light": {
+          "primary": "#5b4cf5",
+          "surface": null
+        },
+        "dark": {
+          "primary": "#8f88ff",
+          "surface": "#1f2023"
+        },
         "radius": 8,
         "fontFamily": null
       },
@@ -5705,9 +5710,14 @@
       },
       "theme": {
         "colorScheme": "auto",
-        "primary": "#5b4cf5",
-        "background": null,
-        "surface": null,
+        "light": {
+          "primary": "#5b4cf5",
+          "surface": null
+        },
+        "dark": {
+          "primary": "#8f88ff",
+          "surface": "#1f2023"
+        },
         "radius": 8,
         "fontFamily": null
       },
@@ -153058,9 +153068,14 @@
       },
       "theme": {
         "colorScheme": "auto",
-        "primary": "#2563eb",
-        "background": "#2563eb",
-        "surface": "#2563eb",
+        "light": {
+          "primary": "#2563eb",
+          "surface": "#2563eb"
+        },
+        "dark": {
+          "primary": "#2563eb",
+          "surface": "#2563eb"
+        },
         "radius": 1,
         "fontFamily": "example"
       },
@@ -153107,9 +153122,14 @@
       },
       "theme": {
         "colorScheme": "light",
-        "primary": "#2563eb",
-        "background": "#2563eb",
-        "surface": "#2563eb",
+        "light": {
+          "primary": "#2563eb",
+          "surface": "#2563eb"
+        },
+        "dark": {
+          "primary": "#2563eb",
+          "surface": "#2563eb"
+        },
         "radius": 1,
         "fontFamily": "example"
       },
@@ -153156,9 +153176,14 @@
       },
       "theme": {
         "colorScheme": "dark",
-        "primary": "#2563eb",
-        "background": "#2563eb",
-        "surface": "#2563eb",
+        "light": {
+          "primary": "#2563eb",
+          "surface": "#2563eb"
+        },
+        "dark": {
+          "primary": "#2563eb",
+          "surface": "#2563eb"
+        },
         "radius": 1,
         "fontFamily": "example"
       },
@@ -153225,9 +153250,14 @@
       },
       "theme": {
         "colorScheme": "auto",
-        "primary": "#2563eb",
-        "background": "#2563eb",
-        "surface": "#2563eb",
+        "light": {
+          "primary": "#2563eb",
+          "surface": "#2563eb"
+        },
+        "dark": {
+          "primary": "#2563eb",
+          "surface": "#2563eb"
+        },
         "radius": 1,
         "fontFamily": "example"
       },
@@ -153294,9 +153324,14 @@
       },
       "theme": {
         "colorScheme": "light",
-        "primary": "#2563eb",
-        "background": "#2563eb",
-        "surface": "#2563eb",
+        "light": {
+          "primary": "#2563eb",
+          "surface": "#2563eb"
+        },
+        "dark": {
+          "primary": "#2563eb",
+          "surface": "#2563eb"
+        },
         "radius": 1,
         "fontFamily": "example"
       },
@@ -153363,9 +153398,14 @@
       },
       "theme": {
         "colorScheme": "dark",
-        "primary": "#2563eb",
-        "background": "#2563eb",
-        "surface": "#2563eb",
+        "light": {
+          "primary": "#2563eb",
+          "surface": "#2563eb"
+        },
+        "dark": {
+          "primary": "#2563eb",
+          "surface": "#2563eb"
+        },
         "radius": 1,
         "fontFamily": "example"
       },
@@ -187332,9 +187372,14 @@
       },
       "theme": {
         "colorScheme": "auto",
-        "primary": "#5b4cf5",
-        "background": null,
-        "surface": null,
+        "light": {
+          "primary": "#5b4cf5",
+          "surface": null
+        },
+        "dark": {
+          "primary": "#8f88ff",
+          "surface": "#1f2023"
+        },
         "radius": 8,
         "fontFamily": null
       },
@@ -187384,9 +187429,14 @@
       },
       "theme": {
         "colorScheme": "auto",
-        "primary": "#5b4cf5",
-        "background": null,
-        "surface": null,
+        "light": {
+          "primary": "#5b4cf5",
+          "surface": null
+        },
+        "dark": {
+          "primary": "#8f88ff",
+          "surface": "#1f2023"
+        },
         "radius": 8,
         "fontFamily": null
       },
@@ -187462,9 +187512,14 @@
       },
       "theme": {
         "colorScheme": "auto",
-        "primary": "#5b4cf5",
-        "background": null,
-        "surface": null,
+        "light": {
+          "primary": "#5b4cf5",
+          "surface": null
+        },
+        "dark": {
+          "primary": "#8f88ff",
+          "surface": "#1f2023"
+        },
         "radius": 8,
         "fontFamily": null
       },
@@ -187536,9 +187591,14 @@
       },
       "theme": {
         "colorScheme": "auto",
-        "primary": "#5b4cf5",
-        "background": null,
-        "surface": null,
+        "light": {
+          "primary": "#5b4cf5",
+          "surface": null
+        },
+        "dark": {
+          "primary": "#8f88ff",
+          "surface": "#1f2023"
+        },
         "radius": 8,
         "fontFamily": null
       },
@@ -187608,9 +187668,14 @@
       },
       "theme": {
         "colorScheme": "auto",
-        "primary": "#5b4cf5",
-        "background": null,
-        "surface": null,
+        "light": {
+          "primary": "#5b4cf5",
+          "surface": null
+        },
+        "dark": {
+          "primary": "#8f88ff",
+          "surface": "#1f2023"
+        },
         "radius": 8,
         "fontFamily": null
       },
@@ -187680,9 +187745,14 @@
       },
       "theme": {
         "colorScheme": "auto",
-        "primary": "#5b4cf5",
-        "background": null,
-        "surface": null,
+        "light": {
+          "primary": "#5b4cf5",
+          "surface": null
+        },
+        "dark": {
+          "primary": "#8f88ff",
+          "surface": "#1f2023"
+        },
         "radius": 8,
         "fontFamily": null
       },
@@ -187752,9 +187822,14 @@
       },
       "theme": {
         "colorScheme": "auto",
-        "primary": "#5b4cf5",
-        "background": null,
-        "surface": null,
+        "light": {
+          "primary": "#5b4cf5",
+          "surface": null
+        },
+        "dark": {
+          "primary": "#8f88ff",
+          "surface": "#1f2023"
+        },
         "radius": 8,
         "fontFamily": null
       },
@@ -187826,9 +187901,14 @@
       },
       "theme": {
         "colorScheme": "auto",
-        "primary": "#5b4cf5",
-        "background": null,
-        "surface": null,
+        "light": {
+          "primary": "#5b4cf5",
+          "surface": null
+        },
+        "dark": {
+          "primary": "#8f88ff",
+          "surface": "#1f2023"
+        },
         "radius": 8,
         "fontFamily": null
       },
@@ -187916,9 +187996,14 @@
       },
       "theme": {
         "colorScheme": "auto",
-        "primary": "#5b4cf5",
-        "background": null,
-        "surface": null,
+        "light": {
+          "primary": "#5b4cf5",
+          "surface": null
+        },
+        "dark": {
+          "primary": "#8f88ff",
+          "surface": "#1f2023"
+        },
         "radius": 8,
         "fontFamily": null
       },
@@ -188006,9 +188091,14 @@
       },
       "theme": {
         "colorScheme": "auto",
-        "primary": "#5b4cf5",
-        "background": null,
-        "surface": null,
+        "light": {
+          "primary": "#5b4cf5",
+          "surface": null
+        },
+        "dark": {
+          "primary": "#8f88ff",
+          "surface": "#1f2023"
+        },
         "radius": 8,
         "fontFamily": null
       },
@@ -188096,9 +188186,14 @@
       },
       "theme": {
         "colorScheme": "auto",
-        "primary": "#5b4cf5",
-        "background": null,
-        "surface": null,
+        "light": {
+          "primary": "#5b4cf5",
+          "surface": null
+        },
+        "dark": {
+          "primary": "#8f88ff",
+          "surface": "#1f2023"
+        },
         "radius": 8,
         "fontFamily": null
       },
@@ -188125,9 +188220,14 @@
       "revision": 2,
       "theme": {
         "colorScheme": "auto",
-        "primary": "#2563eb",
-        "background": "#2563eb",
-        "surface": "#2563eb",
+        "light": {
+          "primary": "#2563eb",
+          "surface": "#2563eb"
+        },
+        "dark": {
+          "primary": "#2563eb",
+          "surface": "#2563eb"
+        },
         "radius": 1,
         "fontFamily": "example"
       }
@@ -188148,9 +188248,14 @@
         "revision": 2,
         "theme": {
           "colorScheme": "auto",
-          "primary": "#2563eb",
-          "background": "#2563eb",
-          "surface": "#2563eb",
+          "light": {
+            "primary": "#2563eb",
+            "surface": "#2563eb"
+          },
+          "dark": {
+            "primary": "#2563eb",
+            "surface": "#2563eb"
+          },
           "radius": 1,
           "fontFamily": "example"
         }
@@ -188184,9 +188289,14 @@
       },
       "theme": {
         "colorScheme": "auto",
-        "primary": "#5b4cf5",
-        "background": null,
-        "surface": null,
+        "light": {
+          "primary": "#5b4cf5",
+          "surface": null
+        },
+        "dark": {
+          "primary": "#8f88ff",
+          "surface": "#1f2023"
+        },
         "radius": 8,
         "fontFamily": null
       },
@@ -188213,9 +188323,14 @@
       "revision": 2,
       "theme": {
         "colorScheme": "light",
-        "primary": "#2563eb",
-        "background": "#2563eb",
-        "surface": "#2563eb",
+        "light": {
+          "primary": "#2563eb",
+          "surface": "#2563eb"
+        },
+        "dark": {
+          "primary": "#2563eb",
+          "surface": "#2563eb"
+        },
         "radius": 1,
         "fontFamily": "example"
       }
@@ -188236,9 +188351,14 @@
         "revision": 2,
         "theme": {
           "colorScheme": "light",
-          "primary": "#2563eb",
-          "background": "#2563eb",
-          "surface": "#2563eb",
+          "light": {
+            "primary": "#2563eb",
+            "surface": "#2563eb"
+          },
+          "dark": {
+            "primary": "#2563eb",
+            "surface": "#2563eb"
+          },
           "radius": 1,
           "fontFamily": "example"
         }
@@ -188272,9 +188392,14 @@
       },
       "theme": {
         "colorScheme": "auto",
-        "primary": "#5b4cf5",
-        "background": null,
-        "surface": null,
+        "light": {
+          "primary": "#5b4cf5",
+          "surface": null
+        },
+        "dark": {
+          "primary": "#8f88ff",
+          "surface": "#1f2023"
+        },
         "radius": 8,
         "fontFamily": null
       },
@@ -188301,9 +188426,14 @@
       "revision": 2,
       "theme": {
         "colorScheme": "dark",
-        "primary": "#2563eb",
-        "background": "#2563eb",
-        "surface": "#2563eb",
+        "light": {
+          "primary": "#2563eb",
+          "surface": "#2563eb"
+        },
+        "dark": {
+          "primary": "#2563eb",
+          "surface": "#2563eb"
+        },
         "radius": 1,
         "fontFamily": "example"
       }
@@ -188324,9 +188454,14 @@
         "revision": 2,
         "theme": {
           "colorScheme": "dark",
-          "primary": "#2563eb",
-          "background": "#2563eb",
-          "surface": "#2563eb",
+          "light": {
+            "primary": "#2563eb",
+            "surface": "#2563eb"
+          },
+          "dark": {
+            "primary": "#2563eb",
+            "surface": "#2563eb"
+          },
           "radius": 1,
           "fontFamily": "example"
         }
@@ -188360,9 +188495,14 @@
       },
       "theme": {
         "colorScheme": "auto",
-        "primary": "#5b4cf5",
-        "background": null,
-        "surface": null,
+        "light": {
+          "primary": "#5b4cf5",
+          "surface": null
+        },
+        "dark": {
+          "primary": "#8f88ff",
+          "surface": "#1f2023"
+        },
         "radius": 8,
         "fontFamily": null
       },
@@ -188432,9 +188572,14 @@
       },
       "theme": {
         "colorScheme": "auto",
-        "primary": "#5b4cf5",
-        "background": null,
-        "surface": null,
+        "light": {
+          "primary": "#5b4cf5",
+          "surface": null
+        },
+        "dark": {
+          "primary": "#8f88ff",
+          "surface": "#1f2023"
+        },
         "radius": 8,
         "fontFamily": null
       },

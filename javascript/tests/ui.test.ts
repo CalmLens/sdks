@@ -7,6 +7,7 @@ import {
   type CalmLensUpload,
   createUploadController,
   getAssetView,
+  getImageView,
   getPlayedPercent,
   isFileAccepted,
   pickAssetSource,
@@ -136,6 +137,18 @@ describe("getAssetView", () => {
     );
     if (shown.kind !== "image") throw new Error("Expected an image");
     expect(shown.placeholderUrl).toStartWith("data:image/png;base64,");
+    const firstImage = getImageView({
+      src: SRC,
+      alt: "",
+      placeholder: "1QcSHQRnh493V4dIh4eXh1h4kJUI",
+    });
+    const secondImage = getImageView({
+      src: SRC,
+      alt: "",
+      placeholder: "1QcSHQRnh493V4dIh4eXh1h4kJUI",
+    });
+    expect(firstImage.placeholderUrl).toBe(shown.placeholderUrl);
+    expect(secondImage.placeholderUrl).toBe(firstImage.placeholderUrl);
   });
 
   it("plays video and audio from the rendered file, with the stream, poster or waveform", () => {
@@ -374,7 +387,7 @@ describe("resolveTheme", () => {
     expect(resolveTheme({ text: "#fff" })).toMatchObject({
       text: "#fff",
       muted: "rgba(255, 255, 255, 0.72)",
-      border: "rgba(255, 255, 255, 0.18)",
+      border: "rgba(255, 255, 255, 0.12)",
       surface: "rgba(255, 255, 255, 0.04)",
     });
   });
@@ -757,6 +770,30 @@ describe("UploadController", () => {
     expect(uploaded.map(({ assetId, status }) => ({ assetId, status }))).toEqual([
       { assetId: "own-1", status: "allowed" },
     ]);
+  });
+
+  it("throttles rapid upload progress notifications and still delivers trailing updates", async () => {
+    const progress: (number | null)[] = [];
+    const finish = Promise.withResolvers<{ assetId: string; status: "allowed" }>();
+    let report!: (sent: number, total: number) => void;
+    const controller = createUploadController({
+      upload: async (_file, { onProgress }) => {
+        report = onProgress;
+        for (let i = 1; i <= 20; i++) onProgress(i, 40);
+        return finish.promise;
+      },
+    });
+    controller.subscribe(({ items }) => {
+      if (items[0]?.stage === "uploading") progress.push(items[0].progress);
+    });
+    controller.addFiles([photo()]);
+    await new Promise((resolve) => setTimeout(resolve, 110));
+    expect(progress).toEqual([0, 1 / 40, 20 / 40]);
+
+    report(40, 40);
+    finish.resolve({ assetId: "own-throttled", status: "allowed" });
+    await settle(controller);
+    expect(progress.at(-1)).toBe(1);
   });
 
   it("checks an upload again when its status check failed, without uploading it again", async () => {

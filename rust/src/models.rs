@@ -8918,7 +8918,40 @@ impl CommentSignIn {
     }
 }
 
-/// How a project's comments and uploaders look. Colors are `#rrggbb`; `None` uses the default.
+/// A theme's colours for one colour scheme. Colours are `#rrggbb`; `None` uses the default.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct SiteThemePalette {
+    /// Buttons, links and highlights.
+    #[serde(default)]
+    pub primary: Option<String>,
+    /// Behind each comment, the comment box, the uploader's files and menus.
+    #[serde(default)]
+    pub surface: Option<String>,
+}
+impl SiteThemePalette {
+    /// A palette with both colours left to the default; set them with the methods below.
+    pub fn new() -> Self {
+        Self::default()
+    }
+    /// Buttons, links and highlights, `#rrggbb`.
+    pub fn primary(mut self, value: impl Into<String>) -> Self {
+        self.primary = Some(value.into());
+        self
+    }
+    /// Behind each comment, the comment box, the uploader's files and menus, `#rrggbb`.
+    pub fn surface(mut self, value: impl Into<String>) -> Self {
+        self.surface = Some(value.into());
+        self
+    }
+}
+
+/// How a project's comments and uploaders look. Widgets draw no background of their own.
 #[cfg_attr(
     feature = "strict-contract",
     macro_rules_attribute::macro_rules_derive(described)
@@ -8927,17 +8960,13 @@ impl CommentSignIn {
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct SiteTheme {
-    /// The color scheme.
+    /// Which palette readers see: `light`, `dark`, or `auto` to follow the page and the
+    /// visitor's system setting.
     pub color_scheme: SiteColorScheme,
-    /// The accent color.
-    #[serde(default)]
-    pub primary: Option<String>,
-    /// The background color.
-    #[serde(default)]
-    pub background: Option<String>,
-    /// The color of comment cards, inputs and the uploader's files.
-    #[serde(default)]
-    pub surface: Option<String>,
+    /// Colours in light mode.
+    pub light: SiteThemePalette,
+    /// Colours in dark mode.
+    pub dark: SiteThemePalette,
     /// The corner radius in pixels, 0 to 24.
     #[serde(default)]
     pub radius: Option<u32>,
@@ -8956,19 +8985,16 @@ pub struct SiteTheme {
 #[serde(rename_all = "camelCase")]
 #[non_exhaustive]
 pub struct SiteThemeUpdate {
-    /// The color scheme.
+    /// Which palette readers see: `light`, `dark`, or `auto` to follow the page and the
+    /// visitor's system setting.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub color_scheme: Option<SiteColorScheme>,
-    /// The accent color, `#rrggbb`; `Patch::Null` uses the default.
-    #[serde(default, skip_serializing_if = "Patch::is_missing")]
-    pub primary: Patch<String>,
-    /// The background color, `#rrggbb`; `Patch::Null` uses the default.
-    #[serde(default, skip_serializing_if = "Patch::is_missing")]
-    pub background: Patch<String>,
-    /// The color of comment cards, inputs and the uploader's files, `#rrggbb`; `Patch::Null`
-    /// uses the default.
-    #[serde(default, skip_serializing_if = "Patch::is_missing")]
-    pub surface: Patch<String>,
+    /// Colours in light mode; a palette given replaces the whole light palette.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub light: Option<SiteThemePalette>,
+    /// Colours in dark mode; a palette given replaces the whole dark palette.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dark: Option<SiteThemePalette>,
     /// The corner radius in pixels, 0 to 24; `Patch::Null` uses the default.
     #[serde(default, skip_serializing_if = "Patch::is_missing")]
     pub radius: Patch<u32>,
@@ -8981,42 +9007,22 @@ impl SiteThemeUpdate {
     pub fn new() -> Self {
         Self::default()
     }
-    /// The color scheme.
+    /// Which palette readers see: `light`, `dark`, or `auto` to follow the page and the
+    /// visitor's system setting.
     pub fn color_scheme(mut self, value: impl Into<SiteColorScheme>) -> Self {
         self.color_scheme = Some(value.into());
         self
     }
-    /// The accent color, `#rrggbb`.
-    pub fn primary(mut self, value: impl Into<String>) -> Self {
-        self.primary = Patch::Value(value.into());
+    /// Colours in light mode, replacing the whole light palette (a colour left `None` goes
+    /// back to the default).
+    pub fn light(mut self, value: SiteThemePalette) -> Self {
+        self.light = Some(value);
         self
     }
-    /// Clears `primary`, back to the default: sends `null`, where leaving it out keeps the
-    /// current value.
-    pub fn clear_primary(mut self) -> Self {
-        self.primary = Patch::Null;
-        self
-    }
-    /// The background color, `#rrggbb`.
-    pub fn background(mut self, value: impl Into<String>) -> Self {
-        self.background = Patch::Value(value.into());
-        self
-    }
-    /// Clears `background`, back to the default: sends `null`, where leaving it out keeps the
-    /// current value.
-    pub fn clear_background(mut self) -> Self {
-        self.background = Patch::Null;
-        self
-    }
-    /// The color of comment cards, inputs and the uploader's files, `#rrggbb`.
-    pub fn surface(mut self, value: impl Into<String>) -> Self {
-        self.surface = Patch::Value(value.into());
-        self
-    }
-    /// Clears `surface`, back to the default: sends `null`, where leaving it out keeps the
-    /// current value.
-    pub fn clear_surface(mut self) -> Self {
-        self.surface = Patch::Null;
+    /// Colours in dark mode, replacing the whole dark palette (a colour left `None` goes back
+    /// to the default).
+    pub fn dark(mut self, value: SiteThemePalette) -> Self {
+        self.dark = Some(value);
         self
     }
     /// The corner radius in pixels, 0 to 24.

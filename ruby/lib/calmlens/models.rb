@@ -109,6 +109,7 @@ module CalmLens
   class Moderation::Automated::Policy < Model; end
   class Moderation::History::Actor < Model; end
   class Moderation::Raw::HashMatch < Model; end
+  class ProjectPlatformSettings::Theme::Palette < Model; end
   class ProjectSettingsResource::Settings::AuthorRules < Model; end
   class ProjectSettingsResource::Settings::AuthorSignals < Model; end
   class ProjectSettingsResource::Settings::HumanReview < Model; end
@@ -857,9 +858,8 @@ module CalmLens
 
   ProjectPlatformSettings::Theme.declare(
     color_scheme: ["colorScheme", nil],
-    primary: ["primary", nil],
-    background: ["background", nil],
-    surface: ["surface", nil],
+    light: ["light", [:model, "CalmLens::ProjectPlatformSettings::Theme::Palette"]],
+    dark: ["dark", [:model, "CalmLens::ProjectPlatformSettings::Theme::Palette"]],
     radius: ["radius", nil],
     font_family: ["fontFamily", nil]
   )
@@ -990,6 +990,11 @@ module CalmLens
     hash_list_entry_id: ["hashListEntryId", nil],
     distance: ["distance", nil],
     action: ["action", nil]
+  )
+
+  ProjectPlatformSettings::Theme::Palette.declare(
+    primary: ["primary", nil],
+    surface: ["surface", nil]
   )
 
   ProjectSettingsResource::Settings::AuthorRules.declare(

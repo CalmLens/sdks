@@ -9,6 +9,7 @@ import {
   type DragEvent,
   type HTMLAttributes,
   type ReactNode,
+  type RefObject,
   type SyntheticEvent,
   useEffect,
   useLayoutEffect,
@@ -361,30 +362,36 @@ const useIsomorphicLayoutEffect = typeof window !== "undefined" ? useLayoutEffec
 const Waveform = ({
   url,
   peaks,
-  played,
+  progressRef,
 }: {
   url: string | undefined;
   peaks: readonly number[] | undefined;
-  played: number;
+  progressRef: RefObject<HTMLDivElement | null>;
 }) => {
+  const bars = useMemo(
+    () =>
+      peaks
+        ? getPeakHeights(peaks).map((height, index) => (
+            <span key={index} style={{ height: `${height}%` }} />
+          ))
+        : null,
+    [peaks],
+  );
   if (!url && !peaks) return null;
-  const heights = peaks ? getPeakHeights(peaks) : [];
-  const bars = heights.map((height, index) => (
-    <span key={index} style={{ height: `${height}%` }} />
-  ));
   return (
     <div className="calmlens-asset__waveform">
       {url && <img className="calmlens-asset__wave" src={url} alt="" aria-hidden="true" />}
       {peaks && (
         // Decorative: the audio element's own controls report its progress.
         <div
+          ref={progressRef}
           className="calmlens-asset__progress"
           role="progressbar"
           aria-hidden="true"
           aria-valuemin={0}
           aria-valuemax={100}
-          aria-valuenow={played}
-          style={{ "--calmlens-played": `${played}%` } as CSSProperties}
+          aria-valuenow={0}
+          style={{ "--calmlens-played": "0%" } as CSSProperties}
         >
           <div className="calmlens-asset__peaks">{bars}</div>
           <div className="calmlens-asset__peaks" data-played="">
@@ -476,7 +483,7 @@ export function CalmLensAsset(props: CalmLensAssetProps) {
   });
   const current =
     load.key === loadKey ? load : { key: loadKey, state: "loading" as const, instant: false };
-  const [played, setPlayed] = useState(0);
+  const waveformProgressRef = useRef<HTMLDivElement>(null);
   const imageRef = useRef<HTMLImageElement>(null);
   const loadStartedAt = useRef(0);
   const media = useRef<HTMLVideoElement & HTMLAudioElement>(null);
@@ -484,6 +491,12 @@ export function CalmLensAsset(props: CalmLensAssetProps) {
   const callbacks = useRef({ onLoad, onError, onAvailabilityChange });
   callbacks.current = { onLoad, onError, onAvailabilityChange };
 
+  useIsomorphicLayoutEffect(() => {
+    session.adoptFailedImage(imageRef.current);
+    if (session.adoptLoadedMedia(media.current)) {
+      setLoad({ key: loadKey, state: "loaded", instant: false });
+    }
+  }, []);
   useEffect(() => setMounted(true), []);
   // The info is read once mounted, never during server rendering.
   useEffect(() => session.load());
@@ -491,6 +504,10 @@ export function CalmLensAsset(props: CalmLensAssetProps) {
   // before first paint, without fading in.
   useIsomorphicLayoutEffect(() => {
     loadStartedAt.current = performance.now();
+    if (waveformProgressRef.current) {
+      waveformProgressRef.current.setAttribute("aria-valuenow", "0");
+      waveformProgressRef.current.style.setProperty("--calmlens-played", "0%");
+    }
     if (isImageReady(imageRef.current)) {
       setLoad({ key: loadKey, state: "loaded", instant: true });
     }
@@ -557,7 +574,11 @@ export function CalmLensAsset(props: CalmLensAssetProps) {
     onPlay,
     onEnded,
     onTimeUpdate: (event: SyntheticEvent<HTMLMediaElement>) => {
-      setPlayed(getPlayedPercent(event.currentTarget));
+      if (view.kind === "audio" && waveformProgressRef.current) {
+        const percent = getPlayedPercent(event.currentTarget);
+        waveformProgressRef.current.setAttribute("aria-valuenow", String(percent));
+        waveformProgressRef.current.style.setProperty("--calmlens-played", `${percent}%`);
+      }
       onTimeUpdate?.(event.currentTarget.currentTime);
     },
   };
@@ -676,7 +697,7 @@ export function CalmLensAsset(props: CalmLensAssetProps) {
       )}
       {view.kind === "audio" && (
         <>
-          <Waveform url={view.waveformUrl} peaks={view.peaks} played={played} />
+          <Waveform url={view.waveformUrl} peaks={view.peaks} progressRef={waveformProgressRef} />
           <audio
             ref={media}
             className="calmlens-asset__content"

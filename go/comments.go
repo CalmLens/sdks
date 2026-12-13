@@ -30,12 +30,13 @@ const (
 	CommentSortTop    CommentSort = "top"
 )
 
-// SiteColorScheme is the light or dark look of a project's comments and uploaders.
+// SiteColorScheme is which palette readers see: light, dark, or auto to follow the page and the
+// visitor's system setting.
 type SiteColorScheme string
 
 // Color schemes.
 const (
-	// SiteColorSchemeAuto follows the visitor's system setting.
+	// SiteColorSchemeAuto follows the page and the visitor's system setting.
 	SiteColorSchemeAuto  SiteColorScheme = "auto"
 	SiteColorSchemeLight SiteColorScheme = "light"
 	SiteColorSchemeDark  SiteColorScheme = "dark"
@@ -51,16 +52,35 @@ type CommentSignIn struct {
 	Email bool `json:"email"`
 }
 
+// SiteThemePalette is a theme's colours for one colour scheme. Each is a hex color such as
+// "#5b4cf5", or nil for the scheme's default; the widgets work out text and border colors from
+// them.
+type SiteThemePalette struct {
+	responseJSON
+	// Primary colours buttons, links and highlights.
+	Primary *string `json:"primary"`
+	// Surface is behind each comment, the comment box, the uploader's files and menus.
+	Surface *string `json:"surface"`
+}
+
+// SiteThemePaletteUpdate is a whole palette to set: both colours, each a hex color or nil for the
+// scheme's default.
+type SiteThemePaletteUpdate struct {
+	// Primary colours buttons, links and highlights.
+	Primary *string `json:"primary"`
+	// Surface is behind each comment, the comment box, the uploader's files and menus.
+	Surface *string `json:"surface"`
+}
+
 // SiteTheme is how a project's comments and uploaders look. A nil color, Radius or FontFamily uses
-// the default or the page's font.
+// the default or the page's font. The widgets draw no background of their own.
 type SiteTheme struct {
 	responseJSON
 	ColorScheme SiteColorScheme `json:"colorScheme"`
-	// Primary, Background and Surface are hex colors such as "#2563eb". The widgets work out
-	// text and border colors from them.
-	Primary    *string `json:"primary"`
-	Background *string `json:"background"`
-	Surface    *string `json:"surface"`
+	// Light is the colours in light mode.
+	Light SiteThemePalette `json:"light"`
+	// Dark is the colours in dark mode.
+	Dark SiteThemePalette `json:"dark"`
 	// Radius is the corner radius in pixels, 0 to 24.
 	Radius *int `json:"radius"`
 	// FontFamily is a Google Fonts family name, such as "Lora", which visitors' browsers load
@@ -69,14 +89,16 @@ type SiteTheme struct {
 }
 
 // SiteThemeUpdate is the theme values to change; fields left unset stay as they are (or take
-// their default on a new project). calmlens.Null clears a color, Radius or FontFamily.
+// their default on a new project). A palette given replaces that whole palette, and
+// calmlens.Null clears Radius or FontFamily.
 type SiteThemeUpdate struct {
 	ColorScheme SiteColorScheme `json:"colorScheme"`
-	Primary     Patch[string]   `json:"primary"`
-	Background  Patch[string]   `json:"background"`
-	Surface     Patch[string]   `json:"surface"`
-	Radius      Patch[int]      `json:"radius"`
-	FontFamily  Patch[string]   `json:"fontFamily"`
+	// Light replaces the colours in light mode.
+	Light *SiteThemePaletteUpdate `json:"light"`
+	// Dark replaces the colours in dark mode.
+	Dark       *SiteThemePaletteUpdate `json:"dark"`
+	Radius     Patch[int]              `json:"radius"`
+	FontFamily Patch[string]           `json:"fontFamily"`
 }
 
 // MarshalJSON encodes only the values that are set.
@@ -85,9 +107,12 @@ func (o SiteThemeUpdate) MarshalJSON() ([]byte, error) {
 	if o.ColorScheme != "" {
 		body["colorScheme"] = o.ColorScheme
 	}
-	o.Primary.put(body, "primary")
-	o.Background.put(body, "background")
-	o.Surface.put(body, "surface")
+	if o.Light != nil {
+		body["light"] = o.Light
+	}
+	if o.Dark != nil {
+		body["dark"] = o.Dark
+	}
 	o.Radius.put(body, "radius")
 	o.FontFamily.put(body, "fontFamily")
 	return json.Marshal(body)
