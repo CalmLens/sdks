@@ -314,9 +314,9 @@ jobs:
         # Patched for PHP2Shell (CVE-2026-109618, CVE-2026-109619).
         php: ["8.2.35", "8.5.12"]
         package: [forum-php, xenforo, phpbb, flarum]
-      exclude:
-        - php: "8.2.35"
-          package: flarum
+        exclude:
+          - php: "8.2.35"
+            package: flarum
     defaults:
       run:
         working-directory: ${{ matrix.package }}
