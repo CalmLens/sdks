@@ -74,13 +74,11 @@ Treat a status you don't recognise, and a failed request, as not allowed.
   and choose the one each project uses.
 - Keep project configuration in code: `client.uploaders` (`list`, `iter`, `ensure`, `delete`),
   `client.project_settings` (`get`, `patch`, `update`) and `client.metadata_fields` (`list`, `ensure`, `delete`). `ensure`
-  creates or replaces [uploaders](https://calmlens.com/docs/guides/uploaders) by key, each on one of the
-  project's sites (`site_id`), and metadata fields by ID; send the `revision` you read to refuse a change made since.
-- See what came from each site: `client.sites.list_assets`, `list_authors` and `list_uploaders` (each page's
-  `auto_paging_iter()` walks the rest), or pass `site_id` to `assets.list`, `assets.search`, `authors.list`
-  and `uploaders.list`.
-- Let editors pick from a site's library in the media picker without an API key in the browser:
-  `client.sites.create_picker_token(site_id=..., expires_in_seconds=..., folder_id=..., accept="image/*")` returns
+  creates or replaces [uploaders](https://calmlens.com/docs/guides/uploaders) by key and metadata fields by ID.
+  Send the `revision` you read to refuse a change made since.
+- Configure web origins and native apps in [platform settings](https://calmlens.com/docs/guides/platform-settings) with `client.projects.update_platform_settings`. Use a thread namespace to keep discussions with the same key separate.
+- Let editors pick from the project's library in the media picker without an API key in the browser.
+  `client.projects.create_picker_token(expires_in_seconds=..., folder_id=..., accept="image/*")` returns
   a short-lived, read-only `token` and its `expires_at`. Create one per editor session on your server.
 - Serve assets from hostnames of your own: `client.domains` (`list`, `iter`, `create`, `retrieve`, `update`,
   `delete`). Add a new domain's `verification_record` (TXT) and `dns_record` (CNAME) at your DNS

@@ -108,8 +108,9 @@ private func parseColor(_ value: String) -> Color? {
 }
 
 final class CalmLensCommentsProps: ExpoSwiftUI.ViewProps {
-  @Field var siteId: String = ""
+  @Field var projectId: String = ""
   @Field var thread: String = ""
+  @Field var namespace: String?
   @Field var commenterToken: String?
   @Field var baseUrl: String?
   @Field var cdnBaseUrl: String?
@@ -125,11 +126,12 @@ struct CalmLensCommentsView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
   var body: some View {
     ExpoSwiftUI.AutoSizingStack(shadowNodeProxy: props.shadowNodeProxy, axis: .vertical) {
       CalmLensComments(
-        siteId: props.siteId, thread: props.thread, commenterToken: props.commenterToken, baseURL: props.baseUrl,
+        projectId: props.projectId, thread: props.thread, namespace: props.namespace,
+        commenterToken: props.commenterToken, baseURL: props.baseUrl,
         cdnBaseURL: props.cdnBaseUrl ?? WebViewHumanCheck.defaultCDNBaseURL, messages: CalmLensMessages.comments.with(props.messages),
         onCommentPosted: { comment in props.onCommentPosted(["id": comment.id, "status": comment.status, "parentId": comment.parentId as Any]) }
       )
-      .id([props.siteId, props.thread, props.baseUrl ?? "", props.cdnBaseUrl ?? ""])
+      .id([props.projectId, props.thread, props.namespace ?? "default", props.baseUrl ?? "", props.cdnBaseUrl ?? ""])
       .calmLensStyle(style(props.theme))
     }
   }
@@ -302,7 +304,7 @@ struct JSPlayerHost: View {
 }
 
 final class CalmLensMediaPickerProps: ExpoSwiftUI.ViewProps {
-  @Field var siteId: String = ""
+  @Field var projectId: String = ""
   @Field var pickerToken: String?
   /// Whether JavaScript supplies a fresh picker token, through onPickerTokenRequest.
   @Field var requestsPickerTokens: Bool = false
@@ -336,7 +338,7 @@ struct CalmLensMediaPickerView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
 
   var body: some View {
     picker
-      .id([props.siteId, props.pickerToken ?? "", String(props.requestsPickerTokens), String(props.multiple), String(props.maxSelected ?? 0),
+      .id([props.projectId, props.pickerToken ?? "", String(props.requestsPickerTokens), String(props.multiple), String(props.maxSelected ?? 0),
         props.accept ?? "", props.folder, props.uploaderId ?? "", props.uploadToken ?? "", String(props.requestsUploadTokens),
         props.sources.joined(separator: ","), String(props.picksFiles), props.baseUrl ?? "", props.cdnBaseUrl ?? ""])
       .calmLensStyle(style(props.theme))
@@ -351,7 +353,7 @@ struct CalmLensMediaPickerView: ExpoSwiftUI.View, ExpoSwiftUI.WithHostingView {
     let pick = props.onPickRequest
     let accept = (props.accept ?? "").split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
     return CalmLensMediaPicker(
-      siteId: props.siteId, pickerToken: props.pickerToken,
+      projectId: props.projectId, pickerToken: props.pickerToken,
       pickerTokens: props.requestsPickerTokens ? { try await TextRequests.shared.ask { request($0) } } : nil, multiple: props.multiple,
       maxSelected: props.maxSelected, accept: props.accept, folder: props.folder, uploaderId: props.uploaderId,
       uploadToken: props.requestsUploadTokens ? nil : props.uploadToken,

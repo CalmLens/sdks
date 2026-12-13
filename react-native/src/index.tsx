@@ -56,10 +56,12 @@ export interface PostedComment {
 }
 
 export interface CalmLensCommentsProps {
-  /** The comment site, with native apps on. */
-  siteId: string;
+  /** The project ID. Enable Native apps in the project’s platform settings. */
+  projectId: string;
   /** The thread's key, such as the article's ID. */
   thread: string;
+  /** Namespaces separate discussions that share a thread key. Defaults to `default`. */
+  namespace?: string;
   /**
    * The reader's commenter token (`clct_…`) your server signs for its signed-in user, a function that
    * fetches one, or null for a signed-out reader, who can read but not post.
@@ -131,7 +133,7 @@ export interface CalmLensUploaderProps {
   style?: StyleProp<ViewStyle>;
 }
 
-/** One of a site's assets, as the media picker lists it and returns it once chosen. */
+/** One of a project's assets, as the media picker lists it and returns it once chosen. */
 export interface PickedAsset {
   id: string;
   name: string;
@@ -153,9 +155,9 @@ export interface PickedAsset {
 }
 
 export interface CalmLensMediaPickerProps {
-  /** The site whose assets are listed. */
-  siteId: string;
-  /** A picker token your server created for the site (`sites.createPickerToken`). */
+  /** The project whose assets are listed. */
+  projectId: string;
+  /** A picker token your server created for the project (`projects.createPickerToken`). */
   pickerToken?: string;
   /** Fetches a fresh picker token from your server, when there's no `pickerToken` and once it expires. */
   pickerTokens?: () => Promise<string>;
@@ -168,7 +170,7 @@ export interface CalmLensMediaPickerProps {
   /** The folder shown first, `/` (the top) by default. */
   folder?: string;
   /**
-   * An uploader of the site, to let the person add new files: from the camera, the photo library,
+   * An uploader of the project, to let the person add new files: from the camera, the photo library,
    * or files and cloud drives. Each uploads through it, and the picker chooses it once moderation
    * allows it for everyone.
    */
@@ -316,9 +318,9 @@ const NativeAsset = nativeView("CalmLensAssetView");
 const NativeMediaPicker = nativeView("CalmLensMediaPickerView");
 
 /**
- * Lets the reader choose one or several of a site's assets: its folders, a search across every
+ * Lets the reader choose one or several of a project's assets: its folders, a search across every
  * folder, and a grid of files to choose from. It returns each chosen asset's ID and CDN URL. It
- * lists with a picker token your server creates for the site, never an API key. Give it a height:
+ * lists with a picker token your server creates for the project, never an API key. Give it a height:
  * its file grid scrolls within it.
  */
 export function CalmLensMediaPicker({
@@ -361,7 +363,7 @@ export function CalmLensMediaPicker({
 
 /**
  * A comment thread: its comments and replies, likes, edits, reports, a composer for signed-in
- * readers, and the site's human check when it asks for one. It grows to fit its comments, so put
+ * readers, and the project's human check when it asks for one. It grows to fit its comments, so put
  * it in a `ScrollView`.
  */
 export function CalmLensComments({

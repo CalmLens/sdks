@@ -49,8 +49,9 @@ import kotlinx.coroutines.future.await
 import kotlinx.coroutines.withTimeout
 
 data class CalmLensCommentsProps(
-  val siteId: String = "",
+  val projectId: String = "",
   val thread: String = "",
+  val namespace: String? = null,
   val commenterToken: String? = null,
   val baseUrl: String? = null,
   val cdnBaseUrl: String? = null,
@@ -105,7 +106,7 @@ data class CalmLensAssetProps(
 ) : ComposeProps
 
 data class CalmLensMediaPickerProps(
-  val siteId: String = "",
+  val projectId: String = "",
   val pickerToken: String? = null,
   /** Whether JavaScript supplies a fresh picker token, through onPickerTokenRequest. */
   val requestsPickerTokens: Boolean = false,
@@ -164,11 +165,12 @@ class CalmLensModule : Module() {
       val onCommentPosted by Event<Map<String, Any?>>()
       Content { props ->
         AutoSizingComposable(view.shadowNodeProxy, EnumSet.of(Direction.VERTICAL)) {
-          key(props.siteId, props.thread, props.baseUrl, props.cdnBaseUrl) {
+          key(props.projectId, props.thread, props.namespace, props.baseUrl, props.cdnBaseUrl) {
             Styled(props.theme) {
             CalmLensComments(
-              siteId = props.siteId,
+              projectId = props.projectId,
               thread = props.thread,
+              namespace = props.namespace,
               commenterToken = props.commenterToken,
               baseUrl = props.baseUrl,
               cdnBaseUrl = props.cdnBaseUrl ?: WebViewHumanCheck.DEFAULT_CDN_BASE_URL,
@@ -290,12 +292,12 @@ class CalmLensModule : Module() {
         }
         val sources = props.sources.mapNotNull { id -> CalmLensFileSource.entries.firstOrNull { it.name.lowercase() == id } }
         key(
-          props.siteId, props.pickerToken, props.requestsPickerTokens, props.multiple, props.maxSelected, props.accept, props.folder,
+          props.projectId, props.pickerToken, props.requestsPickerTokens, props.multiple, props.maxSelected, props.accept, props.folder,
           props.uploaderId, props.uploadToken, props.requestsUploadTokens, props.sources, props.picksFiles, props.baseUrl, props.cdnBaseUrl,
         ) {
           Styled(props.theme) {
             CalmLensMediaPicker(
-              siteId = props.siteId,
+              projectId = props.projectId,
               onSelect = { assets -> onChoose(mapOf("assets" to assets.map(::asset))) },
               pickerToken = props.pickerToken,
               pickerTokens = tokens,

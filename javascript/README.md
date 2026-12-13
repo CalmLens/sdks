@@ -77,6 +77,7 @@ A reviewer's applied decision takes precedence over the automated one: `classifi
 - Record [reviewer decisions](https://calmlens.com/docs/guides/human-review), [retry failed processing](https://calmlens.com/docs/guides/asset-lifecycle#recover-from-processing-failure), and [organise assets in folders](https://calmlens.com/docs/sdk/javascript/reference#folders).
 - [Verify and parse webhooks](https://calmlens.com/docs/sdk/javascript#webhooks), or poll the [events feed](https://calmlens.com/docs/sdk/javascript/reference#events-feed).
 - [Handle errors](https://calmlens.com/docs/sdk/javascript/reference#errors) by stable code, and set [timeouts and request budgets](https://calmlens.com/docs/sdk/javascript/reference#request-budgets).
+- Configure web origins and native apps with `client.projects.updatePlatformSettings`. Use `namespace` to separate [comment threads](https://calmlens.com/docs/guides/comments) that share a key.
 - [Manage configuration in code](https://calmlens.com/docs/guides/configuration-as-code): `uploaders.ensure`, `projectSettings.get`/`update` and `metadataFields.ensure`, each guarded by a revision, or declare the project in `calmlens.config.json` and run `calmlens plan` and `calmlens apply` in CI.
 - Forward events to a local handler with the bundled [`calmlens` CLI](https://calmlens.com/docs/guides/local-development): `npx calmlens listen --forward-to http://localhost:3000/api/webhooks/calmlens`.
 
