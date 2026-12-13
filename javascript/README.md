@@ -8,8 +8,6 @@ The official JavaScript and TypeScript SDK for [CalmLens](https://calmlens.com):
 npm install calmlens
 ```
 
-The same package is also published as `@calmlens/sdk`, at the same version. Import from the name you installed: `calmlens/server` with `calmlens`, or `@calmlens/sdk/server` with `@calmlens/sdk`.
-
 The package has two clients, each with its own import:
 
 | Import            | Client                 | Runs                                                               | Authenticates with                                          |
