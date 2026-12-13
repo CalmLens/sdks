@@ -1,3 +1,9 @@
+## 0.52.0
+
+### Minor Changes
+
+- 0a990fd: Add the `CalmLensComposer` widget (`calmlens/ui`, `calmlens/elements`, `calmlens/react`, `calmlens/vue`, `calmlens/svelte`), publish the JavaScript SDK to npm only as `calmlens`, and move integrations under `integrations/`.
+
 ## 0.51.0
 
 ### Minor Changes
