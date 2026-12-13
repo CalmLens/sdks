@@ -27,7 +27,7 @@ use Illuminate\Database\ConnectionInterface;
 class Forum implements Board, PartsStore
 {
     public const PLATFORM = 'flarum';
-    public const VERSION = '0.49.0';
+    public const VERSION = '0.50.0';
     public const FLAG = 'calmlens';
     public const TABLE = 'calmlens_posts';
     /** What moderators read on the flag of a post CalmLens held. */

@@ -1,3 +1,48 @@
+## 0.50.0
+
+### Minor Changes
+
+- afa2e68: Find a person's authors with the new `externalId` and `email` filters on `authors.list` and a site's author list, and turn a reader's reply emails on or off from your server with `authors.updateProfile` (`replyEmails`). The new `comment.published` and `comment.deleted` event types, and the `comment-count` and `reply-emails` facts, are in each SDK's event types. Mocks match.
+- dd8061a: Bundles: CalmLens can moderate several pieces of content together and give them one decision, such as a post's text, images and video. `assets.createBundle` creates a bundle, uploads each of its parts and completes it, then returns the completed bundle. You can also do each step yourself:
+  1. Create an open bundle: `assets.create` with `type: "bundle"`.
+  2. Upload each part with `parentId` set to the bundle's ID.
+  3. Call `assets.completeBundle`.
+
+  To let a browser or app upload a part, sign an upload token with the bundle as its `parentId`.
+
+  Assets have a `bundle` field: the bundle's `status` (`open`, `completed` or `expired`) and when it expires, or null for other assets. The asset type `bundle` and the `bundle-expired` failure reason are new, and so are the `bundle/*` error codes.
+
+  Mocks match. They create bundles and add parts as the API does. They refuse what the API refuses, including:
+  - a completed bundle (`bundle/closed`) or an empty one (`bundle/empty`)
+  - a part with its own `externalId`, `overwrite`, `folderId` or `visibility`
+  - a 21st part
+  - a bundle inside a bundle
+
+  A completed bundle stays `processing` until the mock decides it, as with other queued uploads.
+- afa2e68: Breaking: signing a commenter token refuses `expiresInSeconds` over 3600 instead of signing it for an hour, and refuses a `user.email` that isn't an email address, as the API would when the token is used.
+
+  A comment import line's `author.id` is optional: an author with only an `email` imports as the reader who signs in with that address by email code. Mocks accept it and refuse an author with neither.
+
+  Mocks answer a signed URL signed by a key without `assets:share` for a private asset with `signed-url/signer-cannot-share` (403), as the CDN now does. Java's `ErrorCodes` adds `TURNSTILE_FAILED`, `TURNSTILE_UNAVAILABLE` and `COMMENTER_ERASED`.
+- 171f822: Render web widgets on the server in React, Vue and Svelte. Pass an anonymous first page to comments or an authorised first page to the media picker as `initialPage`. Text, document and spreadsheet viewers render previews from supplied data. Plain HTML templates can use the preview helpers from `calmlens/elements`. React also provides `CalmLensCommentsPreview` for a read-only thread.
+- d6e979b: New event types for the hosted Discord bot: `connection.connected` when a server is connected, `connection.disconnected` when the bot stops moderating it (with a `reason`), and `connection.action-taken` for each message the bot removes, with their fact keys (`connection-id`, `platform`, `connection-name`, `actions`, `channel-id`, `message-url` and `timed-out-until`, alongside `reason`, `thread-id` and `author-id`). Go has `ConnectionFacts` and `ConnectionActionTakenFacts` to decode them.
+- c8a59f8: Choose the comment order and attach pictures or videos to native comments and replies. Native uploaders and comments read their site's theme. SwiftUI and Android show PDFs, text and spreadsheets inline. React Native adds live comments, a media picker, responsive images, video and asset viewers.
+- c459191: Move React Native widgets from `calmlens/react-native` to `@calmlens/react-native`. Add its Expo plugin and rebuild your app to use the SwiftUI and Compose views. For a custom upload screen, import `useCalmLensUpload` from `calmlens/react-upload`.
+- 309193f: Breaking: deleting an asset that is already in the trash now fails with `asset/not-found` instead of deleting it for good, and a batch `delete` that includes one is refused the same way. To delete an asset for good, from the trash or not, pass `permanent` to `assets.delete` (`Permanent` in Go's new `DeleteAssetOptions`) or use the batch operation `delete-permanently`; both need the `assets:trash` permission too. Go's `Assets.Delete` takes `DeleteAssetOptions` instead of `AssetIDOptions`.
+
+  The batch operation `auto-tag` turns on automatic tagging for existing assets and describes them in place, keeping their IDs and decisions. Asset lists filter on `autoTaggingStatus`, including `autoTaggingStatus==null`.
+
+  Mocks match: they delete for good only with `permanent` or `delete-permanently`, run `auto-tag` at once, filter on `autoTaggingStatus`, and refuse an asset update with a field the API doesn't take (`validation/invalid-request`), as the API now does.
+- 1654c6b: Move from sites to projects. Configure origins, native apps, comments and themes through the project's platform settings. Pass a project ID to comments and media picker widgets. Server clients use their configured project for commenter tokens, picker tokens and comment imports. Remove site IDs from uploaders, asset operations and custom domains. Use an optional thread namespace to separate discussions that share a key.
+- edd7cc9: Set `icons` on individual widgets to replace built-in icons with SVG paths on the web or React elements in React Native. Comments now use horizontal separators. The web composer has a labelled attachment button, compact previews and a gallery for posted media.
+
+### Patch Changes
+
+- f76dc0b: `calmlens --help` now starts its install advice with adding the CLI to your JavaScript project (`npm install --save-dev calmlens`, then `npx calmlens`), so it stays at your project's SDK version, before the machine-wide installs.
+- 16c892d: When `getToken` says your page's user has signed out, the comments widget now ends their comment session on the server as well as in the browser, so the next person on the browser can't comment as them. A saved session that ended elsewhere, such as through `endSessions` or account deletion, no longer stops the thread loading: the widget signs the reader out, or in again from your page's token. When your page signs in a different user, the widget reloads the thread, so the previous reader's Edit and Delete controls go. The WordPress plugin gives the widget `getToken` in place of a `token` attribute, so logging out of WordPress signs the reader out of the comments and ends their session.
+
+  The widget and the React Native comments view sign in silently when they open (`silent: true` on the sign-in request): a reader whose profile was deleted stays signed out until they press Sign in, rather than getting a new profile from your page's token. `CommentsApi.signInWithToken` takes `{ silent }`.
+
 ## 0.49.0
 
 ### Minor Changes
