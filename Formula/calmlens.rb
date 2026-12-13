@@ -1,26 +1,26 @@
 class Calmlens < Formula
   desc "CalmLens CLI for local webhook development"
   homepage "https://calmlens.com"
-  version "0.49.0"
+  version "0.50.0"
 
   on_macos do
     on_arm do
-      url "https://github.com/CalmLens/sdks/releases/download/cli-v0.49.0/calmlens-0.49.0-darwin-arm64.tar.gz"
-      sha256 "11655c7d096bbce1eee25c6a7a6b1f312ef8a99477906550b15a0c3292f7f88a"
+      url "https://github.com/CalmLens/sdks/releases/download/cli-v0.50.0/calmlens-0.50.0-darwin-arm64.tar.gz"
+      sha256 "d3806bff2cef181f471906c1eb7d92ebbb1c487ec938dd5a4452f019e772bf84"
     end
     on_intel do
-      url "https://github.com/CalmLens/sdks/releases/download/cli-v0.49.0/calmlens-0.49.0-darwin-x64.tar.gz"
-      sha256 "6ba7be10795d571a36775e942a6ea014c01ee34e8c00cd12d48ac245d5c011d6"
+      url "https://github.com/CalmLens/sdks/releases/download/cli-v0.50.0/calmlens-0.50.0-darwin-x64.tar.gz"
+      sha256 "c916f1b6f1547427d54727770a5a2f186697edb8a06c549f664243b420b3ad7e"
     end
   end
   on_linux do
     on_arm do
-      url "https://github.com/CalmLens/sdks/releases/download/cli-v0.49.0/calmlens-0.49.0-linux-arm64.tar.gz"
-      sha256 "a0030b0eb8b97c80ee148c5ebc86e604d9c18882e852e93991521894b6d3f6da"
+      url "https://github.com/CalmLens/sdks/releases/download/cli-v0.50.0/calmlens-0.50.0-linux-arm64.tar.gz"
+      sha256 "8547c21590383865cf84d3c0e0c5bfafaabf752269cd11d3c3aaaca638a28902"
     end
     on_intel do
-      url "https://github.com/CalmLens/sdks/releases/download/cli-v0.49.0/calmlens-0.49.0-linux-x64.tar.gz"
-      sha256 "f9b478c53610861b5f66775c3a449809bf85741462733d9ebed77579155fd752"
+      url "https://github.com/CalmLens/sdks/releases/download/cli-v0.50.0/calmlens-0.50.0-linux-x64.tar.gz"
+      sha256 "47cd8e11cdf436bd2fd713d2efba15bec705e218fb3b37fd4113af52ab99ec51"
     end
   end
 
