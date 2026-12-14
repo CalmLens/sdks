@@ -850,7 +850,8 @@ fn is_valid_iso_date(value: &str) -> bool {
         1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
         4 | 6 | 9 | 11 => 30,
         2 => {
-            if (year % 4 == 0 && year % 100 != 0) || year % 400 == 0 {
+            let divisible_by = |divisor: u32| matches!(year % divisor, 0);
+            if (divisible_by(4) && !divisible_by(100)) || divisible_by(400) {
                 29
             } else {
                 28
