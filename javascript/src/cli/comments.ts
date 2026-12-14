@@ -181,12 +181,13 @@ const line = (fields: {
 
 /**
  * An author ID for a guest without a user ID: none when their email address is known, so their
- * comments belong to whoever signs in with a code sent to it; else one per name.
+ * comments belong to whoever signs in with a code sent to it; else one per comment.
  */
-const guestAuthorId = (name: string, address: string | undefined) => {
-  if (email(address)) return null;
-  return name.trim() ? `name:${name.trim()}` : "anonymous";
-};
+const guestAuthorId = (
+  source: "disqus" | "openweb",
+  commentId: string,
+  address: string | undefined,
+) => (email(address) ? null : `${source}-guest-${commentId}`);
 
 /**
  * Orders lines parents before replies (each thread's comments oldest first) and makes replies to
@@ -378,7 +379,7 @@ const readOpenWeb = (text: string): ExportLines => {
         threadKey,
         url: cell("url"),
         title: cell("title"),
-        authorId: cell("authorId") || guestAuthorId(name, cell("email")),
+        authorId: cell("authorId") || guestAuthorId("openweb", id, cell("email")),
         authorName: name,
         authorEmail: cell("email"),
         body: openWebBody(cell("body")),
@@ -501,7 +502,7 @@ const readDisqus = (xml: string): ExportLines => {
         authorId:
           username && !anonymous
             ? `disqus:${username}`
-            : guestAuthorId(name, childText(author, "email")),
+            : guestAuthorId("disqus", id, childText(author, "email")),
         authorName: name || username,
         authorEmail: childText(author, "email"),
         body: htmlToText(child(post, "message")?.text ?? ""),

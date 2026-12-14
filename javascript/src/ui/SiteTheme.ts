@@ -132,8 +132,22 @@ const isRelevantMutation = (record: MutationRecord) => {
   return true;
 };
 
+const BACKGROUND_TRANSITION_PROPERTIES = new Set([
+  "",
+  "background-color",
+  "background",
+  "all",
+  "color-scheme",
+]);
+
+const isBackgroundTransition = (event: Event) => {
+  const propertyName = (event as { propertyName?: unknown }).propertyName;
+  return typeof propertyName !== "string" || BACKGROUND_TRANSITION_PROPERTIES.has(propertyName);
+};
+
 const autoSubscribers = new Set<() => void>();
 let pageObserver: MutationObserver | undefined;
+let stopPageTransitions: (() => void) | undefined;
 let scheduledFollow = false;
 
 const notifyAutoSubscribers = () => {
@@ -147,12 +161,44 @@ const notifyAutoSubscribers = () => {
 
 const subscribePageAttributes = (callback: () => void): (() => void) => {
   autoSubscribers.add(callback);
-  if (!pageObserver && typeof MutationObserver !== "undefined" && typeof document !== "undefined") {
-    pageObserver = new MutationObserver((records) => {
-      if (records.some(isRelevantMutation)) notifyAutoSubscribers();
-    });
-    for (const node of [document.documentElement, document.body]) {
-      if (node) pageObserver.observe(node, { attributes: true });
+  if (typeof document !== "undefined") {
+    if (!pageObserver && typeof MutationObserver !== "undefined") {
+      pageObserver = new MutationObserver((records) => {
+        if (records.some(isRelevantMutation)) notifyAutoSubscribers();
+      });
+      for (const node of [document.documentElement, document.body]) {
+        if (node) pageObserver.observe(node, { attributes: true });
+      }
+    }
+    if (!stopPageTransitions) {
+      let transitionFrame: number | undefined;
+      const onTransition = (event: Event) => {
+        if (!isBackgroundTransition(event)) return;
+        notifyAutoSubscribers();
+        if (transitionFrame !== undefined) globalThis.cancelAnimationFrame?.(transitionFrame);
+        transitionFrame = globalThis.requestAnimationFrame?.(() => {
+          transitionFrame = undefined;
+          notifyAutoSubscribers();
+        });
+      };
+      const targets: EventTarget[] = [document];
+      for (const node of [document.documentElement, document.body]) {
+        if (node) targets.push(node);
+      }
+      for (const target of targets) {
+        target.addEventListener("transitionend", onTransition);
+        target.addEventListener("transitioncancel", onTransition);
+      }
+      stopPageTransitions = () => {
+        if (transitionFrame !== undefined) {
+          globalThis.cancelAnimationFrame?.(transitionFrame);
+          transitionFrame = undefined;
+        }
+        for (const target of targets) {
+          target.removeEventListener("transitionend", onTransition);
+          target.removeEventListener("transitioncancel", onTransition);
+        }
+      };
     }
   }
   return () => {
@@ -160,6 +206,8 @@ const subscribePageAttributes = (callback: () => void): (() => void) => {
     if (autoSubscribers.size === 0) {
       pageObserver?.disconnect();
       pageObserver = undefined;
+      stopPageTransitions?.();
+      stopPageTransitions = undefined;
     }
   };
 };
@@ -201,12 +249,27 @@ export const applySiteTheme = (
   const query = globalThis.matchMedia?.(DARK_QUERY);
   query?.addEventListener("change", follow);
   const unsubscribePage = subscribePageAttributes(follow);
+  let elementFrame: number | undefined;
+  const onElementTransition = (event: Event) => {
+    if (!isBackgroundTransition(event)) return;
+    follow();
+    if (elementFrame !== undefined) globalThis.cancelAnimationFrame?.(elementFrame);
+    elementFrame = globalThis.requestAnimationFrame?.(() => {
+      elementFrame = undefined;
+      follow();
+    });
+  };
+  element.addEventListener("transitionend", onElementTransition);
+  element.addEventListener("transitioncancel", onElementTransition);
   // The page's own styles can arrive after the widget, and the element moves into the page
   // after it's themed: look again once things settle.
   const settle = globalThis.requestAnimationFrame?.(follow);
   stopFollowing.set(element, () => {
     query?.removeEventListener("change", follow);
+    element.removeEventListener("transitionend", onElementTransition);
+    element.removeEventListener("transitioncancel", onElementTransition);
     unsubscribePage();
     if (settle !== undefined) globalThis.cancelAnimationFrame?.(settle);
+    if (elementFrame !== undefined) globalThis.cancelAnimationFrame?.(elementFrame);
   });
 };

@@ -17,6 +17,10 @@ namespace CalmLens\WordPress\Tests {
         public static bool $passwordEntered = false;
         /** The signed-in user's ID, or 0 for a visitor. */
         public static int $userId = 0;
+        /** Base avatar URL returned by get_avatar_url, or null when none. */
+        public static ?string $avatarUrl = null;
+        /** @var ?array<string, mixed> */
+        public static ?array $avatarArgs = null;
 
         public static function reset(): void
         {
@@ -25,6 +29,8 @@ namespace CalmLens\WordPress\Tests {
             self::$comments = [];
             self::$passwordEntered = false;
             self::$userId = 0;
+            self::$avatarUrl = null;
+            self::$avatarArgs = null;
         }
 
         public static function post(int $id, string $status = 'publish', string $password = '', string $commentStatus = 'open'): \WP_Post
@@ -157,9 +163,15 @@ namespace {
         return $user;
     }
 
-    function get_avatar_url(int $userId): string|false
+    /** @param ?array<string, mixed> $args */
+    function get_avatar_url(int $userId, ?array $args = null): string|false
     {
-        return false;
+        FakeWordPress::$avatarArgs = $args;
+        if (FakeWordPress::$avatarUrl === null) {
+            return false;
+        }
+        $default = is_string($args['default'] ?? null) ? $args['default'] : 'mm';
+        return FakeWordPress::$avatarUrl . '?d=' . rawurlencode($default);
     }
 
     function get_the_title(WP_Post $post): string

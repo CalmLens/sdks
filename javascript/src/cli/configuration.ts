@@ -103,6 +103,17 @@ export const parseConfiguration = (
       throw new ConfigurationError(
         `${source}: policy "${name}" needs "presetId", "settings" or both.`,
       );
+  for (const [name, field] of Object.entries(config.metadataFields ?? {})) {
+    const missing = (["title", "type", "icon", "color"] as const).filter((key) => {
+      const value = (field as Record<string, unknown>)[key];
+      return typeof value !== "string" || !value.trim();
+    });
+    if (missing.length) {
+      throw new ConfigurationError(
+        `${source}: metadata field "${name}" is missing required ${missing.length === 1 ? "property" : "properties"}: ${missing.map((key) => `"${key}"`).join(", ")}.`,
+      );
+    }
+  }
   return config;
 };
 

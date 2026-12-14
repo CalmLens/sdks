@@ -342,17 +342,19 @@ func signAssetURL(apiKey, cdnBaseURL, clientProjectID string, options SignAssetU
 		return nil, err
 	}
 	pathWithoutQuery, _, _ := strings.Cut(resourcePath, "?")
+	resPath, _ := cdnResourcePath(resource)
 	selector := ""
-	if parts := strings.SplitN(pathWithoutQuery, "/", 3); len(parts) == 3 {
-		selector = parts[2]
+	if after, ok := strings.CutPrefix(pathWithoutQuery, "/"+resPath); ok {
+		selector = strings.TrimPrefix(after, "/")
 	}
+	hasTransform := options.Transform != "" || options.TransformOptions != nil
 	scope := assetgrant.ScopeAll
 	switch {
 	case options.Lens != "":
 		scope = assetgrant.LensScope(options.Lens)
 	case resource == ResourceOriginal:
 		scope = assetgrant.ScopeOriginal
-	case selector != "" && assetgrant.SignedTransformSelector(selector) != "":
+	case hasTransform && selector != "" && assetgrant.SignedTransformSelector(selector) != "":
 		scope = assetgrant.TransformScope(assetgrant.TransformHash(string(resource), selector))
 	}
 	projectID := options.ProjectID

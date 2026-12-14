@@ -101,4 +101,80 @@ describe("an auto site theme", () => {
     expect(element.style.getPropertyValue("--calmlens-site-surface")).toBe("#12263d");
     expect(element.style.getPropertyValue("--calmlens-site-primary")).toBe("#38bdf8");
   });
+
+  it("updates after background-color transitions finish or cancel, and cleans up on unsubscribe", async () => {
+    prefers("light");
+    document.body.style.backgroundColor = "#fafafa";
+    const element = placed();
+    applySiteTheme(element, theme({}));
+    expect(element.dataset.clScheme).toBe("light");
+
+    // Unrelated transitions don't trigger a re-evaluation, while background-color / all do.
+    document.body.style.backgroundColor = "#111111";
+    const opacityEnd = new Event("transitionend", { bubbles: true });
+    Object.defineProperty(opacityEnd, "propertyName", { value: "opacity" });
+    document.body.dispatchEvent(opacityEnd);
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    // Wait: MutationObserver on style attribute may have fired in microtask; test via CSS class/computed style override:
+    const originalGetComputedStyle = globalThis.getComputedStyle;
+    let bodyBackground = "#fafafa";
+    globalThis.getComputedStyle = ((node: Element) => {
+      const base = originalGetComputedStyle(node);
+      if (node === document.body) {
+        return new Proxy(base, {
+          get(target, prop) {
+            if (prop === "backgroundColor") return bodyBackground;
+            const value = Reflect.get(target, prop);
+            return typeof value === "function" ? value.bind(target) : value;
+          },
+        });
+      }
+      return base;
+    }) as typeof getComputedStyle;
+
+    try {
+      const elem = placed();
+      applySiteTheme(elem, theme({}));
+      expect(elem.dataset.clScheme).toBe("light");
+
+      // At t=0 when class toggles, computed backgroundColor is still pre-transition light.
+      document.documentElement.classList.add("dark");
+      await Promise.resolve();
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      expect(elem.dataset.clScheme).toBe("light");
+
+      // Opacity transition doesn't update scheme; background-color transitionend catches up.
+      bodyBackground = "#111111";
+      const ignored = new Event("transitionend", { bubbles: true });
+      Object.defineProperty(ignored, "propertyName", { value: "opacity" });
+      document.body.dispatchEvent(ignored);
+      await Promise.resolve();
+      expect(elem.dataset.clScheme).toBe("light");
+
+      const bgEnd = new Event("transitionend", { bubbles: true });
+      Object.defineProperty(bgEnd, "propertyName", { value: "background-color" });
+      document.body.dispatchEvent(bgEnd);
+      await waitFor(() => expect(elem.dataset.clScheme).toBe("dark"));
+
+      // transitioncancel with propertyName "all" also catches up.
+      bodyBackground = "#fafafa";
+      const allCancel = new Event("transitioncancel", { bubbles: true });
+      Object.defineProperty(allCancel, "propertyName", { value: "all" });
+      document.documentElement.dispatchEvent(allCancel);
+      await waitFor(() => expect(elem.dataset.clScheme).toBe("light"));
+
+      // Unsubscribing cleans up transition listeners.
+      applySiteTheme(elem, undefined);
+      applySiteTheme(element, undefined);
+      bodyBackground = "#111111";
+      const afterUnsub = new Event("transitionend", { bubbles: true });
+      Object.defineProperty(afterUnsub, "propertyName", { value: "background-color" });
+      document.body.dispatchEvent(afterUnsub);
+      await new Promise((resolve) => setTimeout(resolve, 25));
+      expect(elem.dataset.clScheme).toBeUndefined();
+    } finally {
+      globalThis.getComputedStyle = originalGetComputedStyle;
+      document.documentElement.classList.remove("dark");
+    }
+  });
 });

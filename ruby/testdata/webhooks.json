@@ -2405,10 +2405,10 @@
     },
     {
       "name": "every event type: author.status-changed",
-      "body": "{\"id\":\"evt_authorstatuschangedx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"author.status-changed\",\"severity\":\"high\",\"title\":\"Author user-123 is watched\",\"description\":\"Their new uploads are decided as usual, then held for human review.\",\"resource\":null,\"facts\":[{\"key\":\"author-id\",\"value\":\"user-123\"},{\"key\":\"status\",\"value\":\"watched\"},{\"key\":\"previous-status\",\"value\":\"active\"},{\"key\":\"status-until\",\"value\":1767225600000},{\"key\":\"reason\",\"value\":\"3 strikes in 30 days\"},{\"key\":\"strikes\",\"value\":3},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
+      "body": "{\"id\":\"evt_authorstatuschangedx\",\"projectId\":\"project-1\",\"actor\":{\"type\":\"automated\",\"id\":null},\"type\":\"author.status-changed\",\"severity\":\"high\",\"title\":\"Author user-123 is watched\",\"description\":\"Their new uploads are decided as usual, then held for human review.\",\"resource\":null,\"facts\":[{\"key\":\"author-id\",\"value\":\"user-123\"},{\"key\":\"status\",\"value\":\"watched\"},{\"key\":\"previous-status\",\"value\":\"active\"},{\"key\":\"status-until\",\"value\":1767225600000},{\"key\":\"reason\",\"value\":\"3 strikes in 30 days\"},{\"key\":\"strikes\",\"value\":3},{\"key\":\"revision\",\"value\":2},{\"key\":\"test\",\"value\":true}],\"createdAt\":1700000000000}",
       "secret": "key",
       "timestamp": "1700000000",
-      "signature": "v1=9611dfb08929ad7fc690a8d80f2f6a78bf786213e5dec11d9b4e0abdbed49f6b",
+      "signature": "v1=97c62820bba92b707db75e8e9c9a5c019455708a98399ae22304f85c5c42c01d",
       "now": 1700000000,
       "expected": {
         "id": "evt_authorstatuschangedx",
@@ -2446,6 +2446,10 @@
           {
             "key": "strikes",
             "value": 3
+          },
+          {
+            "key": "revision",
+            "value": 2
           },
           {
             "key": "test",

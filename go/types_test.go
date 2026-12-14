@@ -501,3 +501,20 @@ func TestEventFactsDecodeConnectionEvents(t *testing.T) {
 		t.Fatalf("disconnected %+v %v", disconnected, err)
 	}
 }
+
+func TestDiscussionSignInUpdatePartialMarshal(t *testing.T) {
+	onlyEmail, err := json.Marshal(DiscussionSettingsUpdate{SignIn: &DiscussionSignInUpdate{Email: Ptr(false)}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(onlyEmail) != `{"signIn":{"email":false}}` {
+		t.Fatalf("onlyEmail = %s", onlyEmail)
+	}
+	onlySSO, err := json.Marshal(DiscussionSettingsUpdate{SignIn: &DiscussionSignInUpdate{SSO: Ptr(false)}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(onlySSO) != `{"signIn":{"sso":false}}` {
+		t.Fatalf("onlySSO = %s", onlySSO)
+	}
+}

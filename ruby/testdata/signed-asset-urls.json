@@ -129,13 +129,13 @@
         "expiresIn": 3600
       },
       "expected": {
-        "url": "https://cdn.calmlens.com/v1/assets/proj_8fK2mQx7Lp4NvB3tRz9Y/sig_azEubTRzSEZaYnNPLTZ1LnM0NHo2OC50OktsNno2TExoa3BQMExTbzYuYXNzZXRfZTVHbTJSazhYcVQzd0xwOVZiTjRSYWYt0jAUOFIfHPjXfXeH/hls/index.m3u8",
+        "url": "https://cdn.calmlens.com/v1/assets/proj_8fK2mQx7Lp4NvB3tRz9Y/sig_azEubTRzSEZaYnNPLTZ1LnM0NHo2OC4uYXNzZXRfZTVHbTJSazhYcVQzd0xwOVZiTjTsNDqMdAUeWJ6EjhB8sO8k/hls/index.m3u8",
         "expiresAt": 1700003600000,
-        "token": "sig_azEubTRzSEZaYnNPLTZ1LnM0NHo2OC50OktsNno2TExoa3BQMExTbzYuYXNzZXRfZTVHbTJSazhYcVQzd0xwOVZiTjRSYWYt0jAUOFIfHPjXfXeH",
+        "token": "sig_azEubTRzSEZaYnNPLTZ1LnM0NHo2OC4uYXNzZXRfZTVHbTJSazhYcVQzd0xwOVZiTjTsNDqMdAUeWJ6EjhB8sO8k",
         "signingSecret": "0f0cf99015b87fb626aac8b5174a54ffa8b571f61419a1e692d59022105218d1",
         "keyId": "m4sHFZbsO-6u",
-        "payload": "k1.m4sHFZbsO-6u.s44z68.t:Kl6z6LLhkpP0LSo6.asset_e5Gm2Rk8XqT3wLp9VbN4",
-        "mac": "5261662dd2301438521f1cf8d77d7787"
+        "payload": "k1.m4sHFZbsO-6u.s44z68..asset_e5Gm2Rk8XqT3wLp9VbN4",
+        "mac": "ec343a8c74051e589e848e107cb0ef24"
       }
     },
     {

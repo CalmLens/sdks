@@ -923,11 +923,14 @@ final class ContractTest extends TestCase
         $urlOptions = array_diff_key($entry['options'], ['expiresIn' => true]);
         $assetUrl = explode('?', $client->cdn->getAssetUrl($urlOptions), 2)[0];
         $afterAssets = explode('/assets/', $assetUrl, 2)[1];
-        $selector = implode('/', array_slice(explode('/', $afterAssets), 3));
+        $hasTransform = array_key_exists('transform', $entry['options'])
+            && \CalmLens\Internal\Transforms::path($entry['options']['transform']) !== '';
+        $selector = $hasTransform ? implode('/', array_slice(explode('/', $afterAssets), 3)) : '';
         $scope = \CalmLens\Internal\AssetGrantSigner::scope(
             $entry['options']['resource'] ?? 'rendered',
             $entry['options']['lens'] ?? null,
             $selector,
+            $hasTransform,
         );
         self::assertSame(explode('.', $expected['payload'])[3], $scope);
     }

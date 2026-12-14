@@ -5,6 +5,7 @@ import { renderErrorCodes } from "../scripts/generate-error-codes";
 import {
   CalmLensApiError,
   CalmLensError,
+  CalmLensInvalidArgumentError,
   CalmLensNotFoundError,
   CalmLensServerClient,
   CalmLensServerError,
@@ -619,7 +620,20 @@ describe("assets.waitForDecision", () => {
       .catch((caught: CalmLensError) => caught);
     await Bun.sleep(50);
     controller.abort();
-    expect(await waiting).toMatchObject({ code: "sdk/cancelled" });
+    await expect(waiting).resolves.toMatchObject({ code: "sdk/cancelled" });
     expect(requests).toHaveLength(1);
+  });
+
+  test("rejects missing upload payload data with CalmLensInvalidArgumentError (sdk/invalid-argument)", async () => {
+    const { fetchImpl } = recordingFetch(() => Response.json({}));
+    const client = new CalmLensServerClient({ apiKey, projectId, fetch: fetchImpl });
+    const error = await client.assets
+      .create({
+        name: "empty.png",
+        content: { type: "image/png" } as never,
+      })
+      .catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(CalmLensInvalidArgumentError);
+    expect(error).toMatchObject({ code: "sdk/invalid-argument" });
   });
 });

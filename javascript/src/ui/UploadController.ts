@@ -6,6 +6,7 @@ import type {
   UploadedAsset,
 } from "../client/CalmLensTypes";
 import { browserHumanCheck, canShowHumanCheck } from "./BrowserHumanCheck";
+import { type CalmLensMessages, resolveMessages } from "./Messages";
 import { createProgressFetch } from "./ProgressFetch";
 import { tokenRequestHeaders } from "./TokenRequest";
 import { uploaderColorScheme } from "./UploaderTheme";
@@ -168,6 +169,8 @@ export interface UploadControllerOptions<F extends UploadFile = UploadFile> {
    * window, in the page's colour scheme.
    */
   element?: () => HTMLElement | null | undefined;
+  /** Replaces some or all of the text the uploader shows (such as `humanCheckPrompt`). */
+  messages?: Partial<CalmLensMessages>;
   /**
    * Creates the client for each upload. Defaults to `CalmLensAppClient`; tests can return a
    * `MockCalmLensAppClient` from `calmlens/testing` instead.
@@ -422,12 +425,15 @@ export class UploadController<F extends UploadFile = UploadFile> {
 
   /** The human check `humanCheck` sets, or CalmLens's own where a browser can show it. */
   #humanCheckRunner(): CalmLensAppClientOptions["humanCheck"] {
-    const { humanCheck, cdnBaseUrl, element } = this.#options;
+    const { humanCheck, cdnBaseUrl, element, messages: overrides } = this.#options;
+    const messages = resolveMessages(overrides);
     return (
       humanCheck ??
       (canShowHumanCheck()
         ? browserHumanCheck({
             cdnBaseUrl,
+            title: messages.humanCheck,
+            prompt: messages.humanCheckPrompt,
             theme: element && uploaderColorScheme(element),
             anchor: element,
           })

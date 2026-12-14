@@ -12619,6 +12619,26 @@
                             "properties": {
                               "key": {
                                 "type": "string",
+                                "const": "revision"
+                              },
+                              "value": {
+                                "type": "integer"
+                              },
+                              "url": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "value"
+                            ],
+                            "additionalProperties": false
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string",
                                 "const": "test"
                               },
                               "value": {
@@ -17471,7 +17491,9 @@
                                   "type": "string",
                                   "enum": [
                                     "message-deleted",
-                                    "member-timed-out"
+                                    "member-timed-out",
+                                    "content-held",
+                                    "content-released"
                                   ]
                                 }
                               },
@@ -18343,10 +18365,6 @@
                       "type": "boolean"
                     }
                   },
-                  "required": [
-                    "sso",
-                    "email"
-                  ],
                   "additionalProperties": false
                 },
                 "premoderation": {
@@ -24996,7 +25014,8 @@
           "enum": [
             "asset",
             "member",
-            "api-key"
+            "api-key",
+            "author"
           ]
         },
         "id": {
@@ -25219,7 +25238,11 @@
             "twitch",
             "youtube-live",
             "kick",
-            "telegram"
+            "telegram",
+            "sanity",
+            "contentful",
+            "ghost",
+            "sendbird"
           ]
         },
         "url": {

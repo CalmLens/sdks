@@ -353,11 +353,11 @@ fn check_discussion_settings(
         let sign_in = check_object(Some(sign_in), &sign_in_path)?;
         reject_unknown_keys(sign_in, &sign_in_path, &["sso", "email"])?;
         for key in ["sso", "email"] {
-            if !sign_in.get(key).is_some_and(Value::is_boolean) {
+            if let Some(flag) = sign_in.get(key).filter(|flag| !flag.is_boolean()) {
                 return Err(validation(
                     IssueCode::InvalidType,
                     &format!("{sign_in_path}.{key}"),
-                    sign_in.get(key),
+                    Some(flag),
                 ));
             }
         }

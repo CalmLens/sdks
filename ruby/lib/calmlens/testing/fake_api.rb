@@ -362,6 +362,10 @@ module CalmLens
       # API key unless the event names another. With an `assetId` it is about that asset; without,
       # about no resource.
       def add_event(event)
+        record_event(event, nil)
+      end
+
+      def record_event(event, resource)
         time = @now.call
         asset_id = event['assetId']
         record = { 'id' => @create_id.call('evt'), 'projectId' => @project_id, 'actor' => deep_copy(API_KEY_ACTOR),
@@ -370,12 +374,12 @@ module CalmLens
         record['title'] ||= record['type']
         # Like the API: each event about an asset takes the asset's next number; others have none.
         stored = asset_id && @state.assets[asset_id]
-        record['resource'] = asset_id && {
-          'kind' => 'asset',
-          'id' => asset_id,
-          'externalId' => stored ? stored['externalId'] : nil,
-          'sequence' => (@asset_event_sequences[asset_id] += 1)
-        }
+        record['resource'] = if asset_id
+                               { 'kind' => 'asset', 'id' => asset_id, 'externalId' => stored ? stored['externalId'] : nil,
+                                 'sequence' => (@asset_event_sequences[asset_id] += 1) }
+                             else
+                               resource
+                             end
         stored['sequence'] = record['resource']['sequence'] if stored
         @state.events << record
         record
@@ -3239,9 +3243,15 @@ module CalmLens
       def update_author(author_id, json)
         json = {} unless json.is_a?(Hash)
         check_author_update(json)
-        stored = find_author(author_id)
-        fail!(ErrorCodes::AUTHOR_CHANGED) if json.key?('revision') && json['revision'] != stored['revision']
         now = @now.call
+        stored = @state.authors[author_id]
+        unless stored
+          fail!(ErrorCodes::AUTHOR_NOT_FOUND) if author_id.match?(/\Aathr_[A-Za-z0-9]+\z/)
+
+          record_author(author_id, now)
+          stored = @state.authors[author_id]
+        end
+        fail!(ErrorCodes::AUTHOR_CHANGED) if json.key?('revision') && json['revision'] != stored['revision']
         status = json['status']
         until_time = json['statusUntil']&.to_i
         fail!(ErrorCodes::AUTHOR_STATUS_UNTIL_INVALID) unless status_until_valid?(status, until_time, now)
@@ -3256,13 +3266,15 @@ module CalmLens
       end
 
       def author_status_changed(stored, previous)
-        add_event('type' => 'author.status-changed', 'severity' => 'high',
-                  'facts' => [{ 'key' => 'author-id', 'value' => stored['authorId'] },
-                              { 'key' => 'status', 'value' => stored['status'] },
-                              { 'key' => 'previous-status', 'value' => previous },
-                              { 'key' => 'status-until', 'value' => stored['statusUntil'] },
-                              { 'key' => 'reason', 'value' => stored['statusReason'] },
-                              { 'key' => 'strikes', 'value' => stored['strikes'] }])
+        record_event({ 'type' => 'author.status-changed', 'severity' => 'high',
+                       'facts' => [{ 'key' => 'author-id', 'value' => stored['authorId'] },
+                                   { 'key' => 'status', 'value' => stored['status'] },
+                                   { 'key' => 'previous-status', 'value' => previous },
+                                   { 'key' => 'status-until', 'value' => stored['statusUntil'] },
+                                   { 'key' => 'reason', 'value' => stored['statusReason'] },
+                                   { 'key' => 'strikes', 'value' => stored['strikes'] },
+                                   { 'key' => 'revision', 'value' => stored['revision'] }] },
+                     { 'kind' => 'author', 'id' => stored['authorId'], 'sequence' => stored['revision'] })
       end
 
       # Platform settings and discussions, like DiscussionModel.ts. Threads, posts and authors live

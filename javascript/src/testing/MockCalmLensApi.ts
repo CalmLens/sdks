@@ -4,6 +4,7 @@ import {
   API_ERROR_DEFINITIONS,
   type ApiErrorCode,
 } from "../client/CalmLensErrorCodes";
+import { MOCK_DIRECT_ERROR } from "../client/CalmLensTransport";
 import type {
   Asset,
   AssetReviewRequest,
@@ -2002,6 +2003,7 @@ export class MockCalmLensApi {
   private pushEvent(
     { assetId, ...input }: MockEventInput,
     externalId: string | null = null,
+    resource?: TypedEvent["resource"],
   ): TypedEvent {
     const now = this.now();
     // Like the API: each event about an asset takes the asset's next number; others have none.
@@ -2019,7 +2021,10 @@ export class MockCalmLensApi {
       createdAt: now,
       ...input,
       resource:
-        assetId && sequence !== null ? { kind: "asset", id: assetId, externalId, sequence } : null,
+        resource ??
+        (assetId && sequence !== null
+          ? { kind: "asset", id: assetId, externalId, sequence }
+          : null),
     } as TypedEvent;
     this.eventFeed.push(event);
     return event;
@@ -2420,7 +2425,13 @@ export class MockCalmLensApi {
     session: MockAppSession | undefined,
   ): Promise<Response> {
     if (init?.signal?.aborted) throw init.signal.reason;
-    if (this.completesProcessing) await this.completeQueued();
+    if (this.completesProcessing) {
+      try {
+        await this.completeQueued();
+      } catch (error) {
+        throw { [MOCK_DIRECT_ERROR]: error };
+      }
+    }
     const started = this.elapsedMs();
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
     const cdn = url.startsWith(`${endpoints.cdnBaseUrl}/`);
@@ -2475,9 +2486,14 @@ export class MockCalmLensApi {
       }
       throw this.toFailureError(failure as Exclude<MockRequestFailure, ApiErrorCode>);
     }
-    const response = cdn
-      ? await this.serveCdn(request)
-      : await this.answer(request, operations[0], session);
+    let response: Response;
+    try {
+      response = cdn
+        ? await this.serveCdn(request)
+        : await this.answer(request, operations[0], session);
+    } catch (error) {
+      throw { [MOCK_DIRECT_ERROR]: error };
+    }
     return this.answered(call, response, cdn ? undefined : started);
   }
 
@@ -3355,6 +3371,9 @@ export class MockCalmLensApi {
       throw invalidField("validation/too-big", "reason", reason);
     if (revision !== undefined && !Number.isInteger(revision))
       throw invalidField("validation/invalid-type", "revision", revision);
+    if (!this.authors.has(authorId) && !authorId.startsWith("athr_")) {
+      this.touchAuthor(authorId, this.now());
+    }
     const author = this.findAuthor(authorId);
     if (revision !== undefined && revision !== author.revision)
       throw fail(API_ERROR_CODES.AUTHOR_CHANGED);
@@ -3378,18 +3397,23 @@ export class MockCalmLensApi {
       revision: author.revision + 1,
     });
     if (changed) {
-      this.pushEvent({
-        type: "author.status-changed",
-        severity: "high",
-        facts: [
-          { key: "author-id", value: author.authorId },
-          { key: "status", value: author.status },
-          { key: "previous-status", value: previous },
-          { key: "status-until", value: until },
-          { key: "reason", value: author.statusReason },
-          { key: "strikes", value: author.strikes },
-        ],
-      } as MockEventInput);
+      this.pushEvent(
+        {
+          type: "author.status-changed",
+          severity: "high",
+          facts: [
+            { key: "author-id", value: author.authorId },
+            { key: "status", value: author.status },
+            { key: "previous-status", value: previous },
+            { key: "status-until", value: until },
+            { key: "reason", value: author.statusReason },
+            { key: "strikes", value: author.strikes },
+            { key: "revision", value: author.revision },
+          ],
+        } as MockEventInput,
+        null,
+        { kind: "author", id: author.authorId, sequence: author.revision },
+      );
     }
     return this.toAuthor(author, true);
   }
@@ -3406,6 +3430,9 @@ export class MockCalmLensApi {
     if (unknown !== undefined) throw invalidField("validation/unknown-field", "", body, unknown);
     if (typeof body.replyEmails !== "boolean")
       throw invalidField("validation/invalid-type", "replyEmails", body.replyEmails);
+    if (!this.authors.has(authorId) && !authorId.startsWith("athr_")) {
+      this.touchAuthor(authorId, this.now());
+    }
     const author = this.findAuthor(authorId);
     if (author.name === null) throw fail(API_ERROR_CODES.AUTHOR_NOT_FOUND);
     author.replyEmails = body.replyEmails;

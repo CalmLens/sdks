@@ -65,10 +65,10 @@ module CalmLens
       # `preview` images, `o` for every resource including the original, `t:<hash>` when bound to
       # a resource and normalized transform selector, else nothing for every resource but the
       # original.
-      def scope(resource, lens, selector = '')
+      def scope(resource, lens, selector = '', has_transform: true)
         return "@#{lens}" if lens
         return 'o' if resource == 'original'
-        return "t:#{transform_hash(resource, selector)}" if !selector.empty? && !signed_transform_selector(selector).empty?
+        return "t:#{transform_hash(resource, selector)}" if has_transform && !selector.empty? && !signed_transform_selector(selector).empty?
 
         ''
       end
@@ -197,12 +197,14 @@ module CalmLens
         resource = api.fetch('resource', 'rendered')
         expires_at = AssetGrant.expiry(now_ms + (api.fetch('expiresIn', DEFAULT_SIGNED_URL_EXPIRES_IN) * 1000))
         resource_path = append_location('', api)
-        selector = resource_path.split('?', 2).first.split('/', -1).drop(2).join('/')
+        transform = api['transform']
+        has_transform = !transform.nil? && transform != ''
+        selector = has_transform ? resource_path.split('?', 2).first.split('/', -1).drop(2).join('/') : ''
         # The grant signs the project ID itself; the URL carries it encoded.
-        scope = AssetGrant.scope(resource, api['lens']&.to_s, selector)
+        scope = AssetGrant.scope(resource, api['lens']&.to_s, selector, has_transform: has_transform)
         token = AssetGrant.sign(@api_key, project_id, api.slice('assetId', 'externalId'), scope, expires_at)
         url = "#{@session.cdn_base_url}/assets/#{Internal.segment(project_id)}/#{token}#{resource_path}"
-        url = AssetGrant.sign_transformed_url(url, Internal.segment(project_id), project_id, @api_key) if api['transform']
+        url = AssetGrant.sign_transformed_url(url, Internal.segment(project_id), project_id, @api_key) if has_transform
         build(SignedAssetUrl, { 'url' => url, 'expiresAt' => expires_at })
       end
     end

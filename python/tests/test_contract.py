@@ -1204,10 +1204,13 @@ class SignedAssetUrlTests(unittest.TestCase):
                 project = case["options"].get("projectId", case["clientProjectId"])
                 asset = ({"assetId": case["options"]["assetId"]} if "assetId" in case["options"]
                          else {"externalId": case["options"]["externalId"]})
-                resource_path = client_module._append_asset_location("", client_module._merge("cdn.signAssetUrl", **_python_options(case["options"])))
-                selector = "/".join(resource_path.split("?", 1)[0].split("/")[2:])
+                merged = client_module._merge("cdn.signAssetUrl", **_python_options(case["options"]))
+                resource_path = client_module._append_asset_location("", merged)
+                has_transform = client_module._has_transform(merged.get("transform"))
+                selector = "/".join(resource_path.split("?", 1)[0].split("/")[2:]) if has_transform else ""
                 scope = client_module._asset_grant_scope(case["options"].get("resource", "rendered"),
-                                                         case["options"].get("lens"), selector)
+                                                         case["options"].get("lens"), selector,
+                                                         has_transform=has_transform)
                 self.assertEqual(expected["payload"].split(".")[3], scope)
                 self.assertEqual(client_module._sign_asset_grant(
                     case["apiKey"], project, asset, scope, expected["expiresAt"]), expected["token"])

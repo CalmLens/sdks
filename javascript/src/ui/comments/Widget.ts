@@ -421,7 +421,7 @@ class CommentsWidgetView implements CommentsWidget {
         this.#sessionReported = false;
       }
       if (ssoRemoved) this.#tokenTried = undefined;
-      void this.#reload(ssoRemoved);
+      void this.#reload({ ssoRemoved });
       return;
     }
     if (previous.sort !== options.sort) {
@@ -437,7 +437,7 @@ class CommentsWidgetView implements CommentsWidget {
         void this.#changeSort(sort);
       } else {
         if (ssoRemoved) this.#tokenTried = undefined;
-        void this.#reload(ssoRemoved);
+        void this.#reload({ ssoRemoved });
       }
       return;
     }
@@ -447,7 +447,7 @@ class CommentsWidgetView implements CommentsWidget {
     if (tokenChanged || getTokenChanged) {
       if (ssoRemoved) this.#tokenTried = undefined;
       void this.#trySingleSignOn(ssoRemoved).then((changed) => {
-        if (changed) void this.#reload();
+        if (changed) void this.#reload({ checkSso: false });
       });
     }
     if (Boolean(options.live ?? true) !== Boolean(previous?.live ?? true)) this.#connect();
@@ -489,7 +489,13 @@ class CommentsWidgetView implements CommentsWidget {
     return this.#load;
   }
 
-  async #reload(ssoRemoved = false) {
+  async #reload({
+    checkSso = true,
+    ssoRemoved = false,
+  }: {
+    checkSso?: boolean;
+    ssoRemoved?: boolean;
+  } = {}) {
     const abort = this.#startLoad();
     this.#state = "loading";
     this.#comments = [];
@@ -521,6 +527,7 @@ class CommentsWidgetView implements CommentsWidget {
         }
       };
       const parallelPublic =
+        checkSso &&
         !ssoRemoved &&
         !this.#session &&
         !this.#options.token &&
@@ -535,9 +542,11 @@ class CommentsWidgetView implements CommentsWidget {
         if (abort.signal.aborted) return;
         page = signedIn && this.#session ? await listWithRetry() : publicPage;
       } else {
-        sso = this.#trySingleSignOn(ssoRemoved);
-        await sso;
-        if (abort.signal.aborted) return;
+        if (checkSso) {
+          sso = this.#trySingleSignOn(ssoRemoved);
+          await sso;
+          if (abort.signal.aborted) return;
+        }
         page = await listWithRetry();
       }
       if (!page || abort.signal.aborted) return;

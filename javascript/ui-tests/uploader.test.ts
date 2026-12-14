@@ -626,9 +626,11 @@ describe("the site's human check", () => {
     });
     controller.addFiles([photo("a.png"), photo("b.png")]);
 
-    // One check for both files, shown because the site always shows it.
+    // One check for both files, shown because the site always shows it, with a visible prompt.
     const dialog = await waitFor(() => within(document.body).getByRole("dialog"));
-    const frame = within(dialog).getByTitle("Human check") as HTMLIFrameElement;
+    const prompt = within(dialog).getByText(DEFAULT_MESSAGES.humanCheckPrompt);
+    expect(prompt.hidden).toBe(false);
+    const frame = within(dialog).getByTitle(DEFAULT_MESSAGES.humanCheck) as HTMLIFrameElement;
     const src = new URL(frame.src);
     expect(`${src.origin}${src.pathname}`).toBe("https://cdn.calmlens.com/v1/embed/human-check");
     expect(src.searchParams.get("action")).toBe("upload");
@@ -751,6 +753,17 @@ describe("a human check that can't finish", () => {
     const frame = await waitFor(
       () => within(document.body).getByTitle("Human check") as HTMLIFrameElement,
     );
+    // Invisible check hides the explanatory prompt until interaction is requested.
+    const dialog = frame.closest<HTMLElement>('[role="dialog"]')!;
+    expect(within(dialog).getByText(DEFAULT_MESSAGES.humanCheckPrompt).hidden).toBe(true);
+    dispatchEvent(
+      new MessageEvent("message", {
+        data: { calmlensHumanCheck: 1, type: "interactive" },
+        origin: "https://cdn.calmlens.com",
+        source: frame.contentWindow,
+      }),
+    );
+    expect(within(dialog).getByText(DEFAULT_MESSAGES.humanCheckPrompt).hidden).toBe(false);
     dispatchEvent(
       new MessageEvent("message", {
         data: { calmlensHumanCheck: 1, type: "error" },

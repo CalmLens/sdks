@@ -44,7 +44,7 @@ final class AssetGrantSigner
      * a resource and normalized transform selector, else empty for every resource but the
      * original.
      */
-    public static function scope(string $resource, ?string $lens, string $selector = ''): string
+    public static function scope(string $resource, ?string $lens, string $selector = '', bool $hasTransform = true): string
     {
         if ($lens !== null) {
             return '@' . $lens;
@@ -52,7 +52,7 @@ final class AssetGrantSigner
         if ($resource === 'original') {
             return 'o';
         }
-        if ($selector !== '' && self::signedTransformSelector($selector) !== '') {
+        if ($hasTransform && $selector !== '' && self::signedTransformSelector($selector) !== '') {
             return 't:' . self::transformHash($resource, $selector);
         }
         return '';

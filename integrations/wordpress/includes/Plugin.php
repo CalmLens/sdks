@@ -132,7 +132,8 @@ final class Plugin
             return null;
         }
         $user = wp_get_current_user();
-        $avatar = get_avatar_url($user->ID);
+        // Ask Gravatar for 404 when a user has no custom picture so CalmLens doesn't import and bill a default placeholder.
+        $avatar = get_option('show_avatars', true) ? get_avatar_url($user->ID, ['default' => '404']) : false;
         $author = [
             'id' => self::userAuthorId($user->ID),
             'name' => $user->display_name !== '' ? $user->display_name : $user->user_login,

@@ -18,6 +18,10 @@ declare const PICKED_ASSET_SCHEMA: zod.ZodObject<{
   height: zod.ZodNullable<zod.ZodNumber>;
   folder: zod.ZodString;
   createdAt: zod.ZodNumber;
+  visibility: zod.ZodEnum<{
+    private: "private";
+    public: "public";
+  }>;
   url: zod.ZodString;
   previewUrl: zod.ZodNullable<zod.ZodString>;
   altText: zod.ZodNullable<zod.ZodString>;
@@ -45,6 +49,10 @@ declare const PICKER_PAGE_SCHEMA: zod.ZodObject<{
     height: zod.ZodNullable<zod.ZodNumber>;
     folder: zod.ZodString;
     createdAt: zod.ZodNumber;
+    visibility: zod.ZodEnum<{
+      private: "private";
+      public: "public";
+    }>;
     url: zod.ZodString;
     previewUrl: zod.ZodNullable<zod.ZodString>;
     altText: zod.ZodNullable<zod.ZodString>;

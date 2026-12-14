@@ -3,8 +3,8 @@ import { t as Folder } from "./Folder-D1CVstEY.js";
 import { t as Author } from "./Author-D33uNJ24.js";
 import { t as CursorPage } from "./Page-CZEyV_4-.js";
 import { f as DiscussionThread, l as DiscussionPost } from "./Discussions-DGBqwAhB.js";
-import { s as EventType } from "./EventCatalog-BmNBMypz.js";
-import { r as TypedEvent } from "./Event-Bz40F6QN.js";
+import { s as EventType } from "./EventCatalog-DsbMEAnJ.js";
+import { r as TypedEvent } from "./Event-BL77rt2M.js";
 import { i as PUBLIC_UPLOADER_SCHEMA } from "./ProjectConfiguration-HywLCfAD.js";
 import * as zod from "zod";
 declare const GET_FOLDERS_QUERY_SCHEMA: zod.ZodObject<{

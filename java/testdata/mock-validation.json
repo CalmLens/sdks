@@ -209,7 +209,7 @@
       "path": "sort",
       "code": "validation/invalid-value",
       "value": "zz",
-      "message": "Sort by `createdAt` or `id`"
+      "message": "Sort by `createdAt`, `id`, or `metadata.<fieldId>`"
     },
     {
       "operation": "assets.search",

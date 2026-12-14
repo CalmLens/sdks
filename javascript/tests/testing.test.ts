@@ -2096,3 +2096,50 @@ describe("MockCalmLensServerClient discussion attachments and import validation"
     ]);
   });
 });
+
+describe("MockCalmLensServerClient authors.update and moderate errors", () => {
+  it("lazily creates unseen non-athr_ authors on update while returning 404 for missing athr_ IDs", async () => {
+    const client = createClient({ createId: undefined });
+    const updated = await client.authors.update({
+      authorId: "external-user-99",
+      status: "watched",
+      reason: "New account",
+    });
+    expect(updated).toMatchObject({
+      authorId: "external-user-99",
+      status: "watched",
+      revision: 2,
+    });
+    const events = (await client.events.list({ since: 0, types: ["author.status-changed"] })).items;
+    expect(events[0]?.resource).toEqual({
+      kind: "author",
+      id: "external-user-99",
+      sequence: 2,
+    });
+
+    await expect(
+      client.authors.update({
+        authorId: "athr_missing00000000000000",
+        status: "watched",
+      }),
+    ).rejects.toMatchObject({ code: "author/not-found", status: 404 });
+  });
+
+  it("lets unexpected errors thrown by mockOptions.moderate reject directly without wrapping as sdk/transport-error", async () => {
+    const boom = new Error("moderate callback failed");
+    const client = new MockCalmLensServerClient({
+      apiKey,
+      projectId,
+      maxRetries: 2,
+      mockOptions: {
+        moderate: () => {
+          throw boom;
+        },
+      },
+    });
+    const caught = await client.text.classify({ text: "hello" }).catch((error: unknown) => error);
+    expect(caught).toBe(boom);
+    expect(caught).not.toBeInstanceOf(CalmLensError);
+    expect(client.callsTo("text.classify")).toHaveLength(1);
+  });
+});

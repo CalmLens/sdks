@@ -2643,7 +2643,7 @@ declare const EVENT_TYPE_INFO: {
      * The kind of resource other than an asset that events of this type are about: each is numbered
      * in that resource's sequence (`getEventResourceKind`). Asset events are about an asset.
      */
-    resource?: undefined;
+    resource?: "author" | undefined;
     fields: {
       authorId: EventFieldDefinition<zod.ZodString>;
       status: EventFieldDefinition<zod.ZodEnum<{
@@ -2661,6 +2661,7 @@ declare const EVENT_TYPE_INFO: {
       statusUntil: EventFieldDefinition<zod.ZodNullable<zod.ZodNumber>>;
       reason: EventFieldDefinition<zod.ZodNullable<zod.ZodString>>;
       strikes: EventFieldDefinition<zod.ZodNumber>;
+      revision: EventFieldDefinition<zod.ZodOptional<zod.ZodNumber>>;
     };
     /** Example data, used for synthetic test sends (`createSampleEvent`). */
     example: NoInfer<{
@@ -2670,6 +2671,7 @@ declare const EVENT_TYPE_INFO: {
       statusUntil: number | null;
       reason: string | null;
       strikes: number;
+      revision?: number | undefined;
     }>;
     factInfo: {
       label: string;
@@ -2709,6 +2711,7 @@ declare const EVENT_TYPE_INFO: {
       statusUntil: zod.ZodNullable<zod.ZodNumber>;
       reason: zod.ZodNullable<zod.ZodString>;
       strikes: zod.ZodNumber;
+      revision: zod.ZodOptional<zod.ZodNumber>;
     }, zod.core.$strip>;
   };
   readonly "author.signal-detected": {
@@ -4297,8 +4300,12 @@ declare const EVENT_TYPE_INFO: {
     fields: {
       connectionId: EventFieldDefinition<zod.ZodString>;
       platform: EventFieldDefinition<zod.ZodEnum<{
+        contentful: "contentful";
         discord: "discord";
+        ghost: "ghost";
         kick: "kick";
+        sanity: "sanity";
+        sendbird: "sendbird";
         telegram: "telegram";
         twitch: "twitch";
         "youtube-live": "youtube-live";
@@ -4308,7 +4315,7 @@ declare const EVENT_TYPE_INFO: {
     /** Example data, used for synthetic test sends (`createSampleEvent`). */
     example: NoInfer<{
       connectionId: string;
-      platform: "discord" | "kick" | "telegram" | "twitch" | "youtube-live";
+      platform: "contentful" | "discord" | "ghost" | "kick" | "sanity" | "sendbird" | "telegram" | "twitch" | "youtube-live";
       connectionName: string;
     }>;
     factInfo: {
@@ -4335,8 +4342,12 @@ declare const EVENT_TYPE_INFO: {
     values: zod.ZodObject<{
       connectionId: zod.ZodString;
       platform: zod.ZodEnum<{
+        contentful: "contentful";
         discord: "discord";
+        ghost: "ghost";
         kick: "kick";
+        sanity: "sanity";
+        sendbird: "sendbird";
         telegram: "telegram";
         twitch: "twitch";
         "youtube-live": "youtube-live";
@@ -4367,8 +4378,12 @@ declare const EVENT_TYPE_INFO: {
     fields: {
       connectionId: EventFieldDefinition<zod.ZodString>;
       platform: EventFieldDefinition<zod.ZodEnum<{
+        contentful: "contentful";
         discord: "discord";
+        ghost: "ghost";
         kick: "kick";
+        sanity: "sanity";
+        sendbird: "sendbird";
         telegram: "telegram";
         twitch: "twitch";
         "youtube-live": "youtube-live";
@@ -4384,7 +4399,7 @@ declare const EVENT_TYPE_INFO: {
     /** Example data, used for synthetic test sends (`createSampleEvent`). */
     example: NoInfer<{
       connectionId: string;
-      platform: "discord" | "kick" | "telegram" | "twitch" | "youtube-live";
+      platform: "contentful" | "discord" | "ghost" | "kick" | "sanity" | "sendbird" | "telegram" | "twitch" | "youtube-live";
       connectionName: string;
       reason: "api-key-revoked" | "bot-removed" | "disconnected" | "missing-permissions" | "token-revoked";
     }>;
@@ -4412,8 +4427,12 @@ declare const EVENT_TYPE_INFO: {
     values: zod.ZodObject<{
       connectionId: zod.ZodString;
       platform: zod.ZodEnum<{
+        contentful: "contentful";
         discord: "discord";
+        ghost: "ghost";
         kick: "kick";
+        sanity: "sanity";
+        sendbird: "sendbird";
         telegram: "telegram";
         twitch: "twitch";
         "youtube-live": "youtube-live";
@@ -4450,14 +4469,20 @@ declare const EVENT_TYPE_INFO: {
     fields: {
       connectionId: EventFieldDefinition<zod.ZodString>;
       platform: EventFieldDefinition<zod.ZodEnum<{
+        contentful: "contentful";
         discord: "discord";
+        ghost: "ghost";
         kick: "kick";
+        sanity: "sanity";
+        sendbird: "sendbird";
         telegram: "telegram";
         twitch: "twitch";
         "youtube-live": "youtube-live";
       }>>;
       connectionName: EventFieldDefinition<zod.ZodString>;
       actions: EventFieldDefinition<zod.ZodArray<zod.ZodEnum<{
+        "content-held": "content-held";
+        "content-released": "content-released";
         "member-timed-out": "member-timed-out";
         "message-deleted": "message-deleted";
       }>>>;
@@ -4470,9 +4495,9 @@ declare const EVENT_TYPE_INFO: {
     /** Example data, used for synthetic test sends (`createSampleEvent`). */
     example: NoInfer<{
       connectionId: string;
-      platform: "discord" | "kick" | "telegram" | "twitch" | "youtube-live";
+      platform: "contentful" | "discord" | "ghost" | "kick" | "sanity" | "sendbird" | "telegram" | "twitch" | "youtube-live";
       connectionName: string;
-      actions: ("member-timed-out" | "message-deleted")[];
+      actions: ("content-held" | "content-released" | "member-timed-out" | "message-deleted")[];
       channelId: string;
       threadId: string | null;
       authorId: string;
@@ -4503,14 +4528,20 @@ declare const EVENT_TYPE_INFO: {
     values: zod.ZodObject<{
       connectionId: zod.ZodString;
       platform: zod.ZodEnum<{
+        contentful: "contentful";
         discord: "discord";
+        ghost: "ghost";
         kick: "kick";
+        sanity: "sanity";
+        sendbird: "sendbird";
         telegram: "telegram";
         twitch: "twitch";
         "youtube-live": "youtube-live";
       }>;
       connectionName: zod.ZodString;
       actions: zod.ZodArray<zod.ZodEnum<{
+        "content-held": "content-held";
+        "content-released": "content-released";
         "member-timed-out": "member-timed-out";
         "message-deleted": "message-deleted";
       }>>;
@@ -4690,6 +4721,6 @@ type EventFact<TType extends EventType = EventType> = TType extends EventType ? 
 } : never;
 type EventFacts<TType extends EventType = EventType> = EventFact<TType>[];
 /** The kinds of resource an event can be about. Each resource numbers its own events in sequence. */
-declare const EVENT_RESOURCE_KINDS: readonly ["asset", "member", "api-key"];
+declare const EVENT_RESOURCE_KINDS: readonly ["asset", "member", "api-key", "author"];
 type EventResourceKind = (typeof EVENT_RESOURCE_KINDS)[number];
 export { EventResourceKind as a, EventFacts as i, EventFact as n, EventSeverity as o, EventFactValues as r, EventType as s, EventCategory as t };

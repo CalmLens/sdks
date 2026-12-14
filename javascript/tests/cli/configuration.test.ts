@@ -169,6 +169,15 @@ test("plan refuses a lens identifier the CDN can't name, saying which lens", () 
   ).toThrow(/"padded_square".*"padded-square"/);
 });
 
+test("parseConfiguration rejects metadataFields missing required properties", () => {
+  expect(() =>
+    parseConfiguration('{"metadataFields": {"sku": {"title": "SKU", "type": "string"}}}'),
+  ).toThrow(ConfigurationError);
+  expect(() =>
+    parseConfiguration('{"metadataFields": {"sku": {"title": "SKU", "type": "string"}}}'),
+  ).toThrow(/"sku".*"icon".*"color"/);
+});
+
 test("the CLI's plan prints the differences and changes nothing", async () => {
   const { buildCli } = await import("./build");
   const { command, cleanup } = await buildCli("node");

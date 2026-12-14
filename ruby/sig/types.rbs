@@ -321,7 +321,7 @@ module CalmLens
   # their values (update). `sign_in` is a whole object of its own.
   type discussion_settings_input = {
     ?enabled: bool,
-    ?sign_in: { sso: bool, email: bool },
+    ?sign_in: { ?sso: bool, ?email: bool },
     ?premoderation: discussion_premoderation,
     # Posts a new author's first posts are held for, 1 to 50.
     ?new_author_posts: Integer,

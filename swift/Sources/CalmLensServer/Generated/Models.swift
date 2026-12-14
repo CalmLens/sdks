@@ -2301,6 +2301,7 @@ public struct EventFactKey: CalmLensOpenEnum {
   public static let authorId: Self = "author-id"
   public static let statusUntil: Self = "status-until"
   public static let strikes: Self = "strikes"
+  public static let revision: Self = "revision"
   public static let signal: Self = "signal"
   public static let outcome: Self = "outcome"
   public static let assetId: Self = "asset-id"
@@ -2350,7 +2351,7 @@ public struct EventFactKey: CalmLensOpenEnum {
   public static let messageUrl: Self = "message-url"
   public static let timedOutUntil: Self = "timed-out-until"
   /// Every value the API documents.
-  public static let allCases: [Self] = [.assetName, .assetType, .fileFormat, .test, .parentAsset, .flaggedCategories, .moderationStatus, .automatedStatus, .region, .rule, .status, .reviewerName, .reviewerCategories, .note, .childAsset, .childStatus, .previousStatus, .failureReason, .completedSections, .totalSections, .batchId, .replacedByAssetId, .reviewId, .reviewReason, .uncertainCategories, .reporterId, .decision, .appliedToAsset, .hashListId, .hashListName, .distance, .matchAction, .limit, .used, .organisationId, .reason, .resumesAt, .uploaderId, .uploaderName, .dailyLimit, .authorId, .statusUntil, .strikes, .signal, .outcome, .assetId, .changes, .source, .name, .avatarUrl, .replyEmails, .deletedBy, .threadId, .threadKey, .threadNamespace, .postId, .parentId, .postCount, .attachmentCount, .removedBy, .imported, .skipped, .failed, .memberUserId, .memberName, .role, .previousRole, .inviteeEmail, .previousOrganisationId, .previousOrganisationName, .organisationName, .method, .apiKeysRevoked, .connectorsPaused, .keyId, .keyName, .createdByName, .revokedByName, .deletedByName, .connectorId, .connectorName, .connectorType, .consecutiveFailures, .lastError, .connectionId, .platform, .connectionName, .actions, .channelId, .messageUrl, .timedOutUntil]
+  public static let allCases: [Self] = [.assetName, .assetType, .fileFormat, .test, .parentAsset, .flaggedCategories, .moderationStatus, .automatedStatus, .region, .rule, .status, .reviewerName, .reviewerCategories, .note, .childAsset, .childStatus, .previousStatus, .failureReason, .completedSections, .totalSections, .batchId, .replacedByAssetId, .reviewId, .reviewReason, .uncertainCategories, .reporterId, .decision, .appliedToAsset, .hashListId, .hashListName, .distance, .matchAction, .limit, .used, .organisationId, .reason, .resumesAt, .uploaderId, .uploaderName, .dailyLimit, .authorId, .statusUntil, .strikes, .revision, .signal, .outcome, .assetId, .changes, .source, .name, .avatarUrl, .replyEmails, .deletedBy, .threadId, .threadKey, .threadNamespace, .postId, .parentId, .postCount, .attachmentCount, .removedBy, .imported, .skipped, .failed, .memberUserId, .memberName, .role, .previousRole, .inviteeEmail, .previousOrganisationId, .previousOrganisationName, .organisationName, .method, .apiKeysRevoked, .connectorsPaused, .keyId, .keyName, .createdByName, .revokedByName, .deletedByName, .connectorId, .connectorName, .connectorType, .consecutiveFailures, .lastError, .connectionId, .platform, .connectionName, .actions, .channelId, .messageUrl, .timedOutUntil]
 }
 
 public struct EventPage: CalmLensResult {
@@ -6172,8 +6173,9 @@ extension EventResource {
     public static let asset: Self = "asset"
     public static let member: Self = "member"
     public static let apiKey: Self = "api-key"
+    public static let author: Self = "author"
     /// Every value the API documents.
-    public static let allCases: [Self] = [.asset, .member, .apiKey]
+    public static let allCases: [Self] = [.asset, .member, .apiKey, .author]
   }
 }
 
@@ -9042,12 +9044,12 @@ extension ProjectsImportDiscussionsOptions.Post {
 
 extension ProjectsUpdatePlatformSettingsOptions.Discussions {
   public struct SignIn: CalmLensModel {
-    public var sso: Bool
-    public var email: Bool
+    public var sso: Bool?
+    public var email: Bool?
     /// Fields this version of the SDK doesn't know, and fields the API sent as null, as the API sent them.
     public var additionalFields: [String: JSONValue] = [:]
 
-    public init(sso: Bool, email: Bool) {
+    public init(sso: Bool? = nil, email: Bool? = nil) {
       self.sso = sso
       self.email = email
     }
@@ -9056,15 +9058,15 @@ extension ProjectsUpdatePlatformSettingsOptions.Discussions {
 
     public init(from decoder: any Decoder) throws {
       let container = try decoder.container(keyedBy: JSONKey.self)
-      self.sso = try container.decode(Bool.self, forKey: "sso")
-      self.email = try container.decode(Bool.self, forKey: "email")
+      self.sso = try container.decodeIfPresent(Bool.self, forKey: "sso")
+      self.email = try container.decodeIfPresent(Bool.self, forKey: "email")
       self.additionalFields = try container.unknownFields(known: Self.knownKeys)
     }
 
     public func encode(to encoder: any Encoder) throws {
       var container = encoder.container(keyedBy: JSONKey.self)
-      try container.encode(self.sso, forKey: "sso")
-      try container.encode(self.email, forKey: "email")
+      try container.encodeIfPresent(self.sso, forKey: "sso")
+      try container.encodeIfPresent(self.email, forKey: "email")
       try container.encodeUnknownFields(additionalFields, known: Self.knownKeys)
     }
   }

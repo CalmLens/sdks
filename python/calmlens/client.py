@@ -2049,7 +2049,7 @@ def _asset_grant_transform_hash(resource: str, selector: str) -> str:
     return _base64url(hashlib.sha256(message.encode("utf-8")).digest()[:_ASSET_GRANT_TRANSFORM_HASH_BYTES])
 
 
-def _asset_grant_scope(resource: str, lens: str | None, selector: str = "") -> str:
+def _asset_grant_scope(resource: str, lens: str | None, selector: str = "", *, has_transform: bool = True) -> str:
     """A grant's scope as its payload carries it: ``@<lens>`` for only that lens's ``rendered`` and
     ``preview`` images, ``o`` for every resource including the original, ``t:<hash>`` when bound
     to a resource and normalized transform selector, else nothing for every resource but the
@@ -2058,7 +2058,7 @@ def _asset_grant_scope(resource: str, lens: str | None, selector: str = "") -> s
         return "@" + lens
     if resource == "original":
         return "o"
-    if selector and _signed_transform_selector(selector) != "":
+    if has_transform and selector and _signed_transform_selector(selector) != "":
         return "t:" + _asset_grant_transform_hash(resource, selector)
     return ""
 
@@ -3649,7 +3649,8 @@ class CDN:
         Name the asset by exactly one of ``asset_id`` and ``external_id``; ``project_id`` defaults
         to the client's. Use it for public assets: private ones need :meth:`sign_asset_url`.
         ``preview``, and ``rendered`` when it is an image, optionally go through a named ``lens``, a
-        ``transform``, or both (the lens runs first); the other resources take neither.
+        ``transform``, or both (the lens runs first); the other resources take neither. Transform
+        options beyond ``format`` and integer ``dpr`` (1, 2 or 3) require :meth:`sign_transform_url`.
 
         ``viewer_claims`` are assertions from your app about the viewer, such as
         ``{"ageConfirmed": True}``, which the CDN requires before it serves an age-restricted
@@ -3696,13 +3697,15 @@ class CDN:
         # The location is appended to the signed URL: check it before signing.
         resource_path = _append_asset_location("", merged)
         resource_path_without_query = resource_path.split("?", 1)[0]
-        selector = "/".join(resource_path_without_query.split("/")[2:])
+        has_transform = _has_transform(merged.get("transform"))
+        selector = "/".join(resource_path_without_query.split("/")[2:]) if has_transform else ""
         project_id = merged.get("projectId", self._c.project_id)
         project = _id(project_id, "projectId")
         expires_at = _grant_expiry(self._c._wall_clock_ms() + int(expires) * 1000)
         asset = {"assetId": merged["assetId"]} if "assetId" in merged else {"externalId": merged["externalId"]}
         # The grant signs the project ID itself; the URL carries it encoded.
-        scope = _asset_grant_scope(resource, None if grant_lens is None else str(grant_lens), selector)
+        scope = _asset_grant_scope(resource, None if grant_lens is None else str(grant_lens), selector,
+                                   has_transform=has_transform)
         token = _sign_asset_grant(self._c.api_key, project_id, asset, scope, expires_at)
         url = f"{self._c.cdn_base_url}/assets/{project}/{token}{resource_path}"
         if _has_transform(merged.get("transform")):

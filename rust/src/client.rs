@@ -3608,11 +3608,19 @@ pub(crate) fn sign_asset_url(
     }
     let resource_path = location.append("")?;
     let path_without_query = resource_path.split('?').next().unwrap_or("");
-    let selector = path_without_query.splitn(3, '/').nth(2).unwrap_or("");
+    let res_path = location.resource_path()?;
+    let selector = path_without_query
+        .strip_prefix(&format!("/{res_path}"))
+        .and_then(|after| after.strip_prefix('/'))
+        .unwrap_or("");
+    let has_transform = location.transform.is_some_and(|value| !value.is_empty());
     let scope = match location.lens {
         Some(lens) => GrantScope::Lens(lens.to_owned()),
         None if resource == CdnResource::Original.as_str() => GrantScope::Original,
-        None if !selector.is_empty() && !signed_transform_selector(selector).is_empty() => {
+        None if has_transform
+            && !selector.is_empty()
+            && !signed_transform_selector(selector).is_empty() =>
+        {
             GrantScope::Transform(transform_hash(resource, selector))
         }
         None => GrantScope::All,
@@ -4013,10 +4021,11 @@ impl CdnClient<'_> {
     /// Builds an asset's CDN URL without sending a request: the URL of [`CdnRequest::resource`]
     /// ([`CdnResource::Rendered`] unless one is set) beneath the asset URL, with its lens or
     /// transform and the viewer claims, ready to fetch. Use it for public assets; private ones need
-    /// [`sign_asset_url`](Self::sign_asset_url). Only the rendered and preview resources take a
-    /// lens or transform; the CDN refuses them on rendered PDFs, video and audio with
-    /// `transform/invalid`. Viewer claims are assertions from your app; CalmLens doesn't
-    /// verify them.
+    /// [`sign_asset_url`](Self::sign_asset_url). `Rendered` and `Preview` take a lens or
+    /// transform (for images; the CDN refuses them on rendered PDFs, video and audio with
+    /// `transform/invalid`), and `Clip` takes a clip transform, which always requires signing with
+    /// [`sign_transform_url`](Self::sign_transform_url). Viewer claims are assertions from your
+    /// app; CalmLens doesn't verify them.
     pub fn get_asset_url(&self, options: &CdnRequest) -> Result<String> {
         let project = self.project_segment(options.project_id.as_deref())?;
         let asset = asset_segment(options.asset_id.as_deref(), options.external_id.as_deref())?;

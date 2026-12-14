@@ -6,7 +6,7 @@ import { SCHEME_COLORS } from "./ThemeColors";
 export const WIDGET_STYLES = `
 /* Zero specificity, so a page's own --calmlens-* values win even on the same element. A site's
    theme sets the --calmlens-site-* values, worked out for contrast, which come first. */
-:where([data-cl-widget]) {
+:where([data-cl-widget]:not([data-cl-widget] [data-cl-widget])) {
   --calmlens-accent: var(--calmlens-site-primary, ${CALMLENS_THEME.accent});
   --calmlens-accent-text: var(--calmlens-site-primary-text, ${CALMLENS_THEME.accentText});
   --calmlens-radius: var(--calmlens-site-radius, ${CALMLENS_THEME.radius}px);
@@ -21,6 +21,8 @@ export const WIDGET_STYLES = `
   --calmlens-focus-ring: var(--calmlens-accent);
   --calmlens-focus-width: 2px;
   --calmlens-focus-offset: 2px;
+}
+:where([data-cl-widget]) {
   box-sizing: border-box;
   font: inherit;
 }

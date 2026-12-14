@@ -171,15 +171,16 @@ final class Cdn extends Resource
         // The location is appended to the signed URL: check it before signing.
         $location = self::appendLocation('', $api);
         $locationPath = explode('?', $location, 2)[0];
-        $selector = implode('/', array_slice(explode('/', $locationPath), 2));
+        $hasTransform = array_key_exists('transform', $api) && Transforms::path($api['transform']) !== '';
+        $selector = $hasTransform ? implode('/', array_slice(explode('/', $locationPath), 2)) : '';
         $project = Values::segment($api['projectId'] ?? $this->session->projectId);
         $asset = array_key_exists('assetId', $api) ? $api['assetId'] : 'ext:' . $api['externalId'];
         // The grant carries its expiry rounded up to the second; the result reports that second.
         $expiry = intdiv(($this->session->wallClock)() + $expiresIn * 1000 + 999, 1000);
-        $scope = AssetGrantSigner::scope($resource, $lens !== null ? (string) $lens : null, $selector);
+        $scope = AssetGrantSigner::scope($resource, $lens !== null ? (string) $lens : null, $selector, $hasTransform);
         $token = AssetGrantSigner::sign($this->apiKey, $project, $asset, $scope, $expiry);
         $url = $this->session->cdnBaseUrl . '/assets/' . $project . '/' . $token . $location;
-        if (isset($api['transform'])) {
+        if ($hasTransform) {
             $url = AssetGrantSigner::signTransformedUrl($url, $project, $api['projectId'] ?? $this->session->projectId, $this->apiKey);
         }
         return SignedAssetUrl::constructFrom(['url' => $url, 'expiresAt' => $expiry * 1000]);

@@ -4174,6 +4174,7 @@
                   "height": 600,
                   "folder": "/",
                   "createdAt": 1765000000000,
+                  "visibility": "public",
                   "url": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_a",
                   "previewUrl": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_a/preview",
                   "altText": null
@@ -4188,6 +4189,7 @@
                   "height": 600,
                   "folder": "/",
                   "createdAt": 1765000000000,
+                  "visibility": "public",
                   "url": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_b",
                   "previewUrl": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_b/preview",
                   "altText": null
@@ -4324,6 +4326,7 @@
                   "height": 600,
                   "folder": "/",
                   "createdAt": 1765000000000,
+                  "visibility": "public",
                   "url": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_a",
                   "previewUrl": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_a/preview",
                   "altText": null
@@ -4338,6 +4341,7 @@
                   "height": 600,
                   "folder": "/",
                   "createdAt": 1765000000000,
+                  "visibility": "public",
                   "url": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_b",
                   "previewUrl": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_b/preview",
                   "altText": null
@@ -4426,6 +4430,7 @@
                   "height": 600,
                   "folder": "/",
                   "createdAt": 1765000000000,
+                  "visibility": "public",
                   "url": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_a",
                   "previewUrl": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_a/preview",
                   "altText": null
@@ -4440,6 +4445,7 @@
                   "height": 600,
                   "folder": "/",
                   "createdAt": 1765000000000,
+                  "visibility": "public",
                   "url": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_b",
                   "previewUrl": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_b/preview",
                   "altText": null
@@ -4454,6 +4460,7 @@
                   "height": 600,
                   "folder": "/",
                   "createdAt": 1765000000000,
+                  "visibility": "public",
                   "url": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_c",
                   "previewUrl": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_c/preview",
                   "altText": null
@@ -4555,6 +4562,7 @@
                   "height": 600,
                   "folder": "/",
                   "createdAt": 1765000000000,
+                  "visibility": "public",
                   "url": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_a",
                   "previewUrl": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_a/preview",
                   "altText": null
@@ -4602,6 +4610,7 @@
                   "height": 600,
                   "folder": "/Photos",
                   "createdAt": 1765000000000,
+                  "visibility": "public",
                   "url": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_p",
                   "previewUrl": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_p/preview",
                   "altText": null
@@ -4644,6 +4653,7 @@
                   "height": 600,
                   "folder": "/",
                   "createdAt": 1765000000000,
+                  "visibility": "public",
                   "url": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_a",
                   "previewUrl": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_a/preview",
                   "altText": null
@@ -4749,6 +4759,7 @@
                   "height": 600,
                   "folder": "/",
                   "createdAt": 1765000000000,
+                  "visibility": "public",
                   "url": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_a",
                   "previewUrl": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_a/preview",
                   "altText": null
@@ -4956,6 +4967,7 @@
                   "height": 600,
                   "folder": "/",
                   "createdAt": 1765000000000,
+                  "visibility": "public",
                   "url": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_a",
                   "previewUrl": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_a/preview",
                   "altText": null
@@ -5033,6 +5045,7 @@
                   "height": 600,
                   "folder": "/",
                   "createdAt": 1765000000000,
+                  "visibility": "public",
                   "url": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_a",
                   "previewUrl": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_a/preview",
                   "altText": null
@@ -5079,6 +5092,7 @@
                   "height": 600,
                   "folder": "/",
                   "createdAt": 1765000000000,
+                  "visibility": "public",
                   "url": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_b",
                   "previewUrl": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_b/preview",
                   "altText": null
@@ -5181,6 +5195,7 @@
                   "height": 600,
                   "folder": "/",
                   "createdAt": 1765000000000,
+                  "visibility": "public",
                   "url": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_a",
                   "previewUrl": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_a/preview",
                   "altText": null
@@ -5289,6 +5304,7 @@
                   "height": 600,
                   "folder": "/",
                   "createdAt": 1765000000000,
+                  "visibility": "public",
                   "url": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_a",
                   "previewUrl": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_a/preview",
                   "altText": null
@@ -5374,6 +5390,7 @@
                   "height": 600,
                   "folder": "/",
                   "createdAt": 1765000000000,
+                  "visibility": "public",
                   "url": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_new",
                   "previewUrl": "https://cdn.calmlens.test/v1/assets/proj_ui/asset_new/preview",
                   "altText": null

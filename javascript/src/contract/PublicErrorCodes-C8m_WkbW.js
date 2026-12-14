@@ -1007,7 +1007,7 @@ const PUBLIC_ERROR_CODES = {
 	}),
 	UPLOADER_ORIGIN_NOT_ALLOWED: new ErrorCode({
 		id: "uploader/origin-not-allowed",
-		defaultMessage: "This project isn't allowed to upload through this uploader.",
+		defaultMessage: "This page's origin isn't one of the project's origins, or the request came from an app and the project doesn't accept apps. Add the origin, or turn on native apps, in the project's settings.",
 		status: 403
 	}),
 	UPLOADER_FIELD_NOT_ALLOWED: new ErrorCode({

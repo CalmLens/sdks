@@ -93,6 +93,10 @@ export interface CalmLensMessages {
   pickerBrowseFiles: string;
   /** A file the native media picker uploaded but can't offer: it isn't allowed for everyone, or it's elsewhere. */
   pickerUploadNotListed: string;
+  /** The title of the uploader's human check frame, announced by screen readers. */
+  humanCheck: string;
+  /** Shown above the uploader's human check when a visitor must answer it before uploading. */
+  humanCheckPrompt: string;
   [errorCode: string]: string;
 }
 
@@ -123,6 +127,8 @@ export const DEFAULT_MESSAGES: CalmLensMessages = {
   "upload/unsupported-type": "This type of file isn't accepted.",
   "uploader/daily-limit-reached": "You've reached today's upload limit. Try again tomorrow.",
   "upload-token/expired": "Your upload expired. Please try again.",
+  humanCheck: "Human check",
+  humanCheckPrompt: "Confirm you're human to upload.",
   "human-check/required": "We couldn't check you're human. Please try again.",
   "sdk/cancelled": "Cancelled.",
   retry: "Retry",

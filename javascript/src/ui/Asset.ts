@@ -587,13 +587,33 @@ export class AssetSession {
     void this.#readInfo().then(
       (info) => {
         if (generation !== this.#generation) return;
-        if (info.availability === "available") this.#failed = true;
-        else this.#override = info.availability;
+        if (info.availability === "available") {
+          this.#failed = true;
+          this.#warnCustomWidths();
+        } else {
+          this.#override = info.availability;
+        }
         this.#onChange();
       },
       (error) => {
         if (generation === this.#generation) this.#refused(error);
       },
+    );
+  }
+
+  #warnCustomWidths(): void {
+    if (!this.#src || this.#src.includes("/sig_")) return;
+    const widths = this.#options.image?.widths;
+    if (!widths?.length) return;
+    const customWidths = [...new Set(widths)]
+      .filter(
+        (width) =>
+          Number.isSafeInteger(width) && width > 0 && BUILT_IN_WIDTH_LENSES[width] === undefined,
+      )
+      .sort((a, b) => a - b);
+    if (!customWidths.length) return;
+    console.warn(
+      `CalmLensAsset failed to load custom image widths (${customWidths.join(", ")}) from an unsigned URL: custom widths require a signed transform URL or a named lens (built-in width lenses: ${Object.keys(BUILT_IN_WIDTH_LENSES).join(", ")}).`,
     );
   }
 

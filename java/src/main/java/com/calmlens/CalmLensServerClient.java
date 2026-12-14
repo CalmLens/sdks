@@ -4371,12 +4371,14 @@ public final class CalmLensServerClient implements AutoCloseable {
       String location = appendAssetLocation("", o, transform);
       int queryAt = location.indexOf('?');
       String pathWithoutQuery = queryAt < 0 ? location : location.substring(0, queryAt);
-      String[] locationParts = pathWithoutQuery.split("/", 3);
-      String selector = locationParts.length == 3 ? locationParts[2] : "";
+      String resourcePrefix = "/" + CdnUrls.RESOURCE_PATHS.getOrDefault(resource, id(resource));
+      String selector = pathWithoutQuery.startsWith(resourcePrefix + "/")
+          ? pathWithoutQuery.substring(resourcePrefix.length() + 1)
+          : "";
       String scope;
       if (lens != null) scope = "@" + lens;
       else if (resource.equals("original")) scope = "o";
-      else if (!selector.isEmpty() && !CdnUrls.signedTransformSelector(selector).isEmpty()) {
+      else if (transform != null && !selector.isEmpty() && !CdnUrls.signedTransformSelector(selector).isEmpty()) {
         scope = "t:" + CdnUrls.assetGrantTransformHash(resource, selector);
       } else scope = "";
       String project = id(str(o, "projectId", projectId));

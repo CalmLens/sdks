@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, mock } from "bun:test";
+import { afterEach, describe, expect, it, mock, spyOn } from "bun:test";
 import { getFileIcon, renderFileIconSvg } from "../src/file-icons";
 import { MockCalmLensAppClient } from "../src/testing";
 import {
@@ -371,6 +371,37 @@ describe("AssetSession", () => {
     session.update({ src: SRC, info: IMAGE });
     session.unavailable();
     expect(getAssetView({}, session.state)).toEqual({ kind: "unavailable" });
+  });
+
+  it("warns when custom image.widths fail on an unsigned URL", async () => {
+    serving(() => Response.json({ ...IMAGE, availability: "available" }));
+    const warn = spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const unsigned = `${CDN}/assets/${PROJECT_ID}/ast_unsigned`;
+      const session = new AssetSession(() => {});
+      session.update({ src: unsigned, info: IMAGE, image: { widths: [400, 640] } });
+      session.failed();
+      await settled();
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(String(warn.mock.calls[0]?.[0])).toContain("400");
+      expect(String(warn.mock.calls[0]?.[0])).toContain("signed");
+
+      warn.mockClear();
+      // Built-in widths only or signed URLs do not emit the custom-width warning.
+      const builtIn = new AssetSession(() => {});
+      builtIn.update({ src: unsigned, info: IMAGE, image: { widths: [128, 640, 1024] } });
+      builtIn.failed();
+      await settled();
+      expect(warn).not.toHaveBeenCalled();
+
+      const signed = new AssetSession(() => {});
+      signed.update({ src: SRC, info: IMAGE, image: { widths: [400] } });
+      signed.failed();
+      await settled();
+      expect(warn).not.toHaveBeenCalled();
+    } finally {
+      warn.mockRestore();
+    }
   });
 });
 

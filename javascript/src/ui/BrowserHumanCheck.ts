@@ -9,6 +9,7 @@ import type { CalmLensAppClientOptions } from "../client/CalmLensTypes";
 import type { HumanCheckAction } from "../contract/HumanCheck";
 import { humanCheckAppearance } from "../contract/HumanCheck";
 import { renderHumanCheck } from "./comments/HumanCheck";
+import { DEFAULT_MESSAGES } from "./Messages";
 import { pageColorScheme } from "./SiteTheme";
 
 type HumanCheckRunner = NonNullable<CalmLensAppClientOptions["humanCheck"]>;
@@ -54,12 +55,32 @@ export const humanCheckPosition = (
  */
 export const floatHumanCheckFrame = (
   frame: HTMLIFrameElement,
-  options: { title: string; anchor?: () => Element | null | undefined; over?: boolean },
+  options: {
+    title: string;
+    prompt?: string;
+    theme?: "light" | "dark";
+    anchor?: () => Element | null | undefined;
+    over?: boolean;
+  },
 ) => {
   const holder = document.createElement("div");
   holder.setAttribute("role", "dialog");
   holder.setAttribute("aria-label", options.title);
   holder.setAttribute("data-cl-widget", "human-check");
+  if (options.theme) holder.setAttribute("data-cl-scheme", options.theme);
+  const caption = options.prompt ? document.createElement("p") : undefined;
+  if (caption) {
+    caption.setAttribute("data-cl-part", "human-check-prompt");
+    caption.textContent = options.prompt!;
+    caption.hidden = true;
+    Object.assign(caption.style, {
+      margin: "0 0 6px",
+      fontSize: "13px",
+      lineHeight: "1.35",
+      fontFamily: "system-ui, -apple-system, sans-serif",
+      color: options.theme === "dark" ? "#f4f4f5" : "#18181b",
+    });
+  }
   Object.assign(holder.style, {
     position: "fixed",
     top: "0",
@@ -74,7 +95,7 @@ export const floatHumanCheckFrame = (
     height: "0",
     pointerEvents: "auto",
   });
-  holder.append(frame);
+  holder.append(...(caption ? [caption, frame] : [frame]));
   document.body.append(holder);
   let shown = false;
   let pendingFrame: number | undefined;
@@ -109,6 +130,23 @@ export const floatHumanCheckFrame = (
     show: () => {
       if (shown) return;
       shown = true;
+      if (caption) {
+        caption.hidden = false;
+        Object.assign(holder.style, {
+          background: options.theme === "dark" ? "#1c1d21" : "#ffffff",
+          border:
+            options.theme === "dark"
+              ? "1px solid rgb(255 255 255 / 0.14)"
+              : "1px solid rgb(0 0 0 / 0.12)",
+          borderRadius: "8px",
+          padding: "10px 12px",
+          boxShadow:
+            options.theme === "dark"
+              ? "0 6px 20px rgb(0 0 0 / 0.45)"
+              : "0 6px 20px rgb(0 0 0 / 0.12)",
+          pointerEvents: "auto",
+        });
+      }
       frame.style.height = `${FRAME_HEIGHT}px`;
       place();
       window.addEventListener("scroll", schedule, { capture: true, passive: true });
@@ -144,6 +182,7 @@ export const browserHumanCheck =
     options: {
       cdnBaseUrl?: string;
       title?: string;
+      prompt?: string;
       /** The uploader's colour scheme; the page's or the visitor's when not given. */
       theme?: () => "light" | "dark" | undefined;
       /** The uploader's element, which the frame shows below. */
@@ -151,18 +190,25 @@ export const browserHumanCheck =
     } = {},
   ): HumanCheckRunner =>
   async (required) => {
-    const title = options.title ?? "Human check";
+    const title = options.title ?? DEFAULT_MESSAGES.humanCheck;
+    const prompt = options.prompt ?? DEFAULT_MESSAGES.humanCheckPrompt;
+    const theme = options.theme?.() ?? pageColorScheme(options.anchor?.());
     let floating: ReturnType<typeof floatHumanCheckFrame> | undefined;
     const check = renderHumanCheck({
       cdnBaseUrl: options.cdnBaseUrl,
-      theme: options.theme?.() ?? pageColorScheme(options.anchor?.()),
+      theme,
       title,
       action: required.action as HumanCheckAction,
       appearance: humanCheckAppearance(required.mode),
       // Called during rendering for `always`, before the frame floats; shown below then.
       onInteractive: () => floating?.show(),
     });
-    floating = floatHumanCheckFrame(check.frame, { title, anchor: options.anchor });
+    floating = floatHumanCheckFrame(check.frame, {
+      title,
+      prompt,
+      theme,
+      anchor: options.anchor,
+    });
     if (check.frame.dataset.clInteractive !== undefined) floating.show();
     try {
       return await check.token();

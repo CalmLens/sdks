@@ -729,10 +729,15 @@ final class MockServerClient
      */
     public function enqueueEvent(array $event): Event
     {
+        return $this->recordEvent($event);
+    }
+
+    /** @param ?array{kind: string, id: string, sequence: int} $resource */
+    private function recordEvent(array $event, ?array $resource = null): Event
+    {
         $now = ($this->now)();
         $assetId = $event['assetId'] ?? null;
         // Like the API: each event about an asset takes the asset's next number; others have none.
-        $resource = null;
         if (is_string($assetId) && $assetId !== '') {
             $sequence = $this->assetEventSequences[$assetId] = ($this->assetEventSequences[$assetId] ?? 0) + 1;
             // Like the API, the asset's external ID when the event was recorded.
@@ -4300,12 +4305,19 @@ final class MockServerClient
         if (array_key_exists('revision', $json) && !is_int($json['revision'])) {
             self::invalid('validation/invalid-type', 'revision', $json['revision']);
         }
-        $author = $this->author($authorId);
+        $now = ($this->now)();
+        $author = $this->authors[$authorId] ?? null;
+        if ($author === null) {
+            if (preg_match('/^athr_[A-Za-z0-9]+$/D', $authorId) === 1) {
+                self::fail(ErrorCodes::AUTHOR_NOT_FOUND, null, 'Author not found.');
+            }
+            $this->touchAuthor($authorId, $now);
+            $author = $this->authors[$authorId];
+        }
         if (array_key_exists('revision', $json) && $json['revision'] !== $author['revision']) {
             self::fail(ErrorCodes::AUTHOR_CHANGED, null, 'The author changed after you read it.');
         }
         $status = $json['status'];
-        $now = ($this->now)();
         $invalidUntil = match ($status) {
             'suspended' => $until === null || $until <= $now,
             'watched' => $until !== null && $until <= $now,
@@ -4321,10 +4333,12 @@ final class MockServerClient
             'revision' => $author['revision'] + 1] + $author;
         $result = $this->toAuthor($author);
         if ($changed) {
-            $this->enqueueEvent(['type' => 'author.status-changed', 'severity' => 'high', 'facts' => [
+            $this->recordEvent(['type' => 'author.status-changed', 'severity' => 'high', 'facts' => [
                 ['key' => 'author-id', 'value' => $author['authorId']], ['key' => 'status', 'value' => $status],
                 ['key' => 'previous-status', 'value' => $previous], ['key' => 'status-until', 'value' => $until],
-                ['key' => 'reason', 'value' => $result['statusReason']], ['key' => 'strikes', 'value' => $result['strikes']]]]);
+                ['key' => 'reason', 'value' => $result['statusReason']], ['key' => 'strikes', 'value' => $result['strikes']],
+                ['key' => 'revision', 'value' => $author['revision']]]],
+                ['kind' => 'author', 'id' => $author['authorId'], 'sequence' => $author['revision']]);
         }
         return $result;
     }

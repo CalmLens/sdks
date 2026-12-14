@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, it } from "bun:test";
 import { createElement, Fragment } from "react";
 import { renderToString } from "react-dom/server";
+import "../src/elements";
 import * as react from "../src/react";
+import { COMMENTS_STYLES } from "../src/ui/comments/Styles";
+import { COMPOSER_STYLES } from "../src/ui/composer/Styles";
 import { BINDINGS, type Mounted } from "./bindings";
 
 const SRC = "https://cdn.calmlens.com/v1/assets/proj_8fK2mQx7Lp4NvB3tRz9Y/asset_1";
@@ -45,4 +48,37 @@ describe("the components' stylesheet", () => {
       await new Promise((resolve) => setTimeout(resolve, 20));
       expect(pageStyles()).toHaveLength(0);
     });
+
+  it("lets a composer inside comments inherit custom properties while standalone composer keeps defaults", () => {
+    const style = document.head.appendChild(document.createElement("style"));
+    style.textContent = `${COMMENTS_STYLES}\n${COMPOSER_STYLES}`;
+
+    const standalone = document.body.appendChild(document.createElement("calmlens-composer"));
+    const comments = document.body.appendChild(document.createElement("div"));
+    comments.setAttribute("data-cl-widget", "comments");
+    const inlineComposer = comments.appendChild(document.createElement("form"));
+    inlineComposer.setAttribute("data-cl-part", "composer");
+    const nestedComposer = comments.appendChild(document.createElement("calmlens-composer"));
+
+    try {
+      expect(standalone.getAttribute("data-cl-widget")).toBe("composer");
+      expect(nestedComposer.getAttribute("data-cl-widget")).toBe("composer");
+      expect(inlineComposer.hasAttribute("data-cl-widget")).toBe(false);
+
+      // The rule declaring --calmlens-accent / --calmlens-surface / --calmlens-radius scopes
+      // to top-level widgets only (:not([data-cl-widget] [data-cl-widget])), so neither
+      // [data-cl-part="composer"] nor a nested [data-cl-widget="composer"] resets them.
+      const rules = [...(style.sheet?.cssRules ?? [])];
+      const themeRules = rules.filter((rule) => rule.cssText.includes("--calmlens-accent:"));
+      expect(themeRules).toHaveLength(2);
+      for (const rule of themeRules) {
+        expect((rule as CSSStyleRule).selectorText).toBe(
+          ":where([data-cl-widget]:not([data-cl-widget] [data-cl-widget]))",
+        );
+      }
+    } finally {
+      standalone.remove();
+      comments.remove();
+    }
+  });
 });

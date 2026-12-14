@@ -414,7 +414,7 @@ final class FakeAPI: @unchecked Sendable {
   /// Adds an event to the feed, filling the fields the API always sets. Its `actor` is the mock's
   /// API key unless the event names another. With an `assetId` it is about that asset.
   @discardableResult
-  func addEvent(_ event: J) -> J {
+  func addEvent(_ event: J, resource: J? = nil) -> J {
     let time = now()
     let assetId = event["assetId"].string
     let record: J = [
@@ -429,6 +429,8 @@ final class FakeAPI: @unchecked Sendable {
       assetEventSequences[assetId] = sequence
       record["resource"] = ["kind": "asset", "id": J(assetId), "externalId": stored?["externalId"] ?? .null, "sequence": J(sequence)]
       stored?["sequence"] = J(sequence)
+    } else if let resource {
+      record["resource"] = resource
     } else {
       record["resource"] = .null
     }

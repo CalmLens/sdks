@@ -243,9 +243,16 @@ extension FakeAPI {
   func updateAuthor(_ authorId: String, _ json: J) throws -> J {
     let body = json.isObject ? json : J.object()
     try checkAuthorUpdate(body)
-    let stored = try findAuthor(authorId)
-    if body.has("revision") && body["revision"] != stored["revision"] { try fail(ErrorCodes.authorChanged) }
     let time = now()
+    let stored: J
+    do {
+      stored = try findAuthor(authorId)
+    } catch {
+      if matches(authorId, "\\Aathr_[A-Za-z0-9]+\\z") { throw error }
+      recordAuthor(authorId, J(time))
+      stored = try findAuthor(authorId)
+    }
+    if body.has("revision") && body["revision"] != stored["revision"] { try fail(ErrorCodes.authorChanged) }
     let status = body["status"].string ?? ""
     // Ruby's `to_i` truncates.
     let untilTime = body["statusUntil"].double.map { Int($0) }
@@ -264,16 +271,21 @@ extension FakeAPI {
   }
 
   func authorStatusChanged(_ stored: J, _ previous: J) {
-    _ = addEvent(J([
-      ("type", J("author.status-changed")), ("severity", J("high")),
-      ("facts", J([
-        J([("key", J("author-id")), ("value", stored["authorId"])]),
-        J([("key", J("status")), ("value", stored["status"])]),
-        J([("key", J("previous-status")), ("value", previous)]),
-        J([("key", J("status-until")), ("value", stored["statusUntil"])]),
-        J([("key", J("reason")), ("value", stored["statusReason"])]),
-        J([("key", J("strikes")), ("value", stored["strikes"])]),
-      ])),
-    ]))
+    let revision = stored["revision"]
+    _ = addEvent(
+      J([
+        ("type", J("author.status-changed")), ("severity", J("high")),
+        ("facts", J([
+          J([("key", J("author-id")), ("value", stored["authorId"])]),
+          J([("key", J("status")), ("value", stored["status"])]),
+          J([("key", J("previous-status")), ("value", previous)]),
+          J([("key", J("status-until")), ("value", stored["statusUntil"])]),
+          J([("key", J("reason")), ("value", stored["statusReason"])]),
+          J([("key", J("strikes")), ("value", stored["strikes"])]),
+          J([("key", J("revision")), ("value", revision)]),
+        ])),
+      ]),
+      resource: J([("kind", J("author")), ("id", stored["authorId"]), ("sequence", revision)])
+    )
   }
 }

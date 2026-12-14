@@ -119,6 +119,8 @@
     "upload/unsupported-type": "This type of file isn't accepted.",
     "uploader/daily-limit-reached": "You've reached today's upload limit. Try again tomorrow.",
     "upload-token/expired": "Your upload expired. Please try again.",
+    "humanCheck": "Human check",
+    "humanCheckPrompt": "Confirm you're human to upload.",
     "human-check/required": "We couldn't check you're human. Please try again.",
     "sdk/cancelled": "Cancelled.",
     "retry": "Retry",

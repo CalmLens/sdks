@@ -43,4 +43,24 @@ final class SignInTest extends TestCase
         self::assertNull(self::getTokenValue($html));
         self::assertStringNotContainsString(' token=', $html);
     }
+
+    public function testAsksGravatarFor404SoDefaultPlaceholdersAreNotBilledAndRespectsShowAvatars(): void
+    {
+        FakeWordPress::$userId = 7;
+        FakeWordPress::$avatarUrl = 'https://secure.gravatar.com/avatar/abc';
+
+        $token = self::getTokenValue(Plugin::element(FakeWordPress::post(1)));
+        self::assertIsString($token);
+        $claims = json_decode(base64_decode(strtr(explode('.', substr($token, 5))[0], '-_', '+/')), true);
+        self::assertSame(['default' => '404'], FakeWordPress::$avatarArgs);
+        self::assertSame('https://secure.gravatar.com/avatar/abc?d=404', $claims['a']);
+
+        FakeWordPress::$avatarArgs = null;
+        FakeWordPress::$options['show_avatars'] = '0';
+        $noAvatarToken = self::getTokenValue(Plugin::element(FakeWordPress::post(1)));
+        self::assertIsString($noAvatarToken);
+        $noAvatarClaims = json_decode(base64_decode(strtr(explode('.', substr($noAvatarToken, 5))[0], '-_', '+/')), true);
+        self::assertNull(FakeWordPress::$avatarArgs);
+        self::assertArrayNotHasKey('a', $noAvatarClaims);
+    }
 }

@@ -288,7 +288,7 @@ error_codes! {
     UploadRateLimitReached = "upload/rate-limit-reached", 429;
     /// `uploader/daily-limit-reached` (HTTP 429): You have reached this uploader's daily upload limit. Try again after midnight UTC.
     UploaderDailyLimitReached = "uploader/daily-limit-reached", 429;
-    /// `uploader/origin-not-allowed` (HTTP 403): This project isn't allowed to upload through this uploader.
+    /// `uploader/origin-not-allowed` (HTTP 403): This page's origin isn't one of the project's origins, or the request came from an app and the project doesn't accept apps. Add the origin, or turn on native apps, in the project's settings.
     UploaderOriginNotAllowed = "uploader/origin-not-allowed", 403;
     /// `uploader/field-not-allowed` (HTTP 400): This field is set by the uploader or the upload token and can't be changed by the upload.
     UploaderFieldNotAllowed = "uploader/field-not-allowed", 400;

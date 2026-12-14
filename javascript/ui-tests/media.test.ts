@@ -38,6 +38,7 @@ const asset = (id: string, folder = "/"): PickedAsset => ({
   height: 480,
   folder,
   createdAt: 1_764_547_200_000,
+  visibility: "public",
   url: `https://cdn.calmlens.com/v1/assets/proj_1/${id}/rendered`,
   previewUrl: `https://cdn.calmlens.com/v1/assets/proj_1/${id}/preview`,
   altText: `Photo ${id}`,

@@ -168616,7 +168616,7 @@
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "asset",
+            "kind": "author",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -168667,7 +168667,7 @@
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "member",
+            "kind": "asset",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -168718,7 +168718,7 @@
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "api-key",
+            "kind": "member",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -168769,7 +168769,7 @@
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "asset",
+            "kind": "api-key",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -168820,7 +168820,7 @@
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "member",
+            "kind": "author",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -168871,7 +168871,7 @@
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "api-key",
+            "kind": "asset",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -168922,7 +168922,7 @@
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "asset",
+            "kind": "member",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -168973,7 +168973,7 @@
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "member",
+            "kind": "api-key",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -169024,7 +169024,7 @@
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "api-key",
+            "kind": "author",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -169228,7 +169228,7 @@
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "asset",
+            "kind": "author",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -169279,7 +169279,7 @@
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "member",
+            "kind": "asset",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -169330,7 +169330,7 @@
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "api-key",
+            "kind": "member",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -169381,7 +169381,7 @@
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "asset",
+            "kind": "api-key",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -169432,7 +169432,7 @@
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "member",
+            "kind": "author",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -169483,7 +169483,7 @@
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "api-key",
+            "kind": "asset",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -169534,7 +169534,7 @@
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "asset",
+            "kind": "member",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -169585,7 +169585,7 @@
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "member",
+            "kind": "api-key",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -169636,7 +169636,7 @@
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "api-key",
+            "kind": "author",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -169840,7 +169840,7 @@
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "asset",
+            "kind": "author",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -169891,7 +169891,7 @@
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "member",
+            "kind": "asset",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -169942,7 +169942,7 @@
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "api-key",
+            "kind": "member",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -169993,7 +169993,7 @@
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "asset",
+            "kind": "api-key",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -170044,7 +170044,7 @@
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "member",
+            "kind": "author",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -170095,7 +170095,7 @@
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "api-key",
+            "kind": "asset",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -170146,7 +170146,7 @@
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "asset",
+            "kind": "member",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -170197,7 +170197,7 @@
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "member",
+            "kind": "api-key",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -170248,7 +170248,7 @@
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "api-key",
+            "kind": "author",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -170452,7 +170452,7 @@
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "asset",
+            "kind": "author",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -170503,7 +170503,7 @@
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "member",
+            "kind": "asset",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -170554,7 +170554,7 @@
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "api-key",
+            "kind": "member",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -170605,7 +170605,7 @@
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "asset",
+            "kind": "api-key",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -170656,7 +170656,7 @@
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "member",
+            "kind": "author",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -170707,7 +170707,7 @@
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "api-key",
+            "kind": "asset",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -170758,7 +170758,7 @@
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "asset",
+            "kind": "member",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -170809,7 +170809,7 @@
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "member",
+            "kind": "api-key",
             "id": "example",
             "externalId": "example",
             "sequence": 1
@@ -170860,7 +170860,7 @@
           "title": "example",
           "description": "example",
           "resource": {
-            "kind": "api-key",
+            "kind": "author",
             "id": "example",
             "externalId": "example",
             "sequence": 1

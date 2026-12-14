@@ -175,7 +175,13 @@ extension CalmLensServerClient.Cdn {
       throw CalmLensError.argument("A URL signed for a lens serves only its rendered or preview image")
     }
     let resourcePath = try CdnUrls.appendAssetLocation("", resource: location.resource, lens: location.lens, transform: location.transform)
-    let selector = resourcePath.split(separator: "/").dropFirst().joined(separator: "/")
+    let pathWithoutQuery = String(resourcePath.split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false)[0])
+    let resourceSegment = try CdnUrls.resourcePaths[location.resource] ?? CdnUrls.id(location.resource)
+    let resourcePrefix = "/\(resourceSegment)/"
+    let selector = pathWithoutQuery.hasPrefix(resourcePrefix)
+      ? String(pathWithoutQuery.dropFirst(resourcePrefix.count))
+      : ""
+    let hasTransform = location.transform != nil && location.transform != .selector("")
     let projectId = location.projectId ?? client.projectId
     let projectSegment = try PathSegment.encode(projectId)
     let expiresAt = (now + Int64(expiresIn) * 1000 + 999) / 1000 * 1000
@@ -184,7 +190,7 @@ extension CalmLensServerClient.Cdn {
       scope = "@\(lens)"
     } else if location.resource == "original" {
       scope = "o"
-    } else if !selector.isEmpty && !Signing.signedTransformSelector(selector).isEmpty {
+    } else if hasTransform && !selector.isEmpty && !Signing.signedTransformSelector(selector).isEmpty {
       scope = "t:\(Signing.transformGrantHash(resource: location.resource, selector: selector))"
     } else {
       scope = ""

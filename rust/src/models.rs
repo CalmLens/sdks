@@ -805,9 +805,9 @@ string_enum! {
 }
 
 string_enum! {
-    /// A CDN resource beneath an asset URL. Only `Rendered` and `Preview` take a lens or
-    /// transform, and the CDN refuses them on rendered PDFs, video and audio with
-    /// `transform/invalid`.
+    /// A CDN resource beneath an asset URL. `Rendered` and `Preview` take a lens or transform
+    /// (for images; the CDN refuses them on rendered PDFs, video and audio with
+    /// `transform/invalid`), and `Clip` takes a clip transform.
     CdnResource {
         /// The asset's original file, exactly as uploaded. Beneath a signed asset URL only one
         /// signed for it.
@@ -824,8 +824,9 @@ string_enum! {
         /// is set.
         Hls = "hls",
         /// A short MP4 excerpt of a video: transform `time` and `duration` in seconds (from 0, for
-        /// 5 seconds, up to 30), silent unless it has `audio`. Options beyond the project's
-        /// unsigned transforms need [`CdnClient::sign_transform_url`](crate::CdnClient::sign_transform_url).
+        /// 5 seconds, up to 30), `height`, silent unless it has `audio`. Clip transforms always
+        /// require signing with
+        /// [`CdnClient::sign_transform_url`](crate::CdnClient::sign_transform_url).
         Clip = "clip",
         /// WebVTT captions of the speech in audio or video, served at `captions.vtt`, once
         /// `content.captions` is set.
@@ -3897,8 +3898,9 @@ impl EnsureLenses {
 /// [`CdnClient::serve`](crate::CdnClient::serve). Name the asset by exactly one of `asset_id` and
 /// `external_id`.
 ///
-/// The resource defaults to [`CdnResource::Rendered`]. Only the rendered and preview resources
-/// take a `lens` or `transform`.
+/// The resource defaults to [`CdnResource::Rendered`]. `Rendered` and `Preview` take a `lens` or
+/// `transform`, and `Clip` takes a `transform` (which always requires signing with
+/// [`CdnClient::sign_transform_url`](crate::CdnClient::sign_transform_url)).
 #[cfg_attr(
     feature = "strict-contract",
     macro_rules_attribute::macro_rules_derive(described)
@@ -5748,6 +5750,8 @@ string_enum! {
         StatusUntil = "status-until",
         /// The `strikes` fact.
         Strikes = "strikes",
+        /// The `revision` fact.
+        Revision = "revision",
         /// The `signal` fact.
         Signal = "signal",
         /// The `outcome` fact.
@@ -5874,6 +5878,8 @@ string_enum! {
         Member = "member",
         /// An API key, identified by its key ID.
         ApiKey = "api-key",
+        /// An author, identified by its author ID.
+        Author = "author",
     }
 }
 
@@ -8901,6 +8907,39 @@ impl DiscussionSignIn {
     }
 }
 
+/// Sign-in settings to change: each one set changes, the rest stay.
+#[cfg_attr(
+    feature = "strict-contract",
+    macro_rules_attribute::macro_rules_derive(described)
+)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[non_exhaustive]
+pub struct DiscussionSignInUpdate {
+    /// Your own sign-in, through author tokens your server signs.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sso: Option<bool>,
+    /// A code sent by email.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub email: Option<bool>,
+}
+impl DiscussionSignInUpdate {
+    /// No changes; set them with the methods below.
+    pub fn new() -> Self {
+        Self::default()
+    }
+    /// Your own sign-in, through author tokens your server signs.
+    pub fn sso(mut self, value: bool) -> Self {
+        self.sso = Some(value);
+        self
+    }
+    /// A code sent by email.
+    pub fn email(mut self, value: bool) -> Self {
+        self.email = Some(value);
+        self
+    }
+}
+
 /// A theme's colours for one colour scheme. Colours are `#rrggbb`; `None` uses the default.
 #[cfg_attr(
     feature = "strict-contract",
@@ -9085,7 +9124,7 @@ pub struct DiscussionSettingsUpdate {
     pub enabled: Option<bool>,
     /// The ways readers can sign in.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub sign_in: Option<DiscussionSignIn>,
+    pub sign_in: Option<DiscussionSignInUpdate>,
     /// Which posts wait for a moderator.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub premoderation: Option<DiscussionPremoderation>,
@@ -9126,7 +9165,7 @@ impl DiscussionSettingsUpdate {
         self
     }
     /// The ways readers can sign in.
-    pub fn sign_in(mut self, value: DiscussionSignIn) -> Self {
+    pub fn sign_in(mut self, value: DiscussionSignInUpdate) -> Self {
         self.sign_in = Some(value);
         self
     }

@@ -163,7 +163,7 @@ describe("Disqus", () => {
       id: "p1",
       parentId: null,
       thread: { key: "article-1842", url: "https://news.example/a/1842", title: "A & B" },
-      author: { id: "name:Guest", name: "Guest", email: null },
+      author: { id: "disqus-guest-p1", name: "Guest", email: null },
       body: "Top",
       createdAt: Date.UTC(2020, 0, 1, 12),
       status: "published",
@@ -518,5 +518,33 @@ describe("conversion checks", () => {
     ).toBe("See the guide (https://example.test/guide).\n\nOil sparingly.\n\nOne\n\nTwo");
     expect(htmlToText(code)).toBe(code);
     expect(htmlToText(`<p>${code}</p>`)).toBe(code);
+  });
+
+  test("gives Disqus and OpenWeb comments without an ID or email distinct per-comment author IDs", () => {
+    const disqusXml = `<?xml version="1.0" encoding="utf-8"?>
+<disqus xmlns="http://disqus.com" xmlns:dsq="http://disqus.com/disqus-internals">
+  <thread dsq:id="t1"><id>thread-1</id></thread>
+  <post dsq:id="p10"><message><![CDATA[One]]></message><createdAt>2020-01-01T00:00:00Z</createdAt><author><name>Deleted User</name><isAnonymous>true</isAnonymous></author><thread dsq:id="t1"/></post>
+  <post dsq:id="p11"><message><![CDATA[Two]]></message><createdAt>2020-01-02T00:00:00Z</createdAt><author><name>Deleted User</name><isAnonymous>true</isAnonymous></author><thread dsq:id="t1"/></post>
+</disqus>`;
+    const disqusLines = convertDisqus(disqusXml).lines;
+    expect(disqusLines.map((entry) => entry.author.id)).toEqual([
+      "disqus-guest-p10",
+      "disqus-guest-p11",
+    ]);
+
+    const openWebLines = convertOpenWeb(
+      [
+        "MessageID,PostID,DisplayName,Email,Content,WrittenAt,MessageStatus",
+        "m10,p1,Deleted User,,First,1700000000,approved",
+        "m11,p1,Deleted User,not-an-email,Second,1700000001,approved",
+        "m12,p1,Ada,ada@example.com,Third,1700000002,approved",
+      ].join("\n"),
+    ).lines;
+    expect(openWebLines.map((entry) => entry.author)).toEqual([
+      { id: "openweb-guest-m10", name: "Deleted User", email: null },
+      { id: "openweb-guest-m11", name: "Deleted User", email: null },
+      { name: "Ada", email: "ada@example.com" },
+    ]);
   });
 });

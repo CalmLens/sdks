@@ -33,9 +33,12 @@
   const provided = getCalmLensContext();
   const element = () => root;
   // The latest options, without restarting uploads when the parent re-renders.
-  const own = createUploadController(withProvidedOptions(provided, { element, ...options }));
+  const own = createUploadController(
+    withProvidedOptions(provided, { element, messages: overrides, ...options }),
+  );
   $effect.pre(() => {
-    if (!external) own.setOptions(withProvidedOptions(provided, { element, ...options }));
+    if (!external)
+      own.setOptions(withProvidedOptions(provided, { element, messages: overrides, ...options }));
   });
   onMount(() => () => own.clear());
 

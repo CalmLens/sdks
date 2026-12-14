@@ -2339,6 +2339,7 @@ const (
 	EventResourceKindAsset  EventResourceKind = "asset"
 	EventResourceKindMember EventResourceKind = "member"
 	EventResourceKindAPIKey EventResourceKind = "api-key"
+	EventResourceKindAuthor EventResourceKind = "author"
 )
 
 // EventResource is the resource an event is about.

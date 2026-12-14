@@ -1,12 +1,11 @@
 package com.calmlens.params;
 
-import com.calmlens.internal.Required;
 import org.jspecify.annotations.Nullable;
 
 /** How readers sign in to discuss. */
 public final class DiscussionSignInParams extends ApiParams {
-  @Required private final @Nullable Boolean sso;
-  @Required private final @Nullable Boolean email;
+  private final @Nullable Boolean sso;
+  private final @Nullable Boolean email;
 
   private DiscussionSignInParams(Builder builder) {
     super(builder);
@@ -44,8 +43,7 @@ public final class DiscussionSignInParams extends ApiParams {
 
     /**
      * @return the params
-     * @throws com.calmlens.exception.InvalidArgumentException when a required option is unset
      */
-    public DiscussionSignInParams build() { return checkRequired(new DiscussionSignInParams(this)); }
+    public DiscussionSignInParams build() { return new DiscussionSignInParams(this); }
   }
 }

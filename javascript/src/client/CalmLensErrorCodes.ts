@@ -765,7 +765,7 @@ export const API_ERROR_DEFINITIONS: Record<ApiErrorCode, ApiErrorDefinition> = {
   },
   "uploader/origin-not-allowed": {
     status: 403,
-    message: "This project isn't allowed to upload through this uploader.",
+    message: "This page's origin isn't one of the project's origins, or the request came from an app and the project doesn't accept apps. Add the origin, or turn on native apps, in the project's settings.",
   },
   "uploader/field-not-allowed": {
     status: 400,

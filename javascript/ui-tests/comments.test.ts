@@ -2179,6 +2179,132 @@ describe("framework components", () => {
     }) as HTMLTextAreaElement;
     expect(box.disabled).toBe(false);
   });
+
+  it("re-sorts comments when a live update changes featured status", async () => {
+    const older = comment("cmt_1", { createdAt: Date.UTC(2026, 11, 1) });
+    const newer = comment("cmt_2", { createdAt: Date.UTC(2026, 11, 2) });
+    const api = serve({ "GET /posts": () => page([newer, older]) });
+    const element = mountElement(api);
+    await waitFor(() => expect(articles(element)).toEqual(["cmt_2", "cmt_1"]));
+
+    FakeSocket.latest!.send({ type: "post", post: { ...older, featured: true } });
+    await waitFor(() => expect(articles(element)).toEqual(["cmt_1", "cmt_2"]));
+
+    FakeSocket.latest!.send({ type: "post", post: { ...older, featured: false } });
+    await waitFor(() => expect(articles(element)).toEqual(["cmt_2", "cmt_1"]));
+  });
+
+  it("ends an SSO session when token is removed while preserving an email-code session", async () => {
+    const api = serve({
+      "POST /sessions/sso": () => session(),
+      "DELETE /sessions/current": () => new Response(null, { status: 204 }),
+      "GET /posts": () => page([comment("cmt_1")]),
+    });
+    const sessions: unknown[] = [];
+    const element = mountElement(api, { token: token("user-1") });
+    element.addEventListener("calmlens-session-change", (event) =>
+      sessions.push(event.detail?.name ?? null),
+    );
+    await within(element).findByRole("textbox", { name: "msg:composer" });
+    expect(sessions).toEqual(["Grace"]);
+
+    element.removeAttribute("token");
+    await within(element).findByRole("button", { name: "msg:sign-in" });
+    await waitFor(() => expect(api.find("DELETE /sessions/current")).toHaveLength(1));
+    expect(localStorage.getItem(`calmlens-comments:${PROJECT}`)).toBeNull();
+    expect(sessions).toEqual(["Grace", null]);
+    element.remove();
+
+    // Email-code sign-in stays signed in when an unrelated token attribute is removed.
+    localStorage.setItem(
+      `calmlens-comments:${PROJECT}`,
+      JSON.stringify(session("Ada", "athr_ada")),
+    );
+    const emailApi = serve({
+      "DELETE /sessions/current": () => new Response(null, { status: 204 }),
+      "GET /posts": () => page([]),
+    });
+    const emailEl = mountElement(emailApi, { token: "" });
+    await within(emailEl).findByRole("button", { name: "msg:account" });
+    emailEl.setAttribute("token", token("user-1"));
+    emailEl.removeAttribute("token");
+    await new Promise((resolve) => setTimeout(resolve, 25));
+    expect(emailApi.find("DELETE /sessions/current")).toHaveLength(0);
+    expect(within(emailEl).getByRole("button", { name: "msg:account" })).toBeTruthy();
+  });
+
+  it("fires onSessionChange on initial mount and re-checks when getToken reference changes", async () => {
+    // 1. Signed-out initial mount emits null once settled.
+    const signedOutSessions: unknown[] = [];
+    const signedOutEl = mountElement(serve({ "GET /posts": () => page([]) }));
+    signedOutEl.addEventListener("calmlens-session-change", (event) =>
+      signedOutSessions.push(event.detail?.name ?? null),
+    );
+    await waitFor(() => expect(signedOutSessions).toEqual([null]));
+    signedOutEl.remove();
+
+    // 2. Restored session on initial mount emits the restored author once settled.
+    localStorage.setItem(
+      `calmlens-comments:${PROJECT}`,
+      JSON.stringify(session("Ada", "athr_ada")),
+    );
+    const restoredSessions: unknown[] = [];
+    const restoredEl = mountElement(serve({ "GET /posts": () => page([]) }));
+    restoredEl.addEventListener("calmlens-session-change", (event) =>
+      restoredSessions.push(event.detail?.name ?? null),
+    );
+    await waitFor(() => expect(restoredSessions).toEqual(["Ada"]));
+    restoredEl.remove();
+    localStorage.clear();
+
+    // 3. Updating getToken reference re-checks SSO (Web Component & React).
+    const ssoApi = serve({
+      "GET /posts": () => page([]),
+      "POST /sessions/sso": () => session(),
+    });
+    const getTokenNull = mock(async () => null);
+    const getTokenGrace = mock(async () => token("user-1"));
+    const el = mountElement(ssoApi, {}, { getToken: getTokenNull });
+    await within(el).findByRole("button", { name: "msg:sign-in" });
+    expect(getTokenNull).toHaveBeenCalledTimes(1);
+
+    el.getToken = getTokenGrace;
+    await within(el).findByRole("textbox", { name: "msg:composer" });
+    expect(getTokenGrace).toHaveBeenCalledTimes(1);
+    el.remove();
+    localStorage.clear();
+
+    // React prop changes for getToken and token removal.
+    const reactSessions: unknown[] = [];
+    const host = document.body.appendChild(document.createElement("div"));
+    const root = createRoot(host);
+    cleanup = () => {
+      flushSync(() => root.unmount());
+      host.remove();
+    };
+    const renderReact = (extra: Partial<CommentsWidgetOptions>) => {
+      flushSync(() => {
+        root.render(
+          createElement(react.CalmLensComments, {
+            project: PROJECT,
+            thread: THREAD,
+            fetch: ssoApi.fetch,
+            WebSocket: FakeSocket as unknown as typeof WebSocket,
+            messages,
+            onSessionChange: (author) => reactSessions.push(author?.name ?? null),
+            ...extra,
+          }),
+        );
+      });
+    };
+    renderReact({ getToken: async () => null });
+    await within(host).findByRole("button", { name: "msg:sign-in" });
+    await waitFor(() => expect(reactSessions).toEqual([null]));
+
+    renderReact({ getToken: async () => token("user-1") });
+    await within(host).findByRole("textbox", { name: "msg:composer" });
+    await waitFor(() => expect(reactSessions).toEqual([null, "Grace"]));
+  });
 });
 
 describe("CommentsApi", () => {

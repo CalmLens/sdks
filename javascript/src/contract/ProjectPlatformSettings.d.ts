@@ -70,10 +70,6 @@ declare const PROJECT_PLATFORM_SETTINGS_UPDATE_BODY_SCHEMA: zod.ZodObject<{
   nativeApps: zod.ZodOptional<zod.ZodBoolean>;
   discussions: zod.ZodOptional<zod.ZodObject<{
     enabled: zod.ZodOptional<zod.ZodBoolean>;
-    signIn: zod.ZodOptional<zod.ZodObject<{
-      sso: zod.ZodBoolean;
-      email: zod.ZodBoolean;
-    }, zod.core.$strict>>;
     premoderation: zod.ZodOptional<zod.ZodEnum<{
       all: "all";
       "new-authors": "new-authors";
@@ -91,6 +87,10 @@ declare const PROJECT_PLATFORM_SETTINGS_UPDATE_BODY_SCHEMA: zod.ZodObject<{
     attachments: zod.ZodOptional<zod.ZodBoolean>;
     closeAfterDays: zod.ZodOptional<zod.ZodNullable<zod.ZodNumber>>;
     branding: zod.ZodOptional<zod.ZodBoolean>;
+    signIn: zod.ZodOptional<zod.ZodObject<{
+      sso: zod.ZodOptional<zod.ZodBoolean>;
+      email: zod.ZodOptional<zod.ZodBoolean>;
+    }, zod.core.$strict>>;
   }, zod.core.$strict>>;
   theme: zod.ZodOptional<zod.ZodObject<{
     colorScheme: zod.ZodOptional<zod.ZodEnum<{
@@ -112,5 +112,8 @@ declare const PROJECT_PLATFORM_SETTINGS_UPDATE_BODY_SCHEMA: zod.ZodObject<{
   revision: zod.ZodOptional<zod.ZodNumber>;
 }, zod.core.$strict>;
 type ProjectPlatformSettingsUpdateBody = zod.infer<typeof PROJECT_PLATFORM_SETTINGS_UPDATE_BODY_SCHEMA>;
-export declare const resolveDiscussionSettings: (settings: Partial<DiscussionSettings> | undefined, base?: DiscussionSettings) => DiscussionSettings;
+type DiscussionSettingsPatch = Partial<Omit<DiscussionSettings, "signIn">> & {
+  signIn?: Partial<DiscussionSettings["signIn"]>;
+};
+export declare const resolveDiscussionSettings: (settings: DiscussionSettingsPatch | undefined, base?: DiscussionSettings) => DiscussionSettings;
 export type { ProjectPlatformSettings, ProjectPlatformSettingsUpdateBody };

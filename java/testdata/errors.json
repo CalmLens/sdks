@@ -4916,7 +4916,7 @@
       },
       "body": {
         "code": "uploader/origin-not-allowed",
-        "message": "This project isn't allowed to upload through this uploader.",
+        "message": "This page's origin isn't one of the project's origins, or the request came from an app and the project doesn't accept apps. Add the origin, or turn on native apps, in the project's settings.",
         "traceId": "trace-error",
         "requestId": "req-uploader-origin-not-allowed",
         "details": {

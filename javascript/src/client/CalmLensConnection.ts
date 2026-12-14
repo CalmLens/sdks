@@ -74,6 +74,23 @@ interface SplittableContent {
   slice(start: number, end: number): AssetBinaryPayloadInput;
 }
 
+const readAssetData = (payload: AssetBinaryPayloadInput) => {
+  if (!payload || typeof payload !== "object") {
+    throw invalidArgument("Invalid asset payload");
+  }
+  try {
+    return assetToData(payload);
+  } catch (error) {
+    if (error instanceof Error && error.message === "Invalid asset payload") {
+      throw new CalmLensError(SDK_ERROR_CODES.INVALID_ARGUMENT, {
+        message: "Invalid asset payload: provide data, buffer, uint8Array, base64, or plainText",
+        cause: error,
+      });
+    }
+    throw error;
+  }
+};
+
 /**
  * The size of content the client can split, read again and resend: bytes, base64 and Blobs.
  * Streams and Responses can be read only once, and text stays one request.
@@ -92,7 +109,7 @@ const getSplittableContent = (content: AssetBinaryPayloadInput): SplittableConte
     size,
     slice: (start, end) => {
       if (!bytes) {
-        const data = assetToData(content);
+        const data = readAssetData(content);
         bytes = data instanceof ArrayBuffer ? new Uint8Array(data) : (data as Uint8Array);
       }
       return { uint8Array: bytes.subarray(start, end) };
@@ -118,7 +135,7 @@ const toBodyBytes = (value: Uint8Array): Uint8Array<ArrayBuffer> =>
 const toUploadData = (
   payload: AssetBinaryPayloadInput,
 ): Blob | Uint8Array<ArrayBuffer> | ReadableStream<Uint8Array> => {
-  const data = assetToData(payload);
+  const data = readAssetData(payload);
   if (data instanceof Response) {
     if (!data.body) {
       throw new CalmLensError(API_ERROR_CODES.UPLOAD_PAYLOAD_INVALID, {
@@ -129,8 +146,16 @@ const toUploadData = (
   }
   if (data instanceof Blob) return data;
   if (data instanceof ArrayBuffer) return new Uint8Array(data);
-  if ("getReader" in data) return data as ReadableStream<Uint8Array>;
-  return toBodyBytes(data);
+  if (
+    typeof data === "object" &&
+    data !== null &&
+    "getReader" in data &&
+    typeof (data as ReadableStream).getReader === "function"
+  ) {
+    return data as ReadableStream<Uint8Array>;
+  }
+  if (data instanceof Uint8Array) return toBodyBytes(data);
+  throw invalidArgument("Invalid asset payload");
 };
 
 /** An upload's bytes as a raw part body (parts after the first carry no options). */

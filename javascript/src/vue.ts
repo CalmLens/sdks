@@ -235,6 +235,7 @@ export const CalmLensUploader = defineComponent({
       cdnBaseUrl: props.cdnBaseUrl,
       // The site's human check shows below the uploader, in the colour scheme the theme applied.
       element: () => root.value,
+      messages: props.messages,
       onUploaded: (value) => emit("uploaded", value),
       onRejected: (item) => emit("rejected", item),
       onFailed: (item) => emit("failed", item),

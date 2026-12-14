@@ -8,6 +8,7 @@ public enum EventResourceKind implements ApiEnum {
   ASSET("asset"),
   MEMBER("member"),
   API_KEY("api-key"),
+  AUTHOR("author"),
   /** A value this SDK version doesn't know. It can't be sent. */
   UNKNOWN(null);
 

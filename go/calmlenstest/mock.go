@@ -5557,6 +5557,9 @@ var authorUpdateKeys = []string{"status", "statusUntil", "reason", "revision"}
 // (AUTHOR_STATUS_REASON_MAX_LENGTH), in UTF-16 code units as the API counts them.
 const authorReasonMaxLength = 500
 
+// generatedAuthorID matches generated email-code and guest author IDs (AuthorApi.ts).
+var generatedAuthorID = regexp.MustCompile(`^athr_[A-Za-z0-9]+$`)
+
 // authorKey is an author's DatabaseStorage.Authors key in the mock's project.
 func (m *MockServerClient) authorKey(authorID string) string {
 	return m.options.ProjectID + "/" + authorID
@@ -5696,7 +5699,14 @@ func (m *MockServerClient) updateAuthorProfile(authorID string, body calmlens.JS
 	}
 	author, err := m.findAuthor(authorID)
 	if err != nil {
-		return nil, err
+		if generatedAuthorID.MatchString(authorID) {
+			return nil, err
+		}
+		m.touchAuthor(authorID, m.options.Now())
+		author, err = m.findAuthor(authorID)
+		if err != nil {
+			return nil, err
+		}
 	}
 	if author["name"] == nil {
 		return nil, fail(calmlens.CodeAuthorNotFound)
@@ -5773,7 +5783,14 @@ func (m *MockServerClient) updateAuthor(authorID string, body calmlens.JSON) (an
 	}
 	author, err := m.findAuthor(authorID)
 	if err != nil {
-		return nil, err
+		if generatedAuthorID.MatchString(authorID) {
+			return nil, err
+		}
+		m.touchAuthor(authorID, m.options.Now())
+		author, err = m.findAuthor(authorID)
+		if err != nil {
+			return nil, err
+		}
 	}
 	if hasRevision && number(revision) != number(author["revision"]) {
 		return nil, fail(calmlens.CodeAuthorChanged)
@@ -5803,13 +5820,16 @@ func (m *MockServerClient) updateAuthor(authorID string, body calmlens.JSON) (an
 	author["status"], author["statusUntil"], author["statusReason"] = status, until, reason
 	author["statusActor"] = calmlens.JSON{"type": actor.Type, "id": actor.ID}
 	author["statusChangedAt"] = now
-	author["revision"] = int64(number(author["revision"])) + 1
+	rev := int64(number(author["revision"])) + 1
+	author["revision"] = rev
 	view := m.toAuthor(author, strikes)
 	if changed {
 		m.events = append(m.events, calmlens.JSON{
 			"id": m.options.CreateID("evt"), "projectId": m.options.ProjectID, "actor": calmlens.JSON{"type": actor.Type, "id": actor.ID},
 			"type": string(calmlens.EventAuthorStatusChanged), "severity": string(calmlens.SeverityHigh), "title": string(calmlens.EventAuthorStatusChanged),
-			"description": nil, "resource": nil, "createdAt": now,
+			"description": nil,
+			"resource":    calmlens.JSON{"kind": string(calmlens.EventResourceKindAuthor), "id": author["authorId"], "sequence": rev},
+			"createdAt":   now,
 			"facts": []any{
 				calmlens.JSON{"key": string(calmlens.FactAuthorID), "value": author["authorId"]},
 				calmlens.JSON{"key": string(calmlens.FactStatus), "value": status},
@@ -5817,6 +5837,7 @@ func (m *MockServerClient) updateAuthor(authorID string, body calmlens.JSON) (an
 				calmlens.JSON{"key": string(calmlens.FactStatusUntil), "value": until},
 				calmlens.JSON{"key": string(calmlens.FactReason), "value": reason},
 				calmlens.JSON{"key": string(calmlens.FactStrikes), "value": view["strikes"]},
+				calmlens.JSON{"key": string(calmlens.FactRevision), "value": rev},
 			},
 		})
 	}

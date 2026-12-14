@@ -203,7 +203,7 @@ EventFactKey = Union[Literal[
     "member-user-id", "member-name", "role", "previous-role", "invitee-email", "previous-organisation-id",
     "previous-organisation-name", "organisation-name", "method", "api-keys-revoked", "connectors-paused",
     "key-id", "key-name", "created-by-name", "revoked-by-name", "deleted-by-name", "connector-id",
-    "connector-name", "connector-type", "consecutive-failures", "last-error", "author-id", "status-until",
+    "connector-name", "connector-type", "consecutive-failures", "last-error", "author-id", "status-until", "revision",
     "strikes", "signal", "outcome", "asset-id", "replaced-by-asset-id", "changes", "source", "name", "avatar-url",
     "reply-emails", "deleted-by", "thread-id", "thread-key", "thread-namespace", "post-id", "parent-id", "post-count", "attachment-count", "removed-by", "imported", "skipped",
     "failed", "connection-id", "platform", "connection-name", "actions", "channel-id", "message-url",
@@ -1703,9 +1703,9 @@ class Actor(CalmLensObject):
     id: Optional[str]
 
 
-#: What an event is about: an ``asset``, a project ``member`` (its membership ID, ``mem_…``) or an
-#: ``api-key``. New kinds may be added.
-EventResourceKind = Union[Literal["asset", "member", "api-key"], str]
+#: What an event is about: an ``asset``, a project ``member`` (its membership ID, ``mem_…``), an
+#: ``api-key`` or an ``author``. New kinds may be added.
+EventResourceKind = Union[Literal["asset", "member", "api-key", "author"], str]
 
 
 class EventResource(CalmLensObject):
@@ -1976,7 +1976,7 @@ class CustomDomainPage(ListObject[CustomDomain]):
     next_cursor: Optional[str]
 
 
-class DiscussionSignInParams(TypedDict):
+class DiscussionSignInParams(TypedDict, total=False):
     sso: bool
     email: bool
 

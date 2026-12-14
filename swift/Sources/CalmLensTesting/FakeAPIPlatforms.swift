@@ -123,7 +123,7 @@ extension FakeAPI {
   func checkSignIn(_ settings: J, _ path: String) throws {
     let signIn = try checkObject(settings["signIn"], path)
     try rejectUnknownKeys(signIn, path, ["sso", "email"])
-    for key in ["sso", "email"] where !signIn[key].isBool {
+    for key in ["sso", "email"] where signIn.has(key) && !signIn[key].isBool {
       try invalid("validation/invalid-type", "\(path).\(key)", MockValidation.at(signIn, key))
     }
   }

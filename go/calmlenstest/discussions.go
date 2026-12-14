@@ -250,8 +250,10 @@ func checkDiscussionSettings(value any, path string) (calmlens.JSON, error) {
 			return nil, err
 		}
 		for _, key := range []string{"sso", "email"} {
-			if _, isBool := signIn[key].(bool); !isBool {
-				return nil, validation("validation/invalid-type", path+".signIn."+key, field(signIn, key))
+			if v, exists := signIn[key]; exists {
+				if _, isBool := v.(bool); !isBool {
+					return nil, validation("validation/invalid-type", path+".signIn."+key, v)
+				}
 			}
 		}
 	}

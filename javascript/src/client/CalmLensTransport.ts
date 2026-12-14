@@ -16,6 +16,8 @@ export const RETRY_MAX_DELAY_MS = 8_000;
 /** A `Retry-After` longer than this is returned to the caller instead of waited out. */
 export const RETRY_AFTER_MAX_MS = 60_000;
 const RETRYABLE_STATUSES = new Set([429, 500, 502, 503, 504]);
+/** Marks an unexpected error from the in-memory mock so transport rethrows it unwrapped. */
+export const MOCK_DIRECT_ERROR = Symbol.for("@calmlens/sdk.mockDirectError");
 
 export interface TransportSettings {
   /** Absent for clients that upload through an uploader. */
@@ -452,6 +454,9 @@ export class CalmLensTransport {
         }
       } catch (cause) {
         attempt.release();
+        if (cause && typeof cause === "object" && MOCK_DIRECT_ERROR in cause) {
+          throw (cause as { [MOCK_DIRECT_ERROR]: unknown })[MOCK_DIRECT_ERROR];
+        }
         const failure = toFailure(cause, attempt);
         // Transport failures and timeouts; a cancellation is never retried.
         const delayMs = getRetryDelayMs(attemptNumber);

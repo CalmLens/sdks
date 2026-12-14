@@ -1030,7 +1030,7 @@ type T_shared_52 = {
   updatedAt?: number;
 };
 type T_shared_53 = {
-  kind: "asset" | "member" | "api-key";
+  kind: "asset" | "member" | "api-key" | "author";
   id: string;
   externalId?: string | null;
   sequence: number;
@@ -1098,7 +1098,16 @@ type T_shared_59 = {
 };
 type T_shared_60 = {
   key: "platform";
-  value: "discord" | "twitch" | "youtube-live" | "kick" | "telegram";
+  value:
+    | "discord"
+    | "twitch"
+    | "youtube-live"
+    | "kick"
+    | "telegram"
+    | "sanity"
+    | "contentful"
+    | "ghost"
+    | "sendbird";
   url?: string;
 };
 type T_shared_63 = {
@@ -3383,6 +3392,7 @@ export function checkTypes(): void {
                 | { key: "status-until"; value: number | null; url?: string }
                 | { key: "reason"; value: string | null; url?: string }
                 | { key: "strikes"; value: number; url?: string }
+                | { key: "revision"; value: number; url?: string }
                 | { key: "test"; value: boolean; url?: string }
               )[];
               createdAt: number;
@@ -3869,7 +3879,12 @@ export function checkTypes(): void {
                 | { key: "connection-name"; value: string; url?: string }
                 | {
                     key: "actions";
-                    value: ("message-deleted" | "member-timed-out")[];
+                    value: (
+                      | "message-deleted"
+                      | "member-timed-out"
+                      | "content-held"
+                      | "content-released"
+                    )[];
                     url?: string;
                   }
                 | { key: "channel-id"; value: string; url?: string }
@@ -4105,7 +4120,7 @@ export function checkTypes(): void {
         nativeApps?: boolean;
         discussions?: {
           enabled?: boolean;
-          signIn?: { sso: boolean; email: boolean };
+          signIn?: { sso?: boolean; email?: boolean };
           premoderation?: "off" | "new-authors" | "all";
           newAuthorPosts?: number;
           sort?: "newest" | "oldest" | "top";

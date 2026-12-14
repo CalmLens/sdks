@@ -52,6 +52,16 @@ type DiscussionSignIn struct {
 	Email bool `json:"email"`
 }
 
+// DiscussionSignInUpdate changes how authors sign in to participate in discussions; fields left
+// unset stay as they are.
+type DiscussionSignInUpdate struct {
+	// SSO signs authors in with a token your server signs for its signed-in user
+	// (AuthorTokens.Sign).
+	SSO *bool `json:"sso,omitempty"`
+	// Email signs authors in with a code sent to their email address.
+	Email *bool `json:"email,omitempty"`
+}
+
 // SiteThemePalette is a theme's colours for one colour scheme. Each is a hex color such as
 // "#5b4cf5", or nil for the scheme's default; the widgets work out text and border colors from
 // them.
@@ -145,11 +155,11 @@ type DiscussionSettings struct {
 }
 
 // DiscussionSettingsUpdate is the discussion settings to change; fields left unset stay as they are
-// (or take their default on a new project). SignIn replaces the whole object.
+// (or take their default on a new project).
 // CloseAfterDays: calmlens.Null[int]() keeps threads open.
 type DiscussionSettingsUpdate struct {
 	Enabled        *bool                   `json:"enabled"`
-	SignIn         *DiscussionSignIn       `json:"signIn"`
+	SignIn         *DiscussionSignInUpdate `json:"signIn"`
 	Premoderation  DiscussionPremoderation `json:"premoderation"`
 	NewAuthorPosts *int                    `json:"newAuthorPosts"`
 	Sort           DiscussionSort          `json:"sort"`

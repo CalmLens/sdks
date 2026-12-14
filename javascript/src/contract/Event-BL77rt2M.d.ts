@@ -1,9 +1,10 @@
-import { i as EventFacts, s as EventType } from "./EventCatalog-BmNBMypz.js";
+import { i as EventFacts, s as EventType } from "./EventCatalog-DsbMEAnJ.js";
 import * as zod from "zod";
 declare const EVENT_RESOURCE_SCHEMA: zod.ZodObject<{
   kind: zod.ZodEnum<{
     "api-key": "api-key";
     asset: "asset";
+    author: "author";
     member: "member";
   }>;
   id: zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>;
@@ -180,6 +181,7 @@ declare const PUBLIC_EVENT_SCHEMA: zod.ZodObject<{
     kind: zod.ZodEnum<{
       "api-key": "api-key";
       asset: "asset";
+      author: "author";
       member: "member";
     }>;
     id: zod.ZodPipe<zod.ZodString, zod.ZodTransform<string, string>>;

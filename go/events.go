@@ -140,6 +140,7 @@ const (
 	FactAuthorID                 EventFactKey = "author-id"
 	FactStatusUntil              EventFactKey = "status-until"
 	FactStrikes                  EventFactKey = "strikes"
+	FactRevision                 EventFactKey = "revision"
 	FactSignal                   EventFactKey = "signal"
 	FactOutcome                  EventFactKey = "outcome"
 	FactAssetID                  EventFactKey = "asset-id"
@@ -425,6 +426,7 @@ type AuthorStatusChangedFacts struct {
 	StatusUntil    *int64       `json:"status-until"`
 	Reason         *string      `json:"reason"`
 	Strikes        int64        `json:"strikes"`
+	Revision       int64        `json:"revision"`
 }
 
 // AuthorSignalDetectedFacts are the facts of EventAuthorSignalDetected, sent when CalmLens

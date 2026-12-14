@@ -183,7 +183,7 @@ export const signAssetUrlWithApiKey = async (
       ? { lens: String(location.lens) }
       : resource === "original"
         ? "original"
-        : selector && signedTransformSelector(selector) !== ""
+        : location.transform !== undefined && selector && signedTransformSelector(selector) !== ""
           ? { transform: await assetGrantTransformHash(resource, selector) }
           : "all";
   const token = await signAssetGrant(

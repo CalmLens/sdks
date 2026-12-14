@@ -372,4 +372,16 @@ class ModelsTest {
     assertEquals("https://cdn.example/v/rendered", appAttachment.url());
     assertEquals("https://cdn.example/v/preview", appAttachment.previewUrl());
   }
+
+  @Test void discussionSignInParamsAllowPartialFields() {
+    var onlyEmail = com.calmlens.params.DiscussionSignInParams.builder().setEmail(false).build();
+    assertTrue(onlyEmail.getSso().isEmpty());
+    assertEquals(Boolean.FALSE, onlyEmail.getEmail().orElseThrow());
+    assertEquals("{\"email\":false}", Json.GSON.toJson(onlyEmail));
+
+    var onlySso = com.calmlens.params.DiscussionSignInParams.builder().setSso(true).build();
+    assertEquals(Boolean.TRUE, onlySso.getSso().orElseThrow());
+    assertTrue(onlySso.getEmail().isEmpty());
+    assertEquals("{\"sso\":true}", Json.GSON.toJson(onlySso));
+  }
 }

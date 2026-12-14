@@ -2366,15 +2366,22 @@ class MockCalmLensServerClient(CalmLensServerClient):
         ``asset_id`` the event is about that asset: its ``resource`` is ``{"kind": "asset", "id",
         "sequence"}`` with the asset's next number, which the asset's ``sequence`` then reports; it
         changes nothing else about the asset. Without one its ``resource`` is ``None``."""
+        return self._record_event(type, facts=facts, severity=severity, title=title, description=description,
+                                  asset_id=asset_id, actor=actor)
+
+    def _record_event(self, type: EventType, *, facts: Sequence[Mapping[str, Any]] | None = None,
+                      severity: EventSeverity = "low", title: str | None = None, description: str | None = None,
+                      asset_id: str | None = None, actor: Mapping[str, Any] | None = None,
+                      resource: Mapping[str, Any] | None = None) -> Event:
         with self._state_lock:
             now = self.now()
             # Like the API: each event about an asset takes the asset's next number; others have none.
-            resource: dict[str, Any] | None = None
+            event_resource: dict[str, Any] | None = copy.deepcopy(dict(resource)) if resource is not None else None
             if asset_id:
                 sequence = self._asset_event_sequences.get(asset_id, 0) + 1
                 self._asset_event_sequences[asset_id] = sequence
                 asset = self.database_storage.assets.get(asset_id)
-                resource = {
+                event_resource = {
                     "kind": "asset",
                     "id": asset_id,
                     "externalId": asset.get("externalId") if asset else None,
@@ -2384,7 +2391,7 @@ class MockCalmLensServerClient(CalmLensServerClient):
                             "actor": copy.deepcopy(_MOCK_API_KEY_ACTOR if actor is None else actor),
                             "type": type,
                             "severity": severity, "title": title or type, "description": description,
-                            "resource": resource, "facts": copy.deepcopy([dict(fact) for fact in facts or []]),
+                            "resource": event_resource, "facts": copy.deepcopy([dict(fact) for fact in facts or []]),
                             "createdAt": now}
             self.database_storage.events.append(event)
             return Event(event)
@@ -4900,10 +4907,15 @@ class MockCalmLensServerClient(CalmLensServerClient):
         revision = body.get("revision", _ABSENT)
         if revision is not _ABSENT and not _is_whole_number(revision):
             raise _invalid_field(error_codes.VALIDATION_INVALID_TYPE, "revision", revision)
-        author = self._author(author_id)
+        now = self.now()
+        author = self._project_authors().get(author_id)
+        if author is None:
+            if re.fullmatch(r"athr_[A-Za-z0-9]+", author_id):
+                raise _Failure(error_codes.AUTHOR_NOT_FOUND)
+            self._touch_author(author_id, now)
+            author = self._project_authors()[author_id]
         if revision is not _ABSENT and revision != author["revision"]:
             raise _Failure(error_codes.AUTHOR_CHANGED)
-        now = self.now()
         until = None if until is None else int(until)
         invalid_until = (until is None or until <= now if status == "suspended"
                          else until is not None and until <= now if status == "watched"
@@ -4915,10 +4927,14 @@ class MockCalmLensServerClient(CalmLensServerClient):
         author.update(status=status, statusUntil=until, statusReason=trimmed or None,
                       statusActor=dict(_MOCK_API_KEY_ACTOR), statusChangedAt=now, revision=author["revision"] + 1)
         if changed:
-            self.enqueue_event("author.status-changed", severity="high", facts=[
-                {"key": "author-id", "value": author["authorId"]}, {"key": "status", "value": status},
-                {"key": "previous-status", "value": previous}, {"key": "status-until", "value": until},
-                {"key": "reason", "value": author["statusReason"]}, {"key": "strikes", "value": author["strikes"]}])
+            self._record_event(
+                "author.status-changed", severity="high",
+                resource={"kind": "author", "id": author["authorId"], "sequence": author["revision"]},
+                facts=[
+                    {"key": "author-id", "value": author["authorId"]}, {"key": "status", "value": status},
+                    {"key": "previous-status", "value": previous}, {"key": "status-until", "value": until},
+                    {"key": "reason", "value": author["statusReason"]}, {"key": "strikes", "value": author["strikes"]},
+                    {"key": "revision", "value": author["revision"]}])
         return self._author_view(author, counted=True)
 
     def _hash_list(self, hash_list_id: str) -> dict[str, Any]:

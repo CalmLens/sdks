@@ -330,6 +330,7 @@ export class CalmLensUploaderElement extends BaseElement {
       cdnBaseUrl: this.getAttribute("cdn-base-url") ?? undefined,
       // The site's human check shows below the uploader, in the colour scheme the theme applied.
       element: () => this,
+      messages: this.#messages,
       onUploaded: (upload) => emit("calmlens-uploaded", upload),
       onRejected: (item) => emit("calmlens-rejected", item),
       onFailed: (item) => emit("calmlens-failed", item),

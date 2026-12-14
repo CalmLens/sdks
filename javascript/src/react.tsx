@@ -140,7 +140,7 @@ export function CalmLensUploader({
   const root = useRef<HTMLDivElement>(null);
   const own = useOwnController(
     // The site's human check shows below the uploader, in the colour scheme the theme applied.
-    { element: () => root.current, ...options },
+    { element: () => root.current, messages: overrides, ...options },
     !external,
   );
   const upload = useUploadSnapshot(external ?? own);

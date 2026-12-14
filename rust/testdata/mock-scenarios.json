@@ -4562,6 +4562,11 @@
             "result": {
               "items.length": 1,
               "items.0.type": "author.status-changed",
+              "items.0.resource": {
+                "kind": "author",
+                "id": "user/42 é",
+                "sequence": 2
+              },
               "items.0.facts": [
                 {
                   "key": "author-id",
@@ -4586,6 +4591,10 @@
                 {
                   "key": "strikes",
                   "value": 1
+                },
+                {
+                  "key": "revision",
+                  "value": 2
                 }
               ]
             }
@@ -4747,7 +4756,7 @@
         {
           "operation": "authors.update",
           "args": {
-            "authorId": "user/42 é",
+            "authorId": "athr_missing000000000000",
             "status": "watched"
           },
           "expect": {
@@ -4756,6 +4765,30 @@
               "status": 404,
               "kind": "not-found"
             }
+          }
+        },
+        {
+          "operation": "authors.update",
+          "args": {
+            "authorId": "user/42 é",
+            "status": "watched"
+          },
+          "expect": {
+            "httpStatus": 200,
+            "result": {
+              "authorId": "user/42 é",
+              "status": "watched",
+              "revision": 2
+            }
+          }
+        },
+        {
+          "operation": "authors.delete",
+          "args": {
+            "authorId": "user/42 é"
+          },
+          "expect": {
+            "httpStatus": 200
           }
         },
         {
@@ -8351,12 +8384,12 @@
             "error": {
               "code": "validation/invalid-request",
               "status": 400,
-              "message": "sort: Sort by `createdAt` or `id`",
+              "message": "sort: Sort by `createdAt`, `id`, or `metadata.<fieldId>`",
               "details": {
                 "issues": [
                   {
                     "path": "sort",
-                    "message": "Sort by `createdAt` or `id`",
+                    "message": "Sort by `createdAt`, `id`, or `metadata.<fieldId>`",
                     "code": "validation/invalid-value"
                   }
                 ]

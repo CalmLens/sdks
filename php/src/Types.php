@@ -118,7 +118,7 @@ namespace CalmLens;
  * @phpstan-type DiscussionPremoderation 'off'|'new-authors'|'all'
  * @phpstan-type PostStatus 'published'|'limited'|'pending'|'removed'|'deleted'
  * @phpstan-type DiscussionSettingsParams array{
- *     enabled?: bool, signIn?: array{sso: bool, email: bool}, premoderation?: DiscussionPremoderation,
+ *     enabled?: bool, signIn?: array{sso?: bool, email?: bool}, premoderation?: DiscussionPremoderation,
  *     newAuthorPosts?: int, sort?: 'newest'|'oldest'|'top', reactions?: bool, replyEmails?: bool,
  *     avatarUploads?: bool, attachments?: bool, closeAfterDays?: ?int, branding?: bool,
  * }

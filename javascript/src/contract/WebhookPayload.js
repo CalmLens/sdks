@@ -144,15 +144,19 @@ const API_KEY_ROLE_SCHEMA = /* @__PURE__ */ lazySchema(() => zod.enum([
 ]));
 // packages/shared/src/Connection.ts
 /**
-* The chat platforms CalmLens hosts a bot for (docs/hosted-bots.md). Each slug is also the
-* integration's (`sdks/<slug>`, `/docs/integrations/<slug>`, `<SLUG>_INTEGRATION_READY`).
+* The platforms CalmLens hosts an integration for (docs/hosted-bots.md). Each slug is also the
+* integration's (`sdks/integrations/<slug>`, `/docs/integrations/<slug>`, `<SLUG>_INTEGRATION_READY`).
 */
 const CONNECTION_PLATFORMS = [
 	"discord",
 	"twitch",
 	"youtube-live",
 	"kick",
-	"telegram"
+	"telegram",
+	"sanity",
+	"contentful",
+	"ghost",
+	"sendbird"
 ];
 const CONNECTION_PLATFORM_SCHEMA = /* @__PURE__ */ lazySchema(() => zod.enum(CONNECTION_PLATFORMS));
 /** Why a connection needs attention. */
@@ -163,6 +167,15 @@ const CONNECTION_STATUS_REASONS = [
 	"api-key-revoked"
 ];
 const CONNECTION_STATUS_REASON_SCHEMA = /* @__PURE__ */ lazySchema(() => zod.enum(CONNECTION_STATUS_REASONS));
+zod.enum(["hold", "show"]).default("hold");
+zod.string().trim().min(1).max(500).refine((value) => {
+	try {
+		const parsed = new URL(value);
+		return parsed.protocol === "https:" || parsed.protocol === "http:";
+	} catch {
+		return false;
+	}
+}, "Must be an http or https URL");
 // packages/shared/src/ConnectorType.ts
 /** Where a connector delivers events. Kept apart from `Connector.ts`, which the event catalog can't import. */
 const CONNECTOR_TYPE_SCHEMA = /* @__PURE__ */ lazySchema(() => zod.enum([
@@ -690,7 +703,11 @@ const CONNECTION_PLATFORM_LABELS = {
 	twitch: msg("Twitch"),
 	"youtube-live": msg("YouTube Live"),
 	kick: msg("Kick"),
-	telegram: msg("Telegram")
+	telegram: msg("Telegram"),
+	sanity: msg("Sanity"),
+	contentful: msg("Contentful"),
+	ghost: msg("Ghost"),
+	sendbird: msg("Sendbird")
 };
 /** The facts every connection event carries. */
 const connectionFields = {
@@ -759,11 +776,16 @@ const CONNECTION_DISCONNECTED = defineEventType({
 		reason: "bot-removed"
 	}
 });
-const CONNECTION_ACTIONS = ["message-deleted", "member-timed-out"];
+const CONNECTION_ACTIONS = [
+	"message-deleted",
+	"member-timed-out",
+	"content-held",
+	"content-released"
+];
 const CONNECTION_ACTION_TAKEN = defineEventType({
 	id: "connection.action-taken",
 	name: msg("Integration took action"),
-	description: msg("CalmLens's bot removed a message your policy doesn't allow, and timed out its author when that's on."),
+	description: msg("CalmLens's integration acted on content your policy doesn't allow, such as removing a message or holding published content."),
 	category: "integrations",
 	severity: "low",
 	notify: false,
@@ -773,11 +795,13 @@ const CONNECTION_ACTION_TAKEN = defineEventType({
 		...connectionFields,
 		actions: field(() => zod.array(zod.enum(CONNECTION_ACTIONS)), {
 			label: msg("Actions"),
-			description: "What the bot did: `message-deleted`, and `member-timed-out` when it timed out the author.",
+			description: "What the integration did: `message-deleted`, `member-timed-out`, `content-held` or `content-released`.",
 			display: "list",
 			valueLabels: {
 				"message-deleted": msg("Message deleted"),
-				"member-timed-out": msg("Member timed out")
+				"member-timed-out": msg("Member timed out"),
+				"content-held": msg("Content held"),
+				"content-released": msg("Content released")
 			}
 		}),
 		channelId: field(() => zod.string(), {
@@ -1240,6 +1264,7 @@ const AUTHOR_STATUS_LABELS = {
 };
 const AUTHOR_STATUS_CHANGED = defineEventType({
 	id: "author.status-changed",
+	resource: "author",
 	name: msg("Author status changed"),
 	description: msg("An author was watched, suspended, banned or reinstated, by a member, an API key or the project's author rule."),
 	category: "moderation",
@@ -1279,6 +1304,12 @@ const AUTHOR_STATUS_CHANGED = defineEventType({
 			label: msg("Strikes"),
 			description: "The author's strikes when the status changed.",
 			display: "number"
+		}),
+		revision: field(() => zod.number().int().positive().optional(), {
+			label: msg("Revision"),
+			description: "The author record's revision after the change.",
+			display: "number",
+			hidden: true
 		})
 	},
 	example: {
@@ -1287,7 +1318,8 @@ const AUTHOR_STATUS_CHANGED = defineEventType({
 		previousStatus: "active",
 		statusUntil: 17672256e5,
 		reason: "3 strikes in 30 days",
-		strikes: 3
+		strikes: 3,
+		revision: 2
 	}
 });
 const AUTHOR_SIGNAL_LABELS = {
@@ -2158,7 +2190,8 @@ const isAssetEventType = (type) => type.startsWith("asset.");
 const EVENT_RESOURCE_KIND_SCHEMA = zod.enum([
 	"asset",
 	"member",
-	"api-key"
+	"api-key",
+	"author"
 ]);
 /** The kind of resource events of `type` are about, or `null` for events about none. */
 const getEventResourceKind = (type) => isAssetEventType(type) ? "asset" : EVENT_TYPE_INFO[type].resource ?? null;
@@ -2197,8 +2230,8 @@ const UNPUBLISHED_EVENT_FIELD_KEYS = [
 	"resourceSequence"
 ];
 const EVENT_RESOURCE_SCHEMA = /* @__PURE__ */ lazySchema(() => zod.strictObject({
-	kind: EVENT_RESOURCE_KIND_SCHEMA.describe("What the event is about: `asset`, `member` (a membership of the project) or `api-key`"),
-	id: saneStringField().describe("ID of the asset, membership or API key. A member who leaves and joins again has a new membership, with a new ID."),
+	kind: EVENT_RESOURCE_KIND_SCHEMA.describe("What the event is about: `asset`, `member` (a membership of the project), `api-key` or `author`"),
+	id: saneStringField().describe("ID of the asset, membership, API key or author. A member who leaves and joins again has a new membership, with a new ID."),
 	externalId: saneStringField().nullish().describe("For an asset: the asset's `externalId` when the event was recorded, or `null` when it had none. Omitted for other resource kinds."),
 	sequence: zod.number().int().positive().describe("The event's place among the events about this resource: it increases with each later event about the same resource. Deliveries can arrive out of order, so store the highest `sequence` you have processed for each resource and ignore an event with a lower one. A retrieved asset's `sequence` is its latest event's.")
 }).meta(metaStore([docPropertyInfo({

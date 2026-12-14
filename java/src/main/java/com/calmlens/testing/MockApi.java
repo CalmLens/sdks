@@ -2412,6 +2412,11 @@ final class MockApi {
 
   /** Adds an event that {@code actor} caused to the feed, about {@code asset} when there is one. */
   JsonObject recordEvent(String type, String severity, JsonObject actor, JsonObject asset, List<EventFact> facts) {
+    return recordEventWithResource(type, severity, actor, nextAssetResource(asset == null ? null : asset.get("id").getAsString()), facts);
+  }
+
+  /** Adds an event that {@code actor} caused to the feed, with an explicit {@code resource}. */
+  JsonObject recordEventWithResource(String type, String severity, JsonObject actor, JsonElement resource, List<EventFact> facts) {
     long now = now();
     JsonObject event = new JsonObject();
     event.addProperty("id", createId("evt"));
@@ -2421,7 +2426,7 @@ final class MockApi {
     event.addProperty("severity", severity);
     event.addProperty("title", type);
     event.add("description", JsonNull.INSTANCE);
-    event.add("resource", nextAssetResource(asset == null ? null : asset.get("id").getAsString()));
+    event.add("resource", resource == null ? JsonNull.INSTANCE : resource);
     event.add("facts", facts(facts));
     event.addProperty("createdAt", now);
     storage.events.add(event);
@@ -3869,6 +3874,8 @@ final class MockApi {
       "name", "externalId", "externalUrl", "metadata", "tags", "autoTags", "altText", "visibility");
   /** The longest reason an author update takes (AUTHOR_STATUS_REASON_MAX_LENGTH). */
   private static final int AUTHOR_REASON_MAX_LENGTH = 500;
+  /** Authors signed in by email code or as a demo guest have generated {@code athr_…} IDs (AuthorApi.ts). */
+  private static final Pattern GENERATED_AUTHOR_ID = Pattern.compile("^athr_[A-Za-z0-9]+$");
 
   /** This project's authors by author ID; each record's {@code id} is its author ID, its pages' tie-breaker. */
   private Map<String, JsonObject> projectAuthors() {
@@ -4082,7 +4089,14 @@ final class MockApi {
     JsonElement revision = body.get("revision");
     if (revision != null && !(revision instanceof JsonPrimitive number && isWhole(number)))
       throw Failure.validation("validation/invalid-type", "revision", revision);
-    JsonObject author = author(authorId);
+    JsonObject author;
+    try {
+      author = author(authorId);
+    } catch (Failure missing) {
+      if (GENERATED_AUTHOR_ID.matcher(authorId).matches()) throw missing;
+      touchAuthor(authorId, now);
+      author = author(authorId);
+    }
     if (revision != null && revision.getAsLong() != author.get("revision").getAsLong()) throw new Failure(ErrorCodes.AUTHOR_CHANGED);
     Long until = hasUntil ? untilElement.getAsLong() : null;
     boolean invalidUntil = switch (status) {
@@ -4099,12 +4113,18 @@ final class MockApi {
     author.add("statusReason", reason == null || reason.isEmpty() ? JsonNull.INSTANCE : new JsonPrimitive(reason));
     author.add("statusActor", API_KEY_ACTOR.deepCopy());
     author.addProperty("statusChangedAt", now);
-    author.addProperty("revision", author.get("revision").getAsLong() + 1);
+    long newRevision = author.get("revision").getAsLong() + 1;
+    author.addProperty("revision", newRevision);
     if (changed) {
-      recordEvent("author.status-changed", "high", API_KEY_ACTOR, null, java.util.Arrays.asList(
+      JsonObject resource = new JsonObject();
+      resource.addProperty("kind", "author");
+      resource.addProperty("id", authorId);
+      resource.addProperty("sequence", newRevision);
+      recordEventWithResource("author.status-changed", "high", API_KEY_ACTOR, resource, java.util.Arrays.asList(
           EventFact.of("author-id", authorId, null), EventFact.of("status", status, null),
           EventFact.of("previous-status", previous, null), EventFact.of("status-until", until, null),
-          EventFact.of("reason", str(author, "statusReason"), null), EventFact.of("strikes", author.get("strikes").getAsInt(), null)));
+          EventFact.of("reason", str(author, "statusReason"), null), EventFact.of("strikes", author.get("strikes").getAsInt(), null),
+          EventFact.of("revision", newRevision, null)));
     }
     return toAuthor(author, false);
   }
@@ -4381,8 +4401,9 @@ final class MockApi {
       JsonObject signIn = checkObject(settings.get("signIn"), path + ".signIn");
       rejectUnknownKeys(signIn, path + ".signIn", List.of("sso", "email"));
       for (String key : List.of("sso", "email")) {
+        if (!signIn.has(key)) continue;
         JsonElement flag = signIn.get(key);
-        if (flag == null || !(flag.isJsonPrimitive() && flag.getAsJsonPrimitive().isBoolean()))
+        if (!(flag.isJsonPrimitive() && flag.getAsJsonPrimitive().isBoolean()))
           throw Failure.validation("validation/invalid-type", path + ".signIn." + key, flag);
       }
     }

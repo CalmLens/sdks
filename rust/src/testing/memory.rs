@@ -4560,7 +4560,18 @@ impl Backend {
         if revision.is_some_and(|value| !is_integer(value)) {
             return Err(validation(IssueCode::InvalidType, "revision", revision));
         }
-        let index = self.author_index(author_id)?;
+        let index = match self.author_index(author_id) {
+            Ok(index) => index,
+            Err(err) => {
+                if author_id.strip_prefix("athr_").is_some_and(|rest| {
+                    !rest.is_empty() && rest.bytes().all(|b| b.is_ascii_alphanumeric())
+                }) {
+                    return Err(err);
+                }
+                self.touch_author(author_id, now);
+                self.author_index(author_id)?
+            }
+        };
         let stored = self.storage.authors[index].clone();
         if revision.is_some_and(|revision| revision.as_f64() != stored["revision"].as_f64()) {
             return Err(fail(
@@ -4592,7 +4603,8 @@ impl Backend {
         author["statusReason"] = reason.clone();
         author["statusActor"] = api_key_actor();
         author["statusChangedAt"] = now.into();
-        author["revision"] = (stored["revision"].as_u64().unwrap_or_default() + 1).into();
+        let new_revision = stored["revision"].as_u64().unwrap_or_default() + 1;
+        author["revision"] = new_revision.into();
         let author = author.clone();
         let public = self.author_json(&author);
         if changed {
@@ -4603,11 +4615,17 @@ impl Backend {
                 {"key": "status-until", "value": until},
                 {"key": "reason", "value": reason},
                 {"key": "strikes", "value": public["strikes"]},
+                {"key": "revision", "value": new_revision},
             ]);
             let event = json!({
                 "id": self.create_id("evt"), "projectId": self.options.project_id,
                 "type": "author.status-changed", "severity": "high",
-                "title": "author.status-changed", "description": null, "resource": null,
+                "title": "author.status-changed", "description": null,
+                "resource": {
+                    "kind": "author",
+                    "id": author["authorId"],
+                    "sequence": new_revision,
+                },
                 "actor": api_key_actor(), "facts": facts, "createdAt": now,
             });
             self.storage.events.push(event);
