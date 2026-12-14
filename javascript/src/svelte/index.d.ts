@@ -69,6 +69,7 @@ export type CalmLensHtmlProps = {
   "aria-label"?: string;
   "aria-labelledby"?: string;
   "aria-describedby"?: string;
+  [attribute: string]: unknown;
 };
 
 /**
