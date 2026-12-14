@@ -44,7 +44,8 @@
   src={view.stream ? undefined : view.src}
   poster={view.poster}
   crossorigin={view.captions ? "anonymous" : undefined}
-  class={className ? `calmlens-video ${className}` : "calmlens-video"}
+  class={className}
+  data-cl-widget="video"
   onerror={(event) => streams.recover(event.currentTarget as HTMLVideoElement)}
 >
   {@render children?.()}

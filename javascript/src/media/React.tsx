@@ -48,7 +48,7 @@ const IMAGE_OPTION_NAMES = new Set<string>([
 
 export type CalmLensImageProps = ImageOptions &
   Omit<ImgHTMLAttributes<HTMLImageElement>, keyof ImageOptions | "srcSet" | "loading"> & {
-    /** Leaves out the stylesheet, so you can style `.calmlens-image` yourself. */
+    /** Leaves out the stylesheet, so you can style `[data-cl-widget="image"]` yourself. */
     unstyled?: boolean;
     ref?: Ref<HTMLImageElement>;
   };
@@ -74,7 +74,7 @@ export function CalmLensImage(props: CalmLensImageProps) {
   // An image that loaded before hydration fires no `load` for React.
   useEffect(() => {
     const current = image.current;
-    if (current?.complete && current.naturalWidth > 0) current.dataset.loaded = "";
+    if (current?.complete && current.naturalWidth > 0) current.dataset.clLoaded = "";
   }, [view.src]);
   return (
     <>
@@ -92,7 +92,8 @@ export function CalmLensImage(props: CalmLensImageProps) {
         alt={(options.alt as string) ?? ""}
         width={view.width}
         height={view.height}
-        className={className ? `calmlens-image ${className}` : "calmlens-image"}
+        className={className}
+        data-cl-widget="image"
         style={
           view.placeholderUrl
             ? ({
@@ -102,7 +103,7 @@ export function CalmLensImage(props: CalmLensImageProps) {
             : style
         }
         onLoad={(event: SyntheticEvent<HTMLImageElement>) => {
-          event.currentTarget.dataset.loaded = "";
+          event.currentTarget.dataset.clLoaded = "";
           onLoad?.(event);
         }}
       />
@@ -169,7 +170,8 @@ export function CalmLensVideo(props: CalmLensVideoProps) {
         poster={view.poster}
         // The captions come from the CDN, another origin: a track loads only through CORS.
         crossOrigin={view.captions ? "anonymous" : attributes.crossOrigin}
-        className={className ? `calmlens-video ${className}` : "calmlens-video"}
+        className={className}
+        data-cl-widget="video"
         onError={(event) => {
           if (!streams.current?.recover(event.currentTarget)) onError?.(event);
         }}
@@ -239,7 +241,8 @@ export function CalmLensMediaPicker(props: CalmLensMediaPickerProps) {
         {...attributes}
         ref={root}
         dangerouslySetInnerHTML={{ __html: preview }}
-        className={className ? `calmlens-picker ${className}` : "calmlens-picker"}
+        className={className}
+        data-cl-widget="picker"
       />
     </>
   );

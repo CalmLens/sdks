@@ -22,4 +22,4 @@
   });
 </script>
 
-<div bind:this={root} class="calmlens-picker">{@html preview}</div>
+<div bind:this={root} data-cl-widget="picker">{@html preview}</div>

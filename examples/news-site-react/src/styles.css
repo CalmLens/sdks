@@ -175,7 +175,7 @@ main {
  * The site's theme, passed to the comments: the widget's `--calmlens-*` properties take the page's
  * tokens, so it switches between light and dark with the page.
  */
-.calmlens-comments {
+[data-cl-widget="comments"] {
   --calmlens-accent: var(--accent);
   --calmlens-accent-text: var(--accent-ink);
   --calmlens-comments-text: var(--ink);

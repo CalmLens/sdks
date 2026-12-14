@@ -30,7 +30,7 @@ select{width:100%;padding:8px 10px;border:1px solid #c5ccd6;border-radius:8px;ba
 .primary:hover{background:var(--accent-strong)}
 .upload-error{margin:12px 0 0;font-size:13px;color:#9a2f25}
 calmlens-uploader{--calmlens-accent:#1f6b64;display:block}
-calmlens-uploader .calmlens-upload:not([data-stage="failed"]){display:none}
+calmlens-uploader [data-cl-part="upload"]:not([data-cl-stage="failed"]){display:none}
 .activity ol{list-style:none;margin:0;padding:0;font-size:13px}
 .activity li{display:grid;grid-template-columns:44px 1fr;gap:4px 8px;padding:8px 0;border-top:1px solid var(--line)}
 .activity li:first-child{border-top:0;padding-top:0}

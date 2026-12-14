@@ -26,7 +26,7 @@ export function CalmLensCommentsPreview({
     <>
       <WidgetStyles sheets={commentSheets} unstyled={unstyled} />
       <div
-        className="calmlens-comments"
+        data-cl-widget="comments"
         dangerouslySetInnerHTML={{ __html: renderCommentsPreview(page, messages) }}
       />
     </>
@@ -35,7 +35,7 @@ export function CalmLensCommentsPreview({
 
 export type CalmLensCommentsProps = CommentsWidgetOptions &
   Omit<HTMLAttributes<HTMLDivElement>, "children" | "title"> & {
-    /** Leaves out the stylesheet the widget renders, so you can style the `calmlens-*` classes. */
+    /** Leaves out the stylesheet the widget renders, so you can style the `[data-cl-widget="comments"]` attributes. */
     unstyled?: boolean;
     /** Render an anonymous first page in the server HTML while the reader's thread loads. */
     initialPage?: CommentsInitialPage;
@@ -113,7 +113,8 @@ export function CalmLensComments(props: CalmLensCommentsProps) {
         {...attributes}
         ref={root}
         style={showing ? { ...attributes.style, display: "none" } : attributes.style}
-        className={className ? `calmlens-comments ${className}` : "calmlens-comments"}
+        className={className}
+        data-cl-widget="comments"
       />
     </>
   );

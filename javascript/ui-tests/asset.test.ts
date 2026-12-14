@@ -316,8 +316,10 @@ for (const binding of BINDINGS) {
     it("updates audio waveform progress in place across timeupdate events without recreating peak bars", async () => {
       mounted = binding.mountAsset({ src: SRC, info: AUDIO, alt: ALT, messages });
       const audio = (await view().findByLabelText(ALT)) as HTMLMediaElement;
-      const progress = mounted.container.querySelector<HTMLElement>(".calmlens-asset__progress")!;
-      const firstBar = progress.querySelector(".calmlens-asset__peaks span")!;
+      const progress = mounted.container.querySelector<HTMLElement>(
+        '[data-cl-part="asset-progress"]',
+      )!;
+      const firstBar = progress.querySelector('[data-cl-part="asset-peaks"] span')!;
       Object.defineProperty(audio, "duration", { configurable: true, get: () => 100 });
 
       audio.currentTime = 25;
@@ -329,7 +331,7 @@ for (const binding of BINDINGS) {
       audio.dispatchEvent(new Event("timeupdate"));
       await waitFor(() => expect(progress.getAttribute("aria-valuenow")).toBe("60"));
       expect(progress.style.getPropertyValue("--calmlens-played")).toBe("60%");
-      expect(progress.querySelector(".calmlens-asset__peaks span")).toBe(firstBar);
+      expect(progress.querySelector('[data-cl-part="asset-peaks"] span')).toBe(firstBar);
     });
 
     it("resumes a video beneath a fresh asset URL at its place after its URL expires", async () => {
@@ -419,15 +421,15 @@ for (const binding of BINDINGS) {
       try {
         mounted = binding.mountAsset({ src: SRC, info: IMAGE, alt: ALT, messages });
         const image = await view().findByRole("img", { name: ALT });
-        const root = mounted.container.querySelector("[data-state]")!;
-        expect(root.getAttribute("data-state")).toBe("loading");
+        const root = mounted.container.querySelector("[data-cl-state]")!;
+        expect(root.getAttribute("data-cl-state")).toBe("loading");
         expect(mounted.container.querySelector('img[aria-hidden="true"]')).not.toBeNull();
 
         now += 200;
         await binding.settleImage(image, "load");
 
-        await waitFor(() => expect(root.getAttribute("data-state")).toBe("loaded"));
-        expect(root.hasAttribute("data-instant")).toBe(false);
+        await waitFor(() => expect(root.getAttribute("data-cl-state")).toBe("loaded"));
+        expect(root.hasAttribute("data-cl-instant")).toBe(false);
         expect(mounted.container.querySelector('img[aria-hidden="true"]')).not.toBeNull();
       } finally {
         performance.now = originalNow;
@@ -441,13 +443,13 @@ for (const binding of BINDINGS) {
       try {
         mounted = binding.mountAsset({ src: SRC, info: IMAGE, alt: ALT, messages });
         const image = await view().findByRole("img", { name: ALT });
-        const root = mounted.container.querySelector("[data-state]")!;
+        const root = mounted.container.querySelector("[data-cl-state]")!;
 
         now += 10;
         await binding.settleImage(image, "load");
 
-        await waitFor(() => expect(root.getAttribute("data-state")).toBe("loaded"));
-        expect(root.hasAttribute("data-instant")).toBe(true);
+        await waitFor(() => expect(root.getAttribute("data-cl-state")).toBe("loaded"));
+        expect(root.hasAttribute("data-cl-instant")).toBe(true);
         expect(mounted.container.querySelector('img[aria-hidden="true"]')).toBeNull();
       } finally {
         performance.now = originalNow;
@@ -475,10 +477,10 @@ for (const binding of BINDINGS) {
         const onLoad = mock(() => {});
         mounted = binding.mountAsset({ src: SRC, info: IMAGE, alt: ALT, messages, onLoad });
         await view().findByRole("img", { name: ALT });
-        const root = mounted.container.querySelector("[data-state]")!;
+        const root = mounted.container.querySelector("[data-cl-state]")!;
 
-        await waitFor(() => expect(root.getAttribute("data-state")).toBe("loaded"));
-        expect(root.hasAttribute("data-instant")).toBe(true);
+        await waitFor(() => expect(root.getAttribute("data-cl-state")).toBe("loaded"));
+        expect(root.hasAttribute("data-cl-instant")).toBe(true);
         expect(mounted.container.querySelector('img[aria-hidden="true"]')).toBeNull();
         expect(onLoad).toHaveBeenCalledTimes(1);
       } finally {

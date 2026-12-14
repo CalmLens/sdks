@@ -26,23 +26,6 @@ export interface ComposerViewAttachments {
   onRemove: (key: string) => void;
 }
 
-export interface ComposerExtraClasses {
-  form?: string;
-  box?: string;
-  input?: string;
-  footer?: string;
-  buttons?: string;
-  attachments?: string;
-  attachmentList?: string;
-  attachment?: string;
-  thumbnail?: string;
-  filename?: string;
-  action?: string;
-  attach?: string;
-  error?: string;
-  sr?: string;
-}
-
 export interface ComposerViewProps {
   value: string;
   label: string;
@@ -61,14 +44,12 @@ export interface ComposerViewProps {
   afterError?: Node | false | null;
   inputFocusKey?: string;
   errorFocusKey?: string;
-  extraClasses?: ComposerExtraClasses;
+  partPrefix?: "composer" | "comments";
   onInput: (value: string, textarea: HTMLTextAreaElement) => void;
   onSubmit: () => void;
   onCancel?: () => void;
   onPasteFiles?: (files: File[]) => void;
 }
-
-const cls = (base: string, extra?: string) => (extra ? `${base} ${extra}` : base);
 
 /** Renders the shared composer form DOM (box, auto-sizing textarea, attachments, actions, error). */
 export function renderComposerView(props: ComposerViewProps): HTMLFormElement {
@@ -90,7 +71,6 @@ export function renderComposerView(props: ComposerViewProps): HTMLFormElement {
     afterError,
     inputFocusKey,
     errorFocusKey,
-    extraClasses,
     onInput,
     onSubmit,
     onCancel,
@@ -98,14 +78,14 @@ export function renderComposerView(props: ComposerViewProps): HTMLFormElement {
   } = props;
 
   const textarea = el("textarea", {
-    class: cls("calmlens-composer__input", extraClasses?.input),
+    "data-cl-part": "composer-input",
     rows,
     maxlength: maxLength,
     placeholder,
     "aria-label": label,
     required,
     disabled,
-    "data-focus": inputFocusKey,
+    "data-cl-focus": inputFocusKey,
   });
   if (rows !== 2) textarea.style.setProperty("--calmlens-composer-rows", String(rows));
   textarea.value = value;
@@ -144,17 +124,10 @@ export function renderComposerView(props: ComposerViewProps): HTMLFormElement {
       ? el(
           "button",
           {
-            ...widgetButton("bare", {
-              className: cls(
-                "calmlens-composer__action calmlens-composer__attach",
-                extraClasses?.action && extraClasses?.attach
-                  ? `${extraClasses.action} ${extraClasses.attach}`
-                  : (extraClasses?.attach ?? extraClasses?.action),
-              ),
-            }),
+            ...widgetButton("bare", { part: "composer-attach" }),
             "aria-label": attachments.attachLabel,
             title: attachments.attachLabel,
-            "data-focus": attachments.focusKey,
+            "data-cl-focus": attachments.focusKey,
             disabled: Boolean(disabled || busy || attachments.busy),
           },
           [attachments.busy ? createSpinner(icons) : createIcon("attach", icons)],
@@ -166,14 +139,12 @@ export function renderComposerView(props: ComposerViewProps): HTMLFormElement {
       attachments.items.length > 0
         ? el(
             "ul",
-            { class: cls("calmlens-composer__attachment-list", extraClasses?.attachmentList) },
+            { "data-cl-part": "composer-attachment-list" },
             attachments.items.map((item) => {
               const removeButton = el(
                 "button",
                 {
-                  ...widgetButton("bare", {
-                    className: cls("calmlens-composer__action", extraClasses?.action),
-                  }),
+                  ...widgetButton("bare", { part: "composer-action" }),
                   "aria-label": attachments.removeLabel(item.file.name),
                   disabled: Boolean(disabled || busy),
                 },
@@ -183,36 +154,26 @@ export function renderComposerView(props: ComposerViewProps): HTMLFormElement {
               return el(
                 "li",
                 {
-                  class: cls("calmlens-composer__attachment", extraClasses?.attachment),
-                  "data-stage": item.stage,
+                  "data-cl-part": "composer-attachment",
+                  "data-cl-stage": item.stage,
                 },
                 [
-                  el(
-                    "span",
-                    { class: cls("calmlens-composer__thumbnail", extraClasses?.thumbnail) },
-                    [
-                      item.previewUrl
-                        ? el("img", { src: item.previewUrl, alt: "", width: 48, height: 48 })
-                        : createIcon(
-                            item.file.type.startsWith("video/") ? "video" : "image",
-                            icons,
-                          ),
-                      item.busy && createSpinner(icons),
-                    ],
-                  ),
+                  el("span", { "data-cl-part": "composer-thumbnail" }, [
+                    item.previewUrl
+                      ? el("img", { src: item.previewUrl, alt: "", width: 48, height: 48 })
+                      : createIcon(item.file.type.startsWith("video/") ? "video" : "image", icons),
+                    item.busy && createSpinner(icons),
+                  ]),
                   el(
                     "span",
                     {
-                      class: cls("calmlens-composer__filename", extraClasses?.filename),
+                      "data-cl-part": "composer-filename",
                       title: item.file.name,
                       dir: "auto",
                     },
                     [item.file.name],
                   ),
-                  item.error &&
-                    el("span", { class: cls("calmlens-composer__error", extraClasses?.error) }, [
-                      item.error,
-                    ]),
+                  item.error && el("span", { "data-cl-part": "composer-error" }, [item.error]),
                   removeButton,
                 ],
               );
@@ -220,18 +181,11 @@ export function renderComposerView(props: ComposerViewProps): HTMLFormElement {
           )
         : null;
 
-    attachmentNode = el(
-      "div",
-      { class: cls("calmlens-composer__attachments", extraClasses?.attachments) },
-      [
-        uploading &&
-          el("p", { class: cls("calmlens-composer__sr", extraClasses?.sr), role: "status" }, [
-            attachments.uploadingLabel,
-          ]),
-        attachButton,
-        input,
-      ],
-    );
+    attachmentNode = el("div", { "data-cl-part": "composer-attachments" }, [
+      uploading && el("p", { "data-cl-part": "sr", role: "status" }, [attachments.uploadingLabel]),
+      attachButton,
+      input,
+    ]);
   }
 
   const cancelButton =
@@ -261,31 +215,29 @@ export function renderComposerView(props: ComposerViewProps): HTMLFormElement {
     ],
   );
 
-  const box = el("div", { class: cls("calmlens-composer__box", extraClasses?.box) }, [
+  const box = el("div", { "data-cl-part": "composer-box" }, [
     textarea,
     attachmentListNode,
-    el("div", { class: cls("calmlens-composer__footer", extraClasses?.footer) }, [
+    el("div", { "data-cl-part": "composer-footer" }, [
       attachmentNode,
-      el("div", { class: cls("calmlens-composer__buttons", extraClasses?.buttons) }, [
-        cancelButton,
-        submitButton,
-      ]),
+      el("div", { "data-cl-part": "composer-buttons" }, [cancelButton, submitButton]),
     ]),
   ]);
 
   if (attachments?.enabled && !disabled && !busy) {
     const onDragOver = (event: DragEvent) => {
       event.preventDefault();
-      box.setAttribute("data-dragging", "");
+      box.setAttribute("data-cl-dragging", "");
     };
     box.addEventListener("dragenter", onDragOver);
     box.addEventListener("dragover", onDragOver);
     box.addEventListener("dragleave", (event) => {
-      if (!box.contains(event.relatedTarget as Node | null)) box.removeAttribute("data-dragging");
+      if (!box.contains(event.relatedTarget as Node | null))
+        box.removeAttribute("data-cl-dragging");
     });
     box.addEventListener("drop", (event) => {
       event.preventDefault();
-      box.removeAttribute("data-dragging");
+      box.removeAttribute("data-cl-dragging");
       const files = Array.from(event.dataTransfer?.files ?? []);
       if (files.length) attachments.onAddFiles(files);
     });
@@ -295,20 +247,20 @@ export function renderComposerView(props: ComposerViewProps): HTMLFormElement {
     ? el(
         "p",
         {
-          class: cls("calmlens-composer__error", extraClasses?.error),
+          "data-cl-part": "composer-error",
           role: "alert",
           tabindex: errorFocusKey ? -1 : undefined,
-          "data-focus": errorFocusKey,
+          "data-cl-focus": errorFocusKey,
         },
         [error],
       )
     : null;
 
-  const form = el(
-    "form",
-    { class: cls("calmlens-composer", extraClasses?.form), "aria-label": label },
-    [box, errorNode, afterError],
-  );
+  const form = el("form", { "data-cl-part": "composer", "aria-label": label }, [
+    box,
+    errorNode,
+    afterError,
+  ]);
 
   form.addEventListener("submit", (event) => {
     event.preventDefault();

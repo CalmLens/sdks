@@ -22,4 +22,4 @@
   });
 </script>
 
-<div bind:this={root} class="calmlens-viewer" data-kind={kind}>{@html preview}</div>
+<div bind:this={root} data-cl-widget="viewer" data-cl-kind={kind}>{@html preview}</div>

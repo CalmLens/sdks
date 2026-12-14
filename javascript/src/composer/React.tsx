@@ -14,7 +14,7 @@ import { renderComposerPreview } from "../ui/ServerPreview";
 
 export type CalmLensComposerProps = ComposerOptions &
   Omit<HTMLAttributes<HTMLDivElement>, "children" | keyof ComposerOptions> & {
-    /** Leaves out the stylesheet, so you can style `.calmlens-composer` yourself. */
+    /** Leaves out the stylesheet, so you can style `[data-cl-widget="composer"]` yourself. */
     unstyled?: boolean;
     className?: string;
     style?: CSSProperties;
@@ -69,7 +69,8 @@ export function CalmLensComposer(props: CalmLensComposerProps) {
         {...attributes}
         ref={root}
         dangerouslySetInnerHTML={{ __html: preview }}
-        className={className ? `calmlens-composer-host ${className}` : "calmlens-composer-host"}
+        className={className}
+        data-cl-widget="composer"
       />
     </>
   );

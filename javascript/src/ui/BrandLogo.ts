@@ -39,14 +39,14 @@ const svgEl = <K extends keyof SVGElementTagNameMap>(
 };
 
 /** Builds the combined CalmLens emblem and wordmark SVG for widget branding. */
-export function createBrandLogo(className?: string): SVGSVGElement {
+export function createBrandLogo(part = "brand-logo"): SVGSVGElement {
   const svg = svgEl("svg", {
     viewBox: "0 0 496 76",
     fill: "currentColor",
     focusable: "false",
     preserveAspectRatio: "xMinYMid meet",
     "aria-hidden": "true",
-    ...(className ? { class: className } : {}),
+    ...(part ? { "data-cl-part": part } : {}),
   });
 
   const emblem = svgEl("g", { transform: "translate(0 -9) scale(.92)" });

@@ -1,4 +1,4 @@
-import { widgetButton, widgetButtonClass } from "../Button";
+import { widgetButton, widgetButtonAttrs } from "../Button";
 import { el } from "../Dom";
 import { createIcon, type IconName } from "../Icons";
 import { loadPdfJs, openPdfDocument, type PdfDocument } from "./PdfLoader";
@@ -123,17 +123,17 @@ class DocumentViewer extends ViewerBase<DocumentViewerOptions> {
       type: "number",
       inputmode: "numeric",
       min: 1,
-      class: "calmlens-viewer__page-field",
+      "data-cl-part": "viewer-page-field",
     });
     const count = el("span");
     const zoomOut = button(messages.zoomOut, "zoomOut");
     const zoomIn = button(messages.zoomIn, "zoomIn");
-    const zoomLevel = el("span", { class: "calmlens-viewer__zoom" });
+    const zoomLevel = el("span", { "data-cl-part": "viewer-zoom" });
     const fit = button(messages.fitWidth, "fitWidth", { "aria-pressed": "true" });
     const open = el(
       "a",
       {
-        class: widgetButtonClass("calmlens-viewer__link"),
+        ...widgetButtonAttrs("viewer-link"),
         href: this.#url,
         target: "_blank",
         rel: "noopener noreferrer",
@@ -141,36 +141,34 @@ class DocumentViewer extends ViewerBase<DocumentViewerOptions> {
       [messages.openDocument],
     );
     const canvas = el("canvas", { "aria-hidden": "true" });
-    const text = el("div", { class: "calmlens-viewer__sr" });
-    const sheet = el("div", { class: "calmlens-viewer__page", role: "group" }, [canvas, text]);
+    const text = el("div", { "data-cl-part": "sr" });
+    const sheet = el("div", { "data-cl-part": "viewer-page", role: "group" }, [canvas, text]);
     const pages = el(
       "div",
       {
         id: pagesId,
-        class: "calmlens-viewer__pages",
+        "data-cl-part": "viewer-pages",
         role: "region",
         "aria-label": this.options.label || messages.documentLabel,
         tabindex: 0,
       },
       [sheet],
     );
-    const status = el("p", { class: "calmlens-viewer__sr", role: "status" });
+    const status = el("p", { "data-cl-part": "sr", role: "status" });
     const toolbar = el(
       "div",
       {
-        class: "calmlens-viewer__bar",
+        "data-cl-part": "viewer-bar",
         role: "toolbar",
         "aria-label": messages.documentControls,
         "aria-controls": pagesId,
       },
       [
         previous,
-        el("label", { for: pageField, class: "calmlens-viewer__page-label" }, [
-          messages.pageNumber,
-        ]),
+        el("label", { for: pageField, "data-cl-part": "viewer-page-label" }, [messages.pageNumber]),
         page,
         count,
-        el("span", { class: "calmlens-viewer__spacer" }),
+        el("span", { "data-cl-part": "viewer-spacer" }),
         zoomOut,
         zoomLevel,
         zoomIn,
@@ -384,7 +382,7 @@ class DocumentViewer extends ViewerBase<DocumentViewerOptions> {
       el(
         "a",
         {
-          class: widgetButtonClass("calmlens-viewer__link"),
+          ...widgetButtonAttrs("viewer-link"),
           href: this.#url,
           target: "_blank",
           rel: "noopener noreferrer",

@@ -413,14 +413,14 @@ for (const binding of BINDINGS) {
         onUploaded: ({ assetId }) => uploaded.push(assetId),
       });
       const { container } = mounted;
-      const camera = container.querySelector<HTMLInputElement>("input[data-camera]")!;
+      const camera = container.querySelector<HTMLInputElement>("input[data-cl-camera]")!;
       expect(camera.getAttribute("capture")).toBe("environment");
       expect(camera.getAttribute("accept")).toBe("image/*");
       const opened = mock(() => {});
       camera.addEventListener("click", opened);
       // The stylesheet shows the button only where the main pointer is touch, which hides its
       // name from queries here, so it's found by its class.
-      const button = container.querySelector<HTMLButtonElement>("button.calmlens-camera-button")!;
+      const button = container.querySelector<HTMLButtonElement>('button[data-cl-part="camera"]')!;
       expect(button.textContent).toBe(messages.useCamera);
       fireEvent.click(button);
       expect(opened).toHaveBeenCalledTimes(1);
@@ -432,8 +432,8 @@ for (const binding of BINDINGS) {
 
     it("has no camera button without camera", () => {
       mounted = binding.mountUploader({ upload: async () => ({ assetId: "a" }), messages });
-      expect(mounted.container.querySelector("button.calmlens-camera-button")).toBeNull();
-      expect(mounted.container.querySelector("input[data-camera]")).toBeNull();
+      expect(mounted.container.querySelector('button[data-cl-part="camera"]')).toBeNull();
+      expect(mounted.container.querySelector("input[data-cl-camera]")).toBeNull();
     });
 
     it("draws with the site's theme", async () => {
@@ -448,8 +448,8 @@ for (const binding of BINDINGS) {
         },
         messages,
       });
-      const uploader = mounted.container.querySelector<HTMLElement>(".calmlens-uploader")!;
-      await waitFor(() => expect(uploader.dataset.colorScheme).toBe("dark"));
+      const uploader = mounted.container.querySelector<HTMLElement>('[data-cl-widget="uploader"]')!;
+      await waitFor(() => expect(uploader.dataset.clScheme).toBe("dark"));
       expect(uploader.style.getPropertyValue("--calmlens-site-primary")).toBe("#ff6600");
       expect(uploader.style.getPropertyValue("--calmlens-site-radius")).toBe("4px");
     });
@@ -482,19 +482,19 @@ for (const binding of BINDINGS) {
 
     it("draws with its site's theme when given none", async () => {
       mounted = binding.mountUploader({ ...(await onDarkSite()), messages });
-      const uploader = mounted.container.querySelector<HTMLElement>(".calmlens-uploader")!;
+      const uploader = mounted.container.querySelector<HTMLElement>('[data-cl-widget="uploader"]')!;
 
-      await waitFor(() => expect(uploader.dataset.colorScheme).toBe("dark"));
+      await waitFor(() => expect(uploader.dataset.clScheme).toBe("dark"));
       expect(uploader.style.getPropertyValue("--calmlens-site-primary")).toBe("#ff6600");
       expect(uploader.style.getPropertyValue("--calmlens-site-radius")).toBe("4px");
     });
 
     it("keeps its own look with theme null", async () => {
       mounted = binding.mountUploader({ ...(await onDarkSite()), theme: null, messages });
-      const uploader = mounted.container.querySelector<HTMLElement>(".calmlens-uploader")!;
+      const uploader = mounted.container.querySelector<HTMLElement>('[data-cl-widget="uploader"]')!;
       await new Promise((resolve) => setTimeout(resolve, 50));
 
-      expect(uploader.dataset.colorScheme).toBeUndefined();
+      expect(uploader.dataset.clScheme).toBeUndefined();
       expect(uploader.style.getPropertyValue("--calmlens-site-primary")).toBe("");
     });
 
@@ -505,9 +505,9 @@ for (const binding of BINDINGS) {
         font: { family: "Lora", stack: '"Lora", serif', stylesheet },
         messages,
       });
-      const uploader = mounted.container.querySelector<HTMLElement>(".calmlens-uploader")!;
+      const uploader = mounted.container.querySelector<HTMLElement>('[data-cl-widget="uploader"]')!;
 
-      await waitFor(() => expect(uploader.dataset.colorScheme).toBe("dark"));
+      await waitFor(() => expect(uploader.dataset.clScheme).toBe("dark"));
       expect(uploader.style.getPropertyValue("--calmlens-site-font")).toBe('"Lora", serif');
       await waitFor(() =>
         expect(document.head.querySelector(`link[href="${stylesheet}"]`)).not.toBeNull(),

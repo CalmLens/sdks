@@ -199,7 +199,7 @@
   {#key loadKey}
     <img
       bind:this={image}
-      class="calmlens-asset__content"
+      data-cl-part="asset-content"
       src={shown.src}
       srcset={shown.srcSet}
       sizes={shown.srcSet ? (imageOptions?.sizes ?? (lazy ? "auto, 100vw" : "100vw")) : undefined}
@@ -216,39 +216,39 @@
 {/snippet}
 
 <figure
-  class="calmlens-asset"
-  data-kind={view.kind}
-  data-state={load}
-  data-instant={instant ? "" : undefined}
-  data-sized={ratio ? "" : undefined}
+  data-cl-widget="asset"
+  data-cl-kind={view.kind}
+  data-cl-state={load}
+  data-cl-instant={instant ? "" : undefined}
+  data-cl-sized={ratio ? "" : undefined}
   aria-busy={view.kind === "pending" ? "true" : undefined}
   style:aspect-ratio={ratio}
   style:--calmlens-average-color={sessionState.info?.content?.preview?.averageColor ?? undefined}
   style:--calmlens-fit={fit}
 >
   {#if placeholderUrl}
-    <img class="calmlens-asset__placeholder" src={placeholderUrl} alt="" aria-hidden="true" />
+    <img data-cl-part="asset-placeholder" src={placeholderUrl} alt="" aria-hidden="true" />
   {/if}
   {#if view.kind === "image"}
     {@render still(view)}
   {:else if view.kind === "website"}
     {#if view.link}
-      <div class="calmlens-asset__bar">
-        <a class={widgetButtons.website.class} href={view.link} target="_blank" rel="noopener noreferrer nofollow"
+      <div data-cl-part="asset-bar">
+        <a {...widgetButtons.website} href={view.link} target="_blank" rel="noopener noreferrer nofollow"
           >{formatMessage(messages.openWebsite, { host: new URL(view.link).host })}</a
         >
       </div>
     {/if}
     <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
     <!-- biome-ignore lint/a11y/noNoninteractiveTabindex: the screenshot scrolls, so keyboards must reach it -->
-    <section class="calmlens-asset__scroll" aria-label={alt || undefined} tabindex="0">
+    <section data-cl-part="asset-scroll" aria-label={alt || undefined} tabindex="0">
       {@render still(view)}
     </section>
   {:else if view.kind === "video"}
     <!-- svelte-ignore a11y_media_has_caption -->
     <video
       bind:this={media}
-      class="calmlens-asset__content"
+      data-cl-part="asset-content"
       src={view.stream ? undefined : view.src}
       poster={view.poster}
       {controls}
@@ -277,14 +277,14 @@
     </video>
   {:else if view.kind === "audio"}
     {#if view.waveformUrl || view.peaks}
-      <div class="calmlens-asset__waveform">
+      <div data-cl-part="asset-waveform">
         {#if view.waveformUrl}
-          <img class="calmlens-asset__wave" src={view.waveformUrl} alt="" aria-hidden="true" />
+          <img data-cl-part="asset-wave" src={view.waveformUrl} alt="" aria-hidden="true" />
         {/if}
         {#if view.peaks}
           <!-- Decorative: the audio element's own controls report its progress. -->
           <div
-            class="calmlens-asset__progress"
+            data-cl-part="asset-progress"
             role="progressbar"
             aria-hidden="true"
             aria-valuemin={0}
@@ -292,10 +292,10 @@
             aria-valuenow={played}
             style:--calmlens-played={`${played}%`}
           >
-            <div class="calmlens-asset__peaks">
+            <div data-cl-part="asset-peaks">
               {#each heights as height}<span style:height={`${height}%`}></span>{/each}
             </div>
-            <div class="calmlens-asset__peaks" data-played="">
+            <div data-cl-part="asset-peaks" data-cl-played="">
               {#each heights as height}<span style:height={`${height}%`}></span>{/each}
             </div>
           </div>
@@ -305,7 +305,7 @@
     <!-- biome-ignore lint/a11y/useMediaCaption: audio has no captions track to add here -->
     <audio
       bind:this={media}
-      class="calmlens-asset__content"
+      data-cl-part="asset-content"
       src={view.stream ? undefined : view.src}
       {controls}
       autoplay={videoOptions?.autoPlay}
@@ -321,19 +321,19 @@
     ></audio>
   {:else if viewerShown}
     <!-- The viewer owns this element's children; Svelte renders none. -->
-    <div bind:this={viewerRoot} class="calmlens-asset__viewer"></div>
+    <div bind:this={viewerRoot} data-cl-part="asset-viewer"></div>
   {:else if view.kind === "text" || view.kind === "spreadsheet"}
-    <div class="calmlens-asset__viewer">{@html renderViewerPreview(view.kind, getMountedViewerOptions(options, session))}</div>
+    <div data-cl-part="asset-viewer">{@html renderViewerPreview(view.kind, getMountedViewerOptions(options, session))}</div>
   {:else if view.kind === "document"}
     {#if view.still}
-      <img class="calmlens-asset__content" src={view.still} {alt} decoding="async" />
+      <img data-cl-part="asset-content" src={view.still} {alt} decoding="async" />
     {/if}
-    <a class={widgetButtons.document.class} href={view.src} target="_blank" rel="noopener noreferrer"
+    <a {...widgetButtons.document} href={view.src} target="_blank" rel="noopener noreferrer"
       >{messages.openDocument}</a
     >
   {:else if view.kind === "file"}
     <span
-      class="calmlens-asset__file"
+      data-cl-part="asset-file"
       role="img"
       aria-label={alt || undefined}
       aria-hidden={alt ? undefined : "true"}
@@ -342,7 +342,7 @@
     {#if renderAgeGate}
       {@render renderAgeGate({ placeholderUrl: view.placeholderUrl, confirm: onAgeConfirmRequest })}
     {:else}
-      <figcaption class="calmlens-asset__notice">
+      <figcaption data-cl-part="asset-notice">
         <strong>{messages.sensitiveTitle}</strong>
         <p>{messages.sensitiveBody}</p>
         {#if onAgeConfirmRequest}
@@ -354,8 +354,8 @@
     {#if renderUnavailable}
       {@render renderUnavailable()}
     {:else}
-      <figcaption class="calmlens-asset__notice">
-        <p><Icon {icons} name="unavailable" /><span class="calmlens-asset__label">{messages.unavailable}</span></p>
+      <figcaption data-cl-part="asset-notice">
+        <p><Icon {icons} name="unavailable" /><span data-cl-part="asset-label">{messages.unavailable}</span></p>
       </figcaption>
     {/if}
   {/if}

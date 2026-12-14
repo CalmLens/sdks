@@ -61,8 +61,7 @@ import type { UploadFile } from "./ui/UploadController";
 import { syncUploaderTheme, uploaderThemeKey } from "./ui/UploaderTheme";
 
 function reactButton(action: keyof typeof widgetButtons) {
-  const { class: className, ...props } = widgetButtons[action];
-  return { className, ...props };
+  return widgetButtons[action];
 }
 
 export * from "./comments/React";
@@ -90,9 +89,6 @@ export const useCalmLensUpload = <F extends UploadFile = File>(
   options: UploadControllerOptions<F>,
 ): UseCalmLensUploadResult<F> => useSharedCalmLensUpload(options);
 
-const joinClassNames = (...names: (string | false | undefined)[]) =>
-  names.filter(Boolean).join(" ");
-
 const Icon = ({ name, icons }: { name: IconName; icons?: WidgetIcons }) => {
   const {
     "stroke-width": strokeWidth,
@@ -114,7 +110,7 @@ const Icon = ({ name, icons }: { name: IconName; icons?: WidgetIcons }) => {
   );
 };
 
-/** Leaves out the stylesheet the components render, so you can style the `calmlens-*` classes. */
+/** Leaves out the stylesheet the components render, so you can style the `[data-cl-widget]` / `[data-cl-part]` attributes. */
 type StyleOptions = { unstyled?: boolean };
 
 export type CalmLensUploaderProps = UploaderProps &
@@ -175,15 +171,15 @@ export function CalmLensUploader({
   };
 
   return (
-    <div ref={root} className={joinClassNames("calmlens-uploader", className)} style={style}>
+    <div ref={root} className={className} data-cl-widget="uploader" style={style}>
       <WidgetStyles sheets={uploaderSheets} unstyled={unstyled} />
       {view.showDropzone && (
         // Keyboard users open the picker with the button; the zone adds drop and click targets.
         // biome-ignore lint/a11y/noStaticElementInteractions: the button inside is the accessible control
         <div
-          className="calmlens-dropzone"
-          data-dragging={dragging || undefined}
-          data-disabled={disabled || undefined}
+          data-cl-part="dropzone"
+          data-cl-dragging={dragging || undefined}
+          data-cl-disabled={disabled || undefined}
           onClick={openPicker}
           onDragOver={onDragOver}
           onDragEnter={onDragOver}
@@ -201,16 +197,16 @@ export function CalmLensUploader({
               upload.addFiles(event.clipboardData.files);
           }}
         >
-          <span className="calmlens-dropzone__icon">
+          <span data-cl-part="dropzone-icon">
             <Icon icons={icons} name="upload" />
           </span>
-          <div className="calmlens-dropzone__text">
-            <p className="calmlens-dropzone__title">
+          <div data-cl-part="dropzone-text">
+            <p data-cl-part="dropzone-title">
               {dragging ? messages.dropzoneTitleDragging : messages.dropzoneTitle}
             </p>
-            {view.hint && <p className="calmlens-dropzone__hint">{view.hint}</p>}
+            {view.hint && <p data-cl-part="dropzone-hint">{view.hint}</p>}
           </div>
-          <div className="calmlens-dropzone__actions">
+          <div data-cl-part="dropzone-actions">
             <button
               {...reactButton("choose")}
               disabled={disabled}
@@ -245,7 +241,7 @@ export function CalmLensUploader({
           accept={accept}
           capture="environment"
           disabled={disabled}
-          data-camera=""
+          data-cl-camera=""
           onChange={(event) => {
             if (event.target.files) upload.addFiles(event.target.files);
             event.target.value = "";
@@ -266,44 +262,44 @@ export function CalmLensUploader({
         }}
       />
       {upload.items.length > 0 && (
-        <ul className="calmlens-uploads">
+        <ul data-cl-part="uploads">
           {upload.items.map((item) => {
             const itemView = describeUploadItem(item, messages, icons);
             return (
               <li
                 key={item.key}
-                className="calmlens-upload"
-                data-stage={item.stage}
-                data-outcome={itemView.outcome}
+                data-cl-part="upload"
+                data-cl-stage={item.stage}
+                data-cl-outcome={itemView.outcome}
               >
                 {item.previewUrl ? (
-                  <img className="calmlens-upload__thumb" src={item.previewUrl} alt="" />
+                  <img data-cl-part="upload-thumb" src={item.previewUrl} alt="" />
                 ) : (
                   <span
-                    className="calmlens-upload__thumb"
-                    data-kind="file"
+                    data-cl-part="upload-thumb"
+                    data-cl-kind="file"
                     aria-hidden="true"
                     dangerouslySetInnerHTML={{ __html: itemView.fileIcon }}
                   />
                 )}
-                <div className="calmlens-upload__body">
-                  <span className="calmlens-upload__name">{item.file.name}</span>
-                  <span className="calmlens-upload__size">{itemView.size}</span>
+                <div data-cl-part="upload-body">
+                  <span data-cl-part="upload-name">{item.file.name}</span>
+                  <span data-cl-part="upload-size">{itemView.size}</span>
                   {itemView.busy && (
                     <progress
-                      className="calmlens-progress"
+                      data-cl-part="upload-progress"
                       aria-label={itemView.message}
                       max={100}
                       value={itemView.progressPercent}
                     />
                   )}
                   {itemView.message && (
-                    <p className="calmlens-upload__message" role="status">
+                    <p data-cl-part="upload-message" role="status">
                       {itemView.message}
                     </p>
                   )}
                 </div>
-                <div className="calmlens-upload__actions">
+                <div data-cl-part="upload-actions">
                   {!view.showDropzone && (
                     <button
                       {...reactButton("chooseAnother")}
@@ -380,13 +376,13 @@ const Waveform = ({
   );
   if (!url && !peaks) return null;
   return (
-    <div className="calmlens-asset__waveform">
-      {url && <img className="calmlens-asset__wave" src={url} alt="" aria-hidden="true" />}
+    <div data-cl-part="asset-waveform">
+      {url && <img data-cl-part="asset-wave" src={url} alt="" aria-hidden="true" />}
       {peaks && (
         // Decorative: the audio element's own controls report its progress.
         <div
           ref={progressRef}
-          className="calmlens-asset__progress"
+          data-cl-part="asset-progress"
           role="progressbar"
           aria-hidden="true"
           aria-valuemin={0}
@@ -394,8 +390,8 @@ const Waveform = ({
           aria-valuenow={0}
           style={{ "--calmlens-played": "0%" } as CSSProperties}
         >
-          <div className="calmlens-asset__peaks">{bars}</div>
-          <div className="calmlens-asset__peaks" data-played="">
+          <div data-cl-part="asset-peaks">{bars}</div>
+          <div data-cl-part="asset-peaks" data-cl-played="">
             {bars}
           </div>
         </div>
@@ -588,7 +584,7 @@ export function CalmLensAsset(props: CalmLensAssetProps) {
     <img
       key={loadKey}
       ref={imageRef}
-      className="calmlens-asset__content"
+      data-cl-part="asset-content"
       src={shown.src}
       srcSet={shown.srcSet}
       sizes={shown.srcSet ? (image?.sizes ?? (lazy ? "auto, 100vw" : "100vw")) : undefined}
@@ -617,11 +613,12 @@ export function CalmLensAsset(props: CalmLensAssetProps) {
   return (
     <figure
       {...attributes}
-      className={joinClassNames("calmlens-asset", className)}
-      data-kind={view.kind}
-      data-state={current.state}
-      data-instant={current.instant ? "" : undefined}
-      data-sized={ratio ? "" : undefined}
+      className={className}
+      data-cl-widget="asset"
+      data-cl-kind={view.kind}
+      data-cl-state={current.state}
+      data-cl-instant={current.instant ? "" : undefined}
+      data-cl-sized={ratio ? "" : undefined}
       aria-busy={view.kind === "pending" ? true : undefined}
       style={
         {
@@ -634,20 +631,15 @@ export function CalmLensAsset(props: CalmLensAssetProps) {
     >
       <WidgetStyles sheets={assetSheets} unstyled={unstyled} />
       {placeholderUrl && (
-        <img
-          className="calmlens-asset__placeholder"
-          src={placeholderUrl}
-          alt=""
-          aria-hidden="true"
-        />
+        <img data-cl-part="asset-placeholder" src={placeholderUrl} alt="" aria-hidden="true" />
       )}
       {view.kind === "image" && imageElement(view)}
       {view.kind === "website" && (
         <>
           {view.link && (
-            <div className="calmlens-asset__bar">
+            <div data-cl-part="asset-bar">
               <a
-                className={widgetButtons.website.class}
+                {...widgetButtons.website}
                 href={view.link}
                 target="_blank"
                 rel="noopener noreferrer nofollow"
@@ -659,7 +651,7 @@ export function CalmLensAsset(props: CalmLensAssetProps) {
             </div>
           )}
           <section
-            className="calmlens-asset__scroll"
+            data-cl-part="asset-scroll"
             aria-label={alt || undefined}
             // biome-ignore lint/a11y/noNoninteractiveTabindex: the screenshot scrolls, so keyboards must reach it
             tabIndex={0}
@@ -671,7 +663,7 @@ export function CalmLensAsset(props: CalmLensAssetProps) {
       {view.kind === "video" && (
         <video
           ref={media}
-          className="calmlens-asset__content"
+          data-cl-part="asset-content"
           src={view.stream ? undefined : view.src}
           poster={view.poster}
           controls={video?.controls ?? true}
@@ -701,7 +693,7 @@ export function CalmLensAsset(props: CalmLensAssetProps) {
           <Waveform url={view.waveformUrl} peaks={view.peaks} progressRef={waveformProgressRef} />
           <audio
             ref={media}
-            className="calmlens-asset__content"
+            data-cl-part="asset-content"
             src={view.stream ? undefined : view.src}
             controls={video?.controls ?? true}
             autoPlay={video?.autoPlay}
@@ -716,31 +708,26 @@ export function CalmLensAsset(props: CalmLensAssetProps) {
       {view.kind === "document" && !viewerKind && (
         <>
           {view.still && (
-            <img className="calmlens-asset__content" src={view.still} alt={alt} decoding="async" />
+            <img data-cl-part="asset-content" src={view.still} alt={alt} decoding="async" />
           )}
-          <a
-            className={widgetButtons.document.class}
-            href={view.src}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
+          <a {...widgetButtons.document} href={view.src} target="_blank" rel="noopener noreferrer">
             {messages.openDocument}
           </a>
         </>
       )}
       {!mounted && (view.kind === "text" || view.kind === "spreadsheet") && (
         <div
-          className="calmlens-asset__viewer"
+          data-cl-part="asset-viewer"
           dangerouslySetInnerHTML={{
             __html: renderViewerPreview(view.kind, getMountedViewerOptions(options, session)),
           }}
         />
       )}
       {/* The viewer owns this element's children; React renders none. */}
-      {viewerKind && <div ref={viewerRoot} className="calmlens-asset__viewer" />}
+      {viewerKind && <div ref={viewerRoot} data-cl-part="asset-viewer" />}
       {view.kind === "file" && (
         <span
-          className="calmlens-asset__file"
+          data-cl-part="asset-file"
           role="img"
           aria-label={alt || undefined}
           aria-hidden={alt ? undefined : "true"}
@@ -757,7 +744,7 @@ export function CalmLensAsset(props: CalmLensAssetProps) {
         (renderAgeGate ? (
           renderAgeGate({ placeholderUrl: view.placeholderUrl, confirm })
         ) : (
-          <figcaption className="calmlens-asset__notice">
+          <figcaption data-cl-part="asset-notice">
             <strong>{messages.sensitiveTitle}</strong>
             <p>{messages.sensitiveBody}</p>
             {confirm && (
@@ -771,10 +758,10 @@ export function CalmLensAsset(props: CalmLensAssetProps) {
         (renderUnavailable ? (
           renderUnavailable()
         ) : (
-          <figcaption className="calmlens-asset__notice">
+          <figcaption data-cl-part="asset-notice">
             <p>
               <Icon icons={icons} name="unavailable" />
-              <span className="calmlens-asset__label">{messages.unavailable}</span>
+              <span data-cl-part="asset-label">{messages.unavailable}</span>
             </p>
           </figcaption>
         ))}

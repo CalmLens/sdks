@@ -18,7 +18,7 @@ import {
 import { splitViewerProps } from "./Options";
 
 type ElementProps = Omit<HTMLAttributes<HTMLDivElement>, "children"> & {
-  /** Leaves out the stylesheet the viewers render, so you can style the `calmlens-*` classes. */
+  /** Leaves out the stylesheet the viewers render, so you can style the `[data-cl-widget="viewer"]` attributes. */
   unstyled?: boolean;
   className?: string;
   style?: CSSProperties;
@@ -71,8 +71,9 @@ function Viewer<K extends AssetViewerName>({
         {...attributes}
         ref={root}
         dangerouslySetInnerHTML={{ __html: preview }}
-        className={className ? `calmlens-viewer ${className}` : "calmlens-viewer"}
-        data-kind={kind}
+        className={className}
+        data-cl-widget="viewer"
+        data-cl-kind={kind}
       />
     </>
   );

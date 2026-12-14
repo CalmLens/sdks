@@ -55,14 +55,14 @@ class TextViewer extends ViewerBase<TextViewerOptions> {
     this.frame.replaceChildren(this.loadingNotice());
     const text = await readText(this.options, this.urls, signal);
     if (signal.aborted) return;
-    const content = el("pre", { class: "calmlens-viewer__text", dir: "auto" });
+    const content = el("pre", { "data-cl-part": "viewer-text", dir: "auto" });
     // Text nodes keep markup inert: nothing in the text is ever parsed as HTML.
     content.textContent = text;
     this.frame.replaceChildren(
       el(
         "div",
         {
-          class: "calmlens-viewer__scroll",
+          "data-cl-part": "viewer-scroll",
           role: "region",
           "aria-label": this.options.label || this.messages.textLabel,
           tabindex: 0,
@@ -118,7 +118,7 @@ class SpreadsheetViewer extends ViewerBase<SpreadsheetViewerOptions> {
     if (!this.#sheets.length)
       this.#sheets = [{ name: "", hidden: false, rows: [], columns: [], notes: [] }];
     const tablist = el("div", {
-      class: "calmlens-viewer__tabs",
+      "data-cl-part": "viewer-tabs",
       role: "tablist",
       "aria-label": this.messages.sheets,
     });
@@ -131,8 +131,8 @@ class SpreadsheetViewer extends ViewerBase<SpreadsheetViewerOptions> {
           role: "tab",
           id: viewerId("sheet-tab"),
           "aria-controls": panelId,
-          class: "calmlens-viewer__tab",
-          "data-hidden": sheet.hidden,
+          "data-cl-part": "viewer-tab",
+          "data-cl-hidden": sheet.hidden,
         },
         [
           sheet.hidden
@@ -146,14 +146,14 @@ class SpreadsheetViewer extends ViewerBase<SpreadsheetViewerOptions> {
     });
     tablist.append(...this.#tabs);
     this.#panel = el("div", {
-      class: "calmlens-viewer__panel",
+      "data-cl-part": "viewer-panel",
       role: "tabpanel",
       id: panelId,
       tabindex: 0,
     });
     const label = this.options.label || this.messages.spreadsheetLabel;
     this.frame.replaceChildren(
-      el("div", { class: "calmlens-viewer__sheets", role: "group", "aria-label": label }, [
+      el("div", { "data-cl-part": "viewer-sheets", role: "group", "aria-label": label }, [
         // One sheet needs no tabs to choose it.
         this.#sheets.length > 1 && tablist,
         this.#panel,
@@ -210,20 +210,20 @@ class SpreadsheetViewer extends ViewerBase<SpreadsheetViewerOptions> {
     const children: (Node | undefined)[] = [];
     if (sheet.rows.length) {
       const header = el("tr", {}, [
-        el("td", { class: "calmlens-viewer__corner" }),
+        el("td", { "data-cl-part": "viewer-corner" }),
         ...sheet.columns.map(({ columnName, hidden }) =>
-          el("th", { scope: "col", "data-hidden": hidden }, [
+          el("th", { scope: "col", "data-cl-hidden": hidden }, [
             columnName,
-            hidden && el("span", { class: "calmlens-viewer__tag" }, [messages.hidden]),
+            hidden && el("span", { "data-cl-part": "viewer-tag" }, [messages.hidden]),
           ]),
         ),
       ]);
       const body = page.rows.map((row) => {
         const cells = new Map(row.cells.map((cell) => [cell.column, cell.text]));
-        return el("tr", { "data-hidden": row.hidden }, [
-          el("th", { scope: "row", "data-hidden": row.hidden }, [
+        return el("tr", { "data-cl-hidden": row.hidden }, [
+          el("th", { scope: "row", "data-cl-hidden": row.hidden }, [
             String(row.number),
-            row.hidden && el("span", { class: "calmlens-viewer__tag" }, [messages.hidden]),
+            row.hidden && el("span", { "data-cl-part": "viewer-tag" }, [messages.hidden]),
           ]),
           ...sheet.columns.map(({ column }) => {
             const cell = el("td");
@@ -234,12 +234,12 @@ class SpreadsheetViewer extends ViewerBase<SpreadsheetViewerOptions> {
         ]);
       });
       children.push(
-        el("div", { class: "calmlens-viewer__table" }, [
+        el("div", { "data-cl-part": "viewer-table" }, [
           el("table", {}, [el("thead", {}, [header]), el("tbody", {}, body)]),
         ]),
       );
     } else {
-      children.push(el("p", { class: "calmlens-viewer__empty" }, [messages.emptySheet]));
+      children.push(el("p", { "data-cl-part": "viewer-empty" }, [messages.emptySheet]));
     }
     if (page.pages > 1) {
       const pageIndex = Math.min(this.#pages[this.#selected] ?? 0, page.pages - 1);
@@ -248,14 +248,14 @@ class SpreadsheetViewer extends ViewerBase<SpreadsheetViewerOptions> {
         this.#renderSheet();
         // Keep the focus on the pager after it was re-rendered.
         panel
-          .querySelector<HTMLButtonElement>(`[data-pager="${offset < 0 ? "previous" : "next"}"]`)
+          .querySelector<HTMLButtonElement>(`[data-cl-pager="${offset < 0 ? "previous" : "next"}"]`)
           ?.focus();
       };
       const previous = el(
         "button",
         {
           ...widgetButton(),
-          "data-pager": "previous",
+          "data-cl-pager": "previous",
           disabled: pageIndex === 0,
         },
         [messages.previousRows],
@@ -264,7 +264,7 @@ class SpreadsheetViewer extends ViewerBase<SpreadsheetViewerOptions> {
         "button",
         {
           ...widgetButton(),
-          "data-pager": "next",
+          "data-cl-pager": "next",
           disabled: pageIndex === page.pages - 1,
         },
         [messages.nextRows],
@@ -272,7 +272,7 @@ class SpreadsheetViewer extends ViewerBase<SpreadsheetViewerOptions> {
       previous.addEventListener("click", () => go(-1));
       next.addEventListener("click", () => go(1));
       children.push(
-        el("div", { class: "calmlens-viewer__pager" }, [
+        el("div", { "data-cl-part": "viewer-pager" }, [
           previous,
           el("p", { role: "status" }, [
             formatViewerMessage(messages.rowRange, {
@@ -293,7 +293,7 @@ class SpreadsheetViewer extends ViewerBase<SpreadsheetViewerOptions> {
         notes.append(item);
       }
       children.push(
-        el("section", { class: "calmlens-viewer__notes", "aria-label": messages.sheetNotes }, [
+        el("section", { "data-cl-part": "viewer-notes", "aria-label": messages.sheetNotes }, [
           notes,
         ]),
       );

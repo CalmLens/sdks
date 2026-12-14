@@ -64,8 +64,9 @@
   {alt}
   width={view.width}
   height={view.height}
-  class={className ? `calmlens-image ${className}` : "calmlens-image"}
-  data-loaded={loaded ? "" : undefined}
+  class={className}
+  data-cl-widget="image"
+  data-cl-loaded={loaded ? "" : undefined}
   style={view.placeholderUrl
     ? `${IMAGE_PLACEHOLDER_PROPERTY}: ${placeholderCssValue(view.placeholderUrl)}`
     : undefined}

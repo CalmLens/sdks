@@ -6,7 +6,7 @@ import { SCHEME_COLORS } from "./ThemeColors";
 export const WIDGET_STYLES = `
 /* Zero specificity, so a page's own --calmlens-* values win even on the same element. A site's
    theme sets the --calmlens-site-* values, worked out for contrast, which come first. */
-:where(.calmlens-uploader, .calmlens-asset, .calmlens-picker, .calmlens-image, .calmlens-video, .calmlens-comments, .calmlens-composer-host, .calmlens-composer, .calmlens-viewer) {
+:where([data-cl-widget]) {
   --calmlens-accent: var(--calmlens-site-primary, ${CALMLENS_THEME.accent});
   --calmlens-accent-text: var(--calmlens-site-primary-text, ${CALMLENS_THEME.accentText});
   --calmlens-radius: var(--calmlens-site-radius, ${CALMLENS_THEME.radius}px);
@@ -24,47 +24,47 @@ export const WIDGET_STYLES = `
   box-sizing: border-box;
   font: inherit;
 }
-:where(.calmlens-uploader, .calmlens-asset, .calmlens-picker, .calmlens-image, .calmlens-video) {
+:where([data-cl-widget="uploader"], [data-cl-widget="asset"], [data-cl-widget="picker"], [data-cl-widget="image"], [data-cl-widget="video"]) {
   --calmlens-background: var(--calmlens-site-background, ${CALMLENS_THEME.background});
 }
-:is(.calmlens-uploader, .calmlens-asset, .calmlens-picker, .calmlens-comments, .calmlens-composer-host, .calmlens-composer, .calmlens-viewer) * { box-sizing: border-box; }
-.calmlens-comments__sr, .calmlens-composer__sr, .calmlens-viewer__sr {
+[data-cl-widget] * { box-sizing: border-box; }
+[data-cl-part="sr"] {
   position: absolute; inline-size: 1px; block-size: 1px; padding: 0; margin: -1px;
   overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
 }
-:where(.calmlens-comments__select, .calmlens-comments__field :where(input), .calmlens-comments__input,
-.calmlens-comments__box, .calmlens-composer__input, .calmlens-composer__box, .calmlens-picker__search, .calmlens-viewer__page-field) {
+:where([data-cl-part="comments-select"], [data-cl-part="comments-field"] :where(input), [data-cl-part="comments-input"],
+[data-cl-part="composer-input"], [data-cl-part="composer-box"], [data-cl-part="picker-search"], [data-cl-part="viewer-page-field"]) {
   font: inherit; color: inherit; background: var(--calmlens-surface);
   border: 1px solid var(--calmlens-border); border-radius: var(--calmlens-control-radius);
 }
-.calmlens-spinner { display: block; width: 1.25em; height: 1.25em; flex: none; stroke-width: 2.5; }
+[data-cl-part="spinner"] { display: block; width: 1.25em; height: 1.25em; flex: none; stroke-width: 2.5; }
 @keyframes calmlens-spin { to { transform: rotate(1turn); } }
 @media (prefers-reduced-motion: no-preference) {
-  .calmlens-spinner { animation: calmlens-spin 800ms linear infinite; }
+  [data-cl-part="spinner"] { animation: calmlens-spin 800ms linear infinite; }
 }
 ${BUTTON_STYLES}
-:where(.calmlens-comments, .calmlens-composer-host, .calmlens-composer) :where(:focus-visible),
-.calmlens-button:focus-visible,
-.calmlens-picker__search:focus-visible, .calmlens-picker__crumb:focus-visible,
-.calmlens-picker__folder:focus-visible, .calmlens-picker__item:focus-visible,
-.calmlens-comments__account-toggle:focus-visible,
-.calmlens-comments__select:focus-visible, .calmlens-comments__input:focus-visible,
-.calmlens-composer__input:focus-visible,
-.calmlens-comments__field input:focus-visible {
+:where([data-cl-widget="comments"], [data-cl-widget="composer"]) :where(:focus-visible),
+[data-cl-button]:focus-visible,
+[data-cl-part="picker-search"]:focus-visible, [data-cl-part="picker-crumb"]:focus-visible,
+[data-cl-part="picker-folder"]:focus-visible, [data-cl-part="picker-item"]:focus-visible,
+[data-cl-part="comments-account-toggle"]:focus-visible,
+[data-cl-part="comments-select"]:focus-visible, [data-cl-part="comments-input"]:focus-visible,
+[data-cl-part="composer-input"]:focus-visible,
+[data-cl-part="comments-field"] input:focus-visible {
   outline: var(--calmlens-focus-width) solid var(--calmlens-focus-ring); outline-offset: var(--calmlens-focus-offset);
 }
 /* Keep native controls and default text in the same scheme as the site. */
-:where(.calmlens-comments, .calmlens-uploader, .calmlens-picker, .calmlens-composer-host, .calmlens-composer):where([data-color-scheme="light"]) {
+:where([data-cl-widget]):where([data-cl-scheme="light"]) {
   color-scheme: light;
   --calmlens-default-text: ${SCHEME_COLORS.light.text};
 }
-:where(.calmlens-comments, .calmlens-uploader, .calmlens-picker, .calmlens-composer-host, .calmlens-composer):where([data-color-scheme="dark"]) {
+:where([data-cl-widget]):where([data-cl-scheme="dark"]) {
   color-scheme: dark;
   --calmlens-default-text: ${SCHEME_COLORS.dark.text};
 }
 /* With a site's theme, the uploader takes its text and font, as the comments widget does, and sits
    on the page's background. */
-.calmlens-uploader[data-color-scheme], .calmlens-picker[data-color-scheme], .calmlens-composer-host[data-color-scheme] {
+:is([data-cl-widget="uploader"], [data-cl-widget="picker"], [data-cl-widget="composer"])[data-cl-scheme] {
   color: var(--calmlens-site-text, var(--calmlens-default-text)); font-family: var(--calmlens-site-font, inherit);
 }
 `;

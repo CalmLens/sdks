@@ -283,14 +283,14 @@ export const CalmLensUploader = defineComponent({
       const { accept, multiple } = queue.options;
       const items = snapshot.value.items;
       const view = describeUploader(snapshot.value, queue.options, text);
-      return h("div", { ref: root, class: "calmlens-uploader" }, [
+      return h("div", { ref: root, "data-cl-widget": "uploader" }, [
         view.showDropzone &&
           h(
             "div",
             {
-              class: "calmlens-dropzone",
-              "data-dragging": dragging.value || undefined,
-              "data-disabled": props.disabled || undefined,
+              "data-cl-part": "dropzone",
+              "data-cl-dragging": dragging.value || undefined,
+              "data-cl-disabled": props.disabled || undefined,
               onClick: openPicker,
               onDragover: onDragOver,
               onDragenter: onDragOver,
@@ -309,16 +309,16 @@ export const CalmLensUploader = defineComponent({
               },
             },
             [
-              h("span", { class: "calmlens-dropzone__icon" }, [icon("upload", props.icons)]),
-              h("div", { class: "calmlens-dropzone__text" }, [
+              h("span", { "data-cl-part": "dropzone-icon" }, [icon("upload", props.icons)]),
+              h("div", { "data-cl-part": "dropzone-text" }, [
                 h(
                   "p",
-                  { class: "calmlens-dropzone__title" },
+                  { "data-cl-part": "dropzone-title" },
                   dragging.value ? text.dropzoneTitleDragging : text.dropzoneTitle,
                 ),
-                view.hint && h("p", { class: "calmlens-dropzone__hint" }, view.hint),
+                view.hint && h("p", { "data-cl-part": "dropzone-hint" }, view.hint),
               ]),
-              h("div", { class: "calmlens-dropzone__actions" }, [
+              h("div", { "data-cl-part": "dropzone-actions" }, [
                 h(
                   "button",
                   {
@@ -355,7 +355,7 @@ export const CalmLensUploader = defineComponent({
             accept,
             capture: "environment",
             disabled: props.disabled,
-            "data-camera": "",
+            "data-cl-camera": "",
             onChange: addFrom,
           }),
         h("input", {
@@ -375,32 +375,32 @@ export const CalmLensUploader = defineComponent({
         items.length > 0 &&
           h(
             "ul",
-            { class: "calmlens-uploads" },
+            { "data-cl-part": "uploads" },
             items.map((item) => {
               const itemView = describeUploadItem(item, text, props.icons);
               return h(
                 "li",
                 {
                   key: item.key,
-                  class: "calmlens-upload",
-                  "data-stage": item.stage,
-                  "data-outcome": itemView.outcome,
+                  "data-cl-part": "upload",
+                  "data-cl-stage": item.stage,
+                  "data-cl-outcome": itemView.outcome,
                 },
                 [
                   item.previewUrl
-                    ? h("img", { class: "calmlens-upload__thumb", src: item.previewUrl, alt: "" })
+                    ? h("img", { "data-cl-part": "upload-thumb", src: item.previewUrl, alt: "" })
                     : h("span", {
-                        class: "calmlens-upload__thumb",
-                        "data-kind": "file",
+                        "data-cl-part": "upload-thumb",
+                        "data-cl-kind": "file",
                         "aria-hidden": "true",
                         innerHTML: itemView.fileIcon,
                       }),
-                  h("div", { class: "calmlens-upload__body" }, [
-                    h("span", { class: "calmlens-upload__name" }, item.file.name),
-                    h("span", { class: "calmlens-upload__size" }, itemView.size),
+                  h("div", { "data-cl-part": "upload-body" }, [
+                    h("span", { "data-cl-part": "upload-name" }, item.file.name),
+                    h("span", { "data-cl-part": "upload-size" }, itemView.size),
                     itemView.busy &&
                       h("progress", {
-                        class: "calmlens-progress",
+                        "data-cl-part": "upload-progress",
                         "aria-label": itemView.message,
                         max: 100,
                         value: itemView.progressPercent,
@@ -408,11 +408,11 @@ export const CalmLensUploader = defineComponent({
                     itemView.message &&
                       h(
                         "p",
-                        { class: "calmlens-upload__message", role: "status" },
+                        { "data-cl-part": "upload-message", role: "status" },
                         itemView.message,
                       ),
                   ]),
-                  h("div", { class: "calmlens-upload__actions" }, [
+                  h("div", { "data-cl-part": "upload-actions" }, [
                     !view.showDropzone &&
                       h(
                         "button",
@@ -466,15 +466,15 @@ const waveform = (
   if (!url && !peaks) return undefined;
   const bars = () =>
     getPeakHeights(peaks ?? []).map((height) => h("span", { style: { height: `${height}%` } }));
-  return h("div", { class: "calmlens-asset__waveform" }, [
-    url && h("img", { class: "calmlens-asset__wave", src: url, alt: "", "aria-hidden": "true" }),
+  return h("div", { "data-cl-part": "asset-waveform" }, [
+    url && h("img", { "data-cl-part": "asset-wave", src: url, alt: "", "aria-hidden": "true" }),
     // Decorative: the audio element's own controls report its progress.
     peaks &&
       h(
         "div",
         {
           ref: progressRef,
-          class: "calmlens-asset__progress",
+          "data-cl-part": "asset-progress",
           role: "progressbar",
           "aria-hidden": "true",
           "aria-valuemin": 0,
@@ -483,8 +483,8 @@ const waveform = (
           style: { "--calmlens-played": "0%" },
         },
         [
-          h("div", { class: "calmlens-asset__peaks" }, bars()),
-          h("div", { class: "calmlens-asset__peaks", "data-played": "" }, bars()),
+          h("div", { "data-cl-part": "asset-peaks" }, bars()),
+          h("div", { "data-cl-part": "asset-peaks", "data-cl-played": "" }, bars()),
         ],
       ),
   ]);
@@ -696,13 +696,13 @@ export const CalmLensAsset = defineComponent({
           ? current.placeholderUrl
           : undefined;
       const notice = (children: VNodeArrayChildren) =>
-        h("figcaption", { class: "calmlens-asset__notice" }, children);
+        h("figcaption", { "data-cl-part": "asset-notice" }, children);
       const video = props.video ?? {};
       const imageElement = (shown: Extract<AssetView, { kind: "image" | "website" }>) =>
         h("img", {
           key: loadKey.value,
           ref: image,
-          class: "calmlens-asset__content",
+          "data-cl-part": "asset-content",
           src: shown.src,
           srcset: shown.srcSet,
           sizes: shown.srcSet
@@ -727,11 +727,11 @@ export const CalmLensAsset = defineComponent({
       return h(
         "figure",
         {
-          class: "calmlens-asset",
-          "data-kind": current.kind,
-          "data-state": load.value,
-          "data-instant": instant.value ? "" : undefined,
-          "data-sized": ratio ? "" : undefined,
+          "data-cl-widget": "asset",
+          "data-cl-kind": current.kind,
+          "data-cl-state": load.value,
+          "data-cl-instant": instant.value ? "" : undefined,
+          "data-cl-sized": ratio ? "" : undefined,
           "aria-busy": current.kind === "pending" ? "true" : undefined,
           style: {
             aspectRatio: ratio,
@@ -743,7 +743,7 @@ export const CalmLensAsset = defineComponent({
         [
           placeholderUrl &&
             h("img", {
-              class: "calmlens-asset__placeholder",
+              "data-cl-part": "asset-placeholder",
               src: placeholderUrl,
               alt: "",
               "aria-hidden": "true",
@@ -751,11 +751,11 @@ export const CalmLensAsset = defineComponent({
           current.kind === "image" && imageElement(current),
           current.kind === "website" &&
             current.link &&
-            h("div", { class: "calmlens-asset__bar" }, [
+            h("div", { "data-cl-part": "asset-bar" }, [
               h(
                 "a",
                 {
-                  class: widgetButtons.website.class,
+                  ...widgetButtons.website,
                   href: current.link,
                   target: "_blank",
                   rel: "noopener noreferrer nofollow",
@@ -767,7 +767,7 @@ export const CalmLensAsset = defineComponent({
             h(
               "div",
               {
-                class: "calmlens-asset__scroll",
+                "data-cl-part": "asset-scroll",
                 role: "region",
                 "aria-label": alt.value || undefined,
                 tabindex: 0,
@@ -779,7 +779,7 @@ export const CalmLensAsset = defineComponent({
               "video",
               {
                 ref: media,
-                class: "calmlens-asset__content",
+                "data-cl-part": "asset-content",
                 // A stream sets the element's source itself.
                 ...(current.stream ? {} : { src: current.src }),
                 poster: current.poster,
@@ -811,7 +811,7 @@ export const CalmLensAsset = defineComponent({
           current.kind === "audio" &&
             h("audio", {
               ref: media,
-              class: "calmlens-asset__content",
+              "data-cl-part": "asset-content",
               ...(current.stream ? {} : { src: current.src }),
               controls: video.controls ?? true,
               autoplay: video.autoPlay,
@@ -825,7 +825,7 @@ export const CalmLensAsset = defineComponent({
             !viewerShown &&
             current.still &&
             h("img", {
-              class: "calmlens-asset__content",
+              "data-cl-part": "asset-content",
               src: current.still,
               alt: alt.value,
               decoding: "async",
@@ -835,7 +835,7 @@ export const CalmLensAsset = defineComponent({
             h(
               "a",
               {
-                class: widgetButtons.document.class,
+                ...widgetButtons.document,
                 href: current.src,
                 target: "_blank",
                 rel: "noopener noreferrer",
@@ -845,17 +845,17 @@ export const CalmLensAsset = defineComponent({
           !mounted.value &&
             (current.kind === "text" || current.kind === "spreadsheet") &&
             h("div", {
-              class: "calmlens-asset__viewer",
+              "data-cl-part": "asset-viewer",
               innerHTML: renderViewerPreview(
                 current.kind,
                 getMountedViewerOptions(options.value, session),
               ),
             }),
           // The viewer owns this element's children; Vue renders none.
-          viewerShown && h("div", { ref: viewerRoot, class: "calmlens-asset__viewer" }),
+          viewerShown && h("div", { ref: viewerRoot, "data-cl-part": "asset-viewer" }),
           current.kind === "file" &&
             h("span", {
-              class: "calmlens-asset__file",
+              "data-cl-part": "asset-file",
               role: "img",
               "aria-label": alt.value || undefined,
               "aria-hidden": alt.value ? undefined : "true",
@@ -877,7 +877,7 @@ export const CalmLensAsset = defineComponent({
               notice([
                 h("p", [
                   icon("unavailable", props.icons),
-                  h("span", { class: "calmlens-asset__label" }, text.unavailable),
+                  h("span", { "data-cl-part": "asset-label" }, text.unavailable),
                 ]),
               ])),
         ],

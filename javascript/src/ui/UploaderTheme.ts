@@ -55,6 +55,6 @@ export const uploaderThemeKey = ({ theme, font }: UploaderThemeOptions): string 
  */
 export const uploaderColorScheme =
   (element: () => HTMLElement | null | undefined) => (): "light" | "dark" | undefined => {
-    const scheme = element()?.dataset.colorScheme;
+    const scheme = element()?.dataset.clScheme;
     return scheme === "dark" || scheme === "light" ? scheme : undefined;
   };

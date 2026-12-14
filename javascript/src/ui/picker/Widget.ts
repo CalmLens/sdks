@@ -159,7 +159,7 @@ class Picker implements MediaPicker {
 
     this.#searchInput = el("input", {
       type: "search",
-      class: "calmlens-picker__search",
+      "data-cl-part": "picker-search",
       autocomplete: "off",
     });
     this.#searchInput.addEventListener("input", () => {
@@ -170,20 +170,20 @@ class Picker implements MediaPicker {
       }, SEARCH_DELAY_MS);
     });
     this.#path = el("ol");
-    this.#folderList = el("ul", { class: "calmlens-picker__folders" });
+    this.#folderList = el("ul", { "data-cl-part": "picker-folders" });
     this.#grid = el("div", {
       role: "listbox",
-      class: "calmlens-picker__grid",
+      "data-cl-part": "picker-grid",
       id: `${this.#id}-grid`,
     });
     this.#grid.addEventListener("keydown", (event) => this.#onGridKey(event));
     this.#placeholders = el("div", {
-      class: "calmlens-picker__grid",
-      "data-placeholder": "",
+      "data-cl-part": "picker-grid",
+      "data-cl-placeholder": "",
       "aria-hidden": "true",
       hidden: true,
     });
-    this.#status = el("p", { class: "calmlens-picker__status", role: "status" });
+    this.#status = el("p", { "data-cl-part": "picker-status", role: "status" });
     this.#retry = el("button", { ...widgetButton(), hidden: true });
     this.#retry.addEventListener("click", () => void this.#load());
     this.#more = el("button", {
@@ -191,21 +191,21 @@ class Picker implements MediaPicker {
       hidden: true,
     });
     this.#more.addEventListener("click", () => void this.#load(true));
-    this.#count = el("span", { class: "calmlens-picker__count", "aria-live": "polite" });
+    this.#count = el("span", { "data-cl-part": "picker-count", "aria-live": "polite" });
     this.#cancel = el("button", widgetButton("outline"));
     this.#cancel.addEventListener("click", () => this.#options.onCancel?.());
     this.#confirm = el("button", widgetButton());
     this.#confirm.addEventListener("click", () => this.#select());
 
-    root.classList.add("calmlens-picker");
+    root.setAttribute("data-cl-widget", "picker");
     root.replaceChildren(
-      el("div", { class: "calmlens-picker__toolbar" }, [this.#searchInput]),
-      el("nav", { class: "calmlens-picker__path" }, [this.#path]),
+      el("div", { "data-cl-part": "picker-toolbar" }, [this.#searchInput]),
+      el("nav", { "data-cl-part": "picker-path" }, [this.#path]),
       this.#folderList,
       this.#grid,
       this.#placeholders,
-      el("div", { class: "calmlens-picker__more" }, [this.#status, this.#retry, this.#more]),
-      el("div", { class: "calmlens-picker__footer" }, [this.#count, this.#cancel, this.#confirm]),
+      el("div", { "data-cl-part": "picker-more" }, [this.#status, this.#retry, this.#more]),
+      el("div", { "data-cl-part": "picker-footer" }, [this.#count, this.#cancel, this.#confirm]),
     );
     this.#applyTheme();
     if (options.initialPage) {
@@ -297,7 +297,7 @@ class Picker implements MediaPicker {
     this.#request?.abort();
     applySiteTheme(this.#root, undefined);
     this.#root.replaceChildren();
-    this.#root.classList.remove("calmlens-picker");
+    this.#root.removeAttribute("data-cl-widget");
   }
 
   async #load(more = false) {
@@ -361,7 +361,7 @@ class Picker implements MediaPicker {
         this.#items.find((item) => this.#selected.has(item.id))?.id ?? this.#items[0]?.id;
     }
     for (const option of this.#grid.children) {
-      const assetId = option.getAttribute("data-asset-id");
+      const assetId = option.getAttribute("data-cl-asset-id");
       if (!assetId) continue;
       option.setAttribute("aria-selected", String(this.#selected.has(assetId)));
       option.setAttribute("tabindex", assetId === this.#active ? "0" : "-1");
@@ -403,7 +403,7 @@ class Picker implements MediaPicker {
           "button",
           {
             type: "button",
-            class: "calmlens-picker__crumb",
+            "data-cl-part": "picker-crumb",
             "aria-current": current ? "location" : undefined,
           },
           [crumb.name],
@@ -416,7 +416,7 @@ class Picker implements MediaPicker {
     this.#folderList.hidden = this.#folders.length === 0;
     this.#folderList.replaceChildren(
       ...this.#folders.map((folder) => {
-        const button = el("button", { type: "button", class: "calmlens-picker__folder" }, [
+        const button = el("button", { type: "button", "data-cl-part": "picker-folder" }, [
           createIcon("folder", this.#options.icons),
           el("span", {}, [folder.name]),
         ]);
@@ -446,9 +446,9 @@ class Picker implements MediaPicker {
       ...Array.from(
         { length: this.#loading ? (this.#items.length ? PLACEHOLDERS_MORE : PLACEHOLDERS) : 0 },
         () =>
-          el("div", { class: "calmlens-picker__item" }, [
-            el("span", { class: "calmlens-picker__thumb" }),
-            el("span", { class: "calmlens-picker__name" }, ["\u00a0"]),
+          el("div", { "data-cl-part": "picker-item" }, [
+            el("span", { "data-cl-part": "picker-thumb" }),
+            el("span", { "data-cl-part": "picker-name" }, ["\u00a0"]),
           ]),
       ),
     );
@@ -480,15 +480,15 @@ class Picker implements MediaPicker {
         const selected = this.#selected.has(asset.id);
         const thumb = asset.previewUrl
           ? el("img", {
-              class: "calmlens-picker__thumb",
+              "data-cl-part": "picker-thumb",
               src: asset.previewUrl,
               alt: "",
               loading: "lazy",
               decoding: "async",
             })
           : el("span", {
-              class: "calmlens-picker__thumb",
-              "data-kind": "file",
+              "data-cl-part": "picker-thumb",
+              "data-cl-kind": "file",
               "aria-hidden": "true",
             });
         if (!asset.previewUrl) {
@@ -503,17 +503,17 @@ class Picker implements MediaPicker {
           {
             role: "option",
             id: `${this.#id}-${asset.id}`,
-            class: "calmlens-picker__item",
+            "data-cl-part": "picker-item",
             "aria-selected": String(selected),
             tabindex: asset.id === this.#active ? 0 : -1,
-            "data-asset-id": asset.id,
+            "data-cl-asset-id": asset.id,
           },
           [
             thumb,
-            el("span", { class: "calmlens-picker__check", "aria-hidden": "true" }, [
+            el("span", { "data-cl-part": "picker-check", "aria-hidden": "true" }, [
               createIcon("check", this.#options.icons),
             ]),
-            el("span", { class: "calmlens-picker__name" }, [asset.name]),
+            el("span", { "data-cl-part": "picker-name" }, [asset.name]),
           ],
         );
         option.addEventListener("click", () => this.#toggle(asset));
@@ -529,7 +529,9 @@ class Picker implements MediaPicker {
 
   #focusActive() {
     if (!this.#active) return;
-    this.#grid.querySelector<HTMLElement>(`[data-asset-id="${CSS.escape(this.#active)}"]`)?.focus();
+    this.#grid
+      .querySelector<HTMLElement>(`[data-cl-asset-id="${CSS.escape(this.#active)}"]`)
+      ?.focus();
   }
 
   /** How many options sit in a row of the grid, from computed tracks or laid-out rows. */
@@ -565,11 +567,11 @@ class Picker implements MediaPicker {
       this.#active = this.#items[next]!.id;
       if (previousActive && previousActive !== this.#active) {
         this.#grid
-          .querySelector<HTMLElement>(`[data-asset-id="${CSS.escape(previousActive)}"]`)
+          .querySelector<HTMLElement>(`[data-cl-asset-id="${CSS.escape(previousActive)}"]`)
           ?.setAttribute("tabindex", "-1");
       }
       const nextOption = this.#grid.querySelector<HTMLElement>(
-        `[data-asset-id="${CSS.escape(this.#active)}"]`,
+        `[data-cl-asset-id="${CSS.escape(this.#active)}"]`,
       );
       nextOption?.setAttribute("tabindex", "0");
       nextOption?.focus();

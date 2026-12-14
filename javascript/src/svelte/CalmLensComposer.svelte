@@ -25,4 +25,4 @@
   });
 </script>
 
-<div bind:this={root} class="calmlens-composer-host">{@html preview}</div>
+<div bind:this={root} data-cl-widget="composer">{@html preview}</div>

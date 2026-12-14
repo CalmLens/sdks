@@ -78,7 +78,6 @@ export class CalmLensImageElement extends BaseElement {
   #image?: HTMLImageElement;
 
   connectedCallback() {
-    this.classList.add("calmlens-image-host");
     this.style.display ||= "contents";
     this.#render();
   }
@@ -116,9 +115,9 @@ export class CalmLensImageElement extends BaseElement {
     let image = this.#image;
     if (!image) {
       image = document.createElement("img");
-      image.className = "calmlens-image";
+      image.setAttribute("data-cl-widget", "image");
       image.addEventListener("load", () => {
-        image!.dataset.loaded = "";
+        image!.dataset.clLoaded = "";
         this.dispatchEvent(new CustomEvent("calmlens-load", { bubbles: true }));
       });
       image.addEventListener("error", () =>
@@ -135,13 +134,13 @@ export class CalmLensImageElement extends BaseElement {
     setAttribute(image, "height", view.height);
     setAttribute(image, "alt", this.getAttribute("alt") ?? "");
     setAttribute(image, "sizes", view.sizes);
-    if (image.getAttribute("src") !== view.src) delete image.dataset.loaded;
+    if (image.getAttribute("src") !== view.src) delete image.dataset.clLoaded;
     setAttribute(image, "srcset", view.srcSet);
     setAttribute(image, "src", view.src);
     if (view.placeholderUrl) {
       image.style.setProperty(IMAGE_PLACEHOLDER_PROPERTY, placeholderCssValue(view.placeholderUrl));
     } else image.style.removeProperty(IMAGE_PLACEHOLDER_PROPERTY);
-    if (image.complete && image.naturalWidth > 0) image.dataset.loaded = "";
+    if (image.complete && image.naturalWidth > 0) image.dataset.clLoaded = "";
   }
 }
 
@@ -224,7 +223,7 @@ export class CalmLensVideoElement extends BaseElement {
     let video = this.#video;
     if (!video) {
       video = document.createElement("video");
-      video.className = "calmlens-video";
+      video.setAttribute("data-cl-widget", "video");
       video.playsInline = true;
       video.preload = "metadata";
       video.addEventListener("error", () => this.#streams.recover(video!));

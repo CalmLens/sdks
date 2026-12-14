@@ -43,6 +43,6 @@
 </script>
 
 {#if preview}
-  <div class="calmlens-comments">{@html renderCommentsPreview(preview, options.messages)}</div>
+  <div data-cl-widget="comments">{@html renderCommentsPreview(preview, options.messages)}</div>
 {/if}
-<div bind:this={root} class="calmlens-comments" style:display={preview ? "none" : undefined}></div>
+<div bind:this={root} data-cl-widget="comments" style:display={preview ? "none" : undefined}></div>

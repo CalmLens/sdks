@@ -123,9 +123,9 @@ describe.each(MEDIA_BINDINGS)("CalmLensImage ($name)", (binding) => {
     expect(image.style.getPropertyValue("--calmlens-placeholder")).toBe(
       `url("${ASSET}/placeholder")`,
     );
-    expect(image.hasAttribute("data-loaded")).toBe(false);
+    expect(image.hasAttribute("data-cl-loaded")).toBe(false);
     image.dispatchEvent(new Event("load"));
-    await waitFor(() => expect(image.hasAttribute("data-loaded")).toBe(true));
+    await waitFor(() => expect(image.hasAttribute("data-cl-loaded")).toBe(true));
   });
 
   it("leaves the placeholder out with placeholder none", () => {

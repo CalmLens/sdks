@@ -95,8 +95,8 @@ const el = <K extends keyof HTMLElementTagNameMap>(
 /** A row's file-type icon, from the SDK's own SVG markup. */
 const fileThumbnail = (svg: string) => {
   const thumbnail = el("span", {
-    class: "calmlens-upload__thumb",
-    "data-kind": "file",
+    "data-cl-part": "upload-thumb",
+    "data-cl-kind": "file",
     "aria-hidden": "true",
   });
   thumbnail.innerHTML = svg;
@@ -350,7 +350,7 @@ export class CalmLensUploaderElement extends BaseElement {
       "font",
       "controller",
     ]);
-    this.classList.add("calmlens-uploader");
+    this.setAttribute("data-cl-widget", "uploader");
     this.#subscribe();
     this.#render();
   }
@@ -401,7 +401,7 @@ export class CalmLensUploaderElement extends BaseElement {
           accept,
           capture: "environment",
           disabled,
-          "data-camera": "",
+          "data-cl-camera": "",
         })
       : undefined;
     this.#cameraInput = cameraInput;
@@ -423,18 +423,18 @@ export class CalmLensUploaderElement extends BaseElement {
       event.stopPropagation();
       if (!this.hasAttribute("disabled")) this.#cameraInput?.click();
     });
-    const title = el("p", { class: "calmlens-dropzone__title" }, [messages.dropzoneTitle]);
-    const zone = el("div", { class: "calmlens-dropzone", "data-disabled": disabled }, [
-      el("span", { class: "calmlens-dropzone__icon" }, [createIcon("upload", this.#icons)]),
-      el("div", { class: "calmlens-dropzone__text" }, [
+    const title = el("p", { "data-cl-part": "dropzone-title" }, [messages.dropzoneTitle]);
+    const zone = el("div", { "data-cl-part": "dropzone", "data-cl-disabled": disabled }, [
+      el("span", { "data-cl-part": "dropzone-icon" }, [createIcon("upload", this.#icons)]),
+      el("div", { "data-cl-part": "dropzone-text" }, [
         title,
-        view.hint && el("p", { class: "calmlens-dropzone__hint" }, [view.hint]),
+        view.hint && el("p", { "data-cl-part": "dropzone-hint" }, [view.hint]),
       ]),
-      el("div", { class: "calmlens-dropzone__actions" }, [button, cameraButton]),
+      el("div", { "data-cl-part": "dropzone-actions" }, [button, cameraButton]),
     ]);
     const setDragging = (dragging: boolean) => {
       this.#dragging = dragging;
-      zone.toggleAttribute("data-dragging", dragging);
+      zone.toggleAttribute("data-cl-dragging", dragging);
       title.textContent = dragging ? messages.dropzoneTitleDragging : messages.dropzoneTitle;
     };
     const onDragOver = (event: DragEvent) => {
@@ -461,7 +461,7 @@ export class CalmLensUploaderElement extends BaseElement {
     this.#rows.clear();
     const nodes: HTMLElement[] = [zone, input];
     if (cameraInput) nodes.push(cameraInput);
-    nodes.push(el("ul", { class: "calmlens-uploads", hidden: true }));
+    nodes.push(el("ul", { "data-cl-part": "uploads", hidden: true }));
     this.replaceChildren(...nodes);
     this.#renderItems();
   }
@@ -472,10 +472,10 @@ export class CalmLensUploaderElement extends BaseElement {
 
   #createRow(item: UploadItem<File>, view: ReturnType<typeof describeUploadItem>): UploadRow {
     const thumbnail = item.previewUrl
-      ? el("img", { class: "calmlens-upload__thumb", src: item.previewUrl, alt: "" })
+      ? el("img", { "data-cl-part": "upload-thumb", src: item.previewUrl, alt: "" })
       : fileThumbnail(view.fileIcon);
-    const progress = el("progress", { class: "calmlens-progress", max: 100 });
-    const status = el("p", { class: "calmlens-upload__message", role: "status" });
+    const progress = el("progress", { "data-cl-part": "upload-progress", max: 100 });
+    const status = el("p", { "data-cl-part": "upload-message", role: "status" });
     const chooseAnother = el("button", widgetButtons.chooseAnother);
     chooseAnother.addEventListener("click", () => this.#openPicker());
     const retry = el("button", widgetButtons.retry, [createIcon("retry", this.#icons)]);
@@ -486,22 +486,22 @@ export class CalmLensUploaderElement extends BaseElement {
       if (current && isUploadItemBusy(current)) this.controller.cancel(item.key);
       else this.controller.remove(item.key);
     });
-    const element = el("li", { class: "calmlens-upload", "data-key": item.key }, [
+    const element = el("li", { "data-cl-part": "upload", "data-cl-key": item.key }, [
       thumbnail,
-      el("div", { class: "calmlens-upload__body" }, [
-        el("span", { class: "calmlens-upload__name" }, [item.file.name]),
-        el("span", { class: "calmlens-upload__size" }, [view.size]),
+      el("div", { "data-cl-part": "upload-body" }, [
+        el("span", { "data-cl-part": "upload-name" }, [item.file.name]),
+        el("span", { "data-cl-part": "upload-size" }, [view.size]),
         progress,
         status,
       ]),
-      el("div", { class: "calmlens-upload__actions" }, [chooseAnother, retry, remove]),
+      el("div", { "data-cl-part": "upload-actions" }, [chooseAnother, retry, remove]),
     ]);
     return { element, progress, status, chooseAnother, retry, remove };
   }
 
   #renderItems() {
-    const list = this.querySelector<HTMLUListElement>(":scope > .calmlens-uploads");
-    const zone = this.querySelector<HTMLElement>(":scope > .calmlens-dropzone");
+    const list = this.querySelector<HTMLUListElement>(':scope > [data-cl-part="uploads"]');
+    const zone = this.querySelector<HTMLElement>(':scope > [data-cl-part="dropzone"]');
     if (!list || !zone) return;
 
     const messages = resolveMessages(this.#messages);
@@ -530,9 +530,9 @@ export class CalmLensUploaderElement extends BaseElement {
         this.#rows.set(item.key, row);
         list.append(row.element);
       }
-      row.element.dataset.stage = item.stage;
-      if (itemView.outcome) row.element.dataset.outcome = itemView.outcome;
-      else delete row.element.dataset.outcome;
+      row.element.dataset.clStage = item.stage;
+      if (itemView.outcome) row.element.dataset.clOutcome = itemView.outcome;
+      else delete row.element.dataset.clOutcome;
       row.progress.hidden = !itemView.busy;
       row.progress.setAttribute("aria-label", itemView.message);
       if (itemView.progressPercent === undefined) row.progress.removeAttribute("value");
@@ -704,7 +704,7 @@ export class CalmLensAssetElement extends BaseElement {
       "renderUnavailable",
       "renderAgeGate",
     ]);
-    this.classList.add("calmlens-asset");
+    this.setAttribute("data-cl-widget", "asset");
     this.setAttribute("role", "figure");
     this.#render();
   }
@@ -777,12 +777,12 @@ export class CalmLensAssetElement extends BaseElement {
     const view = getAssetView(options, state);
     const ratio = getAssetAspectRatio(view, state.info, numberAttribute(this, "aspect-ratio"));
     this.style.aspectRatio = ratio ? String(ratio) : "";
-    this.toggleAttribute("data-sized", Boolean(ratio));
+    this.toggleAttribute("data-cl-sized", Boolean(ratio));
     const averageColor = state.info?.content?.preview?.averageColor;
     if (averageColor) this.style.setProperty("--calmlens-average-color", averageColor);
     else this.style.removeProperty("--calmlens-average-color");
     this.style.setProperty("--calmlens-fit", this.getAttribute("fit"));
-    this.dataset.kind = view.kind;
+    this.dataset.clKind = view.kind;
     this.toggleAttribute("aria-busy", view.kind === "pending");
     const availability =
       view.kind === "unavailable"
@@ -802,7 +802,7 @@ export class CalmLensAssetElement extends BaseElement {
       // The same content: a viewer takes the latest options (such as a fresh asset URL).
       if (isMountedViewerKind(view.kind)) {
         this.#viewers.update(
-          this.querySelector(".calmlens-asset__viewer") as HTMLElement,
+          this.querySelector('[data-cl-part="asset-viewer"]') as HTMLElement,
           view.kind,
           viewerOptions,
         );
@@ -810,35 +810,35 @@ export class CalmLensAssetElement extends BaseElement {
       return;
     }
     this.#loadKey = loadKey;
-    this.dataset.state = "loading";
-    delete this.dataset.instant;
+    this.dataset.clState = "loading";
+    delete this.dataset.clInstant;
     this.#viewers.destroy();
 
     const messages = resolveMessages(this.#messages);
     const loaded = (instant = false) => {
       this.#session.loaded();
-      if (this.dataset.state === "loaded") return;
+      if (this.dataset.clState === "loaded") return;
       if (instant) {
-        this.dataset.instant = "";
-        this.querySelector(":scope > .calmlens-asset__placeholder")?.remove();
+        this.dataset.clInstant = "";
+        this.querySelector(':scope > [data-cl-part="asset-placeholder"]')?.remove();
       }
-      this.dataset.state = "loaded";
+      this.dataset.clState = "loaded";
       this.#emit("calmlens-load");
     };
     const placeholderUrl = "placeholderUrl" in view ? view.placeholderUrl : undefined;
     const placeholder = placeholderUrl
       ? el("img", {
-          class: "calmlens-asset__placeholder",
+          "data-cl-part": "asset-placeholder",
           src: placeholderUrl,
           alt: "",
           "aria-hidden": "true",
         })
       : undefined;
-    const notice = (children: Child[]) => el("div", { class: "calmlens-asset__notice" }, children);
+    const notice = (children: Child[]) => el("div", { "data-cl-part": "asset-notice" }, children);
     const playable = (media: HTMLMediaElement) => {
       media.addEventListener("loadedmetadata", () => {
         this.#session.mediaLoaded(media);
-        this.dataset.state = "loaded";
+        this.dataset.clState = "loaded";
         this.#emit("calmlens-load");
       });
       media.addEventListener("error", () => {
@@ -858,7 +858,7 @@ export class CalmLensAssetElement extends BaseElement {
     const image = (shown: Extract<typeof view, { kind: "image" | "website" }>) => {
       const startedAt = performance.now();
       const content = el("img", {
-        class: "calmlens-asset__content",
+        "data-cl-part": "asset-content",
         src: shown.src,
         srcset: shown.srcSet,
         sizes: shown.srcSet
@@ -881,14 +881,14 @@ export class CalmLensAssetElement extends BaseElement {
       this.replaceChildren(...nodes.filter((node): node is Node => node !== undefined));
 
     if (view.kind === "unavailable") {
-      this.dataset.state = "error";
+      this.dataset.clState = "error";
       this.#emit("calmlens-error");
       present(
         this.#renderUnavailable?.() ??
           notice([
             el("p", {}, [
               createIcon("unavailable", this.#icons),
-              el("span", { class: "calmlens-asset__label" }, [messages.unavailable]),
+              el("span", { "data-cl-part": "asset-label" }, [messages.unavailable]),
             ]),
           ]),
       );
@@ -916,11 +916,11 @@ export class CalmLensAssetElement extends BaseElement {
       if (isImageReady(content)) loaded(true);
     } else if (view.kind === "website") {
       const bar = view.link
-        ? el("div", { class: "calmlens-asset__bar" }, [
+        ? el("div", { "data-cl-part": "asset-bar" }, [
             el(
               "a",
               {
-                class: widgetButtons.website.class,
+                ...widgetButtons.website,
                 href: view.link,
                 target: "_blank",
                 rel: "noopener noreferrer nofollow",
@@ -936,7 +936,7 @@ export class CalmLensAssetElement extends BaseElement {
         el(
           "div",
           {
-            class: "calmlens-asset__scroll",
+            "data-cl-part": "asset-scroll",
             role: "region",
             "aria-label": alt || undefined,
             tabindex: 0,
@@ -951,7 +951,7 @@ export class CalmLensAssetElement extends BaseElement {
           el(
             "video",
             {
-              class: "calmlens-asset__content",
+              "data-cl-part": "asset-content",
               // A stream sets the element's source itself.
               src: view.stream ? undefined : view.src,
               poster: view.poster,
@@ -981,7 +981,7 @@ export class CalmLensAssetElement extends BaseElement {
     } else if (view.kind === "audio") {
       const audio = playable(
         el("audio", {
-          class: "calmlens-asset__content",
+          "data-cl-part": "asset-content",
           src: view.stream ? undefined : view.src,
           controls: options.video.controls,
           autoplay: options.video.autoPlay,
@@ -1001,10 +1001,10 @@ export class CalmLensAssetElement extends BaseElement {
       }
       const waveform =
         view.waveformUrl || progress
-          ? el("div", { class: "calmlens-asset__waveform" }, [
+          ? el("div", { "data-cl-part": "asset-waveform" }, [
               view.waveformUrl &&
                 el("img", {
-                  class: "calmlens-asset__wave",
+                  "data-cl-part": "asset-wave",
                   src: view.waveformUrl,
                   alt: "",
                   "aria-hidden": "true",
@@ -1014,16 +1014,16 @@ export class CalmLensAssetElement extends BaseElement {
           : undefined;
       present(waveform, audio);
     } else if (isMountedViewerKind(view.kind)) {
-      const root = el("div", { class: "calmlens-asset__viewer" });
+      const root = el("div", { "data-cl-part": "asset-viewer" });
       present(root);
       this.#viewers.update(root, view.kind, viewerOptions, (viewerState) => {
         if (viewerState === "loading") return;
-        this.dataset.state = viewerState;
+        this.dataset.clState = viewerState;
         this.#emit(viewerState === "loaded" ? "calmlens-load" : "calmlens-error");
       });
     } else if (view.kind === "file") {
       const file = el("span", {
-        class: "calmlens-asset__file",
+        "data-cl-part": "asset-file",
         role: "img",
         "aria-label": alt || undefined,
         "aria-hidden": alt ? undefined : "true",
@@ -1045,7 +1045,7 @@ const waveformProgress = (peaks: readonly number[]) => {
   const bars = (played: boolean) =>
     el(
       "div",
-      { class: "calmlens-asset__peaks", "data-played": played },
+      { "data-cl-part": "asset-peaks", "data-cl-played": played },
       getPeakHeights(peaks).map((height) => {
         const bar = el("span");
         bar.style.height = `${height}%`;
@@ -1055,7 +1055,7 @@ const waveformProgress = (peaks: readonly number[]) => {
   const progress = el(
     "div",
     {
-      class: "calmlens-asset__progress",
+      "data-cl-part": "asset-progress",
       role: "progressbar",
       "aria-hidden": "true",
       "aria-valuemin": 0,

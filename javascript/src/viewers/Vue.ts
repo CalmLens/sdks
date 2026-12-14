@@ -57,7 +57,8 @@ const viewer = <K extends AssetViewerName>(name: string, kind: K) =>
         mounted = undefined;
       });
       const innerHTML = renderViewerPreview(kind, props);
-      return () => h("div", { ref: root, class: "calmlens-viewer", "data-kind": kind, innerHTML });
+      return () =>
+        h("div", { ref: root, "data-cl-widget": "viewer", "data-cl-kind": kind, innerHTML });
     },
   });
 

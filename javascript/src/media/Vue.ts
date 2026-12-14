@@ -54,14 +54,14 @@ export const CalmLensImage = defineComponent({
     const image = ref<HTMLImageElement>();
     const markLoaded = () => {
       const current = image.value;
-      if (current?.complete && current.naturalWidth > 0) current.dataset.loaded = "";
+      if (current?.complete && current.naturalWidth > 0) current.dataset.clLoaded = "";
     };
     onMounted(markLoaded);
     return () => {
       const view = getImageView(props as ImageOptions);
       return h("img", {
         ref: image,
-        class: "calmlens-image",
+        "data-cl-widget": "image",
         loading: view.loading,
         decoding: view.decoding,
         fetchpriority: view.fetchPriority,
@@ -75,7 +75,7 @@ export const CalmLensImage = defineComponent({
           ? { [IMAGE_PLACEHOLDER_PROPERTY]: placeholderCssValue(view.placeholderUrl) }
           : undefined,
         onLoad: (event: Event) => {
-          (event.currentTarget as HTMLImageElement).dataset.loaded = "";
+          (event.currentTarget as HTMLImageElement).dataset.clLoaded = "";
           emit("load", event);
         },
         onError: (event: Event) => emit("error", event),
@@ -115,7 +115,7 @@ export const CalmLensVideo = defineComponent({
         "video",
         {
           ref: video,
-          class: "calmlens-video",
+          "data-cl-widget": "video",
           playsinline: true,
           preload: "metadata",
           controls: props.controls,
@@ -191,6 +191,6 @@ export const CalmLensMediaPicker = defineComponent({
       picker = undefined;
     });
     const innerHTML = renderPickerPreview(props);
-    return () => h("div", { ref: root, class: "calmlens-picker", innerHTML });
+    return () => h("div", { ref: root, "data-cl-widget": "picker", innerHTML });
   },
 });

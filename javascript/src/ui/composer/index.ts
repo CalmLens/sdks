@@ -7,7 +7,6 @@ export {
 export { COMPOSER_RULES, COMPOSER_STYLES } from "./Styles";
 export {
   type ComposerAttachmentItem,
-  type ComposerExtraClasses,
   type ComposerViewAttachments,
   type ComposerViewProps,
   renderComposerView,

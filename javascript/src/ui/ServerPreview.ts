@@ -54,12 +54,12 @@ export function renderComposerPreview(
   const value = escapeHtml(options.value ?? options.defaultValue ?? "");
   const attachments =
     options.attachments !== false
-      ? `<div class="calmlens-composer__attachments"><span class="calmlens-button calmlens-composer__action calmlens-composer__attach" data-variant="bare"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${escapeHtml(iconPath("attach", options.icons))}"/></svg></span></div>`
+      ? `<div data-cl-part="composer-attachments"><span data-cl-button="bare" data-cl-part="composer-attach"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${escapeHtml(iconPath("attach", options.icons))}"/></svg></span></div>`
       : "";
   const cancel = options.cancelLabel
-    ? `<span class="calmlens-button" data-variant="outline">${escapeHtml(options.cancelLabel)}</span>`
+    ? `<span data-cl-button="outline">${escapeHtml(options.cancelLabel)}</span>`
     : "";
-  return `<div class="calmlens-composer" aria-hidden="true"><div class="calmlens-composer__box"><textarea class="calmlens-composer__input" rows="${escapeHtml(String(rows))}"${rowStyle} placeholder="${placeholder}" aria-label="${label}" disabled tabindex="-1">${value}</textarea><div class="calmlens-composer__footer">${attachments}<div class="calmlens-composer__buttons">${cancel}<span class="calmlens-button" data-variant="primary">${submit}</span></div></div></div></div>`;
+  return `<div data-cl-part="composer" aria-hidden="true"><div data-cl-part="composer-box"><textarea data-cl-part="composer-input" rows="${escapeHtml(String(rows))}"${rowStyle} placeholder="${placeholder}" aria-label="${label}" disabled tabindex="-1">${value}</textarea><div data-cl-part="composer-footer">${attachments}<div data-cl-part="composer-buttons">${cancel}<span data-cl-button="primary">${submit}</span></div></div></div></div>`;
 }
 
 export function renderCommentsPreview(
@@ -84,19 +84,17 @@ export function renderCommentsPreview(
               ? m.deletedPlaceholder
               : m.removedPlaceholder,
         );
-        const body = visible
-          ? `<p class="calmlens-comment__body">${escapeHtml(post.body!)}</p>`
-          : "";
-        return `<li><article class="calmlens-comment" aria-label="${author}" data-comment-id="${escapeHtml(post.id)}" data-status="${escapeHtml(post.status)}"><header class="calmlens-comment__header"><span class="calmlens-comment__author">${author}</span></header>${body}</article>${replies}</li>`;
+        const body = visible ? `<p data-cl-part="comment-body">${escapeHtml(post.body!)}</p>` : "";
+        return `<li><article data-cl-part="comment" aria-label="${author}" data-cl-comment-id="${escapeHtml(post.id)}" data-cl-status="${escapeHtml(post.status)}"><header data-cl-part="comment-header"><span data-cl-part="comment-author">${author}</span></header>${body}</article>${replies}</li>`;
       })
       .join("");
-    return items ? `<ol class="calmlens-comments__list" data-depth="${depth}">${items}</ol>` : "";
+    return items ? `<ol data-cl-part="comments-list" data-cl-depth="${depth}">${items}</ol>` : "";
   };
   const top =
     page.thread.status === "closed"
-      ? `<p class="calmlens-comments__notice">${escapeHtml(m.closed)}</p>`
-      : `<div class="calmlens-comments__composer" aria-hidden="true"><div class="calmlens-comments__box"><textarea class="calmlens-comments__input" rows="3" placeholder="${escapeHtml(m.composerPlaceholder)}" aria-label="${escapeHtml(m.composerLabel)}" disabled tabindex="-1"></textarea><div class="calmlens-comments__footer"><div class="calmlens-comments__buttons"><span class="calmlens-button" data-variant="primary">${escapeHtml(m.post)}</span></div></div></div></div>`;
-  return `<div class="calmlens-comments__content"><div class="calmlens-comments__header"><h2 class="calmlens-comments__title">${escapeHtml(heading)}</h2></div>${top}${list(page.posts, 0)}</div>`;
+      ? `<p data-cl-part="comments-notice">${escapeHtml(m.closed)}</p>`
+      : `<div data-cl-part="composer" aria-hidden="true"><div data-cl-part="composer-box"><textarea data-cl-part="composer-input" rows="3" placeholder="${escapeHtml(m.composerPlaceholder)}" aria-label="${escapeHtml(m.composerLabel)}" disabled tabindex="-1"></textarea><div data-cl-part="composer-footer"><div data-cl-part="composer-buttons"><span data-cl-button="primary">${escapeHtml(m.post)}</span></div></div></div></div>`;
+  return `<div data-cl-part="comments-content"><div data-cl-part="comments-header"><h2 data-cl-part="comments-title">${escapeHtml(heading)}</h2></div>${top}${list(page.posts, 0)}</div>`;
 }
 
 const status = (label: string) => `<p role="status">${escapeHtml(label)}</p>`;
@@ -140,7 +138,7 @@ export function renderViewerPreview(
   if (content === undefined) return status(m.loading);
   // Use the mounted viewer’s frame so its surface and minimum height survive hydration.
   if (kind === "text")
-    return `<div class="calmlens-viewer__frame"><div class="calmlens-viewer__scroll" role="region" aria-label="${escapeHtml(label || m.textLabel)}"><pre class="calmlens-viewer__text" dir="auto">\n${escapeHtml(content)}</pre></div></div>`;
+    return `<div data-cl-part="viewer-frame"><div data-cl-part="viewer-scroll" role="region" aria-label="${escapeHtml(label || m.textLabel)}"><pre data-cl-part="viewer-text" dir="auto">\n${escapeHtml(content)}</pre></div></div>`;
   const sheet = parseSpreadsheetText(content)[0];
   if (!sheet) return status(m.emptySheet);
   const { rows } = getSpreadsheetPage(
@@ -158,5 +156,5 @@ export function renderViewerPreview(
     })
     .join("");
   const notes = sheet.notes.map((note) => `<p>${escapeHtml(note)}</p>`).join("");
-  return `<div class="calmlens-viewer__scroll"><table><caption>${escapeHtml(sheet.name || label || m.spreadsheetLabel)}</caption><thead><tr><th></th>${columns}</tr></thead><tbody>${body}</tbody></table>${notes}</div>`;
+  return `<div data-cl-part="viewer-scroll"><table><caption>${escapeHtml(sheet.name || label || m.spreadsheetLabel)}</caption><thead><tr><th></th>${columns}</tr></thead><tbody>${body}</tbody></table>${notes}</div>`;
 }

@@ -57,7 +57,7 @@ for (const button of document.querySelectorAll<HTMLButtonElement>("[data-sample]
     const transfer = new DataTransfer();
     transfer.items.add(new File([blob], name, { type: blob.type }));
     app
-      .querySelector(".calmlens-dropzone")
+      .querySelector('[data-cl-part="dropzone"]')
       ?.dispatchEvent(
         new DragEvent("drop", { dataTransfer: transfer, bubbles: true, cancelable: true }),
       );

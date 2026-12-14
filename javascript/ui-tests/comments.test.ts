@@ -183,7 +183,7 @@ const mountElement = (
 const articles = (container: HTMLElement) =>
   within(container)
     .queryAllByRole("article")
-    .map((article) => article.getAttribute("data-comment-id"));
+    .map((article) => article.getAttribute("data-cl-comment-id"));
 
 /** A response the test sends when it calls `release`. */
 const held = <T>(value: T) => {
@@ -276,7 +276,7 @@ describe("<calmlens-comments>", () => {
     fireEvent.click(within(element).getByRole("button", { name: "msg:load-more" }));
     await waitFor(() => expect(articles(element)).toEqual(["cmt_1", "cmt_r1", "cmt_r2", "cmt_2"]));
     expect(api.find("GET /posts")[2]?.query.get("cursor")).toBe("c2");
-    expect(document.activeElement?.getAttribute("data-comment-id")).toBe("cmt_2");
+    expect(document.activeElement?.getAttribute("data-cl-comment-id")).toBe("cmt_2");
   });
 
   it("tells the page and its console why the thread couldn't load", async () => {
@@ -337,7 +337,7 @@ describe("<calmlens-comments>", () => {
       serve({ "GET /posts": () => page([], null, [{ postCount: 0 }]) }),
     );
     await within(signedOutOpen).findByText("msg:sign-in-prompt");
-    const header = signedOutOpen.querySelector<HTMLElement>(".calmlens-comments__header")!;
+    const header = signedOutOpen.querySelector<HTMLElement>('[data-cl-part="comments-header"]')!;
     expect(within(header).getByRole("button", { name: "msg:sign-in" }).textContent).toBe(
       "msg:sign-in",
     );
@@ -378,7 +378,9 @@ describe("<calmlens-comments>", () => {
       { token: token("user-1") },
     );
     await within(signedInOpen).findByRole("textbox", { name: "msg:composer" });
-    const signedInHeader = signedInOpen.querySelector<HTMLElement>(".calmlens-comments__header")!;
+    const signedInHeader = signedInOpen.querySelector<HTMLElement>(
+      '[data-cl-part="comments-header"]',
+    )!;
     expect(
       within(signedInHeader)
         .getByRole("button", { name: "msg:account" })
@@ -690,7 +692,7 @@ describe("<calmlens-comments>", () => {
         thread: { key: THREAD, url: "https://news.example/a/1842", title: "An article" },
         body: "Hello there",
       });
-      expect(document.activeElement?.getAttribute("data-comment-id")).toBe("cmt_new");
+      expect(document.activeElement?.getAttribute("data-cl-comment-id")).toBe("cmt_new");
       expect(within(element.parentElement!).getByRole("region", { name: "msg:count 3" })).toBe(
         element,
       );
@@ -815,7 +817,7 @@ describe("<calmlens-comments>", () => {
         element,
       );
       // The reply says it's the reader's own, so they can edit it at once.
-      const mine = element.querySelector<HTMLElement>('[data-comment-id="cmt_new"]')!;
+      const mine = element.querySelector<HTMLElement>('[data-cl-comment-id="cmt_new"]')!;
       expect(within(mine).getByRole("button", { name: "msg:edit" })).toBeInstanceOf(HTMLElement);
       expect(within(mine).queryByRole("button", { name: "msg:report" })).toBeNull();
     });
@@ -857,10 +859,10 @@ describe("<calmlens-comments>", () => {
       FakeSocket.latest!.send({ type: "post", post: comment("cmt_other") });
 
       await waitFor(() => expect(articles(element)).toEqual(["cmt_other", "cmt_mine", "cmt_1"]));
-      const mine = element.querySelector<HTMLElement>('[data-comment-id="cmt_mine"]')!;
+      const mine = element.querySelector<HTMLElement>('[data-cl-comment-id="cmt_mine"]')!;
       expect(within(mine).getByRole("button", { name: "msg:edit" })).toBeInstanceOf(HTMLElement);
       expect(within(mine).queryByRole("button", { name: "msg:report" })).toBeNull();
-      const other = element.querySelector<HTMLElement>('[data-comment-id="cmt_other"]')!;
+      const other = element.querySelector<HTMLElement>('[data-cl-comment-id="cmt_other"]')!;
       expect(within(other).getByRole("button", { name: "msg:report" })).toBeInstanceOf(HTMLElement);
       expect(within(other).queryByRole("button", { name: "msg:edit" })).toBeNull();
     });
@@ -897,7 +899,7 @@ describe("<calmlens-comments>", () => {
       const element = mountElement(api);
       await post(element, "First");
       const pending = await within(element).findByText("msg:pending-note");
-      expect(pending.closest("article")?.getAttribute("data-comment-id")).toBe("cmt_pending");
+      expect(pending.closest("article")?.getAttribute("data-cl-comment-id")).toBe("cmt_pending");
       // Waiting comments aren't counted until they appear.
       expect(within(element.parentElement!).getByRole("region", { name: "msg:count 2" })).toBe(
         element,
@@ -1538,7 +1540,7 @@ describe("<calmlens-comments>", () => {
       await within(element).findByText("photo.png");
       await within(element).findByText("clip.mp4");
       await waitFor(() =>
-        expect(element.querySelectorAll('li[data-stage="complete"]')).toHaveLength(2),
+        expect(element.querySelectorAll('li[data-cl-stage="complete"]')).toHaveLength(2),
       );
       expect(api.find("POST /post-attachments")).toHaveLength(1);
       expect(clients).toHaveLength(2);
@@ -1650,7 +1652,7 @@ describe("<calmlens-comments>", () => {
 
       await within(element).findByText("msg:attachments-too-many");
       await waitFor(() =>
-        expect(element.querySelectorAll('li[data-stage="complete"]')).toHaveLength(2),
+        expect(element.querySelectorAll('li[data-cl-stage="complete"]')).toHaveLength(2),
       );
       expect(within(element).queryByText("p3.png")).toBeNull();
       expect(within(element).queryByRole("button", { name: "msg:attach" })).toBeNull();
@@ -1703,7 +1705,7 @@ describe("<calmlens-comments>", () => {
       await within(element).findByRole("form", { name: "msg:composer" });
       pickFiles(element, [new File(["png"], "stale.png", { type: "image/png" })]);
       await waitFor(() =>
-        expect(element.querySelectorAll('li[data-stage="complete"]')).toHaveLength(1),
+        expect(element.querySelectorAll('li[data-cl-stage="complete"]')).toHaveLength(1),
       );
       fireEvent.input(within(element).getByRole("textbox", { name: "msg:composer" }), {
         target: { value: "First try" },
@@ -1784,7 +1786,7 @@ describe("<calmlens-comments>", () => {
       };
       const api = serve({ "GET /posts": () => page([comment("cmt_1")], null, [{}, { theme }]) });
       const element = mountElement(api);
-      await waitFor(() => expect(element.dataset.colorScheme).toBe("light"));
+      await waitFor(() => expect(element.dataset.clScheme).toBe("light"));
       const property = (name: string) => element.style.getPropertyValue(`--calmlens-site-${name}`);
       const readable = () => {
         for (const name of ["text", "muted", "link"]) {
@@ -1805,7 +1807,7 @@ describe("<calmlens-comments>", () => {
 
       dark = true;
       for (const listener of listeners) listener();
-      expect(element.dataset.colorScheme).toBe("dark");
+      expect(element.dataset.clScheme).toBe("dark");
       expect(property("background")).not.toBe(lightBackground);
       readable();
 
@@ -2050,7 +2052,7 @@ describe("framework components", () => {
       root.remove();
     };
     await waitFor(() => expect(articles(root)).toEqual(["cmt_1"]));
-    const article = root.querySelector('[data-comment-id="cmt_1"]')!;
+    const article = root.querySelector('[data-cl-comment-id="cmt_1"]')!;
 
     widget.update({
       project: PROJECT,
@@ -2059,16 +2061,16 @@ describe("framework components", () => {
       WebSocket: FakeSocket as unknown as typeof WebSocket,
       messages,
     });
-    expect(root.querySelector('[data-comment-id="cmt_1"]')).toBe(article);
+    expect(root.querySelector('[data-cl-comment-id="cmt_1"]')).toBe(article);
 
     const likeBtn = within(article as HTMLElement).getByRole("button", { name: /msg:like/ });
     fireEvent.click(likeBtn);
     await waitFor(() => expect(likeBtn.getAttribute("aria-pressed")).toBe("true"));
-    expect(root.querySelector('[data-comment-id="cmt_1"]')).toBe(article);
+    expect(root.querySelector('[data-cl-comment-id="cmt_1"]')).toBe(article);
 
     FakeSocket.latest!.send({ type: "count", postCount: 7 });
     await waitFor(() => expect(within(root).getByRole("heading").textContent).toBe("msg:count 7"));
-    expect(root.querySelector('[data-comment-id="cmt_1"]')).toBe(article);
+    expect(root.querySelector('[data-cl-comment-id="cmt_1"]')).toBe(article);
   });
 
   it("includes a disabled composer placeholder in open server previews and omits it when closed", () => {

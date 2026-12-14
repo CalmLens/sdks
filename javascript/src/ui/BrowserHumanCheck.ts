@@ -59,7 +59,7 @@ export const floatHumanCheckFrame = (
   const holder = document.createElement("div");
   holder.setAttribute("role", "dialog");
   holder.setAttribute("aria-label", options.title);
-  holder.className = "calmlens-human-check";
+  holder.setAttribute("data-cl-widget", "human-check");
   Object.assign(holder.style, {
     position: "fixed",
     top: "0",
@@ -163,7 +163,7 @@ export const browserHumanCheck =
       onInteractive: () => floating?.show(),
     });
     floating = floatHumanCheckFrame(check.frame, { title, anchor: options.anchor });
-    if (check.frame.dataset.interactive !== undefined) floating.show();
+    if (check.frame.dataset.clInteractive !== undefined) floating.show();
     try {
       return await check.token();
     } finally {

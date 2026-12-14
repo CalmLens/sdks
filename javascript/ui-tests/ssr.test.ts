@@ -179,7 +179,7 @@ describe("public widget content", () => {
         const textarea = root.querySelector("textarea");
         expect(textarea?.getAttribute("placeholder")).toBe(text);
         expect(textarea?.style.getPropertyValue("--calmlens-composer-rows").trim()).toBe("3");
-        expect(root.querySelector(".calmlens-composer__attach svg")).not.toBeNull();
+        expect(root.querySelector('[data-cl-part="composer-attach"] svg')).not.toBeNull();
         expect(root.textContent).toContain("Post");
         break;
       }
@@ -337,10 +337,10 @@ describe("public widget content", () => {
     expect(
       withRows.querySelector("textarea")?.style.getPropertyValue("--calmlens-composer-rows").trim(),
     ).toBe("3");
-    expect(withRows.querySelector(".calmlens-composer__attach svg")).not.toBeNull();
+    expect(withRows.querySelector('[data-cl-part="composer-attach"] svg')).not.toBeNull();
 
     const withoutAttach = parse(renderComposerPreview({ rows: 2, attachments: false }));
     expect(withoutAttach.querySelector("textarea")?.getAttribute("style")).toBeNull();
-    expect(withoutAttach.querySelector(".calmlens-composer__attach")).toBeNull();
+    expect(withoutAttach.querySelector('[data-cl-part="composer-attach"]')).toBeNull();
   });
 });

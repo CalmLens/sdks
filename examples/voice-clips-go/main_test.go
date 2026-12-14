@@ -256,7 +256,7 @@ func sdkDir(t *testing.T) string {
 	for name, body := range map[string]string{
 		"index.js":   "export class CalmLensError {}\n",
 		"app.js":     "export class CalmLensAppClient {}\n",
-		"styles.css": ".calmlens-dropzone {}\n",
+		"styles.css": "[data-cl-part=\"dropzone\"] {}\n",
 	} {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o644); err != nil {
 			t.Fatal(err)

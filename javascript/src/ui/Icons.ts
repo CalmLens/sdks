@@ -62,6 +62,6 @@ export function createIcon(name: IconName, icons?: WidgetIcons) {
 /** A decorative indicator. The surrounding control or status supplies its accessible name. */
 export function createSpinner(icons?: WidgetIcons): SVGSVGElement {
   const spinner = createIcon("spinner", icons);
-  spinner.classList.add("calmlens-spinner");
+  spinner.setAttribute("data-cl-part", "spinner");
   return spinner;
 }

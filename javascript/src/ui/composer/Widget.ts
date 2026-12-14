@@ -199,7 +199,7 @@ class ComposerWidgetView implements ComposerWidget {
     this.#options = options;
     this.#messages = resolveComposerMessages(options.messages);
     this.#value = options.value ?? options.defaultValue ?? "";
-    this.#root.classList.add("calmlens-composer-host");
+    this.#root.setAttribute("data-cl-widget", "composer");
     this.#syncTheme();
     this.#syncControllerOptions();
     this.#render();
@@ -574,7 +574,7 @@ class ComposerWidgetView implements ComposerWidget {
   #clearInlineErrorOnInput(): void {
     if (!this.#error) return;
     this.#error = undefined;
-    this.#form?.querySelector(".calmlens-composer__error")?.remove();
+    this.#form?.querySelector('[data-cl-part="composer-error"]')?.remove();
   }
 
   #render(): void {

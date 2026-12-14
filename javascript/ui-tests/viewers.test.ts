@@ -298,7 +298,7 @@ describe.each(VIEWER_BINDINGS)("$name asset viewers", (binding) => {
       await waitFor(() => expect(page(mounted!.container, 2).textContent).toContain("Hello two"));
 
       // Zoom leaves fit-to-width, and fitting again turns it back on without re-extracting page text.
-      const textLayer = page(mounted.container, 2).querySelector(".calmlens-viewer__sr")!;
+      const textLayer = page(mounted.container, 2).querySelector('[data-cl-part="sr"]')!;
       let textMutations = 0;
       const textObserver = new MutationObserver(() => {
         textMutations++;

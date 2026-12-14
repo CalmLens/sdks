@@ -64,10 +64,10 @@ export class AssetViewerMount {
       this.#kind = kind;
       if (typeof MutationObserver !== "undefined") {
         this.#observer = new MutationObserver(() => {
-          const state = root.dataset.state as ViewerState | undefined;
+          const state = root.dataset.clState as ViewerState | undefined;
           if (state) this.#onState?.(state);
         });
-        this.#observer.observe(root, { attributes: true, attributeFilter: ["data-state"] });
+        this.#observer.observe(root, { attributes: true, attributeFilter: ["data-cl-state"] });
       }
       this.#viewer = ASSET_VIEWERS[kind](root, options as never) as AssetViewer<never>;
       return;

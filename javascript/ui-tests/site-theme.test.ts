@@ -50,16 +50,16 @@ describe("an auto site theme", () => {
     const change = prefers("dark");
     const element = placed();
     applySiteTheme(element, theme({}));
-    expect(element.dataset.colorScheme).toBe("dark");
+    expect(element.dataset.clScheme).toBe("dark");
     change("light");
-    expect(element.dataset.colorScheme).toBe("light");
+    expect(element.dataset.clScheme).toBe("light");
   });
 
   it("stays light on a light page when the visitor's setting is dark", () => {
     prefers("dark");
     const element = placed();
     applySiteTheme(element, theme({}));
-    expect(element.dataset.colorScheme).toBe("light");
+    expect(element.dataset.clScheme).toBe("light");
   });
 
   it("follows a page that switches its own background between light and dark", async () => {
@@ -67,9 +67,9 @@ describe("an auto site theme", () => {
     document.body.style.backgroundColor = "#111111";
     const element = placed();
     applySiteTheme(element, theme({}));
-    expect(element.dataset.colorScheme).toBe("dark");
+    expect(element.dataset.clScheme).toBe("dark");
     document.body.style.backgroundColor = "#fafafa";
-    await waitFor(() => expect(element.dataset.colorScheme).toBe("light"));
+    await waitFor(() => expect(element.dataset.clScheme).toBe("light"));
   });
 
   it("takes the scheme of a dark card it sits on in a light page", () => {
@@ -78,7 +78,7 @@ describe("an auto site theme", () => {
     card.style.backgroundColor = "#1b1d22";
     const element = placed(card);
     applySiteTheme(element, theme({}));
-    expect(element.dataset.colorScheme).toBe("dark");
+    expect(element.dataset.clScheme).toBe("dark");
   });
 
   it("draws the light palette in light mode and the dark palette in dark mode", () => {
@@ -97,7 +97,7 @@ describe("an auto site theme", () => {
       SCHEME_COLORS.light.background,
     );
     change("dark");
-    expect(element.dataset.colorScheme).toBe("dark");
+    expect(element.dataset.clScheme).toBe("dark");
     expect(element.style.getPropertyValue("--calmlens-site-surface")).toBe("#12263d");
     expect(element.style.getPropertyValue("--calmlens-site-primary")).toBe("#38bdf8");
   });

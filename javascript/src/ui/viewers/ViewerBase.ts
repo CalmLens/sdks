@@ -36,9 +36,9 @@ export abstract class ViewerBase<O extends ViewerOptions> implements AssetViewer
   /** Call `update` with the first options once constructed. */
   constructor(root: HTMLElement, kind: string) {
     this.root = root;
-    root.classList.add("calmlens-viewer");
-    root.dataset.kind = kind;
-    this.frame = el("div", { class: "calmlens-viewer__frame" });
+    root.setAttribute("data-cl-widget", "viewer");
+    root.dataset.clKind = kind;
+    this.frame = el("div", { "data-cl-part": "viewer-frame" });
     root.replaceChildren(this.frame);
   }
 
@@ -100,7 +100,7 @@ export abstract class ViewerBase<O extends ViewerOptions> implements AssetViewer
   }
 
   protected set state(state: ViewerState) {
-    this.root.dataset.state = state;
+    this.root.dataset.clState = state;
     this.root.setAttribute("aria-busy", String(state === "loading"));
   }
 
@@ -109,7 +109,7 @@ export abstract class ViewerBase<O extends ViewerOptions> implements AssetViewer
 
   /** A notice in place of the content, announced to screen readers. */
   protected notice(message: string, ...children: Child[]): HTMLElement {
-    return el("div", { class: "calmlens-viewer__notice", role: "status" }, [
+    return el("div", { "data-cl-part": "viewer-notice", role: "status" }, [
       el("p", {}, [message]),
       ...children,
     ]);
@@ -117,7 +117,7 @@ export abstract class ViewerBase<O extends ViewerOptions> implements AssetViewer
 
   /** The loading notice, shown until the content arrives. */
   protected loadingNotice(): HTMLElement {
-    return el("div", { class: "calmlens-viewer__notice", role: "status" }, [
+    return el("div", { "data-cl-part": "viewer-notice", role: "status" }, [
       el("p", {}, [this.messages.loading]),
     ]);
   }

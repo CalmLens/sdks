@@ -6,7 +6,7 @@ import { BINDINGS, type Mounted } from "./bindings";
 
 const SRC = "https://cdn.calmlens.com/v1/assets/proj_8fK2mQx7Lp4NvB3tRz9Y/asset_1";
 const asset = { src: SRC, alt: "A cat" };
-const STYLESHEET_RULE = ".calmlens-asset {";
+const STYLESHEET_RULE = '[data-cl-widget="asset"] {';
 
 let mounted: Mounted | undefined;
 afterEach(() => {

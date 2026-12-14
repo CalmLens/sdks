@@ -66,13 +66,13 @@ export const renderHumanCheck = (options: {
   if (options.appearance) url.searchParams.set("appearance", options.appearance);
   const cdnOrigin = url.origin;
   const frame = document.createElement("iframe");
-  frame.className = "calmlens-comments__human-check";
+  frame.setAttribute("data-cl-part", "comments-human-check");
   frame.src = url.href;
   frame.title = options.title;
   // The same scheme as the page inside, so the frame stays transparent.
   frame.style.colorScheme = options.theme;
   const showFrame = () => {
-    frame.dataset.interactive = "";
+    frame.dataset.clInteractive = "";
     options.onInteractive?.();
   };
   if (options.appearance === "always") showFrame();

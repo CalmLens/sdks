@@ -70,15 +70,15 @@
   };
 </script>
 
-<div bind:this={root} class="calmlens-uploader">
+<div bind:this={root} data-cl-widget="uploader">
   {#if view.showDropzone}
     <!-- Keyboard users open the picker with the button; the zone adds drop and click targets. -->
     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
     <!-- biome-ignore lint/a11y/noStaticElementInteractions: the button inside is the accessible control -->
     <div
-      class="calmlens-dropzone"
-      data-dragging={dragging || undefined}
-      data-disabled={disabled || undefined}
+      data-cl-part="dropzone"
+      data-cl-dragging={dragging || undefined}
+      data-cl-disabled={disabled || undefined}
       onclick={openPicker}
       ondragover={onDragOver}
       ondragenter={onDragOver}
@@ -95,14 +95,14 @@
         if (!disabled && files?.length) queue.addFiles(files);
       }}
     >
-      <span class="calmlens-dropzone__icon"><Icon {icons} name="upload" /></span>
-      <div class="calmlens-dropzone__text">
-        <p class="calmlens-dropzone__title">
+      <span data-cl-part="dropzone-icon"><Icon {icons} name="upload" /></span>
+      <div data-cl-part="dropzone-text">
+        <p data-cl-part="dropzone-title">
           {dragging ? messages.dropzoneTitleDragging : messages.dropzoneTitle}
         </p>
-        {#if view.hint}<p class="calmlens-dropzone__hint">{view.hint}</p>{/if}
+        {#if view.hint}<p data-cl-part="dropzone-hint">{view.hint}</p>{/if}
       </div>
-      <div class="calmlens-dropzone__actions">
+      <div data-cl-part="dropzone-actions">
         <button
           {...widgetButtons.choose}
           type="button"
@@ -138,7 +138,7 @@
       accept={queue.options.accept}
       capture="environment"
       {disabled}
-      data-camera=""
+      data-cl-camera=""
       onchange={(event) => {
         if (event.currentTarget.files) queue.addFiles(event.currentTarget.files);
         event.currentTarget.value = "";
@@ -159,27 +159,27 @@
     }}
   />
   {#if $queue.items.length > 0}
-    <ul class="calmlens-uploads">
+    <ul data-cl-part="uploads">
       {#each $queue.items as item (item.key)}
         {@const itemView = describeUploadItem(item, messages, icons)}
-        <li class="calmlens-upload" data-stage={item.stage} data-outcome={itemView.outcome}>
+        <li data-cl-part="upload" data-cl-stage={item.stage} data-cl-outcome={itemView.outcome}>
           {#if item.previewUrl}
-            <img class="calmlens-upload__thumb" src={item.previewUrl} alt="" />
+            <img data-cl-part="upload-thumb" src={item.previewUrl} alt="" />
           {:else}
-            <span class="calmlens-upload__thumb" data-kind="file" aria-hidden="true"
+            <span data-cl-part="upload-thumb" data-cl-kind="file" aria-hidden="true"
               >{@html itemView.fileIcon}</span
             >
           {/if}
-          <div class="calmlens-upload__body">
-            <span class="calmlens-upload__name">{item.file.name}</span>
-            <span class="calmlens-upload__size">{itemView.size}</span>
+          <div data-cl-part="upload-body">
+            <span data-cl-part="upload-name">{item.file.name}</span>
+            <span data-cl-part="upload-size">{itemView.size}</span>
             {#if itemView.busy}
               {#if itemView.progressPercent === undefined}
-                <progress class="calmlens-progress" aria-label={itemView.message} max={100}
+                <progress data-cl-part="upload-progress" aria-label={itemView.message} max={100}
                 ></progress>
               {:else}
                 <progress
-                  class="calmlens-progress"
+                  data-cl-part="upload-progress"
                   aria-label={itemView.message}
                   max={100}
                   value={itemView.progressPercent}
@@ -187,10 +187,10 @@
               {/if}
             {/if}
             {#if itemView.message}
-              <p class="calmlens-upload__message" role="status">{itemView.message}</p>
+              <p data-cl-part="upload-message" role="status">{itemView.message}</p>
             {/if}
           </div>
-          <div class="calmlens-upload__actions">
+          <div data-cl-part="upload-actions">
             {#if !view.showDropzone}
               <button
                 {...widgetButtons.chooseAnother}

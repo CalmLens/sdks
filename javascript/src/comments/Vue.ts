@@ -93,7 +93,7 @@ export const CalmLensComments = defineComponent({
       widget = undefined;
     });
     return () => {
-      if (!initial.page) return h("div", { ref: root, class: "calmlens-comments" });
+      if (!initial.page) return h("div", { ref: root, "data-cl-widget": "comments" });
       const page =
         !loaded.value &&
         props.project === initial.project &&
@@ -104,13 +104,13 @@ export const CalmLensComments = defineComponent({
       return h("div", [
         page
           ? h("div", {
-              class: "calmlens-comments",
+              "data-cl-widget": "comments",
               innerHTML: renderCommentsPreview(page, props.messages),
             })
           : null,
         h("div", {
           ref: root,
-          class: "calmlens-comments",
+          "data-cl-widget": "comments",
           style: page ? { display: "none" } : undefined,
         }),
       ]);

@@ -46,7 +46,7 @@ const loadFontIfUsed = (element: HTMLElement, font: NonNullable<SiteThemeFont>) 
       const styled =
         style
           .getPropertyValue(
-            element.classList.contains("calmlens-comments")
+            element.dataset.clWidget === "comments"
               ? "--calmlens-comments-font"
               : "--calmlens-radius",
           )
@@ -170,7 +170,7 @@ const setProperties = (element: HTMLElement, theme: SiteTheme, font: SiteThemeFo
   for (const [name, value] of Object.entries(themeProperties(theme, scheme, font))) {
     element.style.setProperty(name, value);
   }
-  element.dataset.colorScheme = scheme;
+  element.dataset.clScheme = scheme;
 };
 
 /**
@@ -186,7 +186,7 @@ export const applySiteTheme = (
   stopFollowing.delete(element);
   if (!theme) {
     for (const name of THEME_PROPERTY_NAMES) element.style.removeProperty(name);
-    delete element.dataset.colorScheme;
+    delete element.dataset.clScheme;
     return;
   }
   setProperties(element, theme, font);
@@ -195,7 +195,7 @@ export const applySiteTheme = (
   // An `auto` theme follows the page: its own light/dark switch, which changes a class or an
   // attribute on the root or the body, and the visitor's setting, which a page's styles follow.
   const follow = () => {
-    if (siteColorScheme(theme, element) !== element.dataset.colorScheme)
+    if (siteColorScheme(theme, element) !== element.dataset.clScheme)
       setProperties(element, theme, font);
   };
   const query = globalThis.matchMedia?.(DARK_QUERY);

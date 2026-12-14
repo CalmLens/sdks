@@ -89,6 +89,6 @@ export const CalmLensComposer = defineComponent({
       composer = undefined;
     });
     const innerHTML = renderComposerPreview(props);
-    return () => h("div", { ref: root, class: "calmlens-composer-host", innerHTML });
+    return () => h("div", { ref: root, "data-cl-widget": "composer", innerHTML });
   },
 });

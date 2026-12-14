@@ -14,7 +14,7 @@ import {
 import { type HumanCheckRequiredDetails, humanCheckAppearance } from "../../contract/HumanCheck";
 import { createBrandLogo } from "../BrandLogo";
 import { floatHumanCheckFrame } from "../BrowserHumanCheck";
-import { widgetButton, widgetButtonClass } from "../Button";
+import { widgetButton, widgetButtonAttrs } from "../Button";
 import { renderComposerView } from "../composer/View";
 import { type Child, el } from "../Dom";
 import { createIcon, createSpinner, type WidgetIcons } from "../Icons";
@@ -122,15 +122,15 @@ export interface CommentsWidget {
 
 /** A grey shape standing in for text or a control while the thread loads. */
 const bone = (shape: string, attributes: Record<string, string> = {}) =>
-  el("span", { class: "calmlens-comments__bone", "data-shape": shape, ...attributes });
+  el("span", { "data-cl-part": "comments-bone", "data-cl-shape": shape, ...attributes });
 
 /**
  * A comment as it loads: an avatar circle, the author's name and `lines` lines of text, in the
  * real comment's box. Hidden from assistive tech: the loading status speaks for it.
  */
 const skeletonComment = (lines: number) =>
-  el("div", { class: "calmlens-comment", "data-skeleton": true, "aria-hidden": "true" }, [
-    el("div", { class: "calmlens-comment__header" }, [bone("avatar"), bone("name")]),
+  el("div", { "data-cl-part": "comment", "data-cl-skeleton": true, "aria-hidden": "true" }, [
+    el("div", { "data-cl-part": "comment-header" }, [bone("avatar"), bone("name")]),
     ...Array.from({ length: lines }, (_, index) =>
       bone(index === lines - 1 ? "last-line" : "line"),
     ),
@@ -168,7 +168,7 @@ const button = (
 ) => {
   const node = el(
     "button",
-    { ...widgetButton("bare", { className: "calmlens-comments__action" }), ...attributes },
+    { ...widgetButton("bare", { part: "comments-action" }), ...attributes },
     [label],
   );
   node.addEventListener("click", onClick);
@@ -262,31 +262,34 @@ class CommentsWidgetView implements CommentsWidget {
   #announcing?: ReturnType<typeof setTimeout>;
   #content!: HTMLElement;
   readonly #heading = el("h2", {
-    class: "calmlens-comments__title",
+    "data-cl-part": "comments-title",
     id: this.#ids.heading,
     tabindex: -1,
-    "data-focus": "heading",
+    "data-cl-focus": "heading",
   });
   readonly #sortCaption = el("span");
-  readonly #sortSelect = el("select", { class: "calmlens-comments__select", "data-focus": "sort" });
-  readonly #sortLabel = el("label", { class: "calmlens-comments__sort" }, [
+  readonly #sortSelect = el("select", {
+    "data-cl-part": "comments-select",
+    "data-cl-focus": "sort",
+  });
+  readonly #sortLabel = el("label", { "data-cl-part": "comments-sort" }, [
     this.#sortCaption,
     this.#sortSelect,
   ]);
-  readonly #headerAccount = el("div", { class: "calmlens-comments__header-account" });
-  readonly #headerControls = el("div", { class: "calmlens-comments__header-controls" }, [
+  readonly #headerAccount = el("div", { "data-cl-part": "comments-header-account" });
+  readonly #headerControls = el("div", { "data-cl-part": "comments-header-controls" }, [
     this.#headerAccount,
   ]);
-  readonly #header = el("div", { class: "calmlens-comments__header" }, [
+  readonly #header = el("div", { "data-cl-part": "comments-header" }, [
     this.#heading,
     this.#headerControls,
   ]);
-  readonly #body = el("div", { class: "calmlens-comments__body" });
+  readonly #body = el("div", { "data-cl-part": "comments-body" });
   /** The height the loading thread keeps, from its last visit or the thread shown before it. */
   #reserved?: number;
   /** Notes each loaded thread's height (an element being removed has none, so not at the end). */
   #sizes?: ResizeObserver;
-  /** An element to focus after the next render, by its `data-focus` key. */
+  /** An element to focus after the next render, by its `data-cl-focus` key. */
   #focusAfterRender?: string;
 
   #onFirstRender?: () => void;
@@ -294,10 +297,10 @@ class CommentsWidgetView implements CommentsWidget {
   constructor(root: HTMLElement, options: CommentsWidgetOptions, onFirstRender?: () => void) {
     this.#onFirstRender = onFirstRender;
     this.#root = root;
-    root.classList.add("calmlens-comments");
+    root.setAttribute("data-cl-widget", "comments");
     root.setAttribute("role", "region");
     root.setAttribute("aria-labelledby", this.#ids.heading);
-    this.#content = el("div", { class: "calmlens-comments__content" });
+    this.#content = el("div", { "data-cl-part": "comments-content" });
     this.#sortSelect.addEventListener(
       "change",
       () => void this.#changeSort(this.#sortSelect.value as DiscussionSort),
@@ -305,7 +308,7 @@ class CommentsWidgetView implements CommentsWidget {
     this.#content.append(this.#header, this.#body);
     // The live region stays in the page across renders, so announcements are read.
     this.#announcer = el("div", {
-      class: "calmlens-comments__sr",
+      "data-cl-part": "sr",
       id: this.#ids.live,
       role: "status",
       "aria-live": "polite",
@@ -339,7 +342,7 @@ class CommentsWidgetView implements CommentsWidget {
       .composedPath()
       .some(
         (node) =>
-          node instanceof Element && node.classList.contains("calmlens-comments__account-menu"),
+          node instanceof Element && node.getAttribute("data-cl-part") === "comments-account-menu",
       );
     if (!inside) this.#closeAccountMenu(false);
   };
@@ -354,7 +357,7 @@ class CommentsWidgetView implements CommentsWidget {
   }
 
   #toggleAccountPanel(returnFocus: boolean) {
-    const toggle = this.#content.querySelector<HTMLButtonElement>('[data-focus="account"]');
+    const toggle = this.#content.querySelector<HTMLButtonElement>('[data-cl-focus="account"]');
     const panel = this.#content.querySelector<HTMLElement>(`#${CSS.escape(this.#ids.accountMenu)}`);
     if (!toggle || !panel) return false;
     panel.hidden = !this.#accountOpen;
@@ -452,7 +455,8 @@ class CommentsWidgetView implements CommentsWidget {
     this.#postCheck?.remove();
     clearTimeout(this.#announcing);
     this.#root.replaceChildren();
-    this.#root.classList.remove("calmlens-comments");
+    this.#root.removeAttribute("data-cl-widget");
+    this.#root.removeAttribute("data-cl-state");
     this.#root.removeAttribute("role");
     this.#root.removeAttribute("aria-labelledby");
     applySiteTheme(this.#root, undefined);
@@ -1030,7 +1034,7 @@ class CommentsWidgetView implements CommentsWidget {
       };
       const check = renderHumanCheck({
         cdnBaseUrl: this.#options.cdnBaseUrl,
-        theme: this.#root.dataset.colorScheme === "dark" ? "dark" : "light",
+        theme: this.#root.dataset.clScheme === "dark" ? "dark" : "light",
         title: this.#messages.humanCheck,
         action: required.action,
         appearance: humanCheckAppearance(required.mode),
@@ -1041,10 +1045,10 @@ class CommentsWidgetView implements CommentsWidget {
       this.#postCheck = check;
       floating = floatHumanCheckFrame(check.frame, {
         title: this.#messages.humanCheck,
-        anchor: () => this.#content.querySelector(".calmlens-comments__human-check-space"),
+        anchor: () => this.#content.querySelector('[data-cl-part="comments-human-check-space"]'),
         over: true,
       });
-      if (check.frame.dataset.interactive !== undefined) show();
+      if (check.frame.dataset.clInteractive !== undefined) show();
       try {
         await this.#api.createHumanPass(await check.token());
       } finally {
@@ -1148,7 +1152,7 @@ class CommentsWidgetView implements CommentsWidget {
   }
 
   #patchLikeButton(comment: WidgetPost): boolean {
-    const selector = `[data-focus="${CSS.escape(`like:${comment.id}`)}"]`;
+    const selector = `[data-cl-focus="${CSS.escape(`like:${comment.id}`)}"]`;
     const likeButton = this.#body.querySelector<HTMLButtonElement>(selector);
     if (!likeButton) return false;
     const m = this.#messages;
@@ -1311,27 +1315,27 @@ class CommentsWidgetView implements CommentsWidget {
     const m = this.#messages;
     return el(
       "div",
-      { class: "calmlens-comment__attachments" },
+      { "data-cl-part": "comment-attachments" },
       comment.attachments.map((attachment) =>
         attachment.type === "video"
           ? el("video", {
-              class: "calmlens-comment__attachment",
+              "data-cl-part": "comment-attachment",
               src: attachment.url,
               poster: attachment.previewUrl,
               controls: true,
               preload: "metadata",
               "aria-label": m.attachmentVideo,
-              "data-asset-id": attachment.assetId,
+              "data-cl-asset-id": attachment.assetId,
               "data-testid": `comment.${comment.id}.attachment.${attachment.assetId}`,
             })
           : el(
               "a",
               {
-                class: "calmlens-comment__attachment",
+                "data-cl-part": "comment-attachment",
                 href: attachment.url,
                 target: "_blank",
                 rel: "noopener noreferrer",
-                "data-asset-id": attachment.assetId,
+                "data-cl-asset-id": attachment.assetId,
                 "data-testid": `comment.${comment.id}.attachment.${attachment.assetId}`,
               },
               [
@@ -1463,17 +1467,17 @@ class CommentsWidgetView implements CommentsWidget {
           : null;
     return el(
       "div",
-      { class: "calmlens-comments__avatar-settings", role: "group", "aria-label": m.avatar },
+      { "data-cl-part": "comments-avatar-settings", role: "group", "aria-label": m.avatar },
       [
-        el("span", { class: "calmlens-comments__thumbnail" }, [
+        el("span", { "data-cl-part": "composer-thumbnail" }, [
           this.#renderAvatar({ name: author.name, avatarUrl: author.avatar?.url ?? null }),
           busy && createSpinner(this.#options.icons),
         ]),
-        el("div", { class: "calmlens-comments__avatar-controls" }, [
-          el("div", { class: "calmlens-comments__buttons" }, [
+        el("div", { "data-cl-part": "comments-avatar-controls" }, [
+          el("div", { "data-cl-part": "comments-buttons" }, [
             button(m.avatarChange, () => input.click(), {
               disabled: busy,
-              "data-focus": "avatar-change",
+              "data-cl-focus": "avatar-change",
             }),
             author.avatar &&
               button(
@@ -1481,7 +1485,7 @@ class CommentsWidgetView implements CommentsWidget {
                 () => void this.#changeAvatar(() => this.#api.deleteAvatar()),
                 {
                   disabled: busy,
-                  "data-focus": "avatar-remove",
+                  "data-cl-focus": "avatar-remove",
                 },
               ),
           ]),
@@ -1489,9 +1493,7 @@ class CommentsWidgetView implements CommentsWidget {
             el(
               "p",
               {
-                class: this.#avatarUploading
-                  ? "calmlens-comments__sr"
-                  : "calmlens-comments__avatar-note",
+                "data-cl-part": this.#avatarUploading ? "sr" : "comments-avatar-note",
                 role: "status",
               },
               [note],
@@ -1523,7 +1525,7 @@ class CommentsWidgetView implements CommentsWidget {
     const active = this.#root.ownerDocument.activeElement as HTMLElement | null;
     const focusKey =
       this.#focusAfterRender ??
-      (active && this.#content.contains(active) ? active.dataset.focus : undefined);
+      (active && this.#content.contains(active) ? active.dataset.clFocus : undefined);
     const selection =
       active instanceof HTMLTextAreaElement || active instanceof HTMLInputElement
         ? [active.selectionStart, active.selectionEnd]
@@ -1532,15 +1534,15 @@ class CommentsWidgetView implements CommentsWidget {
 
     const m = this.#messages;
     const lang = this.#root.closest("[lang]")?.getAttribute("lang") || undefined;
-    this.#root.dataset.state = this.#state;
+    this.#root.dataset.clState = this.#state;
     this.#root.setAttribute("aria-busy", String(this.#state === "loading"));
     const reserved =
       this.#state === "loading" && !this.#comments.length ? this.#reserved : undefined;
     if (reserved) {
-      this.#content.dataset.reserved = "";
+      this.#content.dataset.clReserved = "";
       this.#content.style.setProperty("--calmlens-comments-reserved", `${reserved}px`);
     } else {
-      delete this.#content.dataset.reserved;
+      delete this.#content.dataset.clReserved;
       this.#content.style.removeProperty("--calmlens-comments-reserved");
     }
     this.#heading.textContent = this.#headingText();
@@ -1557,15 +1559,15 @@ class CommentsWidgetView implements CommentsWidget {
     const children: Child[] = [];
     if (this.#state === "disabled") {
       this.#headerAccount.replaceChildren();
-      children.push(el("p", { class: "calmlens-comments__notice" }, [m.disabled]));
+      children.push(el("p", { "data-cl-part": "comments-notice" }, [m.disabled]));
     } else if (this.#state === "error") {
       this.#headerAccount.replaceChildren();
       children.push(
-        el("div", { class: "calmlens-comments__notice", role: "alert" }, [
+        el("div", { "data-cl-part": "comments-notice", role: "alert" }, [
           el("p", {}, [m.loadFailed]),
           button(m.retry, () => void this.#reload(), {
             ...widgetButton("outline"),
-            "data-focus": "retry",
+            "data-cl-focus": "retry",
           }),
         ]),
       );
@@ -1577,12 +1579,12 @@ class CommentsWidgetView implements CommentsWidget {
       this.#headerAccount.replaceChildren(...(account.header ? [account.header] : []));
       if (account.body) children.push(...account.body);
       if (this.#thread?.status === "closed") {
-        children.push(el("p", { class: "calmlens-comments__notice" }, [m.closed]));
+        children.push(el("p", { "data-cl-part": "comments-notice" }, [m.closed]));
       } else if (this.#session && this.#restriction) {
         // A suspension says when it ends; a ban doesn't end.
         const until = this.#restriction.until;
         children.push(
-          el("p", { class: "calmlens-comments__notice" }, [
+          el("p", { "data-cl-part": "comments-notice" }, [
             until === null
               ? m["author/restricted"]
               : formatCommentsMessage(m.restrictedUntil, {
@@ -1596,16 +1598,16 @@ class CommentsWidgetView implements CommentsWidget {
       if (this.#comments.length) {
         children.push(this.#renderList(this.#comments, 0, lang));
       } else if (this.#thread?.status !== "closed" && this.#session && !this.#restriction) {
-        children.push(el("p", { class: "calmlens-comments__empty" }, [m.empty]));
+        children.push(el("p", { "data-cl-part": "comments-empty" }, [m.empty]));
       }
       if (this.#nextCursor) {
         // The next page's place, while it loads.
         if (this.#busy.has("more")) children.push(skeletonComment(2));
         children.push(
-          el("div", { class: "calmlens-comments__more" }, [
+          el("div", { "data-cl-part": "comments-more" }, [
             button(m.loadMore, () => void this.#loadMore(), {
               ...widgetButton("outline"),
-              "data-focus": "more",
+              "data-cl-focus": "more",
               disabled: this.#busy.has("more"),
             }),
             this.#renderError("more"),
@@ -1622,7 +1624,7 @@ class CommentsWidgetView implements CommentsWidget {
 
     if (focusKey) {
       const target = this.#content.querySelector<HTMLElement>(
-        `[data-focus="${CSS.escape(focusKey)}"]`,
+        `[data-cl-focus="${CSS.escape(focusKey)}"]`,
       );
       if (target && target !== this.#root.ownerDocument.activeElement) {
         target.focus({ preventScroll: !this.#isFocusMove(focusKey) });
@@ -1641,13 +1643,13 @@ class CommentsWidgetView implements CommentsWidget {
     }
     if (this.#signIn.step === "email") {
       const container = this.#content.querySelector<HTMLElement>(
-        ".calmlens-comments__human-check-slot",
+        '[data-cl-part="comments-human-check-slot"]',
       );
       // One check per sign-in, placed in each render's form (each move reloads it).
       if (container) {
         this.#humanCheck ??= renderHumanCheck({
           cdnBaseUrl: this.#options.cdnBaseUrl,
-          theme: this.#root.dataset.colorScheme === "dark" ? "dark" : "light",
+          theme: this.#root.dataset.clScheme === "dark" ? "dark" : "light",
           title: this.#messages.humanCheck,
         });
         container.append(this.#humanCheck.frame);
@@ -1663,23 +1665,21 @@ class CommentsWidgetView implements CommentsWidget {
     return el(
       "div",
       {
-        class: "calmlens-comments__skeleton",
+        "data-cl-part": "comments-skeleton",
         role: "status",
         "aria-label": this.#messages.loading,
       },
       [
-        el("span", { class: "calmlens-comments__sr" }, [this.#messages.loading]),
+        el("span", { "data-cl-part": "sr" }, [this.#messages.loading]),
         this.#session &&
-          el("div", { class: "calmlens-comments__box", "aria-hidden": "true" }, [
-            el("span", { class: "calmlens-comments__input", "data-skeleton": true }),
-            el("div", { class: "calmlens-comments__footer" }, [
-              el("span", { class: widgetButtonClass(), "data-skeleton": true }, [" "]),
+          el("div", { "data-cl-part": "composer-box", "aria-hidden": "true" }, [
+            el("span", { "data-cl-part": "comments-input", "data-cl-skeleton": true }),
+            el("div", { "data-cl-part": "composer-footer" }, [
+              el("span", { ...widgetButtonAttrs(), "data-cl-skeleton": true }, [" "]),
             ]),
           ]),
         // One comment: between an empty thread's height and a short one's, so either moves little.
-        el("div", { class: "calmlens-comments__list", "aria-hidden": "true" }, [
-          skeletonComment(1),
-        ]),
+        el("div", { "data-cl-part": "comments-list", "aria-hidden": "true" }, [skeletonComment(1)]),
       ],
     );
   }
@@ -1721,20 +1721,20 @@ class CommentsWidgetView implements CommentsWidget {
         "button",
         {
           type: "button",
-          class: "calmlens-comments__account-toggle",
+          "data-cl-part": "comments-account-toggle",
           "aria-expanded": open ? "true" : "false",
           "aria-controls": this.#ids.accountMenu,
           "aria-label": m.account,
           title: signedInLabel,
-          "data-focus": "account",
+          "data-cl-focus": "account",
         },
         [
           this.#renderAvatar({ name: author.name, avatarUrl: author.avatar?.url ?? null }),
-          el("span", { class: "calmlens-comments__signed-in", "aria-hidden": "true" }, [
+          el("span", { "data-cl-part": "comments-signed-in", "aria-hidden": "true" }, [
             author.name,
           ]),
-          el("span", { class: "calmlens-comments__sr" }, [signedInLabel]),
-          el("span", { class: "calmlens-comments__sr" }, [m.account]),
+          el("span", { "data-cl-part": "sr" }, [signedInLabel]),
+          el("span", { "data-cl-part": "sr" }, [m.account]),
         ],
       );
       toggle.addEventListener("click", () => {
@@ -1746,24 +1746,28 @@ class CommentsWidgetView implements CommentsWidget {
           this.#render();
         }
       });
-      const menu = el("div", { class: "calmlens-comments__account-menu" }, [
+      const menu = el("div", { "data-cl-part": "comments-account-menu" }, [
         toggle,
         el(
           "div",
-          { class: "calmlens-comments__account-actions", id: this.#ids.accountMenu, hidden: !open },
+          {
+            "data-cl-part": "comments-account-actions",
+            id: this.#ids.accountMenu,
+            hidden: !open,
+          },
           [
             this.#renderAvatarSettings(author),
             this.#thread?.settings.avatarUploaderId &&
-              el("hr", { class: "calmlens-comments__separator" }),
+              el("hr", { "data-cl-part": "comments-separator" }),
             button(m.downloadData, () => void this.#downloadData(), {
               disabled: busy,
-              "data-focus": "download",
+              "data-cl-focus": "download",
             }),
             confirming
               ? el(
                   "div",
                   {
-                    class: "calmlens-comments__confirm",
+                    "data-cl-part": "comments-confirm",
                     role: "group",
                     "aria-label": m.deleteAccount,
                   },
@@ -1774,8 +1778,8 @@ class CommentsWidgetView implements CommentsWidget {
                         : m.deleteAccountConfirm,
                     ]),
                     button(m.deleteAccount, () => void this.#deleteAccount(), {
-                      "data-tone": "danger",
-                      "data-focus": "delete-account-confirm",
+                      "data-cl-tone": "danger",
+                      "data-cl-focus": "delete-account-confirm",
                       disabled: busy,
                     }),
                     button(m.cancel, () => {
@@ -1792,21 +1796,21 @@ class CommentsWidgetView implements CommentsWidget {
                     this.#focusAfterRender = "delete-account-confirm";
                     this.#render();
                   },
-                  { "data-tone": "danger", "data-focus": "delete-account" },
+                  { "data-cl-tone": "danger", "data-cl-focus": "delete-account" },
                 ),
-            button(m.signOut, () => this.#signOut(), { "data-focus": "sign-out" }),
+            button(m.signOut, () => this.#signOut(), { "data-cl-focus": "sign-out" }),
             this.#renderError("account"),
           ],
         ),
       ]);
       return {
-        header: el("div", { class: "calmlens-comments__account" }, [menu]),
+        header: el("div", { "data-cl-part": "comments-account" }, [menu]),
       };
     }
     const busy = this.#busy.has("sign-in");
     if (this.#signIn.step === "email") {
-      const form = el("form", { class: "calmlens-comments__sign-in", novalidate: true }, [
-        el("label", { class: "calmlens-comments__field" }, [
+      const form = el("form", { "data-cl-part": "comments-sign-in", novalidate: true }, [
+        el("label", { "data-cl-part": "comments-field" }, [
           el("span", {}, [m.emailLabel]),
           el("input", {
             type: "email",
@@ -1814,11 +1818,11 @@ class CommentsWidgetView implements CommentsWidget {
             autocomplete: "email",
             required: true,
             maxlength: 320,
-            "data-focus": "email",
+            "data-cl-focus": "email",
           }),
         ]),
-        el("div", { class: "calmlens-comments__human-check-slot" }),
-        el("div", { class: "calmlens-comments__buttons" }, [
+        el("div", { "data-cl-part": "comments-human-check-slot" }),
+        el("div", { "data-cl-part": "comments-buttons" }, [
           this.#submit(m.sendCode, busy),
           button(m.cancel, () => this.#cancelSignIn(), widgetButton("outline")),
         ]),
@@ -1833,9 +1837,9 @@ class CommentsWidgetView implements CommentsWidget {
     }
     if (this.#signIn.step === "code") {
       const { email } = this.#signIn;
-      const form = el("form", { class: "calmlens-comments__sign-in", novalidate: true }, [
+      const form = el("form", { "data-cl-part": "comments-sign-in", novalidate: true }, [
         el("p", {}, [formatCommentsMessage(m.codeSent, { email })]),
-        el("label", { class: "calmlens-comments__field" }, [
+        el("label", { "data-cl-part": "comments-field" }, [
           el("span", {}, [m.codeLabel]),
           el("input", {
             type: "text",
@@ -1845,10 +1849,10 @@ class CommentsWidgetView implements CommentsWidget {
             pattern: "\\d{6}",
             maxlength: 6,
             required: true,
-            "data-focus": "code",
+            "data-cl-focus": "code",
           }),
         ]),
-        el("label", { class: "calmlens-comments__field" }, [
+        el("label", { "data-cl-part": "comments-field" }, [
           el("span", {}, [m.nameLabel]),
           el("input", {
             type: "text",
@@ -1857,7 +1861,7 @@ class CommentsWidgetView implements CommentsWidget {
             maxlength: AUTHOR_NAME_MAX_LENGTH,
           }),
         ]),
-        el("div", { class: "calmlens-comments__buttons" }, [
+        el("div", { "data-cl-part": "comments-buttons" }, [
           this.#submit(m.verify, busy),
           button(m.cancel, () => this.#cancelSignIn(), widgetButton("outline")),
         ]),
@@ -1878,14 +1882,14 @@ class CommentsWidgetView implements CommentsWidget {
     const signInError = this.#renderError("sign-in");
     if (signInError) body.push(signInError);
     if (!canSignIn || !this.#comments.length) {
-      body.push(el("p", { class: "calmlens-comments__empty" }, [m.signInPrompt]));
+      body.push(el("p", { "data-cl-part": "comments-empty" }, [m.signInPrompt]));
     }
     return {
       header: canSignIn
-        ? el("div", { class: "calmlens-comments__account" }, [
+        ? el("div", { "data-cl-part": "comments-account" }, [
             button(m.signIn, () => void this.#requestSignIn(), {
               ...widgetButton(),
-              "data-focus": "sign-in",
+              "data-cl-focus": "sign-in",
             }),
           ])
         : undefined,
@@ -1896,13 +1900,13 @@ class CommentsWidgetView implements CommentsWidget {
   #renderBranding(poweredBy: string) {
     const index = poweredBy.indexOf("CalmLens");
     if (index === -1) {
-      return el("p", { class: "calmlens-comments__branding" }, [
+      return el("p", { "data-cl-part": "comments-branding" }, [
         el("a", { href: COMMENTS_BRANDING_URL, target: "_blank", rel: "noopener" }, [poweredBy]),
       ]);
     }
     const before = poweredBy.slice(0, index).trimEnd();
     const after = poweredBy.slice(index + "CalmLens".length).trimStart();
-    return el("p", { class: "calmlens-comments__branding" }, [
+    return el("p", { "data-cl-part": "comments-branding" }, [
       el(
         "a",
         {
@@ -1913,7 +1917,7 @@ class CommentsWidgetView implements CommentsWidget {
         },
         [
           before && el("span", { "aria-hidden": "true" }, [before]),
-          createBrandLogo("calmlens-comments__brand-logo"),
+          createBrandLogo("brand-logo"),
           after && el("span", { "aria-hidden": "true" }, [after]),
         ],
       ),
@@ -1934,12 +1938,12 @@ class CommentsWidgetView implements CommentsWidget {
   /** The author's picture, or their initial when they have none or it doesn't load. */
   #renderAvatar(author: { name: string; avatarUrl: string | null }) {
     const initial = () =>
-      el("span", { class: "calmlens-comments__avatar", "aria-hidden": "true" }, [
+      el("span", { "data-cl-part": "comments-avatar", "aria-hidden": "true" }, [
         [...author.name.trim()][0]?.toUpperCase() ?? "?",
       ]);
     if (!author.avatarUrl) return initial();
     const image = el("img", {
-      class: "calmlens-comments__avatar",
+      "data-cl-part": "comments-avatar",
       src: author.avatarUrl,
       alt: "",
       width: 32,
@@ -1957,10 +1961,10 @@ class CommentsWidgetView implements CommentsWidget {
       ? el(
           "p",
           {
-            class: "calmlens-comments__error",
+            "data-cl-part": "comments-error",
             role: "alert",
             tabindex: -1,
-            "data-focus": `error:${key}`,
+            "data-cl-focus": `error:${key}`,
           },
           [message],
         )
@@ -1993,22 +1997,6 @@ class CommentsWidgetView implements CommentsWidget {
       icons: this.#options.icons,
       inputFocusKey: key === "root" ? "composer" : key,
       errorFocusKey: `error:${key}`,
-      extraClasses: {
-        form: "calmlens-comments__composer",
-        box: "calmlens-comments__box",
-        input: "calmlens-comments__input",
-        footer: "calmlens-comments__footer",
-        buttons: "calmlens-comments__buttons",
-        attachments: "calmlens-comments__attachments",
-        attachmentList: "calmlens-comments__attachment-list",
-        attachment: "calmlens-comments__attachment",
-        thumbnail: "calmlens-comments__thumbnail",
-        filename: "calmlens-comments__filename",
-        action: "calmlens-comments__action",
-        attach: "calmlens-comments__attach",
-        error: "calmlens-comments__error",
-        sr: "calmlens-comments__sr",
-      },
       attachments: attachmentsEnabled
         ? {
             enabled: true,
@@ -2046,9 +2034,9 @@ class CommentsWidgetView implements CommentsWidget {
       afterError:
         this.#postCheckShown &&
         this.#postCheckKey === key &&
-        el("div", { class: "calmlens-comments__human-check-prompt" }, [
+        el("div", { "data-cl-part": "comments-human-check-prompt" }, [
           el("p", {}, [m.humanCheckPrompt]),
-          el("div", { class: "calmlens-comments__human-check-space", "aria-hidden": "true" }),
+          el("div", { "data-cl-part": "comments-human-check-space", "aria-hidden": "true" }),
         ]),
       onInput: (nextValue) => {
         this.#drafts.set(key, nextValue);
@@ -2090,7 +2078,7 @@ class CommentsWidgetView implements CommentsWidget {
   #renderList(comments: WidgetPost[], depth: number, lang: string | undefined) {
     return el(
       "ol",
-      { class: "calmlens-comments__list", "data-depth": depth },
+      { "data-cl-part": "comments-list", "data-cl-depth": depth },
       comments.map((comment) => this.#renderComment(comment, lang)),
     );
   }
@@ -2107,19 +2095,19 @@ class CommentsWidgetView implements CommentsWidget {
     const article = el(
       "article",
       {
-        class: "calmlens-comment",
+        "data-cl-part": "comment",
         "aria-labelledby": authorId,
-        "data-status": comment.status,
-        "data-own": comment.own,
-        "data-featured": comment.featured,
+        "data-cl-status": comment.status,
+        "data-cl-own": comment.own,
+        "data-cl-featured": comment.featured,
         tabindex: -1,
-        "data-focus": `comment:${comment.id}`,
-        "data-comment-id": comment.id,
+        "data-cl-focus": `comment:${comment.id}`,
+        "data-cl-comment-id": comment.id,
       },
       [
-        el("header", { class: "calmlens-comment__header" }, [
+        el("header", { "data-cl-part": "comment-header" }, [
           !placeholder && this.#renderAvatar(comment.author),
-          el("span", { class: "calmlens-comment__author", id: authorId }, [
+          el("span", { "data-cl-part": "comment-author", id: authorId }, [
             placeholder
               ? comment.status === "deleted"
                 ? m.deletedPlaceholder
@@ -2127,30 +2115,30 @@ class CommentsWidgetView implements CommentsWidget {
               : comment.author.name,
           ]),
           !placeholder &&
-            el("time", { class: "calmlens-comment__time", datetime: time.toISOString() }, [
+            el("time", { "data-cl-part": "comment-time", datetime: time.toISOString() }, [
               formatTime(time, lang),
             ]),
           comment.editedAt !== null &&
             !placeholder &&
-            el("span", { class: "calmlens-comment__edited" }, [m.edited]),
-          comment.featured && el("span", { class: "calmlens-comment__badge" }, [m.featured]),
+            el("span", { "data-cl-part": "comment-edited" }, [m.edited]),
+          comment.featured && el("span", { "data-cl-part": "comment-badge" }, [m.featured]),
         ]),
       ],
     );
     if (editing) {
       article.append(this.#renderEdit(comment));
     } else if (!placeholder) {
-      article.append(el("p", { class: "calmlens-comment__body" }, [comment.body]));
+      article.append(el("p", { "data-cl-part": "comment-body" }, [comment.body]));
       if (comment.attachments?.length) article.append(this.#renderAttachments(comment));
     }
     if (comment.own && comment.status === "pending") {
-      article.append(el("p", { class: "calmlens-comment__note" }, [m.pendingNote]));
+      article.append(el("p", { "data-cl-part": "comment-note" }, [m.pendingNote]));
     } else if (comment.own && comment.status === "limited") {
-      article.append(el("p", { class: "calmlens-comment__note" }, [m.limitedNote]));
+      article.append(el("p", { "data-cl-part": "comment-note" }, [m.limitedNote]));
     }
 
     if (!placeholder && !editing) {
-      const actions = el("div", { class: "calmlens-comment__actions" });
+      const actions = el("div", { "data-cl-part": "comment-actions" });
       if (this.#thread?.settings.reactions) {
         const count =
           comment.likes > 0 ? formatCommentsMessage(m.likes, { count: comment.likes }) : "";
@@ -2160,7 +2148,7 @@ class CommentsWidgetView implements CommentsWidget {
           {
             "aria-label": count ? `${m.like} · ${count}` : m.like,
             "aria-pressed": String(comment.liked),
-            "data-focus": `like:${comment.id}`,
+            "data-cl-focus": `like:${comment.id}`,
             disabled: comment.own,
           },
         );
@@ -2180,7 +2168,7 @@ class CommentsWidgetView implements CommentsWidget {
             },
             {
               "aria-expanded": String(this.#replyingTo === comment.id),
-              "data-focus": `reply-button:${comment.id}`,
+              "data-cl-focus": `reply-button:${comment.id}`,
             },
           ),
         );
@@ -2196,19 +2184,19 @@ class CommentsWidgetView implements CommentsWidget {
               this.#focusAfterRender = `edit:${comment.id}`;
               this.#render();
             },
-            { "data-focus": `edit-button:${comment.id}` },
+            { "data-cl-focus": `edit-button:${comment.id}` },
           ),
         );
         if (this.#confirmingDelete === comment.id) {
           actions.append(
             el(
               "span",
-              { class: "calmlens-comments__confirm", role: "group", "aria-label": m.delete },
+              { "data-cl-part": "comments-confirm", role: "group", "aria-label": m.delete },
               [
                 el("span", {}, [m.deleteConfirm]),
                 button(m.delete, () => void this.#delete(comment), {
-                  "data-tone": "danger",
-                  "data-focus": `delete-confirm:${comment.id}`,
+                  "data-cl-tone": "danger",
+                  "data-cl-focus": `delete-confirm:${comment.id}`,
                   disabled: this.#busy.has(`delete:${comment.id}`),
                 }),
                 button(m.cancel, () => {
@@ -2228,7 +2216,7 @@ class CommentsWidgetView implements CommentsWidget {
                 this.#focusAfterRender = `delete-confirm:${comment.id}`;
                 this.#render();
               },
-              { "data-focus": `delete:${comment.id}` },
+              { "data-cl-focus": `delete:${comment.id}` },
             ),
           );
         }
@@ -2245,7 +2233,7 @@ class CommentsWidgetView implements CommentsWidget {
             },
             {
               "aria-expanded": String(this.#reporting === comment.id),
-              "data-focus": `report-button:${comment.id}`,
+              "data-cl-focus": `report-button:${comment.id}`,
             },
           ),
         );
@@ -2257,7 +2245,7 @@ class CommentsWidgetView implements CommentsWidget {
       article.append(this.#renderComposer(`reply:${comment.id}`, comment));
     }
 
-    const item = el("li", { class: "calmlens-comments__item" }, [article]);
+    const item = el("li", { "data-cl-part": "comments-item" }, [article]);
     const replies = comment.replies ?? [];
     if (replies.length) item.append(this.#renderList(replies, comment.depth + 1, lang));
     const cursor = this.#replyCursors.get(comment.id);
@@ -2270,11 +2258,11 @@ class CommentsWidgetView implements CommentsWidget {
           ? formatCommentsMessage(m.moreReplies, { count: remaining })
           : m.moreRepliesOne,
         () => void this.#loadReplies(comment),
-        { "data-focus": key, disabled: this.#busy.has(key) },
+        { "data-cl-focus": key, disabled: this.#busy.has(key) },
       );
       more.prepend(createIcon("expand", this.#options.icons));
       item.append(
-        el("div", { class: "calmlens-comments__more-replies" }, [
+        el("div", { "data-cl-part": "comments-more-replies" }, [
           this.#busy.has(key) && skeletonComment(1),
           more,
           this.#renderError(key),
@@ -2289,18 +2277,18 @@ class CommentsWidgetView implements CommentsWidget {
     const key: DraftKey = `edit:${comment.id}`;
     const busy = this.#busy.has(key);
     const textarea = el("textarea", {
-      class: "calmlens-comments__input",
+      "data-cl-part": "comments-input",
       rows: 3,
       maxlength: POST_BODY_MAX_LENGTH,
       "aria-label": m.edit,
       required: true,
-      "data-focus": key,
+      "data-cl-focus": key,
     });
     textarea.value = this.#drafts.get(key) ?? comment.body ?? "";
     textarea.addEventListener("input", () => this.#drafts.set(key, textarea.value));
-    const form = el("form", { class: "calmlens-comments__composer", "aria-label": m.edit }, [
+    const form = el("form", { "data-cl-part": "comments-composer", "aria-label": m.edit }, [
       textarea,
-      el("div", { class: "calmlens-comments__buttons" }, [
+      el("div", { "data-cl-part": "comments-buttons" }, [
         this.#submit(m.save, busy),
         button(m.cancel, () => this.#closeForms(comment), widgetButton("outline")),
       ]),
@@ -2318,18 +2306,18 @@ class CommentsWidgetView implements CommentsWidget {
     const m = this.#messages;
     const key: DraftKey = `report:${comment.id}`;
     const textarea = el("textarea", {
-      class: "calmlens-comments__input",
+      "data-cl-part": "comments-input",
       rows: 2,
       maxlength: POST_REPORT_REASON_MAX_LENGTH,
       "aria-label": m.reportReason,
       placeholder: m.reportReason,
-      "data-focus": key,
+      "data-cl-focus": key,
     });
     textarea.value = this.#drafts.get(key) ?? "";
     textarea.addEventListener("input", () => this.#drafts.set(key, textarea.value));
-    const form = el("form", { class: "calmlens-comments__composer", "aria-label": m.report }, [
+    const form = el("form", { "data-cl-part": "comments-composer", "aria-label": m.report }, [
       textarea,
-      el("div", { class: "calmlens-comments__buttons" }, [
+      el("div", { "data-cl-part": "comments-buttons" }, [
         this.#submit(m.reportSend, this.#busy.has(key)),
         button(m.cancel, () => this.#closeForms(comment), widgetButton("outline")),
       ]),
