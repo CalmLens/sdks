@@ -1,3 +1,9 @@
+## 0.52.1
+
+### Patch Changes
+
+- af792f6: Bind transform options into locally signed asset URL grants across all SDKs, keep `zod` out of browser UI bundles, preserve `CalmLensError` subclass names when minified, add `--namespace` and `UserDisplayName` support to `calmlens comments import`, fix SwiftUI/React Native comments width and cancellation handling, and document WordPress `settings:read` permission and Android `WebViewHumanCheck` usage.
+
 ## 0.52.0
 
 ### Minor Changes
